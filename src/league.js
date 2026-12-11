@@ -1,0 +1,83 @@
+// Original stable fighter and move IDs are the contract for simulation and replay.
+import data from "./data/catalog.json" with { type: "json" };
+export const roster = data.roster;
+export const fighters = Object.fromEntries(roster.map((f) => [f.id, f]));
+export const moves = data.moves;
+export const balance = data.balance;
+export const venues = {
+  dome: {
+    name: "FRWF Arena",
+    ring: true,
+    floor: "canvas",
+    color: 0xe33646,
+    accent: 0x416fc6,
+    x: 5.75,
+    z: 4.25,
+  },
+  turkey_dome: {
+    name: "Turkey Dome",
+    ring: true,
+    floor: "canvas",
+    color: 0xc56234,
+    accent: 0xedd59c,
+    x: 5.75,
+    z: 4.25,
+  },
+  yard: {
+    name: "Backyard Fight Pit",
+    ring: false,
+    floor: "yardTurf",
+    color: 0x798257,
+    accent: 0xefba83,
+    x: 9,
+    z: 7,
+  },
+  backstage: {
+    name: "Backstage Fight Club",
+    ring: false,
+    floor: "concrete",
+    color: 0x426d7e,
+    accent: 0xe3a027,
+    x: 7,
+    z: 6,
+  },
+  underground: {
+    name: "FRWF Underground",
+    ring: false,
+    floor: "rubber",
+    color: 0x615283,
+    accent: 0xbd4c79,
+    x: 9,
+    z: 7,
+  },
+};
+export const drills = {
+  timing: {
+    title: "Strike timing",
+    instruction:
+      "Close the distance and land three punches. Watch the wind-up and recovery.",
+    goal: 3,
+  },
+  guard: {
+    title: "Read the guard",
+    instruction:
+      "Hold Guard as the sparring partner strikes. Block three contacts.",
+    goal: 3,
+  },
+  throw: {
+    title: "Clinch to cover",
+    instruction:
+      "Close in, grapple, then punch or kick to throw. Use Action beside the downed partner to cover.",
+    goal: 1,
+  },
+};
+export function unlocked(f, flags = {}) {
+  return f.id.endsWith("_young")
+    ? !!flags.young
+    : f.id !== "brick" || !!flags.mike;
+}
+export function unlockCode(keys) {
+  const sequence = keys.toLowerCase();
+  if (sequence.endsWith("abacabb")) return "young";
+  if (sequence.endsWith("uuddlrlrba")) return "mike";
+}

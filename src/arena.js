@@ -1,0 +1,368 @@
+// Venue construction and broadcast camera never feed state back into the match.
+import * as T from "three";
+import { stageVenue } from "./scenery.js";
+import { loadActor, pose } from "./actors.js";
+import art from "./data/visuals.json" with { type: "json" };
+import { venues } from "./league.js";
+const mat = (color, roughness = 0.72, metalness = 0) =>
+  new T.MeshStandardMaterial({ color, roughness, metalness });
+const posters = [
+  "helltown-throwdown",
+  "the-claw",
+  "claw-vs-trevor",
+  "dale-damage",
+  "beer-bandits",
+  "mondo-vs-karate-kyle",
+];
+export class Arena {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.03;
+    this.scene = new T.Scene();
+    this.camera = new T.PerspectiveCamera(34, 1, 0.05, 100);
+    this.venue = new T.Group();
+    this.scene.add(this.venue);
+    this.actors = [];
+    this.tokens = 0;
+    this.target = new T.Vector3();
+    this.toward = new T.Vector3();
+    this.camPos = new T.Vector3();
+    this.textures = new Map();
+    this.textureLoader = new T.TextureLoader();
+    this.scene.add(new T.HemisphereLight(0xf4ede0, 0x27303f, 1.6));
+    const key = new T.DirectionalLight(0xffe7d1, 3.1);
+    key.position.set(-4, 10, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, {
+      left: -12,
+      right: 12,
+      top: 10,
+      bottom: -10,
+    });
+    key.shadow.normalBias = 0.025;
+    this.scene.add(key);
+    const rim = new T.DirectionalLight(0x88b5ed, 2.8);
+    rim.position.set(2, 4, -5);
+    this.scene.add(rim);
+    this.camera.position.set(1, 4.3, 9.4);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
+    this.resize();
+  }
+  resize() {
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+  texture(url, repeat = 1) {
+    const k = url + "#" + repeat;
+    if (this.textures.has(k)) return this.textures.get(k);
+    const t = this.textureLoader.load(url);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (repeat !== 1) {
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(repeat, repeat);
+    }
+    this.textures.set(k, t);
+    return t;
+  }
+  mesh(geometry, material, x = 0, y = 0, z = 0) {
+    const m = new T.Mesh(geometry, material);
+    m.position.set(x, y, z);
+    m.receiveShadow = true;
+    this.venue.add(m);
+    return m;
+  }
+  box(x, y, z, w, h, d, material) {
+    return this.mesh(new T.BoxGeometry(w, h, d), material, x, y, z);
+  }
+  bar(a, b, r, material) {
+    const va = new T.Vector3(...a),
+      vb = new T.Vector3(...b),
+      d = vb.clone().sub(va);
+    const m = this.mesh(new T.CylinderGeometry(r, r, d.length(), 8), material);
+    m.position.copy(va.add(vb).multiplyScalar(0.5));
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    return m;
+  }
+  placard(label, sub) {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 192;
+    const g = c.getContext("2d");
+    g.fillStyle = "#141416";
+    g.fillRect(0, 0, 1024, 192);
+    g.fillStyle = "#ef532d";
+    g.fillRect(0, 0, 18, 192);
+    g.fillStyle = "#e7e2d5";
+    g.font = "italic 900 108px sans-serif";
+    g.fillText(label, 38, 116, 945);
+    g.font = "bold 29px monospace";
+    g.fillStyle = "#df9d69";
+    g.fillText(sub.toUpperCase(), 46, 165);
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    return new T.MeshBasicMaterial({ map: t });
+  }
+  build(id) {
+    if (this.venueId === id) return;
+    this.venueId = id;
+    this.decoration?.group.removeFromParent();
+    this.decoration = null;
+    const resources = new Set();
+    this.venue.traverse((o) => {
+      if (o.isMesh || o.isSprite) {
+        if (o.isMesh) resources.add(o.geometry);
+        resources.add(o.material);
+        if (o.material.map?.isCanvasTexture) resources.add(o.material.map);
+      }
+    });
+    this.venue.clear();
+    resources.forEach((r) => r.dispose());
+    const v = venues[id],
+      x = v.x,
+      z = v.z;
+    this.scene.background = new T.Color(id === "yard" ? 0x272d32 : 0x13141b);
+    this.scene.fog = new T.FogExp2(this.scene.background, 0.034);
+    const steel = mat(0x444751, 0.38, 0.7),
+      ink = mat(0x20212a),
+      leather = mat(v.color, 0.44),
+      wood = mat(0x917157);
+    wood.map = this.texture(art.surfaces.timber, 4);
+    const floor = mat(v.ring ? 0xc6c0b3 : id === "yard" ? 0x8c9d6b : 0x797777);
+    floor.map = this.texture(art.surfaces[v.floor], 4);
+    this.box(0, -0.16, 0, 2 * x, 0.32, 2 * z, floor);
+    this.box(0, -0.79, 0, 58, 0.2, 48, mat(0x37383d));
+    if (v.ring) {
+      this.box(0, -0.48, 0, 2 * x, 0.55, 2 * z, ink);
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          this.bar([sx * x, -0.59, sz * z], [sx * x, 1.48, sz * z], 0.1, steel);
+          for (const h of [0.48, 0.9, 1.33])
+            this.box(
+              sx * (x - 0.035),
+              h,
+              sz * (z - 0.035),
+              0.26,
+              0.19,
+              0.25,
+              leather,
+            );
+        }
+      for (const h of [0.48, 0.9, 1.33]) {
+        const rope = mat(h === 0.9 ? 0xddd4c2 : v.color, 0.43);
+        for (const side of [-1, 1]) {
+          this.bar([-x, h, side * z], [x, h, side * z], 0.024, rope);
+          this.bar([side * x, h, -z], [side * x, h, z], 0.024, rope);
+        }
+      }
+      for (const side of [-1, 1])
+        this.mesh(
+          new T.PlaneGeometry(5, 0.52),
+          this.placard("FRWF", "Ringfall II"),
+          0,
+          -0.42,
+          z * side + 0.015 * side,
+        ).rotation.y = side === 1 ? 0 : Math.PI;
+    } else {
+      for (const side of [-1, 1]) {
+        this.box(
+          x * side,
+          0.34,
+          0,
+          0.12,
+          0.7,
+          z * 2,
+          id === "yard" ? wood : steel,
+        );
+        this.box(
+          0,
+          0.34,
+          z * side,
+          x * 2,
+          0.7,
+          0.12,
+          id === "yard" ? wood : steel,
+        );
+      }
+    }
+    const rear = -z - 6.0;
+    // Warm practical lights across the truss keep the fighters readable against darker seating.
+    const lamp = new T.MeshBasicMaterial({ color: 0xffe0b4 });
+    const hazeCanvas = document.createElement("canvas");
+    hazeCanvas.width = hazeCanvas.height = 64;
+    const ctx = hazeCanvas.getContext("2d"),
+      glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, "rgba(255,230,182,.92)");
+    glow.addColorStop(0.12, "rgba(255,206,129,.63)");
+    glow.addColorStop(1, "rgba(255,193,120,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 64, 64);
+    const halo = new T.CanvasTexture(hazeCanvas);
+    const lightSprite = new T.SpriteMaterial({
+      map: halo,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    });
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const lx = side * (3.5 + 0.46 * i);
+        this.box(lx, 4.05, rear, 0.24, 0.13, 0.15, lamp);
+        const sprite = new T.Sprite(lightSprite);
+        sprite.position.set(lx, 4.05, rear + 0.1);
+        sprite.scale.setScalar(1.27);
+        this.venue.add(sprite);
+      }
+    if (id !== "yard") {
+      const back = mat(id === "turkey_dome" ? 0x544233 : 0x302d32);
+      back.map = this.texture(
+        id === "turkey_dome" ? art.surfaces.timber : art.surfaces.concrete,
+        7,
+      );
+      this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back);
+      for (const side of [-1, 1])
+        this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back);
+    }
+    if (v.ring) {
+      const badge = document.createElement("canvas");
+      badge.width = 1024;
+      badge.height = 384;
+      const b = badge.getContext("2d");
+      b.textAlign = "center";
+      b.fillStyle = "#2a2925";
+      b.font = "italic 1000 232px Arial Black, sans-serif";
+      b.fillText("FRWF", 512, 245);
+      b.font = "700 42px monospace";
+      b.fillText("R I N G F A L L   I I", 512, 312);
+      const ink = new T.CanvasTexture(badge);
+      ink.colorSpace = T.SRGBColorSpace;
+      const decal = this.mesh(
+        new T.PlaneGeometry(3.7, 1.45),
+        new T.MeshBasicMaterial({
+          map: ink,
+          transparent: true,
+          opacity: 0.16,
+          depthWrite: false,
+        }),
+        0,
+        0.003,
+        0,
+      );
+      decal.rotation.x = -Math.PI / 2;
+    }
+    this.mesh(
+      new T.PlaneGeometry(7.9, 1.5),
+      this.placard(v.name.toUpperCase(), "FRWF   /   RINGFALL II"),
+      0,
+      3.7,
+      rear,
+    );
+    for (const side of [-1, 1]) {
+      this.bar([side * 7.4, -0.65, rear], [side * 7.4, 5.2, rear], 0.12, steel);
+      for (let i = 0; i < 3; i++)
+        this.box(
+          side * (5.2 + i * 0.75),
+          4.95,
+          rear,
+          0.52,
+          0.09,
+          0.14,
+          new T.MeshBasicMaterial({ color: i === 1 ? 0xffecd0 : v.accent }),
+        );
+    }
+    this.bar([-7.6, 5.18, rear], [7.6, 5.18, rear], 0.11, steel);
+    for (let i = 0; i < posters.length; i++) {
+      const screen = new T.MeshBasicMaterial({
+        map: this.texture("/archive/" + posters[i] + ".png"),
+        color: 0xbdb2a9,
+      });
+      this.mesh(
+        new T.PlaneGeometry(1.45, 1.68),
+        screen,
+        (i - 2.5) * 2.1,
+        2.08,
+        rear + 0.04,
+      );
+    }
+    if (id === "turkey_dome" || id === "yard") {
+      for (let i = -5; i <= 5; i++) {
+        this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood);
+      }
+      if (id === "turkey_dome")
+        for (const side of [-1, 1])
+          this.bar([side * 9, 3.55, rear], [0, 6.6, rear], 0.18, wood);
+    } else if (id === "backstage") {
+      for (let i = 0; i < 8; i++)
+        this.box(
+          -x - 1.2,
+          0.5 + (i % 2) * 0.38,
+          -4 + i * 1.2,
+          0.8,
+          1.9,
+          1.1,
+          steel,
+        );
+    }
+  }
+  async setCard(ids, venue) {
+    const token = ++this.tokens;
+    this.build(venue);
+    const [actors, decor] = await Promise.all([
+      Promise.all(ids.map(loadActor)),
+      this.decoration || stageVenue(venue, venues[venue]),
+    ]);
+    if (token !== this.tokens) {
+      actors.forEach((a) => a.release());
+      return;
+    }
+    this.decoration = decor;
+    this.venue.add(decor.group);
+    this.actors.forEach((a) => {
+      this.scene.remove(a.root);
+      a.release();
+    });
+    this.actors = actors;
+    actors.forEach((a) => this.scene.add(a.root));
+    this.snap = true;
+  }
+  draw(m, dt) {
+    if (!m || !this.actors.length) return;
+    if (this.decoration?.table)
+      this.decoration.table.visible = !m.table?.broken;
+    this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
+    for (const [i, a] of this.actors.entries())
+      if (m.players[i]) pose(a, m.players[i], m.tick);
+    const live = m.players.filter((f) => !f.eliminated);
+    const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),
+      cz = live.reduce((n, f) => n + f.z, 0) / Math.max(1, live.length);
+    const spread = live.reduce(
+      (n, f) => Math.max(n, Math.hypot(f.x - cx, f.z - cz)),
+      1,
+    );
+    const portrait = Math.max(1, 1.6 / this.camera.aspect),
+      distance = (4.6 + 1.6 * spread) * portrait;
+    this.toward.set(cx, 1.05, cz);
+    this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
+    this.snap = false;
+    this.target.lerp(this.toward, smooth);
+    this.camera.position.lerp(this.camPos, smooth);
+    this.camera.lookAt(this.target);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
