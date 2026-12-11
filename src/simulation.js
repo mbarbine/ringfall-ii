@@ -91,7 +91,15 @@ export function createMatch(options = {}) {
   );
   if (ids.length < 2 || ids.some((id) => !Object.hasOwn(fighters, id)))
     throw Error("Invalid match card");
-  const venue = Object.hasOwn(venues, options.venue) ? options.venue : "dome";
+  const selectedVenue = Object.hasOwn(venues, options.venue)
+    ? options.venue
+    : "dome";
+  const venue =
+    mode === "training" &&
+    options.drill === "whip" &&
+    !venues[selectedVenue].ring
+      ? "dome"
+      : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
   const format =
     ["online", "singles"].includes(mode) &&
@@ -102,7 +110,7 @@ export function createMatch(options = {}) {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
-  return {
+  const match = {
     version: options.rules === 1 ? 1 : 2,
     options: {
       rules: options.rules === 1 ? 1 : 2,
@@ -136,6 +144,20 @@ export function createMatch(options = {}) {
     limit:
       HZ * (format === "sprint" ? 60 : format === "best-of-three" ? 360 : 180),
   };
+  if (mode === "training" && match.options.drill === "rise") {
+    const p = match.players[0];
+    p.hp = 0;
+    p.landed = true;
+    state(p, "down", 720);
+    match.standCount = {
+      attacker: 1,
+      defender: 0,
+      age: 0,
+      beats: 0,
+      lastBeat: -1,
+    };
+  }
+  return match;
 }
 function random(m) {
   m.rng = (Math.imul(1664525, m.rng) + 1013904223) >>> 0;
@@ -217,9 +239,14 @@ function awardFall(m, winner, method) {
 }
 function qualify(m, f, type) {
   if (m.options.mode !== "training" || f.slot !== 0) return;
-  const event = { timing: "punch", guard: "block", throw: "cover" }[
-    m.options.drill
-  ];
+  const event = {
+    timing: "punch",
+    guard: "block",
+    throw: "cover",
+    combo: "one-two",
+    whip: "rope",
+    rise: "stand",
+  }[m.options.drill];
   if (type === event && ++m.progress >= drills[m.options.drill].goal)
     end(m, f, "Drill complete");
 }
@@ -369,6 +396,7 @@ function contact(m, f, p) {
       if (recipes[code]) {
         f.hype = Math.min(100, f.hype + 4);
         emit(m, "combo", f, p, recipes[code].name);
+        if (code === "PPK") qualify(m, f, "one-two");
       }
     }
     const { fall, duration } = hitBalance(f, p, a, m.tick);
@@ -698,6 +726,7 @@ function advance(m, f, p, input) {
       w.returnTick = m.tick;
       f.rebound = 70;
       emit(m, "rope", f, owner, "Off the ropes");
+      qualify(m, owner, "rope");
     } else if (
       w.returning &&
       (input.act === "punch" || input.act === "kick") &&
@@ -1050,6 +1079,7 @@ export function step(m, commands = {}) {
         down.landed = true;
         m.standCount = null;
         emit(m, "escape", down, attacker, "Beats the count");
+        qualify(m, down, "stand");
         return;
       }
     }

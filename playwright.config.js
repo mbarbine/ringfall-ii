@@ -16,7 +16,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "npm run build && wrangler dev --local --ip 127.0.0.1 --port 4187",
+    command:
+      "npm run build && wrangler dev --env local --local --ip 127.0.0.1 --port 4187",
     url: "http://127.0.0.1:4187",
     reuseExistingServer: false,
   },

@@ -22,3 +22,14 @@ for (const item of kit) {
 console.log(
   kit.length + " selected venue assets verified against the release manifest.",
 );
+
+const venues=JSON.parse(readFileSync("src/data/venue-images.json"));
+let delivery=0;
+for(const variants of Object.values(venues)){
+  for(const path of Object.values(variants)){
+    const hash=createHash("sha256").update(readFileSync("public"+path)).digest("hex").slice(0,12);
+    if(!path.includes("."+hash+"."))throw Error("Responsive image mismatch: "+path);
+    delivery++;
+  }
+}
+console.log(delivery+" responsive venue images verified.");

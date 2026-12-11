@@ -1,5 +1,7 @@
 // Each private two-player invite has one fixed-step simulation authority.
 import { createMatch, step, cleanInput, HZ } from "../src/simulation.js";
+export { CornerCoach } from "./corner.js";
+import { lessons } from "../src/corner.js";
 export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
 import { packFrame } from "../src/broadcast.js";
@@ -9,6 +11,15 @@ const reply = (data, status = 200) =>
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/corner") {
+      if (request.method !== "GET")
+        return reply({ error: "GET required" }, 405);
+      if (!Object.hasOwn(lessons, url.searchParams.get("lesson")))
+        return reply({ error: "Unknown lesson" }, 400);
+      return env.CORNER.get(env.CORNER.idFromName("federation-corner")).fetch(
+        request,
+      );
+    }
     if (url.pathname === "/api/wrestlers") {
       if (request.method === "POST") {
         if (request.headers.get("origin") !== url.origin)

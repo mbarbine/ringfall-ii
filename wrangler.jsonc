@@ -1,6 +1,9 @@
 {
   "name": "plathorm-frwf-2",
   "main": "edge/worker.js",
+  "workers_dev": true,
+  "routes": [{ "pattern": "frwf2.ja1.io", "custom_domain": true }],
+  "ai": { "binding": "AI" },
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
@@ -11,10 +14,25 @@
     "bindings": [
       { "name": "RING", "class_name": "RingRoom" },
       { "name": "WRESTLERS", "class_name": "WrestlerRegistry" },
+      { "name": "CORNER", "class_name": "CornerCoach" },
     ],
+  },
+  "env": {
+    "local": {
+      "name": "plathorm-frwf-2-local",
+      "routes": [],
+      "durable_objects": {
+        "bindings": [
+          { "name": "RING", "class_name": "RingRoom" },
+          { "name": "WRESTLERS", "class_name": "WrestlerRegistry" },
+          { "name": "CORNER", "class_name": "CornerCoach" },
+        ],
+      },
+    },
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["RingRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["WrestlerRegistry"] },
+    { "tag": "v3", "new_sqlite_classes": ["CornerCoach"] },
   ],
 }

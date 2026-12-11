@@ -223,3 +223,29 @@ test("a published wrestler loads from a share link and fights a backstage Brawl"
     await other.close();
   }
 });
+
+test("corner advice opens its real practice drill and the desk selects a responsive venue image", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests = [];
+  page.on("response", (r) => {
+    if (r.ok() && r.url().includes("/optimized/")) requests.push(r.url());
+  });
+  await page.goto("/");
+  await expect
+    .poll(() =>
+      requests.some(
+        (url) => url.includes("-640.") && /\.(avif|webp)$/.test(url),
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Move list", exact: true }).click();
+  await page.getByRole("button", { name: "Corner coach", exact: true }).click();
+  await page.locator("#corner-lesson").selectOption("brawl");
+  await expect(page.locator("#corner-source")).toHaveText("Playbook");
+  await expect(page.locator("#corner-note")).toContainText("highlighted beats");
+  await page.getByRole("button", { name: "Practice this drill" }).click();
+  await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
+  await expect(page.locator("#coach")).toContainText("to rise");
+});

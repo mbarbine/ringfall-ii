@@ -52,6 +52,24 @@ export const venues = {
   },
 };
 export const drills = {
+  combo: {
+    title: "One-Two Boot",
+    instruction:
+      "Close in. Land Punch, Punch, Kick on the same opponent before the chain expires.",
+    goal: 1,
+  },
+  whip: {
+    title: "Work the ropes",
+    instruction:
+      "Secure a tie-up near center ring, then hold Run and press Grab. Watch the opponent rebound.",
+    goal: 1,
+  },
+  rise: {
+    title: "Beat the ten-count",
+    instruction:
+      "Press Action on three distinct highlighted beats to get back up.",
+    goal: 1,
+  },
   timing: {
     title: "Strike timing",
     instruction:

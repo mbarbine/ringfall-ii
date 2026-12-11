@@ -794,3 +794,22 @@ dialog p {
 #creator p {
   line-height: 1.4;
 }
+
+:root {
+  --venue-plate: var(--large-plate, url("/kit/dome.webp"));
+}
+@media (max-width: 700px) {
+  :root {
+    --venue-plate: var(--small-plate, url("/kit/dome.webp"));
+  }
+}
+#corner-panel p {
+  line-height: 1.55;
+}
+#corner-panel select {
+  width: 100%;
+}
+#corner-source {
+  color: var(--gold);
+  font-size: 0.8rem;
+}

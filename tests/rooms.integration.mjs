@@ -14,6 +14,8 @@ const child = spawn(
       new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url),
     ),
     "dev",
+    "--env",
+    "local",
     "--local",
     "--ip",
     "127.0.0.1",

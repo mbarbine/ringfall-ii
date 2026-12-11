@@ -1,0 +1,27 @@
+{
+  "dome": {
+    "avif640": "/optimized/dome-640.95855095de75.avif",
+    "avif1280": "/optimized/dome-1280.2d18e00fd353.avif",
+    "webp640": "/optimized/dome-640.5601b97bd8c3.webp"
+  },
+  "yard": {
+    "avif640": "/optimized/yard-640.67f79cc09d0b.avif",
+    "avif1280": "/optimized/yard-1280.76ba175ada6b.avif",
+    "webp640": "/optimized/yard-640.69994d36ed90.webp"
+  },
+  "turkey_dome": {
+    "avif640": "/optimized/turkey_dome-640.7f3aacae9e31.avif",
+    "avif1280": "/optimized/turkey_dome-1280.736c976b2b47.avif",
+    "webp640": "/optimized/turkey_dome-640.03ef638df2d3.webp"
+  },
+  "backstage": {
+    "avif640": "/optimized/backstage-640.1e908832eac6.avif",
+    "avif1280": "/optimized/backstage-1280.d8468589599a.avif",
+    "webp640": "/optimized/backstage-640.5435f0b99a50.webp"
+  },
+  "underground": {
+    "avif640": "/optimized/underground-640.0f78f88931c9.avif",
+    "avif1280": "/optimized/underground-1280.b481bdb19a87.avif",
+    "webp640": "/optimized/underground-640.d224a89d3bd2.webp"
+  }
+}

@@ -25,6 +25,9 @@ const fields = [
   "reaction",
   "combo",
   "comeback",
+  "throws",
+  "falls",
+  "blocks",
 ];
 export function packFrame(m, since = 0) {
   return {

@@ -14,7 +14,7 @@
     "verify:art": "node tools/verify-art.mjs",
     "verify:archive": "node tools/verify-archive.mjs",
     "test:browser": "playwright test",
-    "dev:edge": "npm run build && wrangler dev --local",
+    "dev:edge": "npm run build && wrangler dev --env local --local",
     "check:edge": "npm run build && wrangler deploy --dry-run",
     "test:rooms": "npm run build && node tests/rooms.integration.mjs"
   },

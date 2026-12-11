@@ -10,6 +10,8 @@ import {
 } from "./league.js";
 import { createMatch, step, DT, cleanInput } from "./simulation.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
+import { setVenuePlate } from "./venue-images.js";
+import { lessons, review } from "./corner.js";
 import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import { recipes } from "./impact.js";
@@ -256,10 +258,7 @@ function updatePlate() {
         ).venue
       : $("venue").value;
   if (!venues[key]) return;
-  document.documentElement.style.setProperty(
-    "--venue-plate",
-    'url("/kit/' + key + '.webp")',
-  );
+  setVenuePlate(key);
   document.querySelector(".photo-credit").textContent =
     "VENUE ART  /  " +
     (key === "dome" ? "FRWF SHOWGROUND" : venues[key].name.toUpperCase());
@@ -346,6 +345,31 @@ function showMovebook() {
     .join("   /   ");
   book.append(combos);
   $("move-list").showModal();
+}
+let cornerRequest = 0;
+async function readCorner() {
+  const request = ++cornerRequest,
+    key = $("corner-lesson").value;
+  $("corner-note").textContent = lessons[key].tip;
+  $("corner-source").textContent = "Playbook · checking the corner";
+  try {
+    const response = await fetch("/api/corner?lesson=" + key, {
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw Error();
+    const note = await response.json();
+    if (request !== cornerRequest) return;
+    $("corner-note").textContent = note.text;
+    $("corner-source").textContent = note.source;
+  } catch {
+    if (request === cornerRequest) $("corner-source").textContent = "Playbook";
+  }
+}
+function openCorner(report = { lesson: "combos", line: "" }) {
+  $("corner-lesson").value = report.lesson;
+  $("corner-summary").textContent = report.line;
+  $("corner-panel").showModal();
+  readCorner();
 }
 function openImpact() {
   const clip = highlights.best;
@@ -654,10 +678,7 @@ async function play(
   campaign = titleRun;
   excursion = outing;
   try {
-    document.documentElement.style.setProperty(
-      "--venue-plate",
-      'url("/kit/' + options.venue + '.webp")',
-    );
+    setVenuePlate(options.venue);
     const a = await getArena();
     if (token !== epoch) return;
     if (options.mode === "ground") {
@@ -678,7 +699,11 @@ async function play(
       const game = createMatch(
         saved?.v === 1 ? { ...options, rules: 1 } : options,
       );
-      await a.setCard(options.ids, options.venue, game.options.designs);
+      await a.setCard(
+        game.options.ids,
+        game.options.venue,
+        game.options.designs,
+      );
       if (token !== epoch) return;
       match = game;
       hud(game);
@@ -756,6 +781,7 @@ function finish() {
       ]);
   }
   if (highlights.best) actions.push(["Impact replay", openImpact]);
+  actions.push(["Corner coach", () => openCorner(review(m, seat))]);
   actions.push(["Match desk", leave]);
   restoreOverlay = () =>
     overlay(
@@ -1090,6 +1116,22 @@ $("last-replay").onclick = () => {
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>
   mode === "online" ? online() : mode === "circuit" ? runCircuit() : play();
+for (const [key, lesson] of Object.entries(lessons))
+  $("corner-lesson").add(new Option(lesson.title, key));
+$("move-coach").onclick = () => openCorner();
+$("corner-lesson").onchange = readCorner;
+$("close-corner").onclick = () => $("corner-panel").close();
+$("practice-note").onclick = () => {
+  const drill = lessons[$("corner-lesson").value].drill;
+  $("corner-panel").close();
+  if ($("move-list").open) $("move-list").close();
+  setMode("training");
+  $("drill").value = drill;
+  play({
+    ...card("training"),
+    venue: drill === "whip" ? "dome" : $("venue").value,
+  });
+};
 $("open-moves").onclick = showMovebook;
 $("close-moves").onclick = () => $("move-list").close();
 $("exit-highlight").onclick = closeImpact;

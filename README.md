@@ -2,7 +2,7 @@
 
 Pick two Front Royal Wrestling Federation rivals and book a one-on-one match, a standing ten-count Brawl or a four-wrestler battle royale. Walk the showground to find five venue-specific opponents, fight a five-stop title circuit, or invite a second player to your card.
 
-[Play Ringfall II on Cloudflare](https://plathorm-frwf-2.phear.workers.dev) · [Watch the One-Two Boot, grip reversal and rope return](https://plathorm-frwf-2.phear.workers.dev/highlights/rope-return.mp4) · [Release roadmap](ROADMAP.md) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
+[Play Ringfall II on Cloudflare](https://frwf2.ja1.io) · [Watch the One-Two Boot, grip reversal and rope return](https://frwf2.ja1.io/highlights/rope-return.mp4) · [Release roadmap](ROADMAP.md) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
@@ -61,7 +61,7 @@ To regenerate authored match data from that checkout, run `node tools/import-cat
 - `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Eleven choreography variants build on four load and landing patterns. Timed limb contact, individualized guard and gait profiles, and an interpolated camera keep animation independent of the simulation.
 - `src/arena.js`, `src/scenery.js` and `src/showground.js` stage the venues, archival crowd and props. The roster loads on selection.
 - `edge/worker.js` serves the game and assigns two authenticated-by-capability seats to a Durable Object. Each player sends controls. The room owns damage, outcomes and the clock.
-- `wrangler.jsonc` configures an isolated Worker with static assets and two SQLite-backed Durable Object classes for rooms and the public wrestler registry. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
+- `wrangler.jsonc` configures an isolated Worker with static assets and three SQLite-backed Durable Object classes for rooms, the public wrestler registry and cached corner advice. The Workers AI binding is production-only. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
 
 ```sh
 npm test
@@ -70,6 +70,10 @@ npx playwright install chromium
 npm run test:browser
 npm run check:edge
 ```
+
+**Corner coach** opens from Move list or the results screen. After a match, the corner chooses a focus from the outcome and your hits, blocks and falls. The local game serves the authored playbook. In production, Workers AI writes a short note from the approved game controls. The federation shares notes for seven days. Choose **Practice this drill** for a confirmed One-Two Boot, an Irish whip to the ropes, a standing-count comeback or one of the original drills.
+
+Venue plates are generated from the supplied originals at 640 and 1280 pixels. AVIF-capable browsers select AVIF, with a WebP fallback at both sizes. Fingerprinted variants and application bundles are immutable, HTML revalidates, and room and creator responses are uncached. The alternate [workers.dev endpoint](https://plathorm-frwf-2.phear.workers.dev) serves the same live federation.
 
 The remaining animation, network and playtesting gates are tracked in [ROADMAP.md](ROADMAP.md). The release uses procedural posing on preserved rigs and photograph-derived materials. Device frame-time percentiles, blind roster recognition, wider-area network testing and final likeness review remain open.
 

@@ -1,0 +1,24 @@
+/assets/index-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/arena-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/three.core-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/showground-*
+  Cache-Control: public, max-age=31536000, immutable
+/optimized/*
+  Cache-Control: public, max-age=31536000, immutable
+/characters/*.glb
+  Cache-Control: public, max-age=31536000, immutable
+/characters/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+/venue/surfaces/*
+  Cache-Control: public, max-age=31536000, immutable
+/kit/*
+  Cache-Control: public, max-age=3600, must-revalidate
+/archive/*
+  Cache-Control: public, max-age=3600, must-revalidate
+/highlights/*
+  Cache-Control: public, max-age=3600, must-revalidate
+/
+  Cache-Control: public, max-age=0, must-revalidate
