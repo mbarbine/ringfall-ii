@@ -1,4 +1,9 @@
 export const lessons = {
+  corner: {
+    title: "Finish at the turnbuckle",
+    drill: "corner",
+    tip: "Press Corner during a tie-up, then press Punch or Kick when the opponent reaches the pads. A late Dodge can slip the rush. Press Action after a clean landing to cover.",
+  },
   combos: {
     title: "Finish a combination",
     drill: "combo",
@@ -33,8 +38,9 @@ export const lessons = {
 export function review(m, slot) {
   const p = m.players[slot],
     won = m.result?.winner === slot;
-  const lesson =
-    m.options.format === "brawl"
+  const lesson = m.events.some((e) => e.type === "pad-crash" && e.slot === slot)
+    ? "corner"
+    : m.options.format === "brawl"
       ? "brawl"
       : p.hits < 3
         ? "strike"

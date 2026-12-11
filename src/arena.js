@@ -433,7 +433,7 @@ export class Arena {
       this.poseTick = m.tick;
       for (const [i, a] of this.actors.entries()) {
         const f = m.players[i];
-        if (f) pose(a, f, m.tick, m.players[f.target]);
+        if (f) pose(a, f, m.tick, m.players[f.target], this.blood);
       }
       for (const [i, a] of this.actors.entries()) {
         const f = m.players[i];
@@ -452,7 +452,8 @@ export class Arena {
     this.impactFX.draw(
       m,
       this.actors,
-      this.blood && !this.minimizeMotion.matches,
+      !this.minimizeMotion.matches,
+      this.blood,
     );
     const live = m.players.filter((f) => !f.eliminated);
     const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),
@@ -465,6 +466,15 @@ export class Arena {
       distance = (4.6 + 1.6 * spread) * portrait;
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    const charging = live.find((p) => p.mode === "rush"),
+      target = charging && m.players[charging.target];
+    if (target && !this.minimizeMotion.matches && !replayEvent) {
+      const progress = Math.min(1, charging.age / 24);
+      this.toward.x += (target.x - cx) * 0.28 * progress;
+      this.toward.z += (target.z - cz) * 0.28 * progress;
+      this.camPos.y -= 0.26 * progress;
+      this.camPos.x += Math.sign(target.x) * 0.37 * progress;
+    }
     if (replayEvent) {
       const a = m.players[replayEvent.slot],
         b = m.players[replayEvent.target];
@@ -472,22 +482,37 @@ export class Arena {
         const centerX = (a.x + b.x) / 2,
           centerZ = (a.z + b.z) / 2;
         const isThrow =
-          ["throw", "break"].includes(replayEvent.type) ||
+          [
+            "throw",
+            "break",
+            "corner-hit",
+            "pad-crash",
+            "spill",
+            "rope-save",
+            "team-finish",
+            "pin-save",
+            "near-fall",
+          ].includes(replayEvent.type) ||
           a.mode === "throw" ||
           b.mode === "thrown";
-        const focusY = (a.outside ? -0.67 : 0) + (isThrow ? 1.1 : 1.37);
-        const axis =
-          a.angle +
-          (this.minimizeMotion.matches
-            ? 1.2
-            : 1.22 +
-              0.18 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55)));
+        const facial = replayEvent.zone === "head";
+        const head = facial && this.actors[replayEvent.target]?.bones.head;
+        const focusY = head
+          ? head.getWorldPosition(this.toward).y - 0.26
+          : (a.outside ? -0.67 : 0) + (isThrow ? 1.1 : 1.28);
+        const flank =
+          Math.cos(a.angle + 1.4) > Math.cos(a.angle - 1.4) ? 1 : -1;
+        const orbit = this.minimizeMotion.matches
+          ? 0
+          : 0.15 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55));
+        const axis = a.angle + (facial ? flank * 1.4 : 1.22) + orbit;
         const dist =
-          (isThrow ? 5.0 : 3.6) * Math.max(1, 1.15 / this.camera.aspect);
+          (isThrow ? 5.0 : facial ? 2.45 : 3.5) *
+          Math.max(1, (facial ? 1.54 : 1.15) / this.camera.aspect);
         this.toward.set(centerX, focusY, centerZ);
         this.camPos.set(
           centerX + Math.sin(axis) * dist,
-          focusY + 0.54,
+          focusY + (facial ? 0.19 : 0.54),
           centerZ + Math.cos(axis) * dist,
         );
       }
@@ -499,7 +524,15 @@ export class Arena {
     this.camera.position.copy(this.cameraBase);
     // A damped ringside camera response is sampled from event time, including on replays.
     const landing = m.events.findLast((e) =>
-      ["throw", "break", "signature", "rope"].includes(e.type),
+      [
+        "throw",
+        "break",
+        "signature",
+        "rope",
+        "buckles",
+        "corner-hit",
+        "pad-crash",
+      ].includes(e.type),
     );
     const victim =
       landing &&

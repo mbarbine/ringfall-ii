@@ -14,6 +14,7 @@ export const ACTIONS = [
   "grapple",
   "action",
   "dodge",
+  "corner",
   "jump",
   "taunt",
 ];
@@ -80,29 +81,38 @@ function makeFighter(id, slot, total, creation = null) {
   };
 }
 export function createMatch(options = {}) {
-  const mode = ["singles", "royale", "training", "online"].includes(
-    options.mode,
-  )
+  const mode = [
+    "singles",
+    "royale",
+    "training",
+    "online",
+    "gauntlet",
+    "tag",
+  ].includes(options.mode)
     ? options.mode
     : "singles";
   const ids = (options.ids ?? ["chad", "dale", "mondo", "sonny"]).slice(
     0,
-    mode === "royale" ? 4 : 2,
+    ["royale", "tag"].includes(mode) ? 4 : 2,
   );
-  if (ids.length < 2 || ids.some((id) => !Object.hasOwn(fighters, id)))
+  if (
+    (mode === "tag" && ids.length !== 4) ||
+    ids.length < 2 ||
+    ids.some((id) => !Object.hasOwn(fighters, id))
+  )
     throw Error("Invalid match card");
   const selectedVenue = Object.hasOwn(venues, options.venue)
     ? options.venue
     : "dome";
   const venue =
     mode === "training" &&
-    options.drill === "whip" &&
+    ["whip", "corner", "slip"].includes(options.drill) &&
     !venues[selectedVenue].ring
       ? "dome"
       : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
   const format =
-    ["online", "singles"].includes(mode) &&
+    ["online", "singles", "gauntlet"].includes(mode) &&
     ["best-of-three", "sprint", "brawl"].includes(options.format)
       ? options.format
       : "standard";
@@ -110,10 +120,11 @@ export function createMatch(options = {}) {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
+  const rules = [1, 2].includes(options.rules) ? options.rules : 3;
   const match = {
-    version: options.rules === 1 ? 1 : 2,
+    version: rules,
     options: {
-      rules: options.rules === 1 ? 1 : 2,
+      rules,
       mode,
       venue,
       ids: [...ids],
@@ -144,6 +155,16 @@ export function createMatch(options = {}) {
     limit:
       HZ * (format === "sprint" ? 60 : format === "best-of-three" ? 360 : 180),
   };
+  if (mode === "gauntlet") {
+    const c = options.carry ?? {},
+      p = match.players[0];
+    const safe = (v, low, high, defaultValue) =>
+      Number.isFinite(v) ? clamp(v, low, high) : defaultValue;
+    p.hp = safe(c.hp, 1, 100, 100);
+    p.hype = safe(c.hype, 0, 100, 0);
+    p.wear = [0, 1].map((i) => safe(c.wear?.[i], 0, 1, 0));
+    match.options.carry = { hp: p.hp, hype: p.hype, wear: [...p.wear] };
+  }
   if (mode === "training" && match.options.drill === "rise") {
     const p = match.players[0];
     p.hp = 0;
@@ -167,7 +188,13 @@ export function nearest(m, f) {
   let best = null,
     range = Infinity;
   for (const p of m.players)
-    if (p !== f && !p.eliminated && dist(f, p) < range) {
+    if (
+      p !== f &&
+      !(m.options.mode === "tag" && p.slot % 2 === f.slot % 2) &&
+      !p.eliminated &&
+      !onRopes(p) &&
+      dist(f, p) < range
+    ) {
       best = p;
       range = dist(f, p);
     }
@@ -183,12 +210,14 @@ function emit(m, type, f, target, label) {
     label,
   });
   if (m.events.length > 24) m.events.shift();
+  return m.events.at(-1);
 }
 function state(f, mode, duration = 0, action = null, target = null) {
   Object.assign(f, {
     mode,
     strikeKey: null,
     confirmed: false,
+    stepIn: null,
     whip: null,
     vx: 0,
     vz: 0,
@@ -207,6 +236,7 @@ function ready(f) {
 function end(m, winner, method) {
   m.phase = "result";
   m.result = { winner: winner?.slot ?? null, method, tick: m.tick };
+  if (m.options.mode === "tag" && winner) m.result.team = winner.slot % 2;
   m.pin = null;
 }
 function awardFall(m, winner, method) {
@@ -246,6 +276,8 @@ function qualify(m, f, type) {
     combo: "one-two",
     whip: "rope",
     rise: "stand",
+    corner: "corner-cover",
+    slip: "slipped",
   }[m.options.drill];
   if (type === event && ++m.progress >= drills[m.options.drill].goal)
     end(m, f, "Drill complete");
@@ -260,6 +292,60 @@ export function throwFamily(id = "") {
   if (/cutter|ddt|stko|neckbreaker/.test(id)) return "drop";
   if (/side|whirl|spin|toss|olympic/.test(id)) return "turn";
   return "lift";
+}
+function eliminate(m, owner, victim, label) {
+  victim.eliminated = true;
+  state(victim, "out");
+  if (m.pin && [m.pin.defender, m.pin.attacker].includes(victim.slot))
+    m.pin = null;
+  emit(m, "elimination", owner, victim, label);
+  const remaining = m.players.filter((p) => !p.eliminated);
+  if (remaining.length === 1) end(m, remaining[0], "Last wrestler standing");
+}
+export function apronWindow(age) {
+  return age >= 22 && age <= 44;
+}
+const onRopes = (f) =>
+  ["over-rope", "apron", "climb-in", "spilling"].includes(f.mode);
+function apronStep(m, f, input) {
+  const line = f.ropeLine;
+  if (!line || !onRopes(f)) return false;
+  const u = clamp(f.age / (f.duration || 1), 0, 1),
+    eased = u * u * (3 - 2 * u);
+  const crossing = f.mode === "over-rope",
+    saving = f.mode === "climb-in",
+    falling = f.mode === "spilling";
+  const offset = crossing
+    ? -0.28 + 0.65 * eased
+    : saving
+      ? 0.37 - 1.12 * eased
+      : falling
+        ? 0.37 + 0.81 * eased
+        : 0.37;
+  f.x = line.x + line.nx * offset;
+  f.z = line.z + line.nz * offset;
+  f.angle = Math.atan2(line.nx, line.nz) + Math.PI * (crossing ? eased : 1);
+  if (crossing && f.age >= f.duration) {
+    state(f, "apron", 66, null, line.owner);
+    emit(m, "apron", f, m.players[line.owner], "Hanging on · watch the ropes");
+  } else if (f.mode === "apron") {
+    if (input.act === "action" && apronWindow(f.age)) {
+      state(f, "climb-in", 24, null, line.owner);
+      f.hype = Math.min(100, f.hype + 14);
+      emit(m, "rope-save", f, m.players[line.owner], "Skin of the teeth");
+    } else if (f.age >= f.duration) {
+      state(f, "spilling", 26, null, line.owner);
+      emit(m, "spill", m.players[line.owner], f, "Over the top rope");
+    }
+  } else if (saving && f.age >= f.duration) {
+    ready(f);
+    f.ropeLine = null;
+  } else if (falling && f.age >= f.duration) {
+    f.outside = true;
+    f.ropeLine = null;
+    eliminate(m, m.players[line.owner], f, "Both feet down · eliminated");
+  }
+  return true;
 }
 function terminal(m, f, p) {
   if (p.hp > 0) return;
@@ -282,11 +368,7 @@ function terminal(m, f, p) {
     return;
   }
   if (m.options.mode === "royale") {
-    p.eliminated = true;
-    state(p, "out");
-    emit(m, "elimination", f, p, "Elimination");
-    const remaining = m.players.filter((p) => !p.eliminated);
-    if (remaining.length === 1) end(m, remaining[0], "Last wrestler standing");
+    eliminate(m, f, p, "Elimination");
   } else awardFall(m, f, "Knockout");
 }
 function startMove(f, id, p) {
@@ -320,8 +402,9 @@ function observeHit(m, f, p, a, kind) {
     100,
   );
   f.hits++;
-  emit(m, kind, f, p, a.displayName);
+  const event = emit(m, kind, f, p, a.displayName);
   if (kind === "punch") qualify(m, f, "punch");
+  return event;
 }
 function contact(m, f, p) {
   const a = moves[f.action],
@@ -336,6 +419,7 @@ function contact(m, f, p) {
   if (
     !p ||
     p.eliminated ||
+    onRopes(p) ||
     f.outside !== p.outside ||
     [
       "dodge",
@@ -371,7 +455,15 @@ function contact(m, f, p) {
     );
     p.hp = Math.max(1, p.hp - a.damage * balance.block.chipDamageMultiplier);
     p.blocks++;
-    emit(m, "block", p, f, "Guard");
+    const blocked = emit(m, "block", p, f, "Guard");
+    if (m.version >= 3) {
+      p.guardContact = {
+        t: m.tick,
+        side: f.action === "left_hook" ? -1 : 1,
+        force: Math.min(1, 0.32 + a.damage * 0.026),
+      };
+      blocked.zone = "guard";
+    }
     qualify(m, p, "block");
     if (p.stamina <= 0)
       state(p, "stun", ticks(balance.block.guardBreakStagger));
@@ -387,7 +479,7 @@ function contact(m, f, p) {
         : a.category === "finisher"
           ? "signature"
           : "kick";
-  observeHit(m, f, p, a, kind);
+  const hit = observeHit(m, f, p, a, kind);
   if (m.version >= 2) {
     f.confirmed = true;
     if (f.strikeKey && ["quick", "heavy"].includes(a.category)) {
@@ -399,7 +491,18 @@ function contact(m, f, p) {
         if (code === "PPK") qualify(m, f, "one-two");
       }
     }
-    const { fall, duration } = hitBalance(f, p, a, m.tick);
+    const { fall, duration } = hitBalance(f, p, a, m.tick, m.version);
+    if (m.version >= 3) {
+      const { zone, side, impulse } = p.reaction;
+      Object.assign(hit, { zone, side, impulse });
+      if (zone === "head") {
+        const index = side === 1 ? 1 : 0;
+        const wear = [...(p.wear ?? [0, 0])];
+        wear[index] = Math.min(1, wear[index] + 0.13 + impulse * 0.14);
+        p.wear = wear;
+        hit.mark = wear[index] >= 0.48;
+      }
+    }
     if (fall) knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
     else state(p, "stun", duration);
     terminal(m, f, p);
@@ -412,11 +515,68 @@ function contact(m, f, p) {
   else state(p, "stun", ticks(0.12));
   terminal(m, f, p);
 }
+export function canSlip(rusher, drill) {
+  if (rusher?.mode !== "rush") return false;
+  const remaining = rusher.duration - rusher.age;
+  return remaining >= 3 && remaining <= (drill === "slip" ? 37 : 22);
+}
+export function partnerSpot(m, f) {
+  if (m.options.mode !== "tag" || f.mode !== "ready") return null;
+  const mate = m.players[(f.slot + 2) % 4];
+  if (!mate || mate.outside !== f.outside || mate.eliminated) return null;
+  if (
+    m.pin?.defender === mate.slot &&
+    dist(f, mate) < 1.9 &&
+    m.pin.age > 12 &&
+    f.stamina >= 9
+  )
+    return { kind: "save", mate };
+  const held = m.players[mate.target];
+  if (
+    mate.mode === "grip" &&
+    held?.mode === "held" &&
+    held.target === mate.slot &&
+    dist(f, held) < 1.75 &&
+    f.stamina >= 14 &&
+    mate.stamina >= 6
+  )
+    return { kind: "tandem", mate, held };
+  return null;
+}
+function tagAction(m, f, spot) {
+  const { mate, held } = spot;
+  if (spot.kind === "save") {
+    const rival = m.players[m.pin.attacker];
+    m.pin = null;
+    f.stamina -= 9;
+    f.hype = Math.min(100, f.hype + 9);
+    ready(mate);
+    f.angle = Math.atan2(rival.x - f.x, rival.z - f.z);
+    state(f, "stun", 8);
+    state(rival, "stun", 21);
+    emit(m, "pin-save", f, rival, "Partner breaks the count");
+    return;
+  }
+  const id = "powerbomb",
+    duration = throwTicks(id);
+  f.stamina -= 14;
+  mate.stamina -= 6;
+  mate.throws++;
+  state(mate, "throw", duration, id, held.slot);
+  state(held, "thrown", duration, id, mate.slot);
+  state(f, "assist", duration, id, held.slot);
+  emit(m, "team-lift", mate, held, "Tandem powerbomb");
+}
 function act(m, f, p, input) {
   const key = input.act;
   if (!key || !p) return;
   const range = dist(f, p),
     style = fighters[f.id].style;
+  const spot = key === "action" && partnerSpot(m, f);
+  if (spot) {
+    tagAction(m, f, spot);
+    return;
+  }
   if (
     m.version >= 2 &&
     f.mode === "attack" &&
@@ -476,7 +636,7 @@ function act(m, f, p, input) {
   }
   if (
     f.mode === "grip" &&
-    ["punch", "kick", "grapple", "action"].includes(key)
+    ["punch", "kick", "grapple", "action", "corner"].includes(key)
   ) {
     const held = m.players[f.target];
     if (!held || held.mode !== "held") {
@@ -486,36 +646,62 @@ function act(m, f, p, input) {
     const venue = venues[m.options.venue];
     if (
       m.version >= 2 &&
-      key === "grapple" &&
-      input.run &&
+      ((key === "grapple" && input.run) ||
+        (m.version >= 3 && key === "corner")) &&
       venue.ring &&
       !f.outside &&
       f.stamina >= 8
     ) {
       const direction = Math.hypot(input.x, input.z);
-      const dx = direction > 0.25 ? input.x / direction : Math.sin(f.angle),
+      let dx = direction > 0.25 ? input.x / direction : Math.sin(f.angle),
         dz = direction > 0.25 ? input.z / direction : Math.cos(f.angle);
       const edge = (pos, axis, limit) =>
         Math.abs(axis) < 0.001
           ? Infinity
           : ((axis > 0 ? limit : -limit) - pos) / axis;
-      const distance = Math.min(
+      let distance = Math.min(
         edge(held.x, dx, venue.x - 0.28),
         edge(held.z, dz, venue.z - 0.28),
       );
+      const corner =
+        m.version >= 3 &&
+        (input.guard || key === "corner") &&
+        m.options.mode !== "royale";
+      if (corner) {
+        const choose = (axis, current) =>
+          Math.sign(Math.abs(axis) > 0.25 ? axis : current) || 1;
+        const toX = choose(dx, held.x) * (venue.x - 0.4) - held.x,
+          toZ = choose(dz, held.z) * (venue.z - 0.4) - held.z;
+        distance = Math.hypot(toX, toZ);
+        dx = toX / (distance || 1);
+        dz = toZ / (distance || 1);
+      }
       f.stamina -= 8;
       state(f, "stun", 12);
       state(held, "whipped", 0, null, f.slot);
       held.whip = {
         dx,
         dz,
+        over: key === "corner" && m.options.mode === "royale",
+        corner,
         remaining: Math.max(0, distance),
         returning: false,
         returnTick: 0,
       };
-      emit(m, "whip", f, held, "Irish whip");
+      emit(
+        m,
+        "whip",
+        f,
+        held,
+        held.whip.over
+          ? "Elimination whip"
+          : corner
+            ? "Whip to the turnbuckles"
+            : "Irish whip",
+      );
       return;
     }
+    if (key === "corner") return;
     const index = key === "punch" ? 0 : key === "kick" ? 1 : 2;
     const signature = m.version >= 2 && key === "action" && f.hype >= 75;
     const id = signature
@@ -532,6 +718,40 @@ function act(m, f, p, input) {
     state(f, "throw", duration, id, held.slot);
     state(held, "thrown", duration, id, f.slot);
     emit(m, "lift", f, held, moves[id]?.displayName ?? "Throw");
+    return;
+  }
+  if (f.mode === "cornered" && key === "dodge") {
+    const rival = m.players[f.target];
+    if (
+      canSlip(rival, m.options.mode === "training" ? m.options.drill : null)
+    ) {
+      state(f, "sidestep", 19);
+      f.slideX = -Math.sign(f.x) * 0.055;
+      f.slideZ = -Math.sign(f.z) * 0.038;
+      emit(m, "reversal", f, rival, "Slipped the corner");
+    }
+    return;
+  }
+  if (
+    f.mode === "ready" &&
+    p.mode === "cornered" &&
+    p.target === f.slot &&
+    ["punch", "kick"].includes(key) &&
+    f.stamina >= 9 &&
+    range <= 11
+  ) {
+    const duration = clamp(Math.ceil((range / 6.5) * HZ) + 11, 34, 105);
+    state(f, "rush", duration, "corner_smash", p.slot);
+    f.stamina -= 9;
+    f.rush = {
+      x: f.x,
+      z: f.z,
+      toX: p.x - ((p.x - f.x) / (range || 1)) * 0.53,
+      toZ: p.z - ((p.z - f.z) / (range || 1)) * 0.53,
+    };
+    f.angle = Math.atan2(p.x - f.x, p.z - f.z);
+    p.duration = Math.max(p.duration, p.age + duration + 6);
+    emit(m, "charge", f, p, "Corner splash");
     return;
   }
   if (f.mode !== "ready") {
@@ -570,6 +790,17 @@ function act(m, f, p, input) {
       state(f, "cover", 180, null, p.slot);
       state(p, "covered", 180, null, f.slot);
       emit(m, "cover", f, p, "Cover");
+      if (
+        m.options.drill === "corner" &&
+        m.events.some(
+          (e) =>
+            e.type === "corner-hit" &&
+            e.slot === f.slot &&
+            e.target === p.slot &&
+            m.tick - e.t <= 200,
+        )
+      )
+        qualify(m, f, "corner-cover");
       qualify(m, f, "cover");
       return;
     }
@@ -660,7 +891,8 @@ function act(m, f, p, input) {
 function advance(m, f, p, input) {
   if (f.eliminated) return;
   f.age++;
-  if (m.version >= 2) recoverBalance(f, m.tick);
+  if (apronStep(m, f, input)) return;
+  if (m.version >= 2) recoverBalance(f, m.tick, m.version);
   f.rebound = Math.max(0, f.rebound - 1);
   if (f.mode === "ready") {
     const mag = Math.hypot(input.x, input.z),
@@ -688,7 +920,11 @@ function advance(m, f, p, input) {
     f.runTicks = input.run && length > 0.3 ? f.runTicks + 1 : 0;
     if (m.version >= 2) {
       const desired = f.speed,
-        weight = mag ? 0.24 : 0.32;
+        weight =
+          (mag ? 0.24 : 0.32) *
+          (m.version >= 3
+            ? clamp(Math.sqrt(100 / fighters[f.id].physics.massKg), 0.77, 1.17)
+            : 1);
       f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
       f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
       if (Math.abs(f.vx) < 0.012) f.vx = 0;
@@ -714,6 +950,30 @@ function advance(m, f, p, input) {
     f.z += w.dz * travel;
     f.distance += travel;
     w.remaining -= travel;
+    if (w.remaining < 0.001 && w.over) {
+      const venue = venues[m.options.venue],
+        owner = f.target;
+      const side = venue.x - Math.abs(f.x) < venue.z - Math.abs(f.z);
+      const nx = side ? Math.sign(f.x) : 0,
+        nz = side ? 0 : Math.sign(f.z);
+      f.ropeLine = {
+        nx,
+        nz,
+        x: side ? nx * venue.x : f.x,
+        z: side ? f.z : nz * venue.z,
+        owner,
+      };
+      state(f, "over-rope", 27, null, owner);
+      emit(m, "over-rope", m.players[owner], f, "Up and over");
+      return;
+    }
+    if (w.remaining < 0.001 && w.corner) {
+      const owner = m.players[f.target];
+      state(f, "cornered", 138, null, owner.slot);
+      f.angle = Math.atan2(-f.x, -f.z);
+      emit(m, "buckles", owner, f, "Into the turnbuckles");
+      return;
+    }
     if (w.remaining < 0.001 && !w.returning) {
       const owner = m.players[f.target],
         dx = owner.x - f.x,
@@ -742,6 +1002,59 @@ function advance(m, f, p, input) {
       return;
     }
   }
+  if (f.mode === "down" && f.cornerLanding) {
+    const landing = f.cornerLanding,
+      u = clamp(f.age / 21, 0, 1),
+      ease = u * u * (3 - 2 * u);
+    f.x = landing.x + landing.dx * ease;
+    f.z = landing.z + landing.dz * ease;
+    f.angle = landing.angle + landing.turn * ease;
+    if (u === 1) f.cornerLanding = null;
+  }
+  if (f.mode === "sidestep") {
+    f.x += f.slideX;
+    f.z += f.slideZ;
+  }
+  if (f.mode === "rush" && f.rush) {
+    const r = f.rush,
+      prevX = f.x,
+      prevZ = f.z,
+      u = clamp((f.age - 6) / (f.duration - 9), 0, 1);
+    const t = u * u * (3 - 2 * u);
+    f.x = r.x + (r.toX - r.x) * t;
+    f.z = r.z + (r.toZ - r.z) * t;
+    f.speed = Math.hypot(f.x - prevX, f.z - prevZ) * HZ;
+    f.distance += f.speed * DT;
+    if (f.age >= f.duration) {
+      const victim = m.players[f.target];
+      if (victim?.mode === "cornered" && dist(f, victim) < 1) {
+        observeHit(m, f, victim, moves.corner_smash, "corner-hit");
+        knockdown(m, victim, 3.05, true);
+        const outward = Math.atan2(victim.x, victim.z),
+          turn = outward - victim.angle;
+        victim.cornerLanding = {
+          x: victim.x,
+          z: victim.z,
+          dx: -Math.sign(victim.x) * 1.12,
+          dz: -Math.sign(victim.z) * 0.94,
+          angle: victim.angle,
+          turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
+        };
+        emit(m, "splash", f, victim, "Corner splash · cover available");
+        state(f, "stun", 24);
+        terminal(m, f, victim);
+        if (m.options.mode === "training" && m.options.drill === "slip")
+          end(m, f, "Caught in the corner");
+      } else {
+        f.hp = Math.max(1, f.hp - 4);
+        f.poise = Math.max(5, f.poise - 22);
+        state(f, "stun", 48);
+        emit(m, "pad-crash", f, victim, "Missed into the pads");
+        if (victim) qualify(m, victim, "slipped");
+      }
+      return;
+    }
+  }
   if (f.mode === "attack" && f.action === "aerial_kick" && f.airFrom) {
     const a = f.airFrom,
       u = clamp(f.age / (moves.aerial_kick.anticipationDuration * HZ), 0, 1);
@@ -752,8 +1065,51 @@ function advance(m, f, p, input) {
     f.x = a.x + (dx / (range || 1)) * travel * u;
     f.z = a.z + (dz / (range || 1)) * travel * u;
   }
-  if (f.mode === "attack") contact(m, f, m.players[f.target]);
+  if (f.mode === "attack") {
+    const opponent = m.players[f.target],
+      move = moves[f.action];
+    if (
+      m.version >= 3 &&
+      opponent &&
+      move &&
+      ["quick", "heavy"].includes(move.category)
+    ) {
+      const wind = ticks(move.anticipationDuration);
+      if (f.age === 1) {
+        const range = dist(f, opponent),
+          kicking = move.animationKey === "kick";
+        const close = kicking ? 1.07 : 0.86;
+        const travel =
+          range <= move.maximumRange && f.outside === opponent.outside
+            ? clamp(range - close, 0, kicking ? 0.2 : 0.33)
+            : 0;
+        f.stepIn = { travel, angle: f.angle };
+      }
+      if (f.stepIn?.travel && f.age <= wind) {
+        const ease = (n) => n * n * (3 - 2 * n);
+        const delta =
+          f.stepIn.travel * (ease(f.age / wind) - ease((f.age - 1) / wind));
+        f.x += delta * Math.sin(f.stepIn.angle);
+        f.z += delta * Math.cos(f.stepIn.angle);
+      }
+    }
+    contact(m, f, opponent);
+  }
   if (m.phase !== "live") return;
+  if (f.mode === "assist") {
+    const victim = m.players[f.target],
+      carrier = m.players[(f.slot + 2) % 4];
+    if (carrier.mode !== "throw" || victim.mode !== "thrown") {
+      ready(f);
+      return;
+    }
+    const angle = carrier.angle + Math.PI * 0.55;
+    const sideX = carrier.x + Math.sin(angle) * 0.66,
+      sideZ = carrier.z + Math.cos(angle) * 0.66;
+    f.x += (sideX - f.x) * 0.2;
+    f.z += (sideZ - f.z) * 0.2;
+    f.angle = Math.atan2(victim.x - f.x, victim.z - f.z);
+  }
   if (f.mode === "throw") {
     const victim = m.players[f.target];
     if (victim?.mode === "thrown") {
@@ -773,6 +1129,14 @@ function advance(m, f, p, input) {
       victim.angle = f.angle + turn + Math.PI;
       if (f.age >= f.duration) {
         const move = moves[f.action] ?? moves.slam;
+        const assist = m.options.mode === "tag" && m.players[(f.slot + 2) % 4];
+        const tandem =
+          assist?.mode === "assist" && assist.target === victim.slot;
+        if (tandem) {
+          victim.hp = Math.max(0, victim.hp - 7);
+          assist.hype = Math.min(100, assist.hype + 12);
+          assist.hits++;
+        }
         observeHit(
           m,
           f,
@@ -780,6 +1144,7 @@ function advance(m, f, p, input) {
           move,
           f.action.startsWith("signature_") ? "signature" : "throw",
         );
+        if (tandem) emit(m, "team-finish", f, victim, "Tandem powerbomb lands");
         knockdown(m, victim, 2.8, true);
         if (
           !m.table.broken &&
@@ -807,7 +1172,7 @@ function advance(m, f, p, input) {
   if (
     f.duration &&
     f.age >= f.duration &&
-    !["covered", "cover", "held", "thrown"].includes(f.mode)
+    !["covered", "cover", "held", "thrown", "assist"].includes(f.mode)
   )
     ready(f);
   if (m.phase === "live") act(m, f, p, input);
@@ -821,14 +1186,20 @@ function handlePin(m, inputs) {
   if (
     inputs[d.slot]?.act === "action" &&
     pin.age % 60 >= 39 &&
-    pin.age % 60 <= 53
-  )
+    pin.age % 60 <= 53 &&
+    (m.version < 3 || pin.lastBeat !== Math.floor(pin.age / 60))
+  ) {
     pin.kicks++;
+    if (m.version >= 3) pin.lastBeat = Math.floor(pin.age / 60);
+  }
   if (pin.kicks >= (d.hp > 35 ? 1 : 2)) {
     ready(d);
     state(a, "stun", 18);
     m.pin = null;
-    emit(m, "escape", d, a, "Kick-out");
+    if (m.version >= 3 && pin.age >= 120) {
+      d.hype = Math.min(100, d.hype + 9);
+      emit(m, "near-fall", d, a, "Shoulder up at two!");
+    } else emit(m, "escape", d, a, "Kick-out");
     return;
   }
   if (pin.age % 60 === 0) emit(m, "count", a, d, String(pin.age / 60));
@@ -844,7 +1215,7 @@ function handlePin(m, inputs) {
 function contain(m) {
   const v = venues[m.options.venue];
   for (const f of m.players) {
-    if (f.eliminated) continue;
+    if (f.eliminated || onRopes(f)) continue;
     if (f.outside) {
       f.x = clamp(f.x, -v.x - 2.6, v.x + 2.6);
       f.z = clamp(f.z, -v.z - 2.6, v.z + 2.6);
@@ -896,14 +1267,108 @@ function separate(m) {
     }
 }
 export function bot(m, f) {
+  if (f.mode === "apron") {
+    if (f.age !== 32) return {};
+    const chance =
+      { rookie: 0.28, normal: 0.48, hard: 0.67 }[m.options.difficulty] +
+      (f.hp - 50) * 0.003;
+    return { act: random(m) < chance ? "action" : null };
+  }
+  if (m.options.mode === "tag" && f.mode === "ready") {
+    const mate = m.players[(f.slot + 2) % 4];
+    const job =
+      mate?.mode === "covered"
+        ? mate
+        : mate?.mode === "grip"
+          ? m.players[mate.target]
+          : null;
+    if (job && job.outside === f.outside) {
+      const r = dist(f, job) || 1;
+      if (partnerSpot(m, f)) return { act: "action" };
+      return { x: (job.x - f.x) / r, z: (job.z - f.z) / r, run: true };
+    }
+  }
   const p = nearest(m, f);
   if (!p || f.eliminated) return {};
+  if (
+    m.options.mode === "training" &&
+    m.options.drill === "slip" &&
+    f.slot === 1
+  ) {
+    if (f.mode === "grip") return f.age >= 15 ? { act: "corner" } : {};
+    if (f.mode !== "ready") return {};
+    if (p.mode === "cornered") return { act: "punch" };
+    if (p.mode !== "ready") return {};
+    const range = dist(f, p);
+    return range < 1.25
+      ? { act: "grapple" }
+      : { x: (p.x - f.x) / range, z: (p.z - f.z) / range, run: range > 2.4 };
+  }
   if (m.options.mode === "training" && m.options.drill !== "guard") return {};
-  if (f.mode === "covered")
-    return { act: f.hp > 35 && m.pin.age % 60 === 45 ? "action" : null };
+  if (
+    m.version >= 3 &&
+    f.mode === "cornered" &&
+    p.mode === "rush" &&
+    p.duration - p.age === 13
+  )
+    return {
+      act:
+        random(m) <
+        { rookie: 0.12, normal: 0.35, hard: 0.62 }[m.options.difficulty]
+          ? "dodge"
+          : null,
+    };
+  if (
+    m.version >= 3 &&
+    p.mode === "cornered" &&
+    p.target === f.slot &&
+    f.mode === "ready"
+  )
+    return { act: "punch" };
+  if (f.mode === "covered" && m.pin) {
+    if (m.version < 3)
+      return { act: f.hp > 35 && m.pin.age % 60 === 45 ? "action" : null };
+    if (m.pin.age % 60 !== 45) return {};
+    const strength = clamp(
+      0.16 + f.hp * 0.009 + f.stats.technique * 0.002 + f.hype * 0.001,
+      0.18,
+      0.98,
+    );
+    const skill = { rookie: 0.79, normal: 0.92, hard: 1.06 }[
+      m.options.difficulty
+    ];
+    return { act: random(m) < strength * skill ? "action" : null };
+  }
   if (f.mode === "grip") {
     if (m.version === 1) return { act: f.age > 21 ? "kick" : null };
     if (f.age < Math.round(11 + f.stats.technique * 0.12)) return {};
+    if (
+      m.version >= 3 &&
+      m.options.mode === "royale" &&
+      venues[m.options.venue].ring &&
+      !f.outside &&
+      f.stamina >= 8 &&
+      random(m) < 0.48
+    )
+      return { act: "corner" };
+    if (
+      m.version >= 3 &&
+      m.options.mode !== "royale" &&
+      venues[m.options.venue].ring &&
+      !f.outside &&
+      f.hype < 75 &&
+      f.stamina >= 22 &&
+      f.throws % 3 === 1 &&
+      f.scout.grip < 0.55 &&
+      !m.events.some((e) => e.type === "buckles" && m.tick - e.t < 480)
+    )
+      return {
+        act: "grapple",
+        run: true,
+        guard: true,
+        x: Math.sign(p.x) || 1,
+        z: Math.sign(p.z) || 1,
+      };
     const slot = (f.throws + Math.floor(f.stats.power / 12)) % 5;
     return {
       x: [0, 0, 1, 0, -1][slot],
@@ -1098,7 +1563,15 @@ export function step(m, commands = {}) {
   separate(m);
   contain(m);
   if (m.phase === "live" && m.options.format !== "brawl" && m.tick >= m.limit) {
-    if (m.options.mode === "training") end(m, null, "Time expired");
+    if (m.options.mode === "tag") {
+      const health = m.players.map((p) => p.hp),
+        margin = health[0] + health[2] - health[1] - health[3];
+      end(
+        m,
+        margin === 0 ? null : m.players[margin > 0 ? 0 : 1],
+        "Team time decision",
+      );
+    } else if (m.options.mode === "training") end(m, null, "Time expired");
     else {
       const rank = m.players
         .filter((f) => !f.eliminated)

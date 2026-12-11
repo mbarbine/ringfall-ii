@@ -1,4 +1,5 @@
 import * as T from "three";
+import { crowdHeat } from "./crowd.js";
 
 const palettes = {
   dome: [0x151b2b, 0xffc699, 0x719adc],
@@ -57,31 +58,38 @@ export function lightVenue(arena, id, venue) {
   }
 }
 const point = new T.Vector3(),
-  dummy = new T.Object3D();
+  dummy = new T.Object3D(),
+  sweatColor = new T.Color(0x9daeb4),
+  bloodColor = new T.Color(0x792329);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({
-      color: 0xa81b26,
+      color: 0xffffff,
       roughness: 0.36,
       metalness: 0.03,
     });
     this.drops = new T.InstancedMesh(
       new T.IcosahedronGeometry(1, 0),
       material,
-      22,
+      10,
     );
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     scene.add(this.drops);
   }
-  draw(m, actors, enabled) {
+  draw(m, actors, enabled, blood) {
     const hit = m.events.findLast((e) =>
       ["kick", "punch", "signature", "throw"].includes(e.type),
     );
     const actor = hit && actors[hit.target],
       age = hit ? (m.tick - hit.t) / 60 : 2;
     const active =
-      enabled && actor && age >= 0 && age < 0.48 && hit.type !== "throw";
+      enabled &&
+      actor &&
+      age >= 0 &&
+      age < 0.25 &&
+      hit.zone !== "leg" &&
+      (hit.impulse ?? 0) >= 0.6;
     this.drops.visible = !!active;
     if (!active) {
       this.key = null;
@@ -106,7 +114,9 @@ export class ImpactFX {
     const f = m.players[hit.slot],
       strength =
         hit.type === "signature" ? 1.45 : hit.type === "kick" ? 1.1 : 0.76;
-    this.drops.count = hit.type === "punch" ? 9 : 22;
+    const marked = blood && hit.mark;
+    this.drops.count = marked ? 8 : 4;
+    this.drops.material.roughness = marked ? 0.4 : 0.21;
     for (let i = 0; i < this.drops.count; i++) {
       const a = f.angle + Math.sin(i * 13.71 + hit.n) * 0.8,
         v = (0.42 + ((i * 7) % 19) * 0.078) * strength;
@@ -115,13 +125,15 @@ export class ImpactFX {
       dummy.position.z += Math.cos(a) * v * age;
       dummy.position.y +=
         (0.32 + ((i * 11) % 17) * 0.09) * age - 3.65 * age * age;
-      const size = (0.009 + (i % 4) * 0.006) * Math.max(0, 1 - age / 0.48);
+      const size = (0.003 + (i % 4) * 0.0019) * Math.max(0, 1 - age / 0.25);
+      this.drops.setColorAt(i, marked && i % 3 === 0 ? bloodColor : sweatColor);
       dummy.rotation.set(0.3, a, i * 0.9 + age * 2);
       dummy.scale.set(size, size * 0.65, size * 2.1);
       dummy.updateMatrix();
       this.drops.setMatrixAt(i, dummy.matrix);
     }
     this.drops.instanceMatrix.needsUpdate = true;
+    this.drops.instanceColor.needsUpdate = true;
   }
 }
 export function crowdReaction(decoration, m, reduced) {
@@ -167,6 +179,10 @@ export function crowdReaction(decoration, m, reduced) {
       "break",
       "count",
       "cover",
+      "charge",
+      "buckles",
+      "corner-hit",
+      "pad-crash",
     ].includes(e.type),
   );
   const age = impact ? (m.tick - impact.t) / 60 : 20;
@@ -175,16 +191,18 @@ export function crowdReaction(decoration, m, reduced) {
       ? Math.sin(Math.PI * Math.min(1, age / 0.2) * 0.5) *
         Math.exp(-Math.max(0, age - 0.2) * 2.7)
       : 0;
+  const buzz = crowdHeat(m.events, m.tick) / 100;
   decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
     if (idle && cheer && idle !== cheer) {
-      const weight = reduced ? 0 : lift;
+      const weight = reduced ? 0 : Math.min(1, lift + buzz * 0.56);
       idle.setEffectiveWeight(1 - weight);
       cheer.setEffectiveWeight(weight);
     }
     const slow = m.tick * (0.014 + (i % 3) * 0.001) + i * 1.73;
     group.rotation.x = reduced
       ? 0
-      : 0.017 * Math.sin(slow) + lift * (0.06 + (i % 4) * 0.043);
+      : (0.017 + buzz * 0.048) * Math.sin(slow) +
+        lift * (0.06 + (i % 4) * 0.043);
     group.rotation.y = angle + (reduced ? 0 : 0.05 * Math.sin(slow * 0.6));
     group.scale.y = 1 + (reduced ? 0 : lift * (i % 3) * 0.025);
     group.position.y = base;

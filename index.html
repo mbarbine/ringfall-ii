@@ -57,8 +57,14 @@
           ><button data-mode="circuit">
             <span>Title circuit</span
             ><small>Five venues. One belt.</small></button
+          ><button data-mode="gauntlet">
+            <span>Midnight Gauntlet</span
+            ><small>Four opponents. Carry your damage.</small></button
           ><button data-mode="royale">
             <span>Battle royale</span><small>Four enter the ring</small></button
+          ><button data-mode="tag">
+            <span>Tornado Tag</span
+            ><small>Two teams · all four legal</small></button
           ><button data-mode="training">
             <span>Training camp</span
             ><small>Timing, guard &amp; grapple</small></button
@@ -90,6 +96,12 @@
           <div class="card-options">
             <label for="venue">Venue</label
             ><select id="venue"></select>
+            <div id="tag-field" hidden>
+              <label for="partner">Your partner</label
+              ><select id="partner"></select>
+              <label for="rival-partner">Opposing partner</label
+              ><select id="rival-partner"></select>
+            </div>
             <div id="format-field">
               <label for="format">Match rules</label
               ><select id="format">
@@ -141,6 +153,7 @@
         ><button id="exit-highlight">Back to match</button>
       </div>
       <div id="feed" aria-live="polite"></div>
+      <div id="crowd-call" aria-label="Audience reaction"></div>
       <div id="coach"></div>
       <button class="pause" id="pause" aria-label="Pause or leave match">
         II
@@ -157,6 +170,8 @@
           ><button data-control="kick">Kick</button
           ><button data-control="grapple">Grab</button
           ><button data-control="guard">Guard</button
+          ><button data-control="corner">Corner</button
+          ><button data-control="dodge">Dodge</button
           ><button data-control="action">Action</button
           ><button data-control="run">Run</button>
         </div>
@@ -251,6 +266,11 @@
             <td>Grapple / throw</td>
             <td>L, then J or K</td>
             <td>X, then A or B</td>
+          </tr>
+          <tr>
+            <td>Call the corner whip in a tie-up</td>
+            <td>R</td>
+            <td>LT</td>
           </tr>
           <tr>
             <td>Guard</td>

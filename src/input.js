@@ -7,6 +7,7 @@ const keys = {
   KeyQ: "dodge",
   Space: "jump",
   KeyT: "taunt",
+  KeyR: "corner",
 };
 export class Input {
   constructor(active) {
@@ -75,6 +76,7 @@ export class Input {
       2: "grapple",
       3: "action",
       4: "dodge",
+      6: "corner",
       7: "jump",
       8: "taunt",
     };

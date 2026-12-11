@@ -52,6 +52,18 @@ export const venues = {
   },
 };
 export const drills = {
+  slip: {
+    title: "Slip the splash",
+    instruction:
+      "Let the partner send you into the corner. Watch the rush. On the cue, tap Dodge (Q or LB) to slip clear.",
+    goal: 1,
+  },
+  corner: {
+    title: "Corner to cover",
+    instruction:
+      "Tie up with Grab, then press Corner (R or LT). When the opponent hits the pads, press Punch or Kick to rush. Cover with Action.",
+    goal: 1,
+  },
   combo: {
     title: "One-Two Boot",
     instruction:

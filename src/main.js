@@ -8,10 +8,20 @@ import {
   balance,
   moves,
 } from "./league.js";
-import { createMatch, step, DT, cleanInput } from "./simulation.js";
+import { createMatch, step, DT, cleanInput, canSlip } from "./simulation.js";
+import { apronWindow, partnerSpot } from "./simulation.js";
+import {
+  readGauntlet,
+  gauntletCard,
+  nextBilling,
+  finishGauntlet,
+  chooseCorner,
+  gauntletLength,
+} from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
 import { setVenuePlate } from "./venue-images.js";
 import { lessons, review } from "./corner.js";
+import { crowdHeat, crowdCall } from "./crowd.js";
 import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import { recipes } from "./impact.js";
@@ -66,6 +76,7 @@ const visits = storage.get("showground", {});
 let excursion = null;
 let campaign = null,
   runs = storage.get("circuit", {}),
+  gauntlets = storage.get("gauntlets", {}),
   blood = storage.get("blood", true);
 let ws,
   netSeq = 0,
@@ -122,7 +133,7 @@ function tone(freq, len = 0.1) {
   o.stop(now + len);
 }
 let impactNoise;
-function matImpact(throughTable, strike = null) {
+function matImpact(throughTable, strike = null, hit = null) {
   if (!audioCtx || !sound) return;
   const now = audioCtx.currentTime;
   if (!impactNoise) {
@@ -157,27 +168,42 @@ function matImpact(throughTable, strike = null) {
         : strike === "kick"
           ? 0.17
           : 0.38;
-  filter.frequency.setValueAtTime(color, now);
+  const force = Math.max(0.55, Math.min(1.18, hit?.impulse ?? 1));
+  const pitch = hit?.zone === "body" ? 0.74 : hit?.zone === "head" ? 1.16 : 1;
+  filter.frequency.setValueAtTime(color * pitch, now);
   filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.exponentialRampToValueAtTime(
-    strike === "block"
-      ? 0.13
-      : strike === "punch"
-        ? 0.23
-        : throughTable
-          ? 0.56
-          : 0.32,
-    now + 0.005,
+    force *
+      (strike === "block"
+        ? 0.13
+        : strike === "punch"
+          ? 0.23
+          : throughTable
+            ? 0.56
+            : 0.32),
+    now + 0.003,
   );
   gain.gain.exponentialRampToValueAtTime(0.001, now + length);
   noise.connect(filter).connect(gain).connect(audioCtx.destination);
-  noise.start(now);
+  noise.start(now, ((hit?.n ?? 0) % 13) * 0.0018);
   noise.stop(now + length + 0.01);
-  tone(
-    strike === "punch" ? 139 : strike === "kick" ? 88 : throughTable ? 113 : 91,
-    strike ? length : 0.27,
-  );
+  if (strike) {
+    const body = audioCtx.createBufferSource(),
+      thud = audioCtx.createBiquadFilter(),
+      level = audioCtx.createGain();
+    body.buffer = impactNoise;
+    thud.type = "bandpass";
+    thud.frequency.value =
+      (strike === "block" ? 295 : hit?.zone === "body" ? 118 : 174) * pitch;
+    thud.Q.value = 1.5;
+    level.gain.setValueAtTime(0.001, now);
+    level.gain.exponentialRampToValueAtTime(0.68 * force, now + 0.008);
+    level.gain.exponentialRampToValueAtTime(0.001, now + length);
+    body.connect(thud).connect(level).connect(audioCtx.destination);
+    body.start(now);
+    body.stop(now + length);
+  } else tone(throughTable ? 113 : 91, 0.27);
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
@@ -189,6 +215,8 @@ function fillRoster() {
   for (const [id, fallback] of [
     ["player", "chad"],
     ["opponent", "dale"],
+    ["partner", "sonny"],
+    ["rival-partner", "mondo"],
   ]) {
     const select = $(id),
       value = select.value || fallback;
@@ -221,28 +249,57 @@ function updateCard() {
       billing(selectedBase("player"), run.stage) +
       (run.titles ? " · " + run.titles + " title wins" : "");
   }
+  if (mode === "tag")
+    $("setup-message").textContent =
+      "First pin or knockout wins for your team. Press Action beside a partner’s tie-up for a tandem powerbomb, or beside their cover to break the count.";
+  if (mode === "royale")
+    $("setup-message").textContent = venues[$("venue").value]?.ring
+      ? "In a tie-up, press Corner to send a rival over the ropes. On the apron, time Action to get back in."
+      : "Four-way elimination by pin or knockout.";
+  if (mode === "gauntlet") {
+    const r = readGauntlet(gauntlets[$("player").value]);
+    $("setup-message").textContent =
+      nextBilling(selectedBase("player"), r) +
+      " · " +
+      Math.ceil(r.hp) +
+      " HP · Best " +
+      r.best +
+      "/4 · " +
+      r.crowns +
+      " crowns";
+  }
   $("last-replay").hidden = !lastReplay;
   $("record").textContent = record.wins + " WINS / " + record.bouts + " BOUTS";
 }
 function setMode(value) {
   mode = value;
+  if (value === "royale" && !venues[$("venue").value]?.ring)
+    $("venue").value = "dome";
   if (value === "brawl" && venues[$("venue").value]?.ring)
     $("venue").value = "backstage";
   document.querySelectorAll("[data-mode]").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   });
+  $("tag-field").hidden = mode !== "tag";
   $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
-  $("difficulty-field").hidden = !["royale", "singles", "brawl"].includes(mode);
-  $("opponent-card").hidden = ["ground", "circuit"].includes(mode);
-  $("venue").disabled = ["ground", "circuit"].includes(mode);
+  $("difficulty-field").hidden = ![
+    "royale",
+    "singles",
+    "brawl",
+    "tag",
+  ].includes(mode);
+  $("opponent-card").hidden = ["ground", "circuit", "gauntlet"].includes(mode);
+  $("venue").disabled = ["ground", "circuit", "gauntlet"].includes(mode);
   $("setup-message").textContent = "";
   updateCard();
   updatePlate();
   $("start").textContent =
     {
       brawl: "Start brawl →",
+      gauntlet: "Enter Midnight Gauntlet →",
+      tag: "Start Tornado Tag →",
       circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
@@ -251,12 +308,17 @@ function setMode(value) {
 }
 function updatePlate() {
   const key =
-    mode === "circuit"
-      ? circuitCard(
+    mode === "gauntlet"
+      ? gauntletCard(
           selectedBase("player"),
-          readRun(runs, $("player").value).stage,
+          readGauntlet(gauntlets[$("player").value]),
         ).venue
-      : $("venue").value;
+      : mode === "circuit"
+        ? circuitCard(
+            selectedBase("player"),
+            readRun(runs, $("player").value).stage,
+          ).venue
+        : $("venue").value;
   if (!venues[key]) return;
   setVenuePlate(key);
   document.querySelector(".photo-credit").textContent =
@@ -270,7 +332,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. When held, Guard + Grab reverses control. At 75 hype, Action in a tie-up calls " +
+    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -353,7 +415,7 @@ async function readCorner() {
   $("corner-note").textContent = lessons[key].tip;
   $("corner-source").textContent = "Playbook · checking the corner";
   try {
-    const response = await fetch("/api/corner?lesson=" + key, {
+    const response = await fetch("/api/corner?v=2&lesson=" + key, {
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw Error();
@@ -393,6 +455,53 @@ function closeImpact() {
   arena.poseTick = null;
   arena.draw(match, 1 / 60);
   restoreOverlay?.();
+}
+function runGauntlet() {
+  const id = $("player").value,
+    base = selectedBase("player"),
+    run = readGauntlet(gauntlets[id]);
+  if (run.corner) {
+    switchPage("game");
+    $("hud").hidden = true;
+    const branch = run.stage === 1;
+    overlay(
+      "MIDNIGHT GAUNTLET · LOCKER ROOM",
+      "Your corner",
+      Math.ceil(run.hp) +
+        " HP · " +
+        Math.floor(run.hype) +
+        " hype · " +
+        (branch ? "Choose the second booking." : nextBilling(base, run)),
+      [
+        [
+          branch ? "Tape up · Backstage Brawl (+30 HP)" : "Tape up (+30 HP)",
+          () => enter("tape"),
+        ],
+        [
+          branch
+            ? "Play to the crowd · Dome sprint (+32 hype)"
+            : "Play to the crowd (+32 hype, +8 HP)",
+          () => enter("crowd"),
+        ],
+        ["Match desk", leave],
+      ],
+    );
+    return;
+  }
+  function enter(choice) {
+    gauntlets[id] = chooseCorner(run, choice);
+    storage.set("gauntlets", gauntlets);
+    runGauntlet();
+  }
+  play(
+    {
+      ...card("singles"),
+      ...gauntletCard(base, run),
+      designs: [selectedDesign("player"), null],
+    },
+    null,
+    { id, stage: run.stage, gauntlet: true },
+  );
 }
 function runCircuit() {
   const id = $("player").value,
@@ -457,6 +566,8 @@ function leave() {
 }
 function card(value = mode) {
   const ids = [selectedBase("player"), selectedBase("opponent")];
+  if (value === "tag")
+    ids.push(selectedBase("partner"), selectedBase("rival-partner"));
   if (value === "royale")
     ids.push(
       ...roster
@@ -466,7 +577,13 @@ function card(value = mode) {
     );
   return {
     ids,
-    designs: [selectedDesign("player"), selectedDesign("opponent")],
+    designs: [
+      selectedDesign("player"),
+      selectedDesign("opponent"),
+      ...(value === "tag"
+        ? [selectedDesign("partner"), selectedDesign("rival-partner")]
+        : []),
+    ],
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
     mode: value === "brawl" ? "singles" : value,
@@ -488,10 +605,17 @@ function hud(m) {
         : m.options.mode === "online"
           ? "PLAYER " + (f.slot + 1)
           : "CPU " + f.slot;
+    if (m.options.mode === "tag")
+      box.querySelector(".hud-tag").textContent =
+        (f.slot % 2 === 0 ? "RED CORNER" : "BLUE CORNER") +
+        (f.slot === seat ? " · YOU" : "");
     box.querySelector("h3").textContent = displayName(f);
     $("fighters-hud").append(box);
   }
-  $("venue-name").textContent = venues[m.options.venue].name;
+  $("venue-name").textContent =
+    (campaign?.gauntlet
+      ? "Midnight Gauntlet · " + (campaign.stage + 1) + "/4 · "
+      : "") + venues[m.options.venue].name;
 }
 function standingPrompt(m, which) {
   const c = m.standCount,
@@ -537,12 +661,16 @@ function paintHud() {
       : Math.ceil(Math.max(0, m.limit - m.tick) / 60);
   $("clock").textContent =
     Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  const heat = crowdHeat(m.events, m.tick);
+  $("crowd-call").textContent = crowdCall(heat);
   const event = m.events.at(-1);
   if (event && event.n !== eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     const thump = fresh.some((e) =>
-      ["throw", "break", "signature"].includes(e.type),
+      ["throw", "break", "signature", "corner-hit", "pad-crash"].includes(
+        e.type,
+      ),
     );
     if (thump) matImpact(fresh.some((e) => e.type === "break"));
     else if (fresh.some((e) => e.type === "count")) tone(600);
@@ -550,9 +678,10 @@ function paintHud() {
       const hit = fresh.findLast((e) =>
         ["punch", "kick", "block"].includes(e.type),
       );
-      if (hit) matImpact(false, hit.type);
+      if (hit) matImpact(false, hit.type, hit);
     }
     if (sound && (thump || fresh.some((e) => e.type === "elimination"))) {
+      crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
     }
@@ -567,48 +696,79 @@ function paintHud() {
   );
   $("range").textContent =
     m.options.mode === "training" ? range.toFixed(1) + " m" : "";
-  $("coach").textContent = m.standCount
-    ? standingPrompt(m, seat)
-    : m.pin?.defender === seat
-      ? m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
-        ? "KICK OUT NOW · Action"
-        : "Watch the count · wait for the kick-out window"
-      : m.options.mode === "training"
-        ? d.title +
-          "  " +
-          m.progress +
-          "/" +
-          d.goal +
-          "   ·   " +
-          (p.mode === "grip"
-            ? "Tie-up secured. Choose a direction + Punch, Kick or Grab."
-            : d.instruction)
-        : p.mode === "whipped"
-          ? "Off the ropes · Punch or kick close to the opponent for a return strike"
-          : p.mode === "perched"
-            ? "Top rope · Punch or kick to dive, Action to climb down"
-            : p.outside
-              ? "Ringside · Move toward the ropes and press Action to re-enter"
-              : p.mode === "grip"
-                ? "Tie-up · Direction + attack to throw · Run + Grab to whip"
-                : p.mode === "thrown" &&
-                    p.duration >= 55 &&
-                    p.age >= 4 &&
-                    p.age <= 12
-                  ? "Counter the lift · Grapple"
-                  : p.mode === "held"
-                    ? "Grab to escape · Guard + Grab to take control"
-                    : m.players.some(
-                          (f) => f !== p && f.mode === "down" && !f.eliminated,
-                        )
-                      ? m.options.format === "brawl"
-                        ? "Brawl · give them room, watch the recovery"
-                        : "Action near a downed opponent to cover"
-                      : p.hype >= 75
-                        ? "Signature ready · Action at close range"
-                        : m.tick < 300
-                          ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
-                          : "";
+  const spot = partnerSpot(m, p);
+  $("coach").textContent = spot
+    ? spot.kind === "save"
+      ? "ACTION · Break the cover on your partner"
+      : "ACTION · Join your partner for a tandem powerbomb"
+    : p.mode === "apron"
+      ? apronWindow(p.age)
+        ? "ACTION NOW · Pull yourself back in"
+        : "Hang on · wait for the rope-save cue"
+      : p.mode === "over-rope"
+        ? "Over the top · get ready to catch the ropes"
+        : p.mode === "grip" &&
+            m.options.mode === "royale" &&
+            venues[m.options.venue].ring
+          ? "Elimination whip · press Corner (R / LT)"
+          : m.standCount
+            ? standingPrompt(m, seat)
+            : m.pin?.defender === seat
+              ? m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
+                ? "KICK OUT NOW · Action"
+                : "Watch the count · wait for the kick-out window"
+              : p.mode === "cornered"
+                ? canSlip(
+                    m.players[p.target],
+                    m.options.mode === "training" ? m.options.drill : null,
+                  )
+                  ? "DODGE NOW · Slip the splash"
+                  : "Cornered · Watch the incoming rush"
+                : m.players.some(
+                      (o) => o.mode === "cornered" && o.target === seat,
+                    ) && p.mode === "ready"
+                  ? "Punch or kick · Commit to the corner splash"
+                  : m.options.mode === "training"
+                    ? d.title +
+                      "  " +
+                      m.progress +
+                      "/" +
+                      d.goal +
+                      "   ·   " +
+                      (p.mode === "grip"
+                        ? m.options.drill === "corner"
+                          ? "Tie-up secured. Press Corner (R or LT)."
+                          : "Tie-up secured. Choose a direction + Punch, Kick or Grab."
+                        : d.instruction)
+                    : p.mode === "whipped"
+                      ? "Off the ropes · Punch or kick close to the opponent for a return strike"
+                      : p.mode === "perched"
+                        ? "Top rope · Punch or kick to dive, Action to climb down"
+                        : p.outside
+                          ? "Ringside · Move toward the ropes and press Action to re-enter"
+                          : p.mode === "grip"
+                            ? "Tie-up · Direction + attack to throw · Run + Grab for ropes · R for corner"
+                            : p.mode === "thrown" &&
+                                p.duration >= 55 &&
+                                p.age >= 4 &&
+                                p.age <= 12
+                              ? "Counter the lift · Grapple"
+                              : p.mode === "held"
+                                ? "Grab to escape · Guard + Grab to take control"
+                                : m.players.some(
+                                      (f) =>
+                                        f !== p &&
+                                        f.mode === "down" &&
+                                        !f.eliminated,
+                                    )
+                                  ? m.options.format === "brawl"
+                                    ? "Brawl · give them room, watch the recovery"
+                                    : "Action near a downed opponent to cover"
+                                  : p.hype >= 75
+                                    ? "Signature ready · Action at close range"
+                                    : m.tick < 300
+                                      ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
+                                      : "";
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
       ? "#ffc555"
@@ -650,6 +810,7 @@ function beginView() {
   switchPage("game");
   $("hud").hidden = false;
   $("feed").textContent = "";
+  $("crowd-call").textContent = "";
   $("coach").textContent = "";
   overlay(
     "FRWF · RINGFALL II",
@@ -697,7 +858,9 @@ async function play(
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved?.v === 1 ? { ...options, rules: 1 } : options,
+        saved && (saved.v === 1 || saved.v === 2)
+          ? { ...options, rules: saved.v }
+          : options,
       );
       await a.setCard(
         game.options.ids,
@@ -728,11 +891,16 @@ function finish() {
     online = m.options.mode === "online";
   music.pause();
   if (!replayed && !online) {
-    lastReplay = { v: 2, options: m.options, changes: recording };
+    lastReplay = { v: m.version, options: m.options, changes: recording };
     storage.set("replay", lastReplay);
     if (m.options.mode !== "training") {
       record.bouts++;
-      if (m.result.winner === seat) record.wins++;
+      if (
+        m.options.mode === "tag"
+          ? m.result.team === seat % 2
+          : m.result.winner === seat
+      )
+        record.wins++;
       storage.set("record", record);
     }
   }
@@ -741,11 +909,32 @@ function finish() {
       m.result.method === "Drill complete"
         ? "Drill complete"
         : w
-          ? displayName(w) + " wins"
+          ? m.options.mode === "tag"
+            ? m.players
+                .filter((p) => p.slot % 2 === m.result.team)
+                .map(displayName)
+                .join(" & ") + " win"
+            : displayName(w) + " wins"
           : "Time expired";
   const actions = [];
   let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
-  if (campaign && !replayed && !online) {
+  if (campaign?.gauntlet && !replayed) {
+    const { id, stage } = campaign,
+      previous = readGauntlet(gauntlets[id]);
+    const won = m.result.winner === 0;
+    const final = won && stage + 1 === gauntletLength;
+    gauntlets[id] = finishGauntlet(previous, m);
+    storage.set("gauntlets", gauntlets);
+    resultKicker = final
+      ? "MIDNIGHT GAUNTLET CHAMPION"
+      : won
+        ? "GAUNTLET · " + (stage + 1) + "/4 CLEARED"
+        : "GAUNTLET ENDED · " + stage + "/4 CLEARED";
+    actions.push([
+      won && !final ? "Go to your corner" : "Start a new gauntlet",
+      runGauntlet,
+    ]);
+  } else if (campaign && !replayed && !online) {
     const { id, stage } = campaign;
     const won = m.result.winner === 0;
     runs[id] = advanceRun(runs, id, stage, m.result.winner);
@@ -1093,7 +1282,13 @@ async function openArchive() {
 Object.entries(venues).forEach(([id, v]) => option($("venue"), id, v.name));
 Object.entries(drills).forEach(([id, d]) => option($("drill"), id, d.title));
 fillRoster();
-setMode("singles");
+const requestedMode = new URLSearchParams(location.search).get("mode");
+const modeButtons = [...document.querySelectorAll("[data-mode]")];
+setMode(
+  modeButtons.some((button) => button.dataset.mode === requestedMode)
+    ? requestedMode
+    : "singles",
+);
 $("audio").textContent = sound ? "Sound on" : "Sound off";
 $("audio").setAttribute("aria-pressed", String(sound));
 for (const b of document.querySelectorAll("[data-mode]"))
@@ -1104,7 +1299,10 @@ $("player").onchange = $("opponent").onchange = () => {
   updateCard();
   updatePlate();
 };
-$("venue").onchange = updatePlate;
+$("venue").onchange = () => {
+  updatePlate();
+  updateCard();
+};
 $("home").onclick = (e) => {
   e.preventDefault();
   leave();
@@ -1115,7 +1313,13 @@ $("last-replay").onclick = () => {
 };
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>
-  mode === "online" ? online() : mode === "circuit" ? runCircuit() : play();
+  mode === "online"
+    ? online()
+    : mode === "gauntlet"
+      ? runGauntlet()
+      : mode === "circuit"
+        ? runCircuit()
+        : play();
 for (const [key, lesson] of Object.entries(lessons))
   $("corner-lesson").add(new Option(lesson.title, key));
 $("move-coach").onclick = () => openCorner();

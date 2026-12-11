@@ -1,4 +1,41 @@
 import { lessons } from "../src/corner.js";
+const cues = {
+  combos: [
+    "Listen for the first hit before continuing.",
+    "Keep the same opponent in front of you.",
+    "Give each button a distinct press.",
+  ],
+  defense: [
+    "Watch the wind-up.",
+    "Face your opponent.",
+    "Leave time to recover your stamina.",
+  ],
+  throws: [
+    "Secure the grip first.",
+    "Choose the throw before you commit.",
+    "Stay near the landing.",
+  ],
+  rope: [
+    "Start at center ring.",
+    "Watch for the rope reaction.",
+    "Give yourself room for the return.",
+  ],
+  brawl: [
+    "Watch the beat indicator.",
+    "Each successful press needs its own beat.",
+    "Save your comeback timing for the count.",
+  ],
+  strike: [
+    "Close the gap first.",
+    "Wait for the recovery.",
+    "Choose which side to strike from.",
+  ],
+  corner: [
+    "Wait for the turnbuckle impact.",
+    "A missed rush leaves you open.",
+    "Be ready to cover the landing.",
+  ],
+};
 const DAY = 86400000;
 // One object coalesces concurrent inference and reuses each lesson across players.
 export class CornerCoach {
@@ -11,7 +48,7 @@ export class CornerCoach {
     const key = new URL(request.url).searchParams.get("lesson");
     if (!Object.hasOwn(lessons, key))
       return Response.json({ error: "Unknown lesson" }, { status: 400 });
-    const cacheKey = "v1/" + key,
+    const cacheKey = "v2/" + key,
       prior = await this.storage.get(cacheKey);
     if (prior?.until > Date.now()) return this.response(prior.note);
     let requestNote = this.pending.get(key);
@@ -45,20 +82,29 @@ export class CornerCoach {
               {
                 role: "system",
                 content:
-                  "You are the ringside corner coach in the fictional controller-based game FRWF Ringfall II. Give the player a brisk two-sentence coaching note for the next round. Use only the game buttons and rules supplied below. Mention the relevant button by its exact name. No real-world fighting instruction, invented controls, headings or quotation marks.",
+                  "You select an instructional cue for a fictional video game. Given the game rule and three approved cues, pick the cue that best helps someone repeat this drill. Reply with only the digit 1, 2 or 3.",
               },
               {
                 role: "user",
-                content: lesson.title + ". Game rule: " + lesson.tip,
+                content:
+                  lesson.title +
+                  "\n" +
+                  lesson.tip +
+                  "\n" +
+                  cues[key].map((cue, i) => i + 1 + ". " + cue).join("\n"),
               },
             ],
-            max_tokens: 100,
-            temperature: 0.35,
+            temperature: 0,
+            max_tokens: 8,
           },
         );
-        const text = result?.response?.trim();
-        if (text && text.length <= 650)
-          note = { lesson: key, source: "Workers AI", text };
+        const choice = /^\s*([123])[.)]?\s*$/.exec(result?.response ?? "");
+        if (choice)
+          note = {
+            lesson: key,
+            source: "Workers AI",
+            text: cues[key][Number(choice[1]) - 1] + " " + lesson.tip,
+          };
       }
     } catch {
       /* Authored coaching stays available when inference is unavailable. */

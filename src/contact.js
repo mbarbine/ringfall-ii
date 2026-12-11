@@ -215,9 +215,13 @@ const palm = new Vector3(),
   shoulder = new Vector3(),
   wrist = new Vector3();
 export function lockHands(actor, f, partner) {
-  const lifting = f.mode === "throw",
+  const lifting = f.mode === "throw" || f.mode === "assist",
     receiving = f.mode === "thrown";
-  if (!partner || !["grip", "held", "throw", "thrown"].includes(f.mode)) return;
+  if (
+    !partner ||
+    !["grip", "held", "throw", "thrown", "assist"].includes(f.mode)
+  )
+    return;
   const u = f.duration ? f.age / f.duration : 0;
   const weight =
     lifting || receiving
@@ -282,8 +286,9 @@ export function strikeContact(actor, f, partner, opponent) {
   const contact = actor.contacts[actor.strikeSide < 0 ? 0 : 1];
   const chain = actor.kickingSide ? contact?.leg : contact?.arm;
   const zone = strikeZone(f.action);
+  const guardSide = actor.strikeSide < 0 ? "left" : "right";
   const bone = opponent.guard
-    ? partner.bones.chest
+    ? (partner.bones[guardSide + "Hand"] ?? partner.bones.chest)
     : zone === "head"
       ? partner.bones.head
       : zone === "leg"
@@ -291,8 +296,13 @@ export function strikeContact(actor, f, partner, opponent) {
         : partner.bones.chest;
   if (!chain || !bone) return;
   bone.getWorldPosition(palm);
-  palm.x -= 0.13 * Math.sin(f.angle);
-  palm.z -= 0.13 * Math.cos(f.angle);
+  const front = opponent.guard ? 0.024 : zone === "head" ? 0.071 : 0.11;
+  palm.x -= front * Math.sin(f.angle);
+  palm.z -= front * Math.cos(f.angle);
+  if (zone === "head" && !opponent.guard) {
+    palm.x += actor.strikeSide * 0.052 * Math.cos(f.angle);
+    palm.z -= actor.strikeSide * 0.052 * Math.sin(f.angle);
+  }
   chain.tip.getWorldPosition(wrist);
   palm.lerp(wrist, 1 - weight);
   pole

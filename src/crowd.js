@@ -1,0 +1,57 @@
+// Both clients read the same recent event stream, including when a replay winds back.
+const weights = {
+  punch: 3,
+  kick: 5,
+  block: 2,
+  combo: 14,
+  grip: 2,
+  reversal: 19,
+  lift: 6,
+  throw: 13,
+  signature: 26,
+  rope: 6,
+  buckles: 10,
+  charge: 6,
+  "pin-save": 23,
+  "team-lift": 14,
+  "team-finish": 28,
+  "near-fall": 31,
+  "over-rope": 12,
+  "rope-save": 27,
+  spill: 22,
+  elimination: 25,
+  "corner-hit": 19,
+  "pad-crash": 13,
+  break: 28,
+  cover: 10,
+  count: 7,
+  escape: 19,
+};
+export function crowdHeat(events, tick) {
+  let heat = 0,
+    lastSlot = -1,
+    lastKind = "",
+    repeat = 0;
+  for (const event of events) {
+    const age = tick - event.t,
+      weight = weights[event.type];
+    if (!weight || age < 0 || age > 600) continue;
+    repeat =
+      event.slot === lastSlot && event.type === lastKind ? repeat + 1 : 0;
+    const changesHands = lastSlot >= 0 && event.slot !== lastSlot;
+    heat +=
+      (weight / (1 + 0.48 * repeat) + (changesHands ? 4 : 0)) *
+      (1 - age / 600) ** 1.5;
+    lastSlot = event.slot;
+    lastKind = event.type;
+  }
+  return Math.min(100, Math.round(heat));
+}
+export const crowdCall = (heat) =>
+  heat >= 78
+    ? "Standing ovation"
+    : heat >= 54
+      ? "Crowd roaring"
+      : heat >= 30
+        ? "Crowd rising"
+        : "";

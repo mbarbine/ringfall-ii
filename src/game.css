@@ -813,3 +813,28 @@ dialog p {
   color: var(--gold);
   font-size: 0.8rem;
 }
+
+#crowd-call {
+  position: absolute;
+  left: 50%;
+  bottom: 5.8rem;
+  transform: translateX(-50%);
+  font:
+    700 0.75rem/1.2 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.12em;
+  color: #ffdda0;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+#crowd-call:empty {
+  display: none;
+}
+@media (max-width: 700px) {
+  #crowd-call {
+    bottom: auto;
+    top: 6.1rem;
+    font-size: 0.65rem;
+  }
+}

@@ -28,6 +28,8 @@ const fields = [
   "throws",
   "falls",
   "blocks",
+  "wear",
+  "guardContact",
 ];
 export function packFrame(m, since = 0) {
   return {
@@ -82,7 +84,20 @@ export function sampleFrame(a, b, t) {
   });
   return { ...a, tick: t, players, events: b.events.filter((e) => e.t <= t) };
 }
-const ranks = { punch: 1, kick: 2, throw: 4, signature: 6, break: 7 };
+const ranks = {
+  spill: 6,
+  "team-finish": 7,
+  "pin-save": 5,
+  "near-fall": 5,
+  "rope-save": 5,
+  punch: 1,
+  kick: 2,
+  throw: 4,
+  "pad-crash": 5,
+  "corner-hit": 5,
+  signature: 6,
+  break: 7,
+};
 export class Highlight {
   constructor() {
     this.history = [];
@@ -102,7 +117,7 @@ export class Highlight {
       tick: m.tick,
       options: m.options,
       players: m.players.map((f) => {
-        const p = { id: f.id, slot: f.slot };
+        const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
         for (const k of fields) p[k] = f[k];
         return p;
       }),

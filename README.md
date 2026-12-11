@@ -1,8 +1,8 @@
 # FRWF · Ringfall II
 
-Pick two Front Royal Wrestling Federation rivals and book a one-on-one match, a standing ten-count Brawl or a four-wrestler battle royale. Walk the showground to find five venue-specific opponents, fight a five-stop title circuit, or invite a second player to your card.
+Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle royal or a two-on-two Tornado Tag match. Midnight Gauntlet sends your wrestler through four bookings with persistent damage and a choice of corners. Walk the showground to find five venue-specific opponents, fight a five-stop title circuit, or invite a second player to your card.
 
-[Play Ringfall II on Cloudflare](https://frwf2.ja1.io) · [Watch the One-Two Boot, grip reversal and rope return](https://frwf2.ja1.io/highlights/rope-return.mp4) · [Release roadmap](ROADMAP.md) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
+[Play Ringfall II on Cloudflare](https://frwf2.ja1.io) · [Watch the One-Two Boot, grip reversal and rope return](https://frwf2.ja1.io/highlights/rope-return.mp4) · [Watch Tornado Tag’s tandem powerbomb and pin save](https://frwf2.ja1.io/highlights/tornado-tag.mp4) · [Watch the live exchange and close-up hook replay](https://frwf2.ja1.io/highlights/contact.mp4) · [Watch the two turnbuckle outcomes](https://frwf2.ja1.io/highlights/turnbuckle.mp4) · [Release roadmap](ROADMAP.md) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
@@ -22,6 +22,7 @@ Open the local URL and choose **Quick match**. The match desk lets you change wr
 | Move and run | WASD or arrows, hold Shift | Left stick, L3 |
 | Punch and kick | J and K | A and B |
 | Start grapple, then select throw | L, then J, K or L | X, then A, B or X |
+| Whip to the turnbuckle from a tie-up | R | LT |
 | Guard, reverse a fresh grip | Hold I, tap L during the reversal window | Hold RB, tap X |
 | Context action, cover, timed kick-out, signature | E | Y |
 | Dodge, jump, taunt | Q, Space, T | LB, RT, View |
@@ -36,6 +37,11 @@ The 23 stable roster entries include three Young variants and Mike McMahan. Ente
 - **Call a shot.** Hold a direction and tap Punch or Kick. Right and left punches select the corresponding hook. Hold Guard to access a second set. Neutral cycles through the selected wrestler’s original chain. Open **Move list** at the match desk for both strike and grapple controls.
 - **Link clean hits.** Punch, punch, kick earns One-Two Boot when all three connect within the combo window. Fourteen restored FRWF recipes have different finishers. Ordinary kicks spend balance, leading from a check to a stagger or a fall.
 - **Turn a grip around.** Tap Grab during the reversal window to escape. Hold Guard and tap Grab to reverse control. From a ring tie-up, hold Run and tap Grab to send the opponent to the ropes. The returning wrestler can time a strike. Long lifts also expose a brief counter window.
+- **Tornado Tag.** Select both partners. The first pin or knockout wins for the team. When your teammate has an opponent tied up, get close and press Action for a tandem powerbomb. If a teammate is covered, get close and press Action to break the count. A time decision uses combined team health.
+- **Midnight Gauntlet.** Four opponents, one saved run per wrestler. Between wins, tape up for health or play to the crowd for hype. After the opener that choice books a backstage Brawl or a Dome sprint. A defeat ends the run. A fourth win earns a crown.
+- **Over the top.** In a ring-equipped battle royal, use Corner in a tie-up to send the opponent over the ropes. The defender can press Action on the apron cue for a rope save. Eliminations leave the other competitors in play.
+- **Contact and wear.** A clean head hit, body shot, low strike and guarded hit each have a different physical response. The striking limb and shoulder transfer weight at contact, and larger wrestlers absorb more of the displacement. Sweat develops over the bout. Optional facial marks accumulate on the side struck.
+- **Work a corner.** From a secured tie-up, press Corner (R or LT) and aim for a turnbuckle. Press Punch or Kick after pad contact for a splash. A defender who dodges on the cue slips clear and the attacker hits the pads. A clean splash opens a cover. Both roles have training drills. The crowd reacts to changing control and big moments, and repeated strikes draw a smaller response.
 - **Book the rules.** Choose one fall, two out of three or a 60-second sprint. Brawl disables pins and the time limit. At zero health a standing ten-count begins. The defender can earn one comeback by pressing Action on three different highlighted beats.
 - **Build a wrestler.** Open the studio, choose the source rig, movement style, balanced build and two gear colors. Publish to select the wrestler and get a permanent share link. The shared catalog runs on the Worker. Title runs, venue victories and full input recordings stay on the device.
 - **Replay the impact.** Use Impact replay at pause or result to see a real recorded exchange from ringside. The controls menu includes blood and automatic replay settings. CPU opponents adapt to observed tactics during a bout.
@@ -71,7 +77,7 @@ npm run test:browser
 npm run check:edge
 ```
 
-**Corner coach** opens from Move list or the results screen. After a match, the corner chooses a focus from the outcome and your hits, blocks and falls. The local game serves the authored playbook. In production, Workers AI writes a short note from the approved game controls. The federation shares notes for seven days. Choose **Practice this drill** for a confirmed One-Two Boot, an Irish whip to the ropes, a standing-count comeback or one of the original drills.
+**Corner coach** opens from Move list or the results screen. After a match, the corner chooses a focus from the outcome and your hits, blocks and falls. The local game serves the authored playbook. In production, Workers AI selects an approved coaching cue. The game supplies every move and button instruction from its playbook. The federation shares notes for seven days. Choose **Practice this drill** for a confirmed One-Two Boot, an Irish whip to the ropes, a standing-count comeback or one of the original drills.
 
 Venue plates are generated from the supplied originals at 640 and 1280 pixels. AVIF-capable browsers select AVIF, with a WebP fallback at both sizes. Fingerprinted variants and application bundles are immutable, HTML revalidates, and room and creator responses are uncached. The alternate [workers.dev endpoint](https://plathorm-frwf-2.phear.workers.dev) serves the same live federation.
 

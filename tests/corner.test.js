@@ -1,4 +1,5 @@
 import test from "node:test";
+import { crowdHeat, crowdCall } from "../src/crowd.js";
 import assert from "node:assert/strict";
 import { CornerCoach } from "../edge/corner.js";
 import { lessons, review } from "../src/corner.js";
@@ -21,7 +22,7 @@ test("the federation shares one inference for concurrent requests and serves sto
   const c = corner({
     run: async () => {
       calls++;
-      return { response: "Tap Punch twice, then Kick." };
+      return { response: "2" };
     },
   });
   const replies = await Promise.all([
@@ -74,4 +75,120 @@ test("rope and combination practice end only after the named action", () => {
   }
   assert.equal(c.result?.method, "Drill complete");
   assert.ok(c.events.some((e) => e.label === "ONE-TWO BOOT"));
+});
+
+test("a corner rush can land into a cover or be evaded by either seat", () => {
+  for (const slot of [0, 1])
+    for (const dodge of [false, true]) {
+      const m = createMatch({ mode: "singles", ids: ["chad", "dale"] });
+      const a = m.players[slot],
+        b = m.players[1 - slot];
+      a.x = 0;
+      b.x = 0.92;
+      const command = (x = {}, y = {}) => step(m, { [a.slot]: x, [b.slot]: y });
+      command({ act: "grapple" });
+      command({ act: "corner", x: -1, z: 1 });
+      for (let i = 0; i < 150 && b.mode !== "cornered"; i++) command();
+      assert.equal(b.mode, "cornered");
+      assert.ok(b.x < 0 && b.z > 0);
+      command({ act: "punch" });
+      assert.equal(a.mode, "rush");
+      while (a.mode === "rush") {
+        const escape = dodge && a.duration - a.age === 14;
+        command({}, escape ? { act: "dodge" } : {});
+      }
+      if (dodge) {
+        assert.equal(a.mode, "stun");
+        assert.equal(b.hp, 100);
+        assert.ok(m.events.some((e) => e.type === "pad-crash"));
+      } else {
+        assert.equal(b.mode, "down");
+        assert.ok(b.hp < 100);
+        while (a.mode !== "ready") command();
+        command({ act: "action" });
+        assert.ok(m.pin);
+      }
+    }
+});
+test("version two keeps its ordinary rope return with the guard and run modifier", () => {
+  const m = createMatch({ rules: 2 });
+  m.players[0].x = 0;
+  m.players[1].x = 0.95;
+  step(m, { 0: { act: "grapple" }, 1: {} });
+  step(m, { 0: { act: "grapple", run: true, guard: true, x: 1 }, 1: {} });
+  assert.equal(m.players[1].whip.corner, false);
+});
+test("model output cannot replace a drill's authored controls", async () => {
+  const c = corner({
+    run: async () => ({ response: "Press Kick to do everything." }),
+  });
+  const note = await (await c.fetch(query("combos"))).json();
+  assert.equal(note.source, "Playbook");
+  assert.equal(note.text, lessons.combos.tip);
+});
+
+test("crowd heat rewards a contested exchange, fades, and ignores future replay events", () => {
+  const same = Array.from({ length: 8 }, (_, i) => ({
+    slot: 0,
+    type: "punch",
+    t: i * 8,
+  }));
+  const rally = same.map((e, i) => ({
+    ...e,
+    slot: i % 2,
+    type: ["punch", "block", "reversal", "throw"][i % 4],
+  }));
+  assert.ok(crowdHeat(rally, 60) > crowdHeat(same, 60));
+  assert.ok(crowdCall(crowdHeat(rally, 60)));
+  assert.equal(crowdHeat(rally, 680), 0);
+  assert.equal(crowdHeat(rally, -1), 0);
+});
+
+test("the defensive drill runs an actual attacking partner and scores a timely slip", () => {
+  for (const evade of [true, false]) {
+    const m = createMatch({
+      mode: "training",
+      drill: "slip",
+      venue: "backstage",
+    });
+    for (let i = 0; i < 650 && m.phase === "live"; i++) {
+      const attacker = m.players[1];
+      step(m, {
+        0:
+          evade &&
+          attacker.mode === "rush" &&
+          attacker.duration - attacker.age === 18
+            ? { act: "dodge" }
+            : {},
+      });
+    }
+    assert.equal(m.result?.winner, evade ? 0 : 1);
+    assert.equal(
+      m.result.method,
+      evade ? "Drill complete" : "Caught in the corner",
+    );
+  }
+});
+
+test("a corner splash settles the receiver and cover inside all four ropes", () => {
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const m = createMatch({ mode: "training", drill: "corner" });
+      const [a, b] = m.players;
+      a.x = 0;
+      b.x = 0.93;
+      const stepWith = (act = null, dir = {}) =>
+        step(m, { 0: { act, ...dir }, 1: {} });
+      stepWith("grapple");
+      stepWith("corner", { x, z });
+      while (b.mode === "whipped") stepWith();
+      stepWith("punch");
+      while (a.mode === "rush" || a.mode === "stun") stepWith();
+      assert.equal(b.mode, "down");
+      assert.ok(Math.abs(b.x) < 4.5 && Math.abs(b.z) < 3.1);
+      assert.ok(b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle) > 0);
+      stepWith("action");
+      assert.ok(m.events.some((e) => e.type === "cover"));
+      assert.equal(m.result?.method, "Drill complete");
+    }
 });

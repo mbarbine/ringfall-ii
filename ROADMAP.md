@@ -4,6 +4,19 @@
 
 Watch two wrestlers from across the ring with the HUD hidden. Their guard, footwork and recovery should identify them before the camera shows a face. In a playable exchange, a fresh opponent should usually absorb a kick standing. Sustained pressure, a well-timed signature or a completed throw earns a fall. A player should be able to choose a particular move, see the opponent's chance to answer it, and understand who won the exchange. One complete, repeatable title run matters more than a catalog count.
 
+## Contact and character acceptance for 0.3
+
+1. Stage a clean hook and a blocked exchange with the same two wrestlers and the regular controls. Sample the striking hand and receiver at the contact tick. A guard should receive the blow at the arms. A clean hook should meet the face before the head and shoulders turn.
+2. Use the roster's mass and balance figures for displacement, first step and recovery. Separate head, torso and leg responses into contact, weight transfer and a return to the fighter's own guard. Check old replay rules independently.
+3. Preserve each source atlas and facial silhouette. Shape muscle along the rig, taper at joints, limit sweat to exposed skin and build optional facial wear from confirmed head contact. Keep the existing character mesh count.
+4. Review real-time footage from the match camera and the ringside replay. Exercise the complete corner branch, a legacy and a current room client, production builds and the deployed custom domain. Blinded roster recognition, player enjoyment and hardware frame-time measurements remain playtest work.
+
+## 0.3 feature expansion
+
+Ship a four-opponent Midnight Gauntlet with a saved corner between bouts. The first win opens a choice of a backstage Brawl or a Turkey Dome sprint. The corner offers health or hype before the next entrance. Finish against a fresh headliner and track the best cleared card for each wrestler locally. In ring-equipped battle royals, an elimination whip should produce a visible rope crossing, a timed apron save and a definitive landing when the defender misses. Keep the rest of the field active throughout.
+
+The same release adds a local Tornado Tag card. Select both partners, keep all four wrestlers active, allow a nearby partner to break a cover, and build a three-wrestler tandem powerbomb against a secured opponent. The first fall belongs to the team. The victory screen, record, coach and replay must preserve teammate identity.
+
 ## Release sequence
 
 | Milestone | Playable deliverable | Acceptance |
@@ -74,3 +87,29 @@ The corner coach will turn a bout's observed result into a practice goal. Select
 The edge release includes three new playable drills. A successful three-hit One-Two Boot completes combo practice. A registered rope contact completes the whip drill. Three distinct well-timed presses complete the standing-count comeback drill. The result screen picks a lesson using the player's match statistics; the AI receives only fixed, game-specific lesson text. The shared coach coalesces requests and persists generated lessons for seven days.
 
 The five mobile AVIF venue plates weigh 26,036–35,699 bytes each, compared with 146,660–241,112 bytes for their previous full-size WebP versions. Desktop AVIF and mobile WebP variants are also in the build. The published image filenames contain checksums. The Cloudflare production configuration preserves the workers.dev entry, routes the game hostname, and binds the three Durable Objects and Workers AI. Local tests use an isolated environment with the authored playbook.
+
+## Corner exchange and live match reaction
+
+The first follow-up after the hostname release is a corner-to-cover exchange. From a secured grip, Guard + Run + Grab targets a turnbuckle. Corner contact must appear in the event stream, the defender can answer a committed rush with a timed dodge, and a missed rush costs initiative. A clean impact creates a cover opportunity. Both seats use normal controls, and old recordings retain their original rope path. Add a camp drill, a move-list entry, a short corner camera treatment and crowd feedback for the actual reversal or landing. Exercise the hit, dodge, recovery and cover in simulation and through the browser.
+
+### Corner release evidence
+
+Version 3 adds a corner call on keyboard R, controller LT and a dedicated touch button. The prior guarded run-and-grab rope exchange stays available in version 2 recordings. A landed rush leads to a cover and a late dodge sends the attacker into the pads. Both players get a camp drill. Crowd interest decays over time and responds more strongly to reversals, contested exchanges, covers and signatures. The ringside camera moves toward a committed rush and respects reduced-motion preferences.
+
+A live coaching test exposed an incorrect generated One-Two Boot instruction. The revised design asks Workers AI to choose among approved cues. Every displayed button sequence comes from the game definition. Unexpected model output falls back to the exact authored lesson. The test suite includes that failure case.
+
+The next evaluation needs two human players. Record ten bouts per pair, time to first intentional grapple, corner attack and escape rates, repeated dominant entries, why players decline a rematch, and frame times from two named physical devices. Use the film and replay to identify hand/foot misses and pose issues before expanding the moveset again.
+
+The network acceptance test now sends the host's grapple, corner whip and rush through a live Worker room; the second WebSocket sends its dodge. The server records the missed splash and both wire formats receive the result. A landing-clearance regression checks each turnbuckle and the orientation of the defender before the cover. The two-branch clip is a development capture of normal match inputs at 800 × 450 and 30 fps. Offline capture does not establish a hardware frame rate.
+
+## 0.3 release candidate · Main Event
+
+Tornado Tag, Midnight Gauntlet and over-the-top battle royal eliminations are playable through the match desk. Tornado Tag runs locally against CPU teammates and opponents. Online invitations retain their two-seat rules. Four-wrestler networking remains a separate milestone. The gauntlet persists the chosen wrestler's stage, route, current health, hype, facial wear, best finish and crowns in this browser.
+
+The contact study records a right hook, the opponent blocking the next hook, a body shot and a kick. Its replay uses the same simulation frames and original skinned models. The impact tick places the striking hand joint about 0.19 m from the defender’s head joint, with about 0.45 m between the two head joints on this particular exchange. The surface of the knuckles extends past the hand joint. This is a measurement of one pairing. Full-roster, both-hand and gamepad playtests remain open.
+
+The tag tape records the tie-up at tick 35, the tandem lift at 36, the landing at 85, the cover at 87 and the other team's pin save at 133. The turnbuckle tape records both the scoring and defensive branches. Revisit capture-based contact and foot placement as new moves enter the selectable move list.
+
+The final balance pass gives a hurt CPU a chance to survive a cover, taking health, technique, hype and match difficulty into account. Kick-out inputs score once per count window. A successful escape after two earns a crowd reaction.
+
+Next production work is character-specific performance capture and crowd audio, tag-team matchups with human players, more showground encounters and held-out athlete-recognition tests. Evaluate frame time on real phones and laptops before making a hardware performance claim.

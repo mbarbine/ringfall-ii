@@ -249,3 +249,100 @@ test("corner advice opens its real practice drill and the desk selects a respons
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
   await expect(page.locator("#coach")).toContainText("to rise");
 });
+
+test("a player can call a turnbuckle whip, land the rush and cover through normal controls", async ({
+  page,
+}) => {
+  await training(page, "corner");
+  await approach(page);
+  await page.keyboard.press("l");
+  await expect(page.locator("#coach")).toContainText("Tie-up secured");
+  await page.keyboard.press("r");
+  await expect(page.locator("#coach")).toContainText(
+    "Commit to the corner splash",
+    { timeout: 20000 },
+  );
+  await page.keyboard.press("j");
+  await expect(
+    page.locator("#fighters-hud .fighter-stats").nth(1),
+  ).not.toContainText("100 HP", { timeout: 20000 });
+  await expect(page.locator("#feed")).toContainText("cover available");
+  await expect(async () => {
+    await page.keyboard.press("e");
+    await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
+      timeout: 350,
+    });
+  }).toPass({ timeout: 8000, intervals: [90, 120] });
+  await page
+    .getByRole("button", { name: "Impact replay", exact: true })
+    .click();
+  await expect(page.locator("#replay-name")).toContainText(
+    /corner|turnbuckle/i,
+  );
+});
+
+test("the defensive practice partner can be slipped on the visible dodge cue", async ({
+  page,
+}) => {
+  await training(page, "slip");
+  await expect(page.locator("#coach")).toContainText("DODGE NOW", {
+    timeout: 30000,
+  });
+  await page.keyboard.press("q");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
+    timeout: 10000,
+  });
+});
+
+test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books its real sprint", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && /shader|WebGLProgram/i.test(msg.text()))
+      errors.push(msg.text());
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Tornado Tag/ }).click();
+  await page.locator("#partner").selectOption("thomas");
+  const partner = await page.locator("#partner option:checked").innerText();
+  await page.locator("#start").click();
+  await expect(page.locator("#fighters-hud h3")).toHaveCount(4, {
+    timeout: 60000,
+  });
+  await expect(page.locator("#fighters-hud h3").nth(2)).toHaveText(partner);
+  await expect(page.locator("#fighters-hud .hud-tag").nth(3)).toContainText(
+    "BLUE CORNER",
+  );
+  await page.keyboard.press("Escape");
+  await page
+    .locator("#overlay-actions")
+    .getByRole("button", { name: "Match desk" })
+    .click();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "ringfall2.gauntlets",
+      JSON.stringify({
+        chad: {
+          stage: 1,
+          corner: true,
+          hp: 43,
+          hype: 30,
+          best: 1,
+          wear: [0.35, 0],
+        },
+      }),
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /Midnight Gauntlet/ }).click();
+  await page.locator("#start").click();
+  await expect(page.locator("#overlay-title")).toHaveText("Your corner");
+  await page.getByRole("button", { name: /Dome sprint/ }).click();
+  await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
+  await expect(page.locator("#venue-name")).toContainText("Turkey Dome");
+  await expect(page.locator(".fighter-stats").first()).toContainText("51 HP");
+  await expect(page.locator(".fighter-stats").first()).toContainText("62 HYPE");
+  expect(errors).toEqual([]);
+});

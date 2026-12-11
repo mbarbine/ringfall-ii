@@ -1,3 +1,6 @@
+import { fighters } from "./league.js";
+const limit = (value, low, high) => Math.min(high, Math.max(low, value));
+
 // Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
 export const recipes = {
   PPPPPP: {
@@ -73,14 +76,26 @@ export function strikeZone(action = "") {
     return "head";
   return "body";
 }
-export function hitBalance(f, p, move, tick) {
+export function hitBalance(f, p, move, tick, rules = 2) {
+  const physics = fighters[p.id]?.physics,
+    source = fighters[f.id]?.physics;
+  const load =
+    rules >= 3 && physics && source
+      ? limit(
+          Math.sqrt(source.massKg / physics.massKg) *
+            (0.78 + source.muscleStrength * 0.25),
+          0.71,
+          1.31,
+        )
+      : 1;
   const reserve = p.poise ?? 100,
     fatigue = 1 - Math.min(1, p.stamina / 86);
   const running = p.runTicks > 12 ? 1.16 : 1;
   const cost =
     (8 + move.damage * 0.42 + move.knockdownStrength * 19) *
     (1 + fatigue * 0.22) *
-    running;
+    running *
+    load;
   p.poise = Math.max(0, reserve - cost);
   const fall =
     move.category === "finisher" ||
@@ -97,15 +112,30 @@ export function hitBalance(f, p, move, tick) {
   p.reaction = {
     t: tick,
     angle: f.angle,
-    side: (f.chain + f.kicks) % 2 ? 1 : -1,
+    side:
+      rules >= 3 && /^(left|right)_hook$/.test(f.action)
+        ? f.action === "left_hook"
+          ? -1
+          : 1
+        : (f.chain + f.kicks) % 2
+          ? 1
+          : -1,
     zone,
     mode,
     duration,
-    travel: Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1),
+    travel:
+      Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1) * load,
   };
+  if (rules >= 3) {
+    const reaction = p.reaction;
+    reaction.impulse = limit(cost / 27, 0.36, 1.26);
+    reaction.settle = Math.round(
+      11 + (1 - (physics?.balanceRecovery ?? 0.7)) * 12 + fatigue * 5,
+    );
+  }
   return { fall, duration };
 }
-export function recoverBalance(f, tick) {
+export function recoverBalance(f, tick, rules = 2) {
   const hit = f.reaction;
   if (hit) {
     const age = tick - hit.t;
@@ -127,7 +157,11 @@ export function recoverBalance(f, tick) {
     f.poise = Math.min(
       100,
       f.poise +
-        (f.guard ? 0.26 : 0.19) * (0.82 + (f.stats?.stamina ?? 55) * 0.003),
+        (f.guard ? 0.26 : 0.19) *
+          (0.82 + (f.stats?.stamina ?? 55) * 0.003) *
+          (rules >= 3
+            ? 0.67 + (fighters[f.id]?.physics.balanceRecovery ?? 0.7) * 0.46
+            : 1),
     );
   if (f.mode === "down") f.poise = Math.min(55, f.poise + 0.32);
 }

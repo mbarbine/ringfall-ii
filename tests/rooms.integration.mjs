@@ -131,6 +131,29 @@ try {
     (e) => e.type === "frame" && e.match.players[0].x > startX + 0.3,
   );
   assert.ok(frame.match.tick > 0);
+  const observed = (predicate) =>
+    b.read((packet) => packet.type === "frame" && predicate(packet.match));
+  await observed((m) => Math.abs(m.players[0].x - m.players[1].x) < 1.2);
+  a.s.send(JSON.stringify({ seq: 2, act: "grapple" }));
+  await observed((m) => m.players[1].mode === "held");
+  a.s.send(JSON.stringify({ seq: 3, act: "corner", x: 1, z: -1 }));
+  await observed((m) => m.players[1].mode === "cornered");
+  a.s.send(JSON.stringify({ seq: 4, act: "punch" }));
+  await observed(
+    (m) =>
+      m.players[0].mode === "rush" &&
+      m.players[0].duration - m.players[0].age <= 21,
+  );
+  b.s.send(JSON.stringify({ seq: 1, act: "dodge" }));
+  const miss = await observed((m) =>
+    m.events.some((e) => e.type === "pad-crash"),
+  );
+  assert.equal(miss.match.players[1].hp, 100);
+  const compactMiss = await a.read(
+    (e) =>
+      e.type === "sample" && e.frame.e.some((ev) => ev.type === "pad-crash"),
+  );
+  assert.ok(compactMiss.frame.t > 0);
   a.s.close();
   const final = await b.read(
     (e) => e.type === "frame" && e.match.phase === "result",
@@ -138,7 +161,7 @@ try {
   assert.equal(final.match.result.winner, 1);
   assert.equal(final.match.result.method, "Forfeit");
   console.log(
-    "Two-client Worker room passed setup, movement replication, origin checks and forfeit.",
+    "Two-client Worker room passed setup, movement, a committed corner rush and timed escape, origin checks and forfeit.",
   );
 } finally {
   for (const s of rooms) s.terminate();
