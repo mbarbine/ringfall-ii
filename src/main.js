@@ -1483,6 +1483,11 @@ window.addEventListener("keydown", (e) => {
         : "Young wrestlers unlocked.";
   }
 });
+// Browsers can cache a departing document and defer transport teardown.
+window.addEventListener("pagehide", () => {
+  if (ws && ws.readyState < WebSocket.CLOSING)
+    ws.close(1000, "Left the match page");
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();

@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL and choose **Quick match**. The match desk lets you change wrestlers, venue, difficulty and mode. **Training camp → Clinch to cover** practices the grip, throw and pin sequence. To run the complete game with invitation links and WebSockets, start `npm run dev:edge` and open the Wrangler URL in two browser sessions. The host chooses the card and copies the guest invite. Local mode works without a Cloudflare account.
+Open the local URL and choose **Quick match**. The match desk lets you change wrestlers, venue, difficulty and mode. **Training camp → Clinch to cover** practices the grip, throw and pin sequence. To run the complete game with invitation links and WebSockets, start `npm run dev:edge` and open the Wrangler URL in two browser sessions. The host chooses the card and copies the guest invite. Leaving the match or navigating away closes that seat and awards the other wrestler a forfeit. Switching tabs keeps the match connected. Local mode works without a Cloudflare account.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |

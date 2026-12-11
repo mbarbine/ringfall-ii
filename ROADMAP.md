@@ -155,3 +155,8 @@ Six newly adapted showground models preserve the supplied oak, case, roof panel,
 
 
 The v0.4 qualification run completed 60 seeded matches across singles, Brawl, battle royal, Tornado Tag and the Federation Cup. Across the 12 title bouts the challenger won seven, with six pinfall decisions, five knockouts and one time decision. Those runs check reachability and stable outcomes. They do not measure enjoyment or establish competitive balance. All ten new set and scenery models reproduced their shipping SHA-256 digests from the supplied archive.
+
+
+### 0.4.1 · Private-room departure
+
+Live verification of 0.4 confirmed an immediate forfeit through Leave match. Browser navigation could keep the old room ticking while the document was being discarded. The follow-up explicitly closes the seat on page departure, preserves ordinary tab switches, and exercises navigation away using two browser sessions.

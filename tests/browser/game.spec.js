@@ -419,3 +419,32 @@ test("a qualified showground wrestler can select a map route and enter the Feder
   ).toBe("dome");
   expect(errors).toEqual([]);
 });
+
+test("leaving the guest page awards the remaining online wrestler a forfeit", async ({
+  browser,
+  baseURL,
+  page: host,
+}) => {
+  const context = await browser.newContext({ baseURL });
+  try {
+    const guest = await context.newPage();
+    await host.goto("/?mode=online");
+    await host.locator("#start").click();
+    await expect(host.locator("#overlay-title")).toHaveText(
+      "Waiting for opponent",
+    );
+    const invite = await host.locator("#overlay-text").innerText();
+    await guest.goto(invite);
+    await expect(guest.locator("#hud")).toBeVisible({ timeout: 60000 });
+    await expect(host.locator("#hud")).toBeVisible({ timeout: 60000 });
+    await expect(host.locator("#overlay")).toBeHidden({ timeout: 60000 });
+    await expect(guest.locator("#overlay")).toBeHidden({ timeout: 60000 });
+    await guest.goto("/?mode=ground");
+    await expect(host.locator("#overlay-kicker")).toHaveText("Forfeit", {
+      timeout: 10000,
+    });
+    await expect(host.locator("#overlay-title")).toContainText(/chad.*wins/i);
+  } finally {
+    await context.close();
+  }
+});
