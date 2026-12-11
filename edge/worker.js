@@ -1,5 +1,12 @@
 // Each private two-player invite has one fixed-step simulation authority.
-import { createMatch, step, cleanInput, HZ } from "../src/simulation.js";
+import pkg from "../package.json" with { type: "json" };
+import {
+  createMatch,
+  step,
+  cleanInput,
+  currentRules,
+  HZ,
+} from "../src/simulation.js";
 export { CornerCoach } from "./corner.js";
 import { lessons } from "../src/corner.js";
 export { WrestlerRegistry } from "./creators.js";
@@ -11,6 +18,17 @@ const reply = (data, status = 200) =>
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/release") {
+      if (request.method !== "GET")
+        return reply({ error: "GET required" }, 405);
+      return reply({
+        game: "Front Royal Wrestling Federation · Ringfall II",
+        version: pkg.version,
+        rules: currentRules,
+        workerVersion: env.CF_VERSION_METADATA?.id ?? null,
+        builtAt: env.CF_VERSION_METADATA?.timestamp ?? null,
+      });
+    }
     if (url.pathname === "/api/corner") {
       if (request.method !== "GET")
         return reply({ error: "GET required" }, 405);
@@ -200,7 +218,12 @@ export class RingRoom {
       const packet = this.compact.has(slot)
         ? (compact ??= JSON.stringify({
             type: "sample",
-            frame: packFrame(this.match, this.sentEvent),
+            frame: packFrame(
+              this.match,
+              this.sentEvent,
+              this.sentObjects,
+              this.sentMarks,
+            ),
           }))
         : (full ??= JSON.stringify({ type: "frame", match: this.match }));
       try {
@@ -208,6 +231,8 @@ export class RingRoom {
       } catch {}
     }
     this.sentEvent = this.match.serial;
+    this.sentObjects = this.match.objects;
+    this.sentMarks = this.match.marks;
   }
   async alarm() {
     this.finish();

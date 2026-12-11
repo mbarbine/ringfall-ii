@@ -103,11 +103,18 @@ const ideal = new Vector3(),
 export function plantFeet(actor, f, tick) {
   const style = actor.motion;
   const strideLength = style?.strideLength ?? 0.86;
-  const moving = f.speed > 0.1 && f.mode === "ready";
+  const moving = f.speed > 0.1 && ["ready", "carrier"].includes(f.mode);
   const grounded =
-    ["ready", "grip", "held", "throw", "attack", "stun", "taunt"].includes(
-      f.mode,
-    ) && f.action !== "aerial_kick";
+    [
+      "ready",
+      "grip",
+      "held",
+      "throw",
+      "attack",
+      "stun",
+      "taunt",
+      "carrier",
+    ].includes(f.mode) && moves[f.action]?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
     !old ||
@@ -183,8 +190,13 @@ const pelvis = new Vector3(),
 // The release blends back into the step model's authoritative landing point.
 export function carryReceiver(receiver, owner, f, family) {
   if (!owner || !receiver.bones.pelvis || !owner.bones.chest) return;
-  const u = f.age / f.duration;
-  const load = ease(u / 0.22),
+  const carrying = f.mode === "carried";
+  const u = carrying
+    ? 0.54
+    : f.fromCarry
+      ? 0.46 + (0.54 * f.age) / f.duration
+      : f.age / f.duration;
+  const load = carrying ? ease(f.age / 18) : ease(u / 0.22),
     lift = ease((u - 0.13) / 0.42);
   const attached = load * (1 - ease((u - 0.61) / 0.37));
   if (!attached) return;
@@ -203,6 +215,11 @@ export function carryReceiver(receiver, owner, f, family) {
   saddle.z += 0.36 * (1 - lift) + (family === "arch" ? -0.06 : 0.16) * lift;
   if (shape === "rack") saddle.x += 0.17 * lift;
   saddle.x += (family === "turn" ? 0.29 : 0) * lift;
+  if (carrying) {
+    saddle.x = 0.085;
+    saddle.z = 0.035;
+    saddle.y += 0.035;
+  }
   owner.root.localToWorld(saddle);
   receiver.root.worldToLocal(saddle);
   receiver.bones.pelvis.getWorldPosition(pelvis);

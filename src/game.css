@@ -675,7 +675,9 @@ dialog p {
   height: auto;
   border: 1px solid #9b8f72;
   opacity: 0.94;
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
 }
 
 .movebook-link {

@@ -70,6 +70,15 @@ try {
     await wait(200);
   }
   if (!running) throw Error("Worker startup failed. " + output);
+  const release = await fetch(origin + "/api/release");
+  assert.equal(release.headers.get("cache-control"), "no-store");
+  const metadata = await release.json();
+  assert.equal(metadata.rules, 4);
+  assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(
+    (await fetch(origin + "/api/release", { method: "POST" })).status,
+    405,
+  );
   const data = {
     name: "House Test",
     base: "chad",
@@ -160,8 +169,51 @@ try {
   );
   assert.equal(final.match.result.winner, 1);
   assert.equal(final.match.result.method, "Forfeit");
+  const fresh = await (
+    await post({ ...card, venue: "backstage", format: "brawl" })
+  ).json();
+  const nextURL = origin.replace("http:", "ws:") + "/api/rooms/" + fresh.code;
+  const carrier = await connect(nextURL + "?v=2&host=" + fresh.host),
+    defender = await connect(nextURL);
+  await carrier.read((p) => p.type === "start");
+  const sees = (pred) =>
+    defender.read((p) => p.type === "frame" && pred(p.match));
+  const send = (seq, input) =>
+    carrier.s.send(JSON.stringify({ seq, ...input }));
+  send(1, { x: 1, run: true });
+  await sees((m) => Math.abs(m.players[0].x - m.players[1].x) < 1.18);
+  send(2, { act: "grapple" });
+  await sees((m) => m.players[0].mode === "grip");
+  send(3, { act: "prop" });
+  const hoisted = await sees((m) => m.players[1].mode === "carried");
+  const p = hoisted.match.players[0],
+    dx = -p.x,
+    dz = -3.6 - p.z,
+    rng = Math.hypot(dx, dz);
+  send(4, { x: dx / rng, z: dz / rng });
+  await sees((m) => {
+    const f = m.players[0];
+    return (
+      f.mode === "carrier" &&
+      f.age > 18 &&
+      Math.hypot(
+        f.x + 1.36 * Math.sin(f.angle),
+        f.z + 1.36 * Math.cos(f.angle) + 3.6,
+      ) < 0.78
+    );
+  });
+  send(5, { act: "punch" });
+  await sees((m) => m.table.broken && m.marks?.length > 0);
+  const impact = await carrier.read(
+    (p) => p.type === "sample" && p.frame.broken && p.frame.marks?.length > 0,
+  );
+  assert.ok(
+    impact.frame.e.some((e) => e.type === "break" && e.prop === "table"),
+  );
+  carrier.s.close();
+  await defender.read((p) => p.type === "frame" && p.match.phase === "result");
   console.log(
-    "Two-client Worker room passed setup, movement, a committed corner rush and timed escape, origin checks and forfeit.",
+    "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",
   );
 } finally {
   for (const s of rooms) s.terminate();

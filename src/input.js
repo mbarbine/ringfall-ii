@@ -8,6 +8,7 @@ const keys = {
   Space: "jump",
   KeyT: "taunt",
   KeyR: "corner",
+  KeyF: "prop",
 };
 export class Input {
   constructor(active) {
@@ -79,6 +80,7 @@ export class Input {
       6: "corner",
       7: "jump",
       8: "taunt",
+      11: "prop",
     };
     buttons.forEach((b, i) => {
       if (b.pressed && !this.padButtons[i] && map[i]) this.push(map[i]);

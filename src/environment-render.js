@@ -1,0 +1,192 @@
+import * as T from "three";
+import { equipment } from "./environment.js";
+const dummy = new T.Object3D(),
+  point = new T.Vector3(),
+  grip = new T.Vector3();
+function floorPrint(canvas) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  let seed = canvas ? 85 : 997;
+  const noise = () =>
+    ((seed = (Math.imul(1664525, seed) + 1013904223) | 0) >>> 0) / 4294967296;
+  const cloud = g.createRadialGradient(64, 64, 2, 64, 64, 58);
+  cloud.addColorStop(0, canvas ? "#6a513b28" : "#4e453c55");
+  cloud.addColorStop(1, "#3c302600");
+  g.fillStyle = cloud;
+  g.fillRect(0, 0, 128, 128);
+  g.lineCap = "round";
+  for (let i = 0; i < (canvas ? 95 : 15); i++) {
+    const a = noise() * Math.PI * 2,
+      r = noise() * 38,
+      x = 64 + Math.cos(a) * r,
+      y = 64 + Math.sin(a) * r;
+    g.beginPath();
+    g.moveTo(x, y);
+    if (canvas) g.lineTo(x + 5 + noise() * 16, y + (noise() - 0.5) * 6);
+    else {
+      g.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 12);
+      g.lineTo(
+        x + Math.cos(a) * 21 + (noise() - 0.5) * 8,
+        y + Math.sin(a) * 24,
+      );
+    }
+    g.strokeStyle = canvas ? (i % 3 ? "#46372862" : "#cfb9a063") : "#362e285f";
+    g.lineWidth = 0.6 + noise() * 1.5;
+    g.stroke();
+  }
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+export async function stageEquipment(get, fit, group, ring, fixtures) {
+  const pairs = await Promise.all(
+    Object.entries(equipment)
+      .filter(([, s]) => s.asset)
+      .map(async ([kind, s]) => {
+        const gltf = await get("/kit/" + s.asset + ".glb"),
+          model = fit(
+            gltf.scene.clone(),
+            s.width ?? s.height,
+            s.width ? "x" : "y",
+          );
+        model.visible = false;
+        group.add(model);
+        return [kind, model];
+      }),
+  );
+  const scars = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({
+      map: floorPrint(ring),
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    }),
+    12,
+  );
+  const fragments = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshStandardMaterial({ roughness: 0.78 }),
+    36,
+  );
+  scars.frustumCulled = fragments.frustumCulled = false;
+  scars.count = fragments.count = 0;
+  group.add(scars, fragments);
+  for (const model of Object.values(fixtures)) {
+    model.userData.home = model.position.clone();
+    model.userData.baseAngle = model.rotation.y;
+  }
+  return {
+    models: { ...Object.fromEntries(pairs), ...fixtures },
+    scars,
+    fragments,
+    dispose() {
+      scars.material.map.dispose();
+      for (const m of [scars, fragments]) {
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+    },
+  };
+}
+const wood = new T.Color(0x936439),
+  metal = new T.Color(0x787e83);
+export function drawEquipment(set, m, actors) {
+  if (!set) return;
+  const { models, scars, fragments } = set;
+  let k = 0;
+  for (const [kind, model] of Object.entries(models)) {
+    model.visible = !m.objects && !!equipment[kind].fixture;
+    if (model.visible) {
+      model.position.copy(model.userData.home);
+      model.rotation.set(0, model.userData.baseAngle, 0);
+      model.scale.setScalar(1);
+    }
+  }
+  for (const obj of m.objects ?? []) {
+    const model = models[obj.kind];
+    if (!model) continue;
+    const ground = obj.outside ? -0.67 : 0;
+    model.visible = true;
+    model.scale.set(1, 1, 1);
+    model.rotation.set(0, model.userData.baseAngle ?? 0, 0);
+    model.position.set(obj.x, ground, obj.z);
+    if (obj.brokenAt != null) {
+      const u = Math.min(1, Math.max(0, (m.tick - obj.brokenAt) / 27)),
+        pallet = obj.kind === "pallet";
+      model.visible = !pallet;
+      if (!pallet) {
+        model.scale.y = 1 - 0.68 * u;
+        model.rotation.z =
+          (obj.kind === "rail"
+            ? 0.96
+            : obj.kind.startsWith("lamp")
+              ? 1.39
+              : equipment[obj.kind].fixture
+                ? 0.88
+                : 0.48) * u;
+        model.position.y += 0.09 * u;
+      }
+      for (let i = 0; i < (pallet ? 6 : 3); i++) {
+        const a = i * 2.399 + obj.x,
+          d = (0.26 + (i % 4) * 0.18) * u;
+        dummy.position.set(
+          obj.x + Math.cos(a) * d,
+          ground + 0.035 + 0.34 * Math.sin(Math.PI * u),
+          obj.z + Math.sin(a) * d,
+        );
+        dummy.rotation.set(u * 0.14, a * u, 0.16 * u);
+        dummy.scale.set(pallet ? 0.44 : 0.14, 0.041, pallet ? 0.095 : 0.056);
+        dummy.updateMatrix();
+        fragments.setMatrixAt(k, dummy.matrix);
+        fragments.setColorAt(k++, pallet ? wood : metal);
+      }
+    } else if (obj.owner != null) {
+      const actor = actors[obj.owner],
+        p = m.players[obj.owner],
+        hand = actor?.bones.rightHand;
+      if (!hand) continue;
+      hand.getWorldPosition(point);
+      const u =
+        p.mode === "attack" && p.action === "prop" ? p.age / p.duration : 0;
+      model.rotation.set(
+        0.4 + 1.43 * Math.sin(u * Math.PI * 2),
+        p.angle + 0.38,
+        -0.45,
+        "YXZ",
+      );
+      grip
+        .set(0, obj.kind === "chair" ? 0.76 : 0.7, 0)
+        .applyQuaternion(model.quaternion);
+      model.position.copy(point).sub(grip);
+    } else if (obj.flight) {
+      const u = Math.min(
+        1,
+        Math.max(0, (m.tick - obj.flight.t) / obj.flight.duration),
+      );
+      model.position.x = obj.flight.x + (obj.flight.toX - obj.flight.x) * u;
+      model.position.z = obj.flight.z + (obj.flight.toZ - obj.flight.z) * u;
+      model.position.y = ground + 0.92 * (1 - u) + 0.65 * Math.sin(Math.PI * u);
+      model.rotation.z = u * 4.9;
+      model.rotation.y = u * 2.2;
+    }
+  }
+  fragments.count = k;
+  if (k) {
+    fragments.instanceMatrix.needsUpdate = true;
+    fragments.instanceColor.needsUpdate = true;
+  }
+  scars.count = m.marks?.length ?? 0;
+  for (let i = 0; i < scars.count; i++) {
+    const mark = m.marks[i];
+    dummy.position.set(mark.x, (mark.outside ? -0.67 : 0) + 0.013, mark.z);
+    dummy.rotation.set(-Math.PI / 2, 0, -mark.angle + i * 0.67);
+    dummy.scale.set(1.15 * mark.force, 0.64 * mark.force, 1);
+    dummy.updateMatrix();
+    scars.setMatrixAt(i, dummy.matrix);
+  }
+  if (scars.count) scars.instanceMatrix.needsUpdate = true;
+}

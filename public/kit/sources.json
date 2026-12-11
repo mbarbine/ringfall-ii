@@ -82,5 +82,65 @@
     "source": "materials.zip/materials/surface-safety-rubber.png",
     "sourceSha256": "899208a5f7f56a608224e3bceb2e398d2cc3265c01eed10bad3e8711a5a69658",
     "sha256": "92b3ae460f3c2d8dc65f54f85104f539fd9246868e7cd2e19bb2a4701ce53a0e"
+  },
+  "folding-chair.glb": {
+    "file": "folding-chair.glb",
+    "source": "Archive 2.zip/folding-chair.glb",
+    "sourceSha256": "d1529d972e008088748678a94c51bb6d19824c4f50c6b4b68dbaa31df2363196",
+    "sha256": "50b657b028ca985b927859e98c1925ccba3aea5175c6969a6148120b53a38c5e"
+  },
+  "galvanized-trash-bin.glb": {
+    "file": "galvanized-trash-bin.glb",
+    "source": "Archive 2.zip/galvanized-trash-bin.glb",
+    "sourceSha256": "57b3aea300c4603b64c20bfe3858483ebf7be2051ec8d33fecc8f58046ab2dc9",
+    "sha256": "a8dc804d7be74b8f922822704e7a991d9f0140c19f3991c95418a80688fa4c2a"
+  },
+  "steel-barricade.glb": {
+    "file": "steel-barricade.glb",
+    "source": "Archive 2.zip/steel-barricade.glb",
+    "sourceSha256": "43ed271fcc9007e1830ad435ab5ec9fff1cbce31d51967d11414fc53dc904056",
+    "sha256": "7fb12b5db8f94157e3256eda4122338cf0756ba74696b9d51f9ae38452ea8999"
+  },
+  "timber-shipping-pallet.glb": {
+    "file": "timber-shipping-pallet.glb",
+    "source": "Archive 2.zip/timber-shipping-pallet.glb",
+    "sourceSha256": "db45cfeaaec4a6958598d358fca90ba5776e43ec0cf274742df4a5b4977f3d15",
+    "sha256": "a7c46e4a9781cfaaab38c5cc5ca6d7fae5dfa39c593647617a5b67c8bfc0f460"
+  },
+  "hay-bale.glb": {
+    "file": "hay-bale.glb",
+    "source": "Archive 2.zip/hay-bale.glb",
+    "sourceSha256": "8e4e2e44e2fe1b32d5856f2a5795fe213016391a3ee4af10706c61698d1d492a",
+    "sha256": "6b583a568b99559e5f79f42ef594c32fad24c6758858831afd60a4b51011aba0"
+  },
+  "equipment-case.glb": {
+    "file": "equipment-case.glb",
+    "source": "Archive 2.zip/equipment-case.glb",
+    "sourceSha256": "f023a35d577a95de14a782a6755d2c15fc8fadcc1e052a47e80a882dc49e368b",
+    "sha256": "782d048d5744affc5b25c2348eb748a55c09a998291ec42227aaa6df910986b0"
+  },
+  "event-string-lights.glb": {
+    "file": "event-string-lights.glb",
+    "source": "Archive 2.zip/event-string-lights.glb",
+    "sourceSha256": "ac48d96d51e340082f8fe1b4615894228bcc9d75111d6770e1e5a1fe65c4db73",
+    "sha256": "f94a0255387dbd2ec1ff4635bde7b6c94c00ce6bfec4fb34a150d3eb3403778d"
+  },
+  "timber-fence-2m.glb": {
+    "file": "timber-fence-2m.glb",
+    "source": "Archive 2.zip/timber-fence-2m.glb",
+    "sourceSha256": "ae4a7744a54e05095e29fe3b614e9d30fff671d50ce130ac34404937758a6c18",
+    "sha256": "9371fe62a3b8b900331e14daa06e945eab93bafa8bafb4bc1abbe1a2fa787a33"
+  },
+  "corrugated-steel-roof-panel.glb": {
+    "file": "corrugated-steel-roof-panel.glb",
+    "source": "Archive 2.zip/corrugated-steel-roof-panel.glb",
+    "sourceSha256": "845b6fa7ae8715000d6e4e74def17b81a9d88ee3590181048548214cc18d1d4c",
+    "sha256": "196994ba5ab7bc77e6b2fbfbcf7f2679f8806b905d496e048b087ba29892d0f2"
+  },
+  "oak-tree-a.glb": {
+    "file": "oak-tree-a.glb",
+    "source": "Archive 2.zip/oak-tree-a.glb",
+    "sourceSha256": "1fd3c7441da6795dc1d3846c7b1216fe417820e178988f7e3a8f764567c8055a",
+    "sha256": "02067158f6f9bdb67df24824e90415261c653567788a2bd631ffa67ff418cdc8"
   }
 }

@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { bindAthlete, updateAthlete } from "./athlete.js";
+import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
@@ -205,7 +206,7 @@ function aim(actor, j, x, y, z) {
     .multiply(actor.rest.get(b));
   b.updateWorldMatrix(false, false);
 }
-export function pose(a, f, tick, partner, blood = true) {
+export function pose(a, f, tick, partner, blood = true, gear = null) {
   const style = movement(
     a.creation?.motion ?? f.id,
     tick,
@@ -228,7 +229,8 @@ export function pose(a, f, tick, partner, blood = true) {
   previous.tick = tick;
   const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
   const arc = Math.sin(Math.PI * u),
-    moving = f.speed > 0.1 && ["ready", "whipped", "rush"].includes(f.mode);
+    moving =
+      f.speed > 0.1 && ["ready", "whipped", "rush", "carrier"].includes(f.mode);
   const move = moves[f.action],
     kick =
       f.action !== "rebound" &&
@@ -247,7 +249,8 @@ export function pose(a, f, tick, partner, blood = true) {
       : phase < wind + active
         ? Math.sin((Math.min(1, ((phase - wind) / active) * 2.7) * Math.PI) / 2)
         : Math.max(0, 1 - (phase - wind - active) / rec);
-  const stride = moving ? style.swing : 0;
+  const sore = landingSoreness(f, tick),
+    stride = moving ? style.swing * (1 - sore * 0.24) : 0;
   const rise =
     f.mode === "down"
       ? smooth(1 - (f.duration - f.age) / style.recoveryTicks)
@@ -296,7 +299,15 @@ export function pose(a, f, tick, partner, blood = true) {
       standUp
     : 0;
   const pivot = a.pivot;
-  a.root.position.set(f.x, f.outside ? -0.67 : 0, f.z);
+  a.root.position.set(
+    f.x,
+    f.spillLanding && f.mode === "thrown"
+      ? -0.67 * smooth((u - 0.54) / 0.44)
+      : f.outside
+        ? -0.67
+        : 0,
+    f.z,
+  );
   const diff = f.angle - a.root.rotation.y;
   const follow =
     f.mode === "ready" && elapsed >= 0 && elapsed < 12
@@ -318,11 +329,25 @@ export function pose(a, f, tick, partner, blood = true) {
       pivot.position.y = recovery.height;
     }
   } else if (f.mode === "thrown" || throwing) {
-    throwPose(pivot, throwFamily(f.action), u, !throwing);
-    applyThrowAccent(pivot, f.action, u, !throwing);
+    const stage = f.fromCarry ? 0.46 + 0.54 * u : u;
+    throwPose(pivot, throwFamily(f.action), stage, !throwing);
+    applyThrowAccent(pivot, f.action, stage, !throwing);
   } else if (f.mode === "assist") {
     pivot.position.y = -0.11 * arc;
     pivot.rotation.x = 0.17 + 0.25 * arc;
+  } else if (f.mode === "carried") {
+    const lift = smooth(f.age / 18);
+    pivot.rotation.z = 1.43 * lift;
+    pivot.rotation.x = -0.24 * lift;
+    pivot.position.y = 0.18 * lift;
+  } else if (f.mode === "carrier") {
+    const gather = Math.sin(Math.PI * smooth(f.age / 20));
+    pivot.position.y = -0.16 * gather + style.height * 0.32;
+    pivot.rotation.x = 0.14 + 0.15 * gather;
+    pivot.rotation.z = -0.085;
+  } else if (f.mode === "pickup") {
+    pivot.position.y = -0.23 * arc;
+    pivot.rotation.x = 0.82 * arc;
   } else if (f.mode === "cover") {
     pivot.rotation.x = 1.43;
     pivot.position.set(0, 0.21, 0);
@@ -354,12 +379,32 @@ export function pose(a, f, tick, partner, blood = true) {
     pivot.position.y = -0.16 * arc;
     pivot.rotation.z = 0.52 * arc;
   } else if (f.mode === "perched") {
-    pivot.position.y = 1.12;
-    pivot.rotation.x = 0.1;
-  } else if (f.action === "aerial_kick" && attack) {
-    const fly = Math.min(1, phase / (wind + active));
-    pivot.position.y = 1.12 * (1 - fly) + 0.9 * Math.sin(Math.PI * fly);
-    pivot.rotation.x = fly < 1 ? 0.65 * Math.sin(Math.PI * fly) : 0;
+    const climb = smooth(f.age / 20);
+    pivot.position.y = 1.12 * climb;
+    pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
+  } else if (move?.category === "aerial" && attack) {
+    const fly = Math.min(
+      1,
+      phase / (f.airFrom?.lift != null ? wind : wind + active),
+    );
+    const flight = Math.sin(Math.PI * fly),
+      takeoff = f.airFrom?.lift ?? 1;
+    pivot.position.y =
+      1.12 * takeoff * (1 - fly) + (0.83 + style.lift) * flight;
+    pivot.rotation.x =
+      (f.action === "aerial"
+        ? 1.24
+        : f.action === "aerial_elbow"
+          ? 0.83
+          : 0.56) * flight;
+    pivot.rotation.z =
+      (f.action === "aerial_elbow"
+        ? 0.95
+        : f.action === "aerial"
+          ? -0.45
+          : 0.12) *
+      flight *
+      style.lead;
   } else if (f.mode === "jump") {
     pivot.position.y = 0.72 * arc;
   } else if (f.mode === "dodge") {
@@ -371,6 +416,11 @@ export function pose(a, f, tick, partner, blood = true) {
     pivot.rotation.x = style.lean * 0.52;
     pivot.rotation.y = style.twist * 0.42;
     pivot.rotation.z = style.sway * 0.54;
+    if (f.mode === "ready" && sore) {
+      pivot.rotation.x += sore * 0.065;
+      pivot.position.y -= sore * 0.035;
+      pivot.rotation.z += sore * (f.sell.side ?? 1) * 0.04;
+    }
     if (response) {
       pivot.rotation.x += response.pitch;
       pivot.rotation.z += response.roll;
@@ -442,13 +492,15 @@ export function pose(a, f, tick, partner, blood = true) {
   }
   applyFingerCurl(
     a.fingers,
-    held
-      ? 0.65
-      : flat
-        ? 0.14
-        : style.gesture === "claw"
-          ? 0.4 + 0.22 * style.accent
-          : 0.79 + 0.14 * style.guard,
+    f.exploring
+      ? 0.25
+      : held
+        ? 0.65
+        : flat
+          ? 0.14
+          : style.gesture === "claw"
+            ? 0.4 + 0.22 * style.accent
+            : 0.79 + 0.14 * style.guard,
     q,
   );
   a.root.updateMatrixWorld(true);
@@ -548,6 +600,18 @@ export function pose(a, f, tick, partner, blood = true) {
         z += (reach * 0.7 - style.guard * 0.48) * weight;
       }
     }
+    if (f.exploring && arm) {
+      const swing = moving ? beat * (0.27 + style.width * 0.35) : 0;
+      if (j.parent === "UpperArm") {
+        x = s * (0.14 + style.width * 0.18);
+        y = -0.96;
+        z = 0.06 - swing;
+      } else {
+        x = -s * 0.12;
+        y = -0.81;
+        z = 0.32 - swing * 0.62;
+      }
+    }
     if (arm && response && s === response.side) {
       const brace = response.brace;
       if (j.parent === "Forearm") {
@@ -562,6 +626,11 @@ export function pose(a, f, tick, partner, blood = true) {
     if (arm && guardYield && s === f.guardContact.side) {
       z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);
       y += guardYield * 0.22;
+    }
+    if (arm && sore && f.mode === "ready" && s === f.sell.side) {
+      x -= s * 0.24 * sore;
+      y -= 0.26 * sore;
+      z += 0.11 * sore;
     }
     if (arm && rise > 0) {
       z += recovery.brace * (s === style.lead ? 0.83 : 0.27);
@@ -593,6 +662,50 @@ export function pose(a, f, tick, partner, blood = true) {
         z += 0.62;
         y += 0.27;
       } else z -= 0.54;
+    }
+    if (f.mode === "carried") {
+      if (arm) {
+        y -= 0.52;
+        z += 0.38;
+      } else if (j.parent === "Thigh") {
+        z += 0.82;
+        y += 0.3;
+      } else z -= 0.64;
+    }
+    if (f.mode === "carrier" && arm) {
+      x = s * 0.65;
+      z = 0.48;
+      y = j.parent === "UpperArm" ? 0.59 : 0.81;
+    }
+    if (f.mode === "perched" && j.parent === "Thigh") {
+      z += s === style.lead ? 0.95 : 0.46;
+      y += 0.3;
+    }
+    if (attack && move?.category === "aerial") {
+      const flight = Math.sin(Math.PI * Math.min(1, phase / wind));
+      if (f.action === "aerial_elbow" && arm && s === style.lead) {
+        y += j.parent === "UpperArm" ? 0.85 : -0.55;
+        z += flight * 0.57;
+      }
+      if (f.action === "aerial" && arm) {
+        x += s * 1.7 * flight;
+        y += flight * 0.52;
+      }
+      if (f.action === "aerial_kick" && !arm) {
+        z += 2.3 * flight;
+        y += 0.98 * flight;
+      }
+    }
+    if (gear && arm && s === 1) {
+      const sweep =
+        attack && f.action === "prop" ? Math.sin(Math.PI * u * 2) : 0;
+      x += 0.28 * sweep;
+      z += 0.34 + 0.48 * Math.max(0, -sweep);
+      y += 0.18 + 0.85 * Math.max(0, sweep);
+    }
+    if (f.mode === "pickup" && arm && s === 1) {
+      y -= 0.78 * arc;
+      z += arc * 0.59;
     }
     if (f.mode === "cornered" && arm) {
       x = s * 0.92;

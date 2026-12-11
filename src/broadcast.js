@@ -30,11 +30,19 @@ const fields = [
   "blocks",
   "wear",
   "guardContact",
+  "fromCarry",
+  "airFrom",
+  "gripLink",
+  "spillLanding",
+  "sell",
 ];
-export function packFrame(m, since = 0) {
+export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
     t: m.tick,
+    objects: previousObjects === m.objects ? undefined : m.objects,
+    marks: previousMarks === m.marks ? undefined : m.marks,
     p: m.players.map((f) => fields.map((k) => f[k])),
+    houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,
     standCount: m.standCount,
@@ -48,6 +56,9 @@ export function readFrame(prior, packet) {
   return {
     ...prior,
     tick: packet.t,
+    houseSpots: packet.houseSpots,
+    objects: packet.objects ?? prior.objects,
+    marks: packet.marks ?? prior.marks,
     players: packet.p.map((row, i) => {
       const p = { ...prior.players[i] };
       fields.forEach((k, j) => {
@@ -85,6 +96,10 @@ export function sampleFrame(a, b, t) {
   return { ...a, tick: t, players, events: b.events.filter((e) => e.t <= t) };
 }
 const ranks = {
+  "dive-hit": 6,
+  "gear-hit": 3,
+  "chain-slam": 4,
+  "gear-break": 4,
   spill: 6,
   "team-finish": 7,
   "pin-save": 5,
@@ -116,6 +131,9 @@ export class Highlight {
     const snap = {
       tick: m.tick,
       options: m.options,
+      houseSpots: m.houseSpots,
+      objects: m.objects,
+      marks: m.marks,
       players: m.players.map((f) => {
         const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
         for (const k of fields) p[k] = f[k];

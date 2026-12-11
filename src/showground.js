@@ -1,5 +1,8 @@
 import * as T from "three";
 import { venues } from "./league.js";
+import { stageFairground } from "./scenery.js";
+import { cupQualified, houseSpots } from "./house.js";
+import art from "./data/visuals.json" with { type: "json" };
 import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 export const stops = [
@@ -10,25 +13,51 @@ export const stops = [
   { id: "underground", x: 9, z: 11, poster: "tournament-opening" },
 ];
 export async function openGround(arena, id, design = null, visit = {}) {
-  await arena.setCard([id], "yard", [design]);
+  const cup = { id: "cup", x: 3.3, z: 7.3, poster: "tournament-opening" };
+  const gates = [...stops, cup];
+  const qualified = cupQualified(visit);
+  const selectable = qualified ? gates : stops;
+  let route =
+    selectable.find((s) => s.id === visit.track) ??
+    selectable.find((s) =>
+      s.id === "cup" ? !visit.cups : !visit.spots?.includes(s.id),
+    ) ??
+    selectable[0];
+  const [fair] = await Promise.all([
+    stageFairground(gates),
+    arena.setCard([id], "yard", [design]),
+  ]);
   const old = arena.venue;
   old.visible = false;
   const ground = new T.Group();
   arena.scene.add(ground);
   arena.venue = ground;
+  ground.add(fair.group);
   const map = document.createElement("canvas");
   map.id = "ground-map";
   map.width = 222;
   map.height = 190;
   map.setAttribute(
     "aria-label",
-    "Showground map with venue entrances and your position",
+    "Booking map. Tap a venue to track its entrance, or use Grab to cycle destinations.",
   );
   document.getElementById("game").append(map);
   const pen = map.getContext("2d");
+  const mx = (x) => 111 + x * 5,
+    mz = (z) => 92 + z * 4.7;
+  map.addEventListener("pointerdown", (e) => {
+    const rect = map.getBoundingClientRect(),
+      x = ((e.clientX - rect.left) / rect.width) * map.width,
+      z = ((e.clientY - rect.top) / rect.height) * map.height;
+    const nearest = selectable.reduce((a, b) =>
+      Math.hypot(x - mx(a.x), z - mz(a.z)) <
+      Math.hypot(x - mx(b.x), z - mz(b.z))
+        ? a
+        : b,
+    );
+    if (Math.hypot(x - mx(nearest.x), z - mz(nearest.z)) < 28) route = nearest;
+  });
   function drawMap(f) {
-    const mx = (x) => 111 + x * 5,
-      mz = (z) => 92 + z * 4.7;
     pen.fillStyle = "#171a18";
     pen.fillRect(0, 0, 222, 190);
     pen.strokeStyle = "#373b34";
@@ -47,17 +76,37 @@ export async function openGround(arena, id, design = null, visit = {}) {
     }
     pen.font = "bold 9px monospace";
     pen.textAlign = "center";
+    pen.strokeStyle = "#83c3bd";
+    pen.setLineDash([3, 4]);
+    pen.beginPath();
+    pen.moveTo(mx(f.x), mz(f.z));
+    pen.lineTo(mx(route.x), mz(route.z));
+    pen.stroke();
+    pen.setLineDash([]);
     const names = {
+      cup: "CUP",
       dome: "ARENA",
       turkey_dome: "TURKEY DOME",
       yard: "FIGHT PIT",
       backstage: "BACKSTAGE",
       underground: "UNDERGROUND",
     };
-    for (const s of stops) {
-      pen.fillStyle = visit.wins?.includes(s.id) ? "#87d68d" : "#e0ba81";
+    for (const s of gates) {
+      pen.fillStyle =
+        s === route
+          ? "#aaf1e0"
+          : s === cup && !qualified
+            ? "#8b8480"
+            : visit.wins?.includes(s.id)
+              ? "#87d68d"
+              : "#e0ba81";
       pen.fillRect(mx(s.x) - 3, mz(s.z) - 3, 6, 6);
       pen.fillText(names[s.id], mx(s.x), mz(s.z) + 15);
+      if (visit.spots?.includes(s.id)) {
+        pen.strokeStyle = "#ffd472";
+        pen.lineWidth = 2;
+        pen.strokeRect(mx(s.x) - 6, mz(s.z) - 6, 12, 12);
+      }
     }
     pen.save();
     pen.translate(mx(f.x), mz(f.z));
@@ -77,7 +126,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
     roughness: 0.92,
   });
   const sky = arena.mesh(
-    new T.SphereGeometry(38, 32, 16),
+    new T.SphereGeometry(68, 32, 16),
     new T.MeshBasicMaterial({
       map: arena.texture("/kit/night.webp"),
       side: T.BackSide,
@@ -86,11 +135,164 @@ export async function openGround(arena, id, design = null, visit = {}) {
     }),
   );
   sky.receiveShadow = false;
+  arena.box(
+    0,
+    -0.32,
+    0,
+    102,
+    0.33,
+    102,
+    new T.MeshStandardMaterial({
+      color: 0x61735e,
+      map: arena.texture(art.surfaces.yardTurf, 28),
+    }),
+  );
   arena.box(0, -0.18, 0, 38, 0.36, 36, gravel);
+  // Two continuous ridge silhouettes close the grounds beyond the oak perimeter.
+  for (let band = 0; band < 2; band++) {
+    const points = [],
+      indices = [],
+      segments = 80;
+    for (let i = 0; i <= segments; i++) {
+      const a = (2 * Math.PI * i) / segments,
+        r = 37 + band * 12;
+      const h =
+        4.5 +
+        band * 2.9 +
+        1.6 * Math.sin(a * 3 + band) +
+        1.1 * Math.sin(a * 7 - band) +
+        0.5 * Math.sin(a * 13 + band);
+      points.push(
+        Math.sin(a) * r,
+        -0.7,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        h,
+        Math.cos(a) * r,
+      );
+      if (i < segments) {
+        const v = i * 2;
+        indices.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
+      }
+    }
+    const slope = new T.BufferGeometry();
+    slope.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    slope.setIndex(indices);
+    arena.mesh(
+      slope,
+      new T.MeshBasicMaterial({
+        color: band ? 0x485967 : 0x344e4f,
+        side: T.DoubleSide,
+      }),
+    );
+  }
+  const material = (surface, color) =>
+    new T.MeshStandardMaterial({
+      color,
+      map: arena.texture(art.surfaces[surface], 2),
+      roughness: 0.79,
+    });
+  const timber = material("timber", 0xb79875),
+    metal = material("steel", 0x9ba6a8),
+    concrete = material("concrete", 0x8c8989);
+  const glass = new T.MeshStandardMaterial({
+    color: 0x273940,
+    metalness: 0.42,
+    roughness: 0.28,
+  });
+  const amber = new T.MeshBasicMaterial({ color: 0xf1bf71 });
+  const pointer = arena.mesh(
+    new T.ConeGeometry(0.14, 0.45, 3),
+    new T.MeshBasicMaterial({ color: 0x84e2ca }),
+  );
+  pointer.geometry.rotateX(Math.PI / 2);
+  const facades = [];
+  const register = (stop, first) => {
+    const meshes = ground.children.slice(first),
+      facade = new T.Group();
+    facade.add(...meshes);
+    ground.add(facade);
+    const box = new T.Box3(
+      new T.Vector3(stop.x - 3.15, -0.1, stop.z - 4.7),
+      new T.Vector3(stop.x + 3.15, 5.05, stop.z - 0.3),
+    );
+    facades.push({ facade, models: fair.frontage.get(stop.id), box });
+  };
   for (const stop of stops) {
+    const first = ground.children.length;
     const v = venues[stop.id],
-      steel = new T.MeshStandardMaterial({ color: v.color, roughness: 0.75 });
-    arena.box(stop.x, 1.72, stop.z - 2.8, 5.8, 3.44, 3.1, steel);
+      steel = new T.MeshStandardMaterial({
+        color: v.color,
+        map: arena.texture(art.surfaces.steel, 2),
+        roughness: 0.59,
+        metalness: 0.28,
+      });
+    const { x, z } = stop;
+    arena.box(x, 0.019, z - 0.02, 6.15, 0.048, 3.15, concrete);
+    if (stop.id !== "yard") {
+      for (const side of [-1, 1]) {
+        arena.box(
+          x + 0.62 + side * 0.42,
+          1.09,
+          z - 1.25,
+          0.78,
+          2.12,
+          0.1,
+          glass,
+        );
+        arena.box(
+          x + 0.62 + side * 0.11,
+          1.08,
+          z - 1.16,
+          0.045,
+          0.42,
+          0.045,
+          metal,
+        );
+      }
+      arena.box(x + 0.62, 2.42, z - 1.1, 2.1, 0.14, 0.69, steel);
+    }
+    if (stop.id !== "yard") {
+      const wall =
+        stop.id === "turkey_dome"
+          ? timber
+          : stop.id === "dome"
+            ? steel
+            : concrete;
+      arena.box(x, 1.68, z - 2.84, 5.8, 3.36, 3.02, wall);
+      if (stop.id === "turkey_dome") {
+        for (const side of [-1, 1]) {
+          const roof = arena.box(
+            x + side * 1.5,
+            3.98,
+            z - 2.81,
+            3.43,
+            0.17,
+            3.65,
+            metal,
+          );
+          roof.rotation.z = -side * 0.37;
+        }
+      } else if (stop.id === "dome") {
+        const crown = arena.mesh(
+          new T.SphereGeometry(1, 24, 8, 0, 2 * Math.PI, 0, Math.PI / 2),
+          metal,
+          x,
+          3.35,
+          z - 2.9,
+        );
+        crown.scale.set(3.25, 1.42, 1.9);
+      } else if (stop.id === "backstage") {
+        for (const side of [-1, 1])
+          arena.box(x + side * 2.56, 1.6, z - 1.2, 0.18, 3.2, 0.26, amber);
+      } else {
+        arena.box(x, 3.56, z - 1.7, 5.9, 0.23, 1.4, steel);
+      }
+    }
+    if (stop.id === "yard") {
+      for (const side of [-1, 1])
+        arena.box(x + side * 1.81, 1.8, z - 1.34, 0.12, 3.6, 0.12, timber);
+    }
     arena.mesh(
       new T.PlaneGeometry(4.8, 0.9),
       arena.placard(
@@ -100,16 +302,16 @@ export async function openGround(arena, id, design = null, visit = {}) {
           : "ONE ON ONE",
       ),
       stop.x,
-      3.38,
-      stop.z - 1.19,
+      3.08,
+      stop.z - 0.13,
     );
     arena.mesh(
-      new T.PlaneGeometry(2.4, 2.0),
+      new T.PlaneGeometry(stop.id === "yard" ? 2.35 : 1.53, 1.77),
       new T.MeshBasicMaterial({
         map: arena.texture("/archive/" + stop.poster + ".png"),
       }),
-      stop.x,
-      1.52,
+      stop.x - (stop.id === "yard" ? 0 : 1.58),
+      1.53,
       stop.z - 1.18,
     );
     const gate = new T.MeshBasicMaterial({
@@ -121,23 +323,78 @@ export async function openGround(arena, id, design = null, visit = {}) {
       new T.RingGeometry(1.1, 1.2, 48),
       gate,
       stop.x,
-      0.012,
+      0.049,
       stop.z + 0.2,
     );
     ring.rotation.x = -Math.PI / 2;
+    register(stop, first);
+  }
+  const cupStart = ground.children.length;
+  arena.mesh(
+    new T.PlaneGeometry(3.1, 0.62),
+    arena.placard(
+      "FEDERATION CUP",
+      qualified ? "TWO OUT OF THREE FALLS" : "EARN FIVE HOUSE SPOTS",
+    ),
+    cup.x,
+    2.28,
+    cup.z - 1.5,
+  );
+  for (const side of [-1, 1])
+    arena.box(cup.x + side * 1.95, 1.32, cup.z - 1.7, 0.11, 2.64, 0.11, metal);
+  register(cup, cupStart);
+  const ray = new T.Ray(),
+    hit = new T.Vector3(),
+    cameraEnd = new T.Vector3();
+  function clearSightline(f) {
+    ray.origin.set(f.x, 1.25, f.z);
+    if (arena.snap)
+      cameraEnd.set(
+        f.x + 1.45,
+        3.85,
+        f.z + 9.3 * Math.max(1, 0.95 / arena.camera.aspect),
+      );
+    else cameraEnd.copy(arena.camera.position);
+    ray.direction.copy(cameraEnd).sub(ray.origin).normalize();
+    const span = cameraEnd.distanceToSquared(ray.origin);
+    for (const { facade, models, box } of facades) {
+      const blocked =
+        ray.intersectBox(box, hit) && hit.distanceToSquared(ray.origin) < span;
+      facade.visible = models.visible = !blocked;
+    }
   }
   const m = createMatch({ ids: [id, "dale"] });
+  m.showground = true;
   m.players.length = 1;
   const f = m.players[0];
-  const stop = stops.find((s) => s.id === visit.last);
+  const stop = gates.find((s) => s.id === visit.last);
   f.x = stop?.x ?? 0;
   f.z = stop ? stop.z + 1.5 : 0;
+  f.exploring = true;
+  f.angle = Math.PI;
+  clearSightline(f);
   drawMap(f);
   return {
     m,
     near: null,
+    get route() {
+      return route.id;
+    },
+    get direction() {
+      const title = route === cup ? "Federation Cup" : venues[route.id].name;
+      return (
+        title +
+        " · " +
+        Math.ceil(Math.hypot(f.x - route.x, f.z - route.z)) +
+        " m · " +
+        (route === cup ? "Two out of three falls" : houseSpots[route.id].goal) +
+        " · Grab or tap map to track another gate"
+      );
+    },
     move(c) {
       m.tick++;
+      if (c.act === "grapple")
+        route = selectable[(selectable.indexOf(route) + 1) % selectable.length];
       const mag = Math.hypot(c.x, c.z);
       f.speed = mag ? (c.run ? 5.7 : 3) : 0;
       if (mag) {
@@ -145,7 +402,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
         const nx = clamp(f.x + (c.x / mag) * d, -17, 17),
           nz = clamp(f.z + (c.z / mag) * d, -15, 15);
         if (
-          !stops.some(
+          !gates.some(
             (s) => Math.abs(nx - s.x) < 3.06 && Math.abs(nz - s.z + 2.8) < 1.75,
           )
         ) {
@@ -153,14 +410,32 @@ export async function openGround(arena, id, design = null, visit = {}) {
           f.z = nz;
           f.distance += d;
         }
-        f.angle = Math.atan2(c.x, c.z);
+        const turn = Math.atan2(c.x, c.z) - f.angle;
+        f.angle += clamp(
+          Math.atan2(Math.sin(turn), Math.cos(turn)),
+          -0.21,
+          0.21,
+        );
       }
       if (m.tick % 4 === 0) drawMap(f);
-      this.near = stops.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
-      return this.near && c.act === "action" ? this.near.id : null;
+      clearSightline(f);
+      fair.update(f, DT, arena.minimizeMotion.matches);
+      const angle = Math.atan2(route.x - f.x, route.z - f.z);
+      pointer.position.set(
+        f.x + Math.sin(angle) * 0.88,
+        0.085,
+        f.z + Math.cos(angle) * 0.88,
+      );
+      pointer.rotation.y = angle;
+      pointer.visible = Math.hypot(route.x - f.x, route.z - f.z) > 2.75;
+      this.near = gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
+      return this.near && (this.near !== cup || qualified) && c.act === "action"
+        ? this.near.id
+        : null;
     },
     close() {
       map.remove();
+      fair.close();
       const resources = new Set();
       ground.traverse((o) => {
         if (o.isMesh) {

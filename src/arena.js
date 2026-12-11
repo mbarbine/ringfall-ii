@@ -1,4 +1,7 @@
 // Venue construction and broadcast camera never feed state back into the match.
+import { liveVenue } from "./venue-live.js";
+import { drawEquipment } from "./environment-render.js";
+import { heldPiece } from "./environment.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightVenue, crowdReaction, ImpactFX } from "./ringside.js";
@@ -153,6 +156,7 @@ export class Arena {
     if (this.venueId === id) return;
     this.venueId = id;
     this.ropes = [];
+    this.decoration?.equipment?.dispose();
     this.decoration?.group.removeFromParent();
     this.decoration = null;
     const resources = new Set();
@@ -306,7 +310,7 @@ export class Arena {
       );
       decal.rotation.x = -Math.PI / 2;
     }
-    this.mesh(
+    this.houseBoard = this.mesh(
       new T.PlaneGeometry(7.9, 1.5),
       this.placard(v.name.toUpperCase(), "FRWF   /   RINGFALL II"),
       0,
@@ -396,6 +400,7 @@ export class Arena {
     ]);
     if (token !== this.tokens) {
       actors.forEach((a) => a.release());
+      if (decor !== this.decoration) decor.equipment?.dispose();
       return;
     }
     this.decoration = decor;
@@ -433,12 +438,25 @@ export class Arena {
       this.poseTick = m.tick;
       for (const [i, a] of this.actors.entries()) {
         const f = m.players[i];
-        if (f) pose(a, f, m.tick, m.players[f.target], this.blood);
+        if (f)
+          pose(
+            a,
+            f,
+            m.tick,
+            m.players[f.target],
+            this.blood,
+            heldPiece(m, f.slot),
+          );
       }
       for (const [i, a] of this.actors.entries()) {
         const f = m.players[i];
-        if (f?.mode === "thrown")
-          carryReceiver(a, this.actors[f.target], f, throwFamily(f.action));
+        if (f?.mode === "thrown" || f?.mode === "carried")
+          carryReceiver(
+            a,
+            this.actors[f.target],
+            f,
+            throwFamily(f.action ?? ""),
+          );
       }
       for (const [i, a] of this.actors.entries()) {
         const f = m.players[i];
@@ -448,6 +466,8 @@ export class Arena {
         }
       }
     }
+    drawEquipment(this.decoration?.equipment, m, this.actors);
+    liveVenue(this, m);
     crowdReaction(this.decoration, m, this.minimizeMotion.matches);
     this.impactFX.draw(
       m,
@@ -466,6 +486,11 @@ export class Arena {
       distance = (4.6 + 1.6 * spread) * portrait;
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    if (m.showground) {
+      const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
+      this.toward.set(cx, 1.75, cz - 1.6);
+      this.camPos.set(cx + 1.45, 3.85, cz + d);
+    }
     const charging = live.find((p) => p.mode === "rush"),
       target = charging && m.players[charging.target];
     if (target && !this.minimizeMotion.matches && !replayEvent) {
@@ -492,6 +517,8 @@ export class Arena {
             "team-finish",
             "pin-save",
             "near-fall",
+            "dive-hit",
+            "chain-slam",
           ].includes(replayEvent.type) ||
           a.mode === "throw" ||
           b.mode === "thrown";

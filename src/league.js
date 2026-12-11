@@ -52,6 +52,12 @@ export const venues = {
   },
 };
 export const drills = {
+  wreckage: {
+    title: "Through the table",
+    instruction:
+      "Tie up with Grab, then Lift (F / R3). Walk toward the table. When the landing call reads Table, press Punch to slam.",
+    goal: 1,
+  },
   slip: {
     title: "Slip the splash",
     instruction:

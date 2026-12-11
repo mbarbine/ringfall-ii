@@ -1,4 +1,6 @@
 // Stage the preserved show equipment and audience at the scale of each venue.
+import { setPieces } from "./environment.js";
+import { stageEquipment } from "./environment-render.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -62,19 +64,24 @@ export async function stageVenue(id, v) {
     return g;
   };
   const rear = -v.z - 4.5;
+  const fixtures = {},
+    placements = setPieces(id);
   for (const side of [-1, 1]) {
-    place(
+    const suffix = side === -1 ? "Left" : "Right",
+      sp = placements.find((p) => p.kind === "speaker" + suffix),
+      lp = placements.find((p) => p.kind === "lamp" + suffix);
+    fixtures[sp.kind] = place(
       fit(speaker.scene.clone(), 1.65),
-      side * (v.x + 0.85),
-      -0.6,
-      -v.z - 1.3,
+      sp.x,
+      v.ring ? -0.67 : 0,
+      sp.z,
       side * -0.3,
     );
-    place(
+    fixtures[lp.kind] = place(
       fit(lamp.scene.clone(), 2.5),
-      side * (v.x + 1.5),
-      -0.6,
-      -v.z - 0.3,
+      lp.x,
+      v.ring ? -0.67 : 0,
+      lp.z,
       side * -0.5,
     );
     if (id !== "yard")
@@ -90,7 +97,7 @@ export async function stageVenue(id, v) {
     for (let i = -1; i <= 1; i++)
       place(fit(wall.scene.clone(), 6.4, "x"), i * 6.25, -0.68, rear - 1);
   if (v.ring)
-    place(
+    fixtures.steps = place(
       fit(venueProp.scene.clone(), 0.68),
       -v.x - 0.56,
       -0.68,
@@ -145,5 +152,125 @@ export async function stageVenue(id, v) {
   debris.visible = false;
   debris.frustumCulled = false;
   group.add(debris);
-  return { group, mixers, fans, table: tableMesh, debris };
+  const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
+  return { group, mixers, fans, table: tableMesh, debris, equipment };
+}
+
+// Borrow immutable source geometry. Moving people get independent skeletons.
+export async function stageFairground(stops) {
+  const group = new T.Group(),
+    mixers = [],
+    hosts = [];
+  const props = {
+    yard: [
+      ["event-canopy", 4.8, 0, 0, -2.8],
+      ["timber-fence-2m", 2.4, -2.65, 0, -1.35],
+    ],
+    backstage: [
+      ["equipment-case", 1.15, 2.0, 0, -1.3],
+      ["corrugated-steel-roof-panel", 6.3, 0, 3.45, -2.6],
+    ],
+    turkey_dome: [
+      ["hay-bale", 1.25, -2.1, 0, -1.25],
+      ["hay-bale", 1.14, -2, 0.67, -1.3],
+    ],
+    dome: [["event-string-lights", 5.8, 0, 3.65, -1.07]],
+    underground: [
+      ["steel-barricade", 2, -1.95, 0, -0.67],
+      ["equipment-case", 0.9, 2.15, 0, -1.05],
+    ],
+    cup: [
+      ["equipment-case", 1.35, 0, 0, -1.64],
+      ["event-string-lights", 4.6, 0, 2.6, -1.66],
+    ],
+  };
+  const paths = [
+    ...new Set(
+      Object.values(props)
+        .flat()
+        .map(([name]) => name),
+    ),
+  ];
+  const [loaded, people, oak] = await Promise.all([
+    Promise.all(paths.map((name) => get("/kit/" + name + ".glb"))),
+    Promise.all(
+      [0, 1, 2].map((n) => get("/venue/audience/animated-crowd-" + n + ".glb")),
+    ),
+    get("/kit/oak-tree-a.glb"),
+  ]);
+  const objects = new Map(paths.map((name, i) => [name, loaded[i]]));
+  const tree = fit(oak.scene.clone(), 6.4);
+  tree.updateMatrixWorld(true);
+  const frontage = new Map();
+  const stands = [],
+    place = new T.Object3D(),
+    matrix = new T.Matrix4();
+  tree.traverse((part) => {
+    if (!part.isMesh) return;
+    const grove = new T.InstancedMesh(part.geometry, part.material, 18);
+    for (let i = 0; i < grove.count; i++) {
+      const phase = (i * Math.PI * 2) / grove.count + Math.sin(i * 9.6) * 0.055;
+      const r = 21 + 2.7 * Math.cos(i * 7.2);
+      place.position.set(Math.cos(phase) * r, -0.18, Math.sin(phase) * r);
+      place.rotation.set(0, i * 1.73, 0);
+      place.scale.setScalar(0.73 + 0.31 * (1 + Math.sin(i * 1.89)));
+      place.updateMatrix();
+      grove.setMatrixAt(
+        i,
+        matrix.multiplyMatrices(place.matrix, part.matrixWorld),
+      );
+    }
+    grove.computeBoundingSphere();
+    group.add(grove);
+    stands.push(grove);
+  });
+  for (const [i, stop] of stops.entries()) {
+    const entrance = new T.Group();
+    frontage.set(stop.id, entrance);
+    group.add(entrance);
+    for (const [name, width, x, y, z] of props[stop.id]) {
+      const model = fit(objects.get(name).scene.clone(), width, "x");
+      model.position.set(stop.x + x, y, stop.z + z);
+      entrance.add(model);
+    }
+    const source = people[i % people.length],
+      person = clone(source.scene);
+    const host = fit(person, 1.57 + (i % 3) * 0.08);
+    host.position.set(stop.x + (i % 2 ? -1.55 : 1.55), 0, stop.z - 0.53);
+    entrance.add(host);
+    hosts.push(host);
+    const mixer = new T.AnimationMixer(person);
+    const clip =
+      source.animations.find(
+        (a) => a.name === (i % 2 ? "drink-sip" : "cheer"),
+      ) ?? source.animations[0];
+    if (clip) {
+      mixer.clipAction(clip).play();
+      mixer.setTime(i * 1.67);
+    }
+    mixers.push(mixer);
+  }
+  return {
+    group,
+    frontage,
+    update(f, dt, reduced) {
+      for (const [i, host] of hosts.entries()) {
+        const dx = f.x - host.position.x,
+          dz = f.z - host.position.z;
+        const nearby = dx * dx + dz * dz < 49;
+        const look = nearby ? Math.atan2(dx, dz) : i % 2 ? 0.18 : -0.18;
+        host.rotation.y +=
+          Math.atan2(
+            Math.sin(look - host.rotation.y),
+            Math.cos(look - host.rotation.y),
+          ) * 0.06;
+        if (nearby && !reduced) mixers[i]?.update(dt);
+      }
+    },
+    close() {
+      for (const m of mixers) m.uncacheRoot(m.getRoot());
+      for (const grove of stands) grove.dispose();
+      group.removeFromParent();
+    },
+  };
 }

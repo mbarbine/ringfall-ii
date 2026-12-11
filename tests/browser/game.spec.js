@@ -125,7 +125,7 @@ test("showground entrance starts a real bout and battle royale loads four wrestl
   await expect(page.locator("#ground-map")).toBeVisible({ timeout: 60000 });
   await page.keyboard.down("w");
   try {
-    await expect(page.locator("#coach")).toContainText("FRWF Arena", {
+    await expect(page.locator("#coach")).toContainText("Action to challenge", {
       timeout: 30000,
     });
   } finally {
@@ -344,5 +344,78 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
   await expect(page.locator("#venue-name")).toContainText("Turkey Dome");
   await expect(page.locator(".fighter-stats").first()).toContainText("51 HP");
   await expect(page.locator(".fighter-stats").first()).toContainText("62 HYPE");
+  expect(errors).toEqual([]);
+});
+
+test("the backstage practice drill accepts a player-steered shoulder carry and a powerbomb through a real table", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await training(page, "wreckage");
+  await page.keyboard.press("l");
+  await expect(page.locator("#coach")).toContainText("Lift");
+  await page.keyboard.press("f");
+  await expect(page.locator("#coach")).toContainText("Carry");
+  await page.keyboard.down("w");
+  try {
+    await expect(page.locator("#coach")).toContainText("land on Table", {
+      timeout: 20000,
+    });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await page.keyboard.press("j");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
+    timeout: 30000,
+  });
+  await page.getByRole("button", { name: "Impact replay" }).click();
+  await expect(page.locator("#replay-name")).toHaveText("Through the table");
+  expect(errors).toEqual([]);
+});
+
+test("a qualified showground wrestler can select a map route and enter the Federation Cup from its marquee", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) errors.push(r.status() + " " + r.url());
+  });
+  await page.goto("/?mode=ground");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "ringfall2.showground",
+      JSON.stringify({
+        chad: {
+          wins: [],
+          spots: ["dome", "backstage", "underground", "turkey_dome", "yard"],
+          last: "cup",
+          cups: 1,
+        },
+      }),
+    ),
+  );
+  await page.reload();
+  await page.locator("#start").click();
+  await expect(page.locator("#coach")).toContainText("Action to challenge", {
+    timeout: 60000,
+  });
+  await expect(page.locator("#coach")).toContainText("1 cup won");
+  const map = page.locator("#ground-map"),
+    size = await map.boundingBox();
+  await map.click({ position: { x: size.width * 0.5, y: size.height * 0.26 } });
+  await page.keyboard.press("e");
+  await expect(page.locator("#venue-name")).toHaveText(
+    "Federation Cup · FRWF Arena",
+    { timeout: 60000 },
+  );
+  await expect(page.locator(".fighter-stats").first()).toContainText("0 FALLS");
+  await expect(page.locator("#fighters-hud h3").nth(1)).toContainText(/mondo/i);
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("ringfall2.showground")).chad.track,
+    ),
+  ).toBe("dome");
   expect(errors).toEqual([]);
 });

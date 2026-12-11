@@ -183,16 +183,39 @@ export function crowdReaction(decoration, m, reduced) {
       "buckles",
       "corner-hit",
       "pad-crash",
+      "dive-hit",
+      "team-finish",
+      "near-fall",
+      "gear-hit",
+      "rope-save",
     ].includes(e.type),
   );
   const age = impact ? (m.tick - impact.t) / 60 : 20;
-  const lift =
-    age < 2.1 && age >= 0
-      ? Math.sin(Math.PI * Math.min(1, age / 0.2) * 0.5) *
-        Math.exp(-Math.max(0, age - 0.2) * 2.7)
-      : 0;
+  const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
   const buzz = crowdHeat(m.events, m.tick) / 100;
   decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
+    const delayed =
+      age -
+      (focus ? Math.abs(group.position.x - focus.x) * 0.026 : 0) -
+      (i % 3) * 0.035;
+    const lift =
+      delayed >= 0 && delayed < 2.3
+        ? Math.sin(Math.PI * Math.min(1, delayed / 0.19) * 0.5) *
+          Math.exp(-Math.max(0, delayed - 0.27) * 2.5)
+        : 0;
+    const glance =
+      focus && age >= 0 && age < 3
+        ? Math.max(
+            -0.56,
+            Math.min(
+              0.56,
+              Math.atan2(
+                focus.x - group.position.x,
+                Math.max(1, focus.z - group.position.z),
+              ),
+            ),
+          )
+        : 0;
     if (idle && cheer && idle !== cheer) {
       const weight = reduced ? 0 : Math.min(1, lift + buzz * 0.56);
       idle.setEffectiveWeight(1 - weight);
@@ -203,7 +226,12 @@ export function crowdReaction(decoration, m, reduced) {
       ? 0
       : (0.017 + buzz * 0.048) * Math.sin(slow) +
         lift * (0.06 + (i % 4) * 0.043);
-    group.rotation.y = angle + (reduced ? 0 : 0.05 * Math.sin(slow * 0.6));
+    group.rotation.y =
+      angle +
+      (reduced
+        ? 0
+        : 0.05 * Math.sin(slow * 0.6) +
+          glance * Math.min(1, lift + buzz * 0.32));
     group.scale.y = 1 + (reduced ? 0 : lift * (i % 3) * 0.025);
     group.position.y = base;
   });
