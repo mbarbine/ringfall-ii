@@ -89,6 +89,36 @@ function tone(freq, len = 0.1) {
   o.start();
   o.stop(now + len);
 }
+let impactNoise;
+function matImpact(throughTable) {
+  if (!audioCtx || !sound) return;
+  const now = audioCtx.currentTime;
+  if (!impactNoise) {
+    impactNoise = audioCtx.createBuffer(
+      1,
+      Math.ceil(audioCtx.sampleRate * 0.42),
+      audioCtx.sampleRate,
+    );
+    const samples = impactNoise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const noise = audioCtx.createBufferSource(),
+    filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+  noise.buffer = impactNoise;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(throughTable ? 4400 : 1700, now);
+  filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(
+    throughTable ? 0.56 : 0.32,
+    now + 0.005,
+  );
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+  noise.connect(filter).connect(gain).connect(audioCtx.destination);
+  noise.start(now);
+  tone(throughTable ? 113 : 91, 0.27);
+}
 function option(select, val, label) {
   select.add(new Option(label, val));
 }
@@ -241,14 +271,16 @@ function paintHud() {
     Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
   const event = m.events.at(-1);
   if (event && event.n !== eventsSeen) {
+    const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
-    if (
-      ["punch", "kick", "throw", "signature", "block", "count"].includes(
-        event.type,
-      )
-    )
-      tone(event.type === "count" ? 600 : 110);
-    if (sound && ["throw", "signature", "elimination"].includes(event.type)) {
+    const thump = fresh.some((e) =>
+      ["throw", "break", "signature"].includes(e.type),
+    );
+    if (thump) matImpact(fresh.some((e) => e.type === "break"));
+    else if (fresh.some((e) => e.type === "count")) tone(600);
+    else if (fresh.some((e) => ["punch", "kick", "block"].includes(e.type)))
+      tone(110);
+    if (sound && (thump || fresh.some((e) => e.type === "elimination"))) {
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
     }

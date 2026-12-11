@@ -2,7 +2,7 @@
 
 A playable 3D wrestling game built around the Front Royal Wrestling Federation archive. Pick Chad “The Claw” Kinsey, Dale Damage or another FRWF wrestler, enter one of five venues, and play a singles bout, four-wrestler battle royale or training drill. The showground connects the venue entrances. Two people can share a private match through the Cloudflare game server.
 
-[Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
+[Play Ringfall II on Cloudflare](https://plathorm-frwf-2.phear.workers.dev) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
@@ -49,10 +49,10 @@ To regenerate authored match data from that checkout, run `node tools/import-cat
 ## Architecture and acceptance
 
 - `src/simulation.js` advances a deterministic 60 Hz model. Local matches, input replays and the authoritative room use the same rules.
-- `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state.
+- `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Four synchronized throw families carry both wrestlers through the load, lift and landing.
 - `src/arena.js`, `src/scenery.js` and `src/showground.js` stage the venues, archival crowd and props. The roster loads on selection.
 - `edge/worker.js` serves the game and assigns two authenticated-by-capability seats to a Durable Object. Each player sends controls. The room owns damage, outcomes and the clock.
-- `wrangler.jsonc` configures an isolated Worker with static assets and a SQLite-backed Durable Object. Production deployment is a separate operation.
+- `wrangler.jsonc` configures an isolated Worker with static assets and a SQLite-backed Durable Object. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
 
 ```sh
 npm test
@@ -68,4 +68,4 @@ This first build uses procedural pose families and geometric hit volumes. Produc
 
 The first playable build passed 12 rules tests, four Chromium browser scenarios and a real two-client WebSocket test against local Cloudflare workerd. The scenarios cover an ordinary singles result and rematch, the clinch-to-cover drill and replay, mobile-width menus and unlock codes, a showground-to-venue transition and loading a four-wrestler card. The 132 bundled source files passed Git blob verification. The full 6,936-entry preservation inventory reproduces the pinned source tree.
 
-The movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.
+The Dome Powerbomb clip shows 111 consecutive rendered frames at 30 fps from approach through cover. The original exhibition movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.

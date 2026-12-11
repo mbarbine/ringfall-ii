@@ -3,6 +3,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { bindContacts, plantFeet, throwPose } from "./contact.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moves } from "./league.js";
 import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
@@ -127,6 +128,8 @@ export async function loadActor(id) {
     body,
     id,
     fingers,
+    contacts: bindContacts(bones),
+    travel: new T.Vector3(),
     release() {
       removeBoots();
       owned.forEach((g) => g.dispose());
@@ -145,7 +148,7 @@ function aim(actor, j, x, y, z) {
     .multiply(actor.rest.get(b));
   b.updateWorldMatrix(false, false);
 }
-export function pose(a, f, tick) {
+export function pose(a, f, tick, partner) {
   const t = tick / 60,
     u = f.duration ? Math.min(1, f.age / f.duration) : 0;
   const arc = Math.sin(Math.PI * u),
@@ -167,6 +170,10 @@ export function pose(a, f, tick) {
         ? Math.sin((Math.min(1, ((phase - wind) / active) * 2.7) * Math.PI) / 2)
         : Math.max(0, 1 - (phase - wind - active) / rec);
   const stride = moving ? Math.sin(f.distance * 5) : 0;
+  const carried =
+    f.mode === "thrown" && throwFamily(f.action) === "lift"
+      ? Math.sin(Math.PI * u) ** 0.7
+      : 0;
   const flat = ["down", "covered", "out"].includes(f.mode);
   const standUp =
     f.mode === "down" ? Math.min(1, (f.duration - f.age) / 20) : 1;
@@ -181,13 +188,14 @@ export function pose(a, f, tick) {
   pivot.position.set(0, 0, 0);
   if (flat) {
     pivot.rotation.x = -1.49 * down;
-    pivot.position.y = 0.16 * down;
-  } else if (f.mode === "thrown") {
-    const family = throwFamily(f.action),
-      height = { arch: 1.2, lift: 1.04, turn: 0.77, drop: 0.32 }[family];
-    pivot.rotation.x = -1.49 * u;
-    pivot.rotation.z = family === "turn" ? 0.48 * arc : 0;
-    pivot.position.y = 0.16 * u + arc * height;
+    const bounce =
+      f.mode === "down" && f.landed && f.age < 19
+        ? Math.sin((Math.PI * f.age) / 19) * Math.exp(-f.age / 8)
+        : 0;
+    pivot.position.y = 0.16 * down + 0.14 * bounce;
+    pivot.rotation.z = 0.09 * bounce;
+  } else if (f.mode === "thrown" || throwing) {
+    throwPose(pivot, throwFamily(f.action), u, !throwing);
   } else if (f.mode === "cover") {
     pivot.rotation.x = 1.43;
     pivot.position.set(0, 0.21, 0);
@@ -205,10 +213,17 @@ export function pose(a, f, tick) {
     pivot.position.y = -0.1 * arc;
   } else {
     pivot.position.y =
-      (moving ? 0.028 * Math.abs(stride) : 0.012 * Math.sin(t * 3)) -
-      (throwing ? 0.17 * arc : 0);
+      (moving ? 0.028 * Math.abs(stride) : 0.012 * Math.sin(t * 3)) - 0.075;
     pivot.rotation.z = f.mode === "stun" ? 0.16 * Math.cos(u * Math.PI) : 0;
   }
+  if (partner && (f.mode === "grip" || f.mode === "held")) {
+    const separation = Math.hypot(partner.x - f.x, partner.z - f.z);
+    const gather = Math.min(1, (f.age + 1) / 7);
+    pivot.position.z += Math.max(0, separation - 0.52) * 0.5 * gather;
+    pivot.position.y -= gather * 0.055;
+    pivot.rotation.x = gather * 0.14;
+  }
+  a.kickingSide = kick ? (f.chain % 2 ? 1 : -1) : 0;
   const chest = a.bones.chest;
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
@@ -283,13 +298,18 @@ export function pose(a, f, tick) {
         z += swing * 2.4;
         y += swing * 0.98;
       }
+      if (carried) {
+        x += s * 0.42 * carried;
+        z += 1.3 * carried;
+        y += 0.95 * carried;
+      }
       if (held || f.guard) {
         z += 0.16;
       }
     } else {
       x = s * 0.03;
       y = -1;
-      z = flat ? 0.01 : -0.14 - 0.55 * Math.max(0, -beat);
+      z = flat ? 0.01 : -0.14 - 0.55 * Math.max(0, -beat) - 0.38 * carried;
       if (attack && kick && lead) {
         z += 1.65 * swing;
         y += swing * 1.05;
@@ -297,4 +317,5 @@ export function pose(a, f, tick) {
     }
     aim(a, j, x, y, z);
   }
+  plantFeet(a, f, tick);
 }

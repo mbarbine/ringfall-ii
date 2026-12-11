@@ -1,8 +1,10 @@
 // Venue construction and broadcast camera never feed state back into the match.
 import * as T from "three";
 import { stageVenue } from "./scenery.js";
+import { carryReceiver, lockHands } from "./contact.js";
 import { loadActor, pose } from "./actors.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { throwFamily } from "./simulation.js";
 import { venues } from "./league.js";
 const mat = (color, roughness = 0.72, metalness = 0) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
@@ -54,6 +56,8 @@ export class Arena {
     rim.position.set(2, 4, -5);
     this.scene.add(rim);
     this.camera.position.set(1, 4.3, 9.4);
+    this.cameraBase = this.camera.position.clone();
+    this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     this.resize();
@@ -99,6 +103,24 @@ export class Arena {
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
     return m;
   }
+  ringRope(length, across, x, y, z, material) {
+    const g = new T.CylinderGeometry(0.024, 0.024, length, 8, 20);
+    if (across) g.rotateZ(Math.PI / 2);
+    else g.rotateX(Math.PI / 2);
+    const vertices = g.attributes.position;
+    const vibration = new Float32Array(vertices.count * 3);
+    for (let i = 0; i < vertices.count; i++) {
+      const along = across ? vertices.getX(i) : vertices.getZ(i);
+      const envelope = Math.cos((Math.PI * along) / length);
+      vertices.setY(i, vertices.getY(i) - envelope * 0.036);
+      vibration[3 * i + 1] = 0.12 * envelope;
+      vibration[3 * i + (across ? 2 : 0)] = 0.034 * envelope;
+    }
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = [new T.Float32BufferAttribute(vibration, 3)];
+    const rope = this.mesh(g, material, x, y, z);
+    this.ropes.push(rope);
+  }
   placard(label, sub) {
     const c = document.createElement("canvas");
     c.width = 1024;
@@ -121,6 +143,7 @@ export class Arena {
   build(id) {
     if (this.venueId === id) return;
     this.venueId = id;
+    this.ropes = [];
     this.decoration?.group.removeFromParent();
     this.decoration = null;
     const resources = new Set();
@@ -166,8 +189,8 @@ export class Arena {
       for (const h of [0.48, 0.9, 1.33]) {
         const rope = mat(h === 0.9 ? 0xddd4c2 : v.color, 0.43);
         for (const side of [-1, 1]) {
-          this.bar([-x, h, side * z], [x, h, side * z], 0.024, rope);
-          this.bar([side * x, h, -z], [side * x, h, z], 0.024, rope);
+          this.ringRope(2 * x, true, 0, h, side * z, rope);
+          this.ringRope(2 * z, false, side * x, h, 0, rope);
         }
       }
       for (const side of [-1, 1])
@@ -339,14 +362,29 @@ export class Arena {
     this.actors = actors;
     actors.forEach((a) => this.scene.add(a.root));
     this.snap = true;
+    this.poseTick = null;
   }
   draw(m, dt) {
     if (!m || !this.actors.length) return;
     if (this.decoration?.table)
       this.decoration.table.visible = !m.table?.broken;
     this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
-    for (const [i, a] of this.actors.entries())
-      if (m.players[i]) pose(a, m.players[i], m.tick);
+    if (this.poseTick !== m.tick) {
+      this.poseTick = m.tick;
+      for (const [i, a] of this.actors.entries()) {
+        const f = m.players[i];
+        if (f) pose(a, f, m.tick, m.players[f.target]);
+      }
+      for (const [i, a] of this.actors.entries()) {
+        const f = m.players[i];
+        if (f?.mode === "thrown")
+          carryReceiver(a, this.actors[f.target], f, throwFamily(f.action));
+      }
+      for (const [i, a] of this.actors.entries()) {
+        const f = m.players[i];
+        if (f?.target != null) lockHands(a, f, this.actors[f.target]);
+      }
+    }
     const live = m.players.filter((f) => !f.eliminated);
     const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),
       cz = live.reduce((n, f) => n + f.z, 0) / Math.max(1, live.length);
@@ -361,7 +399,35 @@ export class Arena {
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     this.snap = false;
     this.target.lerp(this.toward, smooth);
-    this.camera.position.lerp(this.camPos, smooth);
+    this.cameraBase.lerp(this.camPos, smooth);
+    this.camera.position.copy(this.cameraBase);
+    // A damped ringside camera response is sampled from event time, including on replays.
+    const landing = m.events.findLast(
+      (e) => e.type === "throw" || e.type === "break" || e.type === "signature",
+    );
+    const victim = landing && m.players[landing.target];
+    for (const rope of this.ropes ?? []) {
+      let response = 0;
+      if (victim && !victim.outside && !this.minimizeMotion.matches) {
+        const distance = rope.position.x
+          ? Math.abs(victim.x - rope.position.x)
+          : Math.abs(victim.z - rope.position.z);
+        const age = (m.tick - landing.t) / 60 - distance * 0.018;
+        if (age > 0 && age < 0.8)
+          response =
+            Math.exp(-age * 6.8) * Math.sin(age * (34 + rope.position.y * 3));
+      }
+      rope.morphTargetInfluences[0] = response;
+    }
+    if (landing && !this.minimizeMotion.matches) {
+      const age = (m.tick - landing.t) / 60;
+      if (age >= 0 && age < 0.46) {
+        const amount = landing.type === "break" ? 1.4 : 1;
+        this.camera.position.y -=
+          amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
+        this.camera.position.z -= amount * 0.12 * Math.exp(-age * 8);
+      }
+    }
     this.camera.lookAt(this.target);
     this.renderer.render(this.scene, this.camera);
   }
