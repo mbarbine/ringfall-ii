@@ -1,0 +1,86 @@
+{
+  "yard": {
+    "file": "yard.webp",
+    "source": "Archive 4.zip/worlds/world-backyard-fight-pit-night.png",
+    "sourceSha256": "78f02b22ced1a709f5cbd5c9a6e9dd56561b7fc8438d10e347b59fee783c832a",
+    "sha256": "90d49d5e6128fd2306caf5b1672d3abeae7802fdbe55bdaeeec256532df7b0f8"
+  },
+  "turkey_dome": {
+    "file": "turkey_dome.webp",
+    "source": "Archive 4.zip/worlds/world-turkey-barn-interior.png",
+    "sourceSha256": "d9107a01c0b9ed9bf9593a51a3a879e5841c8ac31513ac662245e251f7f50584",
+    "sha256": "ba6fe09e1e2d507e6e177d075d36fc8f36f067f5aff160606cfba0b947504851"
+  },
+  "backstage": {
+    "file": "backstage.webp",
+    "source": "Archive 4.zip/worlds/world-backstage-workshop.png",
+    "sourceSha256": "175309ae3a5cc7a434027468c27152c4c1a187479a949e2b260df22d8e9df04c",
+    "sha256": "ac5dc4051b76deaf1c751d581a196de55e1fddbaa2d531cf3216367eae3f190b"
+  },
+  "underground": {
+    "file": "underground.webp",
+    "source": "Archive 4.zip/worlds/world-barn-laser-tag-night.png",
+    "sourceSha256": "91210e7366d4ee7644ad4f85d9ba402c7a7688580f1f0550ca8dffba2b734b60",
+    "sha256": "908d2485f824c92af632569434253fb12166c4c12e745a13c3a17855b70a9957"
+  },
+  "dome": {
+    "file": "dome.webp",
+    "source": "Archive 4.zip/worlds/world-showground-master-layout.png",
+    "sourceSha256": "f32a33cca9e5587f7a8a0e41299e8f1ce484a2d79cc8c08dff4f9d61b6490dc0",
+    "sha256": "22abb8a1ec2aeece47c81c922487bffbceb0516eff8c3ad0a4cfb962985a6989"
+  },
+  "night": {
+    "file": "night.webp",
+    "source": "Archive 4.zip/skies/sky-night-moonlit.png",
+    "sourceSha256": "ae13e39393581a9bf7ea79fc5636945a5373f834bd1ab1e10ebfd64f04f7bfed",
+    "sha256": "40933d589beb3bfaa622731d73c7dff3433c289233c8981076fb3e210c5aeba2"
+  },
+  "animated-crowd-3.glb": {
+    "file": "animated-crowd-3.glb",
+    "source": "Archive(1).zip/animated-crowd-3.glb",
+    "sourceSha256": "d66624863340355ae8093c1907e5df4e18a702551f0d323bf2cc3ccd8b2d78fc",
+    "sha256": "d66624863340355ae8093c1907e5df4e18a702551f0d323bf2cc3ccd8b2d78fc"
+  },
+  "animated-crowd-5.glb": {
+    "file": "animated-crowd-5.glb",
+    "source": "Archive(1).zip/animated-crowd-5.glb",
+    "sourceSha256": "e078d5898a99c92ef2f906a5458d39c549f43127f95ad575ebe2efce1eb5f47a",
+    "sha256": "e078d5898a99c92ef2f906a5458d39c549f43127f95ad575ebe2efce1eb5f47a"
+  },
+  "ring-entry-steps.glb": {
+    "file": "ring-entry-steps.glb",
+    "source": "Archive 2.zip/ring-entry-steps.glb",
+    "sourceSha256": "abba0225ef2165a2fec4c4307749cec878b59d6899d33c4d6db116ef2e745bbd",
+    "sha256": "fc46074aa3d42c86c91d9f625cca23402836111b4ddb68dd00bd2932c7c11612"
+  },
+  "event-canopy.glb": {
+    "file": "event-canopy.glb",
+    "source": "Archive 2.zip/event-canopy.glb",
+    "sourceSha256": "fdafaff78ec854b64a5ab294a8b271c6902a32ebeebc04767f3989e11d6b151a",
+    "sha256": "c28889700fd0db72fc639412df9bfbfd190fa74c1db69137fa64cd124c6ed715"
+  },
+  "surface-turnbuckle-vinyl.webp": {
+    "file": "surface-turnbuckle-vinyl.webp",
+    "source": "materials.zip/materials/surface-turnbuckle-vinyl.png",
+    "sourceSha256": "b76eb51021d48c90abb08b9a4b5fb93fc8e21a0da7582943fbe9c2397edce2ec",
+    "sha256": "ef63e10b84c746f94adbf4a18fefc9939f9638320a2aaf89b3459bfff37b5b28"
+  },
+  "canvas-worn-ivory.webp": {
+    "file": "canvas-worn-ivory.webp",
+    "source": "materials.zip/materials/canvas-worn-ivory.png",
+    "sourceSha256": "c3c3288930f83c8455badc091253cb1d806b641eb32403cb10adcf79a8d5b7ec",
+    "sha256": "46e170fd5a97de1f787eaf387eab9faf94a00a5185a1942ca54e7bcf66826a3b"
+  },
+  "floor-backstage-concrete.webp": {
+    "file": "floor-backstage-concrete.webp",
+    "source": "materials.zip/materials/floor-backstage-concrete.png",
+    "sourceSha256": "91ea34ead00e3ad2fdeae9467be30276154e45e05f74d8d52dcb2eccb442fccb",
+    "sha256": "a56d69e0fea51d65540b879a7cfb5aa75d946dab46f4032a39779531f1d21b81"
+  },
+  "surface-safety-rubber.webp": {
+    "file": "surface-safety-rubber.webp",
+    "source": "materials.zip/materials/surface-safety-rubber.png",
+    "sourceSha256": "899208a5f7f56a608224e3bceb2e398d2cc3265c01eed10bad3e8711a5a69658",
+    "sha256": "92b3ae460f3c2d8dc65f54f85104f539fd9246868e7cd2e19bb2a4701ce53a0e"
+  }
+}

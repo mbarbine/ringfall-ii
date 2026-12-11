@@ -6,8 +6,23 @@ import {
   unlocked,
   unlockCode,
   balance,
+  moves,
 } from "./league.js";
 import { createMatch, step, DT, cleanInput } from "./simulation.js";
+import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
+import { displayName } from "./creations.js";
+import { installCreator } from "./creator-ui.js";
+import { recipes } from "./impact.js";
+import { motion } from "./motion.js";
+import { directions, throwChoice, standingStrike } from "./movebook.js";
+import {
+  circuitCard,
+  readRun,
+  advanceRun,
+  billing,
+  circuitLength,
+  venueBooking,
+} from "./circuit.js";
 import { Input } from "./input.js";
 const $ = (id) => document.getElementById(id);
 const storage = {
@@ -35,6 +50,21 @@ let mode = "singles",
   serial = 0,
   epoch = 0,
   eventsSeen = 0;
+let highlights = new Highlight(),
+  showing = null,
+  restoreOverlay = null,
+  netPrevious = null,
+  localPrevious = null,
+  netArrival = 0;
+let autoReplay = storage.get(
+  "autoReplay",
+  !matchMedia("(prefers-reduced-motion: reduce)").matches,
+);
+const visits = storage.get("showground", {});
+let excursion = null;
+let campaign = null,
+  runs = storage.get("circuit", {}),
+  blood = storage.get("blood", true);
 let ws,
   netSeq = 0,
   seat = 0,
@@ -90,7 +120,7 @@ function tone(freq, len = 0.1) {
   o.stop(now + len);
 }
 let impactNoise;
-function matImpact(throughTable) {
+function matImpact(throughTable, strike = null) {
   if (!audioCtx || !sound) return;
   const now = audioCtx.currentTime;
   if (!impactNoise) {
@@ -107,21 +137,52 @@ function matImpact(throughTable) {
   const gain = audioCtx.createGain();
   noise.buffer = impactNoise;
   filter.type = "lowpass";
-  filter.frequency.setValueAtTime(throughTable ? 4400 : 1700, now);
+  const color =
+    strike === "block"
+      ? 880
+      : strike === "punch"
+        ? 3150
+        : strike === "kick"
+          ? 2050
+          : throughTable
+            ? 4400
+            : 1700;
+  const length =
+    strike === "punch"
+      ? 0.105
+      : strike === "block"
+        ? 0.08
+        : strike === "kick"
+          ? 0.17
+          : 0.38;
+  filter.frequency.setValueAtTime(color, now);
   filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.exponentialRampToValueAtTime(
-    throughTable ? 0.56 : 0.32,
+    strike === "block"
+      ? 0.13
+      : strike === "punch"
+        ? 0.23
+        : throughTable
+          ? 0.56
+          : 0.32,
     now + 0.005,
   );
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + length);
   noise.connect(filter).connect(gain).connect(audioCtx.destination);
   noise.start(now);
-  tone(throughTable ? 113 : 91, 0.27);
+  noise.stop(now + length + 0.01);
+  tone(
+    strike === "punch" ? 139 : strike === "kick" ? 88 : throughTable ? 113 : 91,
+    strike ? length : 0.27,
+  );
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
 }
+const customs = new Map();
+const selectedDesign = (key) => customs.get($(key).value) ?? null;
+const selectedBase = (key) => selectedDesign(key)?.base ?? $(key).value;
 function fillRoster() {
   for (const [id, fallback] of [
     ["player", "chad"],
@@ -133,6 +194,7 @@ function fillRoster() {
     roster
       .filter((f) => unlocked(f, flags))
       .forEach((f) => option(select, f.id, f.name));
+    for (const [id, c] of customs) option(select, id, c.name + " · custom");
     select.value = value;
   }
   updateCard();
@@ -142,35 +204,188 @@ function updateCard() {
     ["player", "a"],
     ["opponent", "b"],
   ]) {
-    const f = fighters[$(field).value];
+    const f = fighters[selectedBase(field)];
     if (!f) continue;
     const el = $("portrait-" + s);
     el.style.backgroundImage =
       'url("' + (f.portrait?.url ?? "/archive/tournament-opening.png") + '")';
     el.style.backgroundPosition = f.portrait?.position ?? "center";
-    $("bio-" + s).textContent = f.archetype + " · " + f.signature;
+    $("bio-" + s).textContent =
+      motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
+  }
+  if (mode === "circuit") {
+    const run = readRun(runs, $("player").value);
+    $("setup-message").textContent =
+      billing(selectedBase("player"), run.stage) +
+      (run.titles ? " · " + run.titles + " title wins" : "");
   }
   $("last-replay").hidden = !lastReplay;
   $("record").textContent = record.wins + " WINS / " + record.bouts + " BOUTS";
 }
 function setMode(value) {
   mode = value;
+  if (value === "brawl" && venues[$("venue").value]?.ring)
+    $("venue").value = "backstage";
   document.querySelectorAll("[data-mode]").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   });
+  $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
-  $("difficulty-field").hidden = !["royale", "singles"].includes(mode);
-  $("opponent-card").hidden = mode === "ground";
-  $("venue").disabled = mode === "ground";
+  $("difficulty-field").hidden = !["royale", "singles", "brawl"].includes(mode);
+  $("opponent-card").hidden = ["ground", "circuit"].includes(mode);
+  $("venue").disabled = ["ground", "circuit"].includes(mode);
+  $("setup-message").textContent = "";
+  updateCard();
+  updatePlate();
   $("start").textContent =
     {
+      brawl: "Start brawl →",
+      circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
       online: "Create private room →",
     }[mode] ?? "Enter the ring →";
 }
+function updatePlate() {
+  const key =
+    mode === "circuit"
+      ? circuitCard(
+          selectedBase("player"),
+          readRun(runs, $("player").value).stage,
+        ).venue
+      : $("venue").value;
+  if (!venues[key]) return;
+  document.documentElement.style.setProperty(
+    "--venue-plate",
+    'url("/kit/' + key + '.webp")',
+  );
+  document.querySelector(".photo-credit").textContent =
+    "VENUE ART  /  " +
+    (key === "dome" ? "FRWF SHOWGROUND" : venues[key].name.toUpperCase());
+}
+function showMovebook() {
+  const f = fighters[selectedBase("player")];
+  $("move-title").textContent = selectedDesign("player")?.name ?? f.name;
+  $("move-stance").textContent =
+    motion[selectedDesign("player")?.motion ?? f.id].name +
+    " · " +
+    f.archetype +
+    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. When held, Guard + Grab reverses control. At 75 hype, Action in a tie-up calls " +
+    f.signature +
+    ".";
+  const book = $("move-tables");
+  book.replaceChildren();
+  const axes = [
+    [0, 0],
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ];
+  const strikes = document.createElement("table");
+  strikes.createCaption().textContent = "Standing strikes";
+  const strikeHead = strikes.createTHead().insertRow();
+  for (const label of [
+    "Direction",
+    "Punch",
+    "Kick",
+    "Guard + punch",
+    "Guard + kick",
+  ]) {
+    const c = document.createElement("th");
+    c.textContent = label;
+    strikeHead.append(c);
+  }
+  const body = strikes.createTBody();
+  axes.forEach(([x, z], i) => {
+    const row = body.insertRow();
+    row.insertCell().textContent = directions[i];
+    for (const guard of [false, true])
+      for (const act of ["punch", "kick"])
+        row.insertCell().textContent =
+          moves[standingStrike(f.id, { x, z, guard, act })].displayName;
+  });
+  book.append(strikes);
+  for (const guard of [false, true]) {
+    const heading = document.createElement("h3");
+    heading.textContent = guard
+      ? "Guard held · alternate throws"
+      : "Grapple throws";
+    book.append(heading);
+    const table = document.createElement("table"),
+      head = table.createTHead().insertRow();
+    for (const text of ["Direction", "Punch", "Kick", "Grab"]) {
+      const th = document.createElement("th");
+      th.textContent = text;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    axes.forEach(([x, z], i) => {
+      const row = body.insertRow();
+      row.insertCell().textContent = directions[i];
+      for (const act of ["punch", "kick", "grapple"])
+        row.insertCell().textContent =
+          moves[throwChoice(f.id, { x, z, guard, act })].displayName;
+    });
+    book.append(table);
+  }
+  const list = document.createElement("p");
+  list.textContent =
+    "Strike chain · " +
+    f.style.chain.map((id) => moves[id].displayName).join(" → ") +
+    "   /   Kicks · " +
+    f.kicks.map((id) => moves[id].displayName).join(", ");
+  book.append(list);
+  const title = document.createElement("h3");
+  title.textContent = "Confirmed-hit combos";
+  book.append(title);
+  const combos = document.createElement("p");
+  combos.textContent = Object.entries(recipes)
+    .map(([code, r]) => code + " · " + r.name)
+    .join("   /   ");
+  book.append(combos);
+  $("move-list").showModal();
+}
+function openImpact() {
+  const clip = highlights.best;
+  if (!clip || !restoreOverlay) return;
+  paused = true;
+  input.clear();
+  showing = { tick: clip.frames[0].tick, hold: 0 };
+  arena.snap = true;
+  arena.poseTick = null;
+  $("overlay").hidden = true;
+  $("replay-name").textContent = clip.event.label;
+  $("exit-highlight").textContent =
+    match.phase === "result" ? "Back to result" : "Back to pause";
+  $("replay-strip").hidden = false;
+}
+function closeImpact() {
+  if (!showing) return;
+  showing = null;
+  $("replay-strip").hidden = true;
+  arena.snap = true;
+  arena.poseTick = null;
+  arena.draw(match, 1 / 60);
+  restoreOverlay?.();
+}
+function runCircuit() {
+  const id = $("player").value,
+    { stage } = readRun(runs, id);
+  play(
+    {
+      ...card("singles"),
+      ...circuitCard(selectedBase("player"), stage),
+      format: "standard",
+      designs: [selectedDesign("player"), null],
+    },
+    null,
+    { id, stage },
+  );
+}
 function overlay(kicker, title, description, actions = []) {
+  $("overlay").classList.toggle("venue-load", title === "Loading the card");
   $("overlay-kicker").textContent = kicker;
   $("overlay-title").textContent = title;
   $("overlay-text").textContent = description;
@@ -186,6 +401,10 @@ function overlay(kicker, title, description, actions = []) {
 }
 function switchPage(page) {
   screen = page;
+  if (page !== "game") {
+    showing = null;
+    $("replay-strip").hidden = true;
+  }
   $("desk").hidden = page !== "desk";
   $("archive").hidden = page !== "archive";
   $("game").hidden = page !== "game";
@@ -213,7 +432,7 @@ function leave() {
   updateCard();
 }
 function card(value = mode) {
-  const ids = [$("player").value, $("opponent").value];
+  const ids = [selectedBase("player"), selectedBase("opponent")];
   if (value === "royale")
     ids.push(
       ...roster
@@ -223,8 +442,10 @@ function card(value = mode) {
     );
   return {
     ids,
+    designs: [selectedDesign("player"), selectedDesign("opponent")],
+    format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
-    mode: value,
+    mode: value === "brawl" ? "singles" : value,
     difficulty: $("difficulty").value,
     drill: $("drill").value,
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -243,10 +464,22 @@ function hud(m) {
         : m.options.mode === "online"
           ? "PLAYER " + (f.slot + 1)
           : "CPU " + f.slot;
-    box.querySelector("h3").textContent = fighters[f.id].name;
+    box.querySelector("h3").textContent = displayName(f);
     $("fighters-hud").append(box);
   }
   $("venue-name").textContent = venues[m.options.venue].name;
+}
+function standingPrompt(m, which) {
+  const c = m.standCount,
+    beat = Math.floor(c.age / 60),
+    offset = c.age % 60;
+  if (c.defender !== which || m.players[which].comeback)
+    return "Standing ten-count · " + beat + " / 10";
+  const cue =
+    beat >= 2 && offset >= 36 && offset <= 52 && c.lastBeat !== beat
+      ? "ACTION NOW"
+      : "Wait for the beat";
+  return cue + " · " + c.beats + "/3 to rise · count " + beat;
 }
 function paintHud() {
   const m = match;
@@ -260,13 +493,24 @@ function paintHud() {
       "scaleX(" +
       p.stamina /
         (balance.stamina.baseCap +
-          fighters[p.id].stats.stamina * balance.stamina.statScale) +
+          (p.stats ?? fighters[p.id].stats).stamina *
+            balance.stamina.statScale) +
       ")";
     el.querySelector(".fighter-stats").textContent = p.eliminated
       ? "Eliminated"
-      : Math.ceil(p.hp) + " HP   ·   " + Math.floor(p.hype) + " HYPE";
+      : Math.ceil(p.hp) +
+        " HP   ·   " +
+        Math.floor(p.hype) +
+        " HYPE" +
+        (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
+        (m.options.format === "best-of-three"
+          ? " · " + m.score[i] + " FALLS"
+          : "");
   });
-  const sec = Math.ceil((m.limit - m.tick) / 60);
+  const sec =
+    m.options.format === "brawl"
+      ? Math.floor(m.tick / 60)
+      : Math.ceil(Math.max(0, m.limit - m.tick) / 60);
   $("clock").textContent =
     Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
   const event = m.events.at(-1);
@@ -278,8 +522,12 @@ function paintHud() {
     );
     if (thump) matImpact(fresh.some((e) => e.type === "break"));
     else if (fresh.some((e) => e.type === "count")) tone(600);
-    else if (fresh.some((e) => ["punch", "kick", "block"].includes(e.type)))
-      tone(110);
+    else {
+      const hit = fresh.findLast((e) =>
+        ["punch", "kick", "block"].includes(e.type),
+      );
+      if (hit) matImpact(false, hit.type);
+    }
     if (sound && (thump || fresh.some((e) => e.type === "elimination"))) {
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
@@ -295,8 +543,9 @@ function paintHud() {
   );
   $("range").textContent =
     m.options.mode === "training" ? range.toFixed(1) + " m" : "";
-  $("coach").textContent =
-    m.pin?.defender === seat
+  $("coach").textContent = m.standCount
+    ? standingPrompt(m, seat)
+    : m.pin?.defender === seat
       ? m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
         ? "KICK OUT NOW · Action"
         : "Watch the count · wait for the kick-out window"
@@ -308,25 +557,34 @@ function paintHud() {
           d.goal +
           "   ·   " +
           (p.mode === "grip"
-            ? "Tie-up secured. Punch or kick to throw."
+            ? "Tie-up secured. Choose a direction + Punch, Kick or Grab."
             : d.instruction)
-        : p.mode === "perched"
-          ? "Top rope · Punch or kick to dive, Action to climb down"
-          : p.outside
-            ? "Ringside · Move toward the ropes and press Action to re-enter"
-            : p.mode === "grip"
-              ? "Tie-up secured · Punch or kick to throw"
-              : p.mode === "held"
-                ? "Grapple now to reverse"
-                : m.players.some(
-                      (f) => f !== p && f.mode === "down" && !f.eliminated,
-                    )
-                  ? "Action near a downed opponent to cover"
-                  : p.hype >= 75
-                    ? "Signature ready · Action at close range"
-                    : m.tick < 300
-                      ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
-                      : "";
+        : p.mode === "whipped"
+          ? "Off the ropes · Punch or kick close to the opponent for a return strike"
+          : p.mode === "perched"
+            ? "Top rope · Punch or kick to dive, Action to climb down"
+            : p.outside
+              ? "Ringside · Move toward the ropes and press Action to re-enter"
+              : p.mode === "grip"
+                ? "Tie-up · Direction + attack to throw · Run + Grab to whip"
+                : p.mode === "thrown" &&
+                    p.duration >= 55 &&
+                    p.age >= 4 &&
+                    p.age <= 12
+                  ? "Counter the lift · Grapple"
+                  : p.mode === "held"
+                    ? "Grab to escape · Guard + Grab to take control"
+                    : m.players.some(
+                          (f) => f !== p && f.mode === "down" && !f.eliminated,
+                        )
+                      ? m.options.format === "brawl"
+                        ? "Brawl · give them room, watch the recovery"
+                        : "Action near a downed opponent to cover"
+                      : p.hype >= 75
+                        ? "Signature ready · Action at close range"
+                        : m.tick < 300
+                          ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
+                          : "";
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
       ? "#ffc555"
@@ -336,6 +594,7 @@ async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
     arena = new Arena($("arena"));
+    arena.blood = blood;
   }
   arena.resize();
   return arena;
@@ -350,6 +609,12 @@ function beginView() {
   ground?.close();
   ground = null;
   match = null;
+  showing = null;
+  highlights = new Highlight();
+  restoreOverlay = null;
+  netPrevious = null;
+  localPrevious = null;
+  $("replay-strip").hidden = true;
   seat = 0;
   eventsSeen = 0;
   recording = [];
@@ -379,14 +644,30 @@ function problem(e, token) {
       [["Return to desk", leave]],
     );
 }
-async function play(options = card(), saved = null) {
+async function play(
+  options = card(),
+  saved = null,
+  titleRun = null,
+  outing = null,
+) {
   const token = beginView();
+  campaign = titleRun;
+  excursion = outing;
   try {
+    document.documentElement.style.setProperty(
+      "--venue-plate",
+      'url("/kit/' + options.venue + '.webp")',
+    );
     const a = await getArena();
     if (token !== epoch) return;
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
-      const visit = await openGround(a, options.ids[0]);
+      const visit = await openGround(
+        a,
+        options.ids[0],
+        options.designs?.[0],
+        visits[$("player").value],
+      );
       if (token !== epoch) {
         visit.close();
         return;
@@ -394,8 +675,10 @@ async function play(options = card(), saved = null) {
       ground = visit;
       $("hud").hidden = true;
     } else {
-      const game = createMatch(options);
-      await a.setCard(options.ids, options.venue);
+      const game = createMatch(
+        saved?.v === 1 ? { ...options, rules: 1 } : options,
+      );
+      await a.setCard(options.ids, options.venue, game.options.designs);
       if (token !== epoch) return;
       match = game;
       hud(game);
@@ -420,7 +703,7 @@ function finish() {
     online = m.options.mode === "online";
   music.pause();
   if (!replayed && !online) {
-    lastReplay = { v: 1, options: m.options, changes: recording };
+    lastReplay = { v: 2, options: m.options, changes: recording };
     storage.set("replay", lastReplay);
     if (m.options.mode !== "training") {
       record.bouts++;
@@ -433,31 +716,75 @@ function finish() {
       m.result.method === "Drill complete"
         ? "Drill complete"
         : w
-          ? fighters[w.id].name + " wins"
+          ? displayName(w) + " wins"
           : "Time expired";
   const actions = [];
+  let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
+  if (campaign && !replayed && !online) {
+    const { id, stage } = campaign;
+    const won = m.result.winner === 0;
+    runs[id] = advanceRun(runs, id, stage, m.result.winner);
+    storage.set("circuit", runs);
+    resultKicker =
+      won && stage + 1 === circuitLength
+        ? "FRWF CHAMPION"
+        : "Title circuit · bout " + (stage + 1);
+    actions.push([
+      won
+        ? stage + 1 === circuitLength
+          ? "Defend the title"
+          : "Next opponent"
+        : "Retry this bout",
+      runCircuit,
+    ]);
+  }
+  if (excursion && !online && !replayed) {
+    if (m.result.winner === 0) {
+      const seen = visits[excursion].wins;
+      if (!seen.includes(m.options.venue)) seen.push(m.options.venue);
+      storage.set("showground", visits);
+    }
+    actions.push(["Return to showground", () => play(card("ground"))]);
+  }
   if (!online) {
-    actions.push(["Rematch", () => play(m.options)]);
+    if (!campaign)
+      actions.push(["Rematch", () => play(m.options, null, null, excursion)]);
     if (lastReplay)
       actions.push([
         "Watch replay",
         () => play(lastReplay.options, lastReplay),
       ]);
   }
+  if (highlights.best) actions.push(["Impact replay", openImpact]);
   actions.push(["Match desk", leave]);
-  overlay(
-    replayed ? "REPLAY · FINAL" : m.result.method,
-    title,
-    Math.ceil(m.tick / 60) +
-      " seconds · " +
-      m.players
-        .map((p) => fighters[p.id].name + " " + p.hits + " hits")
-        .join(" / "),
-    actions,
-  );
+  restoreOverlay = () =>
+    overlay(
+      resultKicker,
+      title,
+      Math.ceil(m.tick / 60) +
+        " seconds · " +
+        m.players
+          .map((p) => displayName(p) + " " + p.hits + " hits")
+          .join(" / "),
+      actions,
+    );
+  restoreOverlay();
   paintHud();
+  if (
+    autoReplay &&
+    !online &&
+    !replayed &&
+    m.result.method === "Knockout" &&
+    highlights.best &&
+    m.tick - highlights.best.event.t < 7
+  )
+    openImpact();
 }
 function pause() {
+  if (showing) {
+    closeImpact();
+    return;
+  }
   if (screen !== "game" || (!match && !ground) || match?.phase === "result")
     return;
   if (ws) {
@@ -486,15 +813,45 @@ function pause() {
   }
   paused = true;
   input.clear();
-  overlay("FRWF · RINGFALL II", "Paused", "", [
-    ["Resume", pause],
-    ["Controls", () => $("help").showModal()],
-    ["Match desk", leave],
-  ]);
+  restoreOverlay = () =>
+    overlay("FRWF · RINGFALL II", "Paused", "", [
+      ...(highlights.best ? [["Impact replay", openImpact]] : []),
+      ["Resume", pause],
+      ...(excursion
+        ? [["Return to showground", () => play(card("ground"))]]
+        : []),
+      ["Controls", () => $("help").showModal()],
+      ["Match desk", leave],
+    ]);
+  restoreOverlay();
+}
+function groundPrompt(venue) {
+  const booking = venueBooking(selectedBase("player"), venue),
+    wins = visits[$("player").value]?.wins ?? [];
+  return (
+    venues[venue].name +
+    " · " +
+    fighters[booking.ids[1]].name +
+    " · " +
+    (booking.format === "brawl" ? "Brawl" : "One on one") +
+    " · " +
+    (wins.includes(venue) ? "Rematch" : "Action to challenge") +
+    " · " +
+    wins.length +
+    "/5 venues won"
+  );
 }
 function frame(now) {
   const dt = Math.min(0.12, (now - frameAt) / 1000);
   frameAt = now;
+  if (screen === "game" && showing) {
+    const clip = highlights.best;
+    const end = clip.frames.at(-1).tick,
+      distance = Math.abs(showing.tick - clip.event.t);
+    showing.tick = Math.min(end, showing.tick + dt * (distance < 10 ? 17 : 39));
+    arena.draw(highlights.at(showing.tick), dt, clip.event);
+    if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
+  }
   if (screen === "game" && !paused) {
     credit = Math.min(credit + dt, 0.16);
     while (credit >= DT && !paused) {
@@ -502,18 +859,36 @@ function frame(now) {
       if (ground) {
         const venue = ground.move(input.sample());
         $("coach").textContent = ground.near
-          ? venues[ground.near.id].name + " · Action to enter"
+          ? groundPrompt(ground.near.id)
           : "Showground · Move with WASD, hold Shift to run. Find a marked entrance.";
         if (venue) {
           $("venue").value = venue;
-          play({ ...card("singles"), venue });
+          const key = $("player").value,
+            prior = visits[key] ?? { wins: [] };
+          visits[key] = { ...prior, last: venue };
+          storage.set("showground", visits);
+          play(
+            {
+              ...card("singles"),
+              ...venueBooking(selectedBase("player"), venue),
+              designs: [selectedDesign("player"), null],
+            },
+            null,
+            null,
+            key,
+          );
           break;
         }
       } else if (match) {
         if (ws) {
-          if (now - lastNet > 24 && ws.readyState === 1) {
-            ws.send(JSON.stringify({ ...input.sample(), seq: ++netSeq }));
-            lastNet = now;
+          if (ws.readyState === 1) {
+            const c = cleanInput(input.sample()),
+              packed = JSON.stringify(c);
+            if (c.act || packed !== lastInput || now - lastNet > 900) {
+              ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
+              lastNet = now;
+              lastInput = packed;
+            }
           }
           break;
         }
@@ -533,13 +908,30 @@ function frame(now) {
             lastInput = packed;
           }
         }
+        if (credit < DT)
+          localPrevious = {
+            ...match,
+            players: match.players.map((p) => ({ ...p })),
+            events: [...match.events],
+            table: { ...match.table },
+          };
         step(match, { 0: cmd });
+        highlights.record(match);
         if (match.phase === "result") finish();
       }
     }
     if (ground) arena.draw(ground.m, dt);
     else if (match) {
-      arena.draw(match, dt);
+      const previous = ws ? netPrevious : localPrevious;
+      const visual =
+        previous && match.phase === "live"
+          ? sampleFrame(
+              previous,
+              match,
+              previous.tick + (ws ? (now - netArrival) * 0.06 : credit / DT),
+            )
+          : match;
+      arena.draw(visual, dt);
       if (serial++ % 3 === 0) paintHud();
     }
   }
@@ -547,6 +939,7 @@ function frame(now) {
 }
 async function online(existing) {
   const token = beginView();
+  campaign = null;
   try {
     let code = existing,
       host = null;
@@ -569,6 +962,7 @@ async function online(existing) {
     join.searchParams.set("room", code);
     const socketURL = new URL("/api/rooms/" + code, location.href);
     socketURL.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    socketURL.searchParams.set("v", "2");
     if (host) socketURL.searchParams.set("host", host);
     const socket = new WebSocket(socketURL);
     ws = socket;
@@ -601,7 +995,11 @@ async function online(existing) {
         if (msg.type === "start") {
           latest = msg.match;
           const a = await getArena();
-          await a.setCard(msg.match.options.ids, msg.match.options.venue);
+          await a.setCard(
+            msg.match.options.ids,
+            msg.match.options.venue,
+            msg.match.options.designs,
+          );
           if (token !== epoch) return;
           match = latest;
           loaded = true;
@@ -612,8 +1010,12 @@ async function online(existing) {
           tone(780, 0.3);
           if (match.phase === "result") finish();
         }
-        if (msg.type === "frame") {
-          latest = msg.match;
+        if (msg.type === "frame" || msg.type === "sample") {
+          netPrevious = latest;
+          netArrival = performance.now();
+          latest =
+            msg.type === "frame" ? msg.match : readFrame(latest, msg.frame);
+          highlights.record(latest);
           if (loaded) {
             match = latest;
             if (match.phase === "result") finish();
@@ -631,7 +1033,7 @@ async function online(existing) {
         token,
       );
     socket.onclose = () => {
-      if (token === epoch && match?.phase !== "result") {
+      if (token === epoch && latest?.phase !== "result") {
         paused = true;
         overlay("Private room", "Room closed", "The connection ended.", [
           ["Match desk", leave],
@@ -672,7 +1074,11 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => setMode(b.dataset.mode);
 for (const b of document.querySelectorAll("[data-page]"))
   b.onclick = () => (b.dataset.page === "archive" ? openArchive() : leave());
-$("player").onchange = $("opponent").onchange = updateCard;
+$("player").onchange = $("opponent").onchange = () => {
+  updateCard();
+  updatePlate();
+};
+$("venue").onchange = updatePlate;
 $("home").onclick = (e) => {
   e.preventDefault();
   leave();
@@ -682,7 +1088,23 @@ $("last-replay").onclick = () => {
   if (lastReplay) play(lastReplay.options, lastReplay);
 };
 $("quick").onclick = () => play(card("singles"));
-$("start").onclick = () => (mode === "online" ? online() : play());
+$("start").onclick = () =>
+  mode === "online" ? online() : mode === "circuit" ? runCircuit() : play();
+$("open-moves").onclick = showMovebook;
+$("close-moves").onclick = () => $("move-list").close();
+$("exit-highlight").onclick = closeImpact;
+$("auto-replay").checked = autoReplay;
+$("auto-replay").onchange = (e) => {
+  autoReplay = e.target.checked;
+  storage.set("autoReplay", autoReplay);
+};
+$("impact-blood").checked = blood;
+$("impact-blood").onchange = (e) => {
+  blood = e.target.checked;
+  storage.set("blood", blood);
+  if (arena) arena.blood = blood;
+};
+installCreator(customs, fillRoster, updateCard);
 $("pause").onclick = pause;
 $("controls").onclick = () => $("help").showModal();
 $("close-help").onclick = () => $("help").close();

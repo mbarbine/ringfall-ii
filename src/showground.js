@@ -1,5 +1,6 @@
 import * as T from "three";
 import { venues } from "./league.js";
+import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 export const stops = [
   { id: "dome", x: 0, z: -9, poster: "helltown-throwdown" },
@@ -8,8 +9,8 @@ export const stops = [
   { id: "backstage", x: -10, z: 8, poster: "claw-vs-trevor" },
   { id: "underground", x: 9, z: 11, poster: "tournament-opening" },
 ];
-export async function openGround(arena, id) {
-  await arena.setCard([id], "yard");
+export async function openGround(arena, id, design = null, visit = {}) {
+  await arena.setCard([id], "yard", [design]);
   const old = arena.venue;
   old.visible = false;
   const ground = new T.Group();
@@ -54,7 +55,7 @@ export async function openGround(arena, id) {
       underground: "UNDERGROUND",
     };
     for (const s of stops) {
-      pen.fillStyle = "#e0ba81";
+      pen.fillStyle = visit.wins?.includes(s.id) ? "#87d68d" : "#e0ba81";
       pen.fillRect(mx(s.x) - 3, mz(s.z) - 3, 6, 6);
       pen.fillText(names[s.id], mx(s.x), mz(s.z) + 15);
     }
@@ -71,9 +72,20 @@ export async function openGround(arena, id) {
     pen.restore();
   }
   const gravel = new T.MeshStandardMaterial({
-    color: 0x938474,
+    color: 0xc6b6a0,
+    map: arena.texture("/kit/floor-backstage-concrete.webp", 15),
     roughness: 0.92,
   });
+  const sky = arena.mesh(
+    new T.SphereGeometry(38, 32, 16),
+    new T.MeshBasicMaterial({
+      map: arena.texture("/kit/night.webp"),
+      side: T.BackSide,
+      fog: false,
+      color: 0xa9bbcc,
+    }),
+  );
+  sky.receiveShadow = false;
   arena.box(0, -0.18, 0, 38, 0.36, 36, gravel);
   for (const stop of stops) {
     const v = venues[stop.id],
@@ -81,7 +93,12 @@ export async function openGround(arena, id) {
     arena.box(stop.x, 1.72, stop.z - 2.8, 5.8, 3.44, 3.1, steel);
     arena.mesh(
       new T.PlaneGeometry(4.8, 0.9),
-      arena.placard(v.name.toUpperCase(), "ENTER VENUE"),
+      arena.placard(
+        v.name.toUpperCase(),
+        venueBooking(id, stop.id).format === "brawl"
+          ? "LAST WRESTLER STANDING"
+          : "ONE ON ONE",
+      ),
       stop.x,
       3.38,
       stop.z - 1.19,
@@ -112,8 +129,10 @@ export async function openGround(arena, id) {
   const m = createMatch({ ids: [id, "dale"] });
   m.players.length = 1;
   const f = m.players[0];
-  f.x = 0;
-  f.z = 0;
+  const stop = stops.find((s) => s.id === visit.last);
+  f.x = stop?.x ?? 0;
+  f.z = stop ? stop.z + 1.5 : 0;
+  drawMap(f);
   return {
     m,
     near: null,

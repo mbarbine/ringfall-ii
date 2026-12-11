@@ -35,13 +35,26 @@ function fit(object, extent, axis = "y") {
 }
 export async function stageVenue(id, v) {
   const group = new T.Group(),
-    mixers = [];
-  const [stand, speaker, lamp, wall, table, ...crowd] = await Promise.all(
-    [
-      ...Object.values(assets),
-      ...[0, 1, 2].map((i) => "/venue/audience/animated-crowd-" + i + ".glb"),
-    ].map(get),
-  );
+    mixers = [],
+    fans = [];
+  const [stand, speaker, lamp, wall, table, venueProp, ...crowd] =
+    await Promise.all(
+      [
+        ...Object.values(assets),
+        v.ring
+          ? "/kit/ring-entry-steps.glb"
+          : id === "yard"
+            ? "/kit/event-canopy.glb"
+            : assets.wall,
+        ...[id === "yard" ? 3 : 0, 1, id === "dome" ? 2 : 5].map(
+          (i) =>
+            (i < 3 ? "/venue/audience/" : "/kit/") +
+            "animated-crowd-" +
+            i +
+            ".glb",
+        ),
+      ].map(get),
+    );
   const place = (g, x, y, z, angle = 0) => {
     g.position.set(x, y, z);
     g.rotation.y = angle;
@@ -76,6 +89,16 @@ export async function stageVenue(id, v) {
   if (id === "backstage" || id === "underground")
     for (let i = -1; i <= 1; i++)
       place(fit(wall.scene.clone(), 6.4, "x"), i * 6.25, -0.68, rear - 1);
+  if (v.ring)
+    place(
+      fit(venueProp.scene.clone(), 0.68),
+      -v.x - 0.56,
+      -0.68,
+      v.z - 1.15,
+      Math.PI / 2,
+    );
+  if (id === "yard")
+    place(fit(venueProp.scene.clone(), 4.3, "x"), -4.1, -0.68, rear - 0.7);
   const tableMesh = place(
     fit(table.scene.clone(), 1.6, "x"),
     v.ring ? v.x + 1.4 : 0,
@@ -94,12 +117,33 @@ export async function stageVenue(id, v) {
       rear + 1.16 - row * 0.7,
       ((i % 5) - 2) * 0.14,
     );
+    const fan = { group: g, base: g.position.y, angle: g.rotation.y };
+    fans.push(fan);
     if (i % 4 === 0 && item.animations.length) {
       const mixer = new T.AnimationMixer(person);
-      mixer.clipAction(item.animations[i % item.animations.length]).play();
+      fan.idle = mixer
+        .clipAction(
+          item.animations.find((c) => c.name === "drink-sip") ??
+            item.animations[0],
+        )
+        .play();
+      fan.cheer = mixer.clipAction(
+        item.animations.find(
+          (c) => c.name === (i % 8 ? "sign-raise" : "cheer"),
+        ) ?? item.animations[0],
+      );
+      fan.cheer.play().setEffectiveWeight(0);
       mixer.setTime(i * 0.41);
       mixers.push(mixer);
     }
   }
-  return { group, mixers, table: tableMesh };
+  const debris = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshStandardMaterial({ color: 0x98673c, roughness: 0.86 }),
+    12,
+  );
+  debris.visible = false;
+  debris.frustumCulled = false;
+  group.add(debris);
+  return { group, mixers, fans, table: tableMesh, debris };
 }

@@ -1,4 +1,7 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import { moves } from "./league.js";
+import { strikeZone } from "./impact.js";
+import { choreography } from "./movebook.js";
 import { Quaternion, Vector3 } from "three";
 
 const hip = new Vector3(),
@@ -92,13 +95,14 @@ export function bindContacts(bones) {
   });
 }
 
-const strideLength = 0.86,
-  stance = 0.53;
+const stance = 0.53;
 const ideal = new Vector3(),
   goal = new Vector3(),
   pole = new Vector3(),
   rootQ = new Quaternion();
 export function plantFeet(actor, f, tick) {
+  const style = actor.motion;
+  const strideLength = style?.strideLength ?? 0.86;
   const moving = f.speed > 0.1 && f.mode === "ready";
   const grounded =
     ["ready", "grip", "held", "throw", "attack", "stun", "taunt"].includes(
@@ -122,7 +126,8 @@ export function plantFeet(actor, f, tick) {
       continue;
     }
     ideal.copy(foot.ankle);
-    ideal.z += foot.side * (moving ? 0.025 : 0.105);
+    ideal.x += foot.side * (style?.width ?? 0);
+    ideal.z += foot.side * (moving ? 0.025 : (style?.stagger ?? 0.105));
     actor.root.localToWorld(ideal);
     const phase = (f.distance / strideLength + (foot.side < 0 ? 0.2 : 0.7)) % 1;
     if (discontinuity || foot.phase === null) {
@@ -146,7 +151,7 @@ export function plantFeet(actor, f, tick) {
             ((1 - u) * (1 - stance) + stance * 0.5) * strideLength,
           );
         foot.placed.lerpVectors(foot.takeoff, goal, u * u * (3 - 2 * u));
-        foot.placed.y += 0.11 * Math.sin(Math.PI * u);
+        foot.placed.y += (style?.lift ?? 0.11) * Math.sin(Math.PI * u);
       }
     } else {
       // Settle a lifted boot when movement stops. Leave a weight-bearing boot planted.
@@ -186,8 +191,17 @@ export function carryReceiver(receiver, owner, f, family) {
   owner.bones.chest.getWorldPosition(saddle);
   owner.root.worldToLocal(saddle);
   const height = { arch: 0.18, lift: 0.26, turn: -0.08, drop: -0.29 }[family];
+  const shape = choreography(f.action);
+  const overhead =
+    shape === "press"
+      ? 0.47
+      : shape === "stall" || shape === "inverted"
+        ? 0.14
+        : 0;
+  saddle.y += overhead * lift;
   saddle.y += -0.35 * (1 - lift) + lift * height;
   saddle.z += 0.36 * (1 - lift) + (family === "arch" ? -0.06 : 0.16) * lift;
+  if (shape === "rack") saddle.x += 0.17 * lift;
   saddle.x += (family === "turn" ? 0.29 : 0) * lift;
   owner.root.localToWorld(saddle);
   receiver.root.worldToLocal(saddle);
@@ -232,6 +246,63 @@ export function lockHands(actor, f, partner) {
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
   }
+}
+
+// The visible striking limb follows the opponent through the contact frames.
+export function strikeContact(actor, f, partner, opponent) {
+  if (
+    f.mode !== "attack" ||
+    !partner ||
+    !opponent ||
+    f.outside !== opponent.outside ||
+    ["down", "out", "dodge", "jump", "thrown"].includes(opponent.mode)
+  )
+    return;
+  const move = moves[f.action];
+  if (
+    !move ||
+    !["quick", "heavy"].includes(move.category) ||
+    /headbutt|head_bop|knee|wizard/.test(f.action)
+  )
+    return;
+  const time = f.age / 60 - move.anticipationDuration;
+  const weight =
+    ease((time + 0.095) / 0.095) * (1 - ease((time - 0.045) / 0.15));
+  if (!weight) return;
+  const dx = opponent.x - f.x,
+    dz = opponent.z - f.z;
+  const forward = dx * Math.sin(f.angle) + dz * Math.cos(f.angle),
+    sideways = dx * Math.cos(f.angle) - dz * Math.sin(f.angle);
+  if (
+    forward <= 0 ||
+    Math.abs(sideways) > 0.62 ||
+    Math.hypot(dx, dz) > Math.min(2.65, move.maximumRange)
+  )
+    return;
+  const contact = actor.contacts[actor.strikeSide < 0 ? 0 : 1];
+  const chain = actor.kickingSide ? contact?.leg : contact?.arm;
+  const zone = strikeZone(f.action);
+  const bone = opponent.guard
+    ? partner.bones.chest
+    : zone === "head"
+      ? partner.bones.head
+      : zone === "leg"
+        ? partner.bones.leftShin
+        : partner.bones.chest;
+  if (!chain || !bone) return;
+  bone.getWorldPosition(palm);
+  palm.x -= 0.13 * Math.sin(f.angle);
+  palm.z -= 0.13 * Math.cos(f.angle);
+  chain.tip.getWorldPosition(wrist);
+  palm.lerp(wrist, 1 - weight);
+  pole
+    .set(
+      contact.side * (actor.kickingSide ? 0.23 : 1),
+      actor.kickingSide ? 0 : -0.62,
+      actor.kickingSide ? 1 : -0.3,
+    )
+    .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+  solveChain(chain, palm, pole);
 }
 
 function ease(value) {

@@ -68,17 +68,59 @@ try {
     await wait(200);
   }
   if (!running) throw Error("Worker startup failed. " + output);
-  const card = { ids: ["chad", "dale"], venue: "dome" };
+  const data = {
+    name: "House Test",
+    base: "chad",
+    motion: "sonny",
+    build: "flyer",
+    color: "#113355",
+    trim: "#ccaa77",
+  };
+  const publish = (body) =>
+    fetch(origin + "/api/wrestlers", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await publish({ ...data, build: "unbounded" })).status, 400);
+  const published = await publish(data);
+  assert.ok(
+    [200, 201].includes(published.status),
+    "creation status " + published.status,
+  );
+  const shared = await published.json();
+  assert.equal(
+    (await (await fetch(origin + "/api/wrestlers?id=" + shared.id)).json())
+      .name,
+    data.name,
+  );
+  assert.ok(
+    (await (await fetch(origin + "/api/wrestlers")).json()).items.some(
+      (c) => c.id === shared.id,
+    ),
+  );
+  assert.equal((await (await publish(data)).json()).id, shared.id);
+  const card = {
+    ids: ["chad", "dale"],
+    venue: "dome",
+    format: "best-of-three",
+    designs: [shared, null],
+  };
   assert.equal((await post(card, "https://other.invalid")).status, 403);
   assert.equal((await post({ ...card, ids: ["unknown", "dale"] })).status, 400);
   const r = await post(card);
   assert.equal(r.status, 201);
   const { code, host } = await r.json();
   const url = origin.replace("http:", "ws:") + "/api/rooms/" + code;
-  const a = await connect(url + "?host=" + host),
+  const a = await connect(url + "?v=2&host=" + host),
     b = await connect(url);
   const start = await a.read((e) => e.type === "start");
   assert.deepEqual(start.match.options.ids, card.ids);
+  assert.equal(start.match.options.format, card.format);
+  assert.equal(start.match.players[0].design.name, data.name);
+  assert.equal(start.match.players[0].stats.speed, 75);
+  const compact = await a.read((m) => m.type === "sample");
+  assert.ok(compact.frame.t > 0 && compact.frame.p.length === 2);
   assert.equal((await a.read((e) => e.type === "seat")).slot, 0);
   assert.equal((await b.read((e) => e.type === "seat")).slot, 1);
   const startX = start.match.players[0].x;

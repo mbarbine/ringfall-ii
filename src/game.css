@@ -128,7 +128,8 @@ label,
   z-index: -1;
 }
 .hero:before {
-  background: url("/archive/backyard-night.png") center 49% / cover;
+  background: var(--venue-plate, url("/archive/backyard-night.png")) center
+    49% / cover;
   filter: saturate(0.62) contrast(1.1);
 }
 .hero:after {
@@ -233,7 +234,7 @@ p {
 }
 .modes {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -540,6 +541,11 @@ dialog p {
   place-items: center;
   z-index: 3;
 }
+#overlay.venue-load {
+  background:
+    linear-gradient(100deg, #121419e3, #17191f78),
+    var(--venue-plate) center/cover;
+}
 #overlay article {
   width: min(92vw, 500px);
 }
@@ -670,4 +676,121 @@ dialog p {
   border: 1px solid #9b8f72;
   opacity: 0.94;
   pointer-events: none;
+}
+
+.movebook-link {
+  background: none;
+  padding: 3px 0;
+  color: #f3b18a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  cursor: pointer;
+}
+#move-list {
+  width: min(44rem, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+}
+#move-list h3 {
+  margin: 1.2rem 0 0.35rem;
+}
+#move-list table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.72rem, 2vw, 0.9rem);
+}
+#move-list th,
+#move-list td {
+  border-bottom: 1px solid #494640;
+  padding: 0.42rem;
+  text-align: left;
+}
+#move-list p,
+.effect-choice {
+  line-height: 1.5;
+}
+.effect-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+#replay-strip {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 7%;
+  max-width: 92vw;
+  background: #171518ed;
+  border-left: 4px solid #ee673d;
+  color: #eee7dc;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+#replay-strip span {
+  font: 700 0.65rem monospace;
+  color: #ffa877;
+  letter-spacing: 0.1em;
+}
+#replay-strip button {
+  background: #3c3836;
+  color: #fff;
+  border: 1px solid #706762;
+  padding: 0.45rem;
+  cursor: pointer;
+}
+#game:has(#replay-strip:not([hidden]))
+  :is(#hud, .touch, #coach, #feed, .pause) {
+  visibility: hidden;
+}
+#replay-strip[hidden] {
+  display: none;
+}
+
+#creator {
+  width: min(34rem, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+}
+#designer {
+  display: grid;
+  gap: 0.7rem;
+}
+#designer label {
+  display: grid;
+  gap: 0.35rem;
+}
+#designer input:not([type="color"]) {
+  padding: 0.55rem;
+  background: #242320;
+  border: 1px solid #655e53;
+  color: white;
+  font: inherit;
+}
+.swatches,
+#community {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+#creator button:not(.primary) {
+  margin: 0.25rem;
+  padding: 0.45rem 0.7rem;
+  color: #f9e8d0;
+  background: #39332f;
+  border: 1px solid #796959;
+}
+#share-fighter {
+  color: #ffc586;
+}
+#creator input[type="color"] {
+  height: 2.2rem;
+  width: 5rem;
+}
+#creator p {
+  line-height: 1.4;
 }

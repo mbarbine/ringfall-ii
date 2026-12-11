@@ -1,0 +1,133 @@
+// Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
+export const recipes = {
+  PPPPPP: {
+    name: "SIX PACK",
+    move: "uppercut",
+  },
+  PPPPPK: {
+    name: "SKYLINE FLYING KNEE",
+    move: "flying_knee_strike",
+  },
+  PPK: {
+    name: "ONE-TWO BOOT",
+    move: "front_kick",
+  },
+  PKPP: {
+    name: "RIB RATTLE",
+    move: "side_kick",
+  },
+  PKPK: {
+    name: "CYCLONE ROUNDHOUSE",
+    move: "spinning_roundhouse",
+  },
+  KPPK: {
+    name: "SWITCH SNAP BOOT",
+    move: "switch_kick",
+  },
+  PPPPK: {
+    name: "FIVE STAR",
+    move: "spin_side_kick",
+  },
+  PPPK: {
+    name: "SHINING WIZARD RUSH",
+    move: "shining_wizard_kick",
+  },
+  KPK: {
+    name: "CYCLONE COMBO",
+    move: "question_mark_kick",
+  },
+  PKK: {
+    name: "LEAPING PISTON BOOT",
+    move: "jumping_front_kick",
+  },
+  KKP: {
+    name: "SHIN CHOPPER RUSH",
+    move: "low_shin_kick",
+  },
+  KKKK: {
+    name: "TORNADO HEEL SPLIT",
+    move: "tornado_heel_kick",
+  },
+  KPPP: {
+    name: "PRISM DRIVE",
+    move: "sweep_kick",
+  },
+  KKKP: {
+    name: "HALO OVERHEAD",
+    move: "overhead_kick",
+  },
+};
+export function comboPrefix(f, target, tick) {
+  const c = f.combo;
+  return c &&
+    c.target === target &&
+    tick <= c.until &&
+    !recipes[c.code] &&
+    c.code.length < 6
+    ? c.code
+    : "";
+}
+export function strikeZone(action = "") {
+  if (/calf|shin|sweep|low_kick/.test(action)) return "leg";
+  if (/high|hook|uppercut|head|roundhouse|superkick|axe|crescent/.test(action))
+    return "head";
+  return "body";
+}
+export function hitBalance(f, p, move, tick) {
+  const reserve = p.poise ?? 100,
+    fatigue = 1 - Math.min(1, p.stamina / 86);
+  const running = p.runTicks > 12 ? 1.16 : 1;
+  const cost =
+    (8 + move.damage * 0.42 + move.knockdownStrength * 19) *
+    (1 + fatigue * 0.22) *
+    running;
+  p.poise = Math.max(0, reserve - cost);
+  const fall =
+    move.category === "finisher" ||
+    (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35));
+  const mode = fall
+    ? "fall"
+    : p.poise < 36
+      ? "reel"
+      : p.poise < 65
+        ? "stagger"
+        : "check";
+  const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode];
+  const zone = strikeZone(f.action);
+  p.reaction = {
+    t: tick,
+    angle: f.angle,
+    side: (f.chain + f.kicks) % 2 ? 1 : -1,
+    zone,
+    mode,
+    duration,
+    travel: Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1),
+  };
+  return { fall, duration };
+}
+export function recoverBalance(f, tick) {
+  const hit = f.reaction;
+  if (hit) {
+    const age = tick - hit.t;
+    if (
+      age > 0 &&
+      age <= hit.duration &&
+      (f.mode === "stun" || f.mode === "down")
+    ) {
+      const ease = (t) => 1 - (1 - t) ** 3;
+      const d =
+        hit.travel *
+        (ease(age / hit.duration) - ease((age - 1) / hit.duration));
+      f.x += Math.sin(hit.angle) * d;
+      f.z += Math.cos(hit.angle) * d;
+    }
+    if (age < 64) return;
+  }
+  if (f.mode === "ready")
+    f.poise = Math.min(
+      100,
+      f.poise +
+        (f.guard ? 0.26 : 0.19) * (0.82 + (f.stats?.stamina ?? 55) * 0.003),
+    );
+  if (f.mode === "down") f.poise = Math.min(55, f.poise + 0.32);
+}

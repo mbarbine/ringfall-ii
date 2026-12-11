@@ -1,0 +1,138 @@
+// All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
+const fields = [
+  "x",
+  "z",
+  "angle",
+  "hp",
+  "stamina",
+  "hype",
+  "mode",
+  "age",
+  "duration",
+  "action",
+  "target",
+  "guard",
+  "chain",
+  "outside",
+  "landed",
+  "distance",
+  "speed",
+  "eliminated",
+  "hits",
+  "kicks",
+  "strikeKey",
+  "poise",
+  "reaction",
+  "combo",
+  "comeback",
+];
+export function packFrame(m, since = 0) {
+  return {
+    t: m.tick,
+    p: m.players.map((f) => fields.map((k) => f[k])),
+    e: m.events.filter((e) => e.n > since),
+    pin: m.pin,
+    standCount: m.standCount,
+    score: m.score,
+    broken: m.table.broken,
+    brokeAt: m.table.brokeAt,
+    result: m.result,
+  };
+}
+export function readFrame(prior, packet) {
+  return {
+    ...prior,
+    tick: packet.t,
+    players: packet.p.map((row, i) => {
+      const p = { ...prior.players[i] };
+      fields.forEach((k, j) => {
+        p[k] = row[j];
+      });
+      return p;
+    }),
+    events: [...prior.events, ...packet.e].slice(-24),
+    pin: packet.pin,
+    standCount: packet.standCount,
+    score: packet.score,
+    table: { ...prior.table, broken: packet.broken, brokeAt: packet.brokeAt },
+    result: packet.result,
+    phase: packet.result ? "result" : "live",
+  };
+}
+export function sampleFrame(a, b, t) {
+  if (!a || a.tick >= b.tick || t >= b.tick) return b;
+  if (t <= a.tick) return a;
+  const k = (t - a.tick) / (b.tick - a.tick);
+  const players = a.players.map((f, i) => {
+    const next = b.players[i],
+      p = { ...f };
+    if (f.outside !== next.outside) return p;
+    for (const key of ["x", "z", "distance", "speed"])
+      p[key] += (next[key] - f[key]) * k;
+    const turn = next.angle - f.angle;
+    p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+    p.age =
+      f.mode === next.mode && f.action === next.action
+        ? f.age + (next.age - f.age) * k
+        : Math.min(f.duration || Infinity, f.age + t - a.tick);
+    return p;
+  });
+  return { ...a, tick: t, players, events: b.events.filter((e) => e.t <= t) };
+}
+const ranks = { punch: 1, kick: 2, throw: 4, signature: 6, break: 7 };
+export class Highlight {
+  constructor() {
+    this.history = [];
+    this.best = null;
+    this.seen = 0;
+  }
+  record(m) {
+    if (
+      !m ||
+      (m.tick % 3 &&
+        m.phase !== "result" &&
+        this.seen === (m.events.at(-1)?.n ?? 0))
+    )
+      return;
+    if (this.history.at(-1)?.tick === m.tick) return;
+    const snap = {
+      tick: m.tick,
+      options: m.options,
+      players: m.players.map((f) => {
+        const p = { id: f.id, slot: f.slot };
+        for (const k of fields) p[k] = f[k];
+        return p;
+      }),
+      table: { ...m.table },
+      events: [...m.events],
+    };
+    this.history.push(snap);
+    while (this.history.length > 1 && this.history[0].tick < m.tick - 116)
+      this.history.shift();
+    for (const e of m.events) {
+      if (e.n <= this.seen) continue;
+      this.seen = e.n;
+      if (
+        !ranks[e.type] ||
+        (this.best && ranks[e.type] < ranks[this.best.event.type])
+      )
+        continue;
+      this.best = {
+        event: e,
+        frames: this.history.filter((frame) => frame.tick >= e.t - 80),
+      };
+    }
+    if (
+      this.best &&
+      m.tick <= this.best.event.t + 30 &&
+      this.best.frames.at(-1) !== snap
+    )
+      this.best.frames.push(snap);
+  }
+  at(tick) {
+    const frames = this.best.frames,
+      next = frames.findIndex((f) => f.tick >= tick);
+    if (next <= 0) return next === 0 ? frames[0] : frames.at(-1);
+    return sampleFrame(frames[next - 1], frames[next], tick);
+  }
+}

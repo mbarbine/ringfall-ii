@@ -44,20 +44,27 @@
         <div class="section-head">
           <h2>Match desk</h2>
           <div>
-            <button id="last-replay" hidden>Last replay</button>
+            <button id="open-creator">Create &amp; share a wrestler</button
+            ><button id="last-replay" hidden>Last replay</button>
             <span id="record"></span>
           </div>
         </div>
         <div class="modes" role="group" aria-label="Game mode">
           <button data-mode="singles" class="active">
-            <span>Exhibition</span><small>One on one</small></button
+            <span>One on one</span><small>Singles exhibition</small></button
+          ><button data-mode="brawl">
+            <span>Brawl</span><small>Last wrestler standing</small></button
+          ><button data-mode="circuit">
+            <span>Title circuit</span
+            ><small>Five venues. One belt.</small></button
           ><button data-mode="royale">
             <span>Battle royale</span><small>Four enter the ring</small></button
           ><button data-mode="training">
             <span>Training camp</span
             ><small>Timing, guard &amp; grapple</small></button
           ><button data-mode="ground">
-            <span>Showground</span><small>Explore the venues</small></button
+            <span>Open showground</span
+            ><small>Explore and challenge rivals</small></button
           ><button data-mode="online">
             <span>Private room</span><small>Invite a second player</small>
           </button>
@@ -69,6 +76,7 @@
               <label for="player">Your wrestler</label
               ><select id="player"></select>
               <p id="bio-a"></p>
+              <button class="movebook-link" id="open-moves">Move list</button>
             </div>
           </article>
           <article class="fighter-card" id="opponent-card">
@@ -82,6 +90,15 @@
           <div class="card-options">
             <label for="venue">Venue</label
             ><select id="venue"></select>
+            <div id="format-field">
+              <label for="format">Match rules</label
+              ><select id="format">
+                <option value="standard">One fall</option>
+                <option value="best-of-three">Two out of three falls</option>
+                <option value="sprint">60-second sprint</option>
+                <option value="brawl">Brawl · standing ten-count</option>
+              </select>
+            </div>
             <div id="difficulty-field">
               <label for="difficulty">Opponent difficulty</label
               ><select id="difficulty">
@@ -119,6 +136,10 @@
           ><small id="range"></small>
         </div>
       </div>
+      <div id="replay-strip" hidden>
+        <span>IMPACT REPLAY</span><strong id="replay-name"></strong
+        ><button id="exit-highlight">Back to match</button>
+      </div>
       <div id="feed" aria-live="polite"></div>
       <div id="coach"></div>
       <button class="pause" id="pause" aria-label="Pause or leave match">
@@ -149,6 +170,51 @@
         </article>
       </div>
     </section>
+    <dialog id="creator">
+      <h2>Wrestler studio</h2>
+      <form id="designer">
+        <label
+          >Ring name<input
+            id="ring-name"
+            maxlength="30"
+            minlength="2"
+            required
+            autocomplete="off"
+        /></label>
+        <label>Base wrestler<select id="base-rig"></select></label
+        ><label>Motion style<select id="custom-motion"></select></label>
+        <label>Build<select id="custom-build"></select></label>
+        <div class="swatches">
+          <label
+            >Gear color<input
+              id="gear-color"
+              type="color"
+              value="#873bcb" /></label
+          ><label
+            >Trim<input id="trim-color" type="color" value="#eac768"
+          /></label>
+        </div>
+        <button class="primary" type="submit">
+          Publish &amp; select wrestler
+        </button>
+      </form>
+      <p>
+        Published wrestlers appear in the shared roster. Anyone can play as
+        them.
+      </p>
+      <p id="creator-status" role="status"></p>
+      <a id="share-fighter" hidden></a>
+      <h3>Community roster</h3>
+      <div id="community"></div>
+      <button id="more-designs" hidden>More wrestlers</button
+      ><button id="close-studio">Back to match desk</button>
+    </dialog>
+    <dialog id="move-list">
+      <h2 id="move-title">Move list</h2>
+      <p id="move-stance"></p>
+      <div id="move-tables"></div>
+      <button class="primary" id="close-moves">Back</button>
+    </dialog>
     <dialog id="help">
       <h2>Controls</h2>
       <table>
@@ -202,6 +268,14 @@
         hype, Action starts your signature. A directional punch changes the
         strike. Running into the ropes primes a rebound clothesline.
       </p>
+      <label class="effect-choice"
+        ><input type="checkbox" id="auto-replay" /> Auto replay decisive hits in
+        local matches</label
+      >
+      <label class="effect-choice"
+        ><input type="checkbox" id="impact-blood" checked /> Blood effects on
+        impacts</label
+      >
       <button class="primary" id="close-help">Back</button>
     </dialog>
     <script type="module" src="/src/main.js"></script>

@@ -4,6 +4,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { bindContacts, plantFeet, throwPose } from "./contact.js";
+import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moves } from "./league.js";
 import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
@@ -33,11 +35,10 @@ const tex = (url) =>
     return t;
   });
 const v = new T.Vector3(),
-  w = new T.Vector3(),
   q = new T.Quaternion(),
   r = new T.Quaternion(),
   delta = new T.Quaternion();
-export async function loadActor(id) {
+export async function loadActor(id, creation = null) {
   const spec = art.fighters[id],
     f = fighters[id];
   const [gltf, skin, hair] = await Promise.all([
@@ -119,6 +120,40 @@ export async function loadActor(id) {
         });
     }
   }
+  const gear = [];
+  if (creation) {
+    const band = (name, next, radius, length, color, offset) => {
+      if (!bones[name] || !bones[next]) return;
+      const start = bones[name].getWorldPosition(new T.Vector3()),
+        stop = bones[next].getWorldPosition(new T.Vector3());
+      const mesh = new T.Mesh(
+        new T.CylinderGeometry(radius, radius * 0.96, length, 16),
+        new T.MeshStandardMaterial({ color, roughness: 0.57, metalness: 0.12 }),
+      );
+      mesh.position.copy(start).lerp(stop, offset);
+      mesh.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        stop.sub(start).normalize(),
+      );
+      root.add(mesh);
+      bones[name].attach(mesh);
+      gear.push(mesh);
+    };
+    for (const side of ["left", "right"]) {
+      band(side + "Forearm", side + "Hand", 0.059, 0.105, creation.color, 0.63);
+      band(side + "Forearm", side + "Hand", 0.06, 0.025, creation.trim, 0.79);
+      band(side + "Shin", side + "Foot", 0.084, 0.114, creation.color, 0.22);
+      band(side + "Shin", side + "Foot", 0.086, 0.03, creation.trim, 0.16);
+      band(
+        side + "UpperArm",
+        side + "Forearm",
+        0.088,
+        0.073,
+        creation.trim,
+        0.41,
+      );
+    }
+  }
   return {
     root,
     pivot,
@@ -127,10 +162,26 @@ export async function loadActor(id) {
     limb,
     body,
     id,
+    creation,
     fingers,
     contacts: bindContacts(bones),
+    transition: {
+      mode: null,
+      tick: -99,
+      since: -99,
+      position: new T.Vector3(),
+      rotation: new T.Quaternion(),
+      joints: [...limb.map((j) => j.bone), bones.chest, bones.head]
+        .filter(Boolean)
+        .map((b) => [b, new T.Quaternion()]),
+    },
     travel: new T.Vector3(),
     release() {
+      for (const m of gear) {
+        m.removeFromParent();
+        m.geometry.dispose();
+        m.material.dispose();
+      }
       removeBoots();
       owned.forEach((g) => g.dispose());
       body.traverse((o) => {
@@ -149,12 +200,33 @@ function aim(actor, j, x, y, z) {
   b.updateWorldMatrix(false, false);
 }
 export function pose(a, f, tick, partner) {
-  const t = tick / 60,
-    u = f.duration ? Math.min(1, f.age / f.duration) : 0;
+  const style = movement(
+    a.creation?.motion ?? f.id,
+    tick,
+    f.distance,
+    f.speed,
+    f.hp,
+  );
+  a.motion = style;
+  const previous = a.transition;
+  if (tick < previous.tick || tick - previous.tick > 15) previous.mode = null;
+  if (previous.mode !== f.mode) {
+    const pairedFall = previous.mode === "thrown" && f.mode === "down";
+    previous.since = previous.mode && !pairedFall ? tick : tick - 12;
+    previous.position.copy(a.pivot.position);
+    previous.rotation.copy(a.pivot.quaternion);
+    for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
+    previous.mode = f.mode;
+  }
+  const elapsed = tick - previous.tick;
+  previous.tick = tick;
+  const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
   const arc = Math.sin(Math.PI * u),
-    moving = f.speed > 0.1 && f.mode === "ready";
+    moving = f.speed > 0.1 && (f.mode === "ready" || f.mode === "whipped");
   const move = moves[f.action],
-    kick = move?.animationKey === "kick" || move?.category === "aerial";
+    kick =
+      f.action !== "rebound" &&
+      (move?.animationKey === "kick" || move?.category === "aerial");
   const throwing = f.mode === "throw",
     held = ["grip", "held", "throw"].includes(f.mode);
   const attack = f.mode === "attack",
@@ -169,21 +241,40 @@ export function pose(a, f, tick, partner) {
       : phase < wind + active
         ? Math.sin((Math.min(1, ((phase - wind) / active) * 2.7) * Math.PI) / 2)
         : Math.max(0, 1 - (phase - wind - active) / rec);
-  const stride = moving ? Math.sin(f.distance * 5) : 0;
+  const stride = moving ? style.swing : 0;
+  const rise =
+    f.mode === "down"
+      ? smooth(1 - (f.duration - f.age) / style.recoveryTicks)
+      : 0;
+  const recovery = recoveryPose(style.recovery, rise, style.lead);
+  const neutral =
+    f.mode === "ready" || f.mode === "taunt" || f.mode === "stun"
+      ? 1
+      : attack
+        ? 0.42
+        : 0;
+  const strike = attack ? strikeShape(f.action, phase, move) : null;
   const carried =
     f.mode === "thrown" && throwFamily(f.action) === "lift"
       ? Math.sin(Math.PI * u) ** 0.7
       : 0;
   const flat = ["down", "covered", "out"].includes(f.mode);
   const standUp =
-    f.mode === "down" ? Math.min(1, (f.duration - f.age) / 20) : 1;
+    f.mode === "down"
+      ? Math.min(1, (f.duration - f.age) / style.recoveryTicks)
+      : 1;
   const down = flat
     ? (f.landed || f.mode !== "down" ? 1 : Math.min(1, (f.age + 2) / 12)) *
       standUp
     : 0;
   const pivot = a.pivot;
   a.root.position.set(f.x, f.outside ? -0.67 : 0, f.z);
-  a.root.rotation.y = f.angle;
+  const diff = f.angle - a.root.rotation.y;
+  const follow =
+    f.mode === "ready" && elapsed >= 0 && elapsed < 12
+      ? 1 - Math.exp(-elapsed * 0.32)
+      : 1;
+  a.root.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
   if (flat) {
@@ -194,8 +285,13 @@ export function pose(a, f, tick, partner) {
         : 0;
     pivot.position.y = 0.16 * down + 0.14 * bounce;
     pivot.rotation.z = 0.09 * bounce;
+    if (rise > 0) {
+      pivot.rotation.set(recovery.pitch, recovery.yaw, recovery.roll);
+      pivot.position.y = recovery.height;
+    }
   } else if (f.mode === "thrown" || throwing) {
     throwPose(pivot, throwFamily(f.action), u, !throwing);
+    applyThrowAccent(pivot, f.action, u, !throwing);
   } else if (f.mode === "cover") {
     pivot.rotation.x = 1.43;
     pivot.position.set(0, 0.21, 0);
@@ -212,9 +308,19 @@ export function pose(a, f, tick, partner) {
     pivot.rotation.x = -0.34 * arc;
     pivot.position.y = -0.1 * arc;
   } else {
-    pivot.position.y =
-      (moving ? 0.028 * Math.abs(stride) : 0.012 * Math.sin(t * 3)) - 0.075;
-    pivot.rotation.z = f.mode === "stun" ? 0.16 * Math.cos(u * Math.PI) : 0;
+    pivot.position.y = style.height;
+    pivot.position.x = style.sway * 0.32;
+    pivot.rotation.x = style.lean * 0.52;
+    pivot.rotation.y = style.twist * 0.42;
+    pivot.rotation.z =
+      f.mode === "stun"
+        ? style.lead * 0.26 * Math.cos(u * Math.PI)
+        : style.sway * 0.54;
+    if (strike) {
+      pivot.rotation.y += strike.turn;
+      pivot.rotation.x += strike.pitch;
+      pivot.position.y += strike.lift;
+    }
   }
   if (partner && (f.mode === "grip" || f.mode === "held")) {
     const separation = Math.hypot(partner.x - f.x, partner.z - f.z);
@@ -223,20 +329,74 @@ export function pose(a, f, tick, partner) {
     pivot.position.y -= gather * 0.055;
     pivot.rotation.x = gather * 0.14;
   }
-  a.kickingSide = kick ? (f.chain % 2 ? 1 : -1) : 0;
+  const strikeSide =
+    f.action === "right_hook"
+      ? 1
+      : f.action === "left_hook"
+        ? -1
+        : (kick ? (f.kicks ?? 0) : f.chain) % 2
+          ? 1
+          : -1;
+  a.strikeSide = strikeSide;
+  a.kickingSide = kick ? strikeSide : 0;
   const chest = a.bones.chest;
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
     chest.rotateY(
       attack ? (f.chain % 2 ? 1 : -1) * swing * 0.36 : stride * 0.09,
     );
-    chest.rotateX(held ? 0.11 : 0);
+    chest.rotateX(
+      held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
+    );
+    chest.rotateY(style.twist * neutral * 0.58);
+    chest.rotateZ(style.sway * 0.44 * neutral);
   }
-  applyFingerCurl(a.fingers, held ? 0.65 : flat ? 0.14 : 1, q);
+  const head = a.bones.head;
+  if (head) {
+    head.quaternion.copy(a.rest.get(head));
+    head.rotateY(-style.twist * 0.68 * neutral);
+    head.rotateX(
+      (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
+    );
+    head.rotateZ(
+      -style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
+    );
+  }
+  const reaction = f.reaction,
+    age = reaction ? tick - reaction.t : 100;
+  if (reaction && age >= 0 && age <= reaction.duration + 6 && !flat) {
+    const beat =
+      Math.sin(Math.PI * smooth(Math.min(1, age / (reaction.duration + 6)))) *
+      (reaction.mode === "reel"
+        ? 1.35
+        : reaction.mode === "stagger"
+          ? 1
+          : 0.69);
+    if (head) {
+      head.rotateX(-beat * (reaction.zone === "head" ? 0.4 : 0.12));
+      head.rotateY(beat * 0.26 * reaction.side);
+    }
+    if (chest) {
+      chest.rotateX(beat * (reaction.zone === "body" ? 0.28 : -0.14));
+      chest.rotateZ(beat * 0.13 * reaction.side);
+    }
+    if (reaction.zone === "leg") pivot.position.y -= beat * 0.13;
+  }
+  applyFingerCurl(
+    a.fingers,
+    held
+      ? 0.65
+      : flat
+        ? 0.14
+        : style.gesture === "claw"
+          ? 0.4 + 0.22 * style.accent
+          : 0.79 + 0.14 * style.guard,
+    q,
+  );
   a.root.updateMatrixWorld(true);
   for (const j of a.limb) {
     const s = j.side === "left" ? -1 : 1,
-      lead = (f.chain % 2 ? 1 : -1) === s,
+      lead = strikeSide === s,
       beat = stride * s;
     let x, y, z;
     if (j.parent === "UpperArm") {
@@ -315,7 +475,51 @@ export function pose(a, f, tick, partner) {
         y += swing * 1.05;
       }
     }
+    const arm = j.parent === "UpperArm" || j.parent === "Forearm";
+    if (arm && neutral && !f.guard) {
+      const [wide, high, reach] = handAccent(style, s);
+      const front = s === style.lead,
+        weight = neutral * (attack && lead ? 0.32 : 1);
+      if (j.parent === "UpperArm") {
+        x += s * (wide + style.width) * weight;
+        y += (style.guard * 0.83 + high + (front ? 0.08 : 0)) * weight;
+        z += (style.guard * 0.36 + reach + (front ? 0.17 : -0.08)) * weight;
+      } else {
+        x += s * (wide * 0.51 - style.guard * 0.08) * weight;
+        y += (style.guard * 0.43 + high) * weight;
+        z += (reach * 0.7 - style.guard * 0.48) * weight;
+      }
+    }
+    if (arm && rise > 0) {
+      z += recovery.brace * (s === style.lead ? 0.83 : 0.27);
+      y -= recovery.brace * 0.53;
+    }
+    if (j.parent === "Thigh" && rise > 0)
+      z += recovery.knee * (s === style.lead ? 1.45 : 0.52);
+    if (strike && lead) {
+      if (j.parent === "UpperArm" || j.parent === "Forearm") {
+        y += strike.handY;
+        x += s * strike.handX;
+        z += strike.handZ;
+      }
+      if (j.parent === "Thigh") {
+        x += s * strike.kneeX;
+        y += strike.kneeY;
+      }
+      if (j.parent === "Shin" && strike.kneeFold) {
+        y -= strike.kneeFold * 0.7;
+        z -= strike.kneeFold * 1.6;
+      }
+    }
     aim(a, j, x, y, z);
+  }
+  const blend = smooth((tick - previous.since) / 6);
+  if (blend < 1) {
+    a.pivot.position.lerp(previous.position, 1 - blend);
+    a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
+    for (const [bone, rot] of previous.joints)
+      bone.quaternion.slerp(rot, 1 - blend);
+    a.root.updateMatrixWorld(true);
   }
   plantFeet(a, f, tick);
 }

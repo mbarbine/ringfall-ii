@@ -8,7 +8,13 @@
     "run_worker_first": ["/api/*"],
   },
   "durable_objects": {
-    "bindings": [{ "name": "RING", "class_name": "RingRoom" }],
+    "bindings": [
+      { "name": "RING", "class_name": "RingRoom" },
+      { "name": "WRESTLERS", "class_name": "WrestlerRegistry" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RingRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RingRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["WrestlerRegistry"] },
+  ],
 }

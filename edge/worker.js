@@ -1,11 +1,40 @@
 // Each private two-player invite has one fixed-step simulation authority.
 import { createMatch, step, cleanInput, HZ } from "../src/simulation.js";
+export { WrestlerRegistry } from "./creators.js";
+import { design } from "../src/creations.js";
+import { packFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/wrestlers") {
+      if (request.method === "POST") {
+        if (request.headers.get("origin") !== url.origin)
+          return reply({ error: "Use the game origin" }, 403);
+        if (!request.headers.get("content-type")?.includes("application/json"))
+          return reply({ error: "JSON required" }, 415);
+        const reader = request.body?.getReader();
+        if (!reader) return reply({ error: "Design required" }, 400);
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 2048) {
+            await reader.cancel();
+            return reply({ error: "Design too large" }, 413);
+          }
+          chunks.push(value);
+        }
+        request = new Request(request, { body: new Blob(chunks) });
+      }
+      return env.WRESTLERS.get(
+        env.WRESTLERS.idFromName("public-catalog"),
+      ).fetch(request);
+    }
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       if (request.headers.get("origin") !== url.origin)
         return reply({ error: "Use the game origin" }, 403);
@@ -27,7 +56,16 @@ export default {
       const room = env.RING.get(env.RING.idFromName(code));
       const created = await room.fetch("https://room/setup", {
         method: "POST",
-        body: JSON.stringify({ host, venue: card.venue, ids: card.ids }),
+        body: JSON.stringify({
+          host,
+          venue: card.venue,
+          ids: card.ids,
+          format: card.format,
+          designs: card.ids.map((id, i) => {
+            const d = design(card.designs?.[i]);
+            return d?.base === id ? d : null;
+          }),
+        }),
       });
       return created.ok
         ? reply({ code, host }, 201)
@@ -50,6 +88,8 @@ export class RingRoom {
   constructor(ctx) {
     this.ctx = ctx;
     this.clients = new Map();
+    this.compact = new Set();
+    this.sentEvent = 0;
     this.inputs = [{}, {}];
     this.tickTimer = null;
     this.closed = false;
@@ -62,6 +102,7 @@ export class RingRoom {
         ...card,
         expires: Date.now() + 15 * 60_000,
       });
+      await this.ctx.storage.setAlarm(Date.now() + 15 * 60_000);
       return reply({ ready: true });
     }
     const card = await this.ctx.storage.get("card");
@@ -75,6 +116,7 @@ export class RingRoom {
       peer = pair[1];
     peer.accept();
     this.clients.set(slot, peer);
+    if (url.searchParams.get("v") === "2") this.compact.add(slot);
     peer.send(JSON.stringify({ type: "seat", slot }));
     let last = -1,
       windowAt = Date.now(),
@@ -104,19 +146,30 @@ export class RingRoom {
       this.match = createMatch({
         mode: "online",
         ids: card.ids,
+        format: card.format,
+        designs: card.designs,
         venue: card.venue,
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
       });
       this.broadcast({ type: "start", match: this.match });
+      await this.ctx.storage.setAlarm(Date.now() + 5 * 60_000);
+      let last = Date.now(),
+        credit = 0;
       this.tickTimer = setInterval(() => {
-        step(this.match, this.inputs);
-        this.inputs.forEach((i) => {
-          i.act = null;
-        });
-        if (this.match.tick % 4 === 0 || this.match.phase === "result")
-          this.broadcast({ type: "frame", match: this.match });
+        const now = Date.now();
+        credit = Math.min(12, credit + ((now - last) * HZ) / 1000);
+        last = now;
+        while (credit >= 1 && this.match.phase === "live") {
+          credit--;
+          step(this.match, this.inputs);
+          this.inputs.forEach((i) => {
+            i.act = null;
+          });
+          if (this.match.tick % 4 === 0 || this.match.phase === "result")
+            this.sendFrame();
+        }
         if (this.match.phase === "result") this.finish();
-      }, 1000 / HZ);
+      }, 1000 / 30);
     }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -130,13 +183,42 @@ export class RingRoom {
       }
     }
   }
+  sendFrame() {
+    let full, compact;
+    for (const [slot, peer] of this.clients) {
+      const packet = this.compact.has(slot)
+        ? (compact ??= JSON.stringify({
+            type: "sample",
+            frame: packFrame(this.match, this.sentEvent),
+          }))
+        : (full ??= JSON.stringify({ type: "frame", match: this.match }));
+      try {
+        peer.send(packet);
+      } catch {}
+    }
+    this.sentEvent = this.match.serial;
+  }
+  async alarm() {
+    this.finish();
+  }
   finish() {
     clearInterval(this.tickTimer);
     this.closed = true;
-    this.ctx.storage.delete("card");
+    for (const peer of this.clients.values()) {
+      try {
+        peer.close(1000, "Ring closed");
+      } catch {}
+    }
+    this.ctx.waitUntil(
+      Promise.all([
+        this.ctx.storage.delete("card"),
+        this.ctx.storage.deleteAlarm(),
+      ]),
+    );
   }
   leave(slot) {
     if (!this.clients.delete(slot)) return;
+    this.compact.delete(slot);
     if (this.match && !this.closed) {
       this.match.phase = "result";
       this.match.result = {
@@ -144,7 +226,7 @@ export class RingRoom {
         method: "Forfeit",
         tick: this.match.tick,
       };
-      this.broadcast({ type: "frame", match: this.match });
+      this.sendFrame();
       this.finish();
     }
   }

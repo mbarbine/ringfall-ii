@@ -1,0 +1,66 @@
+# Ringfall II production roadmap
+
+## What the game should feel like
+
+Watch two wrestlers from across the ring with the HUD hidden. Their guard, footwork and recovery should identify them before the camera shows a face. In a playable exchange, a fresh opponent should usually absorb a kick standing. Sustained pressure, a well-timed signature or a completed throw earns a fall. A player should be able to choose a particular move, see the opponent's chance to answer it, and understand who won the exchange. One complete, repeatable title run matters more than a catalog count.
+
+## Release sequence
+
+| Milestone | Playable deliverable | Acceptance |
+| --- | --- | --- |
+| 0 · Live baseline, 38fc670 | Isolated Worker, 23 roster IDs, 5 venues, deterministic singles, royale, training and invitation rooms | Original runtime art is byte-verified. Two production browsers joined and resolved a forfeit. |
+| 1 · Wrestler identity and match depth (current release) | Authored movement for every roster ID, progressive balance, confirmed strike chains, directional holds, distinct paired throws, impact replay, reactive venues, adaptive CPU, title circuit, match formats and shared wrestlers | Validate all standing strike mappings, both comeback outcomes, a playable shared definition and two real room clients. Follow the commit-linked production deployment in Cloudflare. |
+| 2 · Competitive grappling | Chain holds with position and initiative, differentiated escapes, sustained front/rear control, branch choices after the first rope return, turnbuckle exchanges and landing-surface awareness | Two human-controlled seats can trade control, escape and counter. Input playback reproduces outcomes. Test center, ropes, corner and ringside in both orientations. |
+| 3 · Animation and likeness | Bespoke key poses for top signatures, locomotion starts/stops, foot replant on pivots, collision-aware camera, cloth, hair and face audits for each wrestler | Film idle, circling forward/backward, a stopped strike, a throw and a recovery from front and side. Measure planted-foot drift, hand separation, penetration and frame time. Include the smaller phone viewport. |
+| 4 · Federation and arena life | Showground encounter hosts, mastery objectives, venue-specific crowd sections and chants, props with accumulated damage and physical debris, champion entrances and match storytelling | Finish the circuit from the showground and resume the same visit. A prop breaks only from a validated contact. Someone joining mid-reaction sees consistent match state. |
+| 5 · Multiplayer and creator ecosystem | Rejoin grace period, matchmaking, ranked rules, rematch agreement, creator catalog search, reporting and moderation, versioned identity and reversible publication | Test latency, jitter, disconnects and simultaneous inputs on two WANs. Keep custom attribute budgets equal. Competitive records come from the server. Exercise publication, discovery, moderation and restoration under load. |
+| 6 · Launch qualification | Controller and touch parity, graphics presets, warm/cold loading, accessibility, public playtesting and release operations | Publish device-specific frame-time percentiles, bytes transferred, room-message bandwidth, authoritative tick lag and cost per player-hour. Compare captions, effects controls and reduced motion. Tag the release and exercise rollback against the prior version. |
+
+## Decisions from FRWF-1
+
+Source reference is `mbarbine/platphorm-frwf@7b11c65`. Keep stable IDs, provenance and the original art. Carry game rules over individually so their effects can be observed from a real match.
+
+| Original system | Decision for the rebuild |
+| --- | --- |
+| Fighter styles, stat distributions, kick chains and finishers | Retain authored fighter data. Give each roster entry an explicit silhouette, cadence and recovery. Young variants and the Beer Bandits need individual motion. |
+| `systems/hitCombos.ts` | Restore all fourteen named recipes. Only confirmed contacts extend a chain. Expire by time and target. Let players discover the inputs in the move list. |
+| Legacy movement and rig experiments | Use the current skinned meshes, planted-foot and paired-hand solvers. Preserve the legacy rejected changes as evidence. Measure real rendered movement before selecting a new solver. |
+| Match circuit and mastery board | Introduce a saved five-venue championship path with fair retries. Host encounters, distinct-win reputation, objective medals and exploration continuity belong to the federation milestone. |
+| Falls, timed kicks, pin and venue boundaries | Keep authoritative outcomes and context inputs. Replace fixed knockdown thresholds with position, fatigue and recoverable balance. Add an actual multi-fall scoreboard. |
+| Audience, visual assets and legacy effects | Reuse authored spectators, venue models, posters and surfaces. Give the crowd an event clock and the arenas a distinct light palette. Impact highlights are captured from the actual match. |
+| Ring objects and environmental play | Keep top rope, ringside and landing-triggered table breaks. Rebuild pickups, throws, destructible fragments and referee interactions with replicated ownership in milestone 4. |
+| Legacy online implementation | Keep one simulation authority per room. Version the wire protocol, retain older clients, and avoid sending hidden bot state or replay history every frame. |
+
+## Current release work packages
+
+1. **Movement.** Author stance width, lead side, upper-body guard, individual gesture, gait, cadence, stride and recovery. Blend action transitions. Support feet retain their world-space targets. Compare a heavy, a counter striker and a roughneck in the same camera shot. Check programs for all 23 entries and inspect representative clips. Human recognition across the full roster requires a blind player test.
+2. **Combat.** Give each wrestler a directional throw board. A power move's choreography and commitment determine its timing. Add a late reversal window to long lifts. Restore confirmed combo finishers and clean-hit links. Let a full-strength defender stay upright after a single ordinary kick. Spend and restore balance, ease displacement across ticks and expose the result in the HUD.
+3. **Match play.** Make exhibition, battle royale, drills, the five-stop title circuit, best-of-three and a time sprint accessible from the desk. Test match end, first fall, second fall, time decision, replay and rematch. Persist circuit progress per wrestler and keep it local.
+4. **Replay and atmosphere.** Preserve full input replay. Keep a bounded buffer of visual state, pick an actual hit, reconstruct the approach and landing, and offer a slow-motion ringside camera. It must never pause someone else's live round. Add crowd response, colored lighting, surface shading and optional stylized blood.
+5. **Opponents.** Keep CPU decisions deterministic at fixed ticks. Use actual match observations, stamina, balance, range, tendency and wrestler stats to choose a response. Evaluate repeated guarding, repeated strikes, approach, reversal, exhaustion and adaptation against multiple opponents. Longer-term learning across sessions needs separately evaluated persistent policies.
+6. **Creation and sharing.** Select a source rig, motion identity, build, ring name and two attire colors. Publish a bounded design into a durable shared catalog. Anyone with the link can pick it. Load it in another browser, use it in a match and save the design inside the replay. Multiplayer must validate the same bounded design.
+7. **Edge and release.** Keep 60 simulation steps per second, interpolate across lower-rate network frames and send changed controls. Exercise legacy and compact clients against real workerd. Check expired and abandoned rooms. Push the exact tested tree, wait for GitHub and Workers Builds, verify the production desk and a two-client session.
+
+## Strike direction and feedback
+
+Make straight shots, both hooks, uppercuts, low shots, stomping and arcing kicks selectable on purpose. Preserve each fighter's neutral chains. Show every direction and guard modifier in the move list. Give hooks a lateral arc, body shots a low shoulder, knees a bent striking leg and spinning kicks a clear return to stance. Verify that the move displayed is the one the simulation selects and that a block or whiff cannot start a confirmed combo. Inspect a real input-driven exchange before deployment.
+
+## Brawl and showground release scope
+
+Keep one-on-one wrestling available directly from the desk. Add a last-wrestler-standing Brawl with disabled covers, a visible ten-count and a limited timing-based comeback. Support it as an invitation-room ruleset. Give each showground entrance a venue-specific rival and rules, save victories and return the player to that venue after a fight. Verify a missed count, a successful comeback, the one-on-one rules, and returning to the same entrance. Select supplied photographs and scenery only where they change a recognizable place, readable material or audience behavior.
+
+## Delivery order after this release
+
+Extend the released grip-switch, Irish whip and return strike into **one uninterrupted exchange** featuring hand fighting, a counter, a rope return, a finish and a pin. Build the state transitions and replay tests first. Author the paired motion against those transitions. Add the inputs and prompts. Record the exchange through a normal match and two live clients. Expand to other moves only after the chain reads clearly from the regular camera. Keep the published ring available during development.
+
+Then schedule a roster silhouette test and two-player playtest. Record where players misidentify wrestlers, lose track of input, see sliding/overlap, find a dominant tactic or stop wanting a rematch. Use those observations to decide which choreography and online changes ship next. The quality target is a player judgment and needs evidence beyond automated tests.
+
+## 0.2 release checkpoint · December 11, 2026
+
+The executable strike matrix covers all 23 fighters, two buttons, five stick positions and two guard states. The neutral choices retain the source fighter's sequence. Twenty-nine rules, animation and replay tests cover range, balance, the reversal-to-rope-return sequence, finish rules and custom attributes. Six Chromium scenarios exercise the real desk, full and impact replays, title booking, Brawl and publication in one session followed by play in another. The independent workerd integration uses an older full-state and a compact-protocol socket in the same room.
+
+The equipment and materials selection is recorded in `public/kit/sources.json`. Five venue plates and one outdoor sky came from the world archive. Two animated spectator rigs, ring steps, a yard canopy and four playing-surface or pad textures came from the later deliveries. The two static props are batched by material. Source hashes and shipped-file hashes are recorded for all fourteen assets. The art checks also verify 132 original runtime files and 6,936 entries in the pinned source tree.
+
+[Watch the development capture](https://plathorm-frwf-2.phear.workers.dev/highlights/rope-return.mp4). Its two scripted seats play the same input game as a person. Across 197 consecutive 30 fps frames, Chad lands right and left hooks and a confirmed One-Two Boot, Dale takes the grip and Irish-whips Chad, and Chad answers off the ropes. This is an offline render. Blind recognition, sustained device frame-time measurements, longer human bouts and competitive WAN testing remain open.
+
+The production target is [the Ringfall II Worker](https://plathorm-frwf-2.phear.workers.dev). Each commit on main starts the Game acceptance workflow and a Workers Build. The deployment history records the active version and traffic percentage for the exact Git commit. The next production slice should finish the corner, escape and pin branches and capture them with two independent players before adding more move names.

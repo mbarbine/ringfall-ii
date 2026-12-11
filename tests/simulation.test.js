@@ -71,7 +71,7 @@ function cover(m) {
   both(m, { act: "grapple" });
   advance(m, 8);
   both(m, { act: "kick" });
-  advance(m, 48);
+  advance(m, m.players[0].duration);
   assert.equal(m.players[1].mode, "down");
   both(m, { act: "action" });
   assert.ok(m.pin);

@@ -40,6 +40,13 @@ test("grapple training, cover, recorded replay and rematch through the match des
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
     timeout: 12000,
   });
+  await page
+    .getByRole("button", { name: "Impact replay", exact: true })
+    .click();
+  await expect(page.locator("#replay-strip")).toBeVisible();
+  await expect(page.locator("#replay-name")).not.toHaveText("");
+  await page.getByRole("button", { name: "Back to result" }).click();
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete");
   await page.getByRole("button", { name: "Watch replay" }).click();
   await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL", {
     timeout: 40000,
@@ -133,8 +140,86 @@ test("showground entrance starts a real bout and battle royale loads four wrestl
     .locator("#overlay-actions")
     .getByRole("button", { name: "Match desk" })
     .click();
+  await page.locator("[data-mode=ground]").click();
+  await page.locator("#start").click();
+  await expect(page.locator("#coach")).toContainText("FRWF Arena", {
+    timeout: 30000,
+  });
+  await page.keyboard.press("Escape");
+  await page
+    .locator("#overlay-actions")
+    .getByRole("button", { name: "Match desk" })
+    .click();
   await page.locator("[data-mode=royale]").click();
   await page.locator("#start").click();
   await expect(page.locator(".fighter-ui")).toHaveCount(4, { timeout: 60000 });
   expect(errors).toEqual([]);
+});
+
+test("the move list, title circuit and alternate match rules are reachable from the desk", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#player").selectOption("sonny");
+  await page.getByRole("button", { name: "Move list", exact: true }).click();
+  await expect(page.locator("#move-list")).toBeVisible();
+  await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
+  await expect(page.locator("#move-tables table")).toHaveCount(3);
+  await expect(page.locator("#move-tables")).toContainText(
+    "CYCLONE ROUNDHOUSE",
+  );
+  await page.locator("#close-moves").click();
+  await page.locator("[data-mode=circuit]").click();
+  await expect(page.locator("#setup-message")).toContainText("Bout 1 of 5");
+  await page.locator("#start").click();
+  await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
+  await expect(page.locator("#venue-name")).toHaveText("Backyard Fight Pit");
+  await expect(page.locator("#fighters-hud")).toContainText("BILL");
+  await page.keyboard.press("Escape");
+  await page
+    .locator("#overlay-actions")
+    .getByRole("button", { name: "Match desk" })
+    .click();
+  await page.locator("[data-mode=singles]").click();
+  await page.locator("#format").selectOption("best-of-three");
+  await page.locator("#start").click();
+  await expect(page.locator("#fighters-hud")).toContainText("0 FALLS", {
+    timeout: 60000,
+  });
+});
+
+test("a published wrestler loads from a share link and fights a backstage Brawl", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  await page.locator("#open-creator").click();
+  await page.locator("#ring-name").fill("Road Test Ace");
+  await page.locator("#base-rig").selectOption("chad");
+  await page.locator("#custom-motion").selectOption("sonny");
+  await page.getByRole("button", { name: "Publish & select wrestler" }).click();
+  await expect(page.locator("#creator-status")).toContainText(
+    "published and selected",
+  );
+  const link = await page.locator("#share-fighter").getAttribute("href");
+  const other = await browser.newContext();
+  try {
+    const guest = await other.newPage();
+    await guest.goto(link);
+    await expect(guest.locator("#player option:checked")).toContainText(
+      "Road Test Ace",
+    );
+    await guest.locator("[data-mode=brawl]").click();
+    await guest.locator("#start").click();
+    await expect(guest.locator("#venue-name")).toHaveText(
+      "Backstage Fight Club",
+      { timeout: 60000 },
+    );
+    await expect(guest.locator("#fighters-hud h3").first()).toHaveText(
+      "Road Test Ace",
+    );
+    await expect(guest.locator("#overlay")).toBeHidden();
+  } finally {
+    await other.close();
+  }
 });

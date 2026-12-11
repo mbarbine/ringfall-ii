@@ -1,8 +1,8 @@
 # FRWF · Ringfall II
 
-A playable 3D wrestling game built around the Front Royal Wrestling Federation archive. Pick Chad “The Claw” Kinsey, Dale Damage or another FRWF wrestler, enter one of five venues, and play a singles bout, four-wrestler battle royale or training drill. The showground connects the venue entrances. Two people can share a private match through the Cloudflare game server.
+Pick two Front Royal Wrestling Federation rivals and book a one-on-one match, a standing ten-count Brawl or a four-wrestler battle royale. Walk the showground to find five venue-specific opponents, fight a five-stop title circuit, or invite a second player to your card.
 
-[Play Ringfall II on Cloudflare](https://plathorm-frwf-2.phear.workers.dev) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
+[Play Ringfall II on Cloudflare](https://plathorm-frwf-2.phear.workers.dev) · [Watch the One-Two Boot, grip reversal and rope return](https://plathorm-frwf-2.phear.workers.dev/highlights/rope-return.mp4) · [Release roadmap](ROADMAP.md) · [Watch the Dome Powerbomb and cover](docs/media/dome-powerbomb.mp4) · [Watch ten seconds of a seeded CPU exhibition](docs/media/exhibition.mp4) · [Open the match desk capture](docs/media/match-desk.jpg)
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
@@ -31,6 +31,15 @@ A move has anticipation, contact and recovery phases. You can step out of its pa
 
 The 23 stable roster entries include three Young variants and Mike McMahan. Enter ABACABB or the Konami sequence at the match desk to unlock them. The last completed local session is replayable from its input recording. Records, unlocks, sound settings and the last replay are stored on the device.
 
+## Inside the ring
+
+- **Call a shot.** Hold a direction and tap Punch or Kick. Right and left punches select the corresponding hook. Hold Guard to access a second set. Neutral cycles through the selected wrestler’s original chain. Open **Move list** at the match desk for both strike and grapple controls.
+- **Link clean hits.** Punch, punch, kick earns One-Two Boot when all three connect within the combo window. Fourteen restored FRWF recipes have different finishers. Ordinary kicks spend balance, leading from a check to a stagger or a fall.
+- **Turn a grip around.** Tap Grab during the reversal window to escape. Hold Guard and tap Grab to reverse control. From a ring tie-up, hold Run and tap Grab to send the opponent to the ropes. The returning wrestler can time a strike. Long lifts also expose a brief counter window.
+- **Book the rules.** Choose one fall, two out of three or a 60-second sprint. Brawl disables pins and the time limit. At zero health a standing ten-count begins. The defender can earn one comeback by pressing Action on three different highlighted beats.
+- **Build a wrestler.** Open the studio, choose the source rig, movement style, balanced build and two gear colors. Publish to select the wrestler and get a permanent share link. The shared catalog runs on the Worker. Title runs, venue victories and full input recordings stay on the device.
+- **Replay the impact.** Use Impact replay at pause or result to see a real recorded exchange from ringside. The controls menu includes blood and automatic replay settings. CPU opponents adapt to observed tactics during a bout.
+
 ## Source and preservation
 
 The new simulation, input loop, renderer, showground, replay and room implementation live in this repository. The roster, signatures, strike and kick chains, move timings, stats, original artwork and selected character-fitting functions come from FRWF. Imported data retains its source IDs.
@@ -49,10 +58,10 @@ To regenerate authored match data from that checkout, run `node tools/import-cat
 ## Architecture and acceptance
 
 - `src/simulation.js` advances a deterministic 60 Hz model. Local matches, input replays and the authoritative room use the same rules.
-- `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Four synchronized throw families carry both wrestlers through the load, lift and landing.
+- `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Eleven choreography variants build on four load and landing patterns. Timed limb contact, individualized guard and gait profiles, and an interpolated camera keep animation independent of the simulation.
 - `src/arena.js`, `src/scenery.js` and `src/showground.js` stage the venues, archival crowd and props. The roster loads on selection.
 - `edge/worker.js` serves the game and assigns two authenticated-by-capability seats to a Durable Object. Each player sends controls. The room owns damage, outcomes and the clock.
-- `wrangler.jsonc` configures an isolated Worker with static assets and a SQLite-backed Durable Object. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
+- `wrangler.jsonc` configures an isolated Worker with static assets and two SQLite-backed Durable Object classes for rooms and the public wrestler registry. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
 
 ```sh
 npm test
@@ -62,10 +71,10 @@ npm run test:browser
 npm run check:edge
 ```
 
-This first build uses procedural pose families and geometric hit volumes. Production-quality motion capture, limb-level physical contact, final character likenesses, WAN latency compensation and hardware performance qualification are open. The initial release target is a complete bout with consistent contact, readable landings, a fair finish and a reliable rematch. The original game remains available for side-by-side evaluation through the pinned checkout.
+The remaining animation, network and playtesting gates are tracked in [ROADMAP.md](ROADMAP.md). The release uses procedural posing on preserved rigs and photograph-derived materials. Device frame-time percentiles, blind roster recognition, wider-area network testing and final likeness review remain open.
 
 ### Build evidence
 
-The first playable build passed 12 rules tests, four Chromium browser scenarios and a real two-client WebSocket test against local Cloudflare workerd. The scenarios cover an ordinary singles result and rematch, the clinch-to-cover drill and replay, mobile-width menus and unlock codes, a showground-to-venue transition and loading a four-wrestler card. The 132 bundled source files passed Git blob verification. The full 6,936-entry preservation inventory reproduces the pinned source tree.
+The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, two room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The acceptance commands above run in CI. The release art manifest covers 132 original runtime files plus 14 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
 
-The Dome Powerbomb clip shows 111 consecutive rendered frames at 30 fps from approach through cover. The original exhibition movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.
+The new rope-return film captures a continuous simulation controlled by two scripted seats. Its hooks, confirmed combo, reversed grip, rope contact and return strike come from ordinary input. The Dome Powerbomb clip shows 111 consecutive rendered frames at 30 fps from approach through cover. The original exhibition movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.
