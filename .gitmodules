@@ -1,3 +1,4 @@
 [submodule "heritage"]
 	path = heritage
 	url = https://github.com/mbarbine/platphorm-frwf.git
+	update = none

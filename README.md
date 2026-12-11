@@ -40,7 +40,7 @@ The **heritage** submodule pins the complete private original at `7b11c651b4d881
 ```sh
 npm run verify:art
 npm run verify:archive
-git submodule update --init heritage
+git submodule update --init --checkout heritage
 npm run verify:archive -- --bytes
 ```
 
