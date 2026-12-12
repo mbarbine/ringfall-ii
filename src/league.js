@@ -77,7 +77,7 @@ export const venues = {
   },
 };
 export const drills = {
-  parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then land a Punch, Kick or Grab before the opening closes.",goal:1},
+  parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then Punch, Kick or Grab. Try Up + Kick for a high return.",goal:1},
   switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Press Punch once you have rear control.",goal:1},
   pressure:{title:"Win the hold",instruction:"Grab, Dodge to switch, then hold Guard and press Action. Tap Action on each cue to build pressure.",goal:1},
   iron:{title:"Beat the hold",instruction:"Tap Grab on the bright beats. Drain all pressure or survive six beats.",goal:1},

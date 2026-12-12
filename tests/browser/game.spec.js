@@ -838,11 +838,14 @@ test("take over the featured finish on a phone with the original damage and cloc
 
 test.describe("touch counters",()=>{
   test.use({hasTouch:true});
-  test("parry lesson responds to a real guard tap and a kick on the new opening",async({page})=>{
+  for (const high of [false,true]) test(high ? "a second thumb steers the parry into a high crescent" :
+    "parry lesson responds to a real guard tap and a kick on the new opening",async({page})=>{
     await page.setViewportSize({width:390,height:780});
     await training(page,"parry");
     const pad=k=>page.locator('[data-control="'+k+'"]');
     const targets={guard:await pad("guard").boundingBox(),kick:await pad("kick").boundingBox()};
+    const stick=await page.locator("#stick").boundingBox();
+    const session=high ? await page.context().newCDPSession(page) : null;
     const tap=async k=>{
       const box=targets[k];
       await page.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.5);
@@ -857,7 +860,16 @@ test.describe("touch counters",()=>{
       },null,{timeout:20000});
       if(await outcome.jsonValue()==="reply"){
         await expect(pad("kick")).toHaveText("Sweep");
-        await tap("kick");
+        if(high) {
+          const left={id:1,x:stick.x+stick.width*.5,y:stick.y+stick.height*.17};
+          const right={id:2,x:targets.kick.x+targets.kick.width*.5,y:targets.kick.y+targets.kick.height*.5};
+          const touch=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
+          await touch("touchStart",[left]);
+          await expect(pad("kick")).toHaveText("High");
+          await expect(page.locator("#coach")).toContainText("Crescent");
+          await touch("touchStart",[left,right]);
+          await touch("touchEnd",[]);
+        } else await tap("kick");
         break;
       }
     }

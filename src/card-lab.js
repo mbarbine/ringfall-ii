@@ -15,7 +15,7 @@ const round=n=>Math.round(n*100)/100;
 export function measureBout(options) {
   const m=createMatch(options);
   const chances=new TurningPoints();
-  let parries=0, counters=0;
+  let parries=0, counters=0, highKicks=0;
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
   const hits=[0,0], prior=[], moves=[], exchanges=[];
   let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
@@ -38,6 +38,7 @@ export function measureBout(options) {
       if(beat) turns.add(e.type);
       if(!clean && !beat) continue;
       if(clean) {
+        if(e.type==="kick" && contactZone(e.move)==="head")highKicks++;
         if(opening.length<4) opening.push(e.move);
         const slot=e.attacker;
         if(prior[slot]===e.move) repeats++;
@@ -68,6 +69,7 @@ export function measureBout(options) {
   if(seconds<30 || seconds>300) mistakes.push("duration");
   if(Math.min(...hits)<3) mistakes.push("one-sided");
   return {ids,venue,seed,rules,difficulty,seconds,distinct,families:families.size,
+    highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     finish:m.result.method,issues:mistakes};
 }
@@ -100,6 +102,7 @@ export function runCard(stamp,history=[]) {
   const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
   return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
+    withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),
     parries:mean("parries"),counters:mean("counters"),pick:chooseCard(bouts,history),
     flagged:bouts.filter(b=>b.issues.length)};
 }

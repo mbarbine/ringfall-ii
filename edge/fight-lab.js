@@ -40,8 +40,8 @@ export class FightLab {
     return Response.json({
       rules:currentRules,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
       nextAt:latest?latest.at+rotation:null,
-      history:cards.slice(1).map(({at,count,distinct,share,quiet,families,changes,parries,counters,flagged,pick})=>({
-        at,count,distinct,share,quiet,families,changes,parries,counters,flagged:flagged.length,seed:pick?.seed??null
+      history:cards.slice(1).map(({at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,flagged,pick})=>({
+        at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,flagged:flagged.length,seed:pick?.seed??null
       }))
     },{headers:{"Cache-Control":"no-store"}});
   }

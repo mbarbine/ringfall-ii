@@ -6,9 +6,28 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Steer the counter · 0.16.0
+
+**Requirements.** Sample the direction on the same tick as the attack input. The room, desktop and phone must agree on the available moves. An early parry opens a choice, with range, stamina, recovery, blocking and throw reversals still in play. Match rules 15 add five directional responses using existing fitted animations. Rules 14 recordings keep their original three. A CPU can switch height after a landed kick and choose a directional reply with enough stamina. The high kick now scales the hip drive with the distance to the opponent. The hit test and damage limits stay unchanged.
+
+**Repeatable evaluation.** Run `npm run test:rematches -- --roster` to play every ordered pair in the 23-wrestler roster at hard difficulty, rotating across five venues with seeds 83000–83505. Compare the same matches across versions. Each opening is the first four landed move IDs. Immediate repeats compare each wrestler’s landed move with their own previous one.
+
+| Measure across 506 matches | Rules 12 | Rules 14 | Rules 15 |
+| --- | ---: | ---: | ---: |
+| Distinct landed moves per match | 20.96 | 23.05 | 23.35 |
+| Distinct move families per match | 10.58 | 10.28 | 10.56 |
+| Matches with a landed high kick | 415 | 314 | 432 |
+| Immediate repeats | 4.06% | 1.14% | 1.02% |
+| Changes of attacking wrestler on successive hits | 15.32 | 20.90 | 20.43 |
+| Matches with a playable takeover | 489 | 495 | 493 |
+
+**Close contact.** Use `FRWF_GEOMETRY_SWEEP=close node --test --test-name-pattern 'different heights keep' tests/rig-contact.test.js` for all 506 ordered pairings at 0.74 m. Allow the hip to turn through on spinning kicks. Check the boot joint against the target and enforce the fitted bone lengths. These measurements cannot rule out clothing or mesh intersections.
+
+**Continuous checks.** Every six hours Fight Lab records how many bouts included a high kick and the average number of throw families. The selection worker uses synthetic play and never deploys code or changes match rules. The 506 rules 15 bouts finished in 42.68–125.45 seconds with 506 distinct openings. This sample covers one venue per pairing. Test the remaining venue combinations, physical phones and high-latency rooms separately. Watch for the small decline in throw variety compared with rules 12 and look for recovery states where players cannot act.
+
 ## A clearer view of counters · 0.15.1
 
-**Camera acceptance.** Over 80 hard singles matches with the same seeds and rules, 719 of 2,903 contact frames previously projected less than 60% of the distance between wrestlers onto the camera’s horizontal axis. The new angle reduced that count to 69. Keep it below 10% in the seeded test. This estimate uses the base camera at 60 Hz. Check overlapping limbs, props and special cuts separately in rendered replays. Recheck the Vex and Dale yard replay after camera changes.
+**Camera acceptance.** Over 80 hard singles matches with the same seeds and rules, 719 of 2,903 contact frames previously projected less than 60% of the distance between wrestlers onto the camera’s horizontal axis. The new angle reduced that count to 69. Keep it below 10% in the seeded test. This estimate uses the base camera at 60 Hz. Check overlapping limbs, props and special cuts separately in rendered replays. Recheck the Hupman and Dale Damage yard replay after camera changes.
 
 ## Change the finish · 0.15.0
 

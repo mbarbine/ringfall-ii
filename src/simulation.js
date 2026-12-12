@@ -30,8 +30,8 @@ import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
 import { tactics, changeLevel } from "./tactics.js";
-import { guardEdge, deflectable, catchStrike, returnOpen, rehearsing, trainingPartner, defend } from "./parry.js";
-export const currentRules = 14;
+import { guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
+export const currentRules = 15;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -143,7 +143,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -1074,7 +1074,8 @@ export function canCover(m, f, p) {
 
 // Only the arm drag commits both wrestlers immediately. The other replies
 // still have to reach their target and can miss or be defended on recovery.
-function answerParry(m,f,p,key) {
+function answerParry(m,f,p,input) {
+  const key=input.act;
   const side=f.guardContact.side;
   if (key==="grapple") {
     const id="arm_drag", cost=moves[id].staminaCost;
@@ -1088,7 +1089,8 @@ function answerParry(m,f,p,key) {
     emit(m,"lift",f,p,moves[id].displayName);
   } else {
     const punch=key==="punch";
-    if(!startMove(f,punch?"return_high_cross":"return_sweep_kick",p))return false;
+    const reply=returnOptions(m,f,input)[key];
+    if(!startMove(f,reply.id,p))return false;
     if(punch)f.chain++;else f.kicks++;
     f.strikeKey=punch?"P":"K";
   }
@@ -1380,7 +1382,7 @@ function act(m, f, p, input) {
     return;
   }
   if (m.version>=14 && returnOpen(m,f,p) && m.tick>f.guardContact.t &&
-      ["grapple","punch","kick"].includes(key) && answerParry(m,f,p,key))return;
+      ["grapple","punch","kick"].includes(key) && answerParry(m,f,p,input))return;
   if (key === "dodge" && f.stamina >= 7) {
     f.stamina -= 7;
     state(f, "dodge", 17);

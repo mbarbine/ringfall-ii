@@ -558,12 +558,14 @@ test("different heights keep short and long strikes in reach without stretching 
   assert.equal(contactZone("shining_wizard_kick"),"head");
   assert.equal(contactZone("low_shin_kick"),"leg");
   // A spear is a torso collision. A wrist-to-chest metric cannot measure it.
-  const strikes=Object.values(moves).filter(m=>["quick","heavy"].includes(m.category) && m.id!=="spear");
+  const close=process.env.FRWF_GEOMETRY_SWEEP==="close";
+  const strikes=Object.values(moves).filter(m=>["quick","heavy"].includes(m.category) && m.id!=="spear" &&
+    (!close || /high_kick|superkick|wheel_kick|heel_drop|crescent|axe|roundhouse|hook_kick/.test(m.id)));
   const distances=[];
-  const sweep=process.env.FRWF_GEOMETRY_SWEEP==="1";
+  const sweep=close || process.env.FRWF_GEOMETRY_SWEEP==="1";
   const pairs=sweep ? roster.flatMap(a=>roster.filter(b=>b.id!==a.id).map(b=>[a.id,b.id])) :
     [["chelsea","atlas"],["atlas","chelsea"],["chad","dale"]];
-  const ranges=sweep ? [1.1] : [.85,1.1,1.35,1.55,1.75];
+  const ranges=close ? [.74] : sweep ? [1.1] : [.85,1.1,1.35,1.55,1.75];
   for(const ids of pairs) {
     const actors=await Promise.all(ids.map(id=>rig(id)));
     const [actor,opponent]=actors;
@@ -997,4 +999,30 @@ test("a tap deflects the firing hand, separates the wrists and carries through t
       assert.equal(m.result?.method,"Drill complete");
     }
   } finally {actors.forEach(a=>a.release());}
+});
+
+test("close parries leave room for the crescent to unfold on both sides in a live CPU exchange",async()=>{
+  for(const [ids,venue,seed,tick] of [
+    [["sonny","nova"],"dome",83030,331],
+    [["brick","dale_young"],"yard",83042,567]
+  ]) {
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    try {
+      const m=createMatch({ids,venue,seed,difficulty:"hard",rules:15});
+      while(m.tick<tick && !m.result) {
+        step(m);
+        if(m.tick>=tick-22) poseCard(actors,m);
+      }
+      const e=m.events.find(e=>e.t===tick && e.counter && e.move==="wheel_kick");
+      assert.ok(e?.loss>0, "missing crescent at "+seed);
+      const actor=actors[e.attacker], partner=actors[e.defender];
+      const lead=actor.contacts[actor.kickingSide<0?0:1].leg;
+      const hip=position(lead.upper), boot=position(lead.tip);
+      assert.ok(boot.distanceTo(position(partner.bones.head))<.18, "boot missed the head at "+seed);
+      assert.ok(Math.hypot(boot.x-hip.x,boot.z-hip.z)>.40, "knee crowded the trunk at "+seed);
+      assert.ok(hip.distanceTo(boot)<=lead.first+lead.second+.001);
+    } finally {
+      actors.forEach(actor=>actor.release());
+    }
+  }
 });

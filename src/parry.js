@@ -45,6 +45,19 @@ export function returnOpen(m,f,p) {
     p.outside===f.outside && Math.hypot(f.x-p.x,f.z-p.z)<=1.4;
 }
 
+// Resolve the same response for the controls, local simulation and room.
+// Low stamina falls back to the neutral return at its normal cost.
+const neutral={punch:{id:"return_high_cross",label:"Cross"},kick:{id:"return_sweep_kick",label:"Sweep"}};
+const up={punch:{id:"corkscrew_uppercut",label:"Uppercut"},kick:{id:"wheel_kick",label:"Crescent"}};
+const across={punch:{id:"check_hook",label:"Hook"},kick:{id:"step_kick",label:"Boot"}};
+const down={punch:{id:"shovel_hook",label:"Shovel"},kick:neutral.kick};
+export function returnOptions(m,f,{x=0,z=0}={}) {
+  if(m.version<15 || Math.max(Math.abs(x),Math.abs(z))<.48)return neutral;
+  const row=Math.abs(x)>Math.abs(z) ? across : z<0 ? up : down;
+  const afford=key=>f.stamina>=moves[row[key].id].staminaCost ? row[key] : neutral[key];
+  return {punch:afford("punch"),kick:afford("kick")};
+}
+
 // A sparring partner teaches the same timing used by the room server.
 export function trainingPartner(m,f,p) {
   if(f.mode!=="ready" || p.mode!=="ready")return {};
@@ -60,6 +73,16 @@ export function defend(m,f,p) {
     const delay={rookie:20,normal:14,hard:9}[m.options.difficulty];
     if(m.tick-t<delay+Math.floor(roll*7))return {guard:true};
     const answer=sample(m,f,t,817);
+    if(m.version>=15 && f.stamina>=14 && answer>=.34) {
+      // Short answers land sooner. A late catch gives the rival a chance
+      // to recover before a longer arc makes contact.
+      const act=answer<.61?"punch":"kick";
+      const lane=sample(m,f,t,821);
+      if(lane<.37)return {act,z:-1};
+      if(lane<.68)return {act,x:f.guardContact.side};
+      if(act==="punch" && lane<.83)return {act,z:1};
+      return {act};
+    }
     return {act:answer<.34 && f.stamina>=11?"grapple":answer<.69?"punch":"kick"};
   }
   if(!deflectable(p) || p.target!==f.slot || p.age<6 || f.guardHeld || f.stamina<16 ||

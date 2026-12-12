@@ -32,6 +32,8 @@ test("clean openers offer four alternate returns without replacing the neutral c
 test("the worker measures full matches and can replay the selected exchange from the bell",()=>{
   const report=runCard(1797098400000);
   assert.equal(report.count,8);
+  assert.ok(report.withHighKick>0 && report.withHighKick<=report.count);
+  assert.ok(report.throwKinds>=2);
   const b=report.pick;
   assert.ok(b && b.seconds>=30 && b.distinct>=7 && b.changes>0);
   assert.deepEqual(measureBout(b),b);

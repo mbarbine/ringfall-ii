@@ -125,3 +125,52 @@ test("both CPU film and player inputs restore exact live state and accept a diff
     assert.throws(()=>resumeAt(createMatch(opts),{...point,hp:[-1,-1]},changes));
   }
 });
+
+test("steering a parry changes the actual scoring limb, target and contact tick for either seat",()=>{
+  for(const slot of [0,1]) {
+    for(const [act,x,z,move,zone,label] of [
+      ["kick",0,-1,"wheel_kick","head","Crescent"],
+      ["kick",1,0,"step_kick","body","Boot"],
+      ["kick",0,.8,"return_sweep_kick","leg","Sweep"],
+      ["punch",0,-1,"corkscrew_uppercut","head","Uppercut"],
+      ["punch",-.7,-.2,"check_hook","head","Hook"],
+      ["punch",0,.8,"shovel_hook","body","Shovel"],
+      ["punch",-.34,-.25,"return_high_cross","head","Cross"]
+    ]){
+      const m=matchAtCatch(slot,73,15);
+      const f=m.players[slot],p=m.players[1-slot];
+      const reply={act,x,z};
+      const wire=readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
+      assert.equal(parryAdvice(wire,wire.players[slot],{},true,reply)[act],label);
+      const commands=[{},{}];
+      commands[slot]=reply;
+      step(m,commands);
+      assert.equal(f.action,move);
+      assert.equal(p.hp,100);
+      while(m.tick<115 && p.hp===100)step(m,[{},{}]);
+      const impact=m.events.find(e=>e.counter);
+      assert.equal(impact?.move,move);
+      assert.equal(impact.zone,zone);
+      assert.equal(impact.t,m.tick);
+      assert.ok(impact.loss>0 && p.hp<100 && impact.t>80);
+    }
+  }
+});
+
+test("steering respects archived inputs, stamina and an opponent who recovers before a late return",()=>{
+  for(const [rules,stamina] of [[14,90],[15,11]]) {
+    const m=matchAtCatch(0,73,rules);
+    m.players[0].stamina=stamina;
+    assert.equal(parryAdvice(m,m.players[0],{},true,{z:-1}).kick,"Sweep");
+    step(m,[{act:"kick",z:-1},{}]);
+    assert.equal(m.players[0].action,"return_sweep_kick");
+    assert.ok(m.players[0].stamina>=0);
+  }
+  const m=matchAtCatch(0,73,15);
+  while(m.tick<103)step(m,[{},{}]);
+  step(m,[{act:"kick",z:-1},{}]);
+  assert.equal(m.players[0].action,"wheel_kick");
+  while(m.tick<132)step(m,[{},{guard:true}]);
+  assert.ok(!m.events.some(e=>e.counter));
+  assert.equal(m.events.find(e=>e.move==="wheel_kick")?.outcome,"block");
+});

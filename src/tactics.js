@@ -43,6 +43,11 @@ function selectStrike(m,f,act,range,plan) {
   const last=recent(m,f);
   const zones=m.version>=14 ? new Set(last.slice(0,4).filter(k=>act==="kick" ?
     moves[k]?.animationKey==="kick" : ["jab","heavyStrike"].includes(moves[k]?.animationKey)).map(contactZone)) : null;
+  // Switch height after a visible low or body kick. Weight only real
+  // contacts, so a failed attempt cannot buy the CPU another opening.
+  const priorKick=m.version>=15 && act==="kick" ?
+    m.events.findLast(e=>e.attacker===f.slot && e.type==="kick" && e.outcome==="hit") : null;
+  const previous=priorKick && contactZone(priorKick.move);
   let best, high=-Infinity;
   for(let i=0;i<lanes.length*2;i++) {
     const [x,z]=lanes[i%lanes.length];
@@ -55,6 +60,9 @@ function selectStrike(m,f,act,range,plan) {
     const score=sample(m,f,m.tick,1350+i*109) - (same<0?0:same===0?1.4:.54)
       + (zones && !zones.has(zone) ? .21 : 0)
       + (zone==="leg" && plan==="cut" ? .19 : 0)
+      + (m.version>=15 && act==="kick" && zone==="head" && range<=1.35 && previous!=="head" ?
+        (previous ? .35 : .16) : 0)
+      + (m.version>=15 && act==="kick" && zone==="body" && previous==="head" ? .28 : 0)
       + (zone==="body" && plan==="press" ? .15 : 0)
       + (i===0 ? .14 : 0)
       - (range>1.25 && act==="punch" ? .12 : 0)

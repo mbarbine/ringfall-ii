@@ -147,6 +147,7 @@ export class Input {
   }
   clear() {
     this.guardTap = 0;
+    this.axes = undefined;
     this.resetStick();
     this.openTray(false);
     this.held.clear();
@@ -182,6 +183,7 @@ export class Input {
   sample(fighter) {
     const pad = currentPad();
     const controls = this.controls(pad);
+    this.axes = controls;
     if (this.guardTap>0) {
       this.guardTap--;
       controls.guard=true;

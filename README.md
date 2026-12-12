@@ -6,9 +6,24 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Steer the counter · 0.16.0
+
+**[Practice directional counters](https://frwf2.ja1.io/?mode=training&drill=parry)**. Tap Guard as the cue turns green. Choose a direction and strike before the opening closes. Grab still starts a reversible arm drag. On a phone, use the left stick while the right thumb picks a reply.
+
+| Direction when you press | Punch | Kick |
+| --- | --- | --- |
+| Center | Slip cross | Hook sweep |
+| Up | Corkscrew uppercut | Reverse crescent |
+| Left or right | Check hook | Step-in boot |
+| Down | Shovel hook | Hook sweep |
+
+The quick cross buys time. The crescent needs a longer opening and can be blocked if you wait. Low stamina falls back to the center reply when you can afford it. The move cue follows the stick. Try the same opening twice with **Change the finish** and **Retry from here**.
+
+[Watch Sonny Sixxshot and Rob Rage in the Dome](https://frwf2.ja1.io/exhibition.html?a=sonny&b=nova&venue=dome&seed=83030&rules=15&tick=240). Pause and step to the parry at frame 301, then to the high kick at frame 331.
+
 ## A clearer view of counters · 0.15.1
 
-[Watch Vex and Dale in the yard](https://frwf2.ja1.io/exhibition.html?a=vex&b=dale&venue=yard&seed=4077895996&rules=14&tick=3490). Use **Auto** and step through frame 3576 for the parry, then 3608 for the sweep. The automatic camera turns as the wrestlers approach on a diagonal and holds its side through a close crossover. Reduced motion and manual views are unchanged.
+[Watch Hupman and Dale Damage in the yard](https://frwf2.ja1.io/exhibition.html?a=vex&b=dale&venue=yard&seed=4077895996&rules=14&tick=3490). Use **Auto** and step through frame 3576 for the parry, then 3608 for the sweep. The automatic camera turns as the wrestlers approach on a diagonal and holds its side through a close crossover. Reduced motion and manual views are unchanged.
 
 ## Change the finish · 0.15.0
 

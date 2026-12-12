@@ -69,7 +69,12 @@ export function loadStrike(pivot,id,side,time,wind,range,height,rhythm) {
     pivot.rotation.x += .59*drive;
     pivot.rotation.y += side*.43*drive;
   } else if (/high_kick|superkick|wheel_kick|heel_drop|crescent|axe|roundhouse|hook_kick/.test(id)) {
-    pivot.position.z += .43*reach;
+    // A fixed forward drive crowded the kicker into the other torso
+    // after a close parry. Leave room for the bent knee to open.
+    const rise = Math.max(0,height - .10);
+    // A full turn carries the striking hip back during the wind-up.
+    const turning = /^(spinning_roundhouse|spinning_hook_kick|heel_hook_kick)$/.test(id);
+    pivot.position.z += (turning ? .43 : clamp(range - .56 + rise,.16,.43))*reach;
     pivot.position.y += .155*reach;
     pivot.rotation.x -= .38*reach;
     pivot.rotation.z -= side*.155*reach;

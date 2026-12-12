@@ -935,7 +935,8 @@ function paintHud(m = match) {
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
-  const response=parryAdvice(m,p,input.keys,mobile.matches);
+  const axes=p.guardContact?.parry && input.axes ? cleanInput(input.axes) : undefined;
+  const response=parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
   if (response || aim) label($("coach"),response?.cue ?? aim.cue);
   $("game").dataset.parry=response?.stage??"";
@@ -943,9 +944,10 @@ function paintHud(m = match) {
   label(padLabels.action,aim?.word ?? tip.action);
   padLabels.action.dataset.command = aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!aim?.urgent);
-  label(padLabels.kick,reply?"Sweep":"Kick");
+  // Keep the full move in the cue and a short target on the 48px pad.
+  label(padLabels.kick,reply?(response.kick==="Crescent"?"High":response.kick):"Kick");
   label(padLabels.grapple,reply?"Drag":tip.grab);
-  label(padLabels.punch,reply?"Cross":tip.punch==="Line"?"Punch":tip.punch);
+  label(padLabels.punch,reply?(response.punch==="Uppercut"?"Upper":response.punch):tip.punch==="Line"?"Punch":tip.punch);
   label(padLabels.guard,tip.guard);
   label($("guard-cue"),tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);

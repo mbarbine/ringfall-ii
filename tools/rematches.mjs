@@ -1,21 +1,40 @@
 // tools/rematches.mjs
 import { measureBout } from "../src/card-lab.js";
 import { currentRules } from "../src/simulation.js";
-import { venues } from "../src/league.js";
-const pairs=[["chad","dale"],["beer_bandit_bill","atlas"],["holly_claw","mondo"],["nova","vex"]];
-const count=Number(process.argv[2]??80);
-if(!Number.isInteger(count)||count<1||count>1000)throw Error("Expected 1–1000 bouts");
-for (const rules of new Set([12,13,currentRules])) {
-  const bouts=[];
-  for(let i=0;i<count;i++) {
-    bouts.push(measureBout({ids:pairs[i%4],venue:Object.keys(venues)[i%5],difficulty:"hard",seed:7190+i,rules}));
-  }
-  const mean=k=>+(bouts.reduce((a,b)=>a+b[k],0)/count).toFixed(3);
-  const frequency=key=>Object.fromEntries([...new Set(bouts.map(key))].map(name=>[name,bouts.filter(x=>key(x)===name).length]));
-  console.log({rules,count,meanMoves:mean("distinct"),meanFamilies:mean("families"),
-    repeatShare:mean("share"),changes:mean("changes"),meanLongestQuiet:mean("quiet"),
-    seconds:mean("seconds"),parries:mean("parries"),counters:mean("counters"),
-    takeovers:bouts.filter(b=>b.point).length,openings:new Set(bouts.map(x=>x.opening.join("/"))).size,
-    flagged:bouts.filter(b=>b.issues.length).length,finish:frequency(b=>b.finish),
-    openers:frequency(b=>b.opening[0])});
+import { roster, venues } from "../src/league.js";
+
+const all = process.argv[2] === "--roster";
+const pairs = all
+  ? roster.flatMap(a => roster.filter(b => a !== b).map(b => [a.id,b.id]))
+  : [["chad","dale"], ["beer_bandit_bill","atlas"], ["holly_claw","mondo"], ["nova","vex"]];
+const sites = Object.keys(venues);
+const count = all ? pairs.length : Number(process.argv[2] ?? 80);
+if (!Number.isInteger(count) || count < 1 || count > 1000) throw Error("Expected 1–1000 bouts");
+
+for (const rules of new Set([12,13,14,currentRules])) {
+  const bouts = Array.from({length:count}, (_,i) => measureBout({
+    ids:pairs[i % pairs.length], venue:sites[i % sites.length], difficulty:"hard",
+    seed:(all ? 83000 : 7190) + i, rules
+  }));
+  const mean = k => +(bouts.reduce((a,b) => a + b[k],0) / count).toFixed(3);
+  const frequency = key => {
+    const values = bouts.map(key);
+    return Object.fromEntries([...new Set(values)].map(name => [name,values.filter(x => x === name).length]));
+  };
+  // A wrestler's first clean contact is never a repeat. Weight by contacts
+  // so a short bout cannot swing the whole card's rate.
+  const opportunities = bouts.flatMap(b => b.hits).reduce((n,hits) => n + Math.max(0,hits - 1),0);
+  const repeats = bouts.reduce((n,b) => n + b.repeats,0);
+  const flagged = bouts.filter(b => b.issues.length);
+  console.log({
+    rules, count, meanMoves:mean("distinct"), meanFamilies:mean("families"),
+    withHighKick:bouts.filter(b => b.highKicks).length, throwKinds:mean("throwKinds"),
+    min:Math.min(...bouts.map(b => b.seconds)), max:Math.max(...bouts.map(b => b.seconds)),
+    repeatShare:+(repeats / Math.max(1,opportunities)).toFixed(4),
+    changes:mean("changes"), meanLongestQuiet:mean("quiet"),
+    seconds:mean("seconds"), parries:mean("parries"), counters:mean("counters"),
+    takeovers:bouts.filter(b => b.point).length, openings:new Set(bouts.map(x => x.opening.join("/"))).size,
+    flagged:flagged.length, finish:frequency(b => b.finish),
+    issues:flagged.map(b => [b.seed,b.issues.join(", ")]), openers:frequency(b => b.opening[0])
+  });
 }
