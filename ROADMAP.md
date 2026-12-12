@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Stance and head clearance · 0.8.2 · rules 9
+
+The headbutt now measures the opposing head position through approach, impact and recoil. Tests step Guard + Grab from standing into recovery on four differently sized matchups. Use `FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern="different heights" tests/rig-contact.test.js` to measure 64 strikes for all 506 distinct ordered pairs at 1.1 metres. This isolates the animation and contact solver using a fixed attack state. Input mapping and open-ended match behavior have separate tests.
+
 ## Reach across weight classes · 0.8.1 · rules 9
 
 Added weighted hip transfer, support boot placement and a per-tick limit on correction during interrupted strikes. The rig suite exercises 64 quick and heavy moves at five ranges across Chelsea vs. Atlas, Atlas vs. Chelsea and Chad vs. Dale. For the 697 contacts in these poses, the 95th percentile distance between striking and target joints was 191 mm. The maximum was 257 mm on a headbutt. Distances include the offset from joint to surface. This test excludes the spear, which needs a torso collision measurement. Full roster results matched 0.8.0 across all 2,530 rows after excluding the version column.

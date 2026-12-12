@@ -476,6 +476,27 @@ export function strikeContact(actor, f, partner, opponent) {
     moveBase(actor,transfer.set(0,0,0));
 }
 
+// Stances vary as much as height. Measure the current brow line instead of
+// assuming the receiver's head is centred over their standing position.
+function meetHead(actor,partner,f,opponent,move) {
+  const phase=f.age/(60*move.anticipationDuration);
+  if (phase<.38 || phase>1.95 || !actor.bones.head || !partner.bones.head) return;
+  actor.bones.head.getWorldPosition(crown);
+  partner.bones.head.getWorldPosition(transfer);
+  transfer.sub(crown).applyQuaternion(inverse.copy(actor.root.getWorldQuaternion(rootQ)).invert());
+  const forward=transfer.z;
+  const reset=ease((phase-1)/.57);
+  const clearance=opponent.guard ? .31 : .222+.065*reset;
+  const drive=ease((phase-.38)/.54)*(1-ease((phase-1.21)/.58));
+  const contact=(f.hit || phase<1) && Math.hypot(f.x-opponent.x,f.z-opponent.z)<.97;
+  // Keep the follow-through clear, even after the opponent starts to recoil.
+  transfer.x=contact ? clamp(transfer.x,-.065,.065)*drive : 0;
+  transfer.y=contact ? clamp(transfer.y,-.13,.12)*drive : 0;
+  transfer.z=forward<clearance ? Math.max(-.31,forward-clearance) :
+    contact ? Math.min(.085,forward-clearance)*drive*(1-reset) : 0;
+  moveBase(actor,transfer);
+}
+
 function aimStrike(actor, f, partner, opponent) {
   if (
     f.mode !== "attack" ||
@@ -489,9 +510,10 @@ function aimStrike(actor, f, partner, opponent) {
   if (
     !move ||
     !["quick", "heavy"].includes(move.category) ||
-    /headbutt|spear/.test(f.action)
+    f.action==="spear"
   )
     return;
+  if (f.action==="headbutt") return meetHead(actor,partner,f,opponent,move);
   const time = f.age / 60 - move.anticipationDuration;
   // Never pull a missed swing onto a target who stepped in during recovery.
   if (!f.hit && time>=0) return;

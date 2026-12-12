@@ -6,7 +6,9 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
-## Contact and recovery · 0.8.1
+## Contact and recovery · 0.8.2
+
+Guard + Grab now accounts for the opponent’s stance on a headbutt, including separation as the defender recoils.
 
 Wrestlers now adjust their hips to the opponent’s height on reach-limited strikes. Running clotheslines extend on the first step, and the Shining Wizard targets the head. The patch keeps the same inputs, damage and match results as 0.8.0.
 

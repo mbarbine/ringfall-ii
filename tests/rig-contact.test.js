@@ -556,11 +556,15 @@ test("different heights keep short and long strikes in reach without stretching 
   // A spear is a torso collision. A wrist-to-chest metric cannot measure it.
   const strikes=Object.values(moves).filter(m=>["quick","heavy"].includes(m.category) && m.id!=="spear");
   const distances=[];
-  for(const ids of [["chelsea","atlas"],["atlas","chelsea"],["chad","dale"]]) {
+  const sweep=process.env.FRWF_GEOMETRY_SWEEP==="1";
+  const pairs=sweep ? roster.flatMap(a=>roster.filter(b=>b.id!==a.id).map(b=>[a.id,b.id])) :
+    [["chelsea","atlas"],["atlas","chelsea"],["chad","dale"]];
+  const ranges=sweep ? [1.1] : [.85,1.1,1.35,1.55,1.75];
+  for(const ids of pairs) {
     const actors=await Promise.all(ids.map(id=>rig(id)));
     const [actor,opponent]=actors;
     try {
-      for(const move of strikes) for(const range of [.85,1.1,1.35,1.55,1.75]) {
+      for(const move of strikes) for(const range of ranges) {
         const m=createMatch({ids}),[a,b]=m.players;
         a.x=-range/2; b.x=range/2;
         for(let i=0;i<10;i++) {
@@ -585,12 +589,39 @@ test("different heights keep short and long strikes in reach without stretching 
         const target=opponent.bones[({head:"head",leg:"leftShin",body:"chest"})[contactZone(id)]];
         const gap=position(tip).distanceTo(position(target));
         distances.push(gap);
-        assert.ok(gap<(id==="headbutt"?.265:.225),context+" gap "+gap);
+        assert.ok(gap<(id==="headbutt"?.255:.225),context+" gap "+gap);
+        if (id==="headbutt") assert.ok(gap>.18,context+" head separation "+gap);
         assert.ok(position(chain.upper).distanceTo(position(chain.tip))<=chain.first+chain.second+.001,context);
       }
     } finally {
       actors.forEach(a=>a.release());
     }
   }
-  report(strikes.length+" strikes, three size pairings",distances);
+  report(strikes.length+" strikes, "+pairs.length+" size pairings",distances);
+});
+
+test("Guard and Grab follows the opponent’s stance through head contact and separation",async()=>{
+  for (const ids of [["chad","josh"],["sonny_young","josh"],["sonny","chelsea"],["wrecking_ball","john"]]) {
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    try {
+      const m=createMatch({ids}),[a,b]=m.players;
+      a.x=-.55; b.x=.55;
+      let atImpact, separation;
+      for(let i=0;i<35;i++) {
+        step(m,[i===10?{guard:true,act:"grapple"}:{},{}]);
+        poseCard(actors,m);
+        const gap=position(actors[0].bones.head).distanceTo(position(actors[1].bones.head));
+        assert.ok(gap>.175,ids+" heads too close at tick "+m.tick+" gap "+gap);
+        const e=m.events.at(-1);
+        if (e?.outcome==="hit" && e.t===m.tick) {
+          assert.equal(e.move,"headbutt");
+          atImpact=gap;
+        }
+        if(e && m.tick===e.t+8) separation=gap;
+      }
+      assert.ok(atImpact<.245 && separation>atImpact+.025,ids+" "+[atImpact,separation]);
+    } finally {
+      actors.forEach(actor=>actor.release());
+    }
+  }
 });
