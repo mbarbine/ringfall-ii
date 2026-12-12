@@ -1154,7 +1154,8 @@ function finish() {
   if (!online) {
     if (!campaign)
       actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options, null, null, excursion)]);
-    if (lastReplay)
+    if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
+    else if (lastReplay)
       actions.push([
         "Watch replay",
         () => play(lastReplay.options, lastReplay),
@@ -1180,6 +1181,7 @@ function finish() {
   if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w)celebration={time:0};
   if (
     autoReplay &&
+    !settings.reduced &&
     !online &&
     !replayed &&
     m.result.method === "Knockout" &&

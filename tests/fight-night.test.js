@@ -167,3 +167,24 @@ test("fresh wrestlers retain more health against the same ordinary kick",()=>{
   };
   assert.ok(damage(5)>0);assert.ok(damage(5)<damage(4));
 });
+
+test("late pivot input survives eight ticks, live input wins and a reversal clears the intent",()=>{
+  function queue(){
+    const m=createMatch({mode:"training",drill:"switch"});
+    step(m,[{act:"grapple"},{}]);wait(m,7);
+    step(m,[{act:"dodge"},{}]);wait(m,10);
+    step(m,[{act:"punch"},{}]);
+    assert.equal(m.players[0].mode,"grip");
+    return m;
+  }
+  const saved=queue();wait(saved,8);
+  assert.equal(saved.players[0].action,controlMoves.punch);
+  const changed=queue();wait(changed,7);step(changed,[{act:"kick"},{}]);
+  assert.equal(changed.players[0].action,controlMoves.kick);
+  const denied=queue();
+  step(denied,[{},{act:"grapple",guard:true}]);wait(denied,24);
+  assert.equal(denied.players[0].mode,"held");
+  assert.equal(denied.players[0].turnStart,null);
+  assert.equal(denied.players[1].mode,"grip");
+  assert.ok(!denied.events.some(e=>e.type==="throw"));
+});

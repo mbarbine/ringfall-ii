@@ -908,7 +908,13 @@ function act(m, f, p, input) {
       switchBehind(m,f,receiver,f.switches);
       emit(m,"switch",f,receiver,"Switch behind");return;
     }
-    if(f.rear && f.age<19 && key!=="corner" && !(key==="grapple"&&input.run))return;
+    if(f.rear && f.age<19 && key!=="corner" && !(key==="grapple"&&input.run)){
+      // Keep the last release with this pivot so a counter cancels it automatically.
+      if(f.age>=11 && f.turnStart && (Object.hasOwn(controlMoves,key)||(input.guard && key==="action"))){
+        f.turnStart.release={...input};
+      }
+      return;
+    }
     if(f.rear && key==="action"&&input.guard&&m.players.length===2&&m.options.format!=="brawl"&&!f.outside&&f.stamina>=10){
       applyLock(m,f,receiver);return;
     }
@@ -1279,7 +1285,13 @@ function act(m, f, p, input) {
 function advance(m, f, p, input) {
   if (f.eliminated) return;
   f.age++;
-  if(f.mode==="grip"&&f.rear&&f.turnStart)turnBehind(f,m.players[f.target]);
+  if(f.mode==="grip"&&f.rear&&f.turnStart){
+    turnBehind(f,m.players[f.target]);
+    if(f.age===19 && f.turnStart.release){
+      if(!input.act)input=f.turnStart.release;
+      delete f.turnStart.release;
+    }
+  }
   if (m.version >= 4 && carryTick(m, f, input)) return;
   if (apronStep(m, f, input)) return;
   if (m.version >= 2) recoverBalance(f, m.tick, m.version);
