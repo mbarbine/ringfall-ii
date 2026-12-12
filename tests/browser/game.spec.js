@@ -800,3 +800,21 @@ test("a shared moment reconstructs a live fan entrance and resets on replay", as
   expect(new URL(page.url()).searchParams.has("tick")).toBe(false);
   expect(Number(await page.locator("#seek").inputValue())).toBeLessThan(1710);
 });
+
+test("the Fight Lab pairs a playable hard match with its exact CPU film",async({page})=>{
+  await page.setViewportSize({width:390,height:768});
+  await page.goto("/");
+  await expect(page.locator("#bill-play")).toBeVisible({timeout:30000});
+  const b=(await (await page.request.get("/api/fight-lab")).json()).match;
+  const href=new URL(await page.locator("#bill-film").getAttribute("href"),page.url());
+  for(const [key,value] of Object.entries({seed:b.seed,rules:b.rules,tick:b.moment,a:b.ids[0],b:b.ids[1],venue:b.venue}))
+    expect(href.searchParams.get(key)).toBe(String(value));
+  const box=await page.locator("#bill-play").boundingBox();
+  expect(box.x+box.width).toBeLessThanOrEqual(390);
+  await page.locator("#bill-play").click();
+  await expect(page.locator("#game")).toBeVisible({timeout:60000});
+  await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
+  if (await page.locator("#skip-intro").isVisible()) await page.locator("#skip-intro").click();
+  await page.locator('[data-control="punch"]').click();
+  await expect(page.locator("#clock")).toHaveText(/^[0-4]:[0-5][0-9]$/, {timeout:60000});
+});

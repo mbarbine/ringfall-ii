@@ -81,6 +81,14 @@ try {
     (await fetch(origin + "/api/release", { method: "POST" })).status,
     405,
   );
+  const report=()=>fetch(origin+"/api/fight-lab").then(r=>r.json());
+  assert.equal((await fetch(origin+"/api/fight-lab",{method:"POST"})).status,405);
+  let feature=await report();
+  for(let n=0;n<35 && !feature.latest;n++){await wait(400);feature=await report();}
+  assert.equal(feature.rules,currentRules);
+  assert.equal(feature.latest?.count,8);
+  assert.ok(feature.match || feature.latest.flagged.length===8);
+  console.log("Fight Lab rotation",feature.latest.at,feature.match?.seed);
   const data = {
     name: "House Test",
     base: "chad",

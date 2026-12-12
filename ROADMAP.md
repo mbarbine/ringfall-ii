@@ -6,6 +6,18 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Fight Lab and second strikes · 0.14.0
+
+**Goal.** Give a player more decisions after a clean hit and vary the opponent’s rhythm without changing how a direction selects a move. Keep ranked results, practice and recorded inputs separate from the match selection worker.
+
+**Acceptance.** The alternate links require a clean opener against the same opponent. A blocked opener, a cancelled input and a replay of older rules cannot earn one. The first damage frame must put the wrist or boot within 18 cm of its target joint at both test distances. Pressure, circling, countering and tie-ups use ordinary commands. The CPU samples its own seed and committed events. No input prediction is permitted.
+
+**Scheduled work.** At 00, 06, 12 and 18 UTC Cloudflare simulates eight full hard singles bouts across all five venues. A new ruleset starts once from a Durable Object alarm. The worker keeps eight reports per ruleset. Only scheduled work and the bootstrap alarm can run bouts. The public GET at `/api/fight-lab` returns the featured card, selection time, current metrics, flagged seeds and recent summaries. Live players send no telemetry to it.
+
+Reject a bout for a lull over 14 seconds, fewer than seven distinct landed moves, a consecutive repeat rate over 24%, fewer than three landed moves by either player or a length outside 30–300 seconds. Rank the rest by variety and exchanges. Recent wrestlers, venues, opening moves and finishes get a temporary penalty. If all eight fail, keep the last valid pick in history. Metrics guide selection and review. They never overwrite authored move timing or deploy code.
+
+**Next checks.** Compare full matches with returning players and physical touch controls. Measure whether a well-timed defensive choice can start a visible counter. The worker’s CPU metrics cannot measure player enjoyment.
+
 ## Replay framing on phones · 0.13.2
 
 The timeline must leave the full camera view and seed visible when a long highlight arrives. The browser test opens the fan entrance, pauses, resizes to 320, 390 and 744 pixels and checks that the canvas still matches the viewport. Switching to a close-up must leave Pause in the same place on the 390-pixel phone. Validate touch feel and legibility on physical iOS and Android hardware separately.

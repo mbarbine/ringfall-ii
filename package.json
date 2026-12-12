@@ -1,6 +1,6 @@
 {
   "name": "frwf-ringfall-ii",
-  "version": "0.13.2",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js && npm run test:card",
+    "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",
     "test:live": "node tools/live.mjs",
     "verify:art": "node tools/verify-art.mjs",

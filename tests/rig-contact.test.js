@@ -522,7 +522,7 @@ test("contact uses the striking wrist, knee or boot on the first damage frame",a
   try {
     for(const id of ["jab","chop","high_punch","low_punch","uppercut","head_bop",
       "side_kick","high_kick","low_kick","roundhouse","spinning_back_kick",
-      "rail_cross","shovel_hook","step_kick","arc_kick","jumping_knee","flying_knee_strike"]) {
+      "check_hook","corkscrew_uppercut","switch_low_kick","pendulum_high_kick","rail_cross","shovel_hook","step_kick","arc_kick","jumping_knee","flying_knee_strike"]) {
       for(const range of [1.1,1.35]) {
         const m=createMatch({ids}),[a,b]=m.players;
         const kick=moves[id].animationKey==="kick";

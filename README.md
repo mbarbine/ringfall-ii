@@ -6,6 +6,21 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Fight Lab and second strikes · 0.14.0
+
+**Take the challenge** on the match desk to play the left corner against a hard CPU. **Watch exchange** opens the busiest sequence in the same seeded CPU matchup. The bell starts a fresh fight when you play.
+
+After a clean first hit, centre the stick and hold Guard for the second strike. With touch, drag from Guard to the attack and release. You can queue the second press during recovery. A direction still calls your chosen shot.
+
+| First hit | Punch | Kick | Guard + Punch | Guard + Kick |
+| --- | --- | --- | --- | --- |
+| Punch | Cross | Step-in Boot | Check Hook | Switch Cut |
+| Kick | Shovel Hook | Round Kick | Corkscrew Uppercut | Pendulum Kick |
+
+The CPU changes its approach with fatigue, pressure and the opponent’s habits. It remembers recent contact and throw families. Replay rules 13 preserve the new decisions. Existing rules 1–12 still play their original simulation.
+
+[Open the Fight Lab report](https://frwf2.ja1.io/api/fight-lab) or use `npm run test:rematches` to compare the same 80 bouts against rules 12.
+
 ## Phone replays · 0.13.2
 
 The replay now fits the phone screen even with long names in Highlights. On narrow phones, the top row handles playback and camera angle. The second row holds close-ups, sound, replay and the next match. Pause and use −1 or +1 to inspect the exact frame of a landing.

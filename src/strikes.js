@@ -10,7 +10,19 @@ export function loadStrike(pivot,id,side,time,wind,range,height,rhythm) {
   const reach = Math.max(0,rhythm.reach);
   const load = rhythm.coil/.16;
   const follow = smooth((time-wind)/.14)*(1-smooth((time-wind-.14)/.2));
-  if (id==="jab" || id==="rail_cross" || id==="high_punch" || id==="shovel_hook") {
+  if(id==="check_hook") {
+    pivot.position.x-=side*(.094*load+.055*follow);
+    pivot.position.y-=.085*load;
+    pivot.position.z+=.12*reach;
+    pivot.rotation.z+=side*(.23*load-.12*reach);
+    pivot.rotation.y-=side*(.41*reach+.23*follow);
+  } else if(id==="corkscrew_uppercut") {
+    pivot.position.y+=.065*reach-.183*load;
+    pivot.position.z+=.17*reach;
+    pivot.rotation.y+=side*(.27*load-.48*reach-.11*follow);
+    pivot.rotation.x+=.19*load-.11*reach;
+    pivot.rotation.z+=side*(.16*load-.085*reach);
+  } else if (id==="jab" || id==="rail_cross" || id==="high_punch" || id==="shovel_hook") {
     const cross = id==="rail_cross", low = id==="shovel_hook";
     const shift = clamp((range-.75)*.49,0,id==="jab" ? .05 : .16);
     pivot.position.z += shift*reach - .045*load;
@@ -89,7 +101,7 @@ export function strikeLimb(id,bone,side,lead,phase,elbow,x,y,z) {
     return upper ? [side*(.24+sweep-.18*reach),-.72*(1-reach)+rise*reach,.52+.5*reach-.28*load] :
       [-side*(.21+.1*reach+sweep),.82*(1-reach)+rise*reach,.46+.57*reach-.22*load];
   }
-  if (arm && id==="uppercut")
+  if (arm && (id==="uppercut" || id==="corkscrew_uppercut"))
     return upper ? [side*.18,-.77+.71*reach-.17*load,.41+.59*reach] :
       [-side*.2,.51+.56*reach-.53*load,.62-.19*reach-.47*follow];
   if (arm && id==="rebound") {

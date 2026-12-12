@@ -3,6 +3,7 @@
   "main": "edge/worker.js",
   "workers_dev": true,
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "triggers": { "crons": ["0 */6 * * *"] },
   "routes": [{ "pattern": "frwf2.ja1.io", "custom_domain": true }],
   "ai": { "binding": "AI" },
   "compatibility_date": "2026-12-01",
@@ -17,12 +18,14 @@
       { "name": "RING", "class_name": "RingRoom" },
       { "name": "WRESTLERS", "class_name": "WrestlerRegistry" },
       { "name": "CORNER", "class_name": "CornerCoach" },
+      { "name": "LAB", "class_name": "FightLab" },
     ],
   },
   "env": {
     "local": {
       "name": "plathorm-frwf-2-local",
       "routes": [],
+      "triggers": { "crons": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "durable_objects": {
         "bindings": [
@@ -30,6 +33,7 @@
           { "name": "RING", "class_name": "RingRoom" },
           { "name": "WRESTLERS", "class_name": "WrestlerRegistry" },
           { "name": "CORNER", "class_name": "CornerCoach" },
+          { "name": "LAB", "class_name": "FightLab" },
         ],
       },
     },
@@ -39,5 +43,6 @@
     { "tag": "v2", "new_sqlite_classes": ["WrestlerRegistry"] },
     { "tag": "v3", "new_sqlite_classes": ["CornerCoach"] },
     { "tag": "v4", "new_sqlite_classes": ["FederationLadder"] },
+    { "tag": "v5", "new_sqlite_classes": ["FightLab"] },
   ],
 }

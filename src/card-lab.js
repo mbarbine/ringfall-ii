@@ -1,0 +1,97 @@
+// src/card-lab.js
+// Run the real match authority with empty seats. Measure successful contacts,
+// not button counts, announcements or the size of the move catalogue.
+import { roster, unlocked, venues } from "./league.js";
+import { createMatch, currentRules, step, HZ } from "./simulation.js";
+import { choreography } from "./movebook.js";
+import { contactZone } from "./impact.js";
+
+const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
+const sites=Object.keys(venues);
+const momentum=new Set(["reversal","escape","dive-hit","break","rope","corner-hit","combo","parry","switch","chain-slam"]);
+const round=n=>Math.round(n*100)/100;
+
+export function measureBout(options) {
+  const m=createMatch(options);
+  const names=new Set(), families=new Set(), turns=new Set(), opening=[];
+  const hits=[0,0], prior=[], moves=[], exchanges=[];
+  let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
+  while (!m.result && m.tick<m.limit) {
+    const before=m.serial;
+    step(m);
+    if(before===m.serial) continue;
+    for(const e of m.events) {
+      if(e.n<=before) continue;
+      const clean=e.outcome==="hit" && e.move;
+      const beat=momentum.has(e.type);
+      if(e.outcome==="block") blocks++;
+      if(clean || beat || e.type==="grip" || e.outcome==="block") {
+        gap=Math.max(gap,e.t-last);
+        last=e.t;
+      }
+      if(beat) turns.add(e.type);
+      if(!clean && !beat) continue;
+      if(clean) {
+        if(opening.length<4) opening.push(e.move);
+        const slot=e.attacker;
+        if(prior[slot]===e.move) repeats++;
+        if(owner!=null && owner!==slot) changes++;
+        owner=slot;
+        prior[slot]=e.move;
+        hits[slot]++;
+        moves.push(e.move);
+        names.add(e.move);
+        families.add(["throw","signature"].includes(e.type)?"lift-"+choreography(e.move):e.type+"-"+contactZone(e.move));
+      }
+      exchanges.push({t:e.t,key:clean?e.move:e.type});
+      while(exchanges[0].t<e.t-360)exchanges.shift();
+      const intensity=new Set(exchanges.map(x=>x.key)).size+(beat?1:0);
+      if(intensity>peak) { peak=intensity; moment=Math.max(0,exchanges[0].t-60); }
+    }
+  }
+  if(!m.result || !m.players.every(p=>[p.x,p.z,p.hp,p.stamina].every(Number.isFinite)))
+    throw Error("Invalid match "+JSON.stringify(options));
+  const {ids,venue,seed,rules,difficulty}=m.options;
+  const quiet=round(Math.max(gap,m.tick-last)/HZ);
+  const seconds=round(m.tick/HZ), distinct=names.size;
+  const share=round(repeats/Math.max(1,moves.length-2));
+  const mistakes=[];
+  if(quiet>14) mistakes.push("lull");
+  if(distinct<7) mistakes.push("limited moves");
+  if(share>.24) mistakes.push("repeat");
+  if(seconds<30 || seconds>300) mistakes.push("duration");
+  if(Math.min(...hits)<3) mistakes.push("one-sided");
+  return {ids,venue,seed,rules,difficulty,seconds,distinct,families:families.size,
+    repeats,share,changes,hits,blocks,quiet,opening,turns:[...turns],moment,
+    finish:m.result.method,issues:mistakes};
+}
+
+export function chooseCard(bouts,history=[]) {
+  // Cool down recently featured wrestlers and finishes, never increase
+  // damage or rewrite live inputs to force a more exciting result.
+  const eligible=bouts.filter(b=>!b.issues.length);
+  const score=b=>b.families*2+b.turns.length*2+Math.min(12,b.changes)+Math.min(18,b.distinct)
+    -b.share*25-b.quiet*.35-history.slice(0,4).reduce((penalty,h,i)=>{
+      const a=h.pick;
+      if(!a)return penalty;
+      return penalty+(4-i)*(b.ids.filter(id=>a.ids.includes(id)).length*3+
+        (b.venue===a.venue?2:0)+(b.finish===a.finish?1:0)+(b.opening[0]===a.opening[0]?2:0));
+    },0);
+  return eligible.sort((a,b)=>score(b)-score(a)||a.seed-b.seed)[0]??null;
+}
+
+export const rotation=6*60*60*1000;
+export function runCard(stamp,history=[]) {
+  const cycle=Math.floor(stamp/rotation);
+  const bouts=Array.from({length:8},(_,i)=>{
+    const first=(cycle*7+i)%pool.length;
+    const second=(first+1+((cycle+3*i)%(pool.length-1)))%pool.length;
+    return measureBout({ids:[pool[first],pool[second]],venue:sites[(cycle+i)%sites.length],
+      seed:Math.imul(cycle*8+i+1,0x9e3779b1)>>>0,rules:currentRules,difficulty:"hard"});
+  });
+  const count=bouts.length;
+  const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
+  return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
+    share:mean("share"),quiet:mean("quiet"),pick:chooseCard(bouts,history),
+    flagged:bouts.filter(b=>b.issues.length)};
+}

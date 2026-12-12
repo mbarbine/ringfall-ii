@@ -60,7 +60,7 @@ export function freeSwing(actor,f,move,solve) {
     pole.set(side*(arc?.58:.18),.63,1);
   } else {
     const hook=/hook|heavy|slap/.test(f.action);
-    const rising=f.action==="uppercut" || f.action==="shovel_hook";
+    const rising=f.action.endsWith("uppercut") || f.action==="shovel_hook";
     const over=f.action==="head_bop" || f.action==="chop";
     const face=zone==="head";
     const draw=Math.sin(Math.PI*ease(phase/.79));
@@ -78,6 +78,8 @@ export function freeSwing(actor,f,move,solve) {
     end.set(-side*(hook?.31+.42*finish:.18),
       rising?.26+.46*finish:over?.19-.36*finish:face?.30:-.11,1);
     end.normalize().multiplyScalar(reach*(hook?.91:.995)).add(start);
+    if(f.action==="corkscrew_uppercut")local.x+=side*.19*draw;
+    if(f.action==="check_hook")local.y-=.148*draw;
     local.lerp(end,through);
     const bend=4*through*(1-through);
     local.x+=side*(hook?.245:.041)*bend*(out<0?1:-.44);

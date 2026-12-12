@@ -12,6 +12,12 @@ export function linkTime(move, version) {
 }
 
 export function followUp(prefix, input, version) {
+  // A clean opening earns one alternate second beat. A direction
+  // still takes priority and a blocked opener earns no shortcut.
+  if(version>=13 && input.guard && !input.run && Math.hypot(input.x,input.z)<.48) {
+    if(prefix==="P") return input.act==="punch"?"check_hook":"switch_low_kick";
+    if(prefix==="K") return input.act==="punch"?"corkscrew_uppercut":"pendulum_high_kick";
+  }
   if (version < 9 || input.guard || input.run || Math.hypot(input.x,input.z) >= .48) return;
   if (prefix === "P") return input.act === "punch" ? "rail_cross" : "step_kick";
   if (prefix === "K") return input.act === "punch" ? "shovel_hook" : "arc_kick";

@@ -18,7 +18,7 @@ import {
   federationCup,
   finishBooking,
 } from "./house.js";
-import { createMatch, step, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
+import { createMatch, currentRules, step, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
 import { equipment, landingAt, heldPiece, loosePiece } from "./environment.js";
 import { canWriggle, apronWindow, partnerSpot } from "./simulation.js";
 import {
@@ -385,7 +385,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1041,7 +1041,7 @@ async function play(
     } else {
       focusUntil = 0;
       const game = createMatch(
-        saved && [1,2,3,4,5,6,7,8,9,10,11,12].includes(saved.v)
+        saved && Number.isInteger(saved.v) && saved.v>=1 && saved.v<=currentRules
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -1637,6 +1637,29 @@ $("watch-switch").onclick=()=>{
   play(tape.options,tape);
 };
 $("quick").onclick = () => play(card("singles"));
+
+// A featured booking supplies only normal singles options. Player one
+// takes the left corner and every input from the bell is theirs.
+async function loadFeatured(retry=true) {
+  const response=await fetch("/api/fight-lab");
+  if(!response.ok)return;
+  const {match:b}=await response.json();
+  if(!b && retry) {
+    setTimeout(()=>loadFeatured(false).catch(()=>{}),4500);
+    return;
+  }
+  if(!b || b.rules!==currentRules || !Object.hasOwn(venues,b.venue) ||
+     b.ids?.length!==2 || !b.ids.every(id=>Object.hasOwn(fighters,id) && unlocked(fighters[id])))return;
+  $("bill-pair").textContent=b.ids.map(id=>fighters[id].name).join("  vs  ");
+  $("bill-label").textContent="Fight Lab  /  Hard";
+  $("bill-venue").textContent=venues[b.venue].name+" · Play as "+fighters[b.ids[0]].name;
+  $("bill-film").href="/exhibition.html?"+new URLSearchParams({
+    a:b.ids[0],b:b.ids[1],venue:b.venue,seed:b.seed,rules:b.rules,tick:b.moment
+  });
+  $("bill-play").onclick=()=>play({ids:b.ids,venue:b.venue,seed:b.seed,mode:"singles",format:"standard",difficulty:"hard"});
+  $("featured").hidden=false;
+}
+loadFeatured().catch(()=>{});
 $("start").onclick = () =>
   mode==="season"?runSeason():mode==="ranked"?rankedMatch():["online","online-tag"].includes(mode)
     ? online()

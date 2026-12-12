@@ -1032,3 +1032,23 @@ dialog p {
   .pin-meter .window {clear:both;height:7px;margin:6px 1px 3px}
   .pin-meter #pin-note:not(:empty) {font-size:10px;line-height:13px}
 }
+
+/* Keep the watch and play actions together on the match desk. */
+#featured:not([hidden]) {
+  display: flex; align-items: center; gap: 22px;
+  border-left: 4px solid #fc693c; background: #232423;
+  padding: 14px 18px; margin: 0 0 14px;
+}
+#featured div { flex: 1; min-width: 0; }
+#featured small { color: #ff865a; font: 800 12px monospace; letter-spacing: .1em; text-transform: uppercase; }
+#bill-pair { display: block; margin-block: 4px; font-size: clamp(17px,1.6vw,22px); font-style: italic; }
+#bill-venue { color: var(--mute); font-size: 13px; }
+#featured a, #featured button { font-size: 14px; font-weight: 800; }
+#featured a { color: #f6ecda; text-underline-offset: 4px; }
+#featured button { background: #ff794b; color: #161514; min-height: 44px; padding: 9px 15px; }
+#featured button:hover { background: #ff9d6f; }
+@media(max-width:720px) {
+  #featured:not([hidden]) { padding: 12px; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+  #featured div { flex-basis: 100%; }
+  #featured button, #featured a { font-size: 13px; padding-inline: 4px; }
+}

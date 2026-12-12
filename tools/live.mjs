@@ -25,6 +25,11 @@ async function verify(){
   const bundle=html.match(/<script[^>]*\bsrc="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(bundle,"Missing compiled game bundle");
   assert.match((await get(bundle)).headers.get("content-type")??"",/javascript/);
+  const lab=await (await get("/api/fight-lab")).json();
+  assert.equal(lab.rules,currentRules);
+  assert.equal(lab.latest?.count,8);
+  assert.ok(lab.match || lab.latest.flagged.length===8);
+  console.log("Fight Lab rotation",lab.latest.at,"seed",lab.match?.seed,"flagged",lab.latest.flagged.length);
   const ladder=await (await get("/api/ladder")).json();
   assert.ok(Array.isArray(ladder.rows)&&ladder.rows.length<=10);
   const roster=await (await get("/api/wrestlers")).json();

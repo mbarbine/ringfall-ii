@@ -9,6 +9,10 @@ const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
 });
 export const moves = {
   ...data.moves,
+  check_hook:link("left_hook","check_hook","Check Hook",10,.20,8),
+  switch_low_kick:link("low_kick","switch_low_kick","Switch Cut",10,.215,9),
+  corkscrew_uppercut:link("uppercut","corkscrew_uppercut","Corkscrew Uppercut",13,.25,11),
+  pendulum_high_kick:link("high_kick","pendulum_high_kick","Pendulum Kick",14,.30,13),
   inside_reap_kick:{...link("sweep_kick","inside_reap_kick","Inside Reap",12,.33,15),knockdownStrength:.67,recoveryDuration:.47},
   inside_shin_kick:link("low_shin_kick","inside_shin_kick","Inside Shin Tap",8,.20,8),
   wheel_kick:link("crescent_kick","wheel_kick","Reverse Crescent",13,.31,14),

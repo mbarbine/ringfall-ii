@@ -16,9 +16,21 @@ import { packFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+import {lab} from "./fight-lab.js";
+export {FightLab} from "./fight-lab.js";
 export default {
+  async scheduled(event,env) {
+    const result=await lab(env).fetch("https://lab/rotate",{
+      method:"POST",body:JSON.stringify({scheduledTime:event.scheduledTime})
+    });
+    if(!result.ok)throw Error("Fight Lab rotation failed");
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(url.pathname==="/api/fight-lab") {
+      if(request.method!=="GET")return reply({error:"GET required"},405);
+      return lab(env).fetch("https://lab/current");
+    }
     if (url.pathname === "/api/release") {
       if (request.method !== "GET")
         return reply({ error: "GET required" }, 405);

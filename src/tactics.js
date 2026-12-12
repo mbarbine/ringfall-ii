@@ -1,0 +1,110 @@
+// src/tactics.js
+import { tactic } from "./chain.js";
+import { sample } from "./initiative.js";
+import { calledStrike, throwChoice, choreography, standingStrike } from "./movebook.js";
+import { moves } from "./league.js";
+import { contactZone } from "./impact.js";
+
+// Select among the same commands a player can send. Separate random streams
+// mean an extra decision never advances the pin or damage sequence.
+const approaches={
+  "Power wrestler":["press","clinch","press","cut"],
+  "Mat technician":["clinch","cut","clinch","draw"],
+  "Counter striker":["draw","cut","draw","press"],
+  "All-rounder":["press","cut","clinch","draw"]
+};
+
+export function styleAt(m,f,p) {
+  const epoch=Math.floor(m.tick/720);
+  const plan=approaches[tactic(f.stats)][Math.floor(4*sample(m,f,epoch,1091))];
+  if(p.guard && f.scout.guard>.31)return "clinch";
+  if(f.stamina<23)return "draw";
+  if(p.poise<25 && f.stamina>38)return "press";
+  return plan;
+}
+
+const profiles={
+  // grab frequency, leg frequency, lateral movement
+  press:[.39,.31,.15], cut:[.28,.61,.76], draw:[.32,.46,-.77], clinch:[.73,.23,.32]
+};
+const lanes=[[0,0],[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[1,1],[-1,1]];
+const signs=(m,f)=>sample(m,f,Math.floor(m.tick/240),1151)<.5?-1:1;
+
+function recent(m,f) {
+  const history=[];
+  for(let i=m.events.length-1;i>=0&&history.length<6;i--) {
+    const e=m.events[i];
+    if(e.move && e.attacker===f.slot)history.push(e.move);
+  }
+  return history;
+}
+
+function selectStrike(m,f,act,range,plan) {
+  const last=recent(m,f);
+  let best, high=-Infinity;
+  for(let i=0;i<lanes.length*2;i++) {
+    const [x,z]=lanes[i%lanes.length];
+    const cmd={act,x,z,guard:i>=lanes.length};
+    const id=calledStrike(f,cmd,m.version)??standingStrike(f.id,cmd,act==="kick"?f.kicks:f.chain);
+    const move=moves[id];
+    if(!move || move.staminaCost>f.stamina || move.maximumRange<range-.02) continue;
+    const zone=contactZone(id);
+    const same=last.indexOf(id);
+    const score=sample(m,f,m.tick,1350+i*109) - (same<0?0:same===0?1.4:.54)
+      + (zone==="leg" && plan==="cut" ? .19 : 0)
+      + (zone==="body" && plan==="press" ? .15 : 0)
+      + (i===0 ? .14 : 0)
+      - (range>1.25 && act==="punch" ? .12 : 0)
+      - (plan==="draw" ? move.anticipationDuration*.9 : 0);
+    if(score>high) { best=cmd; high=score; }
+  }
+  return best;
+}
+
+export function tactics(m,f,p,range,dx,dz) {
+  const plan=styleAt(m,f,p);
+  const [grab,kick,angle]=profiles[plan];
+  const sampleNow=salt=>sample(m,f,m.tick,salt);
+  const side=signs(m,f);
+  if(range>1.38) {
+    if(range>5.5)return;
+    const run=plan==="press"||range>3.8||f.runTicks>14;
+    const drift=angle*side*(run?.38:1);
+    return {x:dx-dz*drift,z:dz+dx*drift,run};
+  }
+  if(f.runTicks>18 || f.rebound>0) {
+    const r=sampleNow(2443);
+    return {act:r<.33?"kick":r<.67?"punch":"grapple",run:true,x:dx*.2,z:dz*.2};
+  }
+  // A short exit buys room to change the next approach. Never back
+  // away through the ropes or let a defensive rhythm repeat indefinitely.
+  if(plan==="draw" && p.mode==="ready" && range<1.2 && sampleNow(2287)<.31 &&
+     m.tick-(f.lastExit??-100)>100) {
+    f.lastExit=m.tick;
+    return {x:-.47*dx+.75*dz*side,z:-.47*dz-.75*dx*side};
+  }
+  const choice=sampleNow(3229);
+  if(range<=1.38 && !["attack","jump","dodge"].includes(p.mode) &&
+    choice < grab+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
+  if(p.mode==="attack" && !p.hit && p.age>5 && range<1.32 && sampleNow(8211)<.24)
+    return {guard:true};
+  const leg=sampleNow(2017)<kick+(range>1.24?.22:0);
+  return selectStrike(m,f,leg?"kick":"punch",range,plan)
+    ??selectStrike(m,f,"punch",range,plan);
+}
+
+export function changeLevel(m,f) {
+  const prev=recent(m,f);
+  const seen=new Set(prev.map(choreography));
+  let high=-Infinity, best;
+  for(const [i,[x,z]] of lanes.slice(0,5).entries()) {
+    for(const [n,act] of ["punch","kick","grapple"].entries()) {
+      const cmd={act,x,z};
+      const id=throwChoice(f.id,cmd);
+      const score=sample(m,f,m.tick,3001+41*(3*i+n))
+        -(prev.includes(id)?1:0)-(seen.has(choreography(id))?.43:0);
+      if(score>high){high=score;best=cmd;}
+    }
+  }
+  return best;
+}

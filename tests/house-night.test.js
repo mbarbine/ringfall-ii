@@ -72,8 +72,11 @@ test("injury slows movement and expires without a permanent speed loss",()=>{
 });
 
 test("the same local match reconstructs a single run-in from before entry and during contact",()=>{
-  for(const [seed,end,outcome] of [[4,1843,"fan-out"],[23,1690,"fan-ko"],[10,1583,"fan-aid"]]) {
-    const tape=new Recorder({seed,difficulty:"hard"});
+  for(const [rules,seed,end,outcome] of [
+    [12,4,1843,"fan-out"],[12,23,1690,"fan-ko"],[12,10,1583,"fan-aid"],
+    [13,4,2170,"fan-out"],[13,811,1857,"fan-ko"],[13,10,1755,"fan-aid"]
+  ]) {
+    const tape=new Recorder({rules,seed,difficulty:"hard"});
     const events=[];
     while(!tape.match.result) events.push(...tape.advance());
     assert.equal(events.filter(e=>e.type==="fan-in").length,1);

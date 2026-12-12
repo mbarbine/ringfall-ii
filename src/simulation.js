@@ -29,7 +29,8 @@ import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./
 import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
-export const currentRules = 12;
+import { tactics, changeLevel } from "./tactics.js";
+export const currentRules = 13;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -141,7 +142,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -1535,7 +1536,7 @@ function advance(m, f, p, input) {
     if (f.mode === "snare" || f.mode === "caught") return;
     if (f.buffer?.link) {
       const next = f.buffer;
-      if (input.guard || input.act || m.tick > next.expiry || f.mode !== "attack" ||
+      if ((input.guard && !(m.version>=13 && next.guard)) || input.act || m.tick > next.expiry || f.mode !== "attack" ||
           f.action !== next.link) f.buffer = null;
       else {
         const a = moves[f.action];
@@ -2302,6 +2303,8 @@ export function bot(m, f) {
       const follow = gripResponse(m, f, p, venues[m.options.venue].ring);
       if (follow) return follow;
     }
+    if(m.version>=13 && f.hype<75 && !f.gripLink && !f.rear && m.options.mode!=="training")
+      return changeLevel(m,f);
     const slot = (f.throws + Math.floor(f.stats.power / 12)) % 5;
     return {
       x: [0, 0, 1, 0, -1][slot],
@@ -2466,6 +2469,14 @@ export function bot(m, f) {
   if (f.outside !== p.outside) {
     f.aiIntent = { x: dx, z: dz, run: true };
     return { ...f.aiIntent, act: "action" };
+  }
+  if (plan && m.version>=13 && !guard && act!=="dodge" && !heldPiece(m,f.slot) &&
+      ["ready","attack","stun","taunt"].includes(p.mode) && f.stamina>=12 && !f.launch) {
+    const intent=tactics(m,f,p,range,dx,dz);
+    if(intent) {
+      f.aiIntent=intent.act ? {} : intent;
+      return intent;
+    }
   }
   if (plan) {
     const shot = varyStrike(m, f, act);

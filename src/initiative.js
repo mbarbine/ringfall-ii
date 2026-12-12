@@ -2,7 +2,7 @@
 import { longForm, regulation } from "./endurance.js";
 // Sample tactical choices separately from the outcome RNG. A replay with the
 // same inputs sees the same choices. No opponent input or future event is read.
-function sample(m, f, epoch, salt) {
+export function sample(m, f, epoch, salt) {
   let n = m.options.seed ^ Math.imul(f.slot + 1, 0x85ebca6b) ^ Math.imul(epoch, 0x9e3779b1) ^ salt;
   n = Math.imul(n ^ n >>> 16, 0x7feb352d);
   n = Math.imul(n ^ n >>> 15, 0x846ca68b);
@@ -116,7 +116,9 @@ export function linkAttack(m,f,p) {
   const roll = sample(m,f,m.tick,832);
   if (roll>chance) return;
   const pick = sample(m,f,m.tick,837);
-  if (f.combo.code.length>=2 && pick<.23) return {act:"grapple"};
+  if(m.version>=13 && f.combo.code.length===1 && pick<.38)
+    return {act:pick<.19?"punch":"kick",guard:true};
+  if (f.combo.code.length>=2 && pick<(m.version>=13?.48:.23)) return {act:"grapple"};
   if (m.version>=10 && pick>.68) {
     const side = sample(m,f,m.tick,853)<.5 ? -1 : 1;
     return pick>.87 ? {act:"punch", z:-1} : {act:"kick",x:side,z:p.guard ? 1 : -1};

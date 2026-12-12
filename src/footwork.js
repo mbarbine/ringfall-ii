@@ -16,6 +16,18 @@ export function kickLane(id) {
 // the reach benchmark still measures the actual shin, hand or head.
 export function traceKick(v,id,side,t) {
   const bow=Math.sin(Math.PI*limit(t)), late=bow*limit((t-.41)/.45);
+  if(id==="pendulum_high_kick") {
+    v.x+=side*(.38*bow-.56*late);
+    v.y-=.36*bow-.47*late;
+    v.z-=.17*bow;
+    return;
+  }
+  if(id==="switch_low_kick") {
+    v.x-=side*(.24*bow+.18*late);
+    v.y+=.26*bow;
+    v.z-=.13*late;
+    return;
+  }
   switch(kickLane(id)) {
     case "reap":
       if(id==="inside_reap_kick") {
@@ -49,7 +61,16 @@ export function pivotKick(pivot,id,side,t,wind) {
   const load=Math.sin(Math.PI*limit(phase));
   const drive=Math.sin(Math.PI*.5*limit(phase))**2 * (1-limit((t-wind-.04)/.26));
   const lane=kickLane(id);
-  if (lane==="drop") {
+  if(id==="pendulum_high_kick") {
+    pivot.position.x+=side*.088*load;
+    pivot.rotation.z+=side*(.28*load-.13*drive);
+    pivot.rotation.y+=side*(.32*load-.28*drive);
+  } else if(id==="switch_low_kick") {
+    pivot.position.y-=.066*drive;
+    pivot.position.z+=.11*drive;
+    pivot.rotation.y-=side*(.32*load-.42*drive);
+    pivot.rotation.z+=side*.13*drive;
+  } else if (lane==="drop") {
     pivot.rotation.x-=.157*load;
     if(id==="heel_drop_kick") pivot.rotation.y-=side*.19*load;
     pivot.position.z+=.155*load;
