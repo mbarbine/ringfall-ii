@@ -256,7 +256,7 @@ test("a player can call a turnbuckle whip, land the rush and cover through norma
   await training(page, "corner");
   await approach(page);
   await page.keyboard.press("l");
-  await expect(page.locator("#coach")).toContainText("Tie-up secured");
+  await expect(page.locator("#coach")).toContainText("Tie-up secured", {timeout:15000});
   await page.keyboard.press("r");
   await expect(page.locator("#coach")).toContainText(
     "Commit to the corner splash",

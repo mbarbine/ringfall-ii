@@ -71,7 +71,7 @@ let mode = "singles",
   match,
   ground,
   paused = false,
-  serial = 0,
+  lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
 let highlights = new Highlight(),
@@ -1379,7 +1379,11 @@ function frame(now) {
             )
           : match;
       arena.draw(visual, dt);
-      if (serial++ % 3 === 0) paintHud();
+      // Keep timing prompts responsive on slow displays without tying DOM work to high refresh rates.
+      if (match.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
+        lastHudAt=now;
+        paintHud();
+      }
     }
   }
   requestAnimationFrame(frame);

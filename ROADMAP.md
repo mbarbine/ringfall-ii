@@ -12,14 +12,29 @@ The playable loop is **watch → drill → book a rival → challenge a friend**
 | Progression | Hard bookings pay an extra point. A title bout selects the hottest rival. Each rival retains 65% of the measured guard, grip and strike tendencies, rounded to hundredths. Two-minute Iron Man resolves on falls. The ladder and offline season are separate. | Test saves, repeated result handling, title defenses and draws. Sample 216 CPU bouts across six formats. Compare rematch choices and difficulty using human sessions before balancing for competition. |
 | World and creation | A Training Hall joins five venues and the Cup marquee. Completed mats change color. Search the shared roster by build or name. New designs have publisher-controlled withdrawal and restoration. Reports hide locally and enter a review queue. | Verify the route back to the grounds, first-publisher rights and public search after withdrawal. Build a staffed moderation console and account recovery before a broad creator launch. Connected interiors beyond this concourse remain future work. |
 | Live competition | Private two- and four-seat rooms use per-seat tickets, a paused reconnect window and unanimous rematches. Ranked singles uses a separate queue and transactionally recorded Elo results. | Run mixed-client room tests, reconnect slot 2, resolve team forfeits, reject client results and repeated awards, and replay a 60-second sprint after a vote. Validate identity, latency, real network loss and collusion resistance before awarding prizes. |
-| Delivery | The Worker, assets, AI binding, four SQLite-backed Durable Object classes and custom hostname share a release. The public version endpoint and a read-only main workflow check delivery. | Check the exact GitHub acceptance run, Cloudflare deployment and live verification for each release. Keep physical device qualification and multi-region load tests separate. |
+| Delivery | The Worker, assets, AI binding, four SQLite-backed Durable Object classes and custom hostname share a release. The public version endpoint and a main workflow check delivery. | Check the exact GitHub acceptance run, Cloudflare deployment and live verification for each release. Keep physical device qualification and multi-region load tests separate. |
+
+### Results from the 0.5 acceptance card
+
+[The isolated acceptance job](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/48912399066/job/150430827392) passed all 68 rules and regression tests, all 216 seeded bouts and the Worker room suite. It verified the 6,936-entry original tree inventory, the 132 runtime originals and 24 selected kit assets.
+
+| Format | Bouts | Mean simulated duration | Mean bytes per sample per seat | Draws |
+| --- | ---: | ---: | ---: | ---: |
+| One fall | 36 | 26 s | 1,120 | 0 |
+| Iron Man | 36 | 120 s | 1,139 | 11 |
+| Brawl | 36 | 60 s | 1,172 | 0 |
+| Tornado Tag | 36 | 24 s | 2,053 | 0 |
+| Battle royal | 36 | 40 s | 2,103 | 0 |
+| Best of three | 36 | 63 s | 1,142 | 0 |
+
+The CPU initiated 28 clutches with four submissions. Iron Man produced 149 falls. The next balance session should measure how many chances a player gets to regain control in fast tag matches, how often a first-time player recognizes the clutch cue, and whether tied Iron Man matches lead to voluntary rematches. Record decisions before adjusting CPU or damage values.
 
 ### Verification and rollout
 
 1. Run the checks in [README.md](README.md). The seeded card varies roster, venue and difficulty. Inspect timing and packet sizes alongside stalled matches. Each packet estimate covers a serialized, uncompressed message to one recipient. It excludes transport overhead. CPU scores are diagnostic.
 2. Play the three mat lessons with a keyboard, a phone, and a physical controller. Automated browser coverage uses simulated touch and the browser gamepad API. Verify performance, captions, voice, motion settings and disabled blood. Revisit training after a loss.
 3. Deploy through the connected main build. Keep migrations v1–v3 in order. Migration v4 adds FederationLadder. The existing registry creates additional tables without replacing public designs. Never reset live storage to test a release.
-4. Confirm the public release reports version 0.5.0 and rules 5. Compare the live Worker ID to deployment history. Load the compiled game and read the ladder and roster. Run a private invitation and test a lost connection. Check rollout logs before admitting a larger audience.
+4. Confirm the public release reports version 0.5.0 and rules 5. Compare the live Worker ID to deployment history. Load the compiled game and read the ladder and roster. The live workflow checks a private four-seat invitation, a lost connection, coaching and a playable Chromium drill. Review its captured screens. Check rollout logs before admitting a larger audience.
 5. If release checks fail, identify the affected binding, bundle or route. For a gameplay regression, redeploy the last good game code with the current binding and migration history retained. Keep the ladder class exported across a rollback. Verify room creation, public designs and the release endpoint again. Prior rules remain selectable for recordings from versions 1 through 4.
 
 ## End-to-end upgrade plan
