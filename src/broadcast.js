@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -103,6 +103,8 @@ export function sampleFrame(a, b, t) {
         (e.attacker === i || e.defender === i));
       if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action)
         p.hit = true;
+      if (contact?.attacker === i && f.inside && contact.move === f.inside.id)
+        p.inside = {...f.inside, outcome:contact.outcome};
       if (contact?.defender === i) {
         p.hp = next.hp;
         if (contact.outcome === "block" && next.guardContact?.t === contact.t) {

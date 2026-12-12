@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves } from "./league.js";
 import { reachLimit } from "./exchange.js";
@@ -23,7 +24,7 @@ const inverse = new Quaternion(),
 const UP = new Vector3(0, 1, 0);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
-function aimAt(bone, child, position) {
+export function aimAt(bone, child, position) {
   bone.getWorldPosition(joint);
   before.copy(child.getWorldPosition(end)).sub(joint).normalize();
   after.copy(position).sub(joint).normalize();
@@ -76,6 +77,7 @@ function bindChain(bones, side, names) {
     upper,
     lower,
     tip,
+    socket: hip.clone(),
     first: hip.distanceTo(joint),
     second: joint.distanceTo(end),
   };
@@ -317,6 +319,14 @@ export function carryReceiver(receiver, owner, f, family) {
   saddle.y += overhead * lift;
   saddle.y += -0.35 * (1 - lift) + lift * height;
   saddle.z += 0.36 * (1 - lift) + (family === "arch" ? -0.06 : 0.16) * lift;
+  if (jungle(f.action)) {
+    // The receiver is held in front of the load-bearing shoulder. Both
+    // hands stay under the near thighs until the upward drive is complete.
+    const sign = f.action==="signature_dale" ? 1 : -1;
+    saddle.x += sign*.118*lift;
+    saddle.z += (.265+.16*ease((u-.54)/.2))*lift;
+    saddle.y -= .112*lift;
+  }
   if (shape === "bomb" || shape === "drive") {
     saddle.z += 0.18 * lift;
     saddle.y -= 0.067 * lift;
@@ -372,10 +382,10 @@ export function lockHands(actor, f, partner) {
     return;
   const u = lifting || receiving ? throwStage(f) : 0;
   const low = lowThrow(f.action);
-  const seat = lifting && ["bomb", "drive"].includes(choreography(f.action));
+  const seat = lifting && (jungle(f.action) || ["bomb", "drive"].includes(choreography(f.action)));
   const weight =
     lifting || receiving
-      ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : seat ? 0.88 : receiving ? 0.52 : 0.78) - u) / 0.23)
+      ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : jungle(f.action) && lifting ? .81 : seat ? 0.88 : receiving ? 0.52 : 0.78) - u) / 0.23)
       : clamp((f.age + 1) / 6, 0, 1);
   if (!weight) return;
   for (const [i, contact] of actor.contacts.entries()) {
@@ -429,7 +439,7 @@ export function lockHands(actor, f, partner) {
       const thigh = partner.contacts[1 - i].leg;
       if (seat && thigh) {
         thigh.upper.getWorldPosition(shoulder);
-        shoulder.lerp(thigh.lower.getWorldPosition(wrist), 0.33);
+        shoulder.lerp(thigh.lower.getWorldPosition(wrist), jungle(f.action) ? .22 : .33);
         shoulder.addScaledVector(pole.set(contact.side, -0.5, 0)
           .applyQuaternion(actor.root.getWorldQuaternion(rootQ)), 0.078);
       }
@@ -786,9 +796,18 @@ export function followThrough(actor, tick) {
         pole.sub(ideal);
         if (pole.lengthSq() < .001)
           pole.set(c.side, foot ? 0 : -.6, foot ? 1 : -.3).applyQuaternion(rootQ);
-        chain.tip.getWorldQuaternion(turnTip);
+        if (foot) chain.tip.getWorldQuaternion(turnTip);
         solveChain(chain, goal, pole);
-        chain.tip.quaternion.copy(chain.lower.getWorldQuaternion(inverse).invert()).multiply(turnTip);
+        // A palm follows the forearm. Holding a world-space hand orientation
+        // across repeated IK corrections used to accumulate a broken wrist.
+        if (foot) {
+          chain.tip.quaternion.copy(chain.lower.getWorldQuaternion(inverse).invert()).multiply(turnTip);
+          if (c.phase == null) {
+            const rest = actor.rest.get(chain.tip);
+            const bend = rest.angleTo(chain.tip.quaternion);
+            if (bend > .55) chain.tip.quaternion.rotateTowards(rest,bend-.55);
+          }
+        }
       }
       chain.tip.getWorldPosition(last);
     }

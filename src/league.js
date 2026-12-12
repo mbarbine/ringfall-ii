@@ -9,6 +9,8 @@ const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
 });
 export const moves = {
   ...data.moves,
+  short_hook:{...link("low_punch","short_hook","Inside Hook",6,.20,6),category:"clinch"},
+  tie_knee:{...link("jumping_knee","tie_knee","Clinch Knee",8,16/60,9),category:"clinch"},
   rail_cross:link("high_punch","rail_cross","Railroad Cross",8,.18,7),
   shovel_hook:link("low_punch","shovel_hook","Riverside Shovel Hook",9,.21,8),
   step_kick:link("front_kick","step_kick","Step-in Boot",10,.23,9),

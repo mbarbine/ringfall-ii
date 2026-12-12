@@ -44,6 +44,10 @@ export function impactAngle(m, live) {
   if (owner) {
     const id=owner.action;
     if (id==="arm_drag" || id==="takedown") return;
+    const phase=owner.age/owner.duration;
+    if (!owner.spillLanding && !owner.rear && phase<.681 && owner.duration>=49 &&
+        /signature_|jackhammer|driver|press|hammer|bomb|suplex/.test(id))
+      return {name:"Hoist",slot:owner.slot,phase};
     return /suplex|driver|bomb|signature_|breaker|buster|hammer|slam/.test(id) ?
       {name:/suplex|hammer/.test(id)?"Corner":"Apron",slot:owner.slot} : undefined;
   }

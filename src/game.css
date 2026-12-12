@@ -479,11 +479,11 @@ dialog p {
 .touch {display:none}
 #feed {
   position: absolute;
-  top: max(96px, 16%);
+  top: max(104px, 16%);
   width: 100%;
   text-align: center;
   font:
-    italic 900 clamp(18px, 3vw, 40px)/1 Arial,
+    italic 800 clamp(14px, 1.35vw, 20px)/1.25 Arial,
     sans-serif;
   letter-spacing: -0.055em;
   text-shadow: 0 2px 12px #000;
@@ -1003,7 +1003,7 @@ dialog p {
 #feed[data-outcome]:not([data-outcome=""]) {
   width:fit-content;max-width:87%;left:50%;transform:translateX(-50%);
   text-align:center;letter-spacing:0;line-height:1.1;padding:.28em .67em;
-  font-size:clamp(12px,1.3vw,20px);border-left:3px solid currentColor;
+  font-size:clamp(12px,1vw,16px);border-left:3px solid currentColor;
   background:linear-gradient(100deg,#111419ec,#111419aa);color:#dadfe4;
 }
 #feed[data-outcome="hit"]:not([data-outcome=""]) {color:#fff0c4;border-color:#ffba43}

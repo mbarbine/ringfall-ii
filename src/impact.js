@@ -77,7 +77,7 @@ export function strikeZone(action = "") {
   return "body";
 }
 export function contactZone(action) {
-  if (action==="shovel_hook") return "body";
+  if (action==="shovel_hook" || action==="short_hook" || action==="tie_knee") return "body";
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }

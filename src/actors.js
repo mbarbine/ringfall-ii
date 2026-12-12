@@ -18,6 +18,8 @@ import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import { loadInside } from "./tie-pose.js";
+import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
@@ -236,6 +238,12 @@ function aim(actor, j, x, y, z) {
   b.updateWorldMatrix(false, false);
 }
 export function pose(a, f, tick, partner, blood = true, gear = null) {
+  // Start every sample from the hand and boot bind rotations. Limiting a
+  // fast tip on the previous frame must never change the next local pose.
+  for (const {arm,leg} of a.contacts) {
+    if (arm) arm.tip.quaternion.copy(a.rest.get(arm.tip));
+    if (leg) leg.tip.quaternion.copy(a.rest.get(leg.tip));
+  }
   const style = movement(
     a.creation?.motion ?? f.id,
     tick,
@@ -252,7 +260,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   const press = a.press = pressPhase(f);
   const continuous = previous.mode != null;
-  const restart = f.mode === "attack" && (previous.action !== f.action || f.age < previous.age);
+  // A splash can land on someone already partway through a get-up.
+  const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
+  const restart = refall || (f.mode === "attack" && (previous.action !== f.action || f.age < previous.age));
   const pivotGrip = (f.mode === "grip" || f.mode === "held") && previous.rear !== f.rear;
   if (previous.mode !== f.mode || restart || previous.guard !== f.guard || pivotGrip) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
@@ -261,7 +271,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     // Start the blend on the simulation boundary, including on a remote seat.
     const elapsed = restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
     previous.since = previous.mode && !reversing ? tick - elapsed : tick - 12;
-    previous.duration = pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    previous.duration = refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
@@ -400,6 +410,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.position.z -= .12 * drive;
       pivot.rotation.x += .39 * drive;
     }
+    if (throwing && !f.rear) baseOfLift(a,stage,f.action);
     if(f.rear && f.action==="german_suplex"){
       const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);
       const gather=Math.sin(Math.PI*smooth(stage/.32));
@@ -561,6 +572,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   if (partner && (f.mode === "grip" || f.mode === "held")) {
     tieUp(pivot, f, range, tick);
+    if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
   }
   const strikeSide =
     f.action === "right_hook"
@@ -624,6 +636,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       ? 0.25
       : held
         ? 0.65
+        : f.mode === "thrown" ? .55-.38*smooth((flightTime-.31)/.29)
         : flat || press
           ? 0.14
           : style.gesture === "claw"
@@ -907,6 +920,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       z = .06+.39*opening+.18*mat.recoil+recover*(j.parent==="UpperArm"?.5:.38);
     }
     if (low && !throwing) [x,y,z] = fallLimb(f,u,j.parent,s);
+    if (f.mode==="thrown" && !f.rear && !low && arm)
+      [x,y,z] = releaseArms(flightTime,s,j.parent==="UpperArm",x,y,z);
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     aim(a, j, x, y, z);
   }

@@ -7,7 +7,7 @@ import { Line3, PerspectiveCamera, Scene, Vector3 } from "three";
 import { poseCard } from "../src/ensemble.js";
 import { ImpactFX } from "../src/ringside.js";
 import { Highlight, packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
-import { clearance, replayFrame } from "../src/framing.js";
+import { clearance, replayFrame, liftFrame } from "../src/framing.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildActor, pose } from "../src/actors.js";
 import { strikeContact } from "../src/contact.js";
@@ -333,7 +333,7 @@ test("trip and both drag directions load below standing height, land and flow in
 });
 
 test("live rules track both hands and boots through a whole unassisted match",async()=>{
-  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8],[42,9],[87,9]]) {
+  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8],[42,9],[87,9],[87,10],[7,10]]) {
     const ids=["beer_bandit_bill","atlas"];
     const m=createMatch({seed,ids,difficulty:"hard",rules});
     const actors=await Promise.all(ids.map(id=>rig(id)));
@@ -691,4 +691,62 @@ test("the same press swings through air, stops on guard, or moves the defender",
   } finally {
     actors.forEach(a=>a.release());
   }
+});
+
+test("inside knees and hooks reach the torso or the actual blocking hand",async()=>{
+  for(const ids of [["dale","chad"],["chad","dale"],["chelsea","atlas"],["atlas","chelsea"]]) {
+    const actors=await Promise.all(ids.map(id=>rig(id))),[owner,victim]=actors;
+    for(const guard of [false,true]) for (const act of ["punch","kick"]) for (const range of [.72,1.03,1.35]) {
+      const m=createMatch({ids}),[f,p]=m.players;
+      f.x=range/2; p.x=-range/2;
+      const end=act==="punch"?31:35;
+      for(let i=0;i<=end;i++) {
+        step(m,[i===3?{act:"grapple"}:i===19?{act,guard:true}:{},{guard}]);
+        poseCard(actors,m);
+      }
+      assert.equal(m.events.at(-1).outcome,guard?"block":"hit");
+      const side=f.inside.side===1?1:0, part=owner.contacts[side];
+      const tip=position(act==="punch"?part.arm.tip:part.leg.lower);
+      const torso=new Line3(position(victim.bones.pelvis),position(victim.bones.chest));
+      const goal=guard?position(victim.contacts[1-side].arm.tip):torso.closestPointToPoint(tip,true,new Vector3());
+      const gap=tip.distanceTo(goal);
+      assert.ok(guard?gap>.06 && gap<.13:gap>.10 && gap<.22,[ids,act,guard,range,gap].join(" / "));
+    }
+    actors.forEach(a=>a.release());
+  }
+});
+
+test("Jungle lift keeps Dale planted, the receiver's wrists aligned and both faces in frame",async()=>{
+  const ids=["dale","chad"],actors=await Promise.all(ids.map(id=>rig(id))),[owner,receiver]=actors;
+  const m=createMatch({ids}),[f,p]=m.players;
+  f.x=-2.18; p.x=-3.21; f.hype=100;
+  let frames=0;
+  for(let t=0;t<140;t++) {
+    step(m,[t===18?{act:"grapple"}:t===36?{guard:true,act:"kick"}:t===54?{act:"action"}:{},{}]);
+    poseCard(actors,m);
+    if(f.mode!=="throw" || f.age<6 || f.age/f.duration>.68) continue;
+    assert.equal(f.action,"signature_dale");
+    for(const {leg,ankle} of owner.contacts) {
+      assert.ok(position(leg.lower).y>.22);
+      assert.ok(Math.abs(position(leg.tip).y-ankle.y)<.02);
+    }
+    const arm=receiver.contacts[0].arm;
+    const hand=position(arm.tip);
+    const axis=position(receiver.body.getObjectByName("leftMiddle1")).sub(hand);
+    assert.ok(hand.sub(position(arm.lower)).angleTo(axis)<.36);
+    if (f.age<14) continue;
+    for (const aspect of [16/9,9/16]) {
+      const camera=new PerspectiveCamera(34,aspect,.05,100),target=new Vector3();
+      liftFrame(owner,receiver,target,camera.position,aspect,0,f.age/f.duration);
+      camera.lookAt(target);
+      camera.updateMatrixWorld(true);
+      for(const actor of actors) {
+        const head=position(actor.bones.head).project(camera);
+        assert.ok(Math.max(Math.abs(head.x),Math.abs(head.y))<.9);
+      }
+    }
+    frames++;
+  }
+  assert.ok(frames>=19);
+  actors.forEach(a=>a.release());
 });

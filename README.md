@@ -6,6 +6,14 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Call your shot · 0.10.0
+
+Press **Up + Punch** for an uppercut, even while sprinting or finishing a string. Left and right aim hooks. Down-left and down-right choose a shovel hook and an overhand. For kicks, try up-left for a crescent, up-right for an axe kick, down-left for a sweep or down-right for a shin kick. Release the stick for the wrestler’s regular combinations.
+
+**Grab** at close range. With a front hold and a centred stick, hold Guard and tap Punch for a short hook or Kick for a knee. Queue Action during the strike for a throw. The opponent can block the strike with Guard or reverse the grip with Guard + Grab early. There is one inside strike per tie-up. A sprinting kick still launches a running knee unless you aim up.
+
+In Auto camera, a big lift cuts in after the counter window and widens for the landing. Pick a fixed camera or reduced motion for a steady view. [Watch a seeded match with two close calls](https://frwf2.ja1.io/exhibition.html?a=justin&b=holly_claw&venue=dome&seed=173711&rules=10).
+
 ## See the strike · 0.9.0
 
 Try [strike timing](https://frwf2.ja1.io/?mode=training&drill=timing). Throw a left hook from a step too far away, then walk in and try it again. In a local match you can tap Punch, Punch, Kick in quick succession for a jab, cross and boot with Chad. The second and third moves still need range, timing and stamina. Hold Guard to defend.

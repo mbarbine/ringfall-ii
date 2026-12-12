@@ -3,7 +3,7 @@ import { frameAngle, impactAngle } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
-import { clearance, clearOfficial, replayFrame } from "./framing.js";
+import { clearance, clearOfficial, replayFrame, liftFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -442,6 +442,7 @@ export class Arena {
       this.scene.remove(a.root);
       a.release();
     });
+    this.lastShot = null;
     this.actors = actors;
     actors.forEach((a) => this.scene.add(a.root));
     this.snap = true;
@@ -619,6 +620,21 @@ export class Arena {
       if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)
         this.snap = true;
       frameAngle(name,this.camPos,this.toward,live,cx,cz,distance);
+      if (name==="Hoist") {
+        const owner=m.players[shot.slot], receiver=m.players[owner.target];
+        if (receiver && receiver.mode==="thrown") {
+          if (this.snap || this.hoistAxis == null) {
+            const axis=owner.angle-Math.PI/2;
+            const sign=Math.cos(axis)<0 ? -1 : 1;
+            this.hoistAxis=Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis));
+          }
+          liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
+            this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);
+          // This shot deliberately crops boots. The framing function fits
+          // the heads and both supporting hands, even in portrait.
+          pair=null;
+        }
+      }
       if (name==="Flight") {
         // Keep the initial side through takeoff, apex and landing.
         if (this.lastShot?.name!=="Flight" || this.lastShot.slot!==shot.slot)

@@ -91,8 +91,10 @@ export class ImpactFX {
     const axis = hit.axis ?? m.players[hit.attacker??hit.slot].angle;
     const key = hit.n+":"+hit.t;
     if (key!==this.key || age<this.age) {
-      const limb = source?.contacts[source.strikeSide>0?1:0];
-      const shield = (source?.strikeSide>0 ? "left" : "right") +
+      const inside = hit.move==="tie_knee" || hit.move==="short_hook";
+      const side = inside ? hit.side : source?.strikeSide;
+      const limb = source?.contacts[side>0?1:0];
+      const shield = (side>0 ? "left" : "right") +
         (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
       const bone = mat ? "pelvis" : guard ? shield :
         hit.zone==="leg"?"leftShin":hit.zone==="body"?"chest":"head";
@@ -100,9 +102,11 @@ export class ImpactFX {
       if (mat) point.y = victim.root.position.y+.055;
       else {
         // Start the spray at the surface between the two posed rigs.
-        const tip = hit.move==="headbutt"?source?.bones.head:
+        const tip = hit.move==="tie_knee" ? limb?.leg?.lower :
+          hit.move==="headbutt"?source?.bones.head:
           (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
-        if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
+        if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
+        else if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
           point.lerp(contactPoint,.62);
         else {
           point.x-=Math.sin(axis)*.11;

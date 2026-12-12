@@ -174,3 +174,42 @@ test("the Ringside camera stays on one side during a crossover and after elimina
   frameAngle("Ringside",eye,target,[a],0,0,4);
   assert.ok(eye.z>0 && Number.isFinite(eye.x));
 });
+
+test("stick choices override automatic finishes, including a sprinting uppercut",()=>{
+  for(const [act,x,z,move] of [
+    ["punch",0,-1,"uppercut"],["punch",1,-1,"uppercut"],
+    ["punch",-1,1,"shovel_hook"],["punch",1,1,"heavy"],
+    ["kick",-1,-1,"crescent_kick"],["kick",1,-1,"axe_kick"],
+    ["kick",-1,1,"sweep_kick"],["kick",1,1,"low_shin_kick"]
+  ]) {
+    const m=pair(),a=m.players[0];
+    a.combo={target:1,until:80,code:act==="punch"?"KK":"PP"};
+    if (move==="uppercut") a.runTicks=24;
+    step(m,[{act,x,z},{}]);
+    assert.equal(a.action,move);
+  }
+});
+
+test("one inside strike, a queued release and a live counter share the same hold",()=>{
+  for (const act of ["kick","punch"]) for(const reply of ["hit","block","reverse"]) {
+    const m=pair();
+    for(let t=0;t<55;t++) {
+      const owner=t===0?{act:"grapple"}:t===9?{act,guard:true}:t===15?{act:"action"}:{};
+      const other=reply==="block"?{guard:true}:reply==="reverse"&&t===12?{act:"grapple",guard:true}:{};
+      step(m,[owner,other]);
+      if(t===11) assert.deepEqual(readFrame(pair(),packFrame(m)).players[0].inside,m.players[0].inside);
+    }
+    if(reply==="reverse") {
+      assert.deepEqual(m.events.map(e=>e.type),["grip","reversal"]);
+      assert.equal(m.players[1].hp,100);
+    } else {
+      const [hold,contact,lift]=m.events;
+      assert.equal(hold.type,"grip");
+      assert.equal(contact.t,act==="kick"?26:22);
+      assert.equal(contact.outcome,reply);
+      assert.equal(contact.loss>0,reply==="hit");
+      assert.equal(lift.type,"lift");
+      assert.equal(lift.t,act==="kick"?41:35);
+    }
+  }
+});

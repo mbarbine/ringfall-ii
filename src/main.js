@@ -767,13 +767,18 @@ function paintHud(m = match) {
   }
   const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
   const feed = $("feed");
-  const feedback = event && m.tick-event.t<48;
+  // Keep coaching names in the gym. Let the movement and meters carry
+  // ordinary exchanges, with only a concise result in live competition.
+  const training = m.options.mode === "training";
+  const feedback = event && m.tick-event.t<(training ? 48 : 29);
   const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
   const kind = contact ? (contact.outcome==="hit" && contact.defender===seat ? "taken" : contact.outcome) : "";
   if (feed.dataset.outcome!==kind) feed.dataset.outcome=kind;
-  label(feed,!feedback ? "" : splashRecovery ? "Corner splash · recovering" :
+  const quiet = !training && ["lift","grip","chain-slam"].includes(event?.type);
+  const concise = !training && contact ? exchangeLabel(contact,seat).split(" · ")[0] : null;
+  label(feed,!feedback || quiet ? "" : concise ?? (splashRecovery ? "Corner splash · recovering" :
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
-    event.type==="lift" ? "Lift · "+event.label : event.label);
+    event.type==="lift" ? "Lift · "+event.label : event.label));
   const p = m.players[seat] ?? m.players[0],
     d = drills[m.options.drill];
   const range = Math.min(
@@ -1038,7 +1043,7 @@ async function play(
     } else {
       focusUntil = 0;
       const game = createMatch(
-        saved && [1,2,3,4,5,6,7,8].includes(saved.v)
+        saved && [1,2,3,4,5,6,7,8,9].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );

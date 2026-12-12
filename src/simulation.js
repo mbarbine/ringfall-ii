@@ -13,7 +13,7 @@ import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
 import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
-import { throwChoice, throwTicks, standingStrike } from "./movebook.js";
+import { throwChoice, throwTicks, standingStrike, calledStrike } from "./movebook.js";
 import { fighters, moves, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
@@ -22,7 +22,8 @@ import { enterPress, planPress } from "./pin.js";
 import { approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
-export const currentRules = 9;
+import { insideTiming, insideCommand, resolveInside } from "./inside.js";
+export const currentRules = 10;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -134,7 +135,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -278,6 +279,7 @@ function emit(m, type, f, target, label) {
 }
 function state(f, mode, duration = 0, action = null, target = null) {
   if (f.cornerLanding) f.cornerLanding=null;
+  if (f.inside || f.gripSpent) { f.inside=null; f.gripSpent=false; }
   Object.assign(f, {
     mode,
     wake: null,
@@ -657,7 +659,7 @@ function contact(m, f, p) {
     if (f.strikeKey && ["quick", "heavy"].includes(a.category)) {
       const code = comboPrefix(f, p.slot, m.tick) + f.strikeKey;
       f.combo = { code, target: p.slot, until: m.tick + 96 };
-      if (recipes[code]) {
+      if (recipes[code] && (m.version<10 || recipes[code].move===f.action)) {
         f.hype = Math.min(100, f.hype + 4);
         emit(m, "combo", f, p, recipes[code].name);
         if (code === "PPK") qualify(m, f, "one-two");
@@ -1035,6 +1037,7 @@ function act(m, f, p, input) {
   if(m.version>=5 && f.mode==="grip"){
     const receiver=m.players[f.target];
     if(receiver?.mode!=="held"||receiver.target!==f.slot){ready(f);return;}
+    if (m.version>=10 && insideCommand(m,f,receiver,input)) return;
     if(key==="dodge"&&!f.rear&&f.stamina>=5){
       f.stamina-=5;
       switchBehind(m,f,receiver,f.switches);
@@ -1407,6 +1410,7 @@ function act(m, f, p, input) {
     return;
   }
   if (m.version>=8 && (f.runTicks>18 || f.rebound>0) && !input.guard &&
+      !(m.version>=10 && key==="kick" && input.z<-.47) &&
       f.outside===p.outside && !heldPiece(m,f.slot) && ["grapple","kick"].includes(key) &&
       ["ready","attack","taunt","stun"].includes(p.mode)) {
     const id = key==="kick" ? "jumping_knee" : "spear";
@@ -1464,6 +1468,7 @@ function act(m, f, p, input) {
     else if (input.z > 0.5) id = "head_bop";
     if (m.version >= 2) {
       id =
+        (m.version>=10 ? calledStrike(f,input) : undefined) ??
         recipes[comboPrefix(f, p.slot, m.tick) + "P"]?.move ??
         (f.rebound>0 || f.runTicks>18 ? undefined : followUp(comboPrefix(f,p.slot,m.tick),input,m.version)) ??
         (f.rebound > 0 || f.runTicks > 18
@@ -1478,7 +1483,8 @@ function act(m, f, p, input) {
   } else if (key === "kick") {
     const id =
       m.version >= 2
-        ? (recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
+        ? ((m.version>=10 ? calledStrike(f,input) : undefined) ??
+          recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
           followUp(comboPrefix(f,p.slot,m.tick),input,m.version) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
@@ -1531,6 +1537,10 @@ function advance(m, f, p, input) {
   if (f.mode === "peel" || f.mode === "kickout") {
     if (f.age >= f.duration) ready(f);
     return;
+  }
+  if (f.mode==="grip" && f.inside && m.tick-f.inside.t >= insideTiming[f.inside.id].release) {
+    if (!input.act && f.inside.next) input=f.inside.next;
+    f.inside=null;
   }
   if(f.mode==="grip"&&f.rear&&f.turnStart){
     turnBehind(f,m.players[f.target]);
@@ -2213,6 +2223,7 @@ export function bot(m, f) {
     return { act: random(m) < strength * skill ? "action" : null };
   }
   if (f.mode === "grip") {
+    if (f.inside) return {};
     if (m.version === 1) return { act: f.age > 21 ? "kick" : null };
     if (f.age < Math.round(11 + f.stats.technique * 0.12)) return {};
     if (
@@ -2552,6 +2563,7 @@ export function step(m, commands = {}) {
     if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot]);
   }
+  if (m.version >= 10) resolveInside(m, inputs, emit, strikeDamage);
   if (m.version >= 8) resolveSnare(m, inputs);
   separate(m);
   contain(m);

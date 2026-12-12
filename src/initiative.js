@@ -25,6 +25,8 @@ export function gripResponse(m, f, p, ring) {
   if (f.rear || f.hype >= 75 || f.stamina < 12) return;
   const roll = sample(m, f, f.throws + m.tick, 133);
   const side = sample(m, f, m.tick, 199) < .5 ? -1 : 1;
+  if (m.version >= 10 && !f.gripSpent && !f.gripLink && p.hp>16 && roll>.49 && roll<.79)
+    return {act:side<0 ? "punch" : "kick",guard:true};
   const low = .16 + Math.max(0, f.stats.technique - 72) * .011 + .11 * f.scout.strike;
   if (roll < low)
     return { act: "action", guard: true, x: roll < low * .5 ? side : 0 };
@@ -36,6 +38,10 @@ export function varyStrike(m, f, act) {
   // Mix in called shots, leaving neutral combos intact most of the time.
   if (!["kick","punch"].includes(act) || f.runTicks > 18 || f.rebound > 0) return;
   const roll = sample(m, f, m.tick, 237);
+  if (m.version>=10 && roll>.74) {
+    const lane = sample(m,f,m.tick,353);
+    return {act,x:lane<.5?-1:1,z:(lane % .5) < .25 ? -1 : 1};
+  }
   if (roll > .28 + .27 * f.scout.guard) return;
   const angle = Math.floor(sample(m, f, m.tick, 287) * 4);
   return { act, x: [1,0,-1,0][angle], z: [0,1,0,-1][angle], guard: roll < .13 };
@@ -109,5 +115,9 @@ export function linkAttack(m,f,p) {
   if (roll>chance) return;
   const pick = sample(m,f,m.tick,837);
   if (f.combo.code.length>=2 && pick<.23) return {act:"grapple"};
+  if (m.version>=10 && pick>.68) {
+    const side = sample(m,f,m.tick,853)<.5 ? -1 : 1;
+    return pick>.87 ? {act:"punch", z:-1} : {act:"kick",x:side,z:p.guard ? 1 : -1};
+  }
   return {act:pick < .55?"punch":"kick"};
 }

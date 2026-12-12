@@ -56,3 +56,24 @@ export function clearOfficial(point, m) {
   }
   return point;
 }
+
+const detailBounds = new Box3();
+const feature = new Vector3();
+// The close camera follows the actual lift. Choose a fixed side for the
+// gather and give the landing back to the full-body angle before impact.
+export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {
+  detailBounds.makeEmpty();
+  for (const actor of [owner,receiver]) {
+    for (const name of ["head","pelvis","leftHand","rightHand"]) {
+      actor.bones[name].getWorldPosition(feature);
+      detailBounds.expandByPoint(feature);
+    }
+  }
+  detailBounds.getCenter(target);
+  target.y += .034;
+  const height = detailBounds.max.y - detailBounds.min.y;
+  const span = Math.hypot(detailBounds.max.x-detailBounds.min.x,detailBounds.max.z-detailBounds.min.z);
+  const distance = Math.max(3.08, (height+.57)*2.05, (span+.55)*1.94/aspect);
+  const yaw = axis + (phase-.48)*.41;
+  eye.set(Math.sin(yaw)*distance, -.19+.32*phase, Math.cos(yaw)*distance).add(target);
+}

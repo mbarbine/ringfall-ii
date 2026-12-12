@@ -1,5 +1,17 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Design goals and release requirements
+
+Players must be able to tell a clean hit, a block and a miss apart with the feed hidden. Aim, reach, stamina, timing and the opponent’s choices decide the outcome. A seeded match must give the same result on the authority and in a replay. A camera cut cannot take control away during a counter window. Live rooms, reduced motion and a blood toggle are part of the release checks.
+
+Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
+
+## Directional strikes and front holds · 0.10.0 · rules 10
+
+Added explicit directional priority, confirmed inside hooks and knees, guard, reversal and queued releases. The lift camera fits both heads and the supporting hands in landscape and portrait. The carrier rotates around the hips. Repeated knockdowns blend from the interrupted recovery. Beer Bandit Bill vs Atlas on hard, seed 7, covers a dive during a get-up. Rules 9 remain selectable for old recordings.
+
+All 2,530 ordered singles bookings completed in 31.42 to 128.77 game seconds with a median of 75.52. The first five selected event labels produced 2,425 distinct strings. Those counts describe the fixed seed set and do not measure player enjoyment.
+
 ## Flight, contact and recovery · 0.9.0 · rules 9
 
 Unassisted swing paths use the wrestler’s measured reach. The final alignment stops tracking the defender after impact. A low check lifts the facing shin and a body guard drops one arm. Ground reaction, weight transfer and the contact clock are sampled separately. Local play presents the contact tick before advancing. Sparse room frames start the reaction and the visible result on the same event tick.
