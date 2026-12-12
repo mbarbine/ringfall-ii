@@ -8,6 +8,7 @@ import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import {signaturePhase,finishPose} from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moves } from "./league.js";
@@ -329,9 +330,23 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.position.y = recovery.height;
     }
   } else if (f.mode === "thrown" || throwing) {
-    const stage = f.fromCarry ? 0.46 + 0.54 * u : u;
+    const stage=signaturePhase(f.action,f.fromCarry?.46+.54*u:u);
     throwPose(pivot, throwFamily(f.action), stage, !throwing);
     applyThrowAccent(pivot, f.action, stage, !throwing);
+    finishPose(pivot,f.action,stage,!throwing);
+    if(f.rear && f.action==="german_suplex"){
+      const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);
+      const gather=Math.sin(Math.PI*smooth(stage/.32));
+      pivot.rotation.set(throwing?.21*gather-.89*drive+.21*settle:
+        .14*gather-2.46*drive+.97*settle,0,0);
+      if(throwing)pivot.position.y=-.15*gather-.08*drive;
+      else pivot.position.y+=.31*Math.sin(Math.PI*settle);
+    }
+  }else if(f.mode==="lock"||f.mode==="trapped"){
+    const grip=f.mode==="lock",beat=Math.sin(2*Math.PI*f.age/42);
+    pivot.position.y=grip?-.19-.055*beat:-.28-.04*beat;
+    pivot.rotation.x=grip?.17-.08*beat:-.12+.16*beat;
+    pivot.rotation.z=.07*Math.sin(f.age*.12)*(grip?1:-1);
   } else if (f.mode === "assist") {
     pivot.position.y = -0.11 * arc;
     pivot.rotation.x = 0.17 + 0.25 * arc;
@@ -449,7 +464,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const gather = Math.min(1, (f.age + 1) / 7);
     pivot.position.z += Math.max(0, separation - 0.52) * 0.5 * gather;
     pivot.position.y -= gather * 0.055;
-    pivot.rotation.x = gather * 0.14;
+    pivot.rotation.x=gather*(f.rear?(f.mode==="held"?.27:.19):.14);
   }
   const strikeSide =
     f.action === "right_hook"
@@ -662,6 +677,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         z += 0.62;
         y += 0.27;
       } else z -= 0.54;
+    }
+    if(f.salute&&arm&&(f.salute.double||s===f.salute.lead)){
+      const u=f.salute.amount;
+      x=x*(1-u)+s*(.24+f.salute.spread)*u;
+      y=y*(1-u)+(j.parent==="UpperArm"?.68:1.1)*u;
+      z=z*(1-u)+.14*u;
+    }
+    if((f.mode==="trapped"||f.mode==="lock"||(f.mode==="held"&&f.rear))&&arm){
+      x=s*(f.mode==="trapped"?.5:.31);
+      y=j.parent==="UpperArm"?-.25:.7;
+      z=j.parent==="UpperArm"?.63:.49;
     }
     if (f.mode === "carried") {
       if (arm) {

@@ -164,6 +164,7 @@ export class Arena {
     this.venueId = id;
     this.ropes = [];
     this.decoration?.equipment?.dispose();
+    this.decoration?.ref?.release();
     this.decoration?.group.removeFromParent();
     this.decoration = null;
     const resources = new Set();
@@ -491,6 +492,20 @@ export class Arena {
     );
     const portrait = Math.max(1, 1.6 / this.camera.aspect),
       distance = (4.6 + 1.6 * spread) * portrait;
+    const ref=this.decoration?.ref;
+    if(ref){
+      ref.referee.visible=!m.showground&&m.options.mode!=="training"&&m.options.format!=="brawl";
+      const target=m.players[m.pin?.defender??m.lock?.defender];
+      const x=Math.max(-3.8,Math.min(3.8,target?.x??cx*.58+1.55));
+      const z=target?Math.min(2.9,Math.max(-3.36,target.z-1.75)):-3.44;
+      ref.referee.position.lerp(this.toward.set(x,0,z),this.snap?1:1-Math.exp(-dt*4.2));
+      ref.referee.rotation.y=Math.atan2((target?.x??cx)-ref.referee.position.x,(target?.z??cz)-ref.referee.position.z);
+      if(ref.arm){
+        ref.arm.quaternion.copy(ref.base);
+        const count=m.pin?(m.pin.age%60)/60:0;
+        ref.arm.rotateX(m.pin?-2.35*Math.sin(count*Math.PI)**2:m.lock?-.85:0);
+      }
+    }
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
     if(m.showcase!=null && !this.minimizeMotion.matches){

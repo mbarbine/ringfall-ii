@@ -113,7 +113,7 @@ export function plantFeet(actor, f, tick) {
       "attack",
       "stun",
       "taunt",
-      "carrier",
+      "carrier","lock","trapped",
     ].includes(f.mode) && moves[f.action]?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
@@ -198,7 +198,8 @@ export function carryReceiver(receiver, owner, f, family) {
       : f.age / f.duration;
   const load = carrying ? ease(f.age / 18) : ease(u / 0.22),
     lift = ease((u - 0.13) / 0.42);
-  const attached = load * (1 - ease((u - 0.61) / 0.37));
+  const bridge=f.rear&&f.action==="german_suplex";
+  const attached=load*(1-ease(bridge?(u-.69)/.3:(u-.61)/.37));
   if (!attached) return;
   owner.bones.chest.getWorldPosition(saddle);
   owner.root.worldToLocal(saddle);
@@ -213,6 +214,7 @@ export function carryReceiver(receiver, owner, f, family) {
   saddle.y += overhead * lift;
   saddle.y += -0.35 * (1 - lift) + lift * height;
   saddle.z += 0.36 * (1 - lift) + (family === "arch" ? -0.06 : 0.16) * lift;
+  if(bridge){saddle.z+=.2*lift;saddle.y+=.14*lift;}
   if (shape === "rack") saddle.x += 0.17 * lift;
   saddle.x += (family === "turn" ? 0.29 : 0) * lift;
   if (carrying) {
@@ -236,13 +238,13 @@ export function lockHands(actor, f, partner) {
     receiving = f.mode === "thrown";
   if (
     !partner ||
-    !["grip", "held", "throw", "thrown", "assist"].includes(f.mode)
+    !["grip","held","throw","thrown","assist","lock"].includes(f.mode)||(["held","thrown"].includes(f.mode)&&f.rear)
   )
     return;
   const u = f.duration ? f.age / f.duration : 0;
   const weight =
     lifting || receiving
-      ? clamp((0.78 - u) / 0.23, 0, 1)
+      ? clamp(((f.rear?.92:.78)-u)/.23,0,1)
       : clamp((f.age + 1) / 6, 0, 1);
   if (!weight) return;
   for (const [i, contact] of actor.contacts.entries()) {
@@ -252,13 +254,22 @@ export function lockHands(actor, f, partner) {
     // The lead palm meets the shoulder, the other hand cups the upper arm.
     opposite.upper.getWorldPosition(shoulder);
     opposite.lower.getWorldPosition(palm).lerp(shoulder, i ? 0.83 : 0.37);
+    if(((f.rear&&f.mode==="grip")||f.mode==="lock")&&partner.bones.pelvis){
+      partner.bones.pelvis.getWorldPosition(shoulder);
+      partner.root.worldToLocal(shoulder);
+      shoulder.x+=contact.side*.175;
+      shoulder.y+=f.mode==="lock"?.36:.17;
+      shoulder.z+=.065;
+      partner.root.localToWorld(shoulder);
+      palm.lerp(shoulder,f.mode==="lock"?1:ease((f.age-3)/14));
+    }
     if (lifting && partner.bones.pelvis) {
       // During the hoist the carrier's hands move down to the receiver's hips.
       partner.bones.pelvis.getWorldPosition(shoulder);
       partner.root.worldToLocal(shoulder);
-      shoulder.x -= contact.side * 0.15;
+      shoulder.x+=contact.side*(f.rear?.15:-.15);
       partner.root.localToWorld(shoulder);
-      palm.lerp(shoulder, ease((u - 0.03) / 0.29));
+      palm.lerp(shoulder,f.rear?1:ease((u-.03)/.29));
     }
     arm.tip.getWorldPosition(wrist);
     palm.lerp(wrist, 1 - weight);

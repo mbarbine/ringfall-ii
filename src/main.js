@@ -1124,7 +1124,16 @@ function finish() {
       runCircuit,
     ]);
   }
-  if (excursion && !online && !replayed) {
+  if(excursion?.training&&!online&&!replayed){
+    const {id,training}=excursion;
+    const visit=visits[id]??{};
+    if(m.result.method==="Drill complete"){
+      visit.drills=[...new Set([...(visit.drills??[]),training])];
+      storage.set("showground",visits);
+      resultKicker="Training Hall · "+visit.drills.length+"/3 mats cleared";
+    }
+    actions.push(["Return to showground",()=>play(card("ground"))]);
+  }else if (excursion && !online && !replayed) {
     const { id, cup } = excursion;
     const old = visits[id] ?? {};
     visits[id] = finishBooking(old, m, cup);
@@ -1226,6 +1235,7 @@ function pause() {
 }
 function groundPrompt(venue) {
   const visit = visits[$("player").value] ?? {};
+  if(venue.startsWith("gym/"))return "Training Hall · "+drills[venue.slice(4)].title+" · Action to practice"+(visit.drills?.includes(venue)?" · Cleared":"");
   if (venue === "cup") {
     const cup = federationCup(selectedBase("player"), visit);
     return cup
@@ -1288,6 +1298,11 @@ function frame(now) {
         if (venue) {
           const key = $("player").value,
             prior = visits[key] ?? {};
+          if(venue.startsWith("gym/")){
+            visits[key]={...prior,last:venue,track:"gym"};storage.set("showground",visits);
+            play({...card("training"),venue:"dome",drill:venue.slice(4)},null,null,{id:key,training:venue});
+            break;
+          }
           const cup = venue === "cup";
           const booking = cup
             ? federationCup(selectedBase("player"), prior)

@@ -1,5 +1,6 @@
 // Both clients read the same recent event stream, including when a replay winds back.
 const weights = {
+  switch:9, pressure:12, squeeze:5, submission:36,
   hoist: 7,
   "chain-slam": 18,
   "gear-throw": 7,

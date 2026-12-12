@@ -1,4 +1,5 @@
 import * as T from "three";
+import {gym,stations,obstructsGym,buildGym} from "./gym.js";
 import { venues } from "./league.js";
 import { stageFairground } from "./scenery.js";
 import { cupQualified, houseSpots } from "./house.js";
@@ -16,7 +17,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
   const cup = { id: "cup", x: 3.3, z: 7.3, poster: "tournament-opening" };
   const gates = [...stops, cup];
   const qualified = cupQualified(visit);
-  const selectable = qualified ? gates : stops;
+  const selectable=[...(qualified?gates:stops),gym];
   let route =
     selectable.find((s) => s.id === visit.track) ??
     selectable.find((s) =>
@@ -84,14 +85,14 @@ export async function openGround(arena, id, design = null, visit = {}) {
     pen.stroke();
     pen.setLineDash([]);
     const names = {
-      cup: "CUP",
+      gym:"GYM",cup:"CUP",
       dome: "ARENA",
       turkey_dome: "TURKEY DOME",
       yard: "FIGHT PIT",
       backstage: "BACKSTAGE",
       underground: "UNDERGROUND",
     };
-    for (const s of gates) {
+    for (const s of [...gates,gym]) {
       pen.fillStyle =
         s === route
           ? "#aaf1e0"
@@ -343,6 +344,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
   for (const side of [-1, 1])
     arena.box(cup.x + side * 1.95, 1.32, cup.z - 1.7, 0.11, 2.64, 0.11, metal);
   register(cup, cupStart);
+  const animateGym=buildGym(arena,{metal,timber,concrete,amber},visit);
   const ray = new T.Ray(),
     hit = new T.Vector3(),
     cameraEnd = new T.Vector3();
@@ -367,9 +369,9 @@ export async function openGround(arena, id, design = null, visit = {}) {
   m.showground = true;
   m.players.length = 1;
   const f = m.players[0];
-  const stop = gates.find((s) => s.id === visit.last);
+  const stop = [...gates,...stations].find((s) => s.id === visit.last);
   f.x = stop?.x ?? 0;
-  f.z = stop ? stop.z + 1.5 : 0;
+  f.z=stop?stop.z+(stations.includes(stop)?.5:1.5):0;
   f.exploring = true;
   f.angle = Math.PI;
   clearSightline(f);
@@ -381,6 +383,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
       return route.id;
     },
     get direction() {
+      if(route===gym)return "Training Hall · "+Math.ceil(Math.hypot(f.x-gym.x,f.z-gym.z))+" m · Walk onto a practice mat · "+(visit.drills?.length??0)+"/3 cleared";
       const title = route === cup ? "Federation Cup" : venues[route.id].name;
       return (
         title +
@@ -402,7 +405,7 @@ export async function openGround(arena, id, design = null, visit = {}) {
         const nx = clamp(f.x + (c.x / mag) * d, -17, 17),
           nz = clamp(f.z + (c.z / mag) * d, -15, 15);
         if (
-          !gates.some(
+          !obstructsGym(nx,nz)&&!gates.some(
             (s) => Math.abs(nx - s.x) < 3.06 && Math.abs(nz - s.z + 2.8) < 1.75,
           )
         ) {
@@ -428,7 +431,8 @@ export async function openGround(arena, id, design = null, visit = {}) {
       );
       pointer.rotation.y = angle;
       pointer.visible = Math.hypot(route.x - f.x, route.z - f.z) > 2.75;
-      this.near = gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
+      animateGym(f);
+      this.near=stations.find(s=>Math.hypot(s.x-f.x,s.z-f.z)<1.24)??gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
       return this.near && (this.near !== cup || qualified) && c.act === "action"
         ? this.near.id
         : null;
