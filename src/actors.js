@@ -336,8 +336,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
   const guardYield =
     f.guard && guardAge >= 0 && guardAge < 13
-      ? Math.sin(Math.min(1, (guardAge + 1) / 3) * Math.PI * 0.5) *
-        Math.exp(-guardAge / 4.2) *
+      ? Math.sin(Math.min(1, guardAge / 3) * Math.PI * 0.5) *
+        Math.exp(-guardAge / 5.7) *
         f.guardContact.force
       : 0;
   if (a.hairMotion) {
@@ -505,9 +505,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.rotation.z += response.roll;
       pivot.position.y -= response.sink;
     }
-    pivot.rotation.x -= guardYield * 0.115;
-    pivot.position.z -= guardYield * .055;
-    if (response) pivot.position.z -= .075*response.brace;
+    pivot.rotation.x -= guardYield * .188;
+    pivot.position.z -= guardYield * .096;
+    if (response) pivot.position.z -= response.yield;
     if (attack && !kick && partner && !/head|knee/.test(f.action)) {
       const approach = Math.max(0, Math.min(1, phase / wind));
       const extension =
@@ -747,6 +747,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         y = -0.81;
         z = 0.32 - swing * 0.62;
       }
+    }
+    if (arm && response) {
+      const open = response.zone === "head" ? 1 : response.zone === "body" ? -.6 : .65;
+      const jerk = response.flinch * (s === response.side ? .72 : 1);
+      x += s * jerk * open * (j.parent === "UpperArm" ? .53 : .32);
+      y -= jerk * (response.zone === "leg" ? -.25 : .34);
+      z -= jerk * (j.parent === "UpperArm" ? .37 : .14);
     }
     if (arm && response && s === response.side) {
       const brace = response.brace;

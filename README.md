@@ -6,6 +6,16 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## See the strike · 0.9.0
+
+Try [strike timing](https://frwf2.ja1.io/?mode=training&drill=timing). Throw a left hook from a step too far away, then walk in and try it again. In a local match you can tap Punch, Punch, Kick in quick succession for a jab, cross and boot with Chad. The second and third moves still need range, timing and stamina. Hold Guard to defend.
+
+- A miss carries the arm or boot through open space. The defender stays put.
+- A block stops at the defending hand or shin with a short blue double arc and a muffled sound. Guard can cost stamina and chip health.
+- A clean hit produces a warm glint where the two bodies meet. Watch the head turn, the chest fold or a foot catch the wrestler’s weight. Heavy contact briefly slows local play.
+
+Reduced motion disables the contact lights, spray and momentary slowdown. The room server always runs at the same tick rate.
+
 ## Contact and recovery · 0.8.3
 
 A missed render frame no longer strands a queued button press in a local match. The game can start the move while the display catches up.

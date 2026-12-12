@@ -530,8 +530,8 @@ export class Arena {
       // exchange, including the recovery between strikes.
       const range = Math.hypot(x,z);
       const tight = Math.max(0,Math.min(1,(3.15-range)/1.74));
-      const dolly = distance * (clinch ? .82 : low ? .91 : 1-.225*tight);
-      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.53 : clinch ? 1.54 : 2-.78*tight) + dolly*.25,
+      const dolly = distance * (clinch ? .76 : low ? .86 : 1-(phone ? .265 : .337)*tight);
+      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
       this.toward.y = low ? .76 : 1.05;
     }
@@ -681,8 +681,8 @@ export class Arena {
       const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
       if (hit) {
         const age=m.tick-hit.t;
-        const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*hit.impulse;
-        this.camera.position.z-=.096*pulse;
+        const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
+        this.camera.position.lerp(this.target,.028*pulse);
         this.camera.position.x+=.037*pulse*Math.sin(hit.axis);
       }
     }

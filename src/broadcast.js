@@ -81,6 +81,7 @@ export function sampleFrame(a, b, t) {
   if (!a || a.tick >= b.tick || t >= b.tick) return b;
   if (t <= a.tick) return a;
   const k = (t - a.tick) / (b.tick - a.tick);
+  const events = b.events.filter(e => e.t <= t);
   const players = a.players.map((f, i) => {
     const next = b.players[i],
       p = { ...f };
@@ -94,13 +95,34 @@ export function sampleFrame(a, b, t) {
       f.mode === next.mode && f.action === next.action
         ? f.age + (next.age - f.age) * k
         : Math.min(f.duration || Infinity, f.age + t - a.tick);
+    // The room can deliver several ticks together. The pose, recoil and
+    // effect must all start on the event tick inside the packet interval.
+    if (b.tick - a.tick > 1 && b.version >= 9) {
+      const contact = events.findLast(e => e.t > a.tick &&
+        (e.outcome === "hit" || e.outcome === "block") &&
+        (e.attacker === i || e.defender === i));
+      if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action)
+        p.hit = true;
+      if (contact?.defender === i) {
+        p.hp = next.hp;
+        if (contact.outcome === "block" && next.guardContact?.t === contact.t) {
+          p.guardContact = next.guardContact;
+          p.guard = true;
+        } else if (next.reaction?.t === contact.t) {
+          p.reaction = next.reaction;
+          if (next.mode === "stun" || next.mode === "down")
+            Object.assign(p, {mode:next.mode, age:Math.max(0,next.age - (b.tick-t)),
+              action:next.action, target:next.target, guard:false, duration:next.duration});
+        }
+      }
+    }
     return p;
   });
   const pin = a.pin && b.pin && a.pin.attacker === b.pin.attacker
     ? { ...a.pin, age: a.pin.age + (b.pin.age - a.pin.age) * k,
         ...(a.pin.path ? { entry: a.pin.entry + (b.pin.entry - a.pin.entry) * k } : {}) }
     : a.pin;
-  return { ...a, pin, tick: t, players, events: b.events.filter((e) => e.t <= t) };
+  return { ...a, pin, tick: t, players, events };
 }
 const ranks = {"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,

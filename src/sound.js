@@ -102,6 +102,22 @@ export function impactAt(audioCtx, throughTable, strike = null, hit = null, now 
     body.connect(thud).connect(level).connect(audioCtx.destination);
     body.start(now);
     body.stop(now + length);
+    // A fast downward pitch transient separates solid contact from the
+    // shorter brush against a raised guard, even on small phone speakers.
+    if (strike === "kick" || strike === "punch") {
+      const snap = audioCtx.createOscillator(), pressure = audioCtx.createGain();
+      const kick = strike === "kick";
+      const tail = kick ? .126 : .082;
+      snap.type = "triangle";
+      snap.frequency.setValueAtTime((kick ? 205 : 327)*pitch,now);
+      snap.frequency.exponentialRampToValueAtTime(kick ? 55 : 88, now + tail*.46);
+      pressure.gain.setValueAtTime(.001,now);
+      pressure.gain.exponentialRampToValueAtTime(force*(kick ? .21 : .154),now+.004);
+      pressure.gain.exponentialRampToValueAtTime(.001,now+tail);
+      snap.connect(pressure).connect(audioCtx.destination);
+      snap.start(now);
+      snap.stop(now+tail);
+    }
   } else toneAt(audioCtx, throughTable ? 113 : 91, .27, now);
 }
 

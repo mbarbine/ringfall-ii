@@ -1,0 +1,90 @@
+// src/swing.js
+// The unassisted path is the same for a whiff and a hit. Contact IK adds
+// the final adjustment only while the limb is in reach of the opponent.
+import {Vector3} from "three";
+import {contactZone} from "./impact.js";
+
+const saturate=t=>Math.max(0,Math.min(1,t));
+function ease(t) {
+  t=saturate(t);
+  return t*t*(3-2*t);
+}
+const home=new Vector3(),start=new Vector3(),end=new Vector3(),hand=new Vector3();
+const local=new Vector3(),pole=new Vector3(),anchor=new Vector3();
+
+export function freeSwing(actor,f,move,solve) {
+  if (!move || !["quick","heavy"].includes(move.category) ||
+      ["spear","headbutt","rebound","stiff_arm"].includes(f.action)) return;
+  const side=actor.strikeSide;
+  const limb=actor.contacts[side<0?0:1];
+  const wind=move.anticipationDuration, time=f.age/60, phase=time/wind;
+  const out=time-wind;
+  const zone=contactZone(f.action);
+  const kick=!!actor.kickingSide;
+  const chain=kick?limb.leg:limb.arm;
+  if (!chain) return;
+  const reach=chain.first+chain.second;
+  const rise=ease(phase/.34);
+  const extend=ease((phase-.31)/.69);
+  const retract=ease((out-(kick?.052:.036))/(kick?.26:.185));
+  const finish=ease((out-.02)/.12);
+  const through=extend*(1-retract);
+  if (!rise) return;
+  chain.upper.getWorldPosition(start);
+  actor.root.worldToLocal(start);
+  chain.tip.getWorldPosition(hand);
+
+  if (kick) {
+    if (/knee|wizard/.test(f.action) || (f.hit && out<.045)) return;
+    // Fold the heel toward the hamstring, fan out on a round kick and
+    // refold the knee before the next step. Preserve the takeoff on leaps.
+    const arc=/roundhouse|hook|arc_|crescent|tornado|spin|calf|sweep/.test(f.action);
+    const chamber=ease(phase/.57)*(1-ease((out-.14)/.22));
+    const tuck=chamber*(1-through);
+    const lift=zone==="head"?.83:zone==="leg"?-.56:.34;
+    const distance=Math.sqrt(1-lift*lift);
+    end.set(side*(arc?.38:.085)*(1-extend)-side*(arc?.31:.04)*finish,lift,distance);
+    end.normalize().multiplyScalar(.997*reach).add(start);
+    local.copy(start);
+    local.x+=side*(.09+tuck*(arc?.36:.12));
+    local.z+=.08+.28*tuck;
+    local.y+=reach*(-.95+.70*tuck);
+    local.lerp(end,through);
+    const gain=rise*(1-ease((out-.22)/.16));
+    if (gain > .5 && !f.hit) actor.kickTarget = actor.transition.tick;
+    actor.root.localToWorld(local);
+    // Keep the early part of a spin independent from the trunk's full turn.
+    hand.lerp(local,gain*(f.hit ? retract : 1));
+    pole.set(side*(arc?.58:.18),.63,1);
+  } else {
+    const hook=/hook|heavy|slap/.test(f.action);
+    const rising=f.action==="uppercut" || f.action==="shovel_hook";
+    const over=f.action==="head_bop" || f.action==="chop";
+    const face=zone==="head";
+    const draw=Math.sin(Math.PI*ease(phase/.79));
+    actor.bones.head.getWorldPosition(home);
+    actor.root.worldToLocal(home);
+    home.x+=side*.168;
+    home.y-=.10;
+    home.z+=.205;
+    // Pull back to the ribs for an uppercut, outside the shoulder for a
+    // hook, and above the brow for an overhand. Then unwind on a curve.
+    local.copy(home);
+    local.x+=side*(hook?.205:.055)*draw;
+    local.y+=(over?.22:rising?-.41:-.096)*draw;
+    local.z-=draw*(hook?.15:.10);
+    end.set(-side*(hook?.31+.42*finish:.18),
+      rising?.26+.46*finish:over?.19-.36*finish:face?.30:-.11,1);
+    end.normalize().multiplyScalar(reach*(hook?.91:.995)).add(start);
+    local.lerp(end,through);
+    const bend=4*through*(1-through);
+    local.x+=side*(hook?.245:.041)*bend*(out<0?1:-.44);
+    if (rising) local.y-=.17*bend*(out<0?1:-.6);
+    if (over) local.y+=.18*bend;
+    actor.root.localToWorld(local);
+    hand.lerp(local,rise*(1-ease((out-.195)/.19)));
+    pole.set(side*(hook?1.18:.61),hook?-.24:-1,-.30);
+  }
+  anchor.copy(pole).applyQuaternion(actor.root.quaternion);
+  solve(chain,hand,anchor);
+}

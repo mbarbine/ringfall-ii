@@ -110,13 +110,13 @@ let ws,
   replay = null,
   replayIndex = 0,
   replayInput = {};
-let focusUntil = 0;
+let focusUntil = 0, pendingImpact = null;
 let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro));
+const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -702,8 +702,7 @@ function paintFall(m) {
   card.style.opacity = Math.max(0, Math.min(1, age / (resetAt / 2), (fallBreak - age - 18) / 20));
 }
 
-function paintHud() {
-  const m = match;
+function paintHud(m = match) {
   if (!m) return;
   paintFall(m);
   const opening = reserveTicks(m);
@@ -757,7 +756,7 @@ function paintHud() {
       ? "House spot earned · " + houseSpots[m.options.venue].name
       : crowdCall(heat);
   const event = m.events.at(-1);
-  if (event && event.n !== eventsSeen) {
+  if (event && event.n > eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     if (sound && audioCtx && soundEvents(audioCtx, fresh)) {
@@ -973,6 +972,7 @@ function beginView() {
   restoreOverlay = null;
   netPrevious = null;
   localPrevious = null;
+  pendingImpact = null;
   $("replay-strip").hidden = true;
   seat = 0;
   eventsSeen = 0;
@@ -1292,6 +1292,16 @@ function groundPrompt(venue) {
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
 function advancePlay(now, singleStep = false) {
+    // A timer can get to contact ahead of rAF. Hand the exact tick to the
+    // renderer once, without blocking a hidden page or a room authority.
+    if (pendingImpact) {
+      if (!ws && match === pendingImpact.game && match.tick === pendingImpact.tick &&
+          (now - pendingImpact.at < 110 || !singleStep)) {
+        updateAt = Math.max(updateAt, now);
+        return;
+      }
+      pendingImpact = null;
+    }
     const elapsed = Math.max(0, now - updateAt);
     const dt = Math.min(.12, elapsed / 1000);
     updateAt = Math.max(now, updateAt);
@@ -1358,7 +1368,7 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          cmd = cleanInput(input.sample());
+          cmd = cleanInput(input.sample(match.version >= 9 ? match.players[0] : undefined));
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if (mobile.matches && !match.tick && match.options.mode!=="training" &&
@@ -1381,22 +1391,28 @@ function advancePlay(now, singleStep = false) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
-        if (match.version>=9 && !settings.reduced && match.options.mode!=="training" &&
-            match.options.format==="standard" && match.phase==="live") {
-          const impact=match.events.findLast(e=>e.t===match.tick && e.outcome==="hit");
+        if (match.version >= 9 && match.phase === "live") {
+          const impact = match.events.findLast(e => e.t === match.tick &&
+            (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));
           if (impact) {
-            if (impact.impulse>=.84 || impact.type==="signature") focusUntil=now+166;
-            // On a slow display present the actual collision pose at least once.
-            // Never run past it to catch up with the wall clock in one paint.
-            if (credit>=DT) {
-              credit=0;
-              localPrevious=null;
+            if (!settings.reduced && match.options.mode !== "training" &&
+                match.options.format === "standard" && impact.outcome === "hit" &&
+                (impact.impulse >= .84 || impact.type === "signature")) focusUntil = now + 166;
+            // Hold only the picture on local contacts. Taps are still queued,
+            // and neither the fixed-step clock nor any network tick is lost.
+            if (!settings.reduced && match.options.mode !== "training") {
+              const hold = impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
+              updateAt = Math.max(updateAt, now + hold);
             }
+            pendingImpact = { game:match, tick:match.tick, at:now };
+            localPrevious = null;
+            credit = Math.min(credit, DT * .95);
           }
         }
         timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
+        if (pendingImpact) break;
       }
     }
 }
@@ -1410,10 +1426,13 @@ function serviceInput() {
   const stalled = !ws && now - frameAt > 140;
   if (stalled && (replay || ground || !input.pendingAction)) return;
   advancePlay(now, stalled);
-  if (match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
+  if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
 }
 
-function frame(now) {
+function frame() {
+  // rAF's timestamp can predate the input microtask by a full GPU queue.
+  // Sample the same monotonic clock on the input and rendering paths.
+  const now = performance.now();
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
   frameAt=now;
   if(screen==="game"&&intro){
@@ -1447,10 +1466,12 @@ function frame(now) {
             )
           : match;
       arena.draw(visual, dt);
-      // Keep timing prompts responsive on slow displays without tying DOM work to high refresh rates.
-      if (match.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
+      pendingImpact = null;
+      // Match network sound and damage feedback to the displayed packet time.
+      const hudState = ws ? visual : match;
+      if (hudState.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
         lastHudAt=now;
-        paintHud();
+        paintHud(hudState);
       }
     }
   }

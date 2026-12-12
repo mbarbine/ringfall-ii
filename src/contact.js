@@ -2,6 +2,7 @@
 import { lowThrow } from "./chain.js";
 import { fighters, moves } from "./league.js";
 import { reachLimit } from "./exchange.js";
+import { freeSwing } from "./swing.js";
 import { strikeEnvelope } from "./rhythm.js";
 import { contactZone } from "./impact.js";
 import { choreography } from "./movebook.js";
@@ -177,6 +178,26 @@ export function plantFeet(actor, f, tick) {
       goal.y += (active ? .11 : .04) * sweep;
       actor.root.localToWorld(goal);
       foot.placed.lerpVectors(foot.anchor, goal, ease(u / .24));
+    } else if (f.mode === "stun" && f.reaction && !f.guard &&
+        tick >= f.reaction.t && tick - f.reaction.t <= 15) {
+      // One foot catches the displaced centre of mass. Keep the other
+      // planted until weight transfers back under the hips.
+      const hit = f.reaction;
+      if (foot.catchAt !== hit || discontinuity) {
+        foot.catchAt = hit;
+        foot.takeoff.copy(foot.placed);
+      }
+      const leg = hit.zone === "leg";
+      const catchSide = leg ? hit.side : -style.lead;
+      const u = ease((tick - hit.t - 1) / 9);
+      if (foot.side === catchSide) {
+        const force = Math.sqrt(hit.impulse ?? .6);
+        ideal.z += Math.cos(hit.angle) * .16 * force;
+        ideal.x += Math.sin(hit.angle) * .16 * force;
+        foot.placed.lerpVectors(foot.takeoff, ideal, u);
+        foot.placed.y += (leg ? .155 : .086) * Math.sin(Math.PI * u) * force;
+      } else foot.placed.y += (ideal.y-foot.placed.y)*u;
+      foot.anchor.copy(foot.placed);
     } else if (hook) {
       // The front foot leads the lunge. Bring the rear boot under the hip
       // before contact and hold both marks through the follow-through.
@@ -470,9 +491,11 @@ function moveBase(actor, offset) {
 export function strikeContact(actor, f, partner, opponent) {
   actor.kickTarget = null;
   actor.baseAdjusted = false;
+  if (f.mode==="attack") freeSwing(actor,f,moves[f.action],solveChain);
   aimStrike(actor,f,partner,opponent);
-  if (!actor.baseAdjusted && f.mode==="attack" && actor.weightShift?.action===f.action &&
-      actor.weightShift.delta.lengthSq()>0)
+  // Keep a zero sample while out of reach. A late connect otherwise jumps
+  // the full weight transfer in one frame if no previous correction ran.
+  if (!actor.baseAdjusted && f.mode === "attack")
     moveBase(actor,transfer.set(0,0,0));
 }
 
@@ -521,7 +544,13 @@ function aimStrike(actor, f, partner, opponent) {
   const line = f.action==="rebound" || f.action==="stiff_arm";
   const lead = line ? .137 : actor.kickingSide ? move.anticipationDuration*.88 :
     Math.min(.148,move.anticipationDuration*.81);
-  const weight = ease((time+lead)/lead)*(1-ease((time-.056)/.139));
+  const kick=!!actor.kickingSide;
+  const release = kick ? .157 : .113;
+  // An opponent can walk into the end of the active window. Hold the
+  // actual contact, even if the original wind-up finished several ticks ago.
+  const touched = opponent.guard ? opponent.guardContact?.t : opponent.reaction?.t;
+  const since = f.hit && touched != null ? Math.min(time,(actor.transition.tick-touched)/60) : time;
+  const weight = ease((time+lead)/lead)*(1-ease((since-.021)/release));
   if (!weight) return;
   const dx = opponent.x - f.x,
     dz = opponent.z - f.z;
@@ -541,8 +570,26 @@ function aimStrike(actor, f, partner, opponent) {
   // The two rigs face one another. A right hook meets the defender's left hand.
   const guarded = opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1;
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
+  // Block along the strike's own line. A low check lifts a shin while
+  // a body guard drops the facing arm, leaving the other hand at the brow.
+  if (guarded && zone !== "head") {
+    const brace = partner.contacts[actor.strikeSide < 0 ? 1 : 0];
+    const low = zone === "leg";
+    const shield = low ? brace?.leg : brace?.arm;
+    if (shield) {
+      shield.tip.getWorldPosition(wrist);
+      partner.root.worldToLocal(wrist);
+      const load = ease((time+lead)/(.81*lead))*(1-ease((since-.045)/.18));
+      wrist.y += (low ? .21 : -.345)*load;
+      wrist.z += (low ? .17 : .031)*load;
+      wrist.x += brace.side*(low ? .065 : .02)*load;
+      partner.root.localToWorld(wrist);
+      pole.set(brace.side*.32,low?.04:-1,low?1:-.35).applyQuaternion(partner.root.quaternion);
+      solveChain(shield,wrist,pole);
+    }
+  }
   const bone = guarded
-    ? (partner.bones[guardSide + "Hand"] ?? partner.bones.chest)
+    ? (partner.bones[guardSide + (zone === "leg" ? "Shin" : "Hand")] ?? partner.bones.chest)
     : zone === "head"
       ? partner.bones.head
       : zone === "leg"
@@ -575,6 +622,14 @@ function aimStrike(actor, f, partner, opponent) {
     palm.x += contact.side*sweep*Math.cos(f.angle);
     palm.z -= contact.side*sweep*Math.sin(f.angle);
     palm.y += .09;
+  }
+  // The defender can now recoil independently of the attacking limb.
+  // Tracking the face during recoil used to glue the fist to a moving head.
+  const leave=ease((since-.017)/.082);
+  if (f.hit && leave>0) {
+    const slip=leave*(guarded?.115:kick?.072:.09);
+    palm.x-=Math.sin(f.angle)*slip;
+    palm.z-=Math.cos(f.angle)*slip;
   }
   const kneeStrike = /knee|wizard/.test(f.action);
   if (!guarded && (actor.kickingSide || f.action==="heavy" || line)) {
@@ -663,17 +718,17 @@ export function shapeGuard(actor, f, weight) {
     const lead = side === style.lead;
     const guard = f.guard ? 1 : style.guard;
     const recoil = f.guard && side === -f.guardContact?.side && block >= 0 && block < 13
-      ? Math.sin(Math.PI * block / 13) * 0.074 * f.guardContact.force : 0;
+      ? Math.sin(Math.PI * block / 13) * 0.11 * f.guardContact.force : 0;
     const reach = arm.first + arm.second;
     actor.bones.head.getWorldPosition(palm);
     actor.root.worldToLocal(palm);
     palm.x += side * (f.guard ? 0.118 : 0.158 + style.width * 0.23);
     palm.y += (-0.34 + guard * 0.245 + (lead ? 0.035 : -0.018) +
       0.024 * style.breath + 0.041 * style.pulse * side) * reach;
-    palm.z += (f.guard ? 0.295 : lead ? 0.59 + 0.08 * style.accent : 0.35) * reach - recoil;
+    palm.z += (f.guard ? 0.295 : lead ? 0.364 + 0.06 * style.accent : 0.245) * reach - recoil;
     actor.root.localToWorld(palm);
     arm.tip.getWorldPosition(wrist);
-    palm.lerp(wrist, 1 - weight * (f.guard ? 1 : attack ? 0.66 : 0.86));
+    palm.lerp(wrist, 1 - weight * (f.guard ? 1 : attack ? 0.89 : 0.93));
     pole.set(side * (0.28 + style.width), -1, -0.34).applyQuaternion(rootQ);
     solveChain(arm, palm, pole);
   }
@@ -721,7 +776,8 @@ export function followThrough(actor, tick) {
       const foot = chain === c.leg;
       const last = chain.tipPosition ??= new Vector3();
       chain.tip.getWorldPosition(goal);
-      const speed = foot ? .226 : .235;
+      const running = actor.transition.action === "rebound" || actor.transition.action === "stiff_arm";
+      const speed = foot ? .226 : running ? .248 : .235;
       if (follow && last.distanceToSquared(goal) > (dt * speed) ** 2) {
         const limit = dt * speed;
         goal.lerp(last, 1 - limit / goal.distanceTo(last));

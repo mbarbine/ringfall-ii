@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Line3, PerspectiveCamera, Vector3 } from "three";
+import { Line3, PerspectiveCamera, Scene, Vector3 } from "three";
 import { poseCard } from "../src/ensemble.js";
+import { ImpactFX } from "../src/ringside.js";
 import { Highlight, packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
 import { clearance, replayFrame } from "../src/framing.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -623,5 +624,71 @@ test("Guard and Grab follows the opponent’s stance through head contact and se
     } finally {
       actors.forEach(actor=>actor.release());
     }
+  }
+});
+
+test("the same press swings through air, stops on guard, or moves the defender", async () => {
+  const actors = await Promise.all(["chad", "dale"].map(id => rig(id)));
+  const [source, victim] = actors;
+  const effects = new ImpactFX(new Scene());
+  try {
+    for (const [act, x, z, name, target] of [
+      ["punch",-1,0,"left_hook","head"], ["punch",0,-1,"uppercut","head"],
+      ["punch",0,0,"jab","chest"], ["kick",0,-1,"high_kick","head"],
+      ["kick",1,0,"side_kick","chest"], ["kick",0,1,"calf_kick","leftShin"],
+    ]) {
+      const part = act === "kick" ? "leg" : "arm";
+      const index = name === "left_hook" ? 0 : 1;
+      const tip = source.contacts[index][part].tip;
+      for (const result of ["hit","block","short"]) {
+        const m = createMatch(), [f,p] = m.players;
+        const guard = result === "block";
+        f.x = -(p.x = result === "short" ? 1.2 : .55);
+        const mark = victim.bones[guard && target !== "leftShin"
+          ? index ? "leftHand" : "rightHand" : target];
+        let start, at, head, gap, recoil = 0, forward = 0, highest = 0, separation = 0;
+        const context = name + " " + result;
+        for (let i=0; i<65; i++) {
+          step(m,[i === 10 ? {act,x,z} : {}, {guard}]);
+          poseCard(actors,m);
+          effects.draw(m,actors,true,false);
+          if (i === 9) start = position(tip);
+          if (i < 10) continue;
+          const point = position(tip);
+          if (f.action) assert.equal(f.action,name);
+          forward = Math.max(forward,point.x-start.x);
+          highest = Math.max(highest,point.y);
+          if (f.hit && !at) {
+            at = m.tick;
+            gap = point.distanceTo(position(mark));
+            head = position(victim.bones.head);
+            assert.ok(gap < (guard ? .12 : .22),context + " gap " + gap);
+            assert.ok(effects.light.sprite.visible,context);
+            assert.equal(effects.light.sprite.material.map,guard ? effects.light.deflect : effects.light.strike);
+            assert.ok(effects.origin.distanceTo(point)<.12,context);
+            effects.draw(m,actors,false,false);
+            assert.ok(!effects.drops.visible && !effects.light.sprite.visible);
+          }
+          if (!at) assert.equal(effects.light.sprite.visible,false);
+          if (at && m.tick-at <= 9) recoil=Math.max(recoil,position(victim.bones.head).distanceTo(head));
+          if (at && m.tick-at === 12) separation = point.distanceTo(position(mark));
+        }
+        assert.ok(forward>.45,context+" extension "+forward);
+        if (name === "high_kick") assert.ok(highest>1.52,context);
+        if (name === "calf_kick") assert.ok(highest<.9,context);
+        assert.equal(m.events.find(e=>e.move===name)?.outcome,result,context);
+        assert.equal(effects.light.sprite.visible,false);
+        if (result === "short") {
+          assert.equal(p.hp,100);
+          assert.ok(!at && !p.reaction && !p.guardContact);
+        } else {
+          assert.ok(p.hp<100 && separation>gap+.06,context);
+          if (guard) assert.ok(!p.reaction && p.guardContact && recoil<.24,context);
+          else assert.ok(recoil > (target==="head" ? .32 : .12),context+" recoil "+recoil);
+        }
+      }
+    }
+  } finally {
+    actors.forEach(a=>a.release());
   }
 });

@@ -1,4 +1,6 @@
 import * as T from "three";
+import { contactZone } from "./impact.js";
+import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
 
 const palettes = {
@@ -66,6 +68,7 @@ export class ImpactFX {
     this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,26);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
+    this.light = new ContactLight(scene);
     this.origin = new T.Vector3();
     scene.add(this.drops);
   }
@@ -77,9 +80,10 @@ export class ImpactFX {
     const guard = hit?.outcome==="block";
     const mat = !!hit && (hit.type==="throw" || hit.type==="dive-hit" ||
       (hit.type==="signature" && hit.rear!=null));
-    const life = guard ? .14 : mat ? .36 : .29;
+    const life = guard ? .165 : mat ? .36 : .29;
     this.drops.visible = !!(enabled && victim && age>=0 && age<life);
     if (!this.drops.visible) {
+      this.light.sprite.visible=false;
       this.key=null;
       return;
     }
@@ -88,7 +92,9 @@ export class ImpactFX {
     const key = hit.n+":"+hit.t;
     if (key!==this.key || age<this.age) {
       const limb = source?.contacts[source.strikeSide>0?1:0];
-      const bone = mat ? "pelvis" : guard ? (source?.strikeSide>0?"leftHand":"rightHand") :
+      const shield = (source?.strikeSide>0 ? "left" : "right") +
+        (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
+      const bone = mat ? "pelvis" : guard ? shield :
         hit.zone==="leg"?"leftShin":hit.zone==="body"?"chest":"head";
       (victim.bones[bone]??victim.root).getWorldPosition(point);
       if (mat) point.y = victim.root.position.y+.055;
@@ -107,7 +113,8 @@ export class ImpactFX {
       this.key=key;
     }
     this.age=age;
-    const strength = Math.min(1.42,.52+.66*(hit.impulse??1));
+    this.light.draw(this.origin,hit,age,!mat);
+    const strength = Math.min(1.42,.64+.61*(hit.impulse??1));
     const marked = blood && hit.mark;
     this.drops.count = mat ? 26 : guard ? 7 : Math.round(14*strength);
     for(let i=0;i<this.drops.count;i++){
@@ -119,7 +126,7 @@ export class ImpactFX {
       dummy.position.x += Math.sin(a)*v*t;
       dummy.position.z += Math.cos(a)*v*t;
       dummy.position.y += (mat?.55+.42*Math.sin(seed):.44+((i*11)%17)*.116)*t - 4.9*t*t;
-      const size = (.007+(i%4)*.0026)*(1-age/life);
+      const size = (.0085+(i%4)*.0028)*(1-age/life);
       this.drops.setColorAt(i,mat?dustColor:guard?blockColor:marked&&i%3===0?bloodColor:sweatColor);
       dummy.rotation.set(.32,a,i*.9+age*2);
       dummy.scale.set(size,size*.72,size*(1.18+1.14*(1-age/life)));

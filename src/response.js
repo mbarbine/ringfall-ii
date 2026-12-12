@@ -13,8 +13,12 @@ export function contactPose(hit, age) {
     hit.impulse ??
     { check: 0.5, stagger: 0.83, reel: 1.0, fall: 1.15 }[hit.mode] ??
     0.6;
-  const front = pulse(age + 0.8, 3.4, 13) * force;
-  const weight = pulse(age - 1.2, 5.2, hit.duration + 5) * force;
+  // Local shock precedes the shoulders and hips. Let the head rebound a
+  // little as the opposite arm comes across to recover the guard.
+  const jolt = Math.sqrt(force);
+  const front = pulse(age + .55, 3.2, 13) * jolt;
+  const recover = pulse(age - 6, 6, hit.duration + 11) * force;
+  const weight = pulse(age - .7, 5.6, hit.duration + 6) * jolt;
   const brace =
     pulse(age - 3, 6, hit.duration + (hit.settle ?? 12) - 3) * force;
   const face = hit.zone === "head",
@@ -22,13 +26,15 @@ export function contactPose(hit, age) {
     leg = hit.zone === "leg",
     side = hit.side;
   return {
-    yaw: side * (face ? 0.54 : 0.075) * front,
-    nod: (face ? -0.19 : body ? 0.14 : 0.035) * front,
-    spine: (body ? 0.39 : leg ? 0.12 : -0.15) * weight,
-    twist: side * (face ? 0.19 : 0.075) * weight,
-    pitch: (body ? 0.11 : face ? -0.06 : 0.09) * weight,
-    roll: side * (leg ? 0.18 : 0.055) * weight,
-    sink: (leg ? 0.17 : body ? 0.077 : 0.035) * weight,
+    yaw: side * (face ? .74 : .12) * (front - recover * .17),
+    nod: (face ? -.31 : body ? .24 : .075) * front + .08*recover,
+    spine: (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
+    twist: side * (face ? .33 : .14) * weight,
+    pitch: (body ? .15 : face ? -.095 : .11) * weight,
+    roll: side * (leg ? .23 : face ? .112 : .076) * weight,
+    sink: (leg ? .21 : body ? .115 : .056) * weight,
+    yield: (body ? .125 : .092) * weight + .035*brace,
+    flinch: pulse(age - .85, 3.9, hit.duration + 4) * jolt,
     brace,
     side,
     zone: hit.zone,

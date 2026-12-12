@@ -1,8 +1,9 @@
 // tests/strike-timing.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Input } from "../src/input.js";
+import { Input, readPress } from "../src/input.js";
 import { StrikeTiming } from "../src/strike-timing.js";
+import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
 import { createMatch, step } from "../src/simulation.js";
 
 const punch = { act: "punch", x: 1 };
@@ -68,5 +69,49 @@ test("queued touches and simultaneous pad presses retain independent control sna
   } finally {
     if (original) Object.defineProperty(navigator, "getGamepads", original);
     else delete navigator.getGamepads;
+  }
+});
+
+test("a three-button burst between paints preserves each link and replays exactly", () => {
+  const m = createMatch();
+  m.players[0].x = -.55;
+  m.players[1].x = .55;
+  const copy = structuredClone(m);
+  const edges = ["punch","punch","kick"].map(act => ({command:{act}}));
+  const tape = [];
+  for (let i=0;i<110;i++) {
+    const command = readPress(edges,m.players[0],{})?.command ?? {};
+    tape.push(command);
+    step(m,[command,{}]);
+  }
+  for (const command of tape) step(copy,[command,{}]);
+  assert.deepEqual(copy,m);
+  assert.deepEqual(tape.filter(c=>c.act).map(c=>c.act),["punch","punch","kick"]);
+  assert.deepEqual(m.events.filter(e=>e.outcome==="hit").map(e=>e.move),["jab","rail_cross","front_kick"]);
+  const f={mode:"attack",action:"jab",strikeKey:"P",age:1};
+  const queue=[{command:{act:"kick"}}];
+  assert.equal(readPress(queue,f,{}),undefined);
+  queue.push({command:{act:"dodge"}});
+  assert.equal(readPress(queue,f,{}).command.act,"dodge");
+  assert.equal(queue.length,0);
+});
+
+test("room interpolation starts contact, reaction and damage together inside a four-tick packet", () => {
+  for (const guard of [false,true]) {
+    const m=createMatch();
+    m.players[0].x = -.55;
+    m.players[1].x = .55;
+    while (m.tick < 10) step(m,[m.tick ? {} : punch,{guard}]);
+    const before = structuredClone(m);
+    while (m.tick < 14) step(m,[{},{guard}]);
+    const after = readFrame(before,JSON.parse(JSON.stringify(packFrame(m,before.serial))));
+    const early = sampleFrame(before,after,11.99);
+    const frame = sampleFrame(before,after,12);
+    assert.ok(!early.players[0].hit && early.players[1].hp===100);
+    assert.ok(frame.players[0].hit);
+    assert.equal(frame.events.at(-1).outcome,guard ? "block" : "hit");
+    assert.equal(frame.players[1][guard ? "guardContact" : "reaction"].t,12);
+    assert.equal(frame.players[1].hp,m.players[1].hp);
+    assert.equal(before.players[1].hp,100);
   }
 });

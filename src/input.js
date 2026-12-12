@@ -17,7 +17,8 @@ const padActions = {
   6: "corner", 7: "jump", 8: "taunt", 11: "prop",
 };
 export class Input {
-  constructor(active) {
+  constructor(active, onPress) {
+    this.onPress = onPress;
     this.keys={...keys};
     this.held = new Set();
     this.edges = [];
@@ -133,8 +134,12 @@ export class Input {
     return this.edges.length > 0;
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
-  push(act, at, controls = this.controls(currentPad())) {
-    if (this.edges.length < 3) this.edges.push({ command: { ...controls, act }, at });
+  push(act, at, controls) {
+    if (this.edges.length >= 3) return;
+    this.edges.push({ command: { ...(controls ?? this.controls(currentPad())), act }, at });
+    // Run after the keyboard/pointer handler has updated held state. Polling
+    // gamepads already happens inside sample and must never recurse.
+    if (!controls && this.onPress) queueMicrotask(this.onPress);
   }
   clear() {
     this.guardTap = 0;
@@ -170,7 +175,7 @@ export class Input {
       act: null,
     };
   }
-  sample() {
+  sample(fighter) {
     const pad = currentPad();
     const controls = this.controls(pad);
     if (this.guardTap>0) {
@@ -184,10 +189,37 @@ export class Input {
         this.push(padActions[i], performance.now(), controls);
       this.padButtons[i] = button.pressed;
     });
-    const edge = this.edges.shift();
+    const edge = readPress(this.edges, fighter, controls);
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.queueMs = Math.max(0, Math.round(performance.now() - edge.at));
     return edge.command;
   }
+}
+
+// Local input only. Preserve a rapid second tap through the first four
+// startup ticks. Allow one more intentional press behind a confirmed link.
+// Never manufacture a command while a button is held. Record the resulting
+// command on the tick it enters the simulation so saved bouts stay exact.
+export function readPress(edges, fighter, controls) {
+  const first = edges[0];
+  if (!fighter || !first) return edges.shift();
+  const tap = e => ["punch", "kick", "grapple"].includes(e.command.act);
+  if (first.waiting && (fighter.mode !== "attack" || controls.guard)) {
+    edges.shift();
+    return edges.shift();
+  }
+  if (fighter.mode !== "attack" || !fighter.strikeKey || !tap(first) ||
+      controls.guard || first.command.guard) return edges.shift();
+  if (fighter.age < 3 || fighter.buffer?.link === fighter.action) {
+    first.waiting = (first.waiting ?? 0) + 1;
+    // One spare tap maximum. Keep defensive and contextual inputs immediate.
+    const interrupt = edges.findIndex(e => !tap(e) || e.command.guard);
+    if (interrupt > 0) return edges.splice(0,interrupt+1).at(-1);
+    if (fighter.buffer && edges.length > 1) edges.splice(1);
+    if (first.waiting > 32 || (fighter.hit && !fighter.confirmed && fighter.buffer))
+      edges.shift();
+    return;
+  }
+  return edges.shift();
 }

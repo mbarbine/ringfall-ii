@@ -1,5 +1,13 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Flight, contact and recovery · 0.9.0 · rules 9
+
+Unassisted swing paths use the wrestler’s measured reach. The final alignment stops tracking the defender after impact. A low check lifts the facing shin and a body guard drops one arm. Ground reaction, weight transfer and the contact clock are sampled separately. Local play presents the contact tick before advancing. Sparse room frames start the reaction and the visible result on the same event tick.
+
+Local inputs preserve quick taps across the opening ticks of a strike. The replay stores each action on the simulation tick that accepted it. Stamina, reach, chip damage and the online protocol remain unchanged.
+
+The fitted-rig checks follow six inputs through clean, guarded and out-of-range attempts. They measure actual extension, target gap, post-contact separation, recoil, effect origin and kick height. Additional tests cover a three-press burst, its replay and contact inside a four-tick room packet. Run `FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern="different heights" tests/rig-contact.test.js` for the full ordered cast at 1.1 metres. Use `node tools/roster-sweep.mjs > matches.csv` for seeded autonomous singles across every venue.
+
 ## Queued actions during a render stall · 0.8.3 · rules 9
 
 The local input timer used to stop after 140 ms without a rendered frame, even when a player pressed Action. It can now spend a single fixed step on a pending command during a display stall. The browser test holds animation frames after a keyboard tie-up, requires the Prism Arm Drag to start while frames are held, then releases rendering and checks damage and completion of the cover. A blocked JavaScript thread still has to resume before any input can be serviced.
