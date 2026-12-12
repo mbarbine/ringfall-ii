@@ -6,6 +6,10 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## A clearer view of counters · 0.15.1
+
+**Camera acceptance.** Over 80 hard singles matches with the same seeds and rules, 719 of 2,903 contact frames previously projected less than 60% of the distance between wrestlers onto the camera’s horizontal axis. The new angle reduced that count to 69. Keep it below 10% in the seeded test. This estimate uses the base camera at 60 Hz. Check overlapping limbs, props and special cuts separately in rendered replays. Recheck the Vex and Dale yard replay after camera changes.
+
 ## Change the finish · 0.15.0
 
 **Player control.** A fresh Guard can catch an eligible frontal contact during eight simulation ticks. A new catch needs 30 ticks and another press. A counter has 26 ticks to start. Validate both seat orders, the original attacking slot, range, stamina and ring level. The cross and sweep must still pass normal contact checks. The drag must still admit a reversal. Training completion requires a landed return. Preserve rules 13 for replays.

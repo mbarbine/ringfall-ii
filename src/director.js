@@ -55,3 +55,19 @@ export function impactAngle(m, live) {
   if (!event || !/suplex|driver|bomb|breaker|buster|hammer|slam/i.test(event.label)) return;
   return {name:/suplex|hammer/i.test(event.label)?"Corner":"Apron",slot:event.slot,hold:true};
 }
+
+// Aim across the exchange, so the near wrestler's shoulder doesn't cover
+// a diagonal strike. Retain the shoulder while they pass nearly in line.
+// The target yaw is capped before the existing camera spring runs.
+export function exchangeYaw(x,z,previous,dt) {
+  const range=Math.hypot(x,z);
+  if(range<.01)return previous??0;
+  const side=Math.abs(x)<range*.16 && previous ? Math.sign(previous) : x*z>0?-1:1;
+  const offset=Math.atan2(Math.abs(z),Math.abs(x));
+  const near=Math.min(1,Math.max(0,(3.5-range)/1.75));
+  const amount=near*near*(3-2*near);
+  const aim=.14*(1-amount)+side*Math.min(1.10,.81*offset)*amount;
+  if(previous==null)return aim;
+  const travel=Math.max(0,Math.min(dt,.08))*2.65;
+  return previous+Math.max(-travel,Math.min(travel,aim-previous));
+}

@@ -1,5 +1,5 @@
 import { adapt, frameBudget } from "./frame-budget.js";
-import { frameAngle, impactAngle } from "./director.js";
+import { frameAngle, impactAngle, exchangeYaw } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
@@ -518,13 +518,8 @@ export class Arena {
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
     if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
       const [a,b] = live;
-      // Clear the line when one wrestler masks the other. Keep the chosen
-      // side until they separate so an exchange cannot whip the lens around.
       const x = a.x - b.x, z = a.z - b.z;
-      const cross = Math.abs(x) / Math.max(.01, Math.hypot(x,z));
-      if (this.snap || cross > .70 || !this.flank) this.flank = x*z > 0 ? -1 : 1;
-      const amount = Math.max(0, 1 - cross / .77);
-      const angle = .18 + (this.flank * .95 - .18) * amount * amount;
+      const angle = this.exchangeYaw = exchangeYaw(x,z,this.snap ? null : this.exchangeYaw,dt);
       const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
       const low = a.mode === "down" || b.mode === "down";
       // Move in continuously from the approach. Stay low through the whole

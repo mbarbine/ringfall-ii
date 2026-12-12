@@ -6,6 +6,10 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## A clearer view of counters · 0.15.1
+
+[Watch Vex and Dale in the yard](https://frwf2.ja1.io/exhibition.html?a=vex&b=dale&venue=yard&seed=4077895996&rules=14&tick=3490). Use **Auto** and step through frame 3576 for the parry, then 3608 for the sweep. The automatic camera turns as the wrestlers approach on a diagonal and holds its side through a close crossover. Reduced motion and manual views are unchanged.
+
 ## Change the finish · 0.15.0
 
 **[Practice a parry](https://frwf2.ja1.io/?mode=training&drill=parry).** Start the drill and watch the partner load up. Tap Guard on green. The double slap opens a short counter window. You can release Guard or keep it down as you answer.
