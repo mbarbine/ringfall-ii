@@ -1,3 +1,4 @@
+import { angles, cycle } from "./director.js";
 // src/exhibition.js
 import { poseCard } from "./ensemble.js";
 import { Arena } from "./arena.js";
@@ -20,6 +21,7 @@ const getId = (key, fallback) => {
 };
 const selected = url.searchParams.get("venue");
 const options = {
+  ...(url.searchParams.get("rules")==="7"?{rules:7}:{}),
   ids: [getId("a","beer_bandit_bill"), getId("b","atlas")],
   venue: Object.hasOwn(venues, selected) ? selected : "dome",
   difficulty: "hard", seed: Number(url.searchParams.get("seed") ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0,
@@ -172,6 +174,14 @@ $("next").onclick = () => {
   options.venue = choices[v % choices.length];
   options.seed = seed;
   book();
+};
+$("view-angle").onclick = () => {
+  arena.inspect = undefined;
+  arena.angle = cycle(angles,arena.angle ?? "Auto");
+  arena.snap = true;
+  $("camera").textContent = "Close-up";
+  $("view-angle").textContent = "Cam · "+arena.angle;
+  update();
 };
 $("camera").onclick = () => {
   arena.inspect = arena.inspect == null ? 0 : arena.inspect === 0 ? 1 : undefined;

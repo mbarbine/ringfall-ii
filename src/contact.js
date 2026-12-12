@@ -116,7 +116,7 @@ export function plantFeet(actor, f, tick) {
       "attack",
       "stun",
       "taunt",
-      "carrier","lock","trapped","whipped",
+      "carrier","lock","trapped","whipped","snare",
     ].includes(f.mode) && moves[f.action]?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
@@ -433,7 +433,7 @@ export function strikeContact(actor, f, partner, opponent) {
   if (
     !move ||
     !["quick", "heavy"].includes(move.category) ||
-    /headbutt|head_bop|knee|wizard/.test(f.action)
+    /headbutt|head_bop|spear|knee|wizard/.test(f.action)
   )
     return;
   const time = f.age / 60 - move.anticipationDuration;
@@ -474,6 +474,17 @@ export function strikeContact(actor, f, partner, opponent) {
     palm.x += offset * Math.cos(f.angle);
     palm.z -= offset * Math.sin(f.angle);
     if (hook) palm.y -= 0.065;
+  }
+  if (f.action === "uppercut" && !guarded) {
+    palm.y += -.07 + .17*ease(time/.12) - .23*(1-ease((time+.095)/.095));
+    palm.x -= .065*Math.sin(f.angle);
+    palm.z -= .065*Math.cos(f.angle);
+  }
+  if (f.action === "rebound" && !guarded) {
+    const sweep = .27 - .41*ease((time+.08)/.18);
+    palm.x += contact.side*sweep*Math.cos(f.angle);
+    palm.z -= contact.side*sweep*Math.sin(f.angle);
+    palm.y += .12;
   }
   chain.tip.getWorldPosition(wrist);
   palm.lerp(wrist, 1 - weight);
@@ -525,7 +536,7 @@ export function shapeGuard(actor, f, weight) {
       f.salute || f.exploring || !actor.bones.head || weight <= 0) return;
   const style = actor.motion;
   const attack = f.mode === "attack";
-  if (attack && !["quick", "heavy"].includes(moves[f.action]?.category)) return;
+  if (attack && (!["quick", "heavy"].includes(moves[f.action]?.category) || /headbutt|head_bop|spear/.test(f.action))) return;
   const block = f.guardContact ? actor.transition.tick - f.guardContact.t : 20;
   actor.root.getWorldQuaternion(rootQ);
   for (const { side, arm } of actor.contacts) {
@@ -563,6 +574,17 @@ export function followKick(actor, tick) {
     }
     (foot.lastThigh ??= new Quaternion()).copy(upper.quaternion);
     (foot.lastShin ??= new Quaternion()).copy(lower.quaternion);
+  }
+  if (actor.transition.action==="high_kick") {
+    const c = actor.contacts[actor.kickingSide<0 ? 0 : 1];
+    c.leg.tip.getWorldPosition(goal);
+    if (goal.y < actor.root.position.y+c.ankle.y) {
+      goal.y=actor.root.position.y+c.ankle.y;
+      pole.set(c.side*.12,0,1).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+      solveChain(c.leg,goal,pole);
+      c.leg.tip.quaternion.copy(c.leg.lower.getWorldQuaternion(inverse).invert())
+        .multiply(rootQ).multiply(c.footRest);
+    }
   }
   actor.kickTick = tick;
 }

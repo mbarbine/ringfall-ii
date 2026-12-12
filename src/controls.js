@@ -1,0 +1,74 @@
+// src/controls.js
+import { equipment } from "./environment.js";
+import { venues } from "./league.js";
+import { canSnare } from "./scramble.js";
+import { canCover, nearest } from "./simulation.js";
+
+// Use the same eligibility checks for the prompt and the resulting action.
+export function guidance(m, f, keys) {
+  const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
+  const action = button("action"), grab = button("grapple"), punch = button("punch");
+  const other = nearest(m,f);
+  const snare = canSnare(m,f,other);
+  const v = venues[m.options.venue];
+  const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
+  const ready = f.mode==="ready";
+  const up = m.version>=8 && f.mode==="down" && !m.standCount;
+  const cover = ready && canCover(m,f,other);
+  let cue = "";
+  if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
+    action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
+  else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
+  else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
+  else if (f.mode==="perched") cue = punch+" / A Elbow drop · Kick or Jump to dive";
+  else if (ready && f.runTicks>18 && !f.launch) cue = punch+" / A Clothesline · Hold I / RB to guard";
+  else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
+      m.options.mode!=="training" && m.version>=8 && f.guard)
+    cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
+  return {
+    cue,
+    action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
+      ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
+    grab: ready && !f.guard && (f.runTicks>18 || f.rebound) && m.version>=8 && f.outside===other?.outside ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
+      ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
+    punch: f.mode==="perched" ? "Elbow" : ready && (f.runTicks>18 || f.rebound) ? "Line" : "Punch",
+    guard: f.mode==="caught" ? "Escape" : "Guard",
+    defense: f.guard ? "Guard up" : "I / RB Guard"
+  };
+}
+
+// Touch players need a command they can issue with the thumb already on
+// the screen. Keep the action in one spot and name what it will do now.
+export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting}) {
+  const other = nearest(m,p);
+  const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
+  const urgent = (word,cue)=>({word,cue,urgent:true});
+  if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
+  if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));
+  if (m.pin?.defender===p.slot) return urgent("Kick out",coach.replace(" · Action",""));
+  if (p.mode==="down" && m.version>=8) return urgent("Get up",p.wake?"Hold Guard as you rise":"Tap Get up · Drag to roll away");
+  if (p.mode==="caught") return {word:"Action",cue:p.age<=24?"Hold Guard to slip free":"Pulled off balance"};
+  if (m.lock || m.pin || spot || p.mode==="apron") return {word:"Action",cue:coach};
+  if (p.mode==="held") return {word:"Action",cue:"Tap Counter to escape · Slide from Guard to reverse"};
+  if (p.mode==="perched") return {word:"Down",cue:"Tap Elbow or Kick to dive"};
+  if (p.mode==="grip" && m.options.mode!=="training")
+    return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":"Punch or Kick to throw · Dodge to switch"};
+  if (tip.action==="Cover") return urgent("Cover","Tap Cover to start the count");
+  if (m.options.mode==="training")
+    return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};
+  if (p.mode==="ready") {
+    if (tip.grab==="Grab feet") return urgent("Return","Grab feet at the apron or tap Return");
+    if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
+    if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
+    if (p.launch || p.runTicks>18) return {word:"Action",cue:"Punch for clothesline · Kick for knee"};
+    if (tip.action==="Climb") return {word:"Climb",cue:"Climb the corner · Push out to exit"};
+    if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
+    if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};
+    if (gear) return {word:"Drop",command:"prop",cue:"Punch to swing · Kick to throw"};
+    if (near && other.mode==="down") return {word:"Lift",command:"prop",cue:"Move in close and tap Lift"};
+    if (loose && !near) return {word:"Pick up",command:"prop",cue:"Pick up "+equipment[loose.kind].name};
+    if (m.tick<260) return {word:"Jump",command:"jump",cue:"Drag to move · Push to the edge to run"};
+    return {word:"Jump",command:"jump",cue:near?"Grab to tie up · Hold Guard to block":""};
+  }
+  return {word:tip.action,cue:p.mode==="attack" || p.mode==="stun" || coach.startsWith("Move with")?"":coach};
+}

@@ -3,6 +3,8 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { loadStrike, strikeLimb } from "./strikes.js";
+import { matBody, matPhase, matSupport, reachBody, elbowBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
 import { lowThrow } from "./chain.js";
 import { strikeRhythm } from "./rhythm.js";
@@ -196,6 +198,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     surfaces,
     hairMotion,
     headBind: bones.head.getWorldQuaternion(new T.Quaternion()).invert(),
+    hipBind: bones.pelvis.getWorldPosition(new T.Vector3()),
     contacts: bindContacts(bones),
     transition: {
       mode: null,
@@ -255,7 +258,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
     const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
     previous.since = previous.mode && !reversing ? tick : tick - 12;
-    previous.duration = pairedFall ? 5 : f.mode === "stun" ? 3 : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    previous.duration = pairedFall ? 5 : f.mode === "stun" ? 5 : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
@@ -274,7 +277,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const move = moves[f.action],
     kick =
       f.action !== "rebound" &&
-      (move?.animationKey === "kick" || move?.category === "aerial");
+      (move?.animationKey === "kick" || f.action === "aerial_kick");
   const throwing = f.mode === "throw",
     held = ["grip", "held", "throw", "assist"].includes(f.mode);
   const attack = f.mode === "attack",
@@ -286,10 +289,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const swing = rhythm?.reach ?? 0;
   const sore = landingSoreness(f, tick),
     stride = moving ? style.swing * (1 - sore * 0.24) : 0;
-  const rise =
-    f.mode === "down"
-      ? smooth(1 - (f.duration - f.age) / style.recoveryTicks)
-      : 0;
+  const mat = a.mat = matPhase(f,style);
+  const rise = mat?.rise ?? 0;
+  let elbow = 0, extension;
   const recovery = recoveryPose(style.recovery, rise, style.lead);
   const neutral =
     f.mode === "ready" || f.mode === "taunt" || f.mode === "stun"
@@ -323,7 +325,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     !low && f.mode === "thrown" && throwFamily(f.action) === "lift"
       ? smooth((flightTime - 0.08) / 0.36) * (1 - smooth((flightTime - 0.66) / 0.33))
       : 0;
-  const flat = ["down", "covered", "kickout", "out"].includes(f.mode);
+  const flat = ["caught","down", "covered", "kickout", "out"].includes(f.mode);
   const response =
     !flat && ["stun", "ready", "attack"].includes(f.mode)
       ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0))
@@ -353,14 +355,6 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       blood,
     );
   }
-  const standUp =
-    f.mode === "down"
-      ? Math.min(1, (f.duration - f.age) / style.recoveryTicks)
-      : 1;
-  const down = flat
-    ? (f.landed || f.mode !== "down" ? 1 : smooth(f.age / 19)) *
-      standUp
-    : 0;
   const pivot = a.pivot;
   a.root.position.set(
     f.x,
@@ -383,18 +377,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   pivot.position.set(0, 0, 0);
   if (press) {
     pressBody(pivot, f, partner, press, style);
+  } else if (mat) {
+    matBody(a,f,mat,style);
+  } else if (f.mode === "snare") {
+    reachBody(a, f);
   } else if (flat) {
-    pivot.rotation.x = -Math.PI / 2 * down;
-    const bounce =
-      f.mode === "down" && f.landed && f.age < 19
-        ? Math.sin((Math.PI * f.age) / 19) * Math.exp(-f.age / 8)
-        : 0;
-    pivot.position.y = fighters[f.id].physics.standingHeightM * 0.068 * down + 0.14 * bounce;
-    pivot.rotation.z = 0.09 * bounce;
-    if (rise > 0) {
-      pivot.rotation.set(recovery.pitch - (Math.PI / 2 - 1.49) * (1 - rise), recovery.yaw, recovery.roll);
-      pivot.position.y += recovery.height - 0.16 * (1 - rise) + style.height * rise;
-    }
+    pivot.rotation.x = -Math.PI/2;
+    pivot.position.y = fighters[f.id].physics.standingHeightM * .068;
   } else if (low) {
     lowPose(pivot, f, u, throwing);
   } else if (f.mode === "thrown" || throwing) {
@@ -472,9 +461,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.position.y = -0.16 * arc;
     pivot.rotation.z = 0.52 * arc;
   } else if (f.mode === "perched") {
-    const climb = smooth(f.age / 20);
+    const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
     pivot.position.y = 1.12 * climb;
     pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
+  } else if (attack && f.action === "aerial_elbow") {
+    elbow = elbowBody(a,f,wind,style);
   } else if (move?.category === "aerial" && attack) {
     const fly = Math.min(
       1,
@@ -485,19 +476,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.position.y =
       1.12 * takeoff * (1 - fly) + (0.83 + style.lift) * flight;
     pivot.rotation.x =
-      (f.action === "aerial"
-        ? 1.24
-        : f.action === "aerial_elbow"
-          ? 0.83
-          : 0.56) * flight;
+      (f.action === "aerial" ? 1.24 : .56) * flight;
     pivot.rotation.z =
-      (f.action === "aerial_elbow"
-        ? 0.95
-        : f.action === "aerial"
-          ? -0.45
-          : 0.12) *
-      flight *
-      style.lead;
+      (f.action === "aerial" ? -.45 : .12) * flight * style.lead;
   } else if (f.mode === "jump") {
     pivot.position.y = 0.72 * arc;
   } else if (f.mode === "dodge") {
@@ -547,8 +528,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.rotation.y += strike.turn + side * (rhythm.coil + rhythm.recover);
       pivot.position.y -= 0.14 * rhythm.coil;
       if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
-      pivot.rotation.x += strike.pitch;
+      if (f.action!=="headbutt") pivot.rotation.x += strike.pitch;
       pivot.position.y += strike.lift;
+      extension = loadStrike(pivot,f.action,side,phase,wind,range,heightDelta,rhythm);
     }
   }
   const sprint = moving && !held ? smooth((f.speed - 2.7) / 2.1) : 0;
@@ -605,6 +587,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     head?.rotateX(-.19 + .055 * pulse);
     chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
   }
+  if (attack && f.action==="headbutt") head?.rotateX(.24*extension.reach-.15*extension.load);
   if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
   if (press) {
     head?.rotateX(press.owner ? -0.43 * press.cross : 0.23 * press.bridge);
@@ -829,10 +812,6 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     }
     if (attack && move?.category === "aerial") {
       const flight = Math.sin(Math.PI * Math.min(1, phase / wind));
-      if (f.action === "aerial_elbow" && arm && s === style.lead) {
-        y += j.parent === "UpperArm" ? 0.85 : -0.55;
-        z += flight * 0.57;
-      }
       if (f.action === "aerial" && arm) {
         x += s * 1.7 * flight;
         y += flight * 0.52;
@@ -886,6 +865,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       z = x * Math.sin(yaw) + z * Math.cos(yaw);
       x = side;
     }
+    if (attack && (extension || f.action==="aerial_elbow"))
+      [x,y,z] = strikeLimb(f.action,j.parent,s,f.action==="aerial_elbow"?s===style.lead:lead,
+        extension??rhythm,elbow,x,y,z);
+    if (mat && arm) {
+      const recover = smooth((rise-.52)/.48);
+      const opening = Math.sin(mat.fall*Math.PI);
+      x = s * (.58+.46*opening-.33*recover);
+      y = j.parent==="UpperArm" ? -.9+.28*opening : -.91+1.72*recover;
+      z = .06+.39*opening+.18*mat.recoil+recover*(j.parent==="UpperArm"?.5:.38);
+    }
     if (low && !throwing) [x,y,z] = fallLimb(f,u,j.parent,s);
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     aim(a, j, x, y, z);
@@ -901,5 +890,6 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.root.updateMatrixWorld(true);
   }
   plantFeet(a, f, tick);
+  matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));
 }

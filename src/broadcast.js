@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -100,7 +100,7 @@ export function sampleFrame(a, b, t) {
     : a.pin;
   return { ...a, pin, tick: t, players, events: b.events.filter((e) => e.t <= t) };
 }
-const ranks = {submission:7,pressure:3,switch:2,
+const ranks = {"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,
   "gear-hit": 3,
   "chain-slam": 4,

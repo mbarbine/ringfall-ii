@@ -328,9 +328,9 @@ test("trip and both drag directions load below standing height, land and flow in
 });
 
 test("live rules track both hands and boots through a whole unassisted match",async()=>{
-  for (const seed of [17,87]) {
+  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8]]) {
     const ids=["beer_bandit_bill","atlas"];
-    const m=createMatch({seed,ids,difficulty:"hard"});
+    const m=createMatch({seed,ids,difficulty:"hard",rules});
     const actors=await Promise.all(ids.map(id=>rig(id)));
     const travel=[[],[],[],[]], prior=[], events=new Set();
     while (!m.result && m.tick<15000) {
@@ -347,7 +347,7 @@ test("live rules track both hands and boots through a whole unassisted match",as
     const limits=[.27,.36,.28,.26];
     travel.forEach((a,i)=>assert.ok(report(seed+" "+["hips","head","wrist","ankle"][i],a).max<limits[i]));
     for (const type of ["press","throw","grip","block","reversal","escape"]) assert.ok(events.has(type),type);
-    if (seed===87) for (const type of ["switch","whip","rope"]) assert.ok(events.has(type));
+    if ((seed===87 && rules===7) || seed===42) for (const type of ["switch","whip","rope"]) assert.ok(events.has(type));
     actors.forEach(a=>a.release());
   }
 });
@@ -467,4 +467,39 @@ test("moving opponents stay within hook reach across the cast and at the edge of
     assert.ok(movingHook(actors[index], opponents[index], 1.4, -1, target, true));
   }
   for (const actor of [...actors, ...opponents]) actor.release();
+});
+
+test("catch grips, mat recovery and high kicks use fitted bodies and clear the deck",async()=>{
+  for (const ids of [["chad","dale"],["atlas","beer_bandit_bill"],["beer_bandit_bill","atlas"]]) {
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    const m=createMatch({ids}), [a,b]=m.players;
+    a.x=-6.14;a.outside=true;b.x=-5.4;
+    let sat=false, ready=false;
+    for(let i=0;i<150;i++) {
+      step(m,[i===0?{act:"grapple"}:{}, i===51?{act:"action"}:{}]);
+      poseCard(actors,m);
+      if(i===22){
+        const ankle=position(actors[1].bones.leftFoot);
+        const distances=actors[0].contacts.map(c=>position(c.arm.tip).distanceTo(ankle));
+        assert.ok(Math.min(...distances)<.13 && Math.max(...distances)<.26,ids+" "+distances);
+      }
+      if (i>48 && b.mode==="down") {
+        const height=position(actors[1].bones.pelvis).y;
+        const crown=position(actors[1].bones.head).y;
+        assert.ok(height>=.1 && crown>.1);
+        if (height<.42 && crown>.58) sat=true;
+      }
+      if(i>50 && b.mode==="ready")ready=true;
+    }
+    assert.ok(sat && ready);
+    const kick=createMatch({ids});
+    kick.players[0].x=-.51;kick.players[1].x=.51;
+    for(let i=0;i<45;i++){
+      step(kick,[i===0?{act:"kick",z:-1}:{},{}]);
+      poseCard(actors,kick);
+      const c=actors[0].contacts[1];
+      assert.ok(position(c.leg.tip).y>=c.ankle.y-.015,ids+" boot at "+i);
+    }
+    actors.forEach(a=>a.release());
+  }
 });

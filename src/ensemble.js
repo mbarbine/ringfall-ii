@@ -1,4 +1,5 @@
 // src/ensemble.js
+import { gripAnkle } from "./matwork.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
 import { bracePress } from "./press-pose.js";
@@ -26,6 +27,7 @@ export function poseCard(actors, m, blood = true) {
     const partner = actors[f.target];
     if (actor.press?.owner) bracePress(actor, partner);
     lockHands(actor, f, partner);
+    gripAnkle(actor, f, partner);
     strikeContact(actor, f, partner, m.players[f.target]);
   }
   for (const actor of actors) {

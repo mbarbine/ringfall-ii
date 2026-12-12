@@ -1,3 +1,4 @@
+import { frameAngle, impactAngle } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
@@ -26,6 +27,7 @@ const posters = [
 export class Arena {
   constructor(canvas, spectator = false) {
     this.spectator = spectator;
+    this.touchDisplay = matchMedia("(pointer:coarse),(max-width:750px)");
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -82,8 +84,11 @@ export class Arena {
   }
   configure(quality,reduced){
     this.quality=quality;
-    this.pixelCap=quality==="performance"?1:quality==="cinema"?2:1.6;
+    this.pixelCap=quality==="performance"?1:quality==="cinema"?2:1.85;
     this.renderer.shadowMap.enabled=quality!=="performance";
+    if (quality==="auto" && this.touchDisplay.matches) {
+      this.pixelCap=1.6;
+    }
     this.minimizeMotion={matches:reduced};
     this.resize();
   }
@@ -453,7 +458,7 @@ export class Arena {
           this.frameAverage > 0.029
             ? Math.max(0.8, this.pixelCap - 0.2)
             : this.frameAverage < 0.017
-              ? Math.min(1.6, this.pixelCap + 0.1)
+              ? Math.min(this.touchDisplay.matches ? 1.65 : 2, this.pixelCap + 0.1)
               : this.pixelCap;
         if (cap !== this.pixelCap) {
           this.pixelCap = cap;
@@ -497,8 +502,11 @@ export class Arena {
       (n, f) => Math.max(n, Math.hypot(f.x - cx, f.z - cz)),
       1,
     );
-    const portrait = Math.max(1, 1.6 / this.camera.aspect),
-      distance = (4.6 + 1.6 * spread) * portrait;
+    // Frame close exchanges by skeleton clearance. Scaling the entire dolly
+    // by inverse aspect had made a phone portrait shot three times too wide.
+    const phone = this.touchDisplay.matches && !this.spectator;
+    const portrait = phone ? 1 : Math.max(1, 1.6 / this.camera.aspect),
+      distance = phone ? 4.18 + 1.18*(spread-1) : (4.6 + 1.6 * spread) * portrait;
     const ref=this.decoration?.ref;
     if(ref){
       ref.referee.visible=!m.showground&&m.options.mode!=="training"&&m.options.format!=="brawl";
@@ -607,6 +615,18 @@ export class Arena {
         }
       }
     }
+    const fixed = this.angle && this.angle !== "Auto" && !m.showground &&
+      m.showcase == null && !replayEvent && !tabletop;
+    if (fixed) frameAngle(this.angle, this.camPos, this.toward, live, cx, cz, distance);
+    const shot = !fixed && !replayEvent && !tabletop && !this.minimizeMotion.matches &&
+      impactAngle(m,live);
+    if (shot && (!shot.hold || this.lastShot?.slot===shot.slot)) {
+      const name = shot.hold ? this.lastShot.name : shot.name;
+      if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)
+        this.snap = true;
+      frameAngle(name,this.camPos,this.toward,live,cx,cz,distance);
+      this.lastShot={slot:shot.slot,name};
+    } else this.lastShot=null;
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     if (this.snap) this.retreat = 0;
     this.snap = false;
@@ -630,7 +650,9 @@ export class Arena {
       m.players[landing.type === "rope" ? landing.slot : landing.target];
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
-      rope.visible=(!replayEvent && !m.pin && !live.some(f=>f.outside))||(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
+      const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
+      const obstructs = (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
+      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !replayEvent && !m.pin && !live.some(f=>f.outside)));
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];

@@ -6,8 +6,8 @@ import { StrikeTiming } from "../src/strike-timing.js";
 import { createMatch, step } from "../src/simulation.js";
 
 const punch = { act: "punch", x: 1 };
-function drill(range, guard = false) {
-  const match = createMatch({ mode: "training", drill: "timing" });
+function drill(range, guard = false, rules) {
+  const match = createMatch({ mode: "training", drill: "timing", rules });
   match.players[0].x = -range / 2;
   match.players[1].x = range / 2;
   const timing = new StrikeTiming();
@@ -33,15 +33,15 @@ test("a blocked or missed hook cannot pad the contact stats", () => {
   assert.equal(guard.timing.misses, 0);
 });
 
-test("a buffered punch measures from the command including the earlier recovery", () => {
-  const { match, timing, advance } = drill(2);
+for (const rules of [7,8]) test("buffered punch timing includes recovery under rules "+rules, () => {
+  const { match, timing, advance } = drill(2,false,rules);
   advance(33, punch);
   match.players[1].x = match.players[0].x + 1.1;
   advance(1, punch);
   assert.equal(match.players[0].buffer.act, "punch");
   advance(20);
-  assert.deepEqual(timing.landed, [19]);
-  assert.match(timing.summary(), /19 ticks \(317 ms in game\)/);
+  assert.deepEqual(timing.landed, [rules===7 ? 19 : 18]);
+  assert.match(timing.summary(), rules===8 ? /18 ticks \(300 ms in game\)/ : /19 ticks \(317 ms in game\)/);
 });
 
 test("queued touches and simultaneous pad presses retain independent control snapshots", () => {

@@ -1,3 +1,4 @@
+import { bindStick } from "./thumbstick.js";
 // All devices produce the same per-tick command. Held buttons cannot repeat edge actions.
 const keys = {
   KeyJ: "punch",
@@ -23,6 +24,20 @@ export class Input {
     this.padButtons = [];
     this.queueMs = null;
     this.active = active;
+    const {stick,reset} = bindStick(document.getElementById("stick"),active);
+    this.stick = stick;
+    this.resetStick = reset;
+    const tray = document.getElementById("moves-tray");
+    const more = document.getElementById("more-moves");
+    this.openTray = open => {
+      tray.hidden=!open;
+      more.setAttribute("aria-expanded",String(open));
+      more.textContent=open?"Close":"More";
+      document.getElementById("game").classList.toggle("expanded",open);
+    };
+    more.addEventListener("click",()=>{ if (active()) this.openTray(tray.hidden); });
+    for (const node of [tray,document.getElementById("stick"),document.querySelector(".buttons")])
+      node.addEventListener("contextmenu",e=>e.preventDefault());
     this.touches = new Map();
     window.addEventListener("keydown", (e) => {
       if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -48,14 +63,27 @@ export class Input {
         if (!active()) return;
         e.preventDefault();
         el.setPointerCapture(e.pointerId);
-        const k = el.dataset.control;
+        const k = el.dataset.command || el.dataset.control;
         this.touches.set(e.pointerId, k);
+        // Retain a short tap until the next simulation samples, even on a
+        // frame that stalls while uploading a texture. Slides keep the chord.
+        this.guardTap = k==="guard" ? 10 : 0;
         if (Object.values(keys).includes(k)) this.push(k, e.timeStamp);
         el.classList.add("held");
       });
       const release = (e) => {
+        const k = this.touches.get(e.pointerId);
+        if (!k) return;
+        if (e.type==="pointerup" && k==="guard" && active()) {
+          // One thumb can hold a modifier, slide to a move, then release.
+          const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
+          const act=target?.dataset.command || target?.dataset.control;
+          if (target && !target.classList.contains("held") && Object.values(keys).includes(act))
+            this.push(act,e.timeStamp);
+        }
         this.touches.delete(e.pointerId);
-        el.classList.remove("held");
+        if (![...this.touches.values()].includes(k)) el.classList.remove("held");
+        if (!tray.hidden && k!=="run") this.openTray(false);
       };
       el.addEventListener("pointerup", release);
       el.addEventListener("lostpointercapture", release);
@@ -104,6 +132,9 @@ export class Input {
     if (this.edges.length < 3) this.edges.push({ command: { ...controls, act }, at });
   }
   clear() {
+    this.guardTap = 0;
+    this.resetStick();
+    this.openTray(false);
     this.held.clear();
     this.touches.clear();
     this.edges = [];
@@ -122,21 +153,25 @@ export class Input {
       Math.max(-1, Math.min(1, n + (Math.abs(d ?? 0) > 0.18 ? d : 0)));
     return {
       x: axis(
-        +has("KeyD", "ArrowRight", "right") - +has("KeyA", "ArrowLeft", "left"),
+        +has("KeyD", "ArrowRight", "right") - +has("KeyA", "ArrowLeft", "left") + (this.stick?.x ?? 0),
         p?.axes?.[0],
       ),
       z: axis(
-        +has("KeyS", "ArrowDown", "down") - +has("KeyW", "ArrowUp", "up"),
+        +has("KeyS", "ArrowDown", "down") - +has("KeyW", "ArrowUp", "up") + (this.stick?.z ?? 0),
         p?.axes?.[1],
       ),
       guard: has("KeyI", "guard") || !!buttons[5]?.pressed,
-      run: has("ShiftLeft", "ShiftRight", "run") || !!buttons[10]?.pressed,
+      run: !!this.stick?.run || has("ShiftLeft", "ShiftRight", "run") || !!buttons[10]?.pressed,
       act: null,
     };
   }
   sample() {
     const pad = currentPad();
     const controls = this.controls(pad);
+    if (this.guardTap>0) {
+      this.guardTap--;
+      controls.guard=true;
+    }
     const buttons = pad?.buttons ?? [];
     if (!pad) this.padButtons.length = 0;
     buttons.forEach((button, i) => {

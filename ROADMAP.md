@@ -1,5 +1,13 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Fight night · 0.7.0 · rules 8
+
+Standard singles now allow 300 seconds on the game clock. Freshness, balance and stamina scale early damage and hard landings. CPU opponents vary rear releases and space out carries. Early pin attempts depend on the opponent's condition. There is no minimum match time. Replays can still select rules 1–7. The original seed 87 recording uses [rules 7](https://frwf2.ja1.io/exhibition.html?seed=87&rules=7).
+
+Movement uses one analog stick with a dead zone, a separate sprint threshold and independent touch capture. Local phone matches wait for the first gameplay input. Cancelled contacts and focus loss release the stick. A contextual row puts get-up, counters, cover and escape within thumb reach. The pace selector only changes the local playback clock. Camera cuts stay on one side of the action, respect manual selection and reduced motion, and yield to a pin or a replay.
+
+Rig tests cover a paired ankle catch at all four edges, the fall, planted-foot recovery, a high kick and complete matches under current and historic rules. The browser test rotates through four viewport sizes, checks control collisions and issues concurrent touch inputs. The 96-seed Hard rematch sample produced 95 different first-five-event sequences, 51 pinfalls and 45 knockouts over 1,869 to 5,810 ticks. The separate 216-match suite spans six formats. These are simulation and Chromium checks. Physical iOS Safari frame pacing and headset tracking still need device testing.
+
 ## Ringside · 0.6.3 · rules 7
 
 Two low takedowns share the grip and counter windows with the existing throws. The arm drag follows the selected side. The trip keeps the support boot on the deck while the other leg sweeps. A collar tie, outside hand, shoulder brace, posted palm and knee hook follow the other rig. Interrupted limbs use the last world position before re-solving the two-bone reach. Camera direction adjusts when wrestlers line up. Close-ups use the existing mesh with the baked pupil tint removed from the clone, a moving iris, asymmetric wear, light response and jaw motion. The portrait isolates one fighter for inspection.

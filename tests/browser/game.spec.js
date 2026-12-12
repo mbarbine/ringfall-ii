@@ -638,3 +638,64 @@ test("a keyboard tie-up flows into an arm drag and a settled cover", async ({pag
   await page.keyboard.press("e");
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {timeout:30000});
 });
+
+test("a phone waits for input, fits the HUD on rotation and accepts two independent thumbs", async ({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:355,height:603},isMobile:true,hasTouch:true});
+  try {
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.goto("/");
+    await page.locator("#player").selectOption("chad");
+    await page.locator("#opponent").selectOption("dale");
+    await page.locator("#venue").selectOption("backstage");
+    await page.locator("#start").tap();
+    await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
+    await expect(page.locator("#coach")).toContainText("to start");
+    for (const [width,height] of [[355,603],[744,331],[320,510],[390,844]]) {
+      await page.setViewportSize({width,height});
+      await expect(page.locator(".buttons button:visible")).toHaveCount(6);
+      const issues=await page.evaluate(()=>{
+        const boxes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock")];
+        const result=[];
+        for(const [i,item] of boxes.entries()){
+          const b=item.getBoundingClientRect();
+          if (b.x<0 || b.y<0 || b.right>innerWidth+.01 || b.bottom>innerHeight+.01 ||
+              (item.tagName==="BUTTON" && Math.min(b.width,b.height)<43.99)) result.push("size "+item.outerHTML.slice(0,55));
+          for(const other of boxes.slice(0,i)){
+            const a=other.getBoundingClientRect();
+            if(b.right>a.left && b.left<a.right && b.top<a.bottom && b.bottom>a.top)
+              result.push("collision "+item.textContent+" / "+other.textContent);
+          }
+        }
+        return result;
+      });
+      expect(issues).toEqual([]);
+    }
+    await expect(page.locator("#clock")).toHaveText("5:00");
+    await page.locator("#more-moves").tap();
+    await page.locator("#view-angle").tap();
+    await expect(page.locator("#view-angle")).toHaveText("Cam · Apron");
+    await page.locator("#pace").tap();
+    await expect(page.locator("#pace")).toHaveText("0.7×");
+    await page.locator("#more-moves").tap();
+    const cd = await context.newCDPSession(page);
+    const point = async (id,selector,offset=0) => {
+      const b=await page.locator(selector).boundingBox();
+      return {id,x:b.x+b.width*(.5+offset),y:b.y+b.height/2};
+    };
+    const drag = await point(1,"#stick",.47), punch=await point(2,'[data-control="punch"]');
+    const touch = (type,...touchPoints)=>cd.send("Input.dispatchTouchEvent",{type,touchPoints});
+    await touch("touchStart",drag);
+    await expect(page.locator("#stick")).toHaveClass(/running/);
+    await touch("touchStart",drag,punch);
+    await expect(page.locator('[data-control="punch"]')).toHaveClass(/held/);
+    await touch("touchEnd",punch);
+    await expect(page.locator("#stick")).toHaveClass(/running/);
+    await touch("touchCancel");
+    await expect(page.locator(".touch .held,.touch .tracking")).toHaveCount(0);
+    await expect(page.locator("#coach")).not.toContainText("to start");
+    await page.locator("#pause").tap();
+    await expect(page.locator("#overlay-title")).toHaveText("Paused");
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});

@@ -18,6 +18,8 @@ export function signaturePhase(action,u){
 // Sample the pose, hip support and hand release on the same performance clock.
 export function throwStage(f) {
   const t = f.duration ? Math.min(1, Math.max(0, f.age / f.duration)) : 0;
+  // Spend more samples on the long arc from the shoulder to the mat.
+  if (f.action==="spinebuster" && !f.fromCarry) return t+.095*Math.sin(Math.PI*t);
   return signaturePhase(f.action, f.fromCarry ? 0.46 + 0.54 * t : t);
 }
 export function finishPose(pivot,action,stage,receiver){

@@ -113,7 +113,7 @@
             <div id="format-field">
               <label for="format">Match rules</label
               ><select id="format">
-                <option value="standard">One fall</option>
+                <option value="standard">One fall · 5 min</option>
                 <option value="best-of-three">Two out of three falls</option>
                 <option value="ironman">Iron Man · most falls in 2 minutes</option>
                 <option value="sprint">60-second sprint</option>
@@ -169,27 +169,33 @@
       <div id="broadcast-call" role="status" hidden></div>
       <div id="match-meter" hidden><div id="meter-name"></div><div class="resist"><i id="pressure"></i></div><div class="window"><i id="needle"></i></div></div>
       <div id="intro" hidden><small id="billing"></small><strong id="billing-name"></strong><button id="skip-intro">Skip entrance</button></div>
+      <div id="director" role="group" aria-label="Camera and speed">
+        <span id="guard-cue">I / RB Guard</span>
+        <button id="view-angle" title="Cycle camera · C">Cam · Auto</button>
+        <button id="pace" title="Change local match speed">0.85×</button>
+      </div>
       <button class="pause" id="pause" aria-label="Pause or leave match">
         II
       </button>
       <div class="touch" aria-label="Touch controls">
-        <div class="pad">
-          <button data-control="up" aria-label="Move forward">▲</button
-          ><button data-control="left" aria-label="Move left">◀</button
-          ><button data-control="down" aria-label="Move back">▼</button
-          ><button data-control="right" aria-label="Move right">▶</button>
+        <div id="stick" role="group" aria-label="Drag to walk, push to the edge to run">
+          <i></i><b></b><span>Move</span>
         </div>
         <div class="buttons">
-          <button data-control="punch">Punch</button
-          ><button data-control="kick">Kick</button
-          ><button data-control="grapple">Grab</button
-          ><button data-control="guard">Guard</button
-          ><button data-control="prop">Lift / Gear</button
-          ><button data-control="corner">Corner</button
-          ><button data-control="dodge">Dodge</button
-          ><button data-control="action">Action</button
-          ><button data-control="jump">Jump</button
-          ><button data-control="run">Run</button><button data-control="taunt">Taunt</button>
+          <button data-control="dodge">Dodge</button>
+          <button data-control="grapple">Grab</button>
+          <button data-control="action">Action</button>
+          <button data-control="guard">Guard</button>
+          <button data-control="punch">Punch</button>
+          <button data-control="kick">Kick</button>
+        </div>
+        <button id="more-moves" aria-controls="moves-tray" aria-expanded="false">More</button>
+        <div id="moves-tray" hidden>
+          <button data-control="prop">Gear</button>
+          <button data-control="corner">Corner</button>
+          <button data-control="jump">Jump</button>
+          <button data-control="taunt">Taunt</button>
+          <button data-control="run">Run</button>
         </div>
       </div>
       <div id="overlay" hidden>
@@ -261,6 +267,7 @@
     </dialog>
     <dialog id="help">
       <h2>Controls</h2>
+      <p>Drag the stick to walk. Push to the rim to run. Tap Punch and Kick to chain hits, Grab to tie up or Guard to block. Slide from Guard to Grab for a headbutt. More opens extra moves and the camera.</p>
       <table>
         <thead>
           <tr>
@@ -280,6 +287,16 @@
             <td>J / K</td>
             <td>A / B</td>
           </tr>
+          <tr>
+            <td>Get up / roll to a side</td><td>E + direction</td><td>Y + stick</td></tr>
+          <tr><td>Uppercut / high kick</td><td>W + J / W + K</td><td>Up + A / B</td></tr>
+          <tr><td>Headbutt in a standing exchange</td><td>I + L</td><td>RB + X</td></tr>
+          <tr><td>Clothesline after a run or rebound</td><td>Shift + move, then J</td><td>Click stick + move, then A</td></tr>
+          <tr><td>Running knee / spear</td><td>Run, then K / L</td><td>Run, then B / X</td></tr>
+          <tr><td>Grab feet from ringside</td><td>L near the apron</td><td>X near the apron</td></tr>
+          <tr><td>Slip the catch</td><td>Hold I or tap Q</td><td>Hold RB or tap LB</td></tr>
+          <tr><td>One-two boot on two clean hits</td><td>J, J, K</td><td>A, A, B</td></tr>
+          <tr><td>Camera / local speed</td><td>C or Cam / × button</td><td>On screen</td></tr>
           <tr>
             <td>Exit / return near ropes</td>
             <td>E</td><td>Y</td>
@@ -301,8 +318,8 @@
           </tr>
           <tr>
             <td>Top-rope elbow / missile kick / crossbody</td>
-            <td>J / K / Space</td>
-            <td>A / B / RT</td>
+            <td>E at corner, then J / K / Space</td>
+            <td>Y at corner, then A / B / RT</td>
           </tr>
           <tr>
             <td>Call the corner whip in a tie-up</td>

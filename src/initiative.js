@@ -1,3 +1,4 @@
+import { longForm } from "./endurance.js";
 // src/initiative.js
 // Sample tactical choices separately from the outcome RNG. A replay with the
 // same inputs sees the same choices. No opponent input or future event is read.
@@ -42,7 +43,8 @@ export function varyStrike(m, f, act) {
 
 export function followDown(m, f, p, venue, range) {
   const remaining = p.duration - p.age;
-  const pin = !f.outside && m.options.format !== "brawl" && !m.pin;
+  const pin = !f.outside && m.options.format !== "brawl" && !m.pin &&
+    (!longForm(m) || p.hp<29 || (p.hp<44 && p.falls>=4 && m.tick>=1740));
   if (pin && p.hp < 38 && range < 1.65) return { act: "action" };
   // One choice per knockdown. Re-rolling every few frames guarantees that
   // even a rare early cover will eventually happen.
@@ -58,7 +60,8 @@ export function followDown(m, f, p, venue, range) {
   if (range > 1.53) return;
   if (pin && choice > .46 - (100-p.hp) * .004) return { act: "action" };
   if (remaining > 90 && f.hype < 70 && p.age < 28) return { act: "taunt" };
-  if (remaining > 23 && f.stamina >= 18 && choice < .24 && !venue.ring && !f.outside)
+  if (remaining > 23 && f.stamina >= 18 && choice < .24 && !venue.ring && !f.outside &&
+      (!longForm(m) || !m.events.some(e=>e.type==="hoist" && e.slot===f.slot && m.tick-e.t<650)))
     return { act: "prop" };
   // Move to the flank while the opponent recovers. Give them a chance to
   // roll out of range before the next exchange.

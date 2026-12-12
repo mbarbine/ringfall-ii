@@ -6,6 +6,16 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Fight night · 0.7.0
+
+[Watch a full bout with two switches, rope work and a knockout](https://frwf2.ja1.io/exhibition.html?seed=42) or [practice defense](https://frwf2.ja1.io/?mode=training&drill=guard).
+
+**Phone** — Move or tap a combat button to start a local match. Drag the stick to walk and push to its rim to sprint. Release to stop. Hold Guard to block, or slide from Guard to Grab to headbutt. Tap Counter during a tie-up to escape. The gold button changes with the action. Tap Get up after a fall and steer to roll away. Tap Cover beside a downed opponent or Kick out on the highlighted beat. More opens extra moves, camera and pace. Rooms start on the server clock.
+
+**Keyboard and pad** — Hold I or RB to guard, Q or LB to dodge. Press E or Y during a fall to queue recovery, with a direction to roll. Without input your wrestler rises automatically. A standing Guard + Grab calls a headbutt. Up + Punch calls an uppercut. Up + Kick calls a high kick. Run and choose Punch, Kick or Grab for a clothesline, knee or spear. At the corner use Action then Punch for the diving elbow. At ringside, Grab catches a nearby opponent's feet at the same apron edge. Guard or Dodge to escape. Punch, Punch, Kick links on confirmed hits. Tap through recovery to buffer one follow-up. Guard cancels that buffer.
+
+**Broadcast** — Cycle Cam during a bout or exhibition. C is a shortcut unless remapped. Auto cuts to a second angle on major throws. Apron, Hard cam, Corner and Crane keep a consistent orientation. Reduced motion skips automatic cuts. Local matches start at 0.85× with 0.7× and 1× also available. Practice drills and rooms retain their 60 Hz clock. One fall allows five game minutes. A timed reversal takes control of a hold. In a standard bout, a fresh wrestler with enough stamina can also break one tie-up by tapping Punch or Kick during the counter window.
+
 ## Ringside · 0.6.3
 
 [Watch Bill and UFO Mark in the arena](https://frwf2.ja1.io/exhibition.html?seed=87) or use **Watch a match** on the desk for a new seed. The URL preserves the roster, venue and seed. **New matchup** changes the wrestlers and venue. **Replay seed** reruns the card. Rematches outside training draw a new seed.

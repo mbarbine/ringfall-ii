@@ -1,3 +1,4 @@
+import { damageFactor } from "./endurance.js";
 // The authority owns object positions, ownership, breakage and the bounded set of floor marks.
 import { venues } from "./league.js";
 const speaker = {
@@ -172,7 +173,7 @@ export function recordLanding(m, f, victim, force, emit) {
     weight: Math.min(1, 0.32 + extra * 0.045),
     side: Math.sin(f.angle) >= 0 ? 1 : -1,
   };
-  victim.hp = Math.max(0, victim.hp - extra);
+  victim.hp = Math.max(0, victim.hp - extra * damageFactor(m,victim));
   victim.poise = Math.max(0, victim.poise - 4 * force);
   if (kind === "table") {
     m.table = { ...m.table, broken: true, brokeAt: m.tick };

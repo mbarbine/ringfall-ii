@@ -9,7 +9,8 @@ import { planPress } from "../src/pin.js";
 const card = {ids:["beer_bandit_bill","atlas"],difficulty:"hard",seed:87};
 
 test("seek in both directions across rope contact, pins and the finish without rewriting history", () => {
-  const tape = new Recorder(card), live = createMatch(card);
+  const recorded = {...card,rules:7};
+  const tape = new Recorder(recorded), live = createMatch(recorded);
   const snapshots = new Map();
   const frames = [0,119,120,508,1338,1823,2460,2882,3311];
   while (!live.result && live.tick<14000) {
@@ -45,6 +46,7 @@ test("nearly symmetric covers choose the same side across engines", () => {
 test("the same pair produces varied openings, follow-ups and finishes in 96 complete matches", () => {
   const openings = new Set(), ends = {}, moves = new Set(), winners = new Set();
   let shortest=Infinity,longest=0;
+  const lengths=[];
   for(let seed=1; seed<=96; seed++) {
     const m=createMatch({...card,seed});
     const opening=[];
@@ -63,10 +65,13 @@ test("the same pair produces varied openings, follow-ups and finishes in 96 comp
     winners.add(m.result.winner);
     openings.add(opening.join("|"));
     ends[m.result.method]=(ends[m.result.method]??0)+1;
+    lengths.push(m.tick);
     shortest=Math.min(shortest,m.tick);
     longest=Math.max(longest,m.tick);
   }
   console.log("96 rematches",openings.size,"distinct five-event openings",ends,"duration in ticks",shortest,longest);
+  lengths.sort((a,b)=>a-b);
+  assert.ok(lengths[4]>=1800 && lengths[47]>=2700 && lengths[47]<10800 && longest<=18000);
   assert.ok(openings.size>68);
   assert.ok(ends.Knockout>6 && ends.Pinfall>6);
   assert.ok(winners.has(0)&&winners.has(1));

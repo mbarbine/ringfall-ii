@@ -1,3 +1,5 @@
+import { guidance, touchAdvice } from "./controls.js";
+import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
   roster,
@@ -111,7 +113,7 @@ let frameAt = performance.now(),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open);
+const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro));
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -141,6 +143,27 @@ const settings={
   captions:true,commentary:false,entrances:false,stats:false,...storage.get("settings",{})
 };
 input.bind($("bindings"),$("reset-keys"),storage);
+let pace = storage.get("pace",.85);
+if (!rates.includes(pace)) pace = .85;
+const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
+const padLabels = Object.fromEntries(["action","grapple","punch","guard"].map(k =>
+  [k,document.querySelector('[data-control="'+k+'"]')]));
+function label(el,value) {
+  if (el.textContent !== value) el.textContent = value;
+}
+$("pace").onclick = () => {
+  if (ws || ground || !match || match.options.mode==="training") return;
+  pace = cycle(rates,pace);
+  storage.set("pace",pace);
+  label($("pace"),pace+"×");
+};
+$("view-angle").onclick = () => {
+  if (!arena || ground) return;
+  arena.angle = cycle(angles,arena.angle);
+  arena.snap = true;
+  label($("view-angle"),"Cam · "+arena.angle);
+  storage.set("angle",arena.angle);
+};
 let speechEvent=0,frames=[];
 let timing = null;
 for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
@@ -199,6 +222,10 @@ function updatePresentation(m,p,heat){
     $("pressure").parentElement.hidden=!lock;
     $("pressure").style.width=(lock?.score??0)+"%";
     $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):pin?"Pinfall · "+(pin.defender===seat?"Action":"Count"):"Reversal · Grab";
+    if (mobile.matches && counter) $("meter-name").textContent=open?"Counter now":"Reversal";
+    if (mobile.matches && pin?.defender===seat) $("meter-name").textContent="Pinfall · Kick out";
+    padLabels.action.classList.toggle("on-target",pin?.defender===seat || lock?.owner===seat);
+    padLabels.grapple.classList.toggle("on-target",counter || (lock && lock.owner!==seat));
     meter.classList.toggle("on-beat",open);
   }
   const call=$("broadcast-call");
@@ -628,7 +655,10 @@ function hud(m) {
       box.querySelector(".hud-tag").textContent =
         (f.slot % 2 === 0 ? "RED CORNER" : "BLUE CORNER") +
         (f.slot === seat ? " · YOU" : "");
-    box.querySelector("h3").textContent = displayName(f);
+    const name=displayName(f);
+    box.querySelector("h3").textContent = mobile.matches ? name.replace(/\s*[“"][^”"]*[”"]\s*/," ") : name;
+    box.querySelector("h3").title = name;
+    box.classList.toggle("your-seat",seat===f.slot);
     $("fighters-hud").append(box);
   }
   $("venue-name").textContent =
@@ -667,6 +697,8 @@ function paintHud() {
       ")";
     el.querySelector(".fighter-stats").textContent = p.eliminated
       ? "Eliminated"
+      : mobile.matches ? Math.ceil(p.hp)+" HP  ·  "+Math.floor(p.hype)+" HYPE" +
+        (["ironman","best-of-three"].includes(m.options.format)?" · "+m.score[i]:"")
       : Math.ceil(p.hp) +
         " HP   ·   " +
         Math.floor(p.hype) +
@@ -843,6 +875,20 @@ function paintHud() {
   if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
     $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  const tip = guidance(m,p,input.keys);
+  if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
+  const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,coach:$("coach").textContent,
+    waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
+  if (aim) label($("coach"),aim.cue);
+  label(padLabels.action,aim?.word ?? tip.action);
+  padLabels.action.dataset.command = aim?.command ?? "action";
+  padLabels.action.classList.toggle("urgent",!!aim?.urgent);
+  label(padLabels.grapple,tip.grab);
+  label(padLabels.punch,tip.punch==="Line"?"Punch":tip.punch);
+  label(padLabels.guard,tip.guard);
+  label($("guard-cue"),tip.defense);
+  $("guard-cue").classList.toggle("blocking",!!p.guard);
+  $("pace").hidden = !!ws || m.options.mode==="training";
   updatePresentation(m,p,heat);
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
@@ -853,12 +899,17 @@ async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
     arena = new Arena($("arena"));
+    const angle = storage.get("angle","Auto");
+    arena.angle = angles.includes(angle) ? angle : "Auto";
+    label($("view-angle"),"Cam · "+arena.angle);
+    label($("pace"),pace+"×");
     arena.blood=blood;arena.configure(settings.graphics,settings.reduced);
   }
   arena.resize();
   return arena;
 }
 function beginView() {
+  $("director").hidden = false;
   stopPresentation();excursion=null;campaign=null;
   if (ws) {
     ws.close();
@@ -929,10 +980,14 @@ async function play(
         return;
       }
       ground = visit;
+      $("director").hidden = true;
+      padLabels.action.dataset.command="action";
+      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard"}))
+        label(padLabels[k],v);
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved && [1,2,3,4,5,6].includes(saved.v)
+        saved && [1,2,3,4,5,6,7].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -945,9 +1000,9 @@ async function play(
       match = game;
       if (!saved && game.options.mode === "training" && game.options.drill === "timing")
         timing = new StrikeTiming();
+      replay = saved;
       hud(game);
       paintHud();
-      replay = saved;
       replayIndex = 0;
       replayInput = {};
     }
@@ -1103,6 +1158,7 @@ function finish() {
     openImpact();
 }
 function pause() {
+  input.clear();
   if(intro){skipEntrance();return;}
   if (showing) {
     closeImpact();
@@ -1202,7 +1258,8 @@ function frame(now) {
     if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
   }
   if (screen === "game" && !paused) {
-    credit = Math.min(credit + dt, 0.16);
+    const rate = ws || ground || match?.options.mode==="training" ? 1 : pace;
+    credit = Math.min(credit + dt * rate, 0.16);
     while (credit >= DT && !paused) {
       credit -= DT;
       if (ground) {
@@ -1261,6 +1318,13 @@ function frame(now) {
           cmd = replayInput;
         } else {
           cmd = cleanInput(input.sample());
+          // Keep the opponent at the bell until both the renderer and player
+          // are ready. This never stops a room clock or a recorded bout.
+          if (mobile.matches && !match.tick && match.options.mode!=="training" &&
+              !cmd.act && !cmd.x && !cmd.z && !cmd.guard && !cmd.run) {
+            credit = 0;
+            break;
+          }
           const packed = JSON.stringify(cmd);
           if (packed !== lastInput) {
             recording.push([match.tick, cmd]);
@@ -1504,6 +1568,9 @@ window.addEventListener("keydown", (e) => {
     if (screen === "game") pause();
     return;
   }
+  if (screen==="game" && !e.repeat && !paused && !showing && !intro && !$("help").open &&
+      e.code==="KeyC" && !input.keys.KeyC && !e.ctrlKey && !e.metaKey && !e.altKey)
+    $("view-angle").click();
   if (screen !== "desk" || e.repeat) return;
   const key =
     { ArrowUp: "u", ArrowDown: "d", ArrowLeft: "l", ArrowRight: "r" }[e.key] ??
