@@ -23,6 +23,7 @@ async function approach(page) {
 test("grapple training, cover, recorded replay and rematch through the match desk", async ({
   page,
 }) => {
+  test.setTimeout(240000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await training(page, "throw");
@@ -33,12 +34,14 @@ test("grapple training, cover, recorded replay and rematch through the match des
     timeout: 10000,
   });
   await page.keyboard.press("k");
+  // Distinguish a missed command from a slow SwiftShader landing.
+  await expect(page.locator("#feed")).toContainText("Dome Powerbomb", {timeout:15000});
   await expect(
     page.locator("#fighters-hud .fighter-stats").nth(1),
-  ).not.toContainText("100 HP", { timeout: 15000 });
+  ).not.toContainText("100 HP", { timeout: 30000 });
   await page.keyboard.press("e");
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
-    timeout: 12000,
+    timeout: 30000,
   });
   await page
     .getByRole("button", { name: "Impact replay", exact: true })
@@ -49,7 +52,7 @@ test("grapple training, cover, recorded replay and rematch through the match des
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete");
   await page.getByRole("button", { name: "Watch replay" }).click();
   await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL", {
-    timeout: 40000,
+    timeout: 80000,
   });
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 30000 });
@@ -67,6 +70,7 @@ test("grapple training, cover, recorded replay and rematch through the match des
 test("ordinary singles reaches a result and accepts a rematch", async ({
   page,
 }) => {
+  test.setTimeout(350000);
   await page.goto("/");
   await page.locator("#quick").click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
@@ -74,10 +78,20 @@ test("ordinary singles reaches a result and accepts a rematch", async ({
     await page.keyboard.press(i % 4 === 0 ? "k" : "j");
     await page.waitForTimeout(320);
   }
-  await expect(page.locator("#overlay-title")).toContainText(
-    /wins|Time expired/,
-    { timeout: 75000 },
-  );
+  // A one-fall bout can now outlast the initial flurry of inputs. Enforce
+  // progress on the visible clock while the CPU finishes the same match.
+  const clock = page.locator("#clock");
+  const started = Date.now();
+  while (await page.locator("#overlay").isHidden()) {
+    const value = await clock.textContent();
+    expect(Date.now()-started, "No finish, clock " + value).toBeLessThan(210000);
+    await expect.poll(async () =>
+      await page.locator("#overlay").isVisible() || (await clock.textContent()) !== value,
+      {timeout:18000, message:"Clock frozen at " + value}
+    ).toBe(true);
+  }
+  await expect(page.locator("#overlay-title")).toContainText(/wins|Time expired/);
+  await expect(page.locator("#overlay-text")).toContainText("hits");
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 30000 });
 });

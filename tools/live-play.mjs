@@ -95,8 +95,9 @@ async function play(){
     await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:15000});
     await page.keyboard.press("q");
     await expect(page.locator("#coach")).toContainText("Rear control",{timeout:15000});
-    await capture("rear-control");
-    await page.keyboard.press("j");
+    // A software-rendered JPEG can take longer than the four-second grip.
+    // Issue the release on the live cue while the evidence frame encodes.
+    await Promise.all([capture("rear-control"), page.keyboard.press("j")]);
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
     await capture("result");
     assert.deepEqual(errors,[]);

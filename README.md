@@ -38,6 +38,8 @@ On supported devices the optional tabletop view requests a WebXR session only wh
 
 Run `npm test` for simulation, mesh and contact checks including 96 rematches of one pairing, plus 252 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
 
+For the extended one-fall benchmark run `node tools/roster-sweep.mjs > bouts.csv`. It plays each ordered pairing in every venue and rotates difficulty across the card. Every row includes the seed, game seconds, winner, finish, opening sequence and event counts. Hard rows link to that matchup in the spectator player. The sweep counts the first five eligible exchanges as an opening and measures variety by event labels. Those labels do not count distinct animations. Browser wall time and physical-device performance need separate measurement.
+
 ### Strike timing and contact · 0.6.2
 
 [Try Strike timing](https://frwf2.ja1.io/?mode=training&drill=timing). For the clearest height difference, book Chelsea against Atlas. Walk in until the clock shows about **1.1 m**. Press **Left + Punch** or **Right + Punch** and release. The drill names the punch, shows whether it landed and counts the simulation ticks from the command to contact. Land three punches for a median and a miss count. A hook from ready normally takes 12 ticks, or 200 ms of game time. A punch queued during recovery includes its wait.
