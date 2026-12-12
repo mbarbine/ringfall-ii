@@ -3,12 +3,18 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { strikeRhythm } from "./rhythm.js";
+import { crossing, crossingHeight } from "./running.js";
+import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
+import { expression, groom } from "./closeup.js";
+import { articulate } from "./anatomy.js";
+import { fitPads } from "./ring-gear.js";
 import { bindAthlete, updateAthlete } from "./athlete.js";
 import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
-import { bindContacts, plantFeet, throwPose } from "./contact.js";
+import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
-import {signaturePhase,finishPose} from "./performance.js";
+import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moves } from "./league.js";
@@ -43,16 +49,21 @@ const v = new T.Vector3(),
   r = new T.Quaternion(),
   delta = new T.Quaternion();
 export async function loadActor(id, creation = null) {
-  const spec = art.fighters[id],
-    f = fighters[id];
+  const spec = art.fighters[id];
   const [gltf, skin, hair] = await Promise.all([
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
     tex(spec.skin),
     tex(spec.hair),
   ]);
+  return buildActor(id, gltf.scene, { skin, hair, creation });
+}
+
+// Use the same fitted rig in the arena and in headless contact measurements.
+export function buildActor(id, source, { skin = null, hair = null, creation = null } = {}) {
+  const f = fighters[id];
   const root = new T.Group(),
     pivot = new T.Group(),
-    body = clone(gltf.scene),
+    body = clone(source),
     bones = {};
   root.add(pivot);
   pivot.add(body);
@@ -70,20 +81,29 @@ export async function loadActor(id, creation = null) {
     if (o.isBone) bones[o.name] = o;
   });
   body.updateMatrixWorld(true);
+  let hairMotion;
+  const originals = new Map();
   const owned = [],
     surfaces = [];
   body.traverse((o) => {
     if (o.isSkinnedMesh) {
+      originals.set(o, o.geometry.attributes.position);
       o.geometry = o.geometry.clone();
       owned.push(o.geometry);
       fitBodyVolume(o, id);
-      const surface = bindAthlete(o, f.physics, creation?.build);
-      if (surface) surfaces.push(surface);
     }
   });
   fitWrestlingBootLast(body, id);
   const removeBoots = attachWrestlingBootUppers(body, id);
+  articulate(body, bones);
+  body.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id);
+    if (surface) surfaces.push(surface);
+    if (o.material.name === "hair") hairMotion = groom(o, id);
+  });
   const fingers = bindFingerPoses(body);
+  const removePads = fitPads(body, f.palette, creation);
   const box = new T.Box3().setFromObject(body, true),
     scale = f.physics.standingHeightM / (box.max.y - box.min.y);
   body.scale.multiplyScalar(scale);
@@ -172,6 +192,7 @@ export async function loadActor(id, creation = null) {
     creation,
     fingers,
     surfaces,
+    hairMotion,
     contacts: bindContacts(bones),
     transition: {
       mode: null,
@@ -191,6 +212,7 @@ export async function loadActor(id, creation = null) {
         m.material.dispose();
       }
       removeBoots();
+      removePads();
       owned.forEach((g) => g.dispose());
       body.traverse((o) => {
         if (o.isSkinnedMesh) o.material.dispose();
@@ -218,14 +240,22 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   a.motion = style;
   const previous = a.transition;
   if (tick < previous.tick || tick - previous.tick > 15) previous.mode = null;
-  if (previous.mode !== f.mode) {
+  const press = a.press = pressPhase(f);
+  const continuous = previous.mode != null;
+  const restart = f.mode === "attack" && (previous.action !== f.action || f.age < previous.age);
+  if (previous.mode !== f.mode || restart || previous.guard !== f.guard) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
-    previous.since = previous.mode && !pairedFall ? tick : tick - 12;
+    const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
+    previous.since = previous.mode && !reversing ? tick : tick - 12;
+    previous.duration = pairedFall ? 5 : f.mode === "stun" ? 3 : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
     previous.mode = f.mode;
   }
+  previous.action = f.action;
+  previous.age = f.age;
+  previous.guard = f.guard;
   const elapsed = tick - previous.tick;
   previous.tick = tick;
   const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
@@ -243,13 +273,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const wind = move?.anticipationDuration ?? 0.2,
     active = move?.activeDuration ?? 0.25,
     rec = move?.recoveryDuration ?? 0.24;
-  const swing = !attack
-    ? 0
-    : phase < wind
-      ? -0.32 * Math.sin(((phase / wind) * Math.PI) / 2)
-      : phase < wind + active
-        ? Math.sin((Math.min(1, ((phase - wind) / active) * 2.7) * Math.PI) / 2)
-        : Math.max(0, 1 - (phase - wind - active) / rec);
+  const rhythm = attack ? strikeRhythm(phase, wind, active, rec, kick, f.feint) : null;
+  const swing = rhythm?.reach ?? 0;
   const sore = landingSoreness(f, tick),
     stride = moving ? style.swing * (1 - sore * 0.24) : 0;
   const rise =
@@ -264,11 +289,26 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         ? 0.42
         : 0;
   const strike = attack ? strikeShape(f.action, phase, move) : null;
+  const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
+  const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
+  const range = partner ? Math.hypot(partner.x - f.x, partner.z - f.z) : Infinity;
+  const heightDelta = partner
+    ? fighters[partner.id].physics.standingHeightM - fighters[f.id].physics.standingHeightM
+    : 0;
+  // A taller wrestler drops into a closer stance against a smaller opponent.
+  // This depends on distance and facing, never on the opponent's next command.
+  const level = partner && !f.salute && f.outside === partner.outside &&
+    (f.mode === "ready" || f.mode === "stun")
+    ? smooth((1.95 - range) / 0.73) * smooth(-heightDelta / 0.39) *
+      smooth(Math.cos(f.angle - Math.atan2(partner.x - f.x, partner.z - f.z)))
+    : 0;
+  const reachUp = drive * smooth((heightDelta + 0.03) / 0.38);
+  const flightTime = f.mode === "thrown" ? throwStage(f) : 0;
   const carried =
     f.mode === "thrown" && throwFamily(f.action) === "lift"
-      ? Math.sin(Math.PI * u) ** 0.7
+      ? smooth((flightTime - 0.08) / 0.36) * (1 - smooth((flightTime - 0.66) / 0.33))
       : 0;
-  const flat = ["down", "covered", "out"].includes(f.mode);
+  const flat = ["down", "covered", "kickout", "out"].includes(f.mode);
   const response =
     !flat && ["stun", "ready", "attack"].includes(f.mode)
       ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0))
@@ -280,7 +320,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         Math.exp(-guardAge / 4.2) *
         f.guardContact.force
       : 0;
-  for (const surface of a.surfaces)
+  if (a.hairMotion) {
+    const load = Math.min(1, (f.speed ?? 0) / 3 + Math.abs(swing) + (held ? .5 : 0));
+    a.hairMotion.value.set(.032 * load * Math.sin(tick*.23) + .035 * (response?.roll ?? 0),
+      -.042 * load - .076 * (response?.pitch ?? 0));
+  }
+  for (const surface of a.surfaces) {
+    expression(surface,f,tick);
     updateAthlete(
       surface,
       f,
@@ -291,18 +337,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
           : guardYield + (response?.brace ?? 0) * 0.5,
       blood,
     );
+  }
   const standUp =
     f.mode === "down"
       ? Math.min(1, (f.duration - f.age) / style.recoveryTicks)
       : 1;
   const down = flat
-    ? (f.landed || f.mode !== "down" ? 1 : Math.min(1, (f.age + 2) / 12)) *
+    ? (f.landed || f.mode !== "down" ? 1 : smooth(f.age / 19)) *
       standUp
     : 0;
   const pivot = a.pivot;
   a.root.position.set(
     f.x,
-    f.spillLanding && f.mode === "thrown"
+    crossing(f) ? crossingHeight(f) : f.spillLanding && f.mode === "thrown"
       ? -0.67 * smooth((u - 0.54) / 0.44)
       : f.outside
         ? -0.67
@@ -314,23 +361,27 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     f.mode === "ready" && elapsed >= 0 && elapsed < 12
       ? 1 - Math.exp(-elapsed * 0.32)
       : 1;
-  a.root.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
+  const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
+  const limit = continuous ? Math.max(0, elapsed) * 0.225 : Math.PI;
+  a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
-  if (flat) {
-    pivot.rotation.x = -1.49 * down;
+  if (press) {
+    pressBody(pivot, f, partner, press, style);
+  } else if (flat) {
+    pivot.rotation.x = -Math.PI / 2 * down;
     const bounce =
       f.mode === "down" && f.landed && f.age < 19
         ? Math.sin((Math.PI * f.age) / 19) * Math.exp(-f.age / 8)
         : 0;
-    pivot.position.y = 0.16 * down + 0.14 * bounce;
+    pivot.position.y = fighters[f.id].physics.standingHeightM * 0.068 * down + 0.14 * bounce;
     pivot.rotation.z = 0.09 * bounce;
     if (rise > 0) {
-      pivot.rotation.set(recovery.pitch, recovery.yaw, recovery.roll);
-      pivot.position.y = recovery.height;
+      pivot.rotation.set(recovery.pitch - (Math.PI / 2 - 1.49) * (1 - rise), recovery.yaw, recovery.roll);
+      pivot.position.y += recovery.height - 0.16 * (1 - rise) + style.height * rise;
     }
   } else if (f.mode === "thrown" || throwing) {
-    const stage=signaturePhase(f.action,f.fromCarry?.46+.54*u:u);
+    const stage = throwStage(f);
     throwPose(pivot, throwFamily(f.action), stage, !throwing);
     applyThrowAccent(pivot, f.action, stage, !throwing);
     finishPose(pivot,f.action,stage,!throwing);
@@ -350,6 +401,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   } else if (f.mode === "assist") {
     pivot.position.y = -0.11 * arc;
     pivot.rotation.x = 0.17 + 0.25 * arc;
+  } else if (crossing(f)) {
+    const dive = smooth(u / .35) * (1 - smooth((u - .61) / .39));
+    pivot.rotation.set(1.53*dive, 0, style.lead*.18*dive);
+    pivot.position.set(0,.15*dive-.21*Math.sin(Math.PI*dive),-.68*dive);
   } else if (f.mode === "carried") {
     const lift = smooth(f.age / 18);
     pivot.rotation.z = 1.43 * lift;
@@ -426,9 +481,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x = -0.34 * arc;
     pivot.position.y = -0.1 * arc;
   } else {
-    pivot.position.y = style.height;
+    pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;
     pivot.position.x = style.sway * 0.32;
-    pivot.rotation.x = style.lean * 0.52;
+    pivot.rotation.x = style.lean * 0.52 + level * 0.10;
     pivot.rotation.y = style.twist * 0.42;
     pivot.rotation.z = style.sway * 0.54;
     if (f.mode === "ready" && sore) {
@@ -446,23 +501,37 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       const approach = Math.max(0, Math.min(1, phase / wind));
       const extension =
         approach * approach * (1 - smooth((phase - wind - 0.025) / 0.22));
-      pivot.position.z +=
-        Math.min(
-          0.1,
-          Math.max(0, Math.hypot(partner.x - f.x, partner.z - f.z) - 0.64),
-        ) * extension;
-      pivot.rotation.x += 0.065 * extension;
+      if (hook) {
+        // Transfer weight over the lead boot. A deep starting lean already
+        // covers some of the distance, especially in a tight pocket.
+        const step = Math.min(0.24, Math.max(0, (range - 0.72) * 0.60));
+        const pitch = 0.125 + 0.045 * smooth(heightDelta / 0.35);
+        pivot.position.z += step * drive;
+        pivot.rotation.x += (pitch - pivot.rotation.x) * drive;
+      } else {
+        pivot.position.z += Math.min(0.1, Math.max(0, range - 0.64)) * extension;
+        pivot.rotation.x += 0.065 * extension;
+      }
     }
     if (strike) {
-      pivot.rotation.y += strike.turn;
+      const side = f.action === "left_hook" ? -1 : f.action === "right_hook" ? 1 : (f.chain % 2 ? 1 : -1);
+      pivot.rotation.y += strike.turn + side * (rhythm.coil + rhythm.recover);
+      pivot.position.y -= 0.14 * rhythm.coil;
+      if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
       pivot.rotation.x += strike.pitch;
       pivot.position.y += strike.lift;
     }
   }
+  if (f.mode === "ready" && f.launch) {
+    const load = Math.sin(Math.PI * Math.min(1,f.launch.age/12));
+    pivot.rotation.x += -.28*load + .11*style.travel;
+    pivot.position.y -= .14*load;
+  }
   if (partner && (f.mode === "grip" || f.mode === "held")) {
     const separation = Math.hypot(partner.x - f.x, partner.z - f.z);
     const gather = Math.min(1, (f.age + 1) / 7);
-    pivot.position.z += Math.max(0, separation - 0.52) * 0.5 * gather;
+    const gatherDistance = f.rear ? 0.72 : 0.78;
+    pivot.position.z += Math.max(0, separation - gatherDistance) * 0.5 * gather;
     pivot.position.y -= gather * 0.055;
     pivot.rotation.x=gather*(f.rear?(f.mode==="held"?.27:.19):.14);
   }
@@ -480,24 +549,31 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
     chest.rotateY(
-      attack ? (f.chain % 2 ? 1 : -1) * swing * 0.36 : stride * 0.09,
+      hook ? -strikeSide * drive * 0.68 :
+      attack ? -strikeSide * swing * 0.36 : stride * 0.09,
     );
     chest.rotateX(
       held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
     );
     chest.rotateY(style.twist * neutral * 0.58);
-    chest.rotateZ(style.sway * 0.44 * neutral);
+    chest.rotateZ(style.sway * 0.44 * neutral + strikeSide * (0.28 * drive + 0.36 * reachUp));
+    chest.rotateX(level * 0.15);
   }
   const head = a.bones.head;
   if (head) {
     head.quaternion.copy(a.rest.get(head));
-    head.rotateY(-style.twist * 0.68 * neutral);
+    head.rotateY(-style.twist * 0.68 * neutral + strikeSide * drive * 0.62);
     head.rotateX(
       (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
     );
     head.rotateZ(
-      -style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
+      -strikeSide * (0.23 * drive + 0.26 * reachUp) - style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
     );
+  }
+  if (press) {
+    head?.rotateX(press.owner ? -0.43 * press.cross : 0.23 * press.bridge);
+    head?.rotateY(press.side * (press.owner ? -0.76 * press.drop : 0.39 * press.lift));
+    chest?.rotateY(press.side * (press.owner ? -0.12 * press.cross : 0.21 * press.bridge));
   }
   if (response) {
     head?.rotateY(response.yaw);
@@ -511,11 +587,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       ? 0.25
       : held
         ? 0.65
-        : flat
+        : flat || press
           ? 0.14
           : style.gesture === "claw"
-            ? 0.4 + 0.22 * style.accent
-            : 0.79 + 0.14 * style.guard,
+            ? Math.max(drive, 0.4 + 0.22 * style.accent)
+            : Math.max(drive, 0.79 + 0.14 * style.guard),
     q,
   );
   a.root.updateMatrixWorld(true);
@@ -580,13 +656,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       y = -1;
       z = flat ? 0.04 : 0.12 + 0.58 * beat;
       if (attack && kick && lead) {
-        z += swing * 2.4;
-        y += swing * 0.98;
+        const bend = 0.12 + swing * 1.39;
+        z = Math.sin(bend);
+        y = -Math.cos(bend);
       }
       if (carried) {
-        x += s * 0.42 * carried;
+        x += s * 0.58 * carried;
         z += 1.3 * carried;
-        y += 0.95 * carried;
+        y += 0.89 * carried;
       }
       if (held || f.guard) {
         z += 0.16;
@@ -596,8 +673,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       y = -1;
       z = flat ? 0.01 : -0.14 - 0.55 * Math.max(0, -beat) - 0.38 * carried;
       if (attack && kick && lead) {
-        z += 1.65 * swing;
-        y += swing * 1.05;
+        const bend = -0.14 + 1.75 * swing - 0.42 * Math.sin(Math.PI * Math.max(0, swing));
+        z = Math.sin(bend);
+        y = -Math.cos(bend);
       }
     }
     const arm = j.parent === "UpperArm" || j.parent === "Forearm";
@@ -638,7 +716,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         x -= s * brace * 0.22;
       }
     }
-    if (arm && guardYield && s === f.guardContact.side) {
+    if (arm && guardYield && s === -f.guardContact.side) {
       z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);
       y += guardYield * 0.22;
     }
@@ -744,10 +822,33 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       y += spread * 0.65;
       z += spread * 0.53;
     }
+    if (crossing(f)) {
+      const glide = smooth(u / .34) * (1 - smooth((u-.63)/.37));
+      if (arm) {
+        x = s*.27;
+        y += (1-y)*glide;
+        z += (.08-z)*glide;
+      } else z += (.04-z)*glide;
+    }
+    if (kick && lead && strike?.backTurn && !arm) {
+      // Keep the line of the kick in the attacker's original frame as the
+      // pelvis turns through it. Fold the knee before completing the turn.
+      const chamber = rhythm.push;
+      const extend = Math.max(0, swing);
+      const thigh = j.parent === "Thigh";
+      x = s * (0.14 + 0.16 * (chamber - extend));
+      y = -1 + (thigh ? 0.97 : 0.88) * extend;
+      z = thigh ? 0.12 + extend : -0.14 + 1.14 * extend;
+      const yaw = strike.turn;
+      const side = x * Math.cos(yaw) - z * Math.sin(yaw);
+      z = x * Math.sin(yaw) + z * Math.cos(yaw);
+      x = side;
+    }
+    if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     aim(a, j, x, y, z);
   }
   const blend = smooth(
-    (tick - previous.since) / (response && f.mode === "stun" ? 2 : 6),
+    (tick - previous.since) / previous.duration,
   );
   if (blend < 1) {
     a.pivot.position.lerp(previous.position, 1 - blend);
@@ -757,4 +858,5 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.root.updateMatrixWorld(true);
   }
   plantFeet(a, f, tick);
+  if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend);
 }

@@ -15,7 +15,10 @@ import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike } from "./movebook.js";
 import { fighters, moves, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic} from "./chain.js";
-export const currentRules = 5;
+import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
+import { crossing, crossingPlan, crossStep, springOff, reboundInput } from "./running.js";
+import { enterPress, planPress } from "./pin.js";
+export const currentRules = 6;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -136,7 +139,7 @@ export function createMatch(options = {}) {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
-  const rules = [1, 2, 3, 4].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5].includes(options.rules) ? options.rules : currentRules;
   const match = {
     version: rules,
     options: {
@@ -247,6 +250,19 @@ function emit(m, type, f, target, label) {
     target: target?.slot ?? null,
     label,
   });
+  if (m.version >= 6 && venues[m.options.venue].ring) {
+    const body = type === "rope" ? f : target;
+    const e = m.events.at(-1);
+    if (body && !body.outside) {
+      if (["rope", "buckles", "corner-hit"].includes(type)) e.edge = [body.x, body.z];
+      if (["throw", "signature", "corner-hit", "dive-hit", "cover"].includes(type)) {
+        const weight = fighters[body.id].physics.massKg / 105;
+        const intensity = type === "cover" ? 0.25 : type === "signature" ? 1.18 : 1;
+        e.deck = [body.x - Math.sin(body.angle), body.z - Math.cos(body.angle),
+          clamp(weight * intensity, 0.14, 1.55)];
+      }
+    }
+  }
   if (
     m.version >= 4 &&
     earnedSpot(m.options.venue, m.events.at(-1)) &&
@@ -259,9 +275,14 @@ function emit(m, type, f, target, label) {
 function state(f, mode, duration = 0, action = null, target = null) {
   Object.assign(f, {
     mode,
+    pressSide: null,
+    feint: false,
     strikeKey: null,
     confirmed: false,
     stepIn: null,
+    takeoff: null,
+    launch: null,
+    cross: null,
     gripLink: null,
     rear:false, switches:0, turnStart:null,
     fromCarry: false,
@@ -307,6 +328,7 @@ function awardFall(m, winner, method) {
   for (const p of m.players) {
     if (m.version >= 4) releasePiece(m, p);
     const next = makeFighter(p.id, p.slot, 2, p.design);
+    if(m.version>=6)Object.assign(p,{bait:null,feint:false,pressSide:null});
     if(m.version>=5)Object.assign(p,{rear:false,switches:0,turnStart:null,sell:null,guardContact:null});
     Object.assign(p, next, {
       scout: p.scout,
@@ -476,7 +498,7 @@ function contact(m, f, p) {
     !p ||
     p.eliminated ||
     onRopes(p) ||
-    ["carried", "carrier"].includes(p.mode) ||
+    (crossing(p) || ["carried", "carrier"].includes(p.mode)) ||
     f.outside !== p.outside ||
     [
       "dodge",
@@ -488,6 +510,8 @@ function contact(m, f, p) {
       "thrown",
       "covered",
       "cover",
+      "kickout",
+      "peel",
       "out",
     ].includes(p.mode)
   )
@@ -499,6 +523,7 @@ function contact(m, f, p) {
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
   if (
     range > Math.min(a.maximumRange, 2.65) ||
+    (m.version >= 6 && range > strikeEnvelope(a, age, fighters[f.id].physics, f.feint, p.guard)) ||
     forward < 0.12 ||
     lateral > 0.62
   )
@@ -614,14 +639,15 @@ export function partnerSpot(m, f) {
 function tagAction(m, f, spot) {
   const { mate, held } = spot;
   if (spot.kind === "save") {
-    const rival = m.players[m.pin.attacker];
+    const rival = m.players[m.pin.attacker], path = m.pin.path;
     m.pin = null;
     f.stamina -= 9;
     f.hype = Math.min(100, f.hype + 9);
-    ready(mate);
+    if (path) releasePress(rival, mate, path.side);
+    else ready(mate);
     f.angle = Math.atan2(rival.x - f.x, rival.z - f.z);
     state(f, "stun", 8);
-    state(rival, "stun", 21);
+    if (!path) state(rival, "stun", 21);
     emit(m, "pin-save", f, rival, "Partner breaks the count");
     return;
   }
@@ -644,6 +670,7 @@ function startCarry(m, f, p) {
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
   state(f, "carrier", 360, null, p.slot);
   state(p, "carried", 360, null, f.slot);
+  if (m.version >= 6) p.takeoff = { x: p.x, z: p.z, angle: p.angle };
   emit(m, "hoist", f, p, "Shoulder carry");
 }
 function carryTick(m, f, input) {
@@ -683,6 +710,13 @@ function carryTick(m, f, input) {
   p.x = f.x + Math.sin(f.angle) * 0.36;
   p.z = f.z + Math.cos(f.angle) * 0.36;
   p.angle = f.angle + Math.PI;
+  if (p.takeoff && f.age < 14) {
+    const from = p.takeoff, t = easeInOut(f.age / 14);
+    p.x = from.x + (p.x - from.x) * t;
+    p.z = from.z + (p.z - from.z) * t;
+    const yaw = p.angle - from.angle;
+    p.angle = from.angle + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * t;
+  }
   if (f.stamina <= 0 || f.age >= 350) {
     ready(p);
     state(f, "stun", 25);
@@ -918,6 +952,21 @@ function act(m, f, p, input) {
     if(f.rear && key==="action"&&input.guard&&m.players.length===2&&m.options.format!=="brawl"&&!f.outside&&f.stamina>=10){
       applyLock(m,f,receiver);return;
     }
+  }
+  if (m.version >= 6 && canFeint(f) && key === "punch" &&
+      f.outside === p.outside && !heldPiece(m, f.slot)) {
+    // A cancelled taunt forfeits its hype. Keep the normal attack startup,
+    // reach, guard and evasion checks, even against a recovering opponent.
+    const id = input.guard ? "low_punch" : Math.abs(input.x) > 0.47
+      ? input.x < 0 ? "left_hook" : "right_hook" : "jab";
+    if (f.stamina >= moves[id].staminaCost + 4 && startMove(f, id, p)) {
+      f.stamina -= 4;
+      f.feint = true;
+      f.chain++;
+      f.strikeKey = "P";
+      emit(m, "feint", f, p, "Fake-out · " + moves[id].displayName);
+    }
+    return;
   }
   if (doGear(m, f, p, key)) return;
   const range = dist(f, p),
@@ -1170,30 +1219,43 @@ function act(m, f, p, input) {
       !f.outside &&
       !p.outside
     ) {
-      const across = p.angle + Math.PI * 0.5;
-      f.x = p.x - Math.sin(p.angle) * 0.88 - Math.sin(across) * 0.72;
-      f.z = p.z - Math.cos(p.angle) * 0.88 - Math.cos(across) * 0.72;
-      f.angle = across;
-      m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
-      state(f, "cover", 180, null, p.slot);
-      state(p, "covered", 180, null, f.slot);
-      emit(m, "cover", f, p, "Cover");
-      if (
-        m.options.drill === "corner" &&
-        m.events.some(
-          (e) =>
-            e.type === "corner-hit" &&
-            e.slot === f.slot &&
-            e.target === p.slot &&
-            m.tick - e.t <= 200,
-        )
-      )
-        qualify(m, f, "corner-cover");
-      qualify(m, f, "cover");
+      const pin = m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
+      if (m.version >= 6) {
+        pin.path = planPress(f, p, m.options.venue);
+        pin.entry = 0;
+      } else {
+        const across = p.angle + Math.PI * 0.5;
+        f.x = p.x - Math.sin(p.angle) * 0.88 - Math.sin(across) * 0.72;
+        f.z = p.z - Math.cos(p.angle) * 0.88 - Math.cos(across) * 0.72;
+        f.angle = across;
+      }
+      const duration = 180 + (pin.path?.duration ?? 0);
+      state(f, "cover", duration, null, p.slot);
+      state(p, "covered", duration, null, f.slot);
+      if (pin.path) {
+        f.pressSide = p.pressSide = pin.path.side;
+        emit(m, "press", f, p, "Going for the cover");
+      } else secureCover(m, f, p);
       return;
     }
     const v = venues[m.options.venue];
     if (v.ring) {
+      if (m.version >= 6 && !crossing(p)) {
+        if (f.hype >= 75 && range < 2.2 && f.outside === p.outside &&
+            Math.hypot(input.x,input.z) < .3 && startMove(f, "signature_" + f.id, p)) {
+          f.hype=0;
+          return;
+        }
+        const cross = crossingPlan(f, v, input);
+        if (cross) {
+          state(f, f.outside ? "ring-in" : "ring-out", 38);
+          f.rebound = f.runTicks = 0;
+          f.cross = cross;
+          f.angle = cross.angle;
+          emit(m,"crossing",f,p,f.outside ? "Sliding back in" : "Under the ropes");
+          return;
+        }
+      }
       const edgeX = Math.abs(f.x) > v.x - 0.65,
         edgeZ = Math.abs(f.z) > v.z - 0.65;
       const outward =
@@ -1203,7 +1265,7 @@ function act(m, f, p, input) {
         (edgeX && input.x * Math.sign(f.x) < -0.38) ||
         (edgeZ && input.z * Math.sign(f.z) < -0.38);
       if (
-        f.outside &&
+        m.version < 6 && f.outside &&
         inward &&
         Math.abs(f.x) < v.x + 1.15 &&
         Math.abs(f.z) < v.z + 1.15
@@ -1214,7 +1276,7 @@ function act(m, f, p, input) {
         emit(m, "entry", f, p, "Back in the ring");
         return;
       }
-      if (!f.outside && outward) {
+      if (m.version < 6 && !f.outside && outward) {
         if (edgeX) f.x = Math.sign(f.x) * (v.x + 0.48);
         else f.z = Math.sign(f.z) * (v.z + 0.48);
         f.outside = true;
@@ -1284,7 +1346,22 @@ function act(m, f, p, input) {
 }
 function advance(m, f, p, input) {
   if (f.eliminated) return;
+  if (m.pin?.path && (m.pin.attacker === f.slot || m.pin.defender === f.slot)) {
+    f.age = m.pin.entry + m.pin.age;
+    return;
+  }
   f.age++;
+  if (crossing(f)) {
+    if (crossStep(f)) {
+      ready(f);
+      emit(m, f.outside ? "exit" : "entry", f, p, f.outside ? "To ringside" : "Back in the ring");
+    }
+    return;
+  }
+  if (f.mode === "peel" || f.mode === "kickout") {
+    if (f.age >= f.duration) ready(f);
+    return;
+  }
   if(f.mode==="grip"&&f.rear&&f.turnStart){
     turnBehind(f,m.players[f.target]);
     if(f.age===19 && f.turnStart.release){
@@ -1297,9 +1374,12 @@ function advance(m, f, p, input) {
   if (m.version >= 2) recoverBalance(f, m.tick, m.version);
   f.rebound = Math.max(0, f.rebound - 1);
   if (f.mode === "ready") {
+    if (m.version >= 6) input = reboundInput(f, input);
     const mag = Math.hypot(input.x, input.z),
       length = Math.min(1, mag);
-    if (p) f.angle = Math.atan2(p.x - f.x, p.z - f.z);
+    if (m.version >= 6 && input.run && !input.guard && !input.act && length > .3)
+      f.angle = Math.atan2(input.x,input.z);
+    else if (p) f.angle = Math.atan2(p.x - f.x, p.z - f.z);
     f.guard = input.guard && f.stamina > 1;
     const stats = f.stats,
       max = balance.stamina.baseCap + stats.stamina * balance.stamina.statScale;
@@ -1316,7 +1396,7 @@ function advance(m, f, p, input) {
     );
     f.speed =
       length *
-      (input.run ? 4.8 : 2.8) *
+      (input.run ? (f.launch ? 5.65 : 4.8) : 2.8) *
       (0.78 + stats.speed * 0.003) *
       (f.guard ? 0.4 : 1) *
       (m.version >= 4 ? 1 - 0.115 * landingSoreness(f, m.tick) : 1);
@@ -1551,6 +1631,8 @@ function advance(m, f, p, input) {
             : 0;
       const reach =
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
+      if (m.version >= 6 && !victim.takeoff)
+        victim.takeoff = { x: victim.x, z: victim.z, angle: victim.angle };
       victim.x = f.x + Math.sin(f.angle + turn) * reach;
       victim.z = f.z + Math.cos(f.angle + turn) * reach;
       victim.angle=f.angle+turn+Math.PI*(f.rear?curve:1);
@@ -1559,6 +1641,13 @@ function advance(m, f, p, input) {
         victim.x=f.x+Math.sin(f.angle)*shift;
         victim.z=f.z+Math.cos(f.angle)*shift;
         victim.angle=f.angle;
+      }
+      if (victim.takeoff && u < 0.27) {
+        const start = victim.takeoff, gather = easeInOut(u / 0.27);
+        victim.x = start.x + (victim.x - start.x) * gather;
+        victim.z = start.z + (victim.z - start.z) * gather;
+        const yaw = victim.angle - start.angle;
+        victim.angle = start.angle + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * gather;
       }
       if (victim.spillLanding) {
         victim.x += (victim.spillLanding.x - victim.x) * curve;
@@ -1623,11 +1712,39 @@ function advance(m, f, p, input) {
     ready(f);
   if (m.phase === "live") act(m, f, p, input);
 }
+function secureCover(m, f, p) {
+  emit(m, "cover", f, p, "Cover");
+  if (
+    m.options.drill === "corner" &&
+    m.events.some(
+      (e) =>
+        e.type === "corner-hit" &&
+        e.slot === f.slot &&
+        e.target === p.slot &&
+        m.tick - e.t <= 200 + (m.pin?.entry ?? 0),
+    )
+  )
+    qualify(m, f, "corner-cover");
+  qualify(m, f, "cover");
+}
+
+function releasePress(a, d, side) {
+  state(a, "peel", 32, null, d.slot);
+  state(d, "kickout", 28, null, a.slot);
+  a.pressSide = d.pressSide = side;
+}
+
 function handlePin(m, inputs) {
   if (!m.pin) return;
   const pin = m.pin,
     a = m.players[pin.attacker],
     d = m.players[pin.defender];
+  if (pin.path && pin.entry < pin.path.duration) {
+    const secured = enterPress(pin, a, d);
+    a.age = d.age = pin.entry;
+    if (secured) secureCover(m, a, d);
+    return;
+  }
   pin.age++;
   if (
     inputs[d.slot]?.act === "action" &&
@@ -1639,8 +1756,11 @@ function handlePin(m, inputs) {
     if (m.version >= 3) pin.lastBeat = Math.floor(pin.age / 60);
   }
   if (pin.kicks >= (d.hp > 35 ? 1 : 2)) {
-    ready(d);
-    state(a, "stun", 18);
+    if (pin.path) releasePress(a, d, pin.path.side);
+    else {
+      ready(d);
+      state(a, "stun", 18);
+    }
     m.pin = null;
     if (m.version >= 3 && pin.age >= 120) {
       d.hype = Math.min(100, d.hype + 9);
@@ -1663,6 +1783,7 @@ function contain(m) {
   for (const f of m.players) {
     if (
       f.eliminated ||
+      crossing(f) ||
       onRopes(f) ||
       f.spillLanding ||
       (m.version >= 4 &&
@@ -1683,7 +1804,11 @@ function contain(m) {
     }
     const x = clamp(f.x, -v.x + 0.22, v.x - 0.22),
       z = clamp(f.z, -v.z + 0.22, v.z - 0.22);
-    if (v.ring && f.runTicks > 14 && (x !== f.x || z !== f.z)) f.rebound = 70;
+    if (v.ring && (x !== f.x || z !== f.z)) {
+      if (m.version >= 6 && f.mode === "ready" && f.runTicks >= 5 && !f.guard && !f.launch &&
+          springOff(f,x,z)) emit(m, "rope", f, null, "Off the ropes");
+      else if (m.version < 6 && f.runTicks > 14) f.rebound = 70;
+    }
     if (m.version >= 2 && f.mode === "ready" && (f.x !== x || f.z !== z)) {
       const dx = x - f.x + f.vx * DT,
         dz = z - f.z + f.vz * DT;
@@ -1704,6 +1829,7 @@ function separate(m) {
       if (
         a.eliminated ||
         b.eliminated ||
+        (m.version >= 6 && a.outside !== b.outside) ||
         !["ready", "attack", "stun", "taunt"].includes(a.mode) ||
         !["ready", "attack", "stun", "taunt"].includes(b.mode)
       )
@@ -1839,7 +1965,12 @@ export function bot(m, f) {
   if (f.mode === "covered" && m.pin) {
     if (m.version < 3)
       return { act: f.hp > 35 && m.pin.age % 60 === 45 ? "action" : null };
-    if (m.pin.age % 60 !== 45) return {};
+    // One decision per count. Jitter the intent within the same legal window
+    // as a player without consuming a random draw on every waiting tick.
+    const start = m.tick - m.pin.age;
+    const beat = Math.floor(m.pin.age / 60);
+    const timing = m.version >= 6 ? 38 + ((m.options.seed ^ (start * 13 + beat * 7)) >>> 0) % 15 : 45;
+    if (m.pin.age % 60 !== timing) return {};
     const strength = clamp(
       0.16 + f.hp * 0.009 + f.stats.technique * 0.002 + f.hype * 0.001,
       0.18,
@@ -1918,7 +2049,13 @@ export function bot(m, f) {
     dx = (p.x - f.x) / (range || 1),
     dz = (p.z - f.z) / (range || 1);
   const practice = m.options.mode === "training";
+  if (m.version >= 6 && !practice && f.mode === "taunt" && f.bait) {
+    if (f.age + 1 !== f.bait.delay || range > 1.48 || p.outside !== f.outside ||
+        !["attack", "ready", "taunt", "stun"].includes(p.mode)) return {};
+    return { act: "punch", x: f.bait.x, guard: f.bait.low };
+  }
   if (f.mode !== "ready") return {};
+  if (m.version >= 6 && crossing(p)) return {};
   if (m.tick < f.aiUntil) return { ...f.aiIntent, act: null };
   const slow =
     m.options.difficulty === "rookie"
@@ -1947,6 +2084,24 @@ export function bot(m, f) {
     else if (f.outside === p.outside) {
       const r = random(m),
         skill = { rookie: 0.44, normal: 0.77, hard: 1 }[m.options.difficulty];
+      if (m.version >= 6 && range <= 1.35 && f.stamina >= 18 && !heldPiece(m, f.slot) &&
+          (f.bait?.until ?? 0) <= m.tick && p.mode === "ready" &&
+          r < skill * (tactic(f.stats) === "Counter striker" ? 0.22 : 0.10)) {
+        const hand = random(m);
+        f.bait = {
+          delay: 10 + Math.floor(random(m) * 17),
+          x: hand < 0.33 ? -1 : hand > 0.66 ? 1 : 0,
+          low: f.scout.guard > 0.23 && random(m) < 0.57,
+          until: m.tick + 310,
+        };
+        return { act: "taunt" };
+      }
+      if (m.version >= 6 && range <= 1.31 && f.stamina >= 13 &&
+          (p.mode === "taunt" || (p.mode === "attack" && !p.hit &&
+            p.age / HZ > (moves[p.action]?.anticipationDuration ?? 1) + (moves[p.action]?.activeDuration ?? 1))) &&
+          r < skill * 0.82) {
+        return { act: "punch", x: random(m) < 0.5 ? -1 : 1 };
+      }
       if (
         range < 1.4 &&
         (p.guard || f.scout.guard > 0.37) &&
@@ -1994,6 +2149,8 @@ export function bot(m, f) {
   else if (range < 1.4 && random(m) < 0.23) act = "grapple";
   else if (range < 1.45 && f.stamina > 8)
     act = f.hype >= 75 ? "action" : random(m) < 0.62 ? "punch" : "kick";
+  if (m.version >= 6 && f.outside === p.outside && act === "action" &&
+      p.mode !== "down" && f.hype >= 75) return { act };
   if (f.outside !== p.outside) {
     f.aiIntent = { x: dx, z: dz, run: true };
     return { ...f.aiIntent, act: "action" };

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#141519">
+    <title>Ringside · FRWF Ringfall II</title>
+    <link rel="stylesheet" href="/src/exhibition.css">
+  </head>
+  <body>
+    <header>
+      <a href="/">← Match desk</a>
+      <strong>RINGFALL <i>II</i></strong>
+      <span id="seed"></span>
+    </header>
+    <main>
+      <section aria-label="Exhibition match">
+        <div class="red"><b id="left"></b><meter id="hp0" max="100" aria-label="Left health"></meter></div>
+        <output id="time">0:00</output>
+        <div class="blue"><b id="right"></b><meter id="hp1" max="100" aria-label="Right health"></meter></div>
+      </section>
+      <canvas aria-label="Autonomous wrestling match" id="view"></canvas>
+      <div id="call" role="status">Loading the ring…</div>
+    </main>
+    <footer>
+      <div id="tools">
+        <button id="pause" disabled>Pause</button>
+        <button id="replay" disabled>Replay seed</button>
+        <button id="next" disabled>New matchup</button>
+        <button id="tabletop" hidden>Tabletop AR</button>
+      </div>
+      <small id="note">CPU vs CPU · Hard difficulty</small>
+    </footer>
+    <script type="module" src="/src/exhibition.js"></script>
+  </body>
+</html>

@@ -94,7 +94,7 @@ export const drills = {
   timing: {
     title: "Strike timing",
     instruction:
-      "Close the distance and land three punches. Watch the wind-up and recovery.",
+      "Land three punches. Hold left or right as you press Punch for a hook.",
     goal: 3,
   },
   guard: {

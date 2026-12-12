@@ -32,6 +32,7 @@ import { crowdHeat, crowdCall } from "./crowd.js";
 import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import { recipes } from "./impact.js";
+import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
 import { directions, throwChoice, standingStrike } from "./movebook.js";
 import {
@@ -43,6 +44,7 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
 import {holdAdvice,beatOpen} from "./chain.js";
@@ -242,6 +244,7 @@ const settings={
 };
 input.bind($("bindings"),$("reset-keys"),storage);
 let speechEvent=0,frames=[];
+let timing = null;
 for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
@@ -255,6 +258,7 @@ for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduce
 }
 function stopPresentation(){
   intro=celebration=null;frames=[];speechEvent=0;
+  timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
   window.speechSynthesis?.cancel();
 }
@@ -276,13 +280,16 @@ function measureFrame(dt){
   const sorted=frames.slice().sort((a,b)=>a-b);
   const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
   $("frame-readout").hidden=false;
-  $("frame-readout").textContent=Math.round(1000/mean)+" fps · "+mean.toFixed(1)+" ms · p95 "+Math.ceil(sorted[Math.ceil(sorted.length*.95)-1])+" ms";
+  const queue = input.queueMs == null ? "" : " · Input queue " + input.queueMs + " ms";
+  $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
+    mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
+    " ms" + queue;
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
   const counter=m.version>=5&&p.mode==="held";
-  meter.hidden=!(lock||pin||counter)||!!m.result;
+  meter.hidden=!(lock||pin||counter)||!!m.result||!!(pin?.path && pin.entry < pin.path.duration);
   if(!meter.hidden){
     const rear=p.rear;
     const [age,period,lo,hi]=lock?[lock.age,42,20,36]:pin?[pin.age,60,39,54]:[p.age,32,rear?10:5,rear?25:22];
@@ -835,7 +842,11 @@ function paintHud() {
   const gear = heldPiece(m, p.slot),
     loose = p.mode === "ready" && loosePiece(m, p);
   $("coach").textContent =
-    p.mode === "carrier"
+    m.version >= 6 && canFeint(p) && !gear
+      ? "Punch now to break the taunt · Hold Guard for a body shot"
+      : m.pin?.path && m.pin.entry < m.pin.path.duration && [m.pin.attacker, m.pin.defender].includes(seat)
+      ? "Lateral press · Watch for the count"
+      : p.mode === "carrier"
       ? "Carry · steer to land on " +
         (carryLanding === "table"
           ? "Table"
@@ -933,6 +944,21 @@ function paintHud() {
                                                     : m.tick < 300
                                                       ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
                                                       : "";
+  if (m.version >= 6 && venues[m.options.venue].ring && !m.pin) {
+    const v = venues[m.options.venue];
+    const nearX = Math.abs(p.x) > v.x - .96, nearZ = Math.abs(p.z) > v.z - .96;
+    if (p.mode === "ring-out" || p.mode === "ring-in")
+      $("coach").textContent = p.mode === "ring-out" ? "Under the ropes" : "Sliding back in";
+    else if (p.mode === "ready" && p.outside)
+      $("coach").textContent = "Ringside · Action near the apron to return";
+    else if (p.mode === "ready" && p.launch)
+      $("coach").textContent = "Off the ropes · Punch to strike · Guard to brake";
+    else if (p.mode === "ready" && (nearX || nearZ))
+      $("coach").textContent = nearX && nearZ ? "Action to climb · Outward + Action to exit" :
+        "At the ropes · Action to exit · Run into them to rebound";
+  }
+  if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
+    $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
   updatePresentation(m,p,heat);
   $("coach").style.borderColor =
@@ -1023,7 +1049,7 @@ async function play(
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved && [1,2,3,4].includes(saved.v)
+        saved && [1,2,3,4,5].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -1034,6 +1060,8 @@ async function play(
       );
       if (token !== epoch) return;
       match = game;
+      if (!saved && game.options.mode === "training" && game.options.drill === "timing")
+        timing = new StrikeTiming();
       hud(game);
       paintHud();
       replay = saved;
@@ -1172,7 +1200,7 @@ function finish() {
         " seconds · " +
         m.players
           .map((p) => displayName(p) + " " + p.hits + " hits")
-          .join(" / "),
+          .join(" / ") + (timing?.summary() ?? ""),
       actions,
     );
   restoreOverlay();
@@ -1358,11 +1386,13 @@ function frame(now) {
         if (credit < DT)
           localPrevious = {
             ...match,
+            pin: match.pin && { ...match.pin },
             players: match.players.map((p) => ({ ...p })),
             events: [...match.events],
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
       }

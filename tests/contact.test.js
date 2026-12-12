@@ -86,8 +86,8 @@ test("four throw families have different silhouettes and meet the same grounded 
       [pivot.position.y, pivot.rotation.x, pivot.rotation.z].join(","),
     );
     throwPose(pivot, family, 1, true);
-    assert.equal(pivot.position.y, 0.16);
-    assert.equal(pivot.rotation.x, -1.49);
+    assert.equal(pivot.position.y, 0.13);
+    assert.equal(pivot.rotation.x, -Math.PI / 2);
     assert.equal(Math.abs(pivot.rotation.z), 0);
   }
   assert.equal(silhouettes.size, 4);
@@ -109,13 +109,13 @@ test("a carried pelvis stays over the carrier at the apex and releases at landin
   receiver.root.position.set(2.8, 0, -1.1);
   receiver.root.rotation.y = 3.8;
   receiver.bones.pelvis.position.y = 1.04;
-  const apex = { age: 27, duration: 45 };
+  const apex = { action: "powerbomb", age: 27, duration: 45 };
   throwPose(receiver.pivot, "lift", 0.6, true);
   carryReceiver(receiver, owner, apex, "lift");
   const actual = owner.root.worldToLocal(
     receiver.bones.pelvis.getWorldPosition(new Vector3()),
   );
-  assert.ok(actual.distanceTo(new Vector3(0, 1.61, 0.16)) < 0.001);
+  assert.ok(actual.distanceTo(new Vector3(0, 1.543, 0.34)) < 0.001);
   throwPose(receiver.pivot, "lift", 1, true);
   receiver.pivot.position.x = receiver.pivot.position.z = 0;
   const landing = receiver.bones.pelvis.getWorldPosition(new Vector3());

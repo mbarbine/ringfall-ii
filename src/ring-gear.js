@@ -1,0 +1,88 @@
+// src/ring-gear.js
+import {
+  Color, Vector3, BufferGeometry, Float32BufferAttribute, MeshStandardMaterial,
+  SkinnedMesh, Uint16BufferAttribute,
+} from "three";
+import { easeInOut } from "./rhythm.js";
+
+// Build both kneepads and both wraps in one skinned draw. All stations are
+// relative to the fitted limb, including the shorter and heavyweight rigs.
+export function fitPads(body, palette, creation) {
+  let skin;
+  body.traverse(o => {
+    if (o.isSkinnedMesh && o.material.name === "skin-and-ring-gear") skin = o;
+  });
+  if (!skin) return () => {};
+  const bones = skin.skeleton.bones;
+  const positions = [], colors = [], joints = [], weights = [], faces = [];
+  const base = new Color(creation?.color ?? "#20222d");
+  const edge = new Color(creation?.trim ?? palette.primary);
+  const tape = new Color("#e0dccd"), seam = new Color("#9c978a");
+  const p = new Vector3(), lateral = new Vector3(), forward = new Vector3();
+  const sides = 28;
+  const point = i => skin.worldToLocal(bones[i].getWorldPosition(new Vector3()));
+  for (const side of ["left", "right"]) {
+    const index = name => bones.findIndex(b => b.name === side + name);
+    function section(top, bottom, rows, knee) {
+      const a = index(top), b = index(bottom);
+      if (a < 0 || b < 0) return;
+      const start = point(a), axis = point(b).sub(start);
+      const length = axis.length();
+      axis.normalize();
+      lateral.set(0, 0, 1).cross(axis).normalize();
+      forward.crossVectors(axis, lateral).normalize();
+      for (const [row, [t, radius, color]] of rows.entries()) {
+        const w = knee ? easeInOut((t - 0.82) / 0.36) : 0;
+        for (let i = 0; i < sides; i++) {
+          const theta = i * 2 * Math.PI / sides;
+          const cap = knee ? Math.max(0, Math.cos(theta)) ** 2 *
+            Math.max(0, 1 - ((t - 1) / 0.23) ** 2) : 0;
+          p.copy(start).addScaledVector(axis, length * t)
+            .addScaledVector(lateral, length * radius * Math.sin(theta))
+            .addScaledVector(forward, length * (radius * Math.cos(theta) + 0.048 * cap));
+          const j = positions.length / 3;
+          positions.push(p.x, p.y, p.z);
+          joints.push(a, b, 0, 0);
+          weights.push(1 - w, w, 0, 0);
+          const rgb = color ?? base;
+          colors.push(rgb.r, rgb.g, rgb.b);
+          if (row) {
+            const k = i + 1 === sides ? j - i : j + 1;
+            faces.push(j - sides, j, k, j - sides, k, k - sides);
+          }
+        }
+      }
+    }
+    section("Thigh", "Shin", [
+      [0.77, 0.191], [0.78, 0.224], [0.81, 0.224, edge], [0.825, 0.226, edge],
+      [0.84, 0.227], [0.91, 0.222], [1, 0.218], [1.1, 0.213],
+      [1.16, 0.205], [1.18, 0.207, edge], [1.2, 0.205], [1.21, 0.156],
+    ], true);
+    if (!creation) section("Forearm", "Hand", [
+      [0.55, 0.145, seam], [0.56, 0.168, tape], [0.63, 0.158, tape],
+      [0.64, 0.155, seam], [0.65, 0.159, tape], [0.71, 0.145, tape],
+      [0.72, 0.142, seam], [0.73, 0.151, tape], [0.79, 0.144, tape],
+      [0.8, 0.113, seam],
+    ], false);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(joints, 4));
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  const material = new MeshStandardMaterial({ roughness: 0.74, vertexColors: true });
+  const pads = new SkinnedMesh(geometry, material);
+  pads.name = "Knee pads and wrist tape";
+  pads.applyMatrix4(skin.matrix);
+  pads.bind(skin.skeleton, skin.bindMatrix);
+  pads.castShadow = pads.receiveShadow = true;
+  pads.frustumCulled = false;
+  skin.parent.add(pads);
+  return () => {
+    pads.removeFromParent();
+    geometry.dispose();
+    material.dispose();
+  };
+}

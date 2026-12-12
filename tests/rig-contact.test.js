@@ -1,0 +1,273 @@
+// tests/rig-contact.test.js
+// Measure the fitted skeletons with the same inputs and pose order as the arena.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { Line3, PerspectiveCamera, Vector3 } from "three";
+import { poseCard } from "../src/ensemble.js";
+import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
+import { clearance, replayFrame } from "../src/framing.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildActor, pose } from "../src/actors.js";
+import { strikeContact } from "../src/contact.js";
+import art from "../src/data/visuals.json" with { type: "json" };
+import { roster } from "../src/league.js";
+import { signaturePhase, throwStage } from "../src/performance.js";
+import { createMatch, step } from "../src/simulation.js";
+
+async function rig(id, creation = null) {
+  const bytes = await readFile(new URL("../public" + art.fighters[id].model, import.meta.url));
+  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const { scene } = await new GLTFLoader().parseAsync(data, "");
+  return buildActor(id, scene, { creation });
+}
+
+const position = (bone) => bone.getWorldPosition(new Vector3());
+
+function hook(actor, opponent, x, guard, range = 1.1, stride = 1, angle = Math.PI / 2) {
+  const m = createMatch({ ids: [actor.id, opponent.id] });
+  const [a, b] = m.players;
+  a.x = -(b.x = Math.sin(angle) * range * 0.5);
+  a.z = -(b.z = Math.cos(angle) * range * 0.5);
+  a.angle = angle;
+  b.angle = angle + Math.PI;
+  const label = [actor.id, opponent.id, x, guard, range, stride].join(" / ");
+  for (let tick = 0; tick < 20; tick++) {
+    step(m, [tick === 0 ? { act: "punch", x } : {}, { guard }]);
+    if (m.tick % stride && !a.hit) continue;
+    pose(actor, a, m.tick, b);
+    pose(opponent, b, m.tick, a);
+    strikeContact(actor, a, opponent, b);
+    if (!a.hit) continue;
+    assert.equal(m.events.at(-1).type, guard ? "block" : "punch");
+    assert.equal(m.tick, 12, label);
+    assert.equal(a.action, x > 0 ? "right_hook" : "left_hook", label);
+    for (const foot of actor.contacts)
+      assert.ok(Math.abs(position(foot.leg.tip).y - foot.ankle.y) < 0.006, label);
+    const arm = actor.contacts[x > 0 ? 1 : 0].arm;
+    const wrist = position(arm.tip);
+    const target = guard
+      ? opponent.bones[x > 0 ? "leftHand" : "rightHand"]
+      : opponent.bones.head;
+    assert.ok(wrist.distanceTo(position(arm.upper)) <= arm.first + arm.second + 1e-5);
+    const heads = position(actor.bones.head).distanceTo(position(opponent.bones.head));
+    assert.ok(heads > 0.23, label + " head clearance " + heads);
+    const gap = wrist.distanceTo(position(target));
+    assert.ok(gap > (guard ? 0.065 : 0.14), label + " penetrates target");
+    return gap;
+  }
+  assert.fail("No contact for " + actor.id);
+}
+
+function walk(actor, stride, height, slide) {
+  const f = createMatch({ ids: [actor.id, "dale"] }).players[0];
+  Object.assign(f, { angle: 0, x: 0, speed: 2.4 });
+  const marks = [null, null];
+  for (let tick = 0; tick <= 120; tick += stride) {
+    f.distance = f.z = tick * 0.04;
+    pose(actor, f, tick);
+    for (const [i, foot] of actor.contacts.entries()) {
+      if (tick < 30 || foot.phase >= 0.53) {
+        marks[i] = null;
+        continue;
+      }
+      const ankle = position(foot.leg.tip);
+      marks[i] ??= ankle;
+      height.push(Math.abs(ankle.y - foot.ankle.y));
+      slide.push(ankle.distanceTo(marks[i]));
+    }
+  }
+}
+
+function report(name, samples) {
+  assert.ok(samples.length && samples.every(Number.isFinite));
+  samples.sort((a, b) => a - b);
+  const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
+  const mm = (v) => Math.round(v * 1000);
+  console.log(name, samples.length, "samples, p95", mm(p95), "mm, max", mm(samples.at(-1)), "mm");
+  return { p95, max: samples.at(-1) };
+}
+
+test("roster footwork and both hooks against the shortest and tallest rigs", async () => {
+  const sorted = roster.toSorted((a, b) => a.physics.standingHeightM - b.physics.standingHeightM);
+  const opponents = [await rig(sorted[0].id), await rig(sorted.at(-1).id)];
+  const clean = [], guard = [], height = [], slide = [];
+  for (const { id } of roster) {
+    const actor = await rig(id);
+    for (const stepSize of [1, 2, 3]) walk(actor, stepSize, height, slide);
+    for (const opponent of opponents) {
+      for (const side of [-1, 1]) {
+        clean.push(hook(actor, opponent, side, false));
+        guard.push(hook(actor, opponent, side, true));
+      }
+    }
+    actor.release();
+  }
+  for (const opponent of opponents) opponent.release();
+  const head = report("Wrist to head joint", clean);
+  const block = report("Wrist to facing guard wrist", guard);
+  const lift = report("Support ankle height error", height);
+  const drift = report("Support ankle travel", slide);
+  assert.equal(clean.length, roster.length * 4);
+  assert.equal(guard.length, clean.length);
+  assert.ok(head.p95 < 0.20 && head.max < 0.23);
+  assert.ok(block.p95 < 0.11 && block.max < 0.13);
+  assert.ok(lift.max < 0.002 && drift.max < 0.002);
+  assert.ok(slide.length > 4000);
+});
+
+test("custom builds keep the facing hand through a rotated, sparsely sampled step", async () => {
+  const build = (motion) => ({ build: "powerhouse", motion, color: "#41203a", trim: "#eadf44" });
+  const small = await rig("chelsea", build("wrecking_ball"));
+  const tall = await rig("atlas", build("vex"));
+  for (const [actor, opponent] of [[small, tall], [tall, small]]) {
+    for (const x of [-1, 1]) {
+      for (const angle of [0, -2.3]) {
+        assert.ok(hook(actor, opponent, x, false, 1.1, 3, angle) < 0.25);
+        assert.ok(hook(actor, opponent, x, true, 1.1, 2, angle) < 0.14);
+      }
+    }
+  }
+  small.release();
+  tall.release();
+});
+
+test("all signature pairs and carried releases sample the same pose clock", () => {
+  for (const { id } of roster) {
+    const action = "signature_" + id;
+    for (const fromCarry of [false, true]) {
+      for (const age of [0, 6, 25, 48, 60, 61]) {
+        const u = Math.min(1, age / 60);
+        const expected = signaturePhase(action, fromCarry ? 0.46 + 0.54 * u : u);
+        assert.equal(throwStage({ action, age, duration: 60, fromCarry }), expected);
+      }
+    }
+  }
+});
+
+test("a complete autonomous card keeps rigid links, sustained pins and room frames in sync", async () => {
+  const ids = ["beer_bandit_bill", "atlas"];
+  const options = { ids, seed: 17, difficulty: "hard" };
+  const actors = await Promise.all(ids.map(id => rig(id)));
+  const m = createMatch(options), unattended = createMatch(options);
+  let snapshot = createMatch(options), previous = [], serial = 0;
+  const clock = [], gaps = [], hips = [], heads = [], strides = [];
+  while (!m.result && m.tick < 10800) {
+    step(m);
+    step(unattended);
+    poseCard(actors, m);
+    if (m.tick % 4 === 0 || m.result) {
+      const packet = JSON.parse(JSON.stringify(packFrame(m, serial)));
+      serial = m.serial;
+      const next = readFrame(snapshot, packet);
+      const between = sampleFrame(snapshot,next,(snapshot.tick+next.tick)/2);
+      for (const [i,p] of m.players.entries()) {
+        for (const key of ["x","z","mode","age","hp","duration","target"])
+          assert.equal(next.players[i][key],p[key]);
+        assert.equal(next.players[i].pressSide ?? null,p.pressSide ?? null);
+        assert.ok(Number.isFinite(between.players[i].angle));
+      }
+      if (snapshot.pin?.path && next.pin?.path)
+        assert.equal(between.pin.entry,(snapshot.pin.entry+next.pin.entry)/2);
+      clock.push(...packet.e.map(e=>e.type));
+      snapshot=next;
+    }
+    const now = [];
+    for (const [i,actor] of actors.entries()) {
+      const f=m.players[i], p=actor.bones, partner=actors[1-i];
+      const row = [p.pelvis,p.head,p.leftFoot,p.rightFoot].map(position);
+      if (previous[i]) {
+        const delta = row.map((point,j)=>point.distanceTo(previous[i].row[j]));
+        hips.push(delta[0]);
+        heads.push(delta[1]);
+        if (f.mode==="ready" && previous[i].mode==="ready") strides.push(...delta.slice(2));
+      }
+      now.push({row,mode:f.mode});
+      for (const {leg,arm} of actor.contacts) {
+        for (const chain of [leg,arm]) {
+          const [a,b,c]=[chain.upper,chain.lower,chain.tip].map(position);
+          assert.ok(Math.abs(a.distanceTo(b)-chain.first)<1e-5);
+          assert.ok(Math.abs(b.distanceTo(c)-chain.second)<1e-5);
+        }
+      }
+      if (f.mode==="cover" && m.pin.age>0) {
+        const j=f.pressSide===1?0:1;
+        gaps.push(position(actor.contacts[j].arm.tip).distanceTo(position(partner.contacts[j].leg.lower)));
+        assert.ok(position(actor.contacts[1-j].arm.tip).y<.11);
+        assert.ok(row[1].y>.28 && row[1].y<.8);
+      }
+    }
+    previous=now;
+  }
+  assert.ok(m.result);
+  assert.deepEqual(m, unattended);
+  assert.deepEqual(m.result, snapshot.result);
+  for (const key of ["throw","press","cover","escape","block","punch","kick","reversal","near-fall"])
+    assert.ok(clock.includes(key), key);
+  assert.ok(gaps.length >= 180 && report("Hand to hooked knee", gaps).max < .145);
+  assert.ok(report("Hip motion per tick",hips).max<.30);
+  assert.ok(report("Head motion per tick",heads).max<.40);
+  assert.ok(report("Foot motion per walking tick",strides).max<.25);
+  for (const actor of actors) actor.release();
+});
+
+test("the backstage pickup maintains a grip without driving the head through the spine", async () => {
+  const ids=["chad","dale"];
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  const m=createMatch({ids,venue:"backstage"});
+  m.players[0].x=-.5;
+  m.players[1].x=.5;
+  const [receiver,carrier]=actors;
+  const camera=new PerspectiveCamera(34,0.81,.05,100), target=new Vector3();
+  let samples=0, retreat=0;
+  const last=position(receiver.bones.pelvis);
+  for(let i=0;i<=120;i++) {
+    if(i) step(m,[{}, i===1?{act:"grapple"}:i===13?{act:"prop"}:i===51?{act:"punch"}:{}]);
+    poseCard(actors,m);
+    const pelvis=position(receiver.bones.pelvis);
+    if (i>0) assert.ok(last.distanceTo(pelvis)<.32, "pickup or release jumped at "+i);
+    last.copy(pelvis);
+    replayFrame(actors,target,camera.position,camera.aspect,-.35,0);
+    camera.lookAt(target);
+    retreat=clearance(camera,actors,1/60,retreat,true);
+    camera.updateMatrixWorld(true);
+    for (const a of actors) for (const part of ["head","pelvis","leftFoot","rightFoot"]) {
+      const v=position(a.bones[part]).project(camera);
+      assert.ok(Math.abs(v.x)<.9 && v.y>-.64 && v.y<.84,"HUD overlap at "+i);
+    }
+    const f=m.players[0];
+    if (f.mode!=="thrown" || throwStage(f)<.53 || throwStage(f)>.68) continue;
+    const head=position(carrier.bones.head);
+    const line=new Line3(pelvis,position(receiver.bones.chest));
+    assert.ok(line.closestPointToPoint(head,true,new Vector3()).distanceTo(head)>.29);
+    for(const [j,c] of carrier.contacts.entries()) {
+      const leg=receiver.contacts[1-j].leg;
+      const grip=position(leg.upper).lerp(position(leg.lower),.33);
+      assert.ok(position(c.arm.tip).distanceTo(grip)<.15);
+    }
+    samples++;
+  }
+  assert.ok(samples>=10);
+  assert.ok(m.events.some(e=>e.type==="throw"));
+  for(const actor of actors) actor.release();
+});
+
+test("the Cyclone back kick extends toward the opponent, even with the torso turned away", async()=>{
+  const ids=["dale","chad"];
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  const m=createMatch({ids});
+  const [a,b]=m.players;
+  Object.assign(a,{mode:"attack",angle:0,x:0,z:0,target:1,kicks:1,action:"spinning_back_kick",duration:53});
+  Object.assign(b,{angle:Math.PI,x:0,z:1.12});
+  let reach=0;
+  for (let t=0;t<53;t++) {
+    m.tick=a.age=t;
+    poseCard(actors,m);
+    const chain=actors[0].contacts[1].leg;
+    const boot=position(chain.tip),hip=position(chain.upper);
+    if(t>=14 && t<=18) reach=Math.max(reach,boot.z-hip.z);
+    if (t>=11 && t<27) assert.ok(boot.z>hip.z-.08,"backwards kick at "+t);
+  }
+  assert.ok(reach>.68);
+  for(const actor of actors) actor.release();
+});

@@ -124,7 +124,8 @@ export function applyThrowAccent(pivot, id, u, receiver) {
         pivot.rotation.z -= 0.84 * release;
         break;
       case "drive":
-        pivot.rotation.x += 0.58 * up;
+        pivot.rotation.x -= 0.19 * up;
+        pivot.rotation.z += 0.31 * up;
         break;
     }
   } else {
@@ -170,7 +171,10 @@ export function strikeShape(id, seconds, move) {
     beat = Math.max(0, 1 - Math.abs(u - contact - 0.05) / 0.31);
   const side = id === "left_hook" ? -1 : 1;
   return {
-    turn: spin ? turn * smooth(u) : hook ? -side * 0.72 * snap : 0,
+    backTurn: id === "spinning_back_kick",
+    turn: id === "spinning_back_kick"
+      ? Math.PI * (smooth(u / contact) + smooth((u - contact - 0.09) / (0.91 - contact)))
+      : spin ? turn * smooth(u) : hook ? -side * 0.72 * snap : 0,
     pitch: headbutt
       ? 0.65 * beat
       : lowShot

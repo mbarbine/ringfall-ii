@@ -75,6 +75,8 @@ function cover(m) {
   assert.equal(m.players[1].mode, "down");
   both(m, { act: "action" });
   assert.ok(m.pin);
+  advance(m, m.pin.path.duration);
+  assert.equal(m.pin.age, 0);
 }
 test("throw, three-count, pinfall, frozen result and clean rematch", () => {
   const m = pair();
@@ -140,10 +142,14 @@ test("rope exit and re-entry respect the edge and the action direction", () => {
   const p = m.players[0];
   p.x = -5.52;
   both(m, { x: -1, act: "action" });
+  assert.equal(p.mode, "ring-out");
+  advance(m,38);
   assert.equal(p.outside, true);
   advance(m, 10, { x: 1 });
   assert.ok(p.x <= -5.75);
   both(m, { x: 1, act: "action" });
+  assert.equal(p.mode, "ring-in");
+  advance(m,38);
   assert.equal(p.outside, false);
 });
 test("corner climb and aerial attack rejoin grounded play", () => {

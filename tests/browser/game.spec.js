@@ -533,3 +533,81 @@ test("watch the selected duo's demonstration then take control",async ({page})=>
   await page.keyboard.press("l");
   await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:10000});
 });
+
+test("a fast hook keeps its direction through keyup and the timing drill reports contact", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#controls").click();
+  await page.locator("#frame-stats").check();
+  await page.locator("#close-help").click();
+  await training(page, "timing");
+  async function tapHook(direction) {
+    // Both keys are released before the browser can run another simulation tick.
+    await page.evaluate((key) => {
+      for (const [type, code] of [
+        ["keydown", key], ["keydown", "KeyJ"], ["keyup", "KeyJ"], ["keyup", key],
+      ]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    }, direction);
+  }
+  await tapHook("KeyA");
+  const coach = page.locator("#coach");
+  await expect(coach).toContainText("Left Hook missed", { timeout: 15000 });
+  await approach(page);
+  for (const [i, side] of ["Right", "Left", "Right"].entries()) {
+    await tapHook(side === "Right" ? "KeyD" : "KeyA");
+    if (i === 2) break;
+    await expect(coach).toContainText((i + 1) + "/3 · " + side + " Hook landed", { timeout: 15000 });
+    await expect(page.locator("#feed")).toHaveText("", { timeout: 15000 });
+    if (parseFloat(await page.locator("#range").innerText()) >= 1.2) await approach(page);
+  }
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", { timeout: 15000 });
+  await expect(page.locator("#overlay-text")).toContainText("Median to contact 12 ticks (200 ms in game) · Misses 1");
+  await expect(page.locator("#frame-readout")).toContainText("Input queue");
+  await page.getByRole("button", { name: "Rematch" }).click();
+  await expect(coach).toContainText("Land three punches", { timeout: 30000 });
+});
+
+test("spectator card pauses, replays its seed and draws another pair without XR", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(() => Object.defineProperty(navigator, "xr", { value: undefined }));
+  await page.goto("/");
+  await page.locator("#watch-card").click();
+  await expect(page.locator("#pause")).toBeEnabled({ timeout: 60000 });
+  await expect(page.locator("#tabletop")).toBeHidden();
+  await expect(page.locator("#time")).not.toHaveText("0:00", { timeout: 30000 });
+  await page.locator("#pause").click();
+  await expect(page.locator("#call")).toHaveText("Paused");
+  const card = page.url();
+  await page.locator("#replay").click();
+  await expect(page.locator("#pause")).toHaveText("Pause");
+  expect(page.url()).toBe(card);
+  await page.locator("#next").click();
+  await expect(page.locator("#pause")).toBeEnabled({ timeout: 60000 });
+  expect(page.url()).not.toBe(card);
+  expect(errors).toEqual([]);
+});
+
+test("sprint, rebound, brake, leave and return at the ropes with keyboard and pad", async ({page})=>{
+  await page.addInitScript(()=>{
+    window.pad = { axes:[0,0], buttons:Array.from({length:16},()=>({pressed:false})) };
+    Object.defineProperty(navigator,"getGamepads",{value:()=>[window.pad]});
+  });
+  await training(page,"throw");
+  const coach=page.locator("#coach");
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("a");
+  await expect(coach).toContainText("Off the ropes",{timeout:30000});
+  await page.keyboard.up("a");
+  await page.keyboard.up("Shift");
+  await page.keyboard.down("i");
+  await page.keyboard.up("i");
+  await page.keyboard.down("a");
+  await expect(coach).toContainText("At the ropes",{timeout:30000});
+  await page.keyboard.press("e");
+  await page.keyboard.up("a");
+  await expect(coach).toContainText("Ringside",{timeout:30000});
+  await page.evaluate(()=>window.pad.buttons[3].pressed=true);
+  await expect(coach).toContainText(/Sliding back in|At the ropes/,{timeout:20000});
+  await page.evaluate(()=>{window.pad.buttons[3].pressed=false;window.pad.axes[1]=-1;window.pad.buttons[10].pressed=true;});
+  await expect(coach).toContainText("Off the ropes",{timeout:30000});
+});

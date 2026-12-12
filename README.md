@@ -6,6 +6,17 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Ringside · 0.6
+
+[Watch a full CPU match](https://frwf2.ja1.io/exhibition.html?seed=17) or use **Watch a match** on the desk. Pause, replay a seed, or draw another pairing. The URL preserves the roster and seed. On supported devices the optional tabletop view requests a WebXR session only when selected. Tap the orange marker on a level surface to start.
+
+* **Run into the ropes** with Shift and a direction, or hold L3 while moving. The return carries you back across the mat. Steer laterally, press Guard to brake or Punch for a clothesline.
+* **Leave or return** with Action (E or Y) near the apron. At a corner, hold outward to leave. Neutral Action climbs. A nearby pin or signature can take priority.
+* **Fake out** with Taunt then Punch, 9–28 ticks into the taunt. Add a horizontal direction for a hook or Guard for a body shot. You sacrifice the taunt reward and spend four extra stamina. The opponent can still evade or block.
+* **Cover** a downed opponent with Action. The approach and leg hook precede the three-count. Escape with Action during the marked beat. At 35 health or less you need two different beats.
+
+Run `npm test` for simulation, mesh and contact checks plus 216 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
+
 ## Fight Night · 0.5
 
 **Start with [Switch behind](https://frwf2.ja1.io/?mode=training&drill=switch).** Choose two wrestlers. **Watch a rear suplex** runs the exchange on their actual rigs. Return from the impact replay and choose **Try the switch** to take over. The demo leaves your own last replay intact.

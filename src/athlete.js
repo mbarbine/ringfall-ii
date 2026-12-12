@@ -1,10 +1,12 @@
+import { faceLayer, faceUniforms } from "./closeup.js";
+import { contour } from "./anatomy.js";
 import { balance } from "./league.js";
 import { Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3 } from "three";
 
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 const sleeve = /UpperArm|Forearm/;
 const fingers = /Hand|Thumb|Index|Middle|Ring|Little/;
-const endSegment = { UpperArm: "Forearm", Forearm: "Hand", Thigh: "Shin" };
+const endSegment = { UpperArm: "Forearm", Forearm: "Hand", Thigh: "Shin", Shin: "Foot" };
 
 export function exertion(f) {
   const cap =
@@ -19,7 +21,7 @@ export function exertion(f) {
 }
 
 // Shape the existing skinned surface in bind space. Joint centers and the source face stay put.
-export function bindAthlete(mesh, physics, build) {
+export function bindAthlete(mesh, physics, build, original, id) {
   if (mesh.material.name !== "skin-and-ring-gear") return null;
   const g = mesh.geometry,
     positions = g.getAttribute("position"),
@@ -30,7 +32,7 @@ export function bindAthlete(mesh, physics, build) {
   const toMesh = new Matrix4().copy(mesh.matrixWorld).invert();
   const center = (b) => b.getWorldPosition(new Vector3()).applyMatrix4(toMesh);
   const frames = bones.map((b) => {
-    const part = b.name.match(/^(left|right)(UpperArm|Forearm|Thigh)$/);
+    const part = b.name.match(/^(left|right)(UpperArm|Forearm|Thigh|Shin)$/);
     if (!part) return null;
     const end = bones.find(
       (other) => other.name === part[1] + endSegment[part[2]],
@@ -43,6 +45,8 @@ export function bindAthlete(mesh, physics, build) {
       ? { origin, axis: axis.normalize(), length, part: part[2] }
       : null;
   });
+  const hips = frames.filter(frame => frame?.part === "Thigh");
+  const middle = hips.length === 2 ? (hips[0].origin.x + hips[1].origin.x) / 2 : 0;
   const head = new Box3(),
     point = new Vector3(),
     radial = new Vector3(),
@@ -59,6 +63,7 @@ export function bindAthlete(mesh, physics, build) {
   for (let i = 0; i < positions.count; i++) {
     point.fromBufferAttribute(positions, i);
     offset.set(0, 0, 0);
+    let thigh = false;
     for (let j = 0; j < 4; j++) {
       const w = weights.getComponent(i, j);
       if (w <= 0) continue;
@@ -72,15 +77,28 @@ export function bindAthlete(mesh, physics, build) {
         skin[i * 3 + 1] += w;
       const frame = frames[index];
       if (!frame) continue;
+      if (frame.part === "Thigh") thigh = true;
       radial.subVectors(point, frame.origin);
       const along = radial.dot(frame.axis),
         t = clamp(along / frame.length);
-      const belly = Math.sin(Math.PI * t) ** 2;
       radial.addScaledVector(frame.axis, -along);
       offset.addScaledVector(
         radial,
-        w * belly * shape * (frame.part === "UpperArm" ? 0.17 : 0.095),
+        w * shape * contour(frame.part, t, radial.z >= 0),
       );
+    }
+    // Keep the separation in the original topology. Isotropic muscle gain
+    // can push the inner seam through its counterpart on a narrow stance.
+    if (thigh && original) {
+      const x = original.getX(i) - middle;
+      const extra = point.x - middle + offset.x - x;
+      if (x * extra < 0) {
+        const allowance = Math.abs(x) * 0.44;
+        const fitted = allowance * Math.tanh(extra / allowance);
+        offset.x *= Math.min(1, Math.abs(fitted / extra));
+        point.x = middle + x + fitted - offset.x;
+        positions.setX(i, point.x);
+      }
     }
     if (offset.lengthSq() > 0)
       positions.setXYZ(
@@ -116,10 +134,13 @@ export function bindAthlete(mesh, physics, build) {
   g.computeVertexNormals();
   g.computeBoundingSphere();
   g.computeBoundingBox();
+  const { iris, look } = faceUniforms(id);
   const wet = { value: 0 },
     wear = { value: new Vector2() };
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.frWet = wet;
+    shader.uniforms.frIris = iris;
+    shader.uniforms.frLook = look;
     shader.uniforms.frWear = wear;
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -133,7 +154,7 @@ export function bindAthlete(mesh, physics, build) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float frWet; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frIris; uniform vec2 frLook; uniform float frWet; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -146,20 +167,19 @@ export function bindAthlete(mesh, physics, build) {
         float grain=fract(dot(fract(cell*.1031),fract(cell.yzx*.0973)+19.19));
         float detail=1.-smoothstep(.55,1.8,length(fwidth(frLocal))*195.);
         float bead=smoothstep(.82,.97,grain)*detail;
-        float cut=smoothstep(.46,.86,frMask.z<0.?frWear.x:frWear.y);
-        float stain=smoothstep(.23,.84,abs(frMask.z)+(grain-.5)*detail*.13)*cut;
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.16,.15),stain*.79);
+        ${faceLayer}
       `,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
+        roughnessFactor=mix(roughnessFactor,.22,wetEye);
       `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-1";
-  return { mesh, canFlex, wet, wear };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-2";
+  return { mesh, canFlex, wet, wear, iris, look };
 }
 export function updateAthlete(surface, f, tension, blood) {
   if (!surface) return;

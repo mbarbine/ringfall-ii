@@ -1,5 +1,21 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Ringside · 0.6.0 · rules 6
+
+Gameplay uses a shared 60 Hz engine with explicit rules 1–5 preserved for older input tapes. The new rules charge time for a pin approach, keep the count clock separate, resolve late strikes against extension and simulate rope returns and crossings. Rendering samples the fighters at fractional ticks. No render-side IK updates the authority.
+
+The roster shares a bind-pose correction, muscle contours, fitted knee protection and footwear. The grip uses the partner’s moving joints. A leg hook, posted palm and shoulder lift replace the instant cover. Replay framing uses rig landmarks. A facial shader uses the original face maps and the fighter palette. Wear follows confirmed head contact. The blood setting suppresses the marks. The visual deck model has four decaying modes at fixed boundaries. The game keeps its existing arena dimensions for compatibility. Frequencies, timing, contact radii and match rules are tuning choices.
+
+### Evidence and limits
+
+- The fight card runs standard, Iron Man, Brawl, Tag, Royale and best of three in five venues. The metrics count unconnected completed striking windows, blocks, fake-outs, reversals, covers and escapes. The longest gap measures time between major events including counts. A draw at the clock is a finish.
+- The full rig test compares two instances of seed 17, one with both models posed each tick, one without rendering. It checks compact snapshots, link lengths, hip and head travel and hand-to-knee distance through the count. The backstage test checks replay projection and head clearance. These are landmark measurements. They can miss skin intersections and do not guarantee frame rate on a particular machine.
+- AR is a 2027 spectator prototype. A secure context, immersive AR, local space and hit testing are required. A horizontal surface transforms the ring to 0.8 m wide. Exit restores broadcast scale. Physical lighting, occlusion, drift, mobile thermal load and shared real-world anchors need device checks before competitive AR.
+
+### References
+
+[WWE on the deck, steel frame and boards](https://www.wwe.com/classics/deconstructing-the-wwe-ring) informed the restrained landing response. [Punch phase study](https://pubmed.ncbi.nlm.nih.gov/30789570/) informed separated anticipation, contact and recovery. [Skinning and joint deformation](https://doi.org/10.1145/2897824.2925959) informed the mesh inspection. The implementation uses the original rig and linear skinning. [WebXR capability detection](https://developer.mozilla.org/en-US/docs/Web/API/XRSystem/isSessionSupported) and [hit testing](https://developer.mozilla.org/en-US/docs/Web/API/XRSession/requestHitTestSource) describe the browser interfaces.
+
 ## Fight Night · 0.5.0 · rules 5
 
 The playable loop is **watch → drill → book a rival → challenge a friend**. The match desk runs a German suplex from recorded input using the selected duo. In the Training Hall, three walk-in mats take the player from a switch behind to applying and escaping a submission. Take that experience into a six-point rivalry season, a timed Iron Man match, a private four-player tag match or a ranked singles booking.

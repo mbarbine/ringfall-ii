@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches",
+  "sell","rear","switches","pressSide","feint","launch","rebound",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -82,7 +82,8 @@ export function sampleFrame(a, b, t) {
   const players = a.players.map((f, i) => {
     const next = b.players[i],
       p = { ...f };
-    if (f.outside !== next.outside) return p;
+    if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in") return p;
+    if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;
     const turn = next.angle - f.angle;
@@ -93,7 +94,11 @@ export function sampleFrame(a, b, t) {
         : Math.min(f.duration || Infinity, f.age + t - a.tick);
     return p;
   });
-  return { ...a, tick: t, players, events: b.events.filter((e) => e.t <= t) };
+  const pin = a.pin && b.pin && a.pin.attacker === b.pin.attacker
+    ? { ...a.pin, age: a.pin.age + (b.pin.age - a.pin.age) * k,
+        ...(a.pin.path ? { entry: a.pin.entry + (b.pin.entry - a.pin.entry) * k } : {}) }
+    : a.pin;
+  return { ...a, pin, tick: t, players, events: b.events.filter((e) => e.t <= t) };
 }
 const ranks = {submission:7,pressure:3,switch:2,
   "dive-hit": 6,

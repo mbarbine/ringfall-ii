@@ -48,6 +48,7 @@
         <div class="section-head">
           <h2>Match desk</h2>
           <div>
+            <a id="watch-card" href="/exhibition.html">Watch a match ↗</a>
             <button id="open-creator">Create &amp; share a wrestler</button
             ><button id="last-replay" hidden>Last replay</button>
             <span id="record"></span>
@@ -280,6 +281,10 @@
             <td>A / B</td>
           </tr>
           <tr>
+            <td>Exit / return near ropes</td>
+            <td>E</td><td>Y</td>
+          </tr>
+          <tr>
             <td>Grapple / throw</td>
             <td>L, then J or K</td>
             <td>X, then A or B</td>
@@ -320,6 +325,7 @@
             <td>LB / RT / View</td>
           </tr>
           <tr>
+            <td>Fake-out during a taunt</td><td>T then J</td><td>View then A</td></tr><tr>
             <td>Switch behind in a grip</td><td>Q</td><td>LB</td></tr><tr>
             <td>Hold from rear control</td><td>I + E</td><td>RB + Y</td></tr><tr>
             <td>Pressure / escape on the beat</td><td>E / L</td><td>Y / X</td></tr><tr>
@@ -332,7 +338,7 @@
       <p>
         During a cover, press Action as the marker crosses the bright zone. With 75
         hype, Action starts your signature. A directional punch changes the
-        strike. Running into the ropes primes a rebound clothesline.
+        strike. Run into the ropes to bounce back. Punch for a clothesline or Guard to brake. At a corner, hold outward and press Action to leave, or release the stick and press Action to climb.
       </p>
       <label class="effect-choice"
         ><input type="checkbox" id="auto-replay" /> Auto replay decisive hits in
@@ -347,7 +353,7 @@
       <label class="effect-choice"><input type="checkbox" id="captions" /> Ringside captions</label>
       <label class="effect-choice"><input type="checkbox" id="commentary" /> Spoken commentary</label>
       <label class="effect-choice"><input type="checkbox" id="entrances" /> Wrestler entrances</label>
-      <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time</label>
+      <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time and input queue</label>
       <details><summary>Remap action keys</summary><p>Choose an action, then a letter, number or Space. Assigned actions swap. Movement, Shift and I stay fixed. The guide shows defaults.</p><div id="bindings"></div><button id="reset-keys">Restore defaults</button></details>
       <button class="primary" id="close-help">Back</button>
     </dialog>

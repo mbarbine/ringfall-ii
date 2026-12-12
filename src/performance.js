@@ -15,6 +15,11 @@ export function signaturePhase(action,u){
   const peak=cue[2];
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }
+// Sample the pose, hip support and hand release on the same performance clock.
+export function throwStage(f) {
+  const t = f.duration ? Math.min(1, Math.max(0, f.age / f.duration)) : 0;
+  return signaturePhase(f.action, f.fromCarry ? 0.46 + 0.54 * t : t);
+}
 export function finishPose(pivot,action,stage,receiver){
   const cue=cues[action?.slice(10)];
   if(!cue||!action.startsWith("signature_"))return;

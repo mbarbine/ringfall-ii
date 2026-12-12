@@ -188,6 +188,7 @@ test("a corner splash settles the receiver and cover inside all four ropes", () 
       assert.ok(Math.abs(b.x) < 4.5 && Math.abs(b.z) < 3.1);
       assert.ok(b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle) > 0);
       stepWith("action");
+      for (let i = 0; i < 80 && !m.result; i++) stepWith();
       assert.ok(m.events.some((e) => e.type === "cover"));
       assert.equal(m.result?.method, "Drill complete");
     }
