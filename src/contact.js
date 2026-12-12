@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import { lowThrow } from "./chain.js";
 import { moves } from "./league.js";
 import { strikeZone } from "./impact.js";
 import { choreography } from "./movebook.js";
@@ -105,7 +106,7 @@ const ideal = new Vector3(),
 export function plantFeet(actor, f, tick) {
   const style = actor.motion;
   const strideLength = style?.strideLength ?? 0.86;
-  const moving = f.speed > 0.1 && ["ready", "carrier"].includes(f.mode);
+  const moving = f.speed > 0.1 && ["ready", "carrier", "whipped"].includes(f.mode);
   const grounded =
     [
       "ready",
@@ -115,7 +116,7 @@ export function plantFeet(actor, f, tick) {
       "attack",
       "stun",
       "taunt",
-      "carrier","lock","trapped",
+      "carrier","lock","trapped","whipped",
     ].includes(f.mode) && moves[f.action]?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
@@ -155,7 +156,19 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(ideal);
       foot.placed.copy(ideal);
     }
-    if (hook) {
+    if (f.mode === "throw" && lowThrow(f.action)) {
+      const u = f.age / f.duration;
+      const active = foot.side === f.dragSide;
+      const drag = f.action === "arm_drag";
+      const sweep = Math.sin(Math.PI * ease((u - .04) / .83));
+      const step = ease((u - (active ? 0 : .34)) / .48);
+      goal.copy(foot.ankle);
+      goal.x += foot.side * (.10 + (drag ? .21 : .06) * sweep);
+      goal.z += active ? (drag ? -.22 : .51) * sweep : -.26 * step;
+      goal.y += (active ? .11 : .04) * sweep;
+      actor.root.localToWorld(goal);
+      foot.placed.lerpVectors(foot.anchor, goal, ease(u / .24));
+    } else if (hook) {
       // The front foot leads the lunge. Bring the rear boot under the hip
       // before contact and hold both marks through the follow-through.
       if (newStep) foot.takeoff.copy(foot.placed);
@@ -240,6 +253,22 @@ const pelvis = new Vector3(),
 // Match the elevated receiver's hips to the carrier through the load and lift.
 // The release blends back into the step model's authoritative landing point.
 export function carryReceiver(receiver, owner, f, family) {
+  if (lowThrow(f.action)) {
+    // The feet remain on the floor until the load transfers. Prevent a
+    // low stance putting the shin through the canvas as the hips sink.
+    receiver.root.getWorldQuaternion(rootQ);
+    for (const c of receiver.contacts) {
+      c.leg.tip.getWorldPosition(goal);
+      const height = receiver.root.position.y + c.ankle.y;
+      if (goal.y >= height) continue;
+      goal.y = height;
+      pole.set(.12*c.side, .14, 1).applyQuaternion(rootQ);
+      solveChain(c.leg, goal, pole);
+      c.leg.tip.quaternion.copy(c.leg.lower.getWorldQuaternion(inverse).invert())
+        .multiply(rootQ).multiply(c.footRest);
+    }
+    return;
+  }
   if (!owner || !receiver.bones.pelvis || !owner.bones.chest) return;
   const carrying = f.mode === "carried";
   const u = carrying ? 0.54 : throwStage(f);
@@ -317,10 +346,11 @@ export function lockHands(actor, f, partner) {
   )
     return;
   const u = lifting || receiving ? throwStage(f) : 0;
+  const low = lowThrow(f.action);
   const seat = lifting && ["bomb", "drive"].includes(choreography(f.action));
   const weight =
     lifting || receiving
-      ? ease(((f.rear ? 0.92 : seat ? 0.88 : receiving ? 0.52 : 0.78) - u) / 0.23)
+      ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : seat ? 0.88 : receiving ? 0.52 : 0.78) - u) / 0.23)
       : clamp((f.age + 1) / 6, 0, 1);
   if (!weight) return;
   for (const [i, contact] of actor.contacts.entries()) {
@@ -339,7 +369,33 @@ export function lockHands(actor, f, partner) {
       partner.root.localToWorld(shoulder);
       palm.lerp(shoulder,f.mode==="lock"?1:ease((f.age-3)/14));
     }
-    if (lifting && partner.bones.pelvis) {
+    if (!f.rear && (f.mode === "grip" || f.mode === "held" || low)) {
+      const reach = ease((f.age - 2)/9);
+      if (i === 1) {
+        partner.bones.head.getWorldPosition(wrist);
+        wrist.y -= .08;
+        palm.lerp(wrist, .48 * reach);
+      } else {
+        palm.lerp(shoulder, .16 * reach);
+      }
+    }
+    if (low && lifting) {
+      const drag = f.action === "arm_drag";
+      const lead = contact.side === f.dragSide;
+      const target = partner.contacts[f.dragSide > 0 ? 0 : 1];
+      if (drag) {
+        target.arm.lower.getWorldPosition(wrist);
+        const adjust = lead ? target.arm.tip : target.arm.upper;
+        wrist.lerp(adjust.getWorldPosition(shoulder), lead ? .68 : .54);
+      } else {
+        const b = lead ? target.leg.upper : opposite.upper;
+        b.getWorldPosition(wrist);
+        if (lead) wrist.y += .11;
+      }
+      wrist.addScaledVector(pole.set(contact.side * .05, .014, -.064)
+        .applyQuaternion(actor.root.getWorldQuaternion(rootQ)), 1);
+      palm.lerp(wrist, ease(u/.30));
+    } else if (lifting && partner.bones.pelvis) {
       // During the hoist the carrier's hands move down to the receiver's hips.
       partner.bones.pelvis.getWorldPosition(shoulder);
       partner.root.worldToLocal(shoulder);
@@ -510,3 +566,36 @@ export function followKick(actor, tick) {
   }
   actor.kickTick = tick;
 }
+
+// An interruption may switch from an airborne kick to a planted stance in
+// one tick. Follow the old tip in world space, then re-solve the triangle
+// so the correction cannot change bone lengths. Never smooth across a seek.
+export function followThrough(actor, tick) {
+  const dt = tick - actor.tipTick;
+  const follow = dt > 0 && dt <= 4;
+  actor.root.getWorldQuaternion(rootQ);
+  for (const c of actor.contacts) {
+    for (const chain of [c.arm, c.leg]) {
+      if (!chain) continue;
+      const foot = chain === c.leg;
+      const last = chain.tipPosition ??= new Vector3();
+      chain.tip.getWorldPosition(goal);
+      const speed = foot ? .226 : .235;
+      if (follow && last.distanceToSquared(goal) > (dt * speed) ** 2) {
+        const limit = dt * speed;
+        goal.lerp(last, 1 - limit / goal.distanceTo(last));
+        chain.lower.getWorldPosition(pole);
+        chain.upper.getWorldPosition(ideal);
+        pole.sub(ideal);
+        if (pole.lengthSq() < .001)
+          pole.set(c.side, foot ? 0 : -.6, foot ? 1 : -.3).applyQuaternion(rootQ);
+        chain.tip.getWorldQuaternion(turnTip);
+        solveChain(chain, goal, pole);
+        chain.tip.quaternion.copy(chain.lower.getWorldQuaternion(inverse).invert()).multiply(turnTip);
+      }
+      chain.tip.getWorldPosition(last);
+    }
+  }
+  actor.tipTick = tick;
+}
+const turnTip = new Quaternion();

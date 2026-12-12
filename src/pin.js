@@ -5,7 +5,7 @@ import { easeInOut } from "./rhythm.js";
 
 // The downed player's coordinates mark the heels. Pick a shoulder line,
 // allowing enough space for the attacker's trailing boot beside the ropes.
-export function planPress(a, d, venue) {
+export function planPress(a, d, venue, rules = 7) {
   const v = venues[venue];
   const h = fighters[d.id].physics.standingHeightM;
   const length = fighters[a.id].physics.standingHeightM * 0.72;
@@ -26,7 +26,10 @@ export function planPress(a, d, venue) {
     const turn = d.angle + side * Math.PI / 2 - a.angle;
     const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
     const score = distance + Math.hypot(sx, sz) * 2 + 0.09 * Math.abs(angle);
-    if (!best || score < best.score) {
+    // Symmetric approaches differ by a few ulps across JS engines. On
+    // a tie, keep the trailing foot farther from the side ropes.
+    const tied = best && rules >= 7 && Math.abs(score - best.score) < 1e-8;
+    if (!best || (tied ? a.x * ux > 1e-8 : score < best.score)) {
       best = {
         score, side, x, z, angle, sx, sz,
         ax: a.x, az: a.z, facing: a.angle, dx: d.x, dz: d.z,

@@ -23,8 +23,18 @@
       <div id="call" role="status">Loading the ring…</div>
     </main>
     <footer>
+      <div id="timeline">
+        <output id="frame">0 · 60 Hz</output>
+        <input id="seek" aria-label="Replay recorded match" type="range" min="0" max="0" value="0" step="1">
+        <select id="moments" aria-label="Watch a highlight"><option value="">Highlights</option></select>
+      </div>
       <div id="tools">
         <button id="pause" disabled>Pause</button>
+        <button id="prev" aria-label="Previous tick" disabled>−1</button>
+        <button id="step" aria-label="Next tick" disabled>+1</button>
+        <button id="speed" aria-label="Playback speed" disabled>1×</button>
+        <button id="camera" disabled>Close-up</button>
+        <button id="audio" aria-pressed="false" disabled>Sound off</button>
         <button id="replay" disabled>Replay seed</button>
         <button id="next" disabled>New matchup</button>
         <button id="tabletop" hidden>Tabletop AR</button>

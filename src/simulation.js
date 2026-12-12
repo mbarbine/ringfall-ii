@@ -14,11 +14,12 @@ import { design, attributes } from "./creations.js";
 import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike } from "./movebook.js";
 import { fighters, moves, balance, venues, drills } from "./league.js";
-import {counterOpen,counterCost,controlMoves,beatOpen,tactic} from "./chain.js";
+import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput } from "./running.js";
 import { enterPress, planPress } from "./pin.js";
-export const currentRules = 6;
+import { approach, gripResponse, varyStrike, followDown } from "./initiative.js";
+export const currentRules = 7;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -139,7 +140,7 @@ export function createMatch(options = {}) {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
-  const rules = [1, 2, 3, 4, 5].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6].includes(options.rules) ? options.rules : currentRules;
   const match = {
     version: rules,
     options: {
@@ -276,6 +277,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
   Object.assign(f, {
     mode,
     pressSide: null,
+    dragSide: null,
     feint: false,
     strikeKey: null,
     confirmed: false,
@@ -1135,10 +1137,12 @@ function act(m, f, p, input) {
     }
     if (key === "corner") return;
     const index = key === "punch" ? 0 : key === "kick" ? 1 : 2;
-    const signature = m.version >= 2 && key === "action" && f.hype >= 75;
+    const low = m.version >= 7 && !f.rear && key === "action" && input.guard
+      ? Math.abs(input.x) > .47 ? "arm_drag" : "takedown" : null;
+    const signature = !low && m.version >= 2 && key === "action" && f.hype >= 75;
     const link = f.gripLink && ["punch", "kick"].includes(key);
     const rear=f.rear;
-    const id = rear && controlMoves[key] && !input.run?controlMoves[key]:link
+    const id = low ?? (rear && controlMoves[key] && !input.run?controlMoves[key]:link
       ? style.powerMoves[
           (f.chain + f.kicks + (key === "kick" ? 1 : 0)) %
             style.powerMoves.length
@@ -1150,12 +1154,13 @@ function act(m, f, p, input) {
           : style.powerMoves[
               (f.throws + index + (input.z < -0.5 ? 2 : 0)) %
                 style.powerMoves.length
-            ];
+            ]);
     if (signature) f.hype = 0;
-    const duration = m.version >= 2 ? throwTicks(id) : ticks(0.75);
+    const duration = low ? (id === "arm_drag" ? 56 : 59) : m.version >= 2 ? throwTicks(id) : ticks(0.75);
     f.throws++;
     state(f, "throw", duration, id, held.slot);
     state(held, "thrown", duration, id, f.slot);
+    if (low) f.dragSide = held.dragSide = Math.sign(input.x) || (f.slot % 2 ? 1 : -1);
     if(rear)f.rear=held.rear=true;
     if (link) {
       f.hype = clamp(f.hype + 6, 0, 100);
@@ -1220,7 +1225,7 @@ function act(m, f, p, input) {
     if (canCover(m, f, p)) {
       const pin = m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
       if (m.version >= 6) {
-        pin.path = planPress(f, p, m.options.venue);
+        pin.path = planPress(f, p, m.options.venue, m.version);
         pin.entry = 0;
       } else {
         const across = p.angle + Math.PI * 0.5;
@@ -1622,13 +1627,15 @@ function advance(m, f, p, input) {
       const u = clamp(f.age / f.duration, 0, 1),
         curve = u * u * (3 - 2 * u),
         family = throwFamily(f.action);
-      const turn =
-        family === "arch"
+      const low = m.version >= 7 && lowThrow(f.action);
+      const turn = low
+        ? f.dragSide * (f.action === "arm_drag" ? 1.12 : .23) * easeInOut((u-.16)/.73)
+        : family === "arch"
           ? Math.PI * curve
           : family === "turn"
             ? 1.72 * curve
             : 0;
-      const reach =
+      const reach = low ? .76 - .36 * easeInOut((u-.23)/.66) :
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
       if (m.version >= 6 && !victim.takeoff)
         victim.takeoff = { x: victim.x, z: victim.z, angle: victim.angle };
@@ -2010,6 +2017,10 @@ export function bot(m, f) {
         x: Math.sign(p.x) || 1,
         z: Math.sign(p.z) || 1,
       };
+    if (m.version >= 7 && m.options.mode !== "training") {
+      const follow = gripResponse(m, f, p, venues[m.options.venue].ring);
+      if (follow) return follow;
+    }
     const slot = (f.throws + Math.floor(f.stats.power / 12)) % 5;
     return {
       x: [0, 0, 1, 0, -1][slot],
@@ -2063,6 +2074,7 @@ export function bot(m, f) {
         ? 0.73
         : 1;
   f.aiUntil = m.tick + Math.round((7 + random(m) * 12) * slow);
+  const plan = m.version >= 7 && !practice ? approach(m, f, p) : null;
   let act = null,
     guard = false;
   if (m.version >= 2 && !practice) {
@@ -2079,7 +2091,13 @@ export function bot(m, f) {
         f.scout[key] = f.scout[key] * 0.84 + (key === seen ? 0.16 : 0);
       f.scout.seen++;
     }
-    if (p.mode === "down" && range < 1.65 && (m.version<5||m.options.format!=="brawl")) act = "action";
+    if (plan && p.mode === "down" && f.outside === p.outside) {
+      const intent = followDown(m, f, p, venues[m.options.venue], range);
+      if (intent) {
+        f.aiIntent = intent;
+        return intent;
+      }
+    } else if (p.mode === "down" && range < 1.65 && (m.version<5||m.options.format!=="brawl")) act = "action";
     else if (f.outside === p.outside) {
       const r = random(m),
         skill = { rookie: 0.44, normal: 0.77, hard: 1 }[m.options.difficulty];
@@ -2123,7 +2141,7 @@ export function bot(m, f) {
         act = "dodge";
       else if (range < 1.5 && f.stamina >= 12) {
         const bias=m.version>=5?({"Power wrestler":.11,"Mat technician":.14,"Counter striker":-.14}[tactic(f.stats)]??0):0;
-        const grappler=f.stats.power/310+f.stats.technique/670+bias;
+        const grappler=f.stats.power/310+f.stats.technique/670+bias+(plan?.tieUp ?? 0);
         act =
           f.hype >= 75
             ? "action"
@@ -2154,6 +2172,13 @@ export function bot(m, f) {
     f.aiIntent = { x: dx, z: dz, run: true };
     return { ...f.aiIntent, act: "action" };
   }
+  if (plan) {
+    const shot = varyStrike(m, f, act);
+    if (shot) {
+      f.aiIntent = {};
+      return shot;
+    }
+  }
   const walk = range > 1.02;
   if (m.version >= 2 && !practice && f.stamina < 12 && range < 1.4) {
     f.aiIntent = { x: -dx * 0.48, z: -dz * 0.48, guard: false };
@@ -2167,11 +2192,11 @@ export function bot(m, f) {
     !act &&
     !guard
       ? (f.slot % 2 ? 1 : -1) * (0.11 + f.stats.speed / 350)
-      : 0;
+      : plan && !act && !guard && range >= 2.15 && range < 6 ? plan.lane : 0;
   f.aiIntent = {
     x: (walk ? dx : 0) - dz * circle,
     z: (walk ? dz : 0) + dx * circle,
-    run: range > 3.6,
+    run: range > (plan?.run ?? 3.6),
     guard,
   };
   return { ...f.aiIntent, act };

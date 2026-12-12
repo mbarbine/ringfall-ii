@@ -1,4 +1,5 @@
 // Shared timing for the match authority, player cues and replay.
+export const lowThrow = id => id === "arm_drag" || id === "takedown";
 export const counterOpen = f => f.mode==="held" && f.age>=(f.rear?10:5) && f.age<(f.rear?25:22);
 export const counterCost = f => 8+6*(f.switches??0);
 export const beatOpen = age => age%42>=20 && age%42<36;
@@ -19,5 +20,6 @@ export function holdAdvice(m,f){
   if(f.mode!=="grip")return "";
   if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":"Rear control · Punch suplex · Kick slam · Grab toss"+
     (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
+  if(m.version>=7 && m.options.mode!=="training")return "Guard + Action to trip · Add left or right to arm drag · Dodge to switch";
   return m.options.mode==="training"&&["switch","pressure"].includes(m.options.drill)?"Tie-up · Dodge to switch behind":"";
 }

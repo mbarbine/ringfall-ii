@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {

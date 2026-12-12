@@ -574,6 +574,21 @@ test("spectator card pauses, replays its seed and draws another pair without XR"
   await page.locator("#pause").click();
   await expect(page.locator("#call")).toHaveText("Paused");
   const card = page.url();
+  const t = Number(await page.locator("#seek").inputValue());
+  expect(t).toBeGreaterThan(0);
+  await page.locator("#prev").click();
+  await expect(page.locator("#seek")).toHaveValue(String(t-1));
+  await page.locator("#step").click();
+  await expect(page.locator("#seek")).toHaveValue(String(t));
+  for (const label of ["Other corner", "Ringside", "Close-up"]) {
+    await page.locator("#camera").click();
+    await expect(page.locator("#camera")).toHaveText(label);
+    await expect(page.locator("#seek")).toHaveValue(String(t));
+  }
+  await page.locator("#speed").click();
+  await expect(page.locator("#speed")).toHaveText("0.5×");
+  await page.locator("#audio").click();
+  await expect(page.locator("#audio")).toHaveText("Sound on");
   await page.locator("#replay").click();
   await expect(page.locator("#pause")).toHaveText("Pause");
   expect(page.url()).toBe(card);
@@ -606,4 +621,20 @@ test("sprint, rebound, brake, leave and return at the ropes with keyboard and pa
   await expect(coach).toContainText(/Sliding back in|At the ropes/,{timeout:20000});
   await page.evaluate(()=>{window.pad.buttons[3].pressed=false;window.pad.axes[1]=-1;window.pad.buttons[10].pressed=true;});
   await expect(coach).toContainText("Off the ropes",{timeout:30000});
+});
+
+test("a keyboard tie-up flows into an arm drag and a settled cover", async ({page}) => {
+  await training(page,"throw");
+  await approach(page);
+  await page.keyboard.press("l");
+  await expect(page.locator("#coach")).toContainText("Tie-up secured");
+  await page.keyboard.down("i");
+  await page.keyboard.down("a");
+  await page.keyboard.press("e");
+  await page.keyboard.up("a");
+  await page.keyboard.up("i");
+  await expect(page.locator("#feed")).toContainText("Prism Arm Drag");
+  await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
+  await page.keyboard.press("e");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {timeout:30000});
 });

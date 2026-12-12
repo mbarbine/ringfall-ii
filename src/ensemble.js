@@ -1,6 +1,6 @@
 // src/ensemble.js
 import { pose } from "./actors.js";
-import { carryReceiver, followKick, lockHands, strikeContact } from "./contact.js";
+import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
 import { bracePress } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
 import { heldPiece } from "./environment.js";
@@ -28,5 +28,8 @@ export function poseCard(actors, m, blood = true) {
     lockHands(actor, f, partner);
     strikeContact(actor, f, partner, m.players[f.target]);
   }
-  for (const actor of actors) followKick(actor, m.tick);
+  for (const actor of actors) {
+    followKick(actor, m.tick);
+    followThrough(actor, m.tick);
+  }
 }

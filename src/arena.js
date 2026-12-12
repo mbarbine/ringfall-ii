@@ -1,4 +1,5 @@
 // Venue construction and broadcast camera never feed state back into the match.
+import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
 import { clearance, clearOfficial, replayFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
@@ -33,7 +34,7 @@ export class Arena {
       powerPreference: "high-performance",
     });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.03;
     this.scene = new T.Scene();
@@ -516,6 +517,22 @@ export class Arena {
     }
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
+      const [a,b] = live;
+      // Clear the line when one wrestler masks the other. Keep the chosen
+      // side until they separate so an exchange cannot whip the lens around.
+      const x = a.x - b.x, z = a.z - b.z;
+      const cross = Math.abs(x) / Math.max(.01, Math.hypot(x,z));
+      if (this.snap || cross > .70 || !this.flank) this.flank = x*z > 0 ? -1 : 1;
+      const amount = Math.max(0, 1 - cross / .77);
+      const angle = .18 + (this.flank * .95 - .18) * amount * amount;
+      const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
+      const low = a.mode === "down" || b.mode === "down";
+      const dolly = distance * (clinch ? .82 : low ? .91 : 1);
+      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.53 : clinch ? 1.54 : 2) + dolly*.25,
+        cz + dolly*Math.cos(angle));
+      this.toward.y = low ? .76 : 1.05;
+    }
     if (m.pin?.path && live.length === 2 && !this.minimizeMotion.matches) {
       const d = m.players[m.pin.defender];
       const k = Math.min(1, m.pin.entry / m.pin.path.duration);
@@ -613,7 +630,7 @@ export class Arena {
       m.players[landing.type === "rope" ? landing.slot : landing.target];
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
-      rope.visible=!replayEvent||(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
+      rope.visible=(!replayEvent && !m.pin && !live.some(f=>f.outside))||(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];
@@ -639,6 +656,9 @@ export class Arena {
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent);
     if (tabletop) tabletop.present(this);
-    else this.renderer.render(this.scene, this.camera);
+    else if (this.spectator && this.actors[this.inspect]) {
+      this.portrait ??= new Portrait();
+      this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
+    } else this.renderer.render(this.scene, this.camera);
   }
 }

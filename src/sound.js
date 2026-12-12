@@ -1,0 +1,126 @@
+// src/sound.js
+// Schedule the same transients in local, online and spectator views.
+export function toneAt(audioCtx, freq, len = .1, now = audioCtx.currentTime) {
+  const o = audioCtx.createOscillator(),
+    g = audioCtx.createGain();
+  o.frequency.setValueAtTime(freq, now);
+  o.frequency.exponentialRampToValueAtTime(
+    Math.max(35, freq * 0.35),
+    now + len,
+  );
+  g.gain.setValueAtTime(0.09, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + len);
+  o.connect(g).connect(audioCtx.destination);
+  o.start();
+  o.stop(now + len);
+}
+const sources = new WeakMap();
+export function impactAt(audioCtx, throughTable, strike = null, hit = null, now = audioCtx.currentTime) {
+  let impactNoise = sources.get(audioCtx);
+  if (!impactNoise) {
+    impactNoise = audioCtx.createBuffer(
+      1,
+      Math.ceil(audioCtx.sampleRate * 0.42),
+      audioCtx.sampleRate,
+    );
+    sources.set(audioCtx,impactNoise);
+    const samples = impactNoise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const noise = audioCtx.createBufferSource(),
+    filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+  noise.buffer = impactNoise;
+  filter.type = "lowpass";
+  const color =
+    strike === "block"
+      ? 880
+      : strike === "punch"
+        ? 3150
+        : strike === "kick"
+          ? 2050
+          : throughTable
+            ? 4400
+            : 1700;
+  const length =
+    strike === "punch"
+      ? 0.105
+      : strike === "block"
+        ? 0.08
+        : strike === "kick"
+          ? 0.17
+          : 0.38;
+  const force = Math.max(0.55, Math.min(1.18, hit?.impulse ?? 1));
+  const pitch = hit?.zone === "body" ? 0.74 : hit?.zone === "head" ? 1.16 : 1;
+  const timber = ["table", "pallet"].includes(hit?.prop),
+    steel = hit?.prop && !timber;
+  filter.frequency.setValueAtTime(
+    (timber ? 2600 : steel ? 3600 : color) * pitch,
+    now,
+  );
+  if (steel) {
+    const clang = audioCtx.createOscillator(),
+      ring = audioCtx.createGain();
+    clang.type = "triangle";
+    clang.frequency.setValueAtTime(hit.prop === "bin" ? 226 : 365, now);
+    clang.frequency.exponentialRampToValueAtTime(158, now + 0.16);
+    ring.gain.setValueAtTime(0.07, now);
+    ring.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    clang.connect(ring).connect(audioCtx.destination);
+    clang.start(now);
+    clang.stop(now + 0.26);
+  }
+  filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(
+    force *
+      (strike === "block"
+        ? 0.13
+        : strike === "punch"
+          ? 0.23
+          : throughTable
+            ? 0.56
+            : 0.32),
+    now + 0.003,
+  );
+  gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+  noise.connect(filter).connect(gain).connect(audioCtx.destination);
+  noise.start(now, ((hit?.n ?? 0) % 13) * 0.0018);
+  noise.stop(now + length + 0.01);
+  if (strike) {
+    const body = audioCtx.createBufferSource(),
+      thud = audioCtx.createBiquadFilter(),
+      level = audioCtx.createGain();
+    body.buffer = impactNoise;
+    thud.type = "bandpass";
+    thud.frequency.value =
+      (strike === "block" ? 295 : hit?.zone === "body" ? 118 : 174) * pitch;
+    thud.Q.value = 1.5;
+    level.gain.setValueAtTime(0.001, now);
+    level.gain.exponentialRampToValueAtTime(0.68 * force, now + 0.008);
+    level.gain.exponentialRampToValueAtTime(0.001, now + length);
+    body.connect(thud).connect(level).connect(audioCtx.destination);
+    body.start(now);
+    body.stop(now + length);
+  } else toneAt(audioCtx, throughTable ? 113 : 91, .27, now);
+}
+
+export function soundEvents(context, fresh, at = context.currentTime) {
+  let cheer = false;
+  for (const event of fresh) {
+    const { type } = event;
+    if (["break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
+      impactAt(context, type === "break", null, event, at);
+      cheer = true;
+    } else if (["punch","kick","block","gear-hit"].includes(type)) {
+      impactAt(context, false, type, event, at);
+    } else if (type === "count") {
+      impactAt(context, false, "block", { impulse:.68 }, at);
+      toneAt(context, 188, .085, at);
+    } else if (type === "rope" || type === "whip") {
+      toneAt(context, type === "rope" ? 132 : 79, .2, at);
+      toneAt(context, 239, .11, at + .03);
+    } else if (["near-fall","elimination","escape","reversal","submission"].includes(type)) cheer = true;
+  }
+  return cheer;
+}

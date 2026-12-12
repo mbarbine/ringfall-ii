@@ -1,3 +1,4 @@
+import { toneAt, soundEvents } from "./sound.js";
 import {
   roster,
   fighters,
@@ -132,111 +133,8 @@ function audio(on) {
     crowd.pause();
   }
 }
-function tone(freq, len = 0.1) {
-  if (!sound || !audioCtx) return;
-  const now = audioCtx.currentTime,
-    o = audioCtx.createOscillator(),
-    g = audioCtx.createGain();
-  o.frequency.setValueAtTime(freq, now);
-  o.frequency.exponentialRampToValueAtTime(
-    Math.max(35, freq * 0.35),
-    now + len,
-  );
-  g.gain.setValueAtTime(0.09, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + len);
-  o.connect(g).connect(audioCtx.destination);
-  o.start();
-  o.stop(now + len);
-}
-let impactNoise;
-function matImpact(throughTable, strike = null, hit = null) {
-  if (!audioCtx || !sound) return;
-  const now = audioCtx.currentTime;
-  if (!impactNoise) {
-    impactNoise = audioCtx.createBuffer(
-      1,
-      Math.ceil(audioCtx.sampleRate * 0.42),
-      audioCtx.sampleRate,
-    );
-    const samples = impactNoise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  }
-  const noise = audioCtx.createBufferSource(),
-    filter = audioCtx.createBiquadFilter();
-  const gain = audioCtx.createGain();
-  noise.buffer = impactNoise;
-  filter.type = "lowpass";
-  const color =
-    strike === "block"
-      ? 880
-      : strike === "punch"
-        ? 3150
-        : strike === "kick"
-          ? 2050
-          : throughTable
-            ? 4400
-            : 1700;
-  const length =
-    strike === "punch"
-      ? 0.105
-      : strike === "block"
-        ? 0.08
-        : strike === "kick"
-          ? 0.17
-          : 0.38;
-  const force = Math.max(0.55, Math.min(1.18, hit?.impulse ?? 1));
-  const pitch = hit?.zone === "body" ? 0.74 : hit?.zone === "head" ? 1.16 : 1;
-  const timber = ["table", "pallet"].includes(hit?.prop),
-    steel = hit?.prop && !timber;
-  filter.frequency.setValueAtTime(
-    (timber ? 2600 : steel ? 3600 : color) * pitch,
-    now,
-  );
-  if (steel) {
-    const clang = audioCtx.createOscillator(),
-      ring = audioCtx.createGain();
-    clang.type = "triangle";
-    clang.frequency.setValueAtTime(hit.prop === "bin" ? 226 : 365, now);
-    clang.frequency.exponentialRampToValueAtTime(158, now + 0.16);
-    ring.gain.setValueAtTime(0.07, now);
-    ring.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    clang.connect(ring).connect(audioCtx.destination);
-    clang.start(now);
-    clang.stop(now + 0.26);
-  }
-  filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(
-    force *
-      (strike === "block"
-        ? 0.13
-        : strike === "punch"
-          ? 0.23
-          : throughTable
-            ? 0.56
-            : 0.32),
-    now + 0.003,
-  );
-  gain.gain.exponentialRampToValueAtTime(0.001, now + length);
-  noise.connect(filter).connect(gain).connect(audioCtx.destination);
-  noise.start(now, ((hit?.n ?? 0) % 13) * 0.0018);
-  noise.stop(now + length + 0.01);
-  if (strike) {
-    const body = audioCtx.createBufferSource(),
-      thud = audioCtx.createBiquadFilter(),
-      level = audioCtx.createGain();
-    body.buffer = impactNoise;
-    thud.type = "bandpass";
-    thud.frequency.value =
-      (strike === "block" ? 295 : hit?.zone === "body" ? 118 : 174) * pitch;
-    thud.Q.value = 1.5;
-    level.gain.setValueAtTime(0.001, now);
-    level.gain.exponentialRampToValueAtTime(0.68 * force, now + 0.008);
-    level.gain.exponentialRampToValueAtTime(0.001, now + length);
-    body.connect(thud).connect(level).connect(audioCtx.destination);
-    body.start(now);
-    body.stop(now + length);
-  } else tone(throughTable ? 113 : 91, 0.27);
+function tone(freq, len) {
+  if (audioCtx && sound) toneAt(audioCtx, freq, len);
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -793,28 +691,7 @@ function paintHud() {
   if (event && event.n !== eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
-    const thump = fresh.some((e) =>
-      [
-        "throw",
-        "break",
-        "signature",
-        "corner-hit",
-        "pad-crash",
-        "dive-hit",
-        "gear-break",
-      ].includes(e.type),
-    );
-    if (thump) {
-      const broken = fresh.findLast((e) => e.type === "break");
-      matImpact(!!broken, null, broken);
-    } else if (fresh.some((e) => e.type === "count")) tone(600);
-    else {
-      const hit = fresh.findLast((e) =>
-        ["punch", "kick", "block", "gear-hit"].includes(e.type),
-      );
-      if (hit) matImpact(false, hit.type, hit);
-    }
-    if (sound && (thump || fresh.some((e) => e.type === "elimination"))) {
+    if (sound && audioCtx && soundEvents(audioCtx, fresh)) {
       crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
@@ -1055,7 +932,7 @@ async function play(
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved && [1,2,3,4,5].includes(saved.v)
+        saved && [1,2,3,4,5,6].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -1187,7 +1064,8 @@ function finish() {
   }
   if (!online) {
     if (!campaign)
-      actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options, null, null, excursion)]);
+      actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options.mode === "training" ? m.options :
+        { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0] }, null, null, excursion)]);
     if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
     else if (lastReplay)
       actions.push([

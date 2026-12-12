@@ -6,16 +6,21 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
-## Ringside · 0.6
+## Ringside · 0.6.3
 
-[Watch a full CPU match](https://frwf2.ja1.io/exhibition.html?seed=17) or use **Watch a match** on the desk. Pause, replay a seed, or draw another pairing. The URL preserves the roster and seed. On supported devices the optional tabletop view requests a WebXR session only when selected. Tap the orange marker on a level surface to start.
+[Watch Bill and UFO Mark in the arena](https://frwf2.ja1.io/exhibition.html?seed=87) or use **Watch a match** on the desk for a new seed. The URL preserves the roster, venue and seed. **New matchup** changes the wrestlers and venue. **Replay seed** reruns the card. Rematches outside training draw a new seed.
+
+Use **Highlights** to revisit exchanges as the bout unfolds. Drag the timeline or step one tick at a time with **−1** and **+1**. Cycle playback between 1×, 0.5× and 0.25×. **Close-up** isolates the posed wrestler under studio lights. Cycle through both faces and back to ringside. **Sound off** turns on match audio. The blood preference also applies to close-ups.
+
+On supported devices the optional tabletop view requests a WebXR session only when selected. Tap the orange marker on a level surface to start.
 
 * **Run into the ropes** with Shift and a direction, or hold L3 while moving. The return carries you back across the mat. Steer laterally, press Guard to brake or Punch for a clothesline.
 * **Leave or return** with Action (E or Y) near the apron. At a corner, hold outward to leave. Neutral Action climbs. A nearby pin or signature can take priority.
 * **Fake out** with Taunt then Punch, 9–28 ticks into the taunt. Add a horizontal direction for a hook or Guard for a body shot. You sacrifice the taunt reward and spend four extra stamina. The opponent can still evade or block.
+* **Change a front grip** into a Circuit Trip with Guard + Action. Add left or right for the Prism Arm Drag. Both can be reversed early with Grab. Rear control still leads to the clutch.
 * **Cover** a downed opponent with Action. After a corner splash, wait for **ACTION NOW · Cover the opponent** and press once. The cover takes priority over climbing or exiting. The approach and leg hook precede the three-count. Escape with Action during the marked beat. At 35 health or less you need two different beats.
 
-Run `npm test` for simulation, mesh and contact checks plus 216 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
+Run `npm test` for simulation, mesh and contact checks including 96 rematches of one pairing, plus 216 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
 
 ### Strike timing and contact · 0.6.2
 
@@ -53,6 +58,7 @@ Open the local URL and choose **Quick match**. The match desk lets you change wr
 | Move and run | WASD or arrows, hold Shift | Left stick, L3 |
 | Punch and kick | J and K | A and B |
 | Start grapple, then select throw | L, then J, K or L | X, then A, B or X |
+| Front grip trip or arm drag | I + E, add A or D for drag | RB + Y, add left or right for drag |
 | Lift opponent, pick up or set down loose gear | F | R3 |
 | Choose a showground route | L or tap a map marker | X |
 | Whip to the turnbuckle from a tie-up | R | LT |

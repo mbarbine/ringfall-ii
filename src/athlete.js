@@ -47,6 +47,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
   });
   const hips = frames.filter(frame => frame?.part === "Thigh");
   const middle = hips.length === 2 ? (hips[0].origin.x + hips[1].origin.x) / 2 : 0;
+  const sockets = new Box3(), uv = g.attributes.uv;
   const head = new Box3(),
     point = new Vector3(),
     radial = new Vector3(),
@@ -72,6 +73,14 @@ export function bindAthlete(mesh, physics, build, original, id) {
       if (name === "head") {
         skin[i * 3] += w;
         if (w > 0.65) head.expandByPoint(point);
+        // Archive eyeballs are separate geometry with a zero UV island.
+        if (w > .99 && uv && uv.getX(i) === 0 && uv.getY(i) === 0) {
+          skin[i*3] = 2;
+          // Remove the baked black pupil from the clone. Three multiplies
+          // vertex colour *after* the face fragment, hiding the live iris.
+          g.attributes.color?.setXYZ(i, 1, 1, 1);
+          if (point.x > 0) sockets.expandByPoint(point);
+        }
       } else if (fingers.test(name)) skin[i * 3] += w * 0.92;
       else if (sleeve.test(name) || name === "chest" || name === "abdomen")
         skin[i * 3 + 1] += w;
@@ -134,27 +143,37 @@ export function bindAthlete(mesh, physics, build, original, id) {
   g.computeVertexNormals();
   g.computeBoundingSphere();
   g.computeBoundingBox();
-  const { iris, look } = faceUniforms(id);
+  const { iris, look, brow } = faceUniforms(id);
+  const jaw = { value: 0 };
+  const eyeCenter = sockets.getCenter(new Vector3());
   const wet = { value: 0 },
     wear = { value: new Vector2() };
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.frWet = wet;
+    shader.uniforms.frEyeCenter = { value: eyeCenter };
     shader.uniforms.frIris = iris;
+    shader.uniforms.frBrow = brow;
+    shader.uniforms.frJaw = jaw;
     shader.uniforms.frLook = look;
     shader.uniforms.frWear = wear;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec3 athleteSurface; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nattribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nfrMask=athleteSurface; frLocal=position;",
+        `#include <begin_vertex>
+        frMask=athleteSurface; frLocal=position;
+        float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
+          * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
+        transformed.y -= .015 * lowerFace * frJaw;
+        transformed.z -= .005 * lowerFace * frJaw;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frIris; uniform vec2 frLook; uniform float frWet; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -166,7 +185,8 @@ export function bindAthlete(mesh, physics, build, original, id) {
         vec3 cell=floor(frLocal*195.);
         float grain=fract(dot(fract(cell*.1031),fract(cell.yzx*.0973)+19.19));
         float detail=1.-smoothstep(.55,1.8,length(fwidth(frLocal))*195.);
-        float bead=smoothstep(.82,.97,grain)*detail;
+        vec3 drop=fract(frLocal*195.)-.5;
+        float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
         ${faceLayer}
       `,
       )
@@ -178,8 +198,8 @@ export function bindAthlete(mesh, physics, build, original, id) {
       `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-2";
-  return { mesh, canFlex, wet, wear, iris, look };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-3";
+  return { mesh, canFlex, wet, wear, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood) {
   if (!surface) return;

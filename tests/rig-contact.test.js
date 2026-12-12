@@ -94,6 +94,23 @@ test("roster footwork and both hooks against the shortest and tallest rigs", asy
   const clean = [], guard = [], height = [], slide = [];
   for (const { id } of roster) {
     const actor = await rig(id);
+    const face = actor.surfaces[0];
+    const { athleteSurface, color, position:vertices } = face.mesh.geometry.attributes;
+    const eyes = [0,0];
+    for (let j=0;j<vertices.count;j++) {
+      if (athleteSurface.getX(j) < 1.5) continue;
+      eyes[+(vertices.getX(j)>0)]++;
+      assert.equal(color.getX(j),1);
+      assert.equal(color.getY(j),1);
+      assert.equal(color.getZ(j),1);
+    }
+    assert.deepEqual(eyes,[561,561],id);
+    const injured = createMatch({ids:[id,"dale"]}).players[0];
+    injured.wear = [.75,.41];
+    pose(actor,injured,12,null,true);
+    assert.deepEqual(face.wear.value.toArray(),injured.wear);
+    pose(actor,injured,13,null,false);
+    assert.deepEqual(face.wear.value.toArray(),[0,0]);
     for (const stepSize of [1, 2, 3]) walk(actor, stepSize, height, slide);
     for (const opponent of opponents) {
       for (const side of [-1, 1]) {
@@ -147,7 +164,7 @@ test("all signature pairs and carried releases sample the same pose clock", () =
 
 test("a complete autonomous card keeps rigid links, sustained pins and room frames in sync", async () => {
   const ids = ["beer_bandit_bill", "atlas"];
-  const options = { ids, seed: 17, difficulty: "hard" };
+  const options = { ids, seed: 17, difficulty: "hard", rules: 6 };
   const actors = await Promise.all(ids.map(id => rig(id)));
   const m = createMatch(options), unattended = createMatch(options);
   let snapshot = createMatch(options), previous = [], serial = 0;
@@ -190,7 +207,7 @@ test("a complete autonomous card keeps rigid links, sustained pins and room fram
           assert.ok(Math.abs(b.distanceTo(c)-chain.second)<1e-5);
         }
       }
-      if (f.mode==="cover" && m.pin.age>0) {
+      if (f.mode==="cover" && m.pin?.age>0) {
         const j=f.pressSide===1?0:1;
         gaps.push(position(actor.contacts[j].arm.tip).distanceTo(position(partner.contacts[j].leg.lower)));
         assert.ok(position(actor.contacts[1-j].arm.tip).y<.11);
@@ -270,6 +287,69 @@ test("the Cyclone back kick extends toward the opponent, even with the torso tur
   }
   assert.ok(reach>.68);
   for(const actor of actors) actor.release();
+});
+
+test("trip and both drag directions load below standing height, land and flow into a pinfall", async () => {
+  const ids = ["chad","dale"], actors = await Promise.all(ids.map(id=>rig(id)));
+  for (const x of [-1,0,1]) {
+    const m = createMatch({ids});
+    const [a,b] = m.players;
+    a.x = -.5;
+    b.x = .5;
+    let turn, lowest = 2, lift = 0, clearance = 2, prior, maxDelta = 0;
+    while (!m.result && m.tick < 400) {
+      const cmd = !m.tick ? {act:"grapple"} : m.tick===21 ? {act:"action",guard:true,x}
+        : b.mode==="down" ? {act:"action"} : {};
+      step(m,[cmd,{}]);
+      poseCard(actors,m);
+      const [owner,receiver] = actors;
+      const hip = position(receiver.bones.pelvis);
+      if (prior) maxDelta = Math.max(maxDelta,prior.distanceTo(hip));
+      prior = hip;
+      if (b.mode !== "thrown") continue;
+      assert.equal(a.action,x?"arm_drag":"takedown");
+      const line = new Line3(hip,position(receiver.bones.head));
+      const head = position(owner.bones.head);
+      clearance = Math.min(clearance,line.closestPointToPoint(head,true,new Vector3()).distanceTo(head));
+      for (const c of receiver.contacts)
+        assert.ok(position(c.leg.tip).y >= c.ankle.y - .01, "floor penetration "+m.tick);
+      lowest = Math.min(lowest,position(owner.bones.pelvis).y);
+      lift = Math.max(lift,hip.y);
+      turn = Math.atan2(Math.sin(b.angle - a.angle - Math.PI),Math.cos(b.angle - a.angle - Math.PI));
+    }
+    assert.ok(lowest<.74 && lift<1.12, JSON.stringify({lowest,lift}));
+    assert.ok(clearance>.22, "head to trunk "+clearance);
+    assert.ok(maxDelta<.18, "hip step "+maxDelta);
+    assert.ok(x ? turn*x > 1 : Math.abs(turn)<.27);
+    assert.equal(m.result?.method,"Pinfall");
+    assert.equal(m.events.filter(e=>e.type==="count").length,3);
+  }
+  actors.forEach(a=>a.release());
+});
+
+test("live rules track both hands and boots through a whole unassisted match",async()=>{
+  for (const seed of [17,87]) {
+    const ids=["beer_bandit_bill","atlas"];
+    const m=createMatch({seed,ids,difficulty:"hard"});
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    const travel=[[],[],[],[]], prior=[], events=new Set();
+    while (!m.result && m.tick<15000) {
+      step(m);
+      poseCard(actors,m);
+      for (const event of m.events) events.add(event.type);
+      for (const [i,actor] of actors.entries()) {
+        const now=["pelvis","head","leftHand","rightHand","leftFoot","rightFoot"].map(key=>position(actor.bones[key]));
+        if (prior[i]) now.forEach((p,j)=>travel[j<2?j:j<4?2:3].push(p.distanceTo(prior[i][j])));
+        prior[i]=now;
+      }
+    }
+    assert.ok(m.result);
+    const limits=[.27,.36,.28,.26];
+    travel.forEach((a,i)=>assert.ok(report(seed+" "+["hips","head","wrist","ankle"][i],a).max<limits[i]));
+    for (const type of ["press","throw","grip","block","reversal","escape"]) assert.ok(events.has(type),type);
+    if (seed===87) for (const type of ["switch","whip","rope"]) assert.ok(events.has(type));
+    actors.forEach(a=>a.release());
+  }
 });
 
 // Sample from a cold seek on the contact tick, independent of the preceding animation.

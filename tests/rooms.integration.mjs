@@ -1,4 +1,5 @@
 // Exercise the public HTTP and WebSocket entry points of an isolated local Worker.
+import { currentRules } from "../src/simulation.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -74,7 +75,7 @@ try {
   const release = await fetch(origin + "/api/release");
   assert.equal(release.headers.get("cache-control"), "no-store");
   const metadata = await release.json();
-  assert.equal(metadata.rules, 6);
+  assert.equal(metadata.rules, currentRules);
   assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
   assert.equal(
     (await fetch(origin + "/api/release", { method: "POST" })).status,

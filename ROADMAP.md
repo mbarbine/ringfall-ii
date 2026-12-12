@@ -1,5 +1,17 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Ringside · 0.6.3 · rules 7
+
+Two low takedowns share the grip and counter windows with the existing throws. The arm drag follows the selected side. The trip keeps the support boot on the deck while the other leg sweeps. A collar tie, outside hand, shoulder brace, posted palm and knee hook follow the other rig. Interrupted limbs use the last world position before re-solving the two-bone reach. Camera direction adjusts when wrestlers line up. Close-ups use the existing mesh with the baked pupil tint removed from the clone, a moving iris, asymmetric wear, light response and jaw motion. The portrait isolates one fighter for inspection.
+
+The CPU samples lane, pace and tie-up preferences separately from its success rolls. It can use called strikes, whips, trips, arm drags, a corner approach, a taunt or a cover. Health, stamina and the observed pattern of guard and grip affect those choices. Rules 1–6 remain selectable by saved tapes. Compact frames append the direction of the drag. A tolerance on the cover path score keeps a symmetric approach from selecting different shoulders across runtimes.
+
+### Repeatable checks
+
+- Run `npm test`. The 96 hard matches between Bill and UFO Mark use seeds 1–96. A distinct opening means a different ordered list of the first five eligible event labels. The test requires multiple finish types and both winners. Inspect the rendered contact separately.
+- [Seed 87](https://frwf2.ja1.io/exhibition.html?seed=87) includes an arm drag, a rear switch, four covers, a rope return and grip reversals. The rig test checks every tick of this match and seed 17. The old rules 6 near-fall and transport test stays in the suite.
+- The spectator recorder stores a checkpoint every two seconds. Seeking restores the nearest checkpoint, resimulates to the cursor and warms the previous 22 ticks of pose history. Live camera smoothing and soft shadows can differ when scrubbing. Highlights only include elapsed play. The recorder test compares authoritative states after seeks on both sides of a rope return.
+- The browser suite tests the new grip from keyboard input and the playback, sound and camera controls. Local Worker tests run two- and four-seat rooms. Check frame pacing on phones and controllers, measure contact over more roster pairings, review hair and cloth clipping, and validate tabletop tracking on physical hardware before increasing fidelity presets.
 ## Ringside · 0.6.2 · rules 6
 
 At the edge of a hook’s reach, the attacker leans over the planted leg and shifts up to 5 cm toward a circling opponent. The change uses the current relative positions. Arm length, match scoring, the room protocol and the input tape format stay the same.

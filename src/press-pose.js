@@ -15,7 +15,7 @@ export function pressPhase(f) {
   const owner = f.mode === "cover" || f.mode === "peel";
   if (!exit && !owner && f.mode !== "covered") return null;
   const elapsed = exit ? f.age / f.duration : 0;
-  const t = exit ? 1 - easeInOut(elapsed) : Math.min(1, f.age / (f.duration - 180));
+  const t = exit ? 1 - elapsed : Math.min(1, f.age / (f.duration - 180));
   const drop = easeInOut((t - 0.18) / 0.7);
   const cross = easeInOut((t - 0.39) / 0.61);
   const lift = exit ? 1 - easeInOut(elapsed / 0.74) : easeInOut((t - 0.51) / 0.47);
@@ -32,14 +32,16 @@ export function pressBody(pivot, f, other, phase, style) {
     const brace = Math.sin(Math.PI * rise);
     pivot.rotation.set(mix(-Math.PI / 2, style.lean * 0.52, rise) + 0.52 * brace,
       -side * brace * 0.36, side * brace * 0.45);
-    pivot.rotateY(side * bridge * 0.53);
+    pivot.rotateY(side * (bridge * .53 + pressure * .067));
+    pivot.position.x += side * .031 * pressure;
     pivot.position.y = mix(h * 0.068, style.height, rise) + bridge * 0.15 - 0.22 * brace;
     return;
   }
   const receiver = fighters[other?.id]?.physics.standingHeightM ?? h;
   const pitch = mix(style.lean * 0.52, 0.77, drop) + 0.60 * cross - 0.17 * bridge;
   const compress = drop * (1 - cross);
-  const chestHeight = receiver * 0.17 + h * 0.099 - 0.009 * pressure;
+  const chestHeight = receiver * 0.17 + h * 0.099 - 0.016 * pressure;
+  pivot.position.x += side * .023 * pressure;
   // Fold about the hips first. The rib cage travels across the shoulder
   // line only after the near knee is low enough to take the load.
   pivot.rotation.set(pitch, 0, -side * (0.13 * compress + 0.24 * bridge));
@@ -54,7 +56,7 @@ export function pressLimb(phase, part, side, x, y, z) {
   if (!owner) {
     const free = easeInOut((elapsed - 0.27) / 0.73);
     if (part === "Thigh" || part === "Shin") {
-      const up = near ? lift : bridge * 0.42;
+      const up = near ? lift : bridge * .42 + .13 * Math.max(0, phase.pressure);
       if (part === "Thigh")
         return [side * (0.14 + 0.1 * up), -1 + 1.54 * up, 0.045 + up + 0.33 * free];
       return [0.06 * side, -1 + 0.43 * up, 0.02 + 0.94 * up - 0.34 * free];
@@ -83,6 +85,23 @@ export function bracePress(actor, partner) {
     const near = c.side === -side;
     if (!phase.owner) {
       const u = easeInOut((phase.elapsed - 0.18) / 0.5);
+      // A defender pushes at the moving shoulder and braces the other
+      // palm against the mat. The bridge unwinds both constraints.
+      const push = easeInOut((t - .55) / .43) * (1 - bridge);
+      if (push && c.arm) {
+        const shoulder = partner.contacts[side === 1 ? 1 : 0].arm.upper;
+        shoulder.getWorldPosition(target);
+        target.y += .045 + .047 * phase.pressure;
+        if (!near) {
+          c.arm.upper.getWorldPosition(target);
+          target.addScaledVector(pole.set(c.side,0,.35).applyQuaternion(turn), .44);
+          target.y = actor.root.position.y + .069;
+        }
+        c.arm.tip.getWorldPosition(origin);
+        target.lerp(origin, 1 - push);
+        pole.set(c.side, .18, .39).applyQuaternion(turn);
+        solveChain(c.arm, target, pole);
+      }
       if (u && c.leg) {
         c.leg.tip.getWorldPosition(origin);
         target.copy(c.ankle);
