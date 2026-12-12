@@ -17,6 +17,8 @@ Run `node --test tests/rig-contact.test.js` with the shipped GLBs. The baseline 
 
 The wrist measurements include the space occupied by the palm, knuckles and target. Zero joint separation would put the hand inside the opponent. These tests also check limb reach, head clearance and planted feet at contact. Separate cases rotate two custom powerhouse builds and sample them at lower rates. The browser test releases the direction and punch within one JavaScript task, deliberately misses, lands three hooks and starts a fresh drill. The 216-bout CPU results match the 0.5 card below.
 
+The cold-seek test samples all 529 ordered pairings, including mirror matches. Each pairing uses both hands with and without guard, for 2,116 exchanges at 1.1 m. On tick 12 the closest head joints were 300 mm apart. Wrist distance and head spacing agreed within 1 mm across local state, a serialized room packet and highlight history. This checks the same instant in each representation. It does not model network delay.
+
 ### Next qualification
 
 Check both players moving laterally near maximum reach, interrupted strikes, kicks, all signature grips and boot mesh penetration. Repeat the drill with physical controls and record frame time and responsiveness on named devices. The rig measurements cover joint placement and the input clock. Enjoyment, network latency and end-to-end device latency still need playtesting.
