@@ -131,7 +131,8 @@ export function sampleFrame(a, b, t) {
     : a.pin;
   const visitor = a.visitor && b.visitor && !a.visitor.outcome ?
     {...a.visitor,x:a.visitor.x+(b.visitor.x-a.visitor.x)*k,z:a.visitor.z+(b.visitor.z-a.visitor.z)*k} : a.visitor;
-  return { ...a, pin, visitor, tick: t, players, events };
+  const table = b.version>=12 && b.table?.brokeAt<=t ? b.table : a.table;
+  return { ...a, pin, visitor, table, tick: t, players, events };
 }
 const ranks = {"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,

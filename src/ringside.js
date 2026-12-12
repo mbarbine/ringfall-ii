@@ -148,15 +148,14 @@ export function crowdReaction(decoration, m, reduced, actors=[]) {
   const debris = decoration.debris;
   if (debris) {
     debris.visible = !!m.table.broken;
+    const age = Math.min(1.2, Math.max(0, (m.tick - (m.table.brokeAt ?? m.tick - 72)) / 60));
+    decoration.fold?.(debris.visible && m.version>=12,age);
     if (debris.visible) {
-      const t = Math.min(
-          1.2,
-          Math.max(0, (m.tick - (m.table.brokeAt ?? m.tick - 72)) / 60),
-        ),
+      const t = age,
         ground = decoration.table.position.y;
       for (let i = 0; i < debris.count; i++) {
         const angle = i * 2.399,
-          v = 0.38 + (i % 5) * 0.16;
+          v = m.version>=12 ? .48 + (i%5)*.245 : 0.38 + (i % 5) * 0.16;
         dummy.position.set(
           m.table.x + Math.cos(angle) * t * v,
           ground +
@@ -169,7 +168,8 @@ export function crowdReaction(decoration, m, reduced, actors=[]) {
           angle + i * t,
           0.12 * Math.cos(t * 4 + i),
         );
-        dummy.scale.set(0.23 + (i % 4) * 0.1, 0.04, 0.085 + (i % 2) * 0.13);
+        if(m.version>=12)dummy.scale.set(.085+(i%4)*.056,.022,.024+(i%2)*.035);
+        else dummy.scale.set(0.23 + (i % 4) * 0.1, 0.04, 0.085 + (i % 2) * 0.13);
         dummy.updateMatrix();
         debris.setMatrixAt(i, dummy.matrix);
       }

@@ -1,4 +1,5 @@
 // Stage the preserved show equipment and audience at the scale of each venue.
+import { splitTop, tableSize } from "./table.js";
 import { giveSign, equipStands, uniform } from "./stands.js";
 import { setPieces } from "./environment.js";
 import { stageEquipment } from "./environment-render.js";
@@ -108,7 +109,7 @@ export async function stageVenue(id, v) {
   if (id === "yard")
     place(fit(venueProp.scene.clone(), 4.3, "x"), -4.1, -0.68, rear - 0.7);
   const tableMesh = place(
-    fit(table.scene.clone(), 1.6, "x"),
+    fit(table.scene.clone(), tableSize.width, "x"),
     v.ring ? v.x + 1.4 : 0,
     v.ring ? -0.67 : 0,
     v.ring ? 0 : -3.6,
@@ -183,7 +184,7 @@ export async function stageVenue(id, v) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
-  return { group, mixers, fans, table: tableMesh, debris, equipment,ref,stands,guest,
+  return { group, mixers, fans, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
     release() {
       equipment.dispose();ref.release();stands.release();guest?.release();
       debris.geometry.dispose();debris.material.dispose();debris.dispose();

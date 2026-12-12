@@ -299,8 +299,10 @@ test("the defensive practice partner can be slipped on the visible dodge cue", a
     timeout: 30000,
   });
   await page.keyboard.press("q");
+  // The pad impact plays out after the tap. Use the same wall-clock
+  // allowance as the incoming rush on software-rendered Chromium.
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
-    timeout: 10000,
+    timeout: 30000,
   });
 });
 

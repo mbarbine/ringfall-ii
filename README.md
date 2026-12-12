@@ -6,6 +6,14 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Fighting around a table · 0.12.0
+
+In the Yard, Backstage and Underground, run diagonally into the long side of a table to slide along its edge. Your opponent can circle either end. A standing punch or grab through an intact top cannot connect. In a ring venue, the same obstacle sits at ringside.
+
+Try [the table drill](https://frwf2.ja1.io/?mode=training&drill=wreckage). **Grab**, then **Lift** to shoulder your opponent. Steer toward the table. When the landing preview says **Table**, tap **Punch** to release. The board splits during the descent, the frame folds and the wrestler hits the floor. The broken table opens up a new path.
+
+The Yard now has two levels of standing room and a rail behind the fence. Recordings from rules 11 or earlier keep their original collision behavior. For an explanation of the contact checks and the remaining prop work, see the [roadmap](ROADMAP.md#solid-tables--0120--rules-12).
+
 ## The crowd gets involved · 0.11.0
 
 In a standing exchange, move the stick diagonally and tap Kick. Hold Guard for the second column of attacks. On touch, keep your movement thumb on the diagonal and slide the other thumb from Guard onto Kick, then lift. On keyboard use **K** and **I + K**. On a controller use **B** and **RB + B**.

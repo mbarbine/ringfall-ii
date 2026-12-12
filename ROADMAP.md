@@ -6,6 +6,21 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Solid tables · 0.12.0 · rules 12
+
+**Goal.** A player should be able to use an intact table for separation, steer a throw onto it and then walk across the wreckage. The match, replay and both players in a room must agree when it breaks.
+
+| Requirement | Acceptance check |
+| --- | --- |
+| Block walking, sprinting and grounded contact through a table. Preserve motion along an edge. | Replay the same two-wrestler approach under rules 11 and 12. Check both short ends, long sides and corners against the fitted 1.60 × 0.665 m top. Use 0.53 m center clearance on open floors and 0.34 m in the tighter ringside lane. |
+| Keep the fight moving. | Start a pair of CPU opponents across each axis of the table. They must find a route around the edge and reach striking or grappling distance. |
+| Break on the descending body, even when the boots miss. | Sample the Yard powerbomb at ticks 60–69. Expect one break at 62, followed by one landing at 69. Preserve the original support frame, wood and trim in the collapse animation. |
+| Keep one damage calculation and one break event across clients. | Compare the compact room event timestamp with the other player’s full state. Compare landing marks independently. Scrub through the contact between two snapshots. |
+
+Run `node --test tests/table.test.js tests/wreckage.test.js`, then `npm run test:rooms` and the browser drills. The 2,530 seeded CPU singles under rules 12 ran from 32.32 to 136.50 game seconds, with a median of 75.97. The sweep produced 1,942 pinfalls, 543 knockouts, 45 submissions and 2,431 distinct sequences of the first five selected events. These numbers measure simulation variety. They do not measure input latency or player enjoyment.
+
+**Next prop work.** Audit rail and pallet contacts at the same fitted scale. Check the swept path of boots and elbows on dives, carrying near corners and four-wrestler scrambles. The current collision model uses a standing radius and a falling body segment. The folding frame and fragments are visual effects. Review remaining intersections frame by frame before adding more solid objects to narrow lanes.
+
 ## Ringside reactions · 0.11.0 · rules 11
 
 ### How to judge a match

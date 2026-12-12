@@ -375,6 +375,16 @@ export class Arena {
         rear + 0.04,
       );
     }
+    if (id==="yard") {
+      // Both fan rows stand on the same levels as the imported risers.
+      const seats=-z-4.5;
+      this.box(0,-.58,seats+1.14,13.2,.22,.8,wood);
+      this.box(0,-.385,seats+.40,13.2,.61,.76,wood);
+      for (const x of [-6.48,-3.23,0,3.23,6.48])
+        this.bar([x,-.68,seats+1.61],[x,.36,seats+1.61],.028,steel);
+      for(const y of [-.13,.32])
+        this.bar([-6.48,y,seats+1.61],[6.48,y,seats+1.61],.028,steel);
+    }
     if (id === "turkey_dome" || id === "yard") {
       for (let i = -5; i <= 5; i++) {
         this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood);

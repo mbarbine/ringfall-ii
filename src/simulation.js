@@ -8,7 +8,9 @@ import {
   equipment,
   landingAt,
   recordLanding,
+  breakOnDescent,
 } from "./environment.js";
+import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
@@ -23,10 +25,11 @@ import { approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
 import { stressKit, leaveMark } from "./wear.js";
+import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
-export const currentRules = 11;
+export const currentRules = 12;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -138,7 +141,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -582,6 +585,7 @@ function contact(m, f, p) {
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
   if (
     range > Math.min(a.maximumRange, elbow ? 1.02 : 2.65) ||
+    (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)) ||
     (m.version>=9 && f.strikeKey && range > reachLimit(a)) ||
     (m.version>=9 && a.category==="finisher" && range>1.13) ||
     (m.version >= 8 && f.action === "rebound" && range > 1.13) ||
@@ -800,6 +804,7 @@ function carryTick(m, f, input) {
     f.z += (input.z / mag) * f.speed * DT;
   } else f.speed = 0;
   f.stamina = Math.max(0, f.stamina - DT * (3.6 + load * 2.1));
+  clearTable(m,f);
   p.x = f.x + Math.sin(f.angle) * 0.36;
   p.z = f.z + Math.cos(f.angle) * 0.36;
   p.angle = f.angle + Math.PI;
@@ -918,7 +923,9 @@ function doGear(m, f, p, key) {
       emit(m, "gear-drop", f, null, "Gear dropped");
       return true;
     }
-    if (p.mode === "down" && dist(f, p) < 1.55 && f.outside === p.outside) {
+    if (p.mode === "down" && dist(f, p) < 1.55 && f.outside === p.outside &&
+        !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
+        !(tableOnFloor(m,f) && cutsTable(m.table,f,p))) {
       startCarry(m, f, p);
       return true;
     }
@@ -1037,7 +1044,9 @@ function resolveLock(m,inputs){
 // The apron and a pin share Action. Only offer the cover once recovery ends.
 export function canCover(m, f, p) {
   return f.mode === "ready" && p?.mode === "down" && !m.pin &&
-    m.options.format !== "brawl" && !f.outside && !p.outside && dist(f, p) < 1.85;
+    !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
+    m.options.format !== "brawl" && !f.outside && !p.outside && dist(f, p) < 1.85 &&
+    !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
 }
 
 function act(m, f, p, input) {
@@ -1373,6 +1382,9 @@ function act(m, f, p, input) {
         }
         const cross = crossingPlan(f, v, input);
         if (cross) {
+          // An exit opposite the announce table uses the open section of apron.
+          if (m.version>=12 && !f.outside && !m.table.broken && cross.tx>v.x && Math.abs(cross.tz)<1.04)
+            cross.tz=(Math.sign(cross.tz)||1)*1.04;
           state(f, f.outside ? "ring-in" : "ring-out", 38);
           f.rebound = f.runTicks = 0;
           f.cross = cross;
@@ -1452,6 +1464,7 @@ function act(m, f, p, input) {
     if (
       f.outside === p.outside &&
       range <= 1.4 &&
+      !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) &&
       ["ready", "stun", "taunt"].includes(p.mode)
     ) {
       const hold = m.options.mode === "training" ? 240 : 65;
@@ -1610,6 +1623,7 @@ function advance(m, f, p, input) {
       f.z += (input.z / mag) * f.speed * DT;
       f.distance += f.speed * DT;
     }
+    clearTable(m,f);
     if (!input.act && f.buffer && m.tick <= f.buffer.expiry) input = f.buffer;
     f.buffer = null;
   }
@@ -1672,6 +1686,14 @@ function advance(m, f, p, input) {
     } else if (w.remaining < 0.001) {
       state(f, "stun", 10);
       return;
+    }
+  }
+  if (f.mode==="down" && !f.landed && f.age===13 && bodyOnTable(m,f)) {
+    const last=m.events.findLast(e=>e.target===f.slot && e.outcome==="hit");
+    const source=m.players[last?.slot] ?? p;
+    if (source) {
+      recordLanding(m,source,f,1,emit);
+      terminal(m,source,f);
     }
   }
   if (f.mode === "down" && f.cornerLanding) {
@@ -1865,6 +1887,12 @@ function advance(m, f, p, input) {
         victim.z += (victim.spillLanding.z - victim.z) * curve;
         if (u > 0.68) victim.outside = true;
       }
+      // Sample the same release curve as the receiver's rig. The top gives
+      // way before the floor impact, including on faster shoulder releases.
+      if (m.version>=12 && !m.table.broken && f.age<f.duration &&
+          (low ? u>=.63 : throwStage(f)>=(family==="drop"?.77:family==="turn"?.805:.84)) &&
+          bodyOnTable(m,victim))
+        breakOnDescent(m,f,victim,emit);
       if (f.age >= f.duration) {
         const move = moves[f.action] ?? moves.slam;
         const assist = m.options.mode === "tag" && m.players[(f.slot + 2) % 4];
@@ -2017,6 +2045,7 @@ function contain(m) {
         (m.version<9 || f.airFrom.toOutside || f.airFrom.fromOutside))
     )
       continue;
+    clearTable(m,f);
     if (f.outside) {
       f.x = clamp(f.x, -v.x - 2.6, v.x + 2.6);
       f.z = clamp(f.z, -v.z - 2.6, v.z + 2.6);
@@ -2322,6 +2351,10 @@ export function bot(m, f) {
   }
   if (f.mode !== "ready") return {};
   if (m.version >= 6 && crossing(p)) return {};
+  if (!practice) {
+    const detour=skirtTable(m,f,p);
+    if (detour) return detour;
+  }
   if (m.tick < f.aiUntil) return { ...f.aiIntent, act: null };
   if (canSnare(m,f,p) && !practice && random(m)<.68) return {act:"grapple"};
   const slow =

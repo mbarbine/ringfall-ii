@@ -1,3 +1,4 @@
+import { bodyOnTable, tableGap } from "./table.js";
 import { stressKit } from "./wear.js";
 import { damageFactor } from "./endurance.js";
 // The authority owns object positions, ownership, breakage and the bounded set of floor marks.
@@ -136,11 +137,12 @@ export function releasePiece(m, f) {
     outside: f.outside,
   });
 }
-export function landingAt(m, x, z, outside) {
+export function landingAt(m, x, z, outside, angle) {
+  if (Number.isFinite(angle) && bodyOnTable(m,{x,z,outside,angle})) return "table";
   if (
     !m.table.broken &&
     outside === venues[m.options.venue].ring &&
-    Math.hypot(x - m.table.x, z - m.table.z) < 1.18
+    (m.version>=12 ? tableGap(m.table,{x,z})<=.26 : Math.hypot(x - m.table.x, z - m.table.z) < 1.18)
   )
     return "table";
   return (
@@ -155,9 +157,18 @@ export function landingAt(m, x, z, outside) {
     )?.kind ?? null
   );
 }
+// The board can fracture several ticks before the receiver settles.
+// Reserve its one impact bonus for this throw, even in a four-way exchange.
+export function breakOnDescent(m,f,victim,emit) {
+  const {x,z,slot}=victim;
+  m.table={...m.table,broken:true,brokeAt:m.tick,
+    landingTick:m.tick+f.duration-f.age,landingSlot:slot};
+  Object.assign(emit(m,"break",f,victim,"Through the table"),{prop:"table",x,z});
+}
 export function recordLanding(m, f, victim, force, emit) {
   const { x, z, outside } = victim;
-  const kind = landingAt(m, x, z, outside);
+  const reserved = m.table.landingTick===m.tick && m.table.landingSlot===victim.slot;
+  const kind = reserved ? "table" : landingAt(m, x, z, outside, victim.angle);
   if(m.version>=11) stressKit(victim,kind?.26:.105*force);
   const floor = outside ? "ringside" : venues[m.options.venue].floor;
   const mark = { x, z, outside, t: m.tick, angle: f.angle, force, floor };
@@ -177,6 +188,11 @@ export function recordLanding(m, f, victim, force, emit) {
   };
   victim.hp = Math.max(0, victim.hp - extra * damageFactor(m,victim));
   victim.poise = Math.max(0, victim.poise - 4 * force);
+  if (reserved) {
+    const {x,z,brokeAt}=m.table;
+    m.table={x,z,brokeAt,broken:true};
+    return kind;
+  }
   if (kind === "table") {
     m.table = { ...m.table, broken: true, brokeAt: m.tick };
   } else if (kind) updatePiece(m, kind, { brokenAt: m.tick });

@@ -168,7 +168,11 @@ test("corner climb and aerial attack rejoin grounded play", () => {
 });
 test("a table at the landing point breaks once and registers the impact", () => {
   const m = pair({ venue: "backstage" });
-  m.players[0].z = m.players[1].z = -3.6;
+  // Start on the approach. The original fixture spawned both wrestlers
+  // inside the intact tabletop, which is now a solid obstacle.
+  m.players[0].x = m.players[1].x = 0;
+  m.players[0].z = -1.65;
+  m.players[1].z = -2.66;
   both(m, { act: "grapple" });
   both(m, { act: "kick" });
   advance(m, 50);

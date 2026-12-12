@@ -796,6 +796,7 @@ function paintHud(m = match) {
       p.x + 1.36 * Math.sin(p.angle),
       p.z + 1.36 * Math.cos(p.angle),
       p.outside,
+      p.angle + Math.PI,
     );
   const gear = heldPiece(m, p.slot),
     loose = p.mode === "ready" && loosePiece(m, p);
@@ -1043,7 +1044,7 @@ async function play(
     } else {
       focusUntil = 0;
       const game = createMatch(
-        saved && [1,2,3,4,5,6,7,8,9,10,11].includes(saved.v)
+        saved && [1,2,3,4,5,6,7,8,9,10,11,12].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );

@@ -224,13 +224,18 @@ try {
     );
   });
   send(5, { act: "punch" });
-  await sees((m) => m.table.broken && m.marks?.length > 0);
+  const fracture = await carrier.read(p => p.type === "sample" && p.frame.broken &&
+    p.frame.e.some(e => e.type === "break" && e.prop === "table"));
+  const full = await sees(m => m.table.broken && m.marks?.length > 0);
   const impact = await carrier.read(
-    (p) => p.type === "sample" && p.frame.broken && p.frame.marks?.length > 0,
+    p => p.type === "sample" && p.frame.broken && p.frame.marks?.length > 0,
   );
-  assert.ok(
-    impact.frame.e.some((e) => e.type === "break" && e.prop === "table"),
-  );
+  const at = fracture.frame.e.find(e => e.type === "break" && e.prop === "table").t;
+  assert.equal(at, full.match.table.brokeAt);
+  assert.equal(at, impact.frame.brokeAt);
+  assert.ok(at < impact.frame.marks[0].t);
+  assert.deepEqual(impact.frame.marks,full.match.marks);
+  assert.equal(full.match.events.filter(e => e.prop === "table").length,1);
   carrier.s.close();
   await defender.read((p) => p.type === "frame" && p.match.phase === "result");
   const endpoint=origin.replace("http:", "ws:")+"/api/rooms/";
