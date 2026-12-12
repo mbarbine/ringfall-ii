@@ -43,6 +43,7 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
 import {holdAdvice,beatOpen} from "./chain.js";
 import {stageMoment} from "./performance.js";
@@ -437,7 +438,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control. At 75 hype, Action in a tie-up calls " +
+    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1152,7 +1153,7 @@ function finish() {
   }
   if (!online) {
     if (!campaign)
-      actions.push(["Rematch", () => play(m.options, null, null, excursion)]);
+      actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options, null, null, excursion)]);
     if (lastReplay)
       actions.push([
         "Watch replay",
@@ -1175,6 +1176,7 @@ function finish() {
     );
   restoreOverlay();
   paintHud();
+  if(replay?.demo && highlights.best && !settings.reduced){openImpact();return;}
   if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w)celebration={time:0};
   if (
     autoReplay &&
@@ -1528,6 +1530,10 @@ $("home").onclick = (e) => {
 $("audio").onclick = () => audio(!sound);
 $("last-replay").onclick = () => {
   if (lastReplay) play(lastReplay.options, lastReplay);
+};
+$("watch-switch").onclick=()=>{
+  const tape=switchTape(card("training"));
+  play(tape.options,tape);
 };
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>

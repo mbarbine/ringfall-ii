@@ -894,3 +894,6 @@ dialog p {
   #broadcast-call{bottom:62px;left:26%;max-width:40%}
   #feed{top:30%;font-size:18px}
 }
+
+#watch-switch{margin-top:8px;background:transparent;color:var(--gold);padding:6px 0;text-align:left;font-weight:700}
+#watch-switch:hover,#watch-switch:focus-visible{text-decoration:underline}

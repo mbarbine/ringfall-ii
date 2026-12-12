@@ -448,3 +448,77 @@ test("leaving the guest page awards the remaining online wrestler a forfeit", as
     await context.close();
   }
 });
+
+test("a remapped punch closes the switch drill", async ({page})=>{
+  await page.goto("/");
+  await page.locator("#controls").click();
+  await page.locator("#graphics").selectOption("performance");
+  await page.locator("#help summary").click();
+  await page.locator("#bindings button").filter({hasText:"Punch"}).click();
+  await page.keyboard.press("b");
+  await page.locator("#close-help").click();
+  await training(page,"switch");
+  await page.keyboard.press("l");
+  await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:10000});
+  await page.keyboard.press("q");
+  await expect(page.locator("#coach")).toContainText("Rear control",{timeout:10000});
+  await page.keyboard.press("b");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});
+});
+
+test("the season booking plays a skippable entrance before round one",async ({page})=>{
+  await page.goto("/?mode=season");
+  await page.locator("#start").click();
+  await expect(page.locator("#overlay-title")).toHaveText("Choose your opponent");
+  await page.locator("#overlay-actions button").first().click();
+  await expect(page.locator("#intro")).toBeVisible({timeout:60000});
+  await page.locator("#skip-intro").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#overlay-title")).toHaveText("Paused");
+});
+
+test("the gym's third mat starts a defensive hold and retains a path home",async ({page})=>{
+  await page.goto("/?mode=ground");
+  await page.evaluate(()=>localStorage.setItem("ringfall2.showground",JSON.stringify({chad:{track:"gym",last:"gym/iron"}})));
+  await page.reload();
+  await page.locator("#start").click();
+  await expect(page.locator("#coach")).toContainText("Beat the hold",{timeout:60000});
+  await page.keyboard.press("e");
+  await expect(page.locator("#match-meter")).toBeVisible({timeout:60000});
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:/Return to showground/i})).toBeVisible();
+});
+
+test("tag lobby and ranked search can be canceled from the desk",async ({page})=>{
+  await page.goto("/?mode=online-tag");
+  await page.locator("#start").click();
+  await expect(page.locator("#overlay-kicker")).toContainText("1/4 joined",{timeout:30000});
+  await page.locator("#overlay-actions button").last().click();
+  await page.locator("[data-mode=ranked]").click();
+  await page.locator("#start").click();
+  await expect(page.locator("#overlay-title")).toHaveText("Finding a rival",{timeout:30000});
+  await page.locator("#overlay-actions button").last().click();
+  await expect(page.locator("#start")).toBeVisible();
+});
+
+test("touch and gamepad can each complete the switch drill",async ({browser,baseURL})=>{
+  test.setTimeout(180000);
+  const ctx=await browser.newContext({baseURL,viewport:{width:390,height:844},hasTouch:true});
+  try{
+    const p=await ctx.newPage();
+    await p.addInitScript(()=>{
+      const pad={axes:[0,0],buttons:Array.from({length:12},()=>({pressed:false}))};
+      Object.defineProperty(navigator,"getGamepads",{value:()=>[pad]});
+    });
+    for(const device of ["touch","pad"]){
+      await training(p,"switch");
+      for(const [command,index,cue] of [["grapple",2,"Dodge to switch"],["dodge",4,"Rear control"],["punch",0,null]]){
+        if(device==="touch")await p.locator('[data-control="'+command+'"]').tap();
+        else await p.evaluate(i=>{navigator.getGamepads()[0].buttons[i].pressed=true;},index);
+        if(cue)await expect(p.locator("#coach")).toContainText(cue,{timeout:14000});
+        else await expect(p.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
+        if(device==="pad")await p.evaluate(i=>{navigator.getGamepads()[0].buttons[i].pressed=false;},index);
+      }
+    }
+  }finally{await ctx.close();}
+});
