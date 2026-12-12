@@ -234,6 +234,20 @@ try {
   carrier.s.close();
   await defender.read((p) => p.type === "frame" && p.match.phase === "result");
   const endpoint=origin.replace("http:", "ws:")+"/api/rooms/";
+  const iron = await (await post({...card,format:"ironman-5"})).json();
+  const redCorner = await connect(endpoint + iron.code + "?v=3&host=" + iron.host);
+  const blueCorner = await connect(endpoint + iron.code + "?v=3");
+  for (const player of [redCorner,blueCorner]) {
+    const {match} = await player.read(e=>e.type === "start");
+    assert.equal(match.limit,18000);
+    assert.equal(match.options.format,"ironman-5");
+    assert.deepEqual(match.score,[0,0]);
+  }
+  redCorner.s.close(1000);
+  const early = await blueCorner.read(e=>e.type === "sample" && e.frame.result);
+  assert.equal(early.frame.result.method,"Forfeit");
+  assert.equal(early.frame.result.winner,1);
+  blueCorner.s.close(1000);
   const tag=await (await post({...card,mode:"tag",ids:["chad","dale","mondo","sonny"]})).json();
   const team=[];
   for(let i=0;i<4;i++)team.push(await connect(endpoint+tag.code+"?v=3"+(i?"":"&host="+tag.host)));

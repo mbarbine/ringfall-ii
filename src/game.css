@@ -964,3 +964,29 @@ dialog p {
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
   #match-meter {bottom:var(--bottom)}
 }
+
+#tally:not([hidden]) {
+  display:block;
+  font:800 13px/1.2 ui-monospace,monospace;
+  color:var(--gold);
+  margin-top:3px;
+}
+/* Hold the score across the cut between falls. */
+#fall-card:not([hidden]) {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:2;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:.45rem;
+  padding:6vw;
+  text-align:center;
+  background:linear-gradient(112deg,#331510,#101013 39% 61%,#11202d);
+}
+#fall-card small {color:var(--gold);text-transform:uppercase;letter-spacing:.15em}
+#fall-score {font:italic 900 clamp(48px,10vmin,90px)/1 Barlow,Arial,sans-serif}
+#fall-winner {color:var(--red);font-size:clamp(16px,4vmin,26px);text-transform:uppercase}
+#fall-card[data-seat="1"] #fall-winner {color:#73d3ef}
+#game:has(#replay-strip:not([hidden])) #fall-card {visibility:hidden}

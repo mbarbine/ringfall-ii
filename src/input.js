@@ -53,6 +53,8 @@ export class Input {
         ].includes(e.code)
       )
         e.preventDefault();
+      // A quick brake can begin and end between two rendered frames.
+      if (!e.repeat && e.code === "KeyI") this.guardTap = Math.max(this.guardTap || 0, 1);
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
       this.held.add(e.code);
     });

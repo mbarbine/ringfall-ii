@@ -699,3 +699,25 @@ test("a phone waits for input, fits the HUD on rotation and accepts two independ
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+test("a five-minute Iron Man link books the full clock and a readable score on a small phone", async ({browser,baseURL})=>{
+  const context = await browser.newContext({baseURL, viewport:{width:320,height:510},isMobile:true,hasTouch:true});
+  try {
+    const page = await context.newPage();
+    await page.goto("/?format=ironman-5");
+    await expect(page.locator("#format")).toHaveValue("ironman-5");
+    await page.locator("#start").tap();
+    await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
+    await expect(page.locator("#clock")).toHaveText("5:00");
+    await expect(page.locator("#tally")).toHaveText("0–0");
+    await expect(page.locator("#tally")).toBeVisible();
+    const overlap = await page.evaluate(()=>{
+      const score = document.querySelector("#tally").getBoundingClientRect();
+      return [...document.querySelectorAll(".fighter-ui")].some(el=>{
+        const rect = el.getBoundingClientRect();
+        return rect.right>score.left && rect.left<score.right;
+      });
+    });
+    expect(overlap).toBe(false);
+  } finally { await context.close(); }
+});

@@ -116,6 +116,7 @@
                 <option value="standard">One fall · 5 min</option>
                 <option value="best-of-three">Two out of three falls</option>
                 <option value="ironman">Iron Man · most falls in 2 minutes</option>
+                <option value="ironman-5">Iron Man · most falls in 5 minutes</option>
                 <option value="sprint">60-second sprint</option>
                 <option value="brawl">Brawl · standing ten-count</option>
               </select>
@@ -154,9 +155,14 @@
       <div id="hud">
         <div id="fighters-hud"></div>
         <div class="clock">
-          <b id="clock">03:00</b><small id="venue-name"></small
+          <b id="clock">5:00</b><span id="tally" aria-label="Falls" hidden></span><small id="venue-name"></small
           ><small id="range"></small>
         </div>
+      </div>
+      <div id="fall-card" role="status" hidden>
+        <small>Iron Man · 5 min</small>
+        <b id="fall-score"></b>
+        <strong id="fall-winner"></strong>
       </div>
       <div id="replay-strip" hidden>
         <span>IMPACT REPLAY</span><strong id="replay-name"></strong

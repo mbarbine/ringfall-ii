@@ -19,7 +19,7 @@ import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput } from "./running.js";
 import { enterPress, planPress } from "./pin.js";
 import { approach, gripResponse, varyStrike, followDown } from "./initiative.js";
-import { longForm, damageFactor } from "./endurance.js";
+import { longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
 export const currentRules = 8;
 export const HZ = 60;
@@ -133,16 +133,17 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
+  const rules = [1, 2, 3, 4, 5, 6, 7].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
-    ["best-of-three", "sprint", "brawl","ironman"].includes(options.format)
+    (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
+      (options.format === "ironman-5" && rules >= 8 && mode !== "gauntlet"))
       ? options.format
       : "standard";
   const designs = ids.map((id, i) => {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
-  const rules = [1, 2, 3, 4, 5, 6, 7].includes(options.rules) ? options.rules : currentRules;
   const match = {
     version: rules,
     options: {
@@ -174,8 +175,7 @@ export function createMatch(options = {}) {
       x: venues[venue].ring ? venues[venue].x + 1.4 : 0,
       z: venues[venue].ring ? 0 : -3.6,
     },
-    limit:
-      HZ * (format === "ironman"?120:format === "sprint" ? 60 : format === "best-of-three" ? 360 : rules>=8 && mode!=="training" ? 300 : 180),
+    limit: HZ * timeLimit(format, mode, rules),
   };
   if(rules>=5){
     match.lock=null;
@@ -314,11 +314,18 @@ function end(m, winner, method) {
   m.pin = null;
 }
 function awardFall(m, winner, method) {
-  if (!["best-of-three","ironman"].includes(m.options.format)) {
+  if (m.intermission) return;
+  if (!countsFalls(m.options.format)) {
     end(m, winner, method);
     return;
   }
   m.score[winner.slot]++;
+  if (m.options.format === "ironman-5") {
+    m.intermission = { t: m.tick, slot: winner.slot, method };
+    emit(m, "round", winner, null, method + " · " + m.score.join("–"));
+    m.pin = m.lock = null;
+    return;
+  }
   if (m.options.format==="best-of-three" && m.score[winner.slot] >= 2) {
     end(m, winner, method);
     return;
@@ -2341,9 +2348,35 @@ function resolveSnare(m, inputs) {
     if (f.mode === "caught" && m.players[f.target]?.mode !== "snare") ready(f);
 }
 
+function finishIronMan(m) {
+  const [a,b] = m.score;
+  m.intermission = null;
+  end(m, a === b ? null : m.players[a > b ? 0 : 1], "Iron Man · " + m.score.join("–"));
+}
+
+// Hold the finish for the score graphic. A fresh stance must shed every
+// transient input, but retain visible wear, scouting and the arena damage.
+function betweenFalls(m) {
+  const age = m.tick - m.intermission.t;
+  if (age === resetAt) {
+    m.players = m.players.map(p => {
+      releasePiece(m, p);
+      const {scout, wear, hits, blocks, falls} = p;
+      return {...makeFighter(p.id, p.slot, 2, p.design), scout, wear, hits, blocks, falls};
+    });
+    m.objects = m.objects.map(o => o.flight ? {...o, flight:null} : o);
+  }
+  if (age >= fallBreak) m.intermission = null;
+}
+
 export function step(m, commands = {}) {
   if (m.phase !== "live") return;
   m.tick++;
+  if (m.intermission) {
+    if (m.tick >= m.limit) return finishIronMan(m);
+    betweenFalls(m);
+    if (m.intermission) return;
+  }
   const inputs = m.players.map((f) =>
     cleanInput(Object.hasOwn(commands, f.slot) ? commands[f.slot] : bot(m, f)),
   );
@@ -2396,9 +2429,9 @@ export function step(m, commands = {}) {
   }
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;
-  handlePin(m, inputs);
+  if (!m.intermission) handlePin(m, inputs);
   for (const f of m.players) {
-    if (m.phase !== "live") break;
+    if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot]);
   }
   if (m.version >= 8) resolveSnare(m, inputs);
@@ -2414,7 +2447,7 @@ export function step(m, commands = {}) {
         "Team time decision",
       );
     } else if (m.options.mode === "training") end(m, null, "Time expired");
-    else if(m.options.format==="ironman")end(m,m.score[0]===m.score[1]?null:m.players[m.score[0]>m.score[1]?0:1],"Iron Man · "+m.score.join("–"));
+    else if (timedFalls(m.options.format)) finishIronMan(m);
     else {
       const rank = m.players
         .filter((f) => !f.eliminated)

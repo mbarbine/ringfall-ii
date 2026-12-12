@@ -6,6 +6,12 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Five-minute Iron Man · 0.7.1
+
+[Book five minutes](https://frwf2.ja1.io/?format=ironman-5) in singles or [host a private match](https://frwf2.ja1.io/?mode=online&format=ironman-5). Each pin, knockout or submission scores one fall. A short score break covers the return to center. Wrestlers start the next fall with fresh stamina and health. The crowd, damaged scenery, visible wear and the CPU's read on your habits carry over. A tie at the final bell is a draw. The clock includes the score breaks. At the default 0.85× pace five game minutes take about 5 minutes 53 seconds. Select 1× for real time.
+
+Standard singles can still finish early. Pick the five-minute format for the full clock. On a phone the score sits below the clock. Desktop shows each wrestler's falls under their meters.
+
 ## Fight night · 0.7.0
 
 [Watch a full bout with two switches, rope work and a knockout](https://frwf2.ja1.io/exhibition.html?seed=42) or [practice defense](https://frwf2.ja1.io/?mode=training&drill=guard).
@@ -30,7 +36,7 @@ On supported devices the optional tabletop view requests a WebXR session only wh
 * **Change a front grip** into a Circuit Trip with Guard + Action. Add left or right for the Prism Arm Drag. Both can be reversed early with Grab. Rear control still leads to the clutch.
 * **Cover** a downed opponent with Action. After a corner splash, wait for **ACTION NOW · Cover the opponent** and press once. The cover takes priority over climbing or exiting. The approach and leg hook precede the three-count. Escape with Action during the marked beat. At 35 health or less you need two different beats.
 
-Run `npm test` for simulation, mesh and contact checks including 96 rematches of one pairing, plus 216 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
+Run `npm test` for simulation, mesh and contact checks including 96 rematches of one pairing, plus 252 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
 
 ### Strike timing and contact · 0.6.2
 
@@ -113,7 +119,7 @@ A venue win and a house spot are independent. Even a losing wrestler can bring h
 - **Over the top.** In a ring-equipped battle royal, use Corner in a tie-up to send the opponent over the ropes. The defender can press Action on the apron cue for a rope save. Eliminations leave the other competitors in play.
 - **Contact and wear.** A clean head hit, body shot, low strike and guarded hit each have a different physical response. The striking limb and shoulder transfer weight at contact, and larger wrestlers absorb more of the displacement. Sweat develops over the bout. Optional facial marks accumulate on the side struck.
 - **Work a corner.** From a secured tie-up, press Corner (R or LT) and aim for a turnbuckle. Press Punch or Kick after pad contact for a splash. A defender who dodges on the cue slips clear and the attacker hits the pads. A clean splash opens a cover. Both roles have training drills. The crowd reacts to changing control and big moments, and repeated strikes draw a smaller response.
-- **Book the rules.** Choose one fall, two out of three, a 60-second sprint or a two-minute Iron Man match. Brawl disables pins and the time limit. At zero health a standing ten-count begins. The defender can earn one comeback by pressing Action on three different highlighted beats.
+- **Book the rules.** Choose one fall, two out of three, a 60-second sprint or a two- or five-minute Iron Man match. Brawl disables pins and the time limit. At zero health a standing ten-count begins. The defender can earn one comeback by pressing Action on three different highlighted beats.
 - **Build a wrestler.** Open the studio, choose the source rig, movement style, balanced build and two gear colors. Publish to select the wrestler and get a share link. The shared catalog runs on the Worker. Title runs, venue victories and full input recordings stay on the device.
 - **Replay the impact.** Use Impact replay at pause or result to see a real recorded exchange from ringside. The controls menu includes blood and automatic replay settings. CPU opponents adapt to observed tactics during a bout.
 
@@ -170,6 +176,6 @@ The remaining animation, network and playtesting gates are tracked in [ROADMAP.m
 
 ### Build evidence
 
-The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of six formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
+The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of seven formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
 
 The new rope-return film captures a continuous simulation controlled by two scripted seats. Its hooks, confirmed combo, reversed grip, rope contact and return strike come from ordinary input. The Dome Powerbomb clip shows 111 consecutive rendered frames at 30 fps from approach through cover. The original exhibition movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.

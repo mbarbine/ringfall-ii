@@ -1,5 +1,11 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Long matches and frame pacing · 0.7.1
+
+Five-minute Iron Man runs 18,000 fixed steps in singles and private rooms. The 36-bout sample recorded 187 falls and five draws. A changeover uses 96 ticks of game time. Tests check the bell during that interval, clean input on restart, retained scouting, compact frame updates and the phone scoreboard.
+
+Adaptive graphics responds to four consecutive long frames by reducing render resolution and switching from dynamic shadows to contact shadows. Quality returns gradually during sustained recovery. Missed paints have a short input sampling window, with a shared time cursor to avoid advancing the same tick twice. Keyboard Guard retains quick taps so a brake between frames reaches the ropes logic.
+
 ## Fight night · 0.7.0 · rules 8
 
 Standard singles now allow 300 seconds on the game clock. Freshness, balance and stamina scale early damage and hard landings. CPU opponents vary rear releases and space out carries. Early pin attempts depend on the opponent's condition. There is no minimum match time. Replays can still select rules 1–7. The original seed 87 recording uses [rules 7](https://frwf2.ja1.io/exhibition.html?seed=87&rules=7).

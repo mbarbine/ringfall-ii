@@ -1,3 +1,4 @@
+import { adapt, frameBudget } from "./frame-budget.js";
 import { frameAngle, impactAngle } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
@@ -76,19 +77,16 @@ export class Arena {
     this.cameraBase = this.camera.position.clone();
     this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
     this.pixelCap = 1.6;
-    this.frameAverage = 1 / 60;
-    this.qualityFrames = 0;
+    this.budget = frameBudget(this.touchDisplay.matches);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     this.resize();
   }
   configure(quality,reduced){
     this.quality=quality;
-    this.pixelCap=quality==="performance"?1:quality==="cinema"?2:1.85;
-    this.renderer.shadowMap.enabled=quality!=="performance";
-    if (quality==="auto" && this.touchDisplay.matches) {
-      this.pixelCap=1.6;
-    }
+    this.budget = frameBudget(this.touchDisplay.matches);
+    this.pixelCap = quality === "performance" ? 1 : quality === "cinema" ? 2 : this.budget.cap;
+    this.renderer.shadowMap.enabled = quality !== "performance";
     this.minimizeMotion={matches:reduced};
     this.resize();
   }
@@ -451,20 +449,12 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
-    if ((!this.quality||this.quality==="auto")&&dt>0&&dt<=.12) {
-      this.frameAverage += 0.045 * (dt - this.frameAverage);
-      if (++this.qualityFrames % 75 === 0) {
-        const cap =
-          this.frameAverage > 0.029
-            ? Math.max(0.8, this.pixelCap - 0.2)
-            : this.frameAverage < 0.017
-              ? Math.min(this.touchDisplay.matches ? 1.65 : 2, this.pixelCap + 0.1)
-              : this.pixelCap;
-        if (cap !== this.pixelCap) {
-          this.pixelCap = cap;
-          this.resize();
-        }
-      }
+    if ((!this.quality || this.quality === "auto") && !tabletop &&
+        adapt(this.budget, dt, this.touchDisplay.matches)) {
+      const before = Math.min(devicePixelRatio, this.pixelCap);
+      this.pixelCap = this.budget.cap;
+      this.renderer.shadowMap.enabled = this.budget.shadows;
+      if (Math.min(devicePixelRatio, this.pixelCap) !== before) this.resize();
     }
     if (this.decoration?.table)
       this.decoration.table.visible = !m.table?.broken;

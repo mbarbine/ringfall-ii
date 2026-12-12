@@ -46,6 +46,7 @@ import {
   circuitLength,
   venueBooking,
 } from "./circuit.js";
+import { countsFalls, fallBreak, resetAt } from "./endurance.js";
 import { Input } from "./input.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
@@ -108,7 +109,7 @@ let ws,
   replay = null,
   replayIndex = 0,
   replayInput = {};
-let frameAt = performance.now(),
+let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
@@ -190,7 +191,7 @@ function showEntrance(){
   $("intro").hidden=false;
 }
 function skipEntrance(){
-  intro=null;paused=false;input.clear();credit=0;frameAt=performance.now();
+  intro=null;paused=false;input.clear();credit=0;frameAt=updateAt=performance.now();
   $("intro").hidden=true;tone(780,.4);
 }
 $("skip-intro").onclick=skipEntrance;
@@ -680,9 +681,26 @@ function standingPrompt(m, which) {
       : "Wait for the beat";
   return cue + " · " + c.beats + "/3 to rise · count " + beat;
 }
+function paintFall(m) {
+  const card = $("fall-card");
+  card.hidden = !m.intermission;
+  if (card.hidden) return;
+  const age = m.tick - m.intermission.t;
+  const {slot,method} = m.intermission;
+  label($("fall-winner"), displayName(m.players[slot]) + " · " + method);
+  label($("fall-score"), m.score.join(" – "));
+  card.dataset.seat = String(slot);
+  // Only conceal the cut back to the centre, with a beat to see both
+  // wrestlers again before controls go live on the shared clock.
+  card.style.opacity = Math.max(0, Math.min(1, age / (resetAt / 2), (fallBreak - age - 18) / 20));
+}
+
 function paintHud() {
   const m = match;
   if (!m) return;
+  paintFall(m);
+  $("tally").hidden = !mobile.matches || !countsFalls(m.options.format);
+  if (!$("tally").hidden) label($("tally"), m.score.join("–"));
   m.players.forEach((p, i) => {
     const el = $("fighters-hud").children[i];
     if (!el) return;
@@ -697,16 +715,13 @@ function paintHud() {
       ")";
     el.querySelector(".fighter-stats").textContent = p.eliminated
       ? "Eliminated"
-      : mobile.matches ? Math.ceil(p.hp)+" HP  ·  "+Math.floor(p.hype)+" HYPE" +
-        (["ironman","best-of-three"].includes(m.options.format)?" · "+m.score[i]:"")
+      : mobile.matches ? Math.ceil(p.hp)+" HP · "+Math.floor(p.hype)+" HYPE"
       : Math.ceil(p.hp) +
         " HP   ·   " +
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (["best-of-three","ironman"].includes(m.options.format)
-          ? " · " + m.score[i] + " FALLS"
-          : "");
+        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS" : "");
   });
   const sec =
     m.options.format === "brawl"
@@ -890,6 +905,7 @@ function paintHud() {
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   $("pace").hidden = !!ws || m.options.mode==="training";
   updatePresentation(m,p,heat);
+  if (m.intermission) label($("coach"), "Next fall · Get ready");
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
       ? "#ffc555"
@@ -910,6 +926,7 @@ async function getArena() {
 }
 function beginView() {
   $("director").hidden = false;
+  $("fall-card").hidden = true;
   stopPresentation();excursion=null;campaign=null;
   if (ws) {
     ws.close();
@@ -1008,7 +1025,7 @@ async function play(
     }
     paused = false;
     $("overlay").hidden = true;
-    frameAt = performance.now();
+    frameAt = updateAt = performance.now();
     if(sound)audio(true);
     if(match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
     else tone(780,.4);
@@ -1187,7 +1204,7 @@ function pause() {
     paused = false;
     input.clear();
     $("overlay").hidden = true;
-    frameAt = performance.now();
+    frameAt = updateAt = performance.now();
     return;
   }
   paused = true;
@@ -1237,27 +1254,13 @@ function groundPrompt(venue) {
       : houseSpots[venue].goal)
   );
 }
-function frame(now) {
-  const elapsed=(now-frameAt)/1000,dt=Math.min(.12,elapsed);
-  frameAt=now;
-  if(screen==="game"&&intro){
-    intro.time+=dt;arena.draw(stageMoment(match,intro.time,false),dt);
-    if(intro.time>=2.25||input.sample().act)skipEntrance();
-  }
-  if(screen==="game"&&celebration&&!showing){
-    celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
-    if(celebration.time>=2.35)celebration=null;
-  }
-  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
-  if (screen === "game" && showing) {
-    const clip = highlights.best;
-    const end = clip.frames.at(-1).tick,
-      distance = Math.abs(showing.tick - clip.event.t);
-    showing.tick = Math.min(end, showing.tick + dt * (distance < 10 ? 17 : 39));
-    arena.draw(highlights.at(showing.tick), dt, clip.event);
-    if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
-  }
-  if (screen === "game" && !paused) {
+// A missed paint must not strand a tap in the input queue or stall a room.
+// Share one monotonic clock with requestAnimationFrame and cap unseen local
+// play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
+function advancePlay(now) {
+    const elapsed = Math.max(0, now - updateAt);
+    const dt = Math.min(.12, elapsed / 1000);
+    updateAt = Math.max(now, updateAt);
     const rate = ws || ground || match?.options.mode==="training" ? 1 : pace;
     credit = Math.min(credit + dt * rate, 0.16);
     while (credit >= DT && !paused) {
@@ -1345,6 +1348,38 @@ function frame(now) {
         if (match.phase === "result") finish();
       }
     }
+}
+
+function serviceInput() {
+  if (screen !== "game" || !match || paused || document.hidden) return;
+  const now = performance.now();
+  if (now - updateAt < 40 || (!ws && now - frameAt > 140)) return;
+  advancePlay(now);
+  if (match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
+}
+
+function frame(now) {
+  const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
+  frameAt=now;
+  if(screen==="game"&&intro){
+    intro.time+=dt;arena.draw(stageMoment(match,intro.time,false),dt);
+    if(intro.time>=2.25||input.sample().act)skipEntrance();
+  }
+  if(screen==="game"&&celebration&&!showing){
+    celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
+    if(celebration.time>=2.35)celebration=null;
+  }
+  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
+  if (screen === "game" && showing) {
+    const clip = highlights.best;
+    const end = clip.frames.at(-1).tick,
+      distance = Math.abs(showing.tick - clip.event.t);
+    showing.tick = Math.min(end, showing.tick + dt * (distance < 10 ? 17 : 39));
+    arena.draw(highlights.at(showing.tick), dt, clip.event);
+    if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
+  }
+  if (screen === "game" && !paused) {
+    advancePlay(now);
     if (ground) arena.draw(ground.m, dt);
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
@@ -1420,7 +1455,7 @@ async function online(existing,pass){
       if(msg.type==="connection"){
         disconnected=msg.waiting>0;
         if(disconnected)reconnect();
-        else if(active){$("overlay").hidden=true;paused=false;frameAt=performance.now();lastInput="";}
+        else if(active){$("overlay").hidden=true;paused=false;frameAt=updateAt=performance.now();lastInput="";}
         return;
       }
       if(msg.type==="votes"&&latest?.result){
@@ -1445,7 +1480,7 @@ async function online(existing,pass){
         const a=await getArena();
         await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
         if(token!==epoch||generation!==loading)return;
-        match=latest;active=true;hud(match);paintHud();frameAt=performance.now();tone(780,.3);
+        match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();tone(780,.3);
         $("overlay").hidden=true;paused=false;
         if(match.result)finish();
         else if(disconnected)reconnect();
@@ -1487,6 +1522,8 @@ $("drill").value="timing";
 const requestedDrill = new URLSearchParams(location.search).get("drill");
 if (Object.hasOwn(drills, requestedDrill)) $("drill").value = requestedDrill;
 const requestedMode = new URLSearchParams(location.search).get("mode");
+const requestedFormat = new URLSearchParams(location.search).get("format");
+if ([...$("format").options].some(o=>o.value === requestedFormat)) $("format").value = requestedFormat;
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 setMode(
   modeButtons.some((button) => button.dataset.mode === requestedMode)
@@ -1597,4 +1634,5 @@ document.addEventListener("visibilitychange", () => {
 });
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
+setInterval(serviceInput, 32);
 requestAnimationFrame(frame);

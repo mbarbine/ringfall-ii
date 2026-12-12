@@ -11,7 +11,7 @@ export function toneAt(audioCtx, freq, len = .1, now = audioCtx.currentTime) {
   g.gain.setValueAtTime(0.09, now);
   g.gain.exponentialRampToValueAtTime(0.001, now + len);
   o.connect(g).connect(audioCtx.destination);
-  o.start();
+  o.start(now);
   o.stop(now + len);
 }
 const sources = new WeakMap();
@@ -114,6 +114,10 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       cheer = true;
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
+    } else if (type === "round") {
+      toneAt(context, 780, .45, at);
+      toneAt(context, 1040, .25, at + .14);
+      cheer = true;
     } else if (type === "count") {
       impactAt(context, false, "block", { impulse:.68 }, at);
       toneAt(context, 188, .085, at);

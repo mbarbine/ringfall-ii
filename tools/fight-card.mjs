@@ -9,7 +9,7 @@ const rounds = Number(process.argv[2] ?? 36);
 assert.ok(Number.isInteger(rounds) && rounds > 0 && rounds <= 1000);
 const specials = new Set(["tag", "royale"]);
 const summary = [];
-for (const label of ["standard", "ironman", "brawl", "tag", "royale", "best-of-three"]) {
+for (const label of ["standard", "ironman", "ironman-5", "brawl", "tag", "royale", "best-of-three"]) {
   let frames=0, bytes=0, ticks=0, draws=0, falls=0, holds=0, taps=0;
   let misses=0, blocks=0, covers=0, escapes=0, reversals=0, feints=0, longest=0;
   for (let round=0; round<rounds; round++) {
@@ -55,6 +55,7 @@ for (const label of ["standard", "ironman", "brawl", "tag", "royale", "best-of-t
     }
     assert.ok(m.result,"Stalled booking "+info);
     longest=Math.max(longest,m.tick-last);
+    if (label==="ironman-5") assert.equal(m.tick,300*HZ,info);
     if (label==="ironman") assert.equal(m.tick,120*HZ,info);
     if (m.result.winner==null) draws++;
     ticks+=m.tick;
