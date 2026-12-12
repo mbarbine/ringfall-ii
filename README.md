@@ -13,17 +13,17 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 * **Run into the ropes** with Shift and a direction, or hold L3 while moving. The return carries you back across the mat. Steer laterally, press Guard to brake or Punch for a clothesline.
 * **Leave or return** with Action (E or Y) near the apron. At a corner, hold outward to leave. Neutral Action climbs. A nearby pin or signature can take priority.
 * **Fake out** with Taunt then Punch, 9–28 ticks into the taunt. Add a horizontal direction for a hook or Guard for a body shot. You sacrifice the taunt reward and spend four extra stamina. The opponent can still evade or block.
-* **Cover** a downed opponent with Action. The approach and leg hook precede the three-count. Escape with Action during the marked beat. At 35 health or less you need two different beats.
+* **Cover** a downed opponent with Action. After a corner splash, wait for **ACTION NOW · Cover the opponent** and press once. The cover takes priority over climbing or exiting. The approach and leg hook precede the three-count. Escape with Action during the marked beat. At 35 health or less you need two different beats.
 
 Run `npm test` for simulation, mesh and contact checks plus 216 seeded bouts. Run `npm run test:rooms` for the local Worker and `npm run test:browser` for real browser input. The three suites check different failure modes. See [the roadmap](ROADMAP.md) for measurement limits and reference material.
 
-### Strike timing and contact · 0.6.1
+### Strike timing and contact · 0.6.2
 
 [Try Strike timing](https://frwf2.ja1.io/?mode=training&drill=timing). For the clearest height difference, book Chelsea against Atlas. Walk in until the clock shows about **1.1 m**. Press **Left + Punch** or **Right + Punch** and release. The drill names the punch, shows whether it landed and counts the simulation ticks from the command to contact. Land three punches for a median and a miss count. A hook from ready normally takes 12 ticks, or 200 ms of game time. A punch queued during recovery includes its wait.
 
 The direction, Guard and Run are captured when a button is pressed. Keyboard and touch releases between frames keep the original combination. Gamepad presses use the stick and modifiers at the first poll that sees the button. In **Controls**, enable **Show frame time and input queue** to see the latest delay between a browser event or gamepad poll and the input sample. Hardware latency, network transit and display time are outside that measurement.
 
-At close range a taller wrestler lowers their stance. Wrestlers with a strong forward lean keep more space between heads by bending their knees. The attacker steps in, turns the leading shoulder and closes the fist. A blocked hook meets the opposite guard. Walking boots settle at the touchdown point even when a render skips that tick. Signature poses, hand release and hip support use the same clock. The 0.6.1 adjustment keeps the Ringside rules, replay format and room protocol.
+At close range a taller wrestler lowers their stance. Wrestlers with a strong forward lean keep more space between heads by bending their knees. The attacker steps in, turns the leading shoulder and closes the fist. A blocked hook meets the opposite guard. Walking boots settle at the touchdown point even when a render skips that tick. Signature poses, hand release and hip support use the same clock. At the edge of reach, the shoulder now follows an opponent circling or backing away. The extra weight shift is visual. Dodging and spacing still decide whether the hook lands under rules 6.
 
 ## Fight Night · 0.5
 

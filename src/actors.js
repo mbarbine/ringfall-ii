@@ -510,7 +510,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         // Transfer weight over the lead boot. A deep starting lean already
         // covers some of the distance, especially in a tight pocket.
         const step = Math.min(0.24, Math.max(0, (range - 0.72) * 0.60));
-        const pitch = 0.125 + 0.045 * smooth(heightDelta / 0.35);
+        // At the edge of reach, bring the shoulder forward over the planted
+        // leg. The elbow can then follow a circling or retreating target.
+        const lateral = (partner.x - f.x) * Math.cos(f.angle) -
+          (partner.z - f.z) * Math.sin(f.angle);
+        const stretch = smooth((range - 1.045) / 0.155);
+        pivot.position.x += Math.max(-0.05, Math.min(0.05, lateral * 0.12)) * drive;
+        const pitch = 0.125 + 0.045 * smooth(heightDelta / 0.35) + 0.12 * stretch;
         pivot.position.z += step * drive;
         pivot.rotation.x += (pitch - pivot.rotation.x) * drive;
       } else {

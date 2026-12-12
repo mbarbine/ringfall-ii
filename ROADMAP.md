@@ -1,5 +1,15 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Ringside · 0.6.2 · rules 6
+
+At the edge of a hook’s reach, the attacker leans over the planted leg and shifts up to 5 cm toward a circling opponent. The change uses the current relative positions. Arm length, match scoring, the room protocol and the input tape format stay the same.
+
+The new test in `tests/rig-contact.test.js` runs 529 ordered pairs at 0.86, 1.10, 1.25, 1.40 and 1.55 m. Each defender stands still, comes forward, backs away and circles in both directions. Two hooks and both guard states make 52,900 attempts. Of these, 19,270 landed cleanly and 21,444 were blocked. The other 12,186 attempts missed. The maximum wrist-to-head distance was 208 mm, the maximum wrist-to-guard distance was 123 mm and the minimum separation between head joints was 251 mm. These are skeleton measurements on the first tick of scored contact. The test also plays three Chelsea mirror-match sequences from the start of the wind-up to catch differences between seeking and continuous playback.
+
+After a corner splash the feed shows recovery. Once the wrestler can act, the coach uses the same distance and position checks as the pin command. The cover cue takes priority over the nearby ropes. The four-corner test checks both sides of the recovery window and the browser test finishes with one Action press.
+
+Run `npm test` for these checks and the seeded fight card. The live game check uses the Performance graphics setting in software-rendered Chromium, with motion enabled. It requires a replay, rear control and a completed drill with a screenshot of each stage. Confirm `/api/release` reports the package version, rules 6 and the deployed Worker ID.
+
 ## Ringside · 0.6.1 · rules 6
 
 Wrestlers with an aggressive forward stance now limit their lean at close range. They still lower their stance against smaller opponents. The remaining separation lets a shorter opponent step in and reach the target without crowding the defender’s head. This change runs in the shared pose code for games, replays and exhibitions. It makes no change to authority, room messages or saved matches.

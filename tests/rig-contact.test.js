@@ -273,12 +273,14 @@ test("the Cyclone back kick extends toward the opponent, even with the torso tur
 });
 
 // Sample from a cold seek on the contact tick, independent of the preceding animation.
-function atContact(actor, opponent, frame, x, guard) {
-  for (const rig of [actor, opponent]) {
-    rig.transition.tick = -99;
-    rig.lastGround = null;
+function atContact(actor, opponent, frame, x, guard, seek = true) {
+  if (seek) {
+    for (const rig of [actor, opponent]) {
+      rig.transition.tick = -99;
+      rig.lastGround = null;
+    }
+    poseCard([actor, opponent], frame);
   }
-  poseCard([actor, opponent], frame);
   const wrist = position(actor.contacts[x > 0 ? 1 : 0].arm.tip);
   const target = guard ? opponent.bones[x > 0 ? "leftHand" : "rightHand"] : opponent.bones.head;
   const clearance = position(actor.bones.head).distanceTo(position(opponent.bones.head));
@@ -328,5 +330,61 @@ test("every ordered pairing clears both heads and agrees across local, room and 
   }
   assert.equal(count, roster.length ** 2 * 4);
   console.log(count, "exchanges, minimum head-joint separation", Math.round(minimum * 1000), "mm");
+  for (const actor of [...actors, ...opponents]) actor.release();
+});
+
+function movingHook(actor, opponent, range, x, target, animate = false) {
+  const m = createMatch({ ids: [actor.id, opponent.id] });
+  const [a, b] = m.players;
+  a.x = -range / 2;
+  b.x = range / 2;
+  a.z = b.z = 0;
+  a.angle = Math.PI / 2;
+  b.angle = -Math.PI / 2;
+  const pair = [actor, opponent];
+  for (let t = 0; t < 20 && !a.hit; t++) {
+    step(m, [t ? {} : { act: "punch", x }, target]);
+    if (animate) poseCard(pair, m);
+  }
+  // A retreat or sidestep can evade a strike. Only scored hits should connect.
+  if (!a.hit) return null;
+  const label = [actor.id, opponent.id, range, x, JSON.stringify(target), m.tick].join(" / ");
+  assert.equal(m.events.at(-1)?.type, target.guard ? "block" : "punch", label);
+  const [gap, heads] = atContact(actor, opponent, m, x, target.guard, !animate);
+  assert.ok(gap < (target.guard ? 0.13 : 0.23), label + " contact " + gap);
+  assert.ok(heads > 0.24, label + " heads " + heads);
+  return { gap, heads };
+}
+
+test("moving opponents stay within hook reach across the cast and at the edge of range", async () => {
+  const cast = () => Promise.all(roster.map(({ id }) => rig(id)));
+  const [actors, opponents] = await Promise.all([cast(), cast()]);
+  const paths = [{}, { x: -1 }, { x: 1 }, { z: -1 }, { z: 1 }];
+  const starts = [0.86, 1.1, 1.25, 1.4, 1.55];
+  const targets = paths.flatMap(path => [{ ...path, guard: false }, { ...path, guard: true }]);
+  let attempts = 0, minimum = Infinity;
+  const hits = [], blocks = [];
+  for (const actor of actors) for (const opponent of opponents) {
+    for (const range of starts) for (const x of [-1, 1]) {
+      for (const target of targets) {
+        attempts++;
+        const shot = movingHook(actor, opponent, range, x, target);
+        if (!shot) continue;
+        (target.guard ? blocks : hits).push(shot.gap);
+        minimum = Math.min(minimum, shot.heads);
+      }
+    }
+  }
+  const count = hits.length + blocks.length;
+  assert.equal(attempts, roster.length ** 2 * paths.length * starts.length * 4);
+  assert.ok(count > attempts / 2 && count < attempts);
+  report("Hooks across five paths", hits);
+  report("Blocks across five paths", blocks);
+  console.log(attempts, "attempts,", count, "contacts, minimum head-joint separation", Math.round(minimum * 1000), "mm");
+  // Also play the shortest mirror match from the wind-up, including both lateral paths.
+  const index = roster.findIndex(f => f.id === "chelsea");
+  for (const target of [{ x: 1, guard: true }, { z: 1 }, { z: -1 }]) {
+    assert.ok(movingHook(actors[index], opponents[index], 1.4, -1, target, true));
+  }
   for (const actor of [...actors, ...opponents]) actor.release();
 });

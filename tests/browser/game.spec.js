@@ -266,13 +266,9 @@ test("a player can call a turnbuckle whip, land the rush and cover through norma
   await expect(
     page.locator("#fighters-hud .fighter-stats").nth(1),
   ).not.toContainText("100 HP", { timeout: 20000 });
-  await expect(page.locator("#feed")).toContainText("cover available");
-  await expect(async () => {
-    await page.keyboard.press("e");
-    await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
-      timeout: 350,
-    });
-  }).toPass({ timeout: 8000, intervals: [90, 120] });
+  await expect(page.locator("#coach")).toContainText("ACTION NOW · Cover", { timeout: 20000 });
+  await page.keyboard.press("e");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", { timeout: 30000 });
   await page
     .getByRole("button", { name: "Impact replay", exact: true })
     .click();

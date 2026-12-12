@@ -78,19 +78,27 @@ async function play(){
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(origin+"/?mode=training&drill=switch",{waitUntil:"domcontentloaded"});
     await mkdir("live-evidence",{recursive:true});
+    // SwiftShader shares the runner CPU with the game and JPEG encoder.
+    // Use the public graphics menu and keep every evidence frame mandatory.
+    await page.locator("#controls").click();
+    await page.locator("#graphics").selectOption("performance");
+    await page.locator("#close-help").click();
+    const capture = name => page.screenshot({
+      path: "live-evidence/" + name + ".jpg", quality: 92, timeout: 75000,
+    });
     await page.locator("#watch-switch").click();
     await expect(page.locator("#replay-strip")).toBeVisible({timeout:80000});
-    await page.screenshot({path:"live-evidence/replay.jpg",quality:92});
+    await capture("replay");
     await page.getByRole("button",{name:"Try the switch"}).click({timeout:60000});
     await expect(page.locator("#overlay")).toBeHidden({timeout:30000});
     await page.keyboard.press("l");
     await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:15000});
     await page.keyboard.press("q");
     await expect(page.locator("#coach")).toContainText("Rear control",{timeout:15000});
-    await page.screenshot({path:"live-evidence/rear-control.jpg",quality:92});
+    await capture("rear-control");
     await page.keyboard.press("j");
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
-    await page.screenshot({path:"live-evidence/result.jpg",quality:92});
+    await capture("result");
     assert.deepEqual(errors,[]);
     console.log("Production WebGL replay, keyboard control and drill result passed.");
   }finally{await browser.close();}

@@ -14,7 +14,7 @@ import {
   federationCup,
   finishBooking,
 } from "./house.js";
-import { createMatch, step, DT, cleanInput, canSlip } from "./simulation.js";
+import { createMatch, step, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
 import { equipment, landingAt, heldPiece, loosePiece } from "./environment.js";
 import { canWriggle, apronWindow, partnerSpot } from "./simulation.js";
 import {
@@ -820,7 +820,10 @@ function paintHud() {
       crowd.play().catch(() => {});
     }
   }
-  $("feed").textContent = event && m.tick - event.t < 48 ? event.label : "";
+  const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
+  $("feed").textContent = event && m.tick - event.t < 48
+    ? splashRecovery ? "Corner splash · recovering" : event.label
+    : "";
   const p = m.players[seat] ?? m.players[0],
     d = drills[m.options.drill];
   const range = Math.min(
@@ -957,6 +960,9 @@ function paintHud() {
       $("coach").textContent = nearX && nearZ ? "Action to climb · Outward + Action to exit" :
         "At the ropes · Action to exit · Run into them to rebound";
   }
+  // A pin takes precedence over climbing or exiting at a turnbuckle.
+  if (!spot && p.mode === "ready" && canCover(m, p, nearest(m, p)))
+    $("coach").textContent = "ACTION NOW · Cover the opponent";
   if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
     $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;

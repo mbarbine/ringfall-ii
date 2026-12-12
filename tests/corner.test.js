@@ -3,7 +3,7 @@ import { crowdHeat, crowdCall } from "../src/crowd.js";
 import assert from "node:assert/strict";
 import { CornerCoach } from "../edge/corner.js";
 import { lessons, review } from "../src/corner.js";
-import { createMatch, step } from "../src/simulation.js";
+import { canCover, createMatch, step } from "../src/simulation.js";
 function corner(ai) {
   const data = new Map();
   return new CornerCoach(
@@ -183,7 +183,11 @@ test("a corner splash settles the receiver and cover inside all four ropes", () 
       stepWith("corner", { x, z });
       while (b.mode === "whipped") stepWith();
       stepWith("punch");
-      while (a.mode === "rush" || a.mode === "stun") stepWith();
+      while (a.mode === "rush") stepWith();
+      assert.equal(a.mode, "stun");
+      assert.equal(canCover(m, a, b), false);
+      while (a.mode === "stun") stepWith();
+      assert.equal(canCover(m, a, b), true);
       assert.equal(b.mode, "down");
       assert.ok(Math.abs(b.x) < 4.5 && Math.abs(b.z) < 3.1);
       assert.ok(b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle) > 0);

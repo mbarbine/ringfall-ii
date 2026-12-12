@@ -931,6 +931,12 @@ function resolveLock(m,inputs){
     emit(m,"escape",p,f,"Hold broken");qualify(m,p,"break-lock");
   }else emit(m,"squeeze",escaped?p:f,escaped?f:p,escaped?"Fighting free":"Pressure rising");
 }
+// The apron and a pin share Action. Only offer the cover once recovery ends.
+export function canCover(m, f, p) {
+  return f.mode === "ready" && p?.mode === "down" && !m.pin &&
+    m.options.format !== "brawl" && !f.outside && !p.outside && dist(f, p) < 1.85;
+}
+
 function act(m, f, p, input) {
   const key = input.act;
   if (!key || !p) return;
@@ -1211,14 +1217,7 @@ function act(m, f, p, input) {
     return;
   }
   if (key === "action") {
-    if (
-      p.mode === "down" &&
-      range < 1.85 &&
-      !m.pin &&
-      m.options.format !== "brawl" &&
-      !f.outside &&
-      !p.outside
-    ) {
+    if (canCover(m, f, p)) {
       const pin = m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
       if (m.version >= 6) {
         pin.path = planPress(f, p, m.options.venue);
