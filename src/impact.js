@@ -71,14 +71,14 @@ export function comboPrefix(f, target, tick) {
     : "";
 }
 export function strikeZone(action = "") {
-  if (/calf|shin|sweep|low_kick/.test(action)) return "leg";
+  if (/calf|shin_|sweep|low_kick/.test(action)) return "leg";
   if (/high|hook|uppercut|head|roundhouse|superkick|axe|crescent/.test(action))
     return "head";
   return "body";
 }
 export function contactZone(action) {
   if (action==="shovel_hook") return "body";
-  if (action==="rail_cross" || action==="arc_kick") return "head";
+  if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }
 export function hitBalance(f, p, move, tick, rules = 2) {

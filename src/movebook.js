@@ -159,7 +159,7 @@ export function strikeShape(id, seconds, move) {
     id,
   );
   const high = /high|axe|crescent|crane|scorpion/.test(id),
-    low = /low|shin|calf|sweep/.test(id);
+    low = /low|shin_|calf|sweep/.test(id);
   const leap = /jump|flying|overhead|dropkick|bicycle|shining/.test(id);
   const hook = /left_hook|right_hook|chop|slap/.test(id),
     upper = /uppercut|high_punch/.test(id);

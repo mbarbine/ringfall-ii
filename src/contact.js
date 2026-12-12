@@ -100,6 +100,13 @@ export function bindContacts(bones) {
   });
 }
 
+function plantBoot(foot, turn) {
+  pole.set(.09*foot.side,0,1).applyQuaternion(turn);
+  solveChain(foot.leg,foot.placed,pole);
+  foot.leg.tip.quaternion.copy(foot.leg.lower.getWorldQuaternion(inverse).invert())
+    .multiply(turn).multiply(foot.footRest);
+}
+
 const stance = 0.53;
 const ideal = new Vector3(),
   goal = new Vector3(),
@@ -239,12 +246,7 @@ export function plantFeet(actor, f, tick) {
   if (sink > 0 && actor.pivot) actor.pivot.position.y -= Math.min(hook ? 0.11 : 0.07, sink);
   for (const foot of actor.contacts) {
     if (!foot.leg || foot.phase === null) continue;
-    pole.set(0.09 * foot.side, 0, 1).applyQuaternion(turn);
-    solveChain(foot.leg, foot.placed, pole);
-    foot.leg.tip.quaternion
-      .copy(foot.leg.lower.getWorldQuaternion(inverse).invert())
-      .multiply(turn)
-      .multiply(foot.footRest);
+    plantBoot(foot,turn);
   }
   actor.lastGround = { action: f.action, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded, moving, tick };
 }
@@ -421,9 +423,60 @@ export function lockHands(actor, f, partner) {
   }
 }
 
+// When a target is just beyond anatomical reach, move the hips with the
+// extension, keeping bone lengths fixed. Settle back before the recovery.
+// All offsets are in metres, including on differently scaled roster rigs.
+const transfer = new Vector3();
+function shiftWeight(actor, contact, chain, target, knee, weight) {
+  chain.upper.getWorldPosition(hip);
+  transfer.subVectors(target, hip);
+  const length = transfer.length();
+  const shortfall = length - chain.first - (knee ? 0 : chain.second);
+  if (shortfall < .006) return;
+  const kick = chain === contact.leg;
+  const budget = kick ? .33 : .19;
+  const step = Math.min(shortfall-.005,budget) * weight;
+  actor.root.getWorldQuaternion(rootQ);
+  transfer.multiplyScalar(step/length).applyQuaternion(inverse.copy(rootQ).invert());
+  transfer.y = clamp(transfer.y, -.11, kick ? .26 : .06);
+  moveBase(actor,transfer);
+}
+
+// A late guard or an interrupted swing can change the target in one tick.
+// Spend the offset over successive steps even when the contact solver lets go.
+function moveBase(actor, offset) {
+  actor.baseAdjusted = true;
+  const last = actor.weightShift ??= {tick:-1,action:null,delta:new Vector3()};
+  const {tick,action,age}=actor.transition;
+  const dt=tick-last.tick;
+  if (last.action===action && dt>=0 && dt<=4 && age>=dt) {
+    const change=last.delta.distanceTo(offset);
+    if (change>dt*.105) offset.lerp(last.delta,1-dt*.105/change);
+  }
+  last.tick=tick;
+  last.action=action;
+  last.delta.copy(offset);
+  if (offset.lengthSq()<1e-9) return;
+  actor.root.getWorldQuaternion(rootQ);
+  actor.pivot.position.add(offset);
+  actor.pivot.updateWorldMatrix(true,true);
+  for (const foot of actor.contacts) {
+    if (foot.phase == null || !foot.leg) continue;
+    plantBoot(foot,rootQ);
+  }
+}
+
 // The visible striking limb follows the opponent through the contact frames.
 export function strikeContact(actor, f, partner, opponent) {
   actor.kickTarget = null;
+  actor.baseAdjusted = false;
+  aimStrike(actor,f,partner,opponent);
+  if (!actor.baseAdjusted && f.mode==="attack" && actor.weightShift?.action===f.action &&
+      actor.weightShift.delta.lengthSq()>0)
+    moveBase(actor,transfer.set(0,0,0));
+}
+
+function aimStrike(actor, f, partner, opponent) {
   if (
     f.mode !== "attack" ||
     !partner ||
@@ -442,7 +495,10 @@ export function strikeContact(actor, f, partner, opponent) {
   const time = f.age / 60 - move.anticipationDuration;
   // Never pull a missed swing onto a target who stepped in during recovery.
   if (!f.hit && time>=0) return;
-  const lead = actor.kickingSide ? move.anticipationDuration*.88 : Math.min(.148,move.anticipationDuration*.81);
+  // The arm on a running clothesline has to open from the first step.
+  const line = f.action==="rebound" || f.action==="stiff_arm";
+  const lead = line ? .137 : actor.kickingSide ? move.anticipationDuration*.88 :
+    Math.min(.148,move.anticipationDuration*.81);
   const weight = ease((time+lead)/lead)*(1-ease((time-.056)/.139));
   if (!weight) return;
   const dx = opponent.x - f.x,
@@ -453,7 +509,7 @@ export function strikeContact(actor, f, partner, opponent) {
     forward < 0.12 ||
     Math.abs(sideways) > 0.62 ||
     (!f.hit && Math.hypot(dx,dz)>Math.min(reachLimit(move)+.36,
-      strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,opponent.guard)+.12)) ||
+      strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,opponent.guard)+(line ? .48 : .12))) ||
     Math.hypot(dx, dz) > Math.min(2.65, move.maximumRange+.12)
   )
     return;
@@ -492,13 +548,21 @@ export function strikeContact(actor, f, partner, opponent) {
     palm.x -= .065*Math.sin(f.angle);
     palm.z -= .065*Math.cos(f.angle);
   }
-  if (f.action === "rebound" && !guarded) {
-    const sweep = .27 - .41*ease((time+.08)/.18);
+  if (line && !guarded) {
+    const sweep = .22 - .38*ease((time+.08)/.18);
     palm.x += contact.side*sweep*Math.cos(f.angle);
     palm.z -= contact.side*sweep*Math.sin(f.angle);
-    palm.y += .12;
+    palm.y += .09;
   }
-  if (/knee|wizard/.test(f.action)) {
+  const kneeStrike = /knee|wizard/.test(f.action);
+  if (!guarded && (actor.kickingSide || f.action==="heavy" || line)) {
+    const reach = Math.min(reachLimit(move),
+      strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,false));
+    // Fold out the correction on a whiff instead of snapping forward on the last windup tick.
+    const available = f.hit ? 1 : ease((reach+.13-Math.hypot(dx,dz))/.15);
+    shiftWeight(actor,contact,chain,palm,kneeStrike,weight*available);
+  }
+  if (kneeStrike) {
     chain.lower.getWorldPosition(wrist);
     palm.lerp(wrist,1-weight);
     aimAt(chain.upper,chain.lower,palm);

@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Reach across weight classes · 0.8.1 · rules 9
+
+Added weighted hip transfer, support boot placement and a per-tick limit on correction during interrupted strikes. The rig suite exercises 64 quick and heavy moves at five ranges across Chelsea vs. Atlas, Atlas vs. Chelsea and Chad vs. Dale. For the 697 contacts in these poses, the 95th percentile distance between striking and target joints was 191 mm. The maximum was 257 mm on a headbutt. Distances include the offset from joint to surface. This test excludes the spear, which needs a torso collision measurement. Full roster results matched 0.8.0 across all 2,530 rows after excluding the version column.
+
 ## Contact and recovery · 0.8.0 · rules 9
 
 Standard singles and online singles now share opening reserve, stamina costs for early covers and progressive hold damage. The old immediate wins are replayable with rules 8 in the test suite. Live combat reports the attacker, defender, move, outcome, axis and actual health loss. A rejected grab cannot become a hit. Guard damage is capped at one fifth of the corresponding clean strike. Four neutral follow-ups require contact. A missed top-rope splash penalizes the diver.

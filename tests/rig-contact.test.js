@@ -549,3 +549,48 @@ test("contact uses the striking wrist, knee or boot on the first damage frame",a
     actors.forEach(a=>a.release());
   }
 });
+
+test("different heights keep short and long strikes in reach without stretching a bone",async()=>{
+  assert.equal(contactZone("shining_wizard_kick"),"head");
+  assert.equal(contactZone("low_shin_kick"),"leg");
+  // A spear is a torso collision. A wrist-to-chest metric cannot measure it.
+  const strikes=Object.values(moves).filter(m=>["quick","heavy"].includes(m.category) && m.id!=="spear");
+  const distances=[];
+  for(const ids of [["chelsea","atlas"],["atlas","chelsea"],["chad","dale"]]) {
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    const [actor,opponent]=actors;
+    try {
+      for(const move of strikes) for(const range of [.85,1.1,1.35,1.55,1.75]) {
+        const m=createMatch({ids}),[a,b]=m.players;
+        a.x=-range/2; b.x=range/2;
+        for(let i=0;i<10;i++) {
+          step(m,[{},{}]);
+          poseCard(actors,m);
+        }
+        const id=move.id, kick=move.animationKey==="kick" && id!=="rebound";
+        Object.assign(a,{mode:"attack",angle:Math.PI/2,age:0,duration:90,action:id,target:1,
+          strikeKey:kick?"K":"P",chain:1,kicks:1});
+        while(!a.hit && m.tick<50) {
+          step(m,[{},{}]);
+          poseCard(actors,m);
+        }
+        const context=ids.join(" vs ")+" "+id+" at "+range;
+        if (!a.hit) {
+          assert.ok(range>1.1 && b.hp===100,context);
+          continue;
+        }
+        const limb=actor.contacts[actor.strikeSide<0?0:1];
+        const chain=kick?limb.leg:limb.arm;
+        const tip=id==="headbutt"?actor.bones.head:/knee|wizard/.test(id)?chain.lower:chain.tip;
+        const target=opponent.bones[({head:"head",leg:"leftShin",body:"chest"})[contactZone(id)]];
+        const gap=position(tip).distanceTo(position(target));
+        distances.push(gap);
+        assert.ok(gap<(id==="headbutt"?.265:.225),context+" gap "+gap);
+        assert.ok(position(chain.upper).distanceTo(position(chain.tip))<=chain.first+chain.second+.001,context);
+      }
+    } finally {
+      actors.forEach(a=>a.release());
+    }
+  }
+  report(strikes.length+" strikes, three size pairings",distances);
+});

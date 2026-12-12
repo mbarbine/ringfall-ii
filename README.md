@@ -6,7 +6,9 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
-## Contact and recovery · 0.8.0
+## Contact and recovery · 0.8.1
+
+Wrestlers now adjust their hips to the opponent’s height on reach-limited strikes. Running clotheslines extend on the first step, and the Shining Wizard targets the head. The patch keeps the same inputs, damage and match results as 0.8.0.
 
 [Try the timing drill](https://frwf2.ja1.io/?mode=training&drill=timing) or [watch Mondo vs. Rob Rage](https://frwf2.ja1.io/exhibition.html?a=mondo&b=nova&venue=dome&seed=173748&rules=9). Pause the exhibition and step through the first punch. Watch the wrist, the opponent’s head or chest and the health meter. A clean hit moves the target. A block loads the guard and draws stamina. A miss carries the attacker forward without moving the defender. The pale strip in a health bar shows recent damage.
 
