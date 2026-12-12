@@ -30,7 +30,8 @@ import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
 import { tactics, changeLevel } from "./tactics.js";
-export const currentRules = 13;
+import { guardEdge, deflectable, catchStrike, returnOpen, rehearsing, trainingPartner, defend } from "./parry.js";
+export const currentRules = 14;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -142,7 +143,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -198,6 +199,10 @@ export function createMatch(options = {}) {
       a.x=-.45;b.x=.45;
       if(match.options.drill==="iron")applyLock(match,b,a);
     }
+  }
+  if (rules>=14 && rehearsing(match)) {
+    match.players[0].x=-.52;
+    match.players[1].x=.52;
   }
   if (rules >= 4) {
     match.objects = setPieces(venue);
@@ -285,6 +290,9 @@ function emit(m, type, f, target, label) {
   return m.events.at(-1);
 }
 function state(f, mode, duration = 0, action = null, target = null) {
+  if (f.guardContact?.parry) f.guardContact=null;
+  if (f.guardStart!=null) f.guardStart=null;
+  if (f.returning) f.returning=false;
   if (f.cornerLanding) f.cornerLanding=null;
   if (f.inside || f.gripSpent) { f.inside=null; f.gripSpent=false; }
   Object.assign(f, {
@@ -365,6 +373,7 @@ function awardFall(m, winner, method) {
 function qualify(m, f, type) {
   if (m.options.mode !== "training" || f.slot !== 0) return;
   const event = {
+    parry: "return",
     timing: "punch",
     guard: "block",
     throw: "cover",
@@ -521,6 +530,10 @@ function observeHit(m, f, p, a, kind) {
     if (f.mode==="throw") event.impulse = Math.min(1.4,.65+a.damage*.022);
   }
   if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
+  if (f.returning) {
+    event.counter=true;
+    qualify(m,f,"return");
+  }
   if (kind === "punch") qualify(m, f, "punch");
   return event;
 }
@@ -595,10 +608,19 @@ function contact(m, f, p) {
     lateral > .62
   )
     return;
+  const parry=m.version>=14 && p.guardStart!=null && p.mode==="ready" &&
+    !heldPiece(m,p.slot) && deflectable(f);
   f.hit = true;
   const heldGear = f.action === "prop" && heldPiece(m, f.slot);
   if (heldGear) spendPiece(m, f, heldGear.kind);
   const guarding = p.guard && Math.cos(p.angle - Math.atan2(-dx, -dz)) > 0.1;
+  if (guarding && parry) {
+    catchStrike(m,p,f);
+    const e=emit(m,"parry",p,f,a.displayName);
+    resolveStrike(e,f,p,"block",p.hp);
+    Object.assign(e,{zone:"guard",impulse:.58,side:p.guardContact.side});
+    return;
+  }
   if (guarding) {
     const before = p.hp;
     p.stamina = Math.max(
@@ -1050,6 +1072,29 @@ export function canCover(m, f, p) {
     !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
 }
 
+// Only the arm drag commits both wrestlers immediately. The other replies
+// still have to reach their target and can miss or be defended on recovery.
+function answerParry(m,f,p,key) {
+  const side=f.guardContact.side;
+  if (key==="grapple") {
+    const id="arm_drag", cost=moves[id].staminaCost;
+    if(f.stamina<cost || (tableOnFloor(m,f) && cutsTable(m.table,f,p)))return false;
+    f.stamina-=cost;
+    f.throws++;
+    f.angle=Math.atan2(p.x-f.x,p.z-f.z);
+    state(f,"throw",56,id,p.slot);
+    state(p,"thrown",56,id,f.slot);
+    f.dragSide=p.dragSide=side;
+    emit(m,"lift",f,p,moves[id].displayName);
+  } else {
+    const punch=key==="punch";
+    if(!startMove(f,punch?"return_high_cross":"return_sweep_kick",p))return false;
+    if(punch)f.chain++;else f.kicks++;
+    f.strikeKey=punch?"P":"K";
+  }
+  f.returning=true;
+  return true;
+}
 function act(m, f, p, input) {
   const key = input.act;
   if (!key || !p) return;
@@ -1334,6 +1379,8 @@ function act(m, f, p, input) {
       f.buffer = { ...input, expiry: m.tick + 12 };
     return;
   }
+  if (m.version>=14 && returnOpen(m,f,p) && m.tick>f.guardContact.t &&
+      ["grapple","punch","kick"].includes(key) && answerParry(m,f,p,key))return;
   if (key === "dodge" && f.stamina >= 7) {
     f.stamina -= 7;
     state(f, "dodge", 17);
@@ -2176,6 +2223,11 @@ export function bot(m, f) {
     const chance=m.lock.owner===f.slot?Math.min(.98,skill+.38+Math.max(0,f.stats.technique-80)*.005):skill*(.46+.54*f.hp/100);
     return random(m)<chance?{act:m.lock.owner===f.slot?"action":"grapple"}:{};
   }
+  if (m.version>=14) {
+    if(rehearsing(m))return f.slot===1?trainingPartner(m,f,p):{};
+    const reply=defend(m,f,p);
+    if(reply)return reply;
+  }
   if (m.options.mode === "training" && m.options.drill !== "guard") return {};
   if(m.version>=5 && f.mode==="grip" && m.players.length===2){
     if(f.rear && f.age===24){
@@ -2614,8 +2666,10 @@ export function step(m, commands = {}) {
     m.lock=null;
   }
   if (m.version>=9) {
-    for (const p of m.players)
+    for (const p of m.players) {
+      if (m.version>=14) guardEdge(m,p,inputs[p.slot]);
       if (p.mode==="ready") p.guard=inputs[p.slot].guard && p.stamina>1;
+    }
   }
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;

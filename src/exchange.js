@@ -37,7 +37,9 @@ export function exchangeLabel(event, seat) {
   const local = event.attacker === seat;
   const defending = event.defender === seat;
   const outcome = event.outcome;
-  const call = outcome === "hit" ? (defending ? "Hit taken" : "Landed") :
+  const call = event.type==="parry" ? (defending ? "Parry" : "Turned aside") :
+    event.counter && outcome==="hit" ? (defending ? "Counter taken" : "Counter landed") :
+    outcome === "hit" ? (defending ? "Hit taken" : "Landed") :
     outcome === "block" ? (defending ? "Guarded" : "Blocked") :
     outcome === "evade" ? (defending ? "Evaded" : "Dodged") :
     outcome === "short" ? "Out of reach" : "Miss";
@@ -49,6 +51,9 @@ export function exchangeLabel(event, seat) {
 // Shorten the contact volume to the limb doing the work. Range left after
 // footwork is measured heel-to-heel, independently of camera or mesh quality.
 export function reachLimit(move) {
+  // The slip cross is thrown on the short side of the stance. It can
+  // reach after stepping into a parry, but not after the opponent retreats.
+  if (move.id==="return_high_cross") return 1.04;
   if (move.id==="spear") return .98;
   if (move.id==="headbutt") return .89;
   if (/knee|wizard/.test(move.id)) return .89;

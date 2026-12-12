@@ -559,7 +559,11 @@ function aimStrike(actor, f, partner, opponent) {
   const release = kick ? .157 : .113;
   // An opponent can walk into the end of the active window. Hold the
   // actual contact, even if the original wind-up finished several ticks ago.
-  const touched = opponent.guard ? opponent.guardContact?.t : opponent.reaction?.t;
+  // Keep the struck arm on the brushed wrist during release. This only
+  // affects the original attacker and grants no extra block frames.
+  const deflected=f.hit && opponent.guardContact?.parry && opponent.guardContact.attacker===f.slot &&
+    actor.transition.tick-opponent.guardContact.t<9;
+  const touched = opponent.guard || deflected ? opponent.guardContact?.t : opponent.reaction?.t;
   const since = f.hit && touched != null ? Math.min(time,(actor.transition.tick-touched)/60) : time;
   const weight = ease((time+lead)/lead)*(1-ease((since-.021)/release));
   if (!weight) return;
@@ -579,7 +583,7 @@ function aimStrike(actor, f, partner, opponent) {
   const chain = actor.kickingSide ? contact?.leg : contact?.arm;
   const zone = contactZone(f.action);
   // The two rigs face one another. A right hook meets the defender's left hand.
-  const guarded = opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1;
+  const guarded = deflected || (opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1);
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
   // Block along the strike's own line. A low check lifts a shin while
   // a body guard drops the facing arm, leaving the other hand at the brow.
@@ -728,6 +732,8 @@ export function shapeGuard(actor, f, weight) {
   const attack = f.mode === "attack";
   if (attack && (!["quick", "heavy"].includes(moves[f.action]?.category) || /headbutt|head_bop|spear/.test(f.action))) return;
   const block = f.guardContact ? actor.transition.tick - f.guardContact.t : 20;
+  const brush = f.guardContact?.parry && block>=0 && block<14 ?
+    Math.sin(Math.PI*block/14) : 0;
   actor.root.getWorldQuaternion(rootQ);
   for (const { side, arm } of actor.contacts) {
     if (!arm || (attack && actor.strikeSide === side)) continue;
@@ -742,6 +748,11 @@ export function shapeGuard(actor, f, weight) {
     palm.y += (-0.34 + guard * 0.245 + (lead ? 0.035 : -0.018) +
       0.024 * style.breath + 0.041 * style.pulse * side) * reach;
     palm.z += (f.guard ? 0.295 : lead ? 0.364 + 0.06 * style.accent : 0.245) * reach - recoil;
+    if (brush && side===-f.guardContact.side) {
+      palm.x+=side*.19*brush;
+      palm.y+=.066*brush;
+      palm.z+=.115*brush;
+    }
     actor.root.localToWorld(palm);
     arm.tip.getWorldPosition(wrist);
     palm.lerp(wrist, 1 - weight * (f.guard ? 1 : attack ? 0.89 : 0.93));

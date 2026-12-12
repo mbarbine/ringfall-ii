@@ -10,7 +10,13 @@ export function loadStrike(pivot,id,side,time,wind,range,height,rhythm) {
   const reach = Math.max(0,rhythm.reach);
   const load = rhythm.coil/.16;
   const follow = smooth((time-wind)/.14)*(1-smooth((time-wind-.14)/.2));
-  if(id==="check_hook") {
+  if(id==="return_high_cross") {
+    pivot.position.x+=side*(.067*load-.047*reach);
+    pivot.position.y-=.076*load;
+    pivot.position.z+=clamp((range-.71)*.57,.025,.17)*reach;
+    pivot.rotation.z-=side*(.16*load-.09*reach);
+    pivot.rotation.y+=side*(.24*load-.35*reach-.1*follow);
+  } else if(id==="check_hook") {
     pivot.position.x-=side*(.094*load+.055*follow);
     pivot.position.y-=.085*load;
     pivot.position.z+=.12*reach;

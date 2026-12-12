@@ -22,6 +22,12 @@ export function traceKick(v,id,side,t) {
     v.z-=.17*bow;
     return;
   }
+  if(id==="return_sweep_kick") {
+    v.x+=side*(.45*bow-.64*late);
+    v.y-=.205*bow;
+    v.z+=.12*late;
+    return;
+  }
   if(id==="switch_low_kick") {
     v.x-=side*(.24*bow+.18*late);
     v.y+=.26*bow;
@@ -65,6 +71,11 @@ export function pivotKick(pivot,id,side,t,wind) {
     pivot.position.x+=side*.088*load;
     pivot.rotation.z+=side*(.28*load-.13*drive);
     pivot.rotation.y+=side*(.32*load-.28*drive);
+  } else if(id==="return_sweep_kick") {
+    pivot.position.y-=.101*load+.07*drive;
+    pivot.rotation.y+=side*(.36*load-.52*drive);
+    pivot.rotation.z+=side*(.22*load-.15*drive);
+    pivot.position.z+=.086*drive;
   } else if(id==="switch_low_kick") {
     pivot.position.y-=.066*drive;
     pivot.position.z+=.11*drive;

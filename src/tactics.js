@@ -41,6 +41,8 @@ function recent(m,f) {
 
 function selectStrike(m,f,act,range,plan) {
   const last=recent(m,f);
+  const zones=m.version>=14 ? new Set(last.slice(0,4).filter(k=>act==="kick" ?
+    moves[k]?.animationKey==="kick" : ["jab","heavyStrike"].includes(moves[k]?.animationKey)).map(contactZone)) : null;
   let best, high=-Infinity;
   for(let i=0;i<lanes.length*2;i++) {
     const [x,z]=lanes[i%lanes.length];
@@ -51,6 +53,7 @@ function selectStrike(m,f,act,range,plan) {
     const zone=contactZone(id);
     const same=last.indexOf(id);
     const score=sample(m,f,m.tick,1350+i*109) - (same<0?0:same===0?1.4:.54)
+      + (zones && !zones.has(zone) ? .21 : 0)
       + (zone==="leg" && plan==="cut" ? .19 : 0)
       + (zone==="body" && plan==="press" ? .15 : 0)
       + (i===0 ? .14 : 0)
@@ -83,6 +86,11 @@ export function tactics(m,f,p,range,dx,dz) {
     f.lastExit=m.tick;
     return {x:-.47*dx+.75*dz*side,z:-.47*dz-.75*dx*side};
   }
+  // If a rival has turned aside two committed shots, mix in a low
+  // approach or a tie-up. Only react to exchanges actually observed.
+  if(m.version>=14 && p.mode==="ready" && range<1.23 && sampleNow(1103)<.64 &&
+      m.events.filter(e=>e.type==="parry" && e.attacker===f.slot && e.defender===p.slot).length>=2)
+    return sampleNow(1107)<.46 ? {act:"grapple"} : {act:"kick",z:1,x:side};
   const choice=sampleNow(3229);
   if(range<=1.38 && !["attack","jump","dodge"].includes(p.mode) &&
     choice < grab+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
@@ -95,14 +103,15 @@ export function tactics(m,f,p,range,dx,dz) {
 
 export function changeLevel(m,f) {
   const prev=recent(m,f);
-  const seen=new Set(prev.map(choreography));
+  const seen=new Set(m.version>=14 ? m.events.filter(e=>e.type==="throw"||e.type==="signature")
+    .map(e=>choreography(e.move)) : prev.map(choreography));
   let high=-Infinity, best;
   for(const [i,[x,z]] of lanes.slice(0,5).entries()) {
     for(const [n,act] of ["punch","kick","grapple"].entries()) {
       const cmd={act,x,z};
       const id=throwChoice(f.id,cmd);
       const score=sample(m,f,m.tick,3001+41*(3*i+n))
-        -(prev.includes(id)?1:0)-(seen.has(choreography(id))?.43:0);
+        -(prev.includes(id)?1:0)-(seen.has(choreography(id))?(m.version>=14?.8:.43):0);
       if(score>high){high=score;best=cmd;}
     }
   }

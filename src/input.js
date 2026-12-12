@@ -55,7 +55,10 @@ export class Input {
       )
         e.preventDefault();
       // A quick brake can begin and end between two rendered frames.
-      if (!e.repeat && e.code === "KeyI") this.guardTap = Math.max(this.guardTap || 0, 1);
+      if (!e.repeat && e.code === "KeyI") {
+        this.guardTap = Math.max(this.guardTap || 0, 1);
+        if(this.onPress)queueMicrotask(this.onPress);
+      }
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
       this.held.add(e.code);
     });
@@ -71,6 +74,7 @@ export class Input {
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
+        if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
         if (Object.values(keys).includes(k)) this.push(k, e.timeStamp);
         el.classList.add("held");
       });
@@ -131,7 +135,7 @@ export class Input {
     draw();
   }
   get pendingAction() {
-    return this.edges.length > 0;
+    return this.edges.length > 0 || this.guardTap>0;
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {

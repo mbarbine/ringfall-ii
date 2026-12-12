@@ -100,6 +100,19 @@ async function play(){
     await Promise.all([capture("rear-control"), page.keyboard.press("j")]);
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
     await capture("result");
+    const lab=await call("/api/fight-lab");
+    if(lab.match?.point) {
+      await page.goto(origin,{waitUntil:"domcontentloaded"});
+      await page.setViewportSize({width:390,height:780});
+      await page.locator("#bill-turn").click({timeout:30000});
+      await expect(page.locator("#overlay-title")).toContainText("Take over as",{timeout:75000});
+      const before=await page.locator("#clock").textContent();
+      await capture("turning-point");
+      await page.getByRole("button",{name:"Take control"}).click();
+      await page.locator('[data-control="guard"]').click();
+      await expect(page.locator("#clock")).not.toHaveText(before,{timeout:35000});
+      console.log("Production takeover resumed at",before);
+    }
     assert.deepEqual(errors,[]);
     console.log("Production WebGL replay, keyboard control and drill result passed.");
   }finally{await browser.close();}

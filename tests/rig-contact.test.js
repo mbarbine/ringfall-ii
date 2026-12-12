@@ -522,7 +522,7 @@ test("contact uses the striking wrist, knee or boot on the first damage frame",a
   try {
     for(const id of ["jab","chop","high_punch","low_punch","uppercut","head_bop",
       "side_kick","high_kick","low_kick","roundhouse","spinning_back_kick",
-      "check_hook","corkscrew_uppercut","switch_low_kick","pendulum_high_kick","rail_cross","shovel_hook","step_kick","arc_kick","jumping_knee","flying_knee_strike"]) {
+      "return_high_cross","return_sweep_kick","check_hook","corkscrew_uppercut","switch_low_kick","pendulum_high_kick","rail_cross","shovel_hook","step_kick","arc_kick","jumping_knee","flying_knee_strike"]) {
       for(const range of [1.1,1.35]) {
         const m=createMatch({ids}),[a,b]=m.players;
         const kick=moves[id].animationKey==="kick";
@@ -966,4 +966,35 @@ test("every roster build clears the solid table on the piledriver and jackhammer
   owner.release();
   assert.equal(cases,roster.length*2);
   console.log(cases+" inverted table landings, minimum surface clearance "+Math.floor(lowest*1000)+" mm");
+});
+
+test("a tap deflects the firing hand, separates the wrists and carries through to a counter",async()=>{
+  const ids=["chad","dale"], actors=await Promise.all(ids.map(id=>rig(id)));
+  try {
+    for(const act of ["punch","kick"]) {
+      const m=createMatch({mode:"training",drill:"parry",ids});
+      let touch,far=0;
+      for(let t=1;t<=110 && !m.result;t++){
+        step(m,{0:t===74?{guard:true}:t===92?{act}:{}});
+        poseCard(actors,m);
+        const [a,b]=actors;
+        const dist=position(b.bones.rightHand).distanceTo(position(a.bones.leftHand));
+        if(t===78) {
+          assert.equal(m.events.at(-1).type,"parry");
+          touch=dist;
+          assert.ok(touch<.15,"parry gap "+touch);
+        }
+        if(t>78 && t<92)far=Math.max(far,dist);
+        if(m.result) {
+          const strike=a.contacts[a.strikeSide<0?0:1];
+          const part=act==="punch"?strike.arm:strike.leg;
+          const goal=act==="punch"?b.bones.head:b.bones.leftShin;
+          const gap=position(part.tip).distanceTo(position(goal));
+          assert.ok(gap<.20,act+" gap "+gap);
+        }
+      }
+      assert.ok(far>touch+.15,"the firing hand should release");
+      assert.equal(m.result?.method,"Drill complete");
+    }
+  } finally {actors.forEach(a=>a.release());}
 });

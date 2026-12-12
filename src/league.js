@@ -9,6 +9,8 @@ const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
 });
 export const moves = {
   ...data.moves,
+  return_high_cross:link("high_punch","return_high_cross","Slip Cross",10,.15,5),
+  return_sweep_kick:{...link("sweep_kick","return_sweep_kick","Hook Sweep",11,.24,10),knockdownStrength:.62,recoveryDuration:.4},
   check_hook:link("left_hook","check_hook","Check Hook",10,.20,8),
   switch_low_kick:link("low_kick","switch_low_kick","Switch Cut",10,.215,9),
   corkscrew_uppercut:link("uppercut","corkscrew_uppercut","Corkscrew Uppercut",13,.25,11),
@@ -75,6 +77,7 @@ export const venues = {
   },
 };
 export const drills = {
+  parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then land a Punch, Kick or Grab before the opening closes.",goal:1},
   switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Press Punch once you have rear control.",goal:1},
   pressure:{title:"Win the hold",instruction:"Grab, Dodge to switch, then hold Guard and press Action. Tap Action on each cue to build pressure.",goal:1},
   iron:{title:"Beat the hold",instruction:"Tap Grab on the bright beats. Drain all pressure or survive six beats.",goal:1},

@@ -818,3 +818,49 @@ test("the Fight Lab pairs a playable hard match with its exact CPU film",async({
   await page.locator('[data-control="punch"]').click();
   await expect(page.locator("#clock")).toHaveText(/^[0-4]:[0-5][0-9]$/, {timeout:60000});
 });
+
+test("take over the featured finish on a phone with the original damage and clock",async({page})=>{
+  await page.setViewportSize({width:375,height:730});
+  await page.goto("/");
+  await expect(page.locator("#bill-turn")).toBeVisible({timeout:30000});
+  const {match}=await (await page.request.get("/api/fight-lab")).json();
+  const box=await page.locator("#bill-turn").boundingBox();
+  expect(box.x+box.width).toBeLessThanOrEqual(375);
+  await page.locator("#bill-turn").click();
+  await expect(page.locator("#overlay-title")).toContainText("Take over as",{timeout:65000});
+  for(const hp of match.point.hp)await expect(page.locator("#overlay-text")).toContainText(hp+" HP");
+  const clock=await page.locator("#clock").textContent();
+  expect(clock).not.toEqual("5:00");
+  await page.getByRole("button",{name:"Take control"}).click();
+  await page.locator('[data-control="punch"]').click();
+  await expect(page.locator("#clock")).not.toHaveText(clock,{timeout:20000});
+});
+
+test.describe("touch counters",()=>{
+  test.use({hasTouch:true});
+  test("parry lesson responds to a real guard tap and a kick on the new opening",async({page})=>{
+    await page.setViewportSize({width:390,height:780});
+    await training(page,"parry");
+    const pad=k=>page.locator('[data-control="'+k+'"]');
+    const targets={guard:await pad("guard").boundingBox(),kick:await pad("kick").boundingBox()};
+    const tap=async k=>{
+      const box=targets[k];
+      await page.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.5);
+    };
+    // Use the visible clock-driven cues, even on a slow software GPU.
+    for(let i=0;i<4;i++) {
+      await page.locator('#game[data-parry="catch"]').waitFor({timeout:30000});
+      await tap("guard");
+      const outcome=await page.waitForFunction(()=> {
+        const phase=document.querySelector("#game").dataset.parry;
+        return phase==="reply"?"reply":!phase?"miss":null;
+      },null,{timeout:20000});
+      if(await outcome.jsonValue()==="reply"){
+        await expect(pad("kick")).toHaveText("Sweep");
+        await tap("kick");
+        break;
+      }
+    }
+    await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
+  });
+});

@@ -521,6 +521,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     }
     pivot.rotation.x -= guardYield * .188;
     pivot.position.z -= guardYield * .096;
+    // Rotate the shoulder behind the catching wrist, then slip off line.
+    if (f.guardContact?.parry && guardAge>=0 && guardAge<17) {
+      const shift=f.guardContact.side*Math.sin(Math.PI*guardAge/17);
+      pivot.rotation.z-=.16*shift;
+      pivot.rotation.y+=.27*shift;
+      pivot.position.x+=.084*shift;
+    }
     if (response) pivot.position.z -= response.yield;
     if (attack && !kick && partner && !/head|knee/.test(f.action)) {
       const approach = Math.max(0, Math.min(1, phase / wind));

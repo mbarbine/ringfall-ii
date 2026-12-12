@@ -147,6 +147,10 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     else if (["fan-ko","fan-out","break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
       cheer = true;
+    } else if (type==="parry") {
+      impactAt(context,false,"block",event,at);
+      airAt(context,at+.025);
+      impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
     } else if (type === "round") {

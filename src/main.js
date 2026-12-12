@@ -1,5 +1,6 @@
+import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
-import { guidance, touchAdvice, pinPrompt } from "./controls.js";
+import { guidance, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -82,6 +83,7 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
+let takeover=null, chances=null;
 let highlights = new Highlight(),
   showing = null,
   restoreOverlay = null,
@@ -150,7 +152,7 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",.85);
 if (!rates.includes(pace)) pace = .85;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-const padLabels = Object.fromEntries(["action","grapple","punch","guard"].map(k =>
+const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 function label(el,value) {
   if (el.textContent !== value) el.textContent = value;
@@ -933,12 +935,17 @@ function paintHud(m = match) {
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
-  if (aim) label($("coach"),aim.cue);
+  const response=parryAdvice(m,p,input.keys,mobile.matches);
+  const reply=response?.stage==="reply";
+  if (response || aim) label($("coach"),response?.cue ?? aim.cue);
+  $("game").dataset.parry=response?.stage??"";
+  if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
   label(padLabels.action,aim?.word ?? tip.action);
   padLabels.action.dataset.command = aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!aim?.urgent);
-  label(padLabels.grapple,tip.grab);
-  label(padLabels.punch,tip.punch==="Line"?"Punch":tip.punch);
+  label(padLabels.kick,reply?"Sweep":"Kick");
+  label(padLabels.grapple,reply?"Drag":tip.grab);
+  label(padLabels.punch,reply?"Cross":tip.punch==="Line"?"Punch":tip.punch);
   label(padLabels.guard,tip.guard);
   label($("guard-cue"),tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
@@ -979,6 +986,7 @@ function beginView() {
   $("replay-strip").hidden = true;
   seat = 0;
   eventsSeen = 0;
+  takeover=chances=null;
   recording = [];
   lastInput = "";
   replay = null;
@@ -987,6 +995,7 @@ function beginView() {
   input.clear();
   switchPage("game");
   $("hud").hidden = false;
+  $("game").dataset.parry="";
   $("feed").textContent = "";
   $("crowd-call").textContent = "";
   $("coach").textContent = "";
@@ -1012,6 +1021,7 @@ async function play(
   saved = null,
   titleRun = null,
   outing = null,
+  branch = null,
 ) {
   const token = beginView();
   campaign = titleRun;
@@ -1035,7 +1045,7 @@ async function play(
       ground = visit;
       $("director").hidden = true;
       padLabels.action.dataset.command="action";
-      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard"}))
+      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick"}))
         label(padLabels[k],v);
       $("hud").hidden = true;
     } else {
@@ -1051,6 +1061,12 @@ async function play(
         game.options.designs,
       );
       if (token !== epoch) return;
+      if(branch) {
+        resumeAt(game,branch.point,branch.changes);
+        eventsSeen=speechEvent=game.serial;
+        takeover=branch;
+      } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
+                game.options.format==="standard")chances=new TurningPoints();
       match = game;
       if (!saved && game.options.mode === "training" && game.options.drill === "timing")
         timing = new StrikeTiming();
@@ -1059,6 +1075,17 @@ async function play(
       paintHud();
       replayIndex = 0;
       replayInput = {};
+      if(branch) {
+        const [a,b]=game.players;
+        arena.draw(game,1/60);
+        const seconds=Math.floor(game.tick/60);
+        overlay("Change the finish · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" elapsed",
+          "Take over as "+displayName(a),
+          Math.ceil(a.hp)+" HP against "+displayName(b)+" at "+Math.ceil(b.hp)+" HP. "+
+          "The original ended by "+branch.finish.toLowerCase()+". This attempt is unranked.",
+          [["Take control",pause],["Match desk",leave]]);
+        return;
+      }
     }
     paused = false;
     $("overlay").hidden = true;
@@ -1076,7 +1103,7 @@ function finish() {
     replayed = !!replay,
     online=!!ws;
   music.pause();
-  if (!replayed && !online) {
+  if (!replayed && !online && !takeover) {
     lastReplay = { v: m.version, options: m.options, changes: recording };
     storage.set("replay", lastReplay);
     if (m.options.mode !== "training") {
@@ -1172,11 +1199,18 @@ function finish() {
     actions.push(["Return to showground", () => play(card("ground"))]);
   }
   if (!online) {
+    const point=chances?.select(m);
+    if(takeover || point) {
+      const retry=takeover ?? {point,changes:recording,finish:m.result.method};
+      if(takeover)resultKicker="Alternate finish · "+m.result.method;
+      actions.push([takeover?"Retry from here":"Change the finish",
+        ()=>play(m.options,null,null,null,retry)]);
+    }
     if (!campaign)
       actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options.mode === "training" ? m.options :
         { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0] }, null, null, excursion)]);
     if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
-    else if (lastReplay)
+    else if (lastReplay && !takeover)
       actions.push([
         "Watch replay",
         () => play(lastReplay.options, lastReplay),
@@ -1311,7 +1345,12 @@ function advancePlay(now, singleStep = false) {
     // A short, continuous easing on emphatic local contacts. Input is still
     // sampled every simulation step. Remote clocks never change speed.
     const focus = Math.max(0, Math.min(1,(focusUntil-now)/166));
-    const rate = ws || ground || match?.options.mode==="training" ? 1 :
+    // Slow the lesson around the catch. Never change a network or match clock.
+    const lesson=!ws && !ground && match?.options.mode==="training" && match.options.drill==="parry";
+    const partner=lesson && match.players[1];
+    const rate = partner?.mode==="attack" ?
+      (!partner.hit && partner.age>=9 ? .14 : partner.hit && match.players[0].guardContact?.parry ? .3 : .5) :
+      ws || ground || match?.options.mode==="training" ? 1 :
       pace*(1-.45*focus*focus);
     credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
     while (credit >= DT && !paused) {
@@ -1394,6 +1433,7 @@ function advancePlay(now, singleStep = false) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        chances?.observe(match);
         if (match.version >= 9 && match.phase === "live") {
           const impact = match.events.findLast(e => e.t === match.tick &&
             (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));
@@ -1656,7 +1696,10 @@ async function loadFeatured(retry=true) {
   $("bill-film").href="/exhibition.html?"+new URLSearchParams({
     a:b.ids[0],b:b.ids[1],venue:b.venue,seed:b.seed,rules:b.rules,tick:b.moment
   });
-  $("bill-play").onclick=()=>play({ids:b.ids,venue:b.venue,seed:b.seed,mode:"singles",format:"standard",difficulty:"hard"});
+  const options={ids:b.ids,venue:b.venue,seed:b.seed,mode:"singles",format:"standard",difficulty:"hard"};
+  $("bill-play").onclick=()=>play(options);
+  $("bill-turn").hidden=!b.point;
+  $("bill-turn").onclick=()=>play(options,null,null,null,{point:b.point,finish:b.finish});
   $("featured").hidden=false;
 }
 loadFeatured().catch(()=>{});

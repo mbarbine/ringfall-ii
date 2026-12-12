@@ -2,9 +2,33 @@
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
-import { venues } from "./league.js";
+import { venues, moves } from "./league.js";
 import { canSnare } from "./scramble.js";
+import { returnOpen, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
+
+// The advice follows the simulation clock through slow motion and pauses.
+export function parryAdvice(m,f,keys,mobile) {
+  if(m.version<14)return;
+  const rival=nearest(m,f);
+  const guard=mobile?"Guard":"Guard (I / RB)";
+  if(returnOpen(m,f,rival)) {
+    const button=action=>Object.keys(keys).find(k=>keys[k]===action)?.replace(/^(Key|Digit)/,"");
+    const cue=mobile?"Counter · Punch, Kick or Grab":
+      button("punch")+" / A Cross · "+button("kick")+" / B Sweep · "+button("grapple")+" / X Drag";
+    return {cue,stage:"reply",fill:(f.guardContact.until-m.tick)/returnTicks};
+  }
+  if(!rehearsing(m) || !rival)return;
+  if(f.returning)return {cue:"Watch the landing"};
+  if(rival.mode==="attack" && !rival.hit) {
+    const left=Math.ceil(moves[rival.action].anticipationDuration*60)-rival.age;
+    if(left>0 && left<=parryTicks)return {cue:"Tap "+guard+" now",stage:"catch",fill:left/parryTicks};
+    if(left>0)return {cue:"Wait for green",stage:"watch",fill:(left-parryTicks)/10};
+  }
+  if(f.guard)return {cue:"Release Guard · Wait for green"};
+  if(f.mode==="stun" || f.mode==="down")return {cue:"Caught · Try a little earlier"};
+  return {cue:"Tap "+guard+" on green · Then Punch, Kick or Grab"};
+}
 
 // Use the same eligibility checks for the prompt and the resulting action.
 export function guidance(m, f, keys) {

@@ -6,6 +6,22 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Change the finish · 0.15.0
+
+**[Practice a parry](https://frwf2.ja1.io/?mode=training&drill=parry).** Start the drill and watch the partner load up. Tap Guard on green. The double slap opens a short counter window. You can release Guard or keep it down as you answer.
+
+| Reply | Keyboard | Controller | What to look for |
+| --- | --- | --- | --- |
+| Cross | I, then J | RB, then A | A fast return to the head. Close the distance first. |
+| Sweep | I, then K | RB, then B | A wider arc to the shin that costs the opponent balance. |
+| Arm drag | I, then L | RB, then X | Turn into a throw. The other player can still reverse with Grab. |
+
+On a phone, tap Guard, then Punch, Kick or Grab. The three buttons light up in place. A held guard blocks normally after the opening eight ticks. Low kicks, running collisions, headbutts, knees and finishers bypass the parry. The partner slows down in this drill. Competitive matches keep their own clock.
+
+**Change the finish** on the featured card puts you in the left corner with the original clock, fatigue, damage and arena state. Check the score, then press **Take control**. After an eligible local standard singles bout you can do the same with your own inputs. **Retry from here** restores the same opening. These attempts leave your record and original replay intact. **Rematch** starts a full bout.
+
+Fight Lab now reports parries and landed counters per bout, changes in who landed the last hit, and distinct move families. Run `npm run test:rematches` to compare rules 12, 13 and 14 using the same 80 matchups.
+
 ## Fight Lab and second strikes · 0.14.0
 
 **Take the challenge** on the match desk to play the left corner against a hard CPU. **Watch exchange** opens the busiest sequence in the same seeded CPU matchup. The bell starts a fresh fight when you play.

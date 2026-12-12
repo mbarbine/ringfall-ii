@@ -134,7 +134,7 @@ export function sampleFrame(a, b, t) {
   const table = b.version>=12 && b.table?.brokeAt<=t ? b.table : a.table;
   return { ...a, pin, visitor, table, tick: t, players, events };
 }
-const ranks = {"ankle-fall":4,submission:7,pressure:3,switch:2,
+const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,
   "gear-hit": 3,
   "chain-slam": 4,

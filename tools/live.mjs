@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import {setTimeout as sleep} from "node:timers/promises";
 import {readFile} from "node:fs/promises";
-import {currentRules} from "../src/simulation.js";
+import {createMatch,currentRules} from "../src/simulation.js";
+import {resumeAt} from "../src/turning-point.js";
 
 const origin = "https://frwf2.ja1.io";
 const {version}=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
@@ -29,6 +30,12 @@ async function verify(){
   assert.equal(lab.rules,currentRules);
   assert.equal(lab.latest?.count,8);
   assert.ok(lab.match || lab.latest.flagged.length===8);
+  if(lab.match?.point) {
+    const m=createMatch(lab.match);
+    resumeAt(m,lab.match.point);
+    assert.ok(m.players[0].stamina>=18);
+    console.log("Verified takeover",m.options.ids,m.options.venue,m.tick,lab.match.point.hp);
+  }
   console.log("Fight Lab rotation",lab.latest.at,"seed",lab.match?.seed,"flagged",lab.latest.flagged.length);
   const ladder=await (await get("/api/ladder")).json();
   assert.ok(Array.isArray(ladder.rows)&&ladder.rows.length<=10);

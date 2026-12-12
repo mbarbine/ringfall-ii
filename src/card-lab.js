@@ -4,6 +4,7 @@
 import { roster, unlocked, venues } from "./league.js";
 import { createMatch, currentRules, step, HZ } from "./simulation.js";
 import { choreography } from "./movebook.js";
+import { TurningPoints } from "./turning-point.js";
 import { contactZone } from "./impact.js";
 
 const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
@@ -13,18 +14,23 @@ const round=n=>Math.round(n*100)/100;
 
 export function measureBout(options) {
   const m=createMatch(options);
+  const chances=new TurningPoints();
+  let parries=0, counters=0;
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
   const hits=[0,0], prior=[], moves=[], exchanges=[];
   let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
   while (!m.result && m.tick<m.limit) {
     const before=m.serial;
     step(m);
+    chances.observe(m);
     if(before===m.serial) continue;
     for(const e of m.events) {
       if(e.n<=before) continue;
       const clean=e.outcome==="hit" && e.move;
       const beat=momentum.has(e.type);
       if(e.outcome==="block") blocks++;
+      if(e.type==="parry")parries++;
+      if(e.counter && clean)counters++;
       if(clean || beat || e.type==="grip" || e.outcome==="block") {
         gap=Math.max(gap,e.t-last);
         last=e.t;
@@ -62,7 +68,7 @@ export function measureBout(options) {
   if(seconds<30 || seconds>300) mistakes.push("duration");
   if(Math.min(...hits)<3) mistakes.push("one-sided");
   return {ids,venue,seed,rules,difficulty,seconds,distinct,families:families.size,
-    repeats,share,changes,hits,blocks,quiet,opening,turns:[...turns],moment,
+    repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     finish:m.result.method,issues:mistakes};
 }
 
@@ -70,6 +76,7 @@ export function chooseCard(bouts,history=[]) {
   // Cool down recently featured wrestlers and finishes, never increase
   // damage or rewrite live inputs to force a more exciting result.
   const eligible=bouts.filter(b=>!b.issues.length);
+  const chances=eligible.filter(b=>b.point);
   const score=b=>b.families*2+b.turns.length*2+Math.min(12,b.changes)+Math.min(18,b.distinct)
     -b.share*25-b.quiet*.35-history.slice(0,4).reduce((penalty,h,i)=>{
       const a=h.pick;
@@ -77,7 +84,7 @@ export function chooseCard(bouts,history=[]) {
       return penalty+(4-i)*(b.ids.filter(id=>a.ids.includes(id)).length*3+
         (b.venue===a.venue?2:0)+(b.finish===a.finish?1:0)+(b.opening[0]===a.opening[0]?2:0));
     },0);
-  return eligible.sort((a,b)=>score(b)-score(a)||a.seed-b.seed)[0]??null;
+  return (chances.length?chances:eligible).sort((a,b)=>score(b)-score(a)||a.seed-b.seed)[0]??null;
 }
 
 export const rotation=6*60*60*1000;
@@ -92,6 +99,7 @@ export function runCard(stamp,history=[]) {
   const count=bouts.length;
   const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
   return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
-    share:mean("share"),quiet:mean("quiet"),pick:chooseCard(bouts,history),
+    share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
+    parries:mean("parries"),counters:mean("counters"),pick:chooseCard(bouts,history),
     flagged:bouts.filter(b=>b.issues.length)};
 }

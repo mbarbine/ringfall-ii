@@ -6,6 +6,16 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Change the finish · 0.15.0
+
+**Player control.** A fresh Guard can catch an eligible frontal contact during eight simulation ticks. A new catch needs 30 ticks and another press. A counter has 26 ticks to start. Validate both seat orders, the original attacking slot, range, stamina and ring level. The cross and sweep must still pass normal contact checks. The drag must still admit a reversal. Training completion requires a landed return. Preserve rules 13 for replays.
+
+**Alternate finishes.** Prefer a recent deficit when both wrestlers are standing on the same surface, close enough to engage, with at least 18 stamina available to the player and at least six seconds before the original finish. Fast-forward the same simulation from the bell with the actual inputs or both CPU seats. Check the reconstructed health before handing over. Keep this local and unranked. Omit the option if the match has no suitable point.
+
+**Evaluation.** In 80 hard CPU matchups across five venues, rules 12 / 13 / 14 averaged 21.28 / 22.08 / 22.75 distinct moves and 10.58 / 10.11 / 10.26 move families. Mean durations were 85 / 91 / 88 seconds. Rules 14 averaged 2.76 parries and 2.61 landed returns. 76 bouts had a playable handoff. The family count is still below rules 12. These simulations describe the engine and cannot measure player enjoyment.
+
+**Next review.** Compare the frequency of different throw families, late counter attempts that miss and the share of turns lost to low stamina. Check the timing cue on a physical phone and under realistic room latency before considering a wider window. No change to shared move timing is made by the scheduled worker.
+
 ## Fight Lab and second strikes · 0.14.0
 
 **Goal.** Give a player more decisions after a clean hit and vary the opponent’s rhythm without changing how a direction selects a move. Keep ranked results, practice and recorded inputs separate from the match selection worker.

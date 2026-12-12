@@ -1010,6 +1010,19 @@ dialog p {
 #feed[data-outcome="taken"]:not([data-outcome=""]) {color:#ffc2a6;border-color:#fd6542}
 #feed[data-outcome="block"]:not([data-outcome=""]) {color:#99eee4}
 
+#game:is([data-parry=catch],[data-parry=reply],[data-parry=watch]) #coach {
+  color:#95ffcf;border-color:currentColor;background:#081819ed;
+}
+#game[data-parry=watch] #coach {color:#ffd186}
+#game:is([data-parry=catch],[data-parry=reply],[data-parry=watch]) #coach::after {
+  content:"";position:absolute;bottom:0;left:0;height:3px;
+  width:var(--remaining);background:currentColor;
+}
+#game[data-parry=catch] .buttons [data-control=guard],
+#game[data-parry=reply] .buttons :is([data-control=punch],[data-control=kick],[data-control=grapple]) {
+  outline:2px solid #88ffcc;outline-offset:1px;box-shadow:0 0 16px #55daba8a;
+}
+
 /* Use one instruction and keep the count off the shoulder line. */
 #game:has(.pin-meter:not([hidden])) :is(#coach,#crowd-call,#guard-cue) {visibility:hidden}
 #match-meter.pin-meter {border:0;border-left:3px solid var(--gold);border-radius:0;line-height:1.3}
@@ -1047,8 +1060,12 @@ dialog p {
 #featured a { color: #f6ecda; text-underline-offset: 4px; }
 #featured button { background: #ff794b; color: #161514; min-height: 44px; padding: 9px 15px; }
 #featured button:hover { background: #ff9d6f; }
-@media(max-width:720px) {
+#featured #bill-turn {color:#ffd7bc;background:transparent;border:1px solid #98614a}
+#featured #bill-turn:hover {background:#432e26}
+@media(max-width:980px) {
   #featured:not([hidden]) { padding: 12px; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
   #featured div { flex-basis: 100%; }
+  #featured #bill-film { flex-basis: 100%; }
+  #featured button {flex:1;}
   #featured button, #featured a { font-size: 13px; padding-inline: 4px; }
 }
