@@ -112,6 +112,25 @@ try {
     ),
   );
   assert.equal((await (await publish(data)).json()).id, shared.id);
+  const owner=crypto.randomUUID(),rivalKey=crypto.randomUUID();
+  const custom={...data,owner,name:"Test "+owner.slice(0,10)};
+  const firstDesign=await publish(custom);
+  assert.equal(firstDesign.status,201);
+  const created=await firstDesign.json();
+  assert.ok(!("owner" in created));
+  const path=origin+"/api/wrestlers";
+  const search=()=>fetch(path+"?q="+encodeURIComponent(custom.name.toUpperCase())).then(r=>r.json());
+  assert.deepEqual((await search()).items,[created]);
+  assert.equal((await publish({...custom,owner:rivalKey})).status,200);
+  const operation=(action,key=owner)=>publish({action,owner:key,id:created.id});
+  assert.equal((await operation("withdraw",rivalKey)).status,403);
+  assert.equal((await operation("report",rivalKey)).status,200);
+  assert.equal((await operation("withdraw")).status,200);
+  assert.deepEqual((await search()).items,[]);
+  assert.equal((await fetch(path+"?id="+created.id)).status,404);
+  assert.equal((await publish(custom)).status,409);
+  assert.equal((await operation("restore")).status,200);
+  assert.deepEqual((await search()).items,[created]);
   const card = {
     ids: ["chad", "dale"],
     venue: "dome",

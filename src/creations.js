@@ -10,6 +10,7 @@ export function design(input) {
   const name = input.name.trim().replace(/\s+/g, " ");
   if (
     !/^[\p{L}\p{N}][\p{L}\p{N} .'’()-]{1,29}$/u.test(name) ||
+    ![input.base,input.motion,input.build,input.color,input.trim].every(value=>typeof value==="string") ||
     !Object.hasOwn(fighters, input.base) ||
     !Object.hasOwn(fighters, input.motion) ||
     !Object.hasOwn(builds, input.build) ||
