@@ -1,5 +1,5 @@
 // src/landing-pose.js
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import { choreography } from "./movebook.js";
 import { throwStage } from "./performance.js";
 import { tableGap, tableSize } from "./table.js";
@@ -9,6 +9,49 @@ import { smooth } from "./motion.js";
 const point=new Vector3();
 const trunk=[["head",.16],["chest",.165],["pelvis",.142]];
 const knees=[["leftShin",.091],["rightShin",.091],["leftFoot",.085],["rightFoot",.085]];
+
+// Store rigid scalp and hair vertices once in head space. A tall groom
+// can pass the edge after the head joint already cleared it. No skeleton
+// readback or per-frame skinning of the whole character is needed.
+export function fitCrown(body,head) {
+  const parts=[], bind=new Matrix4();
+  body.traverse(mesh=>{
+    if (!mesh.isSkinnedMesh || !["hair","skin-and-ring-gear"].includes(mesh.material.name)) return;
+    const bone=mesh.skeleton.bones.indexOf(head);
+    if (bone<0) return;
+    bind.multiplyMatrices(mesh.skeleton.boneInverses[bone],mesh.bindMatrix);
+    const {position,skinIndex,skinWeight}=mesh.geometry.attributes;
+    let count=0;
+    for(let i=0;i<position.count;i++)
+      if(skinIndex.getX(i)===bone && skinWeight.getX(i)>.999) count++;
+    const points=new Float32Array(count*3);
+    for(let i=0,j=0;i<position.count;i++) {
+      if(skinIndex.getX(i)!==bone || skinWeight.getX(i)<=.999) continue;
+      point.fromBufferAttribute(position,i).applyMatrix4(bind).toArray(points,j);
+      j+=3;
+    }
+    parts.push(points);
+  });
+  return parts;
+}
+
+function clearCrown(actor,table,top,dy) {
+  const e=actor.bones.head.matrixWorld.elements;
+  // Reject distant poses before projecting any vertices. Hair tips
+  // outside the board release progressively over the rounded edge.
+  if(e[13]+dy>top+.38 || Math.abs(e[12]-table.x)>1.38 || Math.abs(e[14]-table.z)>.94) return dy;
+  for (const p of actor.crown) {
+    for (let i=0;i<p.length;i+=3) {
+      const x=p[i],y=p[i+1],z=p[i+2];
+      const delta=top+.008-(e[1]*x+e[5]*y+e[9]*z+e[13]);
+      if (delta<=dy) continue;
+      const dx=Math.max(0,Math.abs(e[0]*x+e[4]*y+e[8]*z+e[12]-table.x)-tableSize.width*.5);
+      const dz=Math.max(0,Math.abs(e[2]*x+e[6]*y+e[10]*z+e[14]-table.z)-tableSize.depth*.5);
+      dy=Math.max(dy,delta-9*(dx*dx+dz*dz));
+    }
+  }
+  return dy;
+}
 
 // The pelvis is attached to the other rig until release. Measure the posed
 // receiver before the arms find their grips. A correction at the pivot keeps
@@ -33,7 +76,10 @@ export function supportFlight(actor,f,m) {
     // shoulders and belt then determine when the torso meets the top.
     const crown=vertical && name==="head";
     const support=surface*(1-smooth((gap-(crown?.08:radius))/(crown?.35:.50)));
-    dy=Math.max(dy,floor+(crown?.132:radius)+support-point.y);
+    // The shoulder seam crosses last on broad builds. Keep the extra
+    // clearance only over the board so the chest settles flat on turf.
+    const shoulder=name==="chest" && vertical ? .024*support/tableSize.height : 0;
+    dy=Math.max(dy,floor+(crown?.132:radius)+support+shoulder-point.y);
   }
   for(const [name,radius] of knees) {
     actor.bones[name].getWorldPosition(point);
@@ -54,6 +100,7 @@ export function supportFlight(actor,f,m) {
     dy=Math.max(dy,(floor+arc-point.y)*release,
       near*(floor+landing-point.y)*smooth((phase-.48)/.16));
   }
+  if(surface>0 && vertical) dy=clearCrown(actor,table,floor+surface,dy);
   if(dy>0) {
     actor.pivot.position.y+=dy;
     actor.pivot.updateWorldMatrix(false,true);

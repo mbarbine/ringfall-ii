@@ -6,6 +6,12 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Fitted table clearance · 0.13.1 · rules 12
+
+The reference pairing alone missed nine intersections in 46 landing scenarios. Build head-space contact points from each original mesh and check the shoulder seam as the receiver rolls past the timber. The extra work runs near an intact or collapsing table during vertical throws.
+
+The regression in `tests/rig-contact.test.js` uses Chad as the carrier and every roster slot as the receiver for both the piledriver and jackhammer. Each case must reach and break the table. The test measures the deformed render mesh separately from the collision points and checks travel between ticks. It covers the Yard setup facing the long edge. Side approaches, custom clothing, shader-driven loose strands, oblique corner strikes and a moving second pair remain separate coverage goals.
+
 ## Inverted lifts and the three-count · 0.13.0 · rules 12
 
 A player should see the head clear the table, the free hand brace, the near knee fold and the referee slap the mat. The count and the kick-out input share a clock. Every camera, network sample and replay must leave the result unchanged.

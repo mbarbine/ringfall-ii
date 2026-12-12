@@ -20,6 +20,7 @@ import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
+import { fitCrown } from "./landing-pose.js";
 import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
@@ -200,6 +201,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     fingers,
     surfaces,
     hairMotion,
+    crown: fitCrown(body,bones.head),
     headBind: bones.head.getWorldQuaternion(new T.Quaternion()).invert(),
     hipBind: bones.pelvis.getWorldPosition(new T.Vector3()),
     contacts: bindContacts(bones),

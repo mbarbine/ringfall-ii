@@ -932,3 +932,38 @@ test("Yard 174506 plays through the table, a kick-out and the third count withou
   ref.release();
   actors.forEach(a=>a.release());
 });
+
+test("every roster build clears the solid table on the piledriver and jackhammer",async()=>{
+  const owner=await rig("chad");
+  let cases=0,lowest=Infinity;
+  for(const {id} of roster) {
+    const receiver=await rig(id);
+    for(const action of ["piledriver","jackhammer"]) {
+      const m=createMatch({ids:["chad",id],venue:"yard",rules:12});
+      const [a,d]=m.players,duration=throwTicks(action);
+      Object.assign(a,{x:0,z:-1.91,angle:Math.PI,mode:"throw",action,target:1,duration});
+      Object.assign(d,{x:0,z:-2.72,angle:0,mode:"thrown",action,target:0,duration});
+      let closest=Infinity,previous;
+      for(let tick=1;tick<=duration;tick++) {
+        step(m,[{},{}]);
+        poseCard([owner,receiver],m);
+        const head=position(receiver.bones.head);
+        if(previous) assert.ok(previous.distanceTo(head)<.36,id+" "+action+" jump "+tick);
+        previous=head;
+        if(m.table.broken || tableGap(m.table,head)>.42)continue;
+        // Independent oracle uses the skinned and fitted mesh, including
+        // blended vertices. It does not use the runtime head collision data.
+        const y=lowestVertex(receiver,p=>tableGap(m.table,p)===0);
+        assert.ok(y>=tableSize.height,[id,action,tick,y].join(" / "));
+        closest=Math.min(closest,y-tableSize.height);
+      }
+      assert.ok(closest<.13 && m.table.broken,id+" "+action+" missed");
+      lowest=Math.min(lowest,closest);
+      cases++;
+    }
+    receiver.release();
+  }
+  owner.release();
+  assert.equal(cases,roster.length*2);
+  console.log(cases+" inverted table landings, minimum surface clearance "+Math.floor(lowest*1000)+" mm");
+});

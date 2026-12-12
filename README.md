@@ -6,6 +6,10 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Table clearance across the roster · 0.13.1
+
+The piledriver and jackhammer now account for each wrestler’s head shape and hair as they pass the edge of the table. The far shoulder takes over as the crown clears the wood. The contact checks run both moves with all 23 receivers. Use the Yard replay below to inspect the change.
+
 ## The three-count · 0.13.0
 
 [Watch the table break](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=3350) or [skip to both covers](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=4601). Both links play the same CPU match. For a close look, pause and step from tick 3436 to 3451. Watch the receiver clear the timber, the frame fold and the shoulders settle. The automatic camera keeps the boots in the shot through an inverted lift.
