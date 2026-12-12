@@ -8,7 +8,7 @@ import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
-import {signaturePhase,finishPose} from "./performance.js";
+import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moves } from "./league.js";
@@ -43,16 +43,21 @@ const v = new T.Vector3(),
   r = new T.Quaternion(),
   delta = new T.Quaternion();
 export async function loadActor(id, creation = null) {
-  const spec = art.fighters[id],
-    f = fighters[id];
+  const spec = art.fighters[id];
   const [gltf, skin, hair] = await Promise.all([
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
     tex(spec.skin),
     tex(spec.hair),
   ]);
+  return buildActor(id, gltf.scene, { skin, hair, creation });
+}
+
+// Use the same fitted rig in the arena and in headless contact measurements.
+export function buildActor(id, source, { skin = null, hair = null, creation = null } = {}) {
+  const f = fighters[id];
   const root = new T.Group(),
     pivot = new T.Group(),
-    body = clone(gltf.scene),
+    body = clone(source),
     bones = {};
   root.add(pivot);
   pivot.add(body);
@@ -264,6 +269,20 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         ? 0.42
         : 0;
   const strike = attack ? strikeShape(f.action, phase, move) : null;
+  const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
+  const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
+  const range = partner ? Math.hypot(partner.x - f.x, partner.z - f.z) : Infinity;
+  const heightDelta = partner
+    ? fighters[partner.id].physics.standingHeightM - fighters[f.id].physics.standingHeightM
+    : 0;
+  // A taller wrestler drops into a closer stance against a smaller opponent.
+  // This depends on distance and facing, never on the opponent's next command.
+  const level = partner && !f.salute && f.outside === partner.outside &&
+    (f.mode === "ready" || f.mode === "stun")
+    ? smooth((1.95 - range) / 0.73) * smooth(-heightDelta / 0.39) *
+      smooth(Math.cos(f.angle - Math.atan2(partner.x - f.x, partner.z - f.z)))
+    : 0;
+  const reachUp = drive * smooth((heightDelta + 0.03) / 0.38);
   const carried =
     f.mode === "thrown" && throwFamily(f.action) === "lift"
       ? Math.sin(Math.PI * u) ** 0.7
@@ -330,7 +349,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.position.y = recovery.height;
     }
   } else if (f.mode === "thrown" || throwing) {
-    const stage=signaturePhase(f.action,f.fromCarry?.46+.54*u:u);
+    const stage = throwStage(f);
     throwPose(pivot, throwFamily(f.action), stage, !throwing);
     applyThrowAccent(pivot, f.action, stage, !throwing);
     finishPose(pivot,f.action,stage,!throwing);
@@ -426,9 +445,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x = -0.34 * arc;
     pivot.position.y = -0.1 * arc;
   } else {
-    pivot.position.y = style.height;
+    pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;
     pivot.position.x = style.sway * 0.32;
-    pivot.rotation.x = style.lean * 0.52;
+    pivot.rotation.x = style.lean * 0.52 + level * 0.10;
     pivot.rotation.y = style.twist * 0.42;
     pivot.rotation.z = style.sway * 0.54;
     if (f.mode === "ready" && sore) {
@@ -446,12 +465,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       const approach = Math.max(0, Math.min(1, phase / wind));
       const extension =
         approach * approach * (1 - smooth((phase - wind - 0.025) / 0.22));
-      pivot.position.z +=
-        Math.min(
-          0.1,
-          Math.max(0, Math.hypot(partner.x - f.x, partner.z - f.z) - 0.64),
-        ) * extension;
-      pivot.rotation.x += 0.065 * extension;
+      if (hook) {
+        // Transfer weight over the lead boot. A deep starting lean already
+        // covers some of the distance, especially in a tight pocket.
+        const step = Math.min(0.24, Math.max(0, (range - 0.72) * 0.60));
+        const pitch = 0.125 + 0.045 * smooth(heightDelta / 0.35);
+        pivot.position.z += step * drive;
+        pivot.rotation.x += (pitch - pivot.rotation.x) * drive;
+      } else {
+        pivot.position.z += Math.min(0.1, Math.max(0, range - 0.64)) * extension;
+        pivot.rotation.x += 0.065 * extension;
+      }
     }
     if (strike) {
       pivot.rotation.y += strike.turn;
@@ -480,23 +504,25 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
     chest.rotateY(
+      hook ? -strikeSide * drive * 0.68 :
       attack ? (f.chain % 2 ? 1 : -1) * swing * 0.36 : stride * 0.09,
     );
     chest.rotateX(
       held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
     );
     chest.rotateY(style.twist * neutral * 0.58);
-    chest.rotateZ(style.sway * 0.44 * neutral);
+    chest.rotateZ(style.sway * 0.44 * neutral + strikeSide * (0.28 * drive + 0.36 * reachUp));
+    chest.rotateX(level * 0.15);
   }
   const head = a.bones.head;
   if (head) {
     head.quaternion.copy(a.rest.get(head));
-    head.rotateY(-style.twist * 0.68 * neutral);
+    head.rotateY(-style.twist * 0.68 * neutral + strikeSide * drive * 0.62);
     head.rotateX(
       (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
     );
     head.rotateZ(
-      -style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
+      -strikeSide * (0.23 * drive + 0.26 * reachUp) - style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
     );
   }
   if (response) {
@@ -514,8 +540,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         : flat
           ? 0.14
           : style.gesture === "claw"
-            ? 0.4 + 0.22 * style.accent
-            : 0.79 + 0.14 * style.guard,
+            ? Math.max(drive, 0.4 + 0.22 * style.accent)
+            : Math.max(drive, 0.79 + 0.14 * style.guard),
     q,
   );
   a.root.updateMatrixWorld(true);
@@ -638,7 +664,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         x -= s * brace * 0.22;
       }
     }
-    if (arm && guardYield && s === f.guardContact.side) {
+    if (arm && guardYield && s === -f.guardContact.side) {
       z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);
       y += guardYield * 0.22;
     }

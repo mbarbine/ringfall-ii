@@ -9,7 +9,7 @@ import { stageVenue } from "./scenery.js";
 import { carryReceiver, lockHands, strikeContact } from "./contact.js";
 import { loadActor, pose } from "./actors.js";
 import art from "./data/visuals.json" with { type: "json" };
-import { throwFamily } from "./simulation.js";
+import { nearest, throwFamily } from "./simulation.js";
 import { venues } from "./league.js";
 const mat = (color, roughness = 0.72, metalness = 0) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
@@ -451,7 +451,7 @@ export class Arena {
             a,
             f,
             m.tick,
-            m.players[f.target],
+            f.target == null ? nearest(m, f) : m.players[f.target],
             this.blood,
             heldPiece(m, f.slot),
           );

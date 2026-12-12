@@ -533,3 +533,35 @@ test("watch the selected duo's demonstration then take control",async ({page})=>
   await page.keyboard.press("l");
   await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:10000});
 });
+
+test("a fast hook keeps its direction through keyup and the timing drill reports contact", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#controls").click();
+  await page.locator("#frame-stats").check();
+  await page.locator("#close-help").click();
+  await training(page, "timing");
+  async function tapHook(direction) {
+    // Both keys are released before the browser can run another simulation tick.
+    await page.evaluate((key) => {
+      for (const [type, code] of [
+        ["keydown", key], ["keydown", "KeyJ"], ["keyup", "KeyJ"], ["keyup", key],
+      ]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    }, direction);
+  }
+  await tapHook("KeyA");
+  const coach = page.locator("#coach");
+  await expect(coach).toContainText("Left Hook missed", { timeout: 15000 });
+  await approach(page);
+  for (const [i, side] of ["Right", "Left", "Right"].entries()) {
+    await tapHook(side === "Right" ? "KeyD" : "KeyA");
+    if (i === 2) break;
+    await expect(coach).toContainText((i + 1) + "/3 · " + side + " Hook landed", { timeout: 15000 });
+    await expect(page.locator("#feed")).toHaveText("", { timeout: 15000 });
+    if (parseFloat(await page.locator("#range").innerText()) >= 1.2) await approach(page);
+  }
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", { timeout: 15000 });
+  await expect(page.locator("#overlay-text")).toContainText("Median to contact 12 ticks (200 ms in game) · Misses 1");
+  await expect(page.locator("#frame-readout")).toContainText("Input queue");
+  await page.getByRole("button", { name: "Rematch" }).click();
+  await expect(coach).toContainText("Land three punches", { timeout: 30000 });
+});

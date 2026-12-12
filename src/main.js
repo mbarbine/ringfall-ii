@@ -43,6 +43,7 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
 import {holdAdvice,beatOpen} from "./chain.js";
@@ -242,6 +243,7 @@ const settings={
 };
 input.bind($("bindings"),$("reset-keys"),storage);
 let speechEvent=0,frames=[];
+let timing = null;
 for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
@@ -255,6 +257,7 @@ for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduce
 }
 function stopPresentation(){
   intro=celebration=null;frames=[];speechEvent=0;
+  timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
   window.speechSynthesis?.cancel();
 }
@@ -276,7 +279,10 @@ function measureFrame(dt){
   const sorted=frames.slice().sort((a,b)=>a-b);
   const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
   $("frame-readout").hidden=false;
-  $("frame-readout").textContent=Math.round(1000/mean)+" fps · "+mean.toFixed(1)+" ms · p95 "+Math.ceil(sorted[Math.ceil(sorted.length*.95)-1])+" ms";
+  const queue = input.queueMs == null ? "" : " · Input queue " + input.queueMs + " ms";
+  $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
+    mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
+    " ms" + queue;
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -933,6 +939,8 @@ function paintHud() {
                                                     : m.tick < 300
                                                       ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
                                                       : "";
+  if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
+    $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
   updatePresentation(m,p,heat);
   $("coach").style.borderColor =
@@ -1034,6 +1042,8 @@ async function play(
       );
       if (token !== epoch) return;
       match = game;
+      if (!saved && game.options.mode === "training" && game.options.drill === "timing")
+        timing = new StrikeTiming();
       hud(game);
       paintHud();
       replay = saved;
@@ -1172,7 +1182,7 @@ function finish() {
         " seconds · " +
         m.players
           .map((p) => displayName(p) + " " + p.hits + " hits")
-          .join(" / "),
+          .join(" / ") + (timing?.summary() ?? ""),
       actions,
     );
   restoreOverlay();
@@ -1363,6 +1373,7 @@ function frame(now) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
       }

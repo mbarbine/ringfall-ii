@@ -1,5 +1,28 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## 0.5.1 · Contact and timing · rules 5
+
+The first contact pass covers left and right hooks, both guard hands, walking support, paired signature timing and quick direction changes. It preserves the authoritative damage, hit windows, fixed step and release bindings. The local Strike timing drill observes the same commands as the replay recorder and reports accepted punches, misses and median time to contact. Browser input queue time is shown separately.
+
+### Measurements
+
+Run `node --test tests/rig-contact.test.js` with the shipped GLBs. The baseline is commit `40a76e0` with the same headless rig constructor exposed. The comparison starts each exchange at 1.1 m. All 23 wrestlers call each hook against Chelsea and Atlas, first clean and then guarded. The walker travels forward at 2.4 m/s with poses sampled every one, two or three simulation ticks.
+
+| World-space measurement | Samples | 0.5.0 p95 / worst | 0.5.1 p95 / worst |
+| --- | ---: | ---: | ---: |
+| Wrist to head joint, clean | 92 | 512 / 611 mm | 184 / 198 mm |
+| Wrist to opposing guard wrist | 92 | 507 / 531 mm | 95 / 95 mm |
+| Support ankle height error | 4,106 | 94 / 161 mm | <1 / <1 mm |
+| Support ankle movement within stance | 4,106 | <1 / 17 mm | <1 / <1 mm |
+
+The wrist measurements include the space occupied by the palm, knuckles and target. Zero joint separation would put the hand inside the opponent. These tests also check limb reach, head clearance and planted feet at contact. Separate cases rotate two custom powerhouse builds and sample them at lower rates. The browser test releases the direction and punch within one JavaScript task, deliberately misses, lands three hooks and starts a fresh drill. The 216-bout CPU results match the 0.5 card below.
+
+### Next qualification
+
+Check both players moving laterally near maximum reach, interrupted strikes, kicks, all signature grips and boot mesh penetration. Repeat the drill with physical controls and record frame time and responsiveness on named devices. The rig measurements cover joint placement and the input clock. Enjoyment, network latency and end-to-end device latency still need playtesting.
+
+Use the release procedure below with **0.5.1 and rules 5**. No Durable Object migration is needed.
+
 ## Fight Night · 0.5.0 · rules 5
 
 The playable loop is **watch → drill → book a rival → challenge a friend**. The match desk runs a German suplex from recorded input using the selected duo. In the Training Hall, three walk-in mats take the player from a switch behind to applying and escaping a submission. Take that experience into a six-point rivalry season, a timed Iron Man match, a private four-player tag match or a ranked singles booking.
@@ -34,7 +57,7 @@ The CPU initiated 28 clutches with four submissions. Iron Man produced 149 falls
 1. Run the checks in [README.md](README.md). The seeded card varies roster, venue and difficulty. Inspect timing and packet sizes alongside stalled matches. Each packet estimate covers a serialized, uncompressed message to one recipient. It excludes transport overhead. CPU scores are diagnostic.
 2. Play the three mat lessons with a keyboard, a phone, and a physical controller. Automated browser coverage uses simulated touch and the browser gamepad API. Verify performance, captions, voice, motion settings and disabled blood. Revisit training after a loss.
 3. Deploy through the connected main build. Keep migrations v1–v3 in order. Migration v4 adds FederationLadder. The existing registry creates additional tables without replacing public designs. Never reset live storage to test a release.
-4. Confirm the public release reports version 0.5.0 and rules 5. Compare the live Worker ID to deployment history. Load the compiled game and read the ladder and roster. The live workflow checks a private four-seat invitation, a lost connection, coaching and a playable Chromium drill. Review its captured screens. Check rollout logs before admitting a larger audience.
+4. Confirm the public release reports the version in `package.json` and the rules in `src/simulation.js`. Compare the live Worker ID to deployment history. Load the compiled game and read the ladder and roster. The live workflow checks a private four-seat invitation, a lost connection, coaching and a playable Chromium drill. Review its captured screens. Check rollout logs before admitting a larger audience.
 5. If release checks fail, identify the affected binding, bundle or route. For a gameplay regression, redeploy the last good game code with the current binding and migration history retained. Keep the ladder class exported across a rollback. Verify room creation, public designs and the release endpoint again. Prior rules remain selectable for recordings from versions 1 through 4.
 
 ## End-to-end upgrade plan

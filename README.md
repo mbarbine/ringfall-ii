@@ -6,6 +6,14 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Contact and timing · 0.5.1
+
+[Try Strike timing](https://frwf2.ja1.io/?mode=training&drill=timing). For the clearest height difference, book Chelsea against Atlas. Walk in until the clock shows about **1.1 m**. Press **Left + Punch** or **Right + Punch** and release. The drill names the punch, shows whether it landed and counts the simulation ticks from the command to contact. Land three punches for a median and a miss count. A hook from ready normally takes 12 ticks, or 200 ms of game time. A punch queued during recovery includes its wait.
+
+The direction, Guard and Run are captured when a button is pressed. Keyboard and touch releases between frames keep the original combination. Gamepad presses use the stick and modifiers at the first poll that sees the button. In **Controls**, enable **Show frame time and input queue** to see the latest delay between a browser event or gamepad poll and the input sample. Hardware latency, network transit and display time are outside that measurement.
+
+At close range a taller wrestler lowers their stance. The attacker steps in, turns the leading shoulder and closes the fist. A blocked hook meets the opposite guard. Walking boots settle at the touchdown point even when a render skips that tick. Signature poses, hand release and hip support use the same clock. The rules, replay format and room protocol stay unchanged.
+
 ## Fight Night · 0.5
 
 **Start with [Switch behind](https://frwf2.ja1.io/?mode=training&drill=switch).** Choose two wrestlers. **Watch a rear suplex** runs the exchange on their actual rigs. Return from the impact replay and choose **Try the switch** to take over. The demo leaves your own last replay intact.
@@ -135,6 +143,6 @@ The remaining animation, network and playtesting gates are tracked in [ROADMAP.m
 
 ### Build evidence
 
-The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of six formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
+Run `node --test tests/rig-contact.test.js tests/strike-timing.test.js` for the fitted-rig measurements and input checks. The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of six formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
 
 The new rope-return film captures a continuous simulation controlled by two scripted seats. Its hooks, confirmed combo, reversed grip, rope contact and return strike come from ordinary input. The Dome Powerbomb clip shows 111 consecutive rendered frames at 30 fps from approach through cover. The original exhibition movie shows 200 consecutive frames of a seeded simulation sampled at 20 frames per second. It documents animation and camera behavior. It is an offline capture, so hardware frame-rate and network-latency measurements remain open.
