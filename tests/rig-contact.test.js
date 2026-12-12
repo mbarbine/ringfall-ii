@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Line3, PerspectiveCamera, Vector3 } from "three";
 import { poseCard } from "../src/ensemble.js";
-import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
+import { Highlight, packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
 import { clearance, replayFrame } from "../src/framing.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildActor, pose } from "../src/actors.js";
@@ -270,4 +270,63 @@ test("the Cyclone back kick extends toward the opponent, even with the torso tur
   }
   assert.ok(reach>.68);
   for(const actor of actors) actor.release();
+});
+
+// Sample from a cold seek on the contact tick, independent of the preceding animation.
+function atContact(actor, opponent, frame, x, guard) {
+  for (const rig of [actor, opponent]) {
+    rig.transition.tick = -99;
+    rig.lastGround = null;
+  }
+  poseCard([actor, opponent], frame);
+  const wrist = position(actor.contacts[x > 0 ? 1 : 0].arm.tip);
+  const target = guard ? opponent.bones[x > 0 ? "leftHand" : "rightHand"] : opponent.bones.head;
+  const clearance = position(actor.bones.head).distanceTo(position(opponent.bones.head));
+  return [wrist.distanceTo(position(target)), clearance];
+}
+
+test("every ordered pairing clears both heads and agrees across local, room and highlight poses", async () => {
+  const cast = () => Promise.all(roster.map(({ id }) => rig(id)));
+  const [actors, opponents] = await Promise.all([cast(), cast()]);
+  let minimum = Infinity, count = 0;
+  for (const actor of actors) {
+    for (const opponent of opponents) {
+      const angle = (2 * Math.PI * ((count / 4) % 17)) / 17;
+      for (const x of [-1, 1]) {
+        for (const guard of [false, true]) {
+          const card = { ids: [actor.id, opponent.id] };
+          const m = createMatch(card);
+          const [a, b] = m.players;
+          b.x = Math.sin(angle) * 0.55;
+          b.z = Math.cos(angle) * 0.55;
+          a.x = -b.x;
+          a.z = -b.z;
+          a.angle = angle;
+          b.angle = angle + Math.PI;
+          const highlight = new Highlight();
+          for (let t = 0; t < 12; t++) {
+            step(m, [t ? {} : { act: "punch", x }, { guard }]);
+            highlight.record(m);
+          }
+          const label = [actor.id, opponent.id, x, guard].join(" / ");
+          assert.equal(m.events.at(-1)?.type, guard ? "block" : "punch", label);
+          const room = readFrame(createMatch(card), JSON.parse(JSON.stringify(packFrame(m))));
+          const measure = frame => atContact(actor, opponent, frame, x, guard);
+          const [distance, clearance] = measure(m);
+          assert.ok(clearance > 0.26, label + " heads " + clearance);
+          assert.ok(distance < (guard ? 0.13 : 0.23), label + " contact " + distance);
+          for (const sample of [room, highlight.history.at(-1)]) {
+            const [gap, heads] = measure(sample);
+            assert.ok(Math.abs(gap - distance) < 0.001, label);
+            assert.ok(Math.abs(heads - clearance) < 0.001, label);
+          }
+          minimum = Math.min(minimum, clearance);
+          count++;
+        }
+      }
+    }
+  }
+  assert.equal(count, roster.length ** 2 * 4);
+  console.log(count, "exchanges, minimum head-joint separation", Math.round(minimum * 1000), "mm");
+  for (const actor of [...actors, ...opponents]) actor.release();
 });

@@ -1,5 +1,23 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Ringside · 0.6.1 · rules 6
+
+Wrestlers with an aggressive forward stance now limit their lean at close range. They still lower their stance against smaller opponents. The remaining separation lets a shorter opponent step in and reach the target without crowding the defender’s head. This change runs in the shared pose code for games, replays and exhibitions. It makes no change to authority, room messages or saved matches.
+
+### Repeatable contact check
+
+Run `node --test tests/rig-contact.test.js tests/strike-timing.test.js` with the shipped GLBs. The full pairing test starts the 23-by-23 cast at 1.1 m and varies the ring angle. Two hook directions and both guard states produce 2,116 exchanges. The test reconstructs tick 12 directly from local state, a compact room packet and the highlight buffer using the arena’s pose function. Wrist distance and head spacing agree within 1 mm. The minimum head-joint separation increased from 168 mm on 0.6.0 to 300 mm in the updated test.
+
+The continuous walk and strike checks separately compare the original 0.5.0 poses with current behavior. Wrist distances include the hand and the target’s surface. They measure joints, so a small residual distance is intentional.
+
+| Measurement | P95 at 0.5.0 | P95 at 0.6.1 |
+| --- | ---: | ---: |
+| Wrist to head joint over 92 clean hooks | 512 mm | 184 mm |
+| Wrist to facing guard wrist over 92 blocks | 507 mm | 95 mm |
+| Support ankle height error across 60, 30 and 20 Hz samples | 94 mm | <1 mm |
+
+The local Strike timing drill measures command-to-contact time in ticks. A browser test releases both keys in a single task, deliberately misses, lands three hooks and checks the rematch. Browser queue time is reported separately. The next manual checks are moving targets near the reach limit, skin and boot intersections, physical input devices and network latency. Use the current package version and rules 6 in the release checks below.
+
 ## Ringside · 0.6.0 · rules 6
 
 Gameplay uses a shared 60 Hz engine with explicit rules 1–5 preserved for older input tapes. The new rules charge time for a pin approach, keep the count clock separate, resolve late strikes against extension and simulate rope returns and crossings. Rendering samples the fighters at fractional ticks. No render-side IK updates the authority.

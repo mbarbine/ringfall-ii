@@ -297,11 +297,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     : 0;
   // A taller wrestler drops into a closer stance against a smaller opponent.
   // This depends on distance and facing, never on the opponent's next command.
-  const level = partner && !f.salute && f.outside === partner.outside &&
-    (f.mode === "ready" || f.mode === "stun")
+  const standing = partner && !f.salute && f.outside === partner.outside &&
+    (f.mode === "ready" || f.mode === "stun");
+  const level = standing
     ? smooth((1.95 - range) / 0.73) * smooth(-heightDelta / 0.39) *
       smooth(Math.cos(f.angle - Math.atan2(partner.x - f.x, partner.z - f.z)))
     : 0;
+  // A wrestler who already leans forward should bend the knees more than
+  // the waist here. Keep the two heads clear as the shorter fighter rises.
+  const closeLean = style.lean * 0.52 + level * 0.1;
+  const crowding = standing ? smooth((1.48 - range) / 0.45) : 0;
   const reachUp = drive * smooth((heightDelta + 0.03) / 0.38);
   const flightTime = f.mode === "thrown" ? throwStage(f) : 0;
   const carried =
@@ -483,7 +488,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   } else {
     pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;
     pivot.position.x = style.sway * 0.32;
-    pivot.rotation.x = style.lean * 0.52 + level * 0.10;
+    pivot.rotation.x = closeLean - Math.max(0, closeLean - 0.115) * crowding;
     pivot.rotation.y = style.twist * 0.42;
     pivot.rotation.z = style.sway * 0.54;
     if (f.mode === "ready" && sore) {
