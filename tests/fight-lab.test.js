@@ -67,3 +67,35 @@ test("cold start schedules one alarm, duplicate and stale scheduled deliveries c
   await worker.update(a.latest.at+rotation);
   assert.equal((await read()).history.length,1);
 });
+
+test("a pickup beside a grounded rival cannot override the CPU's carry cooldown",()=>{
+  const options={ids:["wrecking_ball","gil"],venue:"yard",seed:83213,difficulty:"hard"};
+  const original=measureBout({...options,rules:15});
+  assert.deepEqual(original.hits,[12,0]);
+  assert.deepEqual(original.issues,["repeat","one-sided"]);
+  assert.equal(chooseCard([original]),null);
+  const m=createMatch({...options,rules:16});
+  const hoists=[], hits=[];
+  while(!m.result && m.tick<m.limit) {
+    // At the first ambiguous press the player can still ask for the carry.
+    if(m.tick===131) {
+      const manual=structuredClone(m);
+      step(manual,{0:{act:"prop"},1:{}});
+      assert.equal(manual.players[0].mode,"carrier");
+    }
+    const before=m.serial;
+    step(m);
+    for(const e of m.events) if(e.n>before) {
+      if(e.type==="hoist")hoists.push(e.t);
+      if(e.outcome==="hit")hits.push(e.move);
+    }
+  }
+  assert.ok(m.result);
+  assert.deepEqual(hoists,[]);
+  assert.ok(hits.includes("powerbomb"));
+  assert.ok(!hits.some((id,i)=>id==="powerbomb" && hits[i-1]===id));
+  const revised=measureBout(m.options);
+  assert.ok(revised.hits.every(n=>n>=3) && revised.changes>4);
+  assert.deepEqual(revised.issues,[]);
+  assert.equal(chooseCard([original,revised]),revised);
+});

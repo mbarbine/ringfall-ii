@@ -856,17 +856,22 @@ test.describe("touch counters",()=>{
       await tap("guard");
       const outcome=await page.waitForFunction(()=> {
         const phase=document.querySelector("#game").dataset.parry;
-        return phase==="reply"?"reply":!phase?"miss":null;
+        const kick=document.querySelector('[data-control="kick"]').textContent;
+        return phase==="reply" && kick==="Sweep" ? "reply" : !phase ? "miss" : null;
       },null,{timeout:20000});
       if(await outcome.jsonValue()==="reply"){
-        await expect(pad("kick")).toHaveText("Sweep");
         if(high) {
           const left={id:1,x:stick.x+stick.width*.5,y:stick.y+stick.height*.17};
           const right={id:2,x:targets.kick.x+targets.kick.width*.5,y:targets.kick.y+targets.kick.height*.5};
           const touch=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
           await touch("touchStart",[left]);
-          await expect(pad("kick")).toHaveText("High");
-          await expect(page.locator("#coach")).toContainText("Crescent");
+          // Both labels belong to a single brief opening. Sample them in
+          // the same paint before sending the second finger to the pad.
+          await page.waitForFunction(()=>
+            document.querySelector("#game").dataset.parry==="reply" &&
+            document.querySelector('[data-control="kick"]').textContent==="High" &&
+            document.querySelector("#coach").textContent.includes("Crescent"),
+            null,{timeout:5000});
           await touch("touchStart",[left,right]);
           await touch("touchEnd",[]);
         } else await tap("kick");

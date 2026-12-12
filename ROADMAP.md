@@ -6,6 +6,14 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Breaking the carry loop · 0.16.1
+
+**Regression from full-venue play.** Run `npm run test:rematches -- --venues` to replay 506 ordered pairings in all five venues under rules 15 and 16. Holding the seed fixed isolates the effect of changing the venue. In the yard, seed 83213 produced four successive powerbombs because a nearby object triggered a contextual lift. The original 33.55-second bout had 12 clean contacts to zero. The revised bout lasted 63.3 seconds and had 17 contacts to eight, with 14 changes of attacker.
+
+**Acceptance.** Keep the original rules 15 recording playable and flagged. At the ambiguous input tick a manual lift must still work. The CPU must respect the existing carry cooldown. Compare the same bout through a complete pinfall and require two-sided play before Fight Lab can feature it.
+
+**Venue results.** All 2,530 hard singles simulations with rules 16 finished in 43.50–134.25 seconds, averaging 91.12 seconds. No bout triggered the repetition threshold. One pair at seed 83055 triggered the one-sided filter in three venues. Fight Lab skips those candidates. The 506 seeds produced 814 distinct four-hit openings across five venues. The test intentionally repeats a seed in each venue, so arena changes do not guarantee different opening exchanges.
+
 ## Steer the counter · 0.16.0
 
 **Requirements.** Sample the direction on the same tick as the attack input. The room, desktop and phone must agree on the available moves. An early parry opens a choice, with range, stamina, recovery, blocking and throw reversals still in play. Match rules 15 add five directional responses using existing fitted animations. Rules 14 recordings keep their original three. A CPU can switch height after a landed kick and choose a directional reply with enough stamina. The high kick now scales the hip drive with the distance to the opponent. The hit test and damage limits stay unchanged.

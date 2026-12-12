@@ -31,7 +31,7 @@ import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
 import { tactics, changeLevel } from "./tactics.js";
 import { guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
-export const currentRules = 15;
+export const currentRules = 16;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -143,7 +143,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -932,6 +932,13 @@ function gearFlight(m) {
     });
   }
 }
+// The same button serves both purposes. A nearby wrestler takes priority,
+// so a CPU looking for a pickup must defer to its knockdown decision.
+function carryTarget(m, f, p) {
+  return p.mode === "down" && dist(f, p) < 1.55 && f.outside === p.outside &&
+    !(!p.landed && p.age < 13 && bodyOnTable(m,p)) &&
+    !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
+}
 function doGear(m, f, p, key) {
   if (m.version < 4) return false;
   if (key === "prop" && f.mode === "grip") {
@@ -946,9 +953,7 @@ function doGear(m, f, p, key) {
       emit(m, "gear-drop", f, null, "Gear dropped");
       return true;
     }
-    if (p.mode === "down" && dist(f, p) < 1.55 && f.outside === p.outside &&
-        !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
-        !(tableOnFloor(m,f) && cutsTable(m.table,f,p))) {
+    if (carryTarget(m, f, p)) {
       startCarry(m, f, p);
       return true;
     }
@@ -2279,7 +2284,8 @@ export function bot(m, f) {
       const gear = heldPiece(m, f.slot);
       if (gear && dist(f, p) < 4)
         return { act: dist(f, p) < 1.5 ? "punch" : "kick" };
-      if (loosePiece(m, f) && random(m) < 0.58) return { act: "prop" };
+      if (loosePiece(m, f) && random(m) < 0.58 &&
+          (m.version<16 || !carryTarget(m,f,p))) return { act: "prop" };
     }
   }
   if (

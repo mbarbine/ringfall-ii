@@ -6,6 +6,10 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Breaking the carry loop · 0.16.1
+
+**[Watch The Wrecking Ball vs. G.I. Jil](https://frwf2.ja1.io/exhibition.html?a=wrecking_ball&b=gil&venue=yard&seed=83213&rules=16&tick=1190)**. The CPU now distinguishes a ringside pickup from a deliberate lift. You can still call a carry yourself. Compare [the original match](https://frwf2.ja1.io/exhibition.html?a=wrecking_ball&b=gil&venue=yard&seed=83213&rules=15&tick=1190) from the same point. The new version keeps the powerbomb available through a tie-up.
+
 ## Steer the counter · 0.16.0
 
 **[Practice directional counters](https://frwf2.ja1.io/?mode=training&drill=parry)**. Tap Guard as the cue turns green. Choose a direction and strike before the opening closes. Grab still starts a reversible arm drag. On a phone, use the left stick while the right thumb picks a reply.
