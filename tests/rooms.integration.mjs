@@ -48,8 +48,8 @@ async function connect(url) {
   return {
     s,
     messages,
-    async read(pred) {
-      for (let i = 0; i < 200; i++) {
+    async read(pred, timeout=5000) {
+      for (let i = 0; i < timeout/25; i++) {
         const v = messages.find(pred);
         if (v) return v;
         await wait(25);
@@ -278,6 +278,25 @@ try {
   assert.equal((await query(blue,"profile")).rating,988);
   const leaders=await (await fetch(origin+"/api/ladder")).json();
   assert.ok(!JSON.stringify(leaders).includes(red));
+  // Keep time on the actual Worker. A duplicate vote must never restart a room.
+  const sprint=await (await post({...card,format:"sprint"})).json();
+  const first=await connect(endpoint+sprint.code+"?v=3&host="+sprint.host);
+  const second=await connect(endpoint+sprint.code+"?v=3");
+  await first.read(e=>e.type==="start");
+  first.s.send(JSON.stringify({seq:30,guard:true}));
+  const bell=await first.read(e=>e.type==="sample"&&e.frame.result,95000);
+  assert.equal(bell.frame.t,3600);
+  first.s.send(JSON.stringify({type:"rematch"}));
+  first.s.send(JSON.stringify({type:"rematch"}));
+  await second.read(e=>e.type==="votes"&&e.count===1);
+  assert.equal(second.messages.filter(e=>e.type==="start").length,1);
+  first.messages.length=0;
+  second.s.send(JSON.stringify({type:"rematch"}));
+  const reopened=await first.read(e=>e.type==="start");
+  assert.equal(reopened.match.tick,0);
+  first.s.send(JSON.stringify({seq:1,x:1,run:true}));
+  await first.read(e=>e.type==="sample"&&e.frame.p[0][0]>reopened.match.players[0].x+.25);
+  console.log("Sprint, unanimous rematch and low sequence restart passed.");
   console.log("Four seats, resume, team forfeit and server-owned ratings passed.");
   console.log(
     "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",

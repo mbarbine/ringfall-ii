@@ -522,3 +522,14 @@ test("touch and gamepad can each complete the switch drill",async ({browser,base
     }
   }finally{await ctx.close();}
 });
+
+test("watch the selected duo's demonstration then take control",async ({page})=>{
+  await page.goto("/?mode=training&drill=switch");
+  await page.locator("#watch-switch").click();
+  await expect(page.locator("#replay-strip")).toBeVisible({timeout:70000});
+  await page.locator("#exit-highlight").click();
+  await page.getByRole("button",{name:"Try the switch"}).click();
+  await expect(page.locator("#overlay")).toBeHidden({timeout:30000});
+  await page.keyboard.press("l");
+  await expect(page.locator("#coach")).toContainText("Dodge to switch",{timeout:10000});
+});
