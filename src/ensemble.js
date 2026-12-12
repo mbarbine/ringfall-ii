@@ -3,6 +3,7 @@ import { poseInside, redirectVisitor } from "./tie-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
+import { supportFlight } from "./landing-pose.js";
 import { bracePress } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
 import { heldPiece } from "./environment.js";
@@ -20,6 +21,7 @@ export function poseCard(actors, m, blood = true) {
     const f = m.players[i];
     if (f?.mode === "thrown" || f?.mode === "carried")
       carryReceiver(actor, actors[f.target], f, throwFamily(f.action ?? ""));
+    if (f?.mode==="thrown" && m.version>=12) supportFlight(actor,f,m);
     if (actor.press && !actor.press.owner) bracePress(actor, actors[f.target]);
   }
   for (const [i, actor] of actors.entries()) {

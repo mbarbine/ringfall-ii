@@ -20,13 +20,19 @@ export function lightVenue(arena, id, venue) {
   arena.rim.color.set(cool);
   if (id === "yard") {
     const sky = arena.texture("/kit/night.webp");
+    // The two ends of the cloud photograph differ. Mirror the wrap at
+    // the side camera seam so a lift never reveals a vertical cut.
+    sky.wrapS = T.MirroredRepeatWrapping;
+    sky.repeat.x = 2;
+    sky.needsUpdate = true;
     const skyPanel = arena.mesh(
       new T.SphereGeometry(39, 32, 16),
       new T.MeshBasicMaterial({
         map: sky,
         side: T.BackSide,
         fog: false,
-        color: 0x8997aa,
+        color: 0xb7c6dc,
+        toneMapped: false,
         depthWrite: false,
       }),
     );

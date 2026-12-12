@@ -6,6 +6,16 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## The three-count · 0.13.0
+
+[Watch the table break](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=3350) or [skip to both covers](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=4601). Both links play the same CPU match. For a close look, pause and step from tick 3436 to 3451. Watch the receiver clear the timber, the frame fold and the shoulders settle. The automatic camera keeps the boots in the shot through an inverted lift.
+
+**Making the cover.** Use Action beside a downed opponent. Look for the near knee to fold, the free heel to stay low and the referee to drop beside the shoulders. Once the hold settles, the referee counts. You don't need to press again. An early cover can cost your opponent stamina even if they escape.
+
+**Kicking out.** Press **E**, **Y** on a controller or **Kick out** on a phone when the marker crosses green. The prompt follows your remapped key. At 35 HP or below, hit two separate windows. Repeated presses in one window only score once. The counter shows the referee's count. The text below the bar tells you how many beats you still need.
+
+This is a presentation and input feedback release. Rules 12, the match clock, damage, break events and saved results stay compatible. Reduced motion skips the automatic camera changes.
+
 ## Fighting around a table · 0.12.0
 
 In the Yard, Backstage and Underground, run diagonally into the long side of a table to slide along its edge. Your opponent can circle either end. A standing punch or grab through an intact top cannot connect. In a ring venue, the same obstacle sits at ringside.

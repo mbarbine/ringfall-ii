@@ -1,6 +1,6 @@
 // src/press-pose.js
 import { Vector3, Quaternion } from "three";
-import { solveChain } from "./contact.js";
+import { aimAt, solveChain } from "./contact.js";
 import { easeInOut } from "./rhythm.js";
 import { fighters } from "./league.js";
 
@@ -38,9 +38,9 @@ export function pressBody(pivot, f, other, phase, style) {
     return;
   }
   const receiver = fighters[other?.id]?.physics.standingHeightM ?? h;
-  const pitch = mix(style.lean * 0.52, 0.77, drop) + 0.60 * cross - 0.17 * bridge;
+  const pitch = mix(style.lean * 0.52, 0.77, drop) + 0.53 * cross - 0.17 * bridge;
   const compress = drop * (1 - cross);
-  const chestHeight = receiver * 0.17 + h * 0.099 - 0.016 * pressure;
+  const chestHeight = receiver * 0.15 + h * 0.093 - 0.012 * pressure;
   pivot.position.x += side * .023 * pressure;
   // Fold about the hips first. The rib cage travels across the shoulder
   // line only after the near knee is low enough to take the load.
@@ -58,8 +58,10 @@ export function pressLimb(phase, part, side, x, y, z) {
     if (part === "Thigh" || part === "Shin") {
       const up = near ? lift : bridge * .42 + .13 * Math.max(0, phase.pressure);
       if (part === "Thigh")
-        return [side * (0.14 + 0.1 * up), -1 + 1.54 * up, 0.045 + up + 0.33 * free];
-      return [0.06 * side, -1 + 0.43 * up, 0.02 + 0.94 * up - 0.34 * free];
+        // Keep the hooked knee on the foot side of the pelvis. Pulling
+        // the femur across the belt put the knee inside the other hip.
+        return [side * (0.14 - .08 * up), -1 + .79 * up, 0.045 + up + 0.33 * free];
+      return [0.06 * side, -1 + 0.17 * up, -.09 + 0.95 * up - 0.34 * free];
     }
     return [x, y, z + bridge * 0.81 + 0.63 * free];
   }
@@ -71,6 +73,16 @@ export function pressLimb(phase, part, side, x, y, z) {
     return [side * 0.15, -1, -0.34 - 0.8 * settle + 0.18 * cross];
   if (part === "UpperArm") return [side * 0.42, -0.7 + 0.45 * drop, 0.55 + drop];
   return [-side * 0.2, 0.65 - 0.5 * drop, 0.8 + drop];
+}
+
+// Keep the palm planted without driving the fingertips into the floor.
+function plantHand(actor, arm, side, weight) {
+  const finger=actor.bones[side<0 ? "leftMiddle1" : "rightMiddle1"];
+  if (!finger) return;
+  arm.tip.getWorldPosition(origin);
+  finger.getWorldPosition(target).sub(origin).normalize();
+  pole.set(.6*side,.06,.8).applyQuaternion(turn);
+  aimAt(arm.tip,finger,target.lerp(pole,weight).add(origin));
 }
 
 // Called after both poses. A moving rig supplies the landmark on each
@@ -95,12 +107,25 @@ export function bracePress(actor, partner) {
         if (!near) {
           c.arm.upper.getWorldPosition(target);
           target.addScaledVector(pole.set(c.side,0,.35).applyQuaternion(turn), .44);
-          target.y = actor.root.position.y + .069;
+          target.y = actor.root.position.y + .080;
         }
         c.arm.tip.getWorldPosition(origin);
         target.lerp(origin, 1 - push);
         pole.set(c.side, .18, .39).applyQuaternion(turn);
         solveChain(c.arm, target, pole);
+        if (!near) plantHand(actor,c.arm,c.side,push);
+      }
+      if(!near && c.leg) {
+        // Ground the free heel while the opposite leg is drawn up.
+        const leg=c.leg;
+        leg.tip.getWorldPosition(origin);
+        target.copy(c.ankle);
+        target.x+=.06*c.side;
+        target.z=-.05;target.y-=.014;
+        actor.root.localToWorld(target);
+        target.lerp(origin,1-easeInOut(t/.28));
+        pole.set(c.side*.19,1,.05).applyQuaternion(turn);
+        solveChain(leg,target,pole);
       }
       if (u && c.leg) {
         c.leg.tip.getWorldPosition(origin);
@@ -127,11 +152,26 @@ export function bracePress(actor, partner) {
       target.y += 0.135 * drop + 0.11 * step * Math.max(0, stride);
       actor.root.localToWorld(target);
       target.addScaledVector(actor.travel, 0.2 * step * stride);
-      pole.set(c.side * (0.14 + 0.34 * drop), -drop, 1 - drop).applyQuaternion(turn);
+      // Build the two lower triangles from their measured lengths.
+      // Knees settle first, then the toes take the remaining weight.
+      const settle=easeInOut((cross-.19)/.81);
+      if(settle) {
+        leg.upper.getWorldPosition(origin);
+        actor.root.worldToLocal(origin);
+        const kneeY=.108,bootY=.203;
+        const thigh=Math.sqrt(Math.max(0,leg.first**2-(origin.y-kneeY)**2));
+        const shin=Math.sqrt(Math.max(0,leg.second**2-(bootY-kneeY)**2));
+        const opening=near?.59:.29;
+        pole.set(origin.x+c.side*Math.sin(opening)*(thigh+shin),bootY,
+          origin.z-Math.cos(opening)*(thigh+shin));
+        actor.root.localToWorld(pole);
+        target.lerp(pole,settle);
+      }
+      pole.set(c.side * (0.14 + 0.34 * drop)*(1-settle), -drop, 1 - drop).applyQuaternion(turn);
       leg.tip.getWorldPosition(origin);
       target.lerp(origin, 1 - easeInOut(t / 0.23));
       solveChain(leg, target, pole);
-      footQ.setFromAxisAngle(axisX, 0.83 * drop);
+      footQ.setFromAxisAngle(axisX, .67 * drop);
       leg.tip.quaternion.copy(leg.lower.getWorldQuaternion(inverse).invert())
         .multiply(turn).multiply(footQ).multiply(c.footRest);
     }
@@ -141,11 +181,11 @@ export function bracePress(actor, partner) {
     if (!weight) continue;
     arm.upper.getWorldPosition(origin);
     actor.root.worldToLocal(origin);
-    target.set(origin.x + c.side * (near ? 0.14 : 0.08), 0.065, 0.83 + 0.05 * cross);
+    target.set(origin.x + c.side * (near ? 0.14 : 0.08), 0.080, 0.83 + 0.05 * cross);
     actor.root.localToWorld(target);
     if (near) {
       caught.lower.getWorldPosition(origin);
-      origin.y -= 0.075;
+      origin.y -= 0.061;
       origin.x -= 0.077 * Math.sin(actor.root.rotation.y);
       origin.z -= 0.077 * Math.cos(actor.root.rotation.y);
       target.lerp(origin, lift);
@@ -154,5 +194,6 @@ export function bracePress(actor, partner) {
     target.lerp(origin, 1 - weight);
     pole.set(c.side, -0.28, near ? -0.4 : 0.24).applyQuaternion(turn);
     solveChain(arm, target, pole);
+    if (!near) plantHand(actor,arm,c.side,weight);
   }
 }

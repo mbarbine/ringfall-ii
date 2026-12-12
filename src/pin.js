@@ -60,3 +60,14 @@ export function enterPress(pin, a, d) {
   d.z = path.dz + path.sz * shift;
   return pin.entry >= path.duration;
 }
+
+// The game samples a button on the next tick. The match and its HUD
+// use these thresholds, including the one-success-per-count rule.
+export const kickWindow = { start:39, end:54, period:60 };
+export const kicksRequired = defender => defender.hp > 35 ? 1 : 2;
+export function canKickOut(pin, version, age) {
+  const {start,end,period} = kickWindow;
+  const phase = age % period;
+  return phase>=start && phase<end &&
+    (version<3 || pin.lastBeat!==Math.floor(age/period));
+}

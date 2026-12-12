@@ -7,7 +7,10 @@ import { Line3, PerspectiveCamera, Scene, Vector3 } from "three";
 import { poseCard } from "../src/ensemble.js";
 import { ImpactFX } from "../src/ringside.js";
 import { Highlight, packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
-import { clearance, replayFrame, liftFrame } from "../src/framing.js";
+import { tableGap, tableSize } from "../src/table.js";
+import { throwTicks } from "../src/movebook.js";
+import { fitOfficial, officialPose, followOfficial } from "../src/official.js";
+import { clearance, replayFrame, liftFrame, pinFrame, countView } from "../src/framing.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildActor, pose } from "../src/actors.js";
 import { strikeContact } from "../src/contact.js";
@@ -748,5 +751,184 @@ test("Jungle lift keeps Dale planted, the receiver's wrists aligned and both fac
     frames++;
   }
   assert.ok(frames>=19);
+  actors.forEach(a=>a.release());
+});
+
+// Check the deformed render mesh, including hair. A joint centre can be
+// clear of the table while the visible crown still intersects the wood.
+function lowestVertex(actor, include) {
+  const point=new Vector3();
+  let bottom=Infinity;
+  actor.root.updateMatrixWorld(true);
+  actor.body.traverse(mesh=>{
+    if (!mesh.isSkinnedMesh || !mesh.visible) return;
+    mesh.skeleton.update();
+    const bind=mesh.geometry.attributes.position;
+    for (let i=0;i<bind.count;i++) {
+      mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);
+      if (point.y<bottom && include(point,bind,i)) bottom=point.y;
+    }
+  });
+  return bottom;
+}
+
+test("inverted lifts keep the crown above the timber and both boots inside the shot", async()=>{
+  const ids=["chad","chad_young"];
+  for (const action of ["piledriver","jackhammer","german_suplex"]) {
+    const actors=await Promise.all(ids.map(id=>rig(id))),[owner,receiver]=actors;
+    const m=createMatch({ids,venue:"yard",rules:12}),[a,d]=m.players;
+    const duration=throwTicks(action);
+    Object.assign(a,{x:0,z:-1.91,angle:Math.PI,mode:"throw",action,target:1,duration});
+    Object.assign(d,{x:0,z:-2.72,angle:0,mode:"thrown",action,target:0,duration});
+    let near=Infinity,prev,frames=0;
+    for(let t=1;t<=duration;t++) {
+      step(m,[{},{}]);
+      poseCard(actors,m);
+      const head=position(receiver.bones.head);
+      assert.ok(head.y>.126,action+" underground at "+t);
+      if(prev)assert.ok(prev.distanceTo(head)<.36,action+" discontinuity "+t);
+      prev=head;
+      if(!m.table.broken && tableGap(m.table,head)<.38) {
+        const bottom=lowestVertex(receiver,p=>tableGap(m.table,p)===0);
+        assert.ok(bottom>=tableSize.height,action+" clipping at "+t+" / "+bottom);
+        near=Math.min(near,bottom);
+      }
+      const phase=t/duration;
+      if(phase<.48 || phase>.65)continue;
+      if(action!=="german_suplex") {
+        const face=position(owner.bones.head);
+        const spine=new Line3(position(receiver.bones.pelvis),position(receiver.bones.chest));
+        const gap=spine.closestPointToPoint(face,true,new Vector3()).distanceTo(face);
+        assert.ok(gap>.28,action+" face-to-spine "+gap);
+      }
+      for (const aspect of [16/9,9/16]) {
+        const cam=new PerspectiveCamera(34,aspect,.05,100),target=new Vector3();
+        if(!liftFrame(owner,receiver,target,cam.position,aspect,-1.28,phase))continue;
+        cam.lookAt(target);
+        clearance(cam,actors,1/60,0,false);
+        cam.updateMatrixWorld(true);
+        for(const actor of actors)for(const key of ["head","leftFoot","rightFoot","leftHand","rightHand"]) {
+          const v=position(actor.bones[key]).project(cam);
+          assert.ok(Math.abs(v.x)<.89 && Math.abs(v.y)<.83,action+" cropped "+key);
+        }
+        frames++;
+      }
+    }
+    assert.ok(frames>=10,action+" views "+frames);
+    if(action!=="german_suplex"){
+      assert.ok(near<tableSize.height+.13,action+" missed the table "+near);
+      assert.equal(m.events.filter(e=>e.type==="break").length,1);
+      assert.equal(m.events.filter(e=>e.type==="throw").length,1);
+      assert.equal(m.events.find(e=>e.type==="throw").t,duration);
+      assert.ok(m.table.brokeAt<duration);
+    }
+    actors.forEach(a=>a.release());
+  }
+});
+
+test("the two sides of a cover plant the knees, brace the hand and leave the folded leg clear",async()=>{
+  for(const ids of [["chad","chad_young"],["mondo","holly_claw"],["nova","dale"]]){
+    const actors=await Promise.all(ids.map(id=>rig(id))),[owner,receiver]=actors;
+    for(const side of [-1,1]) {
+      const m=createMatch({ids,venue:"yard",rules:12}),[a,d]=m.players;
+      m.tick=1880;
+      Object.assign(d,{x:0,z:0,angle:0,mode:"down",landed:true,age:30,duration:240,hp:31});
+      Object.assign(a,{x:-side,z:-.88,angle:side*Math.PI/2});
+      for(let t=0;t<250 && !m.result;t++) {
+        step(m,[t===4?{act:"action"}:{},{}]);
+        poseCard(actors,m);
+        if(!m.pin || !m.pin.age) continue;
+        assert.equal(m.pin.path.side,side);
+        const i=side===1?0:1;
+        const hook=position(receiver.contacts[i].leg.lower);
+        const gap=hook.distanceTo(position(owner.bones.pelvis));
+        assert.ok(gap>.29,ids+" knee through hip "+gap);
+        assert.ok(position(owner.contacts[i].arm.tip).distanceTo(hook)<.15);
+        for(const c of owner.contacts) {
+          const y=position(c.leg.lower).y;
+          assert.ok(y>.072 && y<.144,ids+" knee "+y);
+        }
+        if(m.pin.age===60) {
+          const toes=lowestVertex(owner,(_,bind,k)=>bind.getY(k)<.18);
+          assert.ok(Math.abs(toes)<.041,ids+" boots "+toes);
+          for (const [aspect,phone] of [[1.8,false],[744/331,true],[355/476,true]]) {
+            const cam=new PerspectiveCamera(34,aspect,.05,100),target=new Vector3();
+            pinFrame(d,side,target,cam.position,false,aspect,phone);
+            cam.lookAt(target);
+            clearance(cam,actors,1/60,0,false);
+            cam.updateMatrixWorld(true);
+            for(const x of actors) {
+              const v=position(x.bones.head).project(cam);
+              assert.ok(Math.abs(v.x)<.67 && Math.abs(v.y)<.68);
+              if (phone) for (const c of x.contacts) {
+                const boot=position(c.leg.tip).project(cam);
+                assert.ok(boot.y>-.66,ids+" boot behind kick-out panel "+boot.y);
+              }
+            }
+          }
+        }
+      }
+      assert.equal(m.result?.method,"Pinfall");
+      assert.equal(countView(m).age,180);
+    }
+    actors.forEach(a=>a.release());
+  }
+});
+
+test("the official's boots touch down and the counting hand lands on each beat",async()=>{
+  const ref=fitOfficial(await rig("vex"));
+  for (const t of [42,60,102,120,162,180]) {
+    officialPose(ref,t,1,0,0);
+    const y=position(ref.rig.bones.rightHand).y;
+    const boots=lowestVertex(ref.rig,(_,bind,k)=>bind.getY(k)<.18);
+    assert.ok(Math.abs(boots)<.02);
+    if(t%60) assert.ok(y>.9);
+    else {
+      assert.ok(y>.06 && y<.10);
+      const wrist=position(ref.rig.bones.rightHand);
+      const palm=lowestVertex(ref.rig,p=>p.distanceToSquared(wrist)<.19**2);
+      assert.ok(Math.abs(palm)<.025,"palm "+palm);
+    }
+  }
+  ref.release();
+});
+
+test("Yard 174506 plays through the table, a kick-out and the third count without intervention",async()=>{
+  const ids=["holly_claw","mondo"];
+  const m=createMatch({ids,venue:"yard",rules:12,difficulty:"hard",seed:174506});
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  const ref=fitOfficial(await rig("vex"));
+  const slaps=[],breaks=[];
+  let escapes=0,mins=Infinity;
+  while(!m.result && m.tick<5400) {
+    step(m);
+    const [a,b]=m.players;
+    if(m.tick<3330)continue;
+    poseCard(actors,m);
+    const count=countView(m);
+    followOfficial(ref,m,(a.x+b.x)/2,(a.z+b.z)/2,1/60,m.tick===3330,false,count);
+    if (b.mode==="thrown" && !m.table.broken && b.age/b.duration>.6) {
+      const y=lowestVertex(actors[1],p=>tableGap(m.table,p)===0);
+      mins=Math.min(y,mins);
+      assert.ok(y>=tableSize.height,"timber penetration at "+m.tick);
+    }
+    for(const e of m.events) {
+      if(e.t!==m.tick)continue;
+      if(e.type==="break" && e.prop==="table")breaks.push(e.t);
+      if(e.type==="escape")escapes++;
+      if(e.type!=="count")continue;
+      slaps.push(e.t);
+      const hand=position(ref.rig.bones.rightHand);
+      const head=position(actors[count.defender].bones.head);
+      assert.ok(hand.y<.10,"late count "+e.t+" / "+hand.y);
+      assert.ok(hand.distanceTo(head)<1.55,"count too far from shoulders at "+e.t+" / "+hand.distanceTo(head));
+    }
+  }
+  assert.ok(mins<tableSize.height+.13);
+  assert.deepEqual(breaks,[3442]);
+  assert.equal(escapes,1);
+  assert.deepEqual(slaps,[4812,5107,5167,5227]);
+  assert.equal(m.result.method,"Pinfall");
+  ref.release();
   actors.forEach(a=>a.release());
 });

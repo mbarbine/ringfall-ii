@@ -350,7 +350,7 @@ export function carryReceiver(receiver, owner, f, family) {
 
   // Maintain clearance from the carrier's head to the receiver's trunk.
   // Project the nearest point on the spine forward along the lift axis.
-  if (!carrying && (shape === "drive" || shape === "bomb") &&
+  if (!carrying && (shape === "drive" || shape === "bomb" || shape === "inverted" || shape === "stall") &&
       owner.bones.head && receiver.bones.chest && !f.rear) {
     owner.bones.head.getWorldPosition(crown);
     receiver.bones.pelvis.getWorldPosition(pelvis);

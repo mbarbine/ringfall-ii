@@ -63,7 +63,14 @@ export function contactShadows(scene) {
       }
     }
     const ref=stage?.ref?.referee, guest=stage?.guest;
-    if(ref?.visible) extra(ref.position.x,ref.position.z,0,ref.rotation.y,0,stage.ref.stride.value,1);
+    if(ref?.visible)for(const c of stage.ref.rig.contacts) {
+      c.leg.tip.getWorldPosition(position);
+      pose.position.set(position.x,.009,position.z);
+      pose.rotation.y=ref.rotation.y;
+      pose.scale.set(.31,1,.46);
+      pose.updateMatrix();
+      shadows.setMatrixAt(count++,pose.matrix);
+    }
     if(guest?.body.visible && guest.contact) {
       const {x,z,y,yaw,tilt,size}=guest.contact;
       extra(x,z,y,yaw,tilt,guest.stride.value,size);

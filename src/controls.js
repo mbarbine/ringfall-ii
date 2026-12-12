@@ -1,4 +1,5 @@
 // src/controls.js
+import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
 import { venues } from "./league.js";
@@ -73,4 +74,22 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting}) {
     return {word:"Jump",command:"jump",cue:near?"Grab to tie up · Hold Guard to block":""};
   }
   return {word:tip.action,cue:p.mode==="attack" || p.mode==="stun" || coach.startsWith("Move with")?"":coach};
+}
+
+export function pinPrompt(m, seat, keys, touch) {
+  const {pin} = m;
+  const defender = m.players[pin.defender];
+  const defending = pin.defender === seat;
+  const needed = kicksRequired(defender);
+  const count = Math.floor(pin.age/kickWindow.period);
+  const spent = m.version>=3 && pin.lastBeat === count;
+  const open = defending && canKickOut(pin,m.version,Math.floor(pin.age)+1);
+  const button = Object.keys(keys).find(code=>keys[code]==="action")?.replace(/^(Key|Digit)/,"");
+  const input = touch ? "Tap Kick out" : (button ? button+" / Y" : "Y")+" · Kick out";
+  const reserve = hasReserve(m,defender);
+  const cue = !defending ? (reserve ? "Early cover" : "Holding cover") :
+    spent ? "Good timing" : open ? input+" now" : input+" on green";
+  const note = !defending ? (reserve ? "Reserve escape at two" : "") :
+    needed>1 ? (needed-pin.kicks===1 ? "1 beat left" : "2 beats needed") : reserve ? "Time it to save stamina" : "";
+  return {count,cue,note,open,defending,spent};
 }

@@ -1,5 +1,6 @@
 // src/framing.js
 import { Box3, Vector3 } from "three";
+import { venues } from "./league.js";
 import { equipment } from "./environment.js";
 
 const bounds = new Box3(), position = new Vector3(), direction = new Vector3();
@@ -31,7 +32,7 @@ export function clearance(camera, actors, dt, prior, replay) {
     for (const name of landmarks) {
       actor.bones[name].getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
       const { x, y, z } = position;
-      const pad = name === "head" ? 0.19 : 0.11;
+      const pad = name === "head" ? 0.19 : name.endsWith("Foot") && y > 0 ? .235 : .11;
       const limit = y < 0 ? (replay ? 0.63 : 0.79) : 0.83;
       retreat = Math.max(retreat, z + (Math.abs(y) + pad) / (tan * limit),
         z + (Math.abs(x) + pad) / (tan * camera.aspect * 0.89));
@@ -41,21 +42,42 @@ export function clearance(camera, actors, dt, prior, replay) {
   return retreat;
 }
 
-export function clearOfficial(point, m) {
-  function avoid(o, rx, rz) {
-    const dx = point.x - o.x, dz = point.z - o.z;
-    if (Math.abs(dx) >= rx || Math.abs(dz) >= rz) return;
-    if (rx - Math.abs(dx) < rz - Math.abs(dz)) point.x = o.x + (dx < 0 ? -rx : rx);
-    else point.z = o.z + (dz < 0 ? -rz : rz);
+// Test each candidate against the whole set. Projecting out one prop at
+// a time used to push the official back into the table beside the rail.
+export function clearOfficial(point, m, avoidPlayers=true) {
+  const v = venues[m.options.venue];
+  const limitX = v.x-.54, limitZ = v.z-.54;
+  function blocked(x,z) {
+    if (Math.abs(x)>limitX || Math.abs(z)>limitZ) return true;
+    if (!v.ring && !m.table.broken &&
+        Math.abs(x-m.table.x)<1.56 && Math.abs(z-m.table.z)<.96) return true;
+    for (const o of m.objects ?? []) {
+      if (o.outside || o.brokenAt != null || o.owner != null || o.flight) continue;
+      const { rx, rz } = equipment[o.kind];
+      if (Math.abs(x-o.x)<rx+.43 && Math.abs(z-o.z)<rz+.43) return true;
+    }
+    if (!avoidPlayers) return false;
+    for (const f of m.players) {
+      if (f.outside || f.eliminated) continue;
+      const dx=x-f.x, dz=z-f.z;
+      if (f.mode==="covered" || f.mode==="down") {
+        const u=Math.sin(f.angle), w=Math.cos(f.angle);
+        const t=Math.min(1.8,Math.max(0,-dx*u-dz*w));
+        if ((dx+t*u)**2+(dz+t*w)**2<.61**2) return true;
+      } else if (dx*dx+dz*dz<.77**2) return true;
+    }
+    return false;
   }
-  if (!m.table.broken) avoid(m.table, 1.56, 0.96);
-  for (const o of m.objects ?? []) {
-    if (o.outside || o.brokenAt != null || o.owner != null) continue;
-    const { rx, rz } = equipment[o.kind];
-    avoid(o, rx + 0.37, rz + 0.37);
+  if (!blocked(point.x,point.z)) return point;
+  for (let r=.10;r<=4;r+=.10) {
+    for (const [dx,dz] of rays) {
+      const x=point.x+dx*r,z=point.z+dz*r;
+      if (!blocked(x,z)) return point.set(x,point.y,z);
+    }
   }
   return point;
 }
+const rays=Array.from({length:24},(_,i)=>[Math.sin(i*Math.PI/12),Math.cos(i*Math.PI/12)]);
 
 const detailBounds = new Box3();
 const feature = new Vector3();
@@ -69,6 +91,20 @@ export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {
       detailBounds.expandByPoint(feature);
     }
   }
+  // Keep the boots in a vertical hold, without losing a close view
+  // of the grips on a horizontal carry.
+  const belt = receiver.bones.pelvis.getWorldPosition(feature).y;
+  let inverted = false;
+  for (const name of ["leftFoot", "rightFoot"]) {
+    receiver.bones[name].getWorldPosition(feature);
+    if (feature.y <= belt) continue;
+    detailBounds.expandByPoint(feature);
+    inverted = true;
+  }
+  if (inverted) {
+    for (const name of ["leftFoot","rightFoot"])
+      detailBounds.expandByPoint(owner.bones[name].getWorldPosition(feature));
+  }
   detailBounds.getCenter(target);
   target.y += .034;
   const height = detailBounds.max.y - detailBounds.min.y;
@@ -76,4 +112,32 @@ export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {
   const distance = Math.max(3.08, (height+.57)*2.05, (span+.55)*1.94/aspect);
   const yaw = axis + (phase-.48)*.41;
   eye.set(Math.sin(yaw)*distance, -.19+.32*phase, Math.cos(yaw)*distance).add(target);
+  return inverted;
+}
+
+// The rules close the pin on the third slap. Keep its final picture
+// for the results frame and for a spectator seeking directly to the bell.
+export function countView(m) {
+  if (m.pin) return m.pin;
+  if (m.result?.method!=="Pinfall" && m.intermission?.method!=="Pinfall") return null;
+  const d=m.players.find(f=>f.mode==="covered" && f.pressSide);
+  return d ? {defender:d.slot,age:180,entry:36,path:{duration:36,side:d.pressSide}} : null;
+}
+
+// Both shoulders are well behind the defender's root. Take the open
+// side opposite the covering hips, leaving the counting hand in view.
+export function pinFrame(d, side, target, eye, fixed, aspect=16/9, phone=false) {
+  const x = Math.sin(d.angle), z = Math.cos(d.angle);
+  const floor = d.outside ? -.67 : 0;
+  const azimuth = fixed ? Math.atan2(eye.x-target.x,eye.z-target.z) : d.angle - side*2.25;
+  const elevation = fixed ? Math.max(.46,Math.atan2(eye.y-target.y,
+    Math.hypot(eye.x-target.x,eye.z-target.z))) : .81;
+  const narrow=Math.max(0,Math.min(1,(1-aspect)*2));
+  const landscape=phone && aspect>1;
+  const range = (fixed ? 4.78 : 4.16)+narrow*1.85+(landscape?.99:0);
+  const dist = range*Math.cos(elevation);
+  // Leave room for the referee along the head side in portrait.
+  const depth=1.16+.28*narrow, offset=.14-.2*narrow;
+  target.set(d.x-depth*x-offset*side*z, floor+(landscape?.28:.36), d.z-depth*z+offset*side*x);
+  eye.set(Math.sin(azimuth)*dist, range*Math.sin(elevation), Math.cos(azimuth)*dist).add(target);
 }

@@ -3,7 +3,8 @@ import { frameAngle, impactAngle } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
-import { clearance, clearOfficial, replayFrame, liftFrame } from "./framing.js";
+import { followOfficial } from "./official.js";
+import { clearance, replayFrame, liftFrame, pinFrame, countView } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -52,6 +53,7 @@ export class Arena {
     this.target = new T.Vector3();
     this.toward = new T.Vector3();
     this.targetPoint = new T.Vector3();
+    this.previousView = new T.Vector3();
     this.camPos = new T.Vector3();
     this.textures = new Map();
     this.textureLoader = new T.TextureLoader();
@@ -509,23 +511,8 @@ export class Arena {
     const phone = this.touchDisplay.matches && !this.spectator;
     const portrait = phone ? 1 : Math.max(1, 1.6 / this.camera.aspect),
       distance = phone ? 4.18 + 1.18*(spread-1) : (4.6 + 1.6 * spread) * portrait;
-    const ref=this.decoration?.ref;
-    if(ref){
-      ref.referee.visible=!m.showground&&m.options.mode!=="training"&&m.options.format!=="brawl";
-      const target=m.players[m.pin?.defender??m.lock?.defender];
-      const x=Math.max(-3.8,Math.min(3.8,target?.x??cx*.58+1.55));
-      const z=target?Math.min(2.9,Math.max(-3.36,target.z-1.75)):-3.44;
-      const mark = clearOfficial(this.toward.set(x, 0, z), m);
-      ref.stride.value=this.minimizeMotion.matches?0:Math.min(.72,ref.referee.position.distanceTo(mark)*1.6)*Math.sin(m.tick*.205);
-      ref.referee.position.lerp(mark, this.snap ? 1 : 1 - Math.exp(-dt * 4.2));
-      clearOfficial(ref.referee.position, m);
-      ref.referee.rotation.y=Math.atan2((target?.x??cx)-ref.referee.position.x,(target?.z??cz)-ref.referee.position.z);
-      if(ref.arm){
-        ref.arm.quaternion.copy(ref.base);
-        const count=m.pin?(m.pin.age%60)/60:0;
-        ref.arm.rotateX(m.pin?-2.35*Math.sin(count*Math.PI)**2:m.lock?-.85:0);
-      }
-    }
+    const ref=this.decoration?.ref, count=countView(m);
+    if(ref)followOfficial(ref,m,cx,cz,dt,this.snap,this.minimizeMotion.matches,count);
     this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
@@ -572,14 +559,6 @@ export class Arena {
         this.toward.lerp(this.targetPoint.set(cx+.34*(g.toX-cx),1.24,cz+.34*(g.toZ-cz)),fade);
       }
     }
-    if (m.pin?.path && live.length === 2 && !this.minimizeMotion.matches) {
-      const d = m.players[m.pin.defender];
-      const k = Math.min(1, m.pin.entry / m.pin.path.duration);
-      const x = d.x - Math.sin(d.angle) * 1.04;
-      const z = d.z - Math.cos(d.angle) * 1.04;
-      this.toward.lerp(this.targetPoint.set(x, 0.29, z), k);
-      this.camPos.lerp(this.targetPoint.set(x + 0.85, 2.58, z + 3.92 * portrait), k);
-    }
     if(m.showcase!=null && !this.minimizeMotion.matches){
       const lead=m.players[m.showcase];
       this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2,lead.z);
@@ -600,7 +579,7 @@ export class Arena {
       this.camPos.x += Math.sign(target.x) * 0.37 * progress;
     }
     let pair;
-    if (replayEvent && !m.pin?.path) {
+    if (replayEvent && !count?.path) {
       const a = m.players[replayEvent.slot],
         b = m.players[replayEvent.target];
       if (a && b) {
@@ -649,6 +628,14 @@ export class Arena {
     const fixed = this.angle && this.angle !== "Auto" && !m.showground &&
       m.showcase == null && !replayEvent && !tabletop;
     if (fixed) frameAngle(this.angle, this.camPos, this.toward, live, cx, cz, distance);
+    const closePin = !!(count?.path && live.length===2 && !tabletop && !m.showground &&
+      m.showcase==null && !this.minimizeMotion.matches && count.entry>=.6*count.path.duration);
+    if (closePin) pinFrame(m.players[count.defender],count.path.side,this.toward,this.camPos,fixed,this.camera.aspect,phone);
+    // Cut only on a crossing. Lerping opposing views travels through the mat.
+    if (closePin !== this.closePin && this.closePin != null &&
+        this.targetPoint.subVectors(this.camPos,this.toward).dot(
+          this.previousView.subVectors(this.cameraBase,this.target)) < 0) this.snap=true;
+    this.closePin=closePin;
     const shot = !fixed && !replayEvent && !tabletop && !this.minimizeMotion.matches &&
       !(m.visitor?.outcome==="fan-out" && m.tick-m.visitor.end<72) && impactAngle(m,live);
     if (shot && (!shot.hold || this.lastShot?.slot===shot.slot)) {
@@ -661,15 +648,26 @@ export class Arena {
         if (receiver && receiver.mode==="thrown") {
           if (this.snap || this.hoistAxis == null) {
             const axis=owner.angle-Math.PI/2;
-            const sign=Math.cos(axis)<0 ? -1 : 1;
-            this.hoistAxis=Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis));
+            let sign=Math.cos(axis)<0 ? -1 : 1;
+            if (ref?.referee.visible && Math.abs(Math.cos(axis))<.62) {
+              const p=ref.referee.position;
+              sign=(p.x-cx)*Math.sin(axis)+(p.z-cz)*Math.cos(axis)>0?-1:1;
+            }
+            // Look across the grip with a slight bias toward the crowd.
+            this.hoistAxis=Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis)+.34);
           }
-          liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
+          const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
             this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);
-          // This shot deliberately crops boots. The framing function fits
-          // the heads and both supporting hands, even in portrait.
-          pair=null;
+          pair=inverted ? [this.actors[owner.slot],this.actors[receiver.slot]] : null;
         }
+      }
+      // Keep the open side through a lift and its landing. Cutting to
+      // the apron directly behind the thrower can hide a table break.
+      const releaseAxis=name==="Hoist" ? this.hoistAxis :
+        this.lastShot?.slot===shot.slot && name!=="Flight" ? this.lastShot.releaseAxis : null;
+      if (name!=="Hoist" && releaseAxis!=null) {
+        this.camPos.set(cx+4.32*Math.sin(releaseAxis),2.44,cz+4.32*Math.cos(releaseAxis));
+        this.toward.y=live.some(p=>p.outside) ? .31 : .96;
       }
       if (name==="Flight") {
         // Keep the initial side through takeoff, apex and landing.
@@ -678,7 +676,7 @@ export class Arena {
         this.camPos.x=cx+distance*.92*Math.sin(this.flightAxis);
         this.camPos.z=cz+distance*.92*Math.cos(this.flightAxis);
       }
-      this.lastShot={slot:shot.slot,name};
+      this.lastShot={slot:shot.slot,name,releaseAxis};
     } else this.lastShot=null;
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     if (this.snap) this.retreat = 0;
@@ -707,7 +705,7 @@ export class Arena {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
       const obstructs = (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
-      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !m.pin && !live.some(f=>f.outside) && spread>1.58));
+      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];

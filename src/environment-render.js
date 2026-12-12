@@ -41,6 +41,7 @@ function floorPrint(canvas) {
   return map;
 }
 export async function stageEquipment(get, fit, group, ring, fixtures) {
+  const steel = [];
   const pairs = await Promise.all(
     Object.entries(equipment)
       .filter(([, s]) => s.asset)
@@ -51,6 +52,13 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
             s.width ?? s.height,
             s.width ? "x" : "y",
           );
+        // Keep a broad brushed reflection when the lid faces the lights.
+        if (kind==="bin") model.traverse(mesh=>{
+          if (!mesh.isMesh || mesh.material.name!=="brushed-steel") return;
+          const material=mesh.material=mesh.material.clone();
+          material.roughness=.72;
+          steel.push(material);
+        });
         model.visible = false;
         group.add(model);
         return [kind, model];
@@ -88,6 +96,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
     fragments,
     dispose() {
       stains.release();
+      for (const material of steel) material.dispose();
       scars.material.map.dispose();
       for (const m of [scars, fragments]) {
         m.geometry.dispose();
@@ -122,7 +131,17 @@ export function drawEquipment(set, m, actors) {
       const u = Math.min(1, Math.max(0, (m.tick - obj.brokenAt) / 27)),
         pallet = obj.kind === "pallet";
       model.visible = !pallet;
-      if (!pallet) {
+      if (obj.kind==="bin") {
+        // A crushed can slides out of the landing area. Reconstruct its
+        // skid from the break tick without changing the room's prop state.
+        const skid=1-(1-u)**3;
+        const heading=Math.atan2(obj.x,obj.z);
+        model.position.x+=Math.sin(heading)*1.19*skid;
+        model.position.z+=Math.cos(heading)*1.19*skid;
+        model.position.y+=.17*Math.sin(Math.PI*u)+.014*u;
+        model.scale.set(1+.09*u,1-.88*skid,1-.17*u);
+        model.rotation.set(.27*Math.sin(Math.PI*u),1.75*skid,.04*u);
+      } else if (!pallet) {
         model.scale.y = 1 - 0.68 * u;
         model.rotation.z =
           (obj.kind === "rail"

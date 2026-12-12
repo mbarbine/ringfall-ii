@@ -20,7 +20,7 @@ import { fighters, moves, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput } from "./running.js";
-import { enterPress, planPress } from "./pin.js";
+import { enterPress, planPress, canKickOut, kicksRequired } from "./pin.js";
 import { approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
@@ -1993,14 +1993,12 @@ function handlePin(m, inputs) {
   pin.age++;
   if (
     inputs[d.slot]?.act === "action" &&
-    pin.age % 60 >= 39 &&
-    pin.age % 60 <= 53 &&
-    (m.version < 3 || pin.lastBeat !== Math.floor(pin.age / 60))
+    canKickOut(pin,m.version,pin.age)
   ) {
     pin.kicks++;
     if (m.version >= 3) pin.lastBeat = Math.floor(pin.age / 60);
   }
-  const kicked = pin.kicks >= (d.hp > 35 ? 1 : 2);
+  const kicked = pin.kicks >= kicksRequired(d);
   const saved = !kicked && pin.age >= 134 && hasReserve(m,d);
   if (kicked || saved) {
     if (saved) {

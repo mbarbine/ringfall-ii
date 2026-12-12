@@ -1,4 +1,5 @@
-import { guidance, touchAdvice } from "./controls.js";
+import { kickWindow } from "./pin.js";
+import { guidance, touchAdvice, pinPrompt } from "./controls.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -213,24 +214,32 @@ function measureFrame(dt){
 function updatePresentation(m,p,heat){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
   const counter=m.version>=5&&p.mode==="held";
-  meter.hidden=!(lock||pin||counter)||!!m.result||!!(pin?.path && pin.entry < pin.path.duration);
+  const involved=pin && (pin.defender===seat || pin.attacker===seat);
+  meter.hidden=!(lock||involved||counter)||!!m.result||!!(involved && pin.path && pin.entry < pin.path.duration);
+  meter.classList.toggle("pin-meter",!!involved);
   if(!meter.hidden){
     const rear=p.rear;
-    const [age,period,lo,hi]=lock?[lock.age,42,20,36]:pin?[pin.age,60,39,54]:[p.age,32,rear?10:5,rear?25:22];
+    const prompt=involved && pinPrompt(m,seat,input.keys,mobile.matches);
+    const [age,period,lo,hi]=lock?[lock.age,42,20,36]:prompt?
+      [pin.age,kickWindow.period,kickWindow.start-1,kickWindow.end-1]:[p.age,32,rear?10:5,rear?25:22];
     const mark=counter?Math.min(period,age):age%period;
-    const open=lock?beatOpen(age):mark>=lo&&mark<hi;
+    const open=lock?beatOpen(age):prompt?prompt.open:mark>=lo&&mark<hi;
+    $("pin-count").hidden=!prompt;
+    label($("pin-count"),prompt ? "Count "+prompt.count+" / 3" : "");
+    label($("pin-note"),prompt?.note ?? "");
+    $("needle").parentElement.hidden=!!prompt && !prompt.defending;
+    meter.classList.toggle("beat-spent",!!prompt?.spent);
     meter.style.setProperty("--from",100*lo/period+"%");
     meter.style.setProperty("--until",100*hi/period+"%");
     $("needle").style.left=100*mark/period+"%";
     $("pressure").parentElement.hidden=!lock;
     $("pressure").style.width=(lock?.score??0)+"%";
-    $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):pin?"Pinfall · "+(pin.defender===seat?"Action":"Count"):"Reversal · Grab";
+    $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):prompt?prompt.cue:"Reversal · Grab";
     if (mobile.matches && counter) $("meter-name").textContent=open?"Counter now":"Reversal";
-    if (mobile.matches && pin?.defender===seat) $("meter-name").textContent="Pinfall · Kick out";
-    padLabels.action.classList.toggle("on-target",pin?.defender===seat || lock?.owner===seat);
-    padLabels.grapple.classList.toggle("on-target",counter || (lock && lock.owner!==seat));
     meter.classList.toggle("on-beat",open);
   }
+  padLabels.action.classList.toggle("on-target",!meter.hidden && (pin?.defender===seat || lock?.owner===seat));
+  padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
   const call=$("broadcast-call");
   const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
   call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
@@ -774,7 +783,8 @@ function paintHud(m = match) {
   const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
   const kind = contact ? (contact.outcome==="hit" && contact.defender===seat ? "taken" : contact.outcome) : "";
   if (feed.dataset.outcome!==kind) feed.dataset.outcome=kind;
-  const quiet = !training && ["lift","grip","chain-slam"].includes(event?.type);
+  const quiet = (!training && ["lift","grip","chain-slam"].includes(event?.type)) ||
+    (m.pin && (m.pin.defender===seat || m.pin.attacker===seat) && ["cover","count"].includes(event?.type));
   const concise = !training && contact ? exchangeLabel(contact,seat).split(" · ")[0] : null;
   label(feed,!feedback || quiet ? "" : concise ?? (splashRecovery ? "Corner splash · recovering" :
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
@@ -843,11 +853,7 @@ function paintHud(m = match) {
                           ? "Elimination whip · press Corner (R / LT)"
                           : m.standCount
                             ? standingPrompt(m, seat)
-                            : m.pin?.defender === seat
-                              ? m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
-                                ? "KICK OUT NOW · Action"
-                                : "Watch the count · wait for the kick-out window"
-                              : p.mode === "cornered"
+                            : p.mode === "cornered"
                                 ? canSlip(
                                     m.players[p.target],
                                     m.options.mode === "training"
@@ -938,16 +944,7 @@ function paintHud(m = match) {
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   $("pace").hidden = !!ws || m.options.mode==="training";
   updatePresentation(m,p,heat);
-  if (m.pin && hasReserve(m,m.players[m.pin.defender])) {
-    if (m.pin.defender===seat) label($("coach"), mobile.matches ?
-      "Tap Kick out on the beat to save stamina" : "Time Action to save stamina · Automatic escape at two");
-    else label($("coach"),"Early cover · Force a stamina loss");
-  }
   if (m.intermission) label($("coach"), "Next fall · Get ready");
-  $("coach").style.borderColor =
-    m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
-      ? "#ffc555"
-      : "";
 }
 async function getArena() {
   if (!arena) {

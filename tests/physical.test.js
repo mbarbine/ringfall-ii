@@ -4,6 +4,7 @@ import test from "node:test";
 import { Matrix4, Vector3, Scene, Object3D, Group } from "three";
 import { createMatch, step } from "../src/simulation.js";
 import { deckHeight, deckResponse } from "../src/deck.js";
+import { pinPrompt } from "../src/controls.js";
 import { planPress, enterPress } from "../src/pin.js";
 import { canFeint } from "../src/rhythm.js";
 import { venues, moves } from "../src/league.js";
@@ -197,4 +198,51 @@ test("exit and return from rest, moving outward and at corners use a continuous 
   const m=createMatch({venue:"yard"});
   step(m,[{act:"action"},{}]);
   assert.equal(m.players[0].mode,"ready");
+});
+
+test("the kick-out cue predicts the very next button sample and honors the remapped key",()=>{
+  for(const seat of [0,1]) {
+    const m=cover(seat,12), keys={KeyQ:"action"};
+    const defender=1-seat;
+    m.tick=1850;
+    m.players[defender].hp=26;
+    while(m.pin.entry<m.pin.path.duration) step(m,idle);
+    const input=[{},{}];
+    input[defender]={act:"action"};
+    for(let phase=0;phase<60;phase++) {
+      const snapshot=structuredClone(m);
+      const cue=pinPrompt(m,defender,keys,false);
+      const touch=pinPrompt(m,defender,keys,true);
+      assert.match(cue.cue,/Q \/ Y/);
+      assert.match(touch.cue,/Tap Kick out/);
+      assert.equal(cue.open,touch.open);
+      assert.equal(pinPrompt(m,seat,keys,false).open,false);
+      step(snapshot,input);
+      assert.equal(cue.open,snapshot.pin.kicks===1,"incorrect hint at "+phase);
+      step(m,idle);
+    }
+    while(m.pin.age<98) step(m,idle);
+    step(m,input);
+    assert.equal(m.pin.kicks,1);
+    const now=pinPrompt(m,defender,keys,true);
+    assert.equal(now.open,false);
+    assert.equal(now.spent,true);
+    assert.equal(now.count,1);
+    assert.match(now.note,/1 beat left/);
+    while(m.pin.age<158) step(m,idle);
+    assert.ok(pinPrompt(m,defender,keys,false).open);
+    step(m,input);
+    assert.equal(m.pin,null);
+    assert.equal(m.players[defender].mode,"kickout");
+  }
+});
+
+test("the referee cannot be pushed back into the timber by the adjacent rail",()=>{
+  const m=createMatch({venue:"yard",rules:12});
+  const rail=m.objects.find(o=>o.kind==="rail");
+  for(let x=1.25;x<1.75;x+=.03) {
+    const mark=clearOfficial(new Vector3(x,0,-3.44),m);
+    assert.ok(Math.abs(mark.x)>=1.56 || Math.abs(mark.z-m.table.z)>=.96);
+    assert.ok(Math.abs(mark.x-rail.x)>=1.58 || Math.abs(mark.z-rail.z)>=.79);
+  }
 });

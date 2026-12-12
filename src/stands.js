@@ -122,9 +122,9 @@ export function playStands(set,m,heat,reduced) {
 
 // Refit the archive spectators' broad overshoes and give the two moving
 // extras a stride without changing shared source geometry.
-export function uniform(mesh,visitor=false) {
+export function uniform(mesh) {
   const material=mesh.material=mesh.material.clone();
-  if (visitor) material.transparent=true;
+  material.transparent=true;
   const stride={value:0};
   mesh.geometry.computeBoundingBox();
   const bounds=mesh.geometry.boundingBox;
@@ -142,12 +142,11 @@ export function uniform(mesh,visitor=false) {
         transformed.z+=.32*leg*stepAmt;
         transformed.y+=leg*.12*max(0.,-stepAmt);
       `);
-    const fabric=visitor?"mix(vec3(.88,.26,.024),vec3(.1,.023,.008),step(.6,uniformUV.y)*step(uniformUV.y,.66))":
-      "mix(vec3(.015),vec3(.89),step(.5,fract(uniformUV.x*10.)))";
+    const fabric="mix(vec3(.88,.26,.024),vec3(.1,.023,.008),step(.6,uniformUV.y)*step(uniformUV.y,.66))";
     shader.fragmentShader="varying vec3 uniformUV;\n"+shader.fragmentShader.replace("#include <color_fragment>",
       "#include <color_fragment>\n if(uniformUV.y>.47 && uniformUV.y<.79 && abs(uniformUV.x-.5)<.31) diffuseColor.rgb="+fabric+";");
   };
-  material.customProgramCacheKey=()=>visitor?"frwf-away-1":"frwf-official-2";
+  material.customProgramCacheKey=()=>"frwf-away-1";
   return stride;
 }
 

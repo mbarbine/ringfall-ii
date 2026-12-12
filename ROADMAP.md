@@ -6,6 +6,22 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Inverted lifts and the three-count · 0.13.0 · rules 12
+
+A player should see the head clear the table, the free hand brace, the near knee fold and the referee slap the mat. The count and the kick-out input share a clock. Every camera, network sample and replay must leave the result unchanged.
+
+| Requirement | Regression check |
+| --- | --- |
+| No head through an unbroken tabletop during the Yard piledriver. | Sample the posed skin and hair inside the 1.60 × 0.665 m top before it splits. Check the clearance against the 0.679 m surface. Repeat with the jackhammer. |
+| Keep both wrestlers in view. | Project heads, hands and feet in the inverted shot in portrait and landscape. Check the three-quarter view from either side of the press and leave room for the phone controls. |
+| Keep the leg hook outside the covering hip. | Check the supporting knees, hand-to-knee distance, heel and boot heights across three pairings and both approach sides. |
+| A green prompt must accept a press on the next simulation sample. | Submit a remapped Action at every offset in a count from both seats. Verify one success per beat and two separate successes at low health. |
+| A count must happen beside the shoulders. | Check the fitted palm on each beat and the referee’s route past the rail. Replay Yard seed 174506 without scripted inputs. The break occurs at 3442, the first count at 4812 and the final three at 5107, 5167 and 5227. |
+
+Run `node --test tests/physical.test.js tests/rig-contact.test.js` for the contact checks. Use `FRWF_FULL_CARD=1 npm test` for the full local suite with the expanded input sweep, then the room and browser checks. Review the [table sequence](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=3350) and [closing exchanges](https://frwf2.ja1.io/exhibition.html?a=holly_claw&b=mondo&venue=yard&seed=174506&rules=12&tick=4601) with the move feed hidden.
+
+**Remaining work.** Extend measured surface coverage to fingertips, long hair during rolls, the edges of broken furniture and simultaneous tag exchanges. Evaluate referee paths in crowded corners. Profile the fitted referee on physical phones and verify the count on a headset. The current contact constraints leave the authority in charge of the outcome. They do not provide general rigid-body collision for every prop and character.
+
 ## Solid tables · 0.12.0 · rules 12
 
 **Goal.** A player should be able to use an intact table for separation, steer a throw onto it and then walk across the wreckage. The match, replay and both players in a room must agree when it breaks.

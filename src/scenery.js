@@ -1,4 +1,5 @@
 // Stage the preserved show equipment and audience at the scale of each venue.
+import { createOfficial } from "./official.js";
 import { splitTop, tableSize } from "./table.js";
 import { giveSign, equipStands, uniform } from "./stands.js";
 import { setPieces } from "./environment.js";
@@ -41,9 +42,8 @@ export async function stageVenue(id, v) {
   const group = new T.Group(),
     mixers = [],
     fans = [];
-  const [stand, speaker, lamp, wall, table, venueProp, ...crowd] =
-    await Promise.all(
-      [
+  const [ref,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
+    await Promise.all([createOfficial(), ...[
         ...Object.values(assets),
         v.ring
           ? "/kit/ring-entry-steps.glb"
@@ -57,8 +57,7 @@ export async function stageVenue(id, v) {
             i +
             ".glb",
         ),
-      ].map(get),
-    );
+      ].map(get)]);
   const place = (g, x, y, z, angle = 0) => {
     g.position.set(x, y, z);
     g.rotation.y = angle;
@@ -151,18 +150,8 @@ export async function stageVenue(id, v) {
       mixers.push(mixer);
     }
   }
-  const official=clone(crowd[1].scene);
-  const human=official.getObjectByName("crowdHuman");
-  const referee=fit(official,1.76);
-  group.add(referee);
-  for(const name of ["held-drink","held-sign"]){
-    const object=official.getObjectByName(name);
-    if(object)object.visible=false;
-  }
-  const stride=uniform(human);
-  const arm=official.getObjectByName("rightShoulder"),base=arm?.quaternion.clone();
+  group.add(ref.referee);
   const stands=equipStands(group,fans);
-  const ref={referee,arm,base,stride,release(){human.material.dispose();}};
   let guest;
   if(v.ring) {
     const person=clone(crowd[0].scene),body=fit(person,1.72);
@@ -173,7 +162,7 @@ export async function stageVenue(id, v) {
       const bone=person.getObjectByName(part+"Shoulder");
       return {bone,base:bone.quaternion.clone(),side:i*2-1};
     });
-    guest={body,fan,stride:uniform(fan,true),arms,release(){fan.material.dispose();}};
+    guest={body,fan,stride:uniform(fan),arms,release(){fan.material.dispose();}};
   }
   const debris = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
