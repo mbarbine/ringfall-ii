@@ -17,6 +17,7 @@ const child = spawn(
     "--env",
     "local",
     "--local",
+    "--persist-to", ".wrangler/test-rooms-"+port,
     "--ip",
     "127.0.0.1",
     "--port",
@@ -212,6 +213,53 @@ try {
   );
   carrier.s.close();
   await defender.read((p) => p.type === "frame" && p.match.phase === "result");
+  const endpoint=origin.replace("http:", "ws:")+"/api/rooms/";
+  const tag=await (await post({...card,mode:"tag",ids:["chad","dale","mondo","sonny"]})).json();
+  const team=[];
+  for(let i=0;i<4;i++)team.push(await connect(endpoint+tag.code+"?v=3"+(i?"":"&host="+tag.host)));
+  for(const [i,player] of team.entries()){
+    assert.equal((await player.read(e=>e.type==="seat")).slot,i);
+    assert.equal((await player.read(e=>e.type==="start")).match.options.mode,"tag");
+  }
+  const guestSeat=await team[2].read(e=>e.type==="seat");
+  assert.equal((await team[1].read(e=>e.type==="sample")).frame.p.length,4);
+  team[2].s.close(4001,"Connection dropped");
+  await team[0].read(e=>e.type==="connection"&&e.waiting===1);
+  const heldTick=team[0].messages.filter(m=>m.type==="sample").at(-1).frame.t;
+  await wait(250);
+  assert.equal(team[0].messages.filter(m=>m.type==="sample").at(-1).frame.t,heldTick);
+  const back=await connect(endpoint+tag.code+"?v=3&resume="+guestSeat.ticket);
+  assert.equal((await back.read(e=>e.type==="seat")).slot,2);
+  assert.ok((await back.read(e=>e.type==="start")).resumed);
+  await back.read(e=>e.type==="sample"&&e.frame.t>heldTick);
+  back.s.send(JSON.stringify({type:"leave"}));
+  for(const client of [team[0],team[1],team[3]]){
+    const final=await client.read(e=>e.type==="sample"&&e.frame.result);
+    assert.equal(final.frame.result.team,1);
+    assert.equal(final.frame.result.method,"Forfeit");
+  }
+  const query=async(token,action="join")=>{
+    const res=await fetch(origin+"/api/ladder",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({id:"chad",action,token})});
+    assert.equal(res.status,200);
+    return res.json();
+  };
+  const red=crypto.randomUUID(),blue=crypto.randomUUID();
+  assert.ok((await query(red)).queued);
+  const blueSlot=await query(blue),redSlot=await query(red);
+  assert.equal(redSlot.code,blueSlot.code);assert.notEqual(redSlot.host,blueSlot.host);
+  const one=await connect(endpoint+redSlot.code+"?v=3&host="+redSlot.host);
+  const two=await connect(endpoint+blueSlot.code+"?v=3&host="+blueSlot.host);
+  assert.equal((await one.read(e=>e.type==="start")).match.options.format,"standard");
+  assert.equal((await two.read(e=>e.type==="seat")).slot,1);
+  one.s.send(JSON.stringify({type:"result",winner:1}));
+  two.s.send(JSON.stringify({type:"leave"}));
+  assert.deepEqual((await one.read(e=>e.type==="rank")).ratings,[1012,988]);
+  const sheet=await query(red,"profile");
+  assert.equal(sheet.wins,1);assert.equal(sheet.played,1);
+  assert.equal((await query(blue,"profile")).rating,988);
+  const leaders=await (await fetch(origin+"/api/ladder")).json();
+  assert.ok(!JSON.stringify(leaders).includes(red));
+  console.log("Four seats, resume, team forfeit and server-owned ratings passed.");
   console.log(
     "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",
   );

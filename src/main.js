@@ -43,6 +43,7 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import {joinRoom,ladder} from "./rooms.js";
 import {holdAdvice,beatOpen} from "./chain.js";
 import {stageMoment} from "./performance.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
@@ -344,6 +345,8 @@ function updateCard() {
     $("bio-" + s).textContent =
       motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
   }
+  if(mode==="online-tag")$("setup-message").textContent="Guests join as the opposing captain, your partner, then the opposing partner.";
+  if(mode==="ranked")$("setup-message").textContent="FRWF Arena · Standard builds · Your rating belongs to this browser.";
   if(mode==="season")$("setup-message").textContent=seasonLine(readSeason(seasons[$("player").value]));
   if (mode === "circuit") {
     const run = readRun(runs, $("player").value);
@@ -383,7 +386,7 @@ function setMode(value) {
     b.classList.toggle("active", b.dataset.mode === mode);
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   });
-  $("tag-field").hidden = mode !== "tag";
+  $("tag-field").hidden=!["tag","online-tag"].includes(mode);
   $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
   $("difficulty-field").hidden = ![
@@ -392,8 +395,8 @@ function setMode(value) {
     "brawl",
     "tag",
   ].includes(mode);
-  $("opponent-card").hidden = ["ground","circuit","gauntlet","season"].includes(mode);
-  $("venue").disabled = ["ground","circuit","gauntlet","season"].includes(mode);
+  $("opponent-card").hidden = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
+  $("venue").disabled = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
   $("setup-message").textContent = "";
   updateCard();
   updatePlate();
@@ -405,7 +408,7 @@ function setMode(value) {
       circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
-      online:"Create private room →",season:"Choose booking →",
+      online:"Create private room →","online-tag":"Open four-player room →",ranked:"Find ranked match →",season:"Choose booking →",
     }[mode] ?? "Enter the ring →";
 }
 function updatePlate() {
@@ -660,8 +663,6 @@ function switchPage(page) {
 function leave() {
   epoch++;stopPresentation();
   if (ws) {
-    ws.onclose = null;
-    ws.onmessage = null;
     ws.close();
     ws = null;
   }
@@ -950,8 +951,6 @@ async function getArena() {
 function beginView() {
   stopPresentation();excursion=null;campaign=null;
   if (ws) {
-    ws.onclose = null;
-    ws.onmessage = null;
     ws.close();
     ws = null;
   }
@@ -1054,7 +1053,7 @@ function finish() {
   paused = true;
   const m = match,
     replayed = !!replay,
-    online = m.options.mode === "online";
+    online=!!ws;
   music.pause();
   if (!replayed && !online) {
     lastReplay = { v: m.version, options: m.options, changes: recording };
@@ -1381,112 +1380,99 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-async function online(existing) {
-  const token = beginView();
-  campaign = null;
-  try {
-    let code = existing,
-      host = null;
-    if (!code) {
-      const response = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(card("online")),
-      });
-      if (response.status !== 201)
-        throw Error(
-          "Private rooms require the Cloudflare game server. Run npm run dev:edge to play locally with two browsers.",
-        );
-      ({ code, host } = await response.json());
+async function rankedMatch(){
+  const token=beginView(),id=selectedBase("player");
+  $("hud").hidden=true;
+  const cancel=()=>{ladder("cancel",id).catch(()=>{});leave();};
+  try{
+    const [profile,standings]=await Promise.all([ladder("profile",id),fetch("/api/ladder").then(r=>r.json())]);
+    if(token!==epoch)return;
+    const leaders=standings.rows.slice(0,3).map(row=>fighters[row.wrestler].name+" #"+row.badge+" · "+row.rating);
+    overlay("RANKED SINGLES · #"+profile.badge,"Finding a rival",
+      profile.rating+" rating · "+profile.wins+" wins / "+profile.played+" matches"+(leaders.length?" · Leaders "+leaders.join(" / "):""),[["Cancel search",cancel]]);
+    while(token===epoch){
+      const result=await ladder("join",id);
+      if(token!==epoch)return;
+      if(result.code){online(result.code,result.host);return;}
+      await new Promise(done=>setTimeout(done,2200));
     }
-    if (token !== epoch) return;
-    const join = new URL(location.href);
-    join.search = "";
-    join.hash = "";
-    join.searchParams.set("room", code);
-    const socketURL = new URL("/api/rooms/" + code, location.href);
-    socketURL.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    socketURL.searchParams.set("v", "2");
-    if (host) socketURL.searchParams.set("host", host);
-    const socket = new WebSocket(socketURL);
-    ws = socket;
-    netSeq = 0;
-    let loaded = false,
-      latest = null;
-    overlay("Private room", "Waiting for opponent", join.href, [
-      [
-        "Copy invite",
-        async () => {
-          try {
-            await navigator.clipboard.writeText(join.href);
-            $("overlay-text").textContent =
-              "Invite copied. Waiting for the other player.";
-          } catch {
-            $("overlay-text").textContent = join.href;
-          }
-        },
-      ],
-      ["Match desk", leave],
-    ]);
-    socket.onmessage = async (e) => {
-      if (token !== epoch) return;
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg.type === "seat") {
-          seat = msg.slot;
-          return;
-        }
-        if (msg.type === "start") {
-          latest = msg.match;
-          const a = await getArena();
-          await a.setCard(
-            msg.match.options.ids,
-            msg.match.options.venue,
-            msg.match.options.designs,
-          );
-          if (token !== epoch) return;
-          match = latest;
-          loaded = true;
-          hud(match);
-          paused = false;
-          $("overlay").hidden = true;
-          frameAt = performance.now();
-          tone(780, 0.3);
-          if (match.phase === "result") finish();
-        }
-        if (msg.type === "frame" || msg.type === "sample") {
-          netPrevious = latest;
-          netArrival = performance.now();
-          latest =
-            msg.type === "frame" ? msg.match : readFrame(latest, msg.frame);
-          highlights.record(latest);
-          if (loaded) {
-            match = latest;
-            if (match.phase === "result") finish();
-          }
-        }
-      } catch (error) {
-        problem(error, token);
+  }catch(error){problem(error,token);}
+}
+async function online(existing,pass){
+  const token=beginView();
+  let active=false,latest=null,loading=0,capacity=2,ranked=!!pass,disconnected=false;
+  try{
+    let code=existing,host=pass;
+    if(!code){
+      const response=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(card(mode==="online-tag"?"tag":"online"))});
+      if(response.status!==201)throw Error("Could not open a private room on the game server.");
+      ({code,host}=await response.json());
+    }
+    if(token!==epoch)return;
+    const join=new URL(location.origin+location.pathname);
+    join.searchParams.set("room",code);
+    const lobby=(count,total)=>overlay(ranked?"Ranked singles":total===4?"Online Tag · "+count+"/4 joined":"Private room",
+      total===4?"Waiting for teams":"Waiting for opponent",ranked?"Both wrestlers must connect within 30 seconds.":join.href,
+      [...(ranked?[]:[["Copy invite",async()=>{try{await navigator.clipboard.writeText(join.href);$("overlay-kicker").textContent="Invite copied";}catch{$("overlay-text").textContent=join.href;}}]]),["Match desk",leave]]);
+    lobby(1,2);
+    function reconnect(){
+      paused=true;input.clear();
+      overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
+    }
+    function onLost(retrying){
+      if(token!==epoch)return;
+      if(latest?.phase==="result"){$("rematch-vote")?.remove();return;}
+      if(retrying){reconnect();return;}
+      paused=true;
+      overlay("Room closed","Connection ended","The booking expired or a player left.",[["Match desk",leave]]);
+    }
+    async function handle(msg){
+      if(token!==epoch)return;
+      if(msg.type==="seat"){seat=msg.slot;capacity=msg.capacity;ranked=msg.ranked;return;}
+      if(msg.type==="lobby"){lobby(msg.count,msg.total);return;}
+      if(msg.type==="connection"){
+        disconnected=msg.waiting>0;
+        if(disconnected)reconnect();
+        else if(active){$("overlay").hidden=true;paused=false;frameAt=performance.now();lastInput="";}
+        return;
       }
-    };
-    socket.onerror = () =>
-      problem(
-        Error(
-          "Could not join this room. Check the invite and the game server.",
-        ),
-        token,
-      );
-    socket.onclose = () => {
-      if (token === epoch && latest?.phase !== "result") {
-        paused = true;
-        overlay("Private room", "Room closed", "The connection ended.", [
-          ["Match desk", leave],
-        ]);
+      if(msg.type==="votes"&&latest?.result){
+        let button=$("rematch-vote");
+        if(!button){
+          button=document.createElement("button");
+          button.id="rematch-vote";button.className="overlay-action";
+          button.onclick=()=>{ws.send(JSON.stringify({type:"rematch"}));button.disabled=true;};
+          $("overlay-actions").prepend(button);
+        }
+        button.textContent="Rematch · "+msg.count+"/"+capacity;
+        return;
       }
-    };
-  } catch (e) {
-    problem(e, token);
-  }
+      if(msg.type==="rank"){
+        $("overlay-kicker").textContent=latest.result.method+" · Rating "+msg.ratings[seat];return;
+      }
+      if(msg.type==="start"){
+        const generation=++loading;
+        latest=msg.match;speechEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
+        $("overlay-actions").replaceChildren();
+        const a=await getArena();
+        await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
+        if(token!==epoch||generation!==loading)return;
+        match=latest;active=true;hud(match);paintHud();frameAt=performance.now();tone(780,.3);
+        $("overlay").hidden=true;paused=false;
+        if(match.result)finish();
+        else if(disconnected)reconnect();
+      }
+      if(msg.type==="frame"||msg.type==="sample"){
+        netPrevious=latest;netArrival=performance.now();
+        latest=msg.type==="frame"?msg.match:readFrame(latest,msg.frame);
+        highlights.record(latest);
+        if(active){match=latest;if(match.result)finish();}
+      }
+    }
+    ws=joinRoom({code,host,onMessage:msg=>handle(msg).catch(e=>problem(e,token)),onLost});
+  }catch(error){problem(error,token);}
 }
 async function openArchive() {
   switchPage("archive");
@@ -1545,7 +1531,7 @@ $("last-replay").onclick = () => {
 };
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>
-  mode==="season"?runSeason():mode === "online"
+  mode==="season"?runSeason():mode==="ranked"?rankedMatch():["online","online-tag"].includes(mode)
     ? online()
     : mode === "gauntlet"
       ? runGauntlet()
@@ -1610,8 +1596,7 @@ window.addEventListener("keydown", (e) => {
 });
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", () => {
-  if (ws && ws.readyState < WebSocket.CLOSING)
-    ws.close(1000, "Left the match page");
+  ws?.close(true);
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game" && !paused && !ws) pause();
