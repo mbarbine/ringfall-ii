@@ -1,5 +1,6 @@
 // src/controls.js
 import { equipment } from "./environment.js";
+import { hasReserve } from "./endurance.js";
 import { venues } from "./league.js";
 import { canSnare } from "./scramble.js";
 import { canCover, nearest } from "./simulation.js";
@@ -20,7 +21,8 @@ export function guidance(m, f, keys) {
     action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
   else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
   else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
-  else if (f.mode==="perched") cue = punch+" / A Elbow drop · Kick or Jump to dive";
+  else if (f.mode==="perched") cue = m.version>=9 ?
+    punch+" Elbow · "+grab+" Splash · Kick or Jump to dive" : punch+" / A Elbow drop · Kick or Jump to dive";
   else if (ready && f.runTicks>18 && !f.launch) cue = punch+" / A Clothesline · Hold I / RB to guard";
   else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
       m.options.mode!=="training" && m.version>=8 && f.guard)
@@ -29,7 +31,7 @@ export function guidance(m, f, keys) {
     cue,
     action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
-    grab: ready && !f.guard && (f.runTicks>18 || f.rebound) && m.version>=8 && f.outside===other?.outside ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
+    grab: f.mode==="perched" && m.version>=9 ? "Splash" : ready && !f.guard && (f.runTicks>18 || f.rebound) && m.version>=8 && f.outside===other?.outside ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
     punch: f.mode==="perched" ? "Elbow" : ready && (f.runTicks>18 || f.rebound) ? "Line" : "Punch",
     guard: f.mode==="caught" ? "Escape" : "Guard",
@@ -50,10 +52,10 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting}) {
   if (p.mode==="caught") return {word:"Action",cue:p.age<=24?"Hold Guard to slip free":"Pulled off balance"};
   if (m.lock || m.pin || spot || p.mode==="apron") return {word:"Action",cue:coach};
   if (p.mode==="held") return {word:"Action",cue:"Tap Counter to escape · Slide from Guard to reverse"};
-  if (p.mode==="perched") return {word:"Down",cue:"Tap Elbow or Kick to dive"};
+  if (p.mode==="perched") return {word:"Down",cue:m.version>=9?"Elbow, Splash or Kick to dive":"Tap Elbow or Kick to dive"};
   if (p.mode==="grip" && m.options.mode!=="training")
     return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":"Punch or Kick to throw · Dodge to switch"};
-  if (tip.action==="Cover") return urgent("Cover","Tap Cover to start the count");
+  if (tip.action==="Cover") return urgent("Cover",hasReserve(m,other)?"Cover drains stamina · Rival can escape":"Tap Cover to start the count");
   if (m.options.mode==="training")
     return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};
   if (p.mode==="ready") {

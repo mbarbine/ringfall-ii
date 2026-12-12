@@ -6,15 +6,25 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Contact and recovery · 0.8.0
+
+[Try the timing drill](https://frwf2.ja1.io/?mode=training&drill=timing) or [watch Mondo vs. Rob Rage](https://frwf2.ja1.io/exhibition.html?a=mondo&b=nova&venue=dome&seed=173748&rules=9). Pause the exhibition and step through the first punch. Watch the wrist, the opponent’s head or chest and the health meter. A clean hit moves the target. A block loads the guard and draws stamina. A miss carries the attacker forward without moving the defender. The pale strip in a health bar shows recent damage.
+
+**Chain strikes** by centering the stick and tapping a second button as the first strike lands. Punch → Punch gives Railroad Cross, Punch → Kick gives Step-in Boot, Kick → Punch gives Riverside Shovel Hook and Kick → Kick gives Ridgeline Round Kick. Finish two clean punches with Kick for the One-Two Boot. Hold Guard to cancel a queued follow-up. With 75 hype, Action starts a signature lift. The damage comes on landing. From the top rope, Grab commits to a Skyline Frog Splash. A roll can leave you landing on bare canvas.
+
+**Standard singles** give both wrestlers 30 game seconds of opening reserve. During the Safe countdown a cover can cost stamina, a hold can do damage and a knockdown can force a rally. A pin or submission also needs the defender at 50 HP or below. Time your escape to conserve stamina. Wait too long and the automatic shoulder lift after two costs 12 stamina and 9 balance. When the reserve runs out, stay alert for the full three-count. The limit is five game minutes. Training and special rules keep their own victory conditions.
+
+**Watch the action** with Cam → Ringside or use Auto for a wider view on climbs and a matched shot through landing. Reduced motion skips the impact camera, cuts and brief speed changes. Online bouts always use the room clock.
+
 ## Five-minute Iron Man · 0.7.1
 
 [Book five minutes](https://frwf2.ja1.io/?format=ironman-5) in singles or [host a private match](https://frwf2.ja1.io/?mode=online&format=ironman-5). Each pin, knockout or submission scores one fall. A short score break covers the return to center. Wrestlers start the next fall with fresh stamina and health. The crowd, damaged scenery, visible wear and the CPU's read on your habits carry over. A tie at the final bell is a draw. The clock includes the score breaks. At the default 0.85× pace five game minutes take about 5 minutes 53 seconds. Select 1× for real time.
 
-Standard singles can still finish early. Pick the five-minute format for the full clock. On a phone the score sits below the clock. Desktop shows each wrestler's falls under their meters.
+Choose five-minute Iron Man to play the full clock even after a fall. On a phone the score sits below the clock. Desktop shows each wrestler's falls under their meters.
 
 ## Fight night · 0.7.0
 
-[Watch a full bout with two switches, rope work and a knockout](https://frwf2.ja1.io/exhibition.html?seed=42) or [practice defense](https://frwf2.ja1.io/?mode=training&drill=guard).
+[Watch a full bout with two switches, rope work and a knockout](https://frwf2.ja1.io/exhibition.html?seed=42&rules=8) or [practice defense](https://frwf2.ja1.io/?mode=training&drill=guard).
 
 **Phone** — Move or tap a combat button to start a local match. Drag the stick to walk and push to its rim to sprint. Release to stop. Hold Guard to block, or slide from Guard to Grab to headbutt. Tap Counter during a tie-up to escape. The gold button changes with the action. Tap Get up after a fall and steer to roll away. Tap Cover beside a downed opponent or Kick out on the highlighted beat. More opens extra moves, camera and pace. Rooms start on the server clock.
 
@@ -177,6 +187,8 @@ The **Live federation** workflow checks the custom domain on pushes to main. It 
 The remaining animation, network and playtesting gates are tracked in [ROADMAP.md](ROADMAP.md). The release uses procedural posing on preserved rigs and photograph-derived materials. Device frame-time percentiles, blind roster recognition, wider-area network testing and final likeness review remain open.
 
 ### Build evidence
+
+Run `FRWF_FULL_CARD=1 node --test tests/exchange.test.js` for 250 seeded matches against five player input patterns, plus targeted contact and escape checks. Run `node tools/roster-sweep.mjs > bouts.csv` for both orders of every distinct matchup in every venue. The report includes game time, finish, first five selected events, counters and a replay link for hard bouts. The game clock is independent of render rate and local pace.
 
 The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of seven formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
 

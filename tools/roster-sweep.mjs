@@ -10,7 +10,7 @@ const openingTypes = new Set(["punch","kick","lift","signature","dive-hit","pres
   "whip","block","switch","counter","grip","reversal","ankle-fall"]);
 const landedTypes = new Set(["punch","kick","throw","signature","dive-hit"]);
 const metrics = ["reversal","switch","whip","rope","corner-hit","dive-hit","drive","combo",
-  "signature","throw","cover","near-fall","escape","submission","break","block"];
+  "signature","throw","cover","near-fall","escape","submission","break","block","miss","takeoff","dive-miss"];
 
 function run(options) {
   const m = createMatch(options);
@@ -61,7 +61,8 @@ const openings = new Set(bouts.map(b=>b.opening)).size;
 const finishes = {};
 for (const b of bouts) finishes[b.finish] = (finishes[b.finish] ?? 0) + 1;
 console.error({count:bouts.length,seconds:[0,.05,.5,.95,1].map(percentile),short,openings,finishes});
-assert.ok(short < bouts.length * .05, "Too many sub-30-second CPU bouts");
+assert.equal(short,0,"A standard singles match ended before the opening reserve expired");
+assert.ok(duration.at(-1)<=300,"A bout ran past the bell");
 assert.ok(openings > bouts.length * .7, "Repeated five-event openings");
 function csv(row) {
   return row.map(v=>{

@@ -1,5 +1,6 @@
-import { angles, cycle } from "./director.js";
 // src/exhibition.js
+import { exchangeLabel } from "./exchange.js";
+import { angles, cycle } from "./director.js";
 import { poseCard } from "./ensemble.js";
 import { Arena } from "./arena.js";
 import { fighters, roster, venues } from "./league.js";
@@ -21,7 +22,7 @@ const getId = (key, fallback) => {
 };
 const selected = url.searchParams.get("venue");
 const options = {
-  ...(url.searchParams.get("rules")==="7"?{rules:7}:{}),
+  rules: ["7","8"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
   ids: [getId("a","beer_bandit_bill"), getId("b","atlas")],
   venue: Object.hasOwn(venues, selected) ? selected : "dome",
   difficulty: "hard", seed: Number(url.searchParams.get("seed") ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0,
@@ -75,6 +76,7 @@ async function book() {
     url.searchParams.set("b", options.ids[1]);
     url.searchParams.set("venue", options.venue);
     url.searchParams.set("seed", options.seed);
+    url.searchParams.set("rules", m.version);
     history.replaceState(null, "", url);
     for (const button of document.querySelectorAll("button, input, select")) button.disabled = false;
     loading = false;
@@ -108,7 +110,7 @@ function update() {
   } else if (m.result) {
     $("call").textContent = m.result.winner == null ? "Draw" :
       fighters[options.ids[m.result.winner]].name + " · " + m.result.method;
-  } else $("call").textContent = paused ? "Paused" : last && m.tick - last.t < 52 ? last.label : "";
+  } else $("call").textContent = paused ? "Paused" : last && m.tick - last.t < 52 ? exchangeLabel(last) : "";
 }
 function draw(now, frame) {
   if (loading) return;
@@ -173,6 +175,7 @@ $("next").onclick = () => {
   const choices = Object.keys(venues).filter(id => id !== options.venue);
   options.venue = choices[v % choices.length];
   options.seed = seed;
+  options.rules = undefined;
   book();
 };
 $("view-angle").onclick = () => {

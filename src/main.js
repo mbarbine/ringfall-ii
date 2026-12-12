@@ -46,7 +46,8 @@ import {
   circuitLength,
   venueBooking,
 } from "./circuit.js";
-import { countsFalls, fallBreak, resetAt } from "./endurance.js";
+import { exchangeLabel } from "./exchange.js";
+import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import { Input } from "./input.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
@@ -109,6 +110,7 @@ let ws,
   replay = null,
   replayIndex = 0,
   replayInput = {};
+let focusUntil = 0;
 let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
   record = storage.get("record", { wins: 0, bouts: 0 }),
@@ -279,6 +281,9 @@ function updateCard() {
     $("bio-" + s).textContent =
       motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
   }
+  if (mode==="singles" || mode==="online")
+    $("setup-message").textContent = $("format").value==="standard" ?
+      "Opening 30s · No finishes. Above 50 HP, wrestlers can power out of pins and holds." : "";
   if(mode==="online-tag")$("setup-message").textContent="Guests join as the opposing captain, your partner, then the opposing partner.";
   if(mode==="ranked")$("setup-message").textContent="FRWF Arena · Standard builds · Your rating belongs to this browser.";
   if(mode==="season")$("setup-message").textContent=seasonLine(readSeason(seasons[$("player").value]));
@@ -444,7 +449,9 @@ function showMovebook() {
   combos.textContent = Object.entries(recipes)
     .map(([code, r]) => code + " · " + r.name)
     .join("   /   ");
-  book.append(combos);
+  const links = document.createElement("p");
+  links.textContent = "Leave the stick centered after a hit. PP · Railroad Cross / PK · Step-in Boot / KP · Riverside Shovel Hook / KK · Ridgeline Round Kick. A miss or block breaks the string. At the top rope, press Grab for a Skyline Frog Splash.";
+  book.append(links,combos);
   $("move-list").showModal();
 }
 let cornerRequest = 0;
@@ -645,7 +652,7 @@ function hud(m) {
     const box = document.createElement("div");
     box.className = "fighter-ui";
     box.innerHTML =
-      '<span class="hud-tag"></span><h3></h3><div class="meter"><i></i></div><div class="meter stam"><i></i></div><span class="fighter-stats"></span>';
+      '<span class="hud-tag"></span><h3></h3><div class="meter"><b></b><i></i></div><div class="meter stam"><i></i></div><span class="fighter-stats"></span>';
     box.querySelector(".hud-tag").textContent =
       f.slot === seat
         ? "PLAYER " + (seat + 1)
@@ -699,6 +706,9 @@ function paintHud() {
   const m = match;
   if (!m) return;
   paintFall(m);
+  const opening = reserveTicks(m);
+  $("reserve").hidden = !opening;
+  if (opening) label($("reserve"), "Safe "+Math.ceil(opening/60));
   $("tally").hidden = !mobile.matches || !countsFalls(m.options.format);
   if (!$("tally").hidden) label($("tally"), m.score.join("–"));
   m.players.forEach((p, i) => {
@@ -706,6 +716,18 @@ function paintHud() {
     if (!el) return;
     const meters = el.querySelectorAll("i");
     meters[0].style.transform = "scaleX(" + p.hp / 100 + ")";
+    // A trailing white segment shows exactly the health spent on recent
+    // hits. Sampling event time keeps this correct after a seek or reconnect.
+    let trail=0, kind="";
+    for (const event of m.events) {
+      if (event.defender!==i || !["hit","block"].includes(event.outcome)) continue;
+      const age=m.tick-event.t;
+      if (age<0 || age>39) continue;
+      trail+=event.loss*Math.min(1,(39-age)/22);
+      if (age<11) kind=event.outcome;
+    }
+    el.querySelector(".meter b").style.transform="scaleX("+Math.min(1,(p.hp+trail)/100)+")";
+    if (el.dataset.impact !== kind) el.dataset.impact=kind;
     meters[1].style.transform =
       "scaleX(" +
       p.stamina /
@@ -745,9 +767,14 @@ function paintHud() {
     }
   }
   const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
-  $("feed").textContent = event && m.tick - event.t < 48
-    ? splashRecovery ? "Corner splash · recovering" : event.label
-    : "";
+  const feed = $("feed");
+  const feedback = event && m.tick-event.t<48;
+  const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
+  const kind = contact ? (contact.outcome==="hit" && contact.defender===seat ? "taken" : contact.outcome) : "";
+  if (feed.dataset.outcome!==kind) feed.dataset.outcome=kind;
+  label(feed,!feedback ? "" : splashRecovery ? "Corner splash · recovering" :
+    contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
+    event.type==="lift" ? "Lift · "+event.label : event.label);
   const p = m.players[seat] ?? m.players[0],
     d = drills[m.options.drill];
   const range = Math.min(
@@ -886,7 +913,8 @@ function paintHud() {
   }
   // A pin takes precedence over climbing or exiting at a turnbuckle.
   if (!spot && p.mode === "ready" && canCover(m, p, nearest(m, p)))
-    $("coach").textContent = "ACTION NOW · Cover the opponent";
+    $("coach").textContent = hasReserve(m,nearest(m,p)) ?
+      "Action to cover · A reserve escape costs them stamina" : "ACTION NOW · Cover the opponent";
   if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
     $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
@@ -905,6 +933,11 @@ function paintHud() {
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   $("pace").hidden = !!ws || m.options.mode==="training";
   updatePresentation(m,p,heat);
+  if (m.pin && hasReserve(m,m.players[m.pin.defender])) {
+    if (m.pin.defender===seat) label($("coach"), mobile.matches ?
+      "Tap Kick out on the beat to save stamina" : "Time Action to save stamina · Automatic escape at two");
+    else label($("coach"),"Early cover · Force a stamina loss");
+  }
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
@@ -1003,8 +1036,9 @@ async function play(
         label(padLabels[k],v);
       $("hud").hidden = true;
     } else {
+      focusUntil = 0;
       const game = createMatch(
-        saved && [1,2,3,4,5,6,7].includes(saved.v)
+        saved && [1,2,3,4,5,6,7,8].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -1261,7 +1295,11 @@ function advancePlay(now) {
     const elapsed = Math.max(0, now - updateAt);
     const dt = Math.min(.12, elapsed / 1000);
     updateAt = Math.max(now, updateAt);
-    const rate = ws || ground || match?.options.mode==="training" ? 1 : pace;
+    // A short, continuous easing on emphatic local contacts. Input is still
+    // sampled every simulation step. Remote clocks never change speed.
+    const focus = Math.max(0, Math.min(1,(focusUntil-now)/166));
+    const rate = ws || ground || match?.options.mode==="training" ? 1 :
+      pace*(1-.45*focus*focus);
     credit = Math.min(credit + dt * rate, 0.16);
     while (credit >= DT && !paused) {
       credit -= DT;
@@ -1343,6 +1381,19 @@ function advancePlay(now) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        if (match.version>=9 && !settings.reduced && match.options.mode!=="training" &&
+            match.options.format==="standard" && match.phase==="live") {
+          const impact=match.events.findLast(e=>e.t===match.tick && e.outcome==="hit");
+          if (impact) {
+            if (impact.impulse>=.84 || impact.type==="signature") focusUntil=now+166;
+            // On a slow display present the actual collision pose at least once.
+            // Never run past it to catch up with the wall clock in one paint.
+            if (credit>=DT) {
+              credit=0;
+              localPrevious=null;
+            }
+          }
+        }
         timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
@@ -1540,6 +1591,7 @@ $("player").onchange = $("opponent").onchange = () => {
   updateCard();
   updatePlate();
 };
+$("format").onchange = updateCard;
 $("venue").onchange = () => {
   updatePlate();
   updateCard();

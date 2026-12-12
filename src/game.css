@@ -479,7 +479,7 @@ dialog p {
 .touch {display:none}
 #feed {
   position: absolute;
-  top: 24%;
+  top: max(96px, 16%);
   width: 100%;
   text-align: center;
   font:
@@ -990,3 +990,22 @@ dialog p {
 #fall-winner {color:var(--red);font-size:clamp(16px,4vmin,26px);text-transform:uppercase}
 #fall-card[data-seat="1"] #fall-winner {color:#73d3ef}
 #game:has(#replay-strip:not([hidden])) #fall-card {visibility:hidden}
+
+/* Make the outcome readable even on mute. Keep the contact line out of the
+   vertical space between the wrestlers' heads and their feet. */
+.fighter-ui .meter {position:relative}
+.meter b {position:absolute;inset:0;transform-origin:left;background:#fff2cf}
+.meter i {position:relative}
+.fighter-ui:nth-child(even) .meter b {transform-origin:right}
+.fighter-ui[data-impact="hit"] .meter:not(.stam) {outline:1px solid #ffe4be;box-shadow:0 0 10px #ff6234}
+.fighter-ui[data-impact="block"] .meter.stam {outline:1px solid #d1fffa;box-shadow:0 0 8px #72ded1}
+#reserve:not([hidden]) {display:block;font:800 10px/1.4 Arial,sans-serif;color:var(--gold);text-transform:uppercase}
+#feed[data-outcome]:not([data-outcome=""]) {
+  width:fit-content;max-width:87%;left:50%;transform:translateX(-50%);
+  text-align:center;letter-spacing:0;line-height:1.1;padding:.28em .67em;
+  font-size:clamp(12px,1.3vw,20px);border-left:3px solid currentColor;
+  background:linear-gradient(100deg,#111419ec,#111419aa);color:#dadfe4;
+}
+#feed[data-outcome="hit"]:not([data-outcome=""]) {color:#fff0c4;border-color:#ffba43}
+#feed[data-outcome="taken"]:not([data-outcome=""]) {color:#ffc2a6;border-color:#fd6542}
+#feed[data-outcome="block"]:not([data-outcome=""]) {color:#99eee4}

@@ -1,5 +1,13 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Contact and recovery · 0.8.0 · rules 9
+
+Standard singles and online singles now share opening reserve, stamina costs for early covers and progressive hold damage. The old immediate wins are replayable with rules 8 in the test suite. Live combat reports the attacker, defender, move, outcome, axis and actual health loss. A rejected grab cannot become a hit. Guard damage is capped at one fifth of the corresponding clean strike. Four neutral follow-ups require contact. A missed top-rope splash penalizes the diver.
+
+The release card covered 2,530 ordered bouts across five venues. The shortest, median and longest times were 30.43, 77.08 and 132.65 game seconds. There were 2,422 distinct five-event openings and 1,884 pinfalls, 593 knockouts and 53 submissions. These numbers describe seeded CPU matches. The separate player-input sweep covers idling, punching, kicking, rushing for a pin and pursuing a clutch.
+
+Rig checks measure the joint gap on the first damage tick at two starting distances for 17 strikes. The camera tests include a crossover and a lone survivor. Continue checking visible mesh contact on unusual height pairings and low-frame-rate phones. A joint distance bound cannot establish perfect skin contact or device performance.
+
 ## Long matches and frame pacing · 0.7.1
 
 Five-minute Iron Man runs 18,000 fixed steps in singles and private rooms. The 36-bout sample recorded 187 falls and five draws. A changeover uses 96 ticks of game time. Tests check the bell during that interval, clean input on restart, retained scouting, compact frame updates and the phone scoreboard.

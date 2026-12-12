@@ -8,7 +8,7 @@ import {resetAt, fallBreak} from "../src/endurance.js";
 const card = {format:"ironman-5", seed:3};
 test("five-minute card scores full CPU bouts on one clock, including a draw", () => {
   const outcomes = new Set();
-  for (const seed of [1,2,3,4,5]) {
+  for (const seed of [1,2,3,4,5,6,7,8,9,10]) {
     const m = createMatch({...card, seed});
     const falls = [0,0];
     while (m.tick < 300 * HZ && !m.result) {

@@ -265,6 +265,7 @@ test("a depleted defender needs two distinct beats and earns a near-fall on the 
   const [a, b] = m.players;
   Object.assign(a, { mode: "cover", target: 1, duration: 180 });
   Object.assign(b, { mode: "covered", target: 0, duration: 180, hp: 20 });
+  m.tick = 2200;
   m.pin = { attacker: 0, defender: 1, age: 99, kicks: 0 };
   for (let i = 0; i < 9; i++) step(m, [{}, { act: "action" }]);
   assert.equal(m.pin.kicks, 1);

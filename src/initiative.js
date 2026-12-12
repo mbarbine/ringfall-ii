@@ -1,5 +1,5 @@
-import { longForm } from "./endurance.js";
 // src/initiative.js
+import { longForm, regulation } from "./endurance.js";
 // Sample tactical choices separately from the outcome RNG. A replay with the
 // same inputs sees the same choices. No opponent input or future event is read.
 function sample(m, f, epoch, salt) {
@@ -52,7 +52,7 @@ export function followDown(m, f, p, venue, range) {
   const dx = (Math.sign(p.x) || 1) * (venue.x - .3) - f.x;
   const dz = (Math.sign(p.z) || 1) * (venue.z - .3) - f.z;
   const corner = Math.hypot(dx, dz);
-  if (venue.ring && !f.outside && choice < .41 && f.hype < 75 && remaining > 42 + 16*corner &&
+  if (!regulation(m) && venue.ring && !f.outside && choice < .41 && f.hype < 75 && remaining > 42 + 16*corner &&
       Math.hypot(p.x - f.x - dx, p.z - f.z - dz) < 4.1) {
     if (corner < .29) return { act: "action", x: -Math.sign(f.x), z: -Math.sign(f.z) };
     return { x: dx / corner, z: dz / corner, run: true };
@@ -67,4 +67,47 @@ export function followDown(m, f, p, venue, range) {
   // roll out of range before the next exchange.
   const side = choice < .35 ? 1 : -1;
   return { x: Math.cos(p.angle)*side*.57, z: -Math.sin(p.angle)*side*.57 };
+}
+
+// Assess the same corner for the entire fall. Plan from the actual shoulder
+// position, including the time needed to reach the post and climb it.
+export function aerialRoute(m,f,p,v) {
+  if (!v.ring || f.outside || p.outside || p.mode!=="down" || p.wake ||
+      f.stamina<20 || p.hp<24 || f.launch) return;
+  const start = m.tick-p.age;
+  const risk = .23 + Math.max(0,f.stats.speed-70)*.014;
+  if (sample(m,f,start,553)>risk) return;
+  const tx = p.x-1.2*Math.sin(p.angle), tz = p.z-1.2*Math.cos(p.angle);
+  const sx = Math.sign(tx+f.x)||1, sz = Math.sign(tz+f.z)||1;
+  const x = sx*(v.x-.4), z = sz*(v.z-.4);
+  const distance = Math.hypot(x-f.x,z-f.z);
+  const flight = Math.hypot(x-tx,z-tz);
+  if (flight<1.26 || flight>5.35 || p.duration-p.age < 59 + 13*distance ||
+      f.stamina < 20+.78*distance) return;
+  if (distance<.22) return {act:"action",x:-sx,z:-sz};
+  return {x:(x-f.x)/distance,z:(z-f.z)/distance,run:distance>.6};
+}
+
+export function chooseDive(m,f,p) {
+  if (f.age < 23) return {};
+  const lying = p.mode==="down" && !p.wake && p.duration-p.age>37;
+  const x = p.x-(lying?1.2*Math.sin(p.angle):0);
+  const z = p.z-(lying?1.2*Math.cos(p.angle):0);
+  if (Math.hypot(f.x-x,f.z-z)>5.65 || f.stamina<19 || f.age>=51) return {act:"action"};
+  const choice = sample(m,f,m.tick-f.age,214);
+  if (lying) return {act:f.stamina>=24 && choice>.45?"grapple":"punch"};
+  return {act:f.stamina<22?"punch":f.stamina>=24 && choice<.4?"jump":"kick"};
+}
+
+// A CPU may commit one follow-up after a confirmed strike. It must use
+// the same one-place buffer as a player and can still be interrupted.
+export function linkAttack(m,f,p) {
+  if (!f.confirmed || !f.combo || f.buffer || f.stamina<12 ||
+      f.combo.until-m.tick!==92 || f.target!==p.slot || p.mode==="down") return;
+  const chance = {rookie:.26,normal:.48,hard:.64}[m.options.difficulty];
+  const roll = sample(m,f,m.tick,832);
+  if (roll>chance) return;
+  const pick = sample(m,f,m.tick,837);
+  if (f.combo.code.length>=2 && pick<.23) return {act:"grapple"};
+  return {act:pick < .55?"punch":"kick"};
 }

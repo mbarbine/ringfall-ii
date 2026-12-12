@@ -80,6 +80,8 @@ function cover(m) {
 }
 test("throw, three-count, pinfall, frozen result and clean rematch", () => {
   const m = pair();
+  m.tick = 1800;
+  m.players[1].hp = 43;
   cover(m);
   advance(m, 179);
   assert.equal(m.phase, "live");

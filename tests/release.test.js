@@ -37,7 +37,7 @@ function attack(m, id) {
     angle: Math.PI / 2,
     strikeKey: "K",
   });
-  step(m, quiet);
+  step(m, [{},{guard:b.guard}]);
   return b;
 }
 test("every ordinary standing roster kick leaves a fresh opponent upright; sustained pressure earns a fall", () => {

@@ -1,7 +1,7 @@
 // tools/fight-card.mjs
 // Exercise the actual CPU and compact room transport across a repeatable card.
 import assert from "node:assert/strict";
-import { moves, roster, venues } from "../src/league.js";
+import { roster, venues } from "../src/league.js";
 import { createMatch, step, HZ } from "../src/simulation.js";
 import { packFrame } from "../src/broadcast.js";
 
@@ -24,11 +24,6 @@ for (const label of ["standard", "ironman", "ironman-5", "brawl", "tag", "royale
     let serial=0, objects, marks, last=0;
     while (!m.result && m.tick<54000) {
       step(m);
-      for (const f of m.players) {
-        const move = f.mode==="attack" && moves[f.action];
-        if (move && !f.hit && ["quick","heavy"].includes(move.category) &&
-            f.age===1+Math.floor((move.anticipationDuration+move.activeDuration)*HZ)) misses++;
-      }
       if (m.tick%4 && !m.result) continue;
       const packet=packFrame(m,serial,objects,marks);
       for (const event of packet.e) {
@@ -37,6 +32,7 @@ for (const label of ["standard", "ironman", "ironman-5", "brawl", "tag", "royale
           last=event.t;
         }
         if(event.type==="feint") feints++;
+        if(event.type==="miss" || event.type==="dive-miss") misses++;
         if(event.type==="cover") covers++;
         if(event.type==="block") blocks++;
         if(event.type==="reversal") reversals++;

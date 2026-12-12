@@ -105,11 +105,30 @@ export function impactAt(audioCtx, throughTable, strike = null, hit = null, now 
   } else toneAt(audioCtx, throughTable ? 113 : 91, .27, now);
 }
 
+// A missed swing has a short airy tail, with no impact transient or bass.
+function airAt(ctx, now) {
+  const noise = ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.13),ctx.sampleRate);
+  const data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+  noise.buffer=buffer;
+  filter.type="bandpass";
+  filter.frequency.setValueAtTime(1800,now);
+  filter.frequency.exponentialRampToValueAtTime(390,now+.115);
+  gain.gain.setValueAtTime(.001,now);
+  gain.gain.exponentialRampToValueAtTime(.108,now+.026);
+  gain.gain.exponentialRampToValueAtTime(.001,now+.126);
+  noise.connect(filter).connect(gain).connect(ctx.destination);
+  noise.start(now);
+}
+
 export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if (["break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
+    if (event.type==="miss") airAt(context,at);
+    else if (event.move && event.outcome==="hit" && fresh.some(e=>e.type==="dive-hit" && e.t===event.t)) continue;
+    else if (["break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
       cheer = true;
     } else if (["punch","kick","block","gear-hit"].includes(type)) {

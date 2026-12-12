@@ -1,5 +1,5 @@
 // src/director.js
-export const angles = ["Auto","Apron","Hard cam","Corner","Crane"];
+export const angles = ["Auto","Apron","Hard cam","Corner","Crane","Ringside"];
 export const rates = [.85, .7, 1];
 
 export function cycle(items,value) {
@@ -14,6 +14,17 @@ export function frameAngle(name, eye, target, live, cx, cz, distance) {
   const focus = floor + (low ? .61 : 1.03);
   const d = distance;
   target.set(cx,focus,cz);
+  if (name==="Ringside" || name==="Flight") {
+    // Ease through a crossover. A single remaining wrestler has no opposing axis.
+    const x = live.length===2 ? live[0].x-live[1].x : 1;
+    const z = live.length===2 ? live[0].z-live[1].z : 0;
+    const yaw = Math.atan2(-z,Math.abs(x))*Math.tanh(x*2.2);
+    const angle = Math.max(-1.04,Math.min(1.04,yaw));
+    const follow = name==="Flight";
+    target.y += follow ? .79 : 0;
+    eye.set(cx+d*(follow?.92:.72)*Math.sin(angle),floor+(follow?2.5:low?1.32:1.58),
+      cz+d*(follow?.92:.72)*Math.cos(angle));
+  }
   if (name==="Apron") eye.set(cx-.24*d,floor+(low?1.05:1.34),cz+.79*d);
   if (name==="Hard cam") eye.set(cx,floor+1.28+.38*d,cz+1.05*d);
   if (name==="Corner") eye.set(cx+.68*d,floor+1.4+.44*d,cz+.62*d);
@@ -24,6 +35,11 @@ export function frameAngle(name, eye, target, live, cx, cz, distance) {
 // Never cut during the reversal window, switch the input axis or cover a count.
 export function impactAngle(m, live) {
   if (m.pin || m.lock || m.showground || m.showcase!=null || live.length!==2) return;
+  const flight = live.find(f=>f.mode==="attack" && f.airFrom && f.action &&
+    (f.action.startsWith("aerial") || f.action==="frog_splash") && f.age < 44);
+  if (flight) return {name:"Flight",slot:flight.slot};
+  const landing=m.events.findLast(e=>["dive-hit","dive-miss","signature"].includes(e.type) && m.tick-e.t<=17);
+  if (landing) return {hold:true,slot:landing.slot};
   const owner=live.find(f=>f.mode==="throw" && f.age>13 && f.duration>=43);
   if (owner) {
     const id=owner.action;

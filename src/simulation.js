@@ -10,6 +10,7 @@ import {
   recordLanding,
 } from "./environment.js";
 import { earnedSpot, landingSoreness } from "./house.js";
+import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
 import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike } from "./movebook.js";
@@ -18,10 +19,10 @@ import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./c
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput } from "./running.js";
 import { enterPress, planPress } from "./pin.js";
-import { approach, gripResponse, varyStrike, followDown } from "./initiative.js";
-import { longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
+import { approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
+import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
-export const currentRules = 8;
+export const currentRules = 9;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -133,7 +134,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -276,6 +277,7 @@ function emit(m, type, f, target, label) {
   return m.events.at(-1);
 }
 function state(f, mode, duration = 0, action = null, target = null) {
+  if (f.cornerLanding) f.cornerLanding=null;
   Object.assign(f, {
     mode,
     wake: null,
@@ -436,6 +438,14 @@ function apronStep(m, f, input) {
 }
 function terminal(m, f, p) {
   if (p.hp > 0) return;
+  if (reserveTicks(m)) {
+    // A decisive shot still earns the knockdown and a chance to follow up.
+    p.hp = 6;
+    p.poise = 0;
+    if (p.mode !== "down") knockdown(m,p,2.2);
+    emit(m,"rally",p,f,"Still in it");
+    return;
+  }
   if (m.options.mode === "training") {
     p.hp = 60;
     return;
@@ -478,11 +488,16 @@ function startMove(f, id, p) {
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
   return true;
 }
-function observeHit(m, f, p, a, kind) {
+function strikeDamage(m, f, p, a, kind) {
   const strong = f.stats.power;
   const fresh=m.version>=5 && m.options.mode!=="training" && kind!=="signature"
     ? 1-.47*clamp((p.hp-18)/55,0,1) : 1;
-  const dmg=a.damage*balance.damageScale*(.77+strong*.003)*fresh*damageFactor(m,p,kind==="signature");
+  return a.damage*balance.damageScale*(.77+strong*.003)*fresh*damageFactor(m,p,kind==="signature");
+}
+
+function observeHit(m, f, p, a, kind) {
+  const before = p.hp;
+  const dmg = strikeDamage(m, f, p, a, kind);
   p.hp = Math.max(0, p.hp - dmg);
   f.hype = clamp(
     f.hype +
@@ -492,10 +507,33 @@ function observeHit(m, f, p, a, kind) {
   );
   f.hits++;
   const event = emit(m, kind, f, p, a.displayName);
+  if (m.version>=9 && (f.mode==="throw" || f.mode==="attack")) {
+    resolveStrike(event,f,p,"hit",before);
+    if (f.mode==="throw") event.impulse = Math.min(1.4,.65+a.damage*.022);
+  }
   if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
   if (kind === "punch") qualify(m, f, "punch");
   return event;
 }
+const matDive = id => id === "aerial_elbow" || id === "frog_splash";
+function tryStrike(m,f,p) {
+  const move = moves[f.action];
+  if (m.version < 9 || !move || (!f.strikeKey && f.action !== "grapple_miss" && move.category!=="finisher")) {
+    contact(m,f,p);
+    return;
+  }
+  if (f.hit || !p) return;
+  const last = Math.floor(contactEnd(move) * HZ);
+  if (f.age <= last && f.action !== "grapple_miss") contact(m,f,p);
+  if (f.hit || f.age !== last+1) return;
+  const evaded = ["dodge","jump","sidestep"].includes(p.mode);
+  const short = f.outside !== p.outside || dist(f,p) > (f.action==="grapple_miss" ? 1.4 :
+    Math.min(reachLimit(move),strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,p.guard)));
+  const event = emit(m,"miss",f,p,move.displayName);
+  resolveStrike(event,f,p,evaded?"evade":short?"short":"miss",p.hp);
+  f.combo = null;
+}
+
 function contact(m, f, p) {
   const a = moves[f.action],
     age = f.age * DT;
@@ -530,7 +568,7 @@ function contact(m, f, p) {
     ].includes(p.mode)
   )
     return;
-  const elbow = m.version>=8 && f.action==="aerial_elbow" && f.airFrom;
+  const elbow = m.version>=8 && matDive(f.action) && f.airFrom;
   const down = elbow && p.mode==="down";
   const dx = p.x - f.x - (down ? Math.sin(p.angle)*1.2 : 0),
     dz = p.z - f.z - (down ? Math.cos(p.angle)*1.2 : 0),
@@ -539,6 +577,8 @@ function contact(m, f, p) {
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
   if (
     range > Math.min(a.maximumRange, elbow ? 1.02 : 2.65) ||
+    (m.version>=9 && f.strikeKey && range > reachLimit(a)) ||
+    (m.version>=9 && a.category==="finisher" && range>1.13) ||
     (m.version >= 8 && f.action === "rebound" && range > 1.13) ||
     (m.version >= 6 && range > strikeEnvelope(a, age, fighters[f.id].physics, f.feint, p.guard)) ||
     forward < (elbow ? -.21 : .12) ||
@@ -550,13 +590,23 @@ function contact(m, f, p) {
   if (heldGear) spendPiece(m, f, heldGear.kind);
   const guarding = p.guard && Math.cos(p.angle - Math.atan2(-dx, -dz)) > 0.1;
   if (guarding) {
+    const before = p.hp;
     p.stamina = Math.max(
       0,
       p.stamina - a.damage * balance.block.strikeStaminaMultiplier,
     );
-    p.hp = Math.max(1, p.hp - a.damage * balance.block.chipDamageMultiplier);
+    // Early damage scaling used to make a guarded jab hurt more than a clean hit.
+    const chip = a.damage * balance.block.chipDamageMultiplier;
+    const blockedDamage = m.version >= 9 ? Math.min(chip, .2 * strikeDamage(m,f,p,a,"block")) : chip;
+    p.hp = Math.max(1, p.hp - blockedDamage);
     p.blocks++;
     const blocked = emit(m, "block", p, f, "Guard");
+    if (m.version >= 9) {
+      resolveStrike(blocked,f,p,"block",before);
+      blocked.label = a.displayName;
+      blocked.impulse = Math.min(1,.34+a.damage*.026);
+      f.combo = null;
+    }
     if (m.version >= 3) {
       p.guardContact = {
         t: m.tick,
@@ -568,6 +618,16 @@ function contact(m, f, p) {
     qualify(m, p, "block");
     if (p.stamina <= 0)
       state(p, "stun", ticks(balance.block.guardBreakStagger));
+    return;
+  }
+  // A standing signature commits to a real lift. An evasion during the approach
+  // or a reversal during the gather denies the landing and all its damage.
+  if (m.version>=9 && a.category==="finisher") {
+    const duration = Math.max(55,throwTicks(f.action));
+    f.throws++;
+    state(f,"throw",duration,a.id,p.slot);
+    state(p,"thrown",duration,a.id,f.slot);
+    emit(m,"lift",f,p,a.displayName);
     return;
   }
   const kind =
@@ -942,7 +1002,17 @@ function resolveLock(m,inputs){
   lock.score=clamp(lock.score+(hit?17:-5)-(escaped?23:0),0,100);
   f.stamina=Math.max(0,f.stamina-(hit?2:3));
   p.stamina=Math.max(0,p.stamina-(escaped?2:4));
-  if(lock.score===100){
+  if (regulation(m) && hit && !escaped) {
+    p.hp = Math.max(1,p.hp-2.6);
+    p.poise = Math.max(0,p.poise-5);
+    f.hype = Math.min(100,f.hype+2);
+  }
+  if (lock.score===100 && hasReserve(m,p)) {
+    m.lock=null;
+    state(f,"stun",26);
+    ready(p);
+    emit(m,"escape",p,f,"Broke the clutch");
+  } else if(lock.score===100){
     emit(m,"submission",f,p,"Tap out");m.lock=null;
     if(m.options.mode!=="training")awardFall(m,f,"Submission");
     else if(m.options.drill==="iron" && f.slot===1){
@@ -1018,18 +1088,18 @@ function act(m, f, p, input) {
     f.strikeKey
   ) {
     const move = moves[f.action];
-    if (f.age / HZ >= move.anticipationDuration + move.activeDuration + 0.04)
+    if (f.age / HZ >= linkTime(move,m.version))
       ready(f);
   }
   if (
     f.mode === "perched" &&
-    ["punch", "kick", "jump", "action"].includes(key)
+    (["punch", "kick", "jump", "action"].includes(key) || (m.version>=9 && key==="grapple"))
   ) {
     if (key === "action") {
       ready(f);
       return;
     }
-    const dive =
+    const dive = key==="grapple" ? "frog_splash" :
       m.version >= 4
         ? key === "punch"
           ? "aerial_elbow"
@@ -1048,7 +1118,7 @@ function act(m, f, p, input) {
         fromOutside: f.outside,
         toOutside: p.outside,
       };
-      if (m.version>=8 && dive==="aerial_elbow") {
+      if (m.version>=8 && matDive(dive)) {
         f.airFrom.grounded = p.mode==="down";
         if (f.airFrom.grounded) {
           f.airFrom.toX -= Math.sin(p.angle)*1.2;
@@ -1235,8 +1305,9 @@ function act(m, f, p, input) {
     // One buffered follow-up, replaced by the latest press. A held key never
     // generates more presses. Confirmed strings can link before full recovery.
     if (m.version >= 8 && f.mode === "attack" && f.strikeKey &&
-        ["punch","kick","grapple"].includes(key) && f.duration - f.age <= 24)
-      f.buffer = { ...input, expiry:m.tick + 25, link:f.action };
+        ["punch","kick","grapple"].includes(key) && (f.duration - f.age <= 24 ||
+          (m.version>=9 && f.age>=4 && f.age/HZ <= linkTime(moves[f.action],m.version))))
+      f.buffer = { ...input, expiry:m.tick + (m.version>=9?30:25), link:f.action };
     else if (["attack", "stun"].includes(f.mode) && f.duration - f.age < 12)
       f.buffer = { ...input, expiry: m.tick + 12 };
     return;
@@ -1256,7 +1327,11 @@ function act(m, f, p, input) {
     return;
   }
   if (key === "action") {
-    if (canCover(m, f, p)) {
+    const post = venues[m.options.venue];
+    const climb = m.version>=9 && post.ring && !f.outside &&
+      Math.abs(f.x)>post.x-.65 && Math.abs(f.z)>post.z-.65 &&
+      input.x*Math.sign(f.x)<-.38 && input.z*Math.sign(f.z)<-.38;
+    if (!climb && canCover(m, f, p)) {
       const pin = m.pin = { attacker: f.slot, defender: p.slot, age: 0, kicks: 0 };
       if (m.version >= 6) {
         pin.path = planPress(f, p, m.options.venue, m.version);
@@ -1390,6 +1465,7 @@ function act(m, f, p, input) {
     if (m.version >= 2) {
       id =
         recipes[comboPrefix(f, p.slot, m.tick) + "P"]?.move ??
+        (f.rebound>0 || f.runTicks>18 ? undefined : followUp(comboPrefix(f,p.slot,m.tick),input,m.version)) ??
         (f.rebound > 0 || f.runTicks > 18
           ? "rebound"
           : standingStrike(f.id, input, f.chain));
@@ -1403,6 +1479,7 @@ function act(m, f, p, input) {
     const id =
       m.version >= 2
         ? (recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
+          followUp(comboPrefix(f,p.slot,m.tick),input,m.version) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
     if (startMove(f, id, p)) {
@@ -1436,7 +1513,7 @@ function advance(m, f, p, input) {
         const a = moves[f.action];
         const early = f.confirmed && f.combo && !recipes[f.combo.code] &&
           (next.act !== "grapple" || f.combo.code.length >= 2) &&
-          f.age / HZ >= a.anticipationDuration + a.activeDuration + .04;
+          f.age / HZ >= linkTime(a,m.version);
         if (early || f.age >= f.duration) {
           f.buffer = null;
           input = next;
@@ -1580,7 +1657,7 @@ function advance(m, f, p, input) {
   }
   if (f.mode === "down" && f.cornerLanding) {
     const landing = f.cornerLanding,
-      u = clamp(f.age / 21, 0, 1),
+      u = clamp(f.age / (m.version>=9?28:21), 0, 1),
       ease = u * u * (3 - 2 * u);
     f.x = landing.x + landing.dx * ease;
     f.z = landing.z + landing.dz * ease;
@@ -1605,7 +1682,7 @@ function advance(m, f, p, input) {
       const victim = m.players[f.target];
       if (victim?.mode === "cornered" && dist(f, victim) < 1) {
         observeHit(m, f, victim, moves.corner_smash, "corner-hit");
-        knockdown(m, victim, 3.05, true);
+        knockdown(m, victim, 3.05, m.version<9);
         const outward = Math.atan2(victim.x, victim.z),
           turn = outward - victim.angle;
         victim.cornerLanding = {
@@ -1617,7 +1694,7 @@ function advance(m, f, p, input) {
           turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
         };
         emit(m, "splash", f, victim, "Corner splash · cover available");
-        state(f, "stun", 24);
+        state(f, "stun", m.version>=9 ? 28 : 24);
         terminal(m, f, victim);
         if (m.options.mode === "training" && m.options.drill === "slip")
           end(m, f, "Caught in the corner");
@@ -1643,7 +1720,7 @@ function advance(m, f, p, input) {
       dz = a.toZ - a.z,
       range = Math.hypot(dx, dz);
     const travel = clamp(
-      range - (m.version>=8 && f.action==="aerial_elbow" ? .43 :
+      range - (m.version>=8 && matDive(f.action) ? .43 :
         m.version >= 4 && a.toOutside ? 0.12 : 0.66),
       0,
       m.version >= 4 ? 7 : 5.8,
@@ -1653,7 +1730,7 @@ function advance(m, f, p, input) {
     f.x = a.x + (dx / (range || 1)) * travel * u;
     f.z = a.z + (dz / (range || 1)) * travel * u;
     if (a.connected) {
-      const fall = easeInOut((f.age-29)/24);
+      const fall = easeInOut((f.age-Math.ceil(moves[f.action].anticipationDuration*HZ))/24);
       f.x += (a.dx-.22*Math.sin(f.angle))*fall;
       f.z += (a.dz-.22*Math.cos(f.angle))*fall;
     }
@@ -1665,7 +1742,7 @@ function advance(m, f, p, input) {
       m.version >= 3 &&
       opponent &&
       move &&
-      ["quick", "heavy"].includes(move.category)
+      (["quick", "heavy"].includes(move.category) || (m.version>=9 && move.category==="finisher"))
     ) {
       const wind = ticks(move.anticipationDuration);
       if (f.age === 1) {
@@ -1673,10 +1750,16 @@ function advance(m, f, p, input) {
           kicking = move.animationKey === "kick" && (m.version < 8 || f.action !== "rebound");
         const line = m.version >= 8 && f.action === "rebound";
         const charge = m.version>=8 && ["spear","jumping_knee"].includes(f.action);
-        const close = charge ? .84 : kicking ? (m.version>=8 && f.action==="high_kick" ? .82 : 1.07) : line ? .87 : .86;
+        const close = charge ? .84 : m.version>=9 && /knee|wizard/.test(f.action) ? .69 :
+          m.version>=9 && kicking && reachLimit(move)<1 ? .81 :
+          m.version>=9 && /headbutt|uppercut|head_bop/.test(f.action) ? .73 :
+          m.version>=9 && ["jab","rail_cross","high_punch"].includes(f.action) ? 1.05 :
+          m.version>=9 && kicking ? .99 : kicking ? (m.version>=8 && f.action==="high_kick" ? .82 : 1.07) : line ? .87 : .86;
+        const stride = move.category==="finisher" ? 1.18 : charge ? .89 : line ? .53 :
+          m.version>=9 ? (kicking?.55:.38) : kicking ? .2 : .33;
         const travel =
           range <= move.maximumRange && f.outside === opponent.outside
-            ? clamp(range - close, 0, charge ? .89 : kicking ? 0.2 : line ? .53 : 0.33)
+            ? clamp(range - close, 0, stride)
             : 0;
         f.stepIn = { travel, angle: f.angle };
       }
@@ -1696,14 +1779,18 @@ function advance(m, f, p, input) {
         if (!f.hit && hits === f.hits) {
           recordLanding(m, f, f, 0.85, emit);
           f.hp = Math.max(1, f.hp);
-          if (m.version>=8 && f.action==="aerial_elbow")
+          if (m.version>=8 && matDive(f.action))
             f.airFrom = {...f.airFrom,miss:true};
           else state(f,"stun",32);
-          emit(m, "dive-miss", f, opponent, "Missed the landing");
+          const miss = emit(m, "dive-miss", f, opponent, "Missed the landing");
+          if (m.version>=9 && opponent) {
+            resolveStrike(miss,f,opponent,"miss",opponent.hp);
+            miss.label = move.displayName;
+          }
         }
       }
     } else if (m.version < 4 || f.action !== "prop_throw")
-      contact(m, f, opponent);
+      tryStrike(m, f, opponent);
   }
   if (m.phase !== "live") return;
   if (f.mode === "assist") {
@@ -1866,7 +1953,14 @@ function handlePin(m, inputs) {
     pin.kicks++;
     if (m.version >= 3) pin.lastBeat = Math.floor(pin.age / 60);
   }
-  if (pin.kicks >= (d.hp > 35 ? 1 : 2)) {
+  const kicked = pin.kicks >= (d.hp > 35 ? 1 : 2);
+  const saved = !kicked && pin.age >= 134 && hasReserve(m,d);
+  if (kicked || saved) {
+    if (saved) {
+      d.stamina = Math.max(0,d.stamina-12);
+      d.poise = Math.max(0,d.poise-9);
+      a.hype = Math.min(100,a.hype+6);
+    }
     if (pin.path) releasePress(a, d, pin.path.side);
     else {
       ready(d);
@@ -1875,7 +1969,7 @@ function handlePin(m, inputs) {
     m.pin = null;
     if (m.version >= 3 && pin.age >= 120) {
       d.hype = Math.min(100, d.hype + 9);
-      emit(m, "near-fall", d, a, "Shoulder up at two!");
+      emit(m, "near-fall", d, a, saved ? "Reserve · Shoulder up at two!" : "Shoulder up at two!");
     } else emit(m, "escape", d, a, "Kick-out");
     return;
   }
@@ -1900,7 +1994,8 @@ function contain(m) {
       (m.version >= 4 &&
         f.airFrom &&
         f.mode === "attack" &&
-        moves[f.action]?.category === "aerial")
+        moves[f.action]?.category === "aerial" &&
+        (m.version<9 || f.airFrom.toOutside || f.airFrom.fromOutside))
     )
       continue;
     if (f.outside) {
@@ -1924,8 +2019,10 @@ function contain(m) {
       const dx = x - f.x + f.vx * DT,
         dz = z - f.z + f.vz * DT;
       f.distance += Math.hypot(dx, dz) - f.speed * DT;
-      f.vx = dx / DT;
-      f.vz = dz / DT;
+      // A clamp is a constraint, not momentum. Do not launch a wrestler
+      // back across the ring after standing up beyond a rope.
+      f.vx = m.version>=9 && f.x!==x ? 0 : dx / DT;
+      f.vz = m.version>=9 && f.z!==z ? 0 : dz / DT;
       f.speed = Math.hypot(f.vx, f.vz);
     }
     f.x = x;
@@ -1996,6 +2093,21 @@ export function bot(m, f) {
       ? { act: "grapple" }
       : { x: (p.x - f.x) / range, z: (p.z - f.z) / range, run: range > 2.4 };
   }
+  if (regulation(m)) {
+    if (f.mode==="perched") return chooseDive(m,f,p);
+    if (f.mode==="attack") return linkAttack(m,f,p) ?? {};
+    if (f.mode==="down" && f.age===27 && !m.pin && p.mode==="perched" &&
+        random(m)<({rookie:.13,normal:.29,hard:.48}[m.options.difficulty]))
+      return {act:"action",x:-Math.sin(p.angle),z:-Math.cos(p.angle)};
+    if (f.mode==="ready" && p.mode==="down" && !heldPiece(m,f.slot)) {
+      const route = aerialRoute(m,f,p,venues[m.options.venue]);
+      if (route) {
+        f.aiUntil=m.tick;
+        f.aiIntent={};
+        return route;
+      }
+    }
+  }
   if(m.version>=5 && f.mode==="perched"){
     if(f.age<27)return {};
     if(f.age>=65||dist(f,p)>4.5)return {act:"action"};
@@ -2011,7 +2123,7 @@ export function bot(m, f) {
   if (m.options.mode === "training" && m.options.drill !== "guard") return {};
   if(m.version>=5 && f.mode==="grip" && m.players.length===2){
     if(f.rear && f.age===24){
-      if(m.options.format!=="brawl"&&!f.outside&&p.hp<(longForm(m)?39:f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
+      if(m.options.format!=="brawl"&&!f.outside&&p.hp<(regulation(m)?(f.stats.technique>=80?64:49):longForm(m)?39:f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
       if (longForm(m)) {
         const moveset = f.stats.technique>84 ? ["punch","grapple","kick"] : ["kick","punch","grapple"];
         return {act:moveset[(m.options.seed+f.throws+f.slot)%3]};
@@ -2019,7 +2131,9 @@ export function bot(m, f) {
       return {act:f.stats.technique>84?"punch":"kick"};
     }
     if(f.rear)return {};
-    if(f.age===14&&f.stamina>17&&random(m)<(tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18))return {act:"dodge"};
+    const pivot = regulation(m) && p.hp < 56 ? (f.stats.technique>=80?.87:.58) :
+      tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18;
+    if(f.age===14&&f.stamina>17&&random(m)<pivot)return {act:"dodge"};
   }
   if (m.version >= 4) {
     if (f.mode === "carried")
@@ -2426,6 +2540,10 @@ export function step(m, commands = {}) {
     resolveLock(m,inputs);contain(m);
     if(m.phase!=="live"||m.tick<m.limit)return;
     m.lock=null;
+  }
+  if (m.version>=9) {
+    for (const p of m.players)
+      if (p.mode==="ready") p.guard=inputs[p.slot].guard && p.stamina>1;
   }
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;

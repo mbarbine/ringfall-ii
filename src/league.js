@@ -2,7 +2,20 @@
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
 export const fighters = Object.fromEntries(roster.map((f) => [f.id, f]));
-export const moves = data.moves;
+// Short confirmed links are separate moves so recordings retain their original data.
+const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
+  ...data.moves[base],id,displayName,damage,anticipationDuration,staminaCost,
+  activeDuration:.20,recoveryDuration:.31,
+});
+export const moves = {
+  ...data.moves,
+  rail_cross:link("high_punch","rail_cross","Railroad Cross",8,.18,7),
+  shovel_hook:link("low_punch","shovel_hook","Riverside Shovel Hook",9,.21,8),
+  step_kick:link("front_kick","step_kick","Step-in Boot",10,.23,9),
+  arc_kick:link("roundhouse","arc_kick","Ridgeline Round Kick",12,.29,12),
+  frog_splash:{...data.moves.aerial,id:"frog_splash",displayName:"Skyline Frog Splash",
+    anticipationDuration:.6,activeDuration:.2,recoveryDuration:.89,staminaCost:24,damage:24},
+};
 export const balance = data.balance;
 export const venues = {
   dome: {

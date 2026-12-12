@@ -11,7 +11,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildActor, pose } from "../src/actors.js";
 import { strikeContact } from "../src/contact.js";
 import art from "../src/data/visuals.json" with { type: "json" };
-import { roster } from "../src/league.js";
+import { moves, roster } from "../src/league.js";
+import { contactZone } from "../src/impact.js";
 import { signaturePhase, throwStage } from "../src/performance.js";
 import { createMatch, step } from "../src/simulation.js";
 
@@ -296,9 +297,12 @@ test("trip and both drag directions load below standing height, land and flow in
     const [a,b] = m.players;
     a.x = -.5;
     b.x = .5;
+    // A late fall still has to land and complete all three counts.
+    const start = m.tick = 1800;
+    b.hp = 43;
     let turn, lowest = 2, lift = 0, clearance = 2, prior, maxDelta = 0;
-    while (!m.result && m.tick < 400) {
-      const cmd = !m.tick ? {act:"grapple"} : m.tick===21 ? {act:"action",guard:true,x}
+    while (!m.result && m.tick-start < 400) {
+      const cmd = m.tick===start ? {act:"grapple"} : m.tick-start===21 ? {act:"action",guard:true,x}
         : b.mode==="down" ? {act:"action"} : {};
       step(m,[cmd,{}]);
       poseCard(actors,m);
@@ -328,7 +332,7 @@ test("trip and both drag directions load below standing height, land and flow in
 });
 
 test("live rules track both hands and boots through a whole unassisted match",async()=>{
-  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8]]) {
+  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8],[42,9],[87,9]]) {
     const ids=["beer_bandit_bill","atlas"];
     const m=createMatch({seed,ids,difficulty:"hard",rules});
     const actors=await Promise.all(ids.map(id=>rig(id)));
@@ -346,8 +350,11 @@ test("live rules track both hands and boots through a whole unassisted match",as
     assert.ok(m.result);
     const limits=[.27,.36,.28,.26];
     travel.forEach((a,i)=>assert.ok(report(seed+" "+["hips","head","wrist","ankle"][i],a).max<limits[i]));
-    for (const type of ["press","throw","grip","block","reversal","escape"]) assert.ok(events.has(type),type);
-    if ((seed===87 && rules===7) || seed===42) for (const type of ["switch","whip","rope"]) assert.ok(events.has(type));
+    const expected=rules===9 && seed===87 ?
+      ["press","throw","grip","block","reversal","takeoff","dive-hit","corner-hit","switch","signature"] :
+      ["press","throw","grip","block","reversal","escape"];
+    for (const type of expected) assert.ok(events.has(type),type);
+    if ((seed===87 && rules===7) || (seed===42 && rules===8)) for (const type of ["switch","whip","rope"]) assert.ok(events.has(type));
     actors.forEach(a=>a.release());
   }
 });
@@ -500,6 +507,45 @@ test("catch grips, mat recovery and high kicks use fitted bodies and clear the d
       const c=actors[0].contacts[1];
       assert.ok(position(c.leg.tip).y>=c.ankle.y-.015,ids+" boot at "+i);
     }
+    actors.forEach(a=>a.release());
+  }
+});
+
+test("contact uses the striking wrist, knee or boot on the first damage frame",async()=>{
+  const ids=["chad","dale"];
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  const [actor,opponent]=actors;
+  try {
+    for(const id of ["jab","chop","high_punch","low_punch","uppercut","head_bop",
+      "side_kick","high_kick","low_kick","roundhouse","spinning_back_kick",
+      "rail_cross","shovel_hook","step_kick","arc_kick","jumping_knee","flying_knee_strike"]) {
+      for(const range of [1.1,1.35]) {
+        const m=createMatch({ids}),[a,b]=m.players;
+        const kick=moves[id].animationKey==="kick";
+        a.x=-range/2; b.x=range/2;
+        Object.assign(a,{mode:"attack",angle:Math.PI/2,age:0,duration:90,action:id,target:1,
+          strikeKey:kick?"K":"P",chain:1,kicks:1});
+        while(!a.hit && m.tick<40) {
+          step(m,[{},{}]);
+          poseCard(actors,m);
+        }
+        assert.ok(a.hit && b.hp<100,id);
+        const limb=actor.contacts[actor.strikeSide<0?0:1];
+        const chain=kick?limb.leg:limb.arm;
+        const tip=/knee/.test(id)?chain.lower:chain.tip;
+        const target=opponent.bones[({head:"head",leg:"leftShin",body:"chest"})[contactZone(id)]];
+        const gap=position(tip).distanceTo(position(target));
+        const limit=/knee/.test(id)?.24:id==="uppercut"?.22:.18;
+        assert.ok(gap<limit,id+" at "+range+"m missed the target joint by "+gap);
+        assert.ok(position(chain.upper).distanceTo(position(chain.tip))<=chain.first+chain.second+.001,id);
+      }
+    }
+    const m=createMatch({ids}),[a,b]=m.players;
+    a.x=-.875;b.x=.875;
+    for(let i=0;i<50;i++) step(m,[i?{}:{act:"kick",z:-1},{}]);
+    assert.equal(b.hp,100);
+    assert.ok(m.events.some(e=>e.move==="high_kick" && e.outcome==="short"));
+  } finally {
     actors.forEach(a=>a.release());
   }
 });

@@ -1,3 +1,4 @@
+import { hasReserve } from "./endurance.js";
 // Shared timing for the match authority, player cues and replay.
 export const lowThrow = id => id === "arm_drag" || id === "takedown";
 export const counterOpen = f => f.mode==="held" && f.age>=(f.rear?10:5) && f.age<(f.rear?25:22);
@@ -11,7 +12,7 @@ export function holdAdvice(m,f){
     const lock=m.lock,beat=Math.floor(lock.age/42),owner=lock.owner===f.slot;
     const pressed=(owner?lock.attack:lock.escape)===beat;
     const cue=pressed?"Beat taken":beatOpen(lock.age)?(owner?"ACTION NOW":"GRAB NOW"):"Watch the beat";
-    return cue+" · "+(owner?"Press for the tap":"Fight the hold")+" · Pressure "+lock.score+"% · "+(beat+1)+"/6";
+    return cue+" · "+(owner?(hasReserve(m,m.players[lock.defender])?"Wear them down":"Press for the tap"):"Fight the hold")+" · Pressure "+lock.score+"% · "+(beat+1)+"/6";
   }
   if(f.mode==="held" && m.version>=5){
     if(!counterOpen(f))return (f.rear?"Rear hold":"Tie-up")+" · Watch the counter";

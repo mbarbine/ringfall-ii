@@ -57,83 +57,77 @@ export function lightVenue(arena, id, venue) {
     cone.receiveShadow = false;
   }
 }
-const point = new T.Vector3(),
-  dummy = new T.Object3D(),
-  sweatColor = new T.Color(0x9daeb4),
-  bloodColor = new T.Color(0x792329);
+const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
+const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0x992525);
+const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
-    const material = new T.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.36,
-      metalness: 0.03,
-    });
-    this.drops = new T.InstancedMesh(
-      new T.IcosahedronGeometry(1, 0),
-      material,
-      10,
-    );
+    const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,26);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
+    this.origin = new T.Vector3();
     scene.add(this.drops);
   }
-  draw(m, actors, enabled, blood) {
-    const hit = m.events.findLast((e) =>
-      ["kick", "punch", "signature", "throw"].includes(e.type),
-    );
-    const actor = hit && actors[hit.target],
-      age = hit ? (m.tick - hit.t) / 60 : 2;
-    const active =
-      enabled &&
-      actor &&
-      age >= 0 &&
-      age < 0.25 &&
-      hit.zone !== "leg" &&
-      (hit.impulse ?? 0) >= 0.6;
-    this.drops.visible = !!active;
-    if (!active) {
-      this.key = null;
+  draw(m,actors,enabled,blood) {
+    const hit = m.events.findLast(e=>e.outcome==="block" ||
+      ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit"].includes(e.type));
+    const victim = hit && actors[hit.defender??hit.target];
+    const age = hit ? (m.tick-hit.t)/60 : 1;
+    const guard = hit?.outcome==="block";
+    const mat = !!hit && (hit.type==="throw" || hit.type==="dive-hit" ||
+      (hit.type==="signature" && hit.rear!=null));
+    const life = guard ? .14 : mat ? .36 : .29;
+    this.drops.visible = !!(enabled && victim && age>=0 && age<life);
+    if (!this.drops.visible) {
+      this.key=null;
       return;
     }
-    const key = m.tick < hit.t ? null : hit.n + ":" + hit.t;
-    if (this.key !== key || age < this.age) {
-      const reaction = m.players[hit.target].reaction;
-      const bone =
-        reaction?.zone === "leg"
-          ? reaction.side < 0
-            ? "leftThigh"
-            : "rightThigh"
-          : reaction?.zone === "body"
-            ? "chest"
-            : "head";
-      (actor.bones[bone] ?? actor.root).getWorldPosition(point);
-      this.origin = point.clone();
-      this.key = key;
+    const source = actors[hit.attacker??hit.slot];
+    const axis = hit.axis ?? m.players[hit.attacker??hit.slot].angle;
+    const key = hit.n+":"+hit.t;
+    if (key!==this.key || age<this.age) {
+      const limb = source?.contacts[source.strikeSide>0?1:0];
+      const bone = mat ? "pelvis" : guard ? (source?.strikeSide>0?"leftHand":"rightHand") :
+        hit.zone==="leg"?"leftShin":hit.zone==="body"?"chest":"head";
+      (victim.bones[bone]??victim.root).getWorldPosition(point);
+      if (mat) point.y = victim.root.position.y+.055;
+      else {
+        // Start the spray at the surface between the two posed rigs.
+        const tip = hit.move==="headbutt"?source?.bones.head:
+          (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
+        if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
+          point.lerp(contactPoint,.62);
+        else {
+          point.x-=Math.sin(axis)*.11;
+          point.z-=Math.cos(axis)*.11;
+        }
+      }
+      this.origin.copy(point);
+      this.key=key;
     }
-    this.age = age;
-    const f = m.players[hit.slot],
-      strength =
-        hit.type === "signature" ? 1.45 : hit.type === "kick" ? 1.1 : 0.76;
+    this.age=age;
+    const strength = Math.min(1.42,.52+.66*(hit.impulse??1));
     const marked = blood && hit.mark;
-    this.drops.count = marked ? 8 : 4;
-    this.drops.material.roughness = marked ? 0.4 : 0.21;
-    for (let i = 0; i < this.drops.count; i++) {
-      const a = f.angle + Math.sin(i * 13.71 + hit.n) * 0.8,
-        v = (0.42 + ((i * 7) % 19) * 0.078) * strength;
+    this.drops.count = mat ? 26 : guard ? 7 : Math.round(14*strength);
+    for(let i=0;i<this.drops.count;i++){
+      const seed = i*13.71+hit.n;
+      const a = axis+(mat?i*2.4:Math.sin(seed)*1.32);
+      const v = (.68+((i*7)%19)*.095)*strength;
+      const t = age+.012;
       dummy.position.copy(this.origin);
-      dummy.position.x += Math.sin(a) * v * age;
-      dummy.position.z += Math.cos(a) * v * age;
-      dummy.position.y +=
-        (0.32 + ((i * 11) % 17) * 0.09) * age - 3.65 * age * age;
-      const size = (0.003 + (i % 4) * 0.0019) * Math.max(0, 1 - age / 0.25);
-      this.drops.setColorAt(i, marked && i % 3 === 0 ? bloodColor : sweatColor);
-      dummy.rotation.set(0.3, a, i * 0.9 + age * 2);
-      dummy.scale.set(size, size * 0.65, size * 2.1);
+      dummy.position.x += Math.sin(a)*v*t;
+      dummy.position.z += Math.cos(a)*v*t;
+      dummy.position.y += (mat?.55+.42*Math.sin(seed):.44+((i*11)%17)*.116)*t - 4.9*t*t;
+      const size = (.007+(i%4)*.0026)*(1-age/life);
+      this.drops.setColorAt(i,mat?dustColor:guard?blockColor:marked&&i%3===0?bloodColor:sweatColor);
+      dummy.rotation.set(.32,a,i*.9+age*2);
+      dummy.scale.set(size,size*.72,size*(1.18+1.14*(1-age/life)));
       dummy.updateMatrix();
-      this.drops.setMatrixAt(i, dummy.matrix);
+      this.drops.setMatrixAt(i,dummy.matrix);
     }
-    this.drops.instanceMatrix.needsUpdate = true;
-    this.drops.instanceColor.needsUpdate = true;
+    this.drops.instanceMatrix.needsUpdate=true;
+    this.drops.instanceColor.needsUpdate=true;
   }
 }
 export function crowdReaction(decoration, m, reduced) {

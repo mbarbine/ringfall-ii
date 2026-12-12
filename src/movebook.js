@@ -172,10 +172,12 @@ export function strikeShape(id, seconds, move) {
   const side = id === "left_hook" ? -1 : 1;
   return {
     backTurn: id === "spinning_back_kick",
-    turn: id === "spinning_back_kick"
+    turn: /^(roundhouse|roundhouse_high|hook_kick|jumping_roundhouse)$/.test(id)
+      ? -.62 * smooth(u/contact)*(1-smooth((u-contact-.08)/.48))
+      : id === "spinning_back_kick"
       ? Math.PI * (smooth(u / contact) + smooth((u - contact - 0.09) / (0.91 - contact)))
       : spin ? turn * smooth(u) : hook ? -side * 0.72 * snap : 0,
-    pitch: headbutt
+    pitch: id==="head_bop" ? .055*beat : headbutt
       ? 0.65 * beat
       : lowShot
         ? 0.48 * beat

@@ -13,7 +13,7 @@ export function contactPose(hit, age) {
     hit.impulse ??
     { check: 0.5, stagger: 0.83, reel: 1.0, fall: 1.15 }[hit.mode] ??
     0.6;
-  const front = pulse(age + 0.6, 2.8, 10) * force;
+  const front = pulse(age + 0.8, 3.4, 13) * force;
   const weight = pulse(age - 1.2, 5.2, hit.duration + 5) * force;
   const brace =
     pulse(age - 3, 6, hit.duration + (hit.settle ?? 12) - 3) * force;
@@ -22,13 +22,13 @@ export function contactPose(hit, age) {
     leg = hit.zone === "leg",
     side = hit.side;
   return {
-    yaw: side * (face ? 0.41 : 0.055) * front,
+    yaw: side * (face ? 0.54 : 0.075) * front,
     nod: (face ? -0.19 : body ? 0.14 : 0.035) * front,
-    spine: (body ? 0.31 : leg ? 0.09 : -0.11) * weight,
+    spine: (body ? 0.39 : leg ? 0.12 : -0.15) * weight,
     twist: side * (face ? 0.19 : 0.075) * weight,
     pitch: (body ? 0.11 : face ? -0.06 : 0.09) * weight,
     roll: side * (leg ? 0.18 : 0.055) * weight,
-    sink: (leg ? 0.13 : body ? 0.055 : 0.028) * weight,
+    sink: (leg ? 0.17 : body ? 0.077 : 0.035) * weight,
     brace,
     side,
     zone: hit.zone,

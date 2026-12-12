@@ -76,6 +76,11 @@ export function strikeZone(action = "") {
     return "head";
   return "body";
 }
+export function contactZone(action) {
+  if (action==="shovel_hook") return "body";
+  if (action==="rail_cross" || action==="arc_kick") return "head";
+  return strikeZone(action);
+}
 export function hitBalance(f, p, move, tick, rules = 2) {
   const physics = fighters[p.id]?.physics,
     source = fighters[f.id]?.physics;
@@ -108,7 +113,7 @@ export function hitBalance(f, p, move, tick, rules = 2) {
         ? "stagger"
         : "check";
   const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode];
-  const zone = strikeZone(f.action);
+  const zone = contactZone(f.action);
   p.reaction = {
     t: tick,
     angle: f.angle,

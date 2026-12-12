@@ -559,6 +559,7 @@ test("a fast hook keeps its direction through keyup and the timing drill reports
     }, direction);
   }
   await tapHook("KeyA");
+  await expect(page.locator("#feed")).toContainText("Out of reach · Left Hook", { timeout: 15000 });
   const coach = page.locator("#coach");
   await expect(coach).toContainText("Left Hook missed", { timeout: 15000 });
   await approach(page);

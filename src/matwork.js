@@ -120,3 +120,20 @@ export function elbowBody(actor,f,wind,style) {
     -style.lead*1.38*land);
   return land;
 }
+
+// Jump, draw the knees to the chest, reach outward, then land across the
+// target. A miss has no supporting body and takes the full drop to the mat.
+export function splashBody(actor,f,wind) {
+  const t = Math.min(1,f.age/(60*wind)), arc = Math.sin(t*Math.PI);
+  const tuck = smooth((t-.1)/.4)*(1-smooth((t-.53)/.34));
+  const impact = f.age-Math.ceil(60*wind);
+  const flat = f.airFrom?.grounded ? smooth(t) : smooth(impact/24);
+  const rise = smooth((impact-24)/(f.duration-60*wind-24));
+  const stretch = smooth((t-.25)/.64)*(1-rise);
+  const h = actor.hipBind.y;
+  const cushion = f.airFrom?.connected ? .17*flat : 0;
+  const height = 1+(1.12*(f.airFrom?.lift??1)*(1-t)+1.06*arc)/h +
+    (cushion-.81*flat)*(1-rise)-.13*Math.sin(Math.PI*rise);
+  place(actor,height,.12*stretch,.1+(.65*stretch+.78*flat*(1-rise)),0,0);
+  return {tuck,stretch,rise};
+}

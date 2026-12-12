@@ -76,8 +76,8 @@ export class Arena {
     this.camera.position.set(1, 4.3, 9.4);
     this.cameraBase = this.camera.position.clone();
     this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    this.pixelCap = 1.6;
     this.budget = frameBudget(this.touchDisplay.matches);
+    this.pixelCap = this.budget.cap;
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     this.resize();
@@ -105,7 +105,7 @@ export class Arena {
     if (this.textures.has(k)) return this.textures.get(k);
     const t = this.textureLoader.load(url);
     t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
     if (repeat !== 1) {
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set(repeat, repeat);
@@ -526,8 +526,12 @@ export class Arena {
       const angle = .18 + (this.flank * .95 - .18) * amount * amount;
       const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
       const low = a.mode === "down" || b.mode === "down";
-      const dolly = distance * (clinch ? .82 : low ? .91 : 1);
-      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.53 : clinch ? 1.54 : 2) + dolly*.25,
+      // Move in continuously from the approach. Stay low through the whole
+      // exchange, including the recovery between strikes.
+      const range = Math.hypot(x,z);
+      const tight = Math.max(0,Math.min(1,(3.15-range)/1.74));
+      const dolly = distance * (clinch ? .82 : low ? .91 : 1-.225*tight);
+      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.53 : clinch ? 1.54 : 2-.78*tight) + dolly*.25,
         cz + dolly*Math.cos(angle));
       this.toward.y = low ? .76 : 1.05;
     }
@@ -615,6 +619,13 @@ export class Arena {
       if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)
         this.snap = true;
       frameAngle(name,this.camPos,this.toward,live,cx,cz,distance);
+      if (name==="Flight") {
+        // Keep the initial side through takeoff, apex and landing.
+        if (this.lastShot?.name!=="Flight" || this.lastShot.slot!==shot.slot)
+          this.flightAxis=Math.atan2(this.camPos.x-cx,this.camPos.z-cz);
+        this.camPos.x=cx+distance*.92*Math.sin(this.flightAxis);
+        this.camPos.z=cz+distance*.92*Math.cos(this.flightAxis);
+      }
       this.lastShot={slot:shot.slot,name};
     } else this.lastShot=null;
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
@@ -632,6 +643,8 @@ export class Arena {
         "rope",
         "buckles",
         "corner-hit",
+        "dive-hit",
+        "dive-miss",
         "pad-crash",
       ].includes(e.type),
     );
@@ -642,7 +655,7 @@ export class Arena {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
       const obstructs = (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
-      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !replayEvent && !m.pin && !live.some(f=>f.outside)));
+      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !m.pin && !live.some(f=>f.outside) && spread>1.58));
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];
@@ -662,6 +675,15 @@ export class Arena {
         this.camera.position.y -=
           amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
         this.camera.position.z -= amount * 0.12 * Math.exp(-age * 8);
+      }
+    }
+    if (!fixed && !tabletop && !this.minimizeMotion.matches) {
+      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
+      if (hit) {
+        const age=m.tick-hit.t;
+        const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*hit.impulse;
+        this.camera.position.z-=.096*pulse;
+        this.camera.position.x+=.037*pulse*Math.sin(hit.axis);
       }
     }
     this.camera.lookAt(this.target);

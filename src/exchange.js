@@ -1,0 +1,53 @@
+// src/exchange.js
+// Shared by the room authority, local input buffer and the contact solver.
+// Keep the swept limb active only while it is near full extension.
+export function contactEnd(move) {
+  return move.anticipationDuration +
+    Math.min(move.activeDuration, move.animationKey === "kick" ? .15 : .105);
+}
+
+export function linkTime(move, version) {
+  return version >= 9 ? contactEnd(move) + .107 :
+    move.anticipationDuration + move.activeDuration + .04;
+}
+
+export function followUp(prefix, input, version) {
+  if (version < 9 || input.guard || input.run || Math.hypot(input.x,input.z) >= .48) return;
+  if (prefix === "P") return input.act === "punch" ? "rail_cross" : "step_kick";
+  if (prefix === "K") return input.act === "punch" ? "shovel_hook" : "arc_kick";
+}
+
+// The original event keeps its type for archived highlights and challenges.
+// A guard event belongs to the blocker. The attacker is always explicit here.
+export function resolveStrike(event, f, p, outcome, before) {
+  return Object.assign(event, {
+    outcome, attacker:f.slot, defender:p.slot, move:f.action,
+    axis:f.angle, loss:Math.round(Math.max(0,before-p.hp)*100)/100,
+  });
+}
+
+export function exchangeLabel(event, seat) {
+  if (!event.outcome) return event.label;
+  const local = event.attacker === seat;
+  const defending = event.defender === seat;
+  const outcome = event.outcome;
+  const call = outcome === "hit" ? (defending ? "Hit taken" : "Landed") :
+    outcome === "block" ? (defending ? "Guarded" : "Blocked") :
+    outcome === "evade" ? (defending ? "Evaded" : "Dodged") :
+    outcome === "short" ? "Out of reach" : "Miss";
+  const who = local || (defending && ["hit","evade","block"].includes(outcome)) ? "" :
+    defending ? "Rival · " : "P"+(event.attacker+1)+" ";
+  return who + call + " · " + event.label;
+}
+
+// Shorten the contact volume to the limb doing the work. Range left after
+// footwork is measured heel-to-heel, independently of camera or mesh quality.
+export function reachLimit(move) {
+  if (move.id==="spear") return .98;
+  if (move.id==="headbutt") return .89;
+  if (/knee|wizard/.test(move.id)) return .89;
+  if (move.animationKey!=="kick" || move.id==="rebound") return move.maximumRange;
+  if (/high|roundhouse|hook|arc_kick|axe|superkick|crescent/.test(move.id)) return .97;
+  if (/calf|shin|sweep|low_kick/.test(move.id)) return 1.26;
+  return 1.12;
+}

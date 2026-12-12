@@ -2,7 +2,7 @@
 // Drop the shadow pass quickly on overloaded devices. Recover quality slowly
 // so a texture upload or a single long frame cannot cause visible oscillation.
 export function frameBudget(phone = false) {
-  return { cap:phone ? 1.6 : 1.85, shadows:true, slow:0, samples:0, average:1/60 };
+  return { cap:phone ? 1.65 : 2, shadows:true, slow:0, samples:0, average:1/60 };
 }
 
 export function adapt(budget, dt, phone) {
