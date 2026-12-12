@@ -73,7 +73,7 @@ try {
   const release = await fetch(origin + "/api/release");
   assert.equal(release.headers.get("cache-control"), "no-store");
   const metadata = await release.json();
-  assert.equal(metadata.rules, 4);
+  assert.equal(metadata.rules, 5);
   assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
   assert.equal(
     (await fetch(origin + "/api/release", { method: "POST" })).status,

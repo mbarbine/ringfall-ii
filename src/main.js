@@ -43,6 +43,9 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import {holdAdvice,beatOpen} from "./chain.js";
+import {stageMoment} from "./performance.js";
+import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 const $ = (id) => document.getElementById(id);
 const storage = {
   get(k, f) {
@@ -79,6 +82,8 @@ let autoReplay = storage.get(
   "autoReplay",
   !matchMedia("(prefers-reduced-motion: reduce)").matches,
 );
+const seasons=storage.get("seasons",{});
+let intro=null,celebration=null;
 const visits = storage.get("showground", {});
 let excursion = null;
 let campaign = null,
@@ -101,7 +106,7 @@ let frameAt = performance.now(),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && !paused && !$("help").open);
+const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -229,6 +234,78 @@ function matImpact(throughTable, strike = null, hit = null) {
     body.stop(now + length);
   } else tone(throughTable ? 113 : 91, 0.27);
 }
+const settings={
+  graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
+  captions:true,commentary:false,entrances:false,stats:false,...storage.get("settings",{})
+};
+input.bind($("bindings"),$("reset-keys"),storage);
+let speechEvent=0,frames=[];
+for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
+  const el=$(id),prop=key==="graphics"?"value":"checked";
+  el[prop]=settings[key];
+  el.onchange=()=>{
+    settings[key]=el[prop];storage.set("settings",settings);
+    arena?.configure(settings.graphics,settings.reduced);
+    if(!settings.commentary)window.speechSynthesis?.cancel();
+    if(!settings.stats)$("frame-readout").hidden=true;
+    if(!settings.captions)$("broadcast-call").hidden=true;
+  };
+}
+function stopPresentation(){
+  intro=celebration=null;frames=[];speechEvent=0;
+  for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
+  window.speechSynthesis?.cancel();
+}
+function showEntrance(){
+  paused=true;intro={time:0};input.clear();
+  $("billing").textContent=venues[match.options.venue].name+" · "+(campaign?.season?"Rivalry season":"Tonight’s card");
+  $("billing-name").textContent=match.players.slice(0,2).map(displayName).join(" vs ");
+  $("intro").hidden=false;
+}
+function skipEntrance(){
+  intro=null;paused=false;input.clear();credit=0;frameAt=performance.now();
+  $("intro").hidden=true;tone(780,.4);
+}
+$("skip-intro").onclick=skipEntrance;
+function measureFrame(dt){
+  if(!(dt>0))return;
+  frames.push(dt*1000);
+  if(frames.length%30)return;
+  const sorted=frames.slice().sort((a,b)=>a-b);
+  const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
+  $("frame-readout").hidden=false;
+  $("frame-readout").textContent=Math.round(1000/mean)+" fps · "+mean.toFixed(1)+" ms · p95 "+Math.ceil(sorted[Math.ceil(sorted.length*.95)-1])+" ms";
+  if(frames.length>=180)frames.splice(0,30);
+}
+function updatePresentation(m,p,heat){
+  const meter=$("match-meter"),lock=m.lock,pin=m.pin;
+  const counter=m.version>=5&&p.mode==="held";
+  meter.hidden=!(lock||pin||counter)||!!m.result;
+  if(!meter.hidden){
+    const rear=p.rear;
+    const [age,period,lo,hi]=lock?[lock.age,42,20,36]:pin?[pin.age,60,39,54]:[p.age,32,rear?10:5,rear?25:22];
+    const mark=counter?Math.min(period,age):age%period;
+    const open=lock?beatOpen(age):mark>=lo&&mark<hi;
+    meter.style.setProperty("--from",100*lo/period+"%");
+    meter.style.setProperty("--until",100*hi/period+"%");
+    $("needle").style.left=100*mark/period+"%";
+    $("pressure").parentElement.hidden=!lock;
+    $("pressure").style.width=(lock?.score??0)+"%";
+    $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):pin?"Pinfall · "+(pin.defender===seat?"Action":"Count"):"Reversal · Grab";
+    meter.classList.toggle("on-beat",open);
+  }
+  const call=$("broadcast-call");
+  const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
+  call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
+  if(!pick||pick.n===speechEvent)return;
+  speechEvent=pick.n;
+  const name=displayName(m.players[pick.slot]);
+  const text=({switch:name+" slips behind. Watch the counter!",pressure:name+" has the clutch locked in!",escape:name+" fights free!",submission:name+" gets the tap!",reversal:name+" turns it around!",signature:name+" calls for "+pick.label+"!"})[pick.type]??(name+" · "+pick.label+(heat>=70?"! The house is on its feet!":"!"));
+  call.textContent=text;
+  if(sound&&settings.commentary&&window.speechSynthesis&&!speechSynthesis.speaking&&m.tick-pick.t<20){
+    const line=new SpeechSynthesisUtterance(text);line.rate=1.12;line.volume=.75;speechSynthesis.speak(line);
+  }
+}
 function option(select, val, label) {
   select.add(new Option(label, val));
 }
@@ -249,7 +326,7 @@ function fillRoster() {
       .filter((f) => unlocked(f, flags))
       .forEach((f) => option(select, f.id, f.name));
     for (const [id, c] of customs) option(select, id, c.name + " · custom");
-    select.value = value;
+    select.value=[...select.options].some(o=>o.value===value)?value:fallback;
   }
   updateCard();
 }
@@ -267,6 +344,7 @@ function updateCard() {
     $("bio-" + s).textContent =
       motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
   }
+  if(mode==="season")$("setup-message").textContent=seasonLine(readSeason(seasons[$("player").value]));
   if (mode === "circuit") {
     const run = readRun(runs, $("player").value);
     $("setup-message").textContent =
@@ -314,8 +392,8 @@ function setMode(value) {
     "brawl",
     "tag",
   ].includes(mode);
-  $("opponent-card").hidden = ["ground", "circuit", "gauntlet"].includes(mode);
-  $("venue").disabled = ["ground", "circuit", "gauntlet"].includes(mode);
+  $("opponent-card").hidden = ["ground","circuit","gauntlet","season"].includes(mode);
+  $("venue").disabled = ["ground","circuit","gauntlet","season"].includes(mode);
   $("setup-message").textContent = "";
   updateCard();
   updatePlate();
@@ -327,7 +405,7 @@ function setMode(value) {
       circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
-      online: "Create private room →",
+      online:"Create private room →",season:"Choose booking →",
     }[mode] ?? "Enter the ring →";
 }
 function updatePlate() {
@@ -527,6 +605,15 @@ function runGauntlet() {
     { id, stage: run.stage, gauntlet: true },
   );
 }
+function runSeason(){
+  const id=$("player").value,base=selectedBase("player");
+  const season=readSeason(seasons[id]);
+  beginView();
+  $("hud").hidden=true;
+  const choices=bookings(base,season).map(booking=>[bookingLabel(booking,season),()=>play({...card("singles"),...booking,designs:[selectedDesign("player"),null]},null,{id,season:true,booking})]);
+  overlay("RIVALRY SEASON · BOUT "+(season.bouts+1),season.champion?"Defend your belt":season.points===6?"Championship match":"Choose your opponent",
+    seasonLine(season)+(season.last?" · Last opponent "+fighters[season.last].name:" · Reach six points for a title shot."),[...choices,["Match desk",leave]]);
+}
 function runCircuit() {
   const id = $("player").value,
     { stage } = readRun(runs, id);
@@ -543,6 +630,7 @@ function runCircuit() {
 }
 function overlay(kicker, title, description, actions = []) {
   $("overlay").classList.toggle("venue-load", title === "Loading the card");
+  $("overlay").classList.toggle("victory",!!match?.result&&!ws&&!replay&&match.options.mode!=="training"&&match.result.winner!=null&&!settings.reduced);
   $("overlay-kicker").textContent = kicker;
   $("overlay-title").textContent = title;
   $("overlay-text").textContent = description;
@@ -570,7 +658,7 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
-  epoch++;
+  epoch++;stopPresentation();
   if (ws) {
     ws.onclose = null;
     ws.onmessage = null;
@@ -677,7 +765,7 @@ function paintHud() {
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (m.options.format === "best-of-three"
+        (["best-of-three","ironman"].includes(m.options.format)
           ? " · " + m.score[i] + " FALLS"
           : "");
   });
@@ -843,6 +931,8 @@ function paintHud() {
                                                     : m.tick < 300
                                                       ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
                                                       : "";
+  $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  updatePresentation(m,p,heat);
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
       ? "#ffc555"
@@ -852,12 +942,13 @@ async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
     arena = new Arena($("arena"));
-    arena.blood = blood;
+    arena.blood=blood;arena.configure(settings.graphics,settings.reduced);
   }
   arena.resize();
   return arena;
 }
 function beginView() {
+  stopPresentation();excursion=null;campaign=null;
   if (ws) {
     ws.onclose = null;
     ws.onmessage = null;
@@ -932,7 +1023,7 @@ async function play(
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved && [1, 2, 3].includes(saved.v)
+        saved && [1,2,3,4].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -952,8 +1043,9 @@ async function play(
     paused = false;
     $("overlay").hidden = true;
     frameAt = performance.now();
-    if (sound) audio(true);
-    tone(780, 0.4);
+    if(sound)audio(true);
+    if(match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
+    else tone(780,.4);
   } catch (e) {
     problem(e, token);
   }
@@ -992,7 +1084,13 @@ function finish() {
           : "Time expired";
   const actions = [];
   let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
-  if (campaign?.gauntlet && !replayed) {
+  if(campaign?.season&&!replayed){
+    const {id,booking}=campaign;
+    const s=finishSeason(readSeason(seasons[id]),booking,m);
+    seasons[id]=s;storage.set("seasons",seasons);
+    resultKicker=seasonLine(s);
+    actions.push(["Next booking",runSeason]);
+  }else if (campaign?.gauntlet && !replayed) {
     const { id, stage } = campaign,
       previous = readGauntlet(gauntlets[id]);
     const won = m.result.winner === 0;
@@ -1069,6 +1167,7 @@ function finish() {
     );
   restoreOverlay();
   paintHud();
+  if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w)celebration={time:0};
   if (
     autoReplay &&
     !online &&
@@ -1080,6 +1179,7 @@ function finish() {
     openImpact();
 }
 function pause() {
+  if(intro){skipEntrance();return;}
   if (showing) {
     closeImpact();
     return;
@@ -1157,8 +1257,17 @@ function groundPrompt(venue) {
   );
 }
 function frame(now) {
-  const dt = Math.min(0.12, (now - frameAt) / 1000);
-  frameAt = now;
+  const elapsed=(now-frameAt)/1000,dt=Math.min(.12,elapsed);
+  frameAt=now;
+  if(screen==="game"&&intro){
+    intro.time+=dt;arena.draw(stageMoment(match,intro.time,false),dt);
+    if(intro.time>=2.25||input.sample().act)skipEntrance();
+  }
+  if(screen==="game"&&celebration&&!showing){
+    celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
+    if(celebration.time>=2.35)celebration=null;
+  }
+  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
   if (screen === "game" && showing) {
     const clip = highlights.best;
     const end = clip.frames.at(-1).tick,
@@ -1387,6 +1496,7 @@ async function openArchive() {
 Object.entries(venues).forEach(([id, v]) => option($("venue"), id, v.name));
 Object.entries(drills).forEach(([id, d]) => option($("drill"), id, d.title));
 fillRoster();
+$("drill").value="timing";
 const requestedDrill = new URLSearchParams(location.search).get("drill");
 if (Object.hasOwn(drills, requestedDrill)) $("drill").value = requestedDrill;
 const requestedMode = new URLSearchParams(location.search).get("mode");
@@ -1420,7 +1530,7 @@ $("last-replay").onclick = () => {
 };
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>
-  mode === "online"
+  mode==="season"?runSeason():mode === "online"
     ? online()
     : mode === "gauntlet"
       ? runGauntlet()

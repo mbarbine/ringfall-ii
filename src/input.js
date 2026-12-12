@@ -12,6 +12,7 @@ const keys = {
 };
 export class Input {
   constructor(active) {
+    this.keys={...keys};
     this.held = new Set();
     this.edges = [];
     this.padButtons = [];
@@ -20,7 +21,7 @@ export class Input {
     window.addEventListener("keydown", (e) => {
       if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
-        keys[e.code] ||
+        this.keys[e.code] ||
         [
           "ArrowUp",
           "ArrowDown",
@@ -31,7 +32,7 @@ export class Input {
         ].includes(e.code)
       )
         e.preventDefault();
-      if (!e.repeat && keys[e.code]) this.push(keys[e.code]);
+      if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code]);
       this.held.add(e.code);
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
@@ -52,6 +53,43 @@ export class Input {
       el.addEventListener("lostpointercapture", release);
       el.addEventListener("pointercancel", release);
     }
+  }
+  bind(panel,reset,storage){
+    const defaults=Object.values(keys);
+    const allowed=code=>/^(Key[BCE-HJ-RT-VX-Z]|Digit[0-9]|Space)$/.test(code);
+    const saved=storage.get("bindings",null);
+    if(saved && Object.keys(saved).length===defaults.length && Object.keys(saved).every(allowed) && defaults.every(k=>Object.values(saved).includes(k)))this.keys=saved;
+    const names={grapple:"Grab",action:"Action",dodge:"Dodge",corner:"Corner",prop:"Gear",punch:"Punch",kick:"Kick",jump:"Jump",taunt:"Taunt"};
+    let pending;
+    const draw=()=>{
+      pending=null;
+      panel.replaceChildren();
+      for(const act of defaults){
+        const button=document.createElement("button");
+        const code=Object.keys(this.keys).find(c=>this.keys[c]===act);
+        button.textContent=names[act]+" · "+code.replace(/^(Key|Digit)/,"");
+        button.onclick=()=>{
+          if(pending)pending.button.textContent=pending.label;
+          pending={button,code,label:button.textContent};
+          button.textContent="Press a key…";
+        };
+        panel.append(button);
+      }
+    };
+    const save=()=>{storage.set("bindings",this.keys);this.clear();draw();};
+    reset.onclick=()=>{this.keys={...keys};save();};
+    panel.closest("dialog").addEventListener("close",draw);
+    window.addEventListener("keydown",e=>{
+      if(!pending||e.ctrlKey||e.metaKey||e.altKey)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(e.key==="Escape")return draw();
+      if(!allowed(e.code)){pending.button.textContent="Use a free letter, number or Space";return;}
+      const old=pending.code,swap=this.keys[e.code],current=this.keys[old];
+      delete this.keys[old];
+      if(swap)this.keys[old]=swap;
+      this.keys[e.code]=current;save();
+    },true);
+    draw();
   }
   push(act) {
     if (this.edges.length < 3) this.edges.push(act);

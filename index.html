@@ -75,7 +75,8 @@
           ><button data-mode="ground">
             <span>Open showground</span
             ><small>Tour five venues and earn the Federation Cup</small></button
-          ><button data-mode="online">
+          ><button data-mode="season"><span>Rivalry season</span><small>Choose opponents · win the belt</small></button>
+          <button data-mode="online">
             <span>Private room</span><small>Invite a second player</small>
           </button>
         </div>
@@ -111,6 +112,7 @@
               ><select id="format">
                 <option value="standard">One fall</option>
                 <option value="best-of-three">Two out of three falls</option>
+                <option value="ironman">Iron Man · most falls in 2 minutes</option>
                 <option value="sprint">60-second sprint</option>
                 <option value="brawl">Brawl · standing ten-count</option>
               </select>
@@ -159,6 +161,10 @@
       <div id="feed" aria-live="polite"></div>
       <div id="crowd-call" aria-label="Audience reaction"></div>
       <div id="coach"></div>
+      <output id="frame-readout" hidden></output>
+      <div id="broadcast-call" role="status" hidden></div>
+      <div id="match-meter" hidden><div id="meter-name"></div><div class="resist"><i id="pressure"></i></div><div class="window"><i id="needle"></i></div></div>
+      <div id="intro" hidden><small id="billing"></small><strong id="billing-name"></strong><button id="skip-intro">Skip entrance</button></div>
       <button class="pause" id="pause" aria-label="Pause or leave match">
         II
       </button>
@@ -179,7 +185,7 @@
           ><button data-control="dodge">Dodge</button
           ><button data-control="action">Action</button
           ><button data-control="jump">Jump</button
-          ><button data-control="run">Run</button>
+          ><button data-control="run">Run</button><button data-control="taunt">Taunt</button>
         </div>
       </div>
       <div id="overlay" hidden>
@@ -309,6 +315,9 @@
             <td>LB / RT / View</td>
           </tr>
           <tr>
+            <td>Switch behind in a grip</td><td>Q</td><td>LB</td></tr><tr>
+            <td>Hold from rear control</td><td>I + E</td><td>RB + Y</td></tr><tr>
+            <td>Pressure / escape on the beat</td><td>E / L</td><td>Y / X</td></tr><tr>
             <td>Pause</td>
             <td>Esc</td>
             <td>On-screen pause</td>
@@ -316,7 +325,7 @@
         </tbody>
       </table>
       <p>
-        During a cover, press Action when the kick-out bar turns gold. With 75
+        During a cover, press Action as the marker crosses the bright zone. With 75
         hype, Action starts your signature. A directional punch changes the
         strike. Running into the ropes primes a rebound clothesline.
       </p>
@@ -328,6 +337,13 @@
         ><input type="checkbox" id="impact-blood" checked /> Blood effects on
         impacts</label
       >
+      <label>Graphics<select id="graphics"><option value="auto">Adaptive</option><option value="performance">Performance</option><option value="cinema">High detail</option></select></label>
+      <label class="effect-choice"><input type="checkbox" id="motion-reduced" /> Reduce camera motion</label>
+      <label class="effect-choice"><input type="checkbox" id="captions" /> Ringside captions</label>
+      <label class="effect-choice"><input type="checkbox" id="commentary" /> Spoken commentary</label>
+      <label class="effect-choice"><input type="checkbox" id="entrances" /> Wrestler entrances</label>
+      <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time</label>
+      <details><summary>Remap action keys</summary><p>Choose an action, then a letter, number or Space. Assigned actions swap. Movement, Shift and I stay fixed. The guide shows defaults.</p><div id="bindings"></div><button id="reset-keys">Restore defaults</button></details>
       <button class="primary" id="close-help">Back</button>
     </dialog>
     <script type="module" src="/src/main.js"></script>
