@@ -74,6 +74,13 @@ export class Arena {
     this.observer.observe(canvas);
     this.resize();
   }
+  configure(quality,reduced){
+    this.quality=quality;
+    this.pixelCap=quality==="performance"?1:quality==="cinema"?2:1.6;
+    this.renderer.shadowMap.enabled=quality!=="performance";
+    this.minimizeMotion={matches:reduced};
+    this.resize();
+  }
   resize() {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
@@ -157,6 +164,7 @@ export class Arena {
     this.venueId = id;
     this.ropes = [];
     this.decoration?.equipment?.dispose();
+    this.decoration?.ref?.release();
     this.decoration?.group.removeFromParent();
     this.decoration = null;
     const resources = new Set();
@@ -416,7 +424,7 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null) {
     if (!m || !this.actors.length) return;
-    if (dt > 0 && dt <= 0.12) {
+    if ((!this.quality||this.quality==="auto")&&dt>0&&dt<=.12) {
       this.frameAverage += 0.045 * (dt - this.frameAverage);
       if (++this.qualityFrames % 75 === 0) {
         const cap =
@@ -484,8 +492,27 @@ export class Arena {
     );
     const portrait = Math.max(1, 1.6 / this.camera.aspect),
       distance = (4.6 + 1.6 * spread) * portrait;
+    const ref=this.decoration?.ref;
+    if(ref){
+      ref.referee.visible=!m.showground&&m.options.mode!=="training"&&m.options.format!=="brawl";
+      const target=m.players[m.pin?.defender??m.lock?.defender];
+      const x=Math.max(-3.8,Math.min(3.8,target?.x??cx*.58+1.55));
+      const z=target?Math.min(2.9,Math.max(-3.36,target.z-1.75)):-3.44;
+      ref.referee.position.lerp(this.toward.set(x,0,z),this.snap?1:1-Math.exp(-dt*4.2));
+      ref.referee.rotation.y=Math.atan2((target?.x??cx)-ref.referee.position.x,(target?.z??cz)-ref.referee.position.z);
+      if(ref.arm){
+        ref.arm.quaternion.copy(ref.base);
+        const count=m.pin?(m.pin.age%60)/60:0;
+        ref.arm.rotateX(m.pin?-2.35*Math.sin(count*Math.PI)**2:m.lock?-.85:0);
+      }
+    }
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    if(m.showcase!=null && !this.minimizeMotion.matches){
+      const lead=m.players[m.showcase];
+      this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2,lead.z);
+      this.camPos.set(lead.x+1.5*Math.sin(m.tick*.012),1.28,lead.z+4.65*Math.max(1,.9/this.camera.aspect));
+    }
     if (m.showground) {
       const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
       this.toward.set(cx, 1.75, cz - 1.6);
@@ -532,15 +559,19 @@ export class Arena {
         const orbit = this.minimizeMotion.matches
           ? 0
           : 0.15 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55));
-        const axis = a.angle + (facial ? flank * 1.4 : 1.22) + orbit;
+        const axis=(replayEvent.axis??a.angle)+(facial?flank*1.4:1.22)+orbit;
+        const followThrough=replayEvent.rear?Math.min(1,Math.max(0,(m.tick-replayEvent.t+15)/18)):0;
+        const offset=followThrough*.56;
+        const aimX=centerX-Math.sin(replayEvent.axis??a.angle)*offset;
+        const aimZ=centerZ-Math.cos(replayEvent.axis??a.angle)*offset;
         const dist =
-          (isThrow ? 5.0 : facial ? 2.45 : 3.5) *
+          (isThrow ? 5.18+.8*followThrough : facial ? 2.45 : 3.5) *
           Math.max(1, (facial ? 1.54 : 1.15) / this.camera.aspect);
-        this.toward.set(centerX, focusY, centerZ);
+        this.toward.set(aimX,focusY-.25*followThrough,aimZ);
         this.camPos.set(
-          centerX + Math.sin(axis) * dist,
+          aimX + Math.sin(axis) * dist,
           focusY + (facial ? 0.19 : 0.54),
-          centerZ + Math.cos(axis) * dist,
+          aimZ + Math.cos(axis) * dist,
         );
       }
     }
@@ -565,6 +596,8 @@ export class Arena {
       landing &&
       m.players[landing.type === "rope" ? landing.slot : landing.target];
     for (const rope of this.ropes ?? []) {
+      const edge=rope.position.x?"x":"z",plane=rope.position[edge];
+      rope.visible=!replayEvent||(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const distance = rope.position.x

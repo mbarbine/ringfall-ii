@@ -14,7 +14,8 @@ import { design, attributes } from "./creations.js";
 import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike } from "./movebook.js";
 import { fighters, moves, balance, venues, drills } from "./league.js";
-export const currentRules = 4;
+import {counterOpen,counterCost,controlMoves,beatOpen,tactic} from "./chain.js";
+export const currentRules = 5;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -128,14 +129,14 @@ export function createMatch(options = {}) {
   const seed = (options.seed ?? 17) >>> 0;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
-    ["best-of-three", "sprint", "brawl"].includes(options.format)
+    ["best-of-three", "sprint", "brawl","ironman"].includes(options.format)
       ? options.format
       : "standard";
   const designs = ids.map((id, i) => {
     const d = design(options.designs?.[i]);
     return d?.base === id ? d : null;
   });
-  const rules = [1, 2, 3].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4].includes(options.rules) ? options.rules : currentRules;
   const match = {
     version: rules,
     options: {
@@ -168,8 +169,21 @@ export function createMatch(options = {}) {
       z: venues[venue].ring ? 0 : -3.6,
     },
     limit:
-      HZ * (format === "sprint" ? 60 : format === "best-of-three" ? 360 : 180),
+      HZ * (format === "ironman"?120:format === "sprint" ? 60 : format === "best-of-three" ? 360 : 180),
   };
+  if(rules>=5){
+    match.lock=null;
+    if(mode==="singles" && options.scouting){
+      const scout=match.players[1].scout;
+      for(const k of ["guard","grip","strike"])scout[k]=clamp(Number(options.scouting[k])||0,0,.65);
+      match.options.scouting={...scout};
+    }
+    if(mode==="training" && ["switch","pressure","iron"].includes(match.options.drill)){
+      const [a,b]=match.players;
+      a.x=-.45;b.x=.45;
+      if(match.options.drill==="iron")applyLock(match,b,a);
+    }
+  }
   if (rules >= 4) {
     match.objects = setPieces(venue);
     match.marks = [];
@@ -249,6 +263,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
     confirmed: false,
     stepIn: null,
     gripLink: null,
+    rear:false, switches:0, turnStart:null,
     fromCarry: false,
     spillLanding: null,
     whip: null,
@@ -273,12 +288,12 @@ function end(m, winner, method) {
   m.pin = null;
 }
 function awardFall(m, winner, method) {
-  if (m.options.format !== "best-of-three") {
+  if (!["best-of-three","ironman"].includes(m.options.format)) {
     end(m, winner, method);
     return;
   }
   m.score[winner.slot]++;
-  if (m.score[winner.slot] >= 2) {
+  if (m.options.format==="best-of-three" && m.score[winner.slot] >= 2) {
     end(m, winner, method);
     return;
   }
@@ -292,6 +307,7 @@ function awardFall(m, winner, method) {
   for (const p of m.players) {
     if (m.version >= 4) releasePiece(m, p);
     const next = makeFighter(p.id, p.slot, 2, p.design);
+    if(m.version>=5)Object.assign(p,{rear:false,switches:0,turnStart:null,sell:null,guardContact:null});
     Object.assign(p, next, {
       scout: p.scout,
       hits: p.hits,
@@ -312,7 +328,7 @@ function qualify(m, f, type) {
     rise: "stand",
     corner: "corner-cover",
     slip: "slipped",
-    wreckage: "wreckage",
+    switch:"rear-throw", pressure:"tap", iron:"break-lock", wreckage: "wreckage",
   }[m.options.drill];
   if (type === event && ++m.progress >= drills[m.options.drill].goal)
     end(m, f, "Drill complete");
@@ -430,7 +446,9 @@ function startMove(f, id, p) {
 }
 function observeHit(m, f, p, a, kind) {
   const strong = f.stats.power;
-  const dmg = a.damage * balance.damageScale * (0.77 + strong * 0.003);
+  const fresh=m.version>=5 && m.options.mode!=="training" && kind!=="signature"
+    ? 1-.47*clamp((p.hp-18)/55,0,1) : 1;
+  const dmg=a.damage*balance.damageScale*(.77+strong*.003)*fresh;
   p.hp = Math.max(0, p.hp - dmg);
   f.hype = clamp(
     f.hype +
@@ -440,6 +458,7 @@ function observeHit(m, f, p, a, kind) {
   );
   f.hits++;
   const event = emit(m, kind, f, p, a.displayName);
+  if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
   if (kind === "punch") qualify(m, f, "punch");
   return event;
 }
@@ -824,9 +843,82 @@ function doGear(m, f, p, key) {
   return false;
 }
 
+function switchBehind(m,f,p,depth){
+  const length=m.options.mode==="training"?240:86;
+  const start=Math.atan2(p.x-f.x,p.z-f.z);
+  state(f,"grip",length,null,p.slot);
+  state(p,"held",length,null,f.slot);
+  f.turnStart={angle:start,side:f.slot%2?1:-1,x:p.x,z:p.z,r:dist(f,p),facing:p.angle};
+  f.rear=p.rear=true;
+  f.switches=p.switches=depth;
+}
+function turnBehind(f,p){
+  const a=f.turnStart;
+  const t=clamp(f.age/19,0,1), u=t*t*(3-2*t);
+  f.angle=a.angle+Math.PI*u*a.side;
+  const distance=a.r*(1-u)+.52*u+.18*Math.sin(Math.PI*u);
+  f.x=a.x-distance*Math.sin(f.angle);
+  f.z=a.z-distance*Math.cos(f.angle);
+  p.angle=a.facing+Math.atan2(Math.sin(f.angle-a.facing),Math.cos(f.angle-a.facing))*u;
+  f.distance+=Math.abs(Math.sin(Math.PI*t))*.17;
+}
+function applyLock(m,f,p){
+  releasePiece(m,f);releasePiece(m,p);
+  f.stamina=Math.max(0,f.stamina-10);
+  const score=Math.round(20+(100-p.hp)*.32+(100-p.poise)*.16+(f.stats.technique-p.stats.technique)*.15);
+  state(f,"lock",252,null,p.slot);state(p,"trapped",252,null,f.slot);
+  p.angle=f.angle;
+  f.x=p.x-Math.sin(p.angle)*.48;f.z=p.z-Math.cos(p.angle)*.48;
+  m.lock={owner:f.slot,defender:p.slot,age:0,score,attack:-1,escape:-1};
+  emit(m,"pressure",f,p,"Riverbend clutch");
+}
+function resolveLock(m,inputs){
+  const lock=m.lock,f=m.players[lock.owner],p=m.players[lock.defender];
+  lock.age++; f.age=p.age=lock.age;
+  const beat=Math.floor(lock.age/42);
+  if(beatOpen(lock.age)){
+    if(inputs[f.slot].act==="action")lock.attack=beat;
+    if(inputs[p.slot].act==="grapple")lock.escape=beat;
+  }
+  // Score both commands together. Delivery order never decides the beat.
+  if(lock.age%42!==36)return;
+  const hit=lock.attack===beat,escaped=lock.escape===beat;
+  lock.score=clamp(lock.score+(hit?17:-5)-(escaped?23:0),0,100);
+  f.stamina=Math.max(0,f.stamina-(hit?2:3));
+  p.stamina=Math.max(0,p.stamina-(escaped?2:4));
+  if(lock.score===100){
+    emit(m,"submission",f,p,"Tap out");m.lock=null;
+    if(m.options.mode!=="training")awardFall(m,f,"Submission");
+    else if(m.options.drill==="iron" && f.slot===1){
+      f.stamina=p.stamina=80;applyLock(m,f,p);
+    }else{qualify(m,f,"tap");ready(f);ready(p);}
+  }else if(lock.score===0 || beat===5 || !f.stamina){
+    m.lock=null;state(f,"stun",21);ready(p);
+    emit(m,"escape",p,f,"Hold broken");qualify(m,p,"break-lock");
+  }else emit(m,"squeeze",escaped?p:f,escaped?f:p,escaped?"Fighting free":"Pressure rising");
+}
 function act(m, f, p, input) {
   const key = input.act;
   if (!key || !p) return;
+  if(m.version>=5 && f.mode==="grip"){
+    const receiver=m.players[f.target];
+    if(receiver?.mode!=="held"||receiver.target!==f.slot){ready(f);return;}
+    if(key==="dodge"&&!f.rear&&f.stamina>=5){
+      f.stamina-=5;
+      switchBehind(m,f,receiver,f.switches);
+      emit(m,"switch",f,receiver,"Switch behind");return;
+    }
+    if(f.rear && f.age<19 && key!=="corner" && !(key==="grapple"&&input.run)){
+      // Keep the last release with this pivot so a counter cancels it automatically.
+      if(f.age>=11 && f.turnStart && (Object.hasOwn(controlMoves,key)||(input.guard && key==="action"))){
+        f.turnStart.release={...input};
+      }
+      return;
+    }
+    if(f.rear && key==="action"&&input.guard&&m.players.length===2&&m.options.format!=="brawl"&&!f.outside&&f.stamina>=10){
+      applyLock(m,f,receiver);return;
+    }
+  }
   if (doGear(m, f, p, key)) return;
   const range = dist(f, p),
     style = fighters[f.id].style;
@@ -890,11 +982,16 @@ function act(m, f, p, input) {
     f.age <= 12;
   if (
     key === "grapple" &&
-    ((f.mode === "held" && f.age >= 5 && f.age < 22) || lateCounter)
+    ((m.version>=5?counterOpen(f):f.mode === "held" && f.age >= 5 && f.age < 22) || lateCounter)
   ) {
     const owner = m.players[f.target];
+    if(m.version>=5 && owner && !lateCounter && input.guard && f.switches<2 && f.stamina>=counterCost(f)){
+      f.stamina-=counterCost(f);
+      switchBehind(m,f,owner,f.switches+1);
+      emit(m,"reversal",f,owner,"Switch behind · grip reversed");return;
+    }
     if (
-      m.version >= 2 &&
+      m.version <5 && m.version >= 2 &&
       !lateCounter &&
       input.guard &&
       owner &&
@@ -907,6 +1004,9 @@ function act(m, f, p, input) {
       return;
     }
     ready(f);
+    if(m.version>=5 && Math.hypot(input.x,input.z)>.3){
+      f.x+=input.x*.54;f.z+=input.z*.54;
+    }
     if (owner) state(owner, "stun", ticks(0.45));
     emit(m, "reversal", f, owner, "Reversal");
     return;
@@ -982,7 +1082,8 @@ function act(m, f, p, input) {
     const index = key === "punch" ? 0 : key === "kick" ? 1 : 2;
     const signature = m.version >= 2 && key === "action" && f.hype >= 75;
     const link = f.gripLink && ["punch", "kick"].includes(key);
-    const id = link
+    const rear=f.rear;
+    const id = rear && controlMoves[key] && !input.run?controlMoves[key]:link
       ? style.powerMoves[
           (f.chain + f.kicks + (key === "kick" ? 1 : 0)) %
             style.powerMoves.length
@@ -1000,6 +1101,7 @@ function act(m, f, p, input) {
     f.throws++;
     state(f, "throw", duration, id, held.slot);
     state(held, "thrown", duration, id, f.slot);
+    if(rear)f.rear=held.rear=true;
     if (link) {
       f.hype = clamp(f.hype + 6, 0, 100);
       emit(m, "chain-slam", f, held, "Chain finish · " + moves[id].displayName);
@@ -1120,7 +1222,7 @@ function act(m, f, p, input) {
         return;
       }
       if (!f.outside && edgeX && edgeZ) {
-        state(f, "perched", 0, null, p.slot);
+        state(f, "perched", m.version>=5?210:0, null, p.slot);
         emit(m, "climb", f, p, "Top rope");
         return;
       }
@@ -1183,6 +1285,13 @@ function act(m, f, p, input) {
 function advance(m, f, p, input) {
   if (f.eliminated) return;
   f.age++;
+  if(f.mode==="grip"&&f.rear&&f.turnStart){
+    turnBehind(f,m.players[f.target]);
+    if(f.age===19 && f.turnStart.release){
+      if(!input.act)input=f.turnStart.release;
+      delete f.turnStart.release;
+    }
+  }
   if (m.version >= 4 && carryTick(m, f, input)) return;
   if (apronStep(m, f, input)) return;
   if (m.version >= 2) recoverBalance(f, m.tick, m.version);
@@ -1444,7 +1553,13 @@ function advance(m, f, p, input) {
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
       victim.x = f.x + Math.sin(f.angle + turn) * reach;
       victim.z = f.z + Math.cos(f.angle + turn) * reach;
-      victim.angle = f.angle + turn + Math.PI;
+      victim.angle=f.angle+turn+Math.PI*(f.rear?curve:1);
+      if(f.rear&&f.action==="german_suplex"){
+        const t=clamp((u-.18)/.78,0,1),shift=.52-1.88*t*t*(3-2*t);
+        victim.x=f.x+Math.sin(f.angle)*shift;
+        victim.z=f.z+Math.cos(f.angle)*shift;
+        victim.angle=f.angle;
+      }
       if (victim.spillLanding) {
         victim.x += (victim.spillLanding.x - victim.x) * curve;
         victim.z += (victim.spillLanding.z - victim.z) * curve;
@@ -1468,6 +1583,7 @@ function advance(m, f, p, input) {
           f.action.startsWith("signature_") ? "signature" : "throw",
         );
         if (tandem) emit(m, "team-finish", f, victim, "Tandem powerbomb lands");
+        if(f.rear&&f.action==="german_suplex")qualify(m,f,"rear-throw");
         knockdown(m, victim, 2.8, true);
         if (
           m.version < 4 &&
@@ -1643,7 +1759,27 @@ export function bot(m, f) {
       ? { act: "grapple" }
       : { x: (p.x - f.x) / range, z: (p.z - f.z) / range, run: range > 2.4 };
   }
+  if(m.version>=5 && f.mode==="perched"){
+    if(f.age<27)return {};
+    if(f.age>=65||dist(f,p)>4.5)return {act:"action"};
+    return {act:p.mode==="down"?"punch":f.stats.speed>83?"jump":"kick"};
+  }
+  if(m.lock){
+    if(m.lock.age%42!==26)return {};
+    if(m.options.mode==="training")return m.options.drill==="iron"&&f.slot===1?{act:"action"}:{};
+    const skill={rookie:.28,normal:.47,hard:.62}[m.options.difficulty];
+    const chance=m.lock.owner===f.slot?Math.min(.98,skill+.38+Math.max(0,f.stats.technique-80)*.005):skill*(.46+.54*f.hp/100);
+    return random(m)<chance?{act:m.lock.owner===f.slot?"action":"grapple"}:{};
+  }
   if (m.options.mode === "training" && m.options.drill !== "guard") return {};
+  if(m.version>=5 && f.mode==="grip" && m.players.length===2){
+    if(f.rear && f.age===24){
+      if(m.options.format!=="brawl"&&!f.outside&&p.hp<(f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
+      return {act:f.stats.technique>84?"punch":"kick"};
+    }
+    if(f.rear)return {};
+    if(f.age===14&&f.stamina>17&&random(m)<(tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18))return {act:"dodge"};
+  }
   if (m.version >= 4) {
     if (f.mode === "carried")
       return { act: f.age % 75 === 27 && random(m) < 0.25 ? "grapple" : null };
@@ -1770,6 +1906,7 @@ export function bot(m, f) {
     return { act: "grapple" };
   if (f.mode === "held")
     return {
+      guard:m.version>=5 && f.stats.technique>=80 && m.options.difficulty!=="rookie",
       act:
         f.age === 13 &&
         random(m) <
@@ -1806,7 +1943,7 @@ export function bot(m, f) {
         f.scout[key] = f.scout[key] * 0.84 + (key === seen ? 0.16 : 0);
       f.scout.seen++;
     }
-    if (p.mode === "down" && range < 1.65) act = "action";
+    if (p.mode === "down" && range < 1.65 && (m.version<5||m.options.format!=="brawl")) act = "action";
     else if (f.outside === p.outside) {
       const r = random(m),
         skill = { rookie: 0.44, normal: 0.77, hard: 1 }[m.options.difficulty];
@@ -1831,7 +1968,8 @@ export function bot(m, f) {
       )
         act = "dodge";
       else if (range < 1.5 && f.stamina >= 12) {
-        const grappler = f.stats.power / 310 + f.stats.technique / 670;
+        const bias=m.version>=5?({"Power wrestler":.11,"Mat technician":.14,"Counter striker":-.14}[tactic(f.stats)]??0):0;
+        const grappler=f.stats.power/310+f.stats.technique/670+bias;
         act =
           f.hype >= 75
             ? "action"
@@ -1930,6 +2068,11 @@ export function step(m, commands = {}) {
     }
     return;
   }
+  if(m.lock){
+    resolveLock(m,inputs);contain(m);
+    if(m.phase!=="live"||m.tick<m.limit)return;
+    m.lock=null;
+  }
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;
   handlePin(m, inputs);
@@ -1949,6 +2092,7 @@ export function step(m, commands = {}) {
         "Team time decision",
       );
     } else if (m.options.mode === "training") end(m, null, "Time expired");
+    else if(m.options.format==="ironman")end(m,m.score[0]===m.score[1]?null:m.players[m.score[0]>m.score[1]?0:1],"Iron Man · "+m.score.join("–"));
     else {
       const rank = m.players
         .filter((f) => !f.eliminated)

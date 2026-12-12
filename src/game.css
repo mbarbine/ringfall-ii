@@ -840,3 +840,60 @@ dialog p {
     font-size: 0.65rem;
   }
 }
+
+/* Ringside clock, live captions and entrances */
+#intro,#match-meter,#broadcast-call,#frame-readout {position:absolute;pointer-events:none;background:#10110ff2;box-shadow:0 6px 30px #0005}
+#match-meter{bottom:110px;left:50%;transform:translateX(-50%);width:min(320px,80%);padding:12px;border:1px solid #ffffff44;border-radius:4px}
+#meter-name{font-weight:800;text-transform:uppercase;font-size:12px;letter-spacing:.09em;margin-bottom:8px}
+.resist{background:#413934;margin-bottom:8px}
+#pressure{display:block;height:6px;background:var(--red)}
+.window{background:linear-gradient(to right,#403f39 var(--from),#347465 var(--from) var(--until),#403f39 var(--until));height:12px;position:relative}
+.on-beat .window{background:linear-gradient(to right,#403f39 var(--from),#65ecd2 var(--from) var(--until),#403f39 var(--until))}
+.on-beat #meter-name{color:#82efd9}
+#needle{position:absolute;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);box-shadow:0 0 0 1px #000;background:white}
+#broadcast-call{bottom:88px;left:3vw;max-width:66vw;padding:6px 12px;border-left:3px solid var(--gold);font-size:15px}
+#frame-readout{bottom:3px;right:2vw;padding:3px;color:#a2d9bd;font:11px monospace}
+#intro{z-index:4;left:6vw;bottom:12vh;right:6vw;border-left:6px solid var(--red);padding:18px;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
+#intro strong{font-size:clamp(20px,3vw,42px);text-transform:uppercase;font-style:italic;letter-spacing:-.03em}
+#intro small{color:var(--gold);width:100%;text-transform:uppercase;letter-spacing:.18em}
+#skip-intro{pointer-events:auto;margin-left:auto;padding:12px;background:var(--paper);color:var(--ink)}
+#game:has(#intro:not([hidden])) :is(.touch,#coach,#feed,#hud,.pause,#crowd-call),
+#game:has(#replay-strip:not([hidden])) :is(#match-meter,#broadcast-call,#frame-readout){visibility:hidden}
+#help details{padding:14px 0}
+#help summary{cursor:pointer}
+#bindings{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px;padding:12px 0}
+#bindings button,#reset-keys,#owned-designs button,.report{padding:9px;border:1px solid var(--line);background:#292923}
+#owned-designs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#community .report{font-size:11px;color:var(--mute);background:#201e1a}
+#community .creation{display:flex;justify-content:space-between;gap:4px}
+.creation button:first-child{flex:1}
+#overlay{overflow:auto}
+#overlay article{max-height:94dvh;overflow:auto}
+#overlay.victory{background:linear-gradient(100deg,#090a0a00 12%,#090a0a1c 43%,#090a0add)}
+@media(min-aspect-ratio:7/5) and (min-width:760px){
+  #overlay.victory{justify-items:end;padding-right:3vw}
+  #overlay.victory article{width:min(44vw,480px);padding:22px;background:#141512ea}
+  #overlay.victory h2{font-size:clamp(28px,3.8vw,50px)}
+}
+@media(max-aspect-ratio:1/1){
+  #overlay.victory{align-items:end;padding-bottom:3vh}
+  #overlay.victory article{padding:16px;max-height:48dvh}
+}
+@media(pointer:coarse),(max-width:750px){
+  .touch .buttons{grid-template-columns:repeat(4,clamp(43px,12vw,56px))}
+  .touch .pad{grid-template-columns:repeat(3,clamp(38px,10vw,49px))}
+  .touch button{height:clamp(36px,7vh,46px)}
+  .touch{left:5px;right:5px}
+  #coach{bottom:165px;left:2vw;max-width:96%;font-size:12px;padding:6px}
+  #match-meter,#broadcast-call{bottom:240px}
+  #broadcast-call{max-width:94vw;font-size:12px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #coach{bottom:4px;left:26%;max-width:40%;font-size:11px;padding:4px}
+  #match-meter{bottom:58px;width:min(37vw,280px);left:46%;padding:6px}
+  #broadcast-call{bottom:62px;left:26%;max-width:40%}
+  #feed{top:30%;font-size:18px}
+}
+
+#watch-switch{margin-top:8px;background:transparent;color:var(--gold);padding:6px 0;text-align:left;font-weight:700}
+#watch-switch:hover,#watch-switch:focus-visible{text-decoration:underline}

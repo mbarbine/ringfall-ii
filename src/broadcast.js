@@ -34,11 +34,11 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell",
+  "sell","rear","switches",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
-    t: m.tick,
+    t:m.tick,lock:m.lock,
     objects: previousObjects === m.objects ? undefined : m.objects,
     marks: previousMarks === m.marks ? undefined : m.marks,
     p: m.players.map((f) => fields.map((k) => f[k])),
@@ -55,7 +55,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks) {
 export function readFrame(prior, packet) {
   return {
     ...prior,
-    tick: packet.t,
+    tick:packet.t,lock:packet.lock,
     houseSpots: packet.houseSpots,
     objects: packet.objects ?? prior.objects,
     marks: packet.marks ?? prior.marks,
@@ -95,7 +95,7 @@ export function sampleFrame(a, b, t) {
   });
   return { ...a, tick: t, players, events: b.events.filter((e) => e.t <= t) };
 }
-const ranks = {
+const ranks = {submission:7,pressure:3,switch:2,
   "dive-hit": 6,
   "gear-hit": 3,
   "chain-slam": 4,
@@ -129,7 +129,7 @@ export class Highlight {
       return;
     if (this.history.at(-1)?.tick === m.tick) return;
     const snap = {
-      tick: m.tick,
+      tick:m.tick,lock:m.lock?{...m.lock}:null,pin:m.pin?{...m.pin}:null,
       options: m.options,
       houseSpots: m.houseSpots,
       objects: m.objects,

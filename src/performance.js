@@ -1,0 +1,42 @@
+// Crouch depth, shoulder wind, time at apex, extension and landing side.
+const cues={
+  chad:[.18,-.42,.48,.24,1],holly_claw:[.26,.32,.57,.18,-1],chad_young:[.12,-.55,.39,.29,1],
+  dale:[.25,.43,.51,.12,-1],dale_young:[.14,-.39,.42,.18,1],thomas:[.27,.18,.48,.16,1],
+  atlas:[.32,-.15,.61,.22,1],sonny:[.13,.61,.44,.12,1],sonny_young:[.11,-.68,.4,.15,-1],
+  wrecking_ball:[.31,.28,.57,.07,1],steve:[.17,-.36,.56,.14,-1],vex:[.09,.64,.37,.09,1],
+  john:[.19,.19,.53,.27,-1],justin:[.21,-.46,.46,.13,1],mondo:[.24,.29,.65,.2,-1],
+  nova:[.15,-.58,.55,.17,1],gil:[.22,.26,.4,.08,1],josh:[.13,-.16,.42,.18,-1],
+  chelsea:[.15,.59,.47,.19,1],brick:[.2,.38,.49,.08,-1],britt:[.28,-.33,.55,.18,1],
+  beer_bandit_bill:[.17,.45,.58,.16,1],beer_bandit_ted:[.21,-.35,.59,.11,-1]
+};
+export function signaturePhase(action,u){
+  const cue=cues[action?.slice(10)];
+  if(!cue||!action.startsWith("signature_"))return u;
+  const peak=cue[2];
+  return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
+}
+export function finishPose(pivot,action,stage,receiver){
+  const cue=cues[action?.slice(10)];
+  if(!cue||!action.startsWith("signature_"))return;
+  const [depth,wind,,lift,sign]=cue;
+  const gather=Math.sin(Math.min(1,stage/.34)*Math.PI);
+  const drive=Math.sin(Math.PI*Math.min(1,Math.max(0,(stage-.2)/.55)));
+  const release=Math.sin(Math.PI*Math.max(0,(stage-.59)/.41));
+  pivot.rotation.y+=wind*(gather*.72-drive*.28)*(receiver?-1:1);
+  pivot.rotation.z+=sign*release*(receiver?.23:.13);
+  pivot.position.y+=receiver?lift*drive*.7:-depth*gather+lift*drive*.42-depth*release*.7;
+}
+export function stageMoment(m,time,winning){
+  const players=m.players.map(f=>{
+    const cue=cues[f.design?.motion??f.id]??cues.chad;
+    const winner=m.result?.team!=null?f.slot%2===m.result.team:f.slot===m.result?.winner;
+    if(winning&&!winner)return f;
+    const u=Math.min(1,time/(winning?1.3:2.25));
+    const pose=winning?Math.min(1,u*1.6):Math.sin(Math.PI*Math.min(1,Math.max(0,(u-.3)/.7)));
+    const walk=winning?0:Math.max(0,1-u/.58);
+    return {...f,mode:"ready",guard:false,action:null,target:null,speed:walk*2.4,distance:f.distance+(winning?0:1.5*(1-walk*walk)),angle:winning?0:f.angle*(1-pose),
+      x:f.x+(f.slot%2?1:-1)*walk*1.18,z:f.z-walk*.65,
+      salute:{amount:pose,lead:cue[4],spread:Math.abs(cue[1]),double:cue[0]>.21,winning}};
+  });
+  return {...m,players,tick:m.tick+time*60,showcase:winning?m.result?.winner:0};
+}

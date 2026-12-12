@@ -17,6 +17,7 @@ const child = spawn(
     "--env",
     "local",
     "--local",
+    "--persist-to", ".wrangler/test-rooms-"+port,
     "--ip",
     "127.0.0.1",
     "--port",
@@ -47,8 +48,8 @@ async function connect(url) {
   return {
     s,
     messages,
-    async read(pred) {
-      for (let i = 0; i < 200; i++) {
+    async read(pred, timeout=5000) {
+      for (let i = 0; i < timeout/25; i++) {
         const v = messages.find(pred);
         if (v) return v;
         await wait(25);
@@ -73,7 +74,7 @@ try {
   const release = await fetch(origin + "/api/release");
   assert.equal(release.headers.get("cache-control"), "no-store");
   const metadata = await release.json();
-  assert.equal(metadata.rules, 4);
+  assert.equal(metadata.rules, 5);
   assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
   assert.equal(
     (await fetch(origin + "/api/release", { method: "POST" })).status,
@@ -111,6 +112,25 @@ try {
     ),
   );
   assert.equal((await (await publish(data)).json()).id, shared.id);
+  const owner=crypto.randomUUID(),rivalKey=crypto.randomUUID();
+  const custom={...data,owner,name:"Test "+owner.slice(0,10)};
+  const firstDesign=await publish(custom);
+  assert.equal(firstDesign.status,201);
+  const created=await firstDesign.json();
+  assert.ok(!("owner" in created));
+  const path=origin+"/api/wrestlers";
+  const search=()=>fetch(path+"?q="+encodeURIComponent(custom.name.toUpperCase())).then(r=>r.json());
+  assert.deepEqual((await search()).items,[created]);
+  assert.equal((await publish({...custom,owner:rivalKey})).status,200);
+  const operation=(action,key=owner)=>publish({action,owner:key,id:created.id});
+  assert.equal((await operation("withdraw",rivalKey)).status,403);
+  assert.equal((await operation("report",rivalKey)).status,200);
+  assert.equal((await operation("withdraw")).status,200);
+  assert.deepEqual((await search()).items,[]);
+  assert.equal((await fetch(path+"?id="+created.id)).status,404);
+  assert.equal((await publish(custom)).status,409);
+  assert.equal((await operation("restore")).status,200);
+  assert.deepEqual((await search()).items,[created]);
   const card = {
     ids: ["chad", "dale"],
     venue: "dome",
@@ -212,6 +232,72 @@ try {
   );
   carrier.s.close();
   await defender.read((p) => p.type === "frame" && p.match.phase === "result");
+  const endpoint=origin.replace("http:", "ws:")+"/api/rooms/";
+  const tag=await (await post({...card,mode:"tag",ids:["chad","dale","mondo","sonny"]})).json();
+  const team=[];
+  for(let i=0;i<4;i++)team.push(await connect(endpoint+tag.code+"?v=3"+(i?"":"&host="+tag.host)));
+  for(const [i,player] of team.entries()){
+    assert.equal((await player.read(e=>e.type==="seat")).slot,i);
+    assert.equal((await player.read(e=>e.type==="start")).match.options.mode,"tag");
+  }
+  const guestSeat=await team[2].read(e=>e.type==="seat");
+  assert.equal((await team[1].read(e=>e.type==="sample")).frame.p.length,4);
+  team[2].s.close(4001,"Connection dropped");
+  await team[0].read(e=>e.type==="connection"&&e.waiting===1);
+  const heldTick=team[0].messages.filter(m=>m.type==="sample").at(-1).frame.t;
+  await wait(250);
+  assert.equal(team[0].messages.filter(m=>m.type==="sample").at(-1).frame.t,heldTick);
+  const back=await connect(endpoint+tag.code+"?v=3&resume="+guestSeat.ticket);
+  assert.equal((await back.read(e=>e.type==="seat")).slot,2);
+  assert.ok((await back.read(e=>e.type==="start")).resumed);
+  await back.read(e=>e.type==="sample"&&e.frame.t>heldTick);
+  back.s.send(JSON.stringify({type:"leave"}));
+  for(const client of [team[0],team[1],team[3]]){
+    const final=await client.read(e=>e.type==="sample"&&e.frame.result);
+    assert.equal(final.frame.result.team,1);
+    assert.equal(final.frame.result.method,"Forfeit");
+  }
+  const query=async(token,action="join")=>{
+    const res=await fetch(origin+"/api/ladder",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({id:"chad",action,token})});
+    assert.equal(res.status,200);
+    return res.json();
+  };
+  const red=crypto.randomUUID(),blue=crypto.randomUUID();
+  assert.ok((await query(red)).queued);
+  const blueSlot=await query(blue),redSlot=await query(red);
+  assert.equal(redSlot.code,blueSlot.code);assert.notEqual(redSlot.host,blueSlot.host);
+  const one=await connect(endpoint+redSlot.code+"?v=3&host="+redSlot.host);
+  const two=await connect(endpoint+blueSlot.code+"?v=3&host="+blueSlot.host);
+  assert.equal((await one.read(e=>e.type==="start")).match.options.format,"standard");
+  assert.equal((await two.read(e=>e.type==="seat")).slot,1);
+  one.s.send(JSON.stringify({type:"result",winner:1}));
+  two.s.send(JSON.stringify({type:"leave"}));
+  assert.deepEqual((await one.read(e=>e.type==="rank")).ratings,[1012,988]);
+  const sheet=await query(red,"profile");
+  assert.equal(sheet.wins,1);assert.equal(sheet.played,1);
+  assert.equal((await query(blue,"profile")).rating,988);
+  const leaders=await (await fetch(origin+"/api/ladder")).json();
+  assert.ok(!JSON.stringify(leaders).includes(red));
+  // Keep time on the actual Worker. A duplicate vote must never restart a room.
+  const sprint=await (await post({...card,format:"sprint"})).json();
+  const first=await connect(endpoint+sprint.code+"?v=3&host="+sprint.host);
+  const second=await connect(endpoint+sprint.code+"?v=3");
+  await first.read(e=>e.type==="start");
+  first.s.send(JSON.stringify({seq:30,guard:true}));
+  const bell=await first.read(e=>e.type==="sample"&&e.frame.result,95000);
+  assert.equal(bell.frame.t,3600);
+  first.s.send(JSON.stringify({type:"rematch"}));
+  first.s.send(JSON.stringify({type:"rematch"}));
+  await second.read(e=>e.type==="votes"&&e.count===1);
+  assert.equal(second.messages.filter(e=>e.type==="start").length,1);
+  first.messages.length=0;
+  second.s.send(JSON.stringify({type:"rematch"}));
+  const reopened=await first.read(e=>e.type==="start");
+  assert.equal(reopened.match.tick,0);
+  first.s.send(JSON.stringify({seq:1,x:1,run:true}));
+  await first.read(e=>e.type==="sample"&&e.frame.p[0][0]>reopened.match.players[0].x+.25);
+  console.log("Sprint, unanimous rematch and low sequence restart passed.");
+  console.log("Four seats, resume, team forfeit and server-owned ratings passed.");
   console.log(
     "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",
   );

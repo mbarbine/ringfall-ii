@@ -43,6 +43,11 @@ import {
   venueBooking,
 } from "./circuit.js";
 import { Input } from "./input.js";
+import {switchTape} from "./demonstration.js";
+import {joinRoom,ladder} from "./rooms.js";
+import {holdAdvice,beatOpen} from "./chain.js";
+import {stageMoment} from "./performance.js";
+import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 const $ = (id) => document.getElementById(id);
 const storage = {
   get(k, f) {
@@ -66,7 +71,7 @@ let mode = "singles",
   match,
   ground,
   paused = false,
-  serial = 0,
+  lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
 let highlights = new Highlight(),
@@ -79,6 +84,8 @@ let autoReplay = storage.get(
   "autoReplay",
   !matchMedia("(prefers-reduced-motion: reduce)").matches,
 );
+const seasons=storage.get("seasons",{});
+let intro=null,celebration=null;
 const visits = storage.get("showground", {});
 let excursion = null;
 let campaign = null,
@@ -101,7 +108,7 @@ let frameAt = performance.now(),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && !paused && !$("help").open);
+const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -229,6 +236,78 @@ function matImpact(throughTable, strike = null, hit = null) {
     body.stop(now + length);
   } else tone(throughTable ? 113 : 91, 0.27);
 }
+const settings={
+  graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
+  captions:true,commentary:false,entrances:false,stats:false,...storage.get("settings",{})
+};
+input.bind($("bindings"),$("reset-keys"),storage);
+let speechEvent=0,frames=[];
+for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
+  const el=$(id),prop=key==="graphics"?"value":"checked";
+  el[prop]=settings[key];
+  el.onchange=()=>{
+    settings[key]=el[prop];storage.set("settings",settings);
+    arena?.configure(settings.graphics,settings.reduced);
+    if(!settings.commentary)window.speechSynthesis?.cancel();
+    if(!settings.stats)$("frame-readout").hidden=true;
+    if(!settings.captions)$("broadcast-call").hidden=true;
+  };
+}
+function stopPresentation(){
+  intro=celebration=null;frames=[];speechEvent=0;
+  for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
+  window.speechSynthesis?.cancel();
+}
+function showEntrance(){
+  paused=true;intro={time:0};input.clear();
+  $("billing").textContent=venues[match.options.venue].name+" · "+(campaign?.season?"Rivalry season":"Tonight’s card");
+  $("billing-name").textContent=match.players.slice(0,2).map(displayName).join(" vs ");
+  $("intro").hidden=false;
+}
+function skipEntrance(){
+  intro=null;paused=false;input.clear();credit=0;frameAt=performance.now();
+  $("intro").hidden=true;tone(780,.4);
+}
+$("skip-intro").onclick=skipEntrance;
+function measureFrame(dt){
+  if(!(dt>0))return;
+  frames.push(dt*1000);
+  if(frames.length%30)return;
+  const sorted=frames.slice().sort((a,b)=>a-b);
+  const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
+  $("frame-readout").hidden=false;
+  $("frame-readout").textContent=Math.round(1000/mean)+" fps · "+mean.toFixed(1)+" ms · p95 "+Math.ceil(sorted[Math.ceil(sorted.length*.95)-1])+" ms";
+  if(frames.length>=180)frames.splice(0,30);
+}
+function updatePresentation(m,p,heat){
+  const meter=$("match-meter"),lock=m.lock,pin=m.pin;
+  const counter=m.version>=5&&p.mode==="held";
+  meter.hidden=!(lock||pin||counter)||!!m.result;
+  if(!meter.hidden){
+    const rear=p.rear;
+    const [age,period,lo,hi]=lock?[lock.age,42,20,36]:pin?[pin.age,60,39,54]:[p.age,32,rear?10:5,rear?25:22];
+    const mark=counter?Math.min(period,age):age%period;
+    const open=lock?beatOpen(age):mark>=lo&&mark<hi;
+    meter.style.setProperty("--from",100*lo/period+"%");
+    meter.style.setProperty("--until",100*hi/period+"%");
+    $("needle").style.left=100*mark/period+"%";
+    $("pressure").parentElement.hidden=!lock;
+    $("pressure").style.width=(lock?.score??0)+"%";
+    $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):pin?"Pinfall · "+(pin.defender===seat?"Action":"Count"):"Reversal · Grab";
+    meter.classList.toggle("on-beat",open);
+  }
+  const call=$("broadcast-call");
+  const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
+  call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
+  if(!pick||pick.n===speechEvent)return;
+  speechEvent=pick.n;
+  const name=displayName(m.players[pick.slot]);
+  const text=({switch:name+" slips behind. Watch the counter!",pressure:name+" has the clutch locked in!",escape:name+" fights free!",submission:name+" gets the tap!",reversal:name+" turns it around!",signature:name+" calls for "+pick.label+"!"})[pick.type]??(name+" · "+pick.label+(heat>=70?"! The house is on its feet!":"!"));
+  call.textContent=text;
+  if(sound&&settings.commentary&&window.speechSynthesis&&!speechSynthesis.speaking&&m.tick-pick.t<20){
+    const line=new SpeechSynthesisUtterance(text);line.rate=1.12;line.volume=.75;speechSynthesis.speak(line);
+  }
+}
 function option(select, val, label) {
   select.add(new Option(label, val));
 }
@@ -249,7 +328,7 @@ function fillRoster() {
       .filter((f) => unlocked(f, flags))
       .forEach((f) => option(select, f.id, f.name));
     for (const [id, c] of customs) option(select, id, c.name + " · custom");
-    select.value = value;
+    select.value=[...select.options].some(o=>o.value===value)?value:fallback;
   }
   updateCard();
 }
@@ -267,6 +346,9 @@ function updateCard() {
     $("bio-" + s).textContent =
       motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
   }
+  if(mode==="online-tag")$("setup-message").textContent="Guests join as the opposing captain, your partner, then the opposing partner.";
+  if(mode==="ranked")$("setup-message").textContent="FRWF Arena · Standard builds · Your rating belongs to this browser.";
+  if(mode==="season")$("setup-message").textContent=seasonLine(readSeason(seasons[$("player").value]));
   if (mode === "circuit") {
     const run = readRun(runs, $("player").value);
     $("setup-message").textContent =
@@ -305,7 +387,7 @@ function setMode(value) {
     b.classList.toggle("active", b.dataset.mode === mode);
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   });
-  $("tag-field").hidden = mode !== "tag";
+  $("tag-field").hidden=!["tag","online-tag"].includes(mode);
   $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
   $("difficulty-field").hidden = ![
@@ -314,8 +396,8 @@ function setMode(value) {
     "brawl",
     "tag",
   ].includes(mode);
-  $("opponent-card").hidden = ["ground", "circuit", "gauntlet"].includes(mode);
-  $("venue").disabled = ["ground", "circuit", "gauntlet"].includes(mode);
+  $("opponent-card").hidden = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
+  $("venue").disabled = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
   $("setup-message").textContent = "";
   updateCard();
   updatePlate();
@@ -327,7 +409,7 @@ function setMode(value) {
       circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
-      online: "Create private room →",
+      online:"Create private room →","online-tag":"Open four-player room →",ranked:"Find ranked match →",season:"Choose booking →",
     }[mode] ?? "Enter the ring →";
 }
 function updatePlate() {
@@ -356,7 +438,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control. At 75 hype, Action in a tie-up calls " +
+    ". Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -527,6 +609,15 @@ function runGauntlet() {
     { id, stage: run.stage, gauntlet: true },
   );
 }
+function runSeason(){
+  const id=$("player").value,base=selectedBase("player");
+  const season=readSeason(seasons[id]);
+  beginView();
+  $("hud").hidden=true;
+  const choices=bookings(base,season).map(booking=>[bookingLabel(booking,season),()=>play({...card("singles"),...booking,designs:[selectedDesign("player"),null]},null,{id,season:true,booking})]);
+  overlay("RIVALRY SEASON · BOUT "+(season.bouts+1),season.champion?"Defend your belt":season.points===6?"Championship match":"Choose your opponent",
+    seasonLine(season)+(season.last?" · Last opponent "+fighters[season.last].name:" · Reach six points for a title shot."),[...choices,["Match desk",leave]]);
+}
 function runCircuit() {
   const id = $("player").value,
     { stage } = readRun(runs, id);
@@ -543,6 +634,7 @@ function runCircuit() {
 }
 function overlay(kicker, title, description, actions = []) {
   $("overlay").classList.toggle("venue-load", title === "Loading the card");
+  $("overlay").classList.toggle("victory",!!match?.result&&!ws&&!replay&&match.options.mode!=="training"&&match.result.winner!=null&&!settings.reduced);
   $("overlay-kicker").textContent = kicker;
   $("overlay-title").textContent = title;
   $("overlay-text").textContent = description;
@@ -570,10 +662,8 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
-  epoch++;
+  epoch++;stopPresentation();
   if (ws) {
-    ws.onclose = null;
-    ws.onmessage = null;
     ws.close();
     ws = null;
   }
@@ -677,7 +767,7 @@ function paintHud() {
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (m.options.format === "best-of-three"
+        (["best-of-three","ironman"].includes(m.options.format)
           ? " · " + m.score[i] + " FALLS"
           : "");
   });
@@ -843,6 +933,8 @@ function paintHud() {
                                                     : m.tick < 300
                                                       ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
                                                       : "";
+  $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  updatePresentation(m,p,heat);
   $("coach").style.borderColor =
     m.pin?.defender === seat && m.pin.age % 60 >= 39 && m.pin.age % 60 <= 53
       ? "#ffc555"
@@ -852,15 +944,14 @@ async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
     arena = new Arena($("arena"));
-    arena.blood = blood;
+    arena.blood=blood;arena.configure(settings.graphics,settings.reduced);
   }
   arena.resize();
   return arena;
 }
 function beginView() {
+  stopPresentation();excursion=null;campaign=null;
   if (ws) {
-    ws.onclose = null;
-    ws.onmessage = null;
     ws.close();
     ws = null;
   }
@@ -932,7 +1023,7 @@ async function play(
       $("hud").hidden = true;
     } else {
       const game = createMatch(
-        saved && [1, 2, 3].includes(saved.v)
+        saved && [1,2,3,4].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -952,8 +1043,9 @@ async function play(
     paused = false;
     $("overlay").hidden = true;
     frameAt = performance.now();
-    if (sound) audio(true);
-    tone(780, 0.4);
+    if(sound)audio(true);
+    if(match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
+    else tone(780,.4);
   } catch (e) {
     problem(e, token);
   }
@@ -962,7 +1054,7 @@ function finish() {
   paused = true;
   const m = match,
     replayed = !!replay,
-    online = m.options.mode === "online";
+    online=!!ws;
   music.pause();
   if (!replayed && !online) {
     lastReplay = { v: m.version, options: m.options, changes: recording };
@@ -992,7 +1084,13 @@ function finish() {
           : "Time expired";
   const actions = [];
   let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
-  if (campaign?.gauntlet && !replayed) {
+  if(campaign?.season&&!replayed){
+    const {id,booking}=campaign;
+    const s=finishSeason(readSeason(seasons[id]),booking,m);
+    seasons[id]=s;storage.set("seasons",seasons);
+    resultKicker=seasonLine(s);
+    actions.push(["Next booking",runSeason]);
+  }else if (campaign?.gauntlet && !replayed) {
     const { id, stage } = campaign,
       previous = readGauntlet(gauntlets[id]);
     const won = m.result.winner === 0;
@@ -1026,7 +1124,16 @@ function finish() {
       runCircuit,
     ]);
   }
-  if (excursion && !online && !replayed) {
+  if(excursion?.training&&!online&&!replayed){
+    const {id,training}=excursion;
+    const visit=visits[id]??{};
+    if(m.result.method==="Drill complete"){
+      visit.drills=[...new Set([...(visit.drills??[]),training])];
+      storage.set("showground",visits);
+      resultKicker="Training Hall · "+visit.drills.length+"/3 mats cleared";
+    }
+    actions.push(["Return to showground",()=>play(card("ground"))]);
+  }else if (excursion && !online && !replayed) {
     const { id, cup } = excursion;
     const old = visits[id] ?? {};
     visits[id] = finishBooking(old, m, cup);
@@ -1046,8 +1153,9 @@ function finish() {
   }
   if (!online) {
     if (!campaign)
-      actions.push(["Rematch", () => play(m.options, null, null, excursion)]);
-    if (lastReplay)
+      actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options, null, null, excursion)]);
+    if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
+    else if (lastReplay)
       actions.push([
         "Watch replay",
         () => play(lastReplay.options, lastReplay),
@@ -1069,8 +1177,11 @@ function finish() {
     );
   restoreOverlay();
   paintHud();
+  if(replay?.demo && highlights.best && !settings.reduced){openImpact();return;}
+  if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w)celebration={time:0};
   if (
     autoReplay &&
+    !settings.reduced &&
     !online &&
     !replayed &&
     m.result.method === "Knockout" &&
@@ -1080,6 +1191,7 @@ function finish() {
     openImpact();
 }
 function pause() {
+  if(intro){skipEntrance();return;}
   if (showing) {
     closeImpact();
     return;
@@ -1126,6 +1238,7 @@ function pause() {
 }
 function groundPrompt(venue) {
   const visit = visits[$("player").value] ?? {};
+  if(venue.startsWith("gym/"))return "Training Hall · "+drills[venue.slice(4)].title+" · Action to practice"+(visit.drills?.includes(venue)?" · Cleared":"");
   if (venue === "cup") {
     const cup = federationCup(selectedBase("player"), visit);
     return cup
@@ -1157,8 +1270,17 @@ function groundPrompt(venue) {
   );
 }
 function frame(now) {
-  const dt = Math.min(0.12, (now - frameAt) / 1000);
-  frameAt = now;
+  const elapsed=(now-frameAt)/1000,dt=Math.min(.12,elapsed);
+  frameAt=now;
+  if(screen==="game"&&intro){
+    intro.time+=dt;arena.draw(stageMoment(match,intro.time,false),dt);
+    if(intro.time>=2.25||input.sample().act)skipEntrance();
+  }
+  if(screen==="game"&&celebration&&!showing){
+    celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
+    if(celebration.time>=2.35)celebration=null;
+  }
+  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
   if (screen === "game" && showing) {
     const clip = highlights.best;
     const end = clip.frames.at(-1).tick,
@@ -1179,6 +1301,11 @@ function frame(now) {
         if (venue) {
           const key = $("player").value,
             prior = visits[key] ?? {};
+          if(venue.startsWith("gym/")){
+            visits[key]={...prior,last:venue,track:"gym"};storage.set("showground",visits);
+            play({...card("training"),venue:"dome",drill:venue.slice(4)},null,null,{id:key,training:venue});
+            break;
+          }
           const cup = venue === "cup";
           const booking = cup
             ? federationCup(selectedBase("player"), prior)
@@ -1252,117 +1379,108 @@ function frame(now) {
             )
           : match;
       arena.draw(visual, dt);
-      if (serial++ % 3 === 0) paintHud();
+      // Keep timing prompts responsive on slow displays without tying DOM work to high refresh rates.
+      if (match.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
+        lastHudAt=now;
+        paintHud();
+      }
     }
   }
   requestAnimationFrame(frame);
 }
-async function online(existing) {
-  const token = beginView();
-  campaign = null;
-  try {
-    let code = existing,
-      host = null;
-    if (!code) {
-      const response = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(card("online")),
-      });
-      if (response.status !== 201)
-        throw Error(
-          "Private rooms require the Cloudflare game server. Run npm run dev:edge to play locally with two browsers.",
-        );
-      ({ code, host } = await response.json());
+async function rankedMatch(){
+  const token=beginView(),id=selectedBase("player");
+  $("hud").hidden=true;
+  const cancel=()=>{ladder("cancel",id).catch(()=>{});leave();};
+  try{
+    const [profile,standings]=await Promise.all([ladder("profile",id),fetch("/api/ladder").then(r=>r.json())]);
+    if(token!==epoch)return;
+    const leaders=standings.rows.slice(0,3).map(row=>fighters[row.wrestler].name+" #"+row.badge+" · "+row.rating);
+    overlay("RANKED SINGLES · #"+profile.badge,"Finding a rival",
+      profile.rating+" rating · "+profile.wins+" wins / "+profile.played+" matches"+(leaders.length?" · Leaders "+leaders.join(" / "):""),[["Cancel search",cancel]]);
+    while(token===epoch){
+      const result=await ladder("join",id);
+      if(token!==epoch)return;
+      if(result.code){online(result.code,result.host);return;}
+      await new Promise(done=>setTimeout(done,2200));
     }
-    if (token !== epoch) return;
-    const join = new URL(location.href);
-    join.search = "";
-    join.hash = "";
-    join.searchParams.set("room", code);
-    const socketURL = new URL("/api/rooms/" + code, location.href);
-    socketURL.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    socketURL.searchParams.set("v", "2");
-    if (host) socketURL.searchParams.set("host", host);
-    const socket = new WebSocket(socketURL);
-    ws = socket;
-    netSeq = 0;
-    let loaded = false,
-      latest = null;
-    overlay("Private room", "Waiting for opponent", join.href, [
-      [
-        "Copy invite",
-        async () => {
-          try {
-            await navigator.clipboard.writeText(join.href);
-            $("overlay-text").textContent =
-              "Invite copied. Waiting for the other player.";
-          } catch {
-            $("overlay-text").textContent = join.href;
-          }
-        },
-      ],
-      ["Match desk", leave],
-    ]);
-    socket.onmessage = async (e) => {
-      if (token !== epoch) return;
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg.type === "seat") {
-          seat = msg.slot;
-          return;
-        }
-        if (msg.type === "start") {
-          latest = msg.match;
-          const a = await getArena();
-          await a.setCard(
-            msg.match.options.ids,
-            msg.match.options.venue,
-            msg.match.options.designs,
-          );
-          if (token !== epoch) return;
-          match = latest;
-          loaded = true;
-          hud(match);
-          paused = false;
-          $("overlay").hidden = true;
-          frameAt = performance.now();
-          tone(780, 0.3);
-          if (match.phase === "result") finish();
-        }
-        if (msg.type === "frame" || msg.type === "sample") {
-          netPrevious = latest;
-          netArrival = performance.now();
-          latest =
-            msg.type === "frame" ? msg.match : readFrame(latest, msg.frame);
-          highlights.record(latest);
-          if (loaded) {
-            match = latest;
-            if (match.phase === "result") finish();
-          }
-        }
-      } catch (error) {
-        problem(error, token);
+  }catch(error){problem(error,token);}
+}
+async function online(existing,pass){
+  const token=beginView();
+  let active=false,latest=null,loading=0,capacity=2,ranked=!!pass,disconnected=false;
+  try{
+    let code=existing,host=pass;
+    if(!code){
+      const response=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(card(mode==="online-tag"?"tag":"online"))});
+      if(response.status!==201)throw Error("Could not open a private room on the game server.");
+      ({code,host}=await response.json());
+    }
+    if(token!==epoch)return;
+    const join=new URL(location.origin+location.pathname);
+    join.searchParams.set("room",code);
+    const lobby=(count,total)=>overlay(ranked?"Ranked singles":total===4?"Online Tag · "+count+"/4 joined":"Private room",
+      total===4?"Waiting for teams":"Waiting for opponent",ranked?"Both wrestlers must connect within 30 seconds.":join.href,
+      [...(ranked?[]:[["Copy invite",async()=>{try{await navigator.clipboard.writeText(join.href);$("overlay-kicker").textContent="Invite copied";}catch{$("overlay-text").textContent=join.href;}}]]),["Match desk",leave]]);
+    lobby(1,2);
+    function reconnect(){
+      paused=true;input.clear();
+      overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
+    }
+    function onLost(retrying){
+      if(token!==epoch)return;
+      if(latest?.phase==="result"){$("rematch-vote")?.remove();return;}
+      if(retrying){reconnect();return;}
+      paused=true;
+      overlay("Room closed","Connection ended","The booking expired or a player left.",[["Match desk",leave]]);
+    }
+    async function handle(msg){
+      if(token!==epoch)return;
+      if(msg.type==="seat"){seat=msg.slot;capacity=msg.capacity;ranked=msg.ranked;return;}
+      if(msg.type==="lobby"){lobby(msg.count,msg.total);return;}
+      if(msg.type==="connection"){
+        disconnected=msg.waiting>0;
+        if(disconnected)reconnect();
+        else if(active){$("overlay").hidden=true;paused=false;frameAt=performance.now();lastInput="";}
+        return;
       }
-    };
-    socket.onerror = () =>
-      problem(
-        Error(
-          "Could not join this room. Check the invite and the game server.",
-        ),
-        token,
-      );
-    socket.onclose = () => {
-      if (token === epoch && latest?.phase !== "result") {
-        paused = true;
-        overlay("Private room", "Room closed", "The connection ended.", [
-          ["Match desk", leave],
-        ]);
+      if(msg.type==="votes"&&latest?.result){
+        let button=$("rematch-vote");
+        if(!button){
+          button=document.createElement("button");
+          button.id="rematch-vote";button.className="overlay-action";
+          button.onclick=()=>{ws.send(JSON.stringify({type:"rematch"}));button.disabled=true;};
+          $("overlay-actions").prepend(button);
+        }
+        button.textContent="Rematch · "+msg.count+"/"+capacity;
+        return;
       }
-    };
-  } catch (e) {
-    problem(e, token);
-  }
+      if(msg.type==="rank"){
+        $("overlay-kicker").textContent=latest.result.method+" · Rating "+msg.ratings[seat];return;
+      }
+      if(msg.type==="start"){
+        const generation=++loading;
+        latest=msg.match;speechEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
+        $("overlay-actions").replaceChildren();
+        const a=await getArena();
+        await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
+        if(token!==epoch||generation!==loading)return;
+        match=latest;active=true;hud(match);paintHud();frameAt=performance.now();tone(780,.3);
+        $("overlay").hidden=true;paused=false;
+        if(match.result)finish();
+        else if(disconnected)reconnect();
+      }
+      if(msg.type==="frame"||msg.type==="sample"){
+        netPrevious=latest;netArrival=performance.now();
+        latest=msg.type==="frame"?msg.match:readFrame(latest,msg.frame);
+        highlights.record(latest);
+        if(active){match=latest;if(match.result)finish();}
+      }
+    }
+    ws=joinRoom({code,host,onMessage:msg=>handle(msg).catch(e=>problem(e,token)),onLost});
+  }catch(error){problem(error,token);}
 }
 async function openArchive() {
   switchPage("archive");
@@ -1387,6 +1505,7 @@ async function openArchive() {
 Object.entries(venues).forEach(([id, v]) => option($("venue"), id, v.name));
 Object.entries(drills).forEach(([id, d]) => option($("drill"), id, d.title));
 fillRoster();
+$("drill").value="timing";
 const requestedDrill = new URLSearchParams(location.search).get("drill");
 if (Object.hasOwn(drills, requestedDrill)) $("drill").value = requestedDrill;
 const requestedMode = new URLSearchParams(location.search).get("mode");
@@ -1418,9 +1537,13 @@ $("audio").onclick = () => audio(!sound);
 $("last-replay").onclick = () => {
   if (lastReplay) play(lastReplay.options, lastReplay);
 };
+$("watch-switch").onclick=()=>{
+  const tape=switchTape(card("training"));
+  play(tape.options,tape);
+};
 $("quick").onclick = () => play(card("singles"));
 $("start").onclick = () =>
-  mode === "online"
+  mode==="season"?runSeason():mode==="ranked"?rankedMatch():["online","online-tag"].includes(mode)
     ? online()
     : mode === "gauntlet"
       ? runGauntlet()
@@ -1485,8 +1608,7 @@ window.addEventListener("keydown", (e) => {
 });
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", () => {
-  if (ws && ws.readyState < WebSocket.CLOSING)
-    ws.close(1000, "Left the match page");
+  ws?.close(true);
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game" && !paused && !ws) pause();

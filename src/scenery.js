@@ -144,6 +144,28 @@ export async function stageVenue(id, v) {
       mixers.push(mixer);
     }
   }
+  const official=clone(crowd[1].scene);
+  const human=official.getObjectByName("crowdHuman");
+  const referee=fit(official,1.76);
+  group.add(referee);
+  for(const name of ["held-drink","held-sign"]){
+    const object=official.getObjectByName(name);
+    if(object)object.visible=false;
+  }
+  if(human?.material){
+    human.material=human.material.clone();
+    human.geometry.computeBoundingBox();
+    const bounds=human.geometry.boundingBox;
+    const size=bounds.getSize(new T.Vector3());
+    human.material.onBeforeCompile=shader=>{
+      shader.uniforms.kitOrigin={value:bounds.min};
+      shader.uniforms.kitSize={value:size};
+      shader.vertexShader="varying vec3 uniformUV; uniform vec3 kitOrigin,kitSize;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n uniformUV=(position-kitOrigin)/kitSize;");
+      shader.fragmentShader="varying vec3 uniformUV;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n if(uniformUV.y>0.47 && uniformUV.y<0.79){float stripe=step(0.5,fract(uniformUV.x*10.0));diffuseColor.rgb=mix(vec3(0.015),vec3(0.89),stripe);}");
+    };
+  }
+  const arm=official.getObjectByName("rightShoulder"),base=arm?.quaternion.clone();
+  const ref={referee,arm,base,release(){human?.material.dispose();}};
   const debris = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
     new T.MeshStandardMaterial({ color: 0x98673c, roughness: 0.86 }),
@@ -153,7 +175,7 @@ export async function stageVenue(id, v) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
-  return { group, mixers, fans, table: tableMesh, debris, equipment };
+  return { group, mixers, fans, table: tableMesh, debris, equipment,ref };
 }
 
 // Borrow immutable source geometry. Moving people get independent skeletons.

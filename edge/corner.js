@@ -1,5 +1,8 @@
 import { lessons } from "../src/corner.js";
 const cues = {
+  switch:["Watch for rear control.","Wait for the pivot.","A reversal spends stamina."],
+  pressure:["Press once per beat.","Watch the pressure build.","Let go between beats."],
+  iron:["Read the meter.","Every successful escape drains pressure.","Survive the sixth beat."],
   combos: [
     "Listen for the first hit before continuing.",
     "Keep the same opponent in front of you.",
