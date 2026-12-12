@@ -6,6 +6,42 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Ringside reactions · 0.11.0 · rules 11
+
+### How to judge a match
+
+Turn off the feed. Ask a player to identify the attacking leg, the defender’s response and who can move first. A new name alone fails this check. The change of direction, joint path, point of contact and recovery should still make sense in slow motion. A guard or a swing in open air must never create an injury. The same input and seed must preserve the result through pause, replay and room snapshots.
+
+| Area | Requirement | What to verify |
+| --- | --- | --- |
+| Direction | Eight standing diagonal kicks, four with Guard. The up pair attacks high and the down pair strikes low. | Compare approach, impact and recovery. Forward sprint and the neutral clinch retain their own moves. |
+| Footwork | The support leg carries the shift. A checked low strike meets a shin. A confirmed low strike changes the receiver’s stride. | Only hits on the same side compound. Speed loss caps at 17% and fades over 225 ticks. |
+| Wear | Distinguish a fresh fighter from an exhausted one. Accumulate damage separately on each side of the face. | Inspect the first clean hit, a repeated hit, an unmarked block and the blood toggle. Fabric splits expose dark lining. Limit mat stains to the latest 12. |
+| Audience | The seats closest to an exchange react first. Signs use the card and current event. The lights follow the crowd. | Flashes come from individual seats. Reduced motion suppresses flashes. Spectacle must leave the play area readable. |
+| Interference | Only standard local singles in a ring allow an interruption. It cannot award a fall, heal a fighter or introduce a third player slot. | Seek before entry, through contact and after the exit. Test a guard, an active strike, assistance and cancellation. |
+| Replay | Preserve earlier rules. A moment link must recreate the match from inputs and seed. | The Link control includes the 60 Hz tick. The new matchup and replay buttons clear that offset. |
+
+### What ships
+
+The boot follows a curved path through its chamber, extension and return. Opposite arcs share the same two-bone reach constraint. The leg hit travels with a room frame, as do fabric wear and delayed drops on the canvas. The head shader layers bruising, a split brow and a wet lower lid over the existing face map. Shirt dampness, stains, lining and loose threads are surface shading. Geometry stays intact. One bent knee and staggered heels soften a resting fall. Fragments move clear of a downed torso. The larger tag camera leaves more room for simultaneous action.
+
+A seeded invitation selects about one in six eligible cards. After 22 to 37 game seconds the guest needs recent action and a clear entry within seven more seconds. They come in under the rear ropes. They may head straight for the wrestler behind on health or cross the opponent’s path first. A clean approach gives that wrestler up to 12 Hype. A front guard sends the fan over the nearest ropes. An active strike that catches the fan spends its contact. Pins, holds and trips to ringside can end the visit early. Neither the camera nor the number of rendered frames decides the outcome.
+
+### Reproduce the release card
+
+Use `node tools/roster-sweep.mjs > matches.csv` for the 23-wrestler roster, both orders of every distinct pairing and all five venues. Across the 2,530 standard CPU matches the shortest, median and longest times were 32.32, 75.92 and 136.50 game seconds. The sample produced 1,949 pinfalls, 535 knockouts, 46 submissions and 2,429 distinct strings of the first five selected events. This checks variety in the opening and the time limit. It cannot measure enjoyment or human balance.
+
+Only the two rings were eligible. Across 1,012 eligible cards, 179 fans entered. Of those, 101 reached their wrestler, 62 went over the ropes, 14 were knocked down and two withdrew. The [three playable examples](README.md#watch-three-unscripted-run-ins) reproduce real CPU decisions with rules 11. Test the event and timeline checks with `node --test tests/house-night.test.js`. The full-match skeleton test adds Beer Bandit Bill vs Atlas, seeds 17 and 11. It bounds per-tick movement of the hips, head, wrists and boots. The rendered mesh still needs visual review at close range.
+
+### Next milestones and release gates
+
+1. **Contact and silhouette.** Compare both directions of each high and low arc from front, side and overhead. Add contact checks at the outer boot and glove surfaces. Look for a trapped support foot, hair through a shoulder, a guest crossing a recovering fighter and a limb inside a second tag exchange.
+2. **Crowd and character art.** Replace the shared spectator rig on the referee and visiting fan with dedicated gait, grab, exit and landing clips. Compare side-by-side lighting and fabric breakup on dark, light and patterned outfits. Budget secondary cloth and hair motion against a four-wrestler scene.
+3. **Human playtests.** Use the touch slide, keyboard chord and controller bumper in ten bouts per pair. Log unintended moves, reads with the feed hidden, early losses and voluntary rematches. Capture physical iPhone and Android input latency and frame-time percentiles. Browser emulation covers layout and event handling.
+4. **Network and tabletop.** Keep interference out of authoritative competition. Repeat reconnect checks with packet delay and spectators. Check real WebXR placement, scale, accessibility settings and view stability on supported hardware before advertising device support.
+
+Older entries below retain the acceptance evidence and design decisions for their respective releases.
+
 ## Directional strikes and front holds · 0.10.0 · rules 10
 
 Added explicit directional priority, confirmed inside hooks and knees, guard, reversal and queued releases. The lift camera fits both heads and the supporting hands in landscape and portrait. The carrier rotates around the hips. Repeated knockdowns blend from the interrupted recovery. Beer Bandit Bill vs Atlas on hard, seed 7, covers a dive during a get-up. Rules 9 remain selectable for old recordings.

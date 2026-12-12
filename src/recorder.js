@@ -3,7 +3,7 @@ import { createMatch, step, HZ } from "./simulation.js";
 
 // A spectator can revisit any moment they have actually seen. Recreate
 // at most two seconds from a checkpoint, with no simulated future plays.
-const highlight = new Set(["throw","signature","dive-hit","gear-break","break","rope","corner-hit",
+const highlight = new Set(["fan-in","fan-out","fan-ko","fan-aid","throw","signature","dive-hit","gear-break","break","rope","corner-hit",
   "feint","near-fall","escape","reversal","combo","submission","cover","pad-crash"]);
 export class Recorder {
   constructor(options) {

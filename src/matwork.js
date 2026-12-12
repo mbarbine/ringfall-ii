@@ -68,15 +68,26 @@ export function matSupport(actor,f,blend) {
     const tuck = Math.sin(Math.PI*kneel);
     const base = c.ankle.x+c.side*actor.motion.width;
     const start = c.side*actor.motion.stagger;
-    const z = start*(1-fall+drive) + (lead ? -.125 : -.39)*sit + (lead ? .19 : -.27)*kneel +
+    // Land asymmetrically. One boot skips, turns out and settles while
+    // the other draws up before the hand post.
+    const strikeAge=f.age-(f.landed?0:24);
+    const settled=(catchFall?0:fall)*(1-sit);
+    const shock=strikeAge>0?Math.sin(strikeAge*.26)*Math.exp(-strikeAge/15):0;
+    const restBend=(lead?.093:.034)*settled;
+    const z = start*(1-fall+drive)-restBend + (lead ? -.125 : -.39)*sit + (lead ? .19 : -.27)*kneel +
       (lead ? -.065 : .66)*drive + .22*caught;
-    point.set(base+c.side*(lead?.06:.25)*tuck, c.ankle.y + h*(.045*(fall-sit)+.19*recoil+
+    point.set(base+c.side*((lead?.06:.25)*tuck+.069*settled), c.ankle.y + h*(.014*(fall-sit)+.19*recoil+
+      Math.max(0,shock)*(lead?.12:.21)*settled+
       .22*caught+.06*tuck+(lead?0:.115*(kneel-drive))), h*z);
     actor.root.localToWorld(point);
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
     pole.set(c.side*(.14+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
     solveChain(leg,point,pole);
     bindBoot(c,blend*(1-.95*(fall-sit)));
+    if (settled>0) {
+      leg.tip.rotateZ(c.side*(lead?.23:.41)*settled*blend);
+      leg.tip.rotateX((.11+.18*shock)*settled*blend);
+    }
     // The trailing hand takes the weight until the lead boot is underneath.
     const post = lead ? 0 : smooth(rise/.23)*(1-smooth((rise-.52)/.26));
     c.arm.tip.getWorldPosition(current);

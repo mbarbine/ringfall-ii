@@ -751,3 +751,23 @@ test("a five-minute Iron Man link books the full clock and a readable score on a
     expect(overlap).toBe(false);
   } finally { await context.close(); }
 });
+
+test("a shared moment reconstructs a live fan entrance and resets on replay", async ({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:s=>{window.shared=s;}}});
+    localStorage.setItem("ringfall2.settings",JSON.stringify({reduced:true}));
+  });
+  await page.goto("/exhibition.html?a=chad&b=dale&seed=4&venue=dome&rules=11&tick=1710");
+  await expect(page.locator("#pause")).toBeEnabled({timeout:60000});
+  await page.locator("#pause").click();
+  const tick=Number(await page.locator("#seek").inputValue());
+  expect(tick).toBeGreaterThanOrEqual(1710);
+  await expect(page.locator("#moments")).toContainText("A fan jumps the rail");
+  await page.locator("#share").click();
+  const url=new URL(await page.evaluate(()=>window.shared));
+  expect(url.searchParams.get("tick")).toBe(String(tick));
+  expect(url.searchParams.get("rules")).toBe("11");
+  await page.locator("#replay").click();
+  expect(new URL(page.url()).searchParams.has("tick")).toBe(false);
+  expect(Number(await page.locator("#seek").inputValue())).toBeLessThan(1710);
+});

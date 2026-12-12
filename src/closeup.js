@@ -38,8 +38,16 @@ export const faceLayer = `
       float cheek = length((e-vec2(8.,20.))/vec2(26.,16.));
       diffuseColor.rgb *= mix(vec3(1.),vec3(.93,.65,.66),
         smoothstep(.18,.9,wear)*(1.-smoothstep(.1,1.2,cheek+.085*broken)));
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.185,.004,.006)*(.83+.28*pores),stain);
-      wetEye = .79 * stain;
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.305,.004,.006)*(.83+.28*pores),stain);
+      // A wet lower lid catches the key light before a tear runs down
+      // the cheek. The darker trail follows the cut on the outside.
+      float salt=abs(e.x+7.5+2.75*sin(e.y*.084+rel)+.33*broken);
+      float track=(1.-smoothstep(.28,1.18+pixel,salt))*smoothstep(1.6,5.,e.y)
+        *(1.-smoothstep(9.,18.+27.*frWet,e.y))*smoothstep(.16,.54,wear);
+      float lens=length((e-vec2(-6.,13.+frWet*16.))*vec2(1.,.61));
+      float tear=max(track,(1.-smoothstep(.58,1.93,lens))*smoothstep(.23,.63,wear));
+      diffuseColor.rgb+=vec3(.19,.21,.25)*tear*(.48+.52*pores);
+      wetEye = max(.87*stain,tear);
     }
     if (frMask.x > 1.5) {
       vec2 eye = vec2(frLocal.x-sign(frLocal.x)*frEyeCenter.x,frLocal.y-frEyeCenter.y) * 1000.;

@@ -14,7 +14,11 @@ import { sampleFrame } from "./broadcast.js";
 const $ = id => document.getElementById(id);
 const url = new URL(location.href);
 const arena = new Arena($("view"), true);
-try { arena.blood = localStorage.getItem("ringfall2.blood") !== "false"; } catch { arena.blood = false; }
+try {
+  arena.blood=localStorage.getItem("ringfall2.blood") !== "false";
+  if (JSON.parse(localStorage.getItem("ringfall2.settings"))?.reduced)
+    arena.configure("auto",true);
+} catch { arena.blood=false; }
 const table = new Tabletop(arena);
 const getId = (key, fallback) => {
   const id = url.searchParams.get(key);
@@ -22,7 +26,7 @@ const getId = (key, fallback) => {
 };
 const selected = url.searchParams.get("venue");
 const options = {
-  rules: ["7","8","9"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
+  rules: ["7","8","9","10","11"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
   ids: [getId("a","beer_bandit_bill"), getId("b","atlas")],
   venue: Object.hasOwn(venues, selected) ? selected : "dome",
   difficulty: "hard", seed: Number(url.searchParams.get("seed") ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0,
@@ -59,7 +63,7 @@ function placement() {
     ? "Aim at a level surface and tap the orange ring to start a 0.8 m match."
     : venues[options.venue].name + " · CPU vs CPU · Hard";
 }
-async function book() {
+async function book(openTick = 0) {
   loading = true;
   for (const button of document.querySelectorAll("button, input, select")) button.disabled = true;
   cheers.pause();
@@ -77,9 +81,18 @@ async function book() {
     url.searchParams.set("venue", options.venue);
     url.searchParams.set("seed", options.seed);
     url.searchParams.set("rules", m.version);
+    if(openTick>0) url.searchParams.set("tick",openTick);
+    else url.searchParams.delete("tick");
     history.replaceState(null, "", url);
     for (const button of document.querySelectorAll("button, input, select")) button.disabled = false;
     loading = false;
+    if(openTick>0) {
+      // Run from the bell to reproduce the same CPU decisions, then warm
+      // the final pose history as for a manual seek. Never trust URL state.
+      while (m.tick < openTick && !m.result) tape.advance();
+      seek(m.tick);
+      pause(false);
+    }
     placement();
   } catch {
     $("call").textContent = "Couldn’t load this card. Try a new matchup.";
@@ -208,7 +221,28 @@ $("audio").onclick = async () => {
   $("audio").textContent = sound ? "Sound on" : "Sound off";
   $("audio").setAttribute("aria-pressed", String(sound));
 };
-$("replay").onclick = restart;
+$("replay").onclick = ()=>{
+  url.searchParams.delete("tick");
+  history.replaceState(null,"",url);
+  restart();
+  // Reset the scrubber in the click handler, even while a frame is pending.
+  update();
+};
+let restoreLink;
+$("share").onclick=async()=>{
+  const button=$("share");
+  const at=new URL(url);
+  at.searchParams.set("tick",m.tick);
+  try {
+    await navigator.clipboard.writeText(at.href);
+    button.textContent="Copied";
+  } catch {
+    history.replaceState(null,"",at);
+    button.textContent="In URL";
+  }
+  clearTimeout(restoreLink);
+  restoreLink=setTimeout(()=>{button.textContent="Link";},2000);
+};
 supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; placement(); });
 $("tabletop").onclick = async () => {
   if (requesting || table.session || loading) return;
@@ -225,4 +259,5 @@ $("tabletop").onclick = async () => {
   } finally { requesting = false; }
 };
 arena.renderer.setAnimationLoop(draw);
-book();
+const openTick=Number(url.searchParams.get("tick"));
+book(Number.isSafeInteger(openTick) && openTick>0 && openTick<=300*HZ ? openTick : 0);

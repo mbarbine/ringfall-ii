@@ -216,9 +216,13 @@ export function strikeShape(id, seconds, move) {
 
 // Explicit directions override automatic string finishers. Use the same
 // normalized axes for a digital pad, a physical stick and a touch thumb.
-export function calledStrike(f, input) {
+export function calledStrike(f, input, rules=10) {
   const {act,x,z,guard} = input;
   if (Math.max(Math.abs(x),Math.abs(z)) < .48) return;
+  if (rules>=11 && act==="kick" && guard && Math.min(Math.abs(z),Math.abs(x))>=.48) {
+    if (z<0) return x<0 ? "wheel_kick" : "heel_drop_kick";
+    return x<0 ? "inside_reap_kick" : "inside_shin_kick";
+  }
   if (guard) return standingStrike(f.id,input,act==="kick" ? f.kicks : f.chain);
   if (act==="punch") {
     if (z<=-.48 && Math.abs(z)>=Math.abs(x)*.8) return "uppercut";

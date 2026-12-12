@@ -176,8 +176,7 @@ export class Arena {
     this.venueId = id;
     this.ropes = [];
     this.deck = [];
-    this.decoration?.equipment?.dispose();
-    this.decoration?.ref?.release();
+    this.decoration?.release();
     this.decoration?.group.removeFromParent();
     this.decoration = null;
     const resources = new Set();
@@ -278,7 +277,7 @@ export class Arena {
     }
     const rear = -z - 6.0;
     // Warm practical lights across the truss keep the fighters readable against darker seating.
-    const lamp = new T.MeshBasicMaterial({ color: 0xffe0b4 });
+    const lamp = this.truss = new T.MeshBasicMaterial({ color: 0xffe0b4 });
     const hazeCanvas = document.createElement("canvas");
     hazeCanvas.width = hazeCanvas.height = 64;
     const ctx = hazeCanvas.getContext("2d"),
@@ -289,7 +288,7 @@ export class Arena {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 64, 64);
     const halo = new T.CanvasTexture(hazeCanvas);
-    const lightSprite = new T.SpriteMaterial({
+    const lightSprite = this.halo = new T.SpriteMaterial({
       map: halo,
       transparent: true,
       depthWrite: false,
@@ -433,7 +432,7 @@ export class Arena {
     ]);
     if (token !== this.tokens) {
       actors.forEach((a) => a.release());
-      if (decor !== this.decoration) decor.equipment?.dispose();
+      if (decor !== this.decoration) decor.release();
       return;
     }
     this.decoration = decor;
@@ -443,6 +442,7 @@ export class Arena {
       a.release();
     });
     this.lastShot = null;
+    this.poseTick = null;
     this.actors = actors;
     actors.forEach((a) => this.scene.add(a.root));
     this.snap = true;
@@ -475,11 +475,12 @@ export class Arena {
             f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
         }
       }
-      this.drawShadows(this.actors, m, v, q);
+      this.deflection=q;
     }
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
-    crowdReaction(this.decoration, m, this.minimizeMotion.matches);
+    this.decoration?.equipment?.stains?.draw(m,this.blood);
+    crowdReaction(this.decoration, m, this.minimizeMotion.matches,this.actors);
     this.impactFX.draw(
       m,
       this.actors,
@@ -505,6 +506,7 @@ export class Arena {
       const x=Math.max(-3.8,Math.min(3.8,target?.x??cx*.58+1.55));
       const z=target?Math.min(2.9,Math.max(-3.36,target.z-1.75)):-3.44;
       const mark = clearOfficial(this.toward.set(x, 0, z), m);
+      ref.stride.value=this.minimizeMotion.matches?0:Math.min(.72,ref.referee.position.distanceTo(mark)*1.6)*Math.sin(m.tick*.205);
       ref.referee.position.lerp(mark, this.snap ? 1 : 1 - Math.exp(-dt * 4.2));
       clearOfficial(ref.referee.position, m);
       ref.referee.rotation.y=Math.atan2((target?.x??cx)-ref.referee.position.x,(target?.z??cz)-ref.referee.position.z);
@@ -514,6 +516,7 @@ export class Arena {
         ref.arm.rotateX(m.pin?-2.35*Math.sin(count*Math.PI)**2:m.lock?-.85:0);
       }
     }
+    this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
     if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
@@ -535,6 +538,29 @@ export class Arena {
       this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
       this.toward.y = low ? .76 : 1.05;
+    }
+    if (live.length>2 && !m.showground && !replayEvent) {
+      // Make room above and below simultaneous exchanges. The projected
+      // bounds pass still protects a thrown wrestler on the far side.
+      this.camPos.y+=.9+.21*spread;
+      this.toward.y=.96;
+    }
+    if (m.visitor && !this.minimizeMotion.matches && !replayEvent && !m.showground) {
+      const g=m.visitor;
+      const eject=g.outcome==="fan-out";
+      const fade=g.outcome?Math.min(1,Math.max(0,1-(m.tick-g.end-(eject?51:0))/58)):1;
+      const weight=Math.min(1,(m.tick-g.start)/27)*fade;
+      this.camPos.y+=weight*1.26;
+      this.camPos.z+=weight*1.35;
+      this.toward.z+=Math.max(-1.25,Math.min(1.25,(g.z-cz)*.31))*weight;
+      if(eject){
+        // Cut across the line of flight so the guest never fills the lens.
+        const front=g.toX===g.x, side=front?(cx>0?-1:1):1;
+        if (m.tick-g.end<3) this.snap=true;
+        const d=Math.max(6.7,distance)*Math.max(1,1.29/this.camera.aspect);
+        this.camPos.lerp(this.targetPoint.set(cx+(front?side*.94:.16)*d,4.03,cz+(front?.34:.98)*d),fade);
+        this.toward.lerp(this.targetPoint.set(cx+.34*(g.toX-cx),1.24,cz+.34*(g.toZ-cz)),fade);
+      }
     }
     if (m.pin?.path && live.length === 2 && !this.minimizeMotion.matches) {
       const d = m.players[m.pin.defender];
@@ -614,7 +640,7 @@ export class Arena {
       m.showcase == null && !replayEvent && !tabletop;
     if (fixed) frameAngle(this.angle, this.camPos, this.toward, live, cx, cz, distance);
     const shot = !fixed && !replayEvent && !tabletop && !this.minimizeMotion.matches &&
-      impactAngle(m,live);
+      !(m.visitor?.outcome==="fan-out" && m.tick-m.visitor.end<72) && impactAngle(m,live);
     if (shot && (!shot.hold || this.lastShot?.slot===shot.slot)) {
       const name = shot.hold ? this.lastShot.name : shot.name;
       if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)

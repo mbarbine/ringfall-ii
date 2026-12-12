@@ -22,8 +22,11 @@ import { enterPress, planPress } from "./pin.js";
 import { approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
+import { stressKit, leaveMark } from "./wear.js";
+import { runIn } from "./run-in.js";
+import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
-export const currentRules = 10;
+export const currentRules = 11;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -135,7 +138,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -669,12 +672,18 @@ function contact(m, f, p) {
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
+      if (m.version>=11 && zone==="body") stressKit(p,.046+.072*impulse);
+      if (m.version>=11 && zone==="leg") {
+        hit.legSide=recordLeg(p,m.tick,f.action,impulse);
+        p.reaction.side=hit.legSide;
+      }
       if (zone === "head") {
         const index = side === 1 ? 1 : 0;
         const wear = [...(p.wear ?? [0, 0])];
         wear[index] = Math.min(1, wear[index] + 0.13 + impulse * 0.14);
         p.wear = wear;
         hit.mark = wear[index] >= 0.48;
+        if (m.version>=11 && hit.mark) leaveMark(m,p,side,wear[index]);
       }
     }
     if (m.version>=8 && f.action==="spear") {
@@ -1468,7 +1477,7 @@ function act(m, f, p, input) {
     else if (input.z > 0.5) id = "head_bop";
     if (m.version >= 2) {
       id =
-        (m.version>=10 ? calledStrike(f,input) : undefined) ??
+        (m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
         recipes[comboPrefix(f, p.slot, m.tick) + "P"]?.move ??
         (f.rebound>0 || f.runTicks>18 ? undefined : followUp(comboPrefix(f,p.slot,m.tick),input,m.version)) ??
         (f.rebound > 0 || f.runTicks > 18
@@ -1483,7 +1492,7 @@ function act(m, f, p, input) {
   } else if (key === "kick") {
     const id =
       m.version >= 2
-        ? ((m.version>=10 ? calledStrike(f,input) : undefined) ??
+        ? ((m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
           recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
           followUp(comboPrefix(f,p.slot,m.tick),input,m.version) ??
           standingStrike(f.id, input, f.kicks))
@@ -1578,7 +1587,7 @@ function advance(m, f, p, input) {
       length *
       (input.run ? (f.launch ? 5.65 : 4.8) : 2.8) *
       (0.78 + stats.speed * 0.003) *
-      (f.guard ? 0.4 : 1) *
+      (f.guard ? 0.4 : 1) * (1-.17*legLoad(f,m.tick)) *
       (m.version >= 4 ? 1 - 0.115 * landingSoreness(f, m.tick) : 1);
     f.runTicks = input.run && length > 0.3 ? f.runTicks + 1 : 0;
     if (m.version >= 2) {
@@ -2089,6 +2098,15 @@ export function bot(m, f) {
   }
   const p = nearest(m, f);
   if (!p || f.eliminated) return {};
+  const guest=m.visitor;
+  // Let the CPU finish the lift before attempting another exchange.
+  // A human remains free to break the gesture with their next input.
+  if (guest?.outcome==="fan-out" && guest.actor===f.slot && f.mode==="ready" &&
+      m.tick-guest.end<22) return {guard:true};
+  if (guest && !guest.outcome && guest.slot!==f.slot && m.tick-guest.start>=57 &&
+      f.mode==="ready" && !f.outside && !m.lock && !m.pin && dist(f,guest)<1.33 &&
+      !heldPiece(m,f.slot) && (m.options.seed%5!==0))
+    return (m.options.seed%2===0 || f.stamina<12) ? {guard:true} : {act:"punch"};
   if (
     m.options.mode === "training" &&
     m.options.drill === "slip" &&
@@ -2486,8 +2504,8 @@ function betweenFalls(m) {
   if (age === resetAt) {
     m.players = m.players.map(p => {
       releasePiece(m, p);
-      const {scout, wear, hits, blocks, falls} = p;
-      return {...makeFighter(p.id, p.slot, 2, p.design), scout, wear, hits, blocks, falls};
+      const {scout, wear, fabric, hits, blocks, falls} = p;
+      return {...makeFighter(p.id, p.slot, 2, p.design), scout, wear, fabric, hits, blocks, falls};
     });
     m.objects = m.objects.map(o => o.flight ? {...o, flight:null} : o);
   }
@@ -2548,6 +2566,7 @@ export function step(m, commands = {}) {
     return;
   }
   if(m.lock){
+    if(m.version>=11 && m.visitor) runIn(m,emit);
     resolveLock(m,inputs);contain(m);
     if(m.phase!=="live"||m.tick<m.limit)return;
     m.lock=null;
@@ -2563,6 +2582,7 @@ export function step(m, commands = {}) {
     if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot]);
   }
+  if (m.version >= 11) runIn(m,emit);
   if (m.version >= 10) resolveInside(m, inputs, emit, strikeDamage);
   if (m.version >= 8) resolveSnare(m, inputs);
   separate(m);

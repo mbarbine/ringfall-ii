@@ -333,7 +333,7 @@ test("trip and both drag directions load below standing height, land and flow in
 });
 
 test("live rules track both hands and boots through a whole unassisted match",async()=>{
-  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8],[42,9],[87,9],[87,10],[7,10]]) {
+  for (const [seed,rules] of [[87,7],[17,8],[87,8],[42,8],[42,9],[87,9],[87,10],[7,10],[17,11],[11,11]]) {
     const ids=["beer_bandit_bill","atlas"];
     const m=createMatch({seed,ids,difficulty:"hard",rules});
     const actors=await Promise.all(ids.map(id=>rig(id)));
@@ -534,7 +534,7 @@ test("contact uses the striking wrist, knee or boot on the first damage frame",a
         const limb=actor.contacts[actor.strikeSide<0?0:1];
         const chain=kick?limb.leg:limb.arm;
         const tip=/knee/.test(id)?chain.lower:chain.tip;
-        const target=opponent.bones[({head:"head",leg:"leftShin",body:"chest"})[contactZone(id)]];
+        const target=opponent.bones[({head:"head",leg:id.startsWith("inside_")?"rightShin":"leftShin",body:"chest"})[contactZone(id)]];
         const gap=position(tip).distanceTo(position(target));
         const limit=/knee/.test(id)?.24:id==="uppercut"?.22:.18;
         assert.ok(gap<limit,id+" at "+range+"m missed the target joint by "+gap);
@@ -587,7 +587,7 @@ test("different heights keep short and long strikes in reach without stretching 
         const limb=actor.contacts[actor.strikeSide<0?0:1];
         const chain=kick?limb.leg:limb.arm;
         const tip=id==="headbutt"?actor.bones.head:/knee|wizard/.test(id)?chain.lower:chain.tip;
-        const target=opponent.bones[({head:"head",leg:"leftShin",body:"chest"})[contactZone(id)]];
+        const target=opponent.bones[({head:"head",leg:id.startsWith("inside_")?"rightShin":"leftShin",body:"chest"})[contactZone(id)]];
         const gap=position(tip).distanceTo(position(target));
         distances.push(gap);
         assert.ok(gap<(id==="headbutt"?.255:.225),context+" gap "+gap);

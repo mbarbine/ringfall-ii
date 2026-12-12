@@ -18,6 +18,7 @@ import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose } from "./performance.js";
@@ -549,6 +550,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
       if (f.action!=="headbutt") pivot.rotation.x += strike.pitch;
       pivot.position.y += strike.lift;
+      if (kick) pivotKick(pivot,f.action,side,phase,wind);
       extension = loadStrike(pivot,f.action,side,phase,wind,range,heightDelta,rhythm);
       // A missed swing carries the weight past the target before retraction.
       if (!f.hit && f.strikeKey && !strike.backTurn) {
@@ -564,6 +566,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x += .095 * sprint;
     pivot.position.z -= .085 * sprint;
     pivot.rotation.y += .13 * sprint * stride;
+  }
+  if (f.mode==="ready" && f.legHit) {
+    const limp=legLoad(f,tick);
+    const weight=limp*(.54+.46*f.legHit.side*stride);
+    pivot.rotation.z+=f.legHit.side*.10*weight;
+    pivot.position.y-=.068*weight;
+    pivot.position.x-=f.legHit.side*.048*weight;
   }
   if (f.mode === "ready" && f.launch) {
     const load = Math.sin(Math.PI * Math.min(1,f.launch.age/12));

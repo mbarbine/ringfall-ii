@@ -56,3 +56,9 @@ button[aria-pressed=true] { border-color: #ff693f; }
   #tools button, #timeline select { padding: 5px 8px; }
   footer { justify-content: center; }
 }
+
+#share { font-size: 13px; width: 4.8em; padding: 7px 0; }
+@media (max-width: 420px) {
+  #timeline select { max-width: 28vw; }
+  #share { font-size: 11px; }
+}

@@ -10,7 +10,8 @@ const openingTypes = new Set(["punch","kick","lift","signature","dive-hit","pres
   "whip","block","switch","counter","grip","reversal","ankle-fall"]);
 const landedTypes = new Set(["punch","kick","throw","signature","dive-hit"]);
 const metrics = ["reversal","switch","whip","rope","corner-hit","dive-hit","drive","combo",
-  "signature","throw","cover","near-fall","escape","submission","break","block","miss","takeoff","dive-miss"];
+  "signature","throw","cover","near-fall","escape","submission","break","block","miss","takeoff","dive-miss",
+  "fan-in","fan-aid","fan-ko","fan-out","fan-exit","leg","clinch","bleeding"];
 
 function run(options) {
   const m = createMatch(options);
@@ -24,6 +25,11 @@ function run(options) {
       if (opening.length < 5 && openingTypes.has(e.type)) opening.push(e.label);
       if (landedTypes.has(e.type)) moves.add(e.label);
       count[e.type] = (count[e.type] ?? 0) + 1;
+      if (e.outcome==="hit") {
+        if (e.zone==="leg") count.leg=(count.leg??0)+1;
+        if (e.move==="tie_knee" || e.move==="short_hook") count.clinch=(count.clinch??0)+1;
+        if (e.mark) count.bleeding=(count.bleeding??0)+1;
+      }
     }
     for (const p of m.players)
       assert.ok([p.x,p.z,p.hp,p.stamina,p.poise,p.angle].every(Number.isFinite), "Invalid state " + options.seed);

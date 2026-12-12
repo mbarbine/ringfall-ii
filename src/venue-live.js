@@ -1,3 +1,4 @@
+import { crowdHeat } from "./crowd.js";
 import { boardCue } from "./house.js";
 import { displayName } from "./creations.js";
 import { venues } from "./league.js";
@@ -32,8 +33,15 @@ export function liveVenue(arena, m) {
       const at = m.objects?.find((o) => o.kind === kind)?.brokenAt;
       return at == null ? 0 : Math.min(1, Math.max(0, (m.tick - at) / 27));
     };
-    arena.key.intensity = 3.1 - fade("lampLeft") * 0.97;
-    arena.rim.intensity = 2.8 - fade("lampRight") * 1.36;
+    const heat=arena.minimizeMotion?.matches?0:crowdHeat(m.events,m.tick)/100;
+    const cheer=heat*heat;
+    const left=fade("lampLeft"),right=fade("lampRight");
+    arena.key.intensity = 3.1 - left*.97 + .21*heat;
+    arena.rim.intensity = 2.8 - right*1.36 + .67*cheer;
+    if (arena.truss) {
+      arena.truss.color.setRGB(1-.19*cheer,.75+.14*cheer,.46+.52*cheer);
+      arena.halo.opacity=.64+.36*heat;
+    }
     arena.houseLamps = { objects: m.objects, tick: m.tick };
   }
 }

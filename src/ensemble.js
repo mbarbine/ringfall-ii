@@ -1,5 +1,5 @@
 // src/ensemble.js
-import { poseInside } from "./tie-pose.js";
+import { poseInside, redirectVisitor } from "./tie-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
@@ -35,6 +35,7 @@ export function poseCard(actors, m, blood = true) {
     if (f.mode==="grip" && f.inside && m.players[f.target]?.mode === "held")
       poseInside(actors[f.slot],actors[f.target],f.inside,m.tick);
   }
+  redirectVisitor(actors,m);
   for (const actor of actors) {
     followKick(actor, m.tick);
     followThrough(actor, m.tick);

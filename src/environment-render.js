@@ -1,4 +1,5 @@
 import * as T from "three";
+import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
 const dummy = new T.Object3D(),
   point = new T.Vector3(),
@@ -75,6 +76,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
   scars.frustumCulled = fragments.frustumCulled = false;
   scars.count = fragments.count = 0;
   group.add(scars, fragments);
+  const stains=canvasMarks(group);
   for (const model of Object.values(fixtures)) {
     model.userData.home = model.position.clone();
     model.userData.baseAngle = model.rotation.y;
@@ -82,8 +84,10 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
   return {
     models: { ...Object.fromEntries(pairs), ...fixtures },
     scars,
+    stains,
     fragments,
     dispose() {
+      stains.release();
       scars.material.map.dispose();
       for (const m of [scars, fragments]) {
         m.geometry.dispose();
@@ -138,6 +142,7 @@ export function drawEquipment(set, m, actors) {
           ground + 0.035 + 0.34 * Math.sin(Math.PI * u),
           obj.z + Math.sin(a) * d,
         );
+        clearDebris(dummy.position,actors,m.players,pallet?.59:.42);
         dummy.rotation.set(u * 0.14, a * u, 0.16 * u);
         dummy.scale.set(pallet ? 0.44 : 0.14, 0.041, pallet ? 0.095 : 0.056);
         dummy.updateMatrix();

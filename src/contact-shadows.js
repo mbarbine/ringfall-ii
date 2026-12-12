@@ -24,10 +24,10 @@ export function contactShadows(scene) {
         gl_FragColor = vec4(0.026, 0.019, 0.024, 0.41 * a * a);
       }`,
   });
-  const shadows = new T.InstancedMesh(plane, material, 4 * points.length);
+  const shadows = new T.InstancedMesh(plane, material, 4 * points.length + 4);
   shadows.frustumCulled = false;
   scene.add(shadows);
-  return (actors, m, v, q) => {
+  return (actors, m, v, q, stage) => {
     let count = 0;
     for (const [i, actor] of actors.entries()) {
       const floor = m.players[i].outside ? -0.67 : 0;
@@ -43,6 +43,30 @@ export function contactShadows(scene) {
         pose.updateMatrix();
         shadows.setMatrixAt(count++, pose.matrix);
       }
+    }
+    // Project the official's and visitor's shoe contacts into the
+    // same instance buffer as the wrestlers. Collapse them under a fall.
+    function extra(x,z,y,yaw,tilt,stride,opacity) {
+      const floor=v.ring && (Math.abs(x)>v.x+.35 || Math.abs(z)>v.z+.35)?-.67:0;
+      const amount=T.MathUtils.clamp(1-(y-floor)*.99,0,1)*opacity;
+      if (amount<=.02) return;
+      const low=Math.abs(Math.sin(tilt)),size=Math.sqrt(amount);
+      for(const side of [-1,1]) {
+        const u=.14*side*(1-low),w=(stride*.28*side+.05)*(1-low)+side*.42*low;
+        const X=x+u*Math.cos(yaw)+w*Math.sin(yaw),Z=z-u*Math.sin(yaw)+w*Math.cos(yaw);
+        const level=floor || (q?deckHeight(v,q,X,Z):0);
+        pose.position.set(X,level+.009,Z);
+        pose.rotation.y=yaw;
+        pose.scale.set((.43+low*.46)*size,1,(.6+low*.89)*size);
+        pose.updateMatrix();
+        shadows.setMatrixAt(count++,pose.matrix);
+      }
+    }
+    const ref=stage?.ref?.referee, guest=stage?.guest;
+    if(ref?.visible) extra(ref.position.x,ref.position.z,0,ref.rotation.y,0,stage.ref.stride.value,1);
+    if(guest?.body.visible && guest.contact) {
+      const {x,z,y,yaw,tilt,size}=guest.contact;
+      extra(x,z,y,yaw,tilt,guest.stride.value,size);
     }
     shadows.count = count;
     shadows.instanceMatrix.needsUpdate = true;

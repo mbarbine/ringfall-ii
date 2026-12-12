@@ -1,5 +1,7 @@
 import * as T from "three";
+import { clearDebris } from "./canvas-marks.js";
 import { contactZone } from "./impact.js";
+import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
 
@@ -97,7 +99,7 @@ export class ImpactFX {
       const shield = (side>0 ? "left" : "right") +
         (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
       const bone = mat ? "pelvis" : guard ? shield :
-        hit.zone==="leg"?"leftShin":hit.zone==="body"?"chest":"head";
+        hit.zone==="leg"?(hit.legSide>0?"rightShin":"leftShin"):hit.zone==="body"?"chest":"head";
       (victim.bones[bone]??victim.root).getWorldPosition(point);
       if (mat) point.y = victim.root.position.y+.055;
       else {
@@ -141,7 +143,7 @@ export class ImpactFX {
     this.drops.instanceColor.needsUpdate=true;
   }
 }
-export function crowdReaction(decoration, m, reduced) {
+export function crowdReaction(decoration, m, reduced, actors=[]) {
   if (!decoration?.fans) return;
   const debris = decoration.debris;
   if (debris) {
@@ -161,6 +163,7 @@ export function crowdReaction(decoration, m, reduced) {
             Math.max(0.05, 0.62 + (1.25 + 0.2 * (i % 3)) * t - 4 * t * t),
           m.table.z + Math.sin(angle) * t * v,
         );
+        clearDebris(dummy.position,actors,m.players,.64);
         dummy.rotation.set(
           0.3 * Math.sin(t * 3 + i),
           angle + i * t,
@@ -175,6 +178,7 @@ export function crowdReaction(decoration, m, reduced) {
   }
   const impact = m.events.findLast((e) =>
     [
+      "punch","kick","fan-in","fan-out","fan-ko","fan-aid",
       "lift",
       "throw",
       "signature",
@@ -198,6 +202,8 @@ export function crowdReaction(decoration, m, reduced) {
   const age = impact ? (m.tick - impact.t) / 60 : 20;
   const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
   const buzz = crowdHeat(m.events, m.tick) / 100;
+  playStands(decoration,m,buzz,reduced);
+  showVisitor(decoration,m,reduced);
   decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
     const delayed =
       age -
@@ -222,7 +228,7 @@ export function crowdReaction(decoration, m, reduced) {
           )
         : 0;
     if (idle && cheer && idle !== cheer) {
-      const weight = reduced ? 0 : Math.min(1, lift + buzz * 0.56);
+      const weight = reduced ? 0 : Math.min(1, lift*(.57+.13*(i%5)) + buzz * (.26+.16*(i%4)));
       idle.setEffectiveWeight(1 - weight);
       cheer.setEffectiveWeight(weight);
     }

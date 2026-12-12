@@ -1,3 +1,4 @@
+import { textile } from "./textile.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
 import { contour } from "./anatomy.js";
 import { balance } from "./league.js";
@@ -146,10 +147,12 @@ export function bindAthlete(mesh, physics, build, original, id) {
   const { iris, look, brow } = faceUniforms(id);
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
-  const wet = { value: 0 },
+  const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() };
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.frWet = wet;
+    shader.uniforms.frFabric = fabric;
+    shader.uniforms.frHeight = {value:g.boundingBox.max.y};
     shader.uniforms.frEyeCenter = { value: eyeCenter };
     shader.uniforms.frIris = iris;
     shader.uniforms.frBrow = brow;
@@ -173,7 +176,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -187,6 +190,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
         float detail=1.-smoothstep(.55,1.8,length(fwidth(frLocal))*195.);
         vec3 drop=fract(frLocal*195.)-.5;
         float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
+        ${textile}
         ${faceLayer}
       `,
       )
@@ -194,16 +198,17 @@ export function bindAthlete(mesh, physics, build, original, id) {
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
-        roughnessFactor=mix(roughnessFactor,.22,wetEye);
+        roughnessFactor=mix(roughnessFactor,.18,max(wetEye,.69*stainWet));
       `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-3";
-  return { mesh, canFlex, wet, wear, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-4";
+  return { mesh, canFlex, wet, wear, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood) {
   if (!surface) return;
   surface.wet.value = exertion(f);
+  surface.fabric.value = clamp(f.fabric??0);
   surface.wear.value.set(
     blood ? (f.wear?.[0] ?? 0) : 0,
     blood ? (f.wear?.[1] ?? 0) : 0,

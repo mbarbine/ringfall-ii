@@ -50,7 +50,7 @@ export function loadStrike(pivot,id,side,time,wind,range,height,rhythm) {
     pivot.position.z -= .42*drive;
     pivot.rotation.x += .59*drive;
     pivot.rotation.y += side*.43*drive;
-  } else if (/high_kick|superkick|crescent|axe|roundhouse|hook_kick/.test(id)) {
+  } else if (/high_kick|superkick|wheel_kick|heel_drop|crescent|axe|roundhouse|hook_kick/.test(id)) {
     pivot.position.z += .43*reach;
     pivot.position.y += .155*reach;
     pivot.rotation.x -= .38*reach;
@@ -99,7 +99,7 @@ export function strikeLimb(id,bone,side,lead,phase,elbow,x,y,z) {
   if (!arm && /kick|roundhouse/.test(id) && !/spin|back|jump|knee/.test(id)) {
     const zone = id==="arc_kick"?"head":strikeZone(id);
     const fold = load+.85*follow;
-    const sweep = /roundhouse|arc_kick|calf|crescent/.test(id) ? .59*fold-.22*reach : 0;
+    const sweep = /roundhouse|arc_kick|calf|wheel_kick|heel_drop|crescent/.test(id) ? .59*fold-.22*reach : 0;
     const angle = (zone==="head"?1.89:zone==="leg"?.86:1.43)*reach;
     const bend = thigh ? .13+angle+.87*fold : -.15+angle-.71*fold;
     return [side*(.12+.19*fold+sweep),-Math.cos(bend),Math.sin(bend)];

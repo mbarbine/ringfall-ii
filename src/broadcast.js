@@ -34,11 +34,12 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
     t:m.tick,lock:m.lock,
+    spots: previousMarks===m.marks && since && !m.events.some(e=>e.n>since && e.mark) ? undefined : m.spots,
     objects: previousObjects === m.objects ? undefined : m.objects,
     marks: previousMarks === m.marks ? undefined : m.marks,
     p: m.players.map((f) => fields.map((k) => f[k])),
@@ -60,6 +61,7 @@ export function readFrame(prior, packet) {
     houseSpots: packet.houseSpots,
     objects: packet.objects ?? prior.objects,
     marks: packet.marks ?? prior.marks,
+    spots: packet.spots ?? prior.spots,
     players: packet.p.map((row, i) => {
       const p = { ...prior.players[i] };
       fields.forEach((k, j) => {
@@ -107,6 +109,9 @@ export function sampleFrame(a, b, t) {
         p.inside = {...f.inside, outcome:contact.outcome};
       if (contact?.defender === i) {
         p.hp = next.hp;
+        p.wear = next.wear;
+        p.fabric = next.fabric;
+        p.legHit = next.legHit;
         if (contact.outcome === "block" && next.guardContact?.t === contact.t) {
           p.guardContact = next.guardContact;
           p.guard = true;
@@ -124,7 +129,9 @@ export function sampleFrame(a, b, t) {
     ? { ...a.pin, age: a.pin.age + (b.pin.age - a.pin.age) * k,
         ...(a.pin.path ? { entry: a.pin.entry + (b.pin.entry - a.pin.entry) * k } : {}) }
     : a.pin;
-  return { ...a, pin, tick: t, players, events };
+  const visitor = a.visitor && b.visitor && !a.visitor.outcome ?
+    {...a.visitor,x:a.visitor.x+(b.visitor.x-a.visitor.x)*k,z:a.visitor.z+(b.visitor.z-a.visitor.z)*k} : a.visitor;
+  return { ...a, pin, visitor, tick: t, players, events };
 }
 const ranks = {"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,
@@ -160,11 +167,12 @@ export class Highlight {
       return;
     if (this.history.at(-1)?.tick === m.tick) return;
     const snap = {
-      tick:m.tick,lock:m.lock?{...m.lock}:null,pin:m.pin?{...m.pin}:null,
+      tick:m.tick,version:m.version,visitor:m.visitor,lock:m.lock?{...m.lock}:null,pin:m.pin?{...m.pin}:null,
       options: m.options,
       houseSpots: m.houseSpots,
       objects: m.objects,
       marks: m.marks,
+      spots: m.spots,
       players: m.players.map((f) => {
         const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
         for (const k of fields) p[k] = f[k];

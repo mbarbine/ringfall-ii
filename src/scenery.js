@@ -1,4 +1,5 @@
 // Stage the preserved show equipment and audience at the scale of each venue.
+import { giveSign, equipStands, uniform } from "./stands.js";
 import { setPieces } from "./environment.js";
 import { stageEquipment } from "./environment-render.js";
 import * as T from "three";
@@ -126,7 +127,12 @@ export async function stageVenue(id, v) {
     );
     const fan = { group: g, base: g.position.y, angle: g.rotation.y };
     fans.push(fan);
-    if (i % 4 === 0 && item.animations.length) {
+    const signIndex=[1,4,9,12,17].indexOf(i);
+    const raise=item.animations.find(c=>c.name==="sign-raise");
+    if (signIndex>=0 && raise && (fan.sign=giveSign(person,signIndex))) {
+      fan.signMixer=new T.AnimationMixer(person);
+      fan.signAction=fan.signMixer.clipAction(raise).play();
+    } else if (item.animations.length) {
       const mixer = new T.AnimationMixer(person);
       fan.idle = mixer
         .clipAction(
@@ -136,7 +142,7 @@ export async function stageVenue(id, v) {
         .play();
       fan.cheer = mixer.clipAction(
         item.animations.find(
-          (c) => c.name === (i % 8 ? "sign-raise" : "cheer"),
+          (c) => c.name === "cheer",
         ) ?? item.animations[0],
       );
       fan.cheer.play().setEffectiveWeight(0);
@@ -152,20 +158,22 @@ export async function stageVenue(id, v) {
     const object=official.getObjectByName(name);
     if(object)object.visible=false;
   }
-  if(human?.material){
-    human.material=human.material.clone();
-    human.geometry.computeBoundingBox();
-    const bounds=human.geometry.boundingBox;
-    const size=bounds.getSize(new T.Vector3());
-    human.material.onBeforeCompile=shader=>{
-      shader.uniforms.kitOrigin={value:bounds.min};
-      shader.uniforms.kitSize={value:size};
-      shader.vertexShader="varying vec3 uniformUV; uniform vec3 kitOrigin,kitSize;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n uniformUV=(position-kitOrigin)/kitSize;");
-      shader.fragmentShader="varying vec3 uniformUV;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n if(uniformUV.y>0.47 && uniformUV.y<0.79){float stripe=step(0.5,fract(uniformUV.x*10.0));diffuseColor.rgb=mix(vec3(0.015),vec3(0.89),stripe);}");
-    };
-  }
+  const stride=uniform(human);
   const arm=official.getObjectByName("rightShoulder"),base=arm?.quaternion.clone();
-  const ref={referee,arm,base,release(){human?.material.dispose();}};
+  const stands=equipStands(group,fans);
+  const ref={referee,arm,base,stride,release(){human.material.dispose();}};
+  let guest;
+  if(v.ring) {
+    const person=clone(crowd[0].scene),body=fit(person,1.72);
+    body.visible=false;
+    group.add(body);
+    const fan=person.getObjectByName("crowdHuman");
+    const arms=["left","right"].map((part,i)=>{
+      const bone=person.getObjectByName(part+"Shoulder");
+      return {bone,base:bone.quaternion.clone(),side:i*2-1};
+    });
+    guest={body,fan,stride:uniform(fan,true),arms,release(){fan.material.dispose();}};
+  }
   const debris = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
     new T.MeshStandardMaterial({ color: 0x98673c, roughness: 0.86 }),
@@ -175,7 +183,12 @@ export async function stageVenue(id, v) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
-  return { group, mixers, fans, table: tableMesh, debris, equipment,ref };
+  return { group, mixers, fans, table: tableMesh, debris, equipment,ref,stands,guest,
+    release() {
+      equipment.dispose();ref.release();stands.release();guest?.release();
+      debris.geometry.dispose();debris.material.dispose();debris.dispose();
+    }
+  };
 }
 
 // Borrow immutable source geometry. Moving people get independent skeletons.

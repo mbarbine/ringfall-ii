@@ -89,3 +89,37 @@ export function poseInside(source,victim,beat,tick) {
     solveChain(arm,wrist,pole);
   }
 }
+
+// The guarding wrestler reaches the runner only during the ejection.
+// A new command cancels the gesture immediately.
+export function redirectVisitor(actors,m) {
+  const guest=m.visitor;
+  if (!guest) return;
+  if (guest.outcome==="fan-ko") {
+    const actor=actors[guest.actor],f=m.players[guest.actor];
+    const age=m.tick-guest.end;
+    if (age<0 || age>8 || f.mode!=="attack" || f.action!==guest.move || /knee|spear|headbutt/.test(f.action)) return;
+    const limb=actor.contacts[actor.strikeSide<0?0:1];
+    const chain=actor.kickingSide?limb.leg:limb.arm;
+    const height=guest.zone==="head"?1.56:guest.zone==="leg"?.51:1.22;
+    aim.set(guest.x,height,guest.z);
+    aim.add(base.set(0,0,-.128).applyQuaternion(actor.root.quaternion));
+    chain.tip.getWorldPosition(wrist).lerp(aim,1-smooth(age/8));
+    pole.set(actor.strikeSide*.7,actor.kickingSide?.6:-.75,actor.kickingSide?1:-.21).applyQuaternion(actor.root.quaternion);
+    solveChain(chain,wrist,pole);
+    return;
+  }
+  if(guest.outcome!=="fan-out")return;
+  const t=m.tick-guest.end;
+  if(t<0 || t>=26 || m.players[guest.actor].mode!=="ready") return;
+  const source=actors[guest.actor],lift=smooth(t/12);
+  const weight=smooth((t+1)/5)*(1-smooth((t-12)/14));
+  for(const {arm,side} of source.contacts) {
+    arm.tip.getWorldPosition(wrist);
+    aim.set(guest.x,1.01+.98*lift,guest.z);
+    aim.add(base.set(side*.16,.01,-.122-.19*lift).applyQuaternion(source.root.quaternion));
+    wrist.lerp(aim,weight);
+    pole.set(side*.67,-1,-.3).applyQuaternion(source.root.quaternion);
+    solveChain(arm,wrist,pole);
+  }
+}

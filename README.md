@@ -6,6 +6,35 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## The crowd gets involved · 0.11.0
+
+In a standing exchange, move the stick diagonally and tap Kick. Hold Guard for the second column of attacks. On touch, keep your movement thumb on the diagonal and slide the other thumb from Guard onto Kick, then lift. On keyboard use **K** and **I + K**. On a controller use **B** and **RB + B**.
+
+| Stick | Kick | Guard + Kick |
+| --- | --- | --- |
+| Up-left | Crescent | Reverse crescent |
+| Up-right | Axe kick | Falling heel |
+| Down-left | Sweep | Inside reap |
+| Down-right | Shin kick | Inside shin tap |
+
+Watch the defender’s legs. A clean low strike loads one leg and shortens the next few steps. Repeated hits on that side increase the effect. It fades within 3.75 game seconds of the last hit. A checked kick stops on the raised shin. A kick out of range leaves the defender free to answer. Try this in [strike practice](https://frwf2.ja1.io/?mode=training&drill=timing).
+
+Sweat collects as wrestlers tire. Repeated clean blows to one side of the head leave a bruise, a wet eye and eventually an open cut. Blood can stain the collar and canvas. Body impacts and hard landings fray gear over a dark lining. Under **Controls**, switch off **Blood and facial marks** to hide marks, spray color and stains. Sweat and fabric damage remain. **Reduce motion and disable flashes** also turns off spectator flashes and automatic impact cuts.
+
+Fans follow exchanges, wave signs and take pictures. A supporter in orange sometimes slips into a local standard singles bout at FRWF Arena or Turkey Dome. If the fan reaches the trailing wrestler, they add up to 12 Hype. The other wrestler can face the approaching fan and hold Guard to send them over the ropes. A punch or kick that connects first can drop the fan. A single swing can only land once. Online rooms, training, team matches and special formats keep spectators outside.
+
+### Watch three unscripted run-ins
+
+These links start just before each fan enters. Choose **Link** on the timeline to copy the current moment. **Replay seed** returns to the opening bell. Use **Pause** and the single-tick controls to see the contact and recovery.
+
+- [Dale sends the fan over the ropes](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=dome&rules=11&seed=4&tick=1676)
+- [Chad catches a fan with an uppercut](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=dome&rules=11&seed=23&tick=1560)
+- [A supporter reaches Chad](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=dome&rules=11&seed=10&tick=1415)
+
+### Design goals and next work
+
+Every strike should show where the limb went, what stopped it and which wrestler can move next. The crowd may change the stakes during a local exhibition. A room’s result must always come from the players and the shared simulation. The [roadmap](ROADMAP.md) lists release requirements and the next animation, mobile and tabletop checks. Previous release notes below describe their own versions.
+
 ## Call your shot · 0.10.0
 
 Press **Up + Punch** for an uppercut, even while sprinting or finishing a string. Left and right aim hooks. Down-left and down-right choose a shovel hook and an overhand. For kicks, try up-left for a crescent, up-right for an axe kick, down-left for a sweep or down-right for a shin kick. Release the stick for the wrestler’s regular combinations.
@@ -200,7 +229,7 @@ npm run check:edge
 npm run test:live
 ```
 
-**Corner coach** opens from Move list or the results screen. After a match, the corner chooses a focus from the outcome and your hits, blocks and falls. The local game serves the authored playbook. In production, Workers AI selects an approved coaching cue. The game supplies every move and button instruction from its playbook. The federation shares notes for seven days. Choose **Practice this drill** for a confirmed One-Two Boot, an Irish whip to the ropes, a standing-count comeback a switch, a submission, an escape or one of the original drills.
+**Corner coach** opens from Move list or the results screen. After a match, the corner chooses a focus from the outcome and your hits, blocks and falls. The local game serves the authored playbook. In production, Workers AI selects an approved coaching cue. The game supplies every move and button instruction from its playbook. The federation shares notes for seven days. Choose **Practice this drill** for a confirmed One-Two Boot, an Irish whip to the ropes, a standing-count comeback, a switch, a submission, an escape or one of the original drills.
 
 Venue plates are generated from the supplied originals at 640 and 1280 pixels. AVIF-capable browsers select AVIF, with a WebP fallback at both sizes. Fingerprinted variants and application bundles are immutable, HTML revalidates, and room and creator responses are uncached. The alternate [workers.dev endpoint](https://plathorm-frwf-2.phear.workers.dev) serves the same live federation.
 
@@ -212,7 +241,7 @@ The remaining animation, network and playtesting gates are tracked in [ROADMAP.m
 
 ### Build evidence
 
-Run `FRWF_FULL_CARD=1 node --test tests/exchange.test.js` for 250 seeded matches against five player input patterns, plus targeted contact and escape checks. Run `node tools/roster-sweep.mjs > bouts.csv` for both orders of every distinct matchup in every venue. The report includes game time, finish, first five selected events, counters and a replay link for hard bouts. The game clock is independent of render rate and local pace.
+Run `FRWF_FULL_CARD=1 node --test tests/exchange.test.js` for 250 seeded matches against five player input patterns, plus targeted contact and escape checks. Run `node tools/roster-sweep.mjs > bouts.csv` for both orders of every distinct matchup in every venue. The report includes game time, finish, first five selected events, counters, low strikes, inside attacks, bleeding and fan outcomes, plus a replay link for hard bouts. The game clock is independent of render rate and local pace.
 
 The release suite covers standing strikes and partial balance loss, initiative reversals, rope returns, five venue bookings, sharing, three room protocols, input replay, Brawl, multi-fall scoring and the actual browser controls. The Game acceptance workflow checks the archived assets, simulation and isolated Worker, with the Chromium flows distributed across three isolated runners. The simulated card in npm test runs 36 seeded matches in each of seven formats and checks for stalls and non-finite fighter state. It reports simulated seconds and uncompressed sample bytes. Use npm run check:edge separately for a Wrangler dry run. The release art manifest covers 132 original runtime files plus 24 selected assets in `public/kit`. The preservation inventory verifies 6,936 original entries.
 

@@ -1,6 +1,7 @@
 // src/swing.js
 // The unassisted path is the same for a whiff and a hit. Contact IK adds
 // the final adjustment only while the limb is in reach of the opponent.
+import {traceKick} from "./footwork.js";
 import {Vector3} from "three";
 import {contactZone} from "./impact.js";
 
@@ -50,6 +51,7 @@ export function freeSwing(actor,f,move,solve) {
     local.z+=.08+.28*tuck;
     local.y+=reach*(-.95+.70*tuck);
     local.lerp(end,through);
+    traceKick(local,f.action,side,phase);
     const gain=rise*(1-ease((out-.22)/.16));
     if (gain > .5 && !f.hit) actor.kickTarget = actor.transition.tick;
     actor.root.localToWorld(local);

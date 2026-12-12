@@ -40,7 +40,9 @@ export function varyStrike(m, f, act) {
   const roll = sample(m, f, m.tick, 237);
   if (m.version>=10 && roll>.74) {
     const lane = sample(m,f,m.tick,353);
-    return {act,x:lane<.5?-1:1,z:(lane % .5) < .25 ? -1 : 1};
+    const shot = {act,x:lane<.5?-1:1,z:(lane % .5) < .25 ? -1 : 1};
+    if (m.version>=11 && act==="kick" && roll>.87) shot.guard=true;
+    return shot;
   }
   if (roll > .28 + .27 * f.scout.guard) return;
   const angle = Math.floor(sample(m, f, m.tick, 287) * 4);

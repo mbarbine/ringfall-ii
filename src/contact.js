@@ -3,6 +3,7 @@ import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves } from "./league.js";
 import { reachLimit } from "./exchange.js";
+import { traceKick } from "./footwork.js";
 import { freeSwing } from "./swing.js";
 import { strikeEnvelope } from "./rhythm.js";
 import { contactZone } from "./impact.js";
@@ -603,7 +604,7 @@ function aimStrike(actor, f, partner, opponent) {
     : zone === "head"
       ? partner.bones.head
       : zone === "leg"
-        ? partner.bones.leftShin
+        ? (/^inside_/.test(f.action) ? partner.bones.rightShin : partner.bones.leftShin)
         : partner.bones.chest;
   if (!chain || !bone) return;
   bone.getWorldPosition(palm);
@@ -670,6 +671,11 @@ function aimStrike(actor, f, partner, opponent) {
       .09+.21*bend);
     actor.root.localToWorld(goal);
     wrist.lerp(goal,ease(t/.38));
+    // Apply the same curved approach at any range without displacing contact.
+    traceKick(goal.set(0,0,0),f.action,contact.side,t);
+    goal.applyQuaternion(actor.root.quaternion);
+    palm.add(goal);
+    wrist.add(goal);
   }
   palm.lerp(wrist, 1 - weight);
   pole

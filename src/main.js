@@ -1043,7 +1043,7 @@ async function play(
     } else {
       focusUntil = 0;
       const game = createMatch(
-        saved && [1,2,3,4,5,6,7,8,9].includes(saved.v)
+        saved && [1,2,3,4,5,6,7,8,9,10,11].includes(saved.v)
           ? { ...options, rules: saved.v }
           : options,
       );
@@ -1675,7 +1675,10 @@ $("impact-blood").checked = blood;
 $("impact-blood").onchange = (e) => {
   blood = e.target.checked;
   storage.set("blood", blood);
-  if (arena) arena.blood = blood;
+  if (arena) {
+    arena.blood = blood;
+    arena.poseTick = null;
+  }
 };
 installCreator(customs, fillRoster, updateCard);
 $("pause").onclick = pause;

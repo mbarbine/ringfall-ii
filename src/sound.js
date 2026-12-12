@@ -144,7 +144,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     const { type } = event;
     if (event.type==="miss") airAt(context,at);
     else if (event.move && event.outcome==="hit" && fresh.some(e=>e.type==="dive-hit" && e.t===event.t)) continue;
-    else if (["break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
+    else if (["fan-ko","fan-out","break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
       cheer = true;
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
@@ -159,7 +159,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     } else if (type === "rope" || type === "whip") {
       toneAt(context, type === "rope" ? 132 : 79, .2, at);
       toneAt(context, 239, .11, at + .03);
-    } else if (["near-fall","elimination","escape","reversal","submission"].includes(type)) cheer = true;
+    } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission"].includes(type)) cheer = true;
   }
   return cheer;
 }

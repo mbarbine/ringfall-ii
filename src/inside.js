@@ -1,4 +1,5 @@
 // src/inside.js
+import { stressKit } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { moves } from "./league.js";
 
@@ -54,6 +55,7 @@ export function resolveInside(m,inputs,emit,damage) {
     } else if (!out) {
       p.hp = Math.max(1,p.hp-damage(m,f,p,move,kind));
       p.poise = Math.max(4,p.poise-(knee?13:9));
+      if(m.version>=11) stressKit(p,knee?.115:.074);
       f.hits++;
       f.hype = Math.min(100,f.hype+6);
     }

@@ -1,3 +1,4 @@
+import { stressKit } from "./wear.js";
 import { damageFactor } from "./endurance.js";
 // The authority owns object positions, ownership, breakage and the bounded set of floor marks.
 import { venues } from "./league.js";
@@ -157,6 +158,7 @@ export function landingAt(m, x, z, outside) {
 export function recordLanding(m, f, victim, force, emit) {
   const { x, z, outside } = victim;
   const kind = landingAt(m, x, z, outside);
+  if(m.version>=11) stressKit(victim,kind?.26:.105*force);
   const floor = outside ? "ringside" : venues[m.options.venue].floor;
   const mark = { x, z, outside, t: m.tick, angle: f.angle, force, floor };
   m.marks = [...(m.marks ?? []).slice(-11), mark];

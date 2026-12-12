@@ -47,7 +47,7 @@ export function reachLimit(move) {
   if (move.id==="headbutt") return .89;
   if (/knee|wizard/.test(move.id)) return .89;
   if (move.animationKey!=="kick" || move.id==="rebound") return move.maximumRange;
-  if (/high|roundhouse|hook|arc_kick|axe|superkick|crescent/.test(move.id)) return .97;
-  if (/calf|shin_|sweep|low_kick/.test(move.id)) return 1.26;
+  if (/high|roundhouse|hook|arc_kick|axe|superkick|wheel_kick|heel_drop|crescent/.test(move.id)) return .97;
+  if (/calf|shin_|sweep|reap|low_kick/.test(move.id)) return 1.26;
   return 1.12;
 }

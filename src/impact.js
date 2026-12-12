@@ -71,8 +71,8 @@ export function comboPrefix(f, target, tick) {
     : "";
 }
 export function strikeZone(action = "") {
-  if (/calf|shin_|sweep|low_kick/.test(action)) return "leg";
-  if (/high|hook|uppercut|head|roundhouse|superkick|axe|crescent/.test(action))
+  if (/calf|shin_|sweep|reap|low_kick/.test(action)) return "leg";
+  if (/high|hook|uppercut|head|roundhouse|superkick|axe|wheel_kick|heel_drop|crescent/.test(action))
     return "head";
   return "body";
 }
