@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Queued actions during a render stall · 0.8.3 · rules 9
+
+The local input timer used to stop after 140 ms without a rendered frame, even when a player pressed Action. It can now spend a single fixed step on a pending command during a display stall. The browser test holds animation frames after a keyboard tie-up, requires the Prism Arm Drag to start while frames are held, then releases rendering and checks damage and completion of the cover. A blocked JavaScript thread still has to resume before any input can be serviced.
+
 ## Stance and head clearance · 0.8.2 · rules 9
 
 The headbutt now measures the opposing head position through approach, impact and recoil. Tests step Guard + Grab from standing into recovery on four differently sized matchups. Use `FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern="different heights" tests/rig-contact.test.js` to measure 64 strikes for all 506 distinct ordered pairs at 1.1 metres. This isolates the animation and contact solver using a fixed attack state. Input mapping and open-ended match behavior have separate tests.

@@ -639,16 +639,31 @@ test("sprint, rebound, brake, leave and return at the ropes with keyboard and pa
 });
 
 test("a keyboard tie-up flows into an arm drag and a settled cover", async ({page}) => {
+  // Hold the next paint after the grip. A queued action must still reach
+  // the fixed-step simulation even if the GPU misses its next presentation.
+  await page.addInitScript(() => {
+    const render = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = fn => render(function deliver(time) {
+      if (window.holdPaint) {
+        window.paintHeld = true;
+        render(deliver);
+      } else fn(time);
+    });
+  });
   await training(page,"throw");
   await approach(page);
   await page.keyboard.press("l");
   await expect(page.locator("#coach")).toContainText("Tie-up secured");
+  await page.evaluate(() => { window.holdPaint = true; });
+  await page.waitForFunction(() => window.paintHeld, null, {polling:50,timeout:15000});
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
   await page.keyboard.down("i");
   await page.keyboard.down("a");
   await page.keyboard.press("e");
   await page.keyboard.up("a");
   await page.keyboard.up("i");
   await expect(page.locator("#feed")).toContainText("Prism Arm Drag");
+  await page.evaluate(() => { window.holdPaint = false; });
   await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
   await page.keyboard.press("e");
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {timeout:30000});

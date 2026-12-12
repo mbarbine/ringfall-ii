@@ -1291,7 +1291,7 @@ function groundPrompt(venue) {
 // A missed paint must not strand a tap in the input queue or stall a room.
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
-function advancePlay(now) {
+function advancePlay(now, singleStep = false) {
     const elapsed = Math.max(0, now - updateAt);
     const dt = Math.min(.12, elapsed / 1000);
     updateAt = Math.max(now, updateAt);
@@ -1300,7 +1300,7 @@ function advancePlay(now) {
     const focus = Math.max(0, Math.min(1,(focusUntil-now)/166));
     const rate = ws || ground || match?.options.mode==="training" ? 1 :
       pace*(1-.45*focus*focus);
-    credit = Math.min(credit + dt * rate, 0.16);
+    credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
     while (credit >= DT && !paused) {
       credit -= DT;
       if (ground) {
@@ -1404,8 +1404,12 @@ function advancePlay(now) {
 function serviceInput() {
   if (screen !== "game" || !match || paused || document.hidden) return;
   const now = performance.now();
-  if (now - updateAt < 40 || (!ws && now - frameAt > 140)) return;
-  advancePlay(now);
+  if (now - updateAt < 40) return;
+  // While presentation is stalled, spend at most one tick on a queued
+  // command. Do not let a hidden CPU exchange or a replay run ahead.
+  const stalled = !ws && now - frameAt > 140;
+  if (stalled && (replay || ground || !input.pendingAction)) return;
+  advancePlay(now, stalled);
   if (match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
 }
 

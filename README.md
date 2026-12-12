@@ -6,7 +6,9 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
-## Contact and recovery · 0.8.2
+## Contact and recovery · 0.8.3
+
+A missed render frame no longer strands a queued button press in a local match. The game can start the move while the display catches up.
 
 Guard + Grab now accounts for the opponent’s stance on a headbutt, including separation as the defender recoils.
 

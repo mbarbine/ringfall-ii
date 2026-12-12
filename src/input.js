@@ -129,6 +129,9 @@ export class Input {
     },true);
     draw();
   }
+  get pendingAction() {
+    return this.edges.length > 0;
+  }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls = this.controls(currentPad())) {
     if (this.edges.length < 3) this.edges.push({ command: { ...controls, act }, at });
