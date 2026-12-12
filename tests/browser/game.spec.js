@@ -765,6 +765,33 @@ test("a shared moment reconstructs a live fan entrance and resets on replay", as
   const tick=Number(await page.locator("#seek").inputValue());
   expect(tick).toBeGreaterThanOrEqual(1710);
   await expect(page.locator("#moments")).toContainText("A fan jumps the rail");
+  // Long highlight names used to set a minimum track width larger than
+  // a narrow phone, clipping both the seed and the right half of the scene.
+  for (const [width,height] of [[320,630],[390,763],[744,345]]) {
+    await page.setViewportSize({width,height});
+    const layout=await page.evaluate(()=>{
+      const box=id=>document.getElementById(id).getBoundingClientRect();
+      const visible=[...document.querySelectorAll("header > *, #timeline > *, #tools button:not([hidden])")];
+      return {
+        width:document.documentElement.scrollWidth,
+        canvas:box("view").width,
+        missed:visible.filter(el=>{
+          const r=el.getBoundingClientRect();
+          return r.left<0 || r.right>innerWidth+.5 || r.bottom>innerHeight+.5;
+        }).map(el=>el.id||el.tagName),
+        seek:box("seek").width
+      };
+    });
+    expect(layout.width).toBe(width);
+    expect(layout.canvas).toBe(width);
+    expect(layout.missed).toEqual([]);
+    expect(layout.seek).toBeGreaterThanOrEqual(44);
+  }
+  await page.setViewportSize({width:390,height:763});
+  const pauseSlot=await page.locator("#pause").boundingBox();
+  await page.locator("#camera").click();
+  await expect(page.locator("#camera")).toHaveText("Other corner");
+  expect(await page.locator("#pause").boundingBox()).toEqual(pauseSlot);
   await page.locator("#share").click();
   const url=new URL(await page.evaluate(()=>window.shared));
   expect(url.searchParams.get("tick")).toBe(String(tick));

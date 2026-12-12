@@ -6,6 +6,10 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Replay framing on phones · 0.13.2
+
+The timeline must leave the full camera view and seed visible when a long highlight arrives. The browser test opens the fan entrance, pauses, resizes to 320, 390 and 744 pixels and checks that the canvas still matches the viewport. Switching to a close-up must leave Pause in the same place on the 390-pixel phone. Validate touch feel and legibility on physical iOS and Android hardware separately.
+
 ## Fitted table clearance · 0.13.1 · rules 12
 
 The reference pairing alone missed nine intersections in 46 landing scenarios. Build head-space contact points from each original mesh and check the shoulder seam as the receiver rolls past the timber. The extra work runs near an intact or collapsing table during vertical throws.

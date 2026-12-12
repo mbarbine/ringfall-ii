@@ -6,6 +6,10 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Phone replays · 0.13.2
+
+The replay now fits the phone screen even with long names in Highlights. On narrow phones, the top row handles playback and camera angle. The second row holds close-ups, sound, replay and the next match. Pause and use −1 or +1 to inspect the exact frame of a landing.
+
 ## Table clearance across the roster · 0.13.1
 
 The piledriver and jackhammer now account for each wrestler’s head shape and hair as they pass the edge of the table. The far shoulder takes over as the crown clears the wood. The contact checks run both moves with all 23 receivers. Use the Yard replay below to inspect the change.
