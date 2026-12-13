@@ -60,8 +60,8 @@ test("full bouts with an idle seat, button mashing or repeated grapples last 30 
   }
 });
 
-function pair(distance=1.1) {
-  const m=createMatch();
+function pair(distance=1.1,rules) {
+  const m=createMatch({rules});
   m.players[0].x=-distance/2;
   m.players[1].x=distance/2;
   return m;
@@ -191,8 +191,8 @@ test("stick choices override automatic finishes, including a sprinting uppercut"
 });
 
 test("one inside strike, a queued release and a live counter share the same hold",()=>{
-  for (const act of ["kick","punch"]) for(const reply of ["hit","block","reverse"]) {
-    const m=pair();
+  for(const rules of [22,23])for (const act of ["kick","punch"]) for(const reply of ["hit","block","reverse"]) {
+    const m=pair(1.1,rules);
     for(let t=0;t<55;t++) {
       const owner=t===0?{act:"grapple"}:t===9?{act,guard:true}:t===15?{act:"action"}:{};
       const other=reply==="block"?{guard:true}:reply==="reverse"&&t===12?{act:"grapple",guard:true}:{};
@@ -209,7 +209,8 @@ test("one inside strike, a queued release and a live counter share the same hold
       assert.equal(contact.outcome,reply);
       assert.equal(contact.loss>0,reply==="hit");
       assert.equal(lift.type,"lift");
-      assert.equal(lift.t,act==="kick"?41:35);
+      // A rules 23 block reserves all 16 response ticks before the lift.
+      assert.equal(lift.t,rules===23 && reply==="block"?contact.t+17:act==="kick"?41:35);
     }
   }
 });

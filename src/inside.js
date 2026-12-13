@@ -1,36 +1,55 @@
 // src/inside.js
-import { stressKit } from "./wear.js";
+import { stressKit,leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { moves } from "./league.js";
 
-export const insideTiming = {
-  short_hook: { contact:12, release:25, cost:6 },
-  tie_knee: { contact:16, release:31, cost:9 },
-};
+import { arcs, insideChoice, insideInput } from "./infighting.js";
 
-// One short attack per front tie-up. Keep the original grip state so a
-// reversal, interruption or room disconnect never strands the other seat.
-export function insideCommand(m, f, p, input) {
-  if (f.inside) {
-    if (m.tick-f.inside.t < insideTiming[f.inside.id].release) {
-      if (input.act && !(input.guard && ["punch","kick"].includes(input.act)))
-        f.inside = {...f.inside, next:input};
-      return true;
-    }
-    return false;
+export const insideTiming=arcs;
+export const releaseAt=(m,beat)=>beat.t+(m.version>=23 && beat.outcome==="block" ?
+  arcs[beat.id].contact+17 : arcs[beat.id].release);
+
+// A link is a fresh press, never an automatic hit. Keep one replaceable
+// command inside the tie so an escape cancels the whole sequence.
+export function insideCommand(m,f,p,input) {
+  const modern=m.version>=23;
+  const previous=f.inside;
+  if(previous && m.tick<releaseAt(m,previous)) {
+    if(input.act && (!insideInput(input) || (modern && previous.chain<3 &&
+        m.tick-previous.t>=4 && (!previous.outcome || previous.outcome==="hit"))))
+      f.inside={...previous,next:input};
+    return true;
   }
-  if (f.rear || f.gripSpent || !input.guard || input.run ||
-      !["punch","kick"].includes(input.act) || Math.hypot(input.x,input.z) >= .48) return false;
-  const id = input.act === "kick" ? "tie_knee" : "short_hook";
-  const timing = insideTiming[id];
-  if (f.stamina < timing.cost || p.mode !== "held" || f.target !== p.slot) return false;
-  f.stamina -= timing.cost;
-  f.gripSpent = true;
-  f.inside = {id, t:m.tick, side:(f.hits+f.throws+f.slot)%2 ? -1 : 1};
-  const time = timing.release + 23;
-  f.duration = Math.max(f.duration,f.age+time);
-  p.duration = Math.max(p.duration,p.age+time);
+  if(f.rear || !insideInput(input))return false;
+  if(!modern && (f.gripSpent || Math.hypot(input.x,input.z)>=.48))return false;
+  const link=modern && f.insideLink;
+  // A blocked string must never fall through to an unintended throw.
+  if(modern && f.gripSpent && (!link || link.until<m.tick || link.chain>=3))return true;
+  const {id,side}=insideChoice(f,modern?input:{act:input.act},link);
+  const timing=arcs[id];
+  if(f.stamina<timing.cost || p.mode!=="held" || f.target!==p.slot)return modern;
+  f.stamina-=timing.cost;
+  f.gripSpent=true;
+  f.inside={id,t:m.tick,side};
+  if(modern) {
+    f.inside.chain=(link?.chain??0)+1;
+    f.insideLink=null;
+  }
+  const time=timing.release+(modern?34:23);
+  f.duration=Math.max(f.duration,f.age+time);
+  p.duration=Math.max(p.duration,p.age+time);
   return true;
+}
+
+export function finishBeat(m,f,input) {
+  const beat=f.inside;
+  if(m.tick<releaseAt(m,beat))return input;
+  f.inside=null;
+  if(m.version>=23 && beat.outcome==="hit")
+    f.insideLink={id:beat.id,side:beat.side,chain:beat.chain,until:m.tick+(m.options.mode==="training"?72:18)};
+  if(input.act || !beat.next)return input;
+  if(m.version>=23 && insideInput(beat.next) && beat.outcome!=="hit")return input;
+  return beat.next;
 }
 
 export function resolveInside(m,inputs,emit,damage) {
@@ -43,7 +62,7 @@ export function resolveInside(m,inputs,emit,damage) {
     if (beat.outcome) continue;
     if (beat.cover !== guard) f.inside = {...beat, cover:guard};
     if (m.tick-beat.t !== insideTiming[beat.id].contact) continue;
-    const knee = beat.id === "tie_knee";
+    const {knee,zone,power}=arcs[beat.id];
     const move = moves[beat.id];
     const before = p.hp;
     const gap = Math.hypot(f.x-p.x,f.z-p.z);
@@ -61,7 +80,24 @@ export function resolveInside(m,inputs,emit,damage) {
     }
     const event = guard && !out ? emit(m,kind,p,f,move.displayName) : emit(m,kind,f,p,move.displayName);
     resolveStrike(event,f,p,out ? "short" : guard ? "block" : "hit",before);
-    Object.assign(event,{move:beat.id,zone:guard?"guard":"body",side:beat.side,impulse:guard?.43:knee?.85:.62});
+    Object.assign(event,{move:beat.id,zone:guard?"guard":zone,side:beat.side,impulse:guard?.43:power});
+    if(m.version>=23) {
+      event.inside=beat.chain;
+      if(!out && !guard && zone==="head") {
+        const wear=[...(p.wear??[0,0])],i=beat.side>0?1:0;
+        wear[i]=Math.min(1,wear[i]+.14+.12*power);
+        p.wear=wear;
+        if(wear[i]>=.48) {
+          event.mark=true;
+          leaveMark(m,p,beat.side,wear[i]);
+        }
+      }
+      if(!out && !guard && beat.chain===3) {
+        f.gripLink="inside";
+        f.hype=Math.min(100,f.hype+8);
+        event.label+=" · Chain finish ready";
+      }
+    }
     f.inside = {...beat,cover:guard,outcome:event.outcome};
   }
 }

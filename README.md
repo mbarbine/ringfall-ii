@@ -6,6 +6,29 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Inside three · 0.24.0 · rules 23
+
+[Play the new drill](https://frwf2.ja1.io/?mode=training&drill=inside) or choose **Play daily** on the match desk. Each UTC day brings a new singles booking. Pick your wrestler and chase the hit target, block target and win. Your best effort for each star survives retries on this device. Earn all three for a gold star on your local HUD. Consecutive clears build a streak. Replays, room matches and alternate finishes do not award crowns.
+
+| Moment | Keyboard | Standard controller | Touch |
+| --- | --- | --- | --- |
+| Close after a confirmed hit | L | X | Grab |
+| Turn the tie or resist | Move or hold I | Stick or hold RB | Steer or Guard |
+| Strike in a front tie | Hold I and tap J or K | Hold RB and tap A or B | Slide from Guard to Punch or Kick |
+| Extend to three | Tap on contact, steer to change the arc | Repeat or alternate under RB | Use a new slide for each hit |
+| Finish after three | Release I, tap J or K | Release RB, tap A or B | Punch or Kick |
+| Turn a blocked strike around | I + L | RB + X | Slide from Guard to Counter |
+
+The defender has 16 ticks after a block to escape with Grab or reverse with Guard + Grab. A failed link cannot turn into an unintended throw. All eight new arcs use fighter style, facing, steering and the previous move. Rules 22 and earlier retain their original combat choices.
+
+The scoreboard shows landed hits, falls **taken** and successful blocks per wrestler, including parries. A second landing on someone already down does not count as another fall. Match points in Iron Man and best-of-three remain separate. Spectators can rewind to see the totals at an earlier moment.
+
+### Deploy the full game
+
+Use Node 22.13 or newer. Set `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` for this Worker and domain through your shell or CI secret store. No interactive login or saved Wrangler session is required. Run `./cloudflare-deploy.sh` from the checkout. It installs locked dependencies, verifies the artwork and archive, runs the engine, fight card and local room checks, builds both entries and publishes the root Worker configuration with static assets. Browser coverage runs separately in CI.
+
+Use `./cloudflare-deploy.sh --skip-tests` to skip those checks while keeping the install, build, asset check, deployment and production confirmation. Use `./cloudflare-deploy.sh --dry-run` for a local bundle without credentials. An upload can succeed while confirmation fails. In that case check the printed version against [the release endpoint](https://frwf2.ja1.io/api/release) before retrying. Pushes to main still deploy through Cloudflare Workers Builds.
+
 ## Ringside · 0.23.0 · rules 22
 
 [Watch Chad and Holly](https://frwf2.ja1.io/exhibition.html?a=chad&b=holly_claw&venue=dome&rules=22&seed=43) · [Watch Vex and Steve backstage](https://frwf2.ja1.io/exhibition.html?a=vex&b=steve&venue=backstage&rules=22&seed=43) · [Watch Gil and Dale underground](https://frwf2.ja1.io/exhibition.html?a=gil&b=dale&venue=underground&rules=22&seed=43)
@@ -410,7 +433,7 @@ To regenerate authored match data from that checkout, run `node tools/import-cat
 - `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Eleven choreography variants build on four load and landing patterns. Timed limb contact, individualized guard and gait profiles, and an interpolated camera keep animation independent of the simulation.
 - `src/arena.js`, `src/scenery.js` and `src/showground.js` stage the venues, archival crowd and props. The roster loads on selection.
 - `edge/worker.js` serves the game and assigns two or four seats and issues reconnect tickets for the match. Each player sends controls. The room owns damage, outcomes and the clock.
-- `wrangler.jsonc` configures an isolated Worker with static assets and four SQLite-backed Durable Object classes for rooms, the public wrestler registry, cached corner advice and the ranked ladder. The Workers AI binding is production-only. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
+- `wrangler.jsonc` configures an isolated Worker with static assets and five SQLite-backed Durable Object classes for rooms, the public wrestler registry, cached corner advice, the ranked ladder and Fight Lab. The Workers AI binding is production-only. Cloudflare Workers Builds checks out `main`, runs `npm run build`, and deploys the Worker and assets together. The original-game archive can be checked out explicitly for preservation work.
 
 ```sh
 npm test

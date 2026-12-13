@@ -126,7 +126,8 @@ export function plantFeet(actor, f, tick) {
   const strideLength = style?.strideLength ?? 0.86;
   const stance=style?.duty??.53;
   const continuousGait=Number.isFinite(f.gaitPhase);
-  const moving = f.speed > 0.1 && ["ready", "carrier", "whipped"].includes(f.mode);
+  const circling=actor.rules>=23 && !f.rear && (f.mode==="grip" || f.mode==="held");
+  const moving = f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
   const grounded =
     [
       "ready",
@@ -165,7 +166,7 @@ export function plantFeet(actor, f, tick) {
     }
     ideal.copy(foot.ankle);
     ideal.x += foot.side * (style?.width ?? 0);
-    ideal.z += foot.side * (moving ? 0.025 : (style?.stagger ?? 0.105));
+    ideal.z += foot.side * (moving && !circling ? 0.025 : (style?.stagger ?? 0.105));
     actor.root.localToWorld(ideal);
     const phase = ((continuousGait?f.gaitPhase:(f.distance - (actor.stepOrigin ?? 0)) / strideLength) +
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
@@ -217,8 +218,20 @@ export function plantFeet(actor, f, tick) {
       const {advance,release}=actor.tie;
       const stride=lead ? .057+advance : .69*advance;
       goal.set(0,0,stride*release).applyQuaternion(turn).add(ideal);
-      foot.placed.lerpVectors(foot.takeoff,goal,u);
-      foot.placed.y+=Math.min(.049,.22*stride)*Math.sin(Math.PI*u);
+      if(circling && moving && f.age>13 && release===1) {
+        // Short alternating steps around the shared centre, with one
+        // support boot planted as the other catches up to its hip.
+        const beat=(f.distance/.76+(lead?0:.5))%1;
+        const swing=Math.max(0,(beat-.46)/.54);
+        const easeBack=foot.placed.distanceTo(goal)>.20;
+        if(swing || easeBack)foot.placed.lerp(goal,easeBack?.41:.26);
+        foot.placed.y=goal.y+.057*Math.sin(Math.PI*swing);
+      } else {
+        const settle=circling && old?.moving && f.age>13 && u===1;
+        if(settle)foot.placed.lerp(goal,.42);
+        else foot.placed.lerpVectors(foot.takeoff,goal,u);
+        foot.placed.y+=Math.min(.049,.22*stride)*Math.sin(Math.PI*u);
+      }
       foot.anchor.copy(foot.placed);
     } else if (actor.planted) {
       strikeStep(actor,foot,f,wind,newStep);

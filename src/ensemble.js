@@ -8,7 +8,7 @@ import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
-import { bracePress } from "./press-pose.js";
+import { bracePress,fitGroundContact } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
 import { heldPiece } from "./environment.js";
 
@@ -22,6 +22,8 @@ export function poseCard(actors, m, blood = true) {
     actor.rules=m.version;
     pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
   }
+  if(m.version>=23)for(const f of m.players)
+    if(f.target!=null)fitGroundContact(actors[f.slot],actors[f.target],f);
   if(m.version>=21)for(const [i,actor] of actors.entries()) {
     const f=m.players[i];
     if(f && !heldPiece(m,f.slot))facingGuard(actor,f,nearest(m,f));

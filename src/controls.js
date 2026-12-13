@@ -1,4 +1,5 @@
 // src/controls.js
+import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
 import { equipment } from "./environment.js";
@@ -92,6 +93,25 @@ export function guidance(m, f, keys) {
       kick:opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
       guard:"Guard",defense:cue,open};
   }
+  if(m.version>=23 && !f.rear && (f.mode==="grip" || f.mode==="held") &&
+     (m.options.mode!=="training" || m.options.drill==="inside")) {
+    const b=f.mode==="grip"?f.inside:m.players[f.target]?.inside;
+    const counter=counterWindow(m,f,Math.floor(m.tick)+1);
+    const linked=f.insideLink?.until>=m.tick;
+    const finish=f.gripLink==="inside";
+    const cue=f.mode==="held" ?
+      counter?"GRAB NOW · Guard + Grab to take control":
+      b?"Guard the strike · Grab after a block":"Grab to escape · Guard + Grab to reverse":
+      finish?"Chain finish · Release Guard and press Punch or Kick":
+      b?.outcome==="block"?"Blocked · Queue a throw or switch":
+      b || linked ? "Inside "+(b?.chain??f.insideLink.chain)+"/3 · Guard + Punch or Kick to link · Grab to throw":
+      f.gripSpent?"Grab to throw · Dodge to switch behind":
+      m.options.drill==="inside"?"Guard + Punch or Kick · Link three hits":
+      "Steer the tie · Guard + Punch or Kick inside · Grab to throw";
+    return {tie:true,cue,action:"Action",grab:f.mode==="held"?"Counter":"Throw",
+      guard:"Guard",defense:counter?"Counter now":"Guard",counter,
+      punch:"Punch",kick:"Kick"};
+  }
   const snare = canSnare(m,f,other);
   const v = venues[m.options.venue];
   const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
@@ -162,6 +182,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
   const urgent = (word,cue)=>({word,cue,urgent:true});
   if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
+  if(tip.tie)return {word:"Action",cue:tip.cue};
   if(tip.mat)return {word:tip.action,cue:tip.cue,urgent:tip.open};
   if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));
   if (m.pin?.defender===p.slot) return urgent("Kick out",coach.replace(" · Action",""));

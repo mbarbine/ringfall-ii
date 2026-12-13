@@ -68,6 +68,13 @@ export function matMotion(a,f) {
     } else if(id==="head_plunge") {
       height+=.79*arc-(.79-.13*lift)*plant-sink;
       pitch+=1.39*plant;
+      if(a.rules>=23) {
+        // Cushion the landing, then push back up through both palms.
+        const liftOff=smooth((lag-6)/20)*plant;
+        height+=.068*plant+.115*liftOff;
+        pitch-=.32*liftOff;
+        roll+=side*.082*liftOff;
+      }
       roll=.19*side*plant;
       z=.05*plant;
     } else {
@@ -124,6 +131,8 @@ export function matLimbs(actor,f,partner) {
         aim(arm,.045*s,.12,0,s,.4,-.3,punch,markTarget);
       } else if(mount) {
         aim(arm,s*.33,lead?.78:.21,lead?.1:.44,s,.5,-.45,k);
+      } else if(back && actor.rules>=23) {
+        aim(arm,s*(.40+.27*arc),.082+1.33*arc,.47+.12*arc,s,.54,-.45,k);
       } else if(id==="elbow_drop") {
         aim(arm,s*.24,lead?.55:.21,lead?.49:.05,s*.2,-1,.55,k);
       } else {
