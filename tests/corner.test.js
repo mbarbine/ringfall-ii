@@ -1,4 +1,5 @@
 import test from "node:test";
+import { guidance, touchAdvice } from "../src/controls.js";
 import { crowdHeat, crowdCall } from "../src/crowd.js";
 import assert from "node:assert/strict";
 import { CornerCoach } from "../edge/corner.js";
@@ -191,6 +192,15 @@ test("a corner splash settles the receiver and cover inside all four ropes", () 
       assert.equal(b.mode, "down");
       assert.ok(Math.abs(b.x) < 4.5 && Math.abs(b.z) < 3.1);
       assert.ok(b.x * Math.sin(b.angle) + b.z * Math.cos(b.angle) > 0);
+      // Skip the first frames as a busy phone might. The mat controls
+      // are now eligible as well, but this drill still asks for the cover.
+      while (b.mode==="down" && b.age<32) stepWith();
+      const tip=guidance(m,a,{KeyE:"action"});
+      assert.equal(tip.action,"Cover");
+      assert.equal(tip.cue,"","keep the existing corner instruction visible");
+      const mobile=touchAdvice(m,a,tip,{coach:"ACTION NOW · Cover the opponent"});
+      assert.equal(mobile.word,"Cover");
+      assert.ok(mobile.urgent);
       stepWith("action");
       for (let i = 0; i < 80 && !m.result; i++) stepWith();
       assert.ok(m.events.some((e) => e.type === "cover"));

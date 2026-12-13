@@ -68,7 +68,11 @@ export function guidance(m, f, keys) {
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
   const other = nearest(m,f);
-  const opt=matOption(m,f,other);
+  // In the corner lesson the objective is the pin. A second route opens
+  // after the receiver settles, but must not overwrite the live cover cue.
+  const finishCorner=m.options.mode==="training" && m.options.drill==="corner" &&
+    canCover(m,f,other);
+  const opt=finishCorner?undefined:matOption(m,f,other);
   if(opt || f.matPlay) {
     const defend=f.mode==="grounded", play=f.matPlay;
     const mount=play?.id==="mount" && f.age>=actions.mount.contact;
