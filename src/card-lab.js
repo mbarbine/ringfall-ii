@@ -13,7 +13,7 @@ const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
 const sites=Object.keys(venues);
 const momentum=new Set(["reversal","escape","dive-hit","break","rope","corner-hit","combo","parry","switch","chain-slam"]);
 const round=n=>Math.round(n*100)/100;
-const matMoves=new Set(["elbow_drop","leg_drop","head_plunge","mount","hair_drag","pull_out","mat_left","mat_right","mat_body_hook"]);
+const matMoves=new Set(["senton","elbow_drop","leg_drop","head_plunge","mount","hair_drag","pull_out","mat_left","mat_right","mat_body_hook"]);
 
 export function measureBout(options) {
   const m=createMatch(options);

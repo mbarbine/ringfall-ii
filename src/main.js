@@ -98,6 +98,8 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
+import {deal,targets,rivalNames} from "./wild-card.js";
+import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
 let gym=null;
 let takeover=null, chances=null;
@@ -181,7 +183,7 @@ input.onCapture=act=>{
   if(!button || screen!=="game")return;
   clearTimeout(keyLights.get(act));
   const now=performance.now();
-  if(act==="punch" || act==="kick" || act==="headbutt" || act==="kung" || act==="smack") {
+  if(act==="punch" || act==="kick" || act==="headbutt" || act==="kung" || act==="smack" || act==="fly") {
     const count=now-Number(button.dataset.tapAt)<650?Number(button.dataset.taps)+1:1;
     button.dataset.tapAt=String(now);
     button.dataset.taps=String(count);
@@ -814,6 +816,8 @@ function hud(m) {
   lines.length=0;
   $("game").toggleAttribute("data-reduced",!!settings.reduced);
   $("daily-live").hidden=!campaign?.daily || !!ws || !!replay;
+  $("race").hidden=!m.race;
+  if(m.race)$("race").style.setProperty("--race-color","#"+targets[m.options.contract].color.toString(16).padStart(6,"0"));
   $("fighters-hud").replaceChildren();
   for (const f of m.players) {
     const box = document.createElement("div");
@@ -825,7 +829,7 @@ function hud(m) {
         ? "PLAYER " + (seat + 1)
         : m.options.mode === "online"
           ? "PLAYER " + (f.slot + 1)
-          : "CPU " + f.slot;
+          : rivalNames[f.cornerStyle]??"CPU " + f.slot;
     if (m.options.mode === "tag")
       box.querySelector(".hud-tag").textContent =
         (f.slot % 2 === 0 ? "RED CORNER" : "BLUE CORNER") +
@@ -896,6 +900,17 @@ function previewCounter() {
 function paintHud(m = match) {
   if (!m) return;
   paintFall(m);
+  if(m.race) {
+    const {task,goal}=targets[m.options.contract];
+    const [home,away]=m.race.scores;
+    label($("race-call"),home===away && home>=goal?"Tied · Next point wins":
+      m.options.contract==="levels" && m.race.seen[0].length?
+        "Need "+["head","body","leg"].filter(z=>!m.race.seen[0].includes(z)).join(" + "):task);
+    for(const [i,id] of ["home-points","away-points"].entries()) {
+      label($(id),String(m.race.scores[i]));
+      $(id).classList.toggle("scored",m.tick-m.race.last[i]<26);
+    }
+  }
   if(!$("daily-live").hidden && campaign?.daily)
     label($("daily-live"),progressLine(campaign.daily,campaign.progress,m.players[0]));
   const reserve = reserveTicks(m);
@@ -1165,7 +1180,10 @@ function paintHud(m = match) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
       const key=input.keys[code]?"":code.slice(-1);
-      label(padLabels[act],row[i++]);
+      if(act==="fly")padLabels.fly.hidden=m.version<34;
+      const diving=act==="fly" && (row[0]==="Leg drop" ||
+        p.mode==="attack" && nearest(m,p)?.mode==="down");
+      label(padLabels[act],act==="fly"?(diving?"Senton":"Fly"):row[i++]);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1259,9 +1277,21 @@ function paintHud(m = match) {
     if(p.mode==="grip" && !p.rear && !p.commit && !p.inside && !p.haul)
       label(coach,"Smack › Headbutt › Knee › Slam · Guard can stop the chain");
     if(p.mode==="throw" && p.duration-p.age<=15)
-      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":"Book the landing · V Leg drop · B Mount · H Plunge · M Drag");
+      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":"Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
     if(p.mode==="carrier" && p.rack?.id)label(coach,moves[p.rack.id]?.displayName+" · Steer the carry · Dodge cancels release");
     if(p.mode==="grip" && p.tieFinish)label(coach,"Slam queued after inside strikes · Dodge to cancel");
+  }
+  if(m.version>=34 && !replay && !training) {
+    const rival=nearest(m,p);
+    const catchNow=rival?.flight && p.guardContact?.parry && returnOpen(m,p,rival) && m.tick-p.guardContact.t<=16;
+    if(catchNow) {
+      label(coach,"Caught in midair · Slam now");
+      label(padLabels.slam,"Catch");
+      padLabels.slam.classList.add("set");
+    }
+    if(!m.tick && m.options.closeStart)
+      label(coach,m.race?rivalNames[rival?.cornerStyle]+" · Win the race or finish the fight":
+        mobile.matches?"Steer + Fly · Drag then Slam":"U Fly · V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
   }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
@@ -1291,6 +1321,7 @@ async function getArena() {
   return arena;
 }
 function beginView() {
+  $("race").hidden=true;
   closeGym();
   $("director").hidden = false;
   $("fall-card").hidden = true;
@@ -1549,6 +1580,7 @@ function finish() {
     actions.push(["Return to showground", () => play(card("ground"))]);
   }
   if (!online) {
+    if(m.race)actions.push(["Next Wild Card",wildCard]);
     const point=chances?.select(m);
     if(takeover || point) {
       const retry=takeover ?? {point,changes:recording,finish:m.result.method};
@@ -1648,6 +1680,7 @@ function pause() {
     overlay("FRWF · RINGFALL II", "Paused", "", [
       ...(highlights.best ? [["Impact replay", openImpact]] : []),
       ["Resume", pause],
+      ...(match?.race && !replay?[["Next Wild Card",wildCard]]:[]),
       ...(excursion
         ? [["Return to showground", () => play(card("ground"))]]
         : []),
@@ -1780,12 +1813,12 @@ function advancePlay(now, singleStep = false) {
             break;
           }
           const cmd=gym.practice?input.sample(match.players[0],match.version):gym.lesson.script[match.tick]??{};
-          if(gym.practice && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
+          if(gym.practice && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
             break;
           }
-          step(match,{0:cmd,1:{guard:!!gym.lesson.guard}});
-          if(match.phase!=="live" || (!gym.practice && match.tick>=gym.lesson.end)) {
+          step(match,{0:cmd,1:gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard}});
+          if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
             break;
           }
@@ -2105,6 +2138,12 @@ $("watch-switch").onclick=()=>{
   const tape=switchTape(card("training"));
   play(tape.options,tape);
 };
+function wildCard() {
+  const {options,history}=deal(card("singles"),roster.filter(f=>unlocked(f,flags)),venues,storage.get("shuffle",{}));
+  storage.set("shuffle",history);
+  play(options);
+}
+$("wild").onclick=wildCard;
 $("quick").onclick = () => play({...card("singles"),closeStart:true});
 
 // A featured booking supplies only normal singles options. Player one
@@ -2277,5 +2316,6 @@ const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search)
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
+else if(new URLSearchParams(location.search).get("wild")==="1")wildCard();
 setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

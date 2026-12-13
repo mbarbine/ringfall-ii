@@ -1,5 +1,11 @@
 # Ringfall II production roadmap
 
+**13 December 2026 · Wild Card 0.35.0 · rules 34**
+
+[Play a shuffled match](https://frwf2.ja1.io/?wild=1) · [Directional launches and air catches](README.md#wild-card--0350--rules-34)
+
+The new match rules, arena print, boot geometry, aerial contacts and ground follow-up are in this release. Gameplay measurements in the First Bell report describe 0.32.0 only. Remaining work includes device latency capture, contact review on the full roster, and human evaluation of the new match pace.
+
 **13 December 2026 · Riot Act 0.34.0 · rules 33**
 
 [Position-sensitive controls](README.md#riot-act--0340--rules-33) · [Try the clinch sequence](https://frwf2.ja1.io/?gym=riot)

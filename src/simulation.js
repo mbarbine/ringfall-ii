@@ -46,7 +46,8 @@ import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
 import {landingInput} from "./continuations.js";
-import { acceleration,directActions,handCall,slamCall } from "./roughhouse.js";
+import {startCard,scoreCard,specialty} from "./wild-card.js";
+import { acceleration,directActions,handCall,slamCall,launchCall } from "./roughhouse.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { counterWindow, insideBot, steerTie } from "./infighting.js";
 import { finishBeat, insideCommand, resolveInside, releaseAt } from "./inside.js";
@@ -220,6 +221,10 @@ export function createMatch(options = {}) {
     },
     limit: HZ * timeLimit(format, mode, rules),
   };
+  if(rules>=34 && mode==="singles" && options.closeStart===true && options.intent!=="classic") {
+    startCard(match,options.contract);
+    match.players[1].cornerStyle=Math.floor(sample(match,match.players[1],0,2409)*4);
+  }
   if(rules>=31 && mode==="singles" && options.closeStart===true) {
     match.options.closeStart=true;
     match.players[0].x=-.55;
@@ -630,7 +635,8 @@ function launchStrike(m,f,p,input,id) {
   f.runTicks=f.rebound=0;
   f.strikeKey=kick?"K":"P";
   if(kick)f.kicks++;else f.chain++;
-  emit(m,"takeoff",f,p,moves[id].displayName);
+  const lift=emit(m,"takeoff",f,p,moves[id].displayName);
+  if(m.version>=34)lift.arc=profiles[id].sell;
   return true;
 }
 function strikeDamage(m, f, p, a, kind) {
@@ -894,6 +900,8 @@ function contact(m, f, p, preview=false) {
     f.confirmed = true;
     if(m.version>=31 && f.action==="headbutt")qualify(m,f,"headbutt");
     if(f.flight) {
+      if(m.version>=34 && venues[m.options.venue].ring && !p.outside)
+        hit.deck=[p.x,p.z,.39*a.knockdownStrength];
       f.hype=Math.min(100,f.hype+3);
       hit.flight=profiles[f.action].sell;
       if(m.options.mode==="training" && m.options.drill==="airborne" && f.slot===0 &&
@@ -923,7 +931,7 @@ function contact(m, f, p, preview=false) {
       if (zone === "head") {
         const index = side === 1 ? 1 : 0;
         const wear = [...(p.wear ?? [0, 0])];
-        const cut=m.version>=32 ? f.action==="headbutt"?.174:f.action.endsWith("_slap")?.087:0 : 0;
+        const cut=m.version>=34 && f.flight?.side && a.damage>=14?.14:m.version>=32 ? f.action==="headbutt"?.174:f.action.endsWith("_slap")?.087:0 : 0;
         wear[index] = Math.min(1, m.version>=31 ? wear[index]+.205+impulse*.207+cut :
           m.version>=20 ? wear[index]+.17+impulse*.17 : wear[index]+.13+impulse*.14);
         p.wear = wear;
@@ -1410,6 +1418,35 @@ function performAction(m, f, p, input, human=false) {
   const special=directActions.includes(key);
   if(special && m.version<32)return;
   const slam=key==="slam",drag=key==="drag";
+  if(key==="fly") {
+    if(m.version<34 || !["ready","jump"].includes(f.mode) || heldPiece(m,f.slot) ||
+       f.outside!==p.outside || !["ready","stun","taunt","attack","dodge","jump"].includes(p.mode))return;
+    launchStrike(m,f,p,input,launchCall(m,f,input));
+    return;
+  }
+  // A real parry against a flying opponent opens a short, paid catch.
+  // Waiting longer still leaves the normal arm drag available.
+  if(m.version>=34 && slam && p.flight && f.guardContact?.parry && returnOpen(m,f,p) &&
+     m.tick>f.guardContact.t && m.tick-f.guardContact.t<=16 && !heldPiece(m,f.slot) &&
+     !(tableOnFloor(m,f) && cutsTable(m.table,f,p))) {
+    const id=input.z<-.44?"eagle_suplex":input.x<-.44?"tide_side_toss":"crater_spinebuster";
+    const cost=moves[id].staminaCost,duration=throwTicks(id);
+    if(f.stamina>=cost) {
+      f.stamina-=cost;
+      f.throws++;
+      f.angle=Math.atan2(p.x-f.x,p.z-f.z);
+      f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
+      for(const actor of [f,p]) {
+        actor.buffer=actor.combo=null;
+        if(actor.pendingPresses)actor.pendingPresses.length=0;
+      }
+      state(f,"throw",duration,id,p.slot);
+      state(p,"thrown",duration,id,f.slot);
+      f.returning=true;
+      emit(m,"lift",f,p,"Air catch · "+moves[id].displayName).aerialCatch=true;
+      return;
+    }
+  }
   if(special && !slam && !drag) {
     if(f.mode!=="ready" || heldPiece(m,f.slot) || f.outside!==p.outside ||
        !["ready","attack","stun","taunt","dodge","jump"].includes(p.mode))return;
@@ -2038,11 +2075,12 @@ function act(m,f,p,input,human=false) {
   const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
     f.inside!==before.inside || m.serial!==before.event;
   const status=queued?"queued":accepted?"started":"rejected";
-  if(accepted && f.mode==="attack" && ["punch","kick","kung","smack"].includes(input.act))
+  if(accepted && f.mode==="attack" && (["punch","kick","kung","smack","fly"].includes(input.act) || m.version>=34 && input.act==="headbutt"))
     f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
   if(!human)return;
   if(m.version>=30 && input.burst && !accepted)delete f.tieQueue;
   const reason=f.commit?"grip":queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
+    input.act==="fly" && m.version>=34 && f.stamina<profiles[launchCall(m,f,input)].cost?"stamina":
     f.stamina<(m.version>=30 && input.act==="grapple" && !input.guard?10:5)?"stamina":"unavailable";
   f.inputFeedback={tick:m.tick,pressedAt:input.pressedAt??m.tick,act:input.act,status,
     ...(reason?{reason}:{}),...(m.version>=30 && accepted && f.inside?{move:f.inside.id}:
@@ -2763,6 +2801,10 @@ export function bot(m,f) {
   // opportunity should reserve the player's intended return.
   if(!p || !["ready","attack","stun","taunt"].includes(p.mode) || returnOpen(m,f,p) ||
      p.outside!==f.outside || dist(f,p)>1.48)return cmd;
+  if(m.version>=34 && f.cornerStyle!=null) {
+    const play=specialty(m,f,p,sample(m,f,m.tick,2410));
+    if(play)return play;
+  }
   const last=m.events.findLast(e=>e.attacker===f.slot && e.outcome==="hit");
   if(last?.type!==cmd.act || m.tick-last.t>540 || sample(m,f,last.t,1718)>.94)return cmd;
   const target=contactZone(last.move);
@@ -3669,6 +3711,7 @@ export function step(m, commands = {}) {
   contain(m);
   clearLooseProps(m);
   advanceGait(m);
+  if(m.race)scoreCard(m,end,contactZone);
   if (m.phase === "live" && m.options.format !== "brawl" && m.tick >= m.limit) {
     if (m.options.mode === "tag") {
       const health = m.players.map((p) => p.hp),

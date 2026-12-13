@@ -1340,3 +1340,39 @@ dialog p {
   #gym-bar strong {font-size:11px}
   #game:has(#gym-bar:not([hidden])) #feed {display:none}
 }
+
+#wild {
+  background:#ffcc76;color:#22130c;font-weight:900;border:1px solid #ffe0ab;
+  margin:6px 2px;padding:13px 18px;border-radius:4px;
+}
+#wild b {padding-left:6px;color:#8d3417}
+#wild:hover,#wild:focus-visible {background:#ffe0aa}
+#race:not([hidden]) {
+  display:flex;position:absolute;pointer-events:none;align-items:center;
+  top:calc(var(--top,10px) + 84px);left:50%;transform:translateX(-50%);
+  background:#100f12e8;border-bottom:2px solid var(--race-color);
+  font:800 14px/1.2 Arial,sans-serif;white-space:nowrap;color:#fcf4e7;
+  box-shadow:0 3px 16px #0005;
+}
+#race span {padding:4px 13px}
+#race b {font:900 19px/28px monospace;padding:0 9px;background:#362f2f;color:var(--race-color)}
+#race b.scored {background:var(--race-color);color:#200e07}
+#game:has(#race:not([hidden])) #feed {top:calc(var(--top,10px) + 121px)}
+#game:has(#intro:not([hidden]),#replay-strip:not([hidden]),.pin-meter:not([hidden])) #race {visibility:hidden}
+#game #rough [data-control="fly"] {background:linear-gradient(155deg,#294968f7,#142436fa);border-color:#6aa7cf}
+#game #rough [data-control="fly"].pressed-edge {color:#201d18;background:#b4e5ff}
+@media (max-width:750px),(pointer:coarse) {
+  #game #race {top:calc(var(--top) + 68px);font-size:12px}
+  #game #race b {font-size:16px;line-height:21px}
+  #game:has(#race:not([hidden])) #feed {top:calc(var(--top) + 95px)}
+  #game.expanded #race {visibility:hidden}
+}
+@media (max-height:520px) {
+  #game #race {top:calc(var(--top) + 45px);font-size:11px}
+  #game:has(#race:not([hidden])) #feed {top:calc(var(--top) + 70px)}
+}
+@media (max-width:420px) {
+  #game #rough {gap:2px;left:calc(var(--edge) + 62px)}
+  #game #rough button {font-size:11px;padding:2px}
+  .hero-copy #wild,.hero-copy #gym {padding:12px 10px}
+}

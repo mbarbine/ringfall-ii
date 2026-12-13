@@ -15,12 +15,12 @@ const keys = {
   KeyF: "prop",
 };
 // Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
-export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag"};
+export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"fly"};
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 const currentPad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
-  6: "corner", 7: "jump", 8: "taunt", 11: "prop", 12: "headbutt",
+  6: "corner", 7: "jump", 8: "taunt", 9: "fly", 11: "prop", 12: "headbutt",
   14: "call1", 13: "call2", 15: "call3",
 };
 export class Input {

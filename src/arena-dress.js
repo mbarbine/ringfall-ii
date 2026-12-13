@@ -1,4 +1,5 @@
 // src/arena-dress.js
+import {targets} from "./wild-card.js";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {displayName} from "./creations.js";
@@ -65,10 +66,11 @@ export function apronLights(arena,v) {
   let previous;
   return (m,reduced)=>{
     const contact=m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<55 &&
-      (["throw","signature","break","dive-hit"].includes(e.type) || e.mountFinish || e.pressure===3));
+      (["throw","signature","break","dive-hit"].includes(e.type) || e.flight || e.mountFinish || e.pressure===3));
     const a=m.players[0],b=m.players[1];
     if(!a || !b)return;
-    const center=contact?.label??"FRWF   /   RINGFALL II";
+    const race=m.race && targets[m.options.contract];
+    const center=contact?.label??(race?m.race.scores[0]+"  /  "+race.name+"  /  "+m.race.scores[1]:"FRWF   /   RINGFALL II");
     const step=contact && !reduced ? Math.floor((m.tick-contact.t)/6) : -1;
     const left=displayName(a),right=displayName(b);
     const line=[left,center,right,step,Math.ceil(a.hp),Math.ceil(b.hp)].join("|");
@@ -105,7 +107,7 @@ export function cameras(arena,v,halo) {
   });
   return (m,reduced)=>{
     const event=!reduced && m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<37 &&
-      (e.type==="throw" || e.type==="signature" || e.mountFinish || e.type==="dive-hit"));
+      (e.type==="throw" || e.type==="signature" || e.flight || e.mountFinish || e.type==="dive-hit"));
     bulbs.forEach((bulb,i)=>{
       const age=event?(m.tick-event.t-i*3)/14:-1;
       bulb.visible=age>=0 && age<1;

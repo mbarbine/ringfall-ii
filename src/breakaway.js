@@ -1,7 +1,18 @@
 // src/breakaway.js
 // Clip timings in simulation ticks. Each profile is a committed launch with
 // its own contact distance, maximum travel, landing and reaction.
+// The six directional launches share timing data between the controls,
+// simulation, sound and the two halves of the airborne pose.
+export const launches={
+  skywheel_high_kick:["Skywheel","high_kick",19,39,18,16,.84,1.42,.59,.68,"turn"],
+  orbit_sweep:["Low Orbit","sweep_kick",13,31,12,11,.91,1.19,.14,.66,"trip"],
+  comet_high_elbow:["Overcast Elbow","high_punch",14,31,14,12,.69,1.22,.34,.61,"crash"],
+  split_boot_kick:["Split Decision","front_kick",16,38,16,14,.94,1.58,.51,.73,"push"],
+  roll_high_kick:["Cathedral Heel","high_kick",24,46,20,20,.81,1.24,.68,.81,"crash"],
+  butterfly_side_kick:["Butterfly","side_kick",18,38,17,16,.9,1.48,.44,.67,"turn"],
+};
 export const leaps={
+  ...launches,
   vault_high_cross: ["Vaulting Cross","high_punch",10,24,10,7,.84,.69,.43,.50,"lift"],
   comet_hook: ["Comet Hook","left_hook",13,27,12,9,.77,.74,.48,.56,"turn"],
   switch_air_kick: ["Air Switch","front_kick",12,28,13,9,.95,.86,.55,.60,"push"],

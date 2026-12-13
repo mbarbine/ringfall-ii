@@ -1,7 +1,8 @@
 // src/roughhouse.js
 // Action names cross the room boundary. The choice and direction stay on the
 // match clock. Do not let rendering cadence or a different client pick a cast.
-export const directActions=["kung","smack","slam","drag"];
+import {launches} from "./breakaway.js";
+export const directActions=["kung","smack","slam","drag","fly"];
 export const roughHands=[
   [
     ["crane_high_kick","Crane Snap","high_kick",9,13,8,9,-.126,.11,.22,-.055,.2,"snap","flick"],
@@ -44,6 +45,14 @@ const choose=(bank,recent,seed)=>{
   return from[(seed>>>0)%from.length];
 };
 const roll=(m,f,n)=>Math.imul((m.options.seed^Math.imul(f.slot+1,199)^Math.imul(n+1,661))>>>0,0x9e3779b1)>>>8;
+const flyers=Object.keys(launches);
+export function launchCall(m,f,{x,z}) {
+  if(Math.abs(x)>=.48 && Math.abs(z)>=.48)return flyers[z<0?4:5];
+  if(Math.abs(z)>=.48)return flyers[z<0?0:1];
+  if(Math.abs(x)>=.48)return flyers[x<0?2:3];
+  const available=flyers.filter(id=>launches[id][5]<=f.stamina);
+  return choose(available.length?available:flyers,f.recentStrikes,roll(m,f,f.chain+f.kicks+m.tick));
+}
 export function handCall(m,f,input) {
   const {x,z}=input;
   const slap=input.act==="smack",bank=slap?smacks:kicks;

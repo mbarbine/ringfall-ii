@@ -5,6 +5,7 @@ import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves, moveAt } from "./league.js";
+import { launches } from "./breakaway.js";
 import { reachLimit } from "./exchange.js";
 import { traceKick } from "./footwork.js";
 import { risingKnee } from "./drive-pose.js";
@@ -755,7 +756,8 @@ function aimStrike(actor, f, partner, opponent) {
     actor.transition.tick-opponent.guardContact.t<9;
   const touched = opponent.guard || deflected ? opponent.guardContact?.t : opponent.reaction?.t;
   const since = f.hit && touched != null ? Math.min(time,(actor.transition.tick-touched)/60) : time;
-  const approach=actor.turning ? ease(1+time/(move.anticipationDuration*.61)) : ease((time+lead)/lead);
+  // Finish the rotation before locking a wrist or ankle to the target.
+  const approach=f.flight && launches[f.action]?ease(1+time/(move.anticipationDuration*.30)):actor.turning ? ease(1+time/(move.anticipationDuration*.61)) : ease((time+lead)/lead);
   const weight = approach*(1-ease((since-.021)/release));
   if (!weight) return;
   const dx = opponent.x - f.x,
@@ -864,13 +866,25 @@ function aimStrike(actor, f, partner, opponent) {
     palm.x-=Math.sin(f.angle)*slip;
     palm.z-=Math.cos(f.angle)*slip;
   }
+  const elbow=f.action==="comet_high_elbow";
   const kneeStrike = /knee|wizard/.test(f.action);
   if (actor.planted || f.flight || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
     const reach = Math.min(reachLimit(move),
       strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,false));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.
     const available = f.hit ? 1 : ease((reach+.13-Math.hypot(dx,dz))/.15);
-    shiftWeight(actor,contact,chain,palm,kneeStrike,weight*available);
+    shiftWeight(actor,contact,chain,palm,kneeStrike || elbow,weight*available);
+  }
+  if(elbow) {
+    // Keep the forearm folded across the collar through impact.
+    chain.lower.getWorldPosition(wrist);
+    palm.lerp(wrist,1-weight);
+    aimAt(chain.upper,chain.lower,palm);
+    chain.lower.getWorldPosition(wrist);
+    pole.set(-contact.side*.74,.43,-.51).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+    chain.tip.getWorldPosition(goal);
+    aimAt(chain.lower,chain.tip,wrist.add(pole).lerp(goal,1-weight));
+    return;
   }
   if (kneeStrike) {
     chain.lower.getWorldPosition(wrist);
@@ -884,7 +898,7 @@ function aimStrike(actor, f, partner, opponent) {
   }
   chain.tip.getWorldPosition(wrist);
   if (actor.kickingSide) actor.kickTarget = actor.transition.tick;
-  if (actor.kickingSide && time<0) {
+  if (actor.kickingSide && time<0 && !launches[f.action]) {
     // Draw the boot through a folded chamber in the initial facing plane.
     // This avoids making the ankle orbit the hip during a spinning kick.
     const t = clamp(1+time/lead,0,1);
@@ -922,6 +936,27 @@ function aimStrike(actor, f, partner, opponent) {
       actor.kickingSide ? 1 : -0.3,
     )
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+  if(f.action==="split_boot_kick") {
+    // Both soles arrive in the same body plane, a boot width apart.
+    const pair=actor.contacts[actor.strikeSide<0?1:0]?.leg;
+    if(pair) {
+      const lateral=contact.side*.105*weight;
+      goal.copy(palm);
+      palm.x+=Math.cos(f.angle)*lateral;
+      palm.z-=Math.sin(f.angle)*lateral;
+      goal.x-=Math.cos(f.angle)*lateral;
+      goal.z+=Math.sin(f.angle)*lateral;
+      pair.tip.getWorldPosition(wrist);
+      // Preserve the already blended free-leg offset during the approach.
+      goal.lerp(wrist,1-weight);
+      const second=goal.clone(),bend=pole.clone();
+      bend.x-=contact.side*.84*Math.cos(f.angle);
+      bend.z+=contact.side*.84*Math.sin(f.angle);
+      solveChain(chain,palm,pole);
+      solveChain(pair,second,bend);
+      return;
+    }
+  }
   solveChain(chain, palm, pole);
 }
 

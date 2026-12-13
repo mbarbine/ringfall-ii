@@ -72,7 +72,19 @@ export function matMotion(a,f) {
     z=-.13*weight;
   } else {
     const sink=.075*rebound;
-    if(id==="elbow_drop") {
+    if(id==="senton") {
+      // Three quarters of a front rotation places the back on the chest.
+      // Complete the turn through a seat as the hands support the rise.
+      const rollThrough=smooth((t-6)/(impact-8));
+      const post=smooth((lag-5)/14)*(1-rest);
+      const landed=smooth((t-21)/15)*(1-rest);
+      pitch=.12*(1-rollThrough)+Math.PI*1.5*rollThrough+1.09*post+.48*post*post+
+        .47*Math.PI*rest+.19*post*(1-post);
+      height+=.87*arc-(.82-.25*lift)*landed-sink+.14*post;
+      roll=side*(.19*arc+.21*post);
+      yaw=side*(g.flank?.67:.18)*arc;
+      z=.16*post;
+    } else if(id==="elbow_drop") {
       roll=-side*1.13*plant;
       pitch+=.38*plant;
       yaw=-side*.52*plant;
@@ -154,6 +166,21 @@ export function matLimbs(actor,f,partner) {
       target.getWorldPosition(markTarget);
       aim(arm,pull?0:s*.087,pull?.025:.081,pull?0:-.015,s,-.66,-.42,weight,markTarget);
     } else {
+      if(id==="senton") {
+        const curl=pulse(t-21,14),extend=smooth((t-24)/12);
+        const sit=smooth((t-41)/15);
+        const end=smooth((t-f.duration+25)/25);
+        const theta=1.5*Math.PI*smooth((t-6)/28);
+        const high=1+.87*arc-.57*smooth((t-21)/15);
+        const legY=-.85+.67*curl,legZ=.18+.38*curl;
+        const y=high+legY*Math.cos(theta)-legZ*Math.sin(theta);
+        const z=legZ*Math.cos(theta)+legY*Math.sin(theta);
+        aim(leg,s*(.19+.11*curl),Math.max(.114,y*(1-extend)+(.42-.29*sit)*extend),
+          z*(1-extend)+.84*extend,s*.18,-Math.sin(theta),Math.cos(theta),1-end);
+        aim(arm,s*(.29+.31*extend),Math.max(.11,high+.51*Math.cos(theta)-.41*curl-.26*sit),
+          .24+.42*Math.sin(theta)-.73*extend,s,.23,-.61,Math.min(1,arc+plant));
+        continue;
+      }
       const k=Math.min(1,arc+plant),mount=id==="mount",legDrop=id==="leg_drop";
       const back=id==="head_plunge";
       const z=legDrop?(lead?.99:.55):back?-.83:mount?-.42:-.33;

@@ -10,6 +10,7 @@ import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 
 export const actions = {
+  senton:{name:"Blue Ridge Senton",cost:18,contact:36,end:79,damage:19,reach:-.17},
   elbow_drop: {name:"Jumping elbow drop", cost:13, contact:28, end:65, damage:14, reach:.35},
   leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
   head_plunge: {name:"Flying head plunge", cost:18, contact:36, end:86, damage:19, reach:.67},
@@ -88,10 +89,12 @@ export function matOption(m,f,p) {
 }
 
 export function matChoice(m,f,p,input) {
-  if(!["punch","kick","jump","grapple"].includes(input.act))return;
+  const fly=m.version>=34 && input.act==="fly";
+  if(!fly && !["punch","kick","jump","grapple"].includes(input.act))return;
   const option=matOption(m,f,p);
   if(!option)return;
   if(option.axis)return input.act==="grapple"?"pull_out":undefined;
+  if(fly)return "senton";
   if(input.act==="grapple")return option.drag?"hair_drag":undefined;
   if(input.act==="punch")return input.guard?"mount":"elbow_drop";
   if(input.act==="kick")return input.guard?"head_plunge":"leg_drop";
@@ -225,7 +228,8 @@ function start(m,f,p,cmd,id,{state,emit}) {
 function onTheWayDown(m,f,p,input,api) {
   if(m.version<31 || m.players.length!==2 || m.options.mode==="training")return false;
   const prior=f.groundPress;
-  const fresh=["punch","kick","grapple"].includes(input.act) && input.pressedAt===m.tick;
+  const fresh=(["punch","kick","grapple"].includes(input.act) ||
+    m.version>=34 && input.act==="fly") && input.pressedAt===m.tick;
   if(!prior && !fresh)return false;
   const active=p?.mode==="down" && !p.wake && !p.eliminated && !m.standCount &&
     !input.run && !f.eliminated && (f.mode==="ready" || f.mode==="attack" &&
@@ -235,7 +239,7 @@ function onTheWayDown(m,f,p,input,api) {
     f.inputFeedback={tick:m.tick,pressedAt:prior.pressedAt,act:prior.act,status:"rejected",reason};
   };
   const continuing=prior && active && p.slot===prior.target && m.tick<=prior.until && p.age>=prior.age;
-  const follow=continuing && prior.id==="mount" && fresh && input.act!=="grapple";
+  const follow=continuing && prior.id==="mount" && fresh && ["punch","kick"].includes(input.act);
   if(follow) {
     // Preserve the same three buttons even if the entire burst arrives
     // before the opponent settles. A fall is never an extra strike window.
@@ -433,6 +437,10 @@ export function advanceMat(m,inputs,api) {
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
       zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:1.12});
+    if(id==="senton") {
+      event.flight="crash";
+      if(event.deck)event.deck=[g.arrival.x,g.arrival.z,1.23];
+    }
     if(!miss) {
       if(finale && !guard) {
         event.pressure=3;

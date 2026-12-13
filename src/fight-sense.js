@@ -160,7 +160,7 @@ export function chooseThrow(m,f,p,input,fallback) {
   const {across,drive,wall,side}=situation(m,f,p,input);
   const brawl=m.version>=27 && m.options.format==="brawl";
   const chainFinish=m.version>=28 && f.gripLink==="inside";
-  const discipline=f.slot===0?m.options.discipline:undefined;
+  const discipline=f.slot===0?m.options.discipline:f.cornerStyle;
   if(discipline==null && !brawl && !chainFinish && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
   const v=venues[m.options.venue],extra=f.outside?2.6:0;
   const weights=blendFor(f),epoch=31+f.throws*109+f.chain+3*f.kicks;
@@ -289,7 +289,7 @@ function continuousKick(m,f,p,input,d,discipline) {
   }
 }
 export function assistedStrike(m,f,p,input,prefix,base,booked) {
-  const discipline=f.slot===0?m.options.discipline:undefined;
+  const discipline=f.slot===0?m.options.discipline:f.cornerStyle;
   if(m.version>=31 && !booked) {
     const light=continuousKick(m,f,p,input,Math.hypot(p.x-f.x,p.z-f.z),discipline);
     if(light) {

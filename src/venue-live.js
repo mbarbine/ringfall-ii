@@ -1,3 +1,4 @@
+import {targets} from "./wild-card.js";
 import { crowdHeat } from "./crowd.js";
 import { boardCue } from "./house.js";
 import { displayName } from "./creations.js";
@@ -9,8 +10,9 @@ export function liveVenue(arena, m) {
   const cue = m.events.findLast(e=>e.mat && e.outcome==="hit" && m.tick-e.t>=0 && m.tick-e.t<60)??boardCue(m),
     venue = venues[m.options.venue],
     fighter = cue && m.players[cue.slot];
-  const title = (cue ? cue.label : venue.name).toUpperCase();
-  const sub = cue && fighter ? displayName(fighter) : "FRWF  /  RINGFALL II";
+  const race=m.race && targets[m.options.contract];
+  const title = (cue ? cue.label : race?race.name+"   "+m.race.scores.join(" – "):venue.name).toUpperCase();
+  const sub = cue && fighter ? displayName(fighter) : race?race.task:"FRWF  /  RINGFALL II";
   if (board.userData.line !== title + "|" + sub) {
     const map = board.material.map,
       g = map.image.getContext("2d");

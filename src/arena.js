@@ -1,3 +1,5 @@
+import {federationPrint} from "./canvas-print.js";
+import {launches} from "./breakaway.js";
 import {dressCorners,apronLights,cameras} from "./arena-dress.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
@@ -313,24 +315,14 @@ export class Arena {
         this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back);
     }
     if (v.ring) {
-      const badge = document.createElement("canvas");
-      badge.width = 1024;
-      badge.height = 384;
-      const b = badge.getContext("2d");
-      b.textAlign = "center";
-      b.fillStyle = "#2a2925";
-      b.font = "italic 1000 232px Arial Black, sans-serif";
-      b.fillText("FRWF", 512, 245);
-      b.font = "700 42px monospace";
-      b.fillText("R I N G F A L L   I I", 512, 312);
-      const ink = new T.CanvasTexture(badge);
-      ink.colorSpace = T.SRGBColorSpace;
+      const ink=federationPrint(v,this.quality==="performance" || this.touchDisplay.matches);
       const decal = this.mesh(
-        deckGeometry(new T.PlaneGeometry(3.7, 1.45, 16, 8), v),
+        deckGeometry(new T.PlaneGeometry(2*x,2*z,36,28), v),
         new T.MeshBasicMaterial({
           map: ink,
           transparent: true,
-          opacity: 0.16,
+          opacity: .68,
+          polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
           depthWrite: false,
         }),
         0,
@@ -717,6 +709,20 @@ export class Arena {
         this.camPos.y-=(low?.61:.22)*pressure;
         this.camPos.lerp(this.toward,.17*pressure+.18*closeHands);
         this.toward.y+=.226*closeHands-(low?.18*pressure:0);
+      }
+    }
+    if(m.version>=34 && live.length===2 && !fixed && !tabletop && !replayEvent && !m.showground &&
+       !this.minimizeMotion.matches && !m.result && !closePin && (!shot || shot.name==="Flight")) {
+      const flyer=live.find(f=>f.flight && launches[f.action]);
+      if(flyer) {
+        const arc=Math.sin(Math.PI*Math.min(1,flyer.age/Math.max(1,flyer.duration)));
+        const low=flyer.action==="orbit_sweep";
+        this.camPos.y-=(low?.68:.53)*arc;
+        this.toward.y+=(low?-.12:.31)*arc;
+        this.camPos.lerp(this.toward,(phone?.043:.118)*arc);
+        // Track the lead shoulder on the established side of the ring.
+        this.camPos.x+=Math.cos(flyer.angle)*flyer.flight.side*.31*arc;
+        this.camPos.z-=Math.sin(flyer.angle)*flyer.flight.side*.31*arc;
       }
     }
     if(m.version>=33 && live.length===2 && !fixed && !shot && !tabletop &&
