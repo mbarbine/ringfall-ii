@@ -186,19 +186,22 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
   await expect(page.locator("#move-tables table")).toHaveCount(5);
   const ground=page.getByRole("table",{name:/Ground combat/});
-  await expect(ground.locator("tbody tr")).toHaveCount(6);
+  await expect(ground.locator("tbody tr")).toHaveCount(8);
+  await expect(page.locator("#move-tables")).toContainText("Answer a plain block or miss with a fast hit for Riposte");
   await expect(ground.locator("tbody td")).toHaveText([
     "Punch","Jumping elbow drop",
     "Kick","Jumping leg drop",
     "Guard + Kick","Flying head plunge",
-    "Guard + Punch","Pounce, then Punch on each beat",
+    "Guard + Punch","Pounce",
+    "Mounted Punch / Kick","Head strike / body hook on the next beat",
+    "Guard + Grab after a mounted block","Bridge to your feet for 9 stamina",
     "Grab near their head","Hair drag",
     "Ringside Grab beside their boots","Apron pull-out"
   ]);
   await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
     .toContainText("Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape.");
   await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
-    .toContainText("Jump / Pin covers when a pin is legal; otherwise Jump can mount");
+    .toContainText("Jump / Pin covers when a pin is legal. Otherwise Jump can mount");
   const rack=page.getByRole("table",{name:/Shoulder carry/});
   await expect(rack.locator("tbody tr")).toHaveCount(4);
   await expect(rack.locator("tbody td")).toHaveText([
@@ -260,7 +263,10 @@ test("a published wrestler loads from a share link and fights a backstage Brawl"
     await expect(guest.locator("#fighters-hud h3").first()).toHaveText(
       "Road Test Ace",
     );
-    await expect(guest.locator("#overlay")).toBeHidden();
+    // The HUD appears before the fitted bodies finish loading on a cold client.
+    await expect(guest.locator("#overlay")).toBeHidden({timeout:60000});
+    const clock=guest.locator("#clock");
+    await expect(clock).not.toHaveText(await clock.innerText(),{timeout:20000});
   } finally {
     await other.close();
   }

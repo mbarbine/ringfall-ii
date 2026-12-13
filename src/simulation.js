@@ -22,7 +22,8 @@ import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
 import { clearLooseProps } from "./prop-clearance.js";
 import {pressure,strikeRun} from "./pressure.js";
-import { assistedStrike,flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
+import {opening,riposte} from "./crossfire.js";
+import { commitStep,assistedStrike,flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
 import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
@@ -817,6 +818,12 @@ function contact(m, f, p) {
           ? "signature"
           : "kick";
   const prior=m.version>=27?pressure(m,f,p):null;
+  const reply=opening(m,f,p);
+  if(m.version>=28 && m.options.mode!=="training") {
+    // Getting caught ends the old string even if its 96-tick timer is alive.
+    p.combo=p.buffer=null;
+    if(p.pendingPresses?.length)p.pendingPresses.length=0;
+  }
   const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind);
   if (heldGear) hit.label = equipment[heldGear.kind].name + " · Hardware Check";
   if (m.version >= 4 && a.category === "aerial") {
@@ -856,6 +863,7 @@ function contact(m, f, p) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
       strikeRun(m,f,p,prior,hit);
+      riposte(m,f,p,hit,reply);
       if (m.version>=11 && zone==="body") stressKit(p,.046+.072*impulse);
       if (m.version>=11 && zone==="leg") {
         hit.legSide=recordLeg(p,m.tick,f.action,impulse);
@@ -1582,7 +1590,8 @@ function performAction(m, f, p, input, human=false) {
               (f.throws + index + (input.z < -0.5 ? 2 : 0)) %
                 style.powerMoves.length
             ]);
-    if(!low && !rear && !link && !signature)id=chooseThrow(m,f,held,input,id);
+    if(!low && !rear && !signature && (!link || m.version>=28 && insideFinish))
+      id=chooseThrow(m,f,held,input,id);
     if(m.version>=22)f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
     if (signature) f.hype = 0;
     const duration = low ? (id === "arm_drag" ? 56 : 59) : m.version >= 2 ? throwTicks(id) : ticks(0.75);
@@ -1826,13 +1835,13 @@ function performAction(m, f, p, input, human=false) {
     return;
   }
   if (key === "punch") {
+    const running=inStride(f);
     let id = style.chain[f.chain % style.chain.length];
-    if (inStride(f)) id = "rebound";
+    if (running) id = "rebound";
     else if (input.z < -0.5) id = "uppercut";
     else if (input.z > 0.5) id = "head_bop";
     if (m.version >= 2) {
       const prefix=comboPrefix(f,p.slot,m.tick);
-      const running=inStride(f);
       const recipe=recipes[prefix+"P"]?.move;
       // An explicit direction still wins. A sprint takes priority over
       // an old combo only on new cards.
@@ -1852,12 +1861,14 @@ function performAction(m, f, p, input, human=false) {
       }else if(m.version>=24 && !input.guard)id=runningPunch(m,f,p);
     }
     if (startMove(f, id, p, m.version)) {
+      commitStep(m,f,p,input,running);
       f.chain++;
       if (m.version>=8 && (id==="rebound" || leapingPunch(id))) f.runTicks = f.rebound = 0;
       f.strikeKey = "P";
     }
   } else if (key === "kick") {
     const prefix=comboPrefix(f,p.slot,m.tick);
+    const running=inStride(f);
     const recipe=recipes[prefix+"K"]?.move;
     let id =
       m.version >= 2
@@ -1867,7 +1878,7 @@ function performAction(m, f, p, input, human=false) {
           (m.version>=21 && human?contextualStrike(f,p,input):undefined) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
-    if(!inStride(f)) {
+    if(!running) {
       if(m.version>=27)id=assistedStrike(m,f,p,input,prefix,id,recipe===id);
       else {
         id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
@@ -1875,6 +1886,7 @@ function performAction(m, f, p, input, human=false) {
       }
     }
     if (startMove(f, id, p, m.version)) {
+      commitStep(m,f,p,input,running);
       f.kicks++;
       f.strikeKey = "K";
     }
@@ -2204,7 +2216,7 @@ function advance(m, f, p, input, human=false) {
       (["quick", "heavy"].includes(move.category) || (m.version>=9 && move.category==="finisher"))
     ) {
       const wind = ticks(move.anticipationDuration);
-      if (f.age === 1) {
+      if (f.age === 1 && !f.stepIn) {
         const range = dist(f, opponent),
           kicking = move.animationKey === "kick" && (m.version < 8 || f.action !== "rebound");
         const line = m.version >= 8 && f.action === "rebound";
@@ -2697,6 +2709,8 @@ function decide(m, f) {
       ? { act: "grapple" }
       : { x: (p.x - f.x) / range, z: (p.z - f.z) / range, run: range > 2.4 };
   }
+  if(m.version>=28 && m.options.mode!=="training" && f.mode==="attack" &&
+     (regulation(m) || m.options.format==="brawl"))return linkAttack(m,f,p) ?? {};
   if (regulation(m)) {
     if (f.mode==="perched") return chooseDive(m,f,p);
     if (f.mode==="attack") return linkAttack(m,f,p) ?? {};
@@ -2885,6 +2899,9 @@ function decide(m, f) {
         x: Math.sign(p.x) || 1,
         z: Math.sign(p.z) || 1,
       };
+    if(m.version>=28 && m.options.mode!=="training" && !f.rear && !f.gripLink &&
+       f.stamina>=12 && f.hype<75 && !f.gripSpent && sample(m,f,m.tick,745)<.37)
+      return {act:sample(m,f,m.tick,746)<.5?"grapple":"kick"};
     if (m.version >= 7 && m.options.mode !== "training") {
       const follow = gripResponse(m, f, p, venues[m.options.venue].ring);
       if (follow) return follow;
@@ -2944,6 +2961,16 @@ function decide(m, f) {
     if (detour) return detour;
   }
   if(m.version>=26 && !practice && f.scout.escaped && m.tick%120===0)f.scout.escaped*=.86;
+  if(m.version>=28 && !practice && range<1.34 && f.stamina>=9 && !heldPiece(m,f.slot) &&
+     !inStride(f) && p.mode==="attack" && p.target===f.slot && !returnOpen(m,f,p)) {
+    const window=opening(m,f,p);
+    const delay={rookie:14,normal:10,hard:7}[m.options.difficulty];
+    if(window?.ticks===26-delay &&
+       sample(m,f,m.tick,2481)<({rookie:.23,normal:.45,hard:.64}[m.options.difficulty])) {
+      f.aiIntent={};
+      return {act:range>1.21 || sample(m,f,m.tick,2482)<.28?"kick":"punch"};
+    }
+  }
   if (m.tick < f.aiUntil) return { ...f.aiIntent, act: null };
   if (canSnare(m,f,p) && !practice && random(m)<.68) return {act:"grapple"};
   const slow =
@@ -3057,7 +3084,24 @@ function decide(m, f) {
   else if (range < 1.45 && f.stamina > 8)
     act = f.hype >= 75 ? "action" : random(m) < 0.62 ? "punch" : "kick";
   if (m.version >= 6 && f.outside === p.outside && act === "action" &&
-      p.mode !== "down" && f.hype >= 75) return { act };
+      p.mode !== "down" && f.hype >= 75) {
+    // A standing signature takes almost a second. Secure the opponent
+    // first when they are moving or have already slipped a signature.
+    if(m.version>=28 && !practice && !heldPiece(m,f.slot)) {
+      const denied=m.events.some(e=>e.attacker===f.slot && e.move?.startsWith("signature_") &&
+        e.outcome!=="hit" && m.tick-e.t<480);
+      if(range>1.36)return {x:dx,z:dz};
+      if(!["ready","stun","taunt","attack"].includes(p.mode))return {guard:true};
+      const setUp=p.mode==="ready" && p.poise>30 && sample(m,f,m.tick,730)<.42;
+      if(denied || setUp || p.speed>.92 || p.guard || (p.mode==="attack" && !p.hit)) {
+        if(p.mode==="attack" && !p.hit && p.age>=6)return {guard:true};
+        if(p.mode!=="attack" && f.stamina>=21 && (denied || p.guard))
+          return {act:"grapple"};
+        if(!inStride(f))return {act:range>1.16 || f.recentStrikes?.at(-1)==="jab"?"kick":"punch"};
+      }
+    }
+    return {act};
+  }
   if (f.outside !== p.outside) {
     f.aiIntent = { x: dx, z: dz, run: true };
     return { ...f.aiIntent, act: "action" };
@@ -3067,6 +3111,12 @@ function decide(m, f) {
      sample(m,f,m.tick,348)<.06+(f.stats.speed-70)*.002)return {act:"jump"};
   if (plan && m.version>=13 && !guard && act!=="dodge" && !heldPiece(m,f.slot) &&
       ["ready","attack","stun","taunt"].includes(p.mode) && f.stamina>=12 && !f.launch) {
+    if(m.version>=28 && !practice && !inStride(f) && range>1.23 && range<1.55 &&
+       (act==="punch" || act==="kick") && (p.vx*dx+p.vz*dz>.42 || range>1.39)) {
+      f.aiIntent={x:dx*.84,z:dz*.84};
+      f.aiUntil=Math.min(f.aiUntil,m.tick+6);
+      return f.aiIntent;
+    }
     if(m.version>=27 && !practice && !inStride(f) && range<1.52 &&
        (act==="punch" || act==="kick")) {
       const run=pressure(m,f,p);

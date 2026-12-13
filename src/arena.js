@@ -7,7 +7,7 @@ import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
 import {bowRope} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
-import { clearance, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
+import { clearance, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -105,6 +105,7 @@ export class Arena {
     if (!w || !h) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.pixelCap));
     this.renderer.setSize(w, h, false);
+    this.viewHeight=h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -705,6 +706,12 @@ export class Arena {
     }
     if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
       clearLens(m,this.camPos,this.toward);
+    // Reserve the actual score and call band. Split the lost space above
+    // and below the lens before dollying out so faces stay large at 540p.
+    const hud=m.version>=28 && this.viewHeight && !this.spectator && !replayEvent &&
+      !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
+    const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
+    if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     if (this.snap) this.retreat = 0;
     this.snap = false;
@@ -767,7 +774,7 @@ export class Arena {
     }
     this.camera.lookAt(this.target);
     if (!m.showground && m.showcase == null && pair !== null)
-      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent);
+      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper);
     if (tabletop) tabletop.present(this);
     else if (this.spectator && this.actors[this.inspect]) {
       this.portrait ??= new Portrait();

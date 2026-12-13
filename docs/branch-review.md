@@ -2,6 +2,10 @@
 
 **Review date · 13 December 2026**
 
+## Crossfire integration
+
+At [cb4ee59a](https://github.com/mbarbine/plathorm-FRWF-2/commit/cb4ee59ab0f7ca9085198d5eabfd05776489f644) all 13 other remote heads returned zero commits ahead of main, including the former contact-timing exception. GitHub recorded [PR 11](https://github.com/mbarbine/plathorm-FRWF-2/pull/11) and all ten earlier PRs as merged. Crossfire starts directly from that tree. The branch names remain available.
+
 ## Aftershock integration
 
 All ten PRs were merged at [f4f04a33](https://github.com/mbarbine/plathorm-FRWF-2/commit/f4f04a333f816de916649e7753fb9e8eb3c007fb). Of 13 heads including main, 11 other heads were ancestors. The exception was contact-timing-051 at a8f32366, two commits ahead of its common ancestor and 52 behind main. The older timing work is covered by the changes described below. [History reconciliation](https://github.com/mbarbine/plathorm-FRWF-2/commit/8e6f2e64fdd1849a8e71f85cd85ef2c41de3fcd5) retains the entire main tree. GitHub compared it to main with zero changed files. No branch was force-pushed or removed.

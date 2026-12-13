@@ -24,7 +24,12 @@ export function replayFrame(actors, target, eye, aspect, axis, floor) {
 
 // Fit each point to the safe part of the frustum. Dolly out along the optical
 // axis immediately if contact leaves frame, then ease back toward the shot.
-export function clearance(camera, actors, dt, prior, replay) {
+export function hudLimit(height,compact,team) {
+  const pixels=compact?(team?118:82):(team?146:126);
+  return Math.max(.51,Math.min(.83,1-2*pixels/Math.max(1,height)));
+}
+
+export function clearance(camera, actors, dt, prior, replay, upper=.83) {
   camera.updateMatrixWorld(true);
   const tan = Math.tan(camera.fov * Math.PI / 360);
   let retreat = prior * Math.exp(-3.6 * dt);
@@ -33,7 +38,7 @@ export function clearance(camera, actors, dt, prior, replay) {
       actor.bones[name].getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
       const { x, y, z } = position;
       const pad = name === "head" ? 0.19 : name.endsWith("Foot") && y > 0 ? .235 : .11;
-      const limit = y < 0 ? (replay ? 0.63 : 0.79) : 0.83;
+      const limit = y < 0 ? (replay ? 0.63 : 0.79) : upper;
       retreat = Math.max(retreat, z + (Math.abs(y) + pad) / (tan * limit),
         z + (Math.abs(x) + pad) / (tan * camera.aspect * 0.89));
     }

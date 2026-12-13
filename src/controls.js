@@ -9,7 +9,7 @@ import { hasReserve } from "./endurance.js";
 import { runningPunch,runLabel } from "./run-choice.js";
 import { inStride, canDrive } from "./running.js";
 import { venues, moveAt } from "./league.js";
-import { canTurnUp, matOption, actions, blows } from "./mat-exchange.js";
+import { bridgeOpen, canTurnUp, matOption, actions, blows } from "./mat-exchange.js";
 import { canSnare } from "./scramble.js";
 import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
@@ -81,10 +81,10 @@ export function guidance(m, f, keys) {
     const mount=play?.id==="mount" && f.age>=actions.mount.contact;
     const next=mount && blows.find(n=>n>f.age);
     const open=!!next && next-f.age<=11;
-    const mountedCue=!play?.landed ? "Recovering from the pounce" :
-      play.queued>f.age ? "Punch queued" : next ?
+    const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
+      play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
         (open?"Punch now":"Punch to queue") : "Finishing the mount";
-    const cue=defend ? mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
+    const cue=defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
       play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
       mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
       opt.axis?"Grab feet to pull out · Action to return":
@@ -93,7 +93,7 @@ export function guidance(m, f, keys) {
     return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
       grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",
       punch:opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
-      kick:opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
+      kick:mount && !defend && next && !play.bridge && m.version>=28?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
       guard:"Guard",defense:cue,open};
   }
   if(m.version>=23 && !f.rear && (f.mode==="grip" || f.mode==="held") &&

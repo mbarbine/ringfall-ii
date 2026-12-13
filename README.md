@@ -2,7 +2,11 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Aftershock 0.28.0 · rules 27** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
+**Crossfire 0.29.0 · rules 28** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
+
+**Watch for gold.** After a plain block or an opponent’s missed strike, release Guard and answer quickly. Land a standing strike within 26 ticks (about 0.43 seconds) to earn a Riposte. It adds recoil and four hype, seven in Brawl. The step commits when you attack. Your opponent can still move clear. A well-timed parry or weave keeps its own return.
+
+**Take the mount.** Open [On the mat](https://frwf2.ja1.io/?mode=training&drill=mat) and press Guard + Punch. After the pounce, choose Punch for the head or Kick for a body hook. Press once per beat. Defending in a match, block a landing or strike, keep Guard held and tap Grab within a quarter second to bridge out. Keep nine stamina in reserve.
 
 Try Punch, Punch, Kick at close range against a stationary rival. Aim for three clean standing hits, changing level on each contact. Land the next hit within 1.25 seconds of the last one. A block, miss or counter ends the run. The third hit earns stronger recoil and six extra hype, or ten in Brawl. The opponent can still defend each press.
 
@@ -54,10 +58,10 @@ In a live match, start Guard while steering across an incoming strike for a time
 | Carry | Use Lift in a grip or near a downed opponent. Steer, then choose a [release](docs/release-history.md#fight-out-of-the-carry--0170). As defender, [press Grab on green](https://frwf2.ja1.io/?mode=training&drill=escape) to slip or Guard + Grab to take the back with enough stamina. |
 | Corner and ropes | In a tie, aim Corner at a post or Run + Grab toward the ropes. Follow pad contact with Punch or Kick for a splash. Near the ropes, point outward and press Action to exit, inward to return. |
 | On the post | At a free corner, release the stick and press Action to climb. Punch for an elbow, Kick for a missile kick, Jump for a crossbody or Grab for a frog splash. Add Guard for a flip or steer across for a twist. Action steps down. |
-| Facing a downed rival | [Punch drops an elbow, Kick a leg, Guard + Kick a head plunge](https://frwf2.ja1.io/?mode=training&drill=mat). Guard + Punch mounts. Tap Punch separately on the beats. Grab near the head to drag or [from outside beside the boots](https://frwf2.ja1.io/?mode=training&drill=apron) for an apron pull. |
+| Facing a downed rival | [Punch drops an elbow, Kick a leg, Guard + Kick a head plunge](https://frwf2.ja1.io/?mode=training&drill=mat). Guard + Punch mounts. Choose Punch or Kick separately on each beat. Grab near the head to drag or [from outside beside the boots](https://frwf2.ja1.io/?mode=training&drill=apron) for an apron pull. |
 | Pick up from the mat | In an eligible two-person match, use Guard + Grab at the head with at least 23 stamina. The rival can break the drag before you stand them up. From rear control try Guard + Action. |
 | Save a wrestler | In a four-wrestler match, move close and tap Action or Grab before a ground attack lands or between mounted hits. In tag, the defender must be on your team. |
-| On your back | Roll early where allowed, guard a landing or Grab between mounted strikes. After 26 ticks on the mat, Punch or Kick can launch a rising uppercut or scissor against a nearby standing rival. Low health, obstacles and an active count can close the option. |
+| On your back | Roll early where allowed, guard a landing or Grab between mounted strikes. Guard + Grab just after a mounted block bridges out. After 26 ticks on the mat, Punch or Kick can launch a rising uppercut or scissor against a nearby standing rival. Low health, obstacles and an active count can close the option. |
 | Cover | Action or Jump beside a legal downed rival starts the pin. Jump can mount where covering is unavailable. A count, the table, ring position or a teammate can change the prompt. |
 
 **Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. Rapid taps can earn a step every three ticks at 60 Hz. In Paced escapes the first tap earns one step. Wait at least six ticks between presses to earn two at a time. Holding the button still counts only once. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release for 32 ticks (about 0.53 seconds from the grab, including 22 ticks after the grip settles). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
@@ -109,7 +113,7 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.28.0 evidence](docs/evidence/0.28.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.29.0 evidence](docs/evidence/0.29.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 

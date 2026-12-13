@@ -1,8 +1,8 @@
 # Combat, presentation and the continuous show
 
-**Runtime guide · 0.28.0 · rules 27**
+**Runtime guide · 0.29.0 · rules 28**
 
-[Play guide](../README.md) · [Evidence](evidence/0.28.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
+[Play guide](../README.md) · [Evidence](evidence/0.29.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 
 The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, state and collision decide the outcome, and the fitted bodies present it. A camera cut, a slow renderer or a rewind must not award a second hit. A complete game review follows all three stages.
 
@@ -14,13 +14,15 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | Venues | 5 | Two equipped rings, three open floors |
 | Drills | 23 | Includes Break the clutch, Inside three, Air time, Beat the count and older timing lessons |
 | Imported move keys | 148 | Base catalog in `src/data/catalog.json` |
-| Runtime move keys | 322 | Includes finishers, utility actions, shared bases and variants |
-| Discipline-specific additions | 104 strikes and 32 paired releases | Four weighted influences in `src/spotbook.js` |
+| Runtime move keys | 342 | Includes finishers, utility actions, shared bases and variants |
+| Discipline-specific additions | 120 strikes and 36 paired releases | Four weighted influences in `src/spotbook.js` |
 | Inside paths | 10 | Two existing and eight additional arcs in `src/infighting.js` |
 | Flight profiles | 11 | Four ordinary jump strikes, three running jump outcomes, two sprint kicks and two get-up attacks |
 | Paired mat actions | 6 | Separate state machine in `src/mat-exchange.js` |
 
-The rows overlap. The 322 entries in [league.js](../src/league.js) are quick 56, heavy 125, grapple 81, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+The rows overlap. The 342 entries in [league.js](../src/league.js) are quick 63, heavy 134, grapple 85, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+
+[Crossfire](../src/crossfire.js) adds 16 standing strikes and four throws across the four disciplines. The last plain block or missed swing opens a 26-tick reply. A successful Riposte changes recoil and hype. It uses the normal damage calculation. A parry, weave, broken guard, mat contact or intervening exchange closes the opportunity. A confirmed Brawl hit can prompt a follow-up. Its target can still step away or defend. Both the recommendation and the committed neutral step use the same projected gap. Turning toward a moving opponent is limited to 0.145 radians before the step locks.
 
 [Aftershock](../src/pressure.js) adds eight strike profiles. Its run is derived from confirmed events for the same pair over a rolling 75-tick interval. A hit at the same level starts a new run. The third hit adds hype and a reaction accent without a damage multiplier. A new run requires three fresh contacts.
 
@@ -63,9 +65,11 @@ These paired actions use relative animation age in simulation ticks. A guarded d
 | Jumping elbow drop | Punch | 28 | 65 | 13 | Early roll or guard |
 | Jumping leg drop | Kick | 32 | 75 | 15 | Early roll or guard |
 | Head plunge | Guard + Kick | 36 | 86 | 18 | Early roll or guard |
-| Pounce | Guard + Punch or eligible Jump | 25, then 45 / 66 / 87 | 104 | 14 then 4 per punch | Guard or escape between blows |
+| Pounce | Guard + Punch or eligible Jump | 25, then 45 / 66 / 87 | 104 | 14 then 4 per punch or 5 per body hook | Guard or escape between blows |
 | Hair drag | Grab near the head | 20 | 74 | 12 | Escape early or break the grip |
 | Apron pull | Grab from ringside by the boots | 17, landing 59 | 68 | 14 | Escape before extraction |
+
+In rules 28 the first eligible mounted press owns the next beat. Punch targets the head. Kick targets the torso and drains three stamina on a clean hit. Guard + Grab in the 15 ticks after a mounted block costs nine stamina, cancels the queued strike and starts a 27-tick bridge. Both seats recover on the same clock. The rider is stunned for 18 ticks. Room interpolation reconstructs the queued choice at the original press tick and hides each impact until contact.
 
 A legal cover takes priority over a Jump mount. A table can block the travel corridor. Dragging changes position without continuous damage. A short protected interval limits immediate recapture. In rules 26 one active pair can reserve a mat exchange while the other wrestlers keep playing. A third wrestler within 1.38 units can spend seven stamina on Action or Grab before contact or between mounted blows. Tag limits the save to the defender’s teammate. A Guard + Grab drag in eligible two-seat play can bring the defender up into rear control after a contested pickup. The standing clutch still requires another decision.
 

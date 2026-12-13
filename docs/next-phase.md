@@ -1,6 +1,10 @@
 # Ringfall II · implementation and acceptance review
 
-**Aftershock · 0.28.0 · rules 27** · [Release measurements](evidence/0.28.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+**Crossfire · 0.29.0 · rules 28** · [Release measurements](evidence/0.29.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+
+## Review Crossfire in both seats
+
+On a phone and a controller, alternate a plain block and a timed parry. Check that the gold prompt leaves enough time for the first reply, then try a directional override. In a mount, alternate head and body choices. Switch seats and bridge on the first blocked beat. Check the HUD at the shortest landscape height. Compare Brawl misses with the number of attempts, especially the longer signature setups. Both schedules reached all 20 additions. Human timing, hit readability and sustained device performance remain the deciding tests.
 
 ## Review the new assistance
 

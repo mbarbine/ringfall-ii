@@ -23,17 +23,32 @@ function sampleMat(previous,next,t) {
     play.queued=previous.matPlay?.queued;
     if(play.queued<age)play.queued=null;
   }
+  // Never disclose a future mounted selection or reversal in an earlier
+  // frame, including a packet which spans both the queue and impact.
+  const future=play.bridge?.t>age;
+  if(future)delete play.bridge;
+  const winding=nextPlay.impacts?.find(hit=>hit.queuedAt<=age && age<hit.t);
+  if(winding) {
+    play.queued=winding.t;
+    play.queuedAt=winding.queuedAt;
+    play.body=!!winding.body;
+  } else if(play.queuedAt>age) {
+    play.queuedAt=previous.matPlay?.queuedAt;
+    play.body=previous.matPlay?.body;
+  }
+  if(play.bridge || play.queued<=age)play.queued=null;
   const receiver=next.mode==="grounded";
   const lerp=(a,b,k)=>({x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k});
   let position=receiver?play.origin:lerp(play.from,play.arrival,
     easeInOut((age-(hold?0:4))/(definition.contact-(hold?0:4))));
+  if(!receiver && play.bridge)position=lerp(play.arrival,play.bridge.end,easeInOut((age-play.bridge.t)/21));
   if(receiver && play.evade)position=lerp(play.origin,play.escapeEnd,easeInOut((age-play.evade)/15));
   const travel=easeInOut((age-definition.contact)/(definition.end-definition.contact-9));
   if(hold && age>=definition.contact)position=receiver?
     lerp(play.origin,play.end,travel):lerp(play.arrival,play.finish,travel);
   if(receiver && play.rise && age>45)position=lerp(position,play.rise,easeInOut((age-45)/(definition.end-45)));
   return {...position,mode:next.mode,action:next.action,target:next.target,
-    duration:age<definition.contact?definition.end:next.duration,age,matPlay:play,
+    duration:future || age<definition.contact?definition.end:next.duration,age,matPlay:play,
     ...(play.id==="pull_out"&&receiver?{outside:travel>.42}:{})};
 }
 const fields = [
@@ -231,6 +246,7 @@ const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
   signature: 6,
   break: 7,
 };
+const highlightRank=e=>e.pressure===3 || e.move==="bridge_escape"?5:e.riposte?4:ranks[e.type];
 export class Highlight {
   constructor() {
     this.history = [];
@@ -268,8 +284,8 @@ export class Highlight {
       if (e.n <= this.seen) continue;
       this.seen = e.n;
       if (
-        !ranks[e.type] ||
-        (this.best && ranks[e.type] < ranks[this.best.event.type])
+        !highlightRank(e) ||
+        (this.best && highlightRank(e) < highlightRank(this.best.event))
       )
         continue;
       this.best = {
