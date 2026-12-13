@@ -33,7 +33,7 @@ import { tactics, changeLevel } from "./tactics.js";
 import { guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
-export const currentRules = 17;
+export const currentRules = 18;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -145,7 +145,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||

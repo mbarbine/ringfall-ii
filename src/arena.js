@@ -1,5 +1,5 @@
 import { adapt, frameBudget } from "./frame-budget.js";
-import { frameAngle, impactAngle, exchangeYaw } from "./director.js";
+import { frameAngle, impactAngle, exchangeYaw, shoulderYaw } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
@@ -519,7 +519,9 @@ export class Arena {
     if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
       const [a,b] = live;
       const x = a.x - b.x, z = a.z - b.z;
-      const angle = this.exchangeYaw = exchangeYaw(x,z,this.snap ? null : this.exchangeYaw,dt);
+      const carry=live.find(f=>f.rack && (f.mode==="carrier" || (f.mode==="throw" && f.age<=13)));
+      const prior=this.snap?null:this.exchangeYaw;
+      const angle=this.exchangeYaw=carry ? shoulderYaw(carry.angle,prior,dt) : exchangeYaw(x,z,prior,dt);
       const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
       const low = a.mode === "down" || b.mode === "down";
       // Move in continuously from the approach. Stay low through the whole
@@ -529,7 +531,7 @@ export class Arena {
       const dolly = distance * (clinch ? .76 : low ? .86 : 1-(phone ? .265 : .337)*tight);
       this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
-      this.toward.y = low ? .76 : 1.05;
+      this.toward.y = carry ? 1.19 : low ? .76 : 1.05;
     }
     if (live.length>2 && !m.showground && !replayEvent) {
       // Make room above and below simultaneous exchanges. The projected
@@ -649,7 +651,9 @@ export class Arena {
               sign=(p.x-cx)*Math.sin(axis)+(p.z-cz)*Math.cos(axis)>0?-1:1;
             }
             // Look across the grip with a slight bias toward the crowd.
-            this.hoistAxis=Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis)+.34);
+            this.hoistAxis=owner.rack && owner.action!=="suplex" ?
+              shoulderYaw(owner.angle,this.exchangeYaw??null,.08) :
+              Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis)+.34);
           }
           const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
             this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);

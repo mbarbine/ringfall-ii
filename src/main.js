@@ -120,7 +120,7 @@ let updateAt = performance.now(), frameAt = updateAt,
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput);
+const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -731,6 +731,22 @@ function paintFall(m) {
   card.style.opacity = Math.max(0, Math.min(1, age / (resetAt / 2), (fallBreak - age - 18) / 20));
 }
 
+function paintCounter(response) {
+  label($("coach"),response.cue);
+  label(padLabels.kick,response.kick==="Crescent"?"High":response.kick);
+  label(padLabels.punch,response.punch==="Uppercut"?"Upper":response.punch);
+}
+
+// The second thumb can land between simulation ticks. Update the targets
+// on the stick event even while the next arena frame is being rendered.
+function previewCounter() {
+  if (!match || paused || replay || $("game").dataset.parry!=="reply") return;
+  const p=match.players[seat];
+  if (!p?.guardContact?.parry) return;
+  const reply=parryAdvice(match,p,input.keys,mobile.matches,cleanInput(input.aim));
+  if (reply?.stage==="reply") paintCounter(reply);
+}
+
 function paintHud(m = match) {
   if (!m) return;
   paintFall(m);
@@ -946,20 +962,22 @@ function paintHud(m = match) {
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
-  const axes=p.guardContact?.parry && input.axes ? cleanInput(input.axes) : undefined;
+  const axes=p.guardContact?.parry ? cleanInput(input.aim) : undefined;
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
-  if (response || aim) label($("coach"),response?.cue ?? aim.cue);
+  if (reply) paintCounter(response);
+  else {
+    if (response || aim) label($("coach"),response?.cue ?? aim.cue);
+    label(padLabels.kick,carry?.kick??"Kick");
+    label(padLabels.punch,carry?.punch??(tip.punch==="Line"?"Punch":tip.punch));
+  }
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
   label(padLabels.action,carry?.action ?? aim?.word ?? tip.action);
   padLabels.action.dataset.command = carry?.command ?? aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!(carry?.urgent??aim?.urgent));
-  // Keep the full move in the cue and a short target on the 48px pad.
-  label(padLabels.kick,carry?.kick??(reply?(response.kick==="Crescent"?"High":response.kick):"Kick"));
   label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
-  label(padLabels.punch,carry?.punch??(reply?(response.punch==="Uppercut"?"Upper":response.punch):tip.punch==="Line"?"Punch":tip.punch));
   label(padLabels.guard,tip.guard);
   label($("guard-cue"),tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);

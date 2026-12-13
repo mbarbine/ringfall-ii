@@ -73,3 +73,15 @@ export function exchangeYaw(x,z,previous,dt) {
   const travel=Math.max(0,Math.min(dt,.08))*2.65;
   return previous+Math.max(-travel,Math.min(travel,aim-previous));
 }
+
+// A normal side-on exchange lines the camera up with the boots during
+// a shoulder carry. Open across the chest and keep the nearest side of
+// the ring. Never cross the pair to follow a turn or an escape attempt.
+export function shoulderYaw(facing,previous,dt) {
+  const origin=previous??0;
+  const delta=facing-origin;
+  const across=.5*Math.atan2(Math.sin(2*delta),Math.cos(2*delta));
+  const shift=across-Math.sign(across)*Math.min(.32,Math.abs(across));
+  const budget=previous==null?Math.PI:Math.max(0,Math.min(.08,dt))*3.35;
+  return origin+Math.max(-budget,Math.min(budget,shift));
+}

@@ -178,7 +178,15 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await expect(page.locator("#move-list")).toBeVisible();
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
-  await expect(page.locator("#move-tables table")).toHaveCount(3);
+  await expect(page.locator("#move-tables table")).toHaveCount(4);
+  const rack=page.getByRole("table",{name:/Shoulder carry/});
+  await expect(rack.locator("tbody tr")).toHaveCount(4);
+  await expect(rack.locator("tbody td")).toHaveText([
+    "Punch","Dome Powerbomb","Gorilla Press Slam",
+    "Kick","Avalanche Powerslam","Voltage Jackhammer",
+    "Grab","Sidewinder Toss","Dome Olympic Slam",
+    "Action","Valley Driver","Arc Suplex"
+  ]);
   await expect(page.locator("#move-tables")).toContainText(
     "CYCLONE ROUNDHOUSE",
   );
@@ -850,6 +858,18 @@ test.describe("touch counters",()=>{
       const box=targets[k];
       await page.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.5);
     };
+    // Observe the actual target before the next animation frame can
+    // replace it. A direction change should be visible on pointerdown.
+    if (high) await page.evaluate(()=>{
+      document.addEventListener("pointerdown",e=>{
+        if (!e.target.closest("#stick")) return;
+        window.stickCue=[
+          document.querySelector("#game").dataset.parry,
+          document.querySelector('[data-control="kick"]').textContent,
+          document.querySelector("#coach").textContent
+        ];
+      });
+    });
     // Use the visible clock-driven cues, even on a slow software GPU.
     for(let i=0;i<4;i++) {
       await page.locator('#game[data-parry="catch"]').waitFor({timeout:30000});
@@ -858,22 +878,18 @@ test.describe("touch counters",()=>{
         const phase=document.querySelector("#game").dataset.parry;
         const kick=document.querySelector('[data-control="kick"]').textContent;
         return phase==="reply" && kick==="Sweep" ? "reply" : !phase ? "miss" : null;
-      },null,{timeout:20000});
+      },null,{timeout:20000,polling:16});
       if(await outcome.jsonValue()==="reply"){
         if(high) {
           const left={id:1,x:stick.x+stick.width*.5,y:stick.y+stick.height*.17};
           const right={id:2,x:targets.kick.x+targets.kick.width*.5,y:targets.kick.y+targets.kick.height*.5};
           const touch=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
           await touch("touchStart",[left]);
-          // Both labels belong to a single brief opening. Sample them in
-          // the same paint before sending the second finger to the pad.
-          await page.waitForFunction(()=>
-            document.querySelector("#game").dataset.parry==="reply" &&
-            document.querySelector('[data-control="kick"]').textContent==="High" &&
-            document.querySelector("#coach").textContent.includes("Crescent"),
-            null,{timeout:5000});
           await touch("touchStart",[left,right]);
           await touch("touchEnd",[]);
+          expect(await page.evaluate(()=>window.stickCue)).toEqual([
+            "reply","High",expect.stringContaining("Crescent")
+          ]);
         } else await tap("kick");
         break;
       }

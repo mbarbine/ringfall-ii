@@ -6,13 +6,32 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## At the bell · 0.18.0 · rules 18
+
+**Player control.** Six approaches vary how a CPU closes distance. Decisions use the venue, wrestler profile and the other wrestler’s observed movement. They cannot queue a forced attack or read the other seat’s input. Ordinary tactics resume at close range, at the ropes, on an attack, after contact or after 132 ticks. During a knockdown the CPU must allow 24 ticks before a ground lift and respect a committed recovery. Manual lifts keep their timing. Auto follows the nearest broadside through the carry with a rate limit. Fixed cameras and reduced motion stay available.
+
+**Touch acceptance.** Preview counter choices from the current stick position on the pointer event. The preview must never consume a tap or advance the simulation. In the two-thumb exercise, verify the high kick cue during that same pointer event, then require the return to connect. Verify all eight combinations in the move list against the four touch buttons and their Guard variants.
+
+**Comparison.** Use `npm run test:rematches -- --venues` with rules 17 and 18. Hold both the fighter pairing and the seed constant while changing venues. Count the ordered first four hits by move ID. Count the first hit, block, parry or secured grip as engagement. Fight Lab records both measures and rejects a start longer than five seconds. No input, stamina, damage, hit resolution or match clock is changed to meet a target.
+
+| Hard singles, 2,530 bouts per version | Rules 17 | Rules 18 |
+| --- | ---: | ---: |
+| Distinct four-hit openings | 780 | 1,479 |
+| Mean time to engagement | 0.653 s | 0.770 s |
+| Slowest start | 2.33 s | 2.58 s |
+| Mean distinct landed moves | 24.001 | 23.945 |
+| Mean duration | 92.16 s | 91.86 s |
+| Bouts flagged | 0 | 0 |
+
+The gain is concentrated in the opening. Overall landed variety stayed close to 24 moves per match. Rules 18 produced 2,003 carry landings, 900 slips and 213 reversals across the card. A regression replays the same knockdown with and without a get-up command. The follow-up lift at tick 1055 must disappear on the recovery branch. Keep the 0.17.0 yard replay linked below on its original rules.
+
 ## Fight out of the carry · 0.17.0 · rules 17
 
 **Design goal.** Give both players control from takeoff through release. The first legal release is tick 38. Grab can escape on ticks 20–37 and every 75 ticks thereafter while held. Resolve both seats together before the ordinary fighter update. An early throw press stays queued, another route replaces it and Dodge clears it. Disable the generic second reversal during flight. Prior rules retain the original timing and move choices.
 
 **Motion and controls.** Preserve the mat pose in world space, move the pelvis over the shoulder and change hand targets during the release. The camera follows the paired rigs. The phone exposes Lift on front ties, names the four releases, supports a Guard slide and marks the escape window. The practice slowdown is local to the escape lesson. Test all eight release paths from both seats, the last valid escape tick, both exits, room interpolation, a two-hand seat and pickups from the floor. Fitted head and belt paths are proxies for visual continuity. They cannot establish clearance of every skinned vertex.
 
-**Match quality.** Run `npm run test:rematches -- --venues` for rules 16 and 17. On the same 506 ordered CPU pairs in five venues, the number of distinct landed carry moves across the card went from one to eight. Rules 17 produced 2,966 lifts, 1,970 landed releases, 790 escapes and 206 reversals. Mean clean move variety per match rose from 23.535 to 24.001 and throw families from 5.649 to 5.928. Mean duration rose from 91.12 to 92.16 seconds, with a 42.52–134.25 second range. No rules 17 bout crossed the existing flag thresholds, compared with three one-sided results on rules 16. Four-hit opening variety declined from 814 to 780. The mean longest quiet stretch rose from 4.71 to 4.75 seconds. These hard singles results do not measure human enjoyment.
+**Match quality.** The 0.17.0 release compared rules 16 and 17. On the same 506 ordered CPU pairs in five venues, the number of distinct landed carry moves across the card went from one to eight. Rules 17 produced 2,966 lifts, 1,970 landed releases, 790 escapes and 206 reversals. Mean clean move variety per match rose from 23.535 to 24.001 and throw families from 5.649 to 5.928. Mean duration rose from 91.12 to 92.16 seconds, with a 42.52–134.25 second range. No rules 17 bout crossed the existing flag thresholds, compared with three one-sided results on rules 16. Four-hit opening variety declined from 814 to 780. The mean longest quiet stretch rose from 4.71 to 4.75 seconds. These hard singles results do not measure human enjoyment.
 
 **Next checks.** Track opening variety separately from finish variety. Expand fitted collision probes beyond the trunk and extremities to hair, sleeves and apron-edge contact. Check one-thumb slips, portrait layout and sustained frame pacing on an iPhone with Safari. The six-hour Fight Lab rotation measures landed carry IDs and reversals and gives a small selection bonus for variety. It never changes match rules or player commands.
 

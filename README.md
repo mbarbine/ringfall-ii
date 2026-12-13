@@ -6,6 +6,16 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## At the bell · 0.18.0
+
+[Play a match](https://frwf2.ja1.io/) · [Watch the carry reversal in the yard](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=yard&seed=60149&rules=18&tick=890) · [Watch a table break in FRWF Underground](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=underground&seed=60148&rules=18&tick=46)
+
+Watch your opponent’s feet. A wrestler may rush, step across your path, circle wide, approach behind a guard, hesitate or invite you forward. Their style, venue and your movement shape the approach. You can interrupt it immediately. A CPU opponent now gives a landing at least 24 ticks before trying to lift you from the mat. Tap **Get up** (E / Y) with a direction to start a roll. That stops the automatic pickup. A player can still choose to lift.
+
+After a parry, the phone buttons now follow your thumb as soon as you move the stick. Hold up and tap **High** for a crescent kick, or let the stick return to center and tap **Sweep**. [Try both in the counter drill](https://frwf2.ja1.io/?mode=training&drill=parry).
+
+On Auto, the camera now moves across the shoulder line so you can see the carry. The yard replay shows a switch behind at tick 952, a suplex at 1030 and an overhead press at 1159. Turn on reduced motion or select a fixed camera to stay with a steady view.
+
 ## Fight out of the carry · 0.17.0
 
 [Practice the escape](https://frwf2.ja1.io/?mode=training&drill=escape) · [Aim for the table](https://frwf2.ja1.io/?mode=training&drill=wreckage) · [Watch Chad vs. Dale in the yard](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=yard&seed=7200&rules=17&tick=140)

@@ -15,7 +15,7 @@ const round=n=>Math.round(n*100)/100;
 export function measureBout(options) {
   const m=createMatch(options);
   const chances=new TurningPoints();
-  let parries=0, counters=0, highKicks=0;
+  let parries=0, counters=0, highKicks=0, firstContact=null;
   const carries={attempts:0,escapes:0,reversals:0,landed:[]};
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
   const hits=[0,0], prior=[], moves=[], exchanges=[];
@@ -29,6 +29,8 @@ export function measureBout(options) {
       if(e.n<=before) continue;
       const clean=e.outcome==="hit" && e.move;
       const beat=momentum.has(e.type);
+      if(firstContact==null && (clean || e.outcome==="block" || e.type==="grip" || e.type==="parry"))
+        firstContact=e.t;
       if(e.type==="hoist")carries.attempts++;
       if(e.carry && e.type==="escape")carries.escapes++;
       if(e.carry && e.type==="reversal")carries.reversals++;
@@ -68,12 +70,14 @@ export function measureBout(options) {
   const seconds=round(m.tick/HZ), distinct=names.size;
   const share=round(repeats/Math.max(1,moves.length-2));
   const mistakes=[];
+  const firstSeconds=round((firstContact??m.tick)/HZ);
+  if(firstSeconds>5) mistakes.push("slow opening");
   if(quiet>14) mistakes.push("lull");
   if(distinct<7) mistakes.push("limited moves");
   if(share>.24) mistakes.push("repeat");
   if(seconds<30 || seconds>300) mistakes.push("duration");
   if(Math.min(...hits)<3) mistakes.push("one-sided");
-  return {ids,venue,seed,rules,difficulty,seconds,carries,distinct,families:families.size,
+  return {ids,venue,seed,rules,difficulty,seconds,firstSeconds,carries,distinct,families:families.size,
     highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     finish:m.result.method,issues:mistakes};
@@ -108,6 +112,8 @@ export function runCard(stamp,history=[]) {
   return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
     withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),
+    firstSeconds:mean("firstSeconds"),
+    openings:new Set(bouts.map(b=>b.opening.join("/"))).size,
     carryKinds:new Set(bouts.flatMap(b=>b.carries.landed)).size,
     carryReversals:bouts.reduce((n,b)=>n+b.carries.reversals,0),
     parries:mean("parries"),counters:mean("counters"),pick:chooseCard(bouts,history),

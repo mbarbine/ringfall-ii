@@ -17,7 +17,7 @@ const padActions = {
   6: "corner", 7: "jump", 8: "taunt", 11: "prop",
 };
 export class Input {
-  constructor(active, onPress) {
+  constructor(active, onPress, onAim) {
     this.onPress = onPress;
     this.keys={...keys};
     this.held = new Set();
@@ -25,7 +25,7 @@ export class Input {
     this.padButtons = [];
     this.queueMs = null;
     this.active = active;
-    const {stick,reset} = bindStick(document.getElementById("stick"),active);
+    const {stick,reset} = bindStick(document.getElementById("stick"),active,onAim);
     this.stick = stick;
     this.resetStick = reset;
     const tray = document.getElementById("moves-tray");
@@ -158,6 +158,11 @@ export class Input {
     document
       .querySelectorAll(".held")
       .forEach((e) => e.classList.remove("held"));
+  }
+  // Preview the same direction as a press, without consuming a queued
+  // command or counting down a Guard tap.
+  get aim() {
+    return this.controls(currentPad());
   }
   controls(p) {
     const h = this.held,

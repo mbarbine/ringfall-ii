@@ -107,7 +107,7 @@ test("rules 16 retain the historical fallback and pre-window release",()=>{
 });
 
 test("Fight Lab records landed releases separately from escapes and misses",()=>{
-  const options={ids:["chad","dale"],difficulty:"hard",venue:"yard",seed:7195};
+  const options={ids:["chad","dale"],difficulty:"hard",venue:"yard",seed:7195,rules:17};
   const bout=measureBout(options);
   assert.ok(bout.carries.landed.includes("suplex"));
   assert.ok(bout.carries.attempts>=bout.carries.landed.length);

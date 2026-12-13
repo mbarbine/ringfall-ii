@@ -8,7 +8,7 @@ export function stickVector(x,z,running=false) {
   return {x:x*scale,z:z*scale,run:distance >= (running ? .71 : .88)};
 }
 
-export function bindStick(el, active) {
+export function bindStick(el, active, onAim) {
   let pointer, bounds;
   const stick = {x:0,z:0,run:false};
   function move(e) {
@@ -19,13 +19,16 @@ export function bindStick(el, active) {
     el.style.setProperty("--tx",stick.x*61+"%");
     el.style.setProperty("--ty",stick.z*61+"%");
     el.classList.toggle("running",stick.run);
+    onAim?.();
   }
   function reset() {
+    const wasTracking = pointer != null;
     pointer = undefined;
     Object.assign(stick,{x:0,z:0,run:false});
     el.style.removeProperty("--tx");
     el.style.removeProperty("--ty");
     el.classList.remove("running","tracking");
+    if (wasTracking) onAim?.();
   }
   el.addEventListener("pointerdown", e=>{
     if (!active() || pointer!=null) return;

@@ -1,5 +1,6 @@
 // src/tactics.js
 import { tactic } from "./chain.js";
+import { openingStep } from "./opening.js";
 import { sample } from "./initiative.js";
 import { calledStrike, throwChoice, choreography, standingStrike } from "./movebook.js";
 import { moves } from "./league.js";
@@ -73,6 +74,8 @@ function selectStrike(m,f,act,range,plan) {
 }
 
 export function tactics(m,f,p,range,dx,dz) {
+  const opening=openingStep(m,f,p,range,dx,dz);
+  if(opening)return opening;
   const plan=styleAt(m,f,p);
   const [grab,kick,angle]=profiles[plan];
   const sampleNow=salt=>sample(m,f,m.tick,salt);
