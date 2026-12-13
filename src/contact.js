@@ -263,7 +263,7 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(foot.placed);
     }
     foot.phase = phase;
-    if (moving && phase < stance || continuousGait && f.mode==="ready" && !moving) {
+    if (moving && phase < stance || continuousGait && grounded && !moving && !actor.planted && !actor.tie) {
       // Bend into the step if the widest part of a stride exceeds leg reach.
       // Both legs must see the same adjusted hip height before either is solved.
       const { upper, first, second } = foot.leg;
@@ -655,7 +655,7 @@ function meetHead(actor,partner,f,opponent,move) {
   const contact=(f.hit || phase<1) && Math.hypot(f.x-opponent.x,f.z-opponent.z)<.97;
   // Keep the follow-through clear, even after the opponent starts to recoil.
   transfer.x=contact ? clamp(transfer.x,-.065,.065)*drive : 0;
-  transfer.y=contact ? clamp(transfer.y,-.13,.12)*drive : 0;
+  transfer.y=contact ? clamp(transfer.y,-.13,actor.rules>=21?.15:.12)*drive : 0;
   transfer.z=forward<clearance ? Math.max(-.31,forward-clearance) :
     contact ? Math.min(.085,forward-clearance)*drive*(1-reset) : 0;
   moveBase(actor,transfer);
