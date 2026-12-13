@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fighters, unlocked } from "../src/league.js";
-import { shortlist, selectShow, showHistory, showCard, showRepeats, finishFamily, formats } from "../src/show.js";
+import { shortlist, selectShow, recordPattern, showHistory, showCard, showRepeats, finishFamily, formats } from "../src/show.js";
 
 const card={ids:["chad","dale"],seed:42,venue:"dome",format:"standard",rules:20};
 const measured=(seed,finish,extra={})=>({
@@ -69,6 +69,19 @@ test("selection avoids an available outcome cycle without rewriting the match or
   const selected=new Set(Array.from({length:40},(_,seed)=>selectShow(tied,[],seed).seed));
   assert.equal(selected.size,2,"quality ties vary with the booking seed");
   assert.equal(selectShow(tied,[],77),selectShow(tied,[],77));
+});
+
+test("booking stays weighted with older histories and tracks only the first six beats",()=>{
+  const pattern=[];
+  for(const e of [{type:"takeoff"},{type:"punch",outcome:"block"},{type:"grip"},
+    {type:"miss"},...Array(6).fill({type:"kick",move:"step_kick",outcome:"hit"})])
+    recordPattern(pattern,e);
+  assert.deepEqual(pattern,["block","grip","miss","kick","kick","kick"]);
+  const tied=[201,202].map(seed=>measured(seed,"Pinfall",{pattern:pattern.join("-")}));
+  const picks=h=>Array.from({length:40},(_,seed)=>selectShow(tied,h,seed).seed);
+  const prior=picks([card]);
+  assert.equal(new Set(prior).size,2);
+  assert.deepEqual(prior,picks([{...card,pattern:"other"}]));
 });
 
 test("a repeated winner across separate appearances yields to another causal result",()=>{

@@ -1,7 +1,7 @@
 // src/exhibition.js
 import art from "./data/visuals.json" with {type:"json"};
 import {attachScore} from "./scoreboard.js";
-import {formats,shortlist,selectShow,showCard,showHistory} from "./show.js";
+import {formats,shortlist,selectShow,showCard,showHistory,recordPattern} from "./show.js";
 import { exchangeLabel } from "./exchange.js";
 import { angles, cycle } from "./director.js";
 import { poseCard } from "./ensemble.js";
@@ -45,7 +45,7 @@ let loading = true, requesting = false, available = false, speed = 1;
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let continuous=url.searchParams.get("live")==="1" || (url.searchParams.get("live")!=="0" && !url.searchParams.has("seed"));
 let shared=continuous && (url.searchParams.get("broadcast")==="1" || !["seed","a","b","venue"].some(key=>url.searchParams.has(key)));
-let worker, workerTimer, scoutingId=0, candidates=[], fallback, changeAt=0, changeTimer, lastMove, opening=[], failedAt=0;
+let worker, workerTimer, scoutingId=0, candidates=[], fallback, changeAt=0, changeTimer, lastMove, opening=[], pattern=[], failedAt=0;
 let advancing=false, broadcast, serverOffset=0, sharedRequest, nextSync=0, bookId=0;
 let historyLog=[];
 const storeKey="ringfall2.ringside.20";
@@ -124,7 +124,7 @@ function scout(){
 function remember(){
   if(!m || !m.tick || m.options.seed!==options.seed ||
       historyLog.at(-1)?.seed===options.seed && historyLog.at(-1)?.ids.join("/")===options.ids.join("/"))return;
-  historyLog=showHistory([...historyLog,{...options,opening,lastMove,finish:m.result?.method,winner:m.result?.winner}]);
+  historyLog=showHistory([...historyLog,{...options,opening,lastMove,pattern:pattern.join("-"),finish:m.result?.method,winner:m.result?.winner}]);
   try {localStorage.setItem(storeKey,JSON.stringify(historyLog));} catch {}
 }
 function localView(){
@@ -241,7 +241,7 @@ function pause(value) {
 }
 function restart() {
   clearChange();
-  opening=[];lastMove=undefined;
+  opening=[];pattern=[];lastMove=undefined;
   tape = new Recorder(options);
   m = tape.match;
   clock = prior = null;
@@ -386,7 +386,9 @@ function draw(now, frame) {
 function advance(){
   const fresh=m.tick===tape.length;
   const events=tape.advance()??[];
-  for(const event of events)if(event.outcome==="hit" && event.move && fresh){
+  if(fresh)for(const event of events){
+    recordPattern(pattern,event);
+    if(event.outcome!=="hit" || !event.move)continue;
     lastMove=event.move;
     if(opening.length<4)opening.push(event.move);
   }

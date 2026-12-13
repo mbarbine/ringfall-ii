@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {createMatch,step} from "../src/simulation.js";
+import {variation} from "../src/variations.js";
 import {roster} from "../src/league.js";
 import {observeDecisions} from "../src/exchange-read.js";
 import {resistance,struggle} from "../src/struggle.js";
@@ -21,6 +22,31 @@ test("prior rules 25 tapes retain the complete state from the December 13 build"
     assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),hash);
   }
 });
+test("landing on either side retires the dive and restores a standing punch queue",()=>{
+  for(const side of [-1,1]){
+    const m=createMatch({seed:233,venue:"turkey_dome"});
+    const [f,p]=m.players;
+    Object.assign(f,{mode:"perched",age:25,duration:180,x:-5.38,z:side*3.95});
+    Object.assign(p,{x:0,z:0});
+    f.angle=Math.atan2(-f.x,-f.z);
+    step(m,[{act:"punch"},{}]);
+    assert.equal(variation(f).id,"post/punch");
+    const launch=f.airFrom;
+    for(let i=0;i<160 && f.mode!=="ready";i++)step(m,[{},{}]);
+    assert.equal(f.mode,"ready");
+    assert.equal(f.airFrom,null);
+    while(p.mode!=="ready" && m.tick<400)step(m,[{},{}]);
+    Object.assign(f,{x:-.53,z:0,stamina:100,angle:Math.PI/2});
+    Object.assign(p,{x:.53,z:0});
+    step(m,[{act:"punch"},{}]);
+    assert.equal(f.mode,"attack");
+    assert.notEqual(variation({...f,airFrom:launch})?.family,"post");
+    assert.equal(variation({...f,action:"running_uppercut",airFrom:launch}).family,"run");
+    step(m,[{act:"kick"},{}]);
+    assert.equal(f.pendingPresses.length,1);
+  }
+});
+
 test("fresh hands have 22 ticks after contact, even with the final edge on the release tick",()=>{
   let cases=0;
   for(const a of roster)for(const b of roster)if(a!==b)

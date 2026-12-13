@@ -40,6 +40,14 @@ export function showHistory(values) {
   });
 }
 
+// Keep the six opening beats identical in local playback and advance scouting.
+export function recordPattern(pattern,event) {
+  if(pattern.length>=6)return;
+  if(event.outcome==="block")pattern.push("block");
+  else if(event.type==="miss" || event.type==="grip" || (event.outcome==="hit" && event.move))
+    pattern.push(event.type);
+}
+
 export function finishFamily(value) {
   return text(value)?.split(" · ")[0] ?? "";
 }
@@ -118,7 +126,7 @@ function score(bout, history) {
       Number(h.opening?.[0]===bout.opening?.[0])*5+
       Number(h.opening?.length>=2 && h.opening.slice(0,2).join("/")===bout.opening.slice(0,2).join("/"))*5+
       Number(signatures(h)===signatures(bout))*3+Number(h.venue===bout.venue)*2+
-      Number(h.pattern && h.pattern===bout.pattern)*4);
+      Number(!!h.pattern && h.pattern===bout.pattern)*4);
   },0);
   return Math.min(32,bout.distinct)+2*bout.families+Math.min(bout.changes,16)+
     2*bout.turns.length-100*bout.share-1.1*bout.quiet-18*bout.issues.length-novelty;

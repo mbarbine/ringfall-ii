@@ -62,6 +62,7 @@ export function variation(f) {
   if(f.mode==="mat")return variations["mat/"+f.action+(f.matPlay?.flank?"_turn":"")];
   if(f.returning && (f.mode==="attack" || f.mode==="throw"))return variations["defense/"+f.action];
   if(f.mode!=="attack")return;
-  if(f.airFrom?.call)return variations["post/"+f.airFrom.call+(f.spring?"_turn":"")];
+  if(f.airFrom?.call && ["aerial","aerial_elbow","aerial_kick","frog_splash"].includes(f.action))
+    return variations["post/"+f.airFrom.call+(f.spring?"_turn":"")];
   return variations["run/"+f.action];
 }

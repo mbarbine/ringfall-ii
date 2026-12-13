@@ -36,6 +36,9 @@ test("continuous play survives an unavailable worker and books a rested pairing"
   await ready(page);
   const current=await state(page);
   expect(current.ids.every(id=>!["chad","dale"].includes(id))).toBe(true);
+  const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("ringfall2.ringside.20")));
+  const first=history.find(entry=>entry.seed===87);
+  expect(first.pattern).toBe(measureBout(first).pattern);
   await expect(page.locator("#source")).toContainText("Local continuous show");
   await expect(page.locator("#live")).toHaveAttribute("aria-pressed","true");
   expect(errors).toEqual([]);

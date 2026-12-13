@@ -6,6 +6,7 @@ import { createMatch, currentRules, step, HZ } from "./simulation.js";
 import { choreography } from "./movebook.js";
 import { TurningPoints } from "./turning-point.js";
 import { contactZone } from "./impact.js";
+import {recordPattern} from "./show.js";
 import { trial } from "./trials.js";
 
 const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
@@ -40,8 +41,7 @@ export function measureBout(options) {
       if(e.type==="miss" || e.outcome==="evade")ledger.misses++;
       if(e.type==="switch" || e.type==="reversal")ledger.turns++;
       if(e.outcome || e.type==="grip")ledger.starts++;
-      if(pattern.length<6 && (clean || e.type==="miss" || e.type==="grip" || e.outcome==="block"))
-        pattern.push(e.outcome==="block"?"block":e.type);
+      recordPattern(pattern,e);
       if(firstContact==null && (clean || e.outcome==="block" || e.type==="grip" || e.type==="parry"))
         firstContact=e.t;
       if(e.type==="hoist")carries.attempts++;

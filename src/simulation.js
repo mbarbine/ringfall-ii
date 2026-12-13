@@ -350,6 +350,8 @@ function resetMatDrill(m) {
 function state(f, mode, duration = 0, action = null, target = null) {
   if(f.claspAt!=null)delete f.claspAt;
   if(f.commit)delete f.commit;
+  // Only rules 26+ tag the launch. Retain the older tape state verbatim.
+  if(f.airFrom?.call)f.airFrom=null;
   if(f.flight)f.flight=null;
   if(f.jumpRun)f.jumpRun=false;
   if(f.spring)f.spring=null;
