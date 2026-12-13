@@ -142,7 +142,17 @@ export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if(type==="clash" || type==="gear-stop") {
+    if(type==="release" || type==="slip") {
+      airAt(context,at);
+      if(type==="release") {
+        if(event.branch==="sling")airAt(context,at+.115);
+        else toneAt(context,103,.095,at+.023);
+      }
+    } else if(event.breakfall) {
+      impactAt(context,false,"block",{impulse:.48},at);
+      impactAt(context,false,"block",{impulse:.29},at+.071);
+      cheer=true;
+    } else if(type==="clash" || type==="gear-stop") {
       impactAt(context,false,"block",{impulse:.62},at);
       if(type==="gear-stop")toneAt(context,event.prop==="bin"?273:402,.14,at+.027);
     } else if(type==="takeoff" && event.arc) {
@@ -173,6 +183,13 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context, type === "break", null, event, at);
       if(type==="throw") {
         // Canvas drop, then the frame resonating below the mat.
+        if(event.branch==="drive") {
+          toneAt(context,43,.31,at+.011);
+          impactAt(context,false,"punch",{impulse:.58},at+.045);
+        } else if(event.branch==="sling") {
+          airAt(context,at+.039);
+          toneAt(context,128,.12,at+.098);
+        }
         toneAt(context,77,.19,at+.012);
         toneAt(context,51,.24,at+.094);
         toneAt(context,172,.065,at+.133);

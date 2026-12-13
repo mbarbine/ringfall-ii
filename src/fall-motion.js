@@ -38,6 +38,15 @@ export function fallMotion(actor,f,m) {
   const t=age/60;
   const shake=spring(t,21,6.5)*gain;
   const neck=spring(t-.035,26,7.1)*gain;
+  if(hit?.branch && hit.t===m.tick-age) {
+    // The near shoulder touches first on the wide release. A close drive
+    // compresses the centre of the trunk, then rebounds into the extremities.
+    const spin=hit.branch==="sling";
+    chest.rotateZ(side*(spin?.32:.08)*shake);
+    chest.rotateX((spin?.062:.21)*spring(t,24,7)*gain);
+    actor.pivot.position.y+=rebound(t,spin?.83:1.31,mat?.31:.17)*gain;
+    head.rotateY(side*(spin?.26:.09)*neck);
+  }
   chest.rotateY(side*.29*shake);
   chest.rotateX(.14*shake);
   head.rotateX(-.17*neck);
@@ -55,7 +64,8 @@ export function fallMotion(actor,f,m) {
       if(time<=0)continue;
       const release=smooth(time/.058)*gain;
       const sweep=spring(time,arm?13:15,4.8)*gain;
-      const velocity=(arm?1.72:1.34)*(near?.83:1.17)*(mat?1:.86);
+      const velocity=(arm?1.72:1.34)*(near?.83:1.17)*(mat?1:.86)*
+        (hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1);
       const full=m.version>=26 && !actor.lightRig;
       const bounce=mat?.44:m.options.venue==="yard"?.19:.27;
       const height=full?articulatedLift(time,chain,arm,velocity,bounce):NaN;

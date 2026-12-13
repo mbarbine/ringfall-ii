@@ -98,6 +98,7 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
+import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
 import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
@@ -1301,6 +1302,24 @@ function paintHud(m = match) {
       "Your back is to the ropes · Punch or Kick to spring back":"Punch › Kick › Punch   /   Kick › Kick › Kick");
     if(p.wire)label(coach,p.wire.reply?"Return set · Guard to brace":"On the ropes · Punch or Kick to spring back · Guard to brace");
     else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
+  }
+  const lift=!replay && releaseHint(m,p);
+  const keyName=act=>Object.keys(input.keys).find(k=>input.keys[k]===act)?.replace(/^(Key|Digit)/,"");
+  const cue=lift && (lift.pick || lift.call);
+  for(const [key,choice] of [["punch","sling"],["kick","drive"]]) {
+    const button=padLabels[key];
+    button.classList.toggle("lift-call",!!lift && (!cue || cue===choice));
+    if(lift)label(button,lift.defend?choice===cue?"Escape":key==="punch"?"Punch":"Kick":
+      choice==="sling"?"Sling":"Drive");
+  }
+  if(lift) {
+    const hand=mobile.matches?"Punch":keyName("punch")+" / A";
+    const leg=mobile.matches?"Kick":keyName("kick")+" / B";
+    label(coach,lift.defend?"Breakfall · "+(cue==="sling"?hand:leg)+" now":
+      cue?cue==="sling"?"Sling set · Wide release":"Drive set · Stay close for the follow-up":
+      hand+" Sling   ·   "+leg+" Drive");
+    coach.dataset.exchange=lift.defend?"defend":"finish";
+    coach.style.setProperty("--exchange",Math.round(100*lift.fill)+"%");
   }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?

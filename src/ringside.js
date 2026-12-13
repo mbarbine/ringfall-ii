@@ -98,7 +98,7 @@ export class ImpactFX {
       const mat=hit.type==="throw" || hit.type==="dive-hit" ||
         (hit.type==="signature" && hit.rear!=null);
       const source=actors[hit.attacker??hit.slot];
-      const axis=hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
+      const axis=hit.landingAxis??hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
       const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
       const side = inside || hit.mat ? hit.side : source?.strikeSide;
       const limb = source?.contacts[side>0?1:0];
@@ -156,6 +156,13 @@ export class ImpactFX {
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
         let vy=mat?1.09+.91*Math.sin(seed):.41+((i*11)%17)*.106;
+        if(mat && hit.branch==="sling") {
+          vx+=Math.sin(axis)*1.45;vz+=Math.cos(axis)*1.45;
+          vy*=.77;
+        } else if(mat && hit.branch==="drive") {
+          vy*=i%3===0?1.39:.72;
+          vx*=1.16;vz*=1.16;
+        }
         if(mist) {
           const fan=turn?1.69:heavy?1.38:1.25;
           vx*=fan;vz*=fan;vy*=heavy?1.41:1.12;
@@ -220,7 +227,7 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   const impact = m.events.findLast((e) =>
     [
       "punch","kick","clash","gear-stop","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
-      "lift",
+      "lift","release","slip",
       "throw",
       "signature",
       "combo",

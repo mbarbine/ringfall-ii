@@ -1,4 +1,5 @@
 // Drive the original skinned meshes from match state, including the receiver of each throw.
+import {releasePose as breakfallPose} from "./breakfall.js";
 import { fitClawGear } from "./claw-gear.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -478,6 +479,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     }
     if(f.rack?.id) releasePose(pivot,f,u,!throwing);
     if (throwing && !f.rear) baseOfLift(a,stage,f.action);
+    if(f.releaseMove)breakfallPose(pivot,f,!throwing,tick);
     if(f.rear && f.action==="german_suplex"){
       const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);
       const gather=Math.sin(Math.PI*smooth(stage/.32));
@@ -759,6 +761,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const pulse = Math.sin(tick * .133);
     head?.rotateX(-.19 + .055 * pulse);
     chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
+  }
+  if(f.missedLift) {
+    const slip=Math.sin(Math.PI*smooth((u+.19)/1.19));
+    pivot.rotation.x+=.44*slip;
+    pivot.rotation.z+=f.missedLift*.27*slip;
+    pivot.position.y-=.19*slip;
+    chest?.rotateY(f.missedLift*.52*slip);
+    head?.rotateY(-f.missedLift*.32*slip);
   }
   if(bounce || cable) {
     chest?.rotateY(-style.lead*(.17*bounce+.18*cable));
@@ -1181,6 +1191,21 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       x+=s*(.23*tuck+.14*snap);
       z+=(j.parent==="Thigh"?.63:-.76)*tuck*(s===side?1:.64);
       y+=j.parent==="Thigh"?.39*tuck:.44*snap;
+    }
+    if(f.releaseMove?.escape && f.mode==="thrown") {
+      const r=f.releaseMove;
+      const start=Math.max(.53,r.escape/f.duration);
+      const open=smooth((u-start)/(1-start));
+      if(arm) {
+        x+=(s*.87-x)*open;
+        z+=((j.parent==="UpperArm"?-.57:.64)-z)*open;
+        y+=(-.2-y)*open;
+      } else {
+        const thigh=j.parent==="Thigh",front=s===r.side;
+        x+=(s*.18-x)*open;
+        y+=((thigh?.23:-.13)-y)*open;
+        z+=((thigh?(front?.74:.48):-.91)-z)*open;
+      }
     }
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     if(air)[x,y,z]=airborneLimb(air,j.parent,s,[x,y,z]);

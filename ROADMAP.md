@@ -1,5 +1,11 @@
 # Ringfall II production roadmap
 
+**13 December 2026 · Breakfall 0.37.0 · rules 36**
+
+[Play](https://frwf2.ja1.io/?quick=pocket&cam=live) · [How to change a throw and escape](README.md#breakfall--0370--rules-36)
+
+The paired throw now has a second decision, two physical releases and a defender response. Camera, release cues, sound, landing motion and crowd follow the same event. Shared Three.js code is separated for caching. Production build and deployment verification only. Prioritize human review of the time to recognize a defensive cue on mobile and in a room with network delay.
+
 **13 December 2026 · Live Wire 0.36.0 · rules 35**
 
 [Open a real fight at the ropes](https://frwf2.ja1.io/?quick=rail&cam=live) · [Controls and openings](README.md#live-wire--0360--rules-35)
