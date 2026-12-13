@@ -69,6 +69,11 @@ export function rematchCue(m,seat) {
   if(m.version<25 || !m.result || m.players.length!==2 || m.options.mode==="training")return "";
   const me=m.players[seat],them=m.players[1-seat];
   if(!me || !them)return "";
+  if(m.race && m.options.contract==="levels") {
+    const missing=["leg","body","head"].filter(zone=>!m.race.seen[seat].includes(zone));
+    if(missing.length)return "Still needed "+missing.join(" + ")+". Tap Kick up close with no direction to aim for a missing target.";
+    return "All three targets hit · Try the next card.";
+  }
   if(them.blocks>=3 && them.blocks>me.hits*.28)return "Rematch · Grab through their guard, then steer the tie.";
   if(m.result.method==="Submission" && m.result.winner!==seat)
     return "Rematch · Tap out of the grip early. Guard + Grab can turn it around.";

@@ -78,7 +78,9 @@ export class Input {
       el.addEventListener("pointerdown", (e) => {
         if (!active()) return;
         e.preventDefault();
-        el.setPointerCapture(e.pointerId);
+        // Capture can fail if the pointer ended while WebGL was drawing.
+        // The press still belongs to the fighter.
+        try { el.setPointerCapture(e.pointerId); } catch {}
         const k = el.dataset.command || el.dataset.control;
         this.touches.set(e.pointerId, k);
         // Retain a short tap until the next simulation samples, even on a
@@ -87,6 +89,14 @@ export class Input {
         if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
         if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
+      });
+      // Assistive technology and keyboard activation can send a click
+      // with no preceding pointerdown. A mouse click has already fired.
+      el.addEventListener("click",e=>{
+        if(!active() || e.detail!==0 || e.pointerType)return;
+        const k=el.dataset.command || el.dataset.control;
+        if(Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call"))
+          this.push(k,e.timeStamp);
       });
       const release = (e) => {
         const k = this.touches.get(e.pointerId);

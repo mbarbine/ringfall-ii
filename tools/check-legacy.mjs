@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const expected=readFileSync(new URL("../docs/evidence/0.30.0-replay.sha256",import.meta.url),"utf8").trim().split(/\s+/);
 expected.push("e2f77a4aecb004fec12688855ebb58f41d0772432e7443290a1e3792ad84f22f");
-for(let rules=1;rules<=30;rules++){
+expected.push(...readFileSync(new URL("../docs/evidence/0.37.0-replay.sha256",import.meta.url),"utf8").trim().split(/\s+/));
+for(let rules=1;rules<=36;rules++){
  const digest=createHash("sha256");
  for(const manual of [false,true]){
  const m=createMatch({rules,seed:31337,venue:"dome",ids:["chad","dale"]});
@@ -17,4 +18,4 @@ for(let rules=1;rules<=30;rules++){
  }
  assert.equal(digest.digest("hex"),expected[rules-1],"Divergence in rules "+rules);
 }
-console.log("Both sample paths match under rules 1 through 30.");
+console.log("Both sample paths match under rules 1 through 36.");

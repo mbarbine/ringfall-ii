@@ -4,6 +4,7 @@ import {CanvasTexture,SRGBColorSpace} from "three";
 // Rear nameplates and a different embroidered chest badge for each kit.
 // The two squares share a sampler. No decals float above the skinned mesh.
 export function printKit(id,design,athlete,number) {
+  if(typeof document==="undefined")return null;
   const cloth=document.createElement("canvas");
   cloth.width=1024;cloth.height=512;
   const g=cloth.getContext("2d");

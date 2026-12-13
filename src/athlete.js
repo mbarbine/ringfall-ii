@@ -1,3 +1,4 @@
+import {chadKit,chadFace,mondoKit,maskLayer} from "./reference-kit.js";
 // src/athlete.js
 import {printKit,embroidery} from "./fight-kit.js";
 import { clawInk } from "./claw-gear.js";
@@ -26,7 +27,7 @@ export function exertion(f) {
 }
 
 // Shape the existing skinned surface in bind space. Joint centers and the source face stay put.
-export function bindAthlete(mesh, physics, build, original, id, creation) {
+export function bindAthlete(mesh, physics, build, original, id, creation, reference) {
   if (mesh.material.name !== "skin-and-ring-gear") return null;
   const g = mesh.geometry,
     positions = g.getAttribute("position"),
@@ -161,10 +162,14 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
   const number=Math.max(0,Object.keys(fighters).indexOf(id));
+  const mondo=id==="mondo" && !creation;
+  const chad=id==="chad" && !creation;
+  const photo=chad && !!reference;
   let print;
   mesh.material.addEventListener("dispose",()=>print?.dispose());
   mesh.material.onBeforeCompile = (shader) => {
     print??=printKit(id,creation,fighters[id]??fighters.chad,number);
+    if(photo)shader.uniforms.frReference={value:reference};
     shader.uniforms.frPrint={value:print};
     shader.uniforms.frLayout={value:number};
     const palette=fighters[id]?.palette??fighters.chad.palette;
@@ -213,6 +218,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
             frShade=max(frShade,shade*(i<4?.31:.41));
           }
         }`);
+    if(photo)shader.fragmentShader="uniform sampler2D frReference;\n"+shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -232,6 +238,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
         ${sportswear}
         ${embroidery}
+        ${mondo?mondoKit:chad?chadKit:""}
         ${textile}
         ${perspiration}
         ${id==="holly_claw"?clawInk:""}
@@ -239,7 +246,9 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
         diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
+        ${photo?chadFace:""}
         ${faceLayer}
+        ${mondo?maskLayer:""}
         diffuseColor.rgb *= 1.-frShade*vec3(.90,.98,1.);
         float flush=abs(frMask.z)*frWet;
         diffuseColor.rgb *= vec3(1.+.043*flush,1.-.109*flush,1.-.142*flush);
@@ -268,7 +277,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-10-claw":"frwf-athlete-10";
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-11-"+(mondo?"mondo":photo?"chad-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

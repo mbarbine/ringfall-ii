@@ -18,7 +18,7 @@ const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
 export function commandFor(f,input,tick) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const controls={...input,act:null};
-  const direct=input.act?{...input,pressedAt:tick}:input;
+  const direct=input.act?{...input,pressedAt:input.pressedAt??tick}:input;
   if(input.guard || (input.act && !strike(input))) {
     queue.length=0;
     return direct;
@@ -67,13 +67,13 @@ export function sequence(m,f,p,input) {
   const special=m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
   const grab=m.version>=35 && input.act==="grapple" && !input.run && !input.guard;
   const tap=taps.has(input.act) || special || grab;
-  const direct=input.act?{...input,pressedAt:tick}:input;
+  const direct=input.act?{...input,pressedAt:input.pressedAt??tick}:input;
   // Keep the follow-up edges behind a leap. The feet must return to the
   // floor before the next strike starts. Never inherit a clinch or a dive.
   const flying=m.version>=34 && f.flight && !f.flight.finish;
   const playing=f.mode==="attack" && f.strikeKey && (!f.flight || flying) && !f.airFrom;
   const away=p && input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35;
-  const interrupted=input.guard || away || (input.act && !tap);
+  const interrupted=(input.guard && !(m.version>=37 && tap)) || away || (input.act && !tap);
   const abandon=reason=>{
     if(queue.length) {
       const first=queue[0];
@@ -182,12 +182,17 @@ export function tieBeat(m,f,input,ready) {
       return finish;
     }
   }
+  if(m.version>=37 && input.guard && !input.act) {
+    delete f.tieQueue;
+    if(f.inside?.next)f.inside={...f.inside,next:null};
+    return input;
+  }
   const tap=taps.has(input.act) && !input.run;
   const queued=f.tieQueue;
   const neutral=tap && !input.guard && Math.hypot(input.x,input.z)<.48;
   const double=neutral && !f.inside && !f.gripSpent && f.commit && !f.commit.run && !f.commit.guard &&
     taps.has(f.commit.act) && Math.hypot(f.commit.x,f.commit.z)<.48;
-  if(!queued && !double && !(tap && input.guard && !f.gripSpent && !f.inside))return input;
+  if(!queued && !double && !(tap && input.guard && (m.version>=37 || !f.gripSpent && !f.inside)))return input;
   if(input.act && (!tap || (!input.guard && !neutral) ||
       (neutral && !queued?.length && f.gripLink==="inside"))) {
     delete f.tieQueue;

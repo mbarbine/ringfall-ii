@@ -2,6 +2,25 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Full Contact · 0.38.0 · rules 37
+
+[Play Chad vs Mondo backstage](https://frwf2.ja1.io/?wild=levels&cam=live) · [Practice ten kicks](https://frwf2.ja1.io/?mode=training&drill=ten)
+
+In **Change Levels**, close the gap and release the stick. Tap **Kick**, **K** or **B**. The button shows the next target. Neutral kicks look for a missing leg, body or head hit in that order. A block or dodge still stops the score. Twelve hits can lose to three if those three land at different levels.
+
+| Situation | Control | Result |
+| --- | --- | --- |
+| Standing, walking | Down + Kick, Right + Kick, Up + Kick | Calf, body, high kick |
+| Short on stamina | Kick | A cheaper kick when affordable. Below six stamina, recover first. |
+| Front tie | Punch or Kick | One hand strike or knee per press, up to five |
+| Finish the tie | Grab or Slam | Throw or directional slam |
+| Committed Slam | Punch or Kick | Sling or Drive |
+| Rival down | Kick or Guard + Kick | Leg drop or head plunge |
+
+Chad wears his white vest and uses a feathered facial projection from his roster photo. Mondo wears his green mask, folded striped wrap and mushroom tie-dye shirt. These are fitted changes to the existing bodies. Custom creations keep their own gear.
+
+The release sections below record older controls. The table above takes precedence for current matches.
+
 ## Breakfall · 0.37.0 · rules 36
 
 [Start in close](https://frwf2.ja1.io/?quick=pocket&cam=live) · [Sling](https://frwf2.ja1.io/?gym=sling&cam=live) · [Drive into senton](https://frwf2.ja1.io/?gym=drive&cam=live) · [Escape and counter](https://frwf2.ja1.io/?gym=breakfall&cam=live)

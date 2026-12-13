@@ -1,3 +1,4 @@
+import {fitMondoWrap} from "./reference-kit.js";
 // Drive the original skinned meshes from match state, including the receiver of each throw.
 import {releasePose as breakfallPose} from "./breakfall.js";
 import { fitClawGear } from "./claw-gear.js";
@@ -69,16 +70,17 @@ const v = new T.Vector3(),
   delta = new T.Quaternion();
 export async function loadActor(id, creation = null) {
   const spec = art.fighters[id];
-  const [gltf, skin, hair] = await Promise.all([
+  const [gltf, skin, hair, reference] = await Promise.all([
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
     tex(spec.skin,true),
     tex(spec.hair,spec.hair===spec.skin),
+    id==="chad" && !creation?tex("/portraits/chad.png").catch(()=>null):null,
   ]);
-  return buildActor(id, gltf.scene, { skin, hair, creation });
+  return buildActor(id, gltf.scene, { skin, hair, creation, reference });
 }
 
 // Use the same fitted rig in the arena and in headless contact measurements.
-export function buildActor(id, source, { skin = null, hair = null, creation = null } = {}) {
+export function buildActor(id, source, { skin = null, hair = null, creation = null, reference = null } = {}) {
   const f = fighters[id];
   const root = new T.Group(),
     pivot = new T.Group(),
@@ -117,7 +119,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
   articulate(body, bones);
   body.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id, creation);
+    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id, creation, reference);
     if (surface) surfaces.push(surface);
     if (o.material.name === "hair") hairMotion = groom(o, id);
   });
@@ -167,6 +169,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     }
   }
   const gear = [];
+  if(id==="mondo" && !creation && surfaces[0])fitMondoWrap(root,bones.head,surfaces[0],gear);
   if(id==="holly_claw" && !creation)fitClawGear(root,body,bones.head,gear);
   if (creation) {
     const band = (name, next, radius, length, color, offset) => {

@@ -1390,3 +1390,10 @@ dialog p {
   #game #calls,#game #rough {left:calc(var(--edge) + 182px)}
   #game .touch {background:linear-gradient(to top,#0d1017ea,#0d10176b 84px,transparent 164px)}
 }
+
+#game .buttons button.level-target:not(.pressed-edge) {
+  outline: 2px solid #c9afff;
+  box-shadow: 0 0 14px #a677ff80;
+}
+#game:has(#overlay:not([hidden])) .touch,
+#game:has(#overlay:not([hidden])) #coach {visibility:hidden;pointer-events:none}

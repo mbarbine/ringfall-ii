@@ -55,7 +55,7 @@ export function landingInput(m,f,p,raw) {
   if(entry) {
     delete f.afterThrow;
     if(!raw.act && !raw.guard && m.tick<=entry.until && f.mode==="ready" &&
-       p?.mode==="down" && p.slot===entry.slot && p.outside===f.outside)return entry.cmd;
+       p?.mode==="down" && p.slot===entry.slot && p.outside===f.outside)return m.version>=37?{...entry.cmd,pressedAt:entry.pressedAt,fromLanding:true}:entry.cmd;
   }
   return raw;
 }

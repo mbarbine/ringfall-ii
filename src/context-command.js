@@ -77,6 +77,12 @@ export function contextualChoice(m,f,p,input) {
 
 export function contextualCommand(m,f,p,input) {
   if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {
+    // Front ties use strikes by default. Only a deliberately booked
+    // slam can take a neutral second press as a Breakfall choice.
+    if(m.version>=37 && m.options.mode!=="training" && f.mode==="grip" && !f.rear &&
+       !input.run && !input.guard && ["kick","punch"].includes(input.act) &&
+       !(f.commit?.act==="slam" && Math.hypot(input.x,input.z)<.48))
+      return {...input,guard:true,burst:true};
     const named=positionalInput(f,p,input);
     if(named)return named;
   }

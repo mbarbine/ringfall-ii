@@ -197,7 +197,7 @@ test("every chosen discipline delivers its own neutral hands, boots and throws i
     assert.deepEqual(createMatch(m.options),m);
     step(m,[{act},{}]);
     if(act==="grapple"){
-      for(let i=0;i<36;i++)step(m,[!i?{act:"kick"}:{},{}]);
+      for(let i=0;i<36;i++)step(m,[!i?{act:"grapple"}:{},{}]);
     }
     const id=m.players[0].action;
     assert.equal((act==="grapple"?throws:strikes)[id]?.style,discipline,id);

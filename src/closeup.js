@@ -111,7 +111,7 @@ export const faceLayer = `
 
 export function faceUniforms(id = "chad") {
   const visual = fighterVisual(id);
-  const iris = new Color(visual.eyeColor);
+  const iris = new Color(id==="mondo" || id==="chad"?0x503429:visual.eyeColor);
   // Keep the fighter palette, including coloured contacts, under the
   // same exposure as the surrounding skin.
   const peak = Math.max(iris.r,iris.g,iris.b);
@@ -148,7 +148,8 @@ export function expression(surface, f, tick, partner) {
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
   mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
-  mesh.material.roughness = .56;
+  mesh.material.roughness = .77;
+  if(id==="mondo")mesh.material.color.set(0x61442b);
   const sway = { value: new Vector2() };
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;

@@ -1,3 +1,4 @@
+import {affordableKick,levelKick} from "./level-kick.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -2077,6 +2078,10 @@ function performAction(m, f, p, input, human=false) {
         id=flurry(m,f,p,input,prefix,id,recipe===id);
       }
     }
+    if(m.version>=37 && human && !running && m.options.mode!=="training") {
+      id=levelKick(m,f,p,input)?.id ?? affordableKick(f,id,input);
+      if(!id)return;
+    }
     if (startMove(f, id, p, m.version)) {
       commitStep(m,f,p,input,running);
       f.kicks++;
@@ -2099,6 +2104,7 @@ function act(m,f,p,input,human=false) {
   if(!human)return;
   if(m.version>=30 && input.burst && !accepted)delete f.tieQueue;
   const reason=f.commit?"grip":queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
+    m.version>=37 && input.act==="kick" && f.stamina<6?"stamina":
     input.act==="fly" && m.version>=34 && f.stamina<profiles[launchCall(m,f,input)].cost?"stamina":
     f.stamina<(m.version>=30 && input.act==="grapple" && !input.guard?10:5)?"stamina":"unavailable";
   f.inputFeedback={tick:m.tick,pressedAt:input.pressedAt??m.tick,act:input.act,status,

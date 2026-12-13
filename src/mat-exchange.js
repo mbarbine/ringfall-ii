@@ -229,7 +229,7 @@ function onTheWayDown(m,f,p,input,api) {
   if(m.version<31 || m.players.length!==2 || m.options.mode==="training")return false;
   const prior=f.groundPress;
   const fresh=(["punch","kick","grapple"].includes(input.act) ||
-    m.version>=34 && input.act==="fly") && input.pressedAt===m.tick;
+    m.version>=34 && input.act==="fly") && (input.pressedAt===m.tick || m.version>=37 && input.fromLanding);
   if(!prior && !fresh)return false;
   const active=p?.mode==="down" && !p.wake && !p.eliminated && !m.standCount &&
     !input.run && !f.eliminated && (f.mode==="ready" || f.mode==="attack" &&

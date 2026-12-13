@@ -1,3 +1,4 @@
+import {levelKick} from "./level-kick.js";
 import {attachCalls,nextCombo} from "./call-pad.js";
 import {variation} from "./variations.js";
 import {breakoutCue} from "./struggle.js";
@@ -500,7 +501,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a fresh tie, double tap Punch or Kick for inside strikes. A single tap books a throw. Grab releases the tie into a throw. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a front tie, tap Punch for a hand strike or Kick for a knee. Slam chooses a directional throw. Grab releases the tie into a throw. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1321,6 +1322,16 @@ function paintHud(m = match) {
     coach.dataset.exchange=lift.defend?"defend":"finish";
     coach.style.setProperty("--exchange",Math.round(100*lift.fill)+"%");
   }
+  const targetKick=!reply && !lift && p.mode==="ready" && !gear && !m.result &&
+    levelKick(m,p,nearest(m,p),{...input.aim,act:"kick"});
+  padLabels.kick.classList.toggle("level-target",!!targetKick);
+  if(targetKick) {
+    const name={head:"High kick",body:"Body kick",leg:"Low kick"}[targetKick.zone];
+    label(padLabels.kick,name);
+    label(coach,name+" · "+(mobile.matches?"Tap Kick":keyName("kick")+" / B")+" for "+targetKick.zone+" · Land it clean");
+  }
+  if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
+    label(padLabels.kick,"Knee");
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
@@ -2356,6 +2367,9 @@ const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search)
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
+else if(new URLSearchParams(location.search).get("wild")==="levels")
+  play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"backstage",
+    format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});
 else if(new URLSearchParams(location.search).get("wild")==="1")wildCard();
 else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
 setInterval(serviceInput, 8);

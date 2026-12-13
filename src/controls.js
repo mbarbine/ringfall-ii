@@ -107,6 +107,8 @@ export function guidance(m, f, keys) {
     const cue=f.mode==="held" ?
       counter?"GRAB NOW · Guard + Grab to take control":
       b?"Guard the strike · Grab after a block":"Grab to escape · Guard + Grab to reverse":
+      m.version>=37 && m.options.mode!=="training" ?
+        (b?.outcome==="block"?"Blocked · Watch for a reversal":(b?"Inside "+b.chain+"/5 · ":"")+"Punch or Knee · Grab or Slam to throw"):
       finish?"Chain finish · Release Guard and press Punch or Kick":
       b?.outcome==="block"?"Blocked · Queue a throw or switch":
       b || linked ? "Inside "+(b?.chain??f.insideLink.chain)+"/3 · Guard + Punch or Kick to link · Grab to throw":
@@ -209,7 +211,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
       p.hype<75 && !p.gripLink && (m.options.mode!=="training" || m.options.drill==="wreckage"))
     return {word:"Lift",command:"prop",cue:"Punch or Kick to throw · Lift to carry"};
   if (p.mode==="grip" && m.options.mode!=="training")
-    return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":"Punch or Kick to throw · Dodge to switch"};
+    return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":m.version>=37?"Punch or Knee · Grab or Slam to throw":"Punch or Kick to throw · Dodge to switch"};
   if (tip.action==="Cover") return urgent("Cover",hasReserve(m,other)?"Cover drains stamina · Rival can escape":"Tap Cover to start the count");
   if (m.options.mode==="training")
     return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};

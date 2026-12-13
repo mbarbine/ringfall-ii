@@ -141,7 +141,7 @@ export class ImpactFX {
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);
+      const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:18)*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
         const red=marked && i%7!==0;
