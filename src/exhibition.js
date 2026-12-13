@@ -28,7 +28,7 @@ const getId = (key, fallback) => {
 const selected = url.searchParams.get("venue");
 const options = {
   format:formats.includes(url.searchParams.get("format"))?url.searchParams.get("format"):"standard",
-  rules: ["7","8","9","10","11","12","13","14","15","16","17","18","19","20"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
+  rules: ["7","8","9","10","11","12","13","14","15","16","17","18","19","20","21"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
   ids: [getId("a","beer_bandit_bill"), getId("b","atlas")],
   venue: Object.hasOwn(venues, selected) ? selected : "dome",
   difficulty: "hard", seed: Number(url.searchParams.get("seed") ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0,

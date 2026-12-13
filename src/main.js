@@ -2,6 +2,8 @@ import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
+import { contextualChoice } from "./context-command.js";
+import { inputCaption } from "./input-feedback.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -154,10 +156,20 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",.85);
 if (!rates.includes(pace)) pace = .85;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick"].map(k =>
+const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 function label(el,value) {
   if (el.textContent !== value) el.textContent = value;
+  if(el.dataset.primary) {
+    const primary=el.dataset.primary;
+    const key=el.dataset.control==="guard"?"I":
+      Object.keys(input.keys).find(k=>input.keys[k]===el.dataset.control)?.replace(/^(Key|Digit)/,"");
+    const name=value===primary?primary:primary+" · "+value;
+    if(el.getAttribute("aria-label")!==name)el.setAttribute("aria-label",name);
+    if(key && el.dataset.key!==key)el.dataset.key=key;
+    if(key && el.getAttribute("aria-keyshortcuts")!==key)el.setAttribute("aria-keyshortcuts",key);
+    el.classList.toggle("contextual",value!==primary);
+  }
 }
 $("pace").onclick = () => {
   if (ws || ground || !match) return;
@@ -247,6 +259,7 @@ function updatePresentation(m,p,heat){
     meter.classList.toggle("on-beat",open);
   }
   padLabels.action.classList.toggle("on-target",!meter.hidden && (pin?.defender===seat || lock?.owner===seat));
+  padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
   padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
   const call=$("broadcast-call");
   const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
@@ -475,13 +488,13 @@ function showMovebook() {
   const groundRows=groundBook.createTBody();
   for(const [button,move] of [
     ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
-    ["Guard + Kick","Flying head plunge"],["Guard + Punch or Jump","Pounce, then Punch on each beat"],
+    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Pounce, then Punch on each beat"],
     ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
   ]) {
     const row=groundRows.insertRow();row.insertCell().textContent=button;row.insertCell().textContent=move;
   }
   const groundNote=document.createElement("p");
-  groundNote.textContent="Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Play On the mat or Under the ropes in Training camp.";
+  groundNote.textContent="Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Dodge is in More on the on-screen pad. Play On the mat or Under the ropes in Training camp.";
   book.append(groundBook,groundNote);
   const list = document.createElement("p");
   list.textContent =
@@ -846,6 +859,10 @@ function paintHud(m = match) {
     event.type==="lift" ? "Lift · "+event.label : event.label));
   const p = m.players[seat] ?? m.players[0],
     d = drills[m.options.drill];
+  const decision=inputCaption(p,m.tick,event?.t??-1);
+  if(decision && !replay)label(feed,decision);
+  if(!replay && input.rejected && performance.now()-input.rejected.at<650)
+    label(feed,"Finish the current combination");
   const range = Math.min(
     ...m.players
       .filter((o) => o !== p && !o.eliminated)
@@ -985,26 +1002,34 @@ function paintHud(m = match) {
   }
   const tip = guidance(m,p,input.keys);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
-  const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
-    waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
+  const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
+    waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
   const axes=p.guardContact?.parry || p.guardContact?.evaded ? cleanInput(input.aim) : undefined;
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
   if (reply) paintCounter(response);
   else {
-    if (response || aim) label($("coach"),response?.cue ?? aim.cue);
+    if (response || (mobile.matches && aim)) label($("coach"),response?.cue ?? aim.cue);
     label(padLabels.kick,carry?.kick??tip.kick??"Kick");
     label(padLabels.punch,carry?.punch??tip.punch);
   }
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
-  label(padLabels.action,carry?.action ?? aim?.word ?? tip.action);
-  padLabels.action.dataset.command = carry?.command ?? aim?.command ?? "action";
-  padLabels.action.classList.toggle("urgent",!!(carry?.urgent??aim?.urgent));
+  const primary=m.version>=21;
+  const action=primary && contextualChoice(m,p,nearest(m,p),{...input.aim,act:"action"});
+  const jump=primary && contextualChoice(m,p,nearest(m,p),{...input.aim,act:"jump"});
+  const actionWord=action?.word==="Action" && !aim?.command ? aim?.word??tip.action : action?.word;
+  label(padLabels.action,carry?.action ?? actionWord ?? aim?.word ?? tip.action);
+  padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
+  padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
+  label(padLabels.jump,jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
+  padLabels.jump.dataset.command="jump";
+  padLabels.jump.classList.toggle("urgent",!!jump?.urgent);
   label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
-  label($("guard-cue"),tip.defense);
+  padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
+  label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   $("director").classList.toggle("practice",!!timing && !ws);
   $("pace").hidden = !!ws || (training && !timing);
@@ -1104,7 +1129,7 @@ async function play(
       ground = visit;
       $("director").hidden = true;
       padLabels.action.dataset.command="action";
-      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick"}))
+      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))
         label(padLabels[k],v);
       $("hud").hidden = true;
     } else {
@@ -1452,7 +1477,7 @@ function advancePlay(now, singleStep = false) {
       } else if (match) {
         if (ws) {
           if (ws.readyState === 1) {
-            const c = cleanInput(input.sample()),
+            const c = cleanInput(input.sample(match.players[seat],match.version)),
               packed = JSON.stringify(c);
             if (c.act || packed !== lastInput || now - lastNet > 900) {
               ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
@@ -1471,7 +1496,7 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          cmd = cleanInput(input.sample(match.version >= 9 ? match.players[0] : undefined));
+          cmd = cleanInput(input.sample(match.version >= 9 ? match.players[0] : undefined,match.version));
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if (mobile.matches && !match.tick && match.options.mode!=="training" &&
@@ -1524,6 +1549,7 @@ function advancePlay(now, singleStep = false) {
 function serviceInput() {
   if (screen !== "game" || !match || paused || document.hidden) return;
   const now = performance.now();
+  input.pollGamepad();
   if (now - updateAt < 40) return;
   // While presentation is stalled, spend at most one tick on a queued
   // command. Do not let a hidden CPU exchange or a replay run ahead.
@@ -1631,6 +1657,9 @@ async function online(existing,pass){
     async function handle(msg){
       if(token!==epoch)return;
       if(msg.type==="seat"){seat=msg.slot;capacity=msg.capacity;ranked=msg.ranked;return;}
+      if(msg.type==="input" && msg.status==="rejected") {
+        input.rejected={reason:msg.reason,at:performance.now()};return;
+      }
       if(msg.type==="lobby"){lobby(msg.count,msg.total);return;}
       if(msg.type==="connection"){
         disconnected=msg.waiting>0;

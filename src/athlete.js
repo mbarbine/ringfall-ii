@@ -1,3 +1,4 @@
+// src/athlete.js
 import { textile } from "./textile.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
 import { contour } from "./anatomy.js";
@@ -83,7 +84,8 @@ export function bindAthlete(mesh, physics, build, original, id) {
           if (point.x > 0) sockets.expandByPoint(point);
         }
       } else if (fingers.test(name)) skin[i * 3] += w * 0.92;
-      else if (sleeve.test(name) || name === "chest" || name === "abdomen")
+      else if (sleeve.test(name) || /Thigh|Shin/.test(name) ||
+        name === "chest" || name === "abdomen" || name === "pelvis")
         skin[i * 3 + 1] += w;
       const frame = frames[index];
       if (!frame) continue;
@@ -148,7 +150,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
   const wet = { value: 0 }, fabric={value:0},
-    wear = { value: new Vector2() };
+    wear = { value: new Vector2() },fresh={value:new Vector2()};
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.frWet = wet;
     shader.uniforms.frFabric = fabric;
@@ -159,6 +161,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     shader.uniforms.frJaw = jaw;
     shader.uniforms.frLook = look;
     shader.uniforms.frWear = wear;
+    shader.uniforms.frFresh = fresh;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -176,7 +179,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -201,15 +204,29 @@ export function bindAthlete(mesh, physics, build, original, id) {
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
         roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
         roughnessFactor=mix(roughnessFactor,.18,max(wetEye,.69*stainWet));
       `,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        // Submillimetre fabric relief follows the deformed surface without
+        // another mesh or normal-map download. Distant weave is filtered out.
+        vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
+        vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
+        float clothDet=dot(clothDx,clothR1);
+        if(clothCover>.01 && abs(clothDet)>.0000000001)
+          normal=normalize(abs(clothDet)*normal-sign(clothDet)*
+            (dFdx(clothRelief)*clothR1+dFdy(clothRelief)*clothR2));
+        `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-5";
-  return { mesh, canFlex, wet, wear, fabric, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-6";
+  return { mesh, canFlex, wet, wear, fresh, fabric, iris, look, jaw, eyeCenter };
 }
-export function updateAthlete(surface, f, tension, blood) {
+export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
   surface.wet.value = exertion(f);
   surface.fabric.value = clamp(f.fabric??0);
@@ -217,5 +234,8 @@ export function updateAthlete(surface, f, tension, blood) {
     blood ? (f.wear?.[0] ?? 0) : 0,
     blood ? (f.wear?.[1] ?? 0) : 0,
   );
+  const reaction=f.reaction,age=tick-(reaction?.t??-Infinity);
+  const recent=blood && reaction?.zone==="head" && age>=0?Math.exp(-age/330):0;
+  surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
   if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension);
 }

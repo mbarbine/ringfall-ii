@@ -185,12 +185,14 @@ test("the move list, title circuit and alternate match rules are reachable from 
     "Punch","Jumping elbow drop",
     "Kick","Jumping leg drop",
     "Guard + Kick","Flying head plunge",
-    "Guard + Punch or Jump","Pounce, then Punch on each beat",
+    "Guard + Punch","Pounce, then Punch on each beat",
     "Grab near their head","Hair drag",
     "Ringside Grab beside their boots","Apron pull-out"
   ]);
   await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
     .toContainText("Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape.");
+  await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
+    .toContainText("Jump / Pin covers when a pin is legal; otherwise Jump can mount");
   const rack=page.getByRole("table",{name:/Shoulder carry/});
   await expect(rack.locator("tbody tr")).toHaveCount(4);
   await expect(rack.locator("tbody td")).toHaveText([
@@ -545,7 +547,14 @@ test("touch and gamepad can each complete the switch drill",async ({browser,base
     for(const device of ["touch","pad"]){
       await training(p,"switch");
       for(const [command,index,cue] of [["grapple",2,"Dodge to switch"],["dodge",4,"Rear control"],["punch",0,null]]){
-        if(device==="touch")await p.locator('[data-control="'+command+'"]').tap();
+        if(device==="touch") {
+          if(command==="dodge") {
+            await expect(p.locator('[data-control="dodge"]')).toBeHidden();
+            await p.locator("#more-moves").tap();
+          }
+          await p.locator('[data-control="'+command+'"]').tap();
+          if(command==="dodge")await expect(p.locator("#moves-tray")).toBeHidden();
+        }
         else await p.evaluate(i=>{navigator.getGamepads()[0].buttons[i].pressed=true;},index);
         if(cue)await expect(p.locator("#coach")).toContainText(cue,{timeout:14000});
         else await expect(p.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});

@@ -21,7 +21,7 @@ export function showCard(value) {
     ids: [...value.ids], venue: value.venue, seed: value.seed,
     format: formats.includes(value.format) ? value.format : "standard",
     difficulty: "hard",
-    ...(Number.isInteger(value.rules) && value.rules >= 7 && value.rules <= 20 ? {rules:value.rules} : {}),
+    ...(Number.isInteger(value.rules) && value.rules >= 7 && value.rules <= 21 ? {rules:value.rules} : {}),
     ...(strategies.includes(value.strategy) ? {strategy:value.strategy} : {}),
   };
 }

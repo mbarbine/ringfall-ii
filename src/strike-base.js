@@ -1,5 +1,5 @@
 // src/strike-base.js
-import { turningKick, runningLine, risingKnee, runPose, turnPose } from "./drive-pose.js";
+import { turningKick, runningLine, risingKnee, flyingPunch, runPose, turnPose } from "./drive-pose.js";
 import { Vector3 } from "three";
 import { smooth } from "./motion.js";
 import { kickLane } from "./footwork.js";
@@ -11,7 +11,7 @@ const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 // Which attacks have a planned footfall, including a return from flight.
 export function groundedStrike(move) {
   if (!move || !["quick","heavy"].includes(move.category)) return false;
-  if (turningKick(move.id) || runningLine(move.id) || risingKnee(move.id) || move.id==="spear") return true;
+  if (turningKick(move.id) || runningLine(move.id) || risingKnee(move.id) || flyingPunch(move.id) || move.id==="spear") return true;
   return !/jump|knee|wizard|aerial|tornado|bicycle|fly|scissor|overhead|enzuigiri|dropkick|capoeira|rolling|dragon|scorpion|spin|heel_hook|hook_kick|spear|stiff_arm|rebound|headbutt/.test(move.id);
 }
 
@@ -140,11 +140,13 @@ export function strikeStep(actor,foot,f,wind,start) {
     foot.placed.y+=Math.sin(Math.PI*u)*Math.min(distance*.14,kick?.026:front?.047:.031);
     foot.anchor.copy(foot.placed);
   }
-  if (actor.runningStrike && kick) {
+  if (actor.runningStrike && (kick || flyingPunch(f.action))) {
     foot.placed.copy(foot.anchor);
-    foot.placed.y+=.32*actor.flight;
-    foot.placed.x-=Math.sin(angle)*.33*actor.flight;
-    foot.placed.z-=Math.cos(angle)*.33*actor.flight;
+    const diving=f.action==="diving_forearm";
+    foot.placed.y+=(diving?.40:.32)*actor.flight;
+    const tuck=kick?.33:diving?(foot.side===actor.motion.lead?.52:.69):foot.side===actor.motion.lead?.18:.34;
+    foot.placed.x-=Math.sin(angle)*tuck*actor.flight;
+    foot.placed.z-=Math.cos(angle)*tuck*actor.flight;
   }
 }
 

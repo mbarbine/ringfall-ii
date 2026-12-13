@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
-import { turningKick, runningLine, risingKnee } from "./drive-pose.js";
+import { turningKick, runningLine, risingKnee, flyingPunch } from "./drive-pose.js";
 import { groundedStrike, strikeBase } from "./strike-base.js";
 import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
 import {matMotion} from "./mat-pose.js";
@@ -17,6 +17,7 @@ import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
 import { fitPads } from "./ring-gear.js";
 import { bindAthlete, updateAthlete } from "./athlete.js";
+import { prepareGarment } from "./garment.js";
 import { landingSoreness } from "./house.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
@@ -49,12 +50,12 @@ function cached(map, key, load) {
     );
   return map.get(key);
 }
-const tex = (url) =>
-  cached(textures, url, async (url) => {
+const tex = (url, body=false) =>
+  cached(textures, (body?"body:":"hair:")+url, async () => {
     const t = await images.loadAsync(url);
     t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;
-    return t;
+    return body?prepareGarment(t):t;
   });
 const v = new T.Vector3(),
   q = new T.Quaternion(),
@@ -64,8 +65,8 @@ export async function loadActor(id, creation = null) {
   const spec = art.fighters[id];
   const [gltf, skin, hair] = await Promise.all([
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
-    tex(spec.skin),
-    tex(spec.hair),
+    tex(spec.skin,true),
+    tex(spec.hair,spec.hair===spec.skin),
   ]);
   return buildActor(id, gltf.scene, { skin, hair, creation });
 }
@@ -257,6 +258,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     f.distance,
     f.speed,
     f.hp,
+    f.gaitPhase,
   );
   a.motion = style;
   const previous = a.transition;
@@ -322,7 +324,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         : 0;
   const planted = a.planted = attack && groundedStrike(move);
   a.turning=planted && turningKick(f.action);
-  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || f.action==="spear");
+  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || flyingPunch(f.action) || f.action==="spear");
   const strike = attack ? strikeShape(f.action, phase, move) : null;
   const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
   const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
@@ -377,6 +379,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
           ? Math.max(0, swing)
           : guardYield + (response?.brace ?? 0) * 0.5,
       blood,
+      tick,
     );
   }
   const pivot = a.pivot;

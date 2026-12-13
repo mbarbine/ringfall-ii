@@ -26,6 +26,7 @@ import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFall
 import { canSnare, scramble } from "./scramble.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
+import {clearancePairs,clearBodies} from "./body-clearance.js";
 import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
@@ -34,7 +35,11 @@ import { returnTicks, weaveSide, guardEdge, deflectable, catchStrike, returnOpen
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
 import {advanceMat,matBot} from "./mat-exchange.js";
-export const currentRules = 20;
+import {commandFor} from "./command-queue.js";
+import {contextualStrike,matchesButton,runningPunch} from "./combat-intent.js";
+import { advanceGait } from "./locomotion.js";
+import { contextualCommand,canContextCover } from "./context-command.js";
+export const currentRules = 21;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -147,7 +152,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -1190,10 +1195,7 @@ function resolveLock(m,inputs){
 }
 // The apron and a pin share Action. Only offer the cover once recovery ends.
 export function canCover(m, f, p) {
-  return f.mode === "ready" && p?.mode === "down" && !m.pin &&
-    !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
-    m.options.format !== "brawl" && !f.outside && !p.outside && dist(f, p) < 1.85 &&
-    !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
+  return canContextCover(m,f,p);
 }
 
 // Only the arm drag commits both wrestlers immediately. The other replies
@@ -1221,7 +1223,7 @@ function answerParry(m,f,p,input) {
   f.returning=weave?"weave":true;
   return true;
 }
-function act(m, f, p, input) {
+function performAction(m, f, p, input, human=false) {
   const key = input.act;
   if (!key || !p) return;
   if(m.version>=5 && f.mode==="grip"){
@@ -1501,7 +1503,8 @@ function act(m, f, p, input) {
     if (m.version >= 8 && f.mode === "attack" && f.strikeKey &&
         ["punch","kick","grapple"].includes(key) && (f.duration - f.age <= 24 ||
           (m.version>=9 && f.age>=4 && f.age/HZ <= linkTime(moveAt(f.action,m.version),m.version))))
-      f.buffer = { ...input, expiry:m.tick + (m.version>=9?30:25), link:f.action };
+      f.buffer = { ...input, expiry:m.tick + (m.version>=21 && human ?
+        Math.max(30,f.duration-f.age+1) : m.version>=9?30:25), link:f.action };
     else if (["attack", "stun"].includes(f.mode) && f.duration - f.age < 12)
       f.buffer = { ...input, expiry: m.tick + 12 };
     return;
@@ -1667,24 +1670,29 @@ function act(m, f, p, input) {
     if (m.version >= 2) {
       const prefix=comboPrefix(f,p.slot,m.tick);
       const running=inStride(f);
+      const recipe=recipes[prefix+"P"]?.move;
       // An explicit direction still wins. A sprint takes priority over
       // an old combo only on new cards.
-      id = (m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
+      id = (m.version>=21 && human && running && !input.guard && m.options.drill!=="runway" ? runningPunch(f,p) : undefined) ??
+        (m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
         (m.version>=20 && running && !input.guard ? "rebound" : undefined) ??
-        recipes[prefix+"P"]?.move ??
-        (running ? "rebound" : followUp(prefix,input,m.version) ?? standingStrike(f.id,input,f.chain));
+        (m.version>=21 && human && !matchesButton(recipe,key)?undefined:recipe) ??
+        (running ? "rebound" : followUp(prefix,input,m.version) ??
+          (m.version>=21 && human?contextualStrike(f,p,input):undefined) ?? standingStrike(f.id,input,f.chain));
     }
     if (startMove(f, id, p, m.version)) {
       f.chain++;
-      if (m.version>=8 && id==="rebound") f.runTicks = f.rebound = 0;
+      if (m.version>=8 && (id==="rebound" || id==="running_uppercut" || id==="diving_forearm")) f.runTicks = f.rebound = 0;
       f.strikeKey = "P";
     }
   } else if (key === "kick") {
+    const recipe=recipes[comboPrefix(f,p.slot,m.tick)+"K"]?.move;
     const id =
       m.version >= 2
         ? ((m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
-          recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
+          (m.version>=21 && human && !matchesButton(recipe,key)?undefined:recipe) ??
           followUp(comboPrefix(f,p.slot,m.tick),input,m.version) ??
+          (m.version>=21 && human?contextualStrike(f,p,input):undefined) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
     if (startMove(f, id, p, m.version)) {
@@ -1693,7 +1701,24 @@ function act(m, f, p, input) {
     }
   }
 }
-function advance(m, f, p, input) {
+function act(m,f,p,input,human=false) {
+  if(m.version<21 || !human || !input.act)return performAction(m,f,p,input,human);
+  const before={mode:f.mode,action:f.action,age:f.age,buffer:f.buffer,inside:f.inside,
+    release:f.turnStart?.release,event:m.serial};
+  performAction(m,f,p,input,human);
+  const queued=f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
+    f.turnStart?.release && f.turnStart.release!==before.release;
+  const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
+    f.inside!==before.inside || m.serial!==before.event;
+  const status=queued?"queued":accepted?"started":"rejected";
+  if(accepted && f.mode==="attack" && ["punch","kick"].includes(input.act))
+    f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
+  const reason=queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
+    f.stamina<5?"stamina":"unavailable";
+  f.inputFeedback={tick:m.tick,pressedAt:input.pressedAt??m.tick,act:input.act,status,
+    ...(reason?{reason}:{}),...(accepted && f.action?{move:f.action}:{})};
+}
+function advance(m, f, p, input, human=false) {
   if (f.eliminated) return;
   if (m.pin?.path && (m.pin.attacker === f.slot || m.pin.defender === f.slot)) {
     f.age = m.pin.entry + m.pin.age;
@@ -1979,7 +2004,8 @@ function advance(m, f, p, input) {
         const range = dist(f, opponent),
           kicking = move.animationKey === "kick" && (m.version < 8 || f.action !== "rebound");
         const line = m.version >= 8 && f.action === "rebound";
-        const charge = m.version>=8 && ["spear","jumping_knee"].includes(f.action);
+        const charge = m.version>=8 && (["spear","jumping_knee"].includes(f.action) ||
+          m.version>=21 && ["running_uppercut","diving_forearm"].includes(f.action));
         const close = charge ? .84 : m.version>=9 && /knee|wizard/.test(f.action) ? .69 :
           m.version>=9 && kicking && reachLimit(move)<1 ? .81 :
           m.version>=9 && /headbutt|uppercut|head_bop/.test(f.action) ? .73 :
@@ -2167,7 +2193,7 @@ function advance(m, f, p, input) {
       if (input.act === "action") return;
     }
   }
-  if (m.phase === "live") act(m, f, p, input);
+  if (m.phase === "live") act(m, f, p, input,human);
 }
 function secureCover(m, f, p) {
   emit(m, "cover", f, p, "Cover");
@@ -2242,8 +2268,10 @@ function handlePin(m, inputs) {
 }
 function contain(m) {
   const v = venues[m.options.venue];
+  const pairs=clearancePairs(m), paired=new Set(pairs.flat());
   for (const f of m.players) {
     if (
+      paired.has(f) ||
       f.eliminated ||
       crossing(f) ||
       (f.mode==="grounded" && f.action==="pull_out") ||
@@ -2287,6 +2315,7 @@ function contain(m) {
     f.x = x;
     f.z = z;
   }
+  clearBodies(m,pairs);
 }
 function separate(m) {
   for (let i = 0; i < m.players.length; i++)
@@ -2812,15 +2841,19 @@ export function step(m, commands = {}) {
     betweenFalls(m);
     if (m.intermission) return;
   }
-  const inputs = m.players.map((f) =>
-    cleanInput(Object.hasOwn(commands, f.slot) ? commands[f.slot] : bot(m, f)),
-  );
+  const inputs = m.players.map((f) => {
+    const human=Object.hasOwn(commands,f.slot);
+    const raw=cleanInput(human?commands[f.slot]:bot(m,f));
+    const input=m.version>=21 && human?contextualCommand(m,f,nearest(m,f),raw):raw;
+    return m.version>=21 && human?commandFor(f,input,m.tick):input;
+  });
   if (m.standCount) {
     const c = m.standCount,
       down = m.players[c.defender],
       attacker = m.players[c.attacker];
     c.age++;
     down.age++;
+    if(m.version>=21)contain(m);
     const beat = Math.floor(c.age / 60),
       offset = c.age % 60;
     const cpu = !Object.hasOwn(commands, c.defender);
@@ -2890,7 +2923,7 @@ export function step(m, commands = {}) {
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
-    advance(m, f, nearest(m, f), inputs[f.slot]);
+    advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
   if (m.phase==="live" && m.options.mode==="training" &&
       ["mat","apron"].includes(m.options.drill) && m.players[0].mode==="ready" &&
@@ -2900,6 +2933,7 @@ export function step(m, commands = {}) {
   if (m.version >= 8) resolveSnare(m, inputs);
   separate(m);
   contain(m);
+  advanceGait(m);
   if (m.phase === "live" && m.options.format !== "brawl" && m.tick >= m.limit) {
     if (m.options.mode === "tag") {
       const health = m.players.map((p) => p.hp),

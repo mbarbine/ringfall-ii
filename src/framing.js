@@ -81,6 +81,17 @@ const rays=Array.from({length:24},(_,i)=>[Math.sin(i*Math.PI/12),Math.cos(i*Math
 
 const detailBounds = new Box3();
 const feature = new Vector3();
+// Ground exchanges need their real shoulders and hips centered, not heel roots.
+export function groundFrame(actors,target,eye,aspect,axis) {
+  detailBounds.makeEmpty();
+  for(const actor of actors)for(const name of landmarks)
+    detailBounds.expandByPoint(actor.bones[name].getWorldPosition(feature));
+  detailBounds.getCenter(target);
+  target.y=Math.max(target.y,.28);
+  const span=Math.hypot(detailBounds.max.x-detailBounds.min.x,detailBounds.max.z-detailBounds.min.z);
+  const range=Math.max(3.65,span*.87+1.2,span*1.16/Math.max(.72,aspect));
+  eye.set(Math.sin(axis)*range,1.8,Math.cos(axis)*range).add(target);
+}
 // The close camera follows the actual lift. Choose a fixed side for the
 // gather and give the landing back to the full-body angle before impact.
 export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {

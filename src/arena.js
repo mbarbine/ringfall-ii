@@ -5,7 +5,7 @@ import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from 
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
 import { followOfficial } from "./official.js";
-import { clearance, replayFrame, liftFrame, pinFrame, countView } from "./framing.js";
+import { clearance, replayFrame, liftFrame, pinFrame, countView,groundFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -526,7 +526,8 @@ export class Arena {
       const prior=this.snap?null:this.exchangeYaw;
       const angle=this.exchangeYaw=carry ? shoulderYaw(carry.angle,prior,dt) : exchangeYaw(x,z,prior,dt);
       const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
-      const low = a.mode === "down" || b.mode === "down";
+      const low = a.mode === "down" || b.mode === "down" ||
+        m.version>=21 && live.some(f=>f.mode==="mat" || f.mode==="grounded");
       // Move in continuously from the approach. Stay low through the whole
       // exchange, including the recovery between strikes.
       const range = Math.hypot(x,z);
@@ -535,6 +536,8 @@ export class Arena {
       this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
       this.toward.y = carry ? 1.19 : low ? .76 : 1.05;
+      if(m.version>=21 && low && live.some(f=>f.mode==="mat" || f.mode==="grounded"))
+        groundFrame(this.actors,this.toward,this.camPos,this.camera.aspect,angle);
     }
     if (live.length>2 && !m.showground && !replayEvent) {
       // Make room above and below simultaneous exchanges. The projected

@@ -4,6 +4,12 @@
 export const textile = `
   float stainWet=0.;
   vec3 suit=frLocal/frHeight;
+  float clothCover=(1.-skin)*clamp(frMask.y,0.,1.);
+  vec2 fibers=frLocal.xy*1640.;
+  float weaveDetail=1.-smoothstep(.8,2.5,length(fwidth(fibers)));
+  float weave=sin(fibers.x)*sin(fibers.y);
+  float clothRelief=.000035*clothCover*weave*weaveDetail;
+  diffuseColor.rgb*=1.+clothCover*weave*.018*weaveDetail;
   float upper=1.-smoothstep(.114,.147,abs(suit.x));
   float shirt=upper*smoothstep(.558,.598,suit.y)*(1.-smoothstep(.795,.837,suit.y))*(1.-warm);
   float legging=smoothstep(.34,.37,suit.y)*(1.-smoothstep(.44,.49,suit.y))*(1.-warm);
@@ -21,27 +27,35 @@ export const textile = `
         float s=mod(i+frontPanel,2.)<.5?-1.:1.;
         float centre=ri==2?.41:.621+.038*i;
         vec2 d=cloth-vec2(s*(.066+.011*frBrow.x),centre+.012*frBrow.y);
-        float end=1.-smoothstep(.029*phase,.041*phase+.001,abs(d.x));
-        float jag=.0016*sin(439.*d.x+i)+.00081*sin(1261.*d.x);
-        float width=.0052*phase*end;
+        float end=1.-smoothstep(.017*phase,.027*phase+.001,abs(d.x));
+        float jag=.00065*sin(439.*d.x+i)+.00024*sin(1261.*d.x);
+        float width=.0016*phase*end;
         float gap=abs(d.y+s*d.x*(.28+.12*i)+jag);
         float edge=max(.0006,.5*fwidth(gap));
         float amount=phase*end*(ri==2?legging:shirt);
         seam=max(seam,(1.-smoothstep(width,width+edge,gap))*amount);
-        fray=max(fray,(1.-smoothstep(.0006,.0023+edge,abs(gap-width)))*amount);
+        fray=max(fray,(1.-smoothstep(.00025,.0008+edge,abs(gap-width)))*amount);
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.011,.015),seam);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.51,.38),fray*(.48+.37*thread));
+      vec3 looseThread=diffuseColor.rgb*.72+vec3(.045,.04,.033);
+      diffuseColor.rgb=mix(diffuseColor.rgb,looseThread,fray*(.31+.15*thread));
     }
-    float bleed=max(frWear.x,frWear.y);
-    if (bleed>.45 && shirt>.0) {
-      vec2 q=suit.xy-vec2(frWear.x>frWear.y?-.047:.047,.796);
-      float edge=length(q*vec2(16.,9.))+.07*sin(q.y*266.)+.13*grain;
-      float drip=1.-smoothstep(.002,.005+fwidth(q.x),abs(q.x+.008*sin(q.y*63.)));
-      float spill=1.-smoothstep(.28,.72,edge);
-      float streak=drip*smoothstep(.77-.14*(bleed-.45),.82,q.y+.796);
-      stainWet=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(spill,streak);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.196,.007,.008),stainWet*.93);
+    // Each cut keeps its own transfer mark. A later hit on the other side
+    // must not teleport the old stain across the wrestler's shirt.
+    for(int si=0;si<2;si++) {
+      float bleed=si==0?frWear.x:frWear.y;
+      if (bleed>.45 && shirt>.0) {
+        vec2 q=suit.xy-vec2(si==0?-.047:.047,.796);
+        float edge=length(q*vec2(16.,9.))+.07*sin(q.y*266.)+.13*grain;
+        float drip=1.-smoothstep(.002,.005+fwidth(q.x),abs(q.x+.008*sin(q.y*63.)));
+        float spill=1.-smoothstep(.28,.72,edge);
+        float streak=drip*smoothstep(.77-.14*(bleed-.45),.82,q.y+.796);
+        float stain=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(spill,streak);
+        float fresh=si==0?frFresh.x:frFresh.y;
+        stainWet=max(stainWet,stain*(.15+.85*fresh));
+        vec3 bloodTone=mix(vec3(.078,.006,.010),vec3(.235,.006,.009),fresh);
+        diffuseColor.rgb=mix(diffuseColor.rgb,bloodTone,stain*.93);
+      }
     }
   }
   diffuseColor.rgb+=skin*frWet*frWet*bead*.135;

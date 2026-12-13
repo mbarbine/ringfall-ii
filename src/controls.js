@@ -9,6 +9,7 @@ import { matOption, actions, blows } from "./mat-exchange.js";
 import { canSnare } from "./scramble.js";
 import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
+import { runningPunch } from "./combat-intent.js";
 
 // The advice follows the simulation clock through slow motion and pauses.
 export function parryAdvice(m,f,keys,mobile,axes) {
@@ -93,6 +94,8 @@ export function guidance(m, f, keys) {
   const ready = f.mode==="ready";
   const sprint = ready && !f.guard && inStride(f) && !!other && f.outside===other.outside;
   const spear = sprint && m.version>=8 && canDrive(f,Math.hypot(f.x-other.x,f.z-other.z));
+  const running=sprint && m.version>=21 && !m.runway ?
+    ({rebound:"Line",running_uppercut:"Uppercut",diving_forearm:"Forearm"})[runningPunch(f,other)] : "Line";
   const up = m.version>=8 && f.mode==="down" && !m.standCount;
   const cover = ready && canCover(m,f,other);
   let cue = "";
@@ -112,7 +115,7 @@ export function guidance(m, f, keys) {
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
     grab: f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: f.mode==="perched" ? "Elbow" : sprint ? "Line" : "Punch",
+    punch: f.mode==="perched" ? "Elbow" : sprint ? running : "Punch",
     kick: sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
