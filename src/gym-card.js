@@ -1,0 +1,51 @@
+// src/gym-card.js
+import { disciplines } from "./spotbook.js";
+
+const punch={act:"punch"},kick={act:"kick"},jump={act:"jump"},grab={act:"grapple"};
+const plunge={...kick,guard:true},mount={...punch,guard:true};
+const catches=[grab,{...grab,z:-1},{...grab,z:1},{...grab,x:1}];
+const drums=[punch,kick,punch],ribs=[kick,punch,kick];
+const sequence=(first,gap,inputs)=>Object.fromEntries(inputs.map((press,i)=>[first+i*gap,press]));
+const shot=(id,title,line,hint,end,script,options={})=>({id,title,line,hint,end,script,...options});
+
+// Both seats send ordinary button edges. Use the same neutral opening as
+// Quick match or the existing mat/apron starts. No animation or hit overrides.
+export const sequences=[
+  shot("hardline","Hardline headbutt","Headbutt","Watch the pullback, contact and recoil. Use H or D-pad Up.",86,{8:{act:"headbutt"}}),
+  shot("slam","Drag into Crater Drop","M  ›  steer  ›  ↓ + N",
+    "Drag into space, then hold Down and press Slam.",136,{7:{act:"drag"},37:{act:"slam",z:1}}),
+  shot("switchback","Smack into kung kick","B  ›  ↑ + V",
+    "Book the kick during the slap. Both moves use their normal range.",90,{6:{act:"smack"},10:{act:"kung",z:-1}}),
+  ...[
+    ["eagle","Eagle Arch",0,-1,"↑"],["whirl","Turntable",-1,0,"←"],
+    ["press","Freight Elevator",1,-1,"↗"],["circuit","Full Circuit",-1,-1,"↖"],
+    ["tide","Riptide",1,0,"→"],["overpass","Overpass",-1,1,"↙"],
+    ["falls","Falls Cutter",1,1,"↘"],["crater","Crater Drop",0,1,"↓"]
+  ].map(([id,title,x,z,arrow])=>shot(id,title,arrow+" + N","Hold the direction as you tap Slam. Keep the rival in reach.",135,
+    {7:{act:"slam",x,z}})),
+  shot("thunder","Cutter to Thunder Roll","Jump › 1 › 4 › Punch › Kick › Punch",
+    "Take the catch early. Wait for the mount option after the landing, then alternate three taps.",214,
+    {0:jump,4:grab,73:mount,...sequence(74,1,drums)}),
+  shot("ten","Ten kicks","Kick × 10","Ten separate presses. The counter tracks blocks by the partner.",278,
+    sequence(9,6,Array(10).fill(kick)),{guard:true,drill:"ten"}),
+  ...disciplines.map((name,i)=>shot(["kung","capoeira","jiujitsu","brawl"][i],name,"Punch › Kick › Punch",
+    "Same wrestlers, different style. Keep the stick centered for the style selection.",104,
+    {7:punch,15:kick,25:punch},{discipline:i})),
+  shot("wheel","Wheel kick","2","Let the pivot finish. Watch the free arm and supporting foot.",105,
+    {8:{...kick,x:-1,z:-1,guard:true}}),
+  shot("knee","Jumping knee","3","Start from standing and close the gap in the air.",90,{8:{...kick,x:-1,guard:true}}),
+  shot("sweep","Sweep","4","Watch the lower leg give way, then the shoulders.",93,{8:{...kick,x:-1,z:1}}),
+  shot("heel","Heel drop","Guard + 2","Hold Guard until the alternate row appears.",102,{8:{...kick,x:1,z:-1,guard:true}}),
+  shot("boot","One-Two Boot","Punch › Punch › Kick","Keep the stick neutral. Each of the first two punches has to land.",112,
+    sequence(7,8,[punch,punch,kick])),
+  ...["Blue Ridge Cutter","Mill Wheel","Switchblade Toss","Quarry Drop"].map((name,i)=>
+    shot(["cutter","mill","switch","quarry"][i],name,"Jump › "+(i+1),
+      "Jump and select the catch before landing. The lift can still be reversed.",138,{4:jump,10:catches[i]})),
+  shot("elbow","Jumping elbow drop","1","Get beside the downed wrestler and select Elbow drop.",96,{7:punch},{drill:"thunder"}),
+  shot("leg","Jumping leg drop","2","Select Leg drop while the opponent is down.",106,{7:kick},{drill:"thunder"}),
+  shot("plunge","Flying head plunge","3","Select Head plunge on the ground row.",110,{7:plunge},{drill:"thunder"}),
+  shot("ribs","Rib Rattler","4 › Kick › Punch › Kick","Pounce, then alternate body, head and body.",135,
+    {6:mount,...sequence(10,5,ribs)},{drill:"thunder"}),
+  shot("drag","Hair drag","Grab","Approach the head and tap Grab. The partner has time to break the grip.",104,{7:grab},{drill:"thunder"}),
+  shot("apron","Apron pull-out","Grab","From ringside, grab the boots by the apron.",98,{7:grab},{drill:"apron"})
+];

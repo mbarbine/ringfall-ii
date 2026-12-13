@@ -1,7 +1,7 @@
 import { hasReserve } from "./endurance.js";
 // Shared timing for the match authority, player cues and replay.
 // A fresh tie settles at pose age ten. Preserve a complete response after it.
-export const gripTicks=m=>m.version>=26?32:22;
+export const gripTicks=m=>m.version>=32?23:m.version>=26?32:22;
 export const lowThrow = id => id === "arm_drag" || id === "takedown";
 export const counterOpen = f => f.mode==="held" && f.age>=(f.rear?10:5) && f.age<(f.rear?25:22);
 export const counterCost = f => 8+6*(f.switches??0);

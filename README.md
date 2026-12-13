@@ -2,6 +2,29 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Roughhouse · 0.33.0 · rules 32
+
+[Drag into Crater Drop](https://frwf2.ja1.io/?gym=slam) · [Smack into kung kick](https://frwf2.ja1.io/?gym=switchback) · [Hardline headbutt](https://frwf2.ja1.io/?gym=hardline) · [Ten kicks](https://frwf2.ja1.io/?gym=ten) · [Cutter to mount](https://frwf2.ja1.io/?gym=thunder)
+
+Start a Quick match. The first press starts the action. On a phone use the named buttons. A custom keyboard binding keeps priority. On the controller press the bumper before the direction and release it after the move.
+
+| Move | Keyboard | Controller | What to try |
+| --- | --- | --- | --- |
+| Kung kick | V | RB + D-pad Up | Hold Up for Crane Snap, Right for Jade Piston, Left for Halo Crescent or Down for Vine Sweep |
+| Smack | B | RB + D-pad Left | Chain into V or H while in reach |
+| Slam | N | RB + D-pad Down | One tap books the grip and release. The opponent can counter |
+| Drag | M | RB + D-pad Right | Steer a standing tie, then tap N. At the mat use M near the head or from outside at the apron |
+| Headbutt | H | D-pad Up | Open from close range |
+
+Use the stick, arrows or WASD with N to choose a throw. Centering the stick varies the release while avoiding the last two throws.
+
+| ↖ Full Circuit | ↑ Eagle Arch | ↗ Freight Elevator |
+| --- | --- | --- |
+| ← Turntable | N · vary | → Riptide |
+| ↙ Overpass | ↓ Crater Drop | ↘ Falls Cutter |
+
+**Open Gym** runs 32 input sequences against a partner using the game clock. Choose Watch, cycle 1×, 0.5× or 0.25×, then press Your turn to repeat the setup. An attack during a demo also restarts it under your control. Reset restages the pair. Gym results do not count toward your record. Outside the gym, stamina, misses, counters and knockdowns still limit a string.
+
 ## Ringside · 0.32.1 · rules 31
 
 **Start a Quick match and press 2 for a wheel kick.** The move strip changes with your position. On a phone tap **More**. On a controller the first three shortcuts use D-pad Left, Down and Right. Up remains Headbutt. Remapped number keys retain their bindings. Each shortcut sends one normal input, so timing, stamina, counters and distance still matter.

@@ -1278,3 +1278,65 @@ dialog p {
   outline:2px solid #a6e8fb;outline-offset:1px;opacity:1;
   box-shadow:inset 0 -3px 0 #4396b8,0 0 13px #62d7ff87;
 }
+
+/* Keep the direct controls in thumb reach without moving hit targets when
+   the opponent falls or the contextual row changes. */
+#rough {
+  position:absolute;display:flex;justify-content:center;gap:5px;
+  left:calc(var(--edge) + 2 * var(--unit) + 18px);
+  right:calc(var(--edge) + 3 * var(--pad-width) + 26px);
+  bottom:calc(var(--bottom) + 47px);
+}
+#game #rough button {
+  flex:1 1 0;min-width:0;max-width:116px;height:44px;gap:5px;
+  font:800 13px/1.05 Arial,sans-serif;border-radius:8px;padding:4px;
+  border-color:#ffbd79a6 #fed17e44 #dd6e4444;
+  background:linear-gradient(160deg,#653124f5,#301c1af2);color:#ffeacf;
+}
+#game #rough button::before {content:attr(data-key);font:800 12px monospace;color:#ffb575}
+#game #rough button:is(.set,:hover,:focus-visible) {border-color:#ffe2a4;box-shadow:inset 0 -3px #ff9651}
+#game #rough button.pressed-edge {background:#ffd198;color:#241008;outline:2px solid white}
+#game #rough button.pressed-edge::before {color:#643013}
+@media (pointer:fine) and (min-width:751px) {
+  #game:has(#rough:not([hidden])) #calls {bottom:calc(var(--bottom) + 95px)}
+}
+@media (pointer:coarse),(max-width:750px) {
+  #game #rough {left:calc(var(--edge) + 82px);right:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 14px);justify-content:flex-start;gap:4px}
+  #game #rough button {font-size:12px;max-width:88px}
+  #game #rough button::before {display:none}
+  #game.expanded #rough {visibility:hidden}
+}
+@media (orientation:portrait) and (pointer:coarse),(orientation:portrait) and (max-width:750px) {
+  #game:not(.expanded):has(#rough:not([hidden])) #coach {padding-left:0;bottom:calc(var(--bottom) + 2 * var(--unit) + 60px)}
+  #game:has(#rough:not([hidden])) #match-meter {bottom:calc(var(--bottom) + 2 * var(--unit) + 102px)}
+}
+
+#gym {color:var(--paper);font-weight:800;background:#100f12c9;padding:13px 18px;
+  margin-left:6px;border:1px solid #e6b2858f;min-height:45px}
+#gym:hover,#gym:focus-visible {border-color:var(--gold);color:var(--gold)}
+#gym-bar {
+  position:absolute;top:calc(var(--top,10px) + 102px);left:50%;transform:translateX(-50%);
+  width:min(535px,96vw);z-index:3;text-align:center;
+  background:linear-gradient(#101015f2,#120f0dbf);border-radius:9px;
+  padding:4px;color:#fff6e5;box-shadow:0 4px 16px #07060840;pointer-events:none;
+}
+#gym-bar div {display:flex;gap:4px;pointer-events:auto}
+#gym-bar select,#gym-bar button {color:#fff7ea;background:#29272b;border:1px solid #846754;
+  font:700 13px/1.1 Arial,sans-serif;border-radius:6px;min-height:41px;padding:4px 10px}
+#gym-bar button[aria-pressed=true] {background:#f57442;color:#211813;border-color:#ffb86a}
+#gym-bar select {flex:1;min-width:0}
+#gym-bar strong {display:block;padding:6px 3px 3px;color:#ffda96;font:800 14px/1.1 Arial,sans-serif}
+#game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top,10px) + 182px)}
+#game:has(#gym-bar:not([hidden])) :is(#broadcast-call,#crowd-call,#guard-cue) {display:none}
+@media (pointer:coarse),(max-width:750px) {
+  #gym-bar {top:calc(var(--top) + 48px)}
+  #gym-bar select,#gym-bar button {padding:3px 6px;font-size:12px;min-height:44px}
+  #gym-bar button {min-width:38px}
+  #game.expanded #gym-bar {display:none}
+  #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top) + 130px)}
+}
+@media(max-height:520px) {
+  #gym-bar {width:min(455px,90vw);top:calc(var(--top) + 44px)}
+  #gym-bar strong {font-size:11px}
+  #game:has(#gym-bar:not([hidden])) #feed {display:none}
+}

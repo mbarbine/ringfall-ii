@@ -83,7 +83,19 @@ export function steerTie(m,inputs) {
     const p=m.players[f.target];
     if(p?.mode!=="held" || p.target!==f.slot)continue;
     if(!f.age)continue;
-    const a=inputs[f.slot], b=inputs[p.slot];
+    let a=inputs[f.slot];
+    const b=inputs[p.slot];
+    const haul=m.version>=32 && f.haul && m.tick-f.haul.start<39;
+    if(f.haul && (!haul || a.guard || f.inside || f.commit))delete f.haul;
+    if(haul && !a.act && !a.guard && Math.hypot(a.x,a.z)<.2) {
+      const length=Math.hypot(f.haul.x,f.haul.z);
+      a={...a,x:length>.2?f.haul.x/length:-Math.sin(f.angle),
+        z:length>.2?f.haul.z/length:-Math.cos(f.angle)};
+    }
+    if(haul) {
+      const length=Math.max(1,Math.hypot(a.x,a.z));
+      a={...a,x:a.x/length,z:a.z/length};
+    }
     const gap=Math.hypot(p.x-f.x,p.z-f.z);
     const at=gap>1e-6 ? Math.atan2(p.x-f.x,p.z-f.z) : f.angle;
     const strength=f.stamina>3 && !a.guard && !a.act && !f.inside && f.age>4 ? 1 : 0;
@@ -95,7 +107,7 @@ export function steerTie(m,inputs) {
       continue;
     }
     const turn=travel*(a.x*Math.cos(at)-a.z*Math.sin(at))*.049;
-    const speed=.023*travel*(b.guard && p.stamina>3?.41:1);
+    const speed=(haul?.043:.023)*travel*(b.guard && p.stamina>3?.41:1);
     const midX=(f.x+p.x)/2+speed*a.x,midZ=(f.z+p.z)/2+speed*a.z;
     const radius=gap/2;
     if(travel)f.stamina-=.072*travel;

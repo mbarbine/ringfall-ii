@@ -19,7 +19,7 @@ export function fitPads(body, palette, creation) {
   const edge = new Color(creation?.trim ?? palette.primary);
   const tape = new Color("#e0dccd"), seam = new Color("#9c978a");
   const p = new Vector3(), lateral = new Vector3(), forward = new Vector3();
-  const sides = 28;
+  const sides = 40;
   const point = i => skin.worldToLocal(bones[i].getWorldPosition(new Vector3()));
   for (const side of ["left", "right"]) {
     const index = name => bones.findIndex(b => b.name === side + name);
@@ -37,15 +37,19 @@ export function fitPads(body, palette, creation) {
           const theta = i * 2 * Math.PI / sides;
           const cap = knee ? Math.max(0, Math.cos(theta)) ** 2 *
             Math.max(0, 1 - ((t - 1) / 0.23) ** 2) : 0;
-          p.copy(start).addScaledVector(axis, length * t)
-            .addScaledVector(lateral, length * radius * Math.sin(theta))
-            .addScaledVector(forward, length * (radius * Math.cos(theta) + 0.048 * cap));
+          const rib=knee?.004*Math.cos(10*theta)*cap:.003*Math.sin(4*theta+t*56);
+          const wrap=knee?0:.013*Math.sin(theta+t*6);
+          p.copy(start).addScaledVector(axis, length * (t+wrap))
+            .addScaledVector(lateral, length * (radius+rib) * Math.sin(theta))
+            .addScaledVector(forward, length * ((radius+rib) * Math.cos(theta) + 0.061 * cap));
           const j = positions.length / 3;
           positions.push(p.x, p.y, p.z);
           joints.push(a, b, 0, 0);
           weights.push(1 - w, w, 0, 0);
-          const rgb = color ?? base;
-          colors.push(rgb.r, rgb.g, rgb.b);
+          const stitch=knee && (t===.84 || t===1.16) && i%2===0;
+          const rgb=stitch?tape:color??base;
+          const shade=stitch?.47:knee?.83+.17*cap:.95+.05*Math.sin(theta*13);
+          colors.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);
           if (row) {
             const k = i + 1 === sides ? j - i : j + 1;
             faces.push(j - sides, j, k, j - sides, k, k - sides);
@@ -55,9 +59,15 @@ export function fitPads(body, palette, creation) {
     }
     section("Thigh", "Shin", [
       [0.77, 0.191], [0.78, 0.224], [0.81, 0.224, edge], [0.825, 0.226, edge],
-      [0.84, 0.227], [0.91, 0.222], [1, 0.218], [1.1, 0.213],
+      [.837,.227],[0.84,0.228],[.845,.226],[.88,.218],[0.91, 0.222],
+      [.95,.221],[.975,.215],[1,.218],[1.048,.216],[1.1,.213],[1.154,.205],
       [1.16, 0.205], [1.18, 0.207, edge], [1.2, 0.205], [1.21, 0.156],
     ], true);
+    // Raised boot cuffs stay weighted to the shin when the ankle rolls.
+    section("Shin","Foot",[
+      [.46,.127],[.475,.147],[.486,.15,edge],[.502,.148],[.524,.14],
+      [.531,.144],[.543,.144],[.551,.13],
+    ],false);
     if (!creation) section("Forearm", "Hand", [
       [0.55, 0.145, seam], [0.56, 0.168, tape], [0.63, 0.158, tape],
       [0.64, 0.155, seam], [0.65, 0.159, tape], [0.71, 0.145, tape],
@@ -74,7 +84,7 @@ export function fitPads(body, palette, creation) {
   geometry.computeVertexNormals();
   const material = new MeshStandardMaterial({ roughness: 0.74, vertexColors: true });
   const pads = new SkinnedMesh(geometry, material);
-  pads.name = "Knee pads and wrist tape";
+  pads.name = "Stitched knee pads, boot cuffs and wrist tape";
   pads.applyMatrix4(skin.matrix);
   pads.bind(skin.skeleton, skin.bindMatrix);
   pads.castShadow = pads.receiveShadow = true;

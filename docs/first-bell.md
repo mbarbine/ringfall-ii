@@ -3,6 +3,16 @@
 **Combat review and implementation plan · 13 December 2026**
 [Play guide](../README.md) · [Measurements and reproduction](evidence/0.32.0-validation.md) · [Previous repair plan](combat-repair-plan.md) · [Operations](operations.md)
 
+## Roughhouse follow-up · 0.33.0
+
+[Open Gym](https://frwf2.ja1.io/?gym=slam) uses the same command parser, body positions, action selection and impacts as local play. It supplies both seats and skips match history. Switching to practice leaves the partner still or guarding as specified by the sequence. The 32 selections include the eight directional slams, four style comparisons, mat attacks, airborne catches and two rapid input sequences.
+
+The four new commands travel from keyboard, touch or controller to the local or room queue. The early recovery window now covers 16 ticks of stun. Headbutt startup is capped at eight ticks. A booked front release waits 23 ticks instead of 32. The opponent can still reverse on grip ages 5 through 21. A neutral command skips the previous two techniques when alternatives exist. Ordinary hand, foot and blocked contacts no longer hold local simulation for another rendered frame.
+
+The gait blends through acceleration, a direction change and a stop. The boots roll, the shoulders counter the hips, and the receiver of a drag leans into the pull. The new throws share the lift clock across both rigs and release toward the mat with accelerating descent. Stitched kneepads, wrap relief, boot cuffs, padded corners, hardware, four live apron panels and audience camera glints are generated in-engine. These changes use the existing character meshes and procedural animation. The next art pass still needs higher fidelity faces, fitted hair collision, paired motion capture and human assessment of reach, weight and readability.
+
+The production bundle was built for deployment. The earlier test measurements below apply to 0.32.0 only. No new test run was requested for this pass.
+
 ## Ringside follow-up · 0.32.1
 
 [The move strip](../README.md) exposes four named actions at a time. Enter a jump, grip, knockdown, mount, parry or sprint to change the offer. A press commits one ordinary command. A number bound to a primary action keeps that assignment. The combo hint uses confirmed hits against the current target and yields to defensive cues and already queued taps.

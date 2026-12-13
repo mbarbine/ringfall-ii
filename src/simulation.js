@@ -45,6 +45,7 @@ import { canSnare, scramble } from "./scramble.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
+import { acceleration,directActions,handCall,slamCall } from "./roughhouse.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { counterWindow, insideBot, steerTie } from "./infighting.js";
 import { finishBeat, insideCommand, resolveInside, releaseAt } from "./inside.js";
@@ -64,6 +65,7 @@ export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ticks = (sec) => Math.max(1, Math.round(sec * HZ));
 export const ACTIONS = [
+  ...directActions,
   "punch",
   "kick",
   "headbutt",
@@ -370,6 +372,7 @@ function resetMatDrill(m) {
 }
 function state(f, mode, duration = 0, action = null, target = null) {
   if(f.groundPress && mode!=="ready")delete f.groundPress;
+  if(f.haul)delete f.haul;
   if(f.rideInputs)delete f.rideInputs;
   if(f.actionStart!=null)delete f.actionStart;
   if(f.tieQueue)delete f.tieQueue;
@@ -917,7 +920,8 @@ function contact(m, f, p, preview=false) {
       if (zone === "head") {
         const index = side === 1 ? 1 : 0;
         const wear = [...(p.wear ?? [0, 0])];
-        wear[index] = Math.min(1, m.version>=31 ? wear[index]+.205+impulse*.207 :
+        const cut=m.version>=32 ? f.action==="headbutt"?.174:f.action.endsWith("_slap")?.087:0 : 0;
+        wear[index] = Math.min(1, m.version>=31 ? wear[index]+.205+impulse*.207+cut :
           m.version>=20 ? wear[index]+.17+impulse*.17 : wear[index]+.13+impulse*.14);
         p.wear = wear;
         hit.mark = wear[index] >= 0.48;
@@ -1390,7 +1394,7 @@ function answerParry(m,f,p,input) {
   } else {
     const punch=key==="punch";
     const reply=returnOptions(m,f,input)[key];
-    if(!startMove(f,reply.id,p))return false;
+    if(!startMove(f,reply.id,p,m.version))return false;
     if(punch)f.chain++;else f.kicks++;
     f.strikeKey=punch?"P":"K";
   }
@@ -1398,8 +1402,34 @@ function answerParry(m,f,p,input) {
   return true;
 }
 function performAction(m, f, p, input, human=false) {
-  const key = input.act;
+  let key = input.act;
   if (!key || !p) return;
+  const special=directActions.includes(key);
+  if(special && m.version<32)return;
+  const slam=key==="slam",drag=key==="drag";
+  if(special && !slam && !drag) {
+    if(f.mode!=="ready" || heldPiece(m,f.slot) || f.outside!==p.outside ||
+       !["ready","attack","stun","taunt","dodge","jump"].includes(p.mode))return;
+    const hand=key==="smack",id=handCall(m,f,input);
+    if(startMove(f,id,p,m.version)) {
+      if(hand)f.chain++;else f.kicks++;
+      f.strikeKey=hand?"P":"K";
+      f.runTicks=f.rebound=0;
+    }
+    return;
+  }
+  if(slam || drag) {
+    if(!["ready","grip"].includes(f.mode) || heldPiece(m,f.slot) || f.outside!==p.outside)return;
+    input={...input,guard:false,run:false};
+    if(f.mode==="grip" && drag) {
+      if(f.rear || f.inside)return;
+      delete f.commit;
+      f.haul={start:m.tick,x:input.x,z:input.z};
+      emit(m,"drag",f,p,"Drag · Steer the tie");
+      return;
+    }
+    key="grapple";
+  }
   if(key==="headbutt") {
     // A dedicated call cannot turn into a grip, escape or pin by accident.
     if(m.version>=31 && f.mode==="ready" && f.outside===p.outside && !heldPiece(m,f.slot) &&
@@ -1666,7 +1696,8 @@ function performAction(m, f, p, input, human=false) {
               (f.throws + index + (input.z < -0.5 ? 2 : 0)) %
                 style.powerMoves.length
             ]);
-    if(!low && !rear && !signature && (!link || m.version>=28 && insideFinish))
+    if(slam && !rear)id=slamCall(m,f,input);
+    else if(!low && !rear && !signature && (!link || m.version>=28 && insideFinish))
       id=chooseThrow(m,f,held,input,id);
     if(m.version>=22)f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
     if (signature) f.hype = 0;
@@ -1859,7 +1890,7 @@ function performAction(m, f, p, input, human=false) {
       f.hype = 0;
     return;
   }
-  if (m.version>=8 && (key==="grapple" ? canDrive(f,range) : inStride(f)) && !input.guard &&
+  if (!special && m.version>=8 && (key==="grapple" ? canDrive(f,range) : inStride(f)) && !input.guard &&
       !(m.version>=10 && m.version<24 && key==="kick" && input.z<-.47) &&
       f.outside===p.outside && !heldPiece(m,f.slot) && ["grapple","kick"].includes(key) &&
       ["ready","attack","taunt","stun"].includes(p.mode)) {
@@ -1880,7 +1911,7 @@ function performAction(m, f, p, input, human=false) {
     return;
   }
   if (key === "grapple") {
-    if (canSnare(m,f,p)) {
+    if (!special && canSnare(m,f,p)) {
       f.stamina -= 10;
       state(f,"snare",46,null,p.slot);
       state(p,"caught",46,null,f.slot);
@@ -1891,7 +1922,7 @@ function performAction(m, f, p, input, human=false) {
     }
     if (m.version >= 8 && input.guard && !input.run && f.outside === p.outside &&
         !heldPiece(m,f.slot) && ["ready","stun","taunt","attack"].includes(p.mode)) {
-      if (startMove(f,"headbutt",p)) {
+      if (startMove(f,"headbutt",p,m.version)) {
         f.chain++;
         f.strikeKey="P";
       }
@@ -1918,7 +1949,12 @@ function performAction(m, f, p, input, human=false) {
       f.angle = Math.atan2(p.x - f.x, p.z - f.z);
       p.angle = f.angle + Math.PI;
       if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"grip");
-      emit(m, "grip", f, p, "Tie-up");
+      if(slam) {
+        f.claspAt=m.tick;
+        f.commit={...input,act:"slam"};
+      }
+      if(drag)f.haul={start:m.tick,x:input.x,z:input.z};
+      emit(m,"grip",f,p,slam?"Slam · "+moves[slamCall(m,f,input)].displayName:drag?"Drag · Steer the tie":"Tie-up");
     } else startMove(f, "grapple_miss", p);
     return;
   }
@@ -1990,7 +2026,7 @@ function act(m,f,p,input,human=false) {
   const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
     f.inside!==before.inside || m.serial!==before.event;
   const status=queued?"queued":accepted?"started":"rejected";
-  if(accepted && f.mode==="attack" && ["punch","kick"].includes(input.act))
+  if(accepted && f.mode==="attack" && ["punch","kick","kung","smack"].includes(input.act))
     f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
   if(!human)return;
   if(m.version>=30 && input.burst && !accepted)delete f.tieQueue;
@@ -2108,7 +2144,7 @@ function advance(m, f, p, input, human=false) {
     if (m.version >= 2) {
       const desired = f.speed,
         weight =
-          (mag ? 0.24 : 0.32) *
+          (m.version>=32 ? acceleration(f,input,mag) : mag ? 0.24 : 0.32) *
           (m.version >= 3
             ? clamp(Math.sqrt(100 / fighters[f.id].physics.massKg), 0.77, 1.17)
             : 1);

@@ -138,10 +138,10 @@ export class ImpactFX {
       }
       const marked=blood && !guard && hit.mark;
       const heavy=hit.move==="headbutt" || hit.mountFinish || hit.riposte;
-      const turn=/heel_drop|wheel_kick|roundhouse|spinning|hook/.test(hit.move);
+      const turn=/heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=mat?56:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);
+      const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
         const red=marked && i%7!==0;
@@ -150,12 +150,12 @@ export class ImpactFX {
         // A short tangential fan separates from the heavier falling drops.
         const a=axis+(mat?i*2.4:turn?shear*1.52+Math.sin(seed)*.47:
           hit.move==="headbutt"?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
-        const v=(.68+((i*7)%19)*.11)*strength;
+        const v=(.68+((i*7)%19)*.11)*strength*(mat?1.35:1);
         const t=age+.007;
         const life=guard?.18:mat?.39:red?.85:.34;
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
-        let vy=mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
+        let vy=mat?1.09+.91*Math.sin(seed):.41+((i*11)%17)*.106;
         if(mist) {
           const fan=turn?1.69:heavy?1.38:1.25;
           vx*=fan;vz*=fan;vy*=heavy?1.41:1.12;
@@ -172,7 +172,7 @@ export class ImpactFX {
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        const size=(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
         dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
         this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);

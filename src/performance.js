@@ -25,6 +25,16 @@ export function throwStage(f) {
   const cast=throws[f.action];
   if(cast) {
     const peak=cast.peak;
+    if(cast.since===32) {
+      // Both skeletons share the apex. Slow the final lift, then let
+      // gravity accelerate the release down to the recorded contact tick.
+      if(t<peak) {
+        const k=t/peak;
+        return .51*k*(1+k*(1-k));
+      }
+      const fall=(t-peak)/(1-peak);
+      return .51+.49*fall*(.22+.78*fall);
+    }
     return t<peak?.51*t/peak:.51+.49*(t-peak)/(1-peak);
   }
   return signaturePhase(f.action, f.fromCarry ? 0.46 + 0.54 * t : t);

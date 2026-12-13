@@ -21,7 +21,13 @@ export function advanceGait(m) {
   for(const f of m.players) {
     const delta=Math.max(0,Math.min(.22,f.distance-(f.gaitDistance??0)));
     const profile=gaitProfile(f.design?.motion??f.id,f.speed,fighters[f.id].physics.standingHeightM);
-    f.gaitPhase=((f.gaitPhase??0)+delta/profile.strideLength)%1;
+    // Settle into double support while still. The next short tap starts a
+    // step instead of resuming the airborne phase of the previous sprint.
+    if(m.version>=32 && f.speed<.1 && f.mode==="ready") {
+      const phase=f.gaitPhase??0;
+      const rest=phase>.25 && phase<.75?.5:phase>.75?1:0;
+      f.gaitPhase=(phase+(rest-phase)*.45)%1;
+    } else f.gaitPhase=((f.gaitPhase??0)+delta/profile.strideLength)%1;
     f.gaitDistance=f.distance;
   }
 }

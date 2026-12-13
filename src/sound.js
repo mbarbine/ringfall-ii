@@ -168,6 +168,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;
     else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
+      if(type==="throw") {
+        // Canvas drop, then the frame resonating below the mat.
+        toneAt(context,77,.19,at+.012);
+        toneAt(context,51,.24,at+.094);
+        toneAt(context,172,.065,at+.133);
+      }
       if(event.prop && type==="break") {
         // The body lands first. Loose hardware and boards chatter after it.
         const wood=event.prop==="table" || event.prop==="pallet";
@@ -181,7 +187,17 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
-      if(event.outcome==="hit" && event.move==="headbutt") {
+      if(event.outcome==="hit" && event.move?.endsWith("_slap")) {
+        const clip=context.createBufferSource(), band=context.createBiquadFilter(), env=context.createGain();
+        clip.buffer=sources.get(context);
+        band.type="bandpass";
+        band.frequency.setValueAtTime(4100,at);
+        band.frequency.exponentialRampToValueAtTime(1280,at+.044);
+        env.gain.setValueAtTime(.33,at);
+        env.gain.exponentialRampToValueAtTime(.001,at+.071);
+        clip.connect(band).connect(env).connect(context.destination);
+        clip.start(at);clip.stop(at+.08);
+      } else if(event.outcome==="hit" && event.move==="headbutt") {
         toneAt(context,162,.089,at+.009);
         toneAt(context,83,.19,at+.042);
         cheer=true;

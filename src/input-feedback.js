@@ -1,7 +1,7 @@
 // src/input-feedback.js
 import {moves} from "./league.js";
 
-const names={headbutt:"Headbutt",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
+const names={kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",headbutt:"Headbutt",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
 export function inputCaption(f,tick,lastEventTick=-1) {
   const decision=f.inputFeedback;
   if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";

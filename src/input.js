@@ -14,6 +14,9 @@ const keys = {
   KeyR: "corner",
   KeyF: "prop",
 };
+// Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
+export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag"};
+const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 const currentPad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
@@ -42,13 +45,13 @@ export class Input {
       document.getElementById("game").classList.toggle("expanded",open);
     };
     more.addEventListener("click",()=>{ if (active()) this.openTray(tray.hidden); });
-    for (const node of [tray,document.getElementById("calls"),document.getElementById("stick"),document.querySelector(".buttons")].filter(Boolean))
+    for (const node of [tray,document.getElementById("rough"),document.getElementById("calls"),document.getElementById("stick"),document.querySelector(".buttons")].filter(Boolean))
       node.addEventListener("contextmenu",e=>e.preventDefault());
     this.touches = new Map();
     window.addEventListener("keydown", (e) => {
       if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
-        this.keys[e.code] || /^Digit[1-4]$/.test(e.code) ||
+        this.keys[e.code] || extraKeys[e.code] || /^Digit[1-4]$/.test(e.code) ||
         [
           "ArrowUp",
           "ArrowDown",
@@ -65,6 +68,7 @@ export class Input {
         if(this.onPress)queueMicrotask(this.onPress);
       }
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
+      else if(!e.repeat && extraKeys[e.code])this.push(extraKeys[e.code],e.timeStamp);
       else if(!e.repeat && /^Digit[1-4]$/.test(e.code))this.push("call"+e.code.at(-1),e.timeStamp);
       this.held.add(e.code);
     });
@@ -81,7 +85,7 @@ export class Input {
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
         if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
-        if (Object.values(keys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
+        if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
       });
       const release = (e) => {
@@ -92,7 +96,7 @@ export class Input {
           // One thumb can hold a modifier, slide to a move, then release.
           const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
           const act=target?.dataset.command || target?.dataset.control;
-          if (target && !target.classList.contains("held") && Object.values(keys).includes(act))
+          if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act)))
             this.push(act,e.timeStamp);
         }
         this.touches.delete(e.pointerId);
@@ -200,7 +204,7 @@ export class Input {
         +has("KeyS", "ArrowDown", "down") - +has("KeyW", "ArrowUp", "up") + (this.stick?.z ?? 0),
         p?.axes?.[1],
       ),
-      guard: has("KeyI", "guard") || !!buttons[5]?.pressed,
+      guard: has("KeyI", "guard") || (!!buttons[5]?.pressed && !this.chordHeld),
       run: !!this.stick?.run || has("ShiftLeft", "ShiftRight", "run") || !!buttons[10]?.pressed,
       act: null,
     };
@@ -219,12 +223,20 @@ export class Input {
       return {x:0,z:0,guard:false,run:false,act:null};
     }
     if (!pad) this.padButtons.length = 0;
+    if(!buttons[5]?.pressed)this.chordHeld=false;
     if(buttons[5]?.pressed && !this.padButtons[5])
       this.guardTap=Math.max(this.guardTap||0,1);
     buttons.forEach((button, i) => {
       if(button.pressed && !this.padButtons[i])this.padUsed=performance.now();
-      if (button.pressed && !this.padButtons[i] && padActions[i])
-        this.push(padActions[i], performance.now(), controls);
+      if (button.pressed && !this.padButtons[i] && padActions[i]) {
+        const chord=buttons[5]?.pressed && padChord[i];
+        if(chord) {
+          this.chordHeld=true;
+          this.guardTap=0;
+          controls.guard=false;
+        }
+        this.push(chord || padActions[i], performance.now(), controls);
+      }
       this.padButtons[i] = button.pressed;
     });
     return controls;
