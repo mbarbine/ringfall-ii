@@ -11,7 +11,9 @@ function approach(m, style, seat=0) {
   if (m.lock) return {act:"action"};
   if (m.pin) return {};
   if (a.mode==="grip") {
-    if (style==="pin") return {act:"kick"};
+    // One release press. Additional presses now deliberately request
+    // inside strikes. Preserve the original tape on historical rules.
+    if (style==="pin") return m.version>=30 && a.commit?{}:{act:"kick"};
     return a.rear ? {guard:true,act:"action"} : {act:"dodge"};
   }
   if (canCover(m,a,b)) return {act:"action"};

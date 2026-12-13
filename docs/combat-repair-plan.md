@@ -1,7 +1,13 @@
 # FRWF-2 — Combat, Physics and World Upgrade
 ## Repository audit, screenshot repair plan and execution program
 
-**Prepared December 13, 2026. Status: execution authorized by the user's latest instruction.**
+**13 December 2026 · Contact Repair 0.31.0 · rules 30**
+
+Start with [implementation and next tests](#8-contact-repair-implementation-and-next-tests), [measurements](evidence/0.31.0-validation.md) and the [release inventory](branch-review.md). These supersede the original status statements below. The complete design brief, player reports and acceptance criteria are retained for traceability.
+
+GitHub Release [0.0.1](https://github.com/mbarbine/plathorm-FRWF-2/releases/tag/0.0.1) already covered main `06777d1f` before this implementation. Its runtime was Follow Through 0.30.0 with rules 29. All 16 other branches had zero commits ahead. PR 14 supplied this design brief only. The present implementation starts from that released tree. Only the tests and changes linked in section 8 count as new evidence.
+
+### Historical audit notes
 
 **Initial execution baseline:** Ringfall II 0.26.0, simulation rules 25, main commit 4dad2bb42690943c1e8320267ed1ed0a1fb58870. The repository advanced through 0.25.0 and PR #8 during the initial audit, then PR #9 during execution. The complete 44-file 0.26.0 delta was fetched, checked against Git blob hashes and merged into every implementation worktree. A subsequent main commit, 441f0ef4ff83c1a49804e2e544f3bd296bef642f, updates only the pnpm PostCSS lock entry; its exact verified bytes are also preserved. Repository: mbarbine/plathorm-FRWF-2. Production destination: https://frwf2.ja1.io.
 
@@ -13,7 +19,7 @@
 
 **Earlier source refresh:** PR #11 merged as `cb4ee59ab0f7ca9085198d5eabfd05776489f644`. Its tree `6cd3bb37de904044a26775d0e3ceb786c9ce2446` is identical to the fetched Aftershock head. There were no open PRs at that refresh. Cloudflare reports a successful production build and Worker version for 0.28; that is an upstream deployment receipt.
 
-**Current source refresh:** [PR #12 — Crossfire](https://github.com/mbarbine/plathorm-FRWF-2/pull/12) merged as `163d40fd231f529bae7048153aae6385f1d0ee43`, tree `f9690eb1b76311e60fb502143ce8e72627d2c768`. All 38 changed files were fetched and hash-verified. Published **0.29.0 / rules 28** adds committed neutral footwork, Riposte, 16 standing profiles, four throws, mounted body hooks and bridge defense. Contact Repair advances to **0.30.0 / rules 29**, preserving the published rules through 28. The combined candidate is unpublished and its final integration validation is pending. The earlier 385-test run, 252-bout card, Worker result and partial browser run remain explicitly pre-Crossfire evidence in the [candidate record](evidence/0.30.0-validation.md); they do not qualify the new combined source.
+**Crossfire source refresh:** [PR #12 — Crossfire](https://github.com/mbarbine/plathorm-FRWF-2/pull/12) merged as `163d40fd231f529bae7048153aae6385f1d0ee43`, tree `f9690eb1b76311e60fb502143ce8e72627d2c768`. All 38 changed files were fetched and hash-verified. Published **0.29.0 / rules 28** adds committed neutral footwork, Riposte, 16 standing profiles, four throws, mounted body hooks and bridge defense. Contact Repair advances to **0.30.0 / rules 29**, preserving the published rules through 28. The combined candidate is unpublished and its final integration validation is pending. The earlier 385-test run, 252-bout card, Worker result and partial browser run remain explicitly pre-Crossfire evidence in the [candidate record](evidence/0.30.0-validation.md); they do not qualify the new combined source.
 
 **Additional steering incorporated:** five rapid Punch presses must translate into readable combat; realistic anticipation, reflex, contact, fall and recovery matter at every beat; crowd behavior must feel alive; real-time Bayesian inference should interpret uncertain player intent; repeated retreat-and-charge tactics need credible counterplay; object use must become a satisfying combat system. Open world is explicitly **Phase 10**, after the fighting game passes its quality gates.
 
@@ -58,7 +64,7 @@ All eleven supplied files were inspected individually. These are static observat
 
 Earlier supplied images add three required regressions: a boot passing through a bin, a guard pose persisting through a reported hit, and a pin viewed from above with intersecting limbs. Object ownership/clearance, action-instance interpolation and cover support are explicit parts of this same pass. The five-Punch complaint is tested separately as an input-to-motion sequence; no screenshot alone can establish it.
 
-## 2. What is merged and deployed
+## 2. Historical release inventory through Crossfire
 
 ### 2.1 Reviewed release evidence
 
@@ -124,7 +130,7 @@ Initial 0.26 baseline catalogue: 23 fighters, five venues, 258 move definitions,
 
 ## 3. Baseline limitation register and current disposition
 
-The D/C/V/O tables record the audited 0.26 foundation unless an entry explicitly names another version. They are retained to make the repair traceable. They are not a claim that a repaired defect is still present. Section 8 and the [0.30 candidate validation record](evidence/0.30.0-validation.md) map implemented, partial and open work to evidence, distinguishing pre-Crossfire results from pending combined validation. Second Wind’s earlier completed work is documented separately in [0.27 evidence](evidence/0.27.0-validation.md), and Crossfire’s published checks remain in [0.29 evidence](evidence/0.29.0-validation.md).
+The D/C/V/O tables are the historical audit. Section 8 records what changed after Follow Through and which claims still need evidence.
 
 ### Evidence categories
 
@@ -473,54 +479,49 @@ Build a complete first district loop: arrive → encounter/social context → bo
 
 **Exit:** a connected place with purposeful activities and durable consequences, stable streaming and bounded multiplayer authority. Open world expansion cannot be used to conceal unfinished fighting.
 
-## 8. Candidate implementation and ownership
+## 8. Contact Repair implementation and next tests
 
-The current repair candidate is 0.30.0 / rules 29. Separate commits cover authority/input, paired pose/contact, object presentation and infrastructure/crowd. They are being integrated onto the exact 0.29.0 Crossfire baseline, including Aftershock and Second Wind’s retained work. Final combined validation remains pending; no stale branch is merged merely because its tip is technically divergent.
+[Release measurements](evidence/0.31.0-validation.md) · [Control guide](../README.md) · [Room recovery](operations.md)
 
-| Workstream | Concrete candidate work | Verification obligation |
+### 8.1 Defect register
+
+| ID | Change in rules 30 | Acceptance and limits |
 | --- | --- | --- |
-| Input and authority | Press identity, bounded receipt ledger, recovery and inside-grip continuation, explicit Headbutt/Throw, reachable recipes, truthful refusal, neutral cancellation, symmetric arbitration and local intent inference. | Five presses in ready/recovery/grip contexts, both seats, hits/blocks/misses; all device paths; mirror fairness; historical rules 1–28 snapshots. |
-| Motion and contact | Smaller readable guards, fitted supporting grips, head/trunk clearance, cover posts, anatomical limits and bounded articulated settling. | All eleven screenshot cases; actual rig surfaces, extreme pairs, rotated cover with escape pulses, replay/seek and reduced motion. |
-| Objects and presentation | Interruptible acquisition, distinct chair/bin handling, staged releases, swept projectile contact, fixture occlusion, guarded drop/set-down, deterministic settling, action-instance-aware interpolation and event-side effects. | No damage before release; one hit per projectile; block/miss/interruption; floor and obstacle contact; compact-frame boundaries. |
-| Living venue and operation | Crowd anticipation and distinct event responses on top of the existing terrace and Second Wind anticipation work; neutral input lease; old scheduler retirement; fresh health; streamed request and admission budgets; explicit interrupted-room recovery. | Existing show/room behavior plus stale/no-input, old-epoch, oversized/chunked request and restart cases; measured crowd cost. |
+| D01 | Eligible reciprocal standing strikes are checked before either seat resolves. A clash resets both for nine ticks without damage. Mutual plain grabs cost five stamina each and reset for twelve ticks. | Swap seats, check the mirrored hooks and grabs, then repeat at distance. Mixed aerial attacks and three-way trades need separate cases. |
+| D02 | Explicit neutral on blur or hidden page. A 150 ms heartbeat renews held controls. Silence releases them at 600 ms and clears pending offense. | Check the 590 and 610 ms samples, loss of focus, queued actions and reconnect. Record actual jitter on WAN. |
+| D03 | Poll an inactive controller without accepting input. On return, require a fresh button edge. | Exercise pause and menu transitions and repeat on a physical controller. |
+| D04 | PKPP ends with shovel hook, KKP with rail cross, KPPP with right hook and KKKP with uppercut. Earlier recordings keep their old recipes. | All 14 paths must emit a combo after confirmed hits. This isolates button legality from range and defense. |
+| D05 | The ten-point Grab threshold, blocked chains, queue overflow and interruption now have targeted checks. | Partial. Move costs, corner access, assists and context errors still need one reason source shared by the HUD and authority. |
+| D06 | Inside contact reactions use the resolved side. | Inspect a left and right exchange, with and without effects. Check the actual emission point through a turn. |
+| D07 | An obsolete alarm retires using the identity of its Durable Object. Rewritten mutable state cannot promote it. | Local regression covers an obsolete broadcast. Audit fleet alarm counts after rollout. |
+| D08 | The lab returns a clock-based health state. The live check rejects old or future cards. | Verify the production clock after warm-up and observe a complete subsequent rotation. |
+| D09 | The leg hook and support hand stay constrained through escape pulses. A separate guard fit shares clearance between opposing palms. | The executable rig tests measure landmarks. Watch the elbow, hair, costume, hand volume, deck and shoulders in motion before visual approval. |
+| D10 | A deliberate press during the last eleven stun ticks can lead a five-beat string. Two neutral presses before the clasp settles choose inside work. Guard plus a strike starts immediately. One neutral press books a throw. | Test both seats, both buttons and four cadences. A block or reversal cancels waiting inside strikes. No guarantee of five hits against an active defense. |
+| D11 | The authority stamps each attack start. Compact frames switch on the correct tick even for a repeated jab. Item ownership changes at release. | Compare one sample on each side of the boundary. Add packet-loss and seeks that skip more than one action. |
+| D12 | Keep the existing 32-tick clasp and the response window after the pose settles. Keep the three-hit drill and paced escape. | Repeat the last legal tap from both seats. Human response and network parity remain open. |
 
-Implementation status and exact counts belong in the candidate validation report. A module named “ragdoll” is not evidence of a full rigid-body character simulation. This candidate's constrained secondary response must be described according to what it actually does. Likewise, a local probabilistic selector is not an online-trained neural model, and bounded Fight Lab evaluation is not autonomous source-code repair.
+### 8.2 Delivery sequence
 
-### 8.1 Disposition of every baseline finding
+Each row has its own evidence. The next test names the work required to close that phase. The full specifications and exit criteria in sections 7 and 9 remain in force.
 
-“Implemented” means a bounded code correction exists with the pre-Crossfire regression coverage cited in the validation record. It does not mean exhaustive qualification or a passing final combined candidate. Crossfire integration and rules 28 compatibility remain fresh gates for rules 29. The broader requirements in the baseline register remain visible where the delivered change is partial.
-
-| Baseline IDs | Candidate disposition | What still remains |
+| Phase and owner | Delivered in this pass | Next test and decision |
 | --- | --- | --- |
-| D01–D04 | Implemented: symmetric simultaneous exchange, held-input ownership/lease, inactive-device gate and reachable category-preserving recipes. | Broader human/network fairness and device qualification. |
-| D05 | Partial: structured refusals identify the tested stamina, state, queue and context failures. | A single registry for every action and every UI/authority boundary. |
-| D06–D08 | Implemented: resolved inside contact side, immutable scheduler retirement and clock-relative freshness checks. | Production obsolete-object inventory and long-running operational observation. |
-| D09 | Partial: comparable pose fixtures, fitted support fixes, normal-input cover/escape and released-rule parity. | Full-speed perceptual approval; the original images do not identify exact seeds, actions or commits. |
-| D10–D11 | Implemented for the supported states: five-press continuation, inside hand/knee grammar, action-instance transitions and paired packet boundaries. | Physical input-to-visible-start timings and complete state/device coverage. |
-| D12 | Second Wind’s 32-tick acquisition and 22 ticks after settlement retained; last-tap contest remains tested. | Human reaction and WAN fairness, measured from the displayed cue. |
-| C01 | Implemented bounded press identities/receipts through capture, queued offense, mat/carry continuations and reconnect. | Full field diagnostics and a unified interaction registry. |
-| C02–C03 | Partial: explicit grip grammar, directional target selection and hysteresis. | Complete shared context registry, target indicator and deliberate target override. |
-| C04–C05 | Existing air branches retained and fitted profiles checked. | Unified 3D air/world collision and explicit Jump→Grab/catch contracts. |
-| C06 | Second Wind paced escapes retained. | Physical dexterity/device/WAN equivalence and any hold-assisted accessibility mode. |
-| C07, C09–C10 | Existing grips, counts, inside choices and corner options retained with clearer release ownership. | Deeper contested position graph, rope breaks, attacker pin pressure and complete perch/air unification. |
-| C08 | Second Wind ground pickup and third-seat saves retained; paired receipt/cancellation corrected. Crossfire adds mounted head/body choice and a timed bridge. | Combined receipt/bridge validation, general ground-position transitions and four-body ownership/collision coverage. |
-| C11–C12 | Partial: action receipts and exact packet transitions improve visible agreement. | Shared volumetric contact descriptors, safe local anticipation and measured reconciliation. |
-| C13–C14 | CPU stamina dead-end corrected; deterministic card tests retained. The 0.27 roster study remains evidence for that version. | Human fun/readability/rematch study and broader current-version balance sample. |
-| V01–V02 | Partial: articulated secondary joints, lengths/flex limits, gravity/friction, torso exclusion and final support/contact solves. | Motorized full-body ragdoll, calibrated mass/inertia and complete contact-priority residual solver. |
-| V03 | Compact resting support and existing locomotion preserved. | Full heel/toe/terrain/turn/brake loading and dynamic balance. |
-| V04–V05 | Partial: staged portable props, swept target/fixture contacts, floor settling and tested standing/carry clearance. | State-complete volumetric collision and arbitrary fixture destruction; airborne paired prop cases remain excluded. |
-| V06–V08 | Original costume preserved; bounded eye/hair adjustments and incoming motion profiles retained. | Reviewed topology, weights, corrective faces/grooms/cloth and a complete authored motion library. |
-| V09 | Incoming sightline/camera work retained. | Full occlusion and four-body framing; screenshot crop cause remains unresolved without the original replay. |
-| V10–V11 | Event-sensitive crowd and incoming official/surface response preserved; resolved effect side and object sounds added. | Broader crowd art, surface-accurate effects and complete spatial licensed/original foley mix. |
-| V12–V13 | Current renderer and reduced-detail fallback retained. | Physical GPU/thermal/memory tiers and separately qualified WebGPU migration. |
-| V14 | Pre-Crossfire exact sampled pose comparisons through released rules 27, plus legacy authority fixtures. | Crossfire rules 28 parity on the combined candidate; exhaustive asset/version visual baselines across the complete catalogue and all camera states. |
-| O01–O03 | Bounded policies, scheduler identity/backoff/freshness and incoming show variation retained. | Wall-time CPU deadlines, full holdouts, resumable expensive work and suspended-browser qualification. |
-| O04–O05 | Explicit interrupted-room recovery and application-level stream/admission budgets implemented. | Seamless checkpoint/journal recovery and verified account-level protection/capacity. |
-| O06–O08 | Existing browser-capability identity and local progression retained. | Recoverable identity, trust/latency-aware matchmaking, durable sync and trusted daily submissions. |
-| O09 | Incoming result timeline, same-seed retry and Encore goals retained; score labels preserved. | Durable history and broader derived player coaching/metrics. |
-| O10–O11 | Health/compute/status visibility improved. | Full moderation/recovery workflow, retention, production SLO/cost/capacity and recovery evidence. |
-| O12–O13 | Exact-source release checks, separate deployment receipt, compatible state additions and documented recovery. | Automatic full promotion gate and rehearsed code/data restoration. |
-| O14 | Open; explicitly reported. | Physical phone/tablet/controller, WAN, sustained thermal, real 24-hour show and human-quality qualification. |
+| 1 · Release engineering | Verified the baseline tag, production identity, ancestry and merged PRs. Added repeatable replay samples for all 29 earlier rule versions. | Compare the merged source tree and Worker build. Keep the prior Worker and assets together. Stop promotion on a replay difference or wrong live rules. |
+| 2 · Gameplay and networking · C01–C03, C06, C12 | Added recovery and tie queues, action boundaries, observed opponent tendencies, directional target preference and input expiry. The developer trace has a 120-entry bound. | Carry one press identifier from device to rendered frame. Check each legal start, cancellation reason, handoff and target indicator under loss and latency. Evaluate the classic policy against the same seeds. |
+| 3 · Animation and combat · C04–C05, C11, V03, V08 | Separated close guards, corrected four endings and retained directional overrides. | Test all standing profiles at short, maximum and just-outside range. Review both feet, guard recovery, air collision and missed follow-ups. Define Jump plus Grab before exposing it. |
+| 4 · Paired animation · C07–C10, V02, V04 | Stabilized the cover posts and hook and made the inside string interruptible. | Capture rack, seat, sleeve, collar, corner and rear holds with extreme pairs. Measure hand surface error and heel drift. Add contested position, rope breaks and multi-person mat ownership only after clean interruptions. |
+| 5 · Physics · V01–V05 | Added bounded pose corrections and segment tests for flying objects. Existing analytical secondary response stays in place. | Compare recovery, landing and re-entry against a constrained articulated prototype. Reject energy gain, nonfinite state, unsupported soles and persistent penetration. A complete rigid-body character solver is outstanding. |
+| 6 · World interactions · V04–V05, V09 | Pickups and releases can be interrupted. Portable props release on distinct ticks. Travel uses first contact with supported fixtures and eligible bodies. | Expand the planar check to height, floor changes, ropes and moving obstacles. Test simultaneous ownership, obstructed cameras and all four slots at a post. |
+| 7 · Presentation · V06–V14 | Extended anticipation, crowd responses, sound and fitted close-contact poses. | Review faces, clothing, hair, hands, audience silhouettes and referee sightlines at normal speed. Measure device budgets first. Artist review, renderer migration and historical appearance parity are separate deliverables. |
+| 8 · Live operations · C14, O01–O11 | Added lab freshness, alarm retirement, bounded streamed requests and explicit restart failure. Run paired CPU schedules and replay the selected show seeds. | Budget server simulation by time, measure catch-up and costs, expand holdout schedules and rehearse recovery. Active state restore, identity, moderation, trusted scores, local save conflicts and retention remain open. |
+| 9 · Qualification · C13, O12–O14 | Record separate code, room, browser, rig, CPU and production results. Keep the existing main deployment path. | Obtain the physical-device, WAN, human preference and sustained show evidence in section 9. Rehearse rollback with real bindings. Never infer enjoyment from move count. |
+| 10 · World expansion | Existing showground routes remain playable. | Keep expansion gated by section 7. Validate one hub, one travel loop and one returning match under the same save, replay and performance budgets before adding regions. |
+
+### 8.3 Review protocol
+
+Use a unique build, seed, venue, pairing, seat, tick range and device description for each failure. Preserve the original command stream and compare the same moment on both builds. Count failed setups separately from hits, blocks, evasions and short attempts. Review the full exchange before slowing it down. Keep private player images out of the repository.
+
+For the next gameplay decision, alternate old and new builds without telling participants which comes first. Record whether they started the intended action, could tell why it ended, could counter it and chose another round. Track first-time and returning players separately. Retain the classic choice in a reproducible fixture for any assistance change. A policy that scores well on one schedule must also survive fresh pairings and human review.
 
 ## 9. Measurable quality gates
 

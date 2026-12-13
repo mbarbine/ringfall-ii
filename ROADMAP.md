@@ -1,10 +1,19 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Follow Through 0.30.0 · rules 29**
+**13 December 2026 · Contact Repair 0.31.0 · rules 30**
 
-[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.30.0-validation.md) · [Operations](docs/operations.md)
+[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.31.0-validation.md) · [Operations](docs/operations.md)
 
-## What to review in this build
+## Contact Repair priorities
+
+The [ten-phase plan](docs/combat-repair-plan.md#8-contact-repair-implementation-and-next-tests) tracks the original findings through implementation and acceptance. The first playable slice covers both seats, rapid presses, close guards, covers, same-tick collisions, directed attacks, portable props, crowd reactions, stale inputs and scheduler retirement.
+
+1. Reproduce the same exchange in a room, a local match and a recording. Compare command time, action start, contact and reaction. Use the saved rules 1–29 sample to detect historical drift.
+2. Review the closest palms, hook, knees and support hand at match speed. Capture the extreme height pairs at the corner and fence. Repeat for carried seats, racks and sleeves.
+3. Compare the same CPU seeds under both rulesets. Investigate increased misses, repeated finishes and idle time before accepting another policy. Keep authored overrides.
+4. Collect the device, network, long-running show and human play evidence in the plan before expanding the world.
+
+## Standing review checklist
 
 Try a short exchange in both seats, including a timed low check, a failed cover and an escape on the last available tap. Compare the same matchup at the fence and at a post. Use the result timeline to retry the setup before taking a fresh rematch.
 
@@ -24,7 +33,7 @@ Keep Phase 10 exploration separate until the short exchange is convincing on fil
 
 | Release | Rules | Record |
 | --- | ---: | --- |
-| 0.30.0 · Follow Through | 29 | [Signature pursuit, retreat practice, timed replies and paired lift playback](docs/evidence/0.30.0-validation.md) |
+| 0.30.0 · Follow Through | 29 | [Signature pursuit, retreat practice, timed replies and paired lift playback](docs/evidence/0.31.0-validation.md) |
 | 0.29.0 · Crossfire | 28 | [Neutral footwork, Riposte, Brawl links, body hooks and bridge defense](docs/evidence/0.29.0-validation.md) |
 | 0.28.0 · Aftershock | 27 | [Assisted contact, clinch choices and paired Brawl card](docs/evidence/0.28.0-validation.md) |
 | 0.27.0 · Second Wind | 26 | [Contests, surfaces, motion coverage, CPU and replay evidence](docs/evidence/0.27.0-validation.md) |

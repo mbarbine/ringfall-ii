@@ -43,8 +43,16 @@ export class FightLab {
 
   async alarm(info={}) {
     return this.exclusive(async()=>{
+      const id=this.ctx.id, ns=this.env?.LAB;
+      const state=await this.ctx.storage.get("channel");
+      // A previous deployment can leave an alarm behind. Never migrate
+      // its mutable schedule onto the new channel or retry obsolete work.
+      if(id && ns && !id.equals(ns.idFromName(
+        (state?.kind==="show"?"broadcast-rules-":"rules-")+currentRules))) {
+        await this.ctx.storage.deleteAlarm();
+        return;
+      }
       try {
-        const state=await this.ctx.storage.get("channel");
         if(state?.kind==="show")return await rotateShow(this.ctx.storage,Date.now(),state);
         await this.update(Date.now());
       } catch(error) {
@@ -89,8 +97,11 @@ export class FightLab {
       await storage.setAlarm(Date.now()+1000);
     const latest=cards[0]??null;
     const featured=cards.find(c=>c.pick);
+    const lag=latest?Date.now()-latest.at:null;
+    const health=!latest?"warming":lag<0?"clock-skew":lag<rotation+300000?"fresh":
+      lag<2*rotation?"stale":"stopped";
     return Response.json({
-      rules:currentRules,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
+      health,rules:currentRules,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
       nextAt:latest?latest.at+rotation:null,
       history:cards.slice(1).map(({trial,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged,pick})=>({
         decision:trial?.decision,selected:trial?.selected,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged:flagged.length,seed:pick?.seed??null

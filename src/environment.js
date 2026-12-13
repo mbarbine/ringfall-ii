@@ -132,6 +132,7 @@ export function releasePiece(m, f) {
   if (!piece) return;
   updatePiece(m, piece.kind, {
     owner: null,
+    ...(m.version>=30?{flight:null,settled:m.tick,pickupAt:null}:{}),
     x: f.x + 0.4 * Math.sin(f.angle),
     z: f.z + 0.4 * Math.cos(f.angle),
     outside: f.outside,

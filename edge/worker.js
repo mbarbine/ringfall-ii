@@ -20,6 +20,24 @@ const reply = (data, status = 200) =>
 import {lab} from "./fight-lab.js";
 import {channel} from "./channel.js";
 export {FightLab} from "./fight-lab.js";
+// Bound actual bytes even for chunked bodies. Downstream services only
+// receive complete, size-checked payloads.
+async function limitedBody(request,limit) {
+  if(Number(request.headers.get("content-length"))>limit)return null;
+  const reader=request.body?.getReader();
+  if(!reader)return null;
+  const chunks=[];
+  let size=0;
+  try {
+    for(;;) {
+      const {value,done}=await reader.read();
+      if(done)return new Request(request,{body:new Blob(chunks)});
+      size+=value.byteLength;
+      if(size>limit){await reader.cancel();return null;}
+      chunks.push(value);
+    }
+  } finally {reader.releaseLock();}
+}
 export default {
   async scheduled(event,env) {
     const result=await lab(env).fetch("https://lab/rotate",{
@@ -51,8 +69,8 @@ export default {
     if(url.pathname==="/api/ladder"){
       if(request.method!=="GET"&&request.headers.get("origin")!==url.origin)return reply({error:"Use the game origin"},403);
       if(request.method==="POST"){
-        const size=Number(request.headers.get("content-length"));
-        if(!size||size>1024)return reply({error:"Send a small JSON entry"},413);
+        request=await limitedBody(request,1024);
+        if(!request)return reply({error:"Send a small JSON entry"},413);
         if(!request.headers.get("content-type")?.includes("application/json"))return reply({error:"JSON required"},415);
       }
       return env.LADDER.get(env.LADDER.idFromName("federation")).fetch(request);
@@ -72,21 +90,8 @@ export default {
           return reply({ error: "Use the game origin" }, 403);
         if (!request.headers.get("content-type")?.includes("application/json"))
           return reply({ error: "JSON required" }, 415);
-        const reader = request.body?.getReader();
-        if (!reader) return reply({ error: "Design required" }, 400);
-        const chunks = [];
-        let size = 0;
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          size += value.length;
-          if (size > 2048) {
-            await reader.cancel();
-            return reply({ error: "Design too large" }, 413);
-          }
-          chunks.push(value);
-        }
-        request = new Request(request, { body: new Blob(chunks) });
+        request=await limitedBody(request,2048);
+        if(!request)return reply({error:"Design too large or missing"},413);
       }
       return env.WRESTLERS.get(
         env.WRESTLERS.idFromName("public-catalog"),
@@ -99,6 +104,8 @@ export default {
         host = crypto.randomUUID();
       let card;
       try {
+        request=await limitedBody(request,4096);
+        if(!request)return reply({error:"Match card too large or missing"},413);
         card = await request.json();
       } catch {
         return reply({ error: "Invalid match card" }, 400);
@@ -179,6 +186,10 @@ export class RingRoom {
     const card=await this.ctx.storage.get("card");
     const resume=url.searchParams.get("resume");
     if(!card||this.closed||(!resume&&Date.now()>card.expires))return reply({error:"Invite expired"},410);
+    // Losing the in-memory authority also loses every ticket and score.
+    // Never turn an interrupted match into a fresh match on the same invite.
+    if(card.started && !this.match)
+      return reply({error:"Match interrupted. Create a new room."},410);
     this.card=card;
     const token=url.searchParams.get("host"),protocol=url.searchParams.get("v");
     let slot;
@@ -224,6 +235,11 @@ export class RingRoom {
       if(previous!==this.match){previous=this.match;last=-1;}
       if(!this.match||this.missing.size||!Number.isSafeInteger(value?.seq)||value.seq<=last)return;
       last = value.seq;
+      if(value.neutral===true) {
+        this.releaseControls(slot);
+        return;
+      }
+      this.lastPacket[slot]=Date.now();
       const clean = cleanInput(value);
       if(this.match.version>=21) {
         if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,this.match.version>=25 && (clean.act==="punch" || clean.act==="kick")?captureLimit:undefined))
@@ -241,10 +257,25 @@ export class RingRoom {
     else this.broadcast({type:"lobby",count:this.clients.size,total:card.ids.length});
     return new Response(null,{status:101,webSocket:pair[0]});
   }
+  releaseControls(slot) {
+    this.inputs[slot]={};
+    this.lastPacket[slot]=null;
+    this.presses[slot].length=0;
+    const f=this.match?.players[slot];
+    if(!f)return;
+    f.pendingPresses=[];
+    f.buffer=null;
+    delete f.commit;
+    delete f.weaveReply;
+    delete f.tieQueue;
+    if(f.turnStart)delete f.turnStart.release;
+    if(f.inside)delete f.inside.next;
+  }
   start(){
       const card=this.card;
       this.votes.clear();this.inputs=card.ids.map(()=>({}));
       this.presses=card.ids.map(()=>[]);
+      this.lastPacket=card.ids.map(()=>null);
       this.sentEvent=0;this.sentObjects=this.sentMarks=null;
       this.match=createMatch({
         mode:card.mode==="tag"?"tag":"online",
@@ -254,6 +285,10 @@ export class RingRoom {
         venue: card.venue,
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
       });
+      if(!card.started) {
+        card.started=true;
+        this.ctx.waitUntil(this.ctx.storage.put("card",card));
+      }
       this.broadcast({ type: "start", match: this.match });
       this.ctx.storage.setAlarm(Date.now()+(card.ranked?300000:900000));
       let last = Date.now(),
@@ -263,6 +298,9 @@ export class RingRoom {
         credit = Math.min(12, credit + ((now - last) * HZ) / 1000);
         last = now;
         if(this.missing.size){credit=0;for(const [slot,deadline] of this.missing)if(now>=deadline){this.forfeit(slot);break;}return;}
+        // A disconnected background tab must not keep running or guarding.
+        for(const [slot,t] of this.lastPacket.entries())
+          if(t!=null && now-t>=600)this.releaseControls(slot);
         while (credit >= 1 && this.match.phase === "live") {
           credit--;
           const commands=this.match.version>=21 ? this.inputs.map((input,slot)=>
@@ -370,13 +408,7 @@ export class RingRoom {
       if(this.card.ranked||slot===0)this.finish();
       else this.broadcast({type:"lobby",count:this.clients.size,total:this.card.ids.length});
     }else if(recover&&this.match.phase==="live"){
-      this.inputs=this.card.ids.map(()=>({}));
-      this.presses=this.card.ids.map(()=>[]);
-      if(this.match.version>=21)for(const f of this.match.players) {
-        f.pendingPresses=[];f.buffer=null;delete f.commit;
-        if(f.turnStart)delete f.turnStart.release;
-        if(f.inside)delete f.inside.next;
-      }
+      for(const f of this.match.players)this.releaseControls(f.slot);
       this.missing.set(slot,Date.now()+12000);
       this.broadcast({type:"connection",waiting:this.missing.size});
     }else this.forfeit(slot);

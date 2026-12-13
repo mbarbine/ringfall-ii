@@ -2,6 +2,31 @@
 
 **Review date · 13 December 2026**
 
+## Contact Repair baseline
+
+Main was [06777d1f](https://github.com/mbarbine/plathorm-FRWF-2/commit/06777d1f57343d623fadb1820f8851f7d6cd94cc) before the implementation. GitHub Release [0.0.1](https://github.com/mbarbine/plathorm-FRWF-2/releases/tag/0.0.1) and [0.0.2](https://github.com/mbarbine/plathorm-FRWF-2/releases/tag/0.0.2) both point to this exact commit. The production endpoint reported game 0.30.0, rules 29 and Worker `538a2b41-1d9d-4572-b47d-49bfec0d1ff9`. PRs 1 through 14 were merged. [PR 14](https://github.com/mbarbine/plathorm-FRWF-2/pull/14) changed only the repair plan. Its title overstated delivery.
+
+Every non-main head was compared with this commit. All were ancestors, including the old contact-timing history. No branches were deleted or rewritten. Counts below belong to this baseline and supersede earlier snapshots in this document.
+
+| Branch | Ahead | Behind |
+| --- | ---: | ---: |
+| `upgrade/contact-repair-030` | 0 | 1 |
+| `upgrade/follow-through-030` | 0 | 4 |
+| `upgrade/crossfire-029` | 0 | 6 |
+| `upgrade/pressure-028` | 0 | 8 |
+| `upgrade/second-wind-027` | 0 | 14 |
+| `upgrade/ringside-rhythm-026` | 0 | 19 |
+| `docs/rules24-next-phase` | 0 | 21 |
+| `upgrade/breakaway-025` | 0 | 23 |
+| `upgrade/inside-track-024` | 0 | 25 |
+| `fix/turnbuckle-cover-0231` | 0 | 27 |
+| `upgrade/ringside-023` | 0 | 29 |
+| `upgrade/combat-response-022` | 0 | 32 |
+| `upgrade/ground-show-021` | 0 | 34 |
+| `combat/step-outside-020` | 0 | 37 |
+| `contact-timing-051` | 0 | 63 |
+| `fight-night-05` | 0 | 66 |
+
 ## Follow Through integration
 
 GitHub merged [PR 12](https://github.com/mbarbine/plathorm-FRWF-2/pull/12) at [163d40fd](https://github.com/mbarbine/plathorm-FRWF-2/commit/163d40fd231f529bae7048153aae6385f1d0ee43). All 14 other heads had zero commits ahead and all 12 pull requests were merged. Follow Through builds on the exact merged tree. The live release endpoint reported Crossfire 0.29.0, rules 28 and Cloudflare version `420b2971-be4a-448b-807f-34ddf329b3ff`.

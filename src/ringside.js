@@ -99,7 +99,7 @@ export class ImpactFX {
         (hit.type==="signature" && hit.rear!=null);
       const source=actors[hit.attacker??hit.slot];
       const axis=hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
-      const inside = hit.move==="tie_knee" || hit.move==="short_hook";
+      const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
       const side = inside || hit.mat ? hit.side : source?.strikeSide;
       const limb = source?.contacts[side>0?1:0];
       const shield = (side>0 ? "left" : "right") +
@@ -206,7 +206,7 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   }
   const impact = m.events.findLast((e) =>
     [
-      "punch","kick","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
+      "punch","kick","clash","gear-stop","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
       "lift",
       "throw",
       "signature",

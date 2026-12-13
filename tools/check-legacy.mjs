@@ -1,0 +1,19 @@
+// tools/check-legacy.mjs
+// Regression sample. Hash both AI and recorded press paths for every released ruleset.
+import {createHash} from "node:crypto";
+import {createMatch,step} from "../src/simulation.js";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const expected=readFileSync(new URL("../docs/evidence/0.30.0-replay.sha256",import.meta.url),"utf8").trim().split(/\s+/);
+for(let rules=1;rules<=29;rules++){
+ const digest=createHash("sha256");
+ for(const manual of [false,true]){
+ const m=createMatch({rules,seed:31337,venue:"dome",ids:["chad","dale"]});
+ for(let i=0;i<1250&&!m.result;i++){
+ step(m,manual?{0:{x:i%150<55?1:-.2,act:i%19?null:["punch","kick","grapple","action"][i%4]}}:{});
+ if(i%59===0)digest.update(JSON.stringify(m));
+ }
+ }
+ assert.equal(digest.digest("hex"),expected[rules-1],"Divergence in rules "+rules);
+}
+console.log("Both sample paths match under rules 1 through 29.");

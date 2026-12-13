@@ -86,7 +86,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -142,12 +142,13 @@ export function sampleFrame(a, b, t) {
     const next = b.players[i],
       p = { ...f };
     if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in" && f.action!=="pull_out") return p;
-    if (f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
+    const transition=b.version>=30 && next.mode==="attack" && next.actionStart>a.tick;
+    if (!transition && f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
       p.stepIn = next.stepIn;
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;
-    if(b.version>=29 && next.stepIn?.drive && f.mode==="attack" && f.action===next.action) {
+    if(!transition && b.version>=29 && next.stepIn?.drive && f.mode==="attack" && f.action===next.action) {
       const drive=next.stepIn.drive;
       if(t>=drive.t) {
         p.stepIn=next.stepIn;
@@ -158,13 +159,19 @@ export function sampleFrame(a, b, t) {
     const turn = next.angle - f.angle;
     p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
     p.age =
-      f.mode === next.mode && f.action === next.action
+      !transition && f.mode === next.mode && f.action === next.action
         ? f.age + (next.age - f.age) * k
         : Math.min(f.duration || Infinity, f.age + t - a.tick);
     // The room can deliver several ticks together. The pose, recoil and
     // effect must all start on the event tick inside the packet interval.
     if (b.tick - a.tick > 1 && b.version >= 9) {
-      if(b.version>=21 && f.mode!==next.mode &&
+      if(transition && t>=next.actionStart) {
+        Object.assign(p,{mode:"attack",action:next.action,actionStart:next.actionStart,
+          age:t-next.actionStart,target:next.target,duration:next.duration,stepIn:next.stepIn,
+          strikeKey:next.strikeKey,hit:false,guard:next.guard,flight:next.flight,airFrom:next.airFrom,
+          spring:next.spring,feint:next.feint,returning:next.returning,inside:null});
+      }
+      if(!transition && b.version>=21 && f.mode!==next.mode &&
           ["attack","jump","grip","held","dodge","perched"].includes(next.mode)) {
         const boundary=b.tick-next.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{
@@ -214,7 +221,8 @@ export function sampleFrame(a, b, t) {
       if(contact?.attacker===i && contact.outcome==="hit")p.hits=next.hits;
       if(contact?.defender===i && contact.outcome==="block")p.blocks=next.blocks;
       if(next.falls>f.falls && next.mode==="down" && b.tick-next.age<=t)p.falls=next.falls;
-      if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action)
+      if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action &&
+          (!transition || t<next.actionStart || contact.t>=next.actionStart))
         p.hit = true;
       if (contact?.attacker === i && f.inside && contact.move === f.inside.id)
         p.inside = {...f.inside, outcome:contact.outcome};
@@ -243,7 +251,18 @@ export function sampleFrame(a, b, t) {
   const visitor = a.visitor && b.visitor && !a.visitor.outcome ?
     {...a.visitor,x:a.visitor.x+(b.visitor.x-a.visitor.x)*k,z:a.visitor.z+(b.visitor.z-a.visitor.z)*k} : a.visitor;
   const table = b.version>=12 && b.table?.brokeAt<=t ? b.table : a.table;
-  const objects=b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
+  let objects=b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
+  if(b.version>=30 && objects && b.objects && objects!==b.objects) {
+    for(const [i,next] of b.objects.entries()) {
+      const old=objects[i];
+      if(!old || old.kind!==next.kind || old===next)continue;
+      const boundary=next.settled??next.brokenAt??(next.owner!=null?next.pickupAt:next.flight?.t);
+      if(boundary>a.tick && boundary<=t) {
+        if(objects===a.objects)objects=objects.slice();
+        objects[i]=next;
+      }
+    }
+  }
   return { ...a, pin, visitor, table, objects, tick: t, players, events };
 }
 const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,

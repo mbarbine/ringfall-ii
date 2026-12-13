@@ -1,6 +1,12 @@
-# Ringfall II release notes through 0.30.0
+# Ringfall II release notes through 0.31.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.30.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.31.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+
+## 0.31.0 · Contact Repair
+
+Rapid Punch and Kick presses now survive late recovery. In a fresh front tie, double tap with a centered stick for inside strikes or press once for a throw. Simultaneous eligible hits and grabs recoil together. All 14 combo recipes finish on the button shown. Opponent movement affects assistance, and a firm direction can select another nearby rival in a crowded ring.
+
+Watch the new close guard and the supporting wrist during an escape. A prop stays with its owner until release and can be interrupted. Repeated attacks switch on their own replay ticks. Crowd and sound reactions follow the exchange. Online controls expire on silence, and a lost authority cannot silently reopen the same started match. See the [test record](evidence/0.31.0-validation.md).
 
 ## 0.30.0 · Follow Through
 

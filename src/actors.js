@@ -280,6 +280,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if(press && pulse) {
     press.pressure+=pulse;
     press.bridge+=pulse*.32;
+    if(a.rules>=30) {
+      // Retain the defender's bridge without doubling the compression
+      // from a simultaneous count beat and escape effort.
+      press.pressure=Math.min(1.12,press.pressure);
+    }
   }
   const continuous = previous.mode != null;
   // A splash can land on someone already partway through a get-up.
@@ -959,6 +964,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       x += 0.28 * sweep;
       z += 0.34 + 0.48 * Math.max(0, -sweep);
       y += 0.18 + 0.85 * Math.max(0, sweep);
+    }
+    if(a.rules>=30 && gear && arm && f.action==="prop_throw") {
+      const duration=gear.kind==="bin"?8:6;
+      const release=smooth(f.age/duration);
+      const brace=gear.kind==="bin" || s===1?1:.3;
+      x+=s*.19*brace;
+      y+=brace*(.4+.73*Math.sin(Math.PI*release));
+      z+=brace*(1.18*release-.29);
     }
     if (f.mode === "pickup" && arm && s === 1) {
       y -= 0.78 * arc;

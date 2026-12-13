@@ -49,3 +49,20 @@ test("a short controller Guard pulse survives for exactly one gameplay sample",(
     assert.equal(input.sample(null,21).guard,false);
   });
 });
+
+test("a menu consumes controller edges and never replays a held attack",()=>{
+  controller((input,pad)=>{
+    let active=false;
+    input.active=()=>active;
+    pad.buttons[0].pressed=true;
+    pad.axes[0]=1;
+    assert.equal(input.sample().x,0);
+    assert.equal(input.pendingAction,false);
+    active=true;
+    assert.equal(input.sample().act,null);
+    pad.buttons[0].pressed=false;
+    input.pollGamepad();
+    pad.buttons[0].pressed=true;
+    assert.equal(input.sample().act,"punch");
+  });
+});

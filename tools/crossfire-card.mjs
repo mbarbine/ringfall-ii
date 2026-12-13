@@ -7,10 +7,11 @@ import {crossfireStrikes,crossfireThrows} from "../src/crossfire.js";
 
 const offset=Number(process.argv[2]??0);
 assert.ok(Number.isSafeInteger(offset) && offset>=0 && offset<=0xffffffff-6000);
-const pursuit=process.argv[3]==="--pursuit";
+const contact=process.argv[3]==="--contact";
+const pursuit=contact || process.argv[3]==="--pursuit";
 const newMoves=new Set([...crossfireStrikes.flat(),...crossfireThrows.flat()].map(row=>row[0]));
 const reached=new Set();
-for(const format of ["standard","brawl"])for(const rules of pursuit?[28,29]:[27,28]){
+for(const format of ["standard","brawl"])for(const rules of contact?[29,30]:pursuit?[28,29]:[27,28]){
   const stats={format,rules,bouts:0,hit:0,block:0,short:0,miss:0,evade:0,repeat:0,
     aftershock:0,riposte:0,body:0,bridge:0,distinct:0,seconds:0,finishes:{}};
   if(pursuit)stats.signatures={stand:0,chases:0,hit:0,miss:0,short:0,block:0,evade:0,pursuedHits:0};
@@ -41,7 +42,7 @@ for(const format of ["standard","brawl"])for(const rules of pursuit?[28,29]:[27,
         if(e.pressure===3)stats.aftershock++;
         if(e.riposte)stats.riposte++;
         if(e.move==="mat_body_hook")stats.body++;
-        if(newMoves.has(e.move) && (!pursuit || rules===29))reached.add(e.move);
+        if(newMoves.has(e.move) && (!pursuit || rules===(contact?30:29)))reached.add(e.move);
         if(last[e.attacker]===e.move)stats.repeat++;
         last[e.attacker]=e.move;
         moves.add(e.move);

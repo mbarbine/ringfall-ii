@@ -132,7 +132,8 @@ let updateAt = performance.now(), frameAt = updateAt,
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
-const input = new Input(() => screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter);
+let inputFocused=true;
+const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -460,7 +461,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a fresh tie, double tap Punch or Kick for inside strikes. A single tap books a throw. Grab releases the tie into a throw. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1657,7 +1658,7 @@ function advancePlay(now, singleStep = false) {
           if (ws.readyState === 1) {
             const c = cleanInput({...input.sample(match.players[seat],match.version),paced:settings.paced}),
               packed = JSON.stringify(c);
-            if (c.act || packed !== lastInput || now - lastNet > 900) {
+            if (c.act || packed !== lastInput || now - lastNet > 150) {
               ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
               lastNet = now;
               lastInput = packed;
@@ -1726,6 +1727,10 @@ function advancePlay(now, singleStep = false) {
 }
 
 function serviceInput() {
+  if(!input.active()) {
+    input.pollGamepad();
+    return;
+  }
   if (screen !== "game" || !match || paused || document.hidden) return;
   const now = performance.now();
   input.pollGamepad();
@@ -2046,7 +2051,17 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("pagehide", () => {
   ws?.close(true);
 });
+function relinquishInput() {
+  input.clear();
+  if(ws?.readyState===1 && match && !match.result) {
+    ws.send(JSON.stringify({seq:++netSeq,neutral:true}));
+    lastInput=null;
+  }
+}
+window.addEventListener("blur",()=>{inputFocused=false;relinquishInput();});
+window.addEventListener("focus",()=>{input.clear();inputFocused=true;});
 document.addEventListener("visibilitychange", () => {
+  if(document.hidden)relinquishInput();
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();
 });

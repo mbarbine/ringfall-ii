@@ -99,7 +99,8 @@ export function bracePress(actor, partner) {
       const u = easeInOut((phase.elapsed - 0.18) / 0.5);
       // A defender pushes at the moving shoulder and braces the other
       // palm against the mat. The bridge unwinds both constraints.
-      const push = easeInOut((t - .55) / .43) * (1 - bridge);
+      const push = easeInOut((t - .55) / .43) *
+        (actor.rules>=30 && !phase.exit ? 1 : 1 - bridge);
       if (push && c.arm) {
         const shoulder = partner.contacts[side === 1 ? 1 : 0].arm.upper;
         shoulder.getWorldPosition(target);
@@ -177,7 +178,10 @@ export function bracePress(actor, partner) {
     }
     if (!c.arm || !caught) continue;
     const arm = c.arm;
-    const weight = easeInOut((t - 0.29) / 0.47) * (1 - bridge);
+    // A struggle pulse lifts the torso. Keep the supporting hand posted
+    // and the hook under the knee until the actual kick-out starts.
+    const release = actor.rules>=30 && !phase.exit ? 0 : bridge;
+    const weight = easeInOut((t - 0.29) / 0.47) * (1 - release);
     if (!weight) continue;
     arm.upper.getWorldPosition(origin);
     actor.root.worldToLocal(origin);
@@ -206,7 +210,8 @@ export function fitGroundContact(actor,partner,f) {
   const dive=f.action==="head_plunge" && f.mode==="mat" && !f.matPlay?.evade;
   if(!partner || (!cover && !dive))return;
   const pressure=cover?actor.press.pressure:0;
-  const weight=cover?easeInOut((actor.press.cross-.46)/.54)*(1-actor.press.bridge):
+  const weight=cover?easeInOut((actor.press.cross-.46)/.54)*
+    (actor.rules>=30 && !actor.press.exit ? 1 : 1-actor.press.bridge):
     easeInOut((f.age-24)/12)*(1-easeInOut((f.age-45)/16));
   if(!weight)return;
   partner.bones.chest.getWorldPosition(chest);
@@ -218,6 +223,7 @@ export function fitGroundContact(actor,partner,f) {
   if(cover) {
     actor.bones.chest.getWorldPosition(origin);
     target.y+=.309-.012*pressure;
+    if(actor.rules>=30 && !actor.press.exit)target.y+=.044*actor.press.bridge;
     offset.subVectors(target,origin);
     offset.y=Math.max(offset.y,chest.y+.248-head.y);
     offset.clampLength(0,.125);

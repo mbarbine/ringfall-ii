@@ -1,5 +1,15 @@
 # Ringfall II · implementation and acceptance review
 
+**Contact Repair · 0.31.0 · rules 30** · [Measurements](evidence/0.31.0-validation.md) · [Plan and open work](combat-repair-plan.md#8-contact-repair-implementation-and-next-tests)
+
+## Test the new controls with two people
+
+Switch seats after each round. Start a fresh tie with one tap, then two. Follow with a five-tap burst. Test a block, escape, interruption and a deliberate throw. Distinguish a missed press from a move that started but missed. Try both players reaching for a grab on the same frame. Move apart and try it again. Confirm the result remains clear on replay.
+
+Compare an overhead cover and a low camera through every escape pulse. Look for light between wrist and knee, a floating supporting hand, merged heads or a change of identity when rewinding. In a room, switch tabs while running and check that control expires. Repeat with a real controller and a phone over Wi-Fi. Record the build, venue, seed, seat, device and frame times with each issue.
+
+## Earlier Follow Through review
+
 **Follow Through · 0.30.0 · rules 29** · [Release measurements](evidence/0.30.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
 
 ## Test a retreat, a stop and a sidestep
