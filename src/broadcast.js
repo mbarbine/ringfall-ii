@@ -70,7 +70,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -78,7 +78,9 @@ export function packFrame(m, since = 0, previousObjects, previousMarks) {
     spots: previousMarks===m.marks && since && !m.events.some(e=>e.n>since && e.mark) ? undefined : m.spots,
     objects: previousObjects === m.objects ? undefined : m.objects,
     marks: previousMarks === m.marks ? undefined : m.marks,
-    p: m.players.map((f) => fields.map((k) => f[k])),
+    // The HUD only needs to know a release is booked. Keep the actual
+    // buffered direction and modifiers on the authority.
+    p: m.players.map((f) => fields.map((k) => k==="commit" && f.commit ? true : f[k])),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,

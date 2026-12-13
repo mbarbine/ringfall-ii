@@ -7,6 +7,17 @@ import {reachLimit} from "./exchange.js";
 import {landingAt} from "./environment.js";
 import {cutsTable,tableOnFloor} from "./table.js";
 
+// Soft evidence can rank only legal neutral strikes. A direction, a
+// running attack or a booked combo always takes precedence.
+function intentBias(f,move,zone,d) {
+  const r=f.read;
+  if(!r)return 0;
+  const protectedHigh=r.shell*(zone==="head"?-1.2:.91);
+  const quick=(.24-move.anticipationDuration)*9;
+  const shortRange=d<1.05?1:.33;
+  const burst=r.pace*(quick+.48*shortRange)+r.turn*quick;
+  return protectedHigh+burst+r.rush*(d>1.19?move.maximumRange-.95:quick*.45);
+}
 const pools={punch:[],kick:[]};
 for(const id of Object.keys(strikes))
   pools[moves[id].animationKey==="kick"?"kick":"punch"].push(id);
@@ -57,7 +68,7 @@ export function chooseStrike(m,f,p,input,fallback) {
   let low=ticket(m,f,fallback,100,epoch,1.62);
   for(const [i,id] of pools[input.act].entries()) {
     const move=moves[id],s=strikes[id];
-    if(last===id || f.stamina<s.cost || d<move.minimumRange ||
+    if(s.since>m.version || last===id || f.stamina<s.cost || d<move.minimumRange ||
       d>Math.min(move.maximumRange,reachLimit(move)+(kick?.48:.36)))continue;
     const large=s.wind>20 || Math.abs(s.coil)>.4;
     if(large && (wall || d<.88 || f.stamina<s.cost+5))continue;
@@ -70,7 +81,7 @@ export function chooseStrike(m,f,p,input,fallback) {
     const affinity=[.55*rush+.42*(1-pocket),.86*Math.abs(across)+.56*(1-pocket),
       .74*pocket+(p.guard?.4:0),.86*pocket+(wall?.74:0)][s.style];
     const tempo=pressure?(16-s.wind)*.155:(p.mode==="stun" || rush>.38?(s.wind-15)*.09:0);
-    const value=2*Math.log(style/5)+affinity+opening+tempo+torque+
+    const value=intentBias(f,move,zone,d)+2*Math.log(style/5)+affinity+opening+tempo+torque+
       (fresh===zone?-.61:.27)+(last && strikes[last]?.style===s.style?-.34:0)-
       (f.stamina-s.cost<9?1.55:0);
     const t=ticket(m,f,id,i+(kick?45:0),epoch,value);
@@ -93,14 +104,14 @@ export function linkStrike(m,f,p,input,prefix,fallback) {
   let best=fallback,low=ticket(m,f,fallback,320,epoch,1.87);
   for(const [i,id] of pools[input.act].entries()) {
     const next=strikes[id],move=moves[id];
-    if(id===last || f.stamina<next.cost || next.wind>21 || (wall && Math.abs(next.coil)>.32) ||
+    if(next.since>m.version || id===last || f.stamina<next.cost || next.wind>21 || (wall && Math.abs(next.coil)>.32) ||
        d<move.minimumRange || d>Math.min(move.maximumRange,reachLimit(move)+.32))continue;
     const zone=contactZone(id);
     // Reward a counter-rotation or a change of level. A retreating rival
     // shortens the available window and favors the quicker return.
     const turn=prev.coil*next.coil<0?.87:-.43;
     const level=first!==zone?.72:-.52;
-    const score=turn+level+Math.log(weights[next.style]/5)+
+    const score=intentBias(f,move,zone,d)+turn+level+Math.log(weights[next.style]/5)+
       (prev.style===next.style?.73:0)+2*across*Math.sign(next.coil)+
       .26*drive+(16-next.wind)*(closing<0?.19:.072);
     const bid=ticket(m,f,id,330+i+(input.act==="kick"?46:0),epoch,score);
@@ -162,6 +173,20 @@ export function flurry(m,f,p,input,prefix,selected,called) {
   const hand=key==="punch";
   const {d,across,closing,wall,drive}=situation(m,f,p,input);
   const epoch=13*f.chain+23*f.kicks+3*p.blocks+71*f.throws;
+  // Shadow-box on neutral presses beyond closing range. Select a different
+  // short motion without changing the step, stamina or contact rules.
+  if(m.version>=25 && d>2.25) {
+    const options=hand?["jab","high_punch","left_hook","right_hook","brick_punch","swallow_high_cross","low_punch"]:
+      ["calf_kick","front_kick","mirror_side_kick","low_kick","willow_low_kick","inside_calf_kick"];
+    let chosen=selected,best=Infinity;
+    for(const [i,id] of options.entries()) {
+      const move=moves[id];
+      if(id===last || move.staminaCost>f.stamina)continue;
+      const bid=ticket(m,f,id,861+i,epoch,intentBias(f,move,contactZone(id),d));
+      if(bid<best){best=bid;chosen=id;}
+    }
+    return chosen;
+  }
   const favored=hand?f.chain%2?-1:1:f.kicks%2?-1:1;
   const changes=contactZone(last);
   const weights=blendFor(f);
@@ -173,13 +198,13 @@ export function flurry(m,f,p,input,prefix,selected,called) {
     const move=moves[id];
     if(prefix==="PPPP" && id==="uppercut")continue; // save the six-hit payoff
     if(id==="rail_cross" && !prefix)continue;
-    if(!move || id===last || (move.animationKey==="kick")===hand || f.stamina<move.staminaCost ||
+    if(!move || id===last || (m.version>=25 && d<move.minimumRange) || (move.animationKey==="kick")===hand || f.stamina<move.staminaCost ||
        d>Math.min(move.maximumRange,reachLimit(move)+(hand?.38:.55)))continue;
     const hook=id.includes("hook"),quick=id==="jab" || id==="rail_cross";
     const zone=contactZone(id), low=zone==="leg", high=zone==="head";
     const side=id==="left_hook"?-1:id==="right_hook"?1:favored;
     const near=d<.95, rush=p.mode==="attack" && !p.hit;
-    const score=(id===selected?2.25:0)+(zone!==changes?.43:-.22)+
+    const score=intentBias(f,move,zone,d)+(id===selected?2.25:0)+(zone!==changes?.43:-.22)+
       (quick?(rush?1.6:near?-.51:.64)+weights[0]*.08:0)+
       (hook?(near || wall?.79:-.39)+weights[3]*.075+.37*(side===favored)+side*across*2:0)+
       (id==="low_punch" || id==="shovel_hook"?weights[2]*.065+drive:0)+

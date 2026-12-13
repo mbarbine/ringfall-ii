@@ -1,8 +1,16 @@
-# Ringfall II release notes through 0.25.0
+# Ringfall II release notes through 0.26.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.25.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.26.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
+
+## Ringside Rhythm · 0.26.0 · rules 25
+
+- Tap up to five punches or kicks during an ordinary standing exchange. The HUD shows pending beats. Blocks and misses cost time, and Guard cancels pending attacks. Direction, movement, guard history and repeated attempts inform the choice of motion.
+- A fresh front grab gives the defender 22 ticks to contest an early release. A stored throw can be replaced or cancelled. The CPU gets more opportunities to enter a clutch, with variable effort when exhausted.
+- Twenty-four new hand and leg profiles bring the four influences to 56 strike profiles plus 16 paired releases. They share base motions. The move book contains 258 runtime IDs.
+- Ringside falls account for the body above the boots. The knockout presentation continues the landing and gives the winner room. Nearby fans lean and gesture on different timings. The official follows the finish. The solo result offers a rematch tip.
+- [Review the checks and limits](evidence/0.26.0-validation.md). The repository’s GitHub Actions policy is off. Cloudflare builds independently from main.
 
 ## Breakaway · 0.25.0 · rules 24
 

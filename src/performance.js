@@ -1,3 +1,4 @@
+import {finishFrame} from "./finish-frame.js";
 import { throws } from "./spotbook.js";
 // Crouch depth, shoulder wind, time at apex, extension and landing side.
 const cues={
@@ -46,11 +47,14 @@ export function stageMoment(m,time,winning){
     const winner=m.result?.team!=null?f.slot%2===m.result.team:f.slot===m.result?.winner;
     if(winning&&!winner)return f;
     const u=Math.min(1,time/(winning?1.3:2.25));
-    const pose=winning?Math.min(1,u*1.6):Math.sin(Math.PI*Math.min(1,Math.max(0,(u-.3)/.7)));
+    const pose=winning && m.version>=25?Math.min(1,Math.max(0,(time-.38)*1.63)):winning?Math.min(1,u*1.6):Math.sin(Math.PI*Math.min(1,Math.max(0,(u-.3)/.7)));
     const walk=winning?0:Math.max(0,1-u/.58);
     return {...f,mode:"ready",guard:false,action:null,target:null,speed:walk*2.4,distance:f.distance+(winning?0:1.5*(1-walk*walk)),angle:winning?0:f.angle*(1-pose),
       x:f.x+(f.slot%2?1:-1)*walk*1.18,z:f.z-walk*.65,
       salute:{amount:pose,lead:cue[4],spread:Math.abs(cue[1]),double:cue[0]>.21,winning}};
   });
+  if(winning && m.version>=25 && m.result && m.options.mode!=="training")
+    return {...m,players:finishFrame(m,players,time),tick:m.tick+time*60,
+      pin:null,lock:null,showcase:m.result.winner};
   return {...m,players,tick:m.tick+time*60,showcase:winning?m.result?.winner:0};
 }

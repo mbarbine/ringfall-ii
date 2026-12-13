@@ -1,10 +1,10 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.25.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.26.0-validation.md) · [Branch review](branch-review.md)
 
 ## Local work
 
-Use Node 22.13 or newer. The repository’s GitHub workflows select Node 24. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
+Use Node 22.13 or newer. The retained workflow definitions reference Node 24. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
 
 | Need | Command | Boundary |
 | --- | --- | --- |
@@ -37,11 +37,12 @@ npm run check:edge
 - `npm test` runs the Node suite and a 252-bout card. `npm run test:card` repeats only the card. `npm run test:rooms` builds and starts a local Worker for integration. The [browser configuration](../playwright.config.js) starts its own local Worker on port 4187. `FRWF_CHROMIUM` can specify an installed executable. Software-rendered browser results cannot establish physical GPU performance.
 - For policy or animation changes add `npm run test:show`, `npm run test:rematches -- --venues` and `FRWF_FULL_CARD=1 node --test tests/exchange.test.js`. The rematch command compares 506 ordered non-mirror pairings across five venues under rules 17 and the current rules. For current-versus-candidate comparisons run the same fixture on both pinned builds.
 - `node tools/roster-sweep.mjs > bouts.csv` exports a broader report. Keep generated reports out of runtime assets. Capture representative failure seeds, both seat orders and examples at full speed before stepping through contacts.
-- [Game acceptance](../.github/workflows/verify.yml) defines verification and three browser shards. [Live federation](../.github/workflows/production.yml) follows main pushes and can be dispatched separately. Workers Builds publishes independently. Confirm job startup and completion on the exact revision. The [latest reviewed release](evidence/0.25.0-validation.md) shipped while both GitHub jobs were unable to start.
+- [GitHub Actions is disabled for this repository](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) as of 13 December 2026. [Game acceptance](../.github/workflows/verify.yml) and [Live federation](../.github/workflows/production.yml) remain as reference definitions. Pushes, pull requests and manual workflow dispatch cannot run them while the policy is off. Record local command results, revision and scope with the release.
+- Run `node tools/rhythm-card.mjs` to compare 360 seeded standard CPU singles. It counts grip transitions and real attack starts, and fails if a bout cannot finish within its budget.
 
 ## Production deployment
 
-**Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. If the GitHub checks are unavailable, record the reason and the local evidence separately. A successful upload alone does not establish acceptance.
+**Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. This path is independent of GitHub Actions. Verify the build in Cloudflare or its commit status, then compare the public manifest and bundles. A successful upload alone does not establish acceptance.
 
 **Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Inject `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. Interactive Wrangler login and stored browser sessions are unnecessary. Avoid running this path during an active connected deployment.
 
@@ -65,7 +66,7 @@ The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID fr
 
 1. Compare the deployment’s commit and ID with [the release record](https://frwf2.ja1.io/api/release). Package version alone cannot distinguish two deployments. The release endpoint supplies a Worker ID and build time. Use the build record to relate them to Git.
 2. Run `npm run test:live` for public reads or `npm run test:live -- --rollout` for retries. These check the game bundle, shared schedule, Fight Lab, ladder and wrestler catalog. Open both [the game](https://frwf2.ja1.io/) and [the show](https://frwf2.ja1.io/exhibition.html). Confirm an advancing clock and the correct controls.
-3. The production workflow additionally runs `node tools/live-play.mjs`. It exercises real production services including a private four-seat booking, reconnect and forfeit. Keep those actions out of a read-only audit. Record the job link and whether browser artifacts were produced.
+3. For a deliberate live play check, run `node tools/live-play.mjs`. It exercises real production services including a private four-seat booking, reconnect and forfeit. Keep those actions out of a read-only audit. Record the command output and whether browser artifacts were produced.
 4. If the build, rooms, content or API regress, identify the last compatible verified Worker and its static assets in deployment history. Check compatibility with any stored schema changes before restoring. Coordinate a source revert or corrective PR so the next main build preserves the fix. Recheck identity, both entries, show progression, and an isolated reconnect. Avoid resetting live player or league data.
 
 ## Runtime services

@@ -43,7 +43,8 @@ import { returnTicks, weaveSide, guardEdge, deflectable, catchStrike, returnOpen
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
 import {advanceMat,matBot} from "./mat-exchange.js";
-import {commandFor} from "./command-queue.js";
+import {readApproach,recordDecision,settleDecisions} from "./exchange-read.js";
+import {sequence,takeBeat,commandFor,beatLabels} from "./command-queue.js";
 import {contextualStrike,matchesButton} from "./combat-intent.js";
 import { advanceGait } from "./locomotion.js";
 export { currentRules };
@@ -340,6 +341,8 @@ function resetMatDrill(m) {
   Object.assign(b,{hp:100,x:apron?-5.43:-.9,z:0,angle:-Math.PI/2,outside:false,age:26,landed:true,matSafeUntil:0});
 }
 function state(f, mode, duration = 0, action = null, target = null) {
+  if(f.claspAt!=null)delete f.claspAt;
+  if(f.commit)delete f.commit;
   if(f.flight)f.flight=null;
   if(f.jumpRun)f.jumpRun=false;
   if(f.spring)f.spring=null;
@@ -551,7 +554,10 @@ function terminal(m, f, p) {
   }
   if (m.options.mode === "royale") {
     eliminate(m, f, p, "Elimination");
-  } else awardFall(m, f, "Knockout");
+  } else {
+    if(m.version>=25 && p.mode!=="down")knockdown(m,p,2.2);
+    awardFall(m, f, "Knockout");
+  }
 }
 function startMove(f, id, p, version) {
   const move = moveAt(id,version);
@@ -704,6 +710,10 @@ function contact(m, f, p) {
     if(!deflectable(f) || c.evaded || m.tick>c.impact)return;
     f.hit=true;
     f.buffer=f.combo=p.combo=null;
+    if(m.version>=25 && f.pendingPresses?.length) {
+      f.pendingPresses.length=0;
+      f.inputFeedback=null;
+    }
     c.evaded=true;
     c.until=m.tick+returnTicks;
     f.duration=Math.max(f.duration,f.age+returnTicks+2);
@@ -720,6 +730,10 @@ function contact(m, f, p) {
   const guarding = p.guard && Math.cos(p.angle - Math.atan2(-dx, -dz)) > 0.1;
   if (guarding && parry) {
     catchStrike(m,p,f);
+    if(m.version>=25 && f.pendingPresses?.length) {
+      f.pendingPresses.length=0;
+      f.inputFeedback=null;
+    }
     if(m.version>=24 && f.flight) {
       p.hype=Math.min(100,p.hype+8);
       p.stamina=Math.min(balance.stamina.baseCap+p.stats.stamina*balance.stamina.statScale,p.stamina+4);
@@ -750,7 +764,8 @@ function contact(m, f, p) {
     if (m.version >= 3) {
       p.guardContact = {
         t: m.tick,
-        side: f.action === "left_hook" ? -1 : 1,
+        side: f.action==="left_hook"?-1:f.action==="right_hook" || m.version<25?1:
+          (f.strikeKey==="K"?f.kicks:f.chain)%2?1:-1,
         force: Math.min(1, 0.32 + a.damage * 0.026),
       };
       blocked.zone = "guard";
@@ -1302,7 +1317,15 @@ function performAction(m, f, p, input, human=false) {
   if(m.version>=5 && f.mode==="grip"){
     const receiver=m.players[f.target];
     if(receiver?.mode!=="held"||receiver.target!==f.slot){ready(f);return;}
-    if (m.version>=10 && insideCommand(m,f,receiver,input)) return;
+    if (m.version>=10 && insideCommand(m,f,receiver,input)) {
+      if(f.commit)delete f.commit;
+      return;
+    }
+    if(f.claspAt!=null && m.tick-f.claspAt<22 &&
+       ["punch","kick","grapple","action","corner","prop"].includes(key)) {
+      f.commit={...input};
+      return;
+    }
     if(key==="dodge"&&!f.rear&&f.stamina>=5){
       f.stamina-=5;
       switchBehind(m,f,receiver,f.switches);
@@ -1760,6 +1783,7 @@ function performAction(m, f, p, input, human=false) {
         f.combo.code.length >= 2 &&
         m.tick <= f.combo.until;
       state(f, "grip", hold, null, p.slot);
+      if(m.version>=25 && m.options.mode!=="training")f.claspAt=m.tick;
       f.gripLink = link ? f.combo.code : null;
       state(p, "held", hold, null, f.slot);
       f.angle = Math.atan2(p.x - f.x, p.z - f.z);
@@ -1820,9 +1844,9 @@ function performAction(m, f, p, input, human=false) {
 function act(m,f,p,input,human=false) {
   if(m.version<21 || (!human && m.version<22) || !input.act)return performAction(m,f,p,input,human);
   const before={mode:f.mode,action:f.action,age:f.age,buffer:f.buffer,inside:f.inside,
-    release:f.turnStart?.release,event:m.serial};
+    release:f.turnStart?.release,commit:f.commit,event:m.serial};
   performAction(m,f,p,input,human);
-  const queued=f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
+  const queued=f.commit && f.commit!==before.commit || f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
     f.turnStart?.release && f.turnStart.release!==before.release;
   const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
     f.inside!==before.inside || m.serial!==before.event;
@@ -1830,10 +1854,11 @@ function act(m,f,p,input,human=false) {
   if(accepted && f.mode==="attack" && ["punch","kick"].includes(input.act))
     f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
   if(!human)return;
-  const reason=queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
+  const reason=f.commit?"grip":queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
     f.stamina<5?"stamina":"unavailable";
   f.inputFeedback={tick:m.tick,pressedAt:input.pressedAt??m.tick,act:input.act,status,
-    ...(reason?{reason}:{}),...(accepted && f.action?{move:f.action}:{})};
+    ...(reason?{reason}:{}),...(accepted && f.action?{move:f.action}:{}),
+    ...(m.version>=25 && f.pendingPresses?.length?{beats:beatLabels(f)}:{})};
 }
 function advance(m, f, p, input, human=false) {
   if (f.eliminated) return;
@@ -1883,6 +1908,10 @@ function advance(m, f, p, input, human=false) {
   if (f.mode === "peel" || f.mode === "kickout") {
     if (f.age >= f.duration) ready(f);
     return;
+  }
+  if(f.mode==="grip" && f.commit && m.tick-f.claspAt>=22) {
+    if(!input.act)input=f.commit;
+    delete f.commit;
   }
   if(f.mode==="grip" && f.inside)input=finishBeat(m,f,input);
   if(f.mode==="grip"&&f.rear&&f.turnStart){
@@ -2312,6 +2341,14 @@ function advance(m, f, p, input, human=false) {
     f.x -= Math.sin(f.angle) * DT * 2.4;
     f.z -= Math.cos(f.angle) * DT * 2.4;
   }
+  if(m.version>=25 && m.options.mode!=="training" && human && !input.act && f.pendingPresses?.length && f.mode==="attack") {
+    const move=moveAt(f.action,m.version);
+    const beat=takeBeat(m,f,p,move,linkTime(move,m.version));
+    if(beat) {
+      ready(f);
+      input=beat;
+    }
+  }
   if (f.mode === "grip" && f.age >= f.duration) {
     const partner = m.players[f.target];
     if (partner?.mode === "held") ready(partner);
@@ -2627,8 +2664,21 @@ export function bot(m, f) {
     if(decision)return decision;
   }
   if(m.version>=5 && f.mode==="grip" && m.players.length===2){
+    if(m.version>=25 && f.rear && (f.age===21 || f.age===29)) {
+      const mat=f.stats.technique>=80;
+      const hurt=p.hp<55 || p.stamina<24 || p.poise<29;
+      const chance=(mat?.52:.21)+(hurt?.26:0)-(p.hp>82?.18:0);
+      if(m.options.format!=="brawl" && !f.outside && f.stamina>=13 &&
+        sample(m,f,m.tick,878)<chance)return {act:"action",guard:true};
+      // A technician can keep steering for a second read. Other fighters
+      // take their release on the familiar beat.
+      if(f.age===21)return {};
+      return {act:mat?"punch":"kick"};
+    }
+    if(m.version>=25 && f.rear && f.age===24 && f.stats.technique>=80 && f.stamina>=14 &&
+      !f.outside && m.options.format!=="brawl")return {};
     if(f.rear && f.age===24){
-      if(m.options.format!=="brawl"&&!f.outside&&p.hp<(regulation(m)?(f.stats.technique>=80?64:49):longForm(m)?39:f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
+      if(m.version<25&&m.options.format!=="brawl"&&!f.outside&&p.hp<(regulation(m)?(f.stats.technique>=80?64:49):longForm(m)?39:f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
       if (longForm(m)) {
         const moveset = f.stats.technique>84 ? ["punch","grapple","kick"] : ["kick","punch","grapple"];
         return {act:moveset[(m.options.seed+f.throws+f.slot)%3]};
@@ -2636,6 +2686,7 @@ export function bot(m, f) {
       return {act:f.stats.technique>84?"punch":"kick"};
     }
     if(f.rear)return {};
+    if(m.version>=25 && f.commit)return {};
     const pivot = regulation(m) && p.hp < 56 ? (f.stats.technique>=80?.87:.58) :
       tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18;
     if(f.age===14&&f.stamina>17&&random(m)<pivot)return {act:"dodge"};
@@ -3023,6 +3074,15 @@ export function step(m, commands = {}) {
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);
     const raw=cleanInput(human?commands[f.slot]:bot(m,f));
+    if(m.version>=25 && m.options.mode!=="training") {
+      const p=nearest(m,f);
+      readApproach(m,f,p,raw);
+      if(human) {
+        const input=contextualCommand(m,f,p,raw);
+        recordDecision(m,f,p,raw,input);
+        return sequence(m,f,p,input);
+      }
+    }
     const input=m.version>=21 && human?contextualCommand(m,f,nearest(m,f),raw):raw;
     return m.version>=21 && human?commandFor(f,input,m.tick):input;
   });
@@ -3105,7 +3165,19 @@ export function step(m, commands = {}) {
     if(owner?.mode!=="grip" || owner.target!==f.slot)continue;
     const reverse=cmd.act==="grapple" && (counterWindow(m,f,m.tick) ||
       (cmd.guard && counterOpen({...f,age:f.age+1}) && f.stamina>=counterCost(f)));
-    if(reverse && !(f.breakout??resistance(m,f,"grip")).out)continue;
+    if(reverse && !(f.breakout??resistance(m,f,"grip")).out) {
+      if(m.version<25)continue;
+      // Give a paid reversal priority on the release tick in either seat.
+      inputs[owner.slot].act=null;
+      if(counterWindow(m,f))performAction(m,f,owner,cmd);
+      else {
+        f.stamina-=counterCost(f);
+        switchBehind(m,f,owner,f.switches+1);
+        emit(m,"reversal",f,owner,"Switch behind · grip reversed");
+      }
+      cmd.act=null;
+      continue;
+    }
     const free=struggle(m,f,"grip",cmd);
     cmd.act=null;
     if(!free)continue;
@@ -3123,6 +3195,7 @@ export function step(m, commands = {}) {
     if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
+  if(m.version>=25)settleDecisions(m);
   if(m.phase==="live" && m.options.mode==="training" && m.options.drill==="airborne") {
     const [a,b]=m.players;
     if(a.mode==="ready" && b.mode==="ready" && a.age>0 && a.age<=24) {

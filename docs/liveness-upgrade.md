@@ -1,8 +1,8 @@
 # Combat, presentation and the continuous show
 
-**Runtime guide · 0.25.0 · rules 24**
+**Runtime guide · 0.26.0 · rules 25**
 
-[Play guide](../README.md) · [Evidence](evidence/0.25.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
+[Play guide](../README.md) · [Evidence](evidence/0.26.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 
 The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, state and collision decide the outcome, and the fitted bodies present it. A camera cut, a slow renderer or a rewind must not award a second hit. A complete game review follows all three stages.
 
@@ -14,13 +14,13 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | Venues | 5 | Two equipped rings, three open floors |
 | Drills | 22 | Includes Inside three, Air time, Beat the count and older timing lessons |
 | Imported move keys | 148 | Base catalog in `src/data/catalog.json` |
-| Runtime move keys | 234 | Includes finishers, utility actions, shared bases and variants |
-| Discipline-specific additions | 32 strikes and 16 paired releases | Four weighted influences in `src/spotbook.js` |
+| Runtime move keys | 258 | Includes finishers, utility actions, shared bases and variants |
+| Discipline-specific additions | 56 strikes and 16 paired releases | Four weighted influences in `src/spotbook.js` |
 | Inside paths | 10 | Two existing and eight additional arcs in `src/infighting.js` |
 | Flight profiles | 11 | Four ordinary jump strikes, three running jump outcomes, two sprint kicks and two get-up attacks |
 | Paired mat actions | 6 | Separate state machine in `src/mat-exchange.js` |
 
-The rows overlap. The 234 entries in [league.js](../src/league.js) are quick 25, heavy 84, grapple 65, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+The rows overlap. The 258 entries in [league.js](../src/league.js) are quick 34, heavy 99, grapple 65, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
 
 ## From a press to a result
 
@@ -28,18 +28,20 @@ The rows overlap. The 234 entries in [league.js](../src/league.js) are quick 25,
 | --- | --- | --- |
 | Capture | [input.js](../src/input.js), [thumbstick.js](../src/thumbstick.js) | Save a fresh press with its axes, guard and run. Touch can slide from Guard to a second action. Held keys do not manufacture repeated attacks. |
 | Interpret | [context-command.js](../src/context-command.js) | Resolve a human primary against partner, cover, carry, corner, traversal and equipment conditions. A legal Jump pin clears its direction to avoid a climb. The CPU issues internal commands directly. |
-| Buffer | [command-queue.js](../src/command-queue.js), [worker.js](../edge/worker.js) | Rules 21+ bound the room press queue at four. An attack can retain three pending strike presses during startup. Entries older than 32 ticks expire. Guard and non-strike actions clear pending links. |
-| Select | [combat-intent.js](../src/combat-intent.js), [fight-sense.js](../src/fight-sense.js), [spotbook.js](../src/spotbook.js) | Preserve explicit calls, drill constraints and confirmed links. Neutral choices consider distance, momentum, blocking, posture, fatigue, space, history and style. Seeded weights preserve repeatability. The rules 24 flurry pass avoids the previous ID where alternatives qualify. |
+| Buffer | [command-queue.js](../src/command-queue.js), [worker.js](../edge/worker.js) | Device capture holds six edges. A room accepts up to six punches or kicks, four for other actions. An eligible live human standing string can retain four P/K presses behind the current start. Each carries its original modifiers, target and expiry. Misses and blocks cost extra recovery. Guard, interruptions and target changes can cancel the tail. Reconnect clears buffered releases. |
+| Select | [combat-intent.js](../src/combat-intent.js), [fight-sense.js](../src/fight-sense.js), [spotbook.js](../src/spotbook.js) | Preserve explicit calls, drill constraints and confirmed links. Neutral choices consider distance, momentum, blocking, posture, fatigue, space, history and style. Seeded weights preserve repeatability. On neutral repeats, prefer other eligible IDs. Out of range, vary the motion while preserving the hit test. |
 | Resolve | [simulation.js](../src/simulation.js), [exchange.js](../src/exchange.js), [parry.js](../src/parry.js) | Startup, range, direction, defense and collision determine a hit, block, parry or miss. Parry uses an eight-tick window, a weave uses six and a reply has 26. An interrupt can end a sequence. |
 | Pose | [ensemble.js](../src/ensemble.js), [actors.js](../src/actors.js), [contact.js](../src/contact.js) | Pose both rigs, fit a support foot, aim the active limb or pair of grips, then apply reactions and clearances. Earlier poses can affect interpolation. Test cold seeks separately. |
 | Transfer | [broadcast.js](../src/broadcast.js), [recorder.js](../src/recorder.js) | Compact state includes totals, flight, breakout, spring, tie and recent-strike fields. Show checkpoints and short highlights support different kinds of rewind. Compare event times as well as final state. |
+
+[Exchange read](../src/exchange-read.js) uses two decaying Bayesian estimates for a rush and a guarded opponent. Closing speed, a recent retreat, guarding and an incoming swing update hand-tuned likelihoods. Tap rate and changes in lateral direction bias neutral selection. No model trains on player accounts. To inspect a match, call `observeDecisions(match)` before stepping it. The returned local log keeps at most 120 press records, with resolution and contact fields when available. Capture and render timestamps still need separate instrumentation.
 
 The timing drill measures command-to-contact simulation ticks separately from browser queue time. Neither measures physical button-to-photon latency. A captured edge may be accepted, buffered, rejected or expire. Review those outcomes before blaming animation timing.
 
 ## Contact and control windows
 
-- **Grip.** The owner steers the tied pair. A defender with stamina can hold Guard to slow travel. Guard + Punch or Kick starts a short exchange. Three confirmed contacts can lead to a throw. A blocked inside strike opens 16 ticks for a counter. The ordinary early reversal window uses held ages 5–21 or rear ages 10–24. A turn locks in a rear release after the pivot. A fresh tie has [no guaranteed time to complete three taps](evidence/0.25.0-grip.md).
-- **Clutch.** The owner switches behind, then uses Guard + Action in a two-person, non-Brawl bout inside the playing area. The pressure check uses six beats of 42 ticks. The owner presses Action at phases 20–35. The defender taps to escape under live rules. See the [decision study](evidence/0.25.0-cpu.md) for why the AI reaches this state infrequently.
+- **Grip.** The owner steers the tied pair. A defender with stamina can hold Guard to slow travel. Guard + Punch or Kick starts a short exchange. Three confirmed contacts can lead to a throw. A blocked inside strike opens 16 ticks for a counter. The ordinary early reversal window uses held ages 5–21 or rear ages 10–24. A turn locks in a rear release after the pivot. A live fresh Grab delays an ordinary release to offset 22. The owner can replace the stored choice, enter an inside exchange or pivot. Defender taps resolve first, including the last eligible tick. The room sends the countdown and a flag for the stored release. Training and earlier rules retain their timing.
+- **Clutch.** The owner switches behind, then uses Guard + Action in a two-person, non-Brawl bout inside the playing area. The pressure check uses six beats of 42 ticks. The owner presses Action at phases 20–35. The defender taps to escape under live rules. The CPU can consider a clutch earlier from rear control. Beyond the opening reserve, a CPU defender’s fatigue, skill and a seeded timing tendency influence tap consistency. See the [before and after sample](evidence/0.26.0-validation.md).
 - **Pin.** The fitted cover path finishes before the count. Phases 39–53 of each 60-tick count offer a bonus. The escape target depends on health, stamina, balance, accumulated falls and opposing power versus technique. The first 1,800 ticks in standard singles and online standard protect against an early finish. The clock, teammate save and recovery logic remain distinct from the escape UI.
 - **Effort.** [struggle.js](../src/struggle.js) accepts one eligible press every three ticks, with at most one bonus per scoring beat. It stores the target on first evaluation of that contest. Once the reserve expires, zero health or health below eight combined with severe fatigue, low balance or four falls can close the meter. The final qualifying grip tap resolves ahead of a simultaneous throw. Training uses the live struggle only in Beat the count. A carry, a standing count and a mounted escape follow separate rules.
 - **Flight.** [breakaway.js](../src/breakaway.js) fixes direction and bounded travel at launch. A running jump checks for an automatic press at age 16. A manual attack can change the choice beforehand. A recovery strike needs a nearby eligible opponent on the same side, age at least 26, health above five, room and stamina. [flight-pose.js](../src/flight-pose.js) rotates about the hips. The rules determine contact even when the fitted limb cannot reach a visible surface exactly.
@@ -61,10 +63,10 @@ A legal cover takes priority over a Jump mount. A table can block the travel cor
 
 ## What the audience sees
 
-- **Bodies.** [Grip fit](../src/grip-fit.js), [cover posing](../src/press-pose.js) and [prop clearance](../src/prop-clearance.js) cooperate with paired animation. [Fall motion](../src/fall-motion.js) adds damped limb response and surface-dependent movement to authored paths. Full joint-constrained collision and an active physics recovery controller remain proposed.
+- **Bodies.** [Grip fit](../src/grip-fit.js), [cover posing](../src/press-pose.js) and [prop clearance](../src/prop-clearance.js) cooperate with paired animation. [Fall motion](../src/fall-motion.js) adds damped limb response and surface-dependent movement to authored paths. [Body clearance](../src/body-clearance.js) projects seven points along a falling ringside body, including the head and shoulders. [Finish poses](../src/finish-frame.js) continue the fall and move the winner clear on copies of the result. Full joint-constrained collision and an active physics recovery controller remain proposed.
 - **Wear.** [Sportswear](../src/sportswear.js) applies rig-weighted underlayers, trims and sweat on the original meshes. [Wear](../src/wear.js) and [canvas marks](../src/canvas-marks.js) capture the visible history of impact. Optional blood and reduced motion remain user choices. Individual garment coverage and every close-up angle still need direct inspection.
 - **Venue.** Support shadows, local lighting, haze, dust, flexing ropes and selected breakables respond to the bout. Performance mode can suppress extra effects. Some props have explicit collision and durability. Decorative scenery has no general destruction model.
-- **Official and crowd.** [Referee beats](../src/referee-beats.js) and [the official rig](../src/official.js) drive checks, signals, clearance and count timing. Audience gestures and selective run-ins respond to events. The quality and variety of those reactions remain open for human review. Spoken commentary was removed in 0.21.
+- **Official and crowd.** [Referee beats](../src/referee-beats.js) and [the official rig](../src/official.js) drive checks, signals, clearance and count timing. [Terrace poses](../src/terrace.js) anchor shoes, bend at the hips and vary the timing of nearby fans’ gaze, reactions and gestures. The official tracks the landing. The quality and variety of those reactions remain open for human review. Spoken commentary was removed in 0.21.
 - **Scoring.** [Scoreboard](../src/scoreboard.js) reads per-wrestler cumulative counters. `m.score` tracks match points. [Daily](../src/daily.js) stores each objective’s best value by UTC day with a local streak. Replays and the spectator show have no daily award path.
 
 ## Continuous spectator show

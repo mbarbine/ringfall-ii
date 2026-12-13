@@ -17,6 +17,10 @@ function advance(m, n) {
 function take(m) {
   step(m, [{ act: "grapple" }, {}]);
   step(m, [{ act: "prop" }, {}]);
+  if(m.options.mode!=="training") {
+    assert.equal(m.players[0].commit.act,"prop");
+    advance(m,21);
+  }
   assert.equal(m.players[0].mode, "carrier");
 }
 test("steer a real carry into a table, complete its drill, and preserve the intact pre-impact replay", () => {
@@ -183,6 +187,8 @@ test("confirmed two-hit clinches select a roster-authored chain finisher; world 
     a.combo = { target: 1, code: "PP", until: 96 };
     step(m, [{ act: "grapple" }, {}]);
     step(m, [{ act: "kick" }, {}]);
+    assert.equal(a.commit.act,"kick");
+    advance(m,21);
     assert.ok(fighters[id].style.powerMoves.includes(a.action));
     selected.add(a.action);
     assert.ok(m.events.some((e) => e.type === "chain-slam"));

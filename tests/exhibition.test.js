@@ -88,6 +88,9 @@ test("front grip reserves the signature, streams the direction and leaves a reve
     a.hype=98;
     step(m,[{act:"grapple"},{}]);
     step(m,[{act:"action",guard:true,x},{}]);
+    assert.equal(a.commit.act,"action");
+    assert.equal(a.hype,98);
+    for(let t=1;t<22;t++)step(m,[{},{}]);
     assert.equal(a.action,x?"arm_drag":"takedown");
     assert.equal(a.hype,98);
     const packet=JSON.parse(JSON.stringify(packFrame(m)));

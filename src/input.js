@@ -1,5 +1,5 @@
 import { bindStick } from "./thumbstick.js";
-import { enqueuePress } from "./command-queue.js";
+import { captureLimit, enqueuePress } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
 // All devices produce the same per-tick command. Held buttons cannot repeat edge actions.
 const keys = {
@@ -142,7 +142,7 @@ export class Input {
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {
-    if (!enqueuePress(this.edges,{...(controls ?? this.controls(currentPad())),act},at)) {
+    if (!enqueuePress(this.edges,{...(controls ?? this.controls(currentPad())),act},at,captureLimit)) {
       this.rejected={act,reason:"queue-full",at};
       return;
     }

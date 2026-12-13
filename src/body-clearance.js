@@ -32,30 +32,45 @@ function bodyRadius(f) {
   return clamp(fighters[f.id].physics.shoulderWidthM/2+.055,.32,.4);
 }
 
-function boundsPoints(group) {
+function boundsPoints(group,full=false) {
   return group.flatMap(f=>{
     if(f.mode==="carried")return [];
-    if(f.mode!=="down" || f.outside)return [{x:f.x,z:f.z,r:f.outside?0:.22}];
+    if(f.mode!=="down" || (f.outside && !full))
+      return [{x:f.x,z:f.z,r:f.outside?(full?bodyRadius(f):0):.22}];
     // The fitted down pose is anchored at the boots, not at its centre.
     // Expand with the fall so a knockdown near a rope does not teleport late.
     const t=f.landed?1:clamp(f.age/24,0,1), fall=t*t*(3-2*t);
     const height=fighters[f.id].physics.standingHeightM, width=bodyRadius(f);
+    if(f.outside && full) {
+      // Half the body translates with the hips, the rest follows a
+      // rotating spine. Keep the head clear during the fall as well.
+      const arc=Math.sin(fall*Math.PI/2);
+      return [[0,.20],[.21,.245],[.43,.30],[.62,width],[.77,width+.045],[.91,.26],[.98,.18]]
+        .map(([along,r])=>{
+          const reach=height*(Math.min(.49,along)*fall+Math.max(0,along-.49)*arc);
+          return {x:f.x-Math.sin(f.angle)*reach,z:f.z-Math.cos(f.angle)*reach,r:.27+(r-.27)*fall};
+        });
+    }
     return [[0,.23],[.22,.25],[.44,.29],[.65,width],[.79,width],[.95,.2]]
       .map(([along,r])=>({x:f.x-Math.sin(f.angle)*height*along*fall,
         z:f.z-Math.cos(f.angle)*height*along*fall,r:.22+(r-.22)*fall}));
   });
 }
 
-function boundary(group,v,dx=0,dz=0) {
-  const points=boundsPoints(group), outside=group[0].outside;
-  const xLimit=v.x+(outside?2.6:0),zLimit=v.z+(outside?2.6:0);
+function boundary(group,v,dx=0,dz=0,full=false) {
+  const points=boundsPoints(group,full), outside=group[0].outside;
+  // The aisle ends at the standing root (also the authored pull exit).
+  // Keep the entire prone silhouette within it and preserve inner clearance.
+  const margin=full && group[0].mode!=="down"?Math.min(...points.map(p=>p.r)):0;
+  const xLimit=v.x+(outside?2.6+margin:0),zLimit=v.z+(outside?2.6+margin:0);
   const minX=Math.min(...points.map(p=>p.x-p.r)),maxX=Math.max(...points.map(p=>p.x+p.r));
   const minZ=Math.min(...points.map(p=>p.z-p.r)),maxZ=Math.max(...points.map(p=>p.z+p.r));
   dx=clamp(dx,-xLimit-minX,xLimit-maxX);
   dz=clamp(dz,-zLimit-minZ,zLimit-maxZ);
-  if(outside && points.some(p=>Math.abs(p.x+dx)<v.x+.25 && Math.abs(p.z+dz)<v.z+.25)) {
-    const choices=[{x:v.x+.25-minX,z:dz},{x:-v.x-.25-maxX,z:dz},
-      {x:dx,z:v.z+.25-minZ},{x:dx,z:-v.z-.25-maxZ}];
+  const gap=full?.025:.25;
+  if(outside && points.some(p=>Math.abs(p.x+dx)<v.x+gap+p.r && Math.abs(p.z+dz)<v.z+gap+p.r)) {
+    const choices=[{x:v.x+gap-minX,z:dz},{x:-v.x-gap-maxX,z:dz},
+      {x:dx,z:v.z+gap-minZ},{x:dx,z:-v.z-gap-maxZ}];
     const fit=choices.filter(p=>minX+p.x>=-xLimit && maxX+p.x<=xLimit &&
       minZ+p.z>=-zLimit && maxZ+p.z<=zLimit)
       .sort((a,b)=>(a.x-dx)**2+(a.z-dz)**2-((b.x-dx)**2+(b.z-dz)**2))[0];
@@ -92,8 +107,8 @@ function overlaps(points,rect,dx=0,dz=0) {
     Math.max(0,Math.abs(p.z+dz-rect.z)-rect.rz))<p.r-epsilon);
 }
 
-function project(group,rect,v) {
-  const points=group.filter(f=>standing.has(f.mode)).map(f=>({x:f.x,z:f.z,
+function project(group,rect,v,full) {
+  const points=full && group[0].mode==="down"?boundsPoints(group,true):group.filter(f=>standing.has(f.mode)).map(f=>({x:f.x,z:f.z,
     r:rect.table?(f.outside?.34:.53):bodyRadius(f)}));
   if(!points.length || !overlaps(points,rect))return;
   const choices=[];
@@ -110,7 +125,7 @@ function project(group,rect,v) {
     {x:rect.x+rect.rx-Math.min(...points.map(p=>p.x-p.r)),z:0},
     {x:0,z:rect.z-rect.rz-Math.max(...points.map(p=>p.z+p.r))},
     {x:0,z:rect.z+rect.rz-Math.min(...points.map(p=>p.z-p.r))});
-  const fit=choices.map(p=>boundary(group,v,p.x,p.z))
+  const fit=choices.map(p=>boundary(group,v,p.x,p.z,full))
     .filter(p=>!overlaps(points,rect,p.x,p.z))
     .sort((a,b)=>a.x*a.x+a.z*a.z-(b.x*b.x+b.z*b.z))[0];
   if(fit)translate(group,fit);
@@ -118,16 +133,40 @@ function project(group,rect,v) {
 
 function settle(m,group,v) {
   const outside=group[0].outside;
+  const full=outside && m.version>=25 && v.ring;
   const obstacles=(m.objects??[]).filter(o=>o.outside===outside && o.owner==null &&
     o.brokenAt==null && !o.flight && equipment[o.kind] && (m.version<22 || !equipment[o.kind].portable))
     .map(o=>({x:o.x,z:o.z,rx:equipment[o.kind].rx,rz:equipment[o.kind].rz}));
   if(!m.table.broken && outside===v.ring)obstacles.push({x:m.table.x,z:m.table.z,
     rx:tableSize.width/2,rz:tableSize.depth/2,table:true});
+  // Only search neighbouring faces when the iterative solution is
+  // wedged between two fixtures. Preserve the grip vector throughout.
   for(let pass=0;pass<4;pass++) {
     const {x,z}=group[0];
-    for(const obstacle of obstacles)project(group,obstacle,v);
-    if(group.length>1 || group[0].mode==="down")translate(group,boundary(group,v));
+    if(full)translate(group,boundary(group,v,0,0,true));
+    for(const obstacle of obstacles)project(group,obstacle,v,full);
+    if(!full && (group.length>1 || group[0].mode==="down"))translate(group,boundary(group,v));
     if(Math.hypot(group[0].x-x,group[0].z-z)<epsilon)break;
+  }
+  if(full) {
+    const pts=boundsPoints(group,true);
+    if(!obstacles.some(o=>overlaps(pts,o)))return;
+    const xs=[0],zs=[0];
+    for(const o of obstacles) {
+      if(Math.hypot(o.x-group[0].x,o.z-group[0].z)>4.5)continue;
+      for(const sign of [-1,1]) {
+        xs.push(o.x+sign*(o.rx+Math.max(...pts.map(p=>p.r-sign*p.x))));
+        zs.push(o.z+sign*(o.rz+Math.max(...pts.map(p=>p.r-sign*p.z))));
+      }
+    }
+    let best,low=Infinity;
+    for(const x of xs)for(const z of zs) {
+      const pos=boundary(group,v,x,z,true),score=pos.x**2+pos.z**2;
+      if(score<low && !obstacles.some(o=>overlaps(pts,o,pos.x,pos.z))) {
+        low=score;best=pos;
+      }
+    }
+    if(best)translate(group,best);
   }
 }
 

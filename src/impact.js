@@ -1,3 +1,4 @@
+import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
 import { fighters } from "./league.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -120,12 +121,13 @@ export function hitBalance(f, p, move, tick, rules = 2) {
     t: tick,
     angle: f.angle,
     ...(f.flight?{flight:profiles[f.action].sell}:{}),
+    ...(rules>=25 && strikes[f.action]?.sell?{accent:strikes[f.action].sell}:{}),
     side:f.flight?f.flight.side:
       rules >= 3 && /^(left|right)_hook$/.test(f.action)
         ? f.action === "left_hook"
           ? -1
           : 1
-        : (f.chain + f.kicks) % 2
+        : (rules>=25?(f.strikeKey==="K"?f.kicks:f.chain):f.chain + f.kicks) % 2
           ? 1
           : -1,
     zone,

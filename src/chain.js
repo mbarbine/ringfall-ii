@@ -19,6 +19,7 @@ export function holdAdvice(m,f){
     return f.switches>=2||f.stamina<counterCost(f)?"GRAB NOW · Break free":"GRAB NOW · Guard + Grab to reverse for "+counterCost(f)+" stamina";
   }
   if(f.mode!=="grip")return "";
+  if(f.commit)return "Release set · "+((Math.max(0,22-m.tick+f.claspAt))/60).toFixed(1)+"s · Dodge to switch";
   if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":"Rear control · Punch suplex · Kick slam · Grab toss"+
     (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
   if(m.version>=17 && m.options.mode!=="training" && f.stamina>=12 && !f.gripLink && f.hype<75)

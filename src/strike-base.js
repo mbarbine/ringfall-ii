@@ -101,6 +101,17 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
     turn=side*((fast?.044:hook?.22:.15)*load-
       (hook?.48:fast?.22:rising?.36:.31)*send-.068*recover);
   }
+  // Shift the pelvis on the wind-up, turn the shoulder after the hand,
+  // and unwind into the return. The contact solver still owns reach.
+  const profile=strikes[id];
+  if(profile?.since===25) {
+    const coil=side*profile.coil;
+    turn+=coil*(load*.76-send*.33)-side*profile.follow*recover;
+    lift+=profile.dip*(.58*load+.27*send);
+    across+=side*profile.bow*.26*(load-.65*recover);
+    roll-=coil*.22*load;
+    pitch-=profile.arc*.17*send;
+  }
   // A missed strike finishes around the stance instead of tipping forward.
   if(!f.hit)turn-=side*recover*(kick?.14:.115);
   pivot.rotation.x+=pitch;

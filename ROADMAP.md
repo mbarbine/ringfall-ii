@@ -1,34 +1,35 @@
 # Ringfall II production roadmap
 
-**Reviewed 13 December 2026 · shipped baseline 0.25.0 / rules 24**
+**Reviewed 13 December 2026 · Ringside Rhythm 0.26.0 / rules 25**
 
-[Next phase for review](docs/next-phase.md) · [Current controls](README.md) · [Branch ledger](docs/branch-review.md) · [Release evidence](docs/evidence/0.25.0-validation.md) · [Operations](docs/operations.md)
+[Next phase for review](docs/next-phase.md) · [Current controls](README.md) · [Branch ledger](docs/branch-review.md) · [Release evidence](docs/evidence/0.26.0-validation.md) · [Operations](docs/operations.md)
 
 ## What needs attention first
 
-A [4,048-case grip study](docs/evidence/0.25.0-grip.md) showed that even ideal taps cannot fill a fresh defender’s meter before a throw requested on the first or fourth tick. A simultaneous third tap on tick seven wins. Give defenders a real chance to use that mechanic.
+Watch five quick taps at full speed in both seats. Rules 25 preserves the opening and four queued attacks through a miss or a block. The target is one visible start per accepted press in a controlled exchange. Test the same exchange with late input, a target change, an interruption and a slow frame. Report accepted, expired and interrupted commands separately.
 
-In [360 additional ordinary CPU singles](docs/evidence/0.25.0-cpu.md), 322 ended by pinfall and three by submission. Of 281 rear-control decision frames, 14 cleared the basic conditions for a clutch. Both the chance to enter a hold and the quality of the struggle deserve attention. More variety begins with reachable choices and good counterplay.
+A fresh front grip now delays early releases to offset 22, giving perfect taps a path out across all [4,048 cases](docs/evidence/0.26.0-validation.md). The next question is how much time a person gets after seeing both hands land. Test that with a real controller, touch and a remote opponent.
 
-The [proposed next release](docs/next-phase.md) starts with a playable tie that can resolve into an escape, a switch or a missed running attack. Judge physical contact and control in both seats. Then expand the repertoire and the differences among wrestlers, let the venue affect outcomes, and evaluate longer matches and rematches. Review the plan before changing game behavior.
+Across the same 360 ordinary CPU singles, pressure holds rose from 10 to 123 and distinct attack IDs from 134 to 155. Pins still ended 306 bouts. The [next phase](docs/next-phase.md) starts with hand contact, believable object interactions, clearer consequences for a miss and more varied ways to win a rematch. Phase 10 open-world work remains separate.
 
 ## Current state and remaining work
 
 | Area | In the reviewed release | Remaining work in the proposal |
 | --- | --- | --- |
-| Controls and movement | Six primary actions, edge snapshots, guarded alternatives, neutral style weights, running and jump follow-ups | A · Align prompts with actual eligibility, explain rejected inputs, preserve direction and intent across stalls and reconnects |
-| Close wrestling | Steered ties, three-hit chains, clutch, parry and escape meter | B · Guarantee a readable first contest, improve holds and counterplay, support paced escape input and clarify exhaustion |
+| Controls and movement | Six primary actions, four pending strikes, rush and guard estimates, explicit running and jump follow-ups | A · Align prompts with actual eligibility, explain rejected inputs, preserve direction and intent across stalls and reconnects |
+| Close wrestling | Steered ties, contested first release, inside chains, clutch, parry and escape meter | B · Measure cue-to-release time in real play, improve holds and counterplay, support paced escape input and clarify exhaustion |
 | Contact and falls | Fitted limbs, paired release clocks, support feet, reaction curves and damped falls | C · Measure visible surfaces and grip persistence, correct forward pitching, constrain secondary body physics and blend recovery |
-| Variety | 234 runtime move IDs with shared base motions. Four influences across the roster | D · Audit reachability and visual distinctness, author 24 reference actions then expand toward 96 reviewed additions |
-| World | Two rings, three open floors, ropes, tables, selected props and breakage | E · Resolve volume and landing conflicts, floor-specific responses, interruption, four-seat ownership and a clear camera lane |
-| Characters and showmanship | Rig-weighted kit, sweat, optional wear, shadows, crowd and an official who reacts and counts | F · Review every outfit, improve faces and materials, add situational official movement, crowd response, sound and accessible cues |
+| Variety | 258 runtime IDs including 56 discipline strikes, 24 new in this pass | D · Audit reachability and visual distinctness, review the 24 new profiles then expand toward 96 reviewed additions |
+| World | Two rings, three open floors, ringside fall clearance, selected props and breakage | E · Resolve volume and landing conflicts, floor-specific responses, interruption, four-seat ownership and a clear camera lane |
+| Characters and showmanship | Rig-weighted kit, sweat, optional wear, shadows, nearby fan reactions, finish staging and an official who tracks the landing | F · Review every outfit, improve faces and materials, add situational official movement, crowd response, sound and accessible cues |
 | Return play | Daily stars and streaks, live scores, replay, exhibition schedule and bounded spectator policy trials | G · More varied decisions and stories across rematches, replayable turning points, broader holdouts and visible fallback status |
-| Delivery | Cloudflare Worker and assets, five Durable Object classes and direct deployment command | H · Restore hosted acceptance, run hardware, latency, full visual and 24-hour show checks, rehearse recovery |
+| Delivery | Cloudflare Worker and assets, five Durable Object classes and direct deployment command | H · Keep GitHub Actions disabled, retain local acceptance records and run hardware, latency, full visual and 24-hour show checks, rehearse recovery |
 
 ## Recent delivery and evidence
 
 | Release | Rules | Record |
 | --- | ---: | --- |
+| 0.26.0 · Ringside Rhythm | 25 | [Tap sequences, early throws, ringside clearance, audience and CPU results](docs/evidence/0.26.0-validation.md) |
 | 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) · [CPU study](docs/evidence/0.25.0-cpu.md) |
 | 0.24.0 · Inside three | 23 | [Tie steering, daily card, scoreboard and deployment](docs/evidence/0.24.0-validation.md) |
 | 0.23.1 · Cover cue | 22 | [Corner prompt fix](https://github.com/mbarbine/plathorm-FRWF-2/pull/5) |
@@ -36,9 +37,9 @@ The [proposed next release](docs/next-phase.md) starts with a playable tie that 
 | 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
 | 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
 
-All seven release PRs are included in the reviewed baseline. One older branch has two different commit IDs for changes that reached main in 0.6.0 and 0.6.1. The [path-by-path review](docs/branch-review.md) explains the decision to leave its historical version numbers alone. No outstanding source port was identified.
+PRs 1 through 8 are included in the 0.26.0 base. An older branch has two commits whose behavior reached main separately. The [path-by-path review](docs/branch-review.md) explains why the old version bump stays in history. No additional source port was identified.
 
-The production endpoint reported 0.25.0 and rules 24. GitHub’s two main workflows were blocked before job startup. The local release record includes 286 passing Node tests, a 252-bout card and six focused browser scenarios. The broader acceptance plan is still open.
+GitHub Actions is disabled for FRWF-2. Local acceptance and [Cloudflare deployment verification](docs/operations.md) are separate steps. The broader hardware, player and endurance studies are open.
 
 ## Historical work packages
 

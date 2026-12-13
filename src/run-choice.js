@@ -26,7 +26,7 @@ export function runningPunch(m,f,p) {
   const last=f.recentStrikes?.at(-1);
   if(!barrier && last!=="diving_forearm" && range>=1.7 && range<=moves.diving_forearm.maximumRange &&
       !corner && !loosePiece(m,p,.98) && f.stamina>=moves.diving_forearm.staminaCost &&
-      (f.rebound>0 || f.runTicks>18 || f.coast>0))return "diving_forearm";
+      (f.rebound>0 || f.runTicks>18 || f.coast>0 || (f.read?.rush>.68 && f.read.back>.42)))return "diving_forearm";
   if(!barrier && range>=.85 && range<=moves.running_uppercut.maximumRange &&
      f.stamina>=moves.running_uppercut.staminaCost && last!=="running_uppercut" &&
      (last==="rebound" || p.guard || p.mode==="stun" || corner || loosePiece(m,p,.98)))
