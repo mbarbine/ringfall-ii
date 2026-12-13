@@ -1,0 +1,62 @@
+# What reached Ringfall II
+
+**Review date · 13 December 2026**
+
+**Base · [main at 865e93bc](https://github.com/mbarbine/plathorm-FRWF-2/commit/865e93bc765072eff39ed38477cc478ae14c7976) · 0.25.0 · rules 24**
+
+All seven release PRs were merged. Before opening the documentation branch, the repository had ten branch heads including main and no open PRs. Eight non-main tips are ancestors of the base. The remaining tip contains two commits whose behavior was integrated separately. No unique gameplay change was found to transplant. No source branches were deleted or rewritten.
+
+[Current roadmap](../ROADMAP.md) · [Detailed proposal](next-phase.md) · [Release record](evidence/0.25.0-validation.md)
+
+## Branch disposition
+
+Ahead and behind count commits against the pinned base. A zero in the ahead column means that the branch tip is already included. It does not certify every feature or test.
+
+| Branch | Head | Ahead / behind | Where the work landed |
+| --- | --- | --- | --- |
+| `fight-night-05` | `69dce734` | 0 / 44 | Early fight cues and live checks, included before 0.5.0 |
+| [contact-timing-051](https://github.com/mbarbine/plathorm-FRWF-2/compare/865e93bc765072eff39ed38477cc478ae14c7976...a8f32366e00048f2dbb96b2098eeab16bccdf0c7) | `a8f32366` | 2 / 43 | Reconciled below. Retain its history, skip the stale version change |
+| `combat/step-outside-020` | `0410fa40` | 0 / 15 | [PR 1](https://github.com/mbarbine/plathorm-FRWF-2/pull/1) · `c297f848` · evasion and counters |
+| `upgrade/ground-show-021` | `72032906` | 0 / 12 | [PR 2](https://github.com/mbarbine/plathorm-FRWF-2/pull/2) · `bb8b3020` · mat play, show scheduler, bounded policy evaluation and running contacts |
+| `upgrade/combat-response-022` | `12f09f03` | 0 / 10 | [PR 4](https://github.com/mbarbine/plathorm-FRWF-2/pull/4) · `be80bc6e` · integrated into Ringside, then main through PR 3 |
+| `upgrade/ringside-023` | `b9473e30` | 0 / 7 | [PR 3](https://github.com/mbarbine/plathorm-FRWF-2/pull/3) · `895ad17d` · style selection, grip fit, crowd, official, light and head clearance |
+| `fix/turnbuckle-cover-0231` | `192540e9` | 0 / 5 | [PR 5](https://github.com/mbarbine/plathorm-FRWF-2/pull/5) · `83377643` · corner lesson prioritizes Cover after a splash |
+| `upgrade/inside-track-024` | `fde782e1` | 0 / 3 | [PR 6](https://github.com/mbarbine/plathorm-FRWF-2/pull/6) · `8df38531` · close chains, counters, scoring, daily goals, release script |
+| `upgrade/breakaway-025` | `9d64ff43` | 0 / 1 | [PR 7](https://github.com/mbarbine/plathorm-FRWF-2/pull/7) · `865e93bc` · jump, sprint and recovery profiles, struggle meter, fitted kit and wear |
+
+The merge order matters. PR 4 landed inside the PR 3 history. Counting its changes again as an outstanding port would duplicate work. PR 5 supersedes the corner prompt from those two branches. PR 7 changed live escapes after the PR 6 tie instructions were written. Older precision drills still use their own timings.
+
+## The diverged timing branch
+
+The common ancestor is [40a76e09](https://github.com/mbarbine/plathorm-FRWF-2/commit/40a76e090adee71f06f50696692a79c1a5e605a6). The branch changed 16 paths. Compare [cc2441ca](https://github.com/mbarbine/plathorm-FRWF-2/commit/cc2441cac874d9debca52dc22e40e3e2b60713a0) against [0.6.0](https://github.com/mbarbine/plathorm-FRWF-2/commit/1675abc9ef738cefc0b59878dabba31514573101) and [a8f32366](https://github.com/mbarbine/plathorm-FRWF-2/commit/a8f32366e00048f2dbb96b2098eeab16bccdf0c7) against [0.6.1](https://github.com/mbarbine/plathorm-FRWF-2/commit/893bbe14870177fab0ed7e8d89b867ff858dae04). The comparison covered added lines in both patches and the current implementations where lines differed.
+
+| Earlier change | Disposition in rules 24 |
+| --- | --- |
+| `index.html`, `src/input.js`, `src/main.js`, `src/league.js`, `src/strike-timing.js` | Training timing drill, direction at press, queue readout, misses and median are present. Rules 21 also added the shared command queue. |
+| `src/actors.js`, `src/performance.js` | Headless constructor, shared throw stage, height adjustment and the second commit’s close-lean limit remain. |
+| `src/arena.js`, `src/contact.js` | Target fallback now lives in `src/ensemble.js`. Foot planting and travel history evolved for gait, planted strikes and ties. Restoring the two old state lines would drop newer support information. |
+| `tests/browser/game.spec.js`, `tests/strike-timing.test.js` | Fast key-up, timing, miss, reset and queue scenarios remain. The timing tests have expanded. |
+| `tests/rig-contact.test.js` | Both hooks, custom builds, shared timing and all-pair cold seeks remain. The current fixture poses the ensemble and compares local, compact room and highlight state. The release log shows 2,116 samples with a 295 mm minimum head-joint separation. |
+| `package.json`, `package-lock.json` | Preserve 0.25.0. The old branch only advanced those versions to 0.5.1. |
+| `README.md`, `ROADMAP.md` | Keep the [original benchmark](https://github.com/mbarbine/plathorm-FRWF-2/blob/a8f32366e00048f2dbb96b2098eeab16bccdf0c7/ROADMAP.md) as historical evidence. Its 300 mm minimum applied to that fixture. Current results belong to the current release. |
+
+A [later moving-contact pass](https://github.com/mbarbine/plathorm-FRWF-2/commit/5a4099ab02bed5437826a786d5250572294fca3e) covered movement and guards. The original branch’s open questions about actual hardware, latency, interruptions and mesh clearance are still relevant. They are part of the [acceptance plan](next-phase.md#release-evidence).
+
+## Legacy repository boundary
+
+[FRWF main](https://github.com/mbarbine/platphorm-frwf/commit/7b11c651b4d881f51f0581bfc4b0b412e327d2b7) still matched the preservation pin at review. The separate repository had no open PRs. The 871 branch names returned there are a historical inventory. This review did not compare every legacy fork or authorize bulk imports. The branch reconciliation above covers the active Ringfall II repository. The preserved roster, poses, hand helpers, corrected crowd assets, venue props and provisional Holly rig are documented in the [recovery record](evidence/0.23.0-validation.md#recovery-from-frwf). Check provenance, runtime cost and fitted motion before admitting any additional asset. Keep the source archive intact.
+
+## Repeat at integration
+
+From a regular clone with access to the private remote, fetch current refs first. Inspect newly ahead commits and any new PRs before merging work based on this review.
+
+```sh
+# Repository root
+git fetch origin
+git branch -r --no-merged origin/main
+git rev-list --left-right --count origin/main...origin/contact-timing-051
+git log --right-only --cherry-pick --oneline origin/main...origin/contact-timing-051
+git diff --stat origin/main...origin/contact-timing-051
+```
+
+The count command prints main-only commits first. A three-dot diff shows branch work since the common ancestor. A rewritten or split implementation can survive patch comparison as apparently unique. Check the current call sites, tests and release evidence before moving it. Record the two SHAs used in each future comparison.

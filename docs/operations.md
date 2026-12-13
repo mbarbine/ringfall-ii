@@ -1,0 +1,91 @@
+# Running, verifying and releasing Ringfall II
+
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.25.0-validation.md) · [Branch review](branch-review.md)
+
+## Local work
+
+Use Node 22.13 or newer. The repository’s GitHub workflows select Node 24. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
+
+| Need | Command | Boundary |
+| --- | --- | --- |
+| Work on the client | `npm run dev` | Vite and local play |
+| Inspect a built client | `npm run build` then `npm run preview` | Static entries. Use the edge command for rooms |
+| Work on rooms and APIs | `npm run dev:edge` | Builds, then starts Wrangler with the local configuration. Use separate browser sessions for each seat |
+| Build a Worker bundle | `npm run check:edge` | Build and Wrangler dry run with installed dependencies |
+| Exercise the wrapper without publishing | `./cloudflare-deploy.sh --dry-run` | Includes a fresh install and acceptance. Registry access may still be needed |
+
+The [Vite configuration](../vite.config.js) builds the desk and exhibition. The [Worker configuration](../wrangler.jsonc) binds `dist`, routes API requests through the Worker, sets the custom domain and provides version metadata. The production configuration has Workers AI and the six-hour trigger. The local configuration has no custom route, AI or cron. Local coaching uses authored material. Keep secrets out of source and client bundles.
+
+## Acceptance at freeze
+
+Run the integrated check after the work is assembled. Save the exact revision, Node version, command results and any omissions. Use one isolated checkout so stale files or shared dependencies cannot mask a missing asset.
+
+```sh
+# Repository root
+git rev-parse HEAD
+node --version
+npm ci
+npm run verify:art
+npm run verify:archive
+npm test
+npm run test:rooms
+npx playwright install chromium
+npm run test:browser
+npm run check:edge
+```
+
+- `npm test` runs the Node suite and a 252-bout card. `npm run test:card` repeats only the card. `npm run test:rooms` builds and starts a local Worker for integration. The [browser configuration](../playwright.config.js) starts its own local Worker on port 4187. `FRWF_CHROMIUM` can specify an installed executable. Software-rendered browser results cannot establish physical GPU performance.
+- For policy or animation changes add `npm run test:show`, `npm run test:rematches -- --venues` and `FRWF_FULL_CARD=1 node --test tests/exchange.test.js`. The rematch command compares 506 ordered non-mirror pairings across five venues under rules 17 and the current rules. For current-versus-candidate comparisons run the same fixture on both pinned builds.
+- `node tools/roster-sweep.mjs > bouts.csv` exports a broader report. Keep generated reports out of runtime assets. Capture representative failure seeds, both seat orders and examples at full speed before stepping through contacts.
+- [Game acceptance](../.github/workflows/verify.yml) defines verification and three browser shards. [Live federation](../.github/workflows/production.yml) follows main pushes and can be dispatched separately. Workers Builds publishes independently. Confirm job startup and completion on the exact revision. The [latest reviewed release](evidence/0.25.0-validation.md) shipped while both GitHub jobs were unable to start.
+
+## Production deployment
+
+**Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. If the GitHub checks are unavailable, record the reason and the local evidence separately. A successful upload alone does not establish acceptance.
+
+**Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Inject `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. Interactive Wrangler login and stored browser sessions are unnecessary. Avoid running this path during an active connected deployment.
+
+```sh
+# Repository root
+./cloudflare-deploy.sh
+```
+
+The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art and archive, runs the engine, seeded card and room checks, rebuilds, checks expected output and deploys the production configuration with the local Wrangler binary. Credentials are removed from the install and build subshell. The script leaves browser and show qualification to separate commands.
+
+| Option | Effect |
+| --- | --- |
+| `--skip-tests` | Skips art, archive, engine, card and rooms. Keeps install, both HTML entry files, required asset checks, upload and live confirmation |
+| `--dry-run` | Removes deployment credentials and bundles locally. Skips upload and live confirmation |
+| `--dry-run --skip-tests` | Shortest wrapper check. Still installs dependencies, rebuilds, checks required output and bundles |
+| `--help` | Prints usage |
+
+The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It requires the live ID, package version, rules, both HTML entry references and JavaScript response types. If it exits after upload, inspect production before repeating the command.
+
+## Verify or restore
+
+1. Compare the deployment’s commit and ID with [the release record](https://frwf2.ja1.io/api/release). Package version alone cannot distinguish two deployments. The release endpoint supplies a Worker ID and build time. Use the build record to relate them to Git.
+2. Run `npm run test:live` for public reads or `npm run test:live -- --rollout` for retries. These check the game bundle, shared schedule, Fight Lab, ladder and wrestler catalog. Open both [the game](https://frwf2.ja1.io/) and [the show](https://frwf2.ja1.io/exhibition.html). Confirm an advancing clock and the correct controls.
+3. The production workflow additionally runs `node tools/live-play.mjs`. It exercises real production services including a private four-seat booking, reconnect and forfeit. Keep those actions out of a read-only audit. Record the job link and whether browser artifacts were produced.
+4. If the build, rooms, content or API regress, identify the last compatible verified Worker and its static assets in deployment history. Check compatibility with any stored schema changes before restoring. Coordinate a source revert or corrective PR so the next main build preserves the fix. Recheck identity, both entries, show progression, and an isolated reconnect. Avoid resetting live player or league data.
+
+## Runtime services
+
+| Binding | Owner | Review surface |
+| --- | --- | --- |
+| RING | `RingRoom` | Private and ranked sessions, authoritative ticks, seats and reconnects |
+| WRESTLERS | `WrestlerRegistry` | [Public designs](https://frwf2.ja1.io/api/wrestlers), ownership and reports |
+| LADDER | `FederationLadder` | [Standings](https://frwf2.ja1.io/api/ladder) and room-owned rating updates |
+| CORNER | `CornerCoach` | Seven-day advice cache and approved playbook cues. AI is a production binding |
+| LAB | `FightLab` | Separate named instances for [evaluation](https://frwf2.ja1.io/api/fight-lab) and [broadcast scheduling](https://frwf2.ja1.io/api/show) |
+
+## Source and preservation
+
+The original [FRWF source](https://github.com/mbarbine/platphorm-frwf/tree/7b11c651b4d881f51f0581bfc4b0b412e327d2b7) is pinned at `7b11c651b4d881f51f0581bfc4b0b412e327d2b7`. The [inventory](../preservation/source-tree.tsv) and [file modes](../preservation/file-modes.json) reconstruct tree `7ea89ff24b109c988fe3afce9edde899d7d955c2` with 6,936 entries. The [runtime manifest](../preservation/runtime-assets.json) covers 136 original files. The [venue manifest](../public/kit/sources.json) covers 24 selected assets. Release verification also checks 15 responsive venue images.
+
+```sh
+# Repository root, with permission to read the private archive
+git submodule update --init --checkout heritage
+npm run verify:archive -- --bytes
+```
+
+The byte check verifies the checked-out commit and tree and runs Git object verification. For deliberate catalog regeneration use `node tools/import-catalog.mjs` after checking out the archive. Review the resulting diff. For venue asset reproduction use `python tools/pack-venue-kit.py "/path/to/Archive 2.zip" --check` with NumPy 2.3.5 and Pillow 13.0.0. Omitting `--check` writes generated models. Keep the [poster manifest](../public/archive/manifest.json), [sound provenance](../public/audio/provenance.json) and per-asset rights with their sources.

@@ -1,4 +1,51 @@
-# Front Royal Wrestling Federation · Ringfall II production roadmap
+# Ringfall II production roadmap
+
+**Reviewed 13 December 2026 · shipped baseline 0.25.0 / rules 24**
+
+[Next phase for review](docs/next-phase.md) · [Current controls](README.md) · [Branch ledger](docs/branch-review.md) · [Release evidence](docs/evidence/0.25.0-validation.md) · [Operations](docs/operations.md)
+
+## What needs attention first
+
+A [4,048-case grip study](docs/evidence/0.25.0-grip.md) showed that even ideal taps cannot fill a fresh defender’s meter before a throw requested on the first or fourth tick. A simultaneous third tap on tick seven wins. Give defenders a real chance to use that mechanic.
+
+In [360 additional ordinary CPU singles](docs/evidence/0.25.0-cpu.md), 322 ended by pinfall and three by submission. Of 281 rear-control decision frames, 14 cleared the basic conditions for a clutch. Both the chance to enter a hold and the quality of the struggle deserve attention. More variety begins with reachable choices and good counterplay.
+
+The [proposed next release](docs/next-phase.md) starts with a playable tie that can resolve into an escape, a switch or a missed running attack. Judge physical contact and control in both seats. Then expand the repertoire and the differences among wrestlers, let the venue affect outcomes, and evaluate longer matches and rematches. Review the plan before changing game behavior.
+
+## Current state and remaining work
+
+| Area | In the reviewed release | Remaining work in the proposal |
+| --- | --- | --- |
+| Controls and movement | Six primary actions, edge snapshots, guarded alternatives, neutral style weights, running and jump follow-ups | A · Align prompts with actual eligibility, explain rejected inputs, preserve direction and intent across stalls and reconnects |
+| Close wrestling | Steered ties, three-hit chains, clutch, parry and escape meter | B · Guarantee a readable first contest, improve holds and counterplay, support paced escape input and clarify exhaustion |
+| Contact and falls | Fitted limbs, paired release clocks, support feet, reaction curves and damped falls | C · Measure visible surfaces and grip persistence, correct forward pitching, constrain secondary body physics and blend recovery |
+| Variety | 234 runtime move IDs with shared base motions. Four influences across the roster | D · Audit reachability and visual distinctness, author 24 reference actions then expand toward 96 reviewed additions |
+| World | Two rings, three open floors, ropes, tables, selected props and breakage | E · Resolve volume and landing conflicts, floor-specific responses, interruption, four-seat ownership and a clear camera lane |
+| Characters and showmanship | Rig-weighted kit, sweat, optional wear, shadows, crowd and an official who reacts and counts | F · Review every outfit, improve faces and materials, add situational official movement, crowd response, sound and accessible cues |
+| Return play | Daily stars and streaks, live scores, replay, exhibition schedule and bounded spectator policy trials | G · More varied decisions and stories across rematches, replayable turning points, broader holdouts and visible fallback status |
+| Delivery | Cloudflare Worker and assets, five Durable Object classes and direct deployment command | H · Restore hosted acceptance, run hardware, latency, full visual and 24-hour show checks, rehearse recovery |
+
+## Recent delivery and evidence
+
+| Release | Rules | Record |
+| --- | ---: | --- |
+| 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) · [CPU study](docs/evidence/0.25.0-cpu.md) |
+| 0.24.0 · Inside three | 23 | [Tie steering, daily card, scoreboard and deployment](docs/evidence/0.24.0-validation.md) |
+| 0.23.1 · Cover cue | 22 | [Corner prompt fix](https://github.com/mbarbine/plathorm-FRWF-2/pull/5) |
+| 0.23.0 · Ringside | 22 | [Intent selection, environment, official and recovered assets](docs/evidence/0.23.0-validation.md) |
+| 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
+| 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
+
+All seven release PRs are included in the reviewed baseline. One older branch has two different commit IDs for changes that reached main in 0.6.0 and 0.6.1. The [path-by-path review](docs/branch-review.md) explains the decision to leave its historical version numbers alone. No outstanding source port was identified.
+
+The production endpoint reported 0.25.0 and rules 24. GitHub’s two main workflows were blocked before job startup. The local release record includes 286 passing Node tests, a 252-bout card and six focused browser scenarios. The broader acceptance plan is still open.
+
+## Historical work packages
+
+[Earlier release notes and controls](docs/release-history.md) preserve the release-by-release descriptions. The archived roadmap below keeps prior requirements and observations in their original context. Statements about the current version, pending work or planned order inside it are relative to each earlier release. Use the table above for current status.
+
+<details>
+<summary>Expand earlier roadmap entries through 0.24.0</summary>
 
 ## Inside three · 0.24.0 · rules 23
 
@@ -212,7 +259,7 @@ A seeded invitation selects about one in six eligible cards. After 22 to 37 game
 
 Use `node tools/roster-sweep.mjs > matches.csv` for the 23-wrestler roster, both orders of every distinct pairing and all five venues. Across the 2,530 standard CPU matches the shortest, median and longest times were 32.32, 75.92 and 136.50 game seconds. The sample produced 1,949 pinfalls, 535 knockouts, 46 submissions and 2,429 distinct strings of the first five selected events. This checks variety in the opening and the time limit. It cannot measure enjoyment or human balance.
 
-Only the two rings were eligible. Across 1,012 eligible cards, 179 fans entered. Of those, 101 reached their wrestler, 62 went over the ropes, 14 were knocked down and two withdrew. The [three playable examples](README.md#watch-three-unscripted-run-ins) reproduce real CPU decisions with rules 11. Test the event and timeline checks with `node --test tests/house-night.test.js`. The full-match skeleton test adds Beer Bandit Bill vs Atlas, seeds 17 and 11. It bounds per-tick movement of the hips, head, wrists and boots. The rendered mesh still needs visual review at close range.
+Only the two rings were eligible. Across 1,012 eligible cards, 179 fans entered. Of those, 101 reached their wrestler, 62 went over the ropes, 14 were knocked down and two withdrew. The [three playable examples](docs/release-history.md#watch-three-unscripted-run-ins) reproduce real CPU decisions with rules 11. Test the event and timeline checks with `node --test tests/house-night.test.js`. The full-match skeleton test adds Beer Bandit Bill vs Atlas, seeds 17 and 11. It bounds per-tick movement of the hips, head, wrists and boots. The rendered mesh still needs visual review at close range.
 
 ### Next milestones and release gates
 
@@ -526,3 +573,5 @@ The v0.4 qualification run completed 60 seeded matches across singles, Brawl, ba
 ### 0.4.1 · Private-room departure
 
 Live verification of 0.4 confirmed an immediate forfeit through Leave match. Browser navigation could keep the old room ticking while the document was being discarded. The follow-up explicitly closes the seat on page departure, preserves ordinary tab switches, and exercises navigation away using two browser sessions.
+
+</details>
