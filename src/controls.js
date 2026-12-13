@@ -1,5 +1,6 @@
 // src/controls.js
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
+import { canWriggle, landings, releaseTick } from "./carry.js";
 import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
 import { venues, moves } from "./league.js";
@@ -65,9 +66,39 @@ export function guidance(m, f, keys) {
   };
 }
 
+// Use the same timing boundaries as the authority. The cue describes
+// the next sampled tick, including the last legal response on a tie.
+export function carryAdvice(m,p,keys,mobile,guard,surface) {
+  if(m.version<17)return;
+  if(m.options.mode==="training" && m.options.drill==="escape" && ["ready","held"].includes(p.mode))
+    return {cue:"Let the partner lift you · Wait for green"};
+  if(!p.rack)return;
+  const button=act=>Object.keys(keys).find(k=>keys[k]===act)?.replace(/^(Key|Digit)/,"");
+  if(p.mode==="carried") {
+    const age=Math.floor(p.age)+1;
+    const phase=(age+55)%75;
+    const open=canWriggle(age);
+    const lift=mobile?"Tap Slip":button("grapple")+" / X";
+    const counter=mobile?"Guard → Slip": "Guard + "+button("grapple");
+    return {stage:open?"slip":"watch",fill:open?(18-phase)/18:(75-phase)/(age<20?20:57),
+      grab:open?"Slip":"Wait",action:open?"Slip":"Wait",command:"grapple",urgent:open,
+      cue:open ? lift+" now"+(p.stamina>=16?" · "+counter+" to reverse":"") :
+        "Watch for green · "+lift+" to escape"};
+  }
+  if(p.mode!=="carrier")return;
+  const bank=landings.slice(guard?4:0,guard?8:4);
+  const pads=Object.fromEntries(bank.map(l=>[l.act==="grapple"?"grab":l.act,l.pad]));
+  const choice=landings.find(l=>l.id===p.rack.id);
+  const target=surface==="table"?"Table":equipment[surface]?.name??"floor";
+  const help=mobile?"Slide from Guard for more":
+    bank.map(l=>button(l.act)+" "+l.pad).join(" · ")+" · Guard for more";
+  return {...pads,command:"action",cue:choice ? choice.pad+" queued · "+target+" · Dodge to cancel" :
+    "Carry · land on "+target+" · "+help,fill:1-p.age/releaseTick,stage:p.age<releaseTick?"watch":null};
+}
+
 // Touch players need a command they can issue with the thumb already on
 // the screen. Keep the action in one spot and name what it will do now.
-export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting}) {
+export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   const other = nearest(m,p);
   const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
   const urgent = (word,cue)=>({word,cue,urgent:true});
@@ -79,6 +110,9 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting}) {
   if (m.lock || m.pin || spot || p.mode==="apron") return {word:"Action",cue:coach};
   if (p.mode==="held") return {word:"Action",cue:"Tap Counter to escape · Slide from Guard to reverse"};
   if (p.mode==="perched") return {word:"Down",cue:m.version>=9?"Elbow, Splash or Kick to dive":"Tap Elbow or Kick to dive"};
+  if(m.version>=17 && p.mode==="grip" && !guard && !p.rear && p.stamina>=12 &&
+      p.hype<75 && !p.gripLink && (m.options.mode!=="training" || m.options.drill==="wreckage"))
+    return {word:"Lift",command:"prop",cue:"Punch or Kick to throw · Lift to carry"};
   if (p.mode==="grip" && m.options.mode!=="training")
     return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":"Punch or Kick to throw · Dodge to switch"};
   if (tip.action==="Cover") return urgent("Cover",hasReserve(m,other)?"Cover drains stamina · Rival can escape":"Tap Cover to start the count");

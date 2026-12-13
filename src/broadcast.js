@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -100,6 +100,17 @@ export function sampleFrame(a, b, t) {
     // The room can deliver several ticks together. The pose, recoil and
     // effect must all start on the event tick inside the packet interval.
     if (b.tick - a.tick > 1 && b.version >= 9) {
+      // When the release falls between two room snapshots, change both
+      // poses together on its simulation tick. A frozen carrier alongside
+      // a rotating receiver causes a pop when the next packet arrives.
+      if (b.version>=17 && (next.rack || f.rack) && f.mode!==next.mode) {
+        const boundary=b.tick-next.age;
+        if(boundary>a.tick && boundary<=t) {
+          Object.assign(p,{mode:next.mode,age:t-boundary,action:next.action,target:next.target,
+            duration:next.duration,fromCarry:next.fromCarry,rack:next.rack,rear:next.rear,
+            landed:next.landed,guard:next.guard,spillLanding:next.spillLanding});
+        }
+      }
       const contact = events.findLast(e => e.t > a.tick &&
         (e.outcome === "hit" || e.outcome === "block") &&
         (e.attacker === i || e.defender === i));

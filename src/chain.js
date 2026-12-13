@@ -21,6 +21,8 @@ export function holdAdvice(m,f){
   if(f.mode!=="grip")return "";
   if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":"Rear control · Punch suplex · Kick slam · Grab toss"+
     (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
+  if(m.version>=17 && m.options.mode!=="training" && f.stamina>=12 && !f.gripLink && f.hype<75)
+    return "F / R3 Lift · Guard + Punch or Kick inside · Dodge to switch";
   if(m.version>=10 && m.options.mode!=="training" && !f.gripSpent)
     return "Guard + Punch or Kick inside · Dodge to switch · Action to throw";
   if(m.version>=7 && m.options.mode!=="training")return "Guard + Action to trip · Add left or right to arm drag · Dodge to switch";

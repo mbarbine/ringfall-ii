@@ -21,6 +21,7 @@ import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
+import { releasePose, groundGather } from "./rack-pose.js";
 import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
@@ -274,7 +275,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     // Start the blend on the simulation boundary, including on a remote seat.
     const elapsed = restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
     previous.since = previous.mode && !reversing ? tick - elapsed : tick - 12;
-    previous.duration = refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
@@ -413,6 +414,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.position.z -= .12 * drive;
       pivot.rotation.x += .39 * drive;
     }
+    if(f.rack?.id) releasePose(pivot,f,u,!throwing);
     if (throwing && !f.rear) baseOfLift(a,stage,f.action);
     if(f.rear && f.action==="german_suplex"){
       const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);
@@ -443,6 +445,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const gather = Math.sin(Math.PI * smooth(f.age / 20));
     pivot.position.y = -0.16 * gather + style.height * 0.32;
     pivot.rotation.x = 0.14 + 0.15 * gather;
+    if(f.rack) baseOfLift(a,.46*smooth(f.age/20),"");
     pivot.rotation.z = -0.085;
   } else if (f.mode === "pickup") {
     pivot.position.y = -0.23 * arc;
@@ -951,6 +954,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
     for (const [bone, rot] of previous.joints)
       bone.quaternion.slerp(rot, 1 - blend);
+    a.root.updateMatrixWorld(true);
+  }
+  if(f.rack?.origin && f.age<20) {
+    const from=f.rack.origin;
+    matBody(a,from,matPhase(from,style),style);
+    groundGather(a,f);
     a.root.updateMatrixWorld(true);
   }
   plantFeet(a, f, tick);

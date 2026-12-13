@@ -19,7 +19,7 @@ export function poseCard(actors, m, blood = true) {
   }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
-    if (f?.mode === "thrown" || f?.mode === "carried")
+    if (f?.mode === "thrown" || f?.mode === "carried" || f?.rack?.exit)
       carryReceiver(actor, actors[f.target], f, throwFamily(f.action ?? ""));
     if (f?.mode==="thrown" && m.version>=12) supportFlight(actor,f,m);
     if (actor.press && !actor.press.owner) bracePress(actor, actors[f.target]);

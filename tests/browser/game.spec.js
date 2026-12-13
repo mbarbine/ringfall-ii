@@ -881,3 +881,35 @@ test.describe("touch counters",()=>{
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
   });
 });
+
+test.describe("shoulder controls",()=>{
+  test.use({hasTouch:true,viewport:{width:390,height:780}});
+  test("the front pad lifts and a Guard slide selects the press without opening More",async({page})=>{
+    await training(page,"wreckage");
+    const pad=k=>page.locator('[data-control="'+k+'"]');
+    await pad("grapple").tap();
+    await expect(pad("action")).toHaveText("Lift",{timeout:12000});
+    await pad("action").tap();
+    await expect(pad("grapple")).toHaveText("Toss",{timeout:12000});
+    const session=await page.context().newCDPSession(page);
+    const finger=async(type,k)=>{
+      const box=k && await pad(k).boundingBox();
+      const touchPoints=box?[{id:1,x:box.x+box.width*.5,y:box.y+box.height*.5}]:[];
+      await session.send("Input.dispatchTouchEvent",{type,touchPoints});
+    };
+    await finger("touchStart","guard");
+    await expect(pad("punch")).toHaveText("Press",{timeout:10000});
+    await finger("touchMove","punch");
+    await finger("touchEnd");
+    await expect(page.locator("#feed")).toContainText("Gorilla Press Slam",{timeout:20000});
+    await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
+  });
+  test("the carry lesson takes a slip tap on the first open window",async({page})=>{
+    await training(page,"escape");
+    const pad=page.locator('[data-control="action"]');
+    const box=await pad.boundingBox();
+    await page.locator('#game[data-parry="slip"]').waitFor({timeout:30000});
+    await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+    await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});
+  });
+});

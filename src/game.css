@@ -1010,14 +1010,15 @@ dialog p {
 #feed[data-outcome="taken"]:not([data-outcome=""]) {color:#ffc2a6;border-color:#fd6542}
 #feed[data-outcome="block"]:not([data-outcome=""]) {color:#99eee4}
 
-#game:is([data-parry=catch],[data-parry=reply],[data-parry=watch]) #coach {
+#game:is([data-parry=catch],[data-parry=reply],[data-parry=slip],[data-parry=watch]) #coach {
   color:#95ffcf;border-color:currentColor;background:#081819ed;
 }
 #game[data-parry=watch] #coach {color:#ffd186}
-#game:is([data-parry=catch],[data-parry=reply],[data-parry=watch]) #coach::after {
+#game:is([data-parry=catch],[data-parry=reply],[data-parry=slip],[data-parry=watch]) #coach::after {
   content:"";position:absolute;bottom:0;left:0;height:3px;
   width:var(--remaining);background:currentColor;
 }
+#game[data-parry=slip] .buttons [data-control=grapple],
 #game[data-parry=catch] .buttons [data-control=guard],
 #game[data-parry=reply] .buttons :is([data-control=punch],[data-control=kick],[data-control=grapple]) {
   outline:2px solid #88ffcc;outline-offset:1px;box-shadow:0 0 16px #55daba8a;

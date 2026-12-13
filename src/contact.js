@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves } from "./league.js";
@@ -281,6 +282,7 @@ const pelvis = new Vector3(),
 // Match the elevated receiver's hips to the carrier through the load and lift.
 // The release blends back into the step model's authoritative landing point.
 export function carryReceiver(receiver, owner, f, family) {
+  if (f.rack) return rackSupport(receiver,owner,f);
   if (lowThrow(f.action)) {
     // The feet remain on the floor until the load transfers. Prevent a
     // low stance putting the shin through the canvas as the hips sink.
@@ -374,6 +376,45 @@ const palm = new Vector3(),
   shoulder = new Vector3(),
   wrist = new Vector3();
 export function lockHands(actor, f, partner) {
+  if(partner && f.rack && (f.mode==="carrier" || f.mode==="throw")) {
+    const cast=f.mode==="throw";
+    const seat=f.action==="powerbomb" || f.action==="running_powerslam";
+    const weight=cast?1-ease((f.age/f.duration-(seat?.42:.37))/.25):ease(f.age/10);
+    if(!weight)return;
+    for (const c of actor.contacts) {
+      // One palm under the near thigh and one at the shoulder blade.
+      // Keep the hands apart when the torso rotates through the release.
+      const arm=c.arm;
+      if(!arm)continue;
+      partner.bones.pelvis.getWorldPosition(palm);
+      partner.bones.chest.getWorldPosition(shoulder);
+      if(c.side>0) palm.lerp(shoulder,.86);
+      else {
+        const leg=partner.contacts[0].leg;
+        leg.upper.getWorldPosition(palm);
+        palm.lerp(leg.lower.getWorldPosition(wrist),.52);
+      }
+      actor.root.worldToLocal(palm);
+      palm.y-=.09;
+      palm.z-=.055;
+      palm.x=c.side*clamp(Math.abs(palm.x),.19,.47);
+      actor.root.localToWorld(palm);
+      if(seat) {
+        // Change from shoulder support to a two-handed seat before
+        // extending. The palms stay outside the thighs through the drive.
+        const leg=partner.contacts[c.side>0?0:1].leg;
+        leg.upper.getWorldPosition(shoulder);
+        shoulder.lerp(leg.lower.getWorldPosition(wrist),.33);
+        shoulder.addScaledVector(pole.set(c.side,-.42,-.28)
+          .applyQuaternion(actor.root.getWorldQuaternion(rootQ)),.062);
+        palm.lerp(shoulder,ease(f.age/7));
+      }
+      palm.lerp(arm.tip.getWorldPosition(wrist),1-weight);
+      pole.set(c.side,-.82,-.36).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+      solveChain(arm,palm,pole);
+    }
+    return;
+  }
   const lifting = f.mode === "throw" || f.mode === "assist",
     receiving = f.mode === "thrown";
   if (

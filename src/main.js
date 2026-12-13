@@ -1,6 +1,7 @@
 import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
-import { guidance, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
+import { landings, landingPath } from "./carry.js";
+import { guidance, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -446,6 +447,23 @@ function showMovebook() {
     });
     book.append(table);
   }
+  const rack=document.createElement("table");
+  rack.createCaption().textContent="Shoulder carry · Lift from a tie-up (F / R3)";
+  const row=rack.createTHead().insertRow();
+  for(const name of ["Button","Release","With Guard"]) {
+    const cell=document.createElement("th");
+    cell.textContent=name;
+    row.append(cell);
+  }
+  const rows=rack.createTBody();
+  for(const [i,button] of ["Punch","Kick","Grab","Action"].entries()) {
+    const row=rows.insertRow();
+    row.insertCell().textContent=button;
+    for(const index of [i,i+4])row.insertCell().textContent=moves[landings[index].id].displayName;
+  }
+  const note=document.createElement("p");
+  note.textContent="Steer to aim. Change your choice during the lift or cancel it with Dodge. If lifted, press Grab on green to slip free. Guard + Grab takes the back for 16 stamina.";
+  book.append(rack,note);
   const list = document.createElement("p");
   list.textContent =
     "Strike chain · " +
@@ -801,15 +819,8 @@ function paintHud(m = match) {
   $("range").textContent =
     m.options.mode === "training" ? range.toFixed(1) + " m" : "";
   const spot = partnerSpot(m, p);
-  const carryLanding =
-    p.mode === "carrier" &&
-    landingAt(
-      m,
-      p.x + 1.36 * Math.sin(p.angle),
-      p.z + 1.36 * Math.cos(p.angle),
-      p.outside,
-      p.angle + Math.PI,
-    );
+  const path = p.mode==="carrier" && landingPath(p);
+  const carryLanding = path && landingAt(m,path.x,path.z,p.outside,path.angle);
   const gear = heldPiece(m, p.slot),
     loose = p.mode === "ready" && loosePiece(m, p);
   $("coach").textContent =
@@ -933,21 +944,22 @@ function paintHud(m = match) {
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
   const tip = guidance(m,p,input.keys);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
-  const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,coach:$("coach").textContent,
+  const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
   const axes=p.guardContact?.parry && input.axes ? cleanInput(input.axes) : undefined;
-  const response=parryAdvice(m,p,input.keys,mobile.matches,axes);
+  const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
+  const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
   if (response || aim) label($("coach"),response?.cue ?? aim.cue);
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
-  label(padLabels.action,aim?.word ?? tip.action);
-  padLabels.action.dataset.command = aim?.command ?? "action";
-  padLabels.action.classList.toggle("urgent",!!aim?.urgent);
+  label(padLabels.action,carry?.action ?? aim?.word ?? tip.action);
+  padLabels.action.dataset.command = carry?.command ?? aim?.command ?? "action";
+  padLabels.action.classList.toggle("urgent",!!(carry?.urgent??aim?.urgent));
   // Keep the full move in the cue and a short target on the 48px pad.
-  label(padLabels.kick,reply?(response.kick==="Crescent"?"High":response.kick):"Kick");
-  label(padLabels.grapple,reply?"Drag":tip.grab);
-  label(padLabels.punch,reply?(response.punch==="Uppercut"?"Upper":response.punch):tip.punch==="Line"?"Punch":tip.punch);
+  label(padLabels.kick,carry?.kick??(reply?(response.kick==="Crescent"?"High":response.kick):"Kick"));
+  label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
+  label(padLabels.punch,carry?.punch??(reply?(response.punch==="Uppercut"?"Upper":response.punch):tip.punch==="Line"?"Punch":tip.punch));
   label(padLabels.guard,tip.guard);
   label($("guard-cue"),tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
@@ -1350,7 +1362,9 @@ function advancePlay(now, singleStep = false) {
     // Slow the lesson around the catch. Never change a network or match clock.
     const lesson=!ws && !ground && match?.options.mode==="training" && match.options.drill==="parry";
     const partner=lesson && match.players[1];
-    const rate = partner?.mode==="attack" ?
+    const escapeLesson=!ws && !ground && match?.options.mode==="training" &&
+      match.options.drill==="escape" && match.players[0].mode==="carried";
+    const rate = escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && match.players[0].guardContact?.parry ? .3 : .5) :
       ws || ground || match?.options.mode==="training" ? 1 :
       pace*(1-.45*focus*focus);

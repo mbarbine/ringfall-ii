@@ -6,6 +6,25 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Fight out of the carry · 0.17.0
+
+[Practice the escape](https://frwf2.ja1.io/?mode=training&drill=escape) · [Aim for the table](https://frwf2.ja1.io/?mode=training&drill=wreckage) · [Watch Chad vs. Dale in the yard](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=yard&seed=7200&rules=17&tick=140)
+
+Grab, then Lift (F / R3). On touch, Lift appears on the front action pad during an ordinary tie-up. For a chain or a charged finish, use More → Gear to keep the finish available. Steer with the stick. You can call a release during the lift, replace it with another button or use Dodge to clear it before the release starts. Slide from Guard to a button on touch for the second column of moves.
+
+| Button | Release | With Guard |
+| --- | --- | --- |
+| Punch | Powerbomb straight ahead | Overhead press for distance |
+| Kick | Running powerslam | Stalling jackhammer |
+| Grab | Side toss | Olympic slam past the shoulder |
+| Action | Short rolling driver | Suplex behind you |
+
+For a lateral throw, aim across your wrestler’s facing direction as you press. A neutral throw opens toward the center. Only a straight powerbomb, running powerslam or press can carry a rival over the ropes.
+
+**If you get lifted**, watch for green. Press Grab (L / X) or tap Slip to get free. Use Guard + Grab or slide from Guard to Slip to take rear control for 16 stamina. With less stamina you still escape. Try Punch from behind to turn that escape into a suplex. The escape drill slows the lift for practice.
+
+In the linked replay, step through the reversal at tick 197, the powerbomb at 608, the driver at 1371, the side toss at 1823 and the slip at 4114. You can seek back after those moments play.
+
 ## Breaking the carry loop · 0.16.1
 
 **[Watch The Wrecking Ball vs. G.I. Jil](https://frwf2.ja1.io/exhibition.html?a=wrecking_ball&b=gil&venue=yard&seed=83213&rules=16&tick=1190)**. The CPU now distinguishes a ringside pickup from a deliberate lift. You can still call a carry yourself. Compare [the original match](https://frwf2.ja1.io/exhibition.html?a=wrecking_ball&b=gil&venue=yard&seed=83213&rules=15&tick=1190) from the same point. The new version keeps the powerbomb available through a tie-up.
@@ -221,6 +240,8 @@ Open the local URL and choose **Quick match**. The match desk lets you change wr
 | Start grapple, then select throw | L, then J, K or L | X, then A, B or X |
 | Front grip trip or arm drag | I + E, add A or D for drag | RB + Y, add left or right for drag |
 | Lift opponent, pick up or set down loose gear | F | R3 |
+| Choose a carry release | J, K, L or E, hold I for alternatives | A, B, X or Y, hold RB for alternatives |
+| Slip free or take the back on green | L or I + L | X or RB + X |
 | Choose a showground route | L or tap a map marker | X |
 | Whip to the turnbuckle from a tie-up | R | LT |
 | Guard, reverse a fresh grip | Hold I, tap L during the reversal window | Hold RB, tap X |
@@ -254,8 +275,8 @@ A venue win and a house spot are independent. Even a losing wrestler can bring h
 
 - **Call a shot.** Hold a direction and tap Punch or Kick. Right and left punches select the corresponding hook. Hold Guard to access a second set. Neutral cycles through the selected wrestler’s original chain. Open **Move list** at the match desk for both strike and grapple controls.
 - **Link clean hits.** Punch, punch, kick earns One-Two Boot when all three connect within the combo window. Fourteen restored FRWF recipes have different finishers. Ordinary kicks spend balance, leading from a check to a stagger or a fall.
-- **Turn a grip around.** Tap Grab during the reversal window to escape. Hold Guard and tap Grab to reverse control. From a ring tie-up, hold Run and tap Grab to send the opponent to the ropes. The returning wrestler can time a strike. Long lifts also expose a brief counter window.
-- **Ringside Wreckage.** In a tie-up or beside a downed opponent, press Lift / Gear (F or R3) and steer. Punch releases a powerbomb, Kick selects a slam, and Action uses a roster power move. From inside the ropes, an outward release near the edge can reach a ringside prop. The defender can press Grab on the escape cue.
+- **Turn a grip around.** Tap Grab during the reversal window to escape. Hold Guard and tap Grab to reverse control. From a ring tie-up, hold Run and tap Grab to send the opponent to the ropes. The returning wrestler can time a strike. Long throws from a grip have a brief late counter. A shoulder carry has its own escape window before release.
+- **Ringside Wreckage.** In a tie-up or beside a downed opponent, press Lift / Gear (F or R3) and steer. Use the carry table above to select range and direction. An outward powerbomb near the ropes can reach the announce table. The defender can press Grab on the escape cue.
 - **Loose gear.** Pick up the folding chair or galvanized bin with Lift / Gear. Punch swings it, Kick throws it, and Lift / Gear sets it down. Intact tables, pallets, barricades, speaker stacks, work lights and ring steps react to body landings. A clean fall elsewhere leaves a surface mark. Breaking a work light dims its side of the arena.
 - **Take flight.** At a corner, neutral Action climbs. From the perch choose Punch for the elbow, Kick for the missile kick, or Jump for the crossbody. A missed dive leaves the attacker open. Two confirmed strikes followed by a close grapple and Punch or Kick enter that wrestler’s chain finisher.
 - **Tour the five venues.** Each showground entrance lists a house challenge. Earn it during the booked bout and return to the map for a gold marker. A house spot and a venue win are recorded independently for each wrestler.

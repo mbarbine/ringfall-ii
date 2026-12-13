@@ -1026,3 +1026,65 @@ test("close parries leave room for the crescent to unfold on both sides in a liv
     }
   }
 });
+
+test("shoulder holds, eight releases and both dismounts have continuous pelvis paths across body sizes",async()=>{
+  const {landings}=await import("../src/carry.js");
+  for(const ids of [["chad","dale"],["wrecking_ball","sonny"],["sonny","wrecking_ball"]]) {
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    const [owner,rider]=actors;
+    for(let i=0;i<landings.length+2;i++) {
+      const m=createMatch({ids,mode:"training",drill:"wreckage"});
+      const lane=landings[i];
+      let previous;
+      for(let j=0;j<140;j++) {
+        const act=j===5?"grapple":j===17?"prop":j===22?lane?.act:null;
+        step(m,[{act,guard:i>=4 && j===22},!lane && j===45?{act:"grapple",guard:i===9}:{}]);
+        poseCard(actors,m);
+        const belt=position(rider.bones.pelvis), head=position(rider.bones.head);
+        if(previous && j>=17) {
+          const label=ids.join("/")+" "+(lane?.id??i)+" tick "+j;
+          const crown=position(owner.bones.head);
+          const torso=new Line3(belt,position(rider.bones.chest).lerp(belt,-.36));
+          const point=torso.closestPointToPoint(crown,true,new Vector3());
+          assert.ok(crown.distanceTo(point)>.31,label+" crown inside trunk");
+          assert.ok(belt.distanceTo(previous.belt)<.215,label+" belt popped");
+          assert.ok(head.distanceTo(previous.head)<.235,label+" head popped");
+        }
+        previous={belt,head};
+        if(j>45 && ["ready","down"].includes(m.players[1].mode))break;
+        if(!lane && j===67)break;
+      }
+      assert.equal(m.players[1].mode,lane?"down":i===8?"ready":"grip");
+    }
+    for(const a of actors)a.release();
+  }
+});
+
+test("live pickups from the floor keep head and hips on a continuous arc and boots above the mat",async()=>{
+  const ids=["chad","dale"];
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  let lifts=0;
+  for(const seed of [7192,7195,7200,7202]) {
+    const m=createMatch({ids,seed,venue:"yard",difficulty:"hard",rules:17});
+    let last;
+    while(!m.result && m.tick<m.limit) {
+      step(m);
+      const rider=m.players.find(f=>f.rack?.origin || f.mode==="down");
+      if(!rider) {last=null;continue;}
+      poseCard(actors,m);
+      const actor=actors[rider.slot], head=position(actor.bones.head), belt=position(actor.bones.pelvis);
+      if(rider.rack?.origin && rider.age<=20) {
+        const label=seed+" pickup tick "+m.tick;
+        if(!rider.age)lifts++;
+        assert.equal(last?.slot,rider.slot,label);
+        assert.ok(head.distanceTo(last.head)<.32,label+" head");
+        assert.ok(belt.distanceTo(last.belt)<.23,label+" pelvis");
+        for(const bone of ["leftFoot","rightFoot","leftShin","rightShin"])
+          assert.ok(position(actor.bones[bone]).y>.08,label+" "+bone);
+      }
+      last={slot:rider.slot,head,belt};
+    }
+  }
+  assert.ok(lifts>=4);
+  for(const a of actors)a.release();
+});

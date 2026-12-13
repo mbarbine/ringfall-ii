@@ -16,6 +16,7 @@ export function measureBout(options) {
   const m=createMatch(options);
   const chances=new TurningPoints();
   let parries=0, counters=0, highKicks=0;
+  const carries={attempts:0,escapes:0,reversals:0,landed:[]};
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
   const hits=[0,0], prior=[], moves=[], exchanges=[];
   let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
@@ -28,6 +29,10 @@ export function measureBout(options) {
       if(e.n<=before) continue;
       const clean=e.outcome==="hit" && e.move;
       const beat=momentum.has(e.type);
+      if(e.type==="hoist")carries.attempts++;
+      if(e.carry && e.type==="escape")carries.escapes++;
+      if(e.carry && e.type==="reversal")carries.reversals++;
+      if(e.carry && clean)carries.landed.push(e.move);
       if(e.outcome==="block") blocks++;
       if(e.type==="parry")parries++;
       if(e.counter && clean)counters++;
@@ -68,7 +73,7 @@ export function measureBout(options) {
   if(share>.24) mistakes.push("repeat");
   if(seconds<30 || seconds>300) mistakes.push("duration");
   if(Math.min(...hits)<3) mistakes.push("one-sided");
-  return {ids,venue,seed,rules,difficulty,seconds,distinct,families:families.size,
+  return {ids,venue,seed,rules,difficulty,seconds,carries,distinct,families:families.size,
     highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     finish:m.result.method,issues:mistakes};
@@ -79,7 +84,7 @@ export function chooseCard(bouts,history=[]) {
   // damage or rewrite live inputs to force a more exciting result.
   const eligible=bouts.filter(b=>!b.issues.length);
   const chances=eligible.filter(b=>b.point);
-  const score=b=>b.families*2+b.turns.length*2+Math.min(12,b.changes)+Math.min(18,b.distinct)
+  const score=b=>Math.min(3,new Set(b.carries?.landed).size)+(b.carries?.reversals?1:0)+b.families*2+b.turns.length*2+Math.min(12,b.changes)+Math.min(18,b.distinct)
     -b.share*25-b.quiet*.35-history.slice(0,4).reduce((penalty,h,i)=>{
       const a=h.pick;
       if(!a)return penalty;
@@ -103,6 +108,8 @@ export function runCard(stamp,history=[]) {
   return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
     withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),
+    carryKinds:new Set(bouts.flatMap(b=>b.carries.landed)).size,
+    carryReversals:bouts.reduce((n,b)=>n+b.carries.reversals,0),
     parries:mean("parries"),counters:mean("counters"),pick:chooseCard(bouts,history),
     flagged:bouts.filter(b=>b.issues.length)};
 }

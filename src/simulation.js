@@ -31,7 +31,9 @@ import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
 import { tactics, changeLevel } from "./tactics.js";
 import { guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
-export const currentRules = 16;
+import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
+export { canWriggle };
+export const currentRules = 17;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -143,7 +145,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -207,6 +209,10 @@ export function createMatch(options = {}) {
   if (rules >= 4) {
     match.objects = setPieces(venue);
     match.marks = [];
+  }
+  if(rules>=17 && mode==="training" && options.drill==="escape") {
+    match.players[0].x=-.48;
+    match.players[1].x=.48;
   }
   if (mode === "training" && options.drill === "wreckage") {
     match.players[0].x = match.players[1].x = 0;
@@ -290,6 +296,7 @@ function emit(m, type, f, target, label) {
   return m.events.at(-1);
 }
 function state(f, mode, duration = 0, action = null, target = null) {
+  if (f.rack) f.rack=null;
   if (f.guardContact?.parry) f.guardContact=null;
   if (f.guardStart!=null) f.guardStart=null;
   if (f.returning) f.returning=false;
@@ -373,7 +380,7 @@ function awardFall(m, winner, method) {
 function qualify(m, f, type) {
   if (m.options.mode !== "training" || f.slot !== 0) return;
   const event = {
-    parry: "return",
+    escape:"dismount", parry: "return",
     timing: "punch",
     guard: "block",
     throw: "cover",
@@ -527,6 +534,7 @@ function observeHit(m, f, p, a, kind) {
   const event = emit(m, kind, f, p, a.displayName);
   if (m.version>=9 && (f.mode==="throw" || f.mode==="attack")) {
     resolveStrike(event,f,p,"hit",before);
+    if (f.fromCarry) event.carry=true;
     if (f.mode==="throw") event.impulse = Math.min(1.4,.65+a.damage*.022);
   }
   if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
@@ -781,17 +789,61 @@ function tagAction(m, f, spot) {
   state(f, "assist", duration, id, held.slot);
   emit(m, "team-lift", mate, held, "Tandem powerbomb");
 }
-export const canWriggle = (age) => age >= 20 && (age - 20) % 75 < 18;
 function startCarry(m, f, p) {
   if (!p || f.stamina < 12 || p.outside !== f.outside) return;
   releasePiece(m, f);
   releasePiece(m, p);
   f.stamina -= 9;
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
+  const origin=m.version>=17 && p.mode==="down" ?
+    {mode:p.mode,x:p.x,z:p.z,angle:p.angle,age:p.age,duration:p.duration,landed:p.landed}:null;
   state(f, "carrier", 360, null, p.slot);
   state(p, "carried", 360, null, f.slot);
   if (m.version >= 6) p.takeoff = { x: p.x, z: p.z, angle: p.angle };
+  if (m.version>=17) {
+    f.rack={};
+    p.rack=origin?{origin}:{};
+  }
   emit(m, "hoist", f, p, "Shoulder carry");
+}
+// A carry is a single clock. Resolve the defender first even if the
+// controller in seat zero has already queued the release.
+function advanceCarries(m,inputs) {
+  let paired=0;
+  for(const owner of m.players) {
+    if(owner.mode!=="carrier")continue;
+    const rider=m.players[owner.target];
+    if(rider?.mode!=="carried" || rider.target!==owner.slot) {
+      ready(owner);
+      continue;
+    }
+    paired|=(1<<owner.slot)|(1<<rider.slot);
+    rider.age=++owner.age;
+    const defense=inputs[rider.slot];
+    if(defense.act==="grapple" && canWriggle(rider.age)) {
+      const reverse=defense.guard && rider.stamina>=16;
+      if(reverse) {
+        rider.stamina-=16;
+        switchBehind(m,rider,owner,1);
+        rider.rack={exit:true};
+        emit(m,"reversal",rider,owner,"Slipped behind").carry=true;
+      } else {
+        releaseCarry(m,owner,rider,defense);
+      }
+      continue;
+    }
+    carryTick(m,owner,inputs[owner.slot]);
+  }
+  return paired;
+}
+function releaseCarry(m,owner,rider,input) {
+  const {side}=selectLanding(owner,{...input,act:"grapple"});
+  state(owner,"stun",28);
+  state(rider,"sidestep",21,null,owner.slot);
+  rider.rack={exit:true};
+  rider.slideX=.039*side*Math.cos(owner.angle);
+  rider.slideZ=-.039*side*Math.sin(owner.angle);
+  emit(m,"escape",rider,owner,"Slipped the carry").carry=true;
 }
 function carryTick(m, f, input) {
   if (f.mode === "carried") {
@@ -839,14 +891,23 @@ function carryTick(m, f, input) {
     p.angle = from.angle + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * t;
   }
   if (f.stamina <= 0 || f.age >= 350) {
+    if(m.version>=17) {
+      releaseCarry(m,f,p,input);
+      return true;
+    }
     ready(p);
     state(f, "stun", 25);
     emit(m, "escape", p, f, "Carrier loses the hold");
     return true;
   }
-  if (f.age < 14 || !["punch", "kick", "action", "grapple"].includes(input.act))
+  if(m.version>=17) {
+    if(input.act==="dodge") f.rack={};
+    else f.rack=selectLanding(f,input)??f.rack;
+    if(f.age<releaseTick || !f.rack.id)return true;
+  } else if (f.age < 14 || !["punch", "kick", "action", "grapple"].includes(input.act))
     return true;
-  const move =
+  const rack=f.rack;
+  const move = rack ? rack.id :
     input.act === "punch"
       ? "powerbomb"
       : input.act === "kick"
@@ -861,11 +922,16 @@ function carryTick(m, f, input) {
   f.throws++;
   f.fromCarry = true;
   p.fromCarry = true;
+  if(rack) {
+    f.rack=p.rack=rack;
+    f.lastCarry=id;
+  }
   const v = venues[m.options.venue],
     x = f.x + Math.sin(f.angle) * 1.74,
     z = f.z + Math.cos(f.angle) * 1.74;
   if (
     v.ring &&
+    (!rack || landingPath(f).spill) &&
     !f.outside &&
     ((Math.abs(f.x) > v.x - 0.65 && Math.abs(x) > v.x + 0.5) ||
       (Math.abs(f.z) > v.z - 0.65 && Math.abs(z) > v.z + 0.5))
@@ -1207,6 +1273,7 @@ function act(m, f, p, input) {
   const lateCounter =
     m.version >= 2 &&
     f.mode === "thrown" &&
+    (m.version<17 || !f.fromCarry) &&
     f.duration >= 55 &&
     f.age >= 5 &&
     f.age <= 12;
@@ -1611,6 +1678,11 @@ function advance(m, f, p, input) {
     }
     return;
   }
+  if (f.rack?.exit && f.age===19) {
+    f.rack=null;
+    qualify(m,f,"dismount");
+    if(m.phase!=="live")return;
+  }
   if (f.mode === "peel" || f.mode === "kickout") {
     if (f.age >= f.duration) ready(f);
     return;
@@ -1625,6 +1697,11 @@ function advance(m, f, p, input) {
       if(!input.act)input=f.turnStart.release;
       delete f.turnStart.release;
     }
+  }
+  if (m.version>=17 && (f.mode==="carrier" || f.mode==="carried")) {
+    if(f.mode==="carried" && m.players[f.target]?.mode!=="carrier") ready(f);
+    else f.age=0; // Initiated by the earlier seat on this tick.
+    return;
   }
   if (m.version >= 4 && carryTick(m, f, input)) return;
   if (apronStep(m, f, input)) return;
@@ -1924,6 +2001,12 @@ function advance(m, f, p, input) {
       victim.x = f.x + Math.sin(f.angle + turn) * reach;
       victim.z = f.z + Math.cos(f.angle + turn) * reach;
       victim.angle=f.angle+turn+Math.PI*(f.rear?curve:1);
+      if(f.rack) {
+        const path=landingPath(f,curve);
+        victim.x=path.x;
+        victim.z=path.z;
+        victim.angle=path.angle;
+      }
       if(f.rear&&f.action==="german_suplex"){
         const t=clamp((u-.18)/.78,0,1),shift=.52-1.88*t*t*(3-2*t);
         victim.x=f.x+Math.sin(f.angle)*shift;
@@ -2189,6 +2272,13 @@ export function bot(m, f) {
       f.mode==="ready" && !f.outside && !m.lock && !m.pin && dist(f,guest)<1.33 &&
       !heldPiece(m,f.slot) && (m.options.seed%5!==0))
     return (m.options.seed%2===0 || f.stamina<12) ? {guard:true} : {act:"punch"};
+  if(m.version>=17 && m.options.mode==="training" && m.options.drill==="escape" && f.slot===1) {
+    if(f.mode==="grip" && f.age>=30)return {act:"prop"};
+    if(f.mode==="carrier" && f.age===12)return {act:"grapple"};
+    if(f.mode!=="ready" || p.mode!=="ready" || m.tick<60 || f.stamina<15)return {};
+    const gap=dist(f,p);
+    return gap<1.16 ? {act:"grapple"} : {x:(p.x-f.x)/gap,z:(p.z-f.z)/gap};
+  }
   if (
     m.options.mode === "training" &&
     m.options.drill === "slip" &&
@@ -2251,6 +2341,7 @@ export function bot(m, f) {
     if(f.age===14&&f.stamina>17&&random(m)<pivot)return {act:"dodge"};
   }
   if (m.version >= 4) {
+    if (m.version>=17 && f.mode==="carried")return fightCarry(m,f);
     if (f.mode === "carried")
       return { act: f.age % 75 === 27 && random(m) < 0.25 ? "grapple" : null };
     if (f.mode === "carrier") {
@@ -2264,6 +2355,7 @@ export function bot(m, f) {
                   o.owner == null &&
                   o.brokenAt == null,
               );
+      if(m.version>=17)return carryPlan(m,f,target);
       if (!target || !victim || f.stamina < 9 || f.age > 160)
         return { act: "punch" };
       const dx = target.x - f.x,
@@ -2275,7 +2367,8 @@ export function bot(m, f) {
       f.mode === "grip" &&
       f.age === 18 &&
       f.stamina > 19 &&
-      (f.outside || !venues[m.options.venue].ring) &&
+      (f.outside || !venues[m.options.venue].ring ||
+        (m.version>=17 && !f.rear && f.hype<75 && f.throws%3!==2)) &&
       (!longForm(m) || !m.events.some(e=>e.type==="hoist" && e.slot===f.slot && m.tick-e.t<650)) &&
       random(m) < 0.35
     )
@@ -2382,6 +2475,7 @@ export function bot(m, f) {
   if (
     m.version >= 2 &&
     f.mode === "thrown" &&
+    (m.version<17 || !f.fromCarry) &&
     f.duration >= 55 &&
     f.age === 9 &&
     random(m) <
@@ -2682,7 +2776,9 @@ export function step(m, commands = {}) {
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;
   if (!m.intermission) handlePin(m, inputs);
+  const paired=m.version>=17 && !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0;
   for (const f of m.players) {
+    if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot]);
   }

@@ -14,7 +14,7 @@ const count = matrix ? size * sites.length : size;
 if (!Number.isInteger(size) || size < 1 || size > 1000) throw Error("Expected 1–1000 bouts");
 
 // Hold each pair's seed fixed across venues to isolate the effect of the arena.
-for (const rules of matrix ? [15,currentRules] : new Set([12,13,14,15,currentRules])) {
+for (const rules of matrix ? [16,currentRules] : new Set([12,13,14,15,16,currentRules])) {
   const bouts = Array.from({length:count}, (_,i) => {
     const pairing = matrix ? Math.floor(i / sites.length) : i;
     return measureBout({
@@ -33,7 +33,12 @@ for (const rules of matrix ? [15,currentRules] : new Set([12,13,14,15,currentRul
   const repeats = bouts.reduce((n,b) => n + b.repeats,0);
   const flagged = bouts.filter(b => b.issues.length);
   console.log({
-    rules, count, meanMoves:mean("distinct"), meanFamilies:mean("families"),
+    rules, count, carryKinds:new Set(bouts.flatMap(b=>b.carries.landed)).size,
+    carryAttempts:bouts.reduce((n,b)=>n+b.carries.attempts,0),
+    carryEscapes:bouts.reduce((n,b)=>n+b.carries.escapes,0),
+    carryReversals:bouts.reduce((n,b)=>n+b.carries.reversals,0),
+    carryLandings:bouts.flatMap(b=>b.carries.landed).length,
+    meanMoves:mean("distinct"), meanFamilies:mean("families"),
     withHighKick:bouts.filter(b => b.highKicks).length, throwKinds:mean("throwKinds"),
     min:Math.min(...bouts.map(b => b.seconds)), max:Math.max(...bouts.map(b => b.seconds)),
     repeatShare:+(repeats / Math.max(1,opportunities)).toFixed(4),
