@@ -1,8 +1,8 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Second Wind 0.27.0 · rules 26**
+**13 December 2026 · Aftershock 0.28.0 · rules 27**
 
-[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.27.0-validation.md) · [Operations](docs/operations.md)
+[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.28.0-validation.md) · [Operations](docs/operations.md)
 
 ## What to review in this build
 
@@ -12,7 +12,7 @@ Try a short exchange in both seats, including a timed low check, a failed cover 
 | --- | --- | --- |
 | Controls | Seeded neutral choices, directional defense, timed grip release and paced escapes | Measure how long it takes a player to see and answer the cue on a real display |
 | Contact | Paired landmarks, foot plant, recoil and fixed-step secondary motion | Review the largest sleeve gap, all support surfaces and the transition back to a standing pose on film |
-| Moves | 56 new action IDs and 40 variations on existing actions | Review silhouettes and misses at full speed, starting with the original 24 profiles |
+| Moves | Eight new strike profiles on top of the previous 56 actions and 40 variations | Review silhouettes and misses at full speed, starting with the original 24 profiles |
 | Arena | Deflections, skid, targeted dive steering, ground saves, official pursuit and crowd anticipation | Record four-player occlusion, edge clearance and clothing coverage at creator extremes |
 | Rematch | Timeline, repeatable setup, CPU opening response and daily Encore | Compare player choices and measure fatigue from repeated contacts and pins |
 | Broadcast | Private opening memory, next-card prefetch, retry count and late-alarm recovery | Observe a full production day, resource cost and policy cycle |
@@ -24,6 +24,7 @@ Keep Phase 10 exploration separate until the short exchange is convincing on fil
 
 | Release | Rules | Record |
 | --- | ---: | --- |
+| 0.28.0 · Aftershock | 27 | [Assisted contact, clinch choices and paired Brawl card](docs/evidence/0.28.0-validation.md) |
 | 0.27.0 · Second Wind | 26 | [Contests, surfaces, motion coverage, CPU and replay evidence](docs/evidence/0.27.0-validation.md) |
 | 0.26.0 · Ringside Rhythm | 25 | [Tap sequences, early throws, ringside clearance, audience and CPU results](docs/evidence/0.26.0-validation.md) |
 | 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) · [CPU study](docs/evidence/0.25.0-cpu.md) |
@@ -33,7 +34,7 @@ Keep Phase 10 exploration separate until the short exchange is convincing on fil
 | 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
 | 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
 
-PRs 1 through 9 are included in the 0.27.0 base. An older branch has two commits whose behavior reached main separately. The [path-by-path review](docs/branch-review.md) explains why the old version bump stays in history. No additional source port was identified.
+PRs 1 through 10 are included in the 0.28.0 base. An older branch has two commits whose behavior reached main separately. The [path-by-path review](docs/branch-review.md) explains why the old version bump stays in history. No additional source port was identified.
 
 GitHub Actions is disabled for FRWF-2. Local acceptance and [Cloudflare deployment verification](docs/operations.md) are separate steps. The broader hardware, player and endurance studies are open.
 

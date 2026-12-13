@@ -2,6 +2,10 @@
 
 **Review date · 13 December 2026**
 
+## Aftershock integration
+
+All ten PRs were merged at [f4f04a33](https://github.com/mbarbine/plathorm-FRWF-2/commit/f4f04a333f816de916649e7753fb9e8eb3c007fb). Of 13 heads including main, 11 other heads were ancestors. The exception was contact-timing-051 at a8f32366, two commits ahead of its common ancestor and 52 behind main. The older timing work is covered by the changes described below. [History reconciliation](https://github.com/mbarbine/plathorm-FRWF-2/commit/8e6f2e64fdd1849a8e71f85cd85ef2c41de3fcd5) retains the entire main tree. GitHub compared it to main with zero changed files. No branch was force-pushed or removed.
+
 ## Integration review for Second Wind
 
 The reviewed [main revision](https://github.com/mbarbine/plathorm-FRWF-2/commit/4dad2bb42690943c1e8320267ed1ed0a1fb58870) includes [PR 9](https://github.com/mbarbine/plathorm-FRWF-2/pull/9). The pre-integration scan found twelve branch heads and zero open PRs. The previously reviewed alternate history below still supplied no missing implementation. The 0.26.0 build already contained the scoreboards, direct Cloudflare wrapper, recovered roster, tap queue and rehearsal routes. The new work extends those paths. No branch was deleted, rewritten or transplanted. Repository Actions remain disabled.

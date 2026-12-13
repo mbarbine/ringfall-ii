@@ -1,8 +1,12 @@
 # Ringfall II · implementation and acceptance review
 
-**Second Wind · 0.27.0 · rules 26** · [Release measurements](evidence/0.27.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+**Aftershock · 0.28.0 · rules 27** · [Release measurements](evidence/0.28.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
 
-## Execution status
+## Review the new assistance
+
+Compare a neutral press against a retreating rival, the same press at the rail and a deliberate direction from both seats. Then try the third contact after changing levels under pressure. Record expected action, chosen move, outcome and whether the next press arrived in time. Split results by controller and venue. Check neutral selections separately from directed moves before changing the forecast. The paired CPU card measures variety and pace. Human intent and visual contact quality still need player review.
+
+## Second Wind foundation
 
 | Workstream | Implemented | Still requires review |
 | --- | --- | --- |

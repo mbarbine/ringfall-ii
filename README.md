@@ -2,7 +2,13 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Second Wind 0.27.0 · rules 26** gives you a longer chance to escape once the hands meet. Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 23 drills.
+**Aftershock 0.28.0 · rules 27** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
+
+Try Punch, Punch, Kick at close range against a stationary rival. Aim for three clean standing hits, changing level on each contact. Land the next hit within 1.25 seconds of the last one. A block, miss or counter ends the run. The third hit earns stronger recoil and six extra hype, or ten in Brawl. The opponent can still defend each press.
+
+In Brawl, Guard + Punch or Guard + Kick during a tie lets your wrestler choose a short strike based on the guard and stamina. Opponents pursue more ground exchanges, including late in a bout. Keep a roll or a timed guard ready.
+
+**Returning controls.** Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 23 drills.
 
 **Try this in ordinary singles.** Close the distance, tap Punch twice, then Kick. Watch the remaining P and K marks. Take a step back and try it again. A miss costs more recovery. Hold Guard to stop a queued follow-up. Up to four presses can wait behind the first strike. Losing the target, getting interrupted, running away or falling short on stamina can cut the sequence short.
 
@@ -103,7 +109,7 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.27.0 evidence](docs/evidence/0.27.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.28.0 evidence](docs/evidence/0.28.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 
