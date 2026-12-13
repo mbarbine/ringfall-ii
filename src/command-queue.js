@@ -59,14 +59,17 @@ export const strikeQueue=m=>m.version>=25 && (m.options.mode!=="training" ||
   m.version>=31 && ["ten","hardline","timing","combo","alternate"].includes(m.options.drill));
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
-const glyph={punch:"P",kick:"K",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M"};
+const glyph={punch:"P",kick:"K",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M",fly:"U"};
 export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.act]??"·").join("");
 export function sequence(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const tick=m.tick;
   const tap=taps.has(input.act) || m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
   const direct=input.act?{...input,pressedAt:tick}:input;
-  const playing=f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom;
+  // Keep the follow-up edges behind a leap. The feet must return to the
+  // floor before the next strike starts. Never inherit a clinch or a dive.
+  const flying=m.version>=34 && f.flight && !f.flight.finish;
+  const playing=f.mode==="attack" && f.strikeKey && (!f.flight || flying) && !f.airFrom;
   const away=p && input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35;
   const interrupted=input.guard || away || (input.act && !tap);
   const abandon=reason=>{
@@ -126,6 +129,7 @@ export function takeBeat(m,f,p,move,link) {
     !/jump|running|spear|spinning|tornado|diving|flying/.test(move.id);
   const earliest=Math.ceil(move.anticipationDuration*60)+(move.animationKey==="kick"?5:4)+
     (f.confirmed?0:2)+(move.damage>=14?2:0);
+  if(m.version>=34 && f.flight && f.age<f.duration-(f.confirmed?3:0))return;
   if(f.age<(direct?Math.min(release,earliest):release))return;
   queue.shift();
   return {...next.command,pressedAt:next.at};

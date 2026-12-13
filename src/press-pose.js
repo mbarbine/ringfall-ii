@@ -228,7 +228,8 @@ export function bracePress(actor, partner) {
 const offset=new Vector3(), chest=new Vector3(), hip=new Vector3(), head=new Vector3();
 export function fitGroundContact(actor,partner,f) {
   const cover=actor.press?.owner;
-  const dive=f.action==="head_plunge" && f.mode==="mat" && !f.matPlay?.evade;
+  const back=f.action==="senton";
+  const dive=(back || f.action==="head_plunge") && f.mode==="mat" && !f.matPlay?.evade;
   if(!partner || (!cover && !dive))return;
   const pressure=cover?actor.press.pressure:0;
   const weight=cover?easeInOut((actor.press.cross-.46)/.54)*
@@ -258,6 +259,12 @@ export function fitGroundContact(actor,partner,f) {
       offset.y=Math.max(offset.y,chest.y+.286-head.y);
     }
     offset.clampLength(0,actor.rules>=33?.161:.125);
+  } else if(back) {
+    actor.bones.chest.getWorldPosition(origin);
+    target.y+=.319;
+    offset.subVectors(target,origin);
+    offset.y=Math.max(offset.y,chest.y+.214-head.y);
+    offset.clampLength(0,.23);
   } else {
     target.y+=.255;
     offset.subVectors(target,head).clampLength(0,.27);

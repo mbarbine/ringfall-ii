@@ -20,7 +20,7 @@ export function poseCard(actors, m, blood = true) {
     if (!f) continue;
     const partner = f.target == null ? nearest(m, f) : m.players[f.target];
     actor.rules=m.version;
-    actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:undefined;
+    actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
   }
   if(m.version>=23)for(const f of m.players)

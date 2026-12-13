@@ -110,7 +110,7 @@ export class ImpactFX {
       if (mat) point.y = victim.root.position.y+.055;
       else {
         // Start the spray at the surface between the two posed rigs.
-        const tip = /knee|wizard/.test(hit.move) ? limb?.leg?.lower :
+        const tip = hit.move==="comet_high_elbow"?limb?.arm?.lower:/knee|wizard/.test(hit.move) ? limb?.leg?.lower :
           hit.move==="spear" ? limb?.arm?.upper :
           hit.move?.endsWith("headbutt")?source?.bones.head:
           (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
@@ -137,8 +137,8 @@ export class ImpactFX {
         this.light.draw(origin,hit,age,!mat);
       }
       const marked=blood && !guard && hit.mark;
-      const heavy=hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
-      const turn=/heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
+      const heavy=!!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
+      const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
       const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);

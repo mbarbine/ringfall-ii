@@ -40,6 +40,7 @@
           <button class="primary" id="quick">
             Quick match <b aria-hidden="true">→</b>
           </button>
+          <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
           <button id="gym">Open Gym</button>
         </div>
         <div class="photo-credit">
@@ -187,6 +188,9 @@
         <span>IMPACT REPLAY</span><strong id="replay-name"></strong
         ><button id="exit-highlight">Back to match</button>
       </div>
+      <div id="race" hidden>
+        <b id="home-points"></b><span id="race-call"></span><b id="away-points"></b>
+      </div>
       <div id="gym-bar" hidden role="group" aria-label="Open Gym">
         <div>
           <select id="gym-choice" aria-label="Choose a sequence"></select>
@@ -235,6 +239,7 @@
           <button data-control="smack" data-key="B">Smack</button>
           <button data-control="slam" data-key="N">Slam</button>
           <button data-control="drag" data-key="M">Drag</button>
+          <button data-control="fly" data-key="U">Fly</button>
         </div>
         <div id="calls" role="group" aria-label="Move shortcuts" hidden>
           <button type="button" data-control="call1"></button>
@@ -322,6 +327,8 @@
     </dialog>
     <dialog id="help">
       <h2>Controls</h2>
+      <p><b>Wild Card</b> changes venue, rival and victory condition each time. Win the race shown between the two scores or finish the match normally.</p>
+      <p><b>Fly</b> · Tap U or controller Start for a surprise aerial. Hold Up for Skywheel, Down for Low Orbit, Left for Overcast Elbow or Right for Split Decision. An up diagonal calls Cathedral Heel and a down diagonal calls Butterfly. Over a downed opponent, Fly becomes a flipping senton. Time Guard just before an incoming aerial, then tap Slam to catch it.</p>
       <p><b>Riot Act</b> · Grab, Smack, Headbutt, Knee, Slam. In a tie the Kung kick button becomes Knee. Against a fallen rival use V for a leg drop, B for a mount, H for a head plunge or N for a lift into a powerbomb. The opponent can still defend.</p>
       <p><b>Direct moves</b> · V Kung kick · B Smack · N Slam · M Drag. On a controller hold RB and tap D-pad Up, Left, Down or Right respectively. Steer a standing drag, then press Slam. Choose a direction before a slam, or center the stick to let the wrestler vary it. In Open Gym select a move, slow it down and press Your turn to try it.</p>
       <p><b>Press H for a headbutt.</b> Use 1–4 for the moves shown between your controls. Hold Guard to change the list. Jump first for four aerial catches, Grab for inside work, or get beside a fallen opponent for drops and a mount. On touch, open More. A custom binding takes priority over a number shortcut.</p>

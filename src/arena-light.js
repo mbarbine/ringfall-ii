@@ -1,4 +1,5 @@
 // src/arena-light.js
+import {targets} from "./wild-card.js";
 import { Color, Vector3 } from "three";
 
 // Venue lighting is hung above the set. The follow spot pans, the kicker
@@ -49,6 +50,7 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   };
   const left=power("lampLeft"),right=power("lampRight");
   key.color.set(warm);rim.color.set(cool);
+  if(m.race)rim.color.lerp(tint.set(targets[m.options.contract].color),.48);
   key.intensity=2.64+.81*left+.19*heat;
   rim.position.set(side*3.4,3.9,-6.6);
   rim.intensity=2.02+1.25*right+.48*heat+.59*beat;
@@ -59,7 +61,7 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   fill.intensity=8+heat*3.2+beat*3.6;
   if(m.version>=31 && !performance && !arena.minimizeMotion.matches) {
     const hit=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<37 && e.outcome==="hit" &&
-      (e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
+      (e.flight || e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
     if(hit) {
       const t=m.tick-hit.t;
       const lift=Math.min(1,(t+1)/4)*Math.exp(-t/13);

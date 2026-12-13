@@ -44,7 +44,7 @@ export function positionalInput(f,p,raw) {
 export function landingInput(m,f,p,raw) {
   if(f.mode==="throw" && p?.mode==="thrown" && f.target===p.slot && p.target===f.slot) {
     if(raw.guard || raw.act)delete f.afterThrow;
-    if(!raw.guard && buttons.includes(raw.act) && f.duration-f.age<=15) {
+    if(!raw.guard && (buttons.includes(raw.act) || m.version>=34 && raw.act==="fly") && f.duration-f.age<=15) {
       f.afterThrow={cmd:raw,pressedAt:m.tick,slot:p.slot,until:m.tick+16};
       f.inputFeedback={tick:m.tick,pressedAt:m.tick,act:raw.act,status:"queued",reason:"landing"};
       return {...raw,act:null};

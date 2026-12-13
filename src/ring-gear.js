@@ -68,6 +68,43 @@ export function fitPads(body, palette, creation) {
       [.46,.127],[.475,.147],[.486,.15,edge],[.502,.148],[.524,.14],
       [.531,.144],[.543,.144],[.551,.13],
     ],false);
+    // Cross-laced vamps, leather tongue and reinforced rails. Generate the
+    // strips in the shin frame and keep them in the same skinned draw.
+    const shin=index("Shin"),ankle=index("Foot");
+    if(shin>=0 && ankle>=0) {
+      const start=point(shin),axis=point(ankle).sub(start);
+      const length=axis.length();
+      axis.normalize();
+      lateral.set(0,0,1).cross(axis).normalize();
+      forward.crossVectors(axis,lateral).normalize();
+      const tongue=new Color("#191a20");
+      const lace=new Color("#cab996").lerp(edge,.23);
+      const metal=new Color("#a5a29a");
+      function strip(x0,t0,x1,t1,width,height,rgb) {
+        const dx=x1-x0,dt=t1-t0;
+        const w=.5*width/Math.hypot(dx,dt);
+        const offset=positions.length/3;
+        for(const [x,t] of [[x0,t0],[x1,t1]])for(const sign of [-1,1]) {
+          const u=x+sign*dt*w,v=t-sign*dx*w;
+          const z=.155-.09*(v-.52)-u*u*2.1+height;
+          p.copy(start).addScaledVector(axis,length*v).addScaledVector(lateral,length*u)
+            .addScaledVector(forward,length*z);
+          positions.push(p.x,p.y,p.z);
+          joints.push(shin,0,0,0);weights.push(1,0,0,0);
+          colors.push(rgb.r,rgb.g,rgb.b);
+        }
+        faces.push(offset,offset+2,offset+1,offset+1,offset+2,offset+3);
+      }
+      for(let i=-3;i<=3;i++)strip(i*.023,.519,i*.023,.945,.024,0,tongue);
+      for(const s of [-1,1]) {
+        strip(s*.072,.519,s*.068,.948,.015,.003,edge);
+        for(let n=0;n<6;n++) {
+          const t=.558+.059*n;
+          strip(s*.048,t-.014,s*.048,t+.014,.028,.007,metal);
+          strip(s*.048,t,-s*.048,t+.059,.012,s<0?.014:.017,lace);
+        }
+      }
+    }
     if (!creation) section("Forearm", "Hand", [
       [0.55, 0.145, seam], [0.56, 0.168, tape], [0.63, 0.158, tape],
       [0.64, 0.155, seam], [0.65, 0.159, tape], [0.71, 0.145, tape],
@@ -84,7 +121,7 @@ export function fitPads(body, palette, creation) {
   geometry.computeVertexNormals();
   const material = new MeshStandardMaterial({ roughness: 0.74, vertexColors: true });
   const pads = new SkinnedMesh(geometry, material);
-  pads.name = "Stitched knee pads, boot cuffs and wrist tape";
+  pads.name = "Stitched knee pads, laced boots and wrist tape";
   pads.applyMatrix4(skin.matrix);
   pads.bind(skin.skeleton, skin.bindMatrix);
   pads.castShadow = pads.receiveShadow = true;

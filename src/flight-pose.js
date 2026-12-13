@@ -1,6 +1,6 @@
 // src/flight-pose.js
 import {Vector3} from "three";
-import {flightProfile} from "./breakaway.js";
+import {flightProfile,launches} from "./breakaway.js";
 import {smooth} from "./motion.js";
 
 const hip=new Vector3(),before=new Vector3();
@@ -50,6 +50,25 @@ export function flightPose(a,f) {
     return {catching:true,side,reach:scoop,load:coil,curl,low};
   }
   const arc=start+(peak-start)*Math.sin(Math.min(1,t)*Math.PI*.5)-peak*landing;
+  if(launches[f.action]) {
+    const wheel=f.action==="skywheel_high_kick",flip=f.action==="roll_high_kick";
+    const butterfly=f.action==="butterfly_side_kick",double=f.action==="split_boot_kick";
+    const elbow=f.action==="comet_high_elbow";
+    const twist=smooth((t-.045)/.86);
+    const extend=smooth((t-(flip?.68:.52))/(flip?.32:.48))*(1-smooth((f.age-wind-1)/8));
+    // At contact the attacking foot points along the line of travel.
+    // A full revolution is left in the transform through recovery.
+    const pitch=(flip?2*Math.PI*twist:0)+(elbow?.51:double?-.93:low?.17:-.32)*extend+.24*curl;
+    const yaw=side*((wheel||butterfly?2*Math.PI*twist:0)+
+      (elbow?.85:low?1.12:.26)*load-(low?.69:elbow?.48:wheel?.24:.15)*extend);
+    const roll=side*((butterfly?1.23:wheel?.52:elbow?-.36:.11)*load+
+      (low?.59:butterfly?.62:double?.08:wheel?.32:.14)*extend);
+    const dip=start?0:.092*Math.sin(Math.PI*smooth(t/.26));
+    const height=arc+(flip?.18:butterfly?.13:0)*load-.12*curl-(low?.43*extend:0)-dip;
+    centre(a,pitch,yaw,roll,height,(elbow?.045:.08)*extend);
+    return {launch:true,side,elbow,wheel,flip,butterfly,double,low,load,curl,
+      reach:extend,tuck:Math.min(1,arc*1.72+load*.74+curl*.72)};
+  }
   const height=arc-.14*curl-(low?.39*reach:0)-.47*gather;
   const pitch=(kick?-.26:press?.64:.22)*reach+.31*gather+.23*curl;
   const roll=side*((turn?.35:low?.40:.12)*reach-.11*load);
@@ -59,6 +78,37 @@ export function flightPose(a,f) {
     tuck:Math.min(1,(arc+gather)*1.65+curl*.46), double:f.action==="runway_kick"};
 }
 export function airborneLimb(p,bone,side,limb) {
+  if(p.launch) {
+    const arm=bone==="UpperArm" || bone==="Forearm";
+    const top=bone==="UpperArm" || bone==="Thigh";
+    const lead=p.side===side,{reach:r,load:u,tuck:t,curl:c}=p;
+    let x,y,z;
+    if(arm) {
+      // Draw in for the flip. The free arm counterbalances a sweeping leg.
+      const spread=p.flip?-.14:p.double?.24:p.butterfly?.98:.72;
+      x=side*(.25+spread*(u+.62*r));
+      y=top?-.66+.58*u-.31*r:.64-.7*u-.62*r;
+      z=.36-(p.flip?-.19:.58)*u-(p.low?.16:.88)*r;
+      if(p.elbow && lead) {
+        x=side*(.22+.61*u-(top?.14:.89)*r);
+        y=top?-.6+1.32*u+.29*r:.7-.32*r;
+        z=.29+(top?.83:-.64)*r;
+      }
+    } else {
+      const shot=p.elbow?0:lead || p.double?r:0;
+      const gather=t*(1-shot);
+      x=side*(.14+.23*c+(p.butterfly?.78:.17)*u);
+      y=-1+(top?.97:.52)*gather+.24*c;
+      z=top?.17+.98*gather+.24*c:-.17-1.12*gather;
+      if(p.butterfly && !lead)z-=1.49*(u+r);
+      if(p.elbow && !lead)z-=1.14*r;
+      const up=p.double?-1.02:p.low?-.24:p.wheel?.33:p.flip?.24:-.16;
+      y+=(up-y)*shot;
+      z+=((p.double?.72:1.26)-z)*shot;
+    }
+    const weight=Math.min(1,Math.max(t,r,u,c));
+    return limb.map((v,i)=>v+([x,y,z][i]-v)*weight);
+  }
   if(p.catching) {
     const arm=bone==="UpperArm" || bone==="Forearm";
     const open=p.load*(1-p.reach), bend=p.load+(side===p.side?.42:.16)*p.curl;

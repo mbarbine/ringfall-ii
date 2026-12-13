@@ -1,6 +1,11 @@
 # Ringfall II · First Bell
 
 **Combat review and implementation plan · 13 December 2026**
+
+[Wild Card controls and release notes](../README.md#wild-card--0350--rules-34)
+
+The plan now includes a live alternative to a fixed Quick match. Wild Card changes the opponent, the arena and the objective. The shared rules record the objective in the replay, resolve scores after both players move, and preserve the ordinary finishes. The rival selects a discipline at the bell and can change entry choices as the score changes. The dedicated Fly input, catch counter and senton use the same match clock and collision rules in Open Gym and in play. Earlier timing evidence applies to First Bell only.
+
 [Play guide](../README.md) · [Measurements and reproduction](evidence/0.32.0-validation.md) · [Previous repair plan](combat-repair-plan.md) · [Operations](operations.md)
 
 ## Roughhouse follow-up · 0.33.0

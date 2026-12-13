@@ -2,6 +2,28 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Wild Card · 0.35.0 · rules 34
+
+[Play Wild Card](https://frwf2.ja1.io/?wild=1) · [Skywheel](https://frwf2.ja1.io/?gym=skywheel) · [Cathedral Heel](https://frwf2.ja1.io/?gym=cathedral) · [Catch a flying rival](https://frwf2.ja1.io/?gym=net) · [Blue Ridge Senton](https://frwf2.ja1.io/?gym=senton)
+
+**Wild Card** keeps your chosen wrestler, gear, difficulty and style. The next card changes the venue and win condition and avoids your last three opponents when there are enough unlocked rivals. Quick match also rolls a rival style, from a kick specialist to a grappler. Choose **Next Wild Card** from Pause or the result screen.
+
+The first player to meet the objective wins. Regular finishes still count. Air Show requires three aerial hits. Throwdown requires two different throws. Change Levels requires clean head, body and leg strikes. Showtime requires six different moves. Hard Landing requires four knockdowns. Blocks and misses earn no hit credit. A simultaneous tie goes to the next point.
+
+**Fly** uses U, the on-screen Fly button or controller Start. Hold a direction at the instant you tap. Neutral chooses from affordable moves and avoids the last two where possible.
+
+| Direction | Move |
+| --- | --- |
+| Up | Skywheel, a spinning heel kick |
+| Down | Low Orbit, a sweeping kick |
+| Left | Overcast Elbow |
+| Right | Split Decision, a two-boot dropkick |
+| Either upper diagonal | Cathedral Heel, a somersault kick |
+| Either lower diagonal | Butterfly, a sideways kick |
+| Beside a fallen rival | Blue Ridge Senton |
+
+**Air catch** requires a timed parry. Tap Guard just before an eligible aerial connects, then press Slam within 16 ticks. Neutral gives Crater Drop, Up gives Eagle Arch and Left gives Riptide. The catch still needs stamina and a clear route. Open Gym lets you watch the counter, change speed, then take over against the same launch.
+
 ## Riot Act · 0.34.0 · rules 33
 
 [Play Riot Act](https://frwf2.ja1.io/?gym=riot) · [Cutter into head plunge](https://frwf2.ja1.io/?gym=fallout) · [Powerbomb from the floor](https://frwf2.ja1.io/?gym=pickup)

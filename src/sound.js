@@ -145,6 +145,9 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     if(type==="clash" || type==="gear-stop") {
       impactAt(context,false,"block",{impulse:.62},at);
       if(type==="gear-stop")toneAt(context,event.prop==="bin"?273:402,.14,at+.027);
+    } else if(type==="takeoff" && event.arc) {
+      airAt(context,at);
+      if(event.arc==="turn")airAt(context,at+.126);
     } else if(type==="gear-throw") {
       airAt(context,at);
     } else if(type==="lift" && (event.pursued || event.aerialCatch)) {
@@ -187,7 +190,11 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
-      if(event.outcome==="hit" && event.move?.endsWith("_slap")) {
+      if(event.outcome==="hit" && event.flight) {
+        toneAt(context,event.flight==="trip"?91:event.flight==="crash"?61:109,.143,at+.018);
+        if(event.move==="split_boot_kick")impactAt(context,false,"kick",{impulse:.54},at+.046);
+        cheer=true;
+      } else if(event.outcome==="hit" && event.move?.endsWith("_slap")) {
         const clip=context.createBufferSource(), band=context.createBiquadFilter(), env=context.createGain();
         clip.buffer=sources.get(context);
         band.type="bandpass";
