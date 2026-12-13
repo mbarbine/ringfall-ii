@@ -56,6 +56,8 @@ Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce
 
 ## Production deployment
 
+**PR previews.** Cloudflare runs `npx wrangler preview` for a branch build. The [preview block](../wrangler.jsonc) binds metadata and the five same-Worker Durable Object classes. Cloudflare [allocates separate namespaces for each preview](https://developers.cloudflare.com/workers/previews/resources/#durable-objects). The production cron, custom domain and AI binding stay out of previews. Use authored coaching there. Check the branch commit and preview release manifest separately from the main build.
+
 **Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. This path is independent of GitHub Actions. Verify the build in Cloudflare or its commit status, then compare the public manifest and bundles. A successful upload alone does not establish acceptance.
 
 **Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Inject `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. Interactive Wrangler login and stored browser sessions are unnecessary. Avoid running this path during an active connected deployment.
