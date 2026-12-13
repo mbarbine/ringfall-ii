@@ -130,5 +130,9 @@
   "public/venue/surfaces/timber-photo.49c60b40ba5e.webp": "ac490e3cc567bef3fc969ce1c1cbb002652cd419",
   "public/venue/surfaces/vinyl-photo.58d46a33dcb4.webp": "ec8bdec66c4ff86101c57162eb29dca1d27bf31c",
   "public/venue/surfaces/yardTurf-photo.2ba810eaa2ec.webp": "22c2dfe42d19d988c542aa0d4c257109742c6915",
-  "public/video/frwf-archive-poster.jpg": "d1c6c4262ecc8dc318bad9b1fe68d1fa16152f8f"
+  "public/video/frwf-archive-poster.jpg": "d1c6c4262ecc8dc318bad9b1fe68d1fa16152f8f",
+  "public/characters/crowd.611818cc7545.glb": "716c2f3c4eaa9f97fafc222687a9901c3a9b0d76",
+  "public/venue/completion/gate-9b2daa4a13ac.glb": "88b154b264d420f23201e0560b4dbfa996f8f667",
+  "public/venue/completion/textures/a415534ab4797f3abe1e.png": "3e5f289c177a8ee21b7e1b7985bfd23b2723f194",
+  "public/venue/completion/backstage-locker.fbcd81bc00ed.glb": "0999824412b97953b91a024a522d700155aaee3b"
 }

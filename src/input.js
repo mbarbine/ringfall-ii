@@ -1,4 +1,6 @@
 import { bindStick } from "./thumbstick.js";
+import { enqueuePress } from "./command-queue.js";
+import { currentRules } from "./simulation.js";
 // All devices produce the same per-tick command. Held buttons cannot repeat edge actions.
 const keys = {
   KeyJ: "punch",
@@ -81,6 +83,7 @@ export class Input {
       const release = (e) => {
         const k = this.touches.get(e.pointerId);
         if (!k) return;
+        if(k==="guard" && e.type!=="pointerup")this.guardTap=0;
         if (e.type==="pointerup" && k==="guard" && active()) {
           // One thumb can hold a modifier, slide to a move, then release.
           const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
@@ -139,13 +142,16 @@ export class Input {
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {
-    if (this.edges.length >= 3) return;
-    this.edges.push({ command: { ...(controls ?? this.controls(currentPad())), act }, at });
+    if (!enqueuePress(this.edges,{...(controls ?? this.controls(currentPad())),act},at)) {
+      this.rejected={act,reason:"queue-full",at};
+      return;
+    }
     // Run after the keyboard/pointer handler has updated held state. Polling
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
   }
   clear() {
+    this.rejected = null;
     this.guardTap = 0;
     this.axes = undefined;
     this.resetStick();
@@ -185,22 +191,30 @@ export class Input {
       act: null,
     };
   }
-  sample(fighter) {
+  // Timers can capture a controller edge while the renderer is stalled,
+  // without spending a gameplay tick or consuming a queued command.
+  pollGamepad() {
     const pad = currentPad();
     const controls = this.controls(pad);
-    this.axes = controls;
-    if (this.guardTap>0) {
-      this.guardTap--;
-      controls.guard=true;
-    }
     const buttons = pad?.buttons ?? [];
     if (!pad) this.padButtons.length = 0;
+    if(buttons[5]?.pressed && !this.padButtons[5])
+      this.guardTap=Math.max(this.guardTap||0,1);
     buttons.forEach((button, i) => {
       if (button.pressed && !this.padButtons[i] && padActions[i])
         this.push(padActions[i], performance.now(), controls);
       this.padButtons[i] = button.pressed;
     });
-    const edge = readPress(this.edges, fighter, controls);
+    return controls;
+  }
+  sample(fighter,rules=currentRules) {
+    const controls = this.pollGamepad();
+    this.axes = controls;
+    if (this.guardTap>0) {
+      this.guardTap--;
+      controls.guard=true;
+    }
+    const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls);
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.queueMs = Math.max(0, Math.round(performance.now() - edge.at));

@@ -1,4 +1,5 @@
 // Stage the preserved show equipment and audience at the scale of each venue.
+import {buildGallery} from "./gallery.js";
 import { createOfficial } from "./official.js";
 import { splitTop, tableSize } from "./table.js";
 import { giveSign, equipStands, uniform } from "./stands.js";
@@ -42,8 +43,11 @@ export async function stageVenue(id, v) {
   const group = new T.Group(),
     mixers = [],
     fans = [];
-  const [ref,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
-    await Promise.all([createOfficial(), ...[
+  const [audience,feature,ref,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
+    await Promise.all([get("/characters/crowd.611818cc7545.glb"),
+      id==="backstage"?get("/venue/completion/backstage-locker.fbcd81bc00ed.glb"):
+        id==="underground"?get("/venue/completion/gate-9b2daa4a13ac.glb"):null,
+      createOfficial(), ...[
         ...Object.values(assets),
         v.ring
           ? "/kit/ring-entry-steps.glb"
@@ -65,6 +69,11 @@ export async function stageVenue(id, v) {
     return g;
   };
   const rear = -v.z - 4.5;
+  const gallery=buildGallery(group,audience.scene,v,id);
+  if(id==="backstage")for(let j=-3;j<=3;j++)
+    place(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
+  if(id==="underground")for(const side of [-1,1])
+    place(fit(feature.scene.clone(),4.86,"x"),side*(v.x+.53),-.06,-1.27,-side*Math.PI/2);
   const fixtures = {},
     placements = setPieces(id);
   for (const side of [-1, 1]) {
@@ -114,6 +123,8 @@ export async function stageVenue(id, v) {
     v.ring ? 0 : -3.6,
   );
   for (let i = 0; i < 18; i++) {
+    // Retain the animated sign bearers and drinkers in the front row.
+    if(i%2 && ![1,9,17].includes(i))continue;
     const item = crowd[i % crowd.length],
       person = clone(item.scene),
       row = i % 2;
@@ -125,6 +136,8 @@ export async function stageVenue(id, v) {
       rear + 1.16 - row * 0.7,
       ((i % 5) - 2) * 0.14,
     );
+    // The archived skinned clips hide the sign and drink by scaling
+    // their mounts. Avoid rendering detached props in the idle loop.
     const fan = { group: g, base: g.position.y, angle: g.rotation.y };
     fans.push(fan);
     const signIndex=[1,4,9,12,17].indexOf(i);
@@ -133,6 +146,8 @@ export async function stageVenue(id, v) {
       fan.signMixer=new T.AnimationMixer(person);
       fan.signAction=fan.signMixer.clipAction(raise).play();
     } else if (item.animations.length) {
+      const mount=person.getObjectByName("held-sign");
+      if(mount)mount.visible=false;
       const mixer = new T.AnimationMixer(person);
       fan.idle = mixer
         .clipAction(
@@ -173,9 +188,9 @@ export async function stageVenue(id, v) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
-  return { group, mixers, fans, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
+  return { group, mixers, fans, gallery, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
     release() {
-      equipment.dispose();ref.release();stands.release();guest?.release();
+      gallery.release();equipment.dispose();ref.release();stands.release();guest?.release();
       debris.geometry.dispose();debris.material.dispose();debris.dispose();
     }
   };

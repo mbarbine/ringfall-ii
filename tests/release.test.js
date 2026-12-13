@@ -307,7 +307,7 @@ test("a defender can take the tie-up, whip the other wrestler into the ropes and
   assert.deepEqual(m, replay);
 });
 
-test("the standing move list calls the advertised punches and kicks for all roster entries", () => {
+test("the archived standing move list retains every published catalog choice", () => {
   for (const f of roster) {
     const all = new Set();
     for (const [x, z] of [
@@ -320,7 +320,7 @@ test("the standing move list calls the advertised punches and kicks for all rost
       for (const guard of [false, true])
         for (const act of ["kick", "punch"]) {
           const input = { x, z, guard, act },
-            m = pair({ ids: [f.id, "dale"] });
+            m = pair({ ids: [f.id, "dale"],rules:20 });
           step(m, { 0: input, 1: {} });
           const id = standingStrike(f.id, input);
           assert.equal(m.players[0].action, id);

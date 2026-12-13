@@ -6,6 +6,7 @@ const weights = {
   "chain-slam": 18,
   "gear-throw": 7,
   "gear-hit": 10,
+  "scenery-hit": 12,
   "gear-break": 13,
   takeoff: 8,
   "dive-hit": 22,

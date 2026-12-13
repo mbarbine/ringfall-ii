@@ -1,7 +1,10 @@
 // src/ensemble.js
-import { poseInside, redirectVisitor } from "./tie-pose.js";
+import { fallMotion } from "./fall-motion.js";
+import { facingGuard, poseTie, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
 import { gripAnkle } from "./matwork.js";
+import { fitAerialElbow } from "./aerial-contact.js";
+import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
@@ -19,13 +22,24 @@ export function poseCard(actors, m, blood = true) {
     actor.rules=m.version;
     pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
   }
+  if(m.version>=21)for(const [i,actor] of actors.entries()) {
+    const f=m.players[i];
+    if(f && !heldPiece(m,f.slot))facingGuard(actor,f,nearest(m,f));
+  }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
     if (f?.mode === "thrown" || f?.mode === "carried" || f?.rack?.exit)
       carryReceiver(actor, actors[f.target], f, throwFamily(f.action ?? ""));
+    if(m.version>=21 && f) {
+      lariatFall(actor,f,actors[f.target]);
+      if(m.version===21 || f.mode!=="down" || (!f.landed && f.age<=24))
+        reactToFall(actor,f,m);
+    }
     if (f?.mode==="thrown" && m.version>=12) supportFlight(actor,f,m);
     if (actor.press && !actor.press.owner) bracePress(actor, actors[f.target]);
   }
+  if(m.version>=21)for(const f of m.players)
+    if(f.target!=null)fitAerialElbow(actors[f.slot],f,actors[f.target],m.players[f.target]);
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
     if (f?.target == null) continue;
@@ -34,16 +48,20 @@ export function poseCard(actors, m, blood = true) {
     lockHands(actor, f, partner);
     gripAnkle(actor, f, partner);
     strikeContact(actor, f, partner, m.players[f.target]);
+    if(m.version>=21)lariatContact(actor,f,partner);
   }
   for (const f of m.players) {
+    if(m.version>=21 && f.mode==="grip" && m.players[f.target]?.mode==="held")
+      poseTie(actors[f.slot],actors[f.target],f,m.players[f.target]);
     if (f.mode==="grip" && f.inside && m.players[f.target]?.mode === "held")
       poseInside(actors[f.slot],actors[f.target],f.inside,m.tick);
   }
   for(const mode of ["grounded","mat"])for(const f of m.players)
     if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target]);
   redirectVisitor(actors,m);
-  for (const actor of actors) {
+  for (const [i,actor] of actors.entries()) {
     followKick(actor, m.tick);
     followThrough(actor, m.tick);
+    if(m.version>=22)fallMotion(actor,m.players[i],m);
   }
 }

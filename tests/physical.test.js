@@ -196,6 +196,9 @@ test("exit and return from rest, moving outward and at corners use a continuous 
     }
   }
   const m=createMatch({venue:"yard"});
+  // Keep this a floor/crossing check; Action can pick up nearby equipment.
+  Object.assign(m.players[0],{x:0,z:3});
+  Object.assign(m.players[1],{x:4,z:3});
   step(m,[{act:"action"},{}]);
   assert.equal(m.players[0].mode,"ready");
 });

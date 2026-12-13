@@ -68,37 +68,37 @@ export function lightVenue(arena, id, venue) {
   }
 }
 const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
-const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0x992525);
+const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0xb90e16);
 const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,36);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,192);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
     this.origin = new T.Vector3();
+    this.bursts=[];
     scene.add(this.drops);
   }
   draw(m,actors,enabled,blood) {
-    const hit = m.events.findLast(e=>e.outcome==="block" ||
-      ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit"].includes(e.type));
-    const victim = hit && actors[hit.defender??hit.target];
-    const age = hit ? (m.tick-hit.t)/60 : 1;
-    const guard = hit?.outcome==="block";
-    const mat = !!hit && (hit.type==="throw" || hit.type==="dive-hit" ||
-      (hit.type==="signature" && hit.rear!=null));
-    const life = guard ? .165 : mat ? .36 : .29;
-    this.drops.visible = !!(enabled && victim && age>=0 && age<life);
-    if (!this.drops.visible) {
-      this.light.sprite.visible=false;
-      this.key=null;
-      return;
-    }
-    const source = actors[hit.attacker??hit.slot];
-    const axis = hit.axis ?? m.players[hit.attacker??hit.slot].angle;
-    const key = hit.n+":"+hit.t;
-    if (key!==this.key || age<this.age) {
+    this.light.sprite.visible=this.drops.visible=false;
+    if(!enabled || this.tick>m.tick || this.actors!==actors)this.bursts.length=0;
+    this.tick=m.tick;this.actors=actors;
+    if(!enabled)return;
+    this.bursts=this.bursts.filter(b=>m.tick-b.t<53);
+    for(let j=m.events.length-1;j>=0;j--) {
+      const hit=m.events[j];
+      if(m.tick-hit.t>6)break;
+      if(hit.t>m.tick || !(hit.outcome==="block" ||
+        ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type)))continue;
+      const victim=actors[hit.defender??hit.target];
+      if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
+      const guard=hit.outcome==="block";
+      const mat=hit.type==="throw" || hit.type==="dive-hit" ||
+        (hit.type==="signature" && hit.rear!=null);
+      const source=actors[hit.attacker??hit.slot];
+      const axis=hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
       const inside = hit.move==="tie_knee" || hit.move==="short_hook";
       const side = inside || hit.mat ? hit.side : source?.strikeSide;
       const limb = source?.contacts[side>0?1:0];
@@ -122,35 +122,56 @@ export class ImpactFX {
           point.z-=Math.cos(axis)*.11;
         }
       }
-      this.origin.copy(point);
-      this.key=key;
+      const floor=m.players[hit.defender??hit.target].outside?-.67:0;
+      const spot=hit.mark && m.spots?.findLast(s=>s.t===hit.t);
+      this.bursts.push({t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot});
     }
-    this.age=age;
-    this.light.draw(this.origin,hit,age,!mat);
-    const strength = Math.min(1.42,.64+.61*(hit.impulse??1));
-    const marked = blood && hit.mark;
-    this.drops.count = mat ? 26 : guard ? 7 : Math.round((marked?24:14)*strength);
-    for(let i=0;i<this.drops.count;i++){
-      const seed = i*13.71+hit.n;
-      const a = axis+(mat?i*2.4:Math.sin(seed)*1.32);
-      const v = (.68+((i*7)%19)*.095)*strength;
-      const t = age+.012;
-      dummy.position.copy(this.origin);
-      dummy.position.x += Math.sin(a)*v*t;
-      dummy.position.z += Math.cos(a)*v*t;
-      dummy.position.y += (mat?.55+.42*Math.sin(seed):.44+((i*11)%17)*.116)*t - 4.9*t*t;
-      const size = (marked?1.12:1)*(.0085+(i%4)*.0028)*(1-age/life);
-      this.drops.setColorAt(i,mat?dustColor:guard?blockColor:marked&&i%3!==0?bloodColor:sweatColor);
-      dummy.rotation.set(.32,a,i*.9+age*2);
-      dummy.scale.set(size,size*.72,size*(1.18+1.14*(1-age/life)));
-      dummy.updateMatrix();
-      this.drops.setMatrixAt(i,dummy.matrix);
+    this.bursts.sort((a,b)=>b.t-a.t||b.hit.n-a.hit.n);
+    this.bursts.length=Math.min(this.bursts.length,4);
+    let n=0;
+    for(const b of this.bursts) {
+      const {hit,guard,mat,axis,origin,floor,spot}=b;
+      const age=(m.tick-b.t)/60;
+      if(b===this.bursts[0]) {
+        this.origin.copy(origin);
+        this.light.draw(origin,hit,age,!mat);
+      }
+      const marked=blood && hit.mark;
+      const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
+      const count=mat?39:guard?10:marked?48:Math.round(18*strength);
+      for(let i=0;i<count;i++) {
+        const red=marked && i%4!==0;
+        const seed=i*13.71+(hit.n??0);
+        const a=axis+(mat?i*2.4:Math.sin(seed)*1.32);
+        const v=(.68+((i*7)%19)*.11)*strength;
+        const t=age+.007;
+        const life=guard?.18:mat?.39:red?.85:.34;
+        if(t>=life)continue;
+        let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
+        let vy=mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
+        if(red && spot) {
+          // Solve the arc to the stored print, including the lower apron
+          // and the much shorter path from a mounted strike.
+          const land=((spot.delay??29)+(i%9))/60;
+          vx=(spot.x-origin.x+.27*Math.sin(seed))/land;
+          vz=(spot.z-origin.z+.27*Math.cos(seed))/land;
+          vy=(floor-origin.y+4.905*land*land)/land;
+        }
+        dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
+        if(dummy.position.y<floor+.005)continue;
+        const size=(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
+        dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
+        this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);
+        dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
+      }
     }
-    this.drops.instanceMatrix.needsUpdate=true;
-    this.drops.instanceColor.needsUpdate=true;
+    this.drops.count=n;
+    this.drops.visible=n>0;
+    if(n)this.drops.instanceMatrix.needsUpdate=this.drops.instanceColor.needsUpdate=true;
   }
 }
-export function crowdReaction(decoration, m, reduced, actors=[]) {
+export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   if (!decoration?.fans) return;
   const debris = decoration.debris;
   if (debris) {
@@ -185,7 +206,7 @@ export function crowdReaction(decoration, m, reduced, actors=[]) {
   }
   const impact = m.events.findLast((e) =>
     [
-      "punch","kick","fan-in","fan-out","fan-ko","fan-aid",
+      "punch","kick","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
       "lift",
       "throw",
       "signature",
@@ -210,6 +231,7 @@ export function crowdReaction(decoration, m, reduced, actors=[]) {
   const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
   const buzz = crowdHeat(m.events, m.tick) / 100;
   playStands(decoration,m,buzz,reduced);
+  decoration.gallery?.draw(m,buzz,reduced,impact,compact);
   showVisitor(decoration,m,reduced);
   decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
     const delayed =

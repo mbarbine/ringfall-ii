@@ -14,6 +14,7 @@ export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
 import { packFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
+import { enqueuePress } from "../src/command-queue.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 import {lab} from "./fight-lab.js";
@@ -155,6 +156,7 @@ export class RingRoom {
     this.compact = new Set();
     this.sentEvent = 0;
     this.inputs = [{}, {}];
+    this.presses = [[], []];
     this.tickTimer = null;
     this.closed = false;
   }
@@ -223,7 +225,12 @@ export class RingRoom {
       if(!this.match||this.missing.size||!Number.isSafeInteger(value?.seq)||value.seq<=last)return;
       last = value.seq;
       const clean = cleanInput(value);
-      this.inputs[slot] = { ...clean, act: clean.act ?? this.inputs[slot].act };
+      if(this.match.version>=21) {
+        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq))
+          peer.send(JSON.stringify({type:"input",seq:value.seq,tick:this.match.tick,
+            status:"rejected",reason:"queue-full"}));
+        this.inputs[slot]={...clean,act:null};
+      } else this.inputs[slot] = { ...clean, act: clean.act ?? this.inputs[slot].act };
     });
     peer.addEventListener("close",e=>this.leave(slot,peer,protocol==="3"&&e.code!==1000));
     peer.addEventListener("error",()=>this.leave(slot,peer,protocol==="3"));
@@ -237,6 +244,7 @@ export class RingRoom {
   start(){
       const card=this.card;
       this.votes.clear();this.inputs=card.ids.map(()=>({}));
+      this.presses=card.ids.map(()=>[]);
       this.sentEvent=0;this.sentObjects=this.sentMarks=null;
       this.match=createMatch({
         mode:card.mode==="tag"?"tag":"online",
@@ -257,7 +265,9 @@ export class RingRoom {
         if(this.missing.size){credit=0;for(const [slot,deadline] of this.missing)if(now>=deadline){this.forfeit(slot);break;}return;}
         while (credit >= 1 && this.match.phase === "live") {
           credit--;
-          step(this.match, this.inputs);
+          const commands=this.match.version>=21 ? this.inputs.map((input,slot)=>
+            this.presses[slot].shift()?.command??input) : this.inputs;
+          step(this.match, commands);
           this.inputs.forEach((i) => {
             i.act = null;
           });
@@ -360,7 +370,12 @@ export class RingRoom {
       if(this.card.ranked||slot===0)this.finish();
       else this.broadcast({type:"lobby",count:this.clients.size,total:this.card.ids.length});
     }else if(recover&&this.match.phase==="live"){
-      this.inputs=this.card.ids.map(()=>({}));this.missing.set(slot,Date.now()+12000);
+      this.inputs=this.card.ids.map(()=>({}));
+      this.presses=this.card.ids.map(()=>[]);
+      if(this.match.version>=21)for(const f of this.match.players) {
+        f.pendingPresses=[];f.buffer=null;
+      }
+      this.missing.set(slot,Date.now()+12000);
       this.broadcast({type:"connection",waiting:this.missing.size});
     }else this.forfeit(slot);
   }

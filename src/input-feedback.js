@@ -1,0 +1,18 @@
+// src/input-feedback.js
+import {moves} from "./league.js";
+
+const names={punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
+export function inputCaption(f,tick,lastEventTick=-1) {
+  const decision=f.inputFeedback;
+  if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";
+  const name=names[decision.act]??"Move";
+  if(decision.status==="queued")return name+" queued";
+  if(decision.status==="started")return tick-decision.tick<16?
+    moves[decision.move]?.displayName??name:"";
+  if(decision.reason==="stamina")return "Catch your breath";
+  if(decision.reason==="queue-full")return "Finish the current combination";
+  if(decision.reason==="busy")return "Recovering";
+  if(decision.reason==="expired")return "Opening passed";
+  if(decision.reason==="unconfirmed-string")return "Opening missed";
+  return "No opening";
+}

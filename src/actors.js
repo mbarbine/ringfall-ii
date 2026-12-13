@@ -1,9 +1,10 @@
 // Drive the original skinned meshes from match state, including the receiver of each throw.
+import { fitClawGear } from "./claw-gear.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
-import { turningKick, runningLine, risingKnee } from "./drive-pose.js";
+import { turningKick, runningLine, risingKnee, flyingPunch } from "./drive-pose.js";
 import { groundedStrike, strikeBase } from "./strike-base.js";
 import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
 import {matMotion} from "./mat-pose.js";
@@ -17,7 +18,9 @@ import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
 import { fitPads } from "./ring-gear.js";
 import { bindAthlete, updateAthlete } from "./athlete.js";
+import { prepareGarment } from "./garment.js";
 import { landingSoreness } from "./house.js";
+import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
@@ -49,12 +52,12 @@ function cached(map, key, load) {
     );
   return map.get(key);
 }
-const tex = (url) =>
-  cached(textures, url, async (url) => {
+const tex = (url, body=false) =>
+  cached(textures, (body?"body:":"hair:")+url, async () => {
     const t = await images.loadAsync(url);
     t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;
-    return t;
+    return body?prepareGarment(t):t;
   });
 const v = new T.Vector3(),
   q = new T.Quaternion(),
@@ -64,8 +67,8 @@ export async function loadActor(id, creation = null) {
   const spec = art.fighters[id];
   const [gltf, skin, hair] = await Promise.all([
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
-    tex(spec.skin),
-    tex(spec.hair),
+    tex(spec.skin,true),
+    tex(spec.hair,spec.hair===spec.skin),
   ]);
   return buildActor(id, gltf.scene, { skin, hair, creation });
 }
@@ -160,6 +163,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     }
   }
   const gear = [];
+  if(id==="holly_claw" && !creation)fitClawGear(root,body,bones.head,gear);
   if (creation) {
     const band = (name, next, radius, length, color, offset) => {
       if (!bones[name] || !bones[next]) return;
@@ -257,6 +261,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     f.distance,
     f.speed,
     f.hp,
+    f.gaitPhase,
   );
   a.motion = style;
   const previous = a.transition;
@@ -322,7 +327,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         : 0;
   const planted = a.planted = attack && groundedStrike(move);
   a.turning=planted && turningKick(f.action);
-  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || f.action==="spear");
+  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || flyingPunch(f.action) || f.action==="spear");
   const strike = attack ? strikeShape(f.action, phase, move) : null;
   const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
   const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
@@ -377,6 +382,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
           ? Math.max(0, swing)
           : guardYield + (response?.brace ?? 0) * 0.5,
       blood,
+      tick,
     );
   }
   const pivot = a.pivot;
@@ -528,6 +534,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x = closeLean - Math.max(0, closeLean - 0.115) * crowding;
     pivot.rotation.y = style.twist * 0.42;
     pivot.rotation.z = style.sway * 0.54;
+    if(a.rules>=22 && f.mode==="ready" && !f.guard && !f.salute && !f.exploring &&
+       partner && partner.mode==="ready" && f.speed<.3) {
+      const space=smooth((Math.hypot(f.x-partner.x,f.z-partner.z)-1.66)/.86);
+      const [kung,ginga,grapple,brawl]=blendFor(f);
+      const sway=space*style.pulse*(1-style.travel)*ginga/10;
+      pivot.rotation.y+=style.lead*(.009*space*(kung-grapple)+.115*sway);
+      pivot.position.x+=.052*sway;
+      pivot.rotation.z-=.045*sway;
+      pivot.position.y-=space*.004*grapple+.019*Math.abs(sway);
+      pivot.rotation.x+=space*.004*(brawl-kung);
+    }
     if (f.mode === "ready" && sore) {
       pivot.rotation.x += sore * 0.065;
       pivot.position.y -= sore * 0.035;
@@ -657,6 +674,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     head?.rotateX(response.nod);
     chest?.rotateX(response.spine);
     chest?.rotateY(response.twist);
+    if(a.rules>=22){head?.rotateZ(response.whip);chest?.rotateZ(response.tilt);}
   }
   if(a.matBeat?.receiver) {
     const {shock,tug,side}=a.matBeat;
@@ -669,7 +687,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     ? Math.max(drive, rhythm.push) : drive;
   applyFingerCurl(
     a.fingers,
-    f.exploring
+    throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
+      : attack && strikes[f.action] && f.action.includes("palm") ? .24-.18*swing
+      : f.exploring
       ? 0.25
       : held
         ? 0.65
@@ -804,6 +824,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       x += s * jerk * open * (j.parent === "UpperArm" ? .53 : .32);
       y -= jerk * (response.zone === "leg" ? -.25 : .34);
       z -= jerk * (j.parent === "UpperArm" ? .37 : .14);
+    }
+    if(arm && response && a.rules>=22) {
+      x+=s*response.spread*(s===response.side?.64:1);
+      z-=response.spread*(j.parent==="UpperArm"?.48:.23);
     }
     if (arm && response && s === response.side) {
       const brace = response.brace;

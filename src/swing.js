@@ -1,6 +1,7 @@
 // src/swing.js
 // The unassisted path is the same for a whiff and a hit. Contact IK adds
 // the final adjustment only while the limb is in reach of the opponent.
+import {strikes} from "./spotbook.js";
 import {traceKick} from "./footwork.js";
 import {Vector3} from "three";
 import {contactZone} from "./impact.js";
@@ -46,6 +47,13 @@ export function freeSwing(actor,f,move,solve) {
     actor.root.localToWorld(end);
     hand.lerp(end,ease(phase/.58)*(1-ease((out-.153)/.17)));
     pole.set(side,.14,-.23);
+  } else if (f.action==="diving_forearm") {
+    const cross=ease((phase-.27)/.91);
+    end.set(side*(.74-1.18*cross),.18+.18*cross,.54+.38*cross);
+    end.normalize().multiplyScalar(reach*(.69+.20*through)).add(start);
+    actor.root.localToWorld(end);
+    hand.lerp(end,rise*(1-ease((out-.09)/.23)));
+    pole.set(side,.14,-.43);
   } else if (kick) {
     if (/knee|wizard/.test(f.action) || (f.hit && out<.045)) return;
     // Fold the heel toward the hamstring, fan out on a round kick and
@@ -106,6 +114,13 @@ export function freeSwing(actor,f,move,solve) {
     actor.root.localToWorld(local);
     hand.lerp(local,rise*(1-ease((out-.195)/(actor.planted?.116:.19))));
     pole.set(side*(hook?1.18:.61),hook?-.24:-1,-.30);
+  }
+  const accent=strikes[f.action];
+  if(accent) {
+    const arc=Math.sin(Math.PI*ease(phase))-.57*Math.sin(Math.PI*ease(out/.23));
+    local.set(side*accent.bow,accent.arc,-Math.abs(accent.bow)*.44);
+    hand.addScaledVector(local.applyQuaternion(actor.root.quaternion),arc);
+    pole.x+=side*accent.coil*arc;
   }
   anchor.copy(pole).applyQuaternion(actor.root.quaternion);
   solve(chain,hand,anchor);

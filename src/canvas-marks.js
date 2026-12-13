@@ -1,16 +1,27 @@
 // src/canvas-marks.js
 import * as T from "three";
 
+import { deckHeight } from "./deck.js";
+
+// Build a single directional print with an irregular leading pool, fine
+// radial trails and scattered secondary droplets. No frame-time randomness.
 export function canvasMarks(group) {
   const c=document.createElement("canvas");
-  c.width=c.height=192;
+  c.width=c.height=256;
   const g=c.getContext("2d");
-  for (let i=0;i<68;i++) {
-    const a=i*2.39996,r=4+80*((i*17)%47)/47;
-    const x=96+r*Math.cos(a),y=96+r*Math.sin(a);
-    const radius=(1-r/118)*(1.7+3.9*(i%4)/3);
-    g.fillStyle=i%3?"#771616e5":"#ad2621e2";
-    g.beginPath();g.ellipse(x,y,radius,radius*1.43,a,0,2*Math.PI);g.fill();
+  let seed=152;
+  const draw=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  function dot(x,y,r,stretch,a,colour) {
+    g.fillStyle=colour;
+    g.beginPath();g.ellipse(x,y,r*stretch,r,a,0,Math.PI*2);g.fill();
+  }
+  for(let i=0;i<170;i++) {
+    const a=draw()*6.28,d=draw()**2*101;
+    const x=128+Math.cos(a)*d,y=143+Math.sin(a)*d;
+    const r=(.8+draw()*6)*(1-d/132);
+    dot(x,y,r,1+draw()*1.7,a,i%3?"#971419ee":"#740909f3");
+    if(i%6===0)dot(x+Math.cos(a)*12,y+Math.sin(a)*12,r*.38,4.1,a,"#a80c16d5");
+    if(i%3===0)dot(128+(draw()-.5)*142,8+draw()*113,1+draw()*2,1+draw()*1.9,1.57,"#b31019e0");
   }
   const map=new T.CanvasTexture(c);
   map.colorSpace=T.SRGBColorSpace;
@@ -19,22 +30,25 @@ export function canvasMarks(group) {
   mesh.frustumCulled=false;
   mesh.count=0;
   group.add(mesh);
-  const stamp=new T.Object3D();
+  const stamp=new T.Object3D(), tint=new T.Color(), dry=new T.Color(0x8a7069);
   return {
-    draw(m,enabled) {
+    draw(m,enabled,v,q) {
       let n=0;
       if (enabled) for(const spot of m.spots??[]) {
         if(n>=mesh.instanceMatrix.count)break;
-        const age=m.tick-spot.t-29;
+        const age=m.tick-spot.t-(spot.delay??29);
         if(age<0)continue;
-        const size=Math.min(1,(age+1)/8)*(.54+.56*spot.load);
-        stamp.position.set(spot.x,(spot.outside?-.67:0)+.009,spot.z);
-        stamp.scale.set(size*.65,size,1);
-        stamp.rotation.set(-Math.PI/2,0,spot.angle+spot.t*.11);
+        const growth=1-Math.exp(-(age+1)/3.1);
+        const size=(.27+.63*spot.load)*(.34+.66*growth);
+        const y=spot.outside?-.67:q?deckHeight(v,q,spot.x,spot.z):0;
+        stamp.position.set(spot.x,y+.007,spot.z);
+        stamp.scale.set(size*(.52+.19*Math.cos(spot.t)),size,1);
+        stamp.rotation.set(-Math.PI/2,0,Math.PI+spot.angle);
+        mesh.setColorAt(n,tint.set(0xffffff).lerp(dry,1-Math.exp(-age/660)));
         stamp.updateMatrix();mesh.setMatrixAt(n++,stamp.matrix);
       }
       mesh.count=n;
-      if (n) mesh.instanceMatrix.needsUpdate=true;
+      if(n)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
     },
     release(){mesh.dispose();mesh.material.dispose();mesh.geometry.dispose();map.dispose();}
   };

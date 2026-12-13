@@ -148,8 +148,14 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       cheer=true;
     }
     else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;
-    else if (["fan-ko","fan-out","break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
+    else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
+      if(event.prop && type==="break") {
+        // The body lands first. Loose hardware and boards chatter after it.
+        const wood=event.prop==="table" || event.prop==="pallet";
+        toneAt(context,wood?87:316,.09,at+.073);
+        toneAt(context,wood?54:172,.13,at+.146);
+      }
       cheer = true;
     } else if (type==="parry") {
       impactAt(context,false,"block",event,at);

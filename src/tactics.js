@@ -1,4 +1,5 @@
 // src/tactics.js
+import { blendFor } from "./spotbook.js";
 import { tactic } from "./chain.js";
 import { openingStep } from "./opening.js";
 import { sample } from "./initiative.js";
@@ -86,6 +87,9 @@ export function tactics(m,f,p,range,dx,dz) {
   const [grab,kick,angle]=profiles[plan];
   const sampleNow=salt=>sample(m,f,m.tick,salt);
   const side=signs(m,f);
+  const blend=m.version>=22?blendFor(f):null;
+  if(blend && range>1.71 && range<2.22 && f.runTicks>18 && f.stamina>=22 &&
+     sampleNow(1886)<.24)return {act:"punch",run:true,x:dx*.2,z:dz*.2};
   if(range>1.38) {
     if(range>5.5)return;
     const run=plan==="press"||range>3.8||f.runTicks>14;
@@ -110,15 +114,19 @@ export function tactics(m,f,p,range,dx,dz) {
     return sampleNow(1107)<.46 ? {act:"grapple"} : {act:"kick",z:1,x:side};
   const choice=sampleNow(3229);
   if(range<=1.38 && !["attack","jump","dodge"].includes(p.mode) &&
-    choice < grab+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
+    choice < grab+(blend?(blend[2]-5)*.028:0)+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
   if(p.mode==="attack" && !p.hit && p.age>5 && range<1.32 && sampleNow(8211)<.24)
     return {guard:true};
-  const leg=sampleNow(2017)<kick+(range>1.24?.22:0);
+  const leg=sampleNow(2017)<kick+(range>1.24?.22:0)+(blend?(blend[1]-blend[3])*.029:0);
+  if(blend && f.stamina>=14 && sampleNow(2077)<.57)
+    return {act:leg?"kick":"punch",x:.23*dx-.18*dz*side,z:.23*dz+.18*dx*side};
   return selectStrike(m,f,leg?"kick":"punch",range,plan)
     ??selectStrike(m,f,"punch",range,plan);
 }
 
 export function changeLevel(m,f) {
+  if(m.version>=22 && m.options.mode!=="training" && sample(m,f,f.throws+m.tick,807)<.66)
+    return {act:["kick","punch","grapple"][Math.floor(sample(m,f,m.tick,809)*3)],x:.14*signs(m,f),z:.17};
   const prev=recent(m,f);
   const seen=new Set(m.version>=14 ? m.events.filter(e=>e.type==="throw"||e.type==="signature")
     .map(e=>choreography(e.move)) : prev.map(choreography));

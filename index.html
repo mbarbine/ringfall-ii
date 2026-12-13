@@ -196,23 +196,23 @@
       <button class="pause" id="pause" aria-label="Pause or leave match">
         II
       </button>
-      <div class="touch" aria-label="Touch controls">
+      <div class="touch" role="group" aria-label="Combat controls">
         <div id="stick" role="group" aria-label="Drag to walk, push to the edge to run">
           <i></i><b></b><span>Move</span>
         </div>
-        <div class="buttons">
-          <button data-control="dodge">Dodge</button>
-          <button data-control="grapple">Grab</button>
-          <button data-control="action">Action</button>
-          <button data-control="guard">Guard</button>
-          <button data-control="punch">Punch</button>
-          <button data-control="kick">Kick</button>
+        <div class="buttons" role="group" aria-label="Primary combat actions">
+          <button data-control="punch" data-primary="Punch" data-key="J">Punch</button>
+          <button data-control="kick" data-primary="Kick" data-key="K">Kick</button>
+          <button data-control="grapple" data-primary="Grab" data-key="L">Grab</button>
+          <button data-control="guard" data-primary="Guard" data-key="I" aria-pressed="false">Guard</button>
+          <button data-control="action" data-primary="Action" data-key="E">Action</button>
+          <button data-control="jump" data-primary="Jump / Pin" data-key="Space">Jump</button>
         </div>
         <button id="more-moves" aria-controls="moves-tray" aria-expanded="false">More</button>
         <div id="moves-tray" hidden>
           <button data-control="prop">Gear</button>
           <button data-control="corner">Corner</button>
-          <button data-control="jump">Jump</button>
+          <button data-control="dodge">Dodge</button>
           <button data-control="taunt">Taunt</button>
           <button data-control="run">Run</button>
         </div>

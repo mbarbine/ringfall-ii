@@ -72,13 +72,16 @@ export function strikeLimb(id,bone,side,lead,phase,elbow,x,y,z) {
     return upper ? [side*(.24+sweep-.18*reach),-.72*(1-reach)+rise*reach,.52+.5*reach-.28*load] :
       [-side*(.21+.1*reach+sweep),.82*(1-reach)+rise*reach,.46+.57*reach-.22*load];
   }
-  if (arm && (id==="uppercut" || id==="corkscrew_uppercut"))
+  if (arm && id.endsWith("uppercut"))
     return upper ? [side*.18,-.77+.71*reach-.17*load,.41+.59*reach] :
       [-side*.2,.51+.56*reach-.53*load,.62-.19*reach-.47*follow];
   if (arm && id==="rebound") {
     const sweep = .66*reach+.34*follow;
     return [side*(.17+.96*sweep),upper?-.69+.72*reach:.68-.58*reach,.44+.54*reach];
   }
+  if(arm && id==="diving_forearm")return upper?
+    [side*(.28+.30*load),-.62+.92*reach,.48+.45*reach]:
+    [-side*(.24+.47*reach),.76-.31*reach,.58+.3*reach];
   if (!arm && /kick|roundhouse/.test(id) && !/spin|back|jump|knee/.test(id)) {
     const zone = id==="arc_kick"?"head":strikeZone(id);
     const fold = load+.85*follow;

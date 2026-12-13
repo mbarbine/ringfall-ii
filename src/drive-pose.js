@@ -3,6 +3,7 @@ import { smooth } from "./motion.js";
 import { contactZone } from "./impact.js";
 
 const turns = {
+  armada_roundhouse:.78,
   spinning_back_kick: .50, spin_side_kick: .59, spinning_heel_kick: .68,
   spinning_hook_kick: .72, spinning_roundhouse: .78, heel_hook_kick: .64,
 };
@@ -10,6 +11,7 @@ const turns = {
 export const turningKick = id => Object.hasOwn(turns,id);
 export const runningLine = id => id==="rebound" || id==="stiff_arm";
 export const risingKnee = id => id==="jumping_knee" || id==="flying_knee_strike";
+export const flyingPunch = id => id==="running_uppercut" || id==="diving_forearm";
 
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 
@@ -44,7 +46,20 @@ export function runPose(id,side,phase,out,range,height,hit) {
   const send=smooth((phase-.15)/.85)*(1-release);
   const lead=side*send;
   let pitch,roll,forward,across,lift,yaw,shoulder,sight,flight=0;
-  if (risingKnee(id)) {
+  if(flyingPunch(id)) {
+    const upper=id==="running_uppercut";
+    const t=clamp((out+.16)/.43,0,1);
+    flight=4*t*(1-t);
+    const land=Math.sin(Math.PI*smooth((out-.23)/.19));
+    pitch=(upper?-.19:.54)*send+.12*load+.10*land;
+    roll=side*(upper?-.12:.29)*send;
+    yaw=side*(.30*load-(upper?.58:.39)*send-.18*follow);
+    shoulder=side*(.38*load-(upper?.58:.31)*send);
+    sight=-(yaw+shoulder)*.68;
+    lift=(upper?.28:.33)*flight-.065*load-.09*land;
+    across=-side*.07*send;
+    forward=clamp((range-.82)*.35,-.07,upper?.17:.06)*send;
+  } else if (risingKnee(id)) {
     // A short airborne phase peaking at contact, then absorb the landing.
     const t=clamp((out+.192)/.405,0,1);
     flight=4*t*(1-t);

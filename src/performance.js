@@ -1,3 +1,4 @@
+import { throws } from "./spotbook.js";
 // Crouch depth, shoulder wind, time at apex, extension and landing side.
 const cues={
   chad:[.18,-.42,.48,.24,1],holly_claw:[.26,.32,.57,.18,-1],chad_young:[.12,-.55,.39,.29,1],
@@ -20,11 +21,17 @@ export function throwStage(f) {
   const t = f.duration ? Math.min(1, Math.max(0, f.age / f.duration)) : 0;
   // Spend more samples on the long arc from the shoulder to the mat.
   if (f.action==="spinebuster" && !f.fromCarry) return t+.095*Math.sin(Math.PI*t);
+  const cast=throws[f.action];
+  if(cast) {
+    const peak=cast.peak;
+    return t<peak?.51*t/peak:.51+.49*(t-peak)/(1-peak);
+  }
   return signaturePhase(f.action, f.fromCarry ? 0.46 + 0.54 * t : t);
 }
 export function finishPose(pivot,action,stage,receiver){
-  const cue=cues[action?.slice(10)];
-  if(!cue||!action.startsWith("signature_"))return;
+  const cast=throws[action];
+  const cue=cast?[cast.depth,cast.wind,cast.peak,cast.lift,cast.side]:cues[action?.slice(10)];
+  if(!cue || (!cast && !action.startsWith("signature_")))return;
   const [depth,wind,,lift,sign]=cue;
   const gather=Math.sin(Math.min(1,stage/.34)*Math.PI);
   const drive=Math.sin(Math.PI*Math.min(1,Math.max(0,(stage-.2)/.55)));

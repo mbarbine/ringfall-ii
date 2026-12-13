@@ -1,3 +1,5 @@
+import { expand } from "./spotbook.js";
+export const currentRules = 22;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -9,11 +11,16 @@ const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
 });
 export const moves = {
   ...data.moves,
+  ...expand(data.moves),
   return_high_cross:link("high_punch","return_high_cross","Slip Cross",10,.15,5),
   return_sweep_kick:{...link("sweep_kick","return_sweep_kick","Hook Sweep",11,.24,10),knockdownStrength:.62,recoveryDuration:.4},
   check_hook:link("left_hook","check_hook","Check Hook",10,.20,8),
   switch_low_kick:link("low_kick","switch_low_kick","Switch Cut",10,.215,9),
   corkscrew_uppercut:link("uppercut","corkscrew_uppercut","Corkscrew Uppercut",13,.25,11),
+  running_uppercut:{...link("uppercut","running_uppercut","Flying Uppercut",17,14/60,17),
+    maximumRange:2.05,recoveryDuration:.46,knockback:1.65,knockdownStrength:.62},
+  diving_forearm:{...link("high_punch","diving_forearm","Diving Forearm",18,16/60,18),
+    category:"heavy",maximumRange:2.25,recoveryDuration:.48,knockback:1.95,knockdownStrength:.7},
   pendulum_high_kick:link("high_kick","pendulum_high_kick","Pendulum Kick",14,.30,13),
   inside_reap_kick:{...link("sweep_kick","inside_reap_kick","Inside Reap",12,.33,15),knockdownStrength:.67,recoveryDuration:.47},
   inside_shin_kick:link("low_shin_kick","inside_shin_kick","Inside Shin Tap",8,.20,8),
