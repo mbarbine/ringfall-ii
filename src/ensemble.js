@@ -1,5 +1,6 @@
 // src/ensemble.js
 import { poseInside, redirectVisitor } from "./tie-pose.js";
+import {matLimbs} from "./mat-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { pose } from "./actors.js";
 import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
@@ -15,6 +16,7 @@ export function poseCard(actors, m, blood = true) {
     const f = m.players[i];
     if (!f) continue;
     const partner = f.target == null ? nearest(m, f) : m.players[f.target];
+    actor.rules=m.version;
     pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
   }
   for (const [i, actor] of actors.entries()) {
@@ -37,6 +39,8 @@ export function poseCard(actors, m, blood = true) {
     if (f.mode==="grip" && f.inside && m.players[f.target]?.mode === "held")
       poseInside(actors[f.slot],actors[f.target],f.inside,m.tick);
   }
+  for(const mode of ["grounded","mat"])for(const f of m.players)
+    if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target]);
   redirectVisitor(actors,m);
   for (const actor of actors) {
     followKick(actor, m.tick);

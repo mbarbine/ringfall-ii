@@ -142,8 +142,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if (event.type==="miss") airAt(context,at);
-    else if (event.move && event.outcome==="hit" && fresh.some(e=>e.type==="dive-hit" && e.t===event.t)) continue;
+    if (event.type==="miss" || (event.mat && type==="takeoff")) airAt(context,at);
+    else if (event.mat && event.outcome==="hit") {
+      impactAt(context,false,type==="punch"?"punch":null,event,at);
+      cheer=true;
+    }
+    else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;
     else if (["fan-ko","fan-out","break","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
       cheer = true;

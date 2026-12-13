@@ -46,6 +46,7 @@ select { padding: 6px; font-weight: 700; background: #26282c; color: #fff; borde
 #speed, #pause { min-width: 5em; }
 #tools { justify-content: center; gap: 7px; }
 #tools button { font-variant-numeric: tabular-nums; }
+#source { display: block; font-size: 11px; color: #a9c4b2; }
 button[aria-pressed=true] { border-color: #ff693f; }
 @media (max-width: 790px), (max-height: 530px) {
   #timeline, #tools, footer { gap: 5px; }
@@ -58,6 +59,10 @@ button[aria-pressed=true] { border-color: #ff693f; }
   strong { font-size: 15px; }
   #tools button, #timeline select { padding: 5px 8px; }
   footer { justify-content: center; }
+}
+
+@media (max-width: 650px) {
+  #source { display: block; width: 100%; text-align: center; font-size: 10px; }
 }
 
 #share { font-size: 13px; width: 4.8em; padding: 7px 0; }

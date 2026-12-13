@@ -178,7 +178,19 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await expect(page.locator("#move-list")).toBeVisible();
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
-  await expect(page.locator("#move-tables table")).toHaveCount(4);
+  await expect(page.locator("#move-tables table")).toHaveCount(5);
+  const ground=page.getByRole("table",{name:/Ground combat/});
+  await expect(ground.locator("tbody tr")).toHaveCount(6);
+  await expect(ground.locator("tbody td")).toHaveText([
+    "Punch","Jumping elbow drop",
+    "Kick","Jumping leg drop",
+    "Guard + Kick","Flying head plunge",
+    "Guard + Punch or Jump","Pounce, then Punch on each beat",
+    "Grab near their head","Hair drag",
+    "Ringside Grab beside their boots","Apron pull-out"
+  ]);
+  await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
+    .toContainText("Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape.");
   const rack=page.getByRole("table",{name:/Shoulder carry/});
   await expect(rack.locator("tbody tr")).toHaveCount(4);
   await expect(rack.locator("tbody td")).toHaveText([
@@ -648,35 +660,66 @@ test("sprint, rebound, brake, leave and return at the ropes with keyboard and pa
   await expect(coach).toContainText("Off the ropes",{timeout:30000});
 });
 
-test("a keyboard tie-up flows into an arm drag and a settled cover", async ({page}) => {
-  // Hold the next paint after the grip. A queued action must still reach
-  // the fixed-step simulation even if the GPU misses its next presentation.
+test("a keyboard tie-up flows into an arm drag and a settled cover", async ({page}, testInfo) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // Observe delivered frames separately from queued input, so a failed landing
+  // identifies whether presentation resumed or the simulation stopped advancing.
   await page.addInitScript(() => {
     const render = window.requestAnimationFrame.bind(window);
+    window.paintProbe = { delivered: 0, held: 0, lastDeliveredAt: 0 };
     window.requestAnimationFrame = fn => render(function deliver(time) {
       if (window.holdPaint) {
-        window.paintHeld = true;
+        window.paintProbe.held++;
         render(deliver);
-      } else fn(time);
+      } else {
+        window.paintProbe.delivered++;
+        window.paintProbe.lastDeliveredAt = performance.now();
+        fn(time);
+      }
     });
   });
-  await training(page,"throw");
-  await approach(page);
-  await page.keyboard.press("l");
-  await expect(page.locator("#coach")).toContainText("Tie-up secured");
-  await page.evaluate(() => { window.holdPaint = true; });
-  await page.waitForFunction(() => window.paintHeld, null, {polling:50,timeout:15000});
-  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
-  await page.keyboard.down("i");
-  await page.keyboard.down("a");
-  await page.keyboard.press("e");
-  await page.keyboard.up("a");
-  await page.keyboard.up("i");
-  await expect(page.locator("#feed")).toContainText("Prism Arm Drag");
-  await page.evaluate(() => { window.holdPaint = false; });
-  await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
-  await page.keyboard.press("e");
-  await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {timeout:30000});
+  try {
+    await training(page,"throw");
+    await approach(page);
+    await page.keyboard.press("l");
+    await expect(page.locator("#coach")).toContainText("Tie-up secured");
+    await page.evaluate(() => { window.holdPaint = true; });
+    await page.waitForFunction(() => window.paintProbe.held > 0, null, {polling:50,timeout:15000});
+    const frozenFrames = await page.evaluate(() => window.paintProbe.delivered);
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
+    await page.keyboard.down("i");
+    await page.keyboard.down("a");
+    await page.keyboard.press("e");
+    await page.keyboard.up("a");
+    await page.keyboard.up("i");
+    await expect(page.locator("#feed")).toContainText("Prism Arm Drag");
+    expect(await page.evaluate(() => window.paintProbe.delivered)).toBe(frozenFrames);
+    // A consumed command can start the throw; it must not finish offscreen.
+    await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).toContainText("100 HP");
+    expect(errors).toEqual([]);
+    await page.evaluate(() => { window.holdPaint = false; });
+    await expect.poll(() => page.evaluate(() => window.paintProbe.delivered), {
+      timeout:5000, message:"The animation loop did not resume after releasing the held paint",
+    }).toBeGreaterThan(frozenFrames);
+    await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
+    await page.keyboard.press("e");
+    await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {timeout:30000});
+    expect(errors).toEqual([]);
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      hidden: document.hidden, holdPaint: window.holdPaint, frames: window.paintProbe,
+      now: performance.now(),
+      hud: Object.fromEntries(["clock","coach","feed","range","fighters-hud","overlay-title"]
+        .map(id => [id, document.getElementById(id)?.textContent])),
+    }));
+    await testInfo.attach("stalled-paint-state", {
+      body: JSON.stringify({...state, errors}, null, 2), contentType:"application/json",
+    });
+    throw error;
+  } finally {
+    await page.evaluate(() => { window.holdPaint = false; }).catch(() => {});
+  }
 });
 
 test("a phone waits for input, fits the HUD on rotation and accepts two independent thumbs", async ({browser,baseURL})=>{
@@ -956,5 +999,30 @@ test("phone strike practice slows locally, alternates hands and feet and restart
     await expect(page.locator("#overlay-text")).toContainText("Median to contact");
     await page.getByRole("button",{name:"Rematch"}).tap();
     await expect(pace).toHaveText("1×",{timeout:30000});
+  } finally { await context.close(); }
+});
+
+test("phone running practice changes all three controls and counts contact",async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:355,height:603},isMobile:true,hasTouch:true});
+  try {
+    const page=await context.newPage();
+    await training(page,"runway");
+    const coach=page.locator("#coach");
+    await expect(coach).toContainText("Push the stick");
+    await page.locator("#pace").tap();
+    const cd=await context.newCDPSession(page);
+    const touch=(type,...touchPoints)=>cd.send("Input.dispatchTouchEvent",{type,touchPoints});
+    const stick=await page.locator("#stick").boundingBox();
+    const punch=await page.locator('[data-control="punch"]').boundingBox();
+    const run={id:1,x:stick.x+stick.width*.97,y:stick.y+stick.height*.5};
+    const tap={id:2,x:punch.x+punch.width*.5,y:punch.y+punch.height*.5};
+    await touch("touchStart",run);
+    await page.waitForFunction(()=>document.querySelector("#coach").textContent.includes("Tap Line now"));
+    const names=await page.locator(".buttons").innerText();
+    await touch("touchStart",run,tap);
+    await touch("touchEnd");
+    for(const name of ["Line","Knee","Spear"])expect(names.toLowerCase()).toContain(name.toLowerCase());
+    await expect(coach).toContainText("1/3",{timeout:20000});
+    await expect(page.locator('[data-control="punch"]')).toHaveText(/Punch/i);
   } finally { await context.close(); }
 });

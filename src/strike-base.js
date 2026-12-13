@@ -1,4 +1,5 @@
 // src/strike-base.js
+import { turningKick, runningLine, risingKnee, runPose, turnPose } from "./drive-pose.js";
 import { Vector3 } from "three";
 import { smooth } from "./motion.js";
 import { kickLane } from "./footwork.js";
@@ -7,11 +8,11 @@ import { contactZone } from "./impact.js";
 const pivotPoint=new Vector3();
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 
-// Launches, running attacks and full rotations have their own trajectory.
-// A standing strike instead has a support foot and an independent upper body.
+// Which attacks have a planned footfall, including a return from flight.
 export function groundedStrike(move) {
-  return move && (move.category==="quick" || move.category==="heavy") &&
-    !/jump|knee|wizard|aerial|tornado|bicycle|fly|scissor|overhead|enzuigiri|dropkick|capoeira|rolling|dragon|scorpion|spin|heel_hook|hook_kick|spear|stiff_arm|rebound|headbutt/.test(move.id);
+  if (!move || !["quick","heavy"].includes(move.category)) return false;
+  if (turningKick(move.id) || runningLine(move.id) || risingKnee(move.id) || move.id==="spear") return true;
+  return !/jump|knee|wizard|aerial|tornado|bicycle|fly|scissor|overhead|enzuigiri|dropkick|capoeira|rolling|dragon|scorpion|spin|heel_hook|hook_kick|spear|stiff_arm|rebound|headbutt/.test(move.id);
 }
 
 // The simulation already advances the root by the attacker's step. Rotate
@@ -39,6 +40,25 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
   const mark=actor.impactMark;
   if (f.hit && mark?.action===id && mark.target===f.target &&
       Math.abs(actor.transition.tick-f.age-mark.start)<.5) range=mark.range;
+  if (actor.turning || actor.runningStrike) {
+    // Estimate the gap at touchdown. Reaching for the current gap while
+    // the last stride is still in flight doubles the forward motion.
+    if (actor.runningStrike && phase<1)
+      range-=(f.stepIn?.travel??0)*(1-smooth(f.age/Math.ceil(60*wind)));
+    const pose=actor.turning ? turnPose(id,side,phase,out,range) :
+      runPose(id,side,phase,out,range,height,f.hit);
+    pivot.rotation.x+=pose.pitch;
+    pivot.rotation.z+=pose.roll;
+    pivot.rotation.y+=pose.yaw;
+    pivotPoint.copy(hipBind).applyQuaternion(pivot.quaternion);
+    pivot.position.x+=hipBind.x-pivotPoint.x+pose.across;
+    pivot.position.y+=hipBind.y-pivotPoint.y+pose.lift;
+    pivot.position.z+=hipBind.z-pivotPoint.z+pose.forward+
+      clamp(hipBind.y*Math.sin(style.lean*.52),-.052,.106);
+    actor.supportYaw=pose.supportYaw;
+    actor.flight=pose.flight??0;
+    return pose;
+  }
   const tight=smooth((1.017-range)/.30);
   const lean=style.lean*.52;
   const transfer=plant*settle;
@@ -102,13 +122,16 @@ export function strikeStep(actor,foot,f,wind,start) {
   const travel=f.stepIn?.travel??0;
   const angle=f.stepIn?.angle??f.angle;
   const t=f.age/wind;
-  const u=front ? smooth(t/(kick?.51:.6)) : smooth((t-.41)/.59);
+  const touchdown=actor.turning?.43:kick?.51:actor.runningStrike?.66:.60;
+  const u=front ? smooth(t/touchdown) :
+    actor.runningStrike ? smooth((t-.185)/.71) : smooth((t-.41)/.59);
   if(start)foot.takeoff.copy(foot.placed);
-  if(start || u<1 || actor.lastGround.age<wind*(front?(kick?.51:.6):1)) {
+  if(start || u<1 || actor.lastGround.age<wind*(front?touchdown:1)) {
     const ahead=travel*(1-smooth(t));
     stepTarget.copy(foot.ankle);
-    stepTarget.x+=foot.side*actor.motion.width*(kick?.48:.92);
-    stepTarget.z+=kick?.105:front?.251:-.092;
+    if(actor.turning) stepTarget.x*=.35;
+    stepTarget.x+=foot.side*actor.motion.width*(actor.turning?.28:kick?.48:.92);
+    stepTarget.z+=actor.turning?.033:kick?.105:front?.251:actor.runningStrike?.007:-.092;
     actor.root.localToWorld(stepTarget);
     stepTarget.x+=Math.sin(angle)*ahead;
     stepTarget.z+=Math.cos(angle)*ahead;
@@ -116,6 +139,12 @@ export function strikeStep(actor,foot,f,wind,start) {
     foot.placed.lerpVectors(foot.takeoff,stepTarget,u);
     foot.placed.y+=Math.sin(Math.PI*u)*Math.min(distance*.14,kick?.026:front?.047:.031);
     foot.anchor.copy(foot.placed);
+  }
+  if (actor.runningStrike && kick) {
+    foot.placed.copy(foot.anchor);
+    foot.placed.y+=.32*actor.flight;
+    foot.placed.x-=Math.sin(angle)*.33*actor.flight;
+    foot.placed.z-=Math.cos(angle)*.33*actor.flight;
   }
 }
 

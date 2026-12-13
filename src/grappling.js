@@ -3,7 +3,8 @@ import { easeInOut as ease } from "./rhythm.js";
 
 // Both wrestlers feel the same change in pressure, in facing local frames.
 export function tieUp(pivot, f, separation, tick) {
-  const hold = ease(f.age / 8);
+  const release = f.rear ? 1 : ease((f.duration-f.age)/10);
+  const hold = ease(f.age / (f.rear ? 8 : 10))*release;
   const owner = f.mode === "grip";
   const pulse = Math.sin(tick * .133) * .73 + Math.sin(tick * .24) * .27;
   const drive = (owner ? 1 : -1) * pulse;
@@ -14,6 +15,7 @@ export function tieUp(pivot, f, separation, tick) {
   if (!f.rear) {
     pivot.rotation.y = hold * ((owner ? -.12 : .1) + drive * .1);
     pivot.rotation.z = hold * (.061 + .038 * pulse);
+    return { advance: settle*.5, release };
   }
 }
 

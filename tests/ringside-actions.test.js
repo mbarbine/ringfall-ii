@@ -151,3 +151,69 @@ test("fresh one-fall matches use a five-minute clock without stretching sprints 
   step(m,[{},{act:"grapple"}]);
   assert.equal(m.players[1].mode,"ready");
 });
+
+test("the last stride survives a five-tick thumb handoff, but a brake or reversal cancels it",()=>{
+  for (const [act,id] of [["punch","rebound"],["kick","jumping_knee"],["grapple","spear"]]) {
+    for (const [rules,gap,stop,eligible] of [
+      [18,0,{},true],[18,1,{},false],[19,0,{},true],[19,1,{},false],[20,0,{},true],[20,5,{},true],[20,6,{},false],
+      [20,2,{guard:true},false],[20,2,{x:-1,run:true},false],
+    ]) {
+      const m=createMatch({ids:["chad","dale"],venue:"dome",rules}),[a,b]=m.players;
+      a.x=-2.45; b.x=.75;
+      for(let i=0;i<24;i++)step(m,[{x:1,run:true},{}]);
+      for(let i=1;i<gap;i++)step(m,[stop,{}]);
+      const remote=readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
+      if (eligible) {
+        const tip=guidance(remote,remote.players[0],{KeyJ:"punch"});
+        assert.deepEqual([tip.punch,tip.kick,tip.grab],["Line","Knee","Spear"]);
+      }
+      step(m,[{act,...(gap?{}:{x:1,run:true})},{}]);
+      assert.equal(a.action===id,eligible,[act,rules,gap,JSON.stringify(stop),a.action].join(" "));
+      if (!eligible) continue;
+      assert.ok(!a.coast && !a.runTicks);
+      const impact=id==="rebound"?(rules<20?5:11):id==="spear"?(rules<20?12:16):15;
+      advance(m,impact-1);
+      assert.equal(b.hp,100);
+      step(m,[{},{}]);
+      assert.ok(a.confirmed && b.hp<100,id+" "+rules+" "+gap);
+    }
+  }
+});
+
+test("running practice needs three distinct unblocked contacts, in any order",()=>{
+  const m=createMatch({mode:"training",drill:"runway",ids:["chad","dale"],venue:"dome",seed:749});
+  const [a,b]=m.players;
+  const go=(cmd={})=>step(m,[cmd]);
+  for(const [act,progress] of [["kick",1],["kick",1],["punch",2],["grapple",3]]) {
+    for(let i=0;i<230 && (a.mode!=="ready" || b.mode!=="ready" || b.x-a.x<3.14);i++)
+      go(a.mode==="ready" && b.x-a.x<3.14 ? {x:-1} : {});
+    for(let i=0;i<40 && (a.runTicks<20 || b.x-a.x>1.55);i++)go({x:1,run:true});
+    go();go();go({act});
+    for(let i=0;i<20;i++)go();
+    assert.ok(a.confirmed);
+    assert.equal(m.progress,progress);
+  }
+  assert.equal(m.phase,"result");
+  assert.deepEqual(m.runway,["jumping_knee","rebound","spear"]);
+  const fresh=createMatch(m.options);
+  const [first,second]=fresh.players;
+  first.x=-.55; second.x=.55;
+  step(fresh,[{act:"kick",guard:true,x:-1},{}]);
+  assert.equal(first.action,"jumping_knee");
+  advance(fresh,20);
+  assert.ok(first.confirmed);
+  assert.equal(fresh.progress,0,"a stationary knee must not count as a run");
+});
+
+test("braking at the opponent keeps Grab available, running through calls a spear",()=>{
+  for(const run of [false,true]){
+    const m=createMatch({ids:["chad","dale"],venue:"dome"}),[a,b]=m.players;
+    a.x=-2.45; b.x=.75;
+    for(let t=0;t<40 && b.x-a.x>1.07;t++)step(m,[{x:1,run:true},{}]);
+    if (!run) step(m,[{},{}]);
+    assert.equal(guidance(m,a,{}).grab,run?"Spear":"Grab");
+    step(m,[{act:"grapple",run,x:run?1:0},{}]);
+    assert.equal(a.mode,run?"attack":"grip");
+    if(run)assert.equal(a.action,"spear");
+  }
+});

@@ -18,6 +18,8 @@ const approaches={
 export function styleAt(m,f,p) {
   const epoch=Math.floor(m.tick/720);
   const plan=approaches[tactic(f.stats)][Math.floor(4*sample(m,f,epoch,1091))];
+  if(m.options.strategy==="counter" && p.mode==="attack" && f.stamina>22)return "draw";
+  if(m.options.strategy==="pressure" && f.stamina>42 && !p.guard)return "press";
   if(p.guard && f.scout.guard>.31)return "clinch";
   if(f.stamina<23)return "draw";
   if(p.poise<25 && f.stamina>38)return "press";
@@ -58,7 +60,11 @@ function selectStrike(m,f,act,range,plan) {
     if(!move || move.staminaCost>f.stamina || move.maximumRange<range-.02) continue;
     const zone=contactZone(id);
     const same=last.indexOf(id);
-    const score=sample(m,f,m.tick,1350+i*109) - (same<0?0:same===0?1.4:.54)
+    const novelty=m.version>=20 && same>=0 ?
+      (same===0?1.1:.26)+(m.options.strategy==="variety"?.58:0):0;
+    const targetHabit=m.options.strategy==="variety" ?
+      .48*last.filter(id=>contactZone(id)===zone).length/Math.max(1,last.length):0;
+    const score=sample(m,f,m.tick,1350+i*109)-novelty-targetHabit - (same<0?0:same===0?1.4:.54)
       + (zones && !zones.has(zone) ? .21 : 0)
       + (zone==="leg" && plan==="cut" ? .19 : 0)
       + (m.version>=15 && act==="kick" && zone==="head" && range<=1.35 && previous!=="head" ?
@@ -122,7 +128,8 @@ export function changeLevel(m,f) {
       const cmd={act,x,z};
       const id=throwChoice(f.id,cmd);
       const score=sample(m,f,m.tick,3001+41*(3*i+n))
-        -(prev.includes(id)?1:0)-(seen.has(choreography(id))?(m.version>=14?.8:.43):0);
+        -(prev.includes(id)?1:0)-(seen.has(choreography(id))?
+          (m.options.strategy==="variety"?1.15:m.version>=14?.8:.43):0);
       if(score>high){high=score;best=cmd;}
     }
   }

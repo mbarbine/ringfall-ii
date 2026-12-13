@@ -17,6 +17,7 @@ import { fighters, venues } from "../src/league.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 import {lab} from "./fight-lab.js";
+import {channel} from "./channel.js";
 export {FightLab} from "./fight-lab.js";
 export default {
   async scheduled(event,env) {
@@ -27,6 +28,10 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(url.pathname==="/api/show") {
+      if(request.method!=="GET")return reply({error:"GET required"},405);
+      return channel(env).fetch("https://show/air");
+    }
     if(url.pathname==="/api/fight-lab") {
       if(request.method!=="GET")return reply({error:"GET required"},405);
       return lab(env).fetch("https://lab/current");

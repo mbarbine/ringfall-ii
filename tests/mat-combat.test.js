@@ -1,0 +1,225 @@
+// tests/mat-combat.test.js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createMatch, step } from "../src/simulation.js";
+import { actions, blows, matChoice, matOption, matTargets } from "../src/mat-exchange.js";
+import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
+import { venues } from "../src/league.js";
+import { guidance } from "../src/controls.js";
+
+const commands={elbow_drop:{act:"punch"},leg_drop:{act:"kick"},
+  head_plunge:{act:"kick",guard:true},mount:{act:"punch",guard:true},
+  hair_drag:{act:"grapple"},pull_out:{act:"grapple"}};
+const copy=value=>structuredClone(value);
+const near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-8,message+` (${a} != ${b})`);
+function setup(id="elbow_drop",slot=0,options={}) {
+  const m=createMatch({ids:["chad","dale"],seed:705,venue:"dome",...options});
+  const a=m.players[slot],b=m.players[1-slot],pull=id==="pull_out";
+  Object.assign(a,{x:pull?-6.18:.28,z:pull?0:-1.25,angle:pull?Math.PI/2:0,
+    outside:pull,stamina:100,mode:"ready",age:0});
+  Object.assign(b,{x:pull?-5.43:-.9,z:0,angle:-Math.PI/2,outside:false,
+    mode:"down",duration:300,age:26,landed:true,wake:null,matSafeUntil:0,stamina:100});
+  const play=(attack={},defense={})=>step(m,{[slot]:attack,[1-slot]:defense});
+  return {m,a,b,play};
+}
+const room=m=>readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
+
+test("six ground moves commit both seats, charge stamina, land once, and restore control",()=>{
+  for(const slot of [0,1])for(const id of Object.keys(actions)) {
+    const {m,a,b,play}=setup(id,slot),start=copy(b),def=actions[id];
+    assert.equal(matChoice(m,a,b,commands[id]),id);
+    play(commands[id]);
+    assert.equal(a.mode,"mat",id);
+    assert.equal(b.mode,"grounded",id);
+    near(a.stamina,100-def.cost,id+" cost");
+    const hitTick=id==="hair_drag"?Infinity:id==="pull_out"?def.end-9:def.contact;
+    let damaged=false;
+    while(a.mode==="mat" && m.tick<160) {
+      const next=a.age+1;
+      play();
+      if(next<hitTick)assert.equal(b.hp,100,id+" early damage");
+      else if(next===hitTick) {assert.ok(b.hp<100,id+" contact");damaged=true;}
+      if(a.mode==="mat")assert.equal(a.age,b.age,id+" paired age");
+    }
+    assert.equal(m.tick,def.end+1,id+" release tick");
+    assert.equal(a.mode,"ready");assert.equal(b.mode,"down");
+    assert.equal(a.matPlay,null);assert.equal(b.matPlay,null);
+    assert.ok(b.matSafeUntil>m.tick);
+    const hits=m.events.filter(e=>e.mat&&e.outcome==="hit");
+    assert.equal(hits.length,id==="hair_drag"?0:1,id+" duplicate damage");
+    assert.equal(damaged,id!=="hair_drag");
+    if(id==="hair_drag")assert.ok(Math.hypot(start.x-b.x,start.z-b.z)>.5);
+    if(id==="pull_out")assert.equal(b.outside,true);
+    const packet=room(m);
+    assert.equal(packet.players[slot].matPlay,null);
+    assert.equal(packet.players[1-slot].hp,b.hp);
+  }
+});
+
+test("drop guard, early roll and a missed landing use distinct contact outcomes",()=>{
+  for(const slot of [0,1])for(const id of ["elbow_drop","leg_drop","head_plunge","mount"])
+    for(const defense of ["guard","roll"]) {
+      const {m,a,b,play}=setup(id,slot);
+      play(commands[id]);
+      while(a.mode==="mat" && a.age<actions[id].contact) {
+        play({},defense==="guard"?{guard:true}:a.age===8?{act:"dodge",x:1}:{});
+      }
+      assert.equal(b.hp,100);
+      const impact=m.events.findLast(e=>e.mat&&e.outcome);
+      assert.equal(impact.outcome,defense==="guard"?"block":"evade");
+      assert.equal(a.hits,0);
+      if(defense==="guard")assert.ok(b.blocks>0);
+      else {
+        assert.ok(Math.hypot(b.x-a.matPlay.origin.x,b.z-a.matPlay.origin.z)>.8);
+        assert.equal(a.duration,a.age+32);
+      }
+    }
+});
+
+test("mounted punches require separate beats and allow defense between them",()=>{
+  for(const slot of [0,1]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.mode==="mat")play({act:"punch"});
+    const landed=m.events.filter(e=>e.mat&&e.type==="punch");
+    assert.deepEqual(landed.map(e=>e.t),blows.map(t=>t+1));
+    assert.equal(landed[0].side,-landed[1].side);
+    assert.equal(landed[0].side,landed[2].side);
+    assert.equal(landed[0].zone,"head");
+    assert.ok(b.wear.some(n=>n>=.6));
+    assert.equal(a.hits,4);
+    near(a.stamina,100-actions.mount.cost-12,"mounted cost");
+    const escaped=setup("mount",slot);
+    escaped.play(commands.mount);
+    while(escaped.a.age<49)escaped.play();
+    escaped.play({act:"punch"},{act:"grapple"});
+    assert.equal(escaped.a.mode,"stun");assert.equal(escaped.b.mode,"down");
+    assert.equal(escaped.m.events.at(-1).type,"escape");
+    assert.equal(escaped.m.events.at(-1).mat,true);
+  }
+});
+
+test("a mounted press queues one next beat across a late painted cue, never an automatic follow-up",()=>{
+  for(const slot of [0,1])for(const [at,beat] of [[26,45],[46,66],[67,87]]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.age<25)play();
+    assert.equal(guidance(m,a,{}).cue,"Punch to queue");
+    while(a.age<at-1)play();
+    play({act:"punch"});
+    assert.equal(a.matPlay.queued,beat);
+    assert.equal(a.matPlay.queuedAt,at);
+    assert.equal(guidance(m,a,{}).cue,"Punch queued");
+    const packet=room(m);
+    assert.equal(packet.players[slot].matPlay.queued,beat);
+    assert.equal(packet.players[slot].matPlay.queuedAt,at);
+    // A second press before impact cannot reserve another automatic beat.
+    play({act:"punch"});
+    assert.equal(a.matPlay.queuedAt,at);
+    while(a.age<87)play();
+    const strikes=m.events.filter(e=>e.mat&&e.type==="punch");
+    assert.deepEqual(strikes.map(e=>e.t),[beat+1]);
+    assert.equal(guidance(m,a,{}).cue,"Finishing the mount");
+    assert.equal(guidance(m,b,{}).cue,"Mount ending");
+    const hp=b.hp;
+    play({act:"punch"});
+    assert.equal(a.matPlay.queued,null);
+    while(a.mode==="mat")play();
+    assert.equal(b.hp,hp);
+    assert.equal(a.hits,2,"pounce and exactly one deliberate strike");
+  }
+});
+
+test("hair grip can be broken, rolls respect ropes, and unsafe drags are refused",()=>{
+  const drag=setup("hair_drag");drag.play(commands.hair_drag);
+  while(drag.a.age<23)drag.play();
+  drag.play({}, {act:"grapple"});
+  assert.equal(drag.a.mode,"stun");assert.equal(drag.b.mode,"down");
+  const bounded=setup("leg_drop"),v=venues.dome;
+  bounded.b.z=v.z-.27;bounded.a.z=v.z-1.2;
+  bounded.play(commands.leg_drop);
+  assert.equal(bounded.a.mode,"mat");
+  for(let t=0;t<12;t++)bounded.play({},t===6?{act:"dodge",x:1}:{});
+  assert.equal(bounded.b.matPlay.evade,undefined,"roll must not cross the rope");
+  assert.ok(bounded.b.z<v.z-.22);
+  const blocked=setup("hair_drag");
+  blocked.b.z=v.z-.27;blocked.a.z=v.z-1.15;
+  blocked.play({act:"grapple",z:1});
+  assert.notEqual(blocked.a.mode,"mat","drag must have space for the whole body");
+});
+
+test("apron extraction crosses each rope once, stays on the floor and remains escapable",()=>{
+  for(const slot of [0,1])for(const axis of ["x","z"])for(const sign of [-1,1]) {
+    const {m,a,b,play}=setup("pull_out",slot),edge=venues.dome[axis];
+    m.table.broken=true;
+    Object.assign(a,{x:0,z:0,[axis]:sign*(edge+.43)});
+    Object.assign(b,{x:0,z:0,[axis]:sign*(edge-.32),angle:axis==="x"?sign*Math.PI/2:sign<0?Math.PI:0});
+    a.angle=b.angle+Math.PI;
+    play(commands.pull_out);assert.equal(a.mode,"mat",`${slot}/${axis}/${sign}`);
+    let crossings=0,was=b.outside,last=b[axis];
+    while(a.mode==="mat") {
+      play();
+      if(b.outside!==was)crossings++;
+      was=b.outside;
+      assert.ok(sign*(b[axis]-last)>-1e-8,"pull cannot reverse or snap");
+      last=b[axis];
+    }
+    assert.equal(crossings,1);assert.ok(b.outside);
+    assert.ok(Math.abs(b[axis])>edge+2);
+  }
+  const obstructed=setup("pull_out");
+  Object.assign(obstructed.a,{x:6.18,angle:-Math.PI/2});
+  Object.assign(obstructed.b,{x:5.43,angle:Math.PI/2});
+  assert.equal(matOption(obstructed.m,obstructed.a,obstructed.b),undefined,
+    "the announce table blocks the extraction path");
+  const escape=setup("pull_out");escape.play(commands.pull_out);
+  escape.play({}, {act:"dodge"});
+  assert.equal(escape.b.outside,false);assert.equal(escape.b.hp,100);
+});
+
+test("room interpolation reveals ground impacts and escapes on their actual ticks",()=>{
+  for(const id of ["elbow_drop","mount","pull_out"])
+    for(const escape of [false,true]) {
+      const {m,a,play}=setup(id),frames=[copy(m)];
+      play(commands[id]);frames.push(copy(m));
+      while(a.mode==="mat" && m.tick<150) {
+        play(id==="mount"?{act:"punch"}:{},escape&&a.age===8?{act:"dodge",x:1}:{});
+        frames.push(copy(m));
+      }
+      for(let j=0;j<frames.length-4;j+=4) {
+        const before=room(frames[j]),after=room(frames[j+4]);
+        for(let t=j+1;t<j+4;t++) {
+          const displayed=sampleFrame(before,after,t),actual=frames[t];
+          for(const slot of [0,1]) {
+            const f=displayed.players[slot],p=actual.players[slot];
+            assert.equal(f.hp,p.hp,`${id}/${escape}/${t} HP`);
+            assert.equal(f.mode,p.mode,`${id}/${escape}/${t} mode`);
+            if(f.matPlay) {
+              assert.equal(f.age,p.age,`${id}/${escape}/${t} age`);
+              assert.equal(f.matPlay.impact,p.matPlay.impact,`${id}/${escape}/${t} impact`);
+              assert.equal(f.matPlay.evade,p.matPlay.evade,`${id}/${escape}/${t} escape`);
+              near(f.x,p.x,`${id}/${escape}/${t} x`);near(f.z,p.z,`${id}/${escape}/${t} z`);
+            }
+          }
+        }
+      }
+    }
+});
+
+test("rules 19 retain the old ground inputs and current seeded play remains reproducible",()=>{
+  for(const id of ["elbow_drop","leg_drop","head_plunge","hair_drag"]) {
+    const {m,a,b,play}=setup(id,0,{rules:19});
+    assert.equal(matOption(m,a,b),undefined);
+    play(commands[id]);assert.notEqual(a.mode,"mat");
+    assert.equal(m.version,19);
+  }
+  const options={seed:19750,ids:["chelsea","atlas"],difficulty:"hard",rules:20};
+  const first=createMatch(options),again=createMatch(options);
+  for(let i=0;i<1800;i++) {step(first);step(again);}
+  assert.deepEqual(first,again);
+  const {m,a,b,play}=setup("mount");
+  play(commands.mount);b.mode="ready";play();
+  assert.equal(a.mode,"ready","lost pair must release the remaining owner");
+  const head=matTargets(b).head;
+  assert.ok(Number.isFinite(head.x)&&Number.isFinite(head.z));
+});

@@ -6,6 +6,20 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Keep the show running · 0.21.0
+
+[Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Practice ground combat](https://frwf2.ja1.io/?mode=training&drill=mat) · [Practice the apron pull](https://frwf2.ja1.io/?mode=training&drill=apron) · [Upgrade execution plan](docs/liveness-upgrade.md)
+
+Beside a downed opponent, **Punch** jumps into an elbow drop, **Kick** drops a leg, and **Guard + Kick** commits to a head plunge. **Guard + Punch** or **Jump** mounts the opponent; tap Punch on the separate beats to keep striking. **Grab** near their head starts a hair drag. From ringside, Grab beside their boots pulls them beneath the ropes. Defend with an early Dodge or Action roll, hold Guard against the impact, and use Grab during a drag or between mounted punches to escape. Training camp includes **On the mat** and **Under the ropes**.
+
+The spectator screen now books successive CPU matches automatically. Its shared federation broadcast follows the same scheduled seed across viewers; a local show takes over if the service is unavailable. Recent pairings rest for 24 bookings, wrestlers rest for two bouts, and venues change. Complete simulated candidates compete on engagement, move variety and recent outcome patterns. Winners still follow the actual match simulation. Pause, slow motion, seek, replay and manual Next give the viewer local control. Link preserves the exact seed, rules, strategy and tick.
+
+Cloudflare schedules the current and next card once for the federation. A separate six-hour Fight Lab compares bounded CPU strategies on the same eight matchups, with four training cases and two independent two-case holdouts. Promotion requires improvements without quality regressions. A failing or degraded incumbent rolls back to the original strategy. The policy affects spectator bookings; it does not modify human inputs, ranked rules, damage or code. Inspect [Fight Lab](https://frwf2.ja1.io/api/fight-lab) and the outcome-free [broadcast schedule](https://frwf2.ja1.io/api/show).
+
+Running attacks now carry the final stride through contact: clotheslines, jumping knees and spears use fitted visible-surface clearance. Turning kicks plant and pivot their support foot, and collar ties ease into hand contact with both boots planted. The **Running attacks** drill teaches the three running entries.
+
+Paired ground motion now includes commitment, contact, guarded and missed landings, grip release and recovery. Facial reactions, sweat detail, blood marks, mounted impact spray, canvas stains and arena haze respond to match events. Blood and reduced-motion settings remain available; performance mode disables the additional haze and fill light. These are presentation and interaction improvements, not a claim of motion-capture fidelity or measured physical-device performance.
+
 ## Step outside · 0.20.0
 
 In Training, select **Step outside**. Face your partner across the ring. As the cue turns green, hold Up or Down and tap Dodge (Q on keyboard, LB on pad). On touch, push the stick across the incoming strike and tap Dodge. The direction follows the line between the wrestlers, so adjust after a throw.
@@ -250,7 +264,7 @@ At close range a taller wrestler lowers their stance. Wrestlers with a strong fo
 4. Try [Rivalry season](https://frwf2.ja1.io/?mode=season). Choose a two-point match or risk a harder stipulation for three. A regular loss costs one point. Earn six to face your hottest rival in a best-of-three title match. Losing that match leaves two points. The season saves separate rivalry records and remembers a portion of your guard, grip and strike habits between meetings. Champions can defend the belt.
 5. For a timed challenge, choose **Iron Man**. Fight for two minutes and bank as many falls as possible. Every fall restarts the action. Equal scores at the bell are a draw.
 
-**Controls** includes action-key remapping, performance and detail presets, frame timing, optional entrances, captions, browser voice calls and reduced motion. Keyboard directions, Guard and Run stay fixed. The guide lists the default keys. A season entrance can be skipped. Reduced motion skips entrances and automatic replay cuts. Voice needs game audio and speech synthesis support.
+**Controls** includes action-key remapping, performance and detail presets, frame timing, optional entrances, captions and reduced motion. Keyboard directions, Guard and Run stay fixed. The guide lists the default keys. A season entrance can be skipped. Reduced motion skips entrances and automatic replay cuts. Spoken commentary has been removed; combat sound remains tied to actual contact.
 
 ## Play
 

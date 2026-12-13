@@ -15,7 +15,7 @@ const local=new Vector3(),pole=new Vector3(),anchor=new Vector3();
 
 export function freeSwing(actor,f,move,solve) {
   if (!move || !["quick","heavy"].includes(move.category) ||
-      ["spear","headbutt","rebound","stiff_arm"].includes(f.action)) return;
+      ["spear","headbutt","stiff_arm"].includes(f.action)) return;
   const side=actor.strikeSide;
   const limb=actor.contacts[side<0?0:1];
   const wind=move.anticipationDuration, time=f.age/60, phase=time/wind;
@@ -36,7 +36,17 @@ export function freeSwing(actor,f,move,solve) {
   actor.root.worldToLocal(start);
   chain.tip.getWorldPosition(hand);
 
-  if (kick) {
+  if (f.action==="rebound") {
+    // Open the arm even on a clean miss. The forearm sweeps through
+    // shoulder height before folding back to the guard.
+    const arc=1.49-2.46*ease((phase-.39)/1.19);
+    const lowering=ease((out-.074)/.19);
+    end.set(side*Math.sin(arc),.01-.47*lowering,Math.cos(arc));
+    end.normalize().multiplyScalar(reach*.96).add(start);
+    actor.root.localToWorld(end);
+    hand.lerp(end,ease(phase/.58)*(1-ease((out-.153)/.17)));
+    pole.set(side,.14,-.23);
+  } else if (kick) {
     if (/knee|wizard/.test(f.action) || (f.hit && out<.045)) return;
     // Fold the heel toward the hamstring, fan out on a round kick and
     // refold the knee before the next step. Preserve the takeoff on leaps.
@@ -50,6 +60,13 @@ export function freeSwing(actor,f,move,solve) {
     local.copy(start);
     local.x+=side*(.09+tuck*(arc?.36:.12));
     local.z+=.08+.28*tuck;
+    if (actor.turning) {
+      // Keep the heel folded beside the turning hip until the last
+      // quarter turn. Let the boot cut across on the follow-through.
+      const arc=side*Math.PI*ease(phase/.79);
+      local.x+=.26*Math.sin(arc)*tuck;
+      local.z-=.46*Math.sin(Math.abs(arc))*tuck;
+    }
     local.y+=reach*(-.95+.70*tuck);
     local.lerp(end,through);
     traceKick(local,f.action,side,phase);

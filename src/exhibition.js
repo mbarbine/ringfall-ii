@@ -1,11 +1,12 @@
 // src/exhibition.js
+import {formats,shortlist,selectShow,showCard,showHistory} from "./show.js";
 import { exchangeLabel } from "./exchange.js";
 import { angles, cycle } from "./director.js";
 import { poseCard } from "./ensemble.js";
 import { Arena } from "./arena.js";
-import { fighters, roster, venues } from "./league.js";
+import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
-import { HZ } from "./simulation.js";
+import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
 import { soundEvents, toneAt } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
@@ -26,25 +27,186 @@ const getId = (key, fallback) => {
 };
 const selected = url.searchParams.get("venue");
 const options = {
-  rules: ["7","8","9","10","11","12","13","14","15","16","17","18"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
+  format:formats.includes(url.searchParams.get("format"))?url.searchParams.get("format"):"standard",
+  rules: ["7","8","9","10","11","12","13","14","15","16","17","18","19","20"].includes(url.searchParams.get("rules")) ? Number(url.searchParams.get("rules")) : undefined,
   ids: [getId("a","beer_bandit_bill"), getId("b","atlas")],
   venue: Object.hasOwn(venues, selected) ? selected : "dome",
   difficulty: "hard", seed: Number(url.searchParams.get("seed") ?? crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0,
+  strategy:["pressure","variety","counter"].includes(url.searchParams.get("strategy"))?url.searchParams.get("strategy"):undefined,
 };
 const cheers = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 let tape, m, prior, clock, debt, audio, sound = false, paused = false;
 let loading = true, requesting = false, available = false, speed = 1;
 
+const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+let continuous=url.searchParams.get("live")==="1" || (url.searchParams.get("live")!=="0" && !url.searchParams.has("seed"));
+let shared=continuous && (url.searchParams.get("broadcast")==="1" || !["seed","a","b","venue"].some(key=>url.searchParams.has(key)));
+let worker, workerTimer, scoutingId=0, candidates=[], fallback, changeAt=0, changeTimer, lastMove, opening=[], failedAt=0;
+let advancing=false, broadcast, serverOffset=0, sharedRequest, nextSync=0, bookId=0;
+let historyLog=[];
+const storeKey="ringfall2.ringside.20";
+try {
+  historyLog=showHistory(JSON.parse(localStorage.getItem(storeKey)));
+} catch {}
+if(!url.searchParams.has("seed") && !url.searchParams.has("a") && !url.searchParams.has("b") && !selected)
+  Object.assign(options,shortlist(historyLog,randomSeed(),1)[0]);
+const serverNow=()=>Date.now()+serverOffset;
+function clearChange(){
+  clearTimeout(changeTimer);
+  changeTimer=null;
+  changeAt=0;
+}
+// The broadcast clock must survive a slow GPU or a throttled animation loop.
+// Only deliberate viewer controls pause the changeover; rendering dt is capped
+// for interpolation and must never be used to measure five real seconds.
+function queueChange(retry){
+  if(!continuous || paused || loading || requesting || table.session ||
+      (!m?.result && !(shared && broadcast)))return;
+  if(!changeAt || retry!=null)changeAt=performance.now()+
+    (retry??(shared?Math.max(0,broadcast.end-serverNow()):5000));
+  clearTimeout(changeTimer);
+  const id=bookId;
+  changeTimer=setTimeout(()=>{
+    changeTimer=null;
+    if(id!==bookId || !continuous || paused || loading || requesting || table.session)return;
+    if(advancing){queueChange(100);return;}
+    // The shared authority already finished this bout. Catch up its real seed
+    // before recording history when the display could not keep up with time.
+    if(shared)while(!m.result && m.tick<m.limit)advance();
+    nextCard(false);
+  },Math.max(0,changeAt-performance.now()));
+}
+function sourceLabel(detail="") {
+  $("source").textContent=(shared?"Federation broadcast":continuous?"Local continuous show":"Seed replay")+(detail?" · "+detail:"");
+}
+function switchLabel(){
+  $("live").textContent=continuous?"Live · On":"Live · Off";
+  $("live").setAttribute("aria-pressed",String(continuous));
+  sourceLabel();
+}
+function stopScouting(){
+  clearTimeout(workerTimer);
+  worker?.terminate();
+  worker=null;
+  scoutingId++;
+}
+function scout(){
+  stopScouting();
+  candidates=[];
+  const cards=shortlist([...historyLog,options],randomSeed(),6,options.strategy);
+  fallback=cards[0];
+  if(!continuous || shared)return;
+  const id=scoutingId;
+  try {
+    const task=worker=new Worker(new URL("./show-worker.js",import.meta.url),{type:"module"});
+    workerTimer=setTimeout(()=>{
+      if(worker===task){stopScouting();sourceLabel(candidates.length?"Next card ready":"Fresh-match fallback");}
+    },6000);
+    task.onmessage=({data})=>{
+      if(worker!==task || data?.id!==id)return;
+      if(data.type==="bout" && showCard(data.bout))candidates.push(data.bout);
+      if(data.type==="complete"){
+        stopScouting();
+        sourceLabel(candidates.length?"Next card ready":"Fresh-match fallback");
+      }
+    };
+    task.onerror=()=>{
+      if(worker===task){stopScouting();sourceLabel("Fresh-match fallback");}
+    };
+    task.postMessage({type:"scout",id,cards});
+  } catch { stopScouting();sourceLabel("Fresh-match fallback"); }
+}
+function remember(){
+  if(!m || !m.tick || m.options.seed!==options.seed ||
+      historyLog.at(-1)?.seed===options.seed && historyLog.at(-1)?.ids.join("/")===options.ids.join("/"))return;
+  historyLog=showHistory([...historyLog,{...options,opening,lastMove,finish:m.result?.method,winner:m.result?.winner}]);
+  try {localStorage.setItem(storeKey,JSON.stringify(historyLog));} catch {}
+}
+function localView(){
+  if(!shared)return;
+  shared=false;
+  clearChange();
+  broadcast=null;
+  url.searchParams.delete("broadcast");
+  history.replaceState(null,"",url);
+  sourceLabel();
+  scout();
+}
+async function broadcastCard(){
+  sharedRequest?.abort();
+  const request=sharedRequest=new AbortController();
+  const timeout=setTimeout(()=>request.abort(),3500);
+  try {
+    const response=await fetch("/api/show",{cache:"no-store",signal:request.signal});
+    if(!response.ok)throw Error("Broadcast unavailable");
+    const data=await response.json();
+    if(!Number.isFinite(data.now) || Math.abs(data.now-Date.now())>86400000)return null;
+    const valid=value=>{
+      const card=showCard(value);
+      return card && card.rules<=currentRules && Number.isFinite(value.start) && Number.isFinite(value.end) &&
+        value.end>value.start && value.end-value.start<=370000 ? {...card,start:value.start,end:value.end}:null;
+    };
+    const current=valid(data.current), next=valid(data.next);
+    serverOffset=data.now-Date.now();
+    const target=next && next.start<=serverNow()?next:current;
+    return target && target.start<=serverNow()+1000 && target.end>serverNow()?target:null;
+  } catch { return null; }
+  finally { clearTimeout(timeout);if(sharedRequest===request)sharedRequest=null; }
+}
+function setCard(card){
+  Object.assign(options,card,{rules:card.rules,strategy:card.strategy});
+}
+async function nextCard(manual=true){
+  if(advancing || loading && !failedAt || table.session || requesting)return;
+  advancing=true;
+  clearChange();
+  try {
+    remember();
+    if(manual)localView();
+    if(shared){
+      const card=await broadcastCard();
+      if(card){
+        if(card.seed===options.seed && card.ids.join("/")===options.ids.join("/")){
+          queueChange(1000);
+          return;
+        }
+        broadcast=card;
+        setCard(card);
+        await book();
+        return;
+      }
+      localView();
+    }
+    const next=selectShow(candidates,historyLog,randomSeed())??fallback??shortlist(historyLog,randomSeed(),1,options.strategy)[0];
+    setCard(next);
+    await book();
+  } finally { advancing=false; }
+}
+$("live").onclick=()=>{
+  continuous=!continuous;
+  localView();
+  url.searchParams.set("live",continuous?"1":"0");
+  history.replaceState(null,"",url);
+  switchLabel();
+  scout();
+  clearChange();
+  queueChange();
+};
+switchLabel();
 function pause(value) {
   paused = value;
   if (paused) {
+    clearChange();
     prior = null;
     debt = 0;
     cheers.pause();
   }
   $("pause").textContent = paused ? "Resume" : "Pause";
+  if(!paused)queueChange();
 }
 function restart() {
+  clearChange();
+  opening=[];lastMove=undefined;
   tape = new Recorder(options);
   m = tape.match;
   clock = prior = null;
@@ -61,42 +223,62 @@ function placement() {
   $("tabletop").hidden = !available || !venues[options.venue].ring;
   $("note").textContent = !$("tabletop").hidden
     ? "Aim at a level surface and tap the orange ring to start a 0.8 m match."
-    : venues[options.venue].name + " · CPU vs CPU · Hard";
+    : venues[options.venue].name + " · "+options.format.toUpperCase()+" · CPU vs CPU · Hard";
 }
 async function book(openTick = 0) {
-  loading = true;
+  const id=++bookId;
+  clearChange();
+  loading = true;failedAt=0;
+  scout();
   for (const button of document.querySelectorAll("button, input, select")) button.disabled = true;
   cheers.pause();
   $("call").textContent = "Loading the ring…";
   try {
     await arena.setCard(options.ids,options.venue);
+    if(id!==bookId)return;
     arena.inspect = undefined;
     $("camera").textContent = "Close-up";
     restart();
     $("left").textContent = fighters[options.ids[0]].name;
     $("right").textContent = fighters[options.ids[1]].name;
     $("seed").textContent = "SEED " + options.seed;
+    url.searchParams.set("live",continuous?"1":"0");
+    if(shared)url.searchParams.set("broadcast","1");
+    else url.searchParams.delete("broadcast");
     url.searchParams.set("a", options.ids[0]);
     url.searchParams.set("b", options.ids[1]);
+    url.searchParams.set("format",options.format);
     url.searchParams.set("venue", options.venue);
     url.searchParams.set("seed", options.seed);
     url.searchParams.set("rules", m.version);
+    if(options.strategy)url.searchParams.set("strategy",options.strategy);
+    else url.searchParams.delete("strategy");
     if(openTick>0) url.searchParams.set("tick",openTick);
     else url.searchParams.delete("tick");
     history.replaceState(null, "", url);
     for (const button of document.querySelectorAll("button, input, select")) button.disabled = false;
     loading = false;
+    if(shared && broadcast)openTick=Math.max(0,Math.floor((serverNow()-broadcast.start)*HZ/1000));
     if(openTick>0) {
       // Run from the bell to reproduce the same CPU decisions, then warm
       // the final pose history as for a manual seek. Never trust URL state.
-      while (m.tick < openTick && !m.result) tape.advance();
-      seek(m.tick);
+      while (m.tick < Math.min(openTick,m.limit) && !m.result) advance();
+      warmPose(m.tick);
       pause(false);
     }
+    queueChange();
+    nextSync=performance.now()+15000;
     placement();
+    sourceLabel();
   } catch {
+    if(id!==bookId)return;
+    localView();
     $("call").textContent = "Couldn’t load this card. Try a new matchup.";
-    $("next").disabled = false;
+    failedAt=performance.now()+4500;
+    changeTimer=setTimeout(()=>{
+      if(id===bookId && continuous && failedAt)nextCard(false);
+    },4500);
+    $("live").disabled=$("next").disabled = false;
   }
 }
 function time(t) {
@@ -109,7 +291,8 @@ function update() {
   $("seek").max = tape.length;
   $("seek").value = m.tick;
   $("prev").disabled = !m.tick;
-  $("step").disabled = $("pause").disabled = !!m.result;
+  $("step").disabled = !!m.result;
+  $("pause").disabled = false;
   for (let i = $("moments").length - 1; i < tape.moments.length; i++) {
     const event = tape.moments[i];
     $("moments").add(new Option(time(event.tick) + " · " + event.label, event.tick));
@@ -126,7 +309,10 @@ function update() {
   } else $("call").textContent = paused ? "Paused" : last && m.tick - last.t < 52 ? exchangeLabel(last) : "";
 }
 function draw(now, frame) {
-  if (loading) return;
+  if (loading) {
+    if(failedAt && continuous && now>=failedAt && !table.session)nextCard(false);
+    return;
+  }
   if (frame && !table.placement) return table.scan(frame);
   if (!frame && (requesting || table.session)) return;
   const dt = clock == null ? 0 : Math.max(0, Math.min(.15, (now - clock) / 1000));
@@ -134,7 +320,7 @@ function draw(now, frame) {
   if (!paused && !m.result) debt += dt * HZ * speed;
   while (!paused && !m.result && debt >= 1) {
     prior = { ...m, pin: m.pin && { ...m.pin }, players: m.players.map(f => ({ ...f })) };
-    const events = tape.advance();
+    const events = advance();
     if (sound && events.length && soundEvents(audio,events)) {
       cheers.volume = .19 + crowdHeat(m.events,m.tick)*.004;
       cheers.currentTime = 0;
@@ -146,11 +332,29 @@ function draw(now, frame) {
   const view = paused || m.result || !prior ? m : sampleFrame(prior, m, prior.tick + debt);
   arena.draw(view, paused ? 0 : dt*speed, null, frame ? table : null);
   update();
+  if(continuous && !paused && m.result && !table.session && !requesting){
+    if(!changeAt)queueChange();
+    $("call").textContent+=" · Next bout in "+Math.max(1,Math.ceil((changeAt-now)/1000));
+  }
+  if(shared && !paused && now>=nextSync && !m.result && !table.session){
+    nextSync=now+15000;
+    const target=Math.floor((serverNow()-broadcast.start)*HZ/1000);
+    if(target-m.tick>HZ*2){
+      while(m.tick<Math.min(target,m.limit) && !m.result)advance();
+      warmPose(m.tick);
+    }
+  }
 }
-function seek(tick) {
-  if (loading || table.session) return;
-  pause(true);
-  if (tick > tape.length && !m.result) tape.advance();
+function advance(){
+  const fresh=m.tick===tape.length;
+  const events=tape.advance()??[];
+  for(const event of events)if(event.outcome==="hit" && event.move && fresh){
+    lastMove=event.move;
+    if(opening.length<4)opening.push(event.move);
+  }
+  return events;
+}
+function warmPose(tick){
   // Warm the same short transition and joint history used at full speed.
   const start = Math.max(0,tick - 22);
   m = tape.seek(start);
@@ -171,6 +375,13 @@ function seek(tick) {
   }
   update();
 }
+function seek(tick) {
+  if (loading || table.session) return;
+  localView();
+  pause(true);
+  if (tick > tape.length && !m.result) advance();
+  warmPose(tick);
+}
 $("seek").oninput = e => seek(e.target.valueAsNumber);
 $("prev").onclick = () => seek(m.tick - 1);
 $("step").onclick = () => seek(m.tick + 1);
@@ -180,17 +391,7 @@ $("moments").onchange = e => {
   e.target.value = "";
   pause(false);
 };
-$("next").onclick = () => {
-  const [a,b,seed,v] = crypto.getRandomValues(new Uint32Array(4));
-  const first = a % roster.length;
-  const second = (first + 1 + b % (roster.length - 1)) % roster.length;
-  options.ids = [roster[first].id,roster[second].id];
-  const choices = Object.keys(venues).filter(id => id !== options.venue);
-  options.venue = choices[v % choices.length];
-  options.seed = seed;
-  options.rules = undefined;
-  book();
-};
+$("next").onclick=()=>nextCard(true);
 $("view-angle").onclick = () => {
   arena.inspect = undefined;
   arena.angle = cycle(angles,arena.angle ?? "Auto");
@@ -205,10 +406,11 @@ $("camera").onclick = () => {
   update();
 };
 $("speed").onclick = () => {
+  localView();
   speed = speed === 1 ? .5 : speed === .5 ? .25 : 1;
   $("speed").textContent = speed+"×";
 };
-$("pause").onclick = () => { pause(!paused); update(); };
+$("pause").onclick = () => { localView();pause(!paused); update(); };
 $("audio").onclick = async () => {
   if (!sound) {
     try {
@@ -222,6 +424,7 @@ $("audio").onclick = async () => {
   $("audio").setAttribute("aria-pressed", String(sound));
 };
 $("replay").onclick = ()=>{
+  localView();
   url.searchParams.delete("tick");
   history.replaceState(null,"",url);
   restart();
@@ -232,6 +435,8 @@ let restoreLink;
 $("share").onclick=async()=>{
   const button=$("share");
   const at=new URL(url);
+  at.searchParams.set("live","0");
+  at.searchParams.delete("broadcast");
   at.searchParams.set("tick",m.tick);
   try {
     await navigator.clipboard.writeText(at.href);
@@ -247,6 +452,7 @@ supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; pl
 $("tabletop").onclick = async () => {
   if (requesting || table.session || loading) return;
   requesting = true;
+  localView();
   $("tabletop").disabled = true;
   try {
     await table.start(navigator.xr, restart, () => {
@@ -260,4 +466,25 @@ $("tabletop").onclick = async () => {
 };
 arena.renderer.setAnimationLoop(draw);
 const openTick=Number(url.searchParams.get("tick"));
-book(Number.isSafeInteger(openTick) && openTick>0 && openTick<=300*HZ ? openTick : 0);
+async function start(){
+  if(shared){
+    broadcast=await broadcastCard();
+    if(broadcast)setCard(broadcast);
+    else shared=false;
+  }
+  await book(Number.isSafeInteger(openTick) && openTick>0 && openTick<=360*HZ ? openTick : 0);
+}
+document.addEventListener("visibilitychange",()=>{
+  clock=null;
+  debt=0;
+  if(document.hidden){cheers.pause();return;}
+  if(shared && !loading && !advancing){
+    if(serverNow()>=broadcast.end)nextCard(false);
+    else nextSync=0;
+  }
+});
+window.addEventListener("pagehide",()=>{clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
+window.addEventListener("pageshow",event=>{
+  if(event.persisted && continuous){if(!shared)scout();queueChange();}
+});
+start();

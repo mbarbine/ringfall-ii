@@ -32,7 +32,12 @@ export const faceLayer = `
       float trail = abs(cutAt.x - 2. - (2.+rel)*sin(.092*cutAt.y) - (.10+.10*rel)*cutAt.y - broken*.44);
       float run = (1.-smoothstep(.34,1.42+pixel,trail)) * smoothstep(-.9,1.,cutAt.y)
         * (1.-smoothstep(0.,1.,cutAt.y-82.*max(0.,wear-.5))) * smoothstep(.5,.68,wear);
-      float stain = max(cut,run);
+      float split=abs(cutAt.x+3.+1.48*sin(cutAt.y*.18)-.17*cutAt.y+broken*.64);
+      float rivulet=(1.-smoothstep(.42,1.85+pixel,split))*smoothstep(1.,7.,cutAt.y)
+        *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,wear-.62)))*smoothstep(.61,.84,wear);
+      float stain = max(max(cut,run),rivulet);
+      stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
+        *smoothstep(.51,.91,wear));
       float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
       diffuseColor.rgb *= mix(vec3(1.),vec3(.88,.34,.29),bloom);
       float cheek = length((e-vec2(8.,20.))/vec2(26.,16.));
@@ -87,12 +92,14 @@ export function expression(surface, f, tick, partner) {
   const blink = Math.exp(-((t - 60)**2)/6);
   const since = f.reaction?.zone === "head" ? tick - f.reaction.t : Infinity;
   const wince = since>=0 && since<20 ? Math.sin(Math.PI * (since/20)**.58)**2 : 0;
-  const fatigue = f.mode==="out" ? 1 : ["down","covered"].includes(f.mode) ? .53 : 0;
+  const pain=tick-(f.reaction?.t??-100);
+  const strain=pain>=0 && pain<29?Math.sin(Math.PI*Math.sqrt(pain/29))**2*(f.reaction?.impulse??0):0;
+  const fatigue = f.mode==="out" ? 1 : ["down","covered","grounded"].includes(f.mode) ? .53 : 0;
   const angle = partner ? Math.atan2(partner.x-f.x,partner.z-f.z)-f.angle : 0;
   const look = Math.sin(angle)*.88+.19*Math.sin(tick*.039+f.slot);
-  surface.look.value.set(look,Math.max(blink,wince,fatigue));
+  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain));
   const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
-  surface.jaw.value = .22*breath + .78*wince + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
+  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
 }
 
 export function groom(mesh, id) {

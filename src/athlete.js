@@ -191,6 +191,10 @@ export function bindAthlete(mesh, physics, build, original, id) {
         vec3 drop=fract(frLocal*195.)-.5;
         float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
         ${textile}
+        // Fine sweat beads break up highlights while distant pixels use smooth skin.
+        float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
+        diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
+        diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
         ${faceLayer}
       `,
       )
@@ -202,7 +206,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
       `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-4";
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-5";
   return { mesh, canFlex, wet, wear, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood) {

@@ -3,8 +3,10 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { turningKick, runningLine, risingKnee } from "./drive-pose.js";
 import { groundedStrike, strikeBase } from "./strike-base.js";
 import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
+import {matMotion} from "./mat-pose.js";
 import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
 import { lowThrow } from "./chain.js";
@@ -27,7 +29,7 @@ import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
-import { fighters, moves } from "./league.js";
+import { fighters, moveAt } from "./league.js";
 import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
 import { fitBodyVolume } from "./heritage/fitBodyVolume.js";
 import { fitWrestlingBootLast } from "./heritage/bootLast.js";
@@ -293,7 +295,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const arc = Math.sin(Math.PI * u),
     moving =
       f.speed > 0.1 && ["ready", "whipped", "rush", "carrier"].includes(f.mode);
-  const move = moves[f.action],
+  const move = moveAt(f.action,a.rules),
     kick =
       f.action !== "rebound" &&
       (move?.animationKey === "kick" || f.action === "aerial_kick");
@@ -319,6 +321,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         ? 0.42
         : 0;
   const planted = a.planted = attack && groundedStrike(move);
+  a.turning=planted && turningKick(f.action);
+  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || f.action==="spear");
   const strike = attack ? strikeShape(f.action, phase, move) : null;
   const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
   const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
@@ -345,7 +349,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     !low && f.mode === "thrown" && throwFamily(f.action) === "lift"
       ? smooth((flightTime - 0.08) / 0.36) * (1 - smooth((flightTime - 0.66) / 0.33))
       : 0;
-  const flat = ["caught","down", "covered", "kickout", "out"].includes(f.mode);
+  const flat = ["grounded","caught","down", "covered", "kickout", "out"].includes(f.mode);
   const response =
     !flat && ["stun", "ready", "attack"].includes(f.mode)
       ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0))
@@ -395,7 +399,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
-  if (press) {
+  a.matBeat=f.matPlay?matMotion(a,f):null;
+  if (a.matBeat) {
+    // Paired motion already placed the hips and the apron transition.
+  } else if (press) {
     pressBody(pivot, f, partner, press, style);
   } else if (mat) {
     matBody(a,f,mat,style);
@@ -589,8 +596,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x += -.28*load + .11*style.travel;
     pivot.position.y -= .14*load;
   }
+  a.tie=null;
   if (partner && (f.mode === "grip" || f.mode === "held")) {
-    tieUp(pivot, f, range, tick);
+    a.tie=tieUp(pivot, f, range, tick);
     if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
   }
   const strikeSide =
@@ -607,9 +615,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
     chest.rotateY(
-      planted ? -strikeSide * extension.send * (kick ? -.19 : hook ? .54 : .37) :
+      extension?.shoulder ?? (planted ? -strikeSide * extension.send * (kick ? -.19 : hook ? .54 : .37) :
       hook ? -strikeSide * drive * 0.68 :
-      attack ? -strikeSide * swing * 0.36 : stride * 0.09,
+      attack ? -strikeSide * swing * 0.36 : stride * 0.09),
     );
     chest.rotateX(
       held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
@@ -621,9 +629,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const head = a.bones.head;
   if (head) {
     head.quaternion.copy(a.rest.get(head));
-    head.rotateY(-style.twist * 0.68 * neutral + (planted ?
+    head.rotateY(-style.twist * 0.68 * neutral + (extension?.sight ?? (planted ?
       -.85*extension.turn + strikeSide*extension.send*(kick ? -.19 : hook ? .45 : .29) :
-      strikeSide * drive * 0.62));
+      strikeSide * drive * 0.62)));
     head.rotateX(
       (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
     );
@@ -649,6 +657,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     head?.rotateX(response.nod);
     chest?.rotateX(response.spine);
     chest?.rotateY(response.twist);
+  }
+  if(a.matBeat?.receiver) {
+    const {shock,tug,side}=a.matBeat;
+    head?.rotateY(.48*shock*side);
+    head?.rotateX(-.24*shock-.19*tug);
+    chest?.rotateX(.22*shock+.25*tug);
+    chest?.rotateZ(side*.25*shock);
   }
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
@@ -920,7 +935,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       x = s * (0.14 + 0.16 * (chamber - extend));
       y = -1 + (thigh ? 0.97 : 0.88) * extend;
       z = thigh ? 0.12 + extend : -0.14 + 1.14 * extend;
-      const yaw = strike.turn;
+      const yaw = extension?.yaw ?? strike.turn;
       const side = x * Math.cos(yaw) - z * Math.sin(yaw);
       z = x * Math.sin(yaw) + z * Math.cos(yaw);
       x = side;

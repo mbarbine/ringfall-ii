@@ -1,7 +1,7 @@
 import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
-import { guidance, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
+import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -147,8 +147,9 @@ function tone(freq, len) {
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
-  captions:true,commentary:false,entrances:false,stats:false,...storage.get("settings",{})
+  captions:true,entrances:false,stats:false,...storage.get("settings",{})
 };
+delete settings.commentary;
 input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",.85);
 if (!rates.includes(pace)) pace = .85;
@@ -177,24 +178,22 @@ $("view-angle").onclick = () => {
   label($("view-angle"),"Cam · "+arena.angle);
   storage.set("angle",arena.angle);
 };
-let speechEvent=0,frames=[];
+let captionEvent=0,frames=[];
 let timing = null;
-for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
+for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
     arena?.configure(settings.graphics,settings.reduced);
-    if(!settings.commentary)window.speechSynthesis?.cancel();
     if(!settings.stats)$("frame-readout").hidden=true;
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
 function stopPresentation(){
-  intro=celebration=null;frames=[];speechEvent=0;
+  intro=celebration=null;frames=[];captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
-  window.speechSynthesis?.cancel();
 }
 function showEntrance(){
   paused=true;intro={time:0};input.clear();
@@ -252,14 +251,11 @@ function updatePresentation(m,p,heat){
   const call=$("broadcast-call");
   const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
   call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
-  if(!pick||pick.n===speechEvent)return;
-  speechEvent=pick.n;
+  if(!pick||pick.n===captionEvent)return;
+  captionEvent=pick.n;
   const name=displayName(m.players[pick.slot]);
   const text=({switch:name+" slips behind. Watch the counter!",pressure:name+" has the clutch locked in!",escape:name+" fights free!",submission:name+" gets the tap!",reversal:name+" turns it around!",signature:name+" calls for "+pick.label+"!"})[pick.type]??(name+" · "+pick.label+(heat>=70?"! The house is on its feet!":"!"));
   call.textContent=text;
-  if(sound&&settings.commentary&&window.speechSynthesis&&!speechSynthesis.speaking&&m.tick-pick.t<20){
-    const line=new SpeechSynthesisUtterance(text);line.rate=1.12;line.volume=.75;speechSynthesis.speak(line);
-  }
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
@@ -470,6 +466,23 @@ function showMovebook() {
   const note=document.createElement("p");
   note.textContent="Steer to aim. Change your choice during the lift or cancel it with Dodge. If lifted, press Grab on green to slip free. Guard + Grab takes the back for 16 stamina.";
   book.append(rack,note);
+  const groundBook=document.createElement("table");
+  groundBook.createCaption().textContent="Ground combat · beside a downed opponent";
+  const groundHead=groundBook.createTHead().insertRow();
+  for(const label of ["Position / button","Move"]) {
+    const cell=document.createElement("th");cell.textContent=label;groundHead.append(cell);
+  }
+  const groundRows=groundBook.createTBody();
+  for(const [button,move] of [
+    ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
+    ["Guard + Kick","Flying head plunge"],["Guard + Punch or Jump","Pounce, then Punch on each beat"],
+    ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
+  ]) {
+    const row=groundRows.insertRow();row.insertCell().textContent=button;row.insertCell().textContent=move;
+  }
+  const groundNote=document.createElement("p");
+  groundNote.textContent="Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Play On the mat or Under the ropes in Training camp.";
+  book.append(groundBook,groundNote);
   const list = document.createElement("p");
   list.textContent =
     "Strike chain · " +
@@ -966,6 +979,10 @@ function paintHud(m = match) {
     label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
   }
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  if (timing && m.runway && !m.lock && !m.pin) {
+    const advice=runwayAdvice(m,p,input.keys,mobile.matches);
+    if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
+  }
   const tip = guidance(m,p,input.keys);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
@@ -977,8 +994,8 @@ function paintHud(m = match) {
   if (reply) paintCounter(response);
   else {
     if (response || aim) label($("coach"),response?.cue ?? aim.cue);
-    label(padLabels.kick,carry?.kick??"Kick");
-    label(padLabels.punch,carry?.punch??(tip.punch==="Line"?"Punch":tip.punch));
+    label(padLabels.kick,carry?.kick??tip.kick??"Kick");
+    label(padLabels.punch,carry?.punch??tip.punch);
   }
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
@@ -1105,12 +1122,12 @@ async function play(
       if (token !== epoch) return;
       if(branch) {
         resumeAt(game,branch.point,branch.changes);
-        eventsSeen=speechEvent=game.serial;
+        eventsSeen=captionEvent=game.serial;
         takeover=branch;
       } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
-      if (!saved && game.options.mode === "training" && ["timing","alternate"].includes(game.options.drill))
+      if (!saved && game.options.mode === "training" && ["timing","alternate","runway"].includes(game.options.drill))
         timing = new StrikeTiming();
       replay = saved;
       hud(game);
@@ -1637,7 +1654,7 @@ async function online(existing,pass){
       }
       if(msg.type==="start"){
         const generation=++loading;
-        latest=msg.match;speechEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
         const a=await getArena();

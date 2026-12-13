@@ -1,3 +1,4 @@
+import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
 import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
@@ -42,6 +43,7 @@ export class Arena {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.03;
     this.scene = new T.Scene();
+    this.showLight=houseLight(this.scene);
     this.drawShadows = contactShadows(this.scene);
     this.impactFX = new ImpactFX(this.scene);
     this.blood = true;
@@ -482,7 +484,7 @@ export class Arena {
         for (const [i, actor] of this.actors.entries()) {
           const f = m.players[i];
           if (f.outside || f.mode === "thrown") continue;
-          const onBack = f.mode === "down" || f.mode === "covered";
+          const onBack = f.mode === "grounded" || f.mode === "down" || f.mode === "covered";
           actor.root.position.y += deckHeight(v, q,
             f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
         }
@@ -491,6 +493,7 @@ export class Arena {
     }
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
+    this.showLight(this,m,venues[this.venueId],tabletop);
     this.decoration?.equipment?.stains?.draw(m,this.blood);
     crowdReaction(this.decoration, m, this.minimizeMotion.matches,this.actors);
     this.impactFX.draw(

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Line3, PerspectiveCamera, Scene, Vector3 } from "three";
+import { Line3, PerspectiveCamera, Ray, Scene, Vector3 } from "three";
 import { poseCard } from "../src/ensemble.js";
 import { ImpactFX } from "../src/ringside.js";
 import { Highlight, packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
@@ -540,7 +540,12 @@ test("contact uses the striking wrist, knee or boot on the first damage frame",a
         const target=opponent.bones[({head:"head",leg:id.startsWith("inside_")?"rightShin":"leftShin",body:"chest"})[contactZone(id)]];
         const gap=position(tip).distanceTo(position(target));
         const limit=/knee/.test(id)?.24:id==="uppercut"?.22:.18;
-        assert.ok(gap<limit,id+" at "+range+"m missed the target joint by "+gap);
+        if(id==="spinning_back_kick"){
+          // Here the ankle is behind a rigid heel. Measure the visible boot
+          // against the shirt, retaining the roster-wide reach bound too.
+          const contact=surfaceGap(actor,opponent,/^right(Foot|Shin)$/,tip);
+          assert.ok(gap<.225 && contact>=-.065 && contact<=.015,id+" at "+range+"m surface gap "+contact);
+        } else assert.ok(gap<limit,id+" at "+range+"m missed the target joint by "+gap);
         assert.ok(position(chain.upper).distanceTo(position(chain.tip))<=chain.first+chain.second+.001,id);
       }
     }
@@ -1167,5 +1172,118 @@ test("standing strikes lead with the limb, keep support and finish the step with
         }
       }
     }
+  } finally { actors.forEach(a=>a.release()); }
+});
+
+// On this side-on card player one attacks along +X. Cast along that
+// axis at each striking vertex to measure the visible torso surface,
+// independent of animation joints, FX, text or awarded damage.
+function surfaceGap(actor,opponent,part,joint) {
+  const origin=position(joint),samples=[],point=new Vector3();
+  const striker=actor.surfaces[0].mesh,receiver=opponent.surfaces[0].mesh;
+  for(const a of [actor,opponent]) a.root.updateMatrixWorld(true);
+  const vertex=(mesh,i)=>mesh.getVertexPosition(i,new Vector3()).applyMatrix4(mesh.matrixWorld);
+  const bone=(mesh,i)=>mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(i)].name;
+  for(let i=0;i<striker.geometry.attributes.position.count;i++){
+    if(!part.test(bone(striker,i)))continue;
+    const v=vertex(striker,i);
+    if(v.distanceTo(origin)<=.18)samples.push(v);
+  }
+  const index=receiver.geometry.index.array,verts=[];
+  const meshPoint=i=>verts[i]??=vertex(receiver,i);
+  const ray=new Ray(new Vector3(),new Vector3(1,0,0));
+  let gap=Infinity;
+  for(let i=0;i<index.length;i+=3){
+    if(!/^(chest|abdomen)$/.test(bone(receiver,index[i])))continue;
+    const a=meshPoint(index[i]),b=meshPoint(index[i+1]),c=meshPoint(index[i+2]);
+    const low=Math.min(a.y,b.y,c.y),high=Math.max(a.y,b.y,c.y);
+    const left=Math.min(a.z,b.z,c.z),right=Math.max(a.z,b.z,c.z);
+    for(const v of samples){
+      if(v.y<low || v.y>high || v.z<left || v.z>right) continue;
+      ray.origin.set(origin.x-2,v.y,v.z);
+      if(ray.intersectTriangle(a,b,c,false,point))gap=Math.min(gap,point.x-v.x);
+    }
+  }
+  return gap;
+}
+
+test("a live sprint and turn keep the fitted head, shoulder, knee and boots on their paths",async()=>{
+  const ids=["chad","dale"],actors=await Promise.all(ids.map(id=>rig(id)));
+  const [actor,rival]=actors,limb=actor.contacts[1],boot=actor.contacts[0];
+  try {
+    for(const [act,id,wind,travel] of [
+      ["punch","rebound",11,.15],["kick","jumping_knee",15,.15],
+      ["grapple","spear",16,.19],["kick","spinning_back_kick",15,.10],
+    ]) {
+      const m=createMatch({ids,venue:"dome",seed:7200}),[a,b]=m.players;
+      const run=id!=="spinning_back_kick";
+      a.x=run?-2.45:-.64;
+      b.x=run?.75:.64;
+      const part=({
+        rebound:/^right(Hand|Forearm|Thumb|Index|Middle|Ring|Little)/,
+        spear:/^(rightUpperArm|chest)$/, jumping_knee:/^right(Thigh|Shin)$/,
+        spinning_back_kick:/^right(Foot|Shin)$/,
+      })[id];
+      const strike=id==="spear"?limb.arm.upper:id==="rebound"?limb.arm.tip:
+        run?limb.leg.lower:limb.leg.tip;
+      let previous,plant,peak=0;
+      for(let i=-36;i<=40;i++){
+        const command=i===0 ? {act,x:1,run,guard:!run} : run && i<0 && i>=-24 ? {x:1,run:true} : {};
+        step(m,[command,{}]);
+        poseCard(actors,m);
+        const head=position(actor.bones.head);
+        const support=position(boot.leg.tip),free=position(limb.leg.tip);
+        const label=id+" "+i;
+        if(i>=0){
+          if(i<=wind+2)peak=Math.max(peak,head.distanceTo(previous));
+          assert.ok(free.y>=limb.ankle.y-.006,label+" under mat");
+          if(i<wind)assert.equal(b.hp,100,label);
+          if (i>=wind-2 && i<=wind+1) {
+            const gap=surfaceGap(actor,rival,part,strike);
+            if(i===wind)assert.ok(gap>=-.065 && gap<=.015,label+" missed or buried limb "+gap);
+            else assert.ok(gap>=0,label+" contact outside impact "+gap);
+          }
+          if(i===wind){
+            assert.equal(a.action,id);
+            assert.ok(a.confirmed && b.hp<100,label);
+            const gap=position(strike).distanceTo(position(rival.bones.chest));
+            assert.ok(gap<(id==="spear"?.266:.218),label+" joint gap "+gap);
+            if(id==="jumping_knee")assert.ok(support.y>boot.ankle.y+.19,label);
+            if(id==="spear")assert.ok(head.distanceTo(position(rival.bones.head))>.33,label);
+            plant=support;
+          }
+          if(i>wind && i<=wind+12 && id!=="jumping_knee")
+            assert.ok(plant.distanceTo(support)<.008,label+" moving support");
+          if(i===40)assert.ok(Math.abs(free.y-limb.ankle.y)<.01 && Math.abs(support.y-boot.ankle.y)<.01,label+" landing");
+        }
+        previous=head;
+      }
+      assert.ok(peak<travel,id+" peak head travel "+peak);
+    }
+  } finally { actors.forEach(a=>a.release()); }
+});
+
+test("a wide collar tie steps in on both sides and walks back out at the expiry",async()=>{
+  const ids=["chad","dale"],actors=await Promise.all(ids.map(id=>rig(id)));
+  try {
+    const m=createMatch({ids,venue:"dome"}),[a,b]=m.players;
+    a.x=-(b.x=.695);
+    let first,previous;
+    for(let i=-12;i<=66;i++) {
+      step(m,[i===0?{act:"grapple"}:{},{}]);
+      poseCard(actors,m);
+      const feet=actors.flatMap(actor=>actor.contacts.map(c=>position(c.leg.tip)));
+      if (i===-1)first=feet;
+      if(i>=0)for(const [j,ankle] of feet.entries()){
+        const sign=j<2?1:-1;
+        const forward=sign*(ankle.x-first[j].x);
+        assert.ok(ankle.distanceTo(previous[j])<.13,"ankle jump "+j+" at "+i);
+        if(i===15)assert.ok(forward>.16 && forward<.40,"unloaded step "+j+" "+forward);
+        if(i===66)assert.ok(Math.abs(forward)<.035,"release "+j+" "+forward);
+      }
+      previous=feet;
+    }
+    assert.equal(a.mode,"ready");
+    assert.equal(b.mode,"ready");
   } finally { actors.forEach(a=>a.release()); }
 });

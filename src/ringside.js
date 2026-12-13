@@ -73,7 +73,7 @@ const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,26);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,36);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
@@ -100,7 +100,7 @@ export class ImpactFX {
     const key = hit.n+":"+hit.t;
     if (key!==this.key || age<this.age) {
       const inside = hit.move==="tie_knee" || hit.move==="short_hook";
-      const side = inside ? hit.side : source?.strikeSide;
+      const side = inside || hit.mat ? hit.side : source?.strikeSide;
       const limb = source?.contacts[side>0?1:0];
       const shield = (side>0 ? "left" : "right") +
         (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
@@ -110,7 +110,8 @@ export class ImpactFX {
       if (mat) point.y = victim.root.position.y+.055;
       else {
         // Start the spray at the surface between the two posed rigs.
-        const tip = hit.move==="tie_knee" ? limb?.leg?.lower :
+        const tip = /knee|wizard/.test(hit.move) ? limb?.leg?.lower :
+          hit.move==="spear" ? limb?.arm?.upper :
           hit.move==="headbutt"?source?.bones.head:
           (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
         if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
@@ -128,7 +129,7 @@ export class ImpactFX {
     this.light.draw(this.origin,hit,age,!mat);
     const strength = Math.min(1.42,.64+.61*(hit.impulse??1));
     const marked = blood && hit.mark;
-    this.drops.count = mat ? 26 : guard ? 7 : Math.round(14*strength);
+    this.drops.count = mat ? 26 : guard ? 7 : Math.round((marked?24:14)*strength);
     for(let i=0;i<this.drops.count;i++){
       const seed = i*13.71+hit.n;
       const a = axis+(mat?i*2.4:Math.sin(seed)*1.32);
@@ -138,8 +139,8 @@ export class ImpactFX {
       dummy.position.x += Math.sin(a)*v*t;
       dummy.position.z += Math.cos(a)*v*t;
       dummy.position.y += (mat?.55+.42*Math.sin(seed):.44+((i*11)%17)*.116)*t - 4.9*t*t;
-      const size = (.0085+(i%4)*.0028)*(1-age/life);
-      this.drops.setColorAt(i,mat?dustColor:guard?blockColor:marked&&i%3===0?bloodColor:sweatColor);
+      const size = (marked?1.12:1)*(.0085+(i%4)*.0028)*(1-age/life);
+      this.drops.setColorAt(i,mat?dustColor:guard?blockColor:marked&&i%3!==0?bloodColor:sweatColor);
       dummy.rotation.set(.32,a,i*.9+age*2);
       dummy.scale.set(size,size*.72,size*(1.18+1.14*(1-age/life)));
       dummy.updateMatrix();

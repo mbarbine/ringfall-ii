@@ -5,7 +5,7 @@ export function canvasMarks(group) {
   const c=document.createElement("canvas");
   c.width=c.height=192;
   const g=c.getContext("2d");
-  for (let i=0;i<47;i++) {
+  for (let i=0;i<68;i++) {
     const a=i*2.39996,r=4+80*((i*17)%47)/47;
     const x=96+r*Math.cos(a),y=96+r*Math.sin(a);
     const radius=(1-r/118)*(1.7+3.9*(i%4)/3);
@@ -24,11 +24,12 @@ export function canvasMarks(group) {
     draw(m,enabled) {
       let n=0;
       if (enabled) for(const spot of m.spots??[]) {
+        if(n>=mesh.instanceMatrix.count)break;
         const age=m.tick-spot.t-29;
         if(age<0)continue;
-        const size=Math.min(1,(age+1)/8)*(.46+.44*spot.load);
+        const size=Math.min(1,(age+1)/8)*(.54+.56*spot.load);
         stamp.position.set(spot.x,(spot.outside?-.67:0)+.009,spot.z);
-        stamp.scale.set(size*.52,size,1);
+        stamp.scale.set(size*.65,size,1);
         stamp.rotation.set(-Math.PI/2,0,spot.angle+spot.t*.11);
         stamp.updateMatrix();mesh.setMatrixAt(n++,stamp.matrix);
       }
@@ -45,7 +46,7 @@ const along=new T.Vector3(),nearest=new T.Vector3(),delta=new T.Vector3();
 export function clearDebris(point,actors,players,radius) {
   for (const f of players) {
     const a=actors[f.slot];
-    if(!a || !["down","covered","out","peel"].includes(f.mode)) continue;
+    if(!a || !["down","grounded","covered","out","peel"].includes(f.mode)) continue;
     a.bones.pelvis.getWorldPosition(nearest);
     a.bones.head.getWorldPosition(along).sub(nearest);
     const k=delta.subVectors(point,nearest).dot(along)/Math.max(.01,along.lengthSq());

@@ -1,4 +1,38 @@
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
+import { actions as matActions } from "./mat-exchange.js";
+import { easeInOut } from "./rhythm.js";
+
+// A room packet may contain an impact that has not happened at the displayed
+// tick. Reveal decisions and damage together, then sample the committed path.
+function sampleMat(previous,next,t) {
+  const nextPlay=next.matPlay,age=t-nextPlay.t;
+  const play={...nextPlay};
+  const definition=matActions[play.id];
+  const hold=play.id==="hair_drag"||play.id==="pull_out";
+  if(play.evade>age) {
+    delete play.evade;delete play.roll;delete play.escapeEnd;
+  }
+  play.impacts=(play.impacts??[]).filter(hit=>hit.t<=age);
+  const impact=play.impacts.at(-1);
+  play.impact=impact?.t;
+  play.block=impact?.block;
+  if(age<definition.contact)delete play.landed;
+  if(play.queuedAt>age || play.queued<age) {
+    play.queued=previous.matPlay?.queued;
+    if(play.queued<age)play.queued=null;
+  }
+  const receiver=next.mode==="grounded";
+  const lerp=(a,b,k)=>({x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k});
+  let position=receiver?play.origin:lerp(play.from,play.arrival,
+    easeInOut((age-(hold?0:4))/(definition.contact-(hold?0:4))));
+  if(receiver && play.evade)position=lerp(play.origin,play.escapeEnd,easeInOut((age-play.evade)/15));
+  const travel=easeInOut((age-definition.contact)/(definition.end-definition.contact-9));
+  if(hold && age>=definition.contact)position=receiver?
+    lerp(play.origin,play.end,travel):lerp(play.arrival,play.finish,travel);
+  return {...position,mode:next.mode,action:next.action,target:next.target,
+    duration:age<definition.contact?definition.end:next.duration,age,matPlay:play,
+    ...(play.id==="pull_out"&&receiver?{outside:travel>.42}:{})};
+}
 const fields = [
   "x",
   "z",
@@ -34,7 +68,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -87,7 +121,7 @@ export function sampleFrame(a, b, t) {
   const players = a.players.map((f, i) => {
     const next = b.players[i],
       p = { ...f };
-    if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in") return p;
+    if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in" && f.action!=="pull_out") return p;
     if (f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
       p.stepIn = next.stepIn;
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
@@ -112,6 +146,14 @@ export function sampleFrame(a, b, t) {
             duration:next.duration,fromCarry:next.fromCarry,rack:next.rack,rear:next.rear,
             landed:next.landed,guard:next.guard,spillLanding:next.spillLanding});
         }
+      }
+      if(next.matPlay && next.matPlay.t<=t)Object.assign(p,sampleMat(f,next,t));
+      else if(f.matPlay && !next.matPlay && f.mode!==next.mode) {
+        const boundary=b.tick-next.age;
+        if(boundary>a.tick && boundary<=t)Object.assign(p,{
+          mode:next.mode,age:t-boundary,action:next.action,target:next.target,
+          duration:next.duration,matPlay:null,landed:next.landed,outside:next.outside,
+        });
       }
       const contact = events.findLast(e => e.t > a.tick &&
         (e.outcome === "hit" || e.outcome === "block") &&
