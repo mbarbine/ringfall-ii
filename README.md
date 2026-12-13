@@ -6,6 +6,12 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Step outside · 0.20.0
+
+In Training, select **Step outside**. Face your partner across the ring. As the cue turns green, hold Up or Down and tap Dodge (Q on keyboard, LB on pad). On touch, push the stick across the incoming strike and tap Dodge. The direction follows the line between the wrestlers, so adjust after a throw.
+
+After the miss, release the stick and tap Punch for a cross, Kick for a sweep or Grab for an arm drag. You can queue the answer while stepping. Steering changes the strike just as it does after a parry. Land two counters to finish. A neutral Dodge still backs away. Low kicks cannot earn this counter.
+
 ## Standing strikes · 0.19.0
 
 [Practice Hands and feet](https://frwf2.ja1.io/?mode=training&drill=alternate) · [Watch Chad and Dale in the Dome](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=dome&seed=19117&rules=18&tick=26)

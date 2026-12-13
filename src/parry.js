@@ -5,12 +5,26 @@ import { sample } from "./initiative.js";
 
 export const parryTicks=8, returnTicks=26;
 const cooldown=30;
-export const rehearsing=m=>m.options.mode==="training" && m.options.drill==="parry";
+export const weaving=m=>m.version>=19 && m.options.mode==="training" && m.options.drill==="weave";
+export const rehearsing=m=>weaving(m) || (m.options.mode==="training" && m.options.drill==="parry");
+export const weaveTicks=6;
+
+// Project the stick onto the tangent of the line between the wrestlers.
+export function weaveSide(m,f,p,input) {
+  if(input.act!=="dodge" || f.mode!=="ready" || f.stamina<7 || !p ||
+      p.target!==f.slot || !deflectable(p) || f.outside!==p.outside)return 0;
+  const left=Math.ceil(moves[p.action].anticipationDuration*60)-p.age;
+  if(left<1 || left>weaveTicks)return 0;
+  const dx=p.x-f.x, dz=p.z-f.z, d=Math.hypot(dx,dz);
+  if(!d || d>1.42)return 0;
+  const lateral=(input.x*dz-input.z*dx)/d;
+  return Math.abs(lateral)>=.48 ? Math.sign(lateral) : 0;
+}
 
 // Sample both guard edges before either seat advances. A tap stays live for
 // the whole catch window, but a held button cannot pay out twice.
 export function guardEdge(m,f,input) {
-  if(m.options.mode==="training" && !rehearsing(m))return;
+  if(m.options.mode==="training" && (!rehearsing(m) || weaving(m)))return;
   if(f.mode==="ready" && input.guard && !f.guardHeld && !input.act &&
       f.stamina>=8 && m.tick-(f.lastGuard??-cooldown)>=cooldown) {
     f.guardStart=f.lastGuard=m.tick;
@@ -40,7 +54,7 @@ export function catchStrike(m,defender,attacker) {
 
 export function returnOpen(m,f,p) {
   const c=f.guardContact;
-  return !!c?.parry && c.t<=m.tick && m.tick<=c.until && f.mode==="ready" &&
+  return !!(c?.parry || c?.weave && c.evaded) && c.t<=m.tick && m.tick<=c.until && f.mode==="ready" &&
     p?.slot===c.attacker && !p.eliminated && p.mode==="attack" && p.hit && p.target===f.slot &&
     p.outside===f.outside && Math.hypot(f.x-p.x,f.z-p.z)<=1.4;
 }
@@ -90,5 +104,10 @@ export function defend(m,f,p) {
   const remaining=Math.ceil(60*moves[p.action].anticipationDuration)-p.age;
   if(remaining>6 || remaining<2 || m.tick-(f.lastGuard??-cooldown)<cooldown)return;
   const odds={rookie:.04,normal:.14,hard:.24}[m.options.difficulty];
+  if(m.version>=19 && sample(m,f,m.tick-p.age,827)<odds*.65) {
+    const side=sample(m,f,m.tick-p.age,829)<.5?-1:1;
+    const angle=Math.atan2(p.x-f.x,p.z-f.z);
+    return {act:"dodge",x:side*Math.cos(angle),z:-side*Math.sin(angle)};
+  }
   if(sample(m,f,m.tick-p.age,809)<odds)return {guard:true};
 }

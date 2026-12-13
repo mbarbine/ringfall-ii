@@ -37,7 +37,7 @@ export function exchangeLabel(event, seat) {
   const local = event.attacker === seat;
   const defending = event.defender === seat;
   const outcome = event.outcome;
-  const call = event.type==="parry" ? (defending ? "Parry" : "Turned aside") :
+  const call = event.weave ? (defending ? "Stepped outside" : "Slipped past") : event.type==="parry" ? (defending ? "Parry" : "Turned aside") :
     event.counter && outcome==="hit" ? (defending ? "Counter taken" : "Counter landed") :
     outcome === "hit" ? (defending ? "Hit taken" : "Landed") :
     outcome === "block" ? (defending ? "Guarded" : "Blocked") :

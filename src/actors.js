@@ -507,7 +507,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   } else if (f.mode === "jump") {
     pivot.position.y = 0.72 * arc;
   } else if (f.mode === "dodge") {
-    pivot.rotation.x = -0.34 * arc;
+    if(f.guardContact?.weave) {
+      // Lead the lateral step with the shoulders, even on a late input.
+      const lean=f.guardContact.side*Math.sin(Math.PI*Math.pow(u,.65));
+      pivot.rotation.z=-.24*lean;
+      pivot.rotation.y=.32*lean;
+      pivot.rotation.x=.13*arc;
+    } else pivot.rotation.x = -0.34 * arc;
     pivot.position.y = -0.1 * arc;
   } else {
     pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;

@@ -5,7 +5,7 @@ import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
 import { venues, moves } from "./league.js";
 import { canSnare } from "./scramble.js";
-import { returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
+import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
 
 // The advice follows the simulation clock through slow motion and pauses.
@@ -21,6 +21,13 @@ export function parryAdvice(m,f,keys,mobile,axes) {
     return {cue,stage:"reply",punch:punch.label,kick:kick.label,fill:(f.guardContact.until-m.tick)/returnTicks};
   }
   if(!rehearsing(m) || !rival)return;
+  if(weaving(m) && !f.returning) {
+    const left=rival.mode==="attack"?Math.ceil(moves[rival.action].anticipationDuration*60)-rival.age:0;
+    if(f.guardContact?.evaded && f.mode==="dodge")return {cue:"Queue Punch, Kick or Grab"};
+    if(f.mode==="ready" && left>0 && left<=weaveTicks)
+      return {cue:"Move sideways + Dodge now",stage:"catch",fill:left/weaveTicks};
+    return {cue:"Wait for green · Dodge across the attack",stage:"watch",fill:0};
+  }
   if(f.returning)return {cue:"Watch the landing"};
   if(rival.mode==="attack" && !rival.hit) {
     const left=Math.ceil(moves[rival.action].anticipationDuration*60)-rival.age;
