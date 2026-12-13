@@ -4,8 +4,9 @@ import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from 
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
+import {bowRope} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
-import { clearance, replayFrame, liftFrame, pinFrame, countView } from "./framing.js";
+import { clearance, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -59,7 +60,8 @@ export class Arena {
     this.camPos = new T.Vector3();
     this.textures = new Map();
     this.textureLoader = new T.TextureLoader();
-    this.scene.add(new T.HemisphereLight(0xf4ede0, 0x27303f, 1.6));
+    this.ambient=new T.HemisphereLight(0xfff0e1,0x42495c,1.32);
+    this.scene.add(this.ambient);
     const key = new T.DirectionalLight(0xffe7d1, 3.1);
     key.position.set(-4, 10, 6);
     key.castShadow = true;
@@ -71,7 +73,7 @@ export class Arena {
       bottom: -10,
     });
     key.shadow.normalBias = 0.025;
-    this.scene.add(key);
+    this.scene.add(key,key.target);
     this.key = key;
     const rim = new T.DirectionalLight(0x88b5ed, 2.8);
     rim.position.set(2, 4, -5);
@@ -396,17 +398,6 @@ export class Arena {
       if (id === "turkey_dome")
         for (const side of [-1, 1])
           this.bar([side * 9, 3.55, rear], [0, 6.6, rear], 0.18, wood);
-    } else if (id === "backstage") {
-      for (let i = 0; i < 8; i++)
-        this.box(
-          -x - 1.2,
-          0.5 + (i % 2) * 0.38,
-          -4 + i * 1.2,
-          0.8,
-          1.9,
-          1.1,
-          steel,
-        );
     }
     // Merge untouched stage pieces sharing a material. Animated ropes stay separate.
     const batches = new Map();
@@ -494,8 +485,9 @@ export class Arena {
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
     this.showLight(this,m,venues[this.venueId],tabletop);
-    this.decoration?.equipment?.stains?.draw(m,this.blood);
-    crowdReaction(this.decoration, m, this.minimizeMotion.matches,this.actors);
+    this.decoration?.equipment?.stains?.draw(m,this.blood,venues[this.venueId],this.deflection);
+    crowdReaction(this.decoration,m,this.minimizeMotion.matches,this.actors,
+      this.quality==="performance" || !this.renderer.shadowMap.enabled);
     this.impactFX.draw(
       m,
       this.actors,
@@ -526,7 +518,8 @@ export class Arena {
       const prior=this.snap?null:this.exchangeYaw;
       const angle=this.exchangeYaw=carry ? shoulderYaw(carry.angle,prior,dt) : exchangeYaw(x,z,prior,dt);
       const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
-      const low = a.mode === "down" || b.mode === "down";
+      const ground=m.version>=21 && live.some(f=>f.mode==="mat" || f.mode==="grounded");
+      const low = a.mode === "down" || b.mode === "down" || ground;
       // Move in continuously from the approach. Stay low through the whole
       // exchange, including the recovery between strikes.
       const range = Math.hypot(x,z);
@@ -535,6 +528,7 @@ export class Arena {
       this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
       this.toward.y = carry ? 1.19 : low ? .76 : 1.05;
+      if(ground)groundFrame(this.actors,this.toward,this.camPos,this.camera.aspect,angle);
     }
     if (live.length>2 && !m.showground && !replayEvent) {
       // Make room above and below simultaneous exchanges. The projected
@@ -693,6 +687,7 @@ export class Arena {
       [
         "throw",
         "break",
+        "scenery-hit",
         "signature",
         "rope",
         "buckles",
@@ -718,6 +713,7 @@ export class Arena {
         if (age > 0 && age < 0.8)
           response = Math.exp(-age * 6.8 - distance * 0.33) * Math.sin(age * (34 + rope.position.y * 3));
       }
+      bowRope(rope,this.actors,m,this.minimizeMotion.matches);
       rope.morphTargetInfluences[0] = response;
       rope.morphTargetInfluences[1] = landing?.edge ? response * (rope.position.y < 0.6 ? 0.42 : 1) : 0;
     }

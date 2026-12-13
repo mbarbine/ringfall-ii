@@ -1,0 +1,51 @@
+// tests/gamepad-input.test.js
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Input} from "../src/input.js";
+
+function controller(run) {
+  const original=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+  const pad={axes:[0,0],buttons:Array.from({length:12},()=>({pressed:false}))};
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{getGamepads:()=>[pad]}});
+  const input=Object.create(Input.prototype);
+  Object.assign(input,{held:new Set(),touches:new Map(),edges:[],padButtons:[],guardTap:0});
+  try{run(input,pad);}finally{
+    if(original)Object.defineProperty(globalThis,"navigator",original);else delete globalThis.navigator;
+  }
+}
+
+test("a controller pulse survives release before the next gameplay sample with its original modifiers",()=>{
+  controller((input,pad)=>{
+    pad.axes[0]=-1;pad.buttons[5].pressed=pad.buttons[1].pressed=true;
+    input.pollGamepad();
+    pad.axes[0]=1;pad.buttons[5].pressed=pad.buttons[1].pressed=false;
+    input.pollGamepad();
+    assert.equal(input.pendingAction,true);
+    assert.deepEqual(input.sample(null,21),{x:-1,z:0,guard:true,run:false,act:"kick"});
+    assert.equal(input.sample(null,21).act,null);
+    assert.equal(input.pendingAction,false);
+  });
+});
+
+test("timer polling and sampling share one rising edge while a controller button is held",()=>{
+  controller((input,pad)=>{
+    pad.buttons[0].pressed=true;
+    input.pollGamepad();input.pollGamepad();
+    assert.equal(input.sample(null,21).act,"punch");
+    for(let i=0;i<8;i++){input.pollGamepad();assert.equal(input.sample(null,21).act,null);}
+    pad.buttons[0].pressed=false;input.pollGamepad();
+    pad.buttons[0].pressed=true;input.pollGamepad();
+    assert.equal(input.sample(null,21).act,"punch");
+  });
+});
+
+test("a short controller Guard pulse survives for exactly one gameplay sample",()=>{
+  controller((input,pad)=>{
+    pad.buttons[5].pressed=true;input.pollGamepad();
+    pad.buttons[5].pressed=false;input.pollGamepad();
+    assert.equal(input.pendingAction,true);
+    assert.equal(input.sample(null,21).guard,true);
+    assert.equal(input.pendingAction,false);
+    assert.equal(input.sample(null,21).guard,false);
+  });
+});

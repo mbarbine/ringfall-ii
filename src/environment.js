@@ -137,6 +137,14 @@ export function releasePiece(m, f) {
     outside: f.outside,
   });
 }
+// Test the settled back, shoulders and hips as well as the heel marker.
+function underBody(o,x,z,angle) {
+  const dx=Math.sin(angle),dz=Math.cos(angle);
+  const t=Math.min(1.68,Math.max(.22,(x-o.x)*dx+(z-o.z)*dz));
+  const size=equipment[o.kind];
+  return Math.hypot(Math.max(0,Math.abs(x-t*dx-o.x)-size.rx),
+    Math.max(0,Math.abs(z-t*dz-o.z)-size.rz))<.18;
+}
 export function landingAt(m, x, z, outside, angle) {
   if (Number.isFinite(angle) && bodyOnTable(m,{x,z,outside,angle})) return "table";
   if (
@@ -152,8 +160,8 @@ export function landingAt(m, x, z, outside, angle) {
         !o.flight &&
         o.brokenAt == null &&
         o.owner == null &&
-        Math.abs(o.x - x) <= equipment[o.kind].rx + 0.16 &&
-        Math.abs(o.z - z) <= equipment[o.kind].rz + 0.16,
+        ((Math.abs(o.x-x)<=equipment[o.kind].rx+.16 && Math.abs(o.z-z)<=equipment[o.kind].rz+.16) ||
+          (m.version>=22 && Number.isFinite(angle) && underBody(o,x,z,angle))),
     )?.kind ?? null
   );
 }
@@ -195,7 +203,7 @@ export function recordLanding(m, f, victim, force, emit) {
   }
   if (kind === "table") {
     m.table = { ...m.table, broken: true, brokeAt: m.tick };
-  } else if (kind) updatePiece(m, kind, { brokenAt: m.tick });
+  } else if (kind) updatePiece(m, kind, {brokenAt:m.tick,...(m.version>=22?{bend:f.angle}:{})});
   if (kind) {
     const evt = emit(
       m,

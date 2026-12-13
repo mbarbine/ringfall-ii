@@ -1,11 +1,75 @@
 // src/tie-pose.js
-import { Vector3 } from "three";
+import { blendFor } from "./spotbook.js";
+import { Quaternion, Vector3 } from "three";
 import { smooth } from "./motion.js";
 import { insideTiming } from "./inside.js";
 import { solveChain, aimAt } from "./contact.js";
+import { applyFingerCurl } from "./heritage/handPose.js";
 
 const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
 const load = new Vector3(), elbow = new Vector3(), base = new Vector3();
+const local = new Vector3(), shoulder = new Vector3(), turn = new Quaternion();
+
+function reach(actor,arm,target,side,weight,wide=.6) {
+  arm.tip.getWorldPosition(wrist).lerp(target,weight);
+  pole.set(side*wide,-.82,-.24).applyQuaternion(actor.root.quaternion);
+  solveChain(arm,wrist,pole);
+}
+
+// A collar tie has two jobs: one wrestler controls the neck and upper arm,
+// the other peels that wrist and posts on the shoulder. Solving the second
+// pair from the first pair's joints avoids four mirrored hands at the chin.
+export function poseTie(owner,receiver,f,p) {
+  if(f.rear || p.rear || f.mode!=="grip" || p.mode!=="held")return;
+  const weight=smooth(f.age/10)*(owner.tie?.release??1);
+  if(!weight)return;
+  const side=owner.motion.lead, collar=side<0?0:1, check=1-collar;
+  const upper=owner.contacts[collar].arm, lower=owner.contacts[check].arm;
+  const facing=receiver.contacts[check].arm, post=receiver.contacts[collar].arm;
+  owner.root.getWorldQuaternion(turn);
+  receiver.bones.head.getWorldPosition(aim);
+  aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(turn));
+  reach(owner,upper,aim,side,weight,.67);
+  facing.upper.getWorldPosition(shoulder);
+  facing.lower.getWorldPosition(aim).lerp(shoulder,.43);
+  aim.add(local.set(-side*.054,.018,-.065).applyQuaternion(turn));
+  reach(owner,lower,aim,-side,weight,.77);
+  // The receiver's near hand follows the controlling forearm as pressure
+  // changes. The free hand braces the opposite shoulder rather than copying it.
+  upper.tip.getWorldPosition(aim).lerp(upper.lower.getWorldPosition(shoulder),.27);
+  aim.add(local.set(side*.028,.035,-.045).applyQuaternion(turn));
+  reach(receiver,facing,aim,-side,weight,.56);
+  lower.upper.getWorldPosition(aim);
+  aim.add(local.set(-side*.035,-.055,.075).applyQuaternion(turn));
+  reach(receiver,post,aim,side,weight,.48);
+  // Keep the fingers wrapped around a contact instead of forming two fists.
+  applyFingerCurl(owner.fingers,.53,turn);
+  applyFingerCurl(receiver.fingers,.42,turn);
+}
+
+// At close range the lead hand measures distance and the rear forearm covers
+// the cheek. This uses the opponent only for facing; it does not invent a grip.
+export function facingGuard(actor,f,p) {
+  if(f.mode!=="ready" || !p || f.salute || f.exploring || f.guardContact ||
+      f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
+  const weight=smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
+  actor.root.getWorldQuaternion(turn);
+  for(const {arm,side} of actor.contacts) {
+    const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;
+    actor.bones.head.getWorldPosition(aim);
+    local.set(side*(lead?.205:.132),lead?-.16:-.075,
+      (lead?.145:.085)+.03*guard);
+    if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
+      const [kung,ginga,grapple,brawl]=blendFor(f);
+      local.x+=side*(.007*grapple+.046*actor.motion.pulse*ginga/10);
+      local.y-=.011*grapple+.008*ginga-.007*brawl;
+      local.z+=lead?.014*kung+.008*grapple:-.003*brawl;
+    }
+    local.applyQuaternion(turn);
+    aim.add(local);
+    reach(actor,arm,aim,side,weight,lead?.62:.34);
+  }
+}
 
 function beats(beat, tick) {
   const {contact,release}=insideTiming[beat.id];

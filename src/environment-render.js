@@ -125,8 +125,14 @@ export function drawEquipment(set, m, actors) {
     const ground = obj.outside ? -0.67 : 0;
     model.visible = true;
     model.scale.set(1, 1, 1);
-    model.rotation.set(0, model.userData.baseAngle ?? 0, 0);
+    model.rotation.set(0, model.userData.baseAngle ?? 0, 0,"XYZ");
     model.position.set(obj.x, ground, obj.z);
+    if(obj.struck!=null && obj.brokenAt==null) {
+      const t=(m.tick-obj.struck)/60;
+      const bend=t>=0?.24*Math.sin(21*t)*Math.exp(-t*6.8):0;
+      model.rotation.x=bend*Math.cos(obj.bend);
+      model.rotation.z=-bend*Math.sin(obj.bend);
+    }
     if (obj.brokenAt != null) {
       const u = Math.min(1, Math.max(0, (m.tick - obj.brokenAt) / 27)),
         pallet = obj.kind === "pallet";
@@ -135,12 +141,29 @@ export function drawEquipment(set, m, actors) {
         // A crushed can slides out of the landing area. Reconstruct its
         // skid from the break tick without changing the room's prop state.
         const skid=1-(1-u)**3;
-        const heading=Math.atan2(obj.x,obj.z);
+        const heading=obj.bend??Math.atan2(obj.x,obj.z);
         model.position.x+=Math.sin(heading)*1.19*skid;
         model.position.z+=Math.cos(heading)*1.19*skid;
         model.position.y+=.17*Math.sin(Math.PI*u)+.014*u;
         model.scale.set(1+.09*u,1-.88*skid,1-.17*u);
         model.rotation.set(.27*Math.sin(Math.PI*u),1.75*skid,.04*u);
+        if(m.version>=22)clearDebris(model.position,actors,m.players,.75);
+      } else if(!pallet && m.version>=22) {
+        const yaw=obj.bend??Math.atan2(obj.x,obj.z);
+        const buckle=1-(1-u)**3;
+        const hop=Math.sin(Math.PI*u);
+        const settle=.15*Math.sin(4*Math.PI*u)*(1-u);
+        const chair=obj.kind==="chair",rail=obj.kind==="rail";
+        const light=obj.kind.startsWith("lamp");
+        const travel=chair?1.09:rail?.46:light?.23:.33;
+        model.position.x+=Math.sin(yaw)*travel*buckle;
+        model.position.z+=Math.cos(yaw)*travel*buckle;
+        model.position.y+=(chair?.26:.13)*hop+(rail?.165:.105)*buckle;
+        model.rotation.order="YXZ";
+        model.rotation.y+=chair?1.48*buckle:rail?.08*hop:yaw*buckle;
+        model.rotation.x=(chair?1.28:rail?1.48:light?1.51:1.19)*buckle+settle;
+        model.scale.set(1+.11*hop,1-(light?.11:rail?.41:.49)*buckle,1-.29*buckle);
+        clearDebris(model.position,actors,m.players,rail?.46:.38);
       } else if (!pallet) {
         model.scale.y = 1 - 0.68 * u;
         model.rotation.z =

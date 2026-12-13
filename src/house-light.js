@@ -1,4 +1,5 @@
 // src/house-light.js
+import {directLights} from "./arena-light.js";
 import * as T from "three";
 import {crowdHeat} from "./crowd.js";
 
@@ -38,11 +39,13 @@ export function houseLight(scene){
   group.add(fill);
   return (arena,m,venue,tabletop)=>{
     group.visible=!tabletop && arena.quality!=="performance" && arena.renderer.shadowMap.enabled;
-    if(!group.visible)return;
+
     const time=arena.minimizeMotion.matches?0:m.tick/60;
     const heat=arena.minimizeMotion.matches?0:crowdHeat(m.events,m.tick)/100;
-    const beat=m.events.findLast(e=>e.deck);
+    const beat=m.events.findLast(e=>e.t<=m.tick && (e.deck || e.type==="break" || e.type==="throw" || e.type==="dive-hit"));
     const lift=beat && time?Math.exp(-Math.max(0,m.tick-beat.t)/25):0;
+    if(!tabletop)directLights(arena,m,venue,fill,heat,lift);
+    if(!group.visible)return;
     for(const {cone,side} of cones){
       cone.position.set(side*4,4.05,-venue.z-5.5);
       delta.set(side*(1.7+1.14*Math.sin(time*.31+side)),.15,-.8+Math.cos(time*.27)).sub(cone.position);
@@ -53,7 +56,6 @@ export function houseLight(scene){
       u.glow.value=.085+.045*heat+.025*lift;
     }
     haze.position.set(.24*Math.sin(time*.35),.19*Math.sin(time*.6),.4*Math.cos(time*.18));
-    fill.position.set(0,3.8,1.6);
-    fill.intensity=6+heat*3+lift*2.4;
+
   };
 }

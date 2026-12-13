@@ -1,5 +1,6 @@
 // Individual silhouettes use the original style and an authored stance, cadence and way off the mat.
 import { fighters } from "./league.js";
+import { gaitProfile } from "./locomotion.js";
 
 function style(name, lead, guard, width, lean, gait, gesture, recovery, tempo) {
   return { name, lead, guard, width, lean, gait, gesture, recovery, tempo };
@@ -263,12 +264,14 @@ export const smooth = (v) => {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);
 };
-export function movement(id, tick, distance, speed, hp = 100) {
+export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
   const p = motion[id],
     source = fighters[id].style;
-  const [length, lift, bounce, sway] = gaits[p.gait];
-  const strideLength = length * source.stride,
-    swing = Math.sin((distance * 2 * Math.PI) / strideLength);
+  const [length, oldLift, oldBounce, sway] = gaits[p.gait];
+  const gait=Number.isFinite(gaitPhase)?gaitProfile(id,speed):null;
+  const lift=gait?.lift??oldLift, bounce=gait?.bounce??oldBounce;
+  const strideLength = gait?.strideLength??length * source.stride,
+    swing = Math.sin((gait?gaitPhase:distance/strideLength)*2*Math.PI);
   const rhythm = (tick / 60) * p.tempo,
     breath = Math.sin(rhythm * 3.2),
     pulse = Math.sin(rhythm * 4.3);
@@ -278,6 +281,7 @@ export function movement(id, tick, distance, speed, hp = 100) {
   return {
     ...p,
     strideLength,
+    duty:gait?.duty,
     lift,
     travel: drive,
     swing,
@@ -290,7 +294,7 @@ export function movement(id, tick, distance, speed, hp = 100) {
       0.067 * p.lean -
       0.025 * tired +
       0.012 * breath * (1 - drive) +
-      bounce * drive * (swing * swing - 0.38),
+      bounce * drive * (gait?Math.cos((gaitPhase+.09)*4*Math.PI)*.5:swing*swing-.38),
     sway: sway * (drive * swing + 0.22 * pulse * (1 - drive)),
     twist:
       source.turn * 0.42 +

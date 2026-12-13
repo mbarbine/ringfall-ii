@@ -6,6 +6,52 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Ringside · 0.23.0 · rules 22
+
+[Watch Chad and Holly](https://frwf2.ja1.io/exhibition.html?a=chad&b=holly_claw&venue=dome&rules=22&seed=43) · [Watch Vex and Steve backstage](https://frwf2.ja1.io/exhibition.html?a=vex&b=steve&venue=backstage&rules=22&seed=43) · [Watch Gil and Dale underground](https://frwf2.ja1.io/exhibition.html?a=gil&b=dale&venue=underground&rules=22&seed=43)
+
+Each wrestler has a different mix of kung fu, capoeira, jiu-jitsu and prison brawling. These influence the stance, choice of strikes, grip, throw and second beat in ordinary matches. Steve favors kung fu, Vex favors capoeira, Thomas favors jiu-jitsu and Wrecking Ball favors a brawl. Your existing controls still apply.
+
+| Intent | Keyboard | Standard pad | What the engine reads |
+| --- | --- | --- | --- |
+| Punch | J | A | Distance, approach and cover. A clear sprint can produce a clothesline, a flying uppercut or a diving forearm. |
+| Kick | K | B | Opening, stamina and leg reach. Guard plus a direction calls a specific strike. |
+| Grab | L | X | Approach and relative position. In a front tie, use Punch, Kick or Grab for a release. |
+| Guard | Hold I | Hold RB | Block or modify the next command. |
+| Action | E | Y | Match state, available cover, ring edge, opponent and nearby gear. |
+| Jump / Pin | Space | RT | A legal pin, a defensive beat or a jump, depending on the situation. |
+
+Tap with the stick near center to let the wrestler choose. Make a deliberate direction call to override the weighted choice. Another press after a clean hit can change level or reverse the turn. A hit never starts a second strike by itself. Dodge sits under **More** on touch, or use Q / LB.
+
+The simulation records the direction, guard and run state with the press. It checks room to land, reach, surface and fatigue before ranking alternatives. A fixed match seed and identical inputs reproduce the same selection. Practice drills and old recordings keep their own rules.
+
+The referee follows the exchange, checks on downed wrestlers, recoils, warns and signals. A pin count takes priority. The crowd reacts in sections. Five venue light rigs, contact shadows, rope deflection, sliding objects, overlapping sprays and surface-dependent rebounds make the result visible from the spectator camera.
+
+[Release evidence and legacy asset decisions](docs/evidence/0.23.0-validation.md)
+
+## Close combat · 0.22.0 · rules 21
+
+This release follows 0.21.0 and focuses on the connection between a deliberate button press, the move that starts, visible contact and the next recovery. The [0.22.0 validation record](docs/evidence/0.22.0-validation.md) records measured results and release gates; the release PR and matching workflow runs record publication.
+
+The same six primary controls appear on desktop, phone and tablet. Their positions stay fixed, with a fixed primary title above the current move, such as **Punch · Elbow**, **Punch · Mount** or **Grab · Drag**. Desktop players can click the buttons and drag the movement stick; keyboard hints follow remapped action keys. Touch controls retain two independent contacts, so one thumb can hold Guard while the other attacks. Jump is always on the primary pad. **More** holds Dodge, Gear, Corner, Taunt and Run.
+
+| Primary | Keyboard | Standard gamepad | Context |
+| --- | --- | --- | --- |
+| Punch | J | A | Hand or forearm strike; elbow drop or mounted punch at the appropriate ground position |
+| Kick | K | B | Leg strike; leg drop or a guarded head plunge beside a downed torso |
+| Grab | L | X | Tie-up, throw, escape, hair drag or apron extraction |
+| Guard | Hold I | Hold RB | Block or modify the other press; release or cancel clears the hold |
+| Action | E | Y | Cover, kick-out, lift, gear, ring entry/exit or finish when that context is eligible |
+| Jump / Pin | Space | RT | Jump or dive; pin an eligible grounded rival; answer your kick-out or standing-count beat |
+
+Action still covers a legal opponent, so existing E/Y tutorials remain valid. Jump adds a pin shortcut rather than replacing that command. In Brawl, or where a cover is unavailable, Jump keeps its existing ground option. The authority resolves the context for human commands on every device. Range, stamina, defenses and recovery still decide whether it can start.
+
+Rapid presses retain their order and the direction, Guard and Run state from the moment of the press. Rules 21 moves startup acceptance into the match authority and gives an accepted recovery follow-up enough time to execute. Brief feedback distinguishes a started move, a queued press, recovery, a missed opening and an overfull burst. Controller edges are polled during a rendering pause, including a short Guard tap; polling does not play out unseen combat. A held attack does not repeat itself. Guard and defensive actions can clear pending offense.
+
+Neutral Punch and Kick choose from appropriate authored moves using distance, momentum, stamina and recent strikes. A Punch cannot silently finish as a kick. Explicit directions and Guard retain their move choices. While running, Punch can choose a **Clothesline**, **Flying Uppercut** or **Diving Forearm**; the existing running drill keeps its clothesline lesson. The gait uses a continuous distance-based phase with stride and support time scaled to speed and wrestler height.
+
+Close ties now give the two wrestlers different jobs: control the neck and upper arm, peel the wrist, and brace the opposite shoulder. The top-rope elbow fits its landing to the receiver, and carried trunks ease past the carrier's head. Confirmed impacts drive bounded secondary settling after lariat and knee descents while grips and throws retain their controlled paths. Standing wrestlers clear intact unowned props on their floor, controlled pairs move together, and a downed body has a head-to-boot rope footprint. Fabric tears are smaller, the original collar artwork receives a bounded cleanup, and blood keeps its impact side while its wet sheen subsides. Blood and reduced-motion settings remain available. These changes use fitted authored motion; final full-speed and physical-device review remains part of acceptance.
+
 ## Keep the show running · 0.21.0
 
 [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Practice ground combat](https://frwf2.ja1.io/?mode=training&drill=mat) · [Practice the apron pull](https://frwf2.ja1.io/?mode=training&drill=apron) · [Upgrade execution plan](docs/liveness-upgrade.md)
@@ -290,10 +336,11 @@ Open the local URL and choose **Quick match**. The match desk lets you change wr
 | Whip to the turnbuckle from a tie-up | R | LT |
 | Guard, reverse a fresh grip | Hold I, tap L during the reversal window | Hold RB, tap X |
 | Context action, cover, timed kick-out, signature | E | Y |
-| Dodge, jump, taunt | Q, Space, T | LB, RT, View |
+| Jump, pin or defensive count beat | Space | RT |
+| Dodge and taunt | Q and T | LB and View |
 | Pause local play | Esc or pause button | On-screen pause |
 
-A move has anticipation, contact and recovery phases. You can step out of its path. Repeated attacks consume stamina. A successful offense builds hype, which enables a signature at 75. Press Action beside a grounded opponent to cover. A defender can kick out on the highlighted beat. At the ropes, moving outward with Action exits the ring. Moving inward with Action returns. Neutral Action at a corner climbs the turnbuckle. Punch, Kick or Jump selects a different dive. A throw onto the table breaks it.
+A move has anticipation, contact and recovery phases. You can step out of its path. Repeated attacks consume stamina. A successful offense builds hype, which enables a signature at 75. Press Action or Jump / Pin beside an eligible grounded opponent to cover. A defender can use either on the highlighted kick-out beat. At the ropes, moving outward with Action exits the ring. Moving inward with Action returns. Neutral Action at a corner climbs the turnbuckle. Punch, Kick or Jump selects a different dive. A throw onto the table breaks it.
 
 The 23 stable roster entries include three Young variants and Mike McMahan. Enter ABACABB or the Konami sequence at the match desk to unlock them. The last completed local session is replayable from its input recording. Records, unlocks, sound settings and the last replay are stored on the device.
 
@@ -317,7 +364,7 @@ A venue win and a house spot are independent. Even a losing wrestler can bring h
 
 ## Inside the ring
 
-- **Call a shot.** Hold a direction and tap Punch or Kick. Right and left punches select the corresponding hook. Hold Guard to access a second set. Neutral cycles through the selected wrestler’s original chain. Open **Move list** at the match desk for both strike and grapple controls.
+- **Call a shot.** Hold a direction and tap Punch or Kick. Right and left punches select the corresponding hook. Hold Guard to access a second set. In rules 21, a neutral press selects a suitable authored move from range, momentum, stamina and recent choices; older recordings retain their original chain order. Open **Move list** at the match desk for both strike and grapple controls.
 - **Link clean hits.** Punch, punch, kick earns One-Two Boot when all three connect within the combo window. Fourteen restored FRWF recipes have different finishers. Ordinary kicks spend balance, leading from a check to a stagger or a fall.
 - **Turn a grip around.** Tap Grab during the reversal window to escape. Hold Guard and tap Grab to reverse control. From a ring tie-up, hold Run and tap Grab to send the opponent to the ropes. The returning wrestler can time a strike. Long throws from a grip have a brief late counter. A shoulder carry has its own escape window before release.
 - **Ringside Wreckage.** In a tie-up or beside a downed opponent, press Lift / Gear (F or R3) and steer. Use the carry table above to select range and direction. An outward powerbomb near the ropes can reach the announce table. The defender can press Grab on the escape cue.
@@ -359,7 +406,7 @@ To regenerate authored match data from that checkout, run `node tools/import-cat
 
 ## Architecture and acceptance
 
-- `src/simulation.js` advances a deterministic 60 Hz model. Local matches, input replays and the authoritative room use the same rules.
+- `src/simulation.js` advances a deterministic 60 Hz model. Local matches, input replays and the authoritative room use the same rules. Rules 21 shares human context selection and startup/recovery acceptance through `src/context-command.js` and `src/command-queue.js`; room ingress retains a bounded FIFO of complete press snapshots.
 - `src/actors.js` fits the original meshes and builds a runtime bone hierarchy. The renderer draws action poses, hit reactions, holds, throws and falls from simulation state. Two-bone leg and arm solvers plant support feet and aim the hands at the opposing rig during a tie-up. Eleven choreography variants build on four load and landing patterns. Timed limb contact, individualized guard and gait profiles, and an interpolated camera keep animation independent of the simulation.
 - `src/arena.js`, `src/scenery.js` and `src/showground.js` stage the venues, archival crowd and props. The roster loads on selection.
 - `edge/worker.js` serves the game and assigns two or four seats and issues reconnect tickets for the match. Each player sends controls. The room owns damage, outcomes and the clock.

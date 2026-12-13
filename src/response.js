@@ -26,6 +26,9 @@ export function contactPose(hit, age) {
     leg = hit.zone === "leg",
     side = hit.side;
   return {
+    whip: side*(face?.26:body?.088:.13)*(front-.72*recover),
+    tilt: side*(leg?.21:body?.17:.12)*(weight-.52*brace),
+    spread: (face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
     yaw: side * (face ? .74 : .12) * (front - recover * .17),
     nod: (face ? -.31 : body ? .24 : .075) * front + .08*recover,
     spine: (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,

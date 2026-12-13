@@ -1,6 +1,8 @@
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
 import { actions as matActions } from "./mat-exchange.js";
 import { easeInOut } from "./rhythm.js";
+import { sampleLooseProps } from "./prop-clearance.js";
+import { sampleGait } from "./locomotion.js";
 
 // A room packet may contain an impact that has not happened at the displayed
 // tick. Reveal decisions and damage together, then sample the committed path.
@@ -68,7 +70,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -127,6 +129,7 @@ export function sampleFrame(a, b, t) {
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;
+    if(b.version>=21)p.gaitPhase=sampleGait(f.gaitPhase,next.gaitPhase,k);
     const turn = next.angle - f.angle;
     p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
     p.age =
@@ -136,6 +139,17 @@ export function sampleFrame(a, b, t) {
     // The room can deliver several ticks together. The pose, recoil and
     // effect must all start on the event tick inside the packet interval.
     if (b.tick - a.tick > 1 && b.version >= 9) {
+      if(b.version>=21 && f.mode!==next.mode &&
+          ["attack","jump","grip","held","dodge","perched"].includes(next.mode)) {
+        const boundary=b.tick-next.age;
+        if(boundary>a.tick && boundary<=t)Object.assign(p,{
+          mode:next.mode,age:t-boundary,action:next.action,target:next.target,
+          duration:next.duration,guard:next.guard,stepIn:next.stepIn,
+          strikeKey:next.strikeKey,gripLink:next.gripLink,airFrom:next.airFrom,
+          inside:next.inside,rear:next.rear,landed:next.landed,
+        });
+      }
+      if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;
       // When the release falls between two room snapshots, change both
       // poses together on its simulation tick. A frozen carrier alongside
       // a rotating receiver causes a pop when the next packet arrives.
@@ -187,7 +201,8 @@ export function sampleFrame(a, b, t) {
   const visitor = a.visitor && b.visitor && !a.visitor.outcome ?
     {...a.visitor,x:a.visitor.x+(b.visitor.x-a.visitor.x)*k,z:a.visitor.z+(b.visitor.z-a.visitor.z)*k} : a.visitor;
   const table = b.version>=12 && b.table?.brokeAt<=t ? b.table : a.table;
-  return { ...a, pin, visitor, table, tick: t, players, events };
+  const objects=b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
+  return { ...a, pin, visitor, table, objects, tick: t, players, events };
 }
 const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,

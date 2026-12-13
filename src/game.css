@@ -860,12 +860,71 @@ dialog p {
 #director button:hover {border-color:var(--gold)}
 #guard-cue.blocking {color:var(--gold);border-color:var(--gold)}
 #game:has(#intro:not([hidden]),#replay-strip:not([hidden])) #director {visibility:hidden}
+/* Keep the six primary actions in the same places on every screen. */
+#game {
+  --unit:64px;--pad-width:84px;
+  --bottom:max(16px,env(safe-area-inset-bottom));
+  --top:max(9px,env(safe-area-inset-top));
+  --edge:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --deck:calc(2.25 * var(--unit) + var(--bottom));
+}
+.touch {display:flex;position:absolute;inset:0;align-items:flex-end;justify-content:space-between;
+  pointer-events:none;padding:0 var(--edge) var(--bottom);
+  background:linear-gradient(to top,#101216 0,#101216 calc(var(--deck) - 20px),#101216ee var(--deck),transparent calc(var(--deck) + 75px))}
+#game .touch button,#stick {touch-action:none;pointer-events:auto}
+#game .touch button {display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(155deg,#41454e,#242830);
+  color:#fafafa;border:1px solid #727985;border-bottom:3px solid #121418;
+  box-shadow:inset 0 1px 0 #ffffff22,0 3px 4px #0005;
+  padding:0;text-align:center;
+  font:800 clamp(11px,calc(.2 * var(--unit)),15px)/1.05 Arial,sans-serif;
+  border-radius:50%}
+.buttons {display:grid;grid-template-columns:repeat(3,var(--pad-width));grid-auto-rows:var(--unit);gap:5px;align-items:center;justify-items:center}
+#game .buttons button {position:relative;flex-direction:column;gap:3px;width:100%;height:100%;border-radius:12px;padding:13px 3px 4px}
+#game .buttons [data-control=punch] {background:linear-gradient(145deg,#ff865e,#fb4d27);border-color:#ff987f #fb552d #a52a0e;color:#1c0d08}
+#game .buttons [data-control=kick] {background:linear-gradient(145deg,#fff7e8,#ded6c8);color:#1d1b18;border-color:#fff #e2d9cb #998d7f}
+#game .buttons [data-control=guard] {border-color:#79bfd0 #5791a4 #204554;color:#c4f4ff;background:linear-gradient(155deg,#295066,#182f3d)}
+#game .buttons [data-control=action] {border-color:#edbd6a #ad8647 #5c401d;color:#ffd796}
+#game .buttons [data-control=action].urgent {color:#181006;background:#ffd170;border-color:#ffebbe}
+
+#game .touch button.held {filter:brightness(1.42);border:2px solid white;box-shadow:0 0 0 3px #fff3;transform:scale(.94)}
+#stick {position:relative;flex:none;display:grid;place-items:center;
+  width:min(calc(var(--unit) * 2),36vw);aspect-ratio:1;
+  border-radius:50%;border:2px solid #69717a;
+  background:radial-gradient(circle,#131519 42%,#272b31 44%,#1e2229 64%,#333842 65%,#15171d 70%);
+  box-shadow:0 3px 12px #0006,inset 0 0 9px #0009}
+#stick i {position:absolute;inset:6%;border-radius:50%;background:conic-gradient(from -5deg,#abaeb4 10deg,transparent 10deg 90deg,#abaeb4 90deg 100deg,transparent 100deg 180deg,#abaeb4 180deg 190deg,transparent 190deg 270deg,#abaeb4 270deg 280deg,transparent 280deg);mask:radial-gradient(circle,transparent 61%,black 62%);pointer-events:none}
+#stick b {position:absolute;display:block;width:46%;aspect-ratio:1;border-radius:50%;
+  transform:translate(var(--tx,0),var(--ty,0));background:linear-gradient(155deg,#535965,#313641);
+  border:1px solid #89929e;box-shadow:0 5px 10px #000a,inset 0 -3px 0 #0004}
+#stick span {position:relative;color:#e8eaed;font:700 10px Arial;text-transform:uppercase;letter-spacing:.05em}
+#stick.tracking span {visibility:hidden}
+#stick.running {border-color:var(--red)}
+#stick.running b {background:#de5633;border-color:#ffa18b}
+
+#game .buttons button::before {
+  content:attr(data-primary);font:700 9px/1.1 Arial,sans-serif;
+  letter-spacing:.035em;text-transform:uppercase;opacity:.8;visibility:hidden;
+}
+#game .buttons button.contextual::before {visibility:visible}
+#game .buttons button::after {content:attr(data-key);position:absolute;top:5px;right:6px;font:700 9px/1 monospace;opacity:.7}
+#game .touch button:focus-visible {outline:2px solid #fff0ba;outline-offset:3px}
+#game .buttons [data-control=jump] {color:#e7dcff;border-color:#a797c4 #7f6eaa #47375f}
+#game .buttons [data-control=jump].urgent {background:#d7c7ff;color:#211337;border-color:#f2ebff}
 @media (pointer:fine) and (min-width:751px) {
-  #coach {max-width:calc(94vw - 340px)}
+  .touch {background:linear-gradient(to top,#0c0e12d9,transparent 210px)}
+  #coach {left:calc(var(--edge) + 2 * var(--unit) + 18px);right:calc(var(--edge) + 3 * var(--pad-width) + 26px);bottom:var(--bottom);max-width:none;text-align:center;font-size:12px;z-index:1;pointer-events:none}
+  #director {right:calc(var(--edge) + 54px);bottom:calc(var(--deck) + 8px)}
+  #game .pause {right:var(--edge);bottom:calc(var(--deck) + 8px);width:44px;height:44px;padding:0}
+  #game #more-moves {position:absolute;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 10px);width:64px;height:44px;border-radius:9px;font:700 12px Arial,sans-serif}
+  #moves-tray {display:flex;position:absolute;gap:5px;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 62px)}
+  #game #moves-tray button {width:64px;height:44px;border-radius:9px;font-size:12px}
+  #match-meter.pin-meter {left:calc(var(--edge) + 2 * var(--unit) + 18px)}
 }
 @media (pointer:coarse),(max-width:750px) {
   #game {
     --unit:clamp(48px,min(17.1vw,10.6dvh),72px);
+    --pad-width:var(--unit);
     --bottom:max(10px,env(safe-area-inset-bottom));
     --top:max(9px,env(safe-area-inset-top));
     --edge:max(9px,env(safe-area-inset-left),env(safe-area-inset-right));
@@ -877,6 +936,8 @@ dialog p {
   }
   #arena {position:absolute;top:0;height:calc(100% - var(--deck) + 20px)}
   #game button {touch-action:manipulation}
+  #game .buttons button {padding:4px 2px}
+  #game .buttons button::after {display:none}
   #hud {padding:var(--top) calc(var(--edge) + 49px) 28px;background:linear-gradient(#08090cf5,#090a0bae 66%,transparent)}
   #fighters-hud {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px;row-gap:5px}
   .fighter-ui {width:auto;min-width:0;line-height:1}
@@ -901,39 +962,6 @@ dialog p {
   #director.practice #pace {height:44px;min-width:44px;font-variant-numeric:tabular-nums;padding:0 5px}
   #game.expanded #director {display:flex;z-index:2;top:calc(var(--top) + 101px);bottom:auto;right:var(--edge)}
   #director button {font-size:13px;line-height:42px;border-radius:9px}
-  .touch {display:flex;position:absolute;inset:0;align-items:flex-end;justify-content:space-between;
-    pointer-events:none;padding:0 var(--edge) var(--bottom);
-    background:linear-gradient(to top,#101216 0,#101216 calc(var(--deck) - 20px),#101216ee var(--deck),transparent calc(var(--deck) + 75px))}
-  #game .touch button,#stick {touch-action:none;pointer-events:auto}
-  #game .touch button {display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(155deg,#41454e,#242830);
-    color:#fafafa;border:1px solid #727985;border-bottom:3px solid #121418;
-    box-shadow:inset 0 1px 0 #ffffff22,0 3px 4px #0005;
-    padding:0;text-align:center;
-    font:800 clamp(11px,calc(.2 * var(--unit)),15px)/1.05 Arial,sans-serif;
-    border-radius:50%}
-  .buttons {display:grid;grid-template-columns:repeat(3,var(--unit));grid-auto-rows:var(--unit);gap:5px;align-items:center;justify-items:center}
-  #game .buttons button {width:96%;height:96%}
-  #game .buttons [data-control=punch] {width:106%;height:106%;background:linear-gradient(145deg,#ff865e,#fb4d27);border-color:#ff987f #fb552d #a52a0e;color:#1c0d08}
-  #game .buttons [data-control=kick] {background:linear-gradient(145deg,#fff7e8,#ded6c8);color:#1d1b18;border-color:#fff #e2d9cb #998d7f}
-  #game .buttons [data-control=guard] {border-color:#79bfd0 #5791a4 #204554;color:#c4f4ff;background:linear-gradient(155deg,#295066,#182f3d)}
-  #game .buttons [data-control=action] {border-color:#edbd6a #ad8647 #5c401d;color:#ffd796}
-  #game .buttons [data-control=action].urgent {color:#181006;background:#ffd170;border-color:#ffebbe}
-  #game .buttons [data-control=grapple] {transform:translateY(-4%)}
-  #game .touch button.held {filter:brightness(1.42);border:2px solid white;box-shadow:0 0 0 3px #fff3;transform:scale(.94)}
-  #stick {position:relative;flex:none;display:grid;place-items:center;
-    width:min(calc(var(--unit) * 2),36vw);aspect-ratio:1;
-    border-radius:50%;border:2px solid #69717a;
-    background:radial-gradient(circle,#131519 42%,#272b31 44%,#1e2229 64%,#333842 65%,#15171d 70%);
-    box-shadow:0 3px 12px #0006,inset 0 0 9px #0009}
-  #stick i {position:absolute;inset:6%;border-radius:50%;background:conic-gradient(from -5deg,#abaeb4 10deg,transparent 10deg 90deg,#abaeb4 90deg 100deg,transparent 100deg 180deg,#abaeb4 180deg 190deg,transparent 190deg 270deg,#abaeb4 270deg 280deg,transparent 280deg);mask:radial-gradient(circle,transparent 61%,black 62%);pointer-events:none}
-  #stick b {position:absolute;display:block;width:46%;aspect-ratio:1;border-radius:50%;
-    transform:translate(var(--tx,0),var(--ty,0));background:linear-gradient(155deg,#535965,#313641);
-    border:1px solid #89929e;box-shadow:0 5px 10px #000a,inset 0 -3px 0 #0004}
-  #stick span {position:relative;color:#e8eaed;font:700 10px Arial;text-transform:uppercase;letter-spacing:.05em}
-  #stick.tracking span {visibility:hidden}
-  #stick.running {border-color:var(--red)}
-  #stick.running b {background:#de5633;border-color:#ffa18b}
   #game .pause,#game #more-moves {position:absolute;top:var(--top);bottom:auto;
     width:44px;height:44px;border:1px solid #ffffff47;border-radius:12px;background:#20232bd9;
     font:700 12px Arial,sans-serif;padding:0;box-shadow:none}
@@ -1035,7 +1063,7 @@ dialog p {
 .pin-meter .window {margin:8px 2px 4px}
 #pin-note:not(:empty) {color:#e3dccf;font:600 12px/1.4 Barlow,Arial,sans-serif}
 @media (pointer:fine) and (min-width:751px) {
-  #match-meter.pin-meter {bottom:24px;left:3vw;transform:none;width:254px}
+  #match-meter.pin-meter {bottom:24px;left:calc(var(--edge) + 2 * var(--unit) + 18px);transform:none;width:254px}
 }
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
   #match-meter.pin-meter {font-size:10px;left:calc(var(--edge) + var(--unit) * 2.55);

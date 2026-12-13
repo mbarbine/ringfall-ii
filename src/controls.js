@@ -3,6 +3,7 @@ import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
 import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
+import { runningPunch,runLabel } from "./run-choice.js";
 import { inStride, canDrive } from "./running.js";
 import { venues, moveAt } from "./league.js";
 import { matOption, actions, blows } from "./mat-exchange.js";
@@ -92,6 +93,7 @@ export function guidance(m, f, keys) {
   const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
   const ready = f.mode==="ready";
   const sprint = ready && !f.guard && inStride(f) && !!other && f.outside===other.outside;
+  const running=sprint?runningPunch(m,f,other):null;
   const spear = sprint && m.version>=8 && canDrive(f,Math.hypot(f.x-other.x,f.z-other.z));
   const up = m.version>=8 && f.mode==="down" && !m.standCount;
   const cover = ready && canCover(m,f,other);
@@ -102,7 +104,7 @@ export function guidance(m, f, keys) {
   else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
   else if (f.mode==="perched") cue = m.version>=9 ?
     punch+" Elbow · "+grab+" Splash · Kick or Jump to dive" : punch+" / A Elbow drop · Kick or Jump to dive";
-  else if (sprint && !f.launch) cue = punch+" / A Clothesline · Hold I / RB to guard";
+  else if (sprint && !f.launch) cue = punch+" / A "+(running==="rebound"?"Clothesline":running==="diving_forearm"?"Diving Forearm":"Flying Uppercut")+" · Hold I / RB to guard";
   else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
       m.options.mode!=="training" && m.version>=8 && f.guard)
     cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
@@ -112,7 +114,7 @@ export function guidance(m, f, keys) {
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
     grab: f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: f.mode==="perched" ? "Elbow" : sprint ? "Line" : "Punch",
+    punch: f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
     kick: sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"

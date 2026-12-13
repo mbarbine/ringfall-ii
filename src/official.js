@@ -1,5 +1,7 @@
 // src/official.js
-import { Vector3, Quaternion, MeshStandardMaterial } from "three";
+import {refereeBeat} from "./referee-beats.js";
+import {applyFingerCurl} from "./heritage/handPose.js";
+import { Vector3, Quaternion } from "three";
 import { loadActor } from "./actors.js";
 import { solveChain, aimAt } from "./contact.js";
 import { smooth } from "./motion.js";
@@ -24,10 +26,13 @@ export function fitOfficial(rig) {
     const g=mesh.geometry;
     g.computeBoundingBox();
     const size=g.boundingBox.max.y;
-    const old=mesh.material;
-    const mat=mesh.material=new MeshStandardMaterial({map:old.map,vertexColors:old.vertexColors,roughness:.73});
-    old.dispose();
-    mat.onBeforeCompile=shader=>{
+    // The fitted eye geometry has no baked pupils. Keep its iris and eyelid
+    // shader when adding stripes so the official can watch the exchange.
+    const mat=mesh.material;
+    const athleteShader=mat.onBeforeCompile;
+    mat.roughness=.73;
+    mat.onBeforeCompile=(shader,renderer)=>{
+      athleteShader.call(mat,shader,renderer);
       shader.uniforms.stature={value:size};
       shader.vertexShader="varying vec3 suit; uniform float stature;\n"+shader.vertexShader.replace(
         "#include <begin_vertex>",`#include <begin_vertex>
@@ -56,7 +61,7 @@ export function fitOfficial(rig) {
         else diffuseColor.rgb*=vec3(.68,.54,.46);
         `);
     };
-    mat.customProgramCacheKey=()=>"ring-official-1";
+    mat.customProgramCacheKey=()=>"ring-official-2";
     // Narrow the uniform and shoe last around each leg, leaving the
     // skeleton, wrists, eye sockets and all of the original weights intact.
     const p=g.attributes.position;
@@ -79,19 +84,29 @@ export async function createOfficial() {
 
 // Read the count directly from the cover clock. The palm meets the
 // ground every 60 ticks, including after a seek or a delayed packet.
-export function officialPose(ref,clock,weight,step,pace) {
+export function officialPose(ref,clock,weight,step,pace,beatPose) {
   const {rig}=ref;
   const {bones,pivot,rest,root}=rig;
   for(const [bone,q] of rest)bone.quaternion.copy(q);
   const beat=(clock%60)/60;
   const raise=smooth((beat-.09)/.55)*(1-smooth((beat-.7)/.30));
   const lift=raise*weight;
-  const pitch=.12+1.05*weight-.12*lift;
+  const beatGain=beatPose?1-weight:0;
+  const pitch=.12+1.05*weight-.12*lift+(beatPose?.lean??0)*beatGain;
   pivot.rotation.set(pitch,0,-.065*lift);
   point.copy(rig.hipBind).applyQuaternion(pivot.quaternion);
   pivot.position.set(-point.x,1.004-.556*weight-point.y,-.035-.076*weight-point.z);
   bones.head.rotateX(-.035-.64*weight);
   bones.chest.rotateY(-lift*.16);
+  if(beatGain) {
+    const b=beatPose;
+    pivot.position.y-=beatGain*(.07*b.check+.081*b.recoil+.029*pace*Math.abs(step)+.011*(1+b.breath));
+    pivot.position.x+=beatGain*(b.drift*.047+.038*step*pace);
+    bones.head.rotateY(beatGain*(b.scan-.15*b.signal));
+    bones.head.rotateX(beatGain*(.11*b.check+.16*b.recoil-.08*b.warn));
+    bones.chest.rotateY(beatGain*(.09*b.drift+.25*b.signal+.16*step*pace));
+    applyFingerCurl(rig.fingers,.31-.19*Math.max(b.signal,b.warn),inverse);
+  }
   root.updateMatrixWorld(true);
   root.getWorldQuaternion(yaw);
   for(const c of rig.contacts) {
@@ -109,15 +124,28 @@ export function officialPose(ref,clock,weight,step,pace) {
     leg.tip.rotateX(.59*weight);
     const right=side>0;
     dest.set(side*.32,.913+.035*running*walk,.13-.245*running*walk);
+    if(beatGain) {
+      const {recoil,signal,warn,check,breath,drift}=beatPose;
+      dest.x+=side*beatGain*(-.025+.09*recoil+.29*signal+.036*drift*side);
+      dest.y+=beatGain*(.108+.032*breath+.26*recoil+.26*warn+
+        (right?.69:.19)*signal-.28*check);
+      dest.z+=beatGain*(.16+.34*warn+.15*check+.075*drift*side);
+    }
     lead.set(side*(right?.235+.19*raise:.32),.089+(right?.94*raise:0),right?.56-.31*raise:.485);
     dest.lerp(lead,weight);
     root.localToWorld(dest);
-    pole.set(side*.85,.1,-.83).applyQuaternion(yaw);
+    pole.set(side*(.85-.59*beatGain),.1-1.06*beatGain,-.83+.36*beatGain).applyQuaternion(yaw);
     solveChain(arm,dest,pole);
     const finger=bones[right?"rightMiddle1":"leftMiddle1"];
     if(finger) {
       arm.tip.getWorldPosition(dest);
-      point.set(0,-1+1.06*weight,weight+.09).applyQuaternion(yaw);
+      point.set(0,-1+1.06*weight,weight+.09);
+      if(beatGain) {
+        const signal=Math.max(beatPose.signal,beatPose.warn);
+        point.y+=beatGain*(.48+1.44*signal);
+        point.z+=beatGain*(.42+.19*signal);
+      }
+      point.applyQuaternion(yaw);
       aimAt(arm.tip,finger,dest.add(point));
     }
   }
@@ -127,6 +155,10 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const r=ref.referee;
   r.visible=!m.showground&&(m.options.mode!=="training" || !!pin || ref.crouch>.04)&&m.options.format!=="brawl";
   if(!r.visible)return;
+  const b=refereeBeat(m,reduced,pin);
+  const gaze=Math.atan2((b?.watch?.x??cx)-r.position.x,(b?.watch?.z??cz)-r.position.z)-r.rotation.y;
+  const blink=Math.exp(-(((m.tick+67)%247-120)**2)/6);
+  for(const surface of ref.rig.surfaces)surface.look.value.set(Math.sin(gaze)*.86,blink);
   const d=m.players[pin?.defender??m.lock?.defender];
   let tx=d?.x??cx,tz=d?.z??cz;
   // Trail the exchange from the inside of the barricades. Waiting at
@@ -134,6 +166,16 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const v=venues[m.options.venue];
   mark.set(clamp(cx*.82+1.72,-v.x+.64,v.x-.64),0,
     Math.max(-v.z+.65,cz-2.18));
+  if(b) {
+    const focus=b.watch;
+    if(focus) {
+      tx+=.61*(focus.x-tx);tz+=.61*(focus.z-tz);
+      mark.x+=(tx-cx)*.52;
+      mark.z+=(tz-cz)*.52;
+    }
+    mark.x+=.66*b.drift-.37*b.check;
+    mark.z+=.38*b.check-.51*b.recoil;
+  }
   // When the rail blocks the direct path behind a table, take the
   // near flank instead of continually walking into the rail. Once the
   // rail moves or breaks, the normal trailing position opens again.
@@ -176,5 +218,5 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   // A slow renderer still shows the palm touching on the first count.
   const weight=Math.max(ref.crouch,pin ? smooth((pin.age-22)/27) : 0);
   ref.crouch=weight;
-  officialPose(ref,pin?.age??0,weight,Math.sin(ref.travel*6.35),reduced?0:Math.min(1,ds/Math.max(.001,dt*2)));
+  officialPose(ref,pin?.age??0,weight,Math.sin(ref.travel*6.35),reduced?0:Math.min(1,ds/Math.max(.001,dt*2)),b);
 }

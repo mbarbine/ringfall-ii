@@ -1,3 +1,4 @@
+import { throws } from "./spotbook.js";
 import { inStride } from "./running.js";
 import { fighters } from "./league.js";
 
@@ -77,7 +78,7 @@ const timings = {
   lariat: 34,
   bomb: 49,
 };
-export const throwTicks = (id) => timings[choreography(id)];
+export const throwTicks = (id) => throws[id]?.ticks??timings[choreography(id)];
 const smooth = (t) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);

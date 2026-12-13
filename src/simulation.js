@@ -10,13 +10,19 @@ import {
   recordLanding,
   breakOnDescent,
 } from "./environment.js";
+import { runningPunch,leapingPunch } from "./run-choice.js";
+import {clearancePairs,clearBodies} from "./body-clearance.js";
+import {contextualCommand,canContextCover} from "./context-command.js";
+import {sceneryImpact} from "./scenery-impact.js";
+import { clearLooseProps } from "./prop-clearance.js";
+import { chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
 import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
 import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike, calledStrike } from "./movebook.js";
-import { fighters, moves, moveAt, balance, venues, drills } from "./league.js";
+import { currentRules, fighters, moves, moveAt, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput, inStride, canDrive, coastTicks } from "./running.js";
@@ -34,7 +40,10 @@ import { returnTicks, weaveSide, guardEdge, deflectable, catchStrike, returnOpen
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
 import {advanceMat,matBot} from "./mat-exchange.js";
-export const currentRules = 20;
+import {commandFor} from "./command-queue.js";
+import {contextualStrike,matchesButton} from "./combat-intent.js";
+import { advanceGait } from "./locomotion.js";
+export { currentRules };
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -147,7 +156,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes(options.rules) ? options.rules : currentRules;
+  const rules = Number.isInteger(options.rules) && options.rules >= 1 && options.rules <= currentRules ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -750,6 +759,7 @@ function contact(m, f, p) {
     if (f.strikeKey && ["quick", "heavy"].includes(a.category)) {
       const code = comboPrefix(f, p.slot, m.tick) + f.strikeKey;
       f.combo = { code, target: p.slot, until: m.tick + 96 };
+      if(m.version>=22 && code.length===1)f.combo.opener=f.action;
       if (recipes[code] && (m.version<10 || recipes[code].move===f.action)) {
         f.hype = Math.min(100, f.hype + 4);
         emit(m, "combo", f, p, recipes[code].name);
@@ -1190,10 +1200,7 @@ function resolveLock(m,inputs){
 }
 // The apron and a pin share Action. Only offer the cover once recovery ends.
 export function canCover(m, f, p) {
-  return f.mode === "ready" && p?.mode === "down" && !m.pin &&
-    !(!p.landed && p.age<13 && bodyOnTable(m,p)) &&
-    m.options.format !== "brawl" && !f.outside && !p.outside && dist(f, p) < 1.85 &&
-    !(tableOnFloor(m,f) && cutsTable(m.table,f,p));
+  return canContextCover(m,f,p);
 }
 
 // Only the arm drag commits both wrestlers immediately. The other replies
@@ -1221,7 +1228,7 @@ function answerParry(m,f,p,input) {
   f.returning=weave?"weave":true;
   return true;
 }
-function act(m, f, p, input) {
+function performAction(m, f, p, input, human=false) {
   const key = input.act;
   if (!key || !p) return;
   if(m.version>=5 && f.mode==="grip"){
@@ -1435,7 +1442,7 @@ function act(m, f, p, input) {
     const signature = !low && m.version >= 2 && key === "action" && f.hype >= 75;
     const link = f.gripLink && ["punch", "kick"].includes(key);
     const rear=f.rear;
-    const id = low ?? (rear && controlMoves[key] && !input.run?controlMoves[key]:link
+    let id = low ?? (rear && controlMoves[key] && !input.run?controlMoves[key]:link
       ? style.powerMoves[
           (f.chain + f.kicks + (key === "kick" ? 1 : 0)) %
             style.powerMoves.length
@@ -1448,6 +1455,8 @@ function act(m, f, p, input) {
               (f.throws + index + (input.z < -0.5 ? 2 : 0)) %
                 style.powerMoves.length
             ]);
+    if(!low && !rear && !link && !signature)id=chooseThrow(m,f,held,input,id);
+    if(m.version>=22)f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
     if (signature) f.hype = 0;
     const duration = low ? (id === "arm_drag" ? 56 : 59) : m.version >= 2 ? throwTicks(id) : ticks(0.75);
     f.throws++;
@@ -1501,7 +1510,8 @@ function act(m, f, p, input) {
     if (m.version >= 8 && f.mode === "attack" && f.strikeKey &&
         ["punch","kick","grapple"].includes(key) && (f.duration - f.age <= 24 ||
           (m.version>=9 && f.age>=4 && f.age/HZ <= linkTime(moveAt(f.action,m.version),m.version))))
-      f.buffer = { ...input, expiry:m.tick + (m.version>=9?30:25), link:f.action };
+      f.buffer = { ...input, expiry:m.tick + (m.version>=21 && human ?
+        Math.max(30,f.duration-f.age+1) : m.version>=9?30:25), link:f.action };
     else if (["attack", "stun"].includes(f.mode) && f.duration - f.age < 12)
       f.buffer = { ...input, expiry: m.tick + 12 };
     return;
@@ -1667,33 +1677,60 @@ function act(m, f, p, input) {
     if (m.version >= 2) {
       const prefix=comboPrefix(f,p.slot,m.tick);
       const running=inStride(f);
+      const recipe=recipes[prefix+"P"]?.move;
       // An explicit direction still wins. A sprint takes priority over
       // an old combo only on new cards.
-      id = (m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
+      id = (m.version===21 && human && running && !input.guard && m.options.drill!=="runway" ? runningPunch(m,f,p) : undefined) ??
+        (m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
         (m.version>=20 && running && !input.guard ? "rebound" : undefined) ??
-        recipes[prefix+"P"]?.move ??
-        (running ? "rebound" : followUp(prefix,input,m.version) ?? standingStrike(f.id,input,f.chain));
+        (m.version>=21 && human && !matchesButton(recipe,key)?undefined:recipe) ??
+        (running ? "rebound" : followUp(prefix,input,m.version) ??
+          (m.version>=21 && human?contextualStrike(f,p,input):undefined) ?? standingStrike(f.id,input,f.chain));
+      if(m.version>=22 && running && id==="rebound" && !input.guard)id=runningPunch(m,f,p);
+      if(!running)id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
     }
     if (startMove(f, id, p, m.version)) {
       f.chain++;
-      if (m.version>=8 && id==="rebound") f.runTicks = f.rebound = 0;
+      if (m.version>=8 && (id==="rebound" || leapingPunch(id))) f.runTicks = f.rebound = 0;
       f.strikeKey = "P";
     }
   } else if (key === "kick") {
-    const id =
+    const prefix=comboPrefix(f,p.slot,m.tick);
+    const recipe=recipes[prefix+"K"]?.move;
+    let id =
       m.version >= 2
         ? ((m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
-          recipes[comboPrefix(f, p.slot, m.tick) + "K"]?.move ??
+          (m.version>=21 && human && !matchesButton(recipe,key)?undefined:recipe) ??
           followUp(comboPrefix(f,p.slot,m.tick),input,m.version) ??
+          (m.version>=21 && human?contextualStrike(f,p,input):undefined) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
+    if(!inStride(f))id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
     if (startMove(f, id, p, m.version)) {
       f.kicks++;
       f.strikeKey = "K";
     }
   }
 }
-function advance(m, f, p, input) {
+function act(m,f,p,input,human=false) {
+  if(m.version<21 || (!human && m.version<22) || !input.act)return performAction(m,f,p,input,human);
+  const before={mode:f.mode,action:f.action,age:f.age,buffer:f.buffer,inside:f.inside,
+    release:f.turnStart?.release,event:m.serial};
+  performAction(m,f,p,input,human);
+  const queued=f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
+    f.turnStart?.release && f.turnStart.release!==before.release;
+  const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
+    f.inside!==before.inside || m.serial!==before.event;
+  const status=queued?"queued":accepted?"started":"rejected";
+  if(accepted && f.mode==="attack" && ["punch","kick"].includes(input.act))
+    f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
+  if(!human)return;
+  const reason=queued?"recovery":accepted?undefined:f.mode!=="ready"?"busy":
+    f.stamina<5?"stamina":"unavailable";
+  f.inputFeedback={tick:m.tick,pressedAt:input.pressedAt??m.tick,act:input.act,status,
+    ...(reason?{reason}:{}),...(accepted && f.action?{move:f.action}:{})};
+}
+function advance(m, f, p, input, human=false) {
   if (f.eliminated) return;
   if (m.pin?.path && (m.pin.attacker === f.slot || m.pin.defender === f.slot)) {
     f.age = m.pin.entry + m.pin.age;
@@ -1979,13 +2016,14 @@ function advance(m, f, p, input) {
         const range = dist(f, opponent),
           kicking = move.animationKey === "kick" && (m.version < 8 || f.action !== "rebound");
         const line = m.version >= 8 && f.action === "rebound";
-        const charge = m.version>=8 && ["spear","jumping_knee"].includes(f.action);
-        const close = charge ? .84 : m.version>=9 && /knee|wizard/.test(f.action) ? .69 :
+        const charge = m.version>=8 && (["spear","jumping_knee"].includes(f.action) || m.version>=21 && leapingPunch(f.action));
+        const close = m.version>=22 && f.action==="diving_forearm" ? .90 : charge ? .84 : m.version>=9 && /knee|wizard/.test(f.action) ? .69 :
           m.version>=9 && kicking && reachLimit(move)<1 ? .81 :
           m.version>=9 && /headbutt|uppercut|head_bop/.test(f.action) ? .73 :
           m.version>=9 && ["jab","rail_cross","high_punch"].includes(f.action) ? 1.05 :
           m.version>=9 && kicking ? .99 : kicking ? (m.version>=8 && f.action==="high_kick" ? .82 : 1.07) : line ? .87 : .86;
-        const stride = move.category==="finisher" ? 1.18 : charge ? .89 : line ? .53 :
+        const stride = m.version>=22 && f.action==="diving_forearm" ? 1.42 : m.version>=22 && f.action==="running_uppercut" ? .96 :
+          move.category==="finisher" ? 1.18 : charge ? .89 : line ? .53 :
           m.version>=9 ? (kicking?.55:.38) : kicking ? .2 : .33;
         const travel =
           range <= move.maximumRange && f.outside === opponent.outside
@@ -2044,14 +2082,15 @@ function advance(m, f, p, input) {
         curve = u * u * (3 - 2 * u),
         family = throwFamily(f.action);
       const low = m.version >= 7 && lowThrow(f.action);
-      const turn = low
+      const shape=castShape(f.action);
+      const turn = shape ? shape.turn*easeInOut((u-.13)/.79) : low
         ? f.dragSide * (f.action === "arm_drag" ? 1.12 : .23) * easeInOut((u-.16)/.73)
         : family === "arch"
           ? Math.PI * curve
           : family === "turn"
             ? 1.72 * curve
             : 0;
-      const reach = low ? .76 - .36 * easeInOut((u-.23)/.66) :
+      const reach = shape ? .54+(shape.reach-.54)*easeInOut((u-.38)/.62) : low ? .76 - .36 * easeInOut((u-.23)/.66) :
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
       if (m.version >= 6 && !victim.takeoff)
         victim.takeoff = { x: victim.x, z: victim.z, angle: victim.angle };
@@ -2167,7 +2206,7 @@ function advance(m, f, p, input) {
       if (input.act === "action") return;
     }
   }
-  if (m.phase === "live") act(m, f, p, input);
+  if (m.phase === "live") act(m, f, p, input,human);
 }
 function secureCover(m, f, p) {
   emit(m, "cover", f, p, "Cover");
@@ -2242,8 +2281,10 @@ function handlePin(m, inputs) {
 }
 function contain(m) {
   const v = venues[m.options.venue];
+  const pairs=clearancePairs(m), paired=new Set(pairs.flat());
   for (const f of m.players) {
     if (
+      paired.has(f) ||
       f.eliminated ||
       crossing(f) ||
       (f.mode==="grounded" && f.action==="pull_out") ||
@@ -2287,6 +2328,7 @@ function contain(m) {
     f.x = x;
     f.z = z;
   }
+  clearBodies(m,pairs);
 }
 function separate(m) {
   for (let i = 0; i < m.players.length; i++)
@@ -2812,15 +2854,19 @@ export function step(m, commands = {}) {
     betweenFalls(m);
     if (m.intermission) return;
   }
-  const inputs = m.players.map((f) =>
-    cleanInput(Object.hasOwn(commands, f.slot) ? commands[f.slot] : bot(m, f)),
-  );
+  const inputs = m.players.map((f) => {
+    const human=Object.hasOwn(commands,f.slot);
+    const raw=cleanInput(human?commands[f.slot]:bot(m,f));
+    const input=m.version>=21 && human?contextualCommand(m,f,nearest(m,f),raw):raw;
+    return m.version>=21 && human?commandFor(f,input,m.tick):input;
+  });
   if (m.standCount) {
     const c = m.standCount,
       down = m.players[c.defender],
       attacker = m.players[c.attacker];
     c.age++;
     down.age++;
+    if(m.version>=21){contain(m);clearLooseProps(m);}
     const beat = Math.floor(c.age / 60),
       offset = c.age % 60;
     const cpu = !Object.hasOwn(commands, c.defender);
@@ -2859,7 +2905,7 @@ export function step(m, commands = {}) {
   }
   if(m.lock){
     if(m.version>=11 && m.visitor) runIn(m,emit);
-    resolveLock(m,inputs);contain(m);
+    resolveLock(m,inputs);contain(m);clearLooseProps(m);
     if(m.phase!=="live"||m.tick<m.limit)return;
     m.lock=null;
   }
@@ -2890,7 +2936,7 @@ export function step(m, commands = {}) {
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
-    advance(m, f, nearest(m, f), inputs[f.slot]);
+    advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
   if (m.phase==="live" && m.options.mode==="training" &&
       ["mat","apron"].includes(m.options.drill) && m.players[0].mode==="ready" &&
@@ -2899,7 +2945,16 @@ export function step(m, commands = {}) {
   if (m.version >= 10) resolveInside(m, inputs, emit, strikeDamage);
   if (m.version >= 8) resolveSnare(m, inputs);
   separate(m);
+  if(m.version>=22)for(const f of m.players) {
+    const source=sceneryImpact(m,f,emit);
+    if(!source)continue;
+    if(f.mode==="whipped")state(f,"stun",31);
+    else f.duration=Math.max(f.duration,f.age+18);
+    terminal(m,source,f);
+  }
   contain(m);
+  clearLooseProps(m);
+  advanceGait(m);
   if (m.phase === "live" && m.options.format !== "brawl" && m.tick >= m.limit) {
     if (m.options.mode === "tag") {
       const health = m.players.map((p) => p.hp),

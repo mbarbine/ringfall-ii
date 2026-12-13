@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import {gripPoint,cupHand} from "./grip-fit.js";
 import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
@@ -116,7 +117,6 @@ function plantBoot(foot, turn) {
     .multiply(turn).multiply(foot.footRest);
 }
 
-const stance = 0.53;
 const ideal = new Vector3(),
   goal = new Vector3(),
   pole = new Vector3(),
@@ -124,6 +124,8 @@ const ideal = new Vector3(),
 export function plantFeet(actor, f, tick) {
   const style = actor.motion;
   const strideLength = style?.strideLength ?? 0.86;
+  const stance=style?.duty??.53;
+  const continuousGait=Number.isFinite(f.gaitPhase);
   const moving = f.speed > 0.1 && ["ready", "carrier", "whipped"].includes(f.mode);
   const grounded =
     [
@@ -149,7 +151,7 @@ export function plantFeet(actor, f, tick) {
     actor.travel.set((f.x - old.x) / distance, 0, (f.z - old.z) / distance);
   // Restart on double support. Reusing an interrupted swing phase made a
   // resting boot skip straight to the end of its next step.
-  if (moving && (!old?.moving || discontinuity)) actor.stepOrigin = f.distance;
+  if (moving && (!old?.moving || discontinuity) && !continuousGait) actor.stepOrigin = f.distance;
   const turn = actor.root.getWorldQuaternion(rootQ);
   const wind = actor.planted ? Math.ceil(60 * moveAt(f.action,actor.rules).anticipationDuration) : 1;
   const newStep = actor.planted && (discontinuity || f.action !== old.action || f.age < old.age);
@@ -165,7 +167,7 @@ export function plantFeet(actor, f, tick) {
     ideal.x += foot.side * (style?.width ?? 0);
     ideal.z += foot.side * (moving ? 0.025 : (style?.stagger ?? 0.105));
     actor.root.localToWorld(ideal);
-    const phase = ((f.distance - (actor.stepOrigin ?? 0)) / strideLength +
+    const phase = ((continuousGait?f.gaitPhase:(f.distance - (actor.stepOrigin ?? 0)) / strideLength) +
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
     if (foot.phase === null) {
@@ -261,7 +263,7 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(foot.placed);
     }
     foot.phase = phase;
-    if (moving && phase < stance) {
+    if (moving && phase < stance || continuousGait && grounded && !moving && !actor.planted && !actor.tie) {
       // Bend into the step if the widest part of a stride exceeds leg reach.
       // Both legs must see the same adjusted hip height before either is solved.
       const { upper, first, second } = foot.leg;
@@ -271,7 +273,7 @@ export function plantFeet(actor, f, tick) {
       sink = Math.max(sink, hip.y - vertical);
     }
   }
-  if (sink > 0 && actor.pivot) actor.pivot.position.y -= Math.min(.07, sink);
+  if (sink > 0 && actor.pivot) actor.pivot.position.y -= Math.min(continuousGait?.14:.07, sink);
   if(actor.planted || actor.tie) groundPelvis(actor);
   for (const foot of actor.contacts) {
     if (!foot.leg || foot.phase === null) continue;
@@ -353,10 +355,14 @@ export function carryReceiver(receiver, owner, f, family) {
   receiver.root.worldToLocal(pelvis);
   receiver.pivot.position.addScaledVector(saddle.sub(pelvis), attached);
   receiver.pivot.updateWorldMatrix(false, true);
+  clearLiftCrown(receiver,owner,f,u,transfer);
+}
 
+export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1) {
   // Maintain clearance from the carrier's head to the receiver's trunk.
   // Project the nearest point on the spine forward along the lift axis.
-  if (!carrying && (shape === "drive" || shape === "bomb" || shape === "inverted" || shape === "stall") &&
+  const fitted=receiver.rules>=21,carrying=f.mode==="carried",shape=choreography(f.action);
+  if (!carrying && (fitted || shape === "drive" || shape === "bomb" || shape === "inverted" || shape === "stall") &&
       owner.bones.head && receiver.bones.chest && !f.rear) {
     owner.bones.head.getWorldPosition(crown);
     receiver.bones.pelvis.getWorldPosition(pelvis);
@@ -366,10 +372,14 @@ export function carryReceiver(receiver, owner, f, family) {
     pole.set(0, 0, 1).applyQuaternion(owner.root.getWorldQuaternion(rootQ));
     const along = ribs.dot(pole);
     const radial = Math.max(0, ribs.lengthSq() - along ** 2);
-    const offset = Math.sqrt(Math.max(0, 0.335 ** 2 - radial)) - along;
-    if (offset > 0 && radial < 0.335 ** 2) {
+    const margin=fitted?.37:.335;
+    const offset = Math.sqrt(Math.max(0, margin ** 2 - radial)) - along;
+    if (offset > 0 && radial < margin ** 2) {
+      // Ease out across the side of the clearance tube. A hard radial
+      // cutoff snapped an already departing receiver back toward the head.
+      const edge=fitted?ease((margin-Math.sqrt(radial))/.06):1;
       pole.applyQuaternion(receiver.root.getWorldQuaternion(rootQ).invert());
-      receiver.pivot.position.addScaledVector(pole, Math.min(0.36, offset) *
+      receiver.pivot.position.addScaledVector(pole, Math.min(fitted?.58:.36, offset) * edge *
         transfer * ease((u - 0.005) / 0.13) * (1 - ease((u - 0.67) / 0.14)));
       receiver.pivot.updateWorldMatrix(false, true);
     }
@@ -491,6 +501,7 @@ export function lockHands(actor, f, partner) {
       }
       palm.lerp(shoulder,f.rear?1:ease((u-.03)/.29));
     }
+    const curl=lifting?gripPoint(palm,actor,partner,f,i,u):0;
     arm.tip.getWorldPosition(wrist);
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
     palm.lerp(wrist, 1 - weight*catchUp);
@@ -498,6 +509,7 @@ export function lockHands(actor, f, partner) {
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
+    if(curl)cupHand(actor,i,curl*weight);
   }
 }
 
@@ -643,7 +655,7 @@ function meetHead(actor,partner,f,opponent,move) {
   const contact=(f.hit || phase<1) && Math.hypot(f.x-opponent.x,f.z-opponent.z)<.97;
   // Keep the follow-through clear, even after the opponent starts to recoil.
   transfer.x=contact ? clamp(transfer.x,-.065,.065)*drive : 0;
-  transfer.y=contact ? clamp(transfer.y,-.13,.12)*drive : 0;
+  transfer.y=contact ? clamp(transfer.y,-.13,actor.rules>=21?.15:.12)*drive : 0;
   transfer.z=forward<clearance ? Math.max(-.31,forward-clearance) :
     contact ? Math.min(.085,forward-clearance)*drive*(1-reset) : 0;
   moveBase(actor,transfer);
@@ -752,7 +764,7 @@ function aimStrike(actor, f, partner, opponent) {
     palm.x += sweep*Math.cos(f.angle);
     palm.z -= sweep*Math.sin(f.angle);
   }
-  if (f.action === "uppercut" && !guarded) {
+  if ((f.action === "uppercut" || f.action==="running_uppercut") && !guarded) {
     palm.y += -.07 + .17*ease(time/.12) - .23*(1-ease((time+.095)/.095));
     palm.x -= .065*Math.sin(f.angle);
     palm.z -= .065*Math.cos(f.angle);
@@ -762,6 +774,11 @@ function aimStrike(actor, f, partner, opponent) {
     palm.x += contact.side*sweep*Math.cos(f.angle);
     palm.z -= contact.side*sweep*Math.sin(f.angle);
     palm.y += f.action==="stiff_arm" ? .065 : .045;
+  }
+  if(f.action==="diving_forearm" && !guarded) {
+    palm.y+=.14;
+    palm.x-=contact.side*.07*Math.cos(f.angle);
+    palm.z+=contact.side*.07*Math.sin(f.angle);
   }
   // The defender can now recoil independently of the attacking limb.
   // Tracking the face during recoil used to glue the fist to a moving head.
@@ -841,7 +858,7 @@ function aimStrike(actor, f, partner, opponent) {
   pole
     .set(
       contact.side * (actor.kickingSide ? 0.42 : 1),
-      actor.kickingSide ? .56 : line ? .19 : -0.62,
+      actor.kickingSide ? .56 : line ? .19 : f.action==="diving_forearm"?-.12:-0.62,
       actor.kickingSide ? 1 : -0.3,
     )
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));

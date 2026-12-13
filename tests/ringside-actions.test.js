@@ -101,9 +101,9 @@ test("a short command selects each running branch and consumes its momentum",()=
   assert.equal(m.players[0].hits,1);
 });
 
-test("a buffered strike is replaced by the latest press, and Guard can cancel it",()=>{
+test("rules20 preserves latest-press replacement and Guard cancellation",()=>{
   for(const guard of [false,true]){
-    const m=pair(),a=m.players[0];
+    const m=pair({rules:20}),a=m.players[0];
     step(m,[{act:"punch",x:1},{}]);
     advance(m,a.duration-23);
     step(m,[{act:"punch"},{}]);

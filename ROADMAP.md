@@ -1,8 +1,35 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Ringside · 0.23.0 · rules 22
+
+The [implementation and evidence record](docs/evidence/0.23.0-validation.md) covers per-wrestler styles, two-press selection, the official, arena effects and recovered art. This integrates the earlier rules 21 control changes. Previous sections document their own release targets.
+
+## Close combat · 0.22.0 · rules 21
+
+The release baseline is 0.21.0 / rules 20 at `bb8b3020c37fa542c431e79f1d1fc45b40b9168b`. PR #2 merged, Cloudflare production deployment succeeded, and [Live federation run 49134449560](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/49134449560) passed. The [postmerge acceptance run 49134449597](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/49134449597) also succeeded. Those are baseline receipts. The [0.22.0 acceptance record](docs/evidence/0.22.0-validation.md) records this pass's measurements; its release PR and exact-commit workflows record publication.
+
+**Input contract.** Keep Punch, Kick, Grab, Guard, Action and Jump / Pin in the same six positions across desktop, portrait and landscape. Display the available move without changing the primary command sent by a device. Preserve Action covers, add the Jump pin/kick-out/count alias, and keep Dodge and advanced actions accessible in More. A cancelled contact cannot leave Guard latched or release a slide attack. Test actual game actions and damage, not a stand-alone control mock.
+
+**Authority.** Browser and room ingress use bounded four-press FIFOs, preserving each press's modifiers. The simulation owns startup acceptance and recovery buffering for human rules 21 commands. Preserve deliberate order, cap bursts, report rejected or expired commands, allow defense to interrupt pending offense and clear stale input on reconnect. Replay the recorded press stream through the same authority. CPU commands keep their existing decision path; new human conveniences must not rewrite CPU cover choices. Old rules retain their input behavior.
+
+**Move selection and movement.** Keep Punch within hand/forearm attacks and Kick within leg attacks. Neutral selections consider reach, stamina, approach and recent strikes; explicit directions and Guard keep their authored alternatives. Running Punch has clothesline, flying uppercut and diving forearm paths with actual takeoff, contact and replanting. Walking and running share a continuous distance-driven gait phase, with different stride lengths and support duty. A remote action must appear on its authoritative startup tick inside a packet interval.
+
+**Contact and materials.** Inspect the controlling and defending hands in a collar tie, the receiving trunk around a carrier's head, the airborne elbow against its actual receiver, planted support, body/prop footprints and post-impact settling. Preserve controlled grip and throw paths. Any damped settling begins after actual impact; this work does not introduce a general free-ragdoll solver. Reduce painted collar teeth and oversized shader tears without changing costume identity, source UV orientation or preserved mesh data. Keep blood marks on their original side and retain the existing toggles.
+
+| Acceptance area | Required frozen-candidate evidence |
+| --- | --- |
+| Inputs and feedback | Actual mouse, keyboard, two-thumb and gamepad presses; rapid ordered bursts, overflow, recovery, interruption, room batching and replay parity |
+| Responsive pad | Six reachable targets, Jump outside More, remapped hints, no target collisions, drag cancellation, safe-area and orientation review |
+| Running and support | Walk/run/stop transitions, roster cadence, planted feet, airborne uppercut and forearm contact, no forced hit on a miss |
+| Paired combat and props | Neck/arm control, receiver defense, torso/crown clearance, elbow landing, standing prop clearance, prone rope footprints and post-impact damping |
+| Materials and access | Original assets/mesh retained; blood off, reduced motion and performance settings; no new per-frame texture upload |
+| Release | Complete tests, seven-format card, rooms, browser suite, asset inventory, production build, exact-commit CI, deployment and live smoke |
+
+Targeted tests and local screenshots are useful intermediate evidence. Final counts and publication receipts belong in the validation record. Physical iOS/Android touch comfort, controller hardware, sustained frame time and broad multiplayer latency remain separate qualification work.
+
 ## Keep the show running · 0.21.0 · rules 20
 
-The executable scope and remaining quality work are maintained in [the liveness upgrade plan](docs/liveness-upgrade.md). This pass combines paired ground combat, continuous spectator scheduling, bounded Cloudflare policy evaluation, impact reactions and presentation. Run the complete acceptance suite before promotion. Keep rules 19 and earlier deterministic; previous replay links must retain their original behavior.
+The executable scope and remaining quality work are maintained in [the liveness upgrade plan](docs/liveness-upgrade.md). The released pass combines paired ground combat, continuous spectator scheduling, bounded Cloudflare policy evaluation, impact reactions and presentation. Its results are retained in the [0.21.0 validation record](docs/evidence/0.21.0-validation.md). Keep rules 19 and earlier deterministic; previous replay links must retain their original behavior.
 
 The release must demonstrate all six ground actions and defensive branches from both seats; fitted short/tall contact and support; exact room interpolation; automatic spectator continuation through network and Worker failures; paired policy promotion and rollback; alarm recovery without audience-driven retry storms; and shared cards reconstructing the same outcome. A passing simulation cannot substitute for visible contact inspection or physical-controller playtesting.
 

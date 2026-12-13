@@ -1,0 +1,149 @@
+// src/body-clearance.js
+import { equipment } from "./environment.js";
+import { fighters, moves, venues } from "./league.js";
+import { tableSize } from "./table.js";
+
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const standing=new Set(["ready","stun","attack","taunt","sidestep","dodge",
+  "jump","carrier","grip","held","lock","trapped","pickup","whipped"]);
+const partnerMode={grip:"held",carrier:"carried",lock:"trapped"};
+const epsilon=1e-7;
+
+function available(f) {
+  return !f.eliminated && !f.spillLanding && !f.cornerLanding &&
+    !(f.mode==="attack" && f.airFrom && moves[f.action]?.category==="aerial");
+}
+
+// A tie, carry or pressure hold has one position constraint. Moving its
+// members separately stretches the hands and can change a committed hit.
+export function clearancePairs(m) {
+  if(m.version<21)return [];
+  const pairs=[];
+  for(const f of m.players) {
+    const p=m.players[f.target];
+    if(partnerMode[f.mode] && p?.mode===partnerMode[f.mode] &&
+        p.target===f.slot && f.outside===p.outside && available(f) && available(p))
+      pairs.push([f,p]);
+  }
+  return pairs;
+}
+
+function bodyRadius(f) {
+  return clamp(fighters[f.id].physics.shoulderWidthM/2+.055,.32,.4);
+}
+
+function boundsPoints(group) {
+  return group.flatMap(f=>{
+    if(f.mode==="carried")return [];
+    if(f.mode!=="down" || f.outside)return [{x:f.x,z:f.z,r:f.outside?0:.22}];
+    // The fitted down pose is anchored at the boots, not at its centre.
+    // Expand with the fall so a knockdown near a rope does not teleport late.
+    const t=f.landed?1:clamp(f.age/24,0,1), fall=t*t*(3-2*t);
+    const height=fighters[f.id].physics.standingHeightM, width=bodyRadius(f);
+    return [[0,.23],[.22,.25],[.44,.29],[.65,width],[.79,width],[.95,.2]]
+      .map(([along,r])=>({x:f.x-Math.sin(f.angle)*height*along*fall,
+        z:f.z-Math.cos(f.angle)*height*along*fall,r:.22+(r-.22)*fall}));
+  });
+}
+
+function boundary(group,v,dx=0,dz=0) {
+  const points=boundsPoints(group), outside=group[0].outside;
+  const xLimit=v.x+(outside?2.6:0),zLimit=v.z+(outside?2.6:0);
+  const minX=Math.min(...points.map(p=>p.x-p.r)),maxX=Math.max(...points.map(p=>p.x+p.r));
+  const minZ=Math.min(...points.map(p=>p.z-p.r)),maxZ=Math.max(...points.map(p=>p.z+p.r));
+  dx=clamp(dx,-xLimit-minX,xLimit-maxX);
+  dz=clamp(dz,-zLimit-minZ,zLimit-maxZ);
+  if(outside && points.some(p=>Math.abs(p.x+dx)<v.x+.25 && Math.abs(p.z+dz)<v.z+.25)) {
+    const choices=[{x:v.x+.25-minX,z:dz},{x:-v.x-.25-maxX,z:dz},
+      {x:dx,z:v.z+.25-minZ},{x:dx,z:-v.z-.25-maxZ}];
+    const fit=choices.filter(p=>minX+p.x>=-xLimit && maxX+p.x<=xLimit &&
+      minZ+p.z>=-zLimit && maxZ+p.z<=zLimit)
+      .sort((a,b)=>(a.x-dx)**2+(a.z-dz)**2-((b.x-dx)**2+(b.z-dz)**2))[0];
+    if(fit)return fit;
+  }
+  return {x:dx,z:dz};
+}
+
+function translate(group,{x,z}) {
+  const distance=Math.hypot(x,z);
+  if(distance<epsilon)return;
+  const nx=x/distance,nz=z/distance;
+  for(const f of group) {
+    f.x+=x;f.z+=z;
+    for(const key of ["turnStart","takeoff"])
+      if(f[key])f[key]={...f[key],x:f[key].x+x,z:f[key].z+z};
+    if(f.rack?.origin)f.rack={...f.rack,origin:{...f.rack.origin,
+      x:f.rack.origin.x+x,z:f.rack.origin.z+z}};
+    if(f.mode==="ready") {
+      const inward=Math.min(0,f.vx*nx+f.vz*nz),old=f.speed;
+      f.vx-=inward*nx;f.vz-=inward*nz;f.speed=Math.hypot(f.vx,f.vz);
+      f.distance=Math.max(0,f.distance-(old-f.speed)/60);
+      if(f.speed<.15){f.runTicks=0;if(f.coast)f.coast=0;}
+    } else if(f.mode==="carrier") {
+      const lost=Math.min(f.speed,distance*60);
+      f.speed-=lost;f.distance=Math.max(0,f.distance-lost/60);
+    }
+  }
+}
+
+function overlaps(points,rect,dx=0,dz=0) {
+  return points.some(p=>Math.hypot(
+    Math.max(0,Math.abs(p.x+dx-rect.x)-rect.rx),
+    Math.max(0,Math.abs(p.z+dz-rect.z)-rect.rz))<p.r-epsilon);
+}
+
+function project(group,rect,v) {
+  const points=group.filter(f=>standing.has(f.mode)).map(f=>({x:f.x,z:f.z,
+    r:rect.table?(f.outside?.34:.53):bodyRadius(f)}));
+  if(!points.length || !overlaps(points,rect))return;
+  const choices=[];
+  for(const p of points) {
+    const dx=p.x-rect.x,dz=p.z-rect.z;
+    let nx=dx-clamp(dx,-rect.rx,rect.rx),nz=dz-clamp(dz,-rect.rz,rect.rz);
+    const length=Math.hypot(nx,nz);
+    if(length>epsilon && length<p.r)choices.push({x:nx*(p.r-length)/length,z:nz*(p.r-length)/length});
+  }
+  // Shared face exits also solve a pair straddling a bin; repeatedly pushing
+  // each wrestler along its own nearest normal would oscillate forever.
+  choices.push(
+    {x:rect.x-rect.rx-Math.max(...points.map(p=>p.x+p.r)),z:0},
+    {x:rect.x+rect.rx-Math.min(...points.map(p=>p.x-p.r)),z:0},
+    {x:0,z:rect.z-rect.rz-Math.max(...points.map(p=>p.z+p.r))},
+    {x:0,z:rect.z+rect.rz-Math.min(...points.map(p=>p.z-p.r))});
+  const fit=choices.map(p=>boundary(group,v,p.x,p.z))
+    .filter(p=>!overlaps(points,rect,p.x,p.z))
+    .sort((a,b)=>a.x*a.x+a.z*a.z-(b.x*b.x+b.z*b.z))[0];
+  if(fit)translate(group,fit);
+}
+
+function settle(m,group,v) {
+  const outside=group[0].outside;
+  const obstacles=(m.objects??[]).filter(o=>o.outside===outside && o.owner==null &&
+    o.brokenAt==null && !o.flight && equipment[o.kind] && (m.version<22 || !equipment[o.kind].portable))
+    .map(o=>({x:o.x,z:o.z,rx:equipment[o.kind].rx,rz:equipment[o.kind].rz}));
+  if(!m.table.broken && outside===v.ring)obstacles.push({x:m.table.x,z:m.table.z,
+    rx:tableSize.width/2,rz:tableSize.depth/2,table:true});
+  for(let pass=0;pass<4;pass++) {
+    const {x,z}=group[0];
+    for(const obstacle of obstacles)project(group,obstacle,v);
+    if(group.length>1 || group[0].mode==="down")translate(group,boundary(group,v));
+    if(Math.hypot(group[0].x-x,group[0].z-z)<epsilon)break;
+  }
+}
+
+export function clearBodies(m,pairs=clearancePairs(m)) {
+  if(m.version<21)return;
+  const v=venues[m.options.venue],paired=new Set(pairs.flat());
+  const groups=[...pairs,...m.players.filter(f=>!paired.has(f) && available(f) &&
+    (standing.has(f.mode)||f.mode==="down")).map(f=>[f])];
+  // Throws, aerials, pins and ground exchanges retain their authored paths
+  // and their one landing/breakage event. This pass never deals damage.
+  for(const group of groups)settle(m,group,v);
+  for(const f of m.players)if(f.mode==="ring-out" && f.age===0 && f.cross) {
+    // Choose a clear destination before the crossing curve starts, instead
+    // of correcting a body-length overlap on its first standing frame.
+    const landing={...f,x:f.cross.tx,z:f.cross.tz,outside:true,mode:"ready"};
+    settle(m,[landing],v);
+    f.cross={...f.cross,tx:landing.x,tz:landing.z};
+  }
+}
