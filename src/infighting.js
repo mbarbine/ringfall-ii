@@ -44,6 +44,27 @@ export function insideChoice(f,input,previous) {
   return {id:paths[weights.indexOf(Math.max(...weights))][+kick],side};
 }
 
+// Reserve a little stamina for the next link. A deliberate stick call
+// always wins, even when the defender looks ready for that particular arc.
+export function pressureInside(m,f,p,input,previous) {
+  const basic=insideChoice(f,input,previous);
+  const brawl=m.options.format==="brawl";
+  if(m.options.mode==="training" || Math.hypot(input.x??0,input.z??0)>=.48 ||
+     (!previous && !brawl && !p.guard && f.stamina>=arcs[basic.id].cost))return basic;
+  const weights=blendFor(f);
+  let id=basic.id,best=-Infinity;
+  for(const [i,path] of paths.entries()) {
+    const key=path[Number(input.act==="kick")],a=arcs[key];
+    if(f.stamina<a.cost)continue;
+    const finish=previous?.chain===2 || p.poise<28;
+    const value=weights[i]*.55+sample(m,f,m.tick,860+i)*3+
+      (finish || brawl?a.power*5:0)+(p.guard?(17-a.contact)*.48:0)-
+      Math.max(0,a.cost+9-f.stamina)*.9-(previous?.id===key?10:0);
+    if(value>best){id=key;best=value;}
+  }
+  return {id,side:basic.side};
+}
+
 export const insideInput=input=>input.guard && !input.run &&
   (input.act==="punch" || input.act==="kick");
 export function counterWindow(m,f,tick=m.tick) {
@@ -105,17 +126,18 @@ export function insideBot(m,f) {
   }
   if(f.mode!=="grip")return;
   const [fast,spin,mat,rough]=blendFor(f);
+  const rush=m.version>=27 && m.options.format==="brawl"?.16:0;
   const b=f.inside;
   if(b) {
     const lag=m.tick+1-b.t-arcs[b.id].contact;
     if(lag!==6 || b.outcome!=="hit")return {};
-    if(b.chain<3 && f.stamina>=13 && sample(m,f,b.t,833)<.36+rough*.04)
+    if(b.chain<3 && f.stamina>=13 && sample(m,f,b.t,833)<.36+rough*.04+rush)
       return {act:arcs[b.id].knee?"punch":"kick",guard:true};
     if(f.hype>=75)return {act:"action"};
     return mat>7?{act:"dodge"}:{act:"grapple"};
   }
   if(f.age===10 && !f.gripSpent && !f.gripLink && f.hype<75 && f.stamina>19 &&
-     sample(m,f,m.tick,831)<.13+(rough+fast)*.016) {
+     sample(m,f,m.tick,831)<.13+(rough+fast)*.016+rush) {
     const side=sample(m,f,m.tick,832)>.5?1:-1;
     return {act:sample(m,f,m.tick,834)<.27+spin*.046?"kick":"punch",guard:true,
       x:side*Math.cos(f.angle),z:-side*Math.sin(f.angle)};

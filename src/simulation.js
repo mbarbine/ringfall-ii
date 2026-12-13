@@ -21,7 +21,8 @@ import {contextualCommand,canContextCover} from "./context-command.js";
 import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
 import { clearLooseProps } from "./prop-clearance.js";
-import { flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
+import {pressure,strikeRun} from "./pressure.js";
+import { assistedStrike,flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
 import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
@@ -815,6 +816,7 @@ function contact(m, f, p) {
         : a.category === "finisher"
           ? "signature"
           : "kick";
+  const prior=m.version>=27?pressure(m,f,p):null;
   const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind);
   if (heldGear) hit.label = equipment[heldGear.kind].name + " · Hardware Check";
   if (m.version >= 4 && a.category === "aerial") {
@@ -853,6 +855,7 @@ function contact(m, f, p) {
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
+      strikeRun(m,f,p,prior,hit);
       if (m.version>=11 && zone==="body") stressKit(p,.046+.072*impulse);
       if (m.version>=11 && zone==="leg") {
         hit.legSide=recordLeg(p,m.tick,f.action,impulse);
@@ -1841,8 +1844,11 @@ function performAction(m, f, p, input, human=false) {
           (m.version>=21 && human?contextualStrike(f,p,input):undefined) ?? standingStrike(f.id,input,f.chain));
       if(m.version>=22 && running && id==="rebound" && !input.guard)id=runningPunch(m,f,p);
       if(!running) {
-        id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
-        id=flurry(m,f,p,input,prefix,id,recipe===id);
+        if(m.version>=27)id=assistedStrike(m,f,p,input,prefix,id,recipe===id);
+        else {
+          id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
+          id=flurry(m,f,p,input,prefix,id,recipe===id);
+        }
       }else if(m.version>=24 && !input.guard)id=runningPunch(m,f,p);
     }
     if (startMove(f, id, p, m.version)) {
@@ -1862,8 +1868,11 @@ function performAction(m, f, p, input, human=false) {
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
     if(!inStride(f)) {
-      id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
-      id=flurry(m,f,p,input,prefix,id,recipe===id);
+      if(m.version>=27)id=assistedStrike(m,f,p,input,prefix,id,recipe===id);
+      else {
+        id=prefix ? linkStrike(m,f,p,input,prefix,id) : chooseStrike(m,f,p,input,id);
+        id=flurry(m,f,p,input,prefix,id,recipe===id);
+      }
     }
     if (startMove(f, id, p, m.version)) {
       f.kicks++;
@@ -3058,6 +3067,14 @@ function decide(m, f) {
      sample(m,f,m.tick,348)<.06+(f.stats.speed-70)*.002)return {act:"jump"};
   if (plan && m.version>=13 && !guard && act!=="dodge" && !heldPiece(m,f.slot) &&
       ["ready","attack","stun","taunt"].includes(p.mode) && f.stamina>=12 && !f.launch) {
+    if(m.version>=27 && !practice && !inStride(f) && range<1.52 &&
+       (act==="punch" || act==="kick")) {
+      const run=pressure(m,f,p);
+      if(run?.pressure===2 || sample(m,f,m.tick,875)<(m.options.format==="brawl"?.48:.23)) {
+        f.aiIntent={};
+        return {act:run?.zone==="leg"?"punch":run?.zone==="head"?"kick":act};
+      }
+    }
     const intent=tactics(m,f,p,range,dx,dz);
     if(intent) {
       f.aiIntent=intent.act ? {} : intent;

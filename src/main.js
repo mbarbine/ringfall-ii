@@ -45,6 +45,7 @@ import { lessons, review } from "./corner.js";
 import { crowdHeat, crowdCall } from "./crowd.js";
 import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
+import {pressure} from "./pressure.js";
 import { recipes } from "./impact.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
@@ -493,6 +494,9 @@ function showMovebook() {
           moves[standingStrike(f.id, { x, z, guard, act })].displayName;
   });
   book.append(strikes);
+  const pressureTip=document.createElement("p");
+  pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run.";
+  book.append(pressureTip);
   for (const guard of [false, true]) {
     const heading = document.createElement("h3");
     heading.textContent = guard
@@ -1108,6 +1112,13 @@ function paintHud(m = match) {
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
   if(p.commit)label($("coach"),holdAdvice(m,p));
+  if(m.version>=27 && !training && !replay && !response && !m.pin && !m.lock &&
+     !m.standCount && !m.result && (p.mode==="ready" || p.mode==="attack")) {
+    const opponent=nearest(m,p);
+    const streak=pressure(m,p,opponent);
+    if(streak?.pressure===2 && ["ready","attack","stun"].includes(opponent.mode))
+      label($("coach"),"Aftershock · Change level again · Neutral Punch or Kick");
+  }
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
      p.inputFeedback.tick<=m.tick && m.tick-p.inputFeedback.tick<47) {
@@ -1658,7 +1669,7 @@ function advancePlay(now, singleStep = false) {
             // Hold only the picture on local contacts. Taps are still queued,
             // and neither the fixed-step clock nor any network tick is lost.
             if (!settings.reduced && match.options.mode !== "training") {
-              const hold = impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
+              const hold = impact.pressure===3 ? 65 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
               updateAt = Math.max(updateAt, now + hold);
             }
             pendingImpact = { game:match, tick:match.tick, at:now };

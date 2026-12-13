@@ -1,4 +1,7 @@
 // src/fight-sense.js
+import {strikeEnvelope} from "./rhythm.js";
+import {pressure} from "./pressure.js";
+import {fighters} from "./league.js";
 import {candidate} from "./exchange-read.js";
 import {moves,venues} from "./league.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
@@ -153,7 +156,8 @@ export function chooseThrow(m,f,p,input,fallback) {
   if(m.version<22 || m.options.mode==="training" || input.guard || input.run ||
      Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return fallback;
   const {across,drive,wall,side}=situation(m,f,p,input);
-  if(!f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
+  const brawl=m.version>=27 && m.options.format==="brawl";
+  if(!brawl && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
   const v=venues[m.options.venue],extra=f.outside?2.6:0;
   const weights=blendFor(f),epoch=31+f.throws*109+f.chain+3*f.kicks;
   let best=fallback,low=ticket(m,f,fallback,200,epoch,1.53);
@@ -169,7 +173,7 @@ export function chooseThrow(m,f,p,input,fallback) {
     const fit=input.act==="kick"?s.grip==="sleeve"||s.grip==="bridge":
       input.act==="punch"?s.grip==="collar"||s.grip==="waist":s.ticks>=50;
     const value=2*Math.log(weights[s.style]/5)+intent*3+.48*s.side*side+
-      (lands?2.65:0)+(fit?1.02:0)+(p.poise<35 && s.damage>18?.65:0);
+      (lands?(brawl?3.8:2.65):0)+(brawl && s.damage>=18?.75:0)+(fit?1.02:0)+(p.poise<35 && s.damage>18?.65:0);
     const t=ticket(m,f,id,150+i,epoch,value);
     if(t<low){best=id;low=t;}
   }
@@ -215,7 +219,7 @@ export function flurry(m,f,p,input,prefix,selected,called) {
   if(m.version>=26) {
     for(const id of pools[key]) {
       const s=strikes[id];
-      if(s.wind<=18 && weights[s.style]>=5 && (!wall || Math.abs(s.coil)<.36))candidates.add(id);
+      if(!(s.since>m.version) && s.wind<=18 && weights[s.style]>=5 && (!wall || Math.abs(s.coil)<.36))candidates.add(id);
     }
   }
   let result=selected,min=Infinity,i=0;
@@ -241,6 +245,93 @@ export function flurry(m,f,p,input,prefix,selected,called) {
     const open=m.version>=26 && p.guard && contactZone(last)==="head" ? high?-1.45:1.65 : 0;
     const bid=ticket(m,f,id,511+i,epoch,score+open);
     if(bid<min){result=id;min=bid;}
+  }
+  return result;
+}
+
+// Rules 27. Estimate the gap on the contact frame, before either wrestler
+// commits to anything new. Lateral motion and retreat have a short horizon.
+// Physical collision, guard and dodge still resolve on the actual frame.
+export function forecast(f,p,move,d,away,cross) {
+  const wind=move.anticipationDuration;
+  const kick=move.animationKey==="kick";
+  const reach=Math.min(reachLimit(move),
+    strikeEnvelope(move,wind,fighters[f.id].physics,false,p.guard));
+  const stride=kick?.55:.38;
+  const close=kick?reachLimit(move)<1?.81:.99:/uppercut|head_bop/.test(move.id)?.73:
+    ["jab","rail_cross","high_punch"].includes(move.id)?1.05:.86;
+  const step=d<=move.maximumRange?Math.max(0,Math.min(stride,d-close)):0;
+  const horizon=Math.min(.18,wind)*.66;
+  const lateral=Math.abs(cross*horizon);
+  const separation=Math.hypot(Math.max(.12,d-step+away*horizon),lateral);
+  return {wind,reach,margin:Math.min(reach-separation,.62-lateral,move.maximumRange-d)};
+}
+
+export function assistedStrike(m,f,p,input,prefix,base,booked) {
+  if(m.options.mode==="training" || input.guard || input.run || booked ||
+     Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48 ||
+     f.outside!==p.outside || !["ready","stun","taunt","attack"].includes(p.mode))return base;
+  const {d,drive,across,wall,side}=situation(m,f,p,input);
+  const hand=input.act==="punch",last=f.recentStrikes?.at(-1);
+  const blend=blendFor(f);
+  const ux=(p.x-f.x)/d,uz=(p.z-f.z)/d;
+  const away=p.vx*ux+p.vz*uz,cross=p.vx*uz-p.vz*ux;
+  const brawl=m.options.format==="brawl";
+  const count=f.chain+f.kicks;
+  const fast=p.mode==="attack" && !p.hit;
+  const quiet=!p.guard && !fast && !wall && !brawl && Math.hypot(p.vx,p.vz)<.48;
+  const affordable=moves[base]?.staminaCost<=f.stamina;
+  // Preserve the familiar opening pair and allow a distant practice swing.
+  if(quiet && affordable && ((!count && d>=.96 && f.speed<.3 && p.mode==="ready" && d<=1.32) ||
+     (count===1 && prefix.length===1 && last!==base)))return base;
+  if(d>2.25)return flurry(m,f,p,input,prefix,base,false);
+  const prior=pressure(m,f,p);
+  const previous=m.events.findLast(e=>e.attacker===f.slot && e.defender===p.slot && e.outcome);
+  const blocked=previous?.outcome==="block" && m.tick-previous.t<95;
+  const level=prior?.zone ?? (blocked?contactZone(previous.move):last && contactZone(last));
+  const epoch=23*count+71*f.throws+11*p.slot;
+  const menu=new Set([base,...fundamentals[input.act],...pools[input.act]]);
+  const pocket=d<1.04;
+  const committed=fast?Math.ceil((moves[p.action]?.anticipationDuration??.3)*60)-p.age:Infinity;
+  const choice=[];
+  let bestMargin=-Infinity;
+  for(const id of menu) {
+    const a=moves[id],s=strikes[id];
+    if(!a || s?.since>m.version || a.staminaCost>f.stamina ||
+       (a.animationKey==="kick")===hand || d<a.minimumRange ||
+       (!prefix && id==="rail_cross") || (prefix==="PPPP" && id==="uppercut"))continue;
+    const {margin,wind}=forecast(f,p,a,d,away,cross);
+    const zone=contactZone(id),ticks=wind*60;
+    const broad=ticks>20 || Math.abs(s?.coil??0)>.41;
+    if(broad && (wall || d<.88 || f.stamina<a.staminaCost+4))continue;
+    const quick=Math.min(1,(16-ticks)/6);
+    const compact=/hook|uppercut|low_punch|palm|calf|shin/.test(id);
+    const heavy=a.damage>=12;
+    const closeOut=p.poise<30 || p.mode==="stun" && p.duration-p.age>=ticks;
+    const style=s?1.65*Math.log(blend[s.style]/5):.38;
+    const bias=s?[drive*.72+.4*quick,Math.abs(across)*2+Math.abs(cross)*.14,
+      (p.guard?.54:0)+(pocket?.53:0),Number(wall)*.82+Number(brawl)*.82+Number(pocket)*.51][s.style]:0;
+    const turn=id==="left_hook"?-1:id==="right_hook"?1:Math.sign(s?.coil??0);
+    const aims=turn*(across*2.3+.54*side+.12*cross);
+    const pace=fast?(ticks<=committed?1.3:0)+quick*.83:quick*(away>.55?.94:.18);
+    const follow=prior?.pressure===2 && level!==zone?1.85:0;
+    const fresh=zone===level?(blocked?-2:-.67):.3;
+    const cost=Math.max(0,12-f.stamina+a.staminaCost)*.27;
+    const impact=(heavy?1:-.25)*((closeOut?.88:0)+(brawl?.52:0)+(wall?.32:0));
+    const score=style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
+      (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
+      (pocket && id.includes("hook")?.53:0)+(s?.since===27?.75:0);
+    bestMargin=Math.max(bestMargin,margin);
+    choice.push({id,score,margin});
+  }
+  // Avoid dropping a tired player's input if only the last move is legal.
+  const viable=choice.filter(c=>c.margin>=(bestMargin>=0?0:bestMargin-.035));
+  const alternate=viable.some(c=>c.id!==last);
+  let result=base,low=Infinity;
+  for(const {id,score,margin} of viable) {
+    if(alternate && id===last)continue;
+    const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2);
+    if(bid<low){result=id;low=bid;}
   }
   return result;
 }
