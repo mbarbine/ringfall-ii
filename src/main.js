@@ -1436,7 +1436,14 @@ function advancePlay(now, singleStep = false) {
     const partner=lesson && match.players[1];
     const escapeLesson=!ws && !ground && match?.options.mode==="training" &&
       match.options.drill==="escape" && match.players[0].mode==="carried";
-    const rate = escapeLesson ? .24 : partner?.mode==="attack" ?
+    // In the local lesson a missed paint can hide an entire mounted cue.
+    // Ease into the first beat until the player responds. Once accepted,
+    // play the hit at full speed. Neither rooms nor replays spend extra ticks.
+    const rider=!ws && !ground && !replay && match?.options.mode==="training" &&
+      match.options.drill==="mat" && match.players[0];
+    const teachMount=rider && rider.matPlay?.id==="mount" && rider.matPlay.landed &&
+      !rider.matPlay.queued && rider.matPlay.impacts?.length===1 && rider.age<87;
+    const rate = teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);

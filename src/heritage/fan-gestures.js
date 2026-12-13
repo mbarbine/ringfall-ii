@@ -80,4 +80,3 @@ export function attachCrowdDeformation(material, contact) {
       };
   material.customProgramCacheKey = () => 'frwf-crowd-arms-v6-contact-hinge';
 }
-
