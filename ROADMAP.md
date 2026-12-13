@@ -1,5 +1,11 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Step outside · 0.20.0 · rules 19
+
+A perpendicular Dodge during the last six ticks of an incoming parryable strike commits seven stamina. Check both seats before advancing either. Only a strike that passes the normal geometry checks opens a counter. The nine-tick step uses the existing room contact field and leaves seventeen ticks to respond after planting. A queued answer starts on the plant. A missed or interrupted reply earns no practice credit.
+
+Run `node --test tests/weave.test.js` and `npm run test:card`. For visual review, open `/?mode=training&drill=weave`. Check both directions on a phone and gamepad, watch the shoulder lead the step and verify the arm drag lands before the score changes. Check a room from both seats at normal speed.
+
 ## Design goals and release requirements
 
 Players must be able to tell a clean hit, a block and a miss apart with the feed hidden. Aim, reach, stamina, timing and the opponent’s choices decide the outcome. A seeded match must give the same result on the authority and in a replay. A camera cut cannot take control away during a counter window. Live rooms, reduced motion and a blood toggle are part of the release checks.

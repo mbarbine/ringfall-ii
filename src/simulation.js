@@ -30,10 +30,10 @@ import { runIn } from "./run-in.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { insideTiming, insideCommand, resolveInside } from "./inside.js";
 import { tactics, changeLevel } from "./tactics.js";
-import { guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
+import { returnTicks, weaveSide, guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
-export const currentRules = 18;
+export const currentRules = 19;
 export const HZ = 60;
 export const DT = 1 / HZ;
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -145,7 +145,7 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(options.rules) ? options.rules : currentRules;
+  const rules = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(options.rules) ? options.rules : currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
@@ -300,8 +300,9 @@ function emit(m, type, f, target, label) {
   return m.events.at(-1);
 }
 function state(f, mode, duration = 0, action = null, target = null) {
+  if (f.weaveReply) f.weaveReply=null;
   if (f.rack) f.rack=null;
-  if (f.guardContact?.parry) f.guardContact=null;
+  if (f.guardContact?.parry || f.guardContact?.weave) f.guardContact=null;
   if (f.guardStart!=null) f.guardStart=null;
   if (f.returning) f.returning=false;
   if (f.cornerLanding) f.cornerLanding=null;
@@ -384,7 +385,7 @@ function awardFall(m, winner, method) {
 function qualify(m, f, type) {
   if (m.options.mode !== "training" || f.slot !== 0) return;
   const event = {
-    escape:"dismount", parry: "return",
+    escape:"dismount", parry: "return", weave:"weave-return",
     timing: "punch",
     alternate: "alternate",
     guard: "block",
@@ -545,7 +546,7 @@ function observeHit(m, f, p, a, kind) {
   if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
   if (f.returning) {
     event.counter=true;
-    qualify(m,f,"return");
+    qualify(m,f,f.returning==="weave"?"weave-return":"return");
   }
   if (kind === "punch") qualify(m, f, "punch");
   if (m.options.mode==="training" && m.options.drill==="alternate" && f.slot===0 &&
@@ -588,11 +589,11 @@ function contact(m, f, p) {
   if (
     !p ||
     p.eliminated ||
+    (p.mode==="dodge" && !(p.guardContact?.weave && p.guardContact.attacker===f.slot)) ||
     onRopes(p) ||
     (crossing(p) || ["carried", "carrier"].includes(p.mode)) ||
     f.outside !== p.outside ||
     [
-      "dodge",
       "jump",
       ...(m.version >= 4 && a.category === "aerial" ? [] : ["down"]),
       "held",
@@ -627,6 +628,20 @@ function contact(m, f, p) {
     lateral > .62
   )
     return;
+  // Only an actual contact inside the normal range and angle earns a reply.
+  if (p.mode==="dodge") {
+    const c=p.guardContact;
+    if(!deflectable(f) || c.evaded || m.tick>c.impact)return;
+    f.hit=true;
+    f.buffer=f.combo=p.combo=null;
+    c.evaded=true;
+    c.until=m.tick+returnTicks;
+    f.duration=Math.max(f.duration,f.age+returnTicks+2);
+    const event=emit(m,"miss",f,p,a.displayName);
+    resolveStrike(event,f,p,"evade",p.hp);
+    event.weave=true;
+    return;
+  }
   const parry=m.version>=14 && p.guardStart!=null && p.mode==="ready" &&
     !heldPiece(m,p.slot) && deflectable(f);
   f.hit = true;
@@ -1158,7 +1173,7 @@ export function canCover(m, f, p) {
 // still have to reach their target and can miss or be defended on recovery.
 function answerParry(m,f,p,input) {
   const key=input.act;
-  const side=f.guardContact.side;
+  const {side,weave}=f.guardContact;
   if (key==="grapple") {
     const id="arm_drag", cost=moves[id].staminaCost;
     if(f.stamina<cost || (tableOnFloor(m,f) && cutsTable(m.table,f,p)))return false;
@@ -1176,7 +1191,7 @@ function answerParry(m,f,p,input) {
     if(punch)f.chain++;else f.kicks++;
     f.strikeKey=punch?"P":"K";
   }
-  f.returning=true;
+  f.returning=weave?"weave":true;
   return true;
 }
 function act(m, f, p, input) {
@@ -2082,6 +2097,23 @@ function advance(m, f, p, input) {
       }
     }
   }
+  if (f.mode==="dodge" && f.guardContact?.weave) {
+    const c=f.guardContact, elapsed=m.tick-c.impact;
+    const shift=.43*c.side*(easeInOut(elapsed/9)-easeInOut((elapsed-1)/9));
+    f.x+=Math.cos(c.angle)*shift;
+    f.z-=Math.sin(c.angle)*shift;
+    if(p)f.angle=Math.atan2(p.x-f.x,p.z-f.z);
+    if(elapsed>0 && ["punch","kick","grapple"].includes(input.act))f.weaveReply=input;
+    if(f.age>=f.duration) {
+      const reply=f.weaveReply;
+      ready(f);
+      if(c.evaded) {
+        f.guardContact=c;
+        if(reply && returnOpen(m,f,p))answerParry(m,f,p,reply);
+      }
+    }
+    return;
+  }
   if (f.mode === "dodge") {
     f.x -= Math.sin(f.angle) * DT * 2.4;
     f.z -= Math.cos(f.angle) * DT * 2.4;
@@ -2793,6 +2825,19 @@ export function step(m, commands = {}) {
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;
   if (!m.intermission) handlePin(m, inputs);
+  // Commit before either seat advances so last-tick dodges are symmetric.
+  if(m.version>=19 && !m.intermission && m.phase==="live")for(const f of m.players) {
+    const input=inputs[f.slot];
+    if(input.act!=="dodge" || heldPiece(m,f.slot))continue;
+    const p=nearest(m,f), side=weaveSide(m,f,p,input);
+    if(!side)continue;
+    const left=Math.ceil(moves[p.action].anticipationDuration*HZ)-p.age;
+    f.stamina-=7;
+    state(f,"dodge",left+9);
+    f.guardContact={weave:true,side,attacker:p.slot,angle:Math.atan2(p.x-f.x,p.z-f.z),
+      t:m.tick,impact:m.tick+left-1,force:0};
+    input.act=null;
+  }
   const paired=m.version>=17 && !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0;
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;

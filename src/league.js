@@ -77,6 +77,7 @@ export const venues = {
   },
 };
 export const drills = {
+  weave:{title:"Step outside",instruction:"Hold Up or Down and tap Dodge on green. Answer with Punch, Kick or Grab. Land two counters.",goal:2},
   parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then Punch, Kick or Grab. Try Up + Kick for a high return.",goal:1},
   switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Press Punch once you have rear control.",goal:1},
   pressure:{title:"Win the hold",instruction:"Grab, Dodge to switch, then hold Guard and press Action. Tap Action on each cue to build pressure.",goal:1},

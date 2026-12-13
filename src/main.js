@@ -394,7 +394,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. Secure a grapple, hold a direction, then choose a button. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -748,7 +748,7 @@ function paintCounter(response) {
 function previewCounter() {
   if (!match || paused || replay || $("game").dataset.parry!=="reply") return;
   const p=match.players[seat];
-  if (!p?.guardContact?.parry) return;
+  if (!p?.guardContact?.parry && !p?.guardContact?.evaded) return;
   const reply=parryAdvice(match,p,input.keys,mobile.matches,cleanInput(input.aim));
   if (reply?.stage==="reply") paintCounter(reply);
 }
@@ -970,7 +970,7 @@ function paintHud(m = match) {
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"}) : null;
-  const axes=p.guardContact?.parry ? cleanInput(input.aim) : undefined;
+  const axes=p.guardContact?.parry || p.guardContact?.evaded ? cleanInput(input.aim) : undefined;
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
@@ -1388,12 +1388,12 @@ function advancePlay(now, singleStep = false) {
     // sampled every simulation step. Remote clocks never change speed.
     const focus = Math.max(0, Math.min(1,(focusUntil-now)/166));
     // Slow the lesson around the catch. Never change a network or match clock.
-    const lesson=!ws && !ground && match?.options.mode==="training" && match.options.drill==="parry";
+    const lesson=!ws && !ground && match?.options.mode==="training" && ["parry","weave"].includes(match.options.drill);
     const partner=lesson && match.players[1];
     const escapeLesson=!ws && !ground && match?.options.mode==="training" &&
       match.options.drill==="escape" && match.players[0].mode==="carried";
     const rate = escapeLesson ? .24 : partner?.mode==="attack" ?
-      (!partner.hit && partner.age>=9 ? .14 : partner.hit && match.players[0].guardContact?.parry ? .3 : .5) :
+      (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);
     credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
