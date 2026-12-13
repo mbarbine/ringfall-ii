@@ -1230,12 +1230,12 @@ function paintHud(m = match) {
     const count=p.pendingPresses?.length??0;
     label(coach,"Kicks blocked "+m.progress+"/10 · "+(count?count+" queued · Guard cancels":"Tap Kick once per strike"));
   }
-  const path=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
+  const comboRoute=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
     !m.standCount && !m.result && !m.intermission && !input.aim.guard && ["ready","attack"].includes(p.mode) &&
     nextCombo(m,p,nearest(m,p),recipes);
-  padLabels.punch.classList.toggle("chain-next",path?.next==="P");
-  padLabels.kick.classList.toggle("chain-next",path?.next==="K");
-  if(path)label(coach,path.cue);
+  padLabels.punch.classList.toggle("chain-next",comboRoute?.next==="P");
+  padLabels.kick.classList.toggle("chain-next",comboRoute?.next==="K");
+  if(comboRoute)label(coach,comboRoute.cue);
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
