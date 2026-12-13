@@ -664,6 +664,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if (attack && f.action==="headbutt") head?.rotateX(.24*extension.reach-.15*extension.load);
   if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
   if (press) {
+    if(press.owner && a.rules>=23) {
+      const effort=Math.sin(Math.PI*smooth((press.t-.52)/.48));
+      head?.rotateX(-.18*press.cross-.16*effort);
+      chest?.rotateZ(press.side*.115*press.cross);
+    }
     head?.rotateX(press.owner ? -0.43 * press.cross : 0.23 * press.bridge);
     head?.rotateY(press.side * (press.owner ? -0.76 * press.drop : 0.39 * press.lift));
     chest?.rotateY(press.side * (press.owner ? -0.12 * press.cross : 0.21 * press.bridge));

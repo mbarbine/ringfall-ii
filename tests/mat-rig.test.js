@@ -93,3 +93,29 @@ test("ground drops, hair grips, mounted strikes and apron pulls keep contact on 
   }
   console.log("Ground rig maxima (m)",metrics);
 });
+
+test("current covers seat the sternum across the chest and keep a hand on the folded knee",async()=>{
+  for(const ids of [["chad","chad_young"],["chelsea","atlas"],["atlas","chelsea"]]) {
+    const actors=await Promise.all(ids.map(rig)),[a,d]=actors;
+    try {
+      for(const side of [-1,1]) {
+        const m=createMatch({ids,venue:"yard"}),[f,p]=m.players;
+        m.tick=1900;
+        Object.assign(p,{x:0,z:0,angle:0,mode:"down",landed:true,hp:28,age:30,duration:280});
+        Object.assign(f,{x:-side,z:-.88,angle:side*Math.PI/2});
+        for(let i=0;i<150;i++) {
+          step(m,[i===3?{act:"action"}:{},{}]);
+          poseCard(actors,m);
+          if(!m.pin?.age)continue;
+          const delta=point(a.bones.chest).sub(point(d.bones.chest));
+          const index=side===1?0:1;
+          const grip=point(a.contacts[index].arm.tip).distanceTo(point(d.contacts[index].leg.lower));
+          assert.ok(delta.y>.236 && delta.y<.397,ids+" chest height "+delta.y);
+          assert.ok(Math.hypot(delta.x,delta.z)<.192,ids+" chest offset "+delta.toArray());
+          assert.ok(grip<.185,ids+" lost knee "+grip);
+        }
+        assert.ok(m.pin.age>60);
+      }
+    } finally { actors.forEach(a=>a.release()); }
+  }
+});

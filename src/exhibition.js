@@ -1,4 +1,5 @@
 // src/exhibition.js
+import {attachScore} from "./scoreboard.js";
 import {formats,shortlist,selectShow,showCard,showHistory} from "./show.js";
 import { exchangeLabel } from "./exchange.js";
 import { angles, cycle } from "./director.js";
@@ -13,6 +14,7 @@ import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
 
 const $ = id => document.getElementById(id);
+const lines=[0,1].map(i=>attachScore($("hp"+i).parentElement));
 const url = new URL(location.href);
 const arena = new Arena($("view"), true);
 try {
@@ -299,7 +301,10 @@ function update() {
     $("moments").add(new Option(time(event.tick) + " · " + event.label, event.tick));
   }
   $("moments").disabled = tape.moments.length === 0;
-  for (const f of m.players) $("hp" + f.slot).value = f.hp;
+  for (const f of m.players) {
+    $("hp"+f.slot).value=f.hp;
+    lines[f.slot](f);
+  }
   const last = m.events.at(-1);
   const subject = m.players[arena.inspect];
   if (subject && !table.session) {

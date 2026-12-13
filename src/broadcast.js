@@ -70,7 +70,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -172,6 +172,11 @@ export function sampleFrame(a, b, t) {
       const contact = events.findLast(e => e.t > a.tick &&
         (e.outcome === "hit" || e.outcome === "block") &&
         (e.attacker === i || e.defender === i));
+      if(b.version>=23 && next.inside && next.inside.t<=t && next.inside.t>a.tick)
+        p.inside={...next.inside,outcome:undefined};
+      if(contact?.attacker===i && contact.outcome==="hit")p.hits=next.hits;
+      if(contact?.defender===i && contact.outcome==="block")p.blocks=next.blocks;
+      if(next.falls>f.falls && next.mode==="down" && b.tick-next.age<=t)p.falls=next.falls;
       if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action)
         p.hit = true;
       if (contact?.attacker === i && f.inside && contact.move === f.inside.id)

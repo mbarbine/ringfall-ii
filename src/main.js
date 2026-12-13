@@ -1,3 +1,5 @@
+import {attachScore,scoreTable} from "./scoreboard.js";
+import {dailyCard,finishDaily,readDaily,stars,progressLine} from "./daily.js";
 import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
@@ -295,7 +297,32 @@ function fillRoster() {
   }
   updateCard();
 }
+const lines=[];
+let dailyLog=storage.get("daily",null);
+function showDaily() {
+  const card=dailyCard(selectedBase("player"));
+  const log=readDaily(dailyLog,card.day);
+  const count=stars(card,log).filter(Boolean).length;
+  $("daily-label").textContent="Daily challenge · "+count+"/3";
+  $("daily-bout").textContent="vs "+fighters[card.rival].name+" · "+venues[card.venue].name;
+  $("daily-goals").textContent=progressLine(card,log);
+  $("daily-record").textContent=log.streak+" day streak · Best "+log.record+" · "+log.crowns+" crowns";
+  $("daily").classList.toggle("cleared",count===3);
+  $("daily-play").textContent=count===3?"Defend crown":log.attempts?"Try again":"Play daily";
+}
+function playDaily() {
+  const player=selectedBase("player"),daily=dailyCard(player);
+  const progress=readDaily(dailyLog,daily.day);
+  play({mode:"singles",format:"standard",ids:[player,daily.rival],
+    designs:[selectedDesign("player"),null],difficulty:"normal",seed:daily.seed,venue:daily.venue},
+    null,{daily,progress});
+}
+$("daily-play").onclick=playDaily;
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden && screen==="desk")showDaily();
+});
 function updateCard() {
+  showDaily();
   for (const [field, s] of [
     ["player", "a"],
     ["opponent", "b"],
@@ -562,6 +589,7 @@ function closeImpact() {
   arena.snap = true;
   arena.poseTick = null;
   arena.draw(match, 1 / 60);
+  paintHud();
   restoreOverlay?.();
 }
 function runGauntlet() {
@@ -639,6 +667,7 @@ function overlay(kicker, title, description, actions = []) {
   $("overlay").classList.toggle("victory",!!match?.result&&!ws&&!replay&&match.options.mode!=="training"&&match.result.winner!=null&&!settings.reduced);
   $("overlay-kicker").textContent = kicker;
   $("overlay-title").textContent = title;
+  $("scorecard").hidden=true;
   $("overlay-text").textContent = description;
   $("overlay-actions").replaceChildren();
   actions.forEach(([label, fn]) => {
@@ -709,6 +738,9 @@ function card(value = mode) {
   };
 }
 function hud(m) {
+  lines.length=0;
+  $("game").toggleAttribute("data-reduced",!!settings.reduced);
+  $("daily-live").hidden=!campaign?.daily || !!ws || !!replay;
   $("fighters-hud").replaceChildren();
   for (const f of m.players) {
     const box = document.createElement("div");
@@ -727,8 +759,13 @@ function hud(m) {
         (f.slot === seat ? " · YOU" : "");
     const name=displayName(f);
     box.querySelector("h3").textContent = mobile.matches ? name.replace(/\s*[“"][^”"]*[”"]\s*/," ") : name;
+    box.classList.toggle("long-name",name.length>20);
     box.querySelector("h3").title = name;
     box.classList.toggle("your-seat",seat===f.slot);
+    if(f.slot===seat && !ws && !replay && m.options.mode!=="training" &&
+       dailyLog?.cleared===dailyCard(f.id).day)
+      box.classList.add("crowned");
+    lines.push(attachScore(box));
     $("fighters-hud").append(box);
   }
   $("venue-name").textContent =
@@ -783,6 +820,8 @@ function previewCounter() {
 function paintHud(m = match) {
   if (!m) return;
   paintFall(m);
+  if(!$("daily-live").hidden && campaign?.daily)
+    label($("daily-live"),progressLine(campaign.daily,campaign.progress,m.players[0]));
   const opening = reserveTicks(m);
   $("reserve").hidden = !opening;
   if (opening) label($("reserve"), "Safe "+Math.ceil(opening/60));
@@ -791,6 +830,7 @@ function paintHud(m = match) {
   m.players.forEach((p, i) => {
     const el = $("fighters-hud").children[i];
     if (!el) return;
+    lines[i]?.(p);
     const meters = el.querySelectorAll("i");
     meters[0].style.transform = "scaleX(" + p.hp / 100 + ")";
     // A trailing white segment shows exactly the health spent on recent
@@ -820,7 +860,7 @@ function paintHud(m = match) {
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS" : "");
+        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS WON" : "");
   });
   const sec =
     m.options.format === "brawl"
@@ -1010,11 +1050,14 @@ function paintHud(m = match) {
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
+  const inside=tip.tie && p.mode==="grip" && input.aim.guard && !p.gripLink &&
+    (!p.gripSpent || p.inside || p.insideLink?.until>=m.tick);
+  padLabels.grapple.classList.toggle("urgent",!!tip.counter);
   if (reply) paintCounter(response);
   else {
     if (response || (mobile.matches && aim)) label($("coach"),response?.cue ?? aim.cue);
-    label(padLabels.kick,carry?.kick??tip.kick??"Kick");
-    label(padLabels.punch,carry?.punch??tip.punch);
+    label(padLabels.kick,inside?"Knee":carry?.kick??tip.kick??"Kick");
+    label(padLabels.punch,inside?"Inside":carry?.punch??tip.punch);
   }
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
@@ -1217,7 +1260,17 @@ function finish() {
           : "Time expired";
   const actions = [];
   let resultKicker = replayed ? "REPLAY · FINAL" : m.result.method;
-  if(campaign?.season&&!replayed){
+  let scoreNote="";
+  if(campaign?.daily && !replayed && !online && !takeover) {
+    const daily=campaign.daily;
+    dailyLog=finishDaily(storage.get("daily",dailyLog),daily,m);
+    storage.set("daily",dailyLog);
+    const progress=campaign.progress=readDaily(dailyLog,daily.day);
+    const count=stars(daily,progress).filter(Boolean).length;
+    resultKicker=count===3?"Daily crown · "+progress.streak+" day streak":"Daily challenge · "+count+"/3";
+    scoreNote=progressLine(daily,progress)+" · Attempt "+progress.attempts;
+    actions.push([count===3?"Defend crown":"Retry daily",playDaily]);
+  }else if(campaign?.season&&!replayed){
     const {id,booking}=campaign;
     const s=finishSeason(readSeason(seasons[id]),booking,m);
     seasons[id]=s;storage.set("seasons",seasons);
@@ -1305,17 +1358,17 @@ function finish() {
   if (highlights.best) actions.push(["Impact replay", openImpact]);
   actions.push(["Corner coach", () => openCorner(review(m, seat))]);
   actions.push(["Match desk", leave]);
-  restoreOverlay = () =>
+  restoreOverlay = () => {
     overlay(
       resultKicker,
       title,
       Math.ceil(m.tick / 60) +
         " seconds · " +
-        m.players
-          .map((p) => displayName(p) + " " + p.hits + " hits")
-          .join(" / ") + (timing?.summary() ?? ""),
+        m.players.reduce((n,p)=>n+p.hits,0)+" hits landed · "+m.result.method+(timing?.summary() ?? ""),
       actions,
     );
+    scoreTable($("scorecard"),m,scoreNote);
+  };
   restoreOverlay();
   paintHud();
   if(replay?.demo && highlights.best && !settings.reduced){openImpact();return;}
@@ -1443,7 +1496,9 @@ function advancePlay(now, singleStep = false) {
       match.options.drill==="mat" && match.players[0];
     const teachMount=rider && rider.matPlay?.id==="mount" && rider.matPlay.landed &&
       !rider.matPlay.queued && rider.matPlay.impacts?.length===1 && rider.age<87;
-    const rate = teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
+    const insideLesson=!ws && !ground && match?.options.mode==="training" &&
+      match.options.drill==="inside" && match.players[0].mode==="grip";
+    const rate = insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);
@@ -1588,7 +1643,7 @@ function frame() {
     const end = clip.frames.at(-1).tick,
       distance = Math.abs(showing.tick - clip.event.t);
     showing.tick = Math.min(end, showing.tick + dt * (distance < 10 ? 17 : 39));
-    arena.draw(highlights.at(showing.tick), dt, clip.event);
+    arena.draw(highlights.at(showing.tick),dt,clip.event);
     if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
   }
   if (screen === "game" && !paused) {

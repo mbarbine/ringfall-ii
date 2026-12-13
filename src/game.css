@@ -1101,3 +1101,64 @@ dialog p {
   #featured button {flex:1;}
   #featured button, #featured a { font-size: 13px; padding-inline: 4px; }
 }
+
+/* Daily booking and ringside totals */
+#daily {
+  display:flex;align-items:center;gap:12px 24px;margin:0 0 16px;padding:13px 16px;
+  border:1px solid #514940;border-left:4px solid #ebab54;
+  background:linear-gradient(105deg,#302921,#20201e 70%);color:#f8f1e2;
+}
+#daily div:first-child {flex:1}
+#daily strong {font:italic 900 clamp(16px,1.5vw,21px)/1.15 Arial,sans-serif;letter-spacing:-.04em}
+#daily small {display:block;color:#c8c2b4;font:700 12px/1.65 Arial,sans-serif}
+#daily #daily-label {text-transform:uppercase;color:#ffbd69;letter-spacing:.08em}
+#daily-goals {font:bold 15px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
+#daily button {padding:10px 17px;min-height:44px;background:#f9c277;color:#201b15;font-weight:900}
+#daily button:hover {background:#ffda9c}
+#daily.cleared #daily-label::before {content:"★ "}
+#daily.cleared {border-color:#ffce81}
+#daily-live:not([hidden]) {display:block;font:bold 12px/1.25 Arial,sans-serif;color:#ffcc85;white-space:nowrap;margin-top:4px}
+.fighter-ui.crowned h3::after {content:" ★";color:#ffcd7b}
+.fighter-ui.crowned .meter:first-of-type {box-shadow:0 0 7px #ffc862}
+.fighter-ui .fighter-stats {display:block}
+#scorecard table {width:100%;border-collapse:collapse;font:700 13px/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums}
+#scorecard td,#scorecard th {padding:7px 3px;text-align:center;border-bottom:1px solid #ffffff24}
+#scorecard thead th {font-size:10px;color:#d1c9b7;text-transform:uppercase}
+#scorecard th:first-child {text-align:left;width:42%;overflow-wrap:anywhere}
+#scorecard tr.winner {color:#ffd286;background:#f6ac4920}
+#scorecard p {color:#ffd286;font-weight:bold;font-size:13px}
+#scorecard {margin:8px 0 14px}
+#fighters-hud:has(.fighter-ui:nth-child(3)) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}
+#fighters-hud:has(.fighter-ui:nth-child(3)) .fighter-ui:nth-child(even) {justify-self:end}
+@media (min-width:751px) and (pointer:fine) {
+  #fighters-hud:has(.fighter-ui:nth-child(3)) .fighter-ui h3 {font-size:18px}
+  #fighters-hud:has(.fighter-ui:nth-child(3)) .hud-tag {float:left;margin:5px 6px 0 0}
+  #fighters-hud:has(.fighter-ui:nth-child(3)) .fighter-ui:nth-child(even) .hud-tag {float:right;margin:5px 0 0 6px}
+}
+@media (max-width:750px),(pointer:coarse) {
+  #daily {flex-wrap:wrap;gap:8px;padding:10px 12px}
+  #daily div:first-child {flex-basis:100%}
+  #daily button {margin-left:auto;font-size:13px;padding:9px 12px}
+  #daily-goals {font-size:13px}
+  #daily small {font-size:11px}
+  #daily-live:not([hidden]) {position:absolute;top:72px;left:50%;transform:translateX(-50%);font-size:11px;text-shadow:0 1px 4px black}
+  #feed {top:calc(var(--top) + 76px)}
+  #game:has(#daily-live:not([hidden])) #feed {top:calc(var(--top) + 93px)}
+  #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 146px)}
+  #scorecard th,#scorecard td {padding:4px 2px;font-size:11px}
+  #scorecard thead th {font-size:9px}
+  #game:has(.fighter-ui:nth-child(3)) .fighter-ui .live-score {font-size:8px;padding-block:1px}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #game:has(.fighter-ui:nth-child(3)) .fighter-ui .fighter-stats {display:none}
+  #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 100px)}
+  #game .fighter-ui .live-score {margin-top:2px;padding-block:1px}
+  #game .fighter-ui h3 {font-size:12px}
+  #game #daily-live:not([hidden]) {top:46px}
+  #game:has(#daily-live:not([hidden])) #feed {top:calc(var(--top) + 64px)}
+}
+@media (min-width:751px) and (pointer:fine) {
+  #fighters-hud {align-items:end}
+  .fighter-ui h3 {text-wrap:balance}
+  .fighter-ui.long-name h3 {font-size:clamp(14px,1.8vw,25px)}
+}

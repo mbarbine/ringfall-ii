@@ -1,0 +1,30 @@
+/* src/scoreboard.css */
+.live-score {
+  display:inline-flex; gap:clamp(7px,1vw,16px); align-items:center; margin-top:4px;
+  font:800 10px/1.2 Arial,sans-serif; letter-spacing:.07em; color:#dfded9;
+  text-transform:uppercase; background:#101218cc; padding:4px 8px;
+  border-inline-start:3px solid var(--team,#ff714f); font-variant-numeric:tabular-nums;
+}
+.live-score > span {display:inline-flex;gap:4px;align-items:baseline}
+.live-score strong {font:900 15px/1 Arial,sans-serif;letter-spacing:0;color:#fffbf1;font-variant-numeric:tabular-nums}
+.live-score [data-stat=blocks] strong {color:#9de2ea}
+.live-score [data-stat=hits] strong {color:#ffd089}
+.blue .live-score,.fighter-ui:nth-child(even) .live-score {
+  border-inline-start:none;border-inline-end:3px solid var(--team,#62c5dc)
+}
+@keyframes chalk-a {0% {transform:scale(1.32);color:#fff;background:#76331d}}
+@keyframes chalk-b {0% {transform:scale(1.32);color:#fff;background:#76331d}}
+@media (prefers-reduced-motion:no-preference) {
+  .live-score [data-beat="0"] strong {animation:chalk-a .36s ease-out}
+  .live-score [data-beat="1"] strong {animation:chalk-b .36s ease-out}
+}
+[data-reduced] .live-score strong {animation:none}
+@media (max-width:850px),(pointer:coarse) {
+  .live-score {letter-spacing:0;gap:6px;font-size:9px;padding:3px 4px}
+  .live-score strong {font-size:12px}
+  .live-score > span {gap:2px}
+}
+@media (max-width:520px) {
+  .live-score {gap:3px;justify-content:space-between;width:100%;font-size:8px;border:none!important}
+  .live-score > span {flex-direction:column-reverse;align-items:center;gap:1px}
+}

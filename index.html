@@ -17,6 +17,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ff633e'/%3E%3Cpath d='M10 5h5l-2 22H8m11-22h5l-2 22h-5' fill='%23191918'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/src/game.css" />
+    <link rel="stylesheet" href="/src/scoreboard.css" />
   </head>
   <body>
     <header class="mast">
@@ -60,6 +61,12 @@
           <a id="bill-film">Watch exchange ↗</a>
           <button id="bill-turn" hidden>Change the finish</button>
           <button id="bill-play">Take the challenge</button>
+        </section>
+        <section id="daily" aria-label="Daily challenge">
+          <div><small id="daily-label">Daily challenge</small>
+            <strong id="daily-bout"></strong></div>
+          <div><span id="daily-goals"></span><small id="daily-record"></small></div>
+          <button id="daily-play">Play daily</button>
         </section>
         <div class="modes" role="group" aria-label="Game mode">
           <button data-mode="singles" class="active">
@@ -163,7 +170,7 @@
         <div id="fighters-hud"></div>
         <div class="clock">
           <b id="clock">5:00</b><span id="reserve" hidden></span><span id="tally" aria-label="Falls" hidden></span><small id="venue-name"></small
-          ><small id="range"></small>
+          ><small id="range"></small><small id="daily-live" hidden></small>
         </div>
       </div>
       <div id="fall-card" role="status" hidden>
@@ -222,6 +229,7 @@
           <p class="eyebrow" id="overlay-kicker"></p>
           <h2 id="overlay-title"></h2>
           <p id="overlay-text" role="status"></p>
+          <div id="scorecard" hidden></div>
           <div id="overlay-actions"></div>
         </article>
       </div>
@@ -393,6 +401,7 @@
         strike. Run into the ropes to bounce back. Punch chooses a running hand or forearm attack; Guard brakes the run. At a corner, hold outward and press Action to leave, or release the stick and press Action to climb.
       </p>
       <p>In a one-fall singles match in either ring, a fan in orange can rush in to help the trailing wrestler. Guard as they approach from the front to send them over the ropes.</p>
+      <p><b>Inside the tie-up</b> · Grab after a clean hit and steer to turn the pair. Hold Guard and tap Punch or Kick. After contact, repeat or change attacks for up to three hits. Use the stick for a different arc. Release Guard and tap Punch or Kick to cash in the chain. On defense, block and tap Grab to escape, or keep Guard held and tap Grab to reverse.</p>
       <p>Beside a downed opponent, Punch drops an elbow and Kick drops a leg. Guard + Kick starts a head plunge. Guard + Punch mounts them; tap Punch on each beat to keep striking. Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Grab near their head drags them; from ringside, Grab beside their boots pulls them under the ropes. Defend with an early Dodge, hold Guard against the impact, or Grab between mounted strikes to escape. Try <b>On the mat</b> and <b>Under the ropes</b> in Training camp.</p>
       <label class="effect-choice"
         ><input type="checkbox" id="auto-replay" /> Auto replay decisive hits in

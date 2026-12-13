@@ -23,6 +23,18 @@ export function poseTie(owner,receiver,f,p) {
   if(f.rear || p.rear || f.mode!=="grip" || p.mode!=="held")return;
   const weight=smooth(f.age/10)*(owner.tie?.release??1);
   if(!weight)return;
+  if(owner.rules>=23 && !f.inside && !f.rack?.exit && !p.rack?.exit) {
+    // Leave a cheek-width gap between the two faces before fitting the
+    // collar hands. Pivot above the waist to preserve both foot plants.
+    owner.bones.head.getWorldPosition(aim);
+    receiver.bones.head.getWorldPosition(base);
+    const crowd=Math.max(0,.372-aim.distanceTo(base));
+    if(crowd)for(const a of [owner,receiver]) {
+      a.bones.chest.rotateX(-Math.min(.22,crowd*1.47)*weight);
+      a.bones.head.rotateY(a.motion.lead*.13*weight);
+      a.root.updateMatrixWorld(true);
+    }
+  }
   const side=owner.motion.lead, collar=side<0?0:1, check=1-collar;
   const upper=owner.contacts[collar].arm, lower=owner.contacts[check].arm;
   const facing=receiver.contacts[check].arm, post=receiver.contacts[collar].arm;
@@ -88,16 +100,24 @@ export function loadInside(a,f,p,tick,heightDelta) {
   const beat=owner ? f.inside : p.inside;
   if (!beat) return;
   const {push,chamber,shock}=beats(beat,tick);
-  const knee=beat.id==="tie_knee";
+  const {knee,turn:twist=.23,duck,zone,power}=insideTiming[beat.id];
   const body=a.pivot;
   if (owner) {
-    body.position.y-=chamber*(knee?.076:.115);
+    body.position.y-=chamber*(duck??(knee?.076:.115));
+    if(zone==="head")body.position.y+=push*Math.min(.095,.04+.13*heightDelta);
     body.position.z+=push*(knee ? .174+.34*heightDelta : .036)-.048*chamber;
     body.rotation.x+=chamber*.1-push*(knee?.27:.09);
-    body.rotation.y+=beat.side*(chamber*.23-push*.29);
+    body.rotation.y+=beat.side*(chamber*twist-push*(.175+twist*.5));
     body.rotation.z-=beat.side*.086*push;
   } else {
     const hit=shock*(beat.outcome==="block"?.38:1);
+    if(zone==="head") {
+      body.rotation.x-=.19*hit*power;
+      body.rotation.y+=.23*beat.side*hit;
+      body.position.y-=.05*hit;
+      body.position.z-=.036*hit;
+      return;
+    }
     body.position.z-=.125*hit;
     body.position.y-=.093*hit;
     body.rotation.x+=.24*hit;
@@ -106,12 +126,26 @@ export function loadInside(a,f,p,tick,heightDelta) {
 }
 
 export function poseInside(source,victim,beat,tick) {
-  const {push,chamber,t,age,release}=beats(beat,tick);
-  const s=beat.side, knee=beat.id==="tie_knee";
+  const {push,chamber,t,age,release,shock:recoil}=beats(beat,tick);
+  const s=beat.side,{knee,swing=0,rise=0,zone,power}=insideTiming[beat.id];
+  const high=zone==="head";
+  const bow=Math.sin(Math.PI*smooth(t));
+  const material=beat.outcome==="block"?.34:1;
+  const shock=recoil*power*material;
+  if(shock && beat.chain) {
+    victim.bones.head.rotateX((high?-.42:.21)*shock);
+    victim.bones.head.rotateY(s*(high?.49:.16)*shock);
+    victim.bones.chest.rotateZ(s*.085*shock);
+    victim.root.updateMatrixWorld(true);
+  }
   const part=source.contacts[s<0?0:1];
   victim.bones.chest.getWorldPosition(aim);
   aim.y = knee ? Math.max(victim.bones.pelvis.getWorldPosition(base).y+.03,
     Math.min(aim.y-.12,part.leg.upper.getWorldPosition(elbow).y+part.leg.first*.48)) : aim.y-.083;
+  if(high) {
+    victim.bones.head.getWorldPosition(aim);
+    aim.y-=.026;
+  }
   const axis=source.root.quaternion;
   base.set(s*.058,0,-.145).applyQuaternion(axis);
   aim.add(base);
@@ -128,12 +162,12 @@ export function poseInside(source,victim,beat,tick) {
   if (knee) {
     const leg=part.leg;
     leg.lower.getWorldPosition(elbow);
-    load.set(s*.07,.04,-.14).applyQuaternion(axis);
+    load.set(s*(.07+swing),.04+rise,-.14).applyQuaternion(axis);
     elbow.addScaledVector(load,chamber).lerp(aim,push);
     aimAt(leg.upper,leg.lower,elbow);
     leg.lower.getWorldPosition(elbow);
     leg.tip.getWorldPosition(wrist);
-    load.set(s*.115,-.9,-.51).applyQuaternion(axis).add(elbow);
+    load.set(s*(.115+swing),-.9,-.51+rise).applyQuaternion(axis).add(elbow);
     wrist.lerp(load,push);
     aimAt(leg.lower,leg.tip,wrist);
     leg.tip.quaternion.slerp(source.rest.get(leg.tip),push);
@@ -147,8 +181,10 @@ export function poseInside(source,victim,beat,tick) {
     const arm=part.arm;
     arm.tip.getWorldPosition(wrist);
     arm.upper.getWorldPosition(load);
-    load.add(base.set(s*.20,-.27,.12).applyQuaternion(axis));
+    load.add(base.set(s*(.20+swing*.5),-.27+rise,.12).applyQuaternion(axis));
     wrist.lerp(load,chamber).lerp(aim,push);
+    wrist.addScaledVector(base.set(s*swing,rise*.65,0).applyQuaternion(axis),bow);
+    if(beat.chain)applyFingerCurl(source.fingers,beat.id==="gate_palm"?.35:.53+.41*push,turn);
     pole.set(s,-.45,-.35).applyQuaternion(axis);
     solveChain(arm,wrist,pole);
   }

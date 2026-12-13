@@ -1287,3 +1287,33 @@ test("a wide collar tie steps in on both sides and walks back out at the expiry"
     assert.equal(b.mode,"ready");
   } finally { actors.forEach(a=>a.release()); }
 });
+
+test("directional inside contacts finish on a torso, face or blocking wrist across the four styles",async()=>{
+  const seen=new Set();
+  for(const [id,x,z] of [["steve",1,0],["vex",0,1],["thomas",-1,0],["atlas",.56,.01]]) {
+    const ids=[id,"chad"],actors=await Promise.all(ids.map(v=>rig(v))),[a,d]=actors;
+    try {
+      for(const act of ["punch","kick"])for(const guard of [true,false]) {
+        const m=createMatch({ids}),[f,p]=m.players;
+        f.x=-.52;p.x=.52;
+        for(let i=0;i<44;i++) {
+          step(m,[i===1?{act:"grapple"}:i===15?{act,guard:true,x,z}:{},{guard}]);
+          poseCard(actors,m);
+          if(!f.inside?.outcome)continue;
+          const event=m.events.at(-1);
+          seen.add(event.move);
+          const side=f.inside.side>0?1:0;
+          const limb=a.contacts[side];
+          const tip=position(act==="punch"?limb.arm.tip:limb.leg.lower);
+          const trunk=new Line3(position(d.bones.pelvis),position(d.bones.chest));
+          const goal=guard?position(d.contacts[1-side].arm.tip):
+            event.zone==="head"?position(d.bones.head):trunk.closestPointToPoint(tip,true,new Vector3());
+          const gap=tip.distanceTo(goal);
+          assert.ok(gap>.045 && gap<(guard?.153:.238),[event.move,guard,gap].join("/"));
+          break;
+        }
+      }
+    } finally {actors.forEach(a=>a.release());}
+  }
+  assert.equal(seen.size,8,[...seen].join(","));
+});

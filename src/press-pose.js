@@ -197,3 +197,35 @@ export function bracePress(actor, partner) {
     if (!near) plantHand(actor,arm,c.side,weight);
   }
 }
+
+// The rig's bind height does not predict where a rotated rib cage lands.
+// Seat the two torsos before either wrist or trailing boot is solved.
+const offset=new Vector3(), chest=new Vector3(), hip=new Vector3(), head=new Vector3();
+export function fitGroundContact(actor,partner,f) {
+  const cover=actor.press?.owner;
+  const dive=f.action==="head_plunge" && f.mode==="mat" && !f.matPlay?.evade;
+  if(!partner || (!cover && !dive))return;
+  const pressure=cover?actor.press.pressure:0;
+  const weight=cover?easeInOut((actor.press.cross-.46)/.54)*(1-actor.press.bridge):
+    easeInOut((f.age-24)/12)*(1-easeInOut((f.age-45)/16));
+  if(!weight)return;
+  partner.bones.chest.getWorldPosition(chest);
+  partner.bones.pelvis.getWorldPosition(hip);
+  actor.bones.head.getWorldPosition(head);
+  // Keep the contact on the upper half of the trunk. The open hand and
+  // the opponent's hooked knee remain available to the two arm chains.
+  target.copy(chest).lerp(hip,cover?.09:.24);
+  if(cover) {
+    actor.bones.chest.getWorldPosition(origin);
+    target.y+=.309-.012*pressure;
+    offset.subVectors(target,origin);
+    offset.y=Math.max(offset.y,chest.y+.248-head.y);
+    offset.clampLength(0,.125);
+  } else {
+    target.y+=.255;
+    offset.subVectors(target,head).clampLength(0,.27);
+  }
+  actor.root.getWorldQuaternion(inverse).invert();
+  actor.pivot.position.addScaledVector(offset.applyQuaternion(inverse),weight);
+  actor.pivot.updateWorldMatrix(true,true);
+}

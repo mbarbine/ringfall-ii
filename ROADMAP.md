@@ -1,5 +1,9 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Inside three · 0.24.0 · rules 23
+
+Front ties support steering, guarded counters and three linked contacts that earn a power throw. The training card teaches the same commands as a live match. The daily booking uses ordinary singles rules and records local best efforts across retries. The new scoreboard reads the simulation totals in play, rooms, recordings and spectator seeks. The [release instructions](README.md#deploy-the-full-game) cover the production script.
+
 ## Ringside · 0.23.0 · rules 22
 
 The [implementation and evidence record](docs/evidence/0.23.0-validation.md) covers per-wrestler styles, two-press selection, the official, arena effects and recovered art. This integrates the earlier rules 21 control changes. Previous sections document their own release targets.
