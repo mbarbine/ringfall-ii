@@ -3,6 +3,12 @@
 **Combat review and implementation plan · 13 December 2026**
 [Play guide](../README.md) · [Measurements and reproduction](evidence/0.32.0-validation.md) · [Previous repair plan](combat-repair-plan.md) · [Operations](operations.md)
 
+## Ringside follow-up · 0.32.1
+
+[The move strip](../README.md) exposes four named actions at a time. Enter a jump, grip, knockdown, mount, parry or sprint to change the offer. A press commits one ordinary command. A number bound to a primary action keeps that assignment. The combo hint uses confirmed hits against the current target and yields to defensive cues and already queued taps.
+
+This build adds a discipline-specific guard, a separate return for the head and shoulders, regional weight shifts, protective movements after a fall and jaw reactions on the mat. Auto camera follows select strikes. A single draw call lays down varied marks on the flexing deck. Headbutts, rotating kicks and mounted bursts use different trajectories. The presentation uses existing event data. Rules stay on 31. The 0.32.0 evidence predates these changes. The 0.32.1 pass shipped without a new test run at the owner's request.
+
 ## What has to work in the first minute
 
 The first press should move a wrestler. The player should know whether the blow landed, why a move failed, what the rival might do next and how to answer. A long exchange should look like two athletes responding to one another. Test it with sound muted first. If the pose alone cannot tell a block from a clean hit, fix the pose.

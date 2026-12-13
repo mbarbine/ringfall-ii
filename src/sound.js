@@ -181,6 +181,14 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
+      if(event.outcome==="hit" && event.move==="headbutt") {
+        toneAt(context,162,.089,at+.009);
+        toneAt(context,83,.19,at+.042);
+        cheer=true;
+      } else if(event.outcome==="hit" && /heel_drop|wheel_kick|spinning|jumping_knee/.test(event.move)) {
+        airAt(context,at+.013);
+        toneAt(context,event.zone==="head"?124:76,.148,at+.037);
+      }
       if(event.riposte) {
         toneAt(context,event.zone==="head"?185:98,.082,at+.018);
         cheer=true;

@@ -73,7 +73,7 @@ const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,192);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,288);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
@@ -136,16 +136,20 @@ export class ImpactFX {
         this.origin.copy(origin);
         this.light.draw(origin,hit,age,!mat);
       }
-      const marked=blood && hit.mark;
+      const marked=blood && !guard && hit.mark;
+      const heavy=hit.move==="headbutt" || hit.mountFinish || hit.riposte;
+      const turn=/heel_drop|wheel_kick|roundhouse|spinning|hook/.test(hit.move);
+      const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=mat?44:guard?10:marked?48:Math.round((blood?23:18)*strength);
+      const count=mat?56:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
-        const red=marked && i%6!==0;
+        const red=marked && i%7!==0;
         const mist=!mat && !guard && i%4===0;
         const seed=i*13.71+(hit.n??0);
         // A short tangential fan separates from the heavier falling drops.
-        const a=axis+(mat?i*2.4:shear+Math.sin(seed)*(mist?.53:1.17));
+        const a=axis+(mat?i*2.4:turn?shear*1.52+Math.sin(seed)*.47:
+          hit.move==="headbutt"?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
         const v=(.68+((i*7)%19)*.11)*strength;
         const t=age+.007;
         const life=guard?.18:mat?.39:red?.85:.34;
@@ -153,19 +157,22 @@ export class ImpactFX {
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
         let vy=mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
         if(mist) {
-          vx*=1.45;vz*=1.45;vy*=1.25;
+          const fan=turn?1.69:heavy?1.38:1.25;
+          vx*=fan;vz*=fan;vy*=heavy?1.41:1.12;
         }
         if(red && spot && !mist) {
           // Solve the arc to the stored print, including the lower apron
           // and the much shorter path from a mounted strike.
           const land=((spot.delay??29)+(i%9))/60;
-          vx=(spot.x-origin.x+.27*Math.sin(seed))/land;
-          vz=(spot.z-origin.z+.27*Math.cos(seed))/land;
+          const length=(hit.mat?.22:.51)*(i%15)/15;
+          const bias=spot.angle+Math.sin(seed)*.49;
+          vx=(spot.x-origin.x+length*Math.sin(bias)+.063*Math.sin(seed))/land;
+          vz=(spot.z-origin.z+length*Math.cos(bias)+.063*Math.cos(seed))/land;
           vy=(floor-origin.y+4.905*land*land)/land;
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(mist?.57:red?1.29:1)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        const size=(mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
         dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
         this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);

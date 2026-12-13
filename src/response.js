@@ -1,3 +1,4 @@
+import {giveWay} from "./fight-performance.js";
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => {
   const t = clamp(x);
@@ -7,7 +8,7 @@ function pulse(t, rise, end) {
   return ease(t / rise) * (1 - ease((t - rise) / (end - rise)));
 }
 // Sample each part on the match clock so hit replays and remote seats see the same performance.
-export function contactPose(hit, age) {
+export function contactPose(hit, age, rules=0) {
   if (!hit || age < 0 || age > hit.duration + (hit.settle ?? 12)) return null;
   const force =
     hit.impulse ??
@@ -35,20 +36,22 @@ export function contactPose(hit, age) {
   const trip=hit.flight==="trip" || hit.accent==="trip" ? weight : 0;
   const after=pulse(age-4,4,18)*Math.min(1.4,force);
   const recoilTurn=side*(face?.19:leg?.07:.095)*after;
+  const follow=rules>=31?giveWay(hit,age):null;
+  const carry=follow?.catch??0, cover=follow?.cover??0;
   return {
-    whip: -recoilTurn+ side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
-    tilt: .13*side*recoil+side*(leg?.21:body?.17:.12)*(weight-.52*brace),
-    spread: .28*surge+(face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
-    yaw: side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
+    whip: side*(face?.178*cover:0)-recoilTurn+ side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
+    tilt: side*(leg?-.134:body?.112:.04)*carry+.13*side*recoil+side*(leg?.21:body?.17:.12)*(weight-.52*brace),
+    spread: (leg?.26:body?-.19:-.122)*cover+.28*surge+(face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
+    yaw: side*(face?-.233:.042)*cover+side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
     nod: (face?.126:body?-.087:0)*after-.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
-    spine: .19*fold-.33*drive-.17*launch + (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
+    spine: (body?.173:leg?.067:.105)*cover+.19*fold-.33*drive-.17*launch + (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
     twist: recoilTurn+side*.16*recoil+side*.22*surge+side * (face ? .33 : .14) * weight,
     pitch: (body ? .15 : face ? -.095 : .11) * weight,
     roll: side*(.21*spin+.16*trip) + side * (leg ? .23 : face ? .112 : .076) * weight,
-    sink: .054*recoil+.074*surge+.055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,
+    sink: (leg?.079:body?.037:.013)*carry+.054*recoil+.074*surge+.055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,
     yield: .092*drive + (body ? .125 : .092) * weight + .035*brace,
     flinch: pulse(age - .85, 3.9, hit.duration + 4) * jolt,
-    brace,
+    brace:follow?Math.min(1.18,brace+cover*(face?.34:body?.27:.09)):brace,
     side,
     zone: hit.zone,
   };

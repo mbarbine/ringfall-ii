@@ -18,6 +18,7 @@ const currentPad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolea
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
   6: "corner", 7: "jump", 8: "taunt", 11: "prop", 12: "headbutt",
+  14: "call1", 13: "call2", 15: "call3",
 };
 export class Input {
   constructor(active, onPress, onAim) {
@@ -41,13 +42,13 @@ export class Input {
       document.getElementById("game").classList.toggle("expanded",open);
     };
     more.addEventListener("click",()=>{ if (active()) this.openTray(tray.hidden); });
-    for (const node of [tray,document.getElementById("stick"),document.querySelector(".buttons")])
+    for (const node of [tray,document.getElementById("calls"),document.getElementById("stick"),document.querySelector(".buttons")].filter(Boolean))
       node.addEventListener("contextmenu",e=>e.preventDefault());
     this.touches = new Map();
     window.addEventListener("keydown", (e) => {
       if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
-        this.keys[e.code] ||
+        this.keys[e.code] || /^Digit[1-4]$/.test(e.code) ||
         [
           "ArrowUp",
           "ArrowDown",
@@ -64,6 +65,7 @@ export class Input {
         if(this.onPress)queueMicrotask(this.onPress);
       }
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
+      else if(!e.repeat && /^Digit[1-4]$/.test(e.code))this.push("call"+e.code.at(-1),e.timeStamp);
       this.held.add(e.code);
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
@@ -79,7 +81,7 @@ export class Input {
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
         if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
-        if (Object.values(keys).includes(k)) this.push(k, e.timeStamp);
+        if (Object.values(keys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
       });
       const release = (e) => {
@@ -95,7 +97,7 @@ export class Input {
         }
         this.touches.delete(e.pointerId);
         if (![...this.touches.values()].includes(k)) el.classList.remove("held");
-        if (!tray.hidden && k!=="run") this.openTray(false);
+        if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
       };
       el.addEventListener("pointerup", release);
       el.addEventListener("lostpointercapture", release);
@@ -150,7 +152,9 @@ export class Input {
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {
-    if (!enqueuePress(this.edges,{...(controls ?? this.controls(currentPad())),act},at,captureLimit)) {
+    const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
+    if(!command)return;
+    if (!enqueuePress(this.edges,command,at,captureLimit)) {
       this.rejected={act,reason:"queue-full",at};
       return;
     }
@@ -218,11 +222,26 @@ export class Input {
     if(buttons[5]?.pressed && !this.padButtons[5])
       this.guardTap=Math.max(this.guardTap||0,1);
     buttons.forEach((button, i) => {
+      if(button.pressed && !this.padButtons[i])this.padUsed=performance.now();
       if (button.pressed && !this.padButtons[i] && padActions[i])
         this.push(padActions[i], performance.now(), controls);
       this.padButtons[i] = button.pressed;
     });
     return controls;
+  }
+  rumble(hit) {
+    if(!this.padUsed || performance.now()-this.padUsed>6000)return;
+    const motor=currentPad()?.vibrationActuator;
+    if(!motor?.playEffect)return;
+    const block=hit.outcome==="block", slam=hit.type==="throw" || hit.mountFinish;
+    const weight=Math.min(1,hit.impulse??.78);
+    try {
+      motor.playEffect("dual-rumble",{
+        startDelay:0,duration:block?31:slam?139:hit.zone==="body"?88:61,
+        strongMagnitude:block?.06:slam?.93:(hit.zone==="head"?.28:.66)*weight,
+        weakMagnitude:block?.28:hit.zone==="head"?.86:.38
+      })?.catch?.(()=>{});
+    } catch { /* Some pads expose an actuator without dual rumble. */ }
   }
   sample(fighter,rules=currentRules) {
     const controls = this.pollGamepad();

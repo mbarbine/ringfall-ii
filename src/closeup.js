@@ -56,6 +56,18 @@ export const faceLayer = `
       run*=1.-smoothstep(endY,endY+2.,cutAt.y);
       float stain = max(max(cut,run),max(rivulet,.77*scrape));
       stain=max(stain,max(beadEnd,.78*spray));
+      // Abrasions develop in separate patches along the cheekbone. The
+      // trail from the mouth corner follows only the struck side.
+      vec2 lip=vec2(e.x+16.-3.*rel,e.y-58.);
+      float splitLip=length(vec2(lip.x*.74,lip.y+.27*lip.x+.73*broken));
+      float lipWear=smoothstep(.53,.91,wear);
+      float lipRun=abs(lip.x-1.3*sin(.25*lip.y)-.21*lip.y-.64*broken);
+      float drip=(1.-smoothstep(.37,1.6+pixel,lipRun))*smoothstep(.2,2.,lip.y)
+        *(1.-smoothstep(7.,11.+16.*progress,lip.y));
+      stain=max(stain,lipWear*max(.84*drip,1.-smoothstep(.62,3.5+pixel,splitLip)));
+      float graze=length((e-vec2(9.-rel*3.,21.))/vec2(14.,6.));
+      stain=max(stain,.62*smoothstep(.29,.76,wear)*smoothstep(.41,.86,pores)
+        *(1.-smoothstep(.38,1.04,graze+broken*.26)));
       stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
         *smoothstep(.51,.91,wear));
       float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
@@ -116,11 +128,15 @@ export function expression(surface, f, tick, partner) {
   const pain=tick-(f.reaction?.t??-100);
   const strain=pain>=0 && pain<29?Math.sin(Math.PI*Math.sqrt(pain/29))**2*(f.reaction?.impulse??0):0;
   const fatigue = f.mode==="out" ? 1 : ["down","covered","grounded"].includes(f.mode) ? .53 : 0;
+  const landAge=f.mode==="down"?f.age-(f.landed?0:24):
+    f.mode==="grounded" && f.matPlay?.landed?f.age-f.matPlay.impact:-1;
+  const gasp=landAge>=0 && landAge<33?Math.sin(Math.PI*Math.sqrt(landAge/33))**2:0;
+  const brace=f.mode==="attack" && f.action==="headbutt"?Math.sin(Math.PI*f.age/Math.max(1,f.duration))**2:0;
   const angle = partner ? Math.atan2(partner.x-f.x,partner.z-f.z)-f.angle : 0;
   const look = Math.sin(angle)*.88+.19*Math.sin(tick*.039+f.slot);
-  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain));
+  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain,.93*gasp,.68*brace));
   const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
-  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
+  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
 }
 
 export function groom(mesh, id) {

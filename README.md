@@ -2,6 +2,24 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Ringside · 0.32.1 · rules 31
+
+**Start a Quick match and press 2 for a wheel kick.** The move strip changes with your position. On a phone tap **More**. On a controller the first three shortcuts use D-pad Left, Down and Right. Up remains Headbutt. Remapped number keys retain their bindings. Each shortcut sends one normal input, so timing, stamina, counters and distance still matter.
+
+| Situation | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| Standing | Uppercut | Wheel kick | Jumping knee | Sweep |
+| Holding Guard | Chop | Heel drop | Spinning back kick | Inside reap |
+| Airborne, early in a jump | Blue Ridge Cutter | Mill Wheel | Switchblade Toss | Quarry Drop |
+| Fresh front grip | Inside strike | Knee | Lift | Throw |
+| Front grip with Guard in the ring | Arm drag | Takedown | Irish whip | Corner whip |
+| Opponent down and in reach | Elbow drop | Leg drop | Head plunge | Mount |
+| Mounted | Head shot | Body hook | Cancel pending taps | — |
+
+**Try a chain.** Jump, then tap 1. When the opponent lands and the strip switches to the mat, press 4. Tap 1, 2, 1 for Thunder Roll or 2, 1, 2 for Rib Rattler. Blocking, escape and reversal can break the sequence. On your feet, watch the highlighted Punch or Kick after a confirmed hit. Keep the stick centered to follow the named combo.
+
+**New presentation.** Each discipline now has its own guard, shoulder movement and free-hand animation. Hits travel through the head, torso or supporting leg, followed by a protective motion and recovery. Auto camera tracks high and low strikes, heavy exchanges get a rim light, and the canvas carries twelve different patterns. Reduced motion disables camera accents and supported controller rumble. Turn off blood to hide marks. The linked measurements cover First Bell, before this presentation update.
+
 ## First Bell · 0.32.0 · rules 31
 
 [Ten kicks](https://frwf2.ja1.io/?mode=training&drill=ten) · [Hardline headbutt](https://frwf2.ja1.io/?mode=training&drill=hardline) · [Flying catch](https://frwf2.ja1.io/?mode=training&drill=skycatch) · [Mount rush](https://frwf2.ja1.io/?mode=training&drill=thunder)

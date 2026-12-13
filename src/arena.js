@@ -715,6 +715,25 @@ export class Arena {
         this.camPos.lerp(this.toward,.20*focus*ratio);
       }
     }
+    // Retain the exchange axis. An operator dips with a sweep and pushes
+    // in over the shoulders on a headbutt, without slowing either fighter.
+    let closeHands=0;
+    if(m.version>=31 && !fixed && !replayEvent && !tabletop && !shot && !closePin &&
+       !m.showground && !m.result && m.showcase==null && !this.minimizeMotion.matches &&
+       live.length===2 && !phone && this.camera.aspect>=1.2 &&
+       live.every(f=>["attack","ready","taunt","stun"].includes(f.mode))) {
+      const actor=live.find(f=>f.mode==="attack" && /headbutt|uppercut|wheel_kick|heel_drop|sweep|jumping_knee/.test(f.action));
+      if(actor) {
+        const arc=Math.sin(Math.PI*Math.min(1,actor.age/Math.max(1,actor.duration)));
+        const distance=Math.hypot(live[0].x-live[1].x,live[0].z-live[1].z);
+        const pressure=arc*Math.max(0,Math.min(1,(2.1-distance)/.84));
+        const low=/sweep/.test(actor.action);
+        closeHands=/headbutt|uppercut/.test(actor.action)?pressure:0;
+        this.camPos.y-=(low?.61:.22)*pressure;
+        this.camPos.lerp(this.toward,.17*pressure+.18*closeHands);
+        this.toward.y+=.226*closeHands-(low?.18*pressure:0);
+      }
+    }
     if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
       clearLens(m,this.camPos,this.toward);
     // Reserve the actual score and call band. Split the lost space above
@@ -797,7 +816,7 @@ export class Arena {
     }
     this.camera.lookAt(this.target);
     if (!m.showground && m.showcase == null && pair !== null)
-      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper);
+      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
     if (tabletop) tabletop.present(this);
     else if (this.spectator && this.actors[this.inspect]) {
       this.portrait ??= new Portrait();

@@ -29,7 +29,7 @@ export function hudLimit(height,compact,team) {
   return Math.max(.51,Math.min(.83,1-2*pixels/Math.max(1,height)));
 }
 
-export function clearance(camera, actors, dt, prior, replay, upper=.83) {
+export function clearance(camera, actors, dt, prior, replay, upper=.83, closeHands=0) {
   camera.updateMatrixWorld(true);
   const tan = Math.tan(camera.fov * Math.PI / 360);
   let retreat = prior * Math.exp(-3.6 * dt);
@@ -38,7 +38,7 @@ export function clearance(camera, actors, dt, prior, replay, upper=.83) {
       actor.bones[name].getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
       const { x, y, z } = position;
       const pad = name === "head" ? 0.19 : name.endsWith("Foot") && y > 0 ? .235 : .11;
-      const limit = y < 0 ? (replay ? 0.63 : 0.79) : upper;
+      const limit = y < 0 ? (replay ? 0.63 : 0.79+(name.endsWith("Foot")?.52*closeHands:0)) : upper;
       retreat = Math.max(retreat, z + (Math.abs(y) + pad) / (tan * limit),
         z + (Math.abs(x) + pad) / (tan * camera.aspect * 0.89));
     }

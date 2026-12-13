@@ -57,4 +57,18 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
   fill.position.set(aim.x*1.9+side*1.35,3.1,aim.z*1.9+1.8);
   fill.intensity=8+heat*3.2+beat*3.6;
+  if(m.version>=31 && !performance && !arena.minimizeMotion.matches) {
+    const hit=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<37 && e.outcome==="hit" &&
+      (e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
+    if(hit) {
+      const t=m.tick-hit.t;
+      const lift=Math.min(1,(t+1)/4)*Math.exp(-t/13);
+      const target=m.players[hit.defender??hit.target];
+      if(target) {
+        fill.position.lerp(offset.set(target.x+side*1.48,target.outside?1.33:2,target.z+1.67),lift);
+        rim.intensity+=1.16*lift;
+        fill.intensity+=3.14*lift;
+      }
+    }
+  }
 }

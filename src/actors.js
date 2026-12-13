@@ -12,6 +12,7 @@ import {matMotion} from "./mat-pose.js";
 import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
 import { lowThrow } from "./chain.js";
+import {shoulderLine} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
@@ -380,7 +381,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const flat = ["grounded","caught","down", "covered", "kickout", "out"].includes(f.mode);
   const response =
     !flat && ["stun", "ready", "attack"].includes(f.mode)
-      ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0))
+      ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0),a.rules)
       : null;
   const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
   const guardYield =
@@ -700,7 +701,30 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     head?.rotateX(-.19 + .055 * pulse);
     chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
   }
-  if (attack && f.action==="headbutt") head?.rotateX(.24*extension.reach-.15*extension.load);
+  const postureFree=a.rules>=31 && !gear && !f.salute && !f.exploring && !f.guard;
+  a.handStyle=postureFree && (attack || f.mode==="ready") ?
+    (attack ? strikes[f.action]?.style??a.discipline : a.discipline) : undefined;
+  a.effort=attack?rhythm.push:0;
+  if(a.handStyle!=null && !f.flight && !f.airFrom && !a.turning && f.action!=="headbutt")
+    shoulderLine(chest,head,a.handStyle,attack?strikeSide:style.lead,tick,a.effort,
+      attack || response?0:neutral*(1-sprint));
+  if (attack && f.action==="headbutt" && extension) {
+    head?.rotateX(.24*extension.reach-.15*extension.load);
+    if(a.rules>=31) {
+      const uncoil=Math.sin(Math.PI*smooth((phase-wind-.024)/.231));
+      head?.rotateX(-.177*uncoil);
+      head?.rotateY(strikeSide*.119*uncoil);
+      chest?.rotateZ(-strikeSide*(.083*extension.load+.094*uncoil));
+      chest?.rotateX(-.072*extension.load-.084*uncoil);
+    }
+  }
+  if(mat?.protect && a.rules>=31) {
+    const side=f.reaction?.side??style.lead;
+    head?.rotateY(.305*side*mat.protect);
+    head?.rotateX(.173*mat.protect);
+    chest?.rotateX(.098*mat.protect);
+    chest?.rotateY(-.091*side*mat.protect);
+  }
   if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
   if (press) {
     if(press.owner && a.rules>=23) {
@@ -733,6 +757,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.fingers,
     f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
       : attack && strikes[f.action] && f.action.includes("palm") ? .24-.18*swing
+      : a.handStyle===0 && !attack ? .22
+      : a.handStyle===2 && !attack ? .41
       : f.exploring
       ? 0.25
       : held
@@ -1039,6 +1065,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       x = s * (.58+.46*opening-.33*recover);
       y = j.parent==="UpperArm" ? -.9+.28*opening : -.91+1.72*recover;
       z = .06+.39*opening+.18*mat.recoil+recover*(j.parent==="UpperArm"?.5:.38);
+    }
+    if (arm && a.rules>=31 && mat?.protect && s===(f.reaction?.side??style.lead)) {
+      const upper=j.parent==="UpperArm", face=f.reaction?.zone==="head";
+      const amount=mat.protect;
+      x+=((upper?.21:-.73)*s-x)*amount;
+      y+=((upper?(face?-.23:-.89):(face?.96:.38))-y)*amount;
+      z+=((upper?.77:.22)-z)*amount;
     }
     if (low && !throwing) [x,y,z] = fallLimb(f,u,j.parent,s);
     if (f.mode==="thrown" && !f.rear && !low && arm)

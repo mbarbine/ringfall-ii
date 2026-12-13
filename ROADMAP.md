@@ -1,6 +1,8 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · First Bell 0.32.0 · rules 31**
+**13 December 2026 · Ringside 0.32.1 · rules 31**
+
+[Play the move strip and combo guide](README.md#ringside--0321--rules-31). This pass expands the controls, pose work and broadcast without changing room commands or damage. The measurements below cover the First Bell baseline.
 
 [Combat review and sequenced production plan](docs/first-bell.md) · [Validation and gaps](docs/evidence/0.32.0-validation.md)
 
