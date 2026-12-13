@@ -2,6 +2,10 @@
 
 **Review date · 13 December 2026**
 
+## Follow Through integration
+
+GitHub merged [PR 12](https://github.com/mbarbine/plathorm-FRWF-2/pull/12) at [163d40fd](https://github.com/mbarbine/plathorm-FRWF-2/commit/163d40fd231f529bae7048153aae6385f1d0ee43). All 14 other heads had zero commits ahead and all 12 pull requests were merged. Follow Through builds on the exact merged tree. The live release endpoint reported Crossfire 0.29.0, rules 28 and Cloudflare version `420b2971-be4a-448b-807f-34ddf329b3ff`.
+
 ## Crossfire integration
 
 At [cb4ee59a](https://github.com/mbarbine/plathorm-FRWF-2/commit/cb4ee59ab0f7ca9085198d5eabfd05776489f644) all 13 other remote heads returned zero commits ahead of main, including the former contact-timing exception. GitHub recorded [PR 11](https://github.com/mbarbine/plathorm-FRWF-2/pull/11) and all ten earlier PRs as merged. Crossfire starts directly from that tree. The branch names remain available.

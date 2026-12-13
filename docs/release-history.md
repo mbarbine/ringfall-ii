@@ -1,6 +1,10 @@
-# Ringfall II release notes through 0.29.0
+# Ringfall II release notes through 0.30.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.29.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.30.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+
+## 0.30.0 · Follow Through
+
+Tap Action again while **Pursue** is visible to follow a retreating opponent into a standing signature. The extra step costs stamina and stays on the original line. Watch the weight shift, then guard or dodge if you are defending. [Practice against a retreat](https://frwf2.ja1.io/?mode=training&drill=pursuit) before trying it at match speed. Neutral counterattacks consider the time left to connect. The CPU mixes in more exchanges before trying a finish. Both sides of a lift now start together in a room replay. See the [paired results](evidence/0.30.0-validation.md).
 
 ## 0.29.0 · Crossfire
 

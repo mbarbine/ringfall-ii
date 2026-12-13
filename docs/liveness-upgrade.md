@@ -1,8 +1,8 @@
 # Combat, presentation and the continuous show
 
-**Runtime guide · 0.29.0 · rules 28**
+**Runtime guide · 0.30.0 · rules 29**
 
-[Play guide](../README.md) · [Evidence](evidence/0.29.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
+[Play guide](../README.md) · [Evidence](evidence/0.30.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 
 The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, state and collision decide the outcome, and the fitted bodies present it. A camera cut, a slow renderer or a rewind must not award a second hit. A complete game review follows all three stages.
 
@@ -12,7 +12,7 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | --- | ---: | --- |
 | Roster | 23 | 19 available initially, three Young variants and Mike unlockable |
 | Venues | 5 | Two equipped rings, three open floors |
-| Drills | 23 | Includes Break the clutch, Inside three, Air time, Beat the count and older timing lessons |
+| Drills | 24 | Includes Follow through, Break the clutch, Inside three, Air time, Beat the count and older timing lessons |
 | Imported move keys | 148 | Base catalog in `src/data/catalog.json` |
 | Runtime move keys | 342 | Includes finishers, utility actions, shared bases and variants |
 | Discipline-specific additions | 120 strikes and 36 paired releases | Four weighted influences in `src/spotbook.js` |
@@ -21,6 +21,10 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | Paired mat actions | 6 | Separate state machine in `src/mat-exchange.js` |
 
 The rows overlap. The 342 entries in [league.js](../src/league.js) are quick 63, heavy 134, grapple 85, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+
+[Follow Through](../src/pursuit.js) accepts one more Action during the approach to a standing signature. Both seats make the choice before either advances. With at least 12 ticks left in the wind-up, a valid press spends four stamina and records the tick and the original angle. The step eases in and out over at most 0.34 m. The whole approach is capped at 1.18 m. The 1.13 m lift test, lateral limits, obstacles and defensive options still apply. The training slow-down affects local presentation time only.
+
+The room sampler hides the decision until the press and uses the attacker's clock to switch both bodies from approach to lift. A reversal during the gather can still deny the landing. The decision log links delayed choices to the original input and records the step separately from the signature. The CPU considers a tie or another exchange before spending a full meter. When both wrestlers are tired, it can walk forward for up to four ticks and reassess the gap before committing. An existing link keeps priority. The attacker sees the second-tap window on Action. The defender sees the remaining approach on Guard. Each bar follows simulation time. Neutral replies give priority to candidates that can make contact during the remaining opening.
 
 [Crossfire](../src/crossfire.js) adds 16 standing strikes and four throws across the four disciplines. The last plain block or missed swing opens a 26-tick reply. A successful Riposte changes recoil and hype. It uses the normal damage calculation. A parry, weave, broken guard, mat contact or intervening exchange closes the opportunity. A confirmed Brawl hit can prompt a follow-up. Its target can still step away or defend. Both the recommendation and the committed neutral step use the same projected gap. Turning toward a moving opponent is limited to 0.145 radians before the step locks.
 

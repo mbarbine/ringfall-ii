@@ -6,6 +6,7 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   const decision=f.inputFeedback;
   if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";
   const name=names[decision.act]??"Move";
+  if(decision.reason==="pursuit")return "Pursuit · Step committed";
   if(decision.reason==="target-changed")return "Target moved · Reset";
   if(decision.reason==="interrupted")return "";
   if(decision.status==="queued")return decision.reason==="grip"?"Release set · Dodge to switch":name+" queued"+(decision.depth>1?" ×"+decision.depth:"");

@@ -35,3 +35,15 @@ test("scheduled fall bells remain silent until their requested cue",()=>{
   assert.equal(soundEvents(audio,[{type:"round"}],42),true);
   assert.deepEqual(starts,[42,42.14]);
 });
+
+test("a pursued lift cues the plant and scuff without announcing a landing",()=>{
+  const starts=[];
+  const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
+  const unit=()=>({frequency:param,gain:param,connect:n=>n,start:t=>starts.push(t),stop(){}});
+  const audio={sampleRate:8000,createOscillator:unit,createGain:unit,createBiquadFilter:unit,
+    createBufferSource:unit,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)})};
+  assert.equal(soundEvents(audio,[{type:"lift"}],4),false);
+  assert.deepEqual(starts,[]);
+  assert.equal(soundEvents(audio,[{type:"lift",pursued:true}],5),false);
+  assert.deepEqual(starts,[5,5.018]);
+});

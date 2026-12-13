@@ -147,6 +147,13 @@ export function sampleFrame(a, b, t) {
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;
+    if(b.version>=29 && next.stepIn?.drive && f.mode==="attack" && f.action===next.action) {
+      const drive=next.stepIn.drive;
+      if(t>=drive.t) {
+        p.stepIn=next.stepIn;
+        if(drive.t>a.tick)p.stamina=next.stamina;
+      } else if(!f.stepIn)p.stepIn={angle:next.stepIn.angle,travel:next.stepIn.travel};
+    }
     if(b.version>=21)p.gaitPhase=sampleGait(f.gaitPhase,next.gaitPhase,k);
     const turn = next.angle - f.angle;
     p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
@@ -166,6 +173,17 @@ export function sampleFrame(a, b, t) {
           strikeKey:next.strikeKey,gripLink:next.gripLink,airFrom:next.airFrom,flight:next.flight,jumpRun:next.jumpRun,spring:next.spring,
           inside:next.inside,rear:next.rear,landed:next.landed,
         });
+      }
+      if(b.version>=29 && p.stepIn?.drive?.t>t)
+        p.stepIn={angle:p.stepIn.angle,travel:p.stepIn.travel};
+      if(b.version>=29 && (next.mode==="throw" || next.mode==="thrown") &&
+         next.action?.startsWith("signature_") && next.mode!==f.mode) {
+        // The receiver may already have advanced once on the lift tick.
+        // Use the owner's clock for both poses, irrespective of seat order.
+        const owner=next.mode==="throw"?next:b.players[next.target];
+        const boundary=b.tick-owner.age;
+        if(boundary>a.tick && boundary<=t)Object.assign(p,{mode:next.mode,age:next.age-(b.tick-t),
+          action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit});
       }
       if(b.version>=24 && next.breakout?.last<=t)p.breakout=next.breakout;
       if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;
