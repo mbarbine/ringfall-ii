@@ -65,3 +65,18 @@ test("the automatic angle keeps at least 90% of scored exchanges clear in 80 see
   assert.ok(contacts > 2000, `only ${contacts} samples`);
   assert.ok(compressed / contacts < .10, `${compressed} of ${contacts} contacts foreshortened`);
 });
+
+test("a lift cut clears the official on either flank and leaves unobstructed views alone",async()=>{
+  const {clearLiftYaw}=await import("../src/director.js");
+  for(let i=0;i<360;i++){
+    const yaw=i*Math.PI/180;
+    for(const depth of [-2,2.1])for(const offset of [-2,-.6,0,.6,2]){
+      const x=depth*Math.sin(yaw)+offset*Math.cos(yaw);
+      const z=depth*Math.cos(yaw)-offset*Math.sin(yaw);
+      const adjusted=clearLiftYaw(yaw,x,z);
+      if(depth<0 || Math.abs(offset)>1.08)assert.equal(adjusted,yaw);
+      else assert.ok(Math.abs(x*Math.cos(adjusted)-z*Math.sin(adjusted))>=1.0799);
+      assert.ok(Math.abs(adjusted-yaw)<=.761);
+    }
+  }
+});

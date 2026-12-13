@@ -6,6 +6,10 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Table camera · 0.18.1 · rules 18
+
+Keep the landing visible when a rail blocks the referee’s path. The official can move to the near flank while the rail is standing. Auto checks the lateral clearance at the start of a lift and holds the angle through the landing. Cover positioning takes precedence for a count. Verify Underground 60148 in motion and on seek, including the table break at tick 145. Check both phone orientations. The next coverage target is overlapping bodies in four-wrestler exchanges.
+
 ## At the bell · 0.18.0 · rules 18
 
 **Player control.** Six approaches vary how a CPU closes distance. Decisions use the venue, wrestler profile and the other wrestler’s observed movement. They cannot queue a forced attack or read the other seat’s input. Ordinary tactics resume at close range, at the ropes, on an attack, after contact or after 132 ticks. During a knockdown the CPU must allow 24 ticks before a ground lift and respect a committed recovery. Manual lifts keep their timing. Auto follows the nearest broadside through the carry with a rate limit. Fixed cameras and reduced motion stay available.

@@ -1088,3 +1088,32 @@ test("live pickups from the floor keep head and hips on a continuous arc and boo
   assert.ok(lifts>=4);
   for(const a of actors)a.release();
 });
+
+test("Underground 60148 clears the table lane in motion and on seek",async()=>{
+  const {clearLiftYaw}=await import("../src/director.js");
+  const ref=fitOfficial(await rig("vex"));
+  for(const seeking of [false,true]){
+    const m=createMatch({ids:["chad","dale"],venue:"underground",seed:60148,rules:18,difficulty:"hard"});
+    let axis;
+    while(m.tick<159) {
+      step(m);
+      const [a,b]=m.players;
+      const cx=(a.x+b.x)/2,cz=(a.z+b.z)/2;
+      if(seeking && m.tick<130)continue;
+      followOfficial(ref,m,cx,cz,1/60,seeking || m.tick===1,false);
+      if(m.tick<130)continue;
+      const official=ref.referee.position;
+      // A cut nearly in line with the referee must still show the
+      // landing. Keep that angle as the wrestlers follow through.
+      const x=official.x-cx,z=official.z-cz;
+      axis??=clearLiftYaw(1.4,x,z);
+      assert.ok(x>2.45,"official failed to take the flank at "+m.tick+" x="+x);
+      assert.ok(Math.abs(x*Math.cos(axis)-z*Math.sin(axis))>1,"obstructed frame "+m.tick);
+      assert.ok(official.z>-2.31,"walked through the rail");
+      if(!m.table.broken)assert.ok(tableGap(m.table,official)>.3);
+    }
+    assert.ok(m.events.some(e=>e.type==="break" && e.t===145));
+    assert.equal(m.events.at(-1).move,"powerbomb");
+  }
+  ref.release();
+});

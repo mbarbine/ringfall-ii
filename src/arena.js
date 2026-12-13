@@ -1,5 +1,5 @@
 import { adapt, frameBudget } from "./frame-budget.js";
-import { frameAngle, impactAngle, exchangeYaw, shoulderYaw } from "./director.js";
+import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
@@ -651,9 +651,11 @@ export class Arena {
               sign=(p.x-cx)*Math.sin(axis)+(p.z-cz)*Math.cos(axis)>0?-1:1;
             }
             // Look across the grip with a slight bias toward the crowd.
-            this.hoistAxis=owner.rack && owner.action!=="suplex" ?
+            const preferred=owner.rack && owner.action!=="suplex" ?
               shoulderYaw(owner.angle,this.exchangeYaw??null,.08) :
               Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis)+.34);
+            this.hoistAxis=ref?.referee.visible ?
+              clearLiftYaw(preferred,ref.referee.position.x-cx,ref.referee.position.z-cz) : preferred;
           }
           const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
             this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);

@@ -85,3 +85,17 @@ export function shoulderYaw(facing,previous,dt) {
   const budget=previous==null?Math.PI:Math.max(0,Math.min(.08,dt))*3.35;
   return origin+Math.max(-budget,Math.min(budget,shift));
 }
+
+// At the cut, reserve a clear lane from the camera to the lift. Measure
+// the official against the sightline in metres and rotate the minimum
+// angle to open it. Hold the selected side through the subsequent landing.
+export function clearLiftYaw(preferred,x,z) {
+  const along=x*Math.sin(preferred)+z*Math.cos(preferred);
+  const across=x*Math.cos(preferred)-z*Math.sin(preferred);
+  const width=1.36;
+  if(along<=0 || Math.abs(across)>=width) return preferred;
+  const required=Math.asin(Math.min(1,width/Math.hypot(x,z)));
+  const change=Math.min(.76,required-Math.atan2(Math.abs(across),along));
+  const side=across===0 ? Math.sign(Math.sin(preferred))||1 : Math.sign(across);
+  return preferred-side*change;
+}

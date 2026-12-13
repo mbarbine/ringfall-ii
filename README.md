@@ -6,6 +6,10 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Table camera · 0.18.1
+
+[Watch Chad and Dale in Underground](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=underground&seed=60148&rules=18&tick=46). Follow the referee along the rail as the two wrestlers approach the table. Auto chooses a clear angle at the lift and holds it through the table break. This presentation patch uses the same rules and replay links as 0.18.0.
+
 ## At the bell · 0.18.0
 
 [Play a match](https://frwf2.ja1.io/) · [Watch the carry reversal in the yard](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=yard&seed=60149&rules=18&tick=890) · [Watch a table break in FRWF Underground](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=underground&seed=60148&rules=18&tick=46)

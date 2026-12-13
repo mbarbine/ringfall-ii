@@ -5,6 +5,7 @@ import { solveChain, aimAt } from "./contact.js";
 import { smooth } from "./motion.js";
 import { clearOfficial } from "./framing.js";
 import { venues } from "./league.js";
+import { equipment } from "./environment.js";
 
 const was=new Vector3(),mark=new Vector3(),dest=new Vector3(),lead=new Vector3(),pole=new Vector3();
 const point=new Vector3(),yaw=new Quaternion(),inverse=new Quaternion();
@@ -132,7 +133,23 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   // the back fence could leave the official an entire table away at one.
   const v=venues[m.options.venue];
   mark.set(clamp(cx*.82+1.72,-v.x+.64,v.x-.64),0,
-    Math.max(v.ring ? -v.z+.65 : -2.14,cz-2.18));
+    Math.max(-v.z+.65,cz-2.18));
+  // When the rail blocks the direct path behind a table, take the
+  // near flank instead of continually walking into the rail. Once the
+  // rail moves or breaks, the normal trailing position opens again.
+  if (!pin && !v.ring) {
+    const rail=m.objects?.find(o=>o.kind==="rail" && !o.outside && o.brokenAt==null &&
+      o.owner==null && !o.flight);
+    if (rail) {
+      const front=rail.z+equipment.rail.rz+.55;
+      const overlap=equipment.rail.rx+.6-Math.abs(mark.x-rail.x);
+      if(overlap>0 && mark.z<front && cz>rail.z-.25){
+        const flank=smooth((front-mark.z)/1.5)*smooth(overlap/.7);
+        mark.z=Math.max(mark.z,front);
+        mark.x+=flank*1.16;
+      }
+    }
+  }
   if(pin && d) {
     const x=Math.sin(d.angle),z=Math.cos(d.angle),side=pin.path?.side??1;
     tx-=x*1.43;tz-=z*1.43;
