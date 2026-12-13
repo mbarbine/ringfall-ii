@@ -115,3 +115,61 @@ test("room interpolation starts contact, reaction and damage together inside a f
     assert.equal(before.players[1].hp,100);
   }
 });
+
+test("Hands and feet scores alternating hits from either side and replays without a presentation clock",()=>{
+  for (const first of ["punch","kick"]) {
+    const options={mode:"training",drill:"alternate",seed:8371};
+    const m=createMatch(options),replay=createMatch(options),watch=new StrikeTiming();
+    const other=first==="punch"?"kick":"punch";
+    const tape=[];
+    for(const [act,score] of [[first,1],[first,1],[other,2],[first,3],[other,4]]) {
+      const [p,q]=m.players;
+      assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<1.12);
+      for(let i=0;i<210&&!m.result;i++) {
+        const cmd=i===0?{act}:{};
+        tape.push(cmd);
+        step(m,[cmd]);
+        watch.observe(m,cmd);
+      }
+      assert.equal(m.progress,score);
+      assert.equal(m.lastStrike,act);
+      assert.match(watch.cue,/landed/);
+    }
+    assert.equal(watch.landed.length,5);
+    assert.equal(m.result.method,"Drill complete");
+    for (const cmd of tape)step(replay,[cmd]);
+    assert.deepEqual(replay,m);
+  }
+});
+
+test("a blocked or missed kick leaves the next strike open and cannot advance the drill",()=>{
+  for(const guard of [true,false]) {
+    const m=createMatch({mode:"training",drill:"alternate"}),watch=new StrikeTiming();
+    if (!guard) m.players[1].x=2;
+    for(let i=0;i<35;i++) {
+      const cmd=i===0?{act:"kick",z:-1}:{};
+      step(m,[cmd,{guard}]);
+      watch.observe(m,cmd);
+    }
+    assert.match(watch.cue,guard?/blocked/:/missed/);
+    assert.equal(watch.misses,guard?0:1);
+    assert.equal(m.progress,0);
+    assert.equal(m.lastStrike,undefined);
+    assert.deepEqual(watch.landed,[]);
+  }
+});
+
+test("room interpolation plans the lead foot from the same step as a local attack",()=>{
+  const m=createMatch();
+  m.players[0].x=-.64;
+  m.players[1].x=.64;
+  step(m,[{act:"kick",z:-1},{}]);
+  const start=structuredClone(m);
+  for(let i=0;i<4;i++)step(m,[{},{}]);
+  const next=readFrame(start,JSON.parse(JSON.stringify(packFrame(m,start.serial))));
+  const stepIn=m.players[0].stepIn;
+  assert.ok(stepIn.travel>.3);
+  assert.deepEqual(next.players[0].stepIn,stepIn);
+  assert.deepEqual(sampleFrame(start,next,start.tick+1).players[0].stepIn,stepIn);
+  assert.ok(!start.players[0].stepIn);
+});

@@ -3,6 +3,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
+import { groundedStrike, strikeBase } from "./strike-base.js";
 import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
 import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
@@ -261,6 +262,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     previous.mode = null;
     a.tipTick = a.kickTick = undefined;
     a.lastGround = null;
+    a.impactMark = a.weightShift = null;
   }
   const press = a.press = pressPhase(f);
   const continuous = previous.mode != null;
@@ -316,6 +318,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       : attack
         ? 0.42
         : 0;
+  const planted = a.planted = attack && groundedStrike(move);
   const strike = attack ? strikeShape(f.action, phase, move) : null;
   const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
   const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
@@ -532,44 +535,33 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       pivot.position.x+=.084*shift;
     }
     if (response) pivot.position.z -= response.yield;
-    if (attack && !kick && partner && !/head|knee/.test(f.action)) {
+    if (!planted && attack && !kick && partner && !/head|knee/.test(f.action)) {
       const approach = Math.max(0, Math.min(1, phase / wind));
       const extension =
         approach * approach * (1 - smooth((phase - wind - 0.025) / 0.22));
-      if (hook) {
-        // Transfer weight over the lead boot. A deep starting lean already
-        // covers some of the distance, especially in a tight pocket.
-        const step = Math.min(0.24, Math.max(0, (range - 0.72) * 0.60));
-        // At the edge of reach, bring the shoulder forward over the planted
-        // leg. The elbow can then follow a circling or retreating target.
-        const lateral = (partner.x - f.x) * Math.cos(f.angle) -
-          (partner.z - f.z) * Math.sin(f.angle);
-        const stretch = smooth((range - 1.045) / 0.155);
-        pivot.position.x += Math.max(-0.05, Math.min(0.05, lateral * 0.12)) * drive;
-        const pitch = 0.125 + 0.045 * smooth(heightDelta / 0.35) + 0.12 * stretch;
-        pivot.position.z += step * drive;
-        pivot.rotation.x += (pitch - pivot.rotation.x) * drive;
-      } else {
-        pivot.position.z += Math.min(0.1, Math.max(0, range - 0.64)) * extension;
-        pivot.rotation.x += 0.065 * extension;
-      }
+      pivot.position.z += Math.min(0.1, Math.max(0, range - 0.64)) * extension;
+      pivot.rotation.x += 0.065 * extension;
     }
     if (strike) {
       const side = f.action === "left_hook" ? -1 : f.action === "right_hook" ? 1 :
         ((kick ? f.kicks : f.chain) % 2 ? 1 : -1);
-      pivot.rotation.y += strike.turn + side * (rhythm.coil + rhythm.recover);
-      pivot.position.y -= 0.14 * rhythm.coil;
-      if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
-      if (f.action!=="headbutt") pivot.rotation.x += strike.pitch;
-      pivot.position.y += strike.lift;
-      if (kick) pivotKick(pivot,f.action,side,phase,wind);
-      extension = loadStrike(pivot,f.action,side,phase,wind,range,heightDelta,rhythm);
-      // A missed swing carries the weight past the target before retraction.
-      if (!f.hit && f.strikeKey && !strike.backTurn) {
-        const over = smooth((phase-wind)/.13)*(1-smooth((phase-wind-.13)/.26));
-        pivot.rotation.y -= side*.21*over;
-        pivot.rotation.x += .079*over;
-        pivot.position.z += .063*over;
+      if (planted) {
+        extension = strikeBase(a,f,move,side,kick,range,heightDelta,rhythm);
+      } else {
+        pivot.rotation.y += strike.turn + side * (rhythm.coil + rhythm.recover);
+        pivot.position.y -= 0.14 * rhythm.coil;
+        if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
+        if (f.action!=="headbutt") pivot.rotation.x += strike.pitch;
+        pivot.position.y += strike.lift;
+        if (kick) pivotKick(pivot,f.action,side,phase,wind);
+        extension = loadStrike(pivot,f.action,side,phase,wind,range,heightDelta,rhythm);
+        // A missed swing carries the weight past the target before retraction.
+        if (!f.hit && f.strikeKey && !strike.backTurn) {
+          const over = smooth((phase-wind)/.13)*(1-smooth((phase-wind-.13)/.26));
+          pivot.rotation.y -= side*.21*over;
+          pivot.rotation.x += .079*over;
+          pivot.position.z += .063*over;
+        }
       }
     }
   }
@@ -609,6 +601,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   if (chest) {
     chest.quaternion.copy(a.rest.get(chest));
     chest.rotateY(
+      planted ? -strikeSide * extension.send * (kick ? -.19 : hook ? .54 : .37) :
       hook ? -strikeSide * drive * 0.68 :
       attack ? -strikeSide * swing * 0.36 : stride * 0.09,
     );
@@ -616,13 +609,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
     );
     chest.rotateY(style.twist * neutral * 0.58);
-    chest.rotateZ(style.sway * 0.44 * neutral + strikeSide * (0.28 * drive + 0.36 * reachUp));
+    chest.rotateZ(style.sway * 0.44 * neutral + strikeSide * ((planted?.12:.28) * drive + 0.36 * reachUp));
     chest.rotateX(level * 0.15);
   }
   const head = a.bones.head;
   if (head) {
     head.quaternion.copy(a.rest.get(head));
-    head.rotateY(-style.twist * 0.68 * neutral + strikeSide * drive * 0.62);
+    head.rotateY(-style.twist * 0.68 * neutral + (planted ?
+      -.85*extension.turn + strikeSide*extension.send*(kick ? -.19 : hook ? .45 : .29) :
+      strikeSide * drive * 0.62));
     head.rotateX(
       (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
     );
@@ -642,7 +637,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     head?.rotateY(press.side * (press.owner ? -0.76 * press.drop : 0.39 * press.lift));
     chest?.rotateY(press.side * (press.owner ? -0.12 * press.cross : 0.21 * press.bridge));
   }
-  if (attack && f.action==="rail_cross") chest?.rotateY(-strikeSide*.22*rhythm.push);
+  if (attack && f.action==="rail_cross") chest?.rotateY(-strikeSide*.14*rhythm.push);
   if (response) {
     head?.rotateY(response.yaw);
     head?.rotateX(response.nod);

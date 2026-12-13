@@ -1117,3 +1117,55 @@ test("Underground 60148 clears the table lane in motion and on seek",async()=>{
   }
   ref.release();
 });
+
+test("standing strikes lead with the limb, keep support and finish the step without chasing recoil",async()=>{
+  const ids=["chad","dale"];
+  const actors=await Promise.all(ids.map(id=>rig(id)));
+  const [actor]=actors;
+  try {
+    for(const [act,x,z,id] of [
+      ["punch",0,0,"jab"],["punch",0,-1,"uppercut"],["punch",1,0,"right_hook"],
+      ["kick",0,0,"low_kick"],["kick",0,-1,"high_kick"],["kick",0,1,"calf_kick"],["kick",1,0,"side_kick"]
+    ]) {
+      const m=createMatch({ids}),[a,b]=m.players;
+      a.x=-(b.x=.64);
+      const kick=act==="kick";
+      const wind=Math.ceil(60*moves[id].anticipationDuration);
+      const boot=actor.contacts[0],lead=actor.contacts[1];
+      let readyHead,readyHand,start,impact,mark,front;
+      for(let i=-12;i<=wind+24;i++) {
+        step(m,[i===0?{act,x,z}:{},{}]);
+        poseCard(actors,m);
+        const head=position(actor.bones.head), hand=position(lead.arm.tip);
+        const support=position(boot.leg.tip), free=position(lead.leg.tip);
+        if(i<0) {
+          readyHead=head.x;
+          readyHand=hand.x;
+          start=position(actor.bones.pelvis).x;
+          continue;
+        }
+        const label=id+" +"+i;
+        assert.equal(a.action,id);
+        assert.ok(free.y>=lead.ankle.y-.006,label+" foot below deck");
+        if(i<=wind*.3)assert.ok(head.x-readyHead<.10,label+" early head dive");
+        if(id==="jab" && i===2)assert.ok(hand.x-readyHand>.056 && hand.x-readyHand>head.x-readyHead,label);
+        if(i===wind-3)front=(kick?free:hand).x;
+        if(i===wind) {
+          assert.ok(a.hit && b.hp<100,label);
+          assert.ok(position(actor.bones.pelvis).x-start<.50,label+" overstep");
+          assert.ok(head.x-readyHead < (kick?.27:.45),label+" head travel");
+          assert.ok(Math.abs(free.y-lead.ankle.y)<.006 || kick,label+" airborne rear foot");
+          impact=(kick?free:hand).x;
+          if(id==="jab")assert.ok(impact-front>.11,label+" stalled before contact");
+          mark=support;
+        }
+        if(i>=wind) {
+          assert.ok(Math.abs(support.y-boot.ankle.y)<.006,label+" floating support");
+          assert.ok(support.distanceTo(mark)<.008,label+" slipping support");
+          if(kick) assert.ok(free.x-impact<.035,label+" second extension");
+          if(kick && i>=wind+22)assert.ok(Math.abs(free.y-lead.ankle.y)<.006,label+" failed to settle");
+        }
+      }
+    }
+  } finally { actors.forEach(a=>a.release()); }
+});

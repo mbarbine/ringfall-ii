@@ -159,7 +159,13 @@ function label(el,value) {
   if (el.textContent !== value) el.textContent = value;
 }
 $("pace").onclick = () => {
-  if (ws || ground || !match || match.options.mode==="training") return;
+  if (ws || ground || !match) return;
+  if (timing) {
+    timing.pace = cycle([1,.5,.75],timing.pace);
+    label($("pace"),timing.pace+"×");
+    return;
+  }
+  if (match.options.mode==="training") return;
   pace = cycle(rates,pace);
   storage.set("pace",pace);
   label($("pace"),pace+"×");
@@ -955,8 +961,10 @@ function paintHud(m = match) {
   if (!spot && p.mode === "ready" && canCover(m, p, nearest(m, p)))
     $("coach").textContent = hasReserve(m,nearest(m,p)) ?
       "Action to cover · A reserve escape costs them stamina" : "ACTION NOW · Cover the opponent";
-  if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode))
-    $("coach").textContent = "Strike timing  " + m.progress + "/" + d.goal + " · " + timing.cue;
+  if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode)) {
+    const next = m.lastStrike && m.progress < d.goal ? (m.lastStrike==="punch" ? "Kick next" : "Punch next") : d.title;
+    label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
+  }
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
   const tip = guidance(m,p,input.keys);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
@@ -981,7 +989,9 @@ function paintHud(m = match) {
   label(padLabels.guard,tip.guard);
   label($("guard-cue"),tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
-  $("pace").hidden = !!ws || m.options.mode==="training";
+  $("director").classList.toggle("practice",!!timing && !ws);
+  $("pace").hidden = !!ws || (training && !timing);
+  if (!$("pace").hidden) label($("pace"),(timing?.pace ?? pace)+"×");
   updatePresentation(m,p,heat);
   if (m.intermission) label($("coach"), "Next fall · Get ready");
 }
@@ -1100,7 +1110,7 @@ async function play(
       } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
-      if (!saved && game.options.mode === "training" && game.options.drill === "timing")
+      if (!saved && game.options.mode === "training" && ["timing","alternate"].includes(game.options.drill))
         timing = new StrikeTiming();
       replay = saved;
       hud(game);
@@ -1384,7 +1394,7 @@ function advancePlay(now, singleStep = false) {
       match.options.drill==="escape" && match.players[0].mode==="carried";
     const rate = escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && match.players[0].guardContact?.parry ? .3 : .5) :
-      ws || ground || match?.options.mode==="training" ? 1 :
+      ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);
     credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
     while (credit >= DT && !paused) {

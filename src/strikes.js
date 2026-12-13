@@ -10,47 +10,7 @@ export function loadStrike(pivot,id,side,time,wind,range,height,rhythm) {
   const reach = Math.max(0,rhythm.reach);
   const load = rhythm.coil/.16;
   const follow = smooth((time-wind)/.14)*(1-smooth((time-wind-.14)/.2));
-  if(id==="return_high_cross") {
-    pivot.position.x+=side*(.067*load-.047*reach);
-    pivot.position.y-=.076*load;
-    pivot.position.z+=clamp((range-.71)*.57,.025,.17)*reach;
-    pivot.rotation.z-=side*(.16*load-.09*reach);
-    pivot.rotation.y+=side*(.24*load-.35*reach-.1*follow);
-  } else if(id==="check_hook") {
-    pivot.position.x-=side*(.094*load+.055*follow);
-    pivot.position.y-=.085*load;
-    pivot.position.z+=.12*reach;
-    pivot.rotation.z+=side*(.23*load-.12*reach);
-    pivot.rotation.y-=side*(.41*reach+.23*follow);
-  } else if(id==="corkscrew_uppercut") {
-    pivot.position.y+=.065*reach-.183*load;
-    pivot.position.z+=.17*reach;
-    pivot.rotation.y+=side*(.27*load-.48*reach-.11*follow);
-    pivot.rotation.x+=.19*load-.11*reach;
-    pivot.rotation.z+=side*(.16*load-.085*reach);
-  } else if (id==="jab" || id==="rail_cross" || id==="high_punch" || id==="shovel_hook") {
-    const cross = id==="rail_cross", low = id==="shovel_hook";
-    const shift = clamp((range-.75)*.49,0,id==="jab" ? .05 : .16);
-    pivot.position.z += shift*reach - .045*load;
-    pivot.position.y += (low?-.12:.025)*reach - (low?.14:.05)*load;
-    pivot.rotation.x += (low?.105:.035)*reach;
-    pivot.rotation.y -= side*((cross?.23:.11)*reach+.07*follow);
-  } else if (id==="step_kick" || id==="front_kick" || id==="arc_kick") {
-    const high = id==="arc_kick";
-    pivot.position.z += (high?.4:.28)*reach;
-    pivot.rotation.x -= (high?.36:.24)*reach;
-    pivot.rotation.z -= side*.14*reach;
-    pivot.position.y += (high?.155:.06)*reach-.06*load;
-  } else if (id==="uppercut") {
-    pivot.position.y += .053*reach - .133*load;
-    pivot.rotation.x += .11*load-.092*reach;
-    pivot.rotation.z += side*(.105*load-.066*reach);
-    pivot.position.z += reach*clamp((range-.57)*.4,.02,.185);
-    pivot.rotation.y -= side*(.27*reach+.13*follow);
-  } else if (id==="head_bop") {
-    pivot.rotation.x += .082*reach-.095*load;
-    pivot.position.z += .068*reach;
-  } else if (/knee|wizard/.test(id)) {
+  if (/knee|wizard/.test(id)) {
     pivot.position.z += clamp(range-.455,.18,.42)*reach;
     pivot.rotation.x -= .08*reach;
     pivot.position.y += .078*reach;

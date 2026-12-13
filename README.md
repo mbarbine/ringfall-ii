@@ -6,6 +6,16 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Standing strikes · 0.19.0
+
+[Practice Hands and feet](https://frwf2.ja1.io/?mode=training&drill=alternate) · [Watch Chad and Dale in the Dome](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=dome&seed=19117&rules=18&tick=26)
+
+Start the drill with either Punch or Kick. Land four alternating hits. A repeat still lands and shows its timing, but only switching between hands and feet advances the count. A block or miss keeps the same goal. The partner walks back into range when both wrestlers are ready. Tap the speed control to cycle through full, half and three-quarter speed. This also works in Strike timing. Both drills start at full speed and leave your match setting alone.
+
+In an ordinary exchange the lead boot moves before the trailing foot, the torso turns around the hips and the trailing foot catches up. A kick turns the supporting boot and folds the striking leg before it lands. The hand or foot releases from the contact point as the defender recoils. Running moves, spins and airborne attacks keep their own motion. Existing matches still use rules 18.
+
+In the linked match, step through the blocked jab at tick 53, the answering jab at 74, the uppercut at 334, the missed high kick at 395 and the calf kick at 489. Try the Ringside camera for a clear look at the feet.
+
 ## Table camera · 0.18.1
 
 [Watch Chad and Dale in Underground](https://frwf2.ja1.io/exhibition.html?a=chad&b=dale&venue=underground&seed=60148&rules=18&tick=46). Follow the referee along the rail as the two wrestlers approach the table. Auto chooses a clear angle at the lift and holds it through the table break. This presentation patch uses the same rules and replay links as 0.18.0.

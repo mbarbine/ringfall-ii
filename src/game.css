@@ -896,6 +896,9 @@ dialog p {
   #match-meter {bottom:calc(var(--deck) + 48px);padding:6px;max-width:72vw;z-index:1}
   #frame-readout {bottom:calc(var(--deck) + 42px)}
   #director,#guard-cue {display:none}
+  #game:not(.expanded) #director.practice {display:flex;z-index:2;top:calc(var(--top) + 49px);bottom:auto;right:var(--edge)}
+  #game:not(.expanded) #director.practice #view-angle {display:none}
+  #director.practice #pace {height:44px;min-width:44px;font-variant-numeric:tabular-nums;padding:0 5px}
   #game.expanded #director {display:flex;z-index:2;top:calc(var(--top) + 101px);bottom:auto;right:var(--edge)}
   #director button {font-size:13px;line-height:42px;border-radius:9px}
   .touch {display:flex;position:absolute;inset:0;align-items:flex-end;justify-content:space-between;

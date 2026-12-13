@@ -34,7 +34,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -88,6 +88,8 @@ export function sampleFrame(a, b, t) {
     const next = b.players[i],
       p = { ...f };
     if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in") return p;
+    if (f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
+      p.stepIn = next.stepIn;
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;

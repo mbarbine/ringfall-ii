@@ -202,6 +202,10 @@ export function createMatch(options = {}) {
       if(match.options.drill==="iron")applyLock(match,b,a);
     }
   }
+  if (mode==="training" && match.options.drill==="alternate") {
+    match.players[0].x=-.54;
+    match.players[1].x=.54;
+  }
   if (rules>=14 && rehearsing(match)) {
     match.players[0].x=-.52;
     match.players[1].x=.52;
@@ -382,6 +386,7 @@ function qualify(m, f, type) {
   const event = {
     escape:"dismount", parry: "return",
     timing: "punch",
+    alternate: "alternate",
     guard: "block",
     throw: "cover",
     combo: "one-two",
@@ -543,6 +548,12 @@ function observeHit(m, f, p, a, kind) {
     qualify(m,f,"return");
   }
   if (kind === "punch") qualify(m, f, "punch");
+  if (m.options.mode==="training" && m.options.drill==="alternate" && f.slot===0 &&
+      f.mode==="attack" && f.strikeKey && (kind==="punch" || kind==="kick") &&
+      m.lastStrike!==kind) {
+    m.lastStrike=kind;
+    qualify(m,f,"alternate");
+  }
   return event;
 }
 const matDive = id => id === "aerial_elbow" || id === "frog_splash";
@@ -2272,6 +2283,12 @@ export function bot(m, f) {
       f.mode==="ready" && !f.outside && !m.lock && !m.pin && dist(f,guest)<1.33 &&
       !heldPiece(m,f.slot) && (m.options.seed%5!==0))
     return (m.options.seed%2===0 || f.stamina<12) ? {guard:true} : {act:"punch"};
+  if(m.options.mode==="training" && m.options.drill==="alternate" && f.slot===1) {
+    // Walk back into range between exchanges without chasing a live swing.
+    if(f.mode!=="ready" || p.mode!=="ready" || f.outside!==p.outside) return {};
+    const gap=dist(f,p);
+    return gap>1.09 ? {x:(p.x-f.x)/gap,z:(p.z-f.z)/gap} : {};
+  }
   if(m.version>=17 && m.options.mode==="training" && m.options.drill==="escape" && f.slot===1) {
     if(f.mode==="grip" && f.age>=30)return {act:"prop"};
     if(f.mode==="carrier" && f.age===12)return {act:"grapple"};

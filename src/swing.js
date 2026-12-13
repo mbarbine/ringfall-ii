@@ -25,8 +25,9 @@ export function freeSwing(actor,f,move,solve) {
   const chain=kick?limb.leg:limb.arm;
   if (!chain) return;
   const reach=chain.first+chain.second;
-  const rise=ease(phase/.34);
-  const extend=ease((phase-.31)/.69);
+  const quick=f.action==="jab" || f.action==="high_punch";
+  const rise=ease(phase/(quick?.21:.34));
+  const extend=quick ? ease(phase) : ease((phase-.31)/.69);
   const retract=ease((out-(kick?.052:.036))/(kick?.26:.185));
   const finish=ease((out-.02)/.12);
   const through=extend*(1-retract);
@@ -63,12 +64,12 @@ export function freeSwing(actor,f,move,solve) {
     const rising=f.action.endsWith("uppercut") || f.action==="shovel_hook";
     const over=f.action==="head_bop" || f.action==="chop";
     const face=zone==="head";
-    const draw=Math.sin(Math.PI*ease(phase/.79));
+    const draw=quick ? 0 : Math.sin(Math.PI*ease(phase/.79));
     actor.bones.head.getWorldPosition(home);
     actor.root.worldToLocal(home);
     home.x+=side*.168;
     home.y-=.10;
-    home.z+=.205;
+    home.z+=actor.planted ? .147 : .205;
     // Pull back to the ribs for an uppercut, outside the shoulder for a
     // hook, and above the brow for an overhand. Then unwind on a curve.
     local.copy(home);
@@ -86,7 +87,7 @@ export function freeSwing(actor,f,move,solve) {
     if (rising) local.y-=.17*bend*(out<0?1:-.6);
     if (over) local.y+=.18*bend;
     actor.root.localToWorld(local);
-    hand.lerp(local,rise*(1-ease((out-.195)/.19)));
+    hand.lerp(local,rise*(1-ease((out-.195)/(actor.planted?.116:.19))));
     pole.set(side*(hook?1.18:.61),hook?-.24:-1,-.30);
   }
   anchor.copy(pole).applyQuaternion(actor.root.quaternion);

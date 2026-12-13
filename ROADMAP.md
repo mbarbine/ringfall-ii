@@ -6,6 +6,17 @@ Players must be able to tell a clean hit, a block and a miss apart with the feed
 
 Run the fitted-rig suite on actual wrestler models, the full match sweep on every venue and the browser checks on desktop and phone layouts. Test real-device input, low-power frame times and headset placement separately before claiming hardware support.
 
+## Standing strikes · 0.19.0 · rules 18
+
+A punch should start in the hand and shoulder while the legs carry the step. On a kick, watch the support boot stay down and the heel come back under the body. The authority owns travel and damage. The renderer receives the same step distance and angle in room packets and uses the fitted pelvis and leg lengths to keep support. A seek discards old contact marks.
+
+- Keep the first damage tick, reachable limb lengths and the distinct paths for a clean hit, a guard and a miss. The standing-strike regression follows seven full attacks through recovery on the actual rigs. It checks early head travel, remaining travel before impact, support drift, deck clearance and the return of the free foot.
+- Exercise all ordered hook pairings and the five movement paths in the normal test suite. For a roster sweep run `FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern="different heights" tests/rig-contact.test.js` and repeat with `FRWF_GEOMETRY_SWEEP=close` for high kicks.
+- Replay Dome seed 19117 with Chad and Dale on rules 18. Compare the two jabs at ticks 53 and 74 with the feed hidden. Follow the uppercut, missed kick, left hook and calf kick through tick 489. These visual checks complement joint distances, which cannot certify surface contact or player feel.
+- Practice on a narrow phone with Hands and feet. Check that repeated hits, whiffs and blocks cannot advance the alternating requirement. Verify the pace resets on rematch and never changes a room clock.
+
+Next, measure contact against the mesh silhouette as well as the joints, review running and spinning transitions separately, and compare timing and touch comfort on physical iOS and Android devices.
+
 ## Table camera · 0.18.1 · rules 18
 
 Keep the landing visible when a rail blocks the referee’s path. The official can move to the near flank while the rail is standing. Auto checks the lateral clearance at the start of a lift and holds the angle through the landing. Cover positioning takes precedence for a count. Verify Underground 60148 in motion and on seek, including the table break at tick 145. Check both phone orientations. The next coverage target is overlapping bodies in four-wrestler exchanges.

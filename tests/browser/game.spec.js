@@ -929,3 +929,32 @@ test.describe("shoulder controls",()=>{
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});
   });
 });
+
+test("phone strike practice slows locally, alternates hands and feet and restarts at full speed",async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:355,height:603},isMobile:true,hasTouch:true});
+  try {
+    const page=await context.newPage();
+    await training(page,"alternate");
+    const pace=page.locator("#pace"), coach=page.locator("#coach");
+    await expect(pace).toHaveText("1×");
+    await pace.tap();
+    await expect(pace).toHaveText("0.5×");
+    const strike=async key=>page.locator('[data-control="'+key+'"]').tap();
+    await strike("punch");
+    await expect(coach).toContainText("Kick next 1/4",{timeout:15000});
+    await pace.tap();
+    await expect(pace).toHaveText("0.75×");
+    await expect(page.locator("#feed")).toHaveText("",{timeout:15000});
+    await strike("kick");
+    await expect(coach).toContainText("Punch next 2/4",{timeout:15000});
+    await expect(page.locator("#feed")).toHaveText("",{timeout:15000});
+    await strike("punch");
+    await expect(coach).toContainText("Kick next 3/4",{timeout:15000});
+    await expect(page.locator("#feed")).toHaveText("",{timeout:15000});
+    await strike("kick");
+    await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:15000});
+    await expect(page.locator("#overlay-text")).toContainText("Median to contact");
+    await page.getByRole("button",{name:"Rematch"}).tap();
+    await expect(pace).toHaveText("1×",{timeout:30000});
+  } finally { await context.close(); }
+});

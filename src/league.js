@@ -122,6 +122,11 @@ export const drills = {
       "Press Action on three distinct highlighted beats to get back up.",
     goal: 1,
   },
+  alternate: {
+    title: "Hands and feet",
+    instruction: "Land four strikes. Alternate Punch and Kick. Tap 1× to slow down.",
+    goal: 4,
+  },
   timing: {
     title: "Strike timing",
     instruction:
