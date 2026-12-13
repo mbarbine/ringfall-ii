@@ -1,6 +1,10 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Ringside 0.32.1 · rules 31**
+**13 December 2026 · Roughhouse 0.33.0 · rules 32**
+
+[Direct controls and throw directions](README.md#roughhouse--0330--rules-32) · [Open Gym](https://frwf2.ja1.io/?gym=slam) · [Current delivery and remaining art work](docs/first-bell.md)
+
+**Ringside 0.32.1 · rules 31**
 
 [Play the move strip and combo guide](README.md#ringside--0321--rules-31). This pass expands the controls, pose work and broadcast without changing room commands or damage. The measurements below cover the First Bell baseline.
 

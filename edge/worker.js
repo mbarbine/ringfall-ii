@@ -1,5 +1,6 @@
 // One fixed-step authority per match, including all four tag seats.
 export { FederationLadder } from "./ladder.js";
+import {directActions} from "../src/roughhouse.js";
 import pkg from "../package.json" with { type: "json" };
 import {
   createMatch,
@@ -243,7 +244,7 @@ export class RingRoom {
       const clean = cleanInput(value);
       if(this.match.version>=21) {
         const version=this.match.version;
-        const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt");
+        const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt") || (version>=32 && directActions.includes(clean.act));
         const capacity=striking && version>=25 ? (version>=31 ? captureLimit : 6) : undefined;
         if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,capacity))
           peer.send(JSON.stringify({type:"input",seq:value.seq,tick:this.match.tick,
@@ -269,6 +270,7 @@ export class RingRoom {
     f.pendingPresses=[];
     f.buffer=null;
     delete f.commit;
+    delete f.haul;
     delete f.weaveReply;
     delete f.tieQueue;
     delete f.rideInputs;

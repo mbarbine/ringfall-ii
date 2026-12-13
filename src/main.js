@@ -97,6 +97,8 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
+import {sequences} from "./gym-card.js";
+let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
   showing = null,
@@ -169,7 +171,8 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt","call1","call2","call3","call4"].map(k =>
+import {extraKeys} from "./input.js";
+const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 // Acknowledge physical input independently of the authority's hit result.
 const keyLights=new Map();
@@ -178,7 +181,7 @@ input.onCapture=act=>{
   if(!button || screen!=="game")return;
   clearTimeout(keyLights.get(act));
   const now=performance.now();
-  if(act==="punch" || act==="kick" || act==="headbutt") {
+  if(act==="punch" || act==="kick" || act==="headbutt" || act==="kung" || act==="smack") {
     const count=now-Number(button.dataset.tapAt)<650?Number(button.dataset.taps)+1:1;
     button.dataset.tapAt=String(now);
     button.dataset.taps=String(count);
@@ -203,7 +206,7 @@ function label(el,value) {
   }
 }
 $("pace").onclick = () => {
-  if (ws || ground || !match) return;
+  if (ws || ground || !match || gym) return;
   if (timing) {
     timing.pace = cycle([1,.5,.75],timing.pace);
     label($("pace"),timing.pace+"×");
@@ -761,6 +764,7 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
+  closeGym();
   epoch++;stopPresentation();
   if (ws) {
     ws.close();
@@ -951,7 +955,7 @@ function paintHud(m = match) {
   if (event && event.n > eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
-    if(!replay && !settings.reduced && !document.hidden) {
+    if((!gym || gym.practice) && !replay && !settings.reduced && !document.hidden) {
       const contact=fresh.findLast(e=>m.tick-e.t<=6 && (e.outcome==="hit" || e.outcome==="block" ||
         e.type==="throw") && ((e.attacker??e.slot)===seat || (e.defender??e.target)===seat));
       if(contact)input.rumble(contact);
@@ -1155,6 +1159,15 @@ function paintHud(m = match) {
   label(padLabels.guard,tip.guard);
   label(padLabels.headbutt,"Headbutt");
   padLabels.headbutt.hidden=m.version<31 || !!replay;
+  $("rough").hidden=m.version<32 || !!replay;
+  if(!$("rough").hidden) {
+    for(const [code,act] of Object.entries(extraKeys)) {
+      const key=input.keys[code]?"":code.slice(-1);
+      if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
+    }
+    padLabels.slam.classList.toggle("set",p.mode==="grip");
+    padLabels.drag.classList.toggle("set",!!p.haul);
+  }
   padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
   label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
@@ -1236,6 +1249,9 @@ function paintHud(m = match) {
   padLabels.punch.classList.toggle("chain-next",comboRoute?.next==="P");
   padLabels.kick.classList.toggle("chain-next",comboRoute?.next==="K");
   if(comboRoute)label(coach,comboRoute.cue);
+  if(m.version>=32 && !replay && !training && !m.tick && m.options.closeStart)
+    label(coach,mobile.matches?"Tap any move to open · Drag then Slam":"V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
+  if(p.haul)label(coach,"Steer the drag · Slam to finish · Dodge to switch behind");
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
@@ -1244,6 +1260,11 @@ function paintHud(m = match) {
   if (!$("pace").hidden) label($("pace"),(timing?.pace ?? pace)+"×");
   updatePresentation(m,p,heat);
   if (m.intermission) label($("coach"), "Next fall · Get ready");
+  if(gym) {
+    $("pace").hidden=true;
+    if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
+    if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
+  }
 }
 async function getArena() {
   if (!arena) {
@@ -1259,6 +1280,7 @@ async function getArena() {
   return arena;
 }
 function beginView() {
+  closeGym();
   $("director").hidden = false;
   $("fall-card").hidden = true;
   stopPresentation();excursion=null;campaign=null;
@@ -1340,6 +1362,7 @@ async function play(
       ground = visit;
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
+      $("rough").hidden=true;
       $("calls").hidden=true;
       padLabels.action.dataset.command="action";
       for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))
@@ -1362,10 +1385,14 @@ async function play(
         resumeAt(game,branch.point,branch.changes);
         eventsSeen=captionEvent=game.serial;
         takeover=branch;
-      } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
+      } else if(!options.gymId && !saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
-      if(!branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
+      if(options.gymId) {
+        gym={lesson:sequences.find(l=>l.id===options.gymId),practice:false,rate:1,next:0};
+        showGym();
+      }
+      if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
       if (!saved && game.options.mode === "training" && ["timing","alternate","runway"].includes(game.options.drill))
         timing = new StrikeTiming();
       replay = saved;
@@ -1389,7 +1416,7 @@ async function play(
     $("overlay").hidden = true;
     frameAt = updateAt = performance.now();
     if(sound)audio(true);
-    if(match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
+    if(!gym&&match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
     else tone(780,.4);
   } catch (e) {
     problem(e, token);
@@ -1690,7 +1717,7 @@ function advancePlay(now, singleStep = false) {
     const learnChase=!ws && !replay && !ground && match && chaseLesson(match) &&
       winding(match.players[0]) && !match.players[0].stepIn?.drive &&
       match.players[0].age<Math.round(moves[match.players[0].action].anticipationDuration*60)-11;
-    const rate = learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
+    const rate = gym ? gym.rate : learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);
@@ -1731,6 +1758,28 @@ function advancePlay(now, singleStep = false) {
           break;
         }
       } else if (match) {
+        if(gym) {
+          if(!gym.practice && input.pendingAction) {
+            resetGym(true,true);
+            break;
+          }
+          if(gym.next) {
+            if(now>=gym.next)resetGym(gym.practice);
+            else credit=0;
+            break;
+          }
+          const cmd=gym.practice?input.sample(match.players[0],match.version):gym.lesson.script[match.tick]??{};
+          if(gym.practice && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
+            credit=0;
+            break;
+          }
+          step(match,{0:cmd,1:{guard:!!gym.lesson.guard}});
+          if(match.phase!=="live" || (!gym.practice && match.tick>=gym.lesson.end)) {
+            gym.next=now+(gym.practice?1400:680);
+            break;
+          }
+          continue;
+        }
         if (ws) {
           if (ws.readyState === 1) {
             const c = cleanInput({...input.sample(match.players[seat],match.version),paced:settings.paced}),
@@ -1789,7 +1838,10 @@ function advancePlay(now, singleStep = false) {
         if (match.version >= 9 && match.phase === "live") {
           const impact = match.events.findLast(e => e.t === match.tick &&
             (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));
-          if (impact) {
+          // A normal exchange must not wait for a paint between consecutive ticks.
+          if(impact && match.version>=32 && (impact.outcome==="block" || ["punch","kick"].includes(impact.type))) {
+            localPrevious=null;
+          } else if (impact) {
             if (!settings.reduced && match.options.mode !== "training" &&
                 (match.version<31 || !impact.outcome || !["punch","kick"].includes(impact.type) || impact.pressure===3) &&
                 match.options.format === "standard" && impact.outcome === "hit" &&
@@ -2157,7 +2209,62 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();
 });
+// Gym matches are local, use both input seats, and never call finish(),
+// update records, load a recorded tape or save a result to the desk.
+const gymOptions=lesson=>({ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,
+  mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
+function closeGym() {
+  gym=null;
+  $("gym-bar").hidden=true;
+}
+function showGym() {
+  $("gym-bar").hidden=false;
+  $("gym-choice").value=gym.lesson.id;
+  $("gym-watch").setAttribute("aria-pressed",String(!gym.practice));
+  $("gym-try").setAttribute("aria-pressed",String(gym.practice));
+  label($("gym-try"),gym.practice?"Reset":"Your turn");
+  label($("gym-speed"),gym.rate+"×");
+  label($("gym-line"),(gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
+}
+function resetGym(practice,keepPress=false) {
+  if(!gym || !arena)return;
+  if(!keepPress)input.clear();
+  gym.practice=practice;
+  gym.next=0;
+  match=createMatch(gymOptions(gym.lesson));
+  eventsSeen=captionEvent=credit=focusUntil=0;
+  localPrevious=pendingImpact=null;
+  arena.snap=true;
+  arena.poseTick=null;
+  frames=[];
+  $("feed").textContent="";
+  $("broadcast-call").hidden=true;
+  paused=false;
+  $("overlay").hidden=true;
+  frameAt=updateAt=performance.now();
+  showGym();
+  hud(match);
+  paintHud();
+}
+for(const lesson of sequences)$("gym-choice").add(new Option(lesson.title,lesson.id));
+$("gym").onclick=()=>play(gymOptions(sequences[0]));
+$("gym-choice").onchange=()=>{
+  if(!gym)return;
+  gym.lesson=sequences.find(l=>l.id===$("gym-choice").value);
+  $("gym-choice").blur();
+  resetGym(false);
+};
+$("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
+$("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});
+$("gym-watch").onclick=()=>resetGym(false);
+$("gym-try").onclick=()=>resetGym(true);
+$("gym-speed").onclick=()=>{
+  if(gym){gym.rate=cycle([1,.5,.25],gym.rate);showGym();}
+};
+$("gym-exit").onclick=leave;
+const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search).get("gym"));
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
-setInterval(serviceInput, 16);
+else if(requestedGym)play(gymOptions(requestedGym));
+setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

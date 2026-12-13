@@ -7,6 +7,7 @@ export function enqueuePress(queue,command,at,limit=pressLimit) {
   return true;
 }
 
+import {directActions} from "./roughhouse.js";
 const strike=command=>["punch","kick","grapple"].includes(command.act);
 const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
   f.inputFeedback={tick,pressedAt,act,status,...(reason?{reason}:{})};
@@ -58,11 +59,12 @@ export const strikeQueue=m=>m.version>=25 && (m.options.mode!=="training" ||
   m.version>=31 && ["ten","hardline","timing","combo","alternate"].includes(m.options.drill));
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
-export const beatLabels=f=>f.pendingPresses?.map(e=>e.command.act==="headbutt"?"H":e.command.act==="punch"?"P":"K").join("");
+const glyph={punch:"P",kick:"K",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M"};
+export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.act]??"·").join("");
 export function sequence(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const tick=m.tick;
-  const tap=taps.has(input.act) || m.version>=31 && input.act==="headbutt";
+  const tap=taps.has(input.act) || m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
   const direct=input.act?{...input,pressedAt:tick}:input;
   const playing=f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom;
   const away=p && input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35;
@@ -116,20 +118,26 @@ export function takeBeat(m,f,p,move,link) {
     feedback(f,m.tick,next.command.act,"rejected",m.version>=31 && p?.mode==="down"?"knockdown":"target-changed",next.at);
     return;
   }
-  const recover=move.category==="quick"?4:7;
+  const recover=m.version>=32 && f.hit?(move.category==="quick"?1:3):move.category==="quick"?4:7;
   const release=Math.min(f.duration,Math.ceil(link*60-(m.version>=31?1e-8:0))+(f.confirmed?0:recover));
-  if(f.age<release)return;
+  // A confirmed compact strike can be chained once the fighting limb has
+  // begun to come home. Unresolved swings still owe the full contact window.
+  const direct=m.version>=32 && f.hit && ["quick","heavy"].includes(move.category) &&
+    !/jump|running|spear|spinning|tornado|diving|flying/.test(move.id);
+  const earliest=Math.ceil(move.anticipationDuration*60)+(move.animationKey==="kick"?5:4)+
+    (f.confirmed?0:2)+(move.damage>=14?2:0);
+  if(f.age<(direct?Math.min(release,earliest):release))return;
   queue.shift();
   return {...next.command,pressedAt:next.at};
 }
 
-// A tap during the last eleven ticks of stun owns its place in the same
+// A tap during the final recovery window owns its place in the same
 // queue as subsequent standing strikes. Never revive a pre-stun string.
 export function recoveryBeat(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const remaining=f.duration-f.age;
-  if(f.mode!=="stun" || remaining>11 || !p || !upright.has(p.mode) ||
-     input.guard || (input.act && !taps.has(input.act)) || p.outside!==f.outside ||
+  if(f.mode!=="stun" || remaining>(m.version>=32?16:11) || !p || !upright.has(p.mode) ||
+     input.guard || (input.act && !taps.has(input.act) && !(m.version>=32 && (input.act==="headbutt" || directActions.includes(input.act)))) || p.outside!==f.outside ||
      (input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35))return;
   if(queue.length && (!queue[0].recovery || queue[0].target!==p.slot))queue.length=0;
   if(!input.act && !queue.length)return;

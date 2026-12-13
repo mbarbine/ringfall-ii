@@ -110,10 +110,12 @@ export function bindContacts(bones) {
 }
 
 const sole=new Quaternion(),acrossAxis=new Vector3(1,0,0);
-function plantBoot(foot, turn) {
+const pitchBoot=new Quaternion();
+function plantBoot(foot, turn, roll=0) {
   if (foot.yaw) turn=sole.setFromAxisAngle(UP,foot.yaw).premultiply(turn);
   pole.set(.09*foot.side,0,1).applyQuaternion(turn);
   solveChain(foot.leg,foot.placed,pole);
+  if(roll)turn=pitchBoot.setFromAxisAngle(acrossAxis,roll).premultiply(turn);
   foot.leg.tip.quaternion.copy(foot.leg.lower.getWorldQuaternion(inverse).invert())
     .multiply(turn).multiply(foot.footRest);
 }
@@ -160,6 +162,7 @@ export function plantFeet(actor, f, tick) {
   let sink = 0;
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
+    foot.roll=0;
     foot.yaw = actor.planted && actor.kickingSide && foot.side !== actor.kickingSide ? actor.supportYaw : 0;
     if (!grounded || (f.mode === "attack" && actor.kickingSide === foot.side)) {
       foot.phase = null;
@@ -254,6 +257,16 @@ export function plantFeet(actor, f, tick) {
           foot.heading.copy(actor.travel);
         }
         const u = (phase - stance) / (1 - stance);
+        if(actor.rules>=32) {
+          // A reversal shortens the step before the new support foot plants.
+          const alignment=foot.heading.dot(actor.travel);
+          if(alignment<.65)foot.heading.lerp(actor.travel,.42);
+          const forward=foot.heading.x*Math.sin(f.angle)+foot.heading.z*Math.cos(f.angle);
+          const run=ease((f.speed-2.75)/2.1);
+          const lift=Math.sin(Math.PI*u);
+          foot.roll=forward*lift*((.44+.3*run)*(1-u)-.22*u);
+          foot.yaw=foot.side*(.09+.05*(1-run))*lift;
+        }
         goal
           .copy(ideal)
           .addScaledVector(
@@ -262,6 +275,12 @@ export function plantFeet(actor, f, tick) {
           );
         foot.placed.lerpVectors(foot.takeoff, goal, u * u * (3 - 2 * u));
         foot.placed.y += (style?.lift ?? 0.11) * Math.sin(Math.PI * u);
+        if(actor.rules>=32) {
+          const swing=Math.sin(Math.PI*u);
+          foot.placed.y+=.10*Math.max(0,foot.roll);
+          foot.placed.x+=.026*foot.side*Math.cos(f.angle)*swing;
+          foot.placed.z-=.026*foot.side*Math.sin(f.angle)*swing;
+        }
       }
     } else {
       // Settle a lifted boot when movement stops. Leave a weight-bearing boot planted.
@@ -291,7 +310,7 @@ export function plantFeet(actor, f, tick) {
   if(actor.planted || actor.tie) groundPelvis(actor);
   for (const foot of actor.contacts) {
     if (!foot.leg || foot.phase === null) continue;
-    plantBoot(foot,turn);
+    plantBoot(foot,turn,foot.roll);
   }
   actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded, moving, tick };
 }

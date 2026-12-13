@@ -306,6 +306,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
     if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
       previous.duration = strikes[f.action]?.since===31 ? 2.5 : 3.5;
+    if(a.rules>=32 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom) {
+      previous.since-=.8;
+      previous.duration=f.strikeKey==="P"?1.75:2.25;
+    }
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
@@ -625,6 +629,18 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x+=.07*plantIn;
   }
   const sprint = moving && !held ? smooth((f.speed - 2.7) / 2.1) : 0;
+  const travel=a.rules>=32 && moving && f.mode==="ready" ? style.travel : 0;
+  const speed=Math.max(.1,f.speed||0);
+  const lateral=travel*((f.vx||0)*Math.cos(f.angle)-(f.vz||0)*Math.sin(f.angle))/speed;
+  const forward=travel*((f.vx||0)*Math.sin(f.angle)+(f.vz||0)*Math.cos(f.angle))/speed;
+  if(travel) {
+    const load=Math.cos(2*Math.PI*((f.gaitPhase??0)-.18));
+    pivot.position.x+=.036*load*travel+.038*lateral;
+    pivot.position.y-=.023*load*load*travel;
+    pivot.rotation.z+=.048*load*travel-.115*lateral;
+    pivot.rotation.x+=.064*forward;
+    pivot.rotation.y+=.087*stride*forward;
+  }
   if (sprint) {
     pivot.rotation.x += .095 * sprint;
     pivot.position.z -= .085 * sprint;
@@ -649,6 +665,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       const bend=Math.max(0,-heightDelta)*smooth(f.age/10)*(a.tie?.release??1);
       pivot.position.y-=Math.min(.125,bend*.41);
       pivot.rotation.x+=Math.min(.14,bend*.47);
+    }
+    if(f.haul || partner.haul) {
+      const pulled=f.mode==="held";
+      const step=Math.sin((f.distance??0)*Math.PI/.38);
+      const weight=smooth(f.age/8)*Math.min(1,(f.speed??0)/1.25);
+      pivot.rotation.x+=(pulled?.23:-.128)*weight;
+      pivot.rotation.z+=step*(pulled?.093:-.062)*weight;
+      pivot.position.y-=(pulled?.096:.055)*weight;
+      pivot.rotation.y+=(pulled?-.22:.16)*weight;
     }
     if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
   }
@@ -700,6 +725,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const pulse = Math.sin(tick * .133);
     head?.rotateX(-.19 + .055 * pulse);
     chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
+  }
+  if(travel) {
+    chest?.rotateY(-.205*stride*forward-.12*lateral);
+    head?.rotateY(.081*stride*forward+.136*lateral);
+    head?.rotateX(-.06*forward-.088*sprint);
+  }
+  if(f.mode==="thrown" && throws[f.action]?.since===32) {
+    const cast=throws[f.action];
+    const curl=Math.sin(Math.PI*smooth((flightTime-.32)/.68));
+    chest?.rotateX(.28*curl);
+    head?.rotateX(.37*curl);
+    chest?.rotateZ(cast.side*.18*curl);
+    head?.rotateY(-cast.side*.24*curl);
   }
   const postureFree=a.rules>=31 && !gear && !f.salute && !f.exploring && !f.guard;
   a.handStyle=postureFree && (attack || f.mode==="ready") ?
@@ -756,7 +794,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   applyFingerCurl(
     a.fingers,
     f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
-      : attack && strikes[f.action] && f.action.includes("palm") ? .24-.18*swing
+      : attack && strikes[f.action] && /palm|slap/.test(f.action) ? .24-.18*swing
       : a.handStyle===0 && !attack ? .22
       : a.handStyle===2 && !attack ? .41
       : f.exploring
@@ -858,9 +896,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const arm = j.parent === "UpperArm" || j.parent === "Forearm";
     if (sprint && arm) {
       const upper = j.parent === "UpperArm";
-      x = s * (upper ? .17 : -.12);
-      y = upper ? -.8 : .34 + .45*beat;
-      z = upper ? -.12 - .90*beat : .86 - .43*beat;
+      const mix=a.rules>=32?sprint:1;
+      const drive=travel?beat*forward:beat;
+      x+=((s*(upper?.17:-.12)-.16*lateral)-x)*mix;
+      y+=((upper?-.8:.34+.45*drive)-y)*mix;
+      z+=((upper?-.12-.90*drive:.86-.43*drive)-z)*mix;
+    }
+    if(travel && arm && !f.guard) {
+      const upper=j.parent==="UpperArm";
+      x+=s*(upper?.10:-.21)*travel*(1-sprint);
+      z-=(upper?.38:.21)*beat*forward*(1-sprint);
+      y+=(upper?.04:.16)*beat*travel;
     }
     if (arm && neutral && !f.guard) {
       const [wide, high, reach] = handAccent(style, s);
@@ -1076,6 +1122,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     if (low && !throwing) [x,y,z] = fallLimb(f,u,j.parent,s);
     if (f.mode==="thrown" && !f.rear && !low && arm)
       [x,y,z] = releaseArms(flightTime,s,j.parent==="UpperArm",x,y,z);
+    if(f.mode==="thrown" && throws[f.action]?.since===32 && !arm) {
+      const side=throws[f.action].side;
+      const tuck=Math.sin(Math.PI*smooth((flightTime-(s===side?.18:.09))/.72));
+      const snap=Math.sin(Math.PI*smooth((flightTime-.67)/.33));
+      x+=s*(.23*tuck+.14*snap);
+      z+=(j.parent==="Thigh"?.63:-.76)*tuck*(s===side?1:.64);
+      y+=j.parent==="Thigh"?.39*tuck:.44*snap;
+    }
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     if(air)[x,y,z]=airborneLimb(air,j.parent,s,[x,y,z]);
     if(f.mode==="jump" && !arm) {

@@ -1,7 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
-export const currentRules = 31;
+export const currentRules = 32;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -46,7 +46,20 @@ export const moves = {
 // resolve against the wind-up recorded under their own rules.
 const clothesline = { ...moves.rebound, anticipationDuration: 11/60 };
 const spear = { ...moves.spear, anticipationDuration: 16/60 };
+// Do not retroactively shorten an archived attack. All consumers of a
+// live motion use the same compressed startup, contact and release data.
+const responsive={};
+for(const [id,m] of Object.entries(moves)) {
+  if(!["quick","heavy"].includes(m.category) ||
+     /spear|rebound|running|jump|wizard|flying|diving|prop|aerial|tornado|overhead|scissor|spinning/.test(id))continue;
+  const kick=m.animationKey==="kick";
+  const cap=id==="headbutt"?8:id==="slap"?6:m.damage>=14?kick?15:12:kick?11:8;
+  responsive[id]={...m,anticipationDuration:Math.min(m.anticipationDuration,cap/60),
+    activeDuration:Math.min(m.activeDuration,(kick?7:6)/60),
+    recoveryDuration:Math.min(m.recoveryDuration,(kick?14:11)/60)};
+}
 export function moveAt(action, version) {
+  if(version>=32 && responsive[action])return responsive[action];
   if (version>=20 && action==="rebound") return clothesline;
   if (version>=20 && action==="spear") return spear;
   return moves[action];

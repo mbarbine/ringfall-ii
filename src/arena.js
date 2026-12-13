@@ -1,3 +1,4 @@
+import {dressCorners,apronLights,cameras} from "./arena-dress.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
@@ -184,6 +185,7 @@ export class Arena {
   build(id) {
     if (this.venueId === id) return;
     this.venueId = id;
+    this.apron=null;
     this.ropes = [];
     this.deck = [];
     this.decoration?.release();
@@ -236,20 +238,8 @@ export class Arena {
     this.box(0, -0.775, 0, 58, 0.2, 48, aisle);
     if (v.ring) {
       this.box(0, -0.48, 0, 2 * x, 0.55, 2 * z, ink);
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1]) {
-          this.bar([sx * x, -0.59, sz * z], [sx * x, 1.48, sz * z], 0.1, steel);
-          for (const h of [0.48, 0.9, 1.33])
-            this.box(
-              sx * (x - 0.035),
-              h,
-              sz * (z - 0.035),
-              0.26,
-              0.19,
-              0.25,
-              leather,
-            );
-        }
+      dressCorners(this,v,steel,leather);
+      this.apron=apronLights(this,v);
       for (const h of [0.48, 0.9, 1.33]) {
         const rope = mat(h === 0.9 ? 0xddd4c2 : v.color, 0.43);
         for (const side of [-1, 1]) {
@@ -257,14 +247,6 @@ export class Arena {
           this.ringRope(2 * z, false, side * x, h, 0, rope);
         }
       }
-      for (const side of [-1, 1])
-        this.mesh(
-          new T.PlaneGeometry(5, 0.52),
-          this.placard("FRWF", "Ringfall II"),
-          0,
-          -0.42,
-          z * side + 0.015 * side,
-        ).rotation.y = side === 1 ? 0 : Math.PI;
       if (this.spectator) {
         for (const part of this.venue.children.slice(firstRingPart))
           if (part.position.y > -0.78) part.userData.ring = true;
@@ -304,6 +286,7 @@ export class Arena {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 64, 64);
     const halo = new T.CanvasTexture(hazeCanvas);
+    this.glints=cameras(this,v,halo);
     const lightSprite = this.halo = new T.SpriteMaterial({
       map: halo,
       transparent: true,
@@ -477,6 +460,8 @@ export class Arena {
     }
     if (this.decoration?.table)
       this.decoration.table.visible = !m.table?.broken;
+    this.apron?.(m,this.minimizeMotion.matches);
+    this.glints?.(m,this.minimizeMotion.matches || this.quality==="performance" || !!tabletop);
     this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
     if (this.poseTick !== m.tick) {
       this.poseTick = m.tick;

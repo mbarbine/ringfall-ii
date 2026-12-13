@@ -87,7 +87,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart","haul","vx","vz",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -157,6 +157,12 @@ export function sampleFrame(a, b, t) {
       } else if(!f.stepIn)p.stepIn={angle:next.stepIn.angle,travel:next.stepIn.travel};
     }
     if(b.version>=21)p.gaitPhase=sampleGait(f.gaitPhase,next.gaitPhase,k);
+    if(b.version>=32 && Number.isFinite(f.gaitPhase) && Number.isFinite(next.gaitPhase)) {
+      const delta=((next.gaitPhase-f.gaitPhase+1.5)%1)-.5;
+      p.gaitPhase=(f.gaitPhase+delta*k+1)%1;
+      if(f.mode===next.mode && next.mode==="ready")for(const key of ["vx","vz"])
+        p[key]=(f[key]??0)*(1-k)+(next[key]??0)*k;
+    }
     const turn = next.angle - f.angle;
     p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
     p.age =

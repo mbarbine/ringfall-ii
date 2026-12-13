@@ -30,7 +30,7 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
   const send=smooth((phase-.23)/.77)*settle;
   const load=Math.sin(Math.PI*smooth(phase/.89));
   const recover=Math.sin(Math.PI*smooth(out/(kick?.30:.235)));
-  const hook=id.includes("hook")||id==="slap";
+  const hook=id.includes("hook")||id.endsWith("slap");
   const rising=id.endsWith("uppercut")||id==="shovel_hook";
   const low=id==="low_punch"||id==="shovel_hook";
   const fast=id==="jab"||id==="high_punch";

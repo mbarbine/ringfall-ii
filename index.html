@@ -40,6 +40,7 @@
           <button class="primary" id="quick">
             Quick match <b aria-hidden="true">→</b>
           </button>
+          <button id="gym">Open Gym</button>
         </div>
         <div class="photo-credit">
           FRWF ARCHIVE <em>/</em> BACKYARD AT NIGHT
@@ -186,6 +187,16 @@
         <span>IMPACT REPLAY</span><strong id="replay-name"></strong
         ><button id="exit-highlight">Back to match</button>
       </div>
+      <div id="gym-bar" hidden role="group" aria-label="Open Gym">
+        <div>
+          <select id="gym-choice" aria-label="Choose a sequence"></select>
+          <button id="gym-watch">Watch</button>
+          <button id="gym-try">Your turn</button>
+          <button id="gym-speed" aria-label="Change gym speed">1×</button>
+          <button id="gym-exit" aria-label="Back to match desk">×</button>
+        </div>
+        <strong id="gym-line"></strong>
+      </div>
       <div id="feed" aria-live="polite"></div>
       <div id="crowd-call" aria-label="Audience reaction"></div>
       <div id="coach"></div>
@@ -218,6 +229,12 @@
           <button data-control="guard" data-primary="Guard" data-key="I" aria-pressed="false">Guard</button>
           <button data-control="action" data-primary="Action" data-key="E">Action</button>
           <button data-control="jump" data-primary="Jump / Pin" data-key="Space">Jump</button>
+        </div>
+        <div id="rough" role="group" aria-label="Direct moves" hidden>
+          <button data-control="kung" data-key="V">Kung kick</button>
+          <button data-control="smack" data-key="B">Smack</button>
+          <button data-control="slam" data-key="N">Slam</button>
+          <button data-control="drag" data-key="M">Drag</button>
         </div>
         <div id="calls" role="group" aria-label="Move shortcuts" hidden>
           <button type="button" data-control="call1"></button>
@@ -305,6 +322,7 @@
     </dialog>
     <dialog id="help">
       <h2>Controls</h2>
+      <p><b>Direct moves</b> · V Kung kick · B Smack · N Slam · M Drag. On a controller hold RB and tap D-pad Up, Left, Down or Right respectively. Steer a standing drag, then press Slam. Choose a direction before a slam, or center the stick to let the wrestler vary it. In Open Gym select a move, slow it down and press Your turn to try it.</p>
       <p><b>Press H for a headbutt.</b> Use 1–4 for the moves shown between your controls. Hold Guard to change the list. Jump first for four aerial catches, Grab for inside work, or get beside a fallen opponent for drops and a mount. On touch, open More. A custom binding takes priority over a number shortcut.</p>
       <p><b>Turn a block into an attack.</b> Tap Guard just before a punch or a mid or high kick lands. On the double slap, press Punch for a cross, Kick for a leg sweep, or Grab for an arm drag. Hold Up as you reply for an uppercut or a high crescent, and Left or Right for a hook or a boot. Down + Punch goes to the body. Longer returns need more stamina and can miss. Holding Guard early gives a normal block. Try Parry and return in Training.</p>
       <p><b>Change levels.</b> After your first hit, centre the stick and slide from Guard to Punch or Kick. After a punch you get a check hook or a low kick. After a kick you get a rising uppercut or a high pendulum kick. On a controller, hold Guard and tap the attack.</p>

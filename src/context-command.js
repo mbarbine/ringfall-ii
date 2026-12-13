@@ -75,6 +75,8 @@ export function contextualChoice(m,f,p,input) {
 }
 
 export function contextualCommand(m,f,p,input) {
+  if(m.version>=32 && input.act==="drag" && p?.mode==="down")
+    return {...input,act:"grapple",run:false};
   const choice=contextualChoice(m,f,p,input);
   if(choice.command===input.act)return input;
   // A dedicated pin press at a corner must not become an inward climb.
