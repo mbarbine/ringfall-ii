@@ -326,7 +326,13 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     const change=m.version>=28 && prior && level!==zone ? 1.12:0;
     const risk=m.version>=28 ? Math.max(0,.155-margin)*5.6+
       Math.max(0,wind-.2)*Math.min(10,3+Math.abs(cross)*3+Math.max(0,away)*3):0;
-    const score=counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
+    // History may break ties among viable neutral actions. It cannot
+    // extend a hitbox, spend missing stamina or override a directed call.
+    const read=m.version>=30 && f.rival?.slot===p.slot?f.rival:null;
+    const adjust=read?(read.shell-.25)*(zone==="head"?-.94:.47)+
+      (read.rush+read.pace-.5)*.55*quick+
+      (read.retreat-.25)*(.49*quick+Math.min(.26,margin)):0;
+    const score=adjust+counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
       (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
       (pocket && id.includes("hook")?.53:0)+(s?.since>=27?.75:0);
     bestMargin=Math.max(bestMargin,margin);

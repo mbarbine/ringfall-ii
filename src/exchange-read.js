@@ -73,8 +73,10 @@ export function settleDecisions(m) {
       if(row.seat!==f.slot)continue;
       if(!row.status && row.tick===m.tick && f.breakout?.last===m.tick)
         Object.assign(row,{status:"credited",resolved:m.tick});
-      const pending=f.pendingPresses?.some(e=>e.at===row.tick) ||
+      const pending=(m.version>=30 && f.tieQueue?.some(e=>e.pressedAt===row.tick)) ||
+        f.pendingPresses?.some(e=>e.at===row.tick) ||
         [f.buffer,f.commit,f.inside?.next,f.turnStart?.release].some(e=>e?.pressedAt===row.tick);
+      if(m.version>=30 && !row.status && pending)row.status="queued";
       if(!row.status && row.tick===m.tick && !pending) {
         const event=m.events.findLast(e=>e.t===m.tick && e.slot===f.slot);
         const started=f.mode!==row.mode || event;
@@ -83,7 +85,7 @@ export function settleDecisions(m) {
       }
       if(row.status==="queued" && !pending && row.tick<m.tick)
         Object.assign(row,{status:"cancelled",resolved:m.tick,reason:"superseded-or-interrupted"});
-      if(row.status==="started" && row.move && row.done==null && f.action!==row.move)row.done=m.tick;
+      if(row.status==="started" && row.move && row.done==null && f.action!==row.move && (m.version<30 || f.inside?.id!==row.move))row.done=m.tick;
     }
     const contact=m.events.findLast(e=>e.t===m.tick && e.attacker===f.slot && e.outcome);
     if(contact) {
@@ -91,4 +93,53 @@ export function settleDecisions(m) {
       if(row)Object.assign(row,{impact:m.tick,outcome:contact.outcome});
     }
   }
+}
+
+// Sample only the opponent's visible motion and confirmed state from the
+// previous tick. Mixing back toward the prior lets a change of pace matter.
+const posterior=(old,likelihood)=>{
+  const prior=.8*old+.2*.25;
+  return prior*likelihood/(1-prior+prior*likelihood);
+};
+export function observeRival(m,f,p) {
+  if(!p || f.outside!==p.outside || f.eliminated || p.eliminated) {
+    delete f.rival;
+    return;
+  }
+  const r=f.rival?.slot===p.slot?f.rival:
+    (f.rival={slot:p.slot,rush:.25,retreat:.25,shell:.25,pace:.25,last:-100});
+  const d=Math.max(.001,Math.hypot(p.x-f.x,p.z-f.z));
+  const closing=((f.x-p.x)*p.vx+(f.z-p.z)*p.vz)/d;
+  if(closing<-1.6)r.back=m.tick;
+  const attack=p.mode==="attack" && p.actionStart!=null && p.actionStart!==r.last;
+  const rapid=attack && p.actionStart-r.last<35;
+  if(attack)r.last=p.actionStart;
+  r.rush=posterior(r.rush,closing>2.2?(m.tick-r.back<72?4:2.25):closing<0?.38:.81);
+  r.retreat=posterior(r.retreat,closing<-1.2?2.8:closing>1?.36:.79);
+  r.shell=posterior(r.shell,p.guard?3.25:p.mode==="attack"?.42:.8);
+  r.pace=posterior(r.pace,rapid?4.6:attack?1.42:m.tick-r.last<32?1:.75);
+}
+
+// An intentional direction may claim another nearby legal opponent. Never
+// steer a committed strike, save, throw or bottom position onto a third body.
+export function focusRival(m,f,cmd,nearest) {
+  if(!nearest || f.mode!=="ready" || m.players.length<3 || cmd.guard || cmd.run ||
+      !["punch","kick","grapple"].includes(cmd.act))return nearest;
+  const length=Math.hypot(cmd.x,cmd.z);
+  let pick=nearest,best=Infinity;
+  for(const p of m.players) {
+    if(p===f || p.eliminated || p.outside!==f.outside ||
+       (m.options.mode==="tag" && p.slot%2===f.slot%2) ||
+       !["ready","attack","taunt","stun"].includes(p.mode))continue;
+    const dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz);
+    if(d>(cmd.act==="grapple"?1.4:1.85) || d<.001)continue;
+    const steer=length>=.48?(cmd.x*dx+cmd.z*dz)/(d*length):0;
+    const recent=f.focus?.slot===p.slot && m.tick-f.focus.tick<46;
+    const score=d-.66*steer-(recent?.14:0);
+    if(score<best){best=score;pick=p;}
+  }
+  if(best===Infinity || (!["ready","attack","taunt","stun"].includes(nearest.mode) && length<.48))
+    return nearest;
+  f.focus={slot:pick.slot,tick:m.tick};
+  return pick;
 }

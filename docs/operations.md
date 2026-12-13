@@ -1,6 +1,14 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.30.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.31.0-validation.md) · [Branch review](branch-review.md)
+
+## Contact Repair checks
+
+Run `npm run test:contact`, `node tools/check-legacy.mjs` and `node tools/crossfire-card.mjs 0 --contact` alongside the checks below. The replay fixture uses Node 24 on Linux and the exact JSON representation of each sample. If a digest changes, rerun on the reference runtime and compare individual snapshots before updating a fixture.
+
+Rooms renew held controls every 150 ms during play and release them after 600 ms of silence. A restarted authority rejects a previously started card with HTTP 410. Follow the existing ranked decision and expiry path. There is no live checkpoint restore. The ledger and seats still have different lifetimes.
+
+After a rules change, visit `/api/show` and `/api/fight-lab`. Allow the new channel to warm, then verify both rules numbers, two distinct show bookings, the live clock and fresh lab health. Old alarms compare immutable object IDs and retire when invoked. Inspect actual alarm counts and costs before declaring cleanup complete. Keep the prior Worker version and static build together for rollback. A rollback cannot restore an in-memory bout.
 
 ## Local work
 

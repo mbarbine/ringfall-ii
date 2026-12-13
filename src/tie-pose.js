@@ -106,10 +106,18 @@ export function poseTie(owner,receiver,f,p) {
   applyFingerCurl(receiver.fingers,.42,turn);
 }
 
+// A block record can outlive its visible recoil. Only the active reaction
+// owns the arms. Afterwards both hands may fit the close guard again.
+export function reactingGuard(f,tick) {
+  const c=f.guardContact;
+  return !!c && (tick-c.t<17 || tick<=c.until);
+}
+
 // At close range the lead hand measures distance and the rear forearm covers
 // the cheek. This uses the opponent only for facing; it does not invent a grip.
-export function facingGuard(actor,f,p) {
-  if(f.mode!=="ready" || !p || f.salute || f.exploring || f.guardContact ||
+export function facingGuard(actor,f,p,tick) {
+  if(f.mode!=="ready" || !p || f.salute || f.exploring ||
+      (actor.rules>=30?reactingGuard(f,tick):f.guardContact) ||
       f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
   const weight=smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
   actor.root.getWorldQuaternion(turn);
@@ -118,6 +126,14 @@ export function facingGuard(actor,f,p) {
     actor.bones.head.getWorldPosition(aim);
     local.set(side*(lead?.205:.132),lead?-.16:-.075,
       (lead?.145:.085)+.03*guard);
+    if(actor.rules>=30 && p.mode==="ready" && !reactingGuard(p,tick)) {
+      // At chest range tuck the rear hand and keep the lead below it.
+      // This preserves a clear line of sight without moving either root.
+      const close=smooth((1.04-Math.hypot(f.x-p.x,f.z-p.z))/.38);
+      local.z-=close*(lead?.055:.026);
+      local.x+=side*close*(lead?.026:.017);
+      local.y+=close*(lead?-.025:.018);
+    }
     if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
       const [kung,ginga,grapple,brawl]=blendFor(f);
       local.x+=side*(.007*grapple+.046*actor.motion.pulse*ginga/10);
@@ -127,6 +143,27 @@ export function facingGuard(actor,f,p) {
     local.applyQuaternion(turn);
     aim.add(local);
     reach(actor,arm,aim,side,weight,lead?.62:.34);
+  }
+}
+
+// Split only the palm overlap. Re-solve from the actual posed landmarks,
+// never from the last frame, so a replay seek cannot accumulate drift.
+export function clearGuards(a,b) {
+  for(const left of a.contacts)for(const right of b.contacts) {
+    if(!left.arm || !right.arm)continue;
+    for(let pass=0;pass<2;pass++) {
+      palmCenter(left.arm,aim);
+      palmCenter(right.arm,base);
+      const gap=aim.distanceTo(base);
+      if(gap>=.113)break;
+      normal.subVectors(aim,base);
+      if(gap<.001)normal.subVectors(a.root.position,b.root.position);
+      normal.normalize().multiplyScalar((.113-gap)*.5);
+      left.arm.tip.getWorldPosition(aim).add(normal);
+      right.arm.tip.getWorldPosition(base).sub(normal);
+      reach(a,left.arm,aim,left.side,1,left.side===a.motion.lead?.62:.34);
+      reach(b,right.arm,base,right.side,1,right.side===b.motion.lead?.62:.34);
+    }
   }
 }
 

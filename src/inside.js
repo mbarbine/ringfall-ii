@@ -24,7 +24,7 @@ export function insideCommand(m,f,p,input) {
   if(!modern && (f.gripSpent || Math.hypot(input.x,input.z)>=.48))return false;
   const link=modern && f.insideLink;
   // A blocked string must never fall through to an unintended throw.
-  if(modern && f.gripSpent && (!link || link.until<m.tick || link.chain>=3))return true;
+  if(modern && f.gripSpent && (!link || link.until<m.tick || link.chain>=(m.version>=30 && input.burst?5:3)))return true;
   const {id,side}=m.version>=27?pressureInside(m,f,p,input,link):insideChoice(f,modern?input:{act:input.act},link);
   const timing=arcs[id];
   if(f.stamina<timing.cost || p.mode!=="held" || f.target!==p.slot)return modern;
@@ -98,6 +98,7 @@ export function resolveInside(m,inputs,emit,damage) {
         event.label+=" · Chain finish ready";
       }
     }
+    if(m.version>=30 && event.outcome!=="hit")delete f.tieQueue;
     f.inside = {...beat,cover:guard,outcome:event.outcome};
   }
 }

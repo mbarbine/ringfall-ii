@@ -1,6 +1,6 @@
 // src/ensemble.js
 import { fallMotion } from "./fall-motion.js";
-import { facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
+import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
@@ -26,7 +26,16 @@ export function poseCard(actors, m, blood = true) {
     if(f.target!=null)fitGroundContact(actors[f.slot],actors[f.target],f);
   if(m.version>=21)for(const [i,actor] of actors.entries()) {
     const f=m.players[i];
-    if(f && !heldPiece(m,f.slot))facingGuard(actor,f,nearest(m,f));
+    if(f && !heldPiece(m,f.slot))facingGuard(actor,f,nearest(m,f),m.tick);
+  }
+  if(m.version>=30)for(const a of m.players) {
+    if(a.mode!=="ready" || a.eliminated || reactingGuard(a,m.tick) || a.salute || a.exploring || heldPiece(m,a.slot))continue;
+    for(const b of m.players) {
+      if(a.slot>=b.slot || b.mode!=="ready" || b.eliminated || reactingGuard(b,m.tick) || b.salute ||
+          b.exploring || b.outside!==a.outside || Math.hypot(a.x-b.x,a.z-b.z)>1.15 ||
+          heldPiece(m,b.slot) || !actors[a.slot] || !actors[b.slot])continue;
+      clearGuards(actors[a.slot],actors[b.slot]);
+    }
   }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];

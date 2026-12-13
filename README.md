@@ -2,7 +2,15 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Follow Through 0.30.0 · rules 29** gives you one more step when a rival retreats. Open [Follow through](https://frwf2.ja1.io/?mode=training&drill=pursuit). Tap **Action**, release it, then tap again when **Pursue** appears. Use **E** on a keyboard or **Y** on a standard controller. The practice partner backs away and the wind-up slows briefly. One tap falls short in this drill.
+**Contact Repair 0.31.0 · rules 30** keeps the next strike you tap as you recover. In [ordinary singles](https://frwf2.ja1.io/?mode=singles), try five quick taps against a guard. Then grab at close range, center the stick and double tap Punch or Kick while the tie settles. Each press asks for one inside strike, up to five. A single tap still books a throw. Hold Guard with a strike to go straight to inside work. Use Grab to throw. A block, escape, reversal or exhausted wrestler can end the sequence. The [Inside three lesson](https://frwf2.ja1.io/?mode=training&drill=inside) keeps its three-hit exercise.
+
+Two eligible strikes that land on each other at the same instant now send both wrestlers back. Try going for a Grab at the same time as your opponent. In a four-person match, point toward a nearby rival as you start a standing attack. Neutral assistance considers recent movement, guard and tempo. Directional calls still take priority.
+
+**Online** sends a neutral input when you switch windows. The room releases silent controls after 600 ms. A brief disconnect still has its seat reservation. If the server loses the live match, start a new room.
+
+[Review the measurements](docs/evidence/0.31.0-validation.md) or [follow the upgrade plan](docs/combat-repair-plan.md#8-contact-repair-implementation-and-next-tests).
+
+**Follow Through** gives you one more step when a rival retreats. Open [Follow through](https://frwf2.ja1.io/?mode=training&drill=pursuit). Tap **Action**, release it, then tap again when **Pursue** appears. Use **E** on a keyboard or **Y** on a standard controller. The practice partner backs away and the wind-up slows briefly. One tap falls short in this drill.
 
 In a match, stand close with at least 75 hype. The second tap costs four extra stamina and commits you to the original line. Save it if your opponent stands still. When defending, watch the timer on Guard. A sidestep, guard, dodge or reversal can spoil the finish. When answering a block or a miss, a neutral strike now favors a move that can arrive before the opening closes.
 
@@ -117,7 +125,7 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.30.0 evidence](docs/evidence/0.30.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.31.0 evidence](docs/evidence/0.31.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 

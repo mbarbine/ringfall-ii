@@ -142,7 +142,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if(type==="lift" && event.pursued) {
+    if(type==="clash" || type==="gear-stop") {
+      impactAt(context,false,"block",{impulse:.62},at);
+      if(type==="gear-stop")toneAt(context,event.prop==="bin"?273:402,.14,at+.027);
+    } else if(type==="gear-throw") {
+      airAt(context,at);
+    } else if(type==="lift" && event.pursued) {
       // Save the heavy impact and cheer until the lift survives a reversal.
       toneAt(context,96,.087,at);
       airAt(context,at+.018);

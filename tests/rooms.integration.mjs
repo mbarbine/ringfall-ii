@@ -222,31 +222,35 @@ try {
   await carrier.read((p) => p.type === "start");
   const sees = (pred) =>
     defender.read((p) => p.type === "frame" && pred(p.match));
-  const send = (seq, input) =>
-    carrier.s.send(JSON.stringify({ seq, ...input }));
-  send(1, { x: 1, run: true });
-  await sees((m) => Math.abs(m.players[0].x - m.players[1].x) < 1.18);
-  send(2, { act: "grapple" });
-  await sees((m) => m.players[0].mode === "grip");
-  send(3, { act: "prop" });
-  const hoisted = await sees((m) => m.players[1].mode === "carried");
-  const p = hoisted.match.players[0],
-    dx = -p.x,
-    dz = -3.6 - p.z,
-    rng = Math.hypot(dx, dz);
-  send(4, { x: dx / rng, z: dz / rng });
-  await sees((m) => {
-    const f = m.players[0];
-    return (
-      f.mode === "carrier" &&
-      f.age > 18 &&
-      Math.hypot(
-        f.x + 1.36 * Math.sin(f.angle),
-        f.z + 1.36 * Math.cos(f.angle) + 3.6,
-      ) < 0.78
-    );
-  });
-  send(5, { act: "punch" });
+  // Model a live client for the full exchange, including the clasp.
+  // Heartbeats refresh the stick and never duplicate an action.
+  let sequence=0,stick={x:1,run:true};
+  const send=(input=stick)=>carrier.s.send(JSON.stringify({seq:++sequence,...input}));
+  send();
+  const heartbeat=setInterval(send,150);
+  try {
+    await sees(m=>Math.abs(m.players[0].x-m.players[1].x)<1.18);
+    stick={};
+    send({act:"grapple"});
+    await sees(m=>m.players[0].mode==="grip");
+    send({act:"prop"});
+    const hoisted=await sees(m=>m.players[1].mode==="carried");
+    const p=hoisted.match.players[0],dx=-p.x,dz=-3.6-p.z,rng=Math.hypot(dx,dz);
+    stick={x:dx/rng,z:dz/rng};
+    send();
+    await sees((m) => {
+      const f = m.players[0];
+      return (
+        f.mode === "carrier" &&
+        f.age > 18 &&
+        Math.hypot(
+          f.x + 1.36 * Math.sin(f.angle),
+          f.z + 1.36 * Math.cos(f.angle) + 3.6,
+        ) < 0.78
+      );
+    });
+  } finally {clearInterval(heartbeat);}
+  send({act:"punch"});
   const fracture = await carrier.read(p => p.type === "sample" && p.frame.broken &&
     p.frame.e.some(e => e.type === "break" && e.prop === "table"));
   const full = await sees(m => m.table.broken && m.marks?.length > 0);

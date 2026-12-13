@@ -90,7 +90,9 @@ export function buildGallery(group,scene,v,id) {
       const who=event && (m.players[event.target]??m.players[event.slot]);
       const t=m.tick/60;
       const flight=m.version>=26 && !reduced && m.players.find(p=>p.mode==="perched" || p.airFrom || p.flight);
-      const attention=m.players[m.result?.winner]??(flight||who||m.players[0]);
+      const watchLift=m.version>=30 && !reduced && m.players.find(p=>
+        p.mode==="throw" || p.mode==="carrier" || p.inside || p.stepIn?.drive);
+      const attention=m.players[m.result?.winner]??(flight||watchLift||who||m.players[0]);
       const count=m.pin?1-(m.pin.age%60)/60:0;
       const cheer=m.result && !reduced?Math.min(1,(m.tick-m.result.tick)/23):0;
       for(const {members,angles,forward,body,mesh,i,scale,y} of batches) {
@@ -104,6 +106,19 @@ export function buildGallery(group,scene,v,id) {
           const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
           const wave=event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
           terracePose(t,phase,Math.min(1,heat+ahead*.34),Math.max(reaction,wave),near,cheer*(n%4===1?.28:1),reduced?0:count,reduced,gesture);
+          if(m.version>=30 && !reduced) {
+            const lead=watchLift?Math.min(1,Math.max(0,(watchLift.age-s.row*4-n%7)/15)):0;
+            const lift=lead*(.65+.35*Math.cos(phase));
+            const upset=event?.type==="near-fall" || event?.type==="reversal";
+            const flinch=event?.type==="clash" || event?.type==="gear-stop";
+            gesture.lean+=.16*lift-.21*reaction*Number(flinch);
+            gesture.crouch+=.035*lift;
+            if(upset && n%3!==0) {
+              gesture.left-=.64*reaction;
+              gesture.right+=.64*reaction;
+              gesture.lean-=.18*reaction;
+            }
+          }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*(.95+.073*Math.cos(phase));

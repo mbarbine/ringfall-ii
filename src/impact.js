@@ -5,7 +5,7 @@ import { fighters } from "./league.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
-export const recipes = {
+const originalRecipes = {
   PPPPPP: {
     name: "SIX PACK",
     move: "uppercut",
@@ -63,6 +63,16 @@ export const recipes = {
     move: "overhead_kick",
   },
 };
+// Older tapes retain their exact finish decisions. Keep all fourteen
+// input paths and make the four hand endings possible with a Punch.
+export const recipes = {
+  ...originalRecipes,
+  PKPP: {name:"RIB RATTLE",move:"shovel_hook"},
+  KKP: {name:"CHOP AND CROSS",move:"rail_cross"},
+  KPPP: {name:"PRISM DRIVE",move:"right_hook"},
+  KKKP: {name:"HALO UPPERCUT",move:"uppercut"},
+};
+export const recipesFor=rules=>rules>=30?recipes:originalRecipes;
 export function comboPrefix(f, target, tick) {
   const c = f.combo;
   return c &&

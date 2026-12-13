@@ -209,6 +209,19 @@ export function drawEquipment(set, m, actors) {
         .set(0, obj.kind === "chair" ? 0.76 : 0.7, 0)
         .applyQuaternion(model.quaternion);
       model.position.copy(point).sub(grip);
+      if(m.version>=30) {
+        if(p.mode==="pickup") {
+          const lift=T.MathUtils.smoothstep(p.age,4,15);
+          model.position.lerp(point.set(obj.x,ground,obj.z),1-lift);
+          model.rotation.x*=lift;model.rotation.z*=lift;
+        }
+        if(obj.flight) {
+          const release=T.MathUtils.smoothstep(m.tick-obj.flight.t,-5,0);
+          model.position.lerp(point.set(obj.flight.x,ground+.92,obj.flight.z),release);
+          model.rotation.x*=1-release;model.rotation.z*=1-release;
+        }
+        model.position.y=Math.max(ground,model.position.y);
+      }
     } else if (obj.flight) {
       const u = Math.min(
         1,
@@ -219,6 +232,12 @@ export function drawEquipment(set, m, actors) {
       model.position.y = ground + 0.92 * (1 - u) + 0.65 * Math.sin(Math.PI * u);
       model.rotation.z = u * 4.9;
       model.rotation.y = u * 2.2;
+      if(m.version>=30 && obj.kind==="bin")model.rotation.z=u*3.1;
+    } else if(m.version>=30 && obj.settled!=null) {
+      const t=Math.max(0,(m.tick-obj.settled)/60);
+      const sway=Math.exp(-8*t)*Math.sin(29*t);
+      model.rotation.z=sway*(obj.kind==="bin"?.39:.24);
+      model.position.y+=Math.abs(sway)*.11;
     }
   }
   fragments.count = k;

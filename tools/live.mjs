@@ -64,6 +64,9 @@ async function verify(){
   const rotation=6*60*60*1000;
   assert.ok(Number.isSafeInteger(lab.latest.at) && lab.latest.at>=0 && lab.latest.at%rotation===0,
     "Fight Lab UTC rotation slot");
+  const lag=Date.now()-lab.latest.at;
+  assert.ok(lag>=-60000 && lag<rotation+300000,"Fight Lab outside the current rotation");
+  assert.equal(lab.health,"fresh");
   assert.equal(lab.nextAt,lab.latest.at+rotation,"Fight Lab next six-hour rotation");
   if(lab.match?.point) {
     const m=createMatch(lab.match);

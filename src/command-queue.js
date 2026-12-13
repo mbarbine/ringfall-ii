@@ -118,3 +118,57 @@ export function takeBeat(m,f,p,move,link) {
   queue.shift();
   return {...next.command,pressedAt:next.at};
 }
+
+// A tap during the last eleven ticks of stun owns its place in the same
+// queue as subsequent standing strikes. Never revive a pre-stun string.
+export function recoveryBeat(m,f,p,input) {
+  const queue=f.pendingPresses??(f.pendingPresses=[]);
+  const remaining=f.duration-f.age;
+  if(f.mode!=="stun" || remaining>11 || !p || !upright.has(p.mode) ||
+     input.guard || (input.act && !taps.has(input.act)) || p.outside!==f.outside ||
+     (input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35))return;
+  if(queue.length && (!queue[0].recovery || queue[0].target!==p.slot))queue.length=0;
+  if(!input.act && !queue.length)return;
+  f.buffer=null;
+  if(input.act) {
+    const ok=enqueuePress(queue,input,m.tick,5);
+    if(ok)Object.assign(queue.at(-1),{target:p.slot,recovery:true,
+      until:m.tick+remaining+queue.length*48});
+    feedback(f,m.tick,input.act,ok?"queued":"rejected",ok?"recovery":"queue-full");
+  }
+  if(remaining<=1 && queue.length) {
+    const head=queue.shift();
+    for(const entry of queue)delete entry.recovery;
+    return {...head.command,pressedAt:head.at};
+  }
+  return {...input,act:null};
+}
+
+// Preserve a single booked throw. A second neutral tap before the clasp
+// settles converts both deliberate presses to inside work. Guard + strike
+// starts immediately. Every subsequent beat is interruptible.
+export function tieBeat(m,f,input,ready) {
+  const tap=taps.has(input.act) && !input.run;
+  const queued=f.tieQueue;
+  const neutral=tap && !input.guard && Math.hypot(input.x,input.z)<.48;
+  const double=neutral && !f.inside && !f.gripSpent && f.commit && !f.commit.run && !f.commit.guard &&
+    taps.has(f.commit.act) && Math.hypot(f.commit.x,f.commit.z)<.48;
+  if(!queued && !double && !(tap && input.guard && !f.gripSpent && !f.inside))return input;
+  if(input.act && (!tap || (!input.guard && !neutral) ||
+      (neutral && !queued?.length && f.gripLink==="inside"))) {
+    delete f.tieQueue;
+    return input;
+  }
+  const queue=f.tieQueue??(f.tieQueue=[]);
+  if(double) {
+    queue.push({...f.commit,guard:true,burst:true});
+    delete f.commit;
+  }
+  if(tap) {
+    const count=(f.inside?.chain??f.insideLink?.chain??0)+queue.length;
+    if(count<5)queue.push({...input,guard:true,burst:true,pressedAt:input.pressedAt??m.tick});
+    feedback(f,m.tick,input.act,count<5?"queued":"rejected",count<5?"inside":"queue-full");
+  }
+  if(ready && queue.length)return queue.shift();
+  return {...input,act:null};
+}

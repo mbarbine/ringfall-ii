@@ -159,7 +159,7 @@ export class Input {
     this.held.clear();
     this.touches.clear();
     this.edges = [];
-    this.padButtons = [];
+    this.padButtons = Array.from(currentPad()?.buttons ?? [], b=>b.pressed);
     this.queueMs = null;
     document
       .querySelectorAll(".held")
@@ -197,6 +197,13 @@ export class Input {
     const pad = currentPad();
     const controls = this.controls(pad);
     const buttons = pad?.buttons ?? [];
+    if (this.active && !this.active()) {
+      // Observe the buttons over menus, but require a new edge on return.
+      this.padButtons = Array.from(buttons, b=>b.pressed);
+      this.edges.length=0;
+      this.guardTap=0;
+      return {x:0,z:0,guard:false,run:false,act:null};
+    }
     if (!pad) this.padButtons.length = 0;
     if(buttons[5]?.pressed && !this.padButtons[5])
       this.guardTap=Math.max(this.guardTap||0,1);
