@@ -1,5 +1,5 @@
 import {breakoutCue} from "./struggle.js";
-import {attachScore,scoreTable} from "./scoreboard.js";
+import {attachScore,scoreTable,rematchCue} from "./scoreboard.js";
 import {dailyCard,finishDaily,readDaily,stars,progressLine} from "./daily.js";
 import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
@@ -1094,6 +1094,13 @@ function paintHud(m = match) {
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
+  if(p.commit)label($("coach"),holdAdvice(m,p));
+  const beats=p.inputFeedback?.beats;
+  if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
+     p.inputFeedback.tick<=m.tick && m.tick-p.inputFeedback.tick<47) {
+    const action=moves[p.action]?.displayName??"Strike";
+    label($("coach"),action+" · Next "+beats.split("").join(" › ")+" · Guard cancels");
+  }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
@@ -1388,7 +1395,7 @@ function finish() {
         m.players.reduce((n,p)=>n+p.hits,0)+" hits landed · "+m.result.method+(timing?.summary() ?? ""),
       actions,
     );
-    scoreTable($("scorecard"),m,scoreNote);
+    scoreTable($("scorecard"),m,scoreNote || (!replayed && !online && !campaign ? rematchCue(m,seat) : ""));
   };
   restoreOverlay();
   paintHud();

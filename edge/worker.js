@@ -14,7 +14,7 @@ export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
 import { packFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
-import { enqueuePress } from "../src/command-queue.js";
+import { captureLimit, enqueuePress } from "../src/command-queue.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 import {lab} from "./fight-lab.js";
@@ -226,7 +226,7 @@ export class RingRoom {
       last = value.seq;
       const clean = cleanInput(value);
       if(this.match.version>=21) {
-        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq))
+        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,this.match.version>=25 && (clean.act==="punch" || clean.act==="kick")?captureLimit:undefined))
           peer.send(JSON.stringify({type:"input",seq:value.seq,tick:this.match.tick,
             status:"rejected",reason:"queue-full"}));
         this.inputs[slot]={...clean,act:null};
@@ -373,7 +373,9 @@ export class RingRoom {
       this.inputs=this.card.ids.map(()=>({}));
       this.presses=this.card.ids.map(()=>[]);
       if(this.match.version>=21)for(const f of this.match.players) {
-        f.pendingPresses=[];f.buffer=null;
+        f.pendingPresses=[];f.buffer=null;delete f.commit;
+        if(f.turnStart)delete f.turnStart.release;
+        if(f.inside)delete f.inside.next;
       }
       this.missing.set(slot,Date.now()+12000);
       this.broadcast({type:"connection",waiting:this.missing.size});

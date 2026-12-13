@@ -57,21 +57,23 @@ test("a body crosses the board on descent, breaks it once, then takes one landin
   // The carry preview must recognise the torso even when the boots miss.
   assert.equal(landingAt(m,a.x,a.z-1.36,false,0),"table");
   assert.notEqual(landingAt(m,a.x,a.z-1.36,false,Math.PI),"table");
+  // Front grip starts at 11. Early kick at 20 waits until 33.
+  const delay=22-(20-11);
   let pre,post;
-  while(m.tick<85) {
+  while(m.tick<85+delay) {
     step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"kick"}:{},{}]);
-    if(m.tick===60)pre=readFrame(createMatch(m.options),packFrame(m));
-    if(m.tick===64)post=readFrame(pre,packFrame(m,pre.serial));
+    if(m.tick===60+delay)pre=readFrame(createMatch(m.options),packFrame(m));
+    if(m.tick===64+delay)post=readFrame(pre,packFrame(m,pre.serial));
   }
   const breaks=m.events.filter(e=>e.prop==="table");
   assert.equal(breaks.length,1);
-  assert.equal(breaks[0].t,62);
-  assert.ok(!sampleFrame(pre,post,61.9).table.broken);
-  assert.equal(sampleFrame(pre,post,62).table.brokeAt,62);
+  assert.equal(breaks[0].t,62+delay);
+  assert.ok(!sampleFrame(pre,post,61.9+delay).table.broken);
+  assert.equal(sampleFrame(pre,post,62+delay).table.brokeAt,62+delay);
   assert.ok(post.table.broken);
   assert.equal(post.players[1].hp,100);
   assert.equal(m.marks.length,1);
-  assert.equal(m.marks[0].t,69);
+  assert.equal(m.marks[0].t,69+delay);
   // Opening reserve scales damage. The table bonus sets a 390-tick sell.
   assert.ok(b.hp>95 && b.hp<96);
   assert.equal(b.sell.duration,390);

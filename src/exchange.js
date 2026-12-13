@@ -1,4 +1,5 @@
 // src/exchange.js
+import {strikes} from "./spotbook.js";
 // Shared by the room authority, local input buffer and the contact solver.
 // Keep the swept limb active only while it is near full extension.
 export function contactEnd(move) {
@@ -53,6 +54,9 @@ export function exchangeLabel(event, seat) {
 export function reachLimit(move) {
   // The slip cross is thrown on the short side of the stance. It can
   // reach after stepping into a parry, but not after the opponent retreats.
+  // Switch hands use a shorter final step. Only score when the wrist can
+  // cross the target plane on the shortest fitted reach.
+  if (strikes[move.id]?.since===25 && move.animationKey!=="kick") return Math.min(1.075,move.maximumRange);
   if (move.id==="return_high_cross") return 1.04;
   if (move.id==="spear") return .98;
   if (move.id==="headbutt") return .89;

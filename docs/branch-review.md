@@ -8,6 +8,10 @@ All seven release PRs were merged. Before opening the documentation branch, the 
 
 [Current roadmap](../ROADMAP.md) · [Detailed proposal](next-phase.md) · [Release record](evidence/0.25.0-validation.md)
 
+## Follow-up before 0.26.0
+
+[PR 8](https://github.com/mbarbine/plathorm-FRWF-2/pull/8) merged the documentation, prior-release studies and proposal at [88f5404c](https://github.com/mbarbine/plathorm-FRWF-2/commit/88f5404cb1386eef96a78089bf2e2d3b91e5eca6). The follow-up inventory counted eleven heads including main and the merged documentation branch. No pull requests were open. The source dispositions below still apply. GitHub Actions was disabled for this repository after the review. Independent Workers Builds remains the release path.
+
 ## Branch disposition
 
 Ahead and behind count commits against the pinned base. A zero in the ahead column means that the branch tip is already included. It does not certify every feature or test.

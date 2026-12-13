@@ -2,7 +2,9 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Read the next-phase proposal](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Breakaway 0.25.0 · rules 24** brings jump attacks, running variations, get-up counters and rapid escapes to the existing game. There are 23 roster entries, five venues and 22 drills. The four fighting influences belong to the wrestlers. Pick a wrestler and try the same exchange with a different opponent.
+**Ringside Rhythm 0.26.0 · rules 25** gives quick taps a visible sequence, gives defenders time to fight an early throw and lets a knockout finish on the floor. It adds 24 strike profiles across kung fu, capoeira, jiu-jitsu and prison brawl. Each wrestler blends these influences. There are 23 roster entries, five venues and 22 drills.
+
+**Try this in ordinary singles.** Close the distance, tap Punch twice, then Kick. Watch the remaining P and K marks. Take a step back and try it again. A miss costs more recovery. Hold Guard to stop a queued follow-up. Up to four presses can wait behind the first strike. Losing the target, getting interrupted, running away or falling short on stamina can cut the sequence short.
 
 ## Start with one exchange
 
@@ -47,7 +49,7 @@ Open **Move list** at the desk for combinations and **Controls** for settings. C
 | On your back | Roll early where allowed, guard a landing or Grab between mounted strikes. After 26 ticks on the mat, Punch or Kick can launch a rising uppercut or scissor against a nearby standing rival. Low health, obstacles and an active count can close the option. |
 | Cover | Action or Jump beside a legal downed rival starts the pin. Jump can mount where covering is unavailable. A count, the table, ring position or a teammate can change the prompt. |
 
-**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. The game credits at most one tap every three ticks at 60 Hz. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A [fast throw](docs/evidence/0.25.0-grip.md) can currently start before enough grip taps are possible.
+**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. The game credits at most one tap every three ticks at 60 Hz. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release for 22 ticks (about 0.37 seconds from the grab). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
 
 ### Signatures and the grounds
 
@@ -63,7 +65,7 @@ Build 75 hype for a signature. Use Action at close range or from an eligible gri
 
 ## Score, rematch and return
 
-The live and final scoreboards show **hits landed**, **falls taken** and **successful blocks** per wrestler. A parry counts as a block. Another impact while already down does not add a fall. In Iron Man and best-of-three, the match score counts falls **won** separately. Rewinding the show displays each wrestler’s earlier totals.
+The live and final scoreboards show **hits landed**, **falls taken** and **successful blocks** per wrestler. A parry counts as a block. Another impact while already down does not add a fall. In Iron Man and best-of-three, the match score counts falls **won** separately. Rewinding the show displays each wrestler’s earlier totals. After a solo result, look for a rematch suggestion based on the exchange.
 
 The daily card rotates at UTC midnight. Earn a star for reaching the hit target, one for the block target and one for winning. Best results accumulate across attempts that day. All three earn one crown. Consecutive clears extend your streak. Progress is local to the browser. The daily booking reuses its seed so you can retry the same challenge.
 
@@ -94,9 +96,9 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 ## Deploy the full game
 
-From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. A merge to main independently triggers Workers Builds. Choose one publication route per release.
+From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.25.0 evidence](docs/evidence/0.25.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.26.0 evidence](docs/evidence/0.26.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 
@@ -105,6 +107,6 @@ Read the [release and recovery procedure](docs/operations.md) for checks, creden
 | What shipped, what remains and which decisions are open | [Roadmap](ROADMAP.md) and [next-phase plan](docs/next-phase.md) |
 | Where recent work landed | [Branch and pull request review](docs/branch-review.md) |
 | How controls, poses, the show and Fight Lab interact | [Runtime guide](docs/liveness-upgrade.md) |
-| Why CPU bouts rarely end in a submission | [Reproducible bout study](docs/evidence/0.25.0-cpu.md) |
+| CPU decisions before the grip change | [Reproducible bout study](docs/evidence/0.25.0-cpu.md) |
 | Older controls, recordings and tuning decisions | [Release history](docs/release-history.md) |
 | Selected clips from prior builds | [Rope return](https://frwf2.ja1.io/highlights/rope-return.mp4) · [Contact](https://frwf2.ja1.io/highlights/contact.mp4) · [Table](https://frwf2.ja1.io/highlights/wreckage.mp4) · [Turnbuckle](https://frwf2.ja1.io/highlights/turnbuckle.mp4) · [Tag](https://frwf2.ja1.io/highlights/tornado-tag.mp4) |

@@ -1,9 +1,11 @@
 // src/gallery.js
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
-import {fanGesture,attachCrowdDeformation} from "./heritage/fan-gestures.js";
+import {dressStand,seatShadows,terracePose} from "./terrace.js";
+import {attachCrowdDeformation} from "./heritage/fan-gestures.js";
 
 const dummy=new T.Object3D(), gesture={};
+const colors=[0x303b57,0xa43d2e,0xf0c058,0x4c7983,0xddd3bf,0x702b4e,0x265440,0x36313d,0x9b7042,0x455a94,0xb94d51,0x834631].map(c=>new T.Color(c));
 function elbow({shoulder,elbow,hand}) {
   const upper=new T.Vector3(...shoulder),joint=new T.Vector3(...elbow);
   const axis=upper.clone().sub(joint).cross(new T.Vector3(...hand).sub(joint)).normalize();
@@ -53,6 +55,7 @@ export function buildGallery(group,scene,v,id) {
     slab(x,-.43,z,2.66,.52,.93,base);
     for(let j=-1;j<=1;j++)seats.push({x:x+j*.78,z,level:-.17,yaw:-side*.47,row:0});
   }
+  const cleanShadows=seatShadows(group,seats);
   const variants=[];
   scene.traverse(c=>{if(c.isMesh && Object.hasOwn(anchors.variants,c.name))variants.push(c);});
   if(!variants.length)throw Error("Missing crowd anchors");
@@ -67,42 +70,55 @@ export function buildGallery(group,scene,v,id) {
     const scale=1.74/(max.y-min.y);
     const angles=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     const forward=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
+    const body=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
+    const kit=new T.InstancedBufferAttribute(new Float32Array(members.length*3),3);
+    members.forEach((s,n)=>{
+      const c=colors[(i*5+n*7+s.row*3)%colors.length];
+      kit.setXYZ(n,c.r,c.g,c.b);
+    });
+    geometry.setAttribute("fanBody",body);geometry.setAttribute("fanKit",kit);
     geometry.setAttribute("fanAngles",angles);geometry.setAttribute("fanForward",forward);
     attachCrowdDeformation(material,{left:elbow(data.left),right:elbow(data.right)});
+    dressStand(geometry,material,data.head);
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
-    batches.push({members,angles,forward,mesh,i,scale,y:min.y});
+    batches.push({members,angles,forward,body,mesh,i,scale,y:min.y});
   }
   return {
     draw(m,heat,reduced,event,compact) {
       const who=event && (m.players[event.target]??m.players[event.slot]);
       const t=m.tick/60;
-      for(const {members,angles,forward,mesh,i,scale,y} of batches) {
+      const attention=m.players[m.result?.winner]??who??m.players[0];
+      const count=m.pin?1-(m.pin.age%60)/60:0;
+      const cheer=m.result && !reduced?Math.min(1,(m.tick-m.result.tick)/23):0;
+      for(const {members,angles,forward,body,mesh,i,scale,y} of batches) {
         let n=0;
         for(const s of members) {
           if(compact && s.row>0)break;
           const phase=1.76*i+n*2.37+.001*(m.options.seed%6283);
-          const activity=.5+.47*Math.sin(phase);
+          const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
           const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row:-1;
           const reaction=dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
-          fanGesture(t,phase,activity,.65,heat,reaction,reduced,gesture);
-          angles.setXYZW(n,gesture.left,gesture.right,gesture.leftElbow,gesture.rightElbow);
-          forward.setXYZW(n,gesture.leftForward,gesture.rightForward,0,0);
+          terracePose(t,phase,heat,reaction,near,cheer*(n%4===1?.28:1),reduced?0:count,reduced,gesture);
+          angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
+          forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*(.95+.073*Math.cos(phase));
-          const look=who?Math.atan2(who.x-s.x,who.z-s.z)-s.yaw:0;
+          const look=attention?Math.atan2(attention.x-s.x,attention.z-s.z)-s.yaw:0;
+          body.setXYZW(n,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
-          dummy.position.set(s.x,s.level-y*height+gesture.bounce,s.z);
-          dummy.rotation.set(gesture.lean,yaw,reduced?0:.024*Math.sin(t*2+phase),"YXZ");
-          dummy.scale.set(scale,height,scale);dummy.updateMatrix();
+          dummy.position.set(s.x,s.level-y*height,s.z);
+          dummy.rotation.set(0,yaw,0,"YXZ");
+          const width=scale*(1.04+.088*Math.sin(phase));
+          dummy.scale.set(width,height,width);dummy.updateMatrix();
           mesh.setMatrixAt(n++,dummy.matrix);
         }
         mesh.count=n;
-        angles.needsUpdate=forward.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
+        body.needsUpdate=angles.needsUpdate=forward.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
       }
     },
     release(){
-      platform.dispose();base.dispose();trim.dispose();
+      cleanShadows();platform.dispose();base.dispose();trim.dispose();
       for(const {mesh} of batches){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
     }
   };

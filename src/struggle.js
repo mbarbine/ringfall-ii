@@ -38,7 +38,14 @@ export function struggleBot(m,f,kind,age) {
   if(age<delay || (age-delay)%gap)return {};
   const attempt=sample(m,f,start,903);
   if(tie && attempt>.24+skill*.12+.14*f.hp/100)return {};
-  if(!tie && !hasReserve(m,f) && sample(m,f,m.tick,217)>.49+.0048*f.hp+.09*skill)return {};
+  if(!tie && !hasReserve(m,f)) {
+    // A tired CPU has uneven tap cadence under sustained pressure. Keep
+    // the same escape target and beat bonuses as the human defender.
+    const chance=m.version>=25 && kind==="lock" ?
+      .23+.0032*f.hp+.0012*f.stamina+.065*skill+.135*sample(m,f,start,716):
+      .49+.0048*f.hp+.09*skill;
+    if(sample(m,f,m.tick,217)>chance)return {};
+  }
   return {act:kind==="pin"?"action":"grapple"};
 }
 export function breakoutCue(m,f) {

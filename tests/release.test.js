@@ -135,6 +135,9 @@ test("commitment exposes a timed counter, while a powered tie-up consumes hype",
     b = m.players[1];
   step(m, { 0: { act: "grapple" }, 1: {} });
   step(m, { 0: { act: "punch" }, 1: {} });
+  assert.equal(a.commit.act,"punch");
+  for(let t=1;t<22;t++)step(m,quiet);
+  assert.equal(a.mode,"throw");
   for (let i = 0; i < 6; i++) step(m, quiet);
   step(m, { 0: {}, 1: { act: "grapple" } });
   assert.equal(a.mode, "stun");
@@ -143,6 +146,9 @@ test("commitment exposes a timed counter, while a powered tie-up consumes hype",
   fin.players[0].hype = 100;
   step(fin, { 0: { act: "grapple" }, 1: {} });
   step(fin, { 0: { act: "action" }, 1: {} });
+  assert.equal(fin.players[0].commit.act,"action");
+  assert.equal(fin.players[0].hype,100);
+  for(let t=1;t<22;t++)step(fin,quiet);
   assert.equal(fin.players[0].action, "signature_chad");
   assert.equal(fin.players[0].hype, 0);
 });

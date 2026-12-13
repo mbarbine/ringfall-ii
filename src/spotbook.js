@@ -87,6 +87,42 @@ export const strikes={}, throws={};
 for(const [style,rows] of striking.entries())
   for(const [id,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow] of rows)
     strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow};
+// Rules 25 additions stay at the tail of each selection pool to preserve
+// every indexed ticket on older tapes. The last item describes the sell.
+const returns=[
+  [
+    ["swallow_high_cross","Swallow Cross","high_punch",9,14,5,6,-.045,.065,-.12,.018,.08,"snap"],
+    ["reed_palm","Bending Reed","low_punch",11,15,6,7,.098,-.19,.17,-.13,-.11,"fold"],
+    ["spire_uppercut","Bell Tower","uppercut",15,22,10,12,-.14,-.22,.31,-.17,.22,"lift"],
+    ["fan_crescent_kick","Paper Fan","crescent_kick",19,24,13,12,.245,-.185,.32,.035,-.29,"turn"],
+    ["willow_low_kick","Willow Switch","low_kick",12,18,7,7,-.18,.115,-.13,-.07,.14,"trip"],
+    ["mirror_side_kick","Mirror Step","side_kick",16,25,12,12,.18,.21,-.28,.04,.21,"push"]
+  ],[
+    ["esquiva_hook","Esquiva Return","left_hook",14,19,8,9,.20,-.23,.36,-.18,.27,"turn"],
+    ["roda_palm","Roda Check","low_punch",12,15,6,7,-.18,.08,-.28,-.09,.19,"fold"],
+    ["brisa_high_cross","Brisa Switch","high_punch",13,18,8,10,.22,.14,-.31,.055,-.19,"snap"],
+    ["mare_sweep_kick","Maré Baixa","sweep_kick",18,25,12,10,-.31,-.14,.48,-.215,.33,"trip"],
+    ["rio_roundhouse","Rio Arc","roundhouse",21,26,14,14,-.27,.145,-.51,-.095,.38,"turn"],
+    ["ponte_front_kick","Ponte Drive","front_kick",16,20,10,11,.19,-.115,.19,-.11,-.22,"push"]
+  ],[
+    ["post_palm","Hip Post","low_punch",9,15,5,6,-.06,-.11,-.17,-.075,-.08,"push"],
+    ["underpass_uppercut","Underpass","uppercut",14,18,9,10,.115,-.205,-.23,-.165,.11,"lift"],
+    ["return_high_palm","Sleeve Return","high_punch",12,15,7,8,-.19,.061,.23,-.06,-.125,"snap"],
+    ["inside_calf_kick","Inside Check","calf_kick",12,19,8,8,-.16,-.13,.17,-.085,.12,"trip"],
+    ["offset_reap_kick","Offset Reap","sweep_kick",19,24,12,11,.28,-.09,-.35,-.18,.27,"trip"],
+    ["post_side_kick","Frame Out","side_kick",17,23,11,10,-.12,.225,.22,-.04,-.15,"push"]
+  ],[
+    ["switchyard_hook","Switchyard","right_hook",14,21,10,12,.29,-.08,-.32,-.09,.34,"turn"],
+    ["brick_punch","Brickwork","low_punch",10,17,6,8,.14,-.19,.13,-.13,.16,"fold"],
+    ["rail_high_cross","Last Train","heavy",18,26,14,15,-.21,.24,.38,-.09,.315,"crash"],
+    ["alley_low_kick","Back Alley","low_kick",13,19,8,9,.215,-.085,.21,-.145,.19,"trip"],
+    ["door_thrust_kick","Door Closer","front_kick",17,24,11,13,-.18,.16,-.22,-.05,.255,"crash"],
+    ["lockdown_axe_kick","Lockdown","axe_kick",24,30,16,15,-.18,.295,.38,-.15,-.35,"fold"]
+  ]
+];
+for(const [style,rows] of returns.entries())
+  for(const [id,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell] of rows)
+    strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,since:25};
 for(const [style,rows] of paired.entries())
   for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
     throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip};

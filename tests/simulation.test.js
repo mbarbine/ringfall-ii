@@ -175,7 +175,8 @@ test("a table at the landing point breaks once and registers the impact", () => 
   m.players[1].z = -2.66;
   both(m, { act: "grapple" });
   both(m, { act: "kick" });
-  advance(m, 50);
+  assert.equal(m.players[0].commit.act,"kick");
+  advance(m, 21+50);
   assert.ok(m.table.broken);
   assert.equal(m.events.filter((e) => e.type === "break").length, 1);
 });

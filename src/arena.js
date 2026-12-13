@@ -1,3 +1,4 @@
+import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
 import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
@@ -223,7 +224,13 @@ export class Arena {
       this.deck.push(canvas);
       this.box(0, -0.205, 0, 2*x, 0.21, 2*z, ink);
     } else this.box(0, -0.16, 0, 2 * x, 0.32, 2 * z, floor);
-    this.box(0, -0.79, 0, 58, 0.2, 48, mat(0x37383d));
+    const aisle=mat(0x47454a,.84);
+    if(v.ring) {
+      aisle.map=this.texture("/kit/floor-backstage-concrete.webp",14);
+      aisle.bumpMap=aisle.map;
+      aisle.bumpScale=.023;
+    }
+    this.box(0, -0.775, 0, 58, 0.2, 48, aisle);
     if (v.ring) {
       this.box(0, -0.48, 0, 2 * x, 0.55, 2 * z, ink);
       for (const sx of [-1, 1])
@@ -455,6 +462,9 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
+    if(m.version>=25 && m.result?.winner!=null && m.options.mode!=="training" &&
+        m.showcase==null && !replayEvent && !tabletop && (m.options.mode==="online" || this.minimizeMotion.matches))
+      m=stageMoment(m,2.35,true);
     if ((!this.quality || this.quality === "auto") && !tabletop &&
         adapt(this.budget, dt, this.touchDisplay.matches)) {
       const before = Math.min(devicePixelRatio, this.pixelCap);
@@ -555,8 +565,9 @@ export class Arena {
     }
     if(m.showcase!=null && !this.minimizeMotion.matches){
       const lead=m.players[m.showcase];
-      this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2,lead.z);
-      this.camPos.set(lead.x+1.5*Math.sin(m.tick*.012),1.28,lead.z+4.65*Math.max(1,.9/this.camera.aspect));
+      const deck=lead.outside?-.67:0;
+      this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2+deck,lead.z);
+      this.camPos.set(lead.x+1.5*Math.sin(m.tick*.012),1.28+deck,lead.z+4.65*Math.max(1,.9/this.camera.aspect));
     }
     if (m.showground) {
       const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
