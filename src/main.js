@@ -60,7 +60,7 @@ import {
   circuitLength,
   venueBooking,
 } from "./circuit.js";
-import {strikes,throws} from "./spotbook.js";
+import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import { Input } from "./input.js";
@@ -164,11 +164,29 @@ const settings={
 };
 delete settings.commentary;
 input.bind($("bindings"),$("reset-keys"),storage);
-let pace = storage.get("pace",.85);
-if (!rates.includes(pace)) pace = .85;
+let pace = storage.get("pace",1);
+if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump"].map(k =>
+const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
+// Acknowledge physical input independently of the authority's hit result.
+const keyLights=new Map();
+input.onCapture=act=>{
+  const button=padLabels[act];
+  if(!button || screen!=="game")return;
+  clearTimeout(keyLights.get(act));
+  const now=performance.now();
+  if(act==="punch" || act==="kick" || act==="headbutt") {
+    const count=now-Number(button.dataset.tapAt)<650?Number(button.dataset.taps)+1:1;
+    button.dataset.tapAt=String(now);
+    button.dataset.taps=String(count);
+    button.classList.toggle("tap-run",count>1);
+    clearTimeout(button.hideTaps);
+    button.hideTaps=setTimeout(()=>button.classList.remove("tap-run"),1300);
+  }
+  button.classList.add("pressed-edge");
+  keyLights.set(act,setTimeout(()=>button.classList.remove("pressed-edge"),105));
+};
 function label(el,value) {
   if (el.textContent !== value) el.textContent = value;
   if(el.dataset.primary) {
@@ -229,6 +247,18 @@ function skipEntrance(){
   $("intro").hidden=true;tone(780,.4);
 }
 $("skip-intro").onclick=skipEntrance;
+// A local sample ends when the first moving pose has been submitted.
+// The display, compositor and physical device are outside this measurement.
+const strokeTimes=new Map();
+let poseDelay=null;
+function measureStrike(visual) {
+  const f=visual.players[0];
+  if(f.mode!=="attack" || !f.strikeKey || f.age<1)return;
+  const mark=strokeTimes.get(f.actionStart);
+  if(mark==null)return;
+  poseDelay=Math.max(0,Math.round(performance.now()-mark));
+  strokeTimes.delete(f.actionStart);
+}
 function measureFrame(dt){
   if(!(dt>0))return;
   frames.push(dt*1000);
@@ -239,7 +269,7 @@ function measureFrame(dt){
   const queue = input.queueMs == null ? "" : " · Input queue " + input.queueMs + " ms";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
-    " ms" + queue;
+    " ms" + queue + (poseDelay==null?"":" · Press to pose "+poseDelay+" ms");
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -413,6 +443,7 @@ function setMode(value) {
   $("tag-field").hidden=!["tag","online-tag"].includes(mode);
   $("format-field").hidden = !["singles", "online"].includes(mode);
   $("drill-field").hidden = mode !== "training";
+  $("discipline-field").hidden=!["singles","brawl","tag","royale"].includes(mode);
   $("difficulty-field").hidden = ![
     "royale",
     "singles",
@@ -767,6 +798,7 @@ function card(value = mode) {
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
     mode: value === "brawl" ? "singles" : value,
+    ...($("discipline").value!==""?{discipline:Number($("discipline").value)}:{}),
     difficulty: $("difficulty").value,
     drill: $("drill").value,
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -890,10 +922,12 @@ function paintHud(m = match) {
           (p.stats ?? fighters[p.id].stats).stamina *
             balance.stamina.statScale) +
       ")";
+    // An opening hit often spends less than one point of health.
+    const hp=m.version>=31 && p.hp>99 && p.hp<100?p.hp.toFixed(1):Math.ceil(p.hp);
     el.querySelector(".fighter-stats").textContent = p.eliminated
       ? "Eliminated"
-      : mobile.matches ? Math.ceil(p.hp)+" HP · "+Math.floor(p.hype)+" HYPE"
-      : Math.ceil(p.hp) +
+      : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"
+      : hp +
         " HP   ·   " +
         Math.floor(p.hype) +
         " HYPE" +
@@ -930,9 +964,10 @@ function paintHud(m = match) {
   const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
   const kind = contact ? (contact.outcome==="hit" && contact.defender===seat ? "taken" : contact.outcome) : "";
   if (feed.dataset.outcome!==kind) feed.dataset.outcome=kind;
-  const quiet = (!training && ["lift","grip","chain-slam"].includes(event?.type)) ||
+  const quiet = (!training && !event?.aerialCatch && ["lift","grip","chain-slam"].includes(event?.type)) ||
     (m.pin && (m.pin.defender===seat || m.pin.attacker===seat) && ["cover","count"].includes(event?.type));
-  const named=contact && (strikes[contact.move] || throws[contact.move]);
+  const named=contact && (contact.move==="headbutt" || strikes[contact.move] || throws[contact.move] ||
+    contact.mountFinish || contact.mat && contact.outcome==="hit" || event.type==="combo");
   const concise = !training && contact && !named ? exchangeLabel(contact,seat).split(" · ")[0] : null;
   label(feed,!feedback || quiet ? "" : concise ?? (splashRecovery ? "Corner splash · recovering" :
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
@@ -1111,11 +1146,20 @@ function paintHud(m = match) {
   padLabels.jump.classList.toggle("urgent",!!jump?.urgent);
   label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
+  label(padLabels.headbutt,"Headbutt");
+  padLabels.headbutt.hidden=m.version<31 || !!replay;
   padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
   label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
+  if(training && m.options.drill==="skycatch" && p.mode==="ready")
+    label($("coach"),"Jump › Grab · Steer across to spin or forward to drive");
+  if(training && m.options.drill==="thunder") {
+    if(p.mode==="ready")label($("coach"),"Guard + Punch to mount · Release Guard");
+    else if(p.mode==="mat" && p.action==="mount" && !p.matPlay?.queued && p.age<45)
+      label($("coach"),"Punch › Kick › Punch · Tap all three now");
+  }
   if(p.commit)label($("coach"),holdAdvice(m,p));
   const coach=$("coach");
   let exchange="";
@@ -1157,11 +1201,27 @@ function paintHud(m = match) {
   padLabels.guard.classList.toggle("timed",timed===padLabels.guard);
   if(timed)timed.style.setProperty("--window",Math.round(100*chase.fill)+"%");
   if(coach.dataset.exchange!==exchange)coach.dataset.exchange=exchange;
+  if(!replay && !m.tick && m.options.closeStart) {
+    const key=act=>Object.keys(input.keys).find(k=>input.keys[k]===act)?.replace(/^Key/,"");
+    const hands=mobile.matches?"Punch › Punch › Kick":key("punch")+" › "+key("punch")+" › "+key("kick")+"  /  A › A › B";
+    const style=disciplines[m.options.discipline];
+    label(coach,(style?style+" · ":"")+"In reach · "+hands+" to start");
+  }
+  if(!replay && p.groundPress) {
+    const beats=p.groundPress.ride?.map(body=>body?"K":"P").join(" › ");
+    label(coach,"Queued · "+p.groundPress.id.replaceAll("_"," ")+(beats?" · "+beats:"")+" · Dodge cancels");
+  }
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
      p.inputFeedback.tick<=m.tick && m.tick-p.inputFeedback.tick<47) {
     const action=(m.version>=26 && variation(p)?.name)||moves[p.action]?.displayName||"Strike";
-    label($("coach"),action+" · Next "+beats.split("").join(" › ")+" · Guard cancels");
+    const trail=beats.length>=4 && /^(K+|P+|H+)$/.test(beats)?
+      ({K:"Kick",P:"Punch",H:"Headbutt"})[beats[0]]+" ×"+beats.length:beats.split("").join(" › ");
+    label($("coach"),action+" · Next "+trail+" · Guard cancels");
+  }
+  if(!replay && training && m.options.drill==="ten") {
+    const count=p.pendingPresses?.length??0;
+    label(coach,"Kicks blocked "+m.progress+"/10 · "+(count?count+" queued · Guard cancels":"Tap Kick once per strike"));
   }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
@@ -1208,6 +1268,8 @@ function beginView() {
   story=null;
   takeover=chances=null;
   recording = [];
+  strokeTimes.clear();
+  poseDelay=null;
   lastInput = "";
   replay = null;
   credit = 0;
@@ -1264,6 +1326,7 @@ async function play(
       }
       ground = visit;
       $("director").hidden = true;
+      padLabels.headbutt.hidden=true;
       padLabels.action.dataset.command="action";
       for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))
         label(padLabels[k],v);
@@ -1603,13 +1666,13 @@ function advancePlay(now, singleStep = false) {
     // Ease into the first beat until the player responds. Once accepted,
     // play the hit at full speed. Neither rooms nor replays spend extra ticks.
     const rider=!ws && !ground && !replay && match?.options.mode==="training" &&
-      match.options.drill==="mat" && match.players[0];
+      ["mat","thunder"].includes(match.options.drill) && match.players[0];
     const teachMount=rider && rider.matPlay?.id==="mount" && rider.matPlay.landed &&
       !rider.matPlay.queued && rider.matPlay.impacts?.length===1 && rider.age<87;
     const insideLesson=!ws && !ground && match?.options.mode==="training" &&
       match.options.drill==="inside" && match.players[0].mode==="grip";
     const learnAir=!ws && !replay && match?.options.mode==="training" &&
-      match.options.drill==="airborne" && match.players[0].mode==="jump";
+      ["airborne","skycatch"].includes(match.options.drill) && match.players[0].mode==="jump";
     const learnChase=!ws && !replay && !ground && match && chaseLesson(match) &&
       winding(match.players[0]) && !match.players[0].stepIn?.drive &&
       match.players[0].age<Math.round(moves[match.players[0].action].anticipationDuration*60)-11;
@@ -1678,7 +1741,7 @@ function advancePlay(now, singleStep = false) {
           cmd = cleanInput({...input.sample(match.version >= 9 ? match.players[0] : undefined,match.version),paced:settings.paced});
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
-          if (mobile.matches && !match.tick && match.options.mode!=="training" &&
+          if ((mobile.matches || match.options.closeStart) && !match.tick && match.options.mode!=="training" &&
               !cmd.act && !cmd.x && !cmd.z && !cmd.guard && !cmd.run) {
             credit = 0;
             break;
@@ -1689,7 +1752,8 @@ function advancePlay(now, singleStep = false) {
             lastInput = packed;
           }
         }
-        if (credit < DT)
+        if (!replay && cmd.act) localPrevious=null;
+        else if (credit < DT)
           localPrevious = {
             ...match,
             pin: match.pin && { ...match.pin },
@@ -1698,6 +1762,14 @@ function advancePlay(now, singleStep = false) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        if(!replay && match.players[0].actionStart===match.tick) {
+          localPrevious=null;
+          if(settings.stats && cmd.act && input.lastEdgeAt!=null &&
+             match.players[0].inputFeedback?.pressedAt===match.tick) {
+            strokeTimes.set(match.tick,input.lastEdgeAt);
+            if(strokeTimes.size>8)strokeTimes.delete(strokeTimes.keys().next().value);
+          }
+        }
         chances?.observe(match);
         story?.observe(match);
         if (match.version >= 9 && match.phase === "live") {
@@ -1705,12 +1777,16 @@ function advancePlay(now, singleStep = false) {
             (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));
           if (impact) {
             if (!settings.reduced && match.options.mode !== "training" &&
+                (match.version<31 || !impact.outcome || !["punch","kick"].includes(impact.type) || impact.pressure===3) &&
                 match.options.format === "standard" && impact.outcome === "hit" &&
                 (impact.impulse >= .84 || impact.type === "signature")) focusUntil = now + 166;
             // Hold only the picture on local contacts. Taps are still queued,
             // and neither the fixed-step clock nor any network tick is lost.
             if (!settings.reduced && match.options.mode !== "training") {
-              const hold = impact.pressure===3 ? 65 : impact.riposte ? 53 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
+              const hold = match.version>=31 ?
+                (impact.pressure===3 ? 32 : impact.riposte ? 22 : impact.outcome==="block" ? 0 :
+                 ["punch","kick"].includes(impact.type) ? 0 : 34) :
+                impact.pressure===3 ? 65 : impact.riposte ? 53 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
               updateAt = Math.max(updateAt, now + hold);
             }
             pendingImpact = { game:match, tick:match.tick, at:now };
@@ -1734,7 +1810,7 @@ function serviceInput() {
   if (screen !== "game" || !match || paused || document.hidden) return;
   const now = performance.now();
   input.pollGamepad();
-  if (now - updateAt < 40) return;
+  if (now - updateAt < (input.pendingAction?DT*1000:40)) return;
   // While presentation is stalled, spend at most one tick on a queued
   // command. Do not let a hidden CPU exchange or a replay run ahead.
   const stalled = !ws && now - frameAt > 140;
@@ -1780,6 +1856,7 @@ function frame() {
             )
           : match;
       arena.draw(visual, dt);
+      if(!ws && !replay && settings.stats)measureStrike(visual);
       pendingImpact = null;
       // Match network sound and damage feedback to the displayed packet time.
       const hudState = ws ? visual : match;
@@ -1909,6 +1986,7 @@ async function openArchive() {
   }
 }
 Object.entries(venues).forEach(([id, v]) => option($("venue"), id, v.name));
+disciplines.forEach((name,i)=>option($("discipline"),String(i),name));
 Object.entries(drills).forEach(([id, d]) => option($("drill"), id, d.title));
 fillRoster();
 $("drill").value="timing";
@@ -1950,7 +2028,7 @@ $("watch-switch").onclick=()=>{
   const tape=switchTape(card("training"));
   play(tape.options,tape);
 };
-$("quick").onclick = () => play(card("singles"));
+$("quick").onclick = () => play({...card("singles"),closeStart:true});
 
 // A featured booking supplies only normal singles options. Player one
 // takes the left corner and every input from the bell is theirs.
@@ -2067,5 +2145,5 @@ document.addEventListener("visibilitychange", () => {
 });
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
-setInterval(serviceInput, 32);
+setInterval(serviceInput, 16);
 requestAnimationFrame(frame);

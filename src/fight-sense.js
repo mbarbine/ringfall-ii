@@ -1,4 +1,5 @@
 // src/fight-sense.js
+import {quickChoice,quickStrikes} from "./first-bell.js";
 import {strikeEnvelope} from "./rhythm.js";
 import {opening} from "./crossfire.js";
 import {pressure} from "./pressure.js";
@@ -159,13 +160,14 @@ export function chooseThrow(m,f,p,input,fallback) {
   const {across,drive,wall,side}=situation(m,f,p,input);
   const brawl=m.version>=27 && m.options.format==="brawl";
   const chainFinish=m.version>=28 && f.gripLink==="inside";
-  if(!brawl && !chainFinish && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
+  const discipline=f.slot===0?m.options.discipline:undefined;
+  if(discipline==null && !brawl && !chainFinish && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
   const v=venues[m.options.venue],extra=f.outside?2.6:0;
   const weights=blendFor(f),epoch=31+f.throws*109+f.chain+3*f.kicks;
   let best=fallback,low=ticket(m,f,fallback,200,epoch,1.53);
   for(const [i,id] of casts.entries()) {
     const s=throws[id], shape=castShape(id);
-    if(s.since>m.version || id===f.recentThrows?.at(-1) || (f.stamina<12 && s.ticks>50))continue;
+    if((discipline!=null && s.style!==discipline) || s.since>m.version || id===f.recentThrows?.at(-1) || (f.stamina<12 && s.ticks>50))continue;
     const yaw=f.angle+shape.turn;
     const x=f.x+shape.reach*Math.sin(yaw),z=f.z+shape.reach*Math.cos(yaw);
     if(Math.abs(x)>v.x+extra-.14 || Math.abs(z)>v.z+extra-.14 ||
@@ -175,7 +177,7 @@ export function chooseThrow(m,f,p,input,fallback) {
     const fit=input.act==="kick"?s.grip==="sleeve"||s.grip==="bridge":
       input.act==="punch"?s.grip==="collar"||s.grip==="waist":s.ticks>=50;
     const release=m.version>=28 && s.since===28?(chainFinish?2.4:1.1):0;
-    const value=release+2*Math.log(weights[s.style]/5)+intent*3+.48*s.side*side+
+    const value=release+(discipline!=null?8:2*Math.log(weights[s.style]/5))+intent*3+.48*s.side*side+
       (lands?(brawl?3.8:2.65):0)+(brawl && s.damage>=18?.75:0)+(fit?1.02:0)+(p.poise<35 && s.damage>18?.65:0);
     const t=ticket(m,f,id,150+i,epoch,value);
     if(t<low){best=id;low=t;}
@@ -270,7 +272,33 @@ export function forecast(f,p,move,d,away,cross) {
   return {wind,reach,margin:Math.min(reach-separation,.62-lateral,move.maximumRange-d)};
 }
 
+// In a rapid neutral burst prefer a compact, affordable return instead of
+// exhausting the fighter on long, unconfirmed swings. Normal contact, guard,
+// stamina, knockdown and explicit recipe rules still apply to every attempt.
+const lightKicks=["heel_calf_kick","curb_low_kick","pearl_side_kick","sparrow_low_kick","rattle_calf_kick"];
+function continuousKick(m,f,p,input,d,discipline) {
+  const practice=m.options.mode==="training" && m.options.drill==="ten";
+  if(input.act!=="kick" || input.pressedAt==null || input.guard || input.run ||
+     Math.hypot(input.x,input.z)>=.48 || f.outside!==p.outside ||
+     (!practice && (m.options.mode==="training" || !p.guard && d<=2.25 ||
+       f.kicks===0 || input.pressedAt===m.tick && f.read?.pace<.22)))return;
+  const ids=discipline!=null?quickStrikes[discipline].slice(2).map(row=>row[0]):lightKicks;
+  for(let i=0;i<ids.length;i++) {
+    const id=ids[(i+f.kicks)%ids.length];
+    if(moves[id].staminaCost<=f.stamina && id!==f.recentStrikes?.at(-1))return id;
+  }
+}
 export function assistedStrike(m,f,p,input,prefix,base,booked) {
+  const discipline=f.slot===0?m.options.discipline:undefined;
+  if(m.version>=31 && !booked) {
+    const light=continuousKick(m,f,p,input,Math.hypot(p.x-f.x,p.z-f.z),discipline);
+    if(light) {
+      // The compact route is deterministic. Keep its original press
+      // visible to the local decision trace, including a queued follow-up.
+      candidate(m,f,light,0,input.pressedAt);
+      return light;
+    }
+  }
   if(m.options.mode==="training" || input.guard || input.run || booked ||
      Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48 ||
      f.outside!==p.outside || !["ready","stun","taunt","attack"].includes(p.mode))return base;
@@ -286,7 +314,17 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   const quiet=!reply && !p.guard && !fast && !wall && !brawl && Math.hypot(p.vx,p.vz)<.48;
   const affordable=moves[base]?.staminaCost<=f.stamina;
   // Preserve the familiar opening pair and allow a distant practice swing.
-  if(quiet && affordable && ((!count && d>=.96 && f.speed<.3 && p.mode==="ready" && d<=1.32) ||
+  const immediate=m.version>=31 && input.pressedAt!=null && d<=2.25;
+  // Respect the practised stationary jab and deliberately delayed second
+  // beat. Bursts entered during startup go through the fast path below.
+  if(discipline==null && immediate && affordable && !fast && !reply && !wall && !brawl) {
+    if(!count && f.speed<.3 && p.mode==="ready" && d>=.96 && d<=1.32 &&
+       moves[base].anticipationDuration<=.185)return base;
+    if(quiet && count===1 && prefix.length===1 && (input.pressedAt>(p.reaction?.t??m.tick) ||
+       last==="jab" && base==="rail_cross") &&
+       moves[base].anticipationDuration<=.30)return base;
+  }
+  if(discipline==null && !immediate && quiet && affordable && ((!count && d>=.96 && f.speed<.3 && p.mode==="ready" && d<=1.32) ||
      (count===1 && prefix.length===1 && last!==base)))return base;
   if(d>2.25)return flurry(m,f,p,input,prefix,base,false);
   const prior=pressure(m,f,p);
@@ -336,7 +374,7 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
       (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
       (pocket && id.includes("hook")?.53:0)+(s?.since>=27?.75:0);
     bestMargin=Math.max(bestMargin,margin);
-    choice.push({id,score,margin,zone});
+    choice.push({id,score,margin,zone,ticks});
   }
   // Avoid dropping a tired player's input if only the last move is legal.
   const inRange=choice.filter(c=>c.margin>=(bestMargin>=0?0:bestMargin-.035));
@@ -344,7 +382,14 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   // strike has a higher style score. A firm direction still wins.
   const timely=m.version>=29 && reply ? inRange.filter(c=>c.margin>=0 &&
     Math.ceil(moves[c.id].anticipationDuration*60)<=reply.ticks):[];
-  const viable=timely.length?timely:inRange;
+  const eligible=timely.length?timely:inRange;
+  const contested=fast || reply;
+  // Keep the long straight-punch route light enough to reach its sixth
+  // button. A player can still steer into a power move at any time.
+  const depth=contested?0:(p.guard || /^PP+$/.test(prefix))?Math.min(2,count):count;
+  const family=discipline==null?null:eligible.filter(c=>strikes[c.id]?.style===discipline);
+  const available=family?.length?family:eligible;
+  const viable=immediate?quickChoice(available,hand,depth,p.guard):available;
   // Switch height on a confirmed neutral link when an affordable route
   // can connect. A recipe, held modifier or directed call already won above.
   const switchHeight=m.version>=28 && prior && viable.some(c=>c.zone!==level && c.id!==last);

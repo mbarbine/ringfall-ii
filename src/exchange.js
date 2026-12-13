@@ -8,6 +8,12 @@ export function contactEnd(move) {
 }
 
 export function linkTime(move, version) {
+  // Use the actual contact window. A second press can start on retraction,
+  // with extra recovery still owed for a miss, an evade or a block.
+  if(version>=31 && ["quick","heavy"].includes(move.category) && !["spear","rebound","running_uppercut","diving_forearm","jumping_knee"].includes(move.id)) {
+    const extra=strikes[move.id]?.since===31 ? 0 : move.damage>=14 ? 4 : 2;
+    return (Math.floor(contactEnd(move)*60)+1+extra)/60;
+  }
   return version >= 9 ? contactEnd(move) + .107 :
     move.anticipationDuration + move.activeDuration + .04;
 }
@@ -56,6 +62,10 @@ export function reachLimit(move) {
   // reach after stepping into a parry, but not after the opponent retreats.
   // Switch hands use a shorter final step. Only score when the wrist can
   // cross the target plane on the shortest fitted reach.
+  // The low switch and short calf cut reach less far than their source
+  // motions. Use the same bound in assisted selection and scoring.
+  if(move.id==="shuffle_punch")return .90;
+  if(move.id==="sparrow_low_kick")return 1.10;
   if (strikes[move.id]?.since>=25 && move.animationKey!=="kick") return Math.min(1.075,move.maximumRange);
   if (move.id==="return_high_cross") return 1.04;
   if (move.id==="spear") return .98;

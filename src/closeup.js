@@ -42,7 +42,20 @@ export const faceLayer = `
       float rimLight=(1.-smoothstep(.12,1.2+pixel,abs(line-2.4)))*
         (1.-smoothstep(3.,11.,abs(cutAt.x)))*smoothstep(.31,.68,wear);
       diffuseColor.rgb+=vec3(.088,.033,.022)*rimLight*(.64+.36*fresh);
+      // Split the running cut into small beads. The leading drop advances
+      // on the match clock and gradually darkens as the cut dries.
+      float progress=clamp((1.-fresh)*4.,0.,1.);
+      float endY=(13.+34.*progress)*smoothstep(.44,.83,wear);
+      float dropAt=length(vec2(trail,(cutAt.y-endY)*.66));
+      float beadEnd=(1.-smoothstep(.84,2.08+pixel,dropAt))*smoothstep(.51,.78,wear)*fresh;
+      float fleckCell=floor((e.x+e.y)*.56);
+      float fleckNoise=fract(sin(fleckCell*392.05)*2189.32);
+      float spray=smoothstep(.86,.99,fleckNoise)*smoothstep(.59,.92,wear)
+        *(1.-smoothstep(1.5,6.,trail))*smoothstep(2.,12.,cutAt.y)
+        *(1.-smoothstep(19.,42.,cutAt.y))*(1.-smoothstep(1.,3.,pixel));
+      run*=1.-smoothstep(endY,endY+2.,cutAt.y);
       float stain = max(max(cut,run),max(rivulet,.77*scrape));
+      stain=max(stain,max(beadEnd,.78*spray));
       stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
         *smoothstep(.51,.91,wear));
       float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
@@ -112,7 +125,7 @@ export function expression(surface, f, tick, partner) {
 
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
-  mesh.material.color.set(visual.hairColor).lerp(new Color(0xa69c91), .65);
+  mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
   mesh.material.roughness = .61;
   const sway = { value: new Vector2() };
   mesh.geometry.computeBoundingBox();
@@ -123,6 +136,15 @@ export function groom(mesh, id) {
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
         transformed.xz += frSway * freeEnd * min(1.,frLength*2.);
+      `).replace("#include <skinning_vertex>",`#include <skinning_vertex>
+        #ifdef USE_SKINNING
+          // Long ends lag behind the skull during a turnover. Keep roots
+          // pinned and ease towards world gravity as the head tilts.
+          vec3 hanging=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));
+          vec3 strandDown=mat3(skinMatrix)*vec3(0.,-1.,0.);
+          float fall=clamp(frCrown-position.y-.17,0.,.45);
+          transformed+=(hanging-strandDown)*fall*freeEnd*.34;
+        #endif
       `);
     shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
       #ifdef USE_MAP
@@ -131,6 +153,6 @@ export function groom(mesh, id) {
         diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
       #endif`);
   };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-2";
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-3";
   return sway;
 }

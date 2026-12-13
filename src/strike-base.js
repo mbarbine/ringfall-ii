@@ -112,6 +112,26 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
       // The knee or shoulder precedes the trunk. Keep the planted boot
       // under the centre of mass through the release.
       pitch-=.07*load;
+      if(profile.entry==="flick") {
+        turn-=side*.155*prep;
+        forward+=.034*prep;
+        roll+=side*.075*recover;
+      }
+      if(profile.entry==="skim") {
+        lift-=.054*prep;
+        across+=side*.067*prep;
+        roll+=side*(.12*cross-.085*recover);
+      }
+      if(profile.entry==="skip") {
+        lift+=.035*prep-.036*recover;
+        turn+=side*(.16*prep-.14*recover);
+        across-=side*.041*cross;
+      }
+      if(profile.entry==="stutter") {
+        turn+=side*.139*cross;
+        pitch-=.053*prep;
+        forward+=.038*cross;
+      }
       if(profile.entry==="roll") {
         across+=side*.073*prep;
         lift-=.085*prep;

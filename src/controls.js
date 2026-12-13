@@ -1,10 +1,10 @@
 // src/controls.js
-import {sprintKick} from "./breakaway.js";
+import {canFlyGrab,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
 import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
-import { equipment } from "./environment.js";
+import { equipment, heldPiece } from "./environment.js";
 import { hasReserve } from "./endurance.js";
 import { runningPunch,runLabel } from "./run-choice.js";
 import { inStride, canDrive } from "./running.js";
@@ -82,8 +82,10 @@ export function guidance(m, f, keys) {
     const next=mount && blows.find(n=>n>f.age);
     const open=!!next && next-f.age<=11;
     const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
+      m.version>=31 && play.queued>f.age && f.rideInputs?.length ?
+        [play.body,...f.rideInputs].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
       play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
-        (open?"Punch now":"Punch to queue") : "Finishing the mount";
+        (m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder")?"Punch head · Kick body · Alternate all three":open?"Punch now":"Punch to queue") : "Finishing the mount";
     const cue=defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
       play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
       mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
@@ -129,7 +131,9 @@ export function guidance(m, f, keys) {
     other.outside===f.outside && Math.hypot(f.x-other.x,f.z-other.z)<1.56 && f.stamina>=12;
   const leap=m.version>=24 && f.mode==="jump";
   const runningKick=sprint && sprintKick(m,f,other,{});
-  if(leap)cue="Punch or Kick in the air · Steer across to turn";
+  const catchable=canFlyGrab(m,f,other) && !heldPiece(m,f.slot);
+  if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
+  else if(leap)cue="Punch or Kick in the air · Steer across to turn";
   else if(spring)cue="Punch to spring up · Kick to sweep · Action to roll";
   else if(m.version>=24 && f.mode==="perched")cue="Punch, Kick, Jump or Grab · Add Guard to flip or steer across to spin";
   else if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
@@ -146,7 +150,7 @@ export function guidance(m, f, keys) {
     cue,
     action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
-    grab: f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
+    grab: catchable?"Catch":f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
     punch: leap?"Air fist":spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
     kick: leap?"Air kick":spring?"Sweep":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",

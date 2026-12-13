@@ -40,7 +40,10 @@ export function matBody(actor,f,k,style) {
   const height = mix(stance,.132,fall) + .07*sit + .235*kneel + (stance-.437)*drive;
   const z = -.998*fall + .246*sit + .53*kneel + .222*drive;
   const pitch = mix(lean,-Math.PI/2,fall) + 1.32*sit + .93*kneel + (lean-.68)*drive;
-  place(actor, height+.105*recoil-.085*pull, z-.11*pull, pitch+.16*pull,
+  // Let the posted arm carry the shoulders while the lead knee clears
+  // the sternum. Return the spine to its neutral line over the planted leg.
+  const post=actor.rules>=31 ? sit*(1-drive) : 0;
+  place(actor, height+.105*recoil-.085*pull+.044*post, z-.11*pull, pitch+.16*pull-.21*post,
     side*.44*lift, side*(roll*lift+.1*pull+.065*recoil));
 }
 
@@ -81,7 +84,8 @@ export function matSupport(actor,f,blend) {
       .22*caught+.06*tuck+(lead?0:.115*(kneel-drive))), h*z);
     actor.root.localToWorld(point);
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
-    pole.set(c.side*(.14+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
+    const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16) : 0;
+    pole.set(c.side*(.14+open+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
     solveChain(leg,point,pole);
     bindBoot(c,blend*(1-.95*(fall-sit)));
     if (settled>0) {

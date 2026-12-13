@@ -16,6 +16,8 @@ jobs:
       - run: npm run verify:art
       - run: npm run verify:archive
       - run: npm test
+      - run: npm run test:timing
+      - run: node tools/check-legacy.mjs
       - run: npm run test:rooms
   browser:
     runs-on: ubuntu-latest

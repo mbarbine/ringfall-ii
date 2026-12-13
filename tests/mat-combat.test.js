@@ -99,9 +99,9 @@ test("mounted punches require separate beats and allow defense between them",()=
   }
 });
 
-test("a mounted press queues one next beat across a late painted cue, never an automatic follow-up",()=>{
+test("rules 30 · a mounted press queues one next beat across a late painted cue, never an automatic follow-up",()=>{
   for(const slot of [0,1])for(const [at,beat] of [[26,45],[46,66],[67,87]]) {
-    const {m,a,b,play}=setup("mount",slot);
+    const {m,a,b,play}=setup("mount",slot,{rules:30});
     play(commands.mount);
     while(a.age<25)play();
     assert.equal(guidance(m,a,{}).cue,"Punch to queue");
@@ -224,9 +224,9 @@ test("rules 19 retain the old ground inputs and current seeded play remains repr
   assert.ok(Number.isFinite(head.x)&&Number.isFinite(head.z));
 });
 
-test("a body hook spends one beat, spares head wear, and only appears when selected",()=>{
+test("rules 30 · a body hook spends one beat, spares head wear, and only appears when selected",()=>{
   for(const slot of [0,1]) {
-    const {m,a,b,play}=setup("mount",slot);
+    const {m,a,b,play}=setup("mount",slot,{rules:30});
     play(commands.mount);
     while(a.age<42)play();
     const before=room(m),hp=b.hp,wear=copy(b.wear),energy=a.stamina;
@@ -290,5 +290,55 @@ test("bridge needs guard, stamina and a fresh block, and old rooms still ignore 
     assert.ok(!a.matPlay?.bridge,reason);
     if(reason==="legacy")assert.ok(!a.matPlay?.queued);
     assert.ok(!m.events.some(e=>e.move==="bridge_escape"));
+  }
+});
+
+test("mounted bursts retain three separate taps, with a bonus only for clean changes of level",()=>{
+  for(const slot of [0,1])for(const code of ["PKP","KPK","PP","P","KKKK","PPP",""]) {
+    const {m,a,play}=setup("mount",slot);
+    play(commands.mount);
+    for(const key of code)play({act:key==="P"?"punch":"kick"});
+    assert.equal(room(m).players[slot].rideInputs,undefined);
+    while(a.mode==="mat")play();
+    const hits=m.events.filter(e=>e.mat && e.type==="punch");
+    assert.equal(hits.map(e=>e.zone==="head"?"P":"K").join(""),code.slice(0,3));
+    assert.equal(hits.some(e=>e.mountFinish),["PKP","KPK"].includes(code));
+    if(code==="PKP")assert.ok(hits.at(-1).mark);
+    assert.equal(a.rideInputs,undefined);
+  }
+});
+test("a blocked beat, bridge, early roll or attacker cancel clears the rest of the ride",()=>{
+  for(const stop of ["guard","bridge","dodge","cancel"]) {
+    const {m,a,play}=setup("mount");
+    play(commands.mount);
+    for(const act of ["punch","kick","punch"])play({act});
+    for(let t=4;t<112;t++) {
+      const defender=stop==="dodge" && t===10?{act:"dodge"}:stop==="bridge" && t===48?{guard:true,act:"grapple"}:
+        ["guard","bridge"].includes(stop) && t===45?{guard:true}:{};
+      play(stop==="cancel" && t===30?{act:"dodge"}:{},defender);
+    }
+    assert.equal(m.events.filter(e=>e.mat&&e.type==="punch").length,0,stop);
+    assert.equal(a.rideInputs,undefined);
+  }
+});
+
+test("a press during the fall waits for a legal landing and never becomes a stray standing attack",()=>{
+  for(const id of Object.keys(commands))for(const stop of ["keep","cancel","wake","out"]) {
+    const {m,a,b,play}=setup(id);
+    b.age=12;
+    play(commands[id]);
+    assert.equal(a.groundPress?.id,id);
+    assert.equal(a.mode,"ready");
+    assert.equal(room(m).players[0].groundPress,undefined);
+    if(stop==="wake")Object.assign(b,{mode:"ready",age:0});
+    if(stop==="out")b.x=4;
+    play(stop==="cancel"?{act:"dodge"}:{});
+    while(m.tick<17)play();
+    assert.equal(a.groundPress,undefined);
+    if(stop==="keep") {
+      assert.equal(a.action,id);
+      assert.equal(a.inputFeedback.pressedAt,1);
+      assert.equal(a.inputFeedback.status,"started");
+    }else assert.ok(!["mat","attack"].includes(a.mode));
   }
 });

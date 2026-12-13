@@ -1,6 +1,10 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.31.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.32.0-validation.md) · [Branch review](branch-review.md)
+
+## First Bell checks
+
+Check the [combat evidence](evidence/0.32.0-validation.md). Confirm the Ten kicks drill finishes with ten separate keyboard presses, then with ten button clicks. Confirm Headbutt works without a modifier. Check all four style openings and compare the same saved card after reloading. Test a canceled burst and a disconnected player before joining a fresh room. Check both new client controls and rules 31 on the release endpoint.
 
 ## Contact Repair checks
 
@@ -41,6 +45,8 @@ node --version
 npm ci
 npm run verify:art
 npm run verify:archive
+npm run test:timing
+node tools/check-legacy.mjs
 npm test
 npm run test:rooms
 npx playwright install chromium

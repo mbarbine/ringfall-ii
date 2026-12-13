@@ -1,6 +1,12 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Contact Repair 0.31.0 · rules 30**
+**13 December 2026 · First Bell 0.32.0 · rules 31**
+
+[Combat review and sequenced production plan](docs/first-bell.md) · [Validation and gaps](docs/evidence/0.32.0-validation.md)
+
+Quick match now waits at striking distance. Compare the Ten kicks and Hardline headbutt drills, the four selectable disciplines, flying catches and mount rush with live opposition. The next decisions depend on human playtests, moving-target contact, paired motion capture and client performance.
+
+**Previous baseline · Contact Repair 0.31.0 · rules 30**
 
 [Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.31.0-validation.md) · [Operations](docs/operations.md)
 

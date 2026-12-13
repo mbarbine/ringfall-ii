@@ -17,7 +17,7 @@ for(const id of ids){
   const {scene}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"");
   rigs.set(id,buildActor(id,scene));
 }
-for(const rules of [29,30]){
+for(const rules of [29,30,31]){
   const results={wrist:[],post:[],chest:[],knee:[],hipGap:[],heads:[]};
   let cases=0;
   for(let i=0;i<ids.length;i++)for(const angle of [0,1.23,2.53])for(const side of [-1,1]){

@@ -17,7 +17,7 @@ for(const id of ids){
   rigs.set(id,buildActor(id,scene));
 }
 import {palmCenter} from "../src/contact-patches.js";
-for(const [rules,afterBlock] of [[29,false],[30,false],[30,true]]){
+for(const [rules,afterBlock] of [[29,false],[30,false],[30,true],[31,false],[31,true]]){
   const palms=[],knuckles=[],faces=[];
   for(const id of ids)for(const other of ids)if(id!==other) {
     const actors=[rigs.get(id),rigs.get(other)];
@@ -44,7 +44,7 @@ for(const [rules,afterBlock] of [[29,false],[30,false],[30,true]]){
   for(const [key,v] of Object.entries({palms,faces,knuckles})){
     v.sort((a,b)=>a-b);
     assert.ok(v.every(Number.isFinite));
-    if(rules===30)assert.ok(v[0]>.10,key+" guard clearance");
+    if(rules>=30)assert.ok(v[0]>.10,key+" guard clearance");
     console.log(rules,afterBlock?"after block":"fresh",key,v.length,"mm min/p05/median",...[0,.05,.5].map(p=>Math.round(1000*v[Math.floor(p*(v.length-1))])),"below 90 mm",v.filter(x=>x<.09).length);
   }
 }

@@ -242,7 +242,10 @@ export class RingRoom {
       this.lastPacket[slot]=Date.now();
       const clean = cleanInput(value);
       if(this.match.version>=21) {
-        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,this.match.version>=25 && (clean.act==="punch" || clean.act==="kick")?captureLimit:undefined))
+        const version=this.match.version;
+        const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt");
+        const capacity=striking && version>=25 ? (version>=31 ? captureLimit : 6) : undefined;
+        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,capacity))
           peer.send(JSON.stringify({type:"input",seq:value.seq,tick:this.match.tick,
             status:"rejected",reason:"queue-full"}));
         this.inputs[slot]={...clean,act:null};
@@ -268,6 +271,9 @@ export class RingRoom {
     delete f.commit;
     delete f.weaveReply;
     delete f.tieQueue;
+    delete f.rideInputs;
+    delete f.groundPress;
+    if(f.mode==="mat" && f.matPlay?.id==="mount")f.matPlay.queued=null;
     if(f.turnStart)delete f.turnStart.release;
     if(f.inside)delete f.inside.next;
   }

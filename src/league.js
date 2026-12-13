@@ -1,7 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
-export const currentRules = 30;
+export const currentRules = 31;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -100,6 +100,10 @@ export const venues = {
   },
 };
 export const drills = {
+  skycatch:{title:"Flying catch",instruction:"Jump, then tap Grab before you land. Stay neutral for a cutter or steer across for a turning throw.",goal:1},
+  ten:{title:"Ten kicks",instruction:"Tap Kick ten times against the guard. Each blocked kick counts once. Guard cancels the rest.",goal:10},
+  hardline:{title:"Hardline headbutt",instruction:"Use Headbutt up close. Stay in reach until the hit lands.",goal:1},
+  thunder:{title:"Mount rush",instruction:"Hold Guard and tap Punch to mount. Release Guard and tap Punch, Kick, Punch or Kick, Punch, Kick.",goal:1},
   pursuit:{title:"Follow through",instruction:"Tap Action to start a signature. Tap Action again as the partner retreats. Land the lift.",goal:1},
   mat:{title:"On the mat",instruction:"Punch for elbow, Kick for leg drop, Guard + Kick for head plunge. Guard + Punch to mount. On each beat use Punch for the head or Kick for a body hook. Grab to drag by the hair. Land a drop or mount.",goal:1},
   airborne:{title:"Air time",instruction:"Jump, then Punch. Jump again and Kick. Steer across the opponent for a turning attack.",goal:2},

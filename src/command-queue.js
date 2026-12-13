@@ -49,16 +49,20 @@ export function commandFor(f,input,tick) {
   return {...next.command,pressedAt:next.at};
 }
 
-// Rules 25. The device queue absorbs a stalled frame. The simulation owns
-// a separate four-beat tail so a blocked or missed hand can come back.
-export const captureLimit=6;
+// Rules 25–30 keep the four-beat tail. Rules 31 accepts a longer burst.
+// One burst of ten physical edges, including a stalled paint. Nine can
+// wait behind the current attack. Never replay that tail against a new foe.
+export const captureLimit=10;
+const strikeLimit=m=>m.version>=31?captureLimit-1:4;
+export const strikeQueue=m=>m.version>=25 && (m.options.mode!=="training" ||
+  m.version>=31 && ["ten","hardline","timing","combo","alternate"].includes(m.options.drill));
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
-export const beatLabels=f=>f.pendingPresses?.map(e=>e.command.act==="punch"?"P":"K").join("");
+export const beatLabels=f=>f.pendingPresses?.map(e=>e.command.act==="headbutt"?"H":e.command.act==="punch"?"P":"K").join("");
 export function sequence(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const tick=m.tick;
-  const tap=taps.has(input.act);
+  const tap=taps.has(input.act) || m.version>=31 && input.act==="headbutt";
   const direct=input.act?{...input,pressedAt:tick}:input;
   const playing=f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom;
   const away=p && input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35;
@@ -76,7 +80,7 @@ export function sequence(m,f,p,input) {
     return commandFor(f,input,tick);
   }
   if(!p || f.target!==p.slot || p.outside!==f.outside || !upright.has(p.mode)) {
-    abandon("target-changed");
+    abandon(m.version>=31 && p?.mode==="down"?"knockdown":"target-changed");
     // A new deliberate mat input can still be made during late recovery.
     return direct;
   }
@@ -87,7 +91,7 @@ export function sequence(m,f,p,input) {
     feedback(f,tick,old.command.act,"rejected","expired",old.at);
   }
   if(tap) {
-    const accepted=enqueuePress(queue,input,tick,4);
+    const accepted=enqueuePress(queue,input,tick,strikeLimit(m));
     if(accepted) {
       const next=queue.at(-1);
       next.target=p.slot;
@@ -109,11 +113,11 @@ export function takeBeat(m,f,p,move,link) {
   const next=queue[0];
   if(!p || p.slot!==next.target || !upright.has(p.mode) || f.outside!==p.outside) {
     queue.length=0;
-    feedback(f,m.tick,next.command.act,"rejected","target-changed",next.at);
+    feedback(f,m.tick,next.command.act,"rejected",m.version>=31 && p?.mode==="down"?"knockdown":"target-changed",next.at);
     return;
   }
   const recover=move.category==="quick"?4:7;
-  const release=Math.min(f.duration,Math.ceil(link*60)+(f.confirmed?0:recover));
+  const release=Math.min(f.duration,Math.ceil(link*60-(m.version>=31?1e-8:0))+(f.confirmed?0:recover));
   if(f.age<release)return;
   queue.shift();
   return {...next.command,pressedAt:next.at};
@@ -131,7 +135,7 @@ export function recoveryBeat(m,f,p,input) {
   if(!input.act && !queue.length)return;
   f.buffer=null;
   if(input.act) {
-    const ok=enqueuePress(queue,input,m.tick,5);
+    const ok=enqueuePress(queue,input,m.tick,strikeLimit(m)+1);
     if(ok)Object.assign(queue.at(-1),{target:p.slot,recovery:true,
       until:m.tick+remaining+queue.length*48});
     feedback(f,m.tick,input.act,ok?"queued":"rejected",ok?"recovery":"queue-full");

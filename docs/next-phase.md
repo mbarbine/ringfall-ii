@@ -1,5 +1,11 @@
 # Ringfall II · implementation and acceptance review
 
+**First Bell · 0.32.0 · rules 31** · [Combat review](first-bell.md) · [Validation](evidence/0.32.0-validation.md)
+
+Start Quick match with a single punch. Then try Punch, Punch, Kick. Compare standing still with closing distance through normal Start. Switch to Ten kicks, Hardline headbutt, Flying catch and Mount rush in Training camp. Try the same combination in each of the four styles. Repeat against resistance, switch seats and log which inputs felt late or produced a different action. Keep the original commands, card and equipment settings with the observation.
+
+## Earlier Contact Repair review
+
 **Contact Repair · 0.31.0 · rules 30** · [Measurements](evidence/0.31.0-validation.md) · [Plan and open work](combat-repair-plan.md#8-contact-repair-implementation-and-next-tests)
 
 ## Test the new controls with two people

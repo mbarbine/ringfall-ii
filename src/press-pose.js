@@ -105,6 +105,12 @@ export function bracePress(actor, partner) {
         const shoulder = partner.contacts[side === 1 ? 1 : 0].arm.upper;
         shoulder.getWorldPosition(target);
         target.y += .045 + .047 * phase.pressure;
+        if(near && actor.rules>=31) {
+          // Reach the outside of the deltoid instead of burying a wrist
+          // at the shoulder joint when the cover compresses.
+          target.addScaledVector(pole.set(c.side,0,-.2).applyQuaternion(turn),.071);
+          target.y+=.046;
+        }
         if (!near) {
           c.arm.upper.getWorldPosition(target);
           target.addScaledVector(pole.set(c.side,0,.35).applyQuaternion(turn), .44);
@@ -115,6 +121,15 @@ export function bracePress(actor, partner) {
         pole.set(c.side, .18, .39).applyQuaternion(turn);
         solveChain(c.arm, target, pole);
         if (!near) plantHand(actor,c.arm,c.side,push);
+        else if(actor.rules>=31) {
+          const finger=actor.bones[c.side<0?"leftMiddle1":"rightMiddle1"];
+          if(finger) {
+            c.arm.tip.getWorldPosition(origin);
+            finger.getWorldPosition(target).sub(origin).normalize();
+            pole.set(-.42*c.side,.61,.31).applyQuaternion(turn).normalize();
+            aimAt(c.arm.tip,finger,target.lerp(pole,push).add(origin));
+          }
+        }
       }
       if(!near && c.leg) {
         // Ground the free heel while the opposite leg is drawn up.

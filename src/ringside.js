@@ -15,7 +15,7 @@ const palettes = {
 export function lightVenue(arena, id, venue) {
   const [night, warm, cool] = palettes[id];
   arena.scene.background = new T.Color(night);
-  arena.scene.fog = new T.FogExp2(night, 0.041);
+  arena.scene.fog = new T.Fog(night, 6, 22);
   arena.key.color.set(warm);
   arena.rim.color.set(cool);
   if (id === "yard") {
@@ -138,18 +138,24 @@ export class ImpactFX {
       }
       const marked=blood && hit.mark;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=mat?39:guard?10:marked?48:Math.round(18*strength);
+      const count=mat?44:guard?10:marked?48:Math.round((blood?23:18)*strength);
+      const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
-        const red=marked && i%4!==0;
+        const red=marked && i%6!==0;
+        const mist=!mat && !guard && i%4===0;
         const seed=i*13.71+(hit.n??0);
-        const a=axis+(mat?i*2.4:Math.sin(seed)*1.32);
+        // A short tangential fan separates from the heavier falling drops.
+        const a=axis+(mat?i*2.4:shear+Math.sin(seed)*(mist?.53:1.17));
         const v=(.68+((i*7)%19)*.11)*strength;
         const t=age+.007;
         const life=guard?.18:mat?.39:red?.85:.34;
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
         let vy=mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
-        if(red && spot) {
+        if(mist) {
+          vx*=1.45;vz*=1.45;vy*=1.25;
+        }
+        if(red && spot && !mist) {
           // Solve the arc to the stored print, including the lower apron
           // and the much shorter path from a mounted strike.
           const land=((spot.delay??29)+(i%9))/60;
@@ -159,7 +165,7 @@ export class ImpactFX {
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        const size=(mist?.57:red?1.29:1)*(.006+(i%5)*.0023)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
         dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
         this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);
