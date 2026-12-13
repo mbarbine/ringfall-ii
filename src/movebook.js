@@ -1,3 +1,4 @@
+import { inStride } from "./running.js";
 import { fighters } from "./league.js";
 
 export const directions = ["Neutral", "Up", "Right", "Down", "Left"];
@@ -226,7 +227,7 @@ export function calledStrike(f, input, rules=10) {
   if (guard) return standingStrike(f.id,input,act==="kick" ? f.kicks : f.chain);
   if (act==="punch") {
     if (z<=-.48 && Math.abs(z)>=Math.abs(x)*.8) return "uppercut";
-    if (f.runTicks>18 || f.rebound>0) return "rebound";
+    if (inStride(f)) return "rebound";
     if (z>=.48 && Math.abs(x)>=.48) return x<0 ? "shovel_hook" : "heavy";
   } else if (Math.abs(z)>=.48 && Math.abs(x)>=.48) {
     if (z<0) return x<0 ? "crescent_kick" : "axe_kick";

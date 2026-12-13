@@ -1,5 +1,5 @@
 // src/parry.js
-import { moves } from "./league.js";
+import { moves, moveAt } from "./league.js";
 import { contactZone } from "./impact.js";
 import { sample } from "./initiative.js";
 
@@ -13,7 +13,7 @@ export const weaveTicks=6;
 export function weaveSide(m,f,p,input) {
   if(input.act!=="dodge" || f.mode!=="ready" || f.stamina<7 || !p ||
       p.target!==f.slot || !deflectable(p) || f.outside!==p.outside)return 0;
-  const left=Math.ceil(moves[p.action].anticipationDuration*60)-p.age;
+  const left=Math.ceil(moveAt(p.action,m.version).anticipationDuration*60)-p.age;
   if(left<1 || left>weaveTicks)return 0;
   const dx=p.x-f.x, dz=p.z-f.z, d=Math.hypot(dx,dz);
   if(!d || d>1.42)return 0;
@@ -101,7 +101,7 @@ export function defend(m,f,p) {
   }
   if(!deflectable(p) || p.target!==f.slot || p.age<6 || f.guardHeld || f.stamina<16 ||
      f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.32)return;
-  const remaining=Math.ceil(60*moves[p.action].anticipationDuration)-p.age;
+  const remaining=Math.ceil(60*moveAt(p.action,m.version).anticipationDuration)-p.age;
   if(remaining>6 || remaining<2 || m.tick-(f.lastGuard??-cooldown)<cooldown)return;
   const odds={rookie:.04,normal:.14,hard:.24}[m.options.difficulty];
   if(m.version>=19 && sample(m,f,m.tick-p.age,827)<odds*.65) {

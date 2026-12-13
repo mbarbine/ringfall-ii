@@ -2,7 +2,7 @@
 // A one-off visitor in unranked local singles. Derive the booking from
 // the seed without consuming the fighters' random stream.
 import {contactZone} from "./impact.js";
-import {moves,venues} from "./league.js";
+import {moveAt,venues} from "./league.js";
 
 export function booking(seed) {
   let h=Math.imul((seed^0x694713)>>>0,0x9e3779b1)>>>0;
@@ -54,7 +54,7 @@ export function runIn(m,emit) {
   }
   const range=Math.hypot(g.x-rival.x,g.z-rival.z);
   const facing=((g.x-rival.x)*Math.sin(rival.angle)+(g.z-rival.z)*Math.cos(rival.angle))/Math.max(.01,range);
-  const swing=rival.mode==="attack" && moves[rival.action];
+  const swing=rival.mode==="attack" && moveAt(rival.action,m.version);
   const frame=swing && rival.age/60-swing.anticipationDuration;
   // Only the active arc can catch a fan. The same swing cannot score twice.
   if(swing && !rival.hit && ["quick","heavy"].includes(swing.category) &&

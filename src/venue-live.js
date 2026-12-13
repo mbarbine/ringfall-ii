@@ -6,7 +6,7 @@ import { venues } from "./league.js";
 export function liveVenue(arena, m) {
   const board = arena.houseBoard;
   if (!board || arena.venueId !== m.options.venue) return;
-  const cue = boardCue(m),
+  const cue = m.events.findLast(e=>e.mat && e.outcome==="hit" && m.tick-e.t>=0 && m.tick-e.t<60)??boardCue(m),
     venue = venues[m.options.venue],
     fighter = cue && m.players[cue.slot];
   const title = (cue ? cue.label : venue.name).toUpperCase();

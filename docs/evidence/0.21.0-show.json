@@ -1,0 +1,289 @@
+{
+  "version": "0.21.0",
+  "rules": 20,
+  "baselineCommit": "c297f848badc6e153271ddf50b1840c0822a90ae",
+  "command": "node tools/show-lab.mjs 18",
+  "summary": {
+    "rounds": 18,
+    "matHits": 154,
+    "flags": 0,
+    "avoidableCycles": 0,
+    "finishFamilies": 4,
+    "formats": 5,
+    "baseline": 0.008333333333333333,
+    "selected": 0.013333333333333332
+  },
+  "cards": [
+    {
+      "seed": 3535886802,
+      "pair": [
+        "gil",
+        "nova"
+      ],
+      "venue": "yard",
+      "format": "ironman",
+      "finish": "Iron Man \u00b7 1\u20132",
+      "moves": 28,
+      "repeats": 0.06,
+      "quiet": 4.6,
+      "matHits": 1,
+      "issues": []
+    },
+    {
+      "seed": 1101489362,
+      "pair": [
+        "beer_bandit_bill",
+        "atlas"
+      ],
+      "venue": "dome",
+      "format": "standard",
+      "finish": "Pinfall",
+      "moves": 23,
+      "repeats": 0,
+      "quiet": 5.23,
+      "matHits": 1,
+      "issues": []
+    },
+    {
+      "seed": 968275471,
+      "pair": [
+        "thomas",
+        "josh"
+      ],
+      "venue": "turkey_dome",
+      "format": "sprint",
+      "finish": "Knockout",
+      "moves": 17,
+      "repeats": 0,
+      "quiet": 4.75,
+      "matHits": 2,
+      "issues": []
+    },
+    {
+      "seed": 1700523666,
+      "pair": [
+        "chelsea",
+        "gil"
+      ],
+      "venue": "backstage",
+      "format": "ironman",
+      "finish": "Iron Man \u00b7 1\u20131",
+      "moves": 23,
+      "repeats": 0.03,
+      "quiet": 4.97,
+      "matHits": 0,
+      "issues": []
+    },
+    {
+      "seed": 118954440,
+      "pair": [
+        "steve",
+        "dale"
+      ],
+      "venue": "underground",
+      "format": "brawl",
+      "finish": "Standing ten-count",
+      "moves": 23,
+      "repeats": 0,
+      "quiet": 10,
+      "matHits": 4,
+      "issues": []
+    },
+    {
+      "seed": 474091316,
+      "pair": [
+        "beer_bandit_ted",
+        "wrecking_ball"
+      ],
+      "venue": "turkey_dome",
+      "format": "standard",
+      "finish": "Knockout",
+      "moves": 27,
+      "repeats": 0,
+      "quiet": 5.5,
+      "matHits": 1,
+      "issues": []
+    },
+    {
+      "seed": 3759711118,
+      "pair": [
+        "chad",
+        "mondo"
+      ],
+      "venue": "dome",
+      "format": "ironman",
+      "finish": "Iron Man \u00b7 2\u20130",
+      "moves": 29,
+      "repeats": 0,
+      "quiet": 5.78,
+      "matHits": 0,
+      "issues": []
+    },
+    {
+      "seed": 3971657319,
+      "pair": [
+        "holly_claw",
+        "josh"
+      ],
+      "venue": "underground",
+      "format": "standard",
+      "finish": "Pinfall",
+      "moves": 25,
+      "repeats": 0,
+      "quiet": 3.9,
+      "matHits": 5,
+      "issues": []
+    },
+    {
+      "seed": 1950167058,
+      "pair": [
+        "sonny",
+        "beer_bandit_bill"
+      ],
+      "venue": "turkey_dome",
+      "format": "best-of-three",
+      "finish": "Knockout",
+      "moves": 32,
+      "repeats": 0,
+      "quiet": 5.28,
+      "matHits": 1,
+      "issues": []
+    },
+    {
+      "seed": 1608708021,
+      "pair": [
+        "chad",
+        "nova"
+      ],
+      "venue": "backstage",
+      "format": "brawl",
+      "finish": "Standing ten-count",
+      "moves": 28,
+      "repeats": 0.03,
+      "quiet": 10,
+      "matHits": 3,
+      "issues": []
+    },
+    {
+      "seed": 3634882310,
+      "pair": [
+        "chelsea",
+        "wrecking_ball"
+      ],
+      "venue": "yard",
+      "format": "ironman",
+      "finish": "Iron Man \u00b7 1\u20131",
+      "moves": 32,
+      "repeats": 0.02,
+      "quiet": 7.48,
+      "matHits": 0,
+      "issues": []
+    },
+    {
+      "seed": 456237339,
+      "pair": [
+        "justin",
+        "britt"
+      ],
+      "venue": "backstage",
+      "format": "standard",
+      "finish": "Pinfall",
+      "moves": 21,
+      "repeats": 0,
+      "quiet": 4.62,
+      "matHits": 2,
+      "issues": []
+    },
+    {
+      "seed": 2656972942,
+      "pair": [
+        "chad",
+        "john"
+      ],
+      "venue": "yard",
+      "format": "brawl",
+      "finish": "Standing ten-count",
+      "moves": 25,
+      "repeats": 0,
+      "quiet": 10,
+      "matHits": 1,
+      "issues": []
+    },
+    {
+      "seed": 1098695137,
+      "pair": [
+        "atlas",
+        "vex"
+      ],
+      "venue": "dome",
+      "format": "best-of-three",
+      "finish": "Knockout",
+      "moves": 27,
+      "repeats": 0.02,
+      "quiet": 4.37,
+      "matHits": 4,
+      "issues": []
+    },
+    {
+      "seed": 2120298610,
+      "pair": [
+        "mondo",
+        "steve"
+      ],
+      "venue": "yard",
+      "format": "brawl",
+      "finish": "Standing ten-count",
+      "moves": 27,
+      "repeats": 0.03,
+      "quiet": 10,
+      "matHits": 6,
+      "issues": []
+    },
+    {
+      "seed": 809303912,
+      "pair": [
+        "thomas",
+        "beer_bandit_ted"
+      ],
+      "venue": "underground",
+      "format": "ironman",
+      "finish": "Iron Man \u00b7 1\u20132",
+      "moves": 26,
+      "repeats": 0,
+      "quiet": 4.53,
+      "matHits": 0,
+      "issues": []
+    },
+    {
+      "seed": 754453596,
+      "pair": [
+        "holly_claw",
+        "atlas"
+      ],
+      "venue": "dome",
+      "format": "standard",
+      "finish": "Knockout",
+      "moves": 30,
+      "repeats": 0,
+      "quiet": 4.88,
+      "matHits": 4,
+      "issues": []
+    },
+    {
+      "seed": 1043860473,
+      "pair": [
+        "justin",
+        "john"
+      ],
+      "venue": "backstage",
+      "format": "brawl",
+      "finish": "Standing ten-count",
+      "moves": 27,
+      "repeats": 0.05,
+      "quiet": 10,
+      "matHits": 3,
+      "issues": []
+    }
+  ],
+  "interpretation": "Selected matches covered all five formats with no flagged matches or avoidable outcome cycles. Immediate repetition averaged 1.33% versus 0.83% for the first-candidate baseline; this sample does not establish an improvement in immediate move repetition."
+}

@@ -1,5 +1,11 @@
 # Front Royal Wrestling Federation · Ringfall II production roadmap
 
+## Keep the show running · 0.21.0 · rules 20
+
+The executable scope and remaining quality work are maintained in [the liveness upgrade plan](docs/liveness-upgrade.md). This pass combines paired ground combat, continuous spectator scheduling, bounded Cloudflare policy evaluation, impact reactions and presentation. Run the complete acceptance suite before promotion. Keep rules 19 and earlier deterministic; previous replay links must retain their original behavior.
+
+The release must demonstrate all six ground actions and defensive branches from both seats; fitted short/tall contact and support; exact room interpolation; automatic spectator continuation through network and Worker failures; paired policy promotion and rollback; alarm recovery without audience-driven retry storms; and shared cards reconstructing the same outcome. A passing simulation cannot substitute for visible contact inspection or physical-controller playtesting.
+
 ## Step outside · 0.20.0 · rules 19
 
 A perpendicular Dodge during the last six ticks of an incoming parryable strike commits seven stamina. Check both seats before advancing either. Only a strike that passes the normal geometry checks opens a counter. The nine-tick step uses the existing room contact field and leaves seventeen ticks to respond after planting. A queued answer starts on the plant. A missed or interrupted reply earns no practice credit.

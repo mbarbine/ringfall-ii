@@ -28,6 +28,15 @@ export const moves = {
   frog_splash:{...data.moves.aerial,id:"frog_splash",displayName:"Skyline Frog Splash",
     anticipationDuration:.6,activeDuration:.2,recoveryDuration:.89,staminaCost:24,damage:24},
 };
+// Leave room for the last stride and shoulder turn. Older tapes still
+// resolve against the wind-up recorded under their own rules.
+const clothesline = { ...moves.rebound, anticipationDuration: 11/60 };
+const spear = { ...moves.spear, anticipationDuration: 16/60 };
+export function moveAt(action, version) {
+  if (version>=20 && action==="rebound") return clothesline;
+  if (version>=20 && action==="spear") return spear;
+  return moves[action];
+}
 export const balance = data.balance;
 export const venues = {
   dome: {
@@ -77,6 +86,8 @@ export const venues = {
   },
 };
 export const drills = {
+  mat:{title:"On the mat",instruction:"Punch for elbow, Kick for leg drop, Guard + Kick for head plunge. Guard + Punch to mount, then Punch on each beat. Grab to drag by the hair. Land a drop or mount.",goal:1},
+  apron:{title:"Under the ropes",instruction:"At ringside, tap Grab beside a downed opponent’s boots to pull them out.",goal:1},
   weave:{title:"Step outside",instruction:"Hold Up or Down and tap Dodge on green. Answer with Punch, Kick or Grab. Land two counters.",goal:2},
   parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then Punch, Kick or Grab. Try Up + Kick for a high return.",goal:1},
   switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Press Punch once you have rear control.",goal:1},
@@ -122,6 +133,11 @@ export const drills = {
     instruction:
       "Press Action on three distinct highlighted beats to get back up.",
     goal: 1,
+  },
+  runway: {
+    title: "Running attacks",
+    instruction: "Sprint in. Land a clothesline, a jumping knee and a spear in any order.",
+    goal: 3,
   },
   alternate: {
     title: "Hands and feet",

@@ -1,6 +1,6 @@
 // src/strike-timing.js
 // Watch the local drill after each simulation step. No timing data enters a replay or room.
-import { moves } from "./league.js";
+import { moveAt } from "./league.js";
 import { HZ } from "./simulation.js";
 
 export class StrikeTiming {
@@ -12,7 +12,7 @@ export class StrikeTiming {
   cue = "";
 
   observe(match, command) {
-    const mixed = match.options.drill === "alternate";
+    const mixed = match.options.drill === "alternate" || !!match.runway;
     const p = match.players[0];
     const tick = match.tick;
     const active = this.active;
@@ -48,7 +48,7 @@ export class StrikeTiming {
     // A late press can be accepted during recovery and start several ticks later.
     if (p.mode === "attack" && p.age === 0 &&
         (p.strikeKey === "P" || (mixed && p.strikeKey === "K"))) {
-      const move = moves[p.action];
+      const move = moveAt(p.action,match.version);
       const kind = p.strikeKey === "P" ? "punch" : "kick";
       const start = !command.act && this.buffered?.input.act === kind ? this.buffered.start : tick - 1;
       this.active = {

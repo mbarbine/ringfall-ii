@@ -6,21 +6,25 @@ import { createMatch, currentRules, step, HZ } from "./simulation.js";
 import { choreography } from "./movebook.js";
 import { TurningPoints } from "./turning-point.js";
 import { contactZone } from "./impact.js";
+import { trial } from "./trials.js";
 
 const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
 const sites=Object.keys(venues);
 const momentum=new Set(["reversal","escape","dive-hit","break","rope","corner-hit","combo","parry","switch","chain-slam"]);
 const round=n=>Math.round(n*100)/100;
+const matMoves=new Set(["elbow_drop","leg_drop","head_plunge","mount","hair_drag","pull_out","mat_left","mat_right"]);
 
 export function measureBout(options) {
   const m=createMatch(options);
   const chances=new TurningPoints();
-  let parries=0, counters=0, highKicks=0, firstContact=null;
+  let parries=0, counters=0, highKicks=0, matHits=0, firstContact=null;
   const carries={attempts:0,escapes:0,reversals:0,landed:[]};
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
   const hits=[0,0], prior=[], moves=[], exchanges=[];
   let repeats=0, gap=0, last=0, blocks=0, changes=0, owner, moment=0, peak=0;
-  while (!m.result && m.tick<m.limit) {
+  // A standing ten-count can legitimately finish after the regulation clock.
+  const cap=m.limit+(m.options.format==="brawl"?3600:0);
+  while (!m.result && m.tick<cap) {
     const before=m.serial;
     step(m);
     chances.observe(m);
@@ -45,6 +49,7 @@ export function measureBout(options) {
       if(beat) turns.add(e.type);
       if(!clean && !beat) continue;
       if(clean) {
+        if(matMoves.has(e.move))matHits++;
         if(e.type==="kick" && contactZone(e.move)==="head")highKicks++;
         if(opening.length<4) opening.push(e.move);
         const slot=e.attacker;
@@ -80,6 +85,8 @@ export function measureBout(options) {
   return {ids,venue,seed,rules,difficulty,seconds,firstSeconds,carries,distinct,families:families.size,
     highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
+    ticks:m.tick,format:m.options.format,strategy:m.options.strategy??"classic",matHits,
+    lastMove:moves.at(-1)??null,winner:ids[m.result.winner]??null,
     finish:m.result.method,issues:mistakes};
 }
 
@@ -109,13 +116,14 @@ export function runCard(stamp,history=[]) {
   });
   const count=bouts.length;
   const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
-  return {at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
+  const experiment=trial(cycle,bouts,history,measureBout);
+  return {trial:experiment,at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
     withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),
     firstSeconds:mean("firstSeconds"),
     openings:new Set(bouts.map(b=>b.opening.join("/"))).size,
     carryKinds:new Set(bouts.flatMap(b=>b.carries.landed)).size,
-    carryReversals:bouts.reduce((n,b)=>n+b.carries.reversals,0),
+    carryReversals:bouts.reduce((n,b)=>n+b.carries.reversals,0),matHits:bouts.reduce((n,b)=>n+b.matHits,0),
     parries:mean("parries"),counters:mean("counters"),pick:chooseCard(bouts,history),
     flagged:bouts.filter(b=>b.issues.length)};
 }

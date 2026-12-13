@@ -69,7 +69,10 @@ export function clearTable(m,f) {
     const speed=Math.hypot(f.vx,f.vz);
     f.distance=Math.max(0,f.distance-(f.speed-speed)/60);
     f.speed=speed;
-    if(speed<.15)f.runTicks=0;
+    if(speed<.15) {
+      f.runTicks=0;
+      if (f.coast) f.coast=0;
+    }
   }
 }
 

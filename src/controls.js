@@ -3,7 +3,9 @@ import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
 import { equipment } from "./environment.js";
 import { hasReserve } from "./endurance.js";
-import { venues, moves } from "./league.js";
+import { inStride, canDrive } from "./running.js";
+import { venues, moveAt } from "./league.js";
+import { matOption, actions, blows } from "./mat-exchange.js";
 import { canSnare } from "./scramble.js";
 import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
@@ -22,7 +24,7 @@ export function parryAdvice(m,f,keys,mobile,axes) {
   }
   if(!rehearsing(m) || !rival)return;
   if(weaving(m) && !f.returning) {
-    const left=rival.mode==="attack"?Math.ceil(moves[rival.action].anticipationDuration*60)-rival.age:0;
+    const left=rival.mode==="attack"?Math.ceil(moveAt(rival.action,m.version).anticipationDuration*60)-rival.age:0;
     if(f.guardContact?.evaded && f.mode==="dodge")return {cue:"Queue Punch, Kick or Grab"};
     if(f.mode==="ready" && left>0 && left<=weaveTicks)
       return {cue:"Move sideways + Dodge now",stage:"catch",fill:left/weaveTicks};
@@ -30,7 +32,7 @@ export function parryAdvice(m,f,keys,mobile,axes) {
   }
   if(f.returning)return {cue:"Watch the landing"};
   if(rival.mode==="attack" && !rival.hit) {
-    const left=Math.ceil(moves[rival.action].anticipationDuration*60)-rival.age;
+    const left=Math.ceil(moveAt(rival.action,m.version).anticipationDuration*60)-rival.age;
     if(left>0 && left<=parryTicks)return {cue:"Tap "+guard+" now",stage:"catch",fill:left/parryTicks};
     if(left>0)return {cue:"Wait for green",stage:"watch",fill:(left-parryTicks)/10};
   }
@@ -39,15 +41,54 @@ export function parryAdvice(m,f,keys,mobile,axes) {
   return {cue:"Tap "+guard+" on green · Then Punch, Kick or Grab"};
 }
 
+export function runwayAdvice(m,p,keys,mobile) {
+  const other=m.players[1];
+  const gap=Math.hypot(p.x-other.x,p.z-other.z);
+  if ((other.x-p.x)*p.vx+(other.z-p.z)*p.vz<-.45)
+    return gap<2.95 ? "Back up to 3 m · "+gap.toFixed(1)+" m" : "Turn and sprint toward them";
+  const [id,act,label]=[
+    ["rebound","punch","Line"], ["jumping_knee","kick","Knee"], ["spear","grapple","Spear"],
+  ].find(([id])=>!m.runway.includes(id)) ?? [];
+  if (!id || p.mode!=="ready") return;
+  if (other.mode!=="ready") return "Back up while they recover";
+  if (id==="spear" && p.coast && !canDrive(p,gap)) return "Back up and keep sprinting through the grab";
+  if (inStride(p) && !p.guard) {
+    if (gap>1.64) return "Keep running";
+    const key=Object.keys(keys).find(k=>keys[k]===act)?.replace(/^Key/,"");
+    return mobile ? "Tap "+label+" now" : label+" now · "+key+" / "+({punch:"A",kick:"B",grapple:"X"})[act];
+  }
+  if (p.runTicks>0) return "Keep sprinting toward them";
+  if (gap<2.95) return "Back up to 3 m · "+gap.toFixed(1)+" m";
+  return mobile ? "Push the stick all the way toward them" : "Sprint toward them · Shift / L3";
+}
+
 // Use the same eligibility checks for the prompt and the resulting action.
 export function guidance(m, f, keys) {
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
   const other = nearest(m,f);
+  const opt=matOption(m,f,other);
+  if(opt || f.matPlay) {
+    const defend=f.mode==="grounded", play=f.matPlay;
+    const mount=play?.id==="mount" && f.age>=actions.mount.contact;
+    const open=mount && blows.some(n=>n>f.age && n-f.age<=11);
+    const cue=defend ? mount ? (open?"Guard the strike":"Grab to escape") :
+      play.id==="hair_drag" && f.age>=20?"Grab to break the grip":"Dodge early or hold Guard" :
+      mount ? (open?"Punch now":"Wait for the next punch") : play ? actions[play.id].name :
+      opt.axis?"Grab feet to pull out · Action to return":
+      "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
+    return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
+      grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",
+      punch:opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
+      kick:opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
+      guard:"Guard",defense:cue,open};
+  }
   const snare = canSnare(m,f,other);
   const v = venues[m.options.venue];
   const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
   const ready = f.mode==="ready";
+  const sprint = ready && !f.guard && inStride(f) && !!other && f.outside===other.outside;
+  const spear = sprint && m.version>=8 && canDrive(f,Math.hypot(f.x-other.x,f.z-other.z));
   const up = m.version>=8 && f.mode==="down" && !m.standCount;
   const cover = ready && canCover(m,f,other);
   let cue = "";
@@ -57,7 +98,7 @@ export function guidance(m, f, keys) {
   else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
   else if (f.mode==="perched") cue = m.version>=9 ?
     punch+" Elbow · "+grab+" Splash · Kick or Jump to dive" : punch+" / A Elbow drop · Kick or Jump to dive";
-  else if (ready && f.runTicks>18 && !f.launch) cue = punch+" / A Clothesline · Hold I / RB to guard";
+  else if (sprint && !f.launch) cue = punch+" / A Clothesline · Hold I / RB to guard";
   else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
       m.options.mode!=="training" && m.version>=8 && f.guard)
     cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
@@ -65,9 +106,10 @@ export function guidance(m, f, keys) {
     cue,
     action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
-    grab: f.mode==="perched" && m.version>=9 ? "Splash" : ready && !f.guard && (f.runTicks>18 || f.rebound) && m.version>=8 && f.outside===other?.outside ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
+    grab: f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: f.mode==="perched" ? "Elbow" : ready && (f.runTicks>18 || f.rebound) ? "Line" : "Punch",
+    punch: f.mode==="perched" ? "Elbow" : sprint ? "Line" : "Punch",
+    kick: sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
   };
@@ -110,6 +152,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
   const urgent = (word,cue)=>({word,cue,urgent:true});
   if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
+  if(tip.mat)return {word:tip.action,cue:tip.cue,urgent:tip.open};
   if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));
   if (m.pin?.defender===p.slot) return urgent("Kick out",coach.replace(" · Action",""));
   if (p.mode==="down" && m.version>=8) return urgent("Get up",p.wake?"Hold Guard as you rise":"Tap Get up · Drag to roll away");
@@ -129,7 +172,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     if (tip.grab==="Grab feet") return urgent("Return","Grab feet at the apron or tap Return");
     if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
     if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
-    if (p.launch || p.runTicks>18) return {word:"Action",cue:"Punch for clothesline · Kick for knee"};
+    if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
     if (tip.action==="Climb") return {word:"Climb",cue:"Climb the corner · Push out to exit"};
     if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
     if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};

@@ -59,6 +59,6 @@ export class ContactLight {
     sprite.scale.set(size*(parry?1+u:1),size*(parry?.56:guard?1:.86),1);
     sprite.material.map = guard ? this.deflect : this.strike;
     sprite.material.rotation = parry ? event.side*(.21+.64*u) : guard ? .32*u : .28*Math.sin(event.n*3.7);
-    sprite.material.opacity = (guard ? .93 : .84)*Math.pow(1-u,guard ? 1 : 1.4);
+    sprite.material.opacity = (guard ? .67 : .29)*Math.pow(1-u,guard ? 1 : 1.4);
   }
 }

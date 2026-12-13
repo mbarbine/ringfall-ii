@@ -55,7 +55,9 @@ async function connect(url) {
         if (v) return v;
         await wait(25);
       }
-      throw Error("Room message timeout");
+      const recent=messages.slice(-4).map(m=>({type:m.type,tick:m.frame?.t??m.match?.tick,
+        result:m.frame?.result?.method??m.match?.result?.method,waiting:m.waiting}));
+      throw Error("Room message timeout after "+timeout+" ms; recent="+JSON.stringify(recent)+"; Worker="+output.slice(-1500));
     },
   };
 }
@@ -88,7 +90,20 @@ try {
   assert.equal(feature.rules,currentRules);
   assert.equal(feature.latest?.count,8);
   assert.ok(feature.match || feature.latest.flagged.length===8);
+  assert.equal(feature.latest.trial.scope,"spectator-cpu");
+  assert.equal(feature.latest.trial.pairs.length,8);
   console.log("Fight Lab rotation",feature.latest.at,feature.match?.seed);
+  assert.equal((await fetch(origin+"/api/show",{method:"POST"})).status,405);
+  const broadcast=()=>fetch(origin+"/api/show").then(r=>r.json());
+  let show=await broadcast();
+  for(let n=0;n<35 && !show.current;n++){await wait(400);show=await broadcast();}
+  assert.equal(show.rules,currentRules);
+  assert.ok(show.current && show.next,"The channel books current and next without browser compute");
+  assert.equal(show.current.end,show.next.start);
+  assert.ok(show.current.start<=show.now && show.current.end>show.now);
+  assert.ok(!Object.hasOwn(show.current,"winner") && !Object.hasOwn(show.current,"finish"));
+  assert.deepEqual((await broadcast()).current,show.current,"Viewers share the same booked seed");
+  console.log("Continuous channel",show.current.seed,show.next.seed,show.current.strategy);
   const data = {
     name: "House Test",
     base: "chad",

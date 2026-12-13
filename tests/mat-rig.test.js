@@ -1,0 +1,95 @@
+// tests/mat-rig.test.js
+// Inspect actual skinned rigs so clean simulation contacts cannot hide a
+// raised striking elbow, crossed apron grips or feet below the canvas.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { Line3, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildActor } from "../src/actors.js";
+import { poseCard } from "../src/ensemble.js";
+import { createMatch,step } from "../src/simulation.js";
+import { actions,blows } from "../src/mat-exchange.js";
+import art from "../src/data/visuals.json" with {type:"json"};
+
+const commands={elbow_drop:{act:"punch"},leg_drop:{act:"kick"},
+  head_plunge:{act:"kick",guard:true},mount:{act:"punch",guard:true},
+  hair_drag:{act:"grapple"},pull_out:{act:"grapple"}};
+const point=bone=>bone.getWorldPosition(new Vector3());
+async function rig(id) {
+  const bytes=await readFile(new URL("../public"+art.fighters[id].model,import.meta.url));
+  const data=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  const {scene}=await new GLTFLoader().parseAsync(data,"");
+  return buildActor(id,scene);
+}
+
+test("ground drops, hair grips, mounted strikes and apron pulls keep contact on fitted bodies",async()=>{
+  const metrics={dropGap:0,mountGap:0,hairGap:0,ankleGap:0,hipStep:0,lowestFoot:Infinity};
+  for(const ids of [["chad","dale"],["chelsea","atlas"],["atlas","chelsea"]]) {
+    const actors=await Promise.all(ids.map(rig));
+    try {
+      for(const [id,command] of Object.entries(commands)) {
+        const m=createMatch({mode:"training",drill:id==="pull_out"?"apron":"mat",ids});
+        m.options.mode="singles";
+        poseCard(actors,m);
+        let previous=actors.map(a=>point(a.bones.pelvis));
+        step(m,{0:command,1:{}});poseCard(actors,m);
+        previous=actors.map(a=>point(a.bones.pelvis));
+        const a=m.players[0],def=actions[id],label=ids.join("/")+"/"+id;
+        while(a.mode==="mat") {
+          step(m,{0:id==="mount"?{act:"punch"}:{},1:{}});poseCard(actors,m);
+          const current=actors.map(actor=>point(actor.bones.pelvis));
+          for(let slot=0;slot<2;slot++) {
+            const actor=actors[slot];
+            const travel=current[slot].distanceTo(previous[slot]);
+            metrics.hipStep=Math.max(metrics.hipStep,travel);
+            assert.ok(travel<.18,label+"/"+m.tick+"/"+slot+" discontinuous pelvis "+travel);
+            for(const c of actor.contacts) {
+              const foot=point(c.leg.tip).y-actor.root.position.y;
+              metrics.lowestFoot=Math.min(metrics.lowestFoot,foot);
+              assert.ok(foot>.055,label+" boot below the surface: "+foot);
+              for(const limb of [c.arm,c.leg]) {
+                const first=point(limb.upper).distanceTo(point(limb.lower));
+                const second=point(limb.lower).distanceTo(point(limb.tip));
+                assert.ok(Math.abs(first-limb.first)<1e-6,label+" upper bone stretch");
+                assert.ok(Math.abs(second-limb.second)<1e-6,label+" lower bone stretch");
+              }
+            }
+          }
+          previous=current;
+          if(a.mode!=="mat")continue;
+          const side=a.matPlay.side;
+          const lead=actors[0].contacts[side>0?1:0];
+          if(a.age===def.contact && ["elbow_drop","leg_drop","head_plunge"].includes(id)) {
+            const torso=new Line3(point(actors[1].bones.pelvis),point(actors[1].bones.chest));
+            const contact=id==="elbow_drop"?point(lead.arm.lower):
+              id==="leg_drop"?point(lead.leg.tip):point(actors[0].bones.head);
+            const gap=torso.closestPointToPoint(contact,true,new Vector3()).distanceTo(contact);
+            metrics.dropGap=Math.max(metrics.dropGap,gap);
+            assert.ok(gap<.32,label+" misses torso: "+gap);
+          }
+          if(id==="mount"&&blows.includes(a.age)) {
+            const side=a.age===66?-a.matPlay.side:a.matPlay.side;
+            const hand=actors[0].contacts[side>0?1:0].arm.tip;
+            const gap=point(hand).distanceTo(point(actors[1].bones.head));
+            metrics.mountGap=Math.max(metrics.mountGap,gap);
+            assert.ok(gap<.21,label+" mounted strike misses: "+gap);
+            assert.ok(Math.cos(a.angle-m.players[1].angle-Math.PI)>.99,
+              label+" must face the receiver's head");
+          }
+          if(["hair_drag","pull_out"].includes(id)&&a.age>=def.contact&&a.age<=def.end-9) {
+            for(const c of actors[0].contacts) {
+              const target=id==="hair_drag"?actors[1].bones.head:
+                actors[1].contacts[c.side>0?0:1].leg.tip;
+              const gap=point(c.arm.tip).distanceTo(point(target));
+              const metric=id==="hair_drag"?"hairGap":"ankleGap";
+              metrics[metric]=Math.max(metrics[metric],gap);
+              assert.ok(gap<(id==="hair_drag"?.14:.20),label+" loses the grip: "+gap);
+            }
+          }
+        }
+      }
+    } finally {for(const actor of actors)actor.release();}
+  }
+  console.log("Ground rig maxima (m)",metrics);
+});

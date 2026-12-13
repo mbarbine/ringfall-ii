@@ -1,6 +1,20 @@
 // src/running.js
 import { easeInOut } from "./rhythm.js";
 
+export const inStride = f => f.runTicks>18 || f.rebound>0 || f.coast>0;
+
+// Stopping chest to chest is a deliberate tie-up. A live sprint or
+// rope return can still drive through at the same distance.
+export const canDrive = (f,gap) => f.runTicks>18 || f.rebound>0 || (f.coast>0 && gap>1.12);
+
+// A thumb leaving the stick and the attack button landing need not occur
+// on the same tick. Guard and a deliberate reversal end the option early.
+export function coastTicks(f,input) {
+  if (input.guard || f.vx*input.x + f.vz*input.z < -.4) return 0;
+  if (f.runTicks>18) return 6;
+  return Math.max(0,(f.coast??0)-1);
+}
+
 export const crossing = f => f.mode === "ring-in" || f.mode === "ring-out";
 
 export function crossingPlan(f, v, input) {

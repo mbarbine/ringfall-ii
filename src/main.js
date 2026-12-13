@@ -1,7 +1,7 @@
 import { TurningPoints, resumeAt } from "./turning-point.js";
 import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
-import { guidance, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
+import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents } from "./sound.js";
 import {
@@ -470,6 +470,23 @@ function showMovebook() {
   const note=document.createElement("p");
   note.textContent="Steer to aim. Change your choice during the lift or cancel it with Dodge. If lifted, press Grab on green to slip free. Guard + Grab takes the back for 16 stamina.";
   book.append(rack,note);
+  const groundBook=document.createElement("table");
+  groundBook.createCaption().textContent="Ground combat · beside a downed opponent";
+  const groundHead=groundBook.createTHead().insertRow();
+  for(const label of ["Position / button","Move"]) {
+    const cell=document.createElement("th");cell.textContent=label;groundHead.append(cell);
+  }
+  const groundRows=groundBook.createTBody();
+  for(const [button,move] of [
+    ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
+    ["Guard + Kick","Flying head plunge"],["Guard + Punch or Jump","Pounce, then Punch on each beat"],
+    ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
+  ]) {
+    const row=groundRows.insertRow();row.insertCell().textContent=button;row.insertCell().textContent=move;
+  }
+  const groundNote=document.createElement("p");
+  groundNote.textContent="Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Play On the mat or Under the ropes in Training camp.";
+  book.append(groundBook,groundNote);
   const list = document.createElement("p");
   list.textContent =
     "Strike chain · " +
@@ -966,6 +983,10 @@ function paintHud(m = match) {
     label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
   }
   $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  if (timing && m.runway && !m.lock && !m.pin) {
+    const advice=runwayAdvice(m,p,input.keys,mobile.matches);
+    if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
+  }
   const tip = guidance(m,p,input.keys);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = mobile.matches ? touchAdvice(m,p,tip,{gear,loose,spot,guard:input.axes?.guard,coach:$("coach").textContent,
@@ -977,8 +998,8 @@ function paintHud(m = match) {
   if (reply) paintCounter(response);
   else {
     if (response || aim) label($("coach"),response?.cue ?? aim.cue);
-    label(padLabels.kick,carry?.kick??"Kick");
-    label(padLabels.punch,carry?.punch??(tip.punch==="Line"?"Punch":tip.punch));
+    label(padLabels.kick,carry?.kick??tip.kick??"Kick");
+    label(padLabels.punch,carry?.punch??tip.punch);
   }
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
@@ -1110,7 +1131,7 @@ async function play(
       } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
-      if (!saved && game.options.mode === "training" && ["timing","alternate"].includes(game.options.drill))
+      if (!saved && game.options.mode === "training" && ["timing","alternate","runway"].includes(game.options.drill))
         timing = new StrikeTiming();
       replay = saved;
       hud(game);

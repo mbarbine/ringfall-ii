@@ -1,6 +1,6 @@
 {
   "name": "frwf-ringfall-ii",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,7 +19,8 @@
     "test:browser": "playwright test",
     "dev:edge": "npm run build && wrangler dev --env local --local",
     "check:edge": "npm run build && wrangler deploy --dry-run",
-    "test:rooms": "npm run build && node tests/rooms.integration.mjs"
+    "test:rooms": "npm run build && node tests/rooms.integration.mjs",
+    "test:show": "node tools/show-lab.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
