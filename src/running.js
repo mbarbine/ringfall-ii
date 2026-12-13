@@ -9,9 +9,9 @@ export const canDrive = (f,gap) => f.runTicks>18 || f.rebound>0 || (f.coast>0 &&
 
 // A thumb leaving the stick and the attack button landing need not occur
 // on the same tick. Guard and a deliberate reversal end the option early.
-export function coastTicks(f,input) {
+export function coastTicks(f,input,rules=0) {
   if (input.guard || f.vx*input.x + f.vz*input.z < -.4) return 0;
-  if (f.runTicks>18) return 6;
+  if (f.runTicks>18 || (rules>=33 && f.runTicks>=9 && f.speed>3.2)) return 6;
   return Math.max(0,(f.coast??0)-1);
 }
 

@@ -64,7 +64,8 @@ import {
 import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
-import { Input } from "./input.js";
+import { Input,extraKeys } from "./input.js";
+import {moveRow} from "./continuations.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
@@ -171,7 +172,6 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-import {extraKeys} from "./input.js";
 const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 // Acknowledge physical input independently of the authority's hit result.
@@ -1157,12 +1157,15 @@ function paintHud(m = match) {
   padLabels.jump.classList.toggle("urgent",!!jump?.urgent);
   label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
-  label(padLabels.headbutt,"Headbutt");
   padLabels.headbutt.hidden=m.version<31 || !!replay;
   $("rough").hidden=m.version<32 || !!replay;
+  const row=m.version>=33?moveRow(p,nearest(m,p)):["Kung kick","Smack","Slam","Drag","Headbutt"];
+  label(padLabels.headbutt,row[4]);
   if(!$("rough").hidden) {
+    let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
       const key=input.keys[code]?"":code.slice(-1);
+      label(padLabels[act],row[i++]);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1252,6 +1255,14 @@ function paintHud(m = match) {
   if(m.version>=32 && !replay && !training && !m.tick && m.options.closeStart)
     label(coach,mobile.matches?"Tap any move to open · Drag then Slam":"V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
   if(p.haul)label(coach,"Steer the drag · Slam to finish · Dodge to switch behind");
+  if(m.version>=33 && !replay && !training) {
+    if(p.mode==="grip" && !p.rear && !p.commit && !p.inside && !p.haul)
+      label(coach,"Smack › Headbutt › Knee › Slam · Guard can stop the chain");
+    if(p.mode==="throw" && p.duration-p.age<=15)
+      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":"Book the landing · V Leg drop · B Mount · H Plunge · M Drag");
+    if(p.mode==="carrier" && p.rack?.id)label(coach,moves[p.rack.id]?.displayName+" · Steer the carry · Dodge cancels release");
+    if(p.mode==="grip" && p.tieFinish)label(coach,"Slam queued after inside strikes · Dodge to cancel");
+  }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");

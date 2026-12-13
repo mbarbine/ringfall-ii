@@ -707,7 +707,7 @@ export class Arena {
        !m.showground && !m.result && m.showcase==null && !this.minimizeMotion.matches &&
        live.length===2 && !phone && this.camera.aspect>=1.2 &&
        live.every(f=>["attack","ready","taunt","stun"].includes(f.mode))) {
-      const actor=live.find(f=>f.mode==="attack" && /headbutt|uppercut|wheel_kick|heel_drop|sweep|jumping_knee/.test(f.action));
+      const actor=live.find(f=>f.mode==="attack" && /headbutt|uppercut|wheel_kick|heel_drop|sweep|jumping_knee|_slap|crane_high|jade_side|halo_crescent|switch_high/.test(f.action));
       if(actor) {
         const arc=Math.sin(Math.PI*Math.min(1,actor.age/Math.max(1,actor.duration)));
         const distance=Math.hypot(live[0].x-live[1].x,live[0].z-live[1].z);
@@ -717,6 +717,20 @@ export class Arena {
         this.camPos.y-=(low?.61:.22)*pressure;
         this.camPos.lerp(this.toward,.17*pressure+.18*closeHands);
         this.toward.y+=.226*closeHands-(low?.18*pressure:0);
+      }
+    }
+    if(m.version>=33 && live.length===2 && !fixed && !shot && !tabletop &&
+       !m.showground && !m.result && !replayEvent && !this.minimizeMotion.matches) {
+      const striker=live.find(f=>f.mode==="grip" && f.inside);
+      if(striker) {
+        const beat=striker.inside;
+        const focus=Math.min(1,Math.max(0,(striker.age-3)/12));
+        const high=/headbutt|slap|palm|upper/.test(beat.id);
+        const pressure=focus*(phone?.095:.19);
+        this.camPos.lerp(this.toward,pressure);
+        this.toward.y+=pressure*(high?1.55:.73);
+        this.camPos.y-=pressure*.84;
+        closeHands=focus;
       }
     }
     if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)

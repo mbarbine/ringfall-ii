@@ -45,6 +45,7 @@ import { canSnare, scramble } from "./scramble.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
+import {landingInput} from "./continuations.js";
 import { acceleration,directActions,handCall,slamCall } from "./roughhouse.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { counterWindow, insideBot, steerTie } from "./infighting.js";
@@ -376,6 +377,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if(f.rideInputs)delete f.rideInputs;
   if(f.actionStart!=null)delete f.actionStart;
   if(f.tieQueue)delete f.tieQueue;
+  if(f.tieFinish)delete f.tieFinish;
+  if(f.afterThrow && mode!=="ready")delete f.afterThrow;
   if(f.claspAt!=null)delete f.claspAt;
   if(f.commit)delete f.commit;
   // Only rules 26+ tag the launch. Retain the older tape state verbatim.
@@ -1414,6 +1417,7 @@ function performAction(m, f, p, input, human=false) {
     if(startMove(f,id,p,m.version)) {
       if(hand)f.chain++;else f.kicks++;
       f.strikeKey=hand?"P":"K";
+      if(m.version>=33)commitStep(m,f,p,{x:0,z:0},false);
       f.runTicks=f.rebound=0;
     }
     return;
@@ -1421,6 +1425,13 @@ function performAction(m, f, p, input, human=false) {
   if(slam || drag) {
     if(!["ready","grip"].includes(f.mode) || heldPiece(m,f.slot) || f.outside!==p.outside)return;
     input={...input,guard:false,run:false};
+    if(m.version>=33 && slam && p.mode==="down") {
+      if(f.mode!=="ready" || p.wake || p.hp<=0 || m.tick<(p.matSafeUntil??0) ||
+         !carryTarget(m,f,p) || f.stamina<12 || m.pin || m.lock || m.standCount)return;
+      startCarry(m,f,p);
+      if(f.mode==="carrier")f.rack=selectLanding(f,{...input,act:"punch"});
+      return;
+    }
     if(f.mode==="grip" && drag) {
       if(f.rear || f.inside)return;
       delete f.commit;
@@ -1434,6 +1445,7 @@ function performAction(m, f, p, input, human=false) {
     // A dedicated call cannot turn into a grip, escape or pin by accident.
     if(m.version>=31 && f.mode==="ready" && f.outside===p.outside && !heldPiece(m,f.slot) &&
        ["ready","stun","taunt","attack"].includes(p.mode) && startMove(f,"headbutt",p,m.version)) {
+      if(m.version>=33)commitStep(m,f,p,{x:0,z:0},false);
       f.chain++;
       f.strikeKey="P";
     }
@@ -2140,7 +2152,7 @@ function advance(m, f, p, input, human=false) {
       (m.version >= 4 ? 1 - 0.115 * landingSoreness(f, m.tick) : 1);
     f.runTicks = input.run && length > 0.3 && (m.version<20 ||
       (!input.guard && f.vx*input.x+f.vz*input.z>=-.4)) ? f.runTicks + 1 : 0;
-    if (m.version>=20) f.coast=coastTicks(f,input);
+    if (m.version>=20) f.coast=coastTicks(f,input,m.version);
     if (m.version >= 2) {
       const desired = f.speed,
         weight =
@@ -3473,7 +3485,8 @@ export function step(m, commands = {}) {
       if(observed && human && !heldPiece(m,f.slot))p=focusRival(m,f,raw,p);
       readApproach(m,f,p,raw);
       if(human) {
-        const input=contextualCommand(m,f,p,raw);
+        const command=m.version>=33?landingInput(m,f,p,raw):raw;
+        const input=contextualCommand(m,f,p,command);
         recordDecision(m,f,p,raw,input);
         if(m.version>=30) {
           const recovery=recoveryBeat(m,f,p,input);

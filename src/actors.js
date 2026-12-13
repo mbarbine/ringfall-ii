@@ -266,6 +266,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     f.hp,
     f.gaitPhase,
   );
+  // Narrow the resting base without shortening the travelling stride.
+  if(a.rules>=33 && f.mode==="ready" && !f.exploring) {
+    const still=1-style.travel;
+    style.width*=1-.32*still;
+    style.stagger*=1-.14*still;
+    style.height+=still*(f.guard?.017:.034);
+  }
   a.motion = style;
   const previous = a.transition;
   if (tick < previous.tick || tick - previous.tick > 15) {
@@ -398,6 +405,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const load = Math.min(1, (f.speed ?? 0) / 3 + Math.abs(swing) + (held ? .5 : 0));
     a.hairMotion.value.set(.032 * load * Math.sin(tick*.23) + .035 * (response?.roll ?? 0),
       -.042 * load - .076 * (response?.pitch ?? 0));
+    if(a.rules>=33) {
+      const snap=tick-(f.reaction?.t??-200);
+      const follow=snap>=0 && snap<28?Math.exp(-snap/9)*Math.sin(snap*.43)*(f.reaction?.impulse??0):0;
+      a.hairMotion.value.x+=.096*follow*(f.reaction?.side??1);
+      a.hairMotion.value.y-=.075*follow;
+      if(press) {
+        a.hairMotion.value.x+=press.side*press.cross*.113;
+        a.hairMotion.value.y-=press.cross*.092;
+      }
+      if(f.mode==="thrown")a.hairMotion.value.x+=.098*Math.sin(flightTime*Math.PI*2);
+    }
   }
   for (const surface of a.surfaces) {
     expression(surface,f,tick,partner);
@@ -755,6 +773,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       chest?.rotateZ(-strikeSide*(.083*extension.load+.094*uncoil));
       chest?.rotateX(-.072*extension.load-.084*uncoil);
     }
+  }
+  if(a.rules>=33 && press) {
+    const effort=press.cross*(.76+.24*press.pressure);
+    head?.rotateY(press.side*(press.owner?-.50:.39)*effort);
+    head?.rotateX((press.owner?-.29:.135)*effort);
+    chest?.rotateZ(press.side*(press.owner?-.088:.094)*effort);
   }
   if(mat?.protect && a.rules>=31) {
     const side=f.reaction?.side??style.lead;

@@ -25,7 +25,8 @@ export function insideCommand(m,f,p,input) {
   const link=modern && f.insideLink;
   // A blocked string must never fall through to an unintended throw.
   if(modern && f.gripSpent && (!link || link.until<m.tick || link.chain>=(m.version>=30 && input.burst?5:3)))return true;
-  const {id,side}=m.version>=27?pressureInside(m,f,p,input,link):insideChoice(f,modern?input:{act:input.act},link);
+  const choice=m.version>=27?pressureInside(m,f,p,input,link):insideChoice(f,modern?input:{act:input.act},link);
+  const id=m.version>=33 && input.clinch?input.clinch:choice.id,side=choice.side;
   const timing=arcs[id];
   if(f.stamina<timing.cost || p.mode!=="held" || f.target!==p.slot)return modern;
   f.stamina-=timing.cost;
@@ -85,7 +86,8 @@ export function resolveInside(m,inputs,emit,damage) {
       event.inside=beat.chain;
       if(!out && !guard && zone==="head") {
         const wear=[...(p.wear??[0,0])],i=beat.side>0?1:0;
-        wear[i]=Math.min(1,wear[i]+.14+.12*power);
+        const cut=beat.id==="tie_headbutt"?.21:beat.id==="collar_slap"?.086:0;
+        wear[i]=Math.min(1,wear[i]+.14+.12*power+cut);
         p.wear=wear;
         if(wear[i]>=.48) {
           event.mark=true;
@@ -98,7 +100,10 @@ export function resolveInside(m,inputs,emit,damage) {
         event.label+=" · Chain finish ready";
       }
     }
-    if(m.version>=30 && event.outcome!=="hit")delete f.tieQueue;
+    if(m.version>=30 && event.outcome!=="hit") {
+      delete f.tieQueue;
+      delete f.tieFinish;
+    }
     f.inside = {...beat,cover:guard,outcome:event.outcome};
   }
 }

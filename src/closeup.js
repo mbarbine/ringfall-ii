@@ -1,4 +1,5 @@
 // src/closeup.js
+import {arcs} from "./infighting.js";
 import { Color, Vector2 } from "three";
 import { fighterVisual } from "./heritage/fighterVisuals.js";
 
@@ -132,17 +133,22 @@ export function expression(surface, f, tick, partner) {
     f.mode==="grounded" && f.matPlay?.landed?f.age-f.matPlay.impact:-1;
   const gasp=landAge>=0 && landAge<33?Math.sin(Math.PI*Math.sqrt(landAge/33))**2:0;
   const brace=f.mode==="attack" && f.action==="headbutt"?Math.sin(Math.PI*f.age/Math.max(1,f.duration))**2:0;
+  const beat=f.mode==="held"?partner?.inside:f.inside;
+  const contact=arcs[beat?.id]?.contact??0;
+  const lag=beat?tick-beat.t-contact:-1;
+  const tied=beat?.outcome==="hit" && lag>=0 && lag<12?
+    Math.sin(Math.PI*Math.sqrt(lag/12))*(f.mode==="held"?1:.46):0;
   const angle = partner ? Math.atan2(partner.x-f.x,partner.z-f.z)-f.angle : 0;
   const look = Math.sin(angle)*.88+.19*Math.sin(tick*.039+f.slot);
-  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain,.93*gasp,.68*brace));
+  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain,.93*gasp,.68*brace,tied));
   const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
-  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
+  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp,.84*tied) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
 }
 
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
   mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
-  mesh.material.roughness = .61;
+  mesh.material.roughness = .56;
   const sway = { value: new Vector2() };
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;
@@ -151,7 +157,11 @@ export function groom(mesh, id) {
     shader.vertexShader = "uniform vec2 frSway; uniform float frCrown, frLength;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
-        transformed.xz += frSway * freeEnd * min(1.,frLength*2.);
+        float locks = sin(position.x*82.+position.z*29.+position.y*6.);
+        float tips = freeEnd * min(1.,frLength*2.);
+        transformed.xz += frSway * tips * (1.+.23*locks);
+        transformed.x += tips * (.011*locks+.005*sin(position.x*148.-position.y*12.));
+        transformed.y += tips * .012*sin(position.x*58.+position.z*12.);
       `).replace("#include <skinning_vertex>",`#include <skinning_vertex>
         #ifdef USE_SKINNING
           // Long ends lag behind the skull during a turnover. Keep roots
@@ -159,16 +169,21 @@ export function groom(mesh, id) {
           vec3 hanging=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));
           vec3 strandDown=mat3(skinMatrix)*vec3(0.,-1.,0.);
           float fall=clamp(frCrown-position.y-.17,0.,.45);
-          transformed+=(hanging-strandDown)*fall*freeEnd*.34;
+          float pitch=1.-clamp(dot(hanging,strandDown),0.,1.);
+          transformed+=(hanging-strandDown)*fall*freeEnd*(.31+.19*pitch);
+          transformed+=mat3(skinMatrix)*vec3(.021*sign(position.x),0.,-.025)*freeEnd*pitch;
         #endif
       `);
     shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
       #ifdef USE_MAP
+        float ridge = sin(vMapUv.x*184.+sin(vMapUv.y*19.)*.78);
+        float ribbon = smoothstep(.50,1.,ridge)*.082;
+        diffuseColor.rgb *= .94+ribbon+.052*ridge;
         float comb = vMapUv.x*1050.+2.2*sin(vMapUv.y*28.+vMapUv.x*31.);
         float strand = sin(comb)*.11+sin(comb*2.21)*.08;
         diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
       #endif`);
   };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-3";
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-4";
   return sway;
 }

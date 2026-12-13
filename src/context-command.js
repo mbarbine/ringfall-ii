@@ -1,4 +1,5 @@
 // src/context-command.js
+import {positionalInput} from "./continuations.js";
 import { heldPiece, loosePiece } from "./environment.js";
 import { bodyOnTable, tableOnFloor, cutsTable } from "./table.js";
 import { venues } from "./league.js";
@@ -75,6 +76,10 @@ export function contextualChoice(m,f,p,input) {
 }
 
 export function contextualCommand(m,f,p,input) {
+  if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {
+    const named=positionalInput(f,p,input);
+    if(named)return named;
+  }
   if(m.version>=32 && input.act==="drag" && p?.mode==="down")
     return {...input,act:"grapple",run:false};
   const choice=contextualChoice(m,f,p,input);

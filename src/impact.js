@@ -134,6 +134,8 @@ export function hitBalance(f, p, move, tick, rules = 2) {
     t: tick,
     angle: f.angle,
     ...(f.flight?{flight:profiles[f.action].sell}:{}),
+    ...(rules>=33 && (move.id.endsWith("_slap") || move.id==="headbutt")?
+      {direct:move.id==="headbutt"?"brow":"palm"}:{}),
     ...(rules>=25 && strikes[f.action]?.sell?{accent:strikes[f.action].sell}:{}),
     ...(motion?{accent:motion.sell}:{}),
     side:f.flight?f.flight.side:

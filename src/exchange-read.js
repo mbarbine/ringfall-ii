@@ -75,7 +75,7 @@ export function settleDecisions(m) {
         Object.assign(row,{status:"credited",resolved:m.tick});
       const pending=(m.version>=30 && f.tieQueue?.some(e=>e.pressedAt===row.tick)) ||
         f.pendingPresses?.some(e=>e.at===row.tick) ||
-        [f.buffer,f.commit,f.groundPress,f.inside?.next,f.turnStart?.release].some(e=>e?.pressedAt===row.tick);
+        [f.buffer,f.commit,f.groundPress,f.inside?.next,f.turnStart?.release,f.afterThrow,f.tieFinish].some(e=>e?.pressedAt===row.tick);
       if(m.version>=30 && !row.status && pending)row.status="queued";
       if(!row.status && row.tick===m.tick && !pending) {
         const event=m.events.findLast(e=>e.t===m.tick && e.slot===f.slot);

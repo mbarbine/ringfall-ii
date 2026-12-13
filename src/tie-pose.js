@@ -143,6 +143,12 @@ export function facingGuard(actor,f,p,tick) {
       local.y-=.011*grapple+.008*ginga-.007*brawl;
       local.z+=lead?.014*kung+.008*grapple:-.003*brawl;
     }
+    if(actor.rules>=33 && !f.guard) {
+      const sway=Math.sin(tick*.107+actor.motion.tempo*3+side*1.21);
+      local.y+=lead?.025*sway:-.022+.013*sway;
+      local.z+=lead?.035*actor.motion.pulse:-.019;
+      local.x+=side*(lead?.012:-.008)*sway;
+    }
     local.applyQuaternion(turn);
     aim.add(local);
     reach(actor,arm,aim,side,weight,lead?.62:.34);
@@ -189,6 +195,13 @@ export function loadInside(a,f,p,tick,heightDelta) {
   const {push,chamber,shock}=beats(beat,tick);
   const {knee,turn:twist=.23,duck,zone,power}=insideTiming[beat.id];
   const body=a.pivot;
+  if(owner && beat.id==="tie_headbutt") {
+    body.position.z+=.088*push-.085*chamber;
+    body.position.y+=Math.max(-.11,Math.min(.11,heightDelta*.48))*push-.048*chamber;
+    body.rotation.x+=.157*push-.149*chamber;
+    body.rotation.y+=beat.side*(.12*chamber-.086*push);
+    return;
+  }
   if (owner) {
     body.position.y-=chamber*(duck??(knee?.076:.115));
     if(zone==="head")body.position.y+=push*Math.min(.095,.04+.13*heightDelta);
@@ -246,6 +259,24 @@ export function poseInside(source,victim,beat,tick) {
     arm.tip.getWorldPosition(aim);
     aim.add(base.set(0,0,-.085).applyQuaternion(axis));
   }
+  if(beat.id==="tie_headbutt") {
+    // Keep both collar grips. Ease the forehead into contact, constrained
+    // by actual head separation, and pull back before the second beat.
+    const head=source.bones.head;
+    head.rotateX(.49*push-.31*chamber-.22*recoil);
+    head.rotateY(-s*.17*push);
+    head.getWorldPosition(wrist);
+    victim.bones.head.getWorldPosition(aim);
+    normal.subVectors(aim,wrist);
+    const gap=normal.length();
+    if(gap>.001) {
+      const shift=Math.max(-.102,Math.min(.084,gap-(cover?.343:.237)));
+      normal.normalize().applyQuaternion(turn.copy(axis).invert());
+      source.pivot.position.addScaledVector(normal,shift*push*(1-recoil));
+    }
+    source.root.updateMatrixWorld(true);
+    return;
+  }
   if (knee) {
     const leg=part.leg;
     leg.lower.getWorldPosition(elbow);
@@ -271,7 +302,7 @@ export function poseInside(source,victim,beat,tick) {
     load.add(base.set(s*(.20+swing*.5),-.27+rise,.12).applyQuaternion(axis));
     wrist.lerp(load,chamber).lerp(aim,push);
     wrist.addScaledVector(base.set(s*swing,rise*.65,0).applyQuaternion(axis),bow);
-    if(beat.chain)applyFingerCurl(source.fingers,beat.id==="gate_palm"?.35:.53+.41*push,turn);
+    if(beat.chain)applyFingerCurl(source.fingers,beat.id==="collar_slap"?.18-.11*push:beat.id==="gate_palm"?.35:.53+.41*push,turn);
     pole.set(s,-.45,-.35).applyQuaternion(axis);
     solveChain(arm,wrist,pole);
   }
