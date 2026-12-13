@@ -1,6 +1,6 @@
 // src/ensemble.js
 import { fallMotion } from "./fall-motion.js";
-import { facingGuard, poseTie, poseInside, redirectVisitor } from "./tie-pose.js";
+import { facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
@@ -53,6 +53,8 @@ export function poseCard(actors, m, blood = true) {
     if(m.version>=21)lariatContact(actor,f,partner);
   }
   for (const f of m.players) {
+    if(m.version>=26 && f.mode==="trapped" && m.players[f.target]?.mode==="lock")
+      poseClutch(actors[f.target],actors[f.slot],f,m.tick);
     if(m.version>=21 && f.mode==="grip" && m.players[f.target]?.mode==="held")
       poseTie(actors[f.slot],actors[f.target],f,m.players[f.target]);
     if (f.mode==="grip" && f.inside && m.players[f.target]?.mode === "held")

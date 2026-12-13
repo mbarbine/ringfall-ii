@@ -11,8 +11,9 @@ export function sample(m, f, epoch, salt) {
 
 export function approach(m, f, rival) {
   const epoch = Math.floor(m.tick / 540);
-  const lane = sample(m, f, epoch, 41);
-  const pressure = sample(m, f, epoch, 97);
+  const reply=epoch===0 && f.slot===1 && m.options.reply;
+  const lane = reply==="circle"?.9:reply==="angle"?.09:sample(m, f, epoch, 41);
+  const pressure = reply==="press"?.89:reply==="circle"?.16:sample(m, f, epoch, 97);
   const commit = pressure + (rival.hp < 36 ? .15 : 0) - (f.stamina < 22 ? .28 : 0);
   return {
     lane: lane < .33 ? -.42 : lane > .66 ? .42 : 0,

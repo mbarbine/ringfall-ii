@@ -1,8 +1,8 @@
 # Front Royal Wrestling Federation · Ringfall II
 
-[Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Read the next-phase proposal](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
+[Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Ringside Rhythm 0.26.0 · rules 25** gives quick taps a visible sequence, gives defenders time to fight an early throw and lets a knockout finish on the floor. It adds 24 strike profiles across kung fu, capoeira, jiu-jitsu and prison brawl. Each wrestler blends these influences. There are 23 roster entries, five venues and 22 drills.
+**Second Wind 0.27.0 · rules 26** gives you a longer chance to escape once the hands meet. Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 23 drills.
 
 **Try this in ordinary singles.** Close the distance, tap Punch twice, then Kick. Watch the remaining P and K marks. Take a step back and try it again. A miss costs more recovery. Hold Guard to stop a queued follow-up. Up to four presses can wait behind the first strike. Losing the target, getting interrupted, running away or falling short on stamina can cut the sequence short.
 
@@ -11,7 +11,8 @@
 1. Try [Air time](https://frwf2.ja1.io/?mode=training&drill=airborne). Jump, tap Punch while airborne, then try Jump followed by Kick. Steer across your opponent for a turning attack.
 2. In [Inside three](https://frwf2.ja1.io/?mode=training&drill=inside), Grab and hold Guard. Press Punch or Kick on each confirmed contact. After three, release Guard and throw with Punch or Kick.
 3. In [Beat the count](https://frwf2.ja1.io/?mode=training&drill=breakout), release and tap again to fill the escape meter. A tap on green adds progress. Holding a button supplies one press.
-4. Return to the desk for **Quick match** or **Play daily**. In a match your opponent can move out of range, turn a block into a counter or roll out of a landing. The drills simplify selected choices and timing.
+4. Open **Controls → Paced escapes**. In [Break the clutch](https://frwf2.ja1.io/?mode=training&drill=clutch), tap when the prompt changes to **Tap now**. Release before trying again. A green beat can earn an extra step.
+5. Return to the desk for **Quick match** or **Play daily**. In a match your opponent can move out of range, turn a block into a counter or roll out of a landing. The drills simplify selected choices and timing.
 
 ## Controls
 
@@ -35,6 +36,8 @@ Open **Move list** at the desk for combinations and **Controls** for settings. C
 - **Jump during a run** for a press if a target stays in range. Press Punch or Kick before the automatic launch at tick 16 to change it to a Meteor Punch or Jetstream Boot. From an ordinary jump, try Guard or lateral input for a Comet Hook or Orbit Kick.
 - **Block early** by holding Guard. Tap it just before impact for a [parry](https://frwf2.ja1.io/?mode=training&drill=parry). Reply with Punch, Kick or Grab. A clean airborne parry rewards stamina and hype. Try [Dodge across the attack](https://frwf2.ja1.io/?mode=training&drill=weave) to open a different return.
 
+In a live match, start Guard while steering across an incoming strike for a timed sidestep. You need stamina and room. Time Guard while steering down or away for a low check. Repeated passive blocks cost balance and can leave you open.
+
 ### Wrestle for control
 
 | Situation | What to do |
@@ -45,11 +48,13 @@ Open **Move list** at the desk for combinations and **Controls** for settings. C
 | Carry | Use Lift in a grip or near a downed opponent. Steer, then choose a [release](docs/release-history.md#fight-out-of-the-carry--0170). As defender, [press Grab on green](https://frwf2.ja1.io/?mode=training&drill=escape) to slip or Guard + Grab to take the back with enough stamina. |
 | Corner and ropes | In a tie, aim Corner at a post or Run + Grab toward the ropes. Follow pad contact with Punch or Kick for a splash. Near the ropes, point outward and press Action to exit, inward to return. |
 | On the post | At a free corner, release the stick and press Action to climb. Punch for an elbow, Kick for a missile kick, Jump for a crossbody or Grab for a frog splash. Add Guard for a flip or steer across for a twist. Action steps down. |
-| Facing a downed rival | In two-person play, [Punch drops an elbow, Kick a leg, Guard + Kick a head plunge](https://frwf2.ja1.io/?mode=training&drill=mat). Guard + Punch mounts. Tap Punch separately on the beats. Grab near the head to drag or [from outside beside the boots](https://frwf2.ja1.io/?mode=training&drill=apron) for an apron pull. |
+| Facing a downed rival | [Punch drops an elbow, Kick a leg, Guard + Kick a head plunge](https://frwf2.ja1.io/?mode=training&drill=mat). Guard + Punch mounts. Tap Punch separately on the beats. Grab near the head to drag or [from outside beside the boots](https://frwf2.ja1.io/?mode=training&drill=apron) for an apron pull. |
+| Pick up from the mat | In an eligible two-person match, use Guard + Grab at the head with at least 23 stamina. The rival can break the drag before you stand them up. From rear control try Guard + Action. |
+| Save a wrestler | In a four-wrestler match, move close and tap Action or Grab before a ground attack lands or between mounted hits. In tag, the defender must be on your team. |
 | On your back | Roll early where allowed, guard a landing or Grab between mounted strikes. After 26 ticks on the mat, Punch or Kick can launch a rising uppercut or scissor against a nearby standing rival. Low health, obstacles and an active count can close the option. |
 | Cover | Action or Jump beside a legal downed rival starts the pin. Jump can mount where covering is unavailable. A count, the table, ring position or a teammate can change the prompt. |
 
-**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. The game credits at most one tap every three ticks at 60 Hz. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release for 22 ticks (about 0.37 seconds from the grab). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
+**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. Rapid taps can earn a step every three ticks at 60 Hz. In Paced escapes the first tap earns one step. Wait at least six ticks between presses to earn two at a time. Holding the button still counts only once. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release for 32 ticks (about 0.53 seconds from the grab, including 22 ticks after the grip settles). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
 
 ### Signatures and the grounds
 
@@ -65,9 +70,9 @@ Build 75 hype for a signature. Use Action at close range or from an eligible gri
 
 ## Score, rematch and return
 
-The live and final scoreboards show **hits landed**, **falls taken** and **successful blocks** per wrestler. A parry counts as a block. Another impact while already down does not add a fall. In Iron Man and best-of-three, the match score counts falls **won** separately. Rewinding the show displays each wrestler’s earlier totals. After a solo result, look for a rematch suggestion based on the exchange.
+The live and final scoreboards show **hits landed**, **falls taken** and **successful blocks** per wrestler. A parry counts as a block. Another impact while already down does not add a fall. In Iron Man and best-of-three, the match score counts falls **won** separately. Rewinding the show displays each wrestler’s earlier totals. After local singles choose **Timeline** to review the turning points and **Same seed** to retry the original setup. **Rematch** draws a new seed. A beaten CPU can change its opening based on the way you played.
 
-The daily card rotates at UTC midnight. Earn a star for reaching the hit target, one for the block target and one for winning. Best results accumulate across attempts that day. All three earn one crown. Consecutive clears extend your streak. Progress is local to the browser. The daily booking reuses its seed so you can retry the same challenge.
+The daily card rotates at UTC midnight. Earn a star for reaching the hit target, one for the block target and one for winning. Best results accumulate across attempts that day. All three earn one crown. Consecutive clears extend your streak. Progress is local to the browser. The daily booking reuses its seed so you can retry the same challenge. Meet the optional Encore goal to earn a cosmetic mark for the day. It changes no stats or stars.
 
 - **Singles** includes one fall, best-of-three, a sprint and two- or five-minute Iron Man. **Brawl** replaces pins with a standing ten-count. Press Action on three different highlighted beats for a comeback.
 - **Tornado Tag** lets a partner press Action near a tie for a tandem or near a pin to save a teammate. **Battle royal** includes over-the-rope eliminations and apron saves in the two equipped rings.
@@ -98,7 +103,7 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.26.0 evidence](docs/evidence/0.26.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.27.0 evidence](docs/evidence/0.27.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 

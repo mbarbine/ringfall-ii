@@ -89,7 +89,8 @@ export function buildGallery(group,scene,v,id) {
     draw(m,heat,reduced,event,compact) {
       const who=event && (m.players[event.target]??m.players[event.slot]);
       const t=m.tick/60;
-      const attention=m.players[m.result?.winner]??who??m.players[0];
+      const flight=m.version>=26 && !reduced && m.players.find(p=>p.mode==="perched" || p.airFrom || p.flight);
+      const attention=m.players[m.result?.winner]??(flight||who||m.players[0]);
       const count=m.pin?1-(m.pin.age%60)/60:0;
       const cheer=m.result && !reduced?Math.min(1,(m.tick-m.result.tick)/23):0;
       for(const {members,angles,forward,body,mesh,i,scale,y} of batches) {
@@ -100,11 +101,15 @@ export function buildGallery(group,scene,v,id) {
           const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
           const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row:-1;
           const reaction=dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
-          terracePose(t,phase,heat,reaction,near,cheer*(n%4===1?.28:1),reduced?0:count,reduced,gesture);
+          const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
+          const wave=event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
+          terracePose(t,phase,Math.min(1,heat+ahead*.34),Math.max(reaction,wave),near,cheer*(n%4===1?.28:1),reduced?0:count,reduced,gesture);
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*(.95+.073*Math.cos(phase));
-          const look=attention?Math.atan2(attention.x-s.x,attention.z-s.z)-s.yaw:0;
+          const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
+            m.players[attention.target]:null)??attention;
+          const look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           body.setXYZW(n,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
           dummy.position.set(s.x,s.level-y*height,s.z);

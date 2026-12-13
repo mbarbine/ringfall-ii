@@ -39,10 +39,15 @@ function sweptMat(m,p,from,to,bounds=true) {
 }
 
 export function matOption(m,f,p) {
-  if(m.version<20 || m.players.length!==2 || !p || f.mode!=="ready" ||
+  if(m.version<20 || (m.version<26 && m.players.length!==2) || !p || f.eliminated || p.eliminated || f.mode!=="ready" ||
       p.mode!=="down" || p.wake || m.lock || m.pin || m.standCount || m.intermission ||
       p.age<24 || p.duration-p.age<24 || f.stamina<12 || heldPiece(m,f.slot) ||
       m.tick<(p.matSafeUntil??0))return;
+  // Reserve a single pair. A carry, pin or changing active seat has priority.
+  if(m.players.length>2 && (m.players.some(a=>["mat","grounded","carrier","carried","throw","thrown","grip","held","cover","covered","assist"].includes(a.mode)) ||
+      m.options.mode==="tag" && f.slot%2===p.slot%2 ||
+      m.players.some(a=>a!==p && a!==f && !a.eliminated && a.outside===p.outside &&
+        distance(a,matTargets(p).body)<.91)))return;
   const v=venues[m.options.venue];
   if(f.outside!==p.outside) {
     if(!v.ring || !f.outside || f.stamina<14 || distance(f,p)>1.35)return;
@@ -78,8 +83,14 @@ export function matChoice(m,f,p,input) {
 
 // Decide once per fall. The same commands and counter windows apply to a
 // person, a CPU match, the authoritative room and an exhibition recording.
+export function canTurnUp(m,f,p) {
+  return m.version>=26 && m.players.length===2 && !f.outside && !p.outside &&
+    m.options.mode!=="training" && m.options.format!=="brawl" && f.stamina>=23 &&
+    p.hp>0 && !p.wake && m.tick>=(p.matSafeUntil??0);
+}
+
 export function matBot(m,f,p) {
-  if(m.players.length!==2 || m.options.mode==="training")return;
+  if((m.version<26 && m.players.length!==2) || m.options.mode==="training")return;
   if(f.mode==="grounded" && f.matPlay) {
     const {id}=f.matPlay, t=f.age+1;
     const defend=sample(m,f,m.tick-f.age,302);
@@ -93,7 +104,20 @@ export function matBot(m,f,p) {
       return {act:"punch"};
     return {};
   }
-  if(f.mode!=="ready" || p.mode!=="down" || p.hp<26 || f.stamina<19)return;
+  if(f.mode!=="ready" || p?.mode!=="down" || f.stamina<19)return;
+  if(canTurnUp(m,f,p) && (p.hp<58 || p.poise<26) && p.duration-Math.max(24,p.age)>24 &&
+     f.matHistory?.at(-1)!=="hair_drag" && !heldPiece(m,f.slot)) {
+    // Commit once per fall. A failed cover, a strong grappling background or
+    // an exposed shoulder favours the ride. A roll can still spoil the entry.
+    const weight=.13+.009*(f.stats.technique-65)+.17*(f.scout?.escaped??0);
+    if(sample(m,f,m.tick-p.age,307)<weight){
+      const goal=matTargets(p).head,d=distance(f,goal);
+      if(d<2.08 && matOption(m,f,p)?.drag)return {act:"grapple",guard:true};
+      if(d>1.05 && d<3)return {x:(goal.x-f.x)/d,z:(goal.z-f.z)/d};
+      if(p.age<24 && d<=1.05)return {guard:true};
+    }
+  }
+  if(p.hp<26)return;
   const option=matOption(m,f,p);
   if(!option)return;
   if(option.axis)return {act:"grapple"};
@@ -128,6 +152,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
     side:Math.sin(angle-p.angle)>=0?1:-1,
     facing:id==="mount"?p.angle+Math.PI:angle};
+  if(m.version>=26 && Math.hypot(cmd.x,cmd.z)>.54)plan.flank=true;
   if(pull) {
     plan.axis=opt.axis;
     plan.end=opt.end;
@@ -150,6 +175,14 @@ function start(m,f,p,cmd,id,{state,emit}) {
       if(!plan.end)return false;
     }
   }
+  if(drag && cmd.guard && canTurnUp(m,f,p)){
+    const stand=along({...plan.finish,angle},.55);
+    if(inside(m,p,stand) && sweptMat(m,p,plan.end,stand)) {
+      plan.rise=stand;
+      plan.yaw=p.angle;
+      f.stamina-=7;
+    }
+  }
   f.stamina-=def.cost;
   f.matHistory=[...(f.matHistory??[]).slice(-1),id];
   f.angle=angle;
@@ -165,21 +198,22 @@ function start(m,f,p,cmd,id,{state,emit}) {
 // Both seats advance in one pass, before the ordinary input loop. Return a
 // bit mask including released seats so the same press cannot be spent twice.
 export function advanceMat(m,inputs,api) {
-  if(m.players.length!==2 || m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
+  if((m.version<26 && m.players.length!==2) || m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
   const {emit,state,ready,terminal,damage}=api;
   const f=m.players.find(a=>a.mode==="mat");
   if(!f) {
     for(const a of m.players) {
-      const p=m.players[1-a.slot],cmd=inputs[a.slot];
+      const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
       const id=matChoice(m,a,p,cmd);
-      if(id && start(m,a,p,cmd,id,api))return 3;
+      if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
     }
     return 0;
   }
   const p=m.players[f.target], def=actions[f.action];
-  if(!def || !f.matPlay || p?.mode!=="grounded" || p.target!==f.slot) {
-    ready(f);
-    if(p?.mode==="grounded") {state(p,"down",43);p.landed=true;return 3;}
+  const mask=(1<<f.slot)|(p?1<<p.slot:0);
+  if(f.eliminated || p?.eliminated || !def || !f.matPlay || p?.mode!=="grounded" || p.target!==f.slot) {
+    if(!f.eliminated)ready(f);
+    if(!p?.eliminated && p?.mode==="grounded" && p.target===f.slot) {state(p,"down",43);p.landed=true;return mask;}
     return 1<<f.slot;
   }
   const cmd=inputs[f.slot],defense=inputs[p.slot],t=++f.age;
@@ -198,9 +232,21 @@ export function advanceMat(m,inputs,api) {
       Object.assign(emit(m,"escape",p,f,"Slipped free"),{mat:true,move:id});
     }
   };
+  if(m.players.length>2 && (t<def.contact || mount && t<blows.at(-1))) {
+    const helper=m.players.find(a=>a!==f && a!==p && !a.eliminated && a.mode==="ready" &&
+      a.outside===f.outside && a.stamina>=7 && distance(a,f)<1.38 &&
+      (m.options.mode!=="tag" || a.slot%2===p.slot%2) &&
+      ["action","grapple"].includes(inputs[a.slot]?.act));
+    if(helper){
+      helper.stamina-=7;
+      release(true);
+      emit(m,"save",helper,p,"Broke up the hold");
+      return mask|(1<<helper.slot);
+    }
+  }
   const roll=(defense.act==="action"||defense.act==="dodge");
   if(!g.evade && t<def.contact-3 && roll && p.stamina>=5) {
-    if(!drop) {p.stamina-=5;release(true);return 3;}
+    if(!drop) {p.stamina-=5;release(true);return mask;}
     const dir=defense.x*Math.cos(p.angle)-defense.z*Math.sin(p.angle);
     const preferred=Math.sign(dir)||g.side;
     const sides=dir?[preferred]:[preferred,-preferred];
@@ -219,9 +265,14 @@ export function advanceMat(m,inputs,api) {
   if((drag||pull) && t>=def.contact) {
     const k=ease((t-def.contact)/(def.end-def.contact-9));
     position(p,g.origin,g.end,k);position(f,g.arrival,g.finish,k);
+    if(g.rise && t>45) {
+      const u=ease((t-45)/(def.end-45));
+      position(p,p,g.rise,u);
+      p.angle=g.yaw+Math.atan2(Math.sin(g.angle-g.yaw),Math.cos(g.angle-g.yaw))*u;
+    }
     if(pull && k>.42)p.outside=true;
     if(drag && t>def.contact && t<46 && defense.act==="grapple") {
-      release(true);return 3;
+      release(true);return mask;
     }
     if(t===def.contact)Object.assign(emit(m,"grip",f,p,def.name),{mat:true,move:id});
   }
@@ -234,7 +285,7 @@ export function advanceMat(m,inputs,api) {
     }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
         !danger && t<=blows.at(-1)) {
-      p.stamina-=6;release(true);return 3;
+      p.stamina-=6;release(true);return mask;
     }
   }
   const follow=mount && g.queued===t;
@@ -272,14 +323,22 @@ export function advanceMat(m,inputs,api) {
       }
     }
     if(p.hp<=0) {
-      release();terminal(m,f,p);return 3;
+      release();terminal(m,f,p);return mask;
     }
     if(result==="hit" && !follow)g.credit=true;
   }
   f.matPlay=p.matPlay=g;
   if(t>=f.duration) {
+    if(g.rise) {
+      state(f,"grip",86,null,p.slot);
+      state(p,"held",86,null,f.slot);
+      f.rear=p.rear=true;
+      f.switches=p.switches=1;
+      emit(m,"switch",f,p,"Drawn up into rear control");
+      return mask;
+    }
     release();
     if(g.credit)api.qualify(m,f,pull?"pull-out":"mat-hit");
   }
-  return 3;
+  return mask;
 }

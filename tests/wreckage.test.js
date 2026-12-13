@@ -19,7 +19,7 @@ function take(m) {
   step(m, [{ act: "prop" }, {}]);
   if(m.options.mode!=="training") {
     assert.equal(m.players[0].commit.act,"prop");
-    advance(m,21);
+    advance(m,31);
   }
   assert.equal(m.players[0].mode, "carrier");
 }
@@ -188,7 +188,7 @@ test("confirmed two-hit clinches select a roster-authored chain finisher; world 
     step(m, [{ act: "grapple" }, {}]);
     step(m, [{ act: "kick" }, {}]);
     assert.equal(a.commit.act,"kick");
-    advance(m,21);
+    advance(m,31);
     assert.ok(fighters[id].style.powerMoves.includes(a.action));
     selected.add(a.action);
     assert.ok(m.events.some((e) => e.type === "chain-slam"));

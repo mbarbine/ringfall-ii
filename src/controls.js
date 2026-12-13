@@ -9,7 +9,7 @@ import { hasReserve } from "./endurance.js";
 import { runningPunch,runLabel } from "./run-choice.js";
 import { inStride, canDrive } from "./running.js";
 import { venues, moveAt } from "./league.js";
-import { matOption, actions, blows } from "./mat-exchange.js";
+import { canTurnUp, matOption, actions, blows } from "./mat-exchange.js";
 import { canSnare } from "./scramble.js";
 import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
 import { canCover, nearest } from "./simulation.js";
@@ -85,9 +85,10 @@ export function guidance(m, f, keys) {
       play.queued>f.age ? "Punch queued" : next ?
         (open?"Punch now":"Punch to queue") : "Finishing the mount";
     const cue=defend ? mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
-      play.id==="hair_drag" && f.age>=20?"Grab to break the grip":"Dodge early or hold Guard" :
-      mount ? mountedCue : play ? actions[play.id].name :
+      play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
+      mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
       opt.axis?"Grab feet to pull out · Action to return":
+      opt.drag && canTurnUp(m,f,other) && f.guard?"Grab to stand behind · Punch to mount · Kick to plunge":
       "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
     return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
       grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",

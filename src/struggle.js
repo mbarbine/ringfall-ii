@@ -1,9 +1,9 @@
 // src/struggle.js
 import {sample} from "./initiative.js";
 import {hasReserve,reserveTicks} from "./endurance.js";
-import {beatOpen} from "./chain.js";
+import {beatOpen,gripTicks} from "./chain.js";
 
-export const liveStruggle=m=>m.version>=24 && (m.options.mode!=="training" || m.options.drill==="breakout");
+export const liveStruggle=m=>m.version>=24 && (m.options.mode!=="training" || m.options.drill==="breakout" || m.version>=26 && m.options.drill==="clutch");
 const tapKeys=new Set(["punch","kick","grapple","action","jump","dodge"]);
 export function resistance(m,f,kind) {
   const opponent=m.players[f.target];
@@ -24,7 +24,10 @@ export function struggle(m,f,kind,input,beat=false) {
   f.breakout=initial;
   if(initial.out || !tapKeys.has(input.act) || m.tick-initial.last<3)return false;
   const bonus=beat && m.tick-(initial.bonus??-99)>18;
-  const points=Math.min(initial.need,initial.points+(bonus?2:1));
+  // Paced input harvests up to two elapsed slots. The first press earns one.
+  // Mixing styles or tapping early can never spend the same three ticks twice.
+  const slots=m.version>=26 && input.paced && initial.points && m.tick-initial.last>=6?2:1;
+  const points=Math.min(initial.need,initial.points+slots+Number(bonus));
   f.breakout={...initial,points,last:m.tick,...(bonus?{bonus:m.tick}:{})};
   return points>=initial.need;
 }
@@ -38,10 +41,16 @@ export function struggleBot(m,f,kind,age) {
   if(age<delay || (age-delay)%gap)return {};
   const attempt=sample(m,f,start,903);
   if(tie && attempt>.24+skill*.12+.14*f.hp/100)return {};
-  if(!tie && !hasReserve(m,f)) {
+  // Use the actual clutch reserve. A fatigued defender at 51 HP should not
+  // receive every possible CPU tap when a person in that seat could submit.
+  const protectedCount=m.version>=26 && kind==="lock"?reserveTicks(m)>0:hasReserve(m,f);
+  if(!tie && !protectedCount) {
     // A tired CPU has uneven tap cadence under sustained pressure. Keep
     // the same escape target and beat bonuses as the human defender.
-    const chance=m.version>=25 && kind==="lock" ?
+    const spent=Math.max(0,1-f.poise/70);
+    const chance=m.version>=26 && kind==="lock" ?
+      .16+.0029*f.hp+.0015*f.stamina+.07*skill+.12*sample(m,f,start,716)-.095*spent:
+      m.version>=25 && kind==="lock" ?
       .23+.0032*f.hp+.0012*f.stamina+.065*skill+.135*sample(m,f,start,716):
       .49+.0048*f.hp+.09*skill;
     if(sample(m,f,m.tick,217)>chance)return {};
@@ -55,6 +64,9 @@ export function breakoutCue(m,f) {
   if(!kind)return;
   const b=f.breakout??resistance(m,f,kind);
   const title=kind==="pin"?"Kick out":kind==="lock"?"Break hold":"Break grip";
-  return {...b,title,beat:kind==="lock"?beatOpen(m.lock.age+1):
+  const owner=m.players[f.target];
+  const remaining=kind==="grip" && owner?.claspAt!=null ?
+    Math.max(0,owner.claspAt+gripTicks(m)-m.tick):null;
+  return {...b,title,remaining,beat:kind==="lock"?beatOpen(m.lock.age+1):
     kind==="pin" && (m.pin.age+1)%60>=39 && (m.pin.age+1)%60<54};
 }

@@ -1,4 +1,5 @@
 // src/show.js
+import {blendFor} from "./spotbook.js";
 import { currentRules, fighters, roster, unlocked, venues } from "./league.js";
 
 export const formats = ["standard", "sprint", "brawl", "ironman", "best-of-three"];
@@ -34,9 +35,17 @@ export function showHistory(values) {
     return [{...card,
       opening: Array.isArray(value.opening) ? value.opening.slice(0,4).map(text).filter(Boolean) : [],
       lastMove: text(value.lastMove ?? value.closer), finish: text(value.finish),
-      winner: winnerId(value),
+      winner: winnerId(value),...(text(value.pattern)?{pattern:text(value.pattern)}:{}),
     }];
   });
+}
+
+// Keep the six opening beats identical in local playback and advance scouting.
+export function recordPattern(pattern,event) {
+  if(pattern.length>=6)return;
+  if(event.outcome==="block")pattern.push("block");
+  else if(event.type==="miss" || event.type==="grip" || (event.outcome==="hit" && event.move))
+    pattern.push(event.type);
 }
 
 export function finishFamily(value) {
@@ -101,6 +110,10 @@ export function showRepeats(bout, records) {
     appearances.length===2 && appearances.every(h=>h.winner===winner);
 }
 
+function signatures(card) {
+  const styles=card.ids.map(id=>{const b=blendFor({id});return b.indexOf(Math.max(...b));});
+  return styles.sort().join("-");
+}
 function score(bout, history) {
   const family=finishFamily(bout.finish);
   const winner=winnerId(bout);
@@ -110,7 +123,10 @@ function score(bout, history) {
     const weight=(i+1)/recent.length;
     return n+weight*(Number(finishFamily(h.finish)===family)*8+Number(!!winner && h.winner===winner)*6+
       Number(h.format===bout.format)*6+Number(h.lastMove===closers)*7+
-      Number(h.opening?.[0]===bout.opening?.[0])*5);
+      Number(h.opening?.[0]===bout.opening?.[0])*5+
+      Number(h.opening?.length>=2 && h.opening.slice(0,2).join("/")===bout.opening.slice(0,2).join("/"))*5+
+      Number(signatures(h)===signatures(bout))*3+Number(h.venue===bout.venue)*2+
+      Number(!!h.pattern && h.pattern===bout.pattern)*4);
   },0);
   return Math.min(32,bout.distinct)+2*bout.families+Math.min(bout.changes,16)+
     2*bout.turns.length-100*bout.share-1.1*bout.quiet-18*bout.issues.length-novelty;

@@ -10,6 +10,10 @@ export default defineConfig({
       executablePath: process.env.FRWF_CHROMIUM || undefined,
       args: [
         "--use-angle=swiftshader",
+        // Headless Linux can keep WebGL on SwiftShader while compositing
+        // screenshots in software when the GPU process is memory limited.
+        ...(process.env.FRWF_SOFTWARE_COMPOSITOR==="1"
+          ? ["--disable-gpu-compositing","--num-raster-threads=2","--disable-dev-shm-usage"] : []),
         "--enable-unsafe-swiftshader",
         "--no-sandbox",
       ],

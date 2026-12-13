@@ -39,29 +39,32 @@ export function fitOfficial(rig) {
          suit=position/stature;`);
       shader.fragmentShader="varying vec3 suit;\n"+shader.fragmentShader.replace(
         "#include <color_fragment>",`#include <color_fragment>
+        // Isolate the uniform overlay from names in the athlete material.
+        {
         float w=abs(suit.x), h=suit.y;
-        vec3 ink=vec3(.010,.013,.021);
+        vec3 refInk=vec3(.010,.013,.021);
         float torso=1.-smoothstep(.126,.154,w);
         float cuff=mix(.733,.556,torso);
         if(h<cuff && w<.143) {
           float seam=smoothstep(.108,.12,w);
-          diffuseColor.rgb=mix(vec3(.026,.033,.047),ink,seam);
-          if(h<.098||h>.532)diffuseColor.rgb=ink;
+          diffuseColor.rgb=mix(vec3(.026,.033,.047),refInk,seam);
+          if(h<.098||h>.532)diffuseColor.rgb=refInk;
           if(h>.535 && h<.551 && w<.021 && suit.z>.02)diffuseColor.rgb=vec3(.21,.24,.26);
         } else if(h>=cuff && h<.88 && (h<.853||w>.054)) {
           float stripe=smoothstep(.21,.26,abs(fract(suit.x*31.+.5)-.5));
           float collar=length(vec2(suit.x,(h-.867)*1.48));
-          vec3 fabric=mix(vec3(.80,.81,.79),ink,stripe);
-          if(collar<.062 || (w>.133 && h<.747))fabric=ink;
+          vec3 fabric=mix(vec3(.80,.81,.79),refInk,stripe);
+          if(collar<.062 || (w>.133 && h<.747))fabric=refInk;
           if(h>.768 && h<.794 && suit.x<-.033 && suit.x>-.077 && suit.z>0.){
-            fabric=h>.786?vec3(.85,.116,.04):ink;
+            fabric=h>.786?vec3(.85,.116,.04):refInk;
           }
           diffuseColor.rgb=fabric*(.95+.05*cos(510.*h));
-        } else if(h<.7 && w>.14 && h>.571 && h<.613)diffuseColor.rgb=ink;
+        } else if(h<.7 && w>.14 && h>.571 && h<.613)diffuseColor.rgb=refInk;
         else diffuseColor.rgb*=vec3(.68,.54,.46);
+        }
         `);
     };
-    mat.customProgramCacheKey=()=>"ring-official-2";
+    mat.customProgramCacheKey=()=>"ring-official-3";
     // Narrow the uniform and shoe last around each leg, leaving the
     // skeleton, wrists, eye sockets and all of the original weights intact.
     const p=g.attributes.position;
@@ -200,6 +203,30 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   mark.x=clamp(mark.x,-v.x+.55,v.x-.55);
   mark.z=clamp(mark.z,-v.z+.55,v.z-.55);
   clearOfficial(mark,m);
+  if(m.version>=26 && !snap && !pin) {
+    // Look a stride ahead. Route round the closest obstruction on the side
+    // with most clearance before the hard collision constraint has to act.
+    const dx=mark.x-r.position.x,dz=mark.z-r.position.z;
+    const length=Math.hypot(dx,dz);
+    if(length>.45) {
+      let first=length,turn=0;
+      const check=(o,radius)=>{
+        const x=o.x-r.position.x,z=o.z-r.position.z;
+        const along=(dx*x+dz*z)/length,across=(dz*x-dx*z)/length;
+        if(along<0 || along>=Math.min(first,1.62) || Math.abs(across)>=radius)return;
+        first=along;
+        turn=(across>=0?-1:1)*(radius-Math.abs(across));
+      };
+      if(!v.ring && !m.table.broken)check(m.table,1.38);
+      for(const o of m.objects??[])if(!o.outside && o.owner==null && !o.flight && o.brokenAt==null)
+        check(o,.43+Math.max(equipment[o.kind].rx,equipment[o.kind].rz));
+      if(turn){
+        mark.x=r.position.x+(dx*first+dz*turn)/length;
+        mark.z=r.position.z+(dz*first-dx*turn)/length;
+        clearOfficial(mark,m);
+      }
+    }
+  }
   const delta=mark.distanceTo(r.position);
   was.copy(r.position);
   r.position.lerp(mark,snap?1:Math.min(1-Math.exp(-dt*6),dt*5.6/Math.max(.001,delta)));

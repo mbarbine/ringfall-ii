@@ -20,7 +20,14 @@ export const sportswear=`
   jersey=mix(jersey,ink,belt);
   float printLight=clamp(dot(atlas,vec3(.25,.60,.15)),0.,1.);
   float lining=max(smoothstep(.19,.64,warm),smoothstep(.18,.52,printLight)*.17);
-  diffuseColor.rgb=mix(atlas,jersey,shell*lining);
+  // The bind-pose panel controls coverage even on very dark skin and under
+  // venue colour casts. Preserve archival prints with a separate blend.
+  float solidPanel=smoothstep(.52,.85,frKit)*(1.-smoothstep(.786,.813,panel.y));
+  float hem=1.-smoothstep(.002,.005+teamAA,abs(panel.y-.523));
+  float seam=1.-smoothstep(.0005,.0016+teamAA,abs(edge-.004));
+  float damp=smoothstep(.16,.85,frWet)*(.36+.64*exp(-6.*shoulder));
+  vec3 woven=mix(jersey,frTrim,.24*max(hem,seam))*(1.-damp*.19);
+  diffuseColor.rgb=mix(atlas,woven,shell*max(lining,.25*solidPanel));
   skin*=1.-shell;
 `;
 

@@ -1,7 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
-export const currentRules = 25;
+export const currentRules = 26;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -102,6 +102,7 @@ export const venues = {
 export const drills = {
   mat:{title:"On the mat",instruction:"Punch for elbow, Kick for leg drop, Guard + Kick for head plunge. Guard + Punch to mount, then Punch on each beat. Grab to drag by the hair. Land a drop or mount.",goal:1},
   airborne:{title:"Air time",instruction:"Jump, then Punch. Jump again and Kick. Steer across the opponent for a turning attack.",goal:2},
+  clutch:{title:"Break the clutch",instruction:"Escape the clutch. Tap a primary on the bright beats. Each beat can add one bonus.",goal:1},
   breakout:{title:"Beat the count",instruction:"Once the cover lands, tap Punch, Kick, Grab or Action repeatedly. Green gives bonus progress.",goal:1},
   inside:{title:"Inside three",instruction:"Grab. Hold Guard and tap Punch or Kick on each hit. Land three, release Guard and throw with Punch or Kick.",goal:1},
   apron:{title:"Under the ropes",instruction:"At ringside, tap Grab beside a downed opponent’s boots to pull them out.",goal:1},

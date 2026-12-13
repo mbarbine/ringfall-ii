@@ -1317,3 +1317,28 @@ test("directional inside contacts finish on a torso, face or blocking wrist acro
   }
   assert.equal(seen.size,8,[...seen].join(","));
 });
+
+test("trapped hands stay on the controlling forearms across clutch beats and effort taps",async()=>{
+  const {palmCenter}=await import("../src/contact-patches.js");
+  for(const ids of [["chad","dale"],["sonny","wrecking_ball"],["wrecking_ball","sonny"]]){
+    const actors=await Promise.all(ids.map(id=>rig(id)));
+    const [defender,owner]=actors;
+    const m=createMatch({mode:"training",drill:"clutch",seed:21,ids});
+    try {
+      for(let i=0;i<54;i++){
+        step(m,[i===17 || i===33?{act:"kick"}:{},{}]);
+        poseCard(actors,m);
+        if(i<12)continue;
+        assert.equal(m.players[0].mode,"trapped");
+        for(const [side,{arm}] of defender.contacts.entries()){
+          const wrist=owner.contacts[side].arm;
+          const palm=palmCenter(arm,new Vector3());
+          const segment=new Line3(position(wrist.lower),position(wrist.tip));
+          const gap=segment.closestPointToPoint(palm,true,new Vector3()).distanceTo(palm);
+          assert.ok(gap<.11,ids.join("/")+" "+i+" hand "+side+" gap "+gap);
+          assert.ok(position(arm.upper).distanceTo(position(arm.tip))<=arm.first+arm.second+.001);
+        }
+      }
+    }finally{for(const a of actors)a.release();}
+  }
+});

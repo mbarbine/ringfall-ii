@@ -1,0 +1,898 @@
+{
+  "fixed25": {
+    "n": 360,
+    "Pinfall": 306,
+    "Knockout": 47,
+    "Submission": 7,
+    "meanSeconds": 77.627,
+    "sameFamily": 1481,
+    "links": 11438,
+    "consecutivePercent": 12.948,
+    "longestRun": 8,
+    "longestSeed": 5203,
+    "longestQuietSeconds": 7.88,
+    "quietSeed": 5009,
+    "openings": 360,
+    "lastMoves": 93,
+    "venue": {
+      "dome": {
+        "n": 72,
+        "Pinfall": 60,
+        "Knockout": 11,
+        "Submission": 1
+      },
+      "turkey_dome": {
+        "n": 72,
+        "Pinfall": 65,
+        "Knockout": 5,
+        "Submission": 2
+      },
+      "yard": {
+        "n": 72,
+        "Pinfall": 59,
+        "Knockout": 11,
+        "Submission": 2
+      },
+      "backstage": {
+        "n": 72,
+        "Pinfall": 59,
+        "Knockout": 12,
+        "Submission": 1
+      },
+      "underground": {
+        "n": 72,
+        "Pinfall": 63,
+        "Knockout": 8,
+        "Submission": 1
+      }
+    },
+    "difficulty": {
+      "normal": {
+        "n": 120,
+        "Pinfall": 107,
+        "Knockout": 10,
+        "Submission": 3
+      },
+      "hard": {
+        "n": 120,
+        "Pinfall": 81,
+        "Knockout": 36,
+        "Submission": 3
+      },
+      "rookie": {
+        "n": 120,
+        "Pinfall": 118,
+        "Knockout": 1,
+        "Submission": 1
+      }
+    },
+    "appearances": {
+      "chad": {
+        "n": 32,
+        "Pinfall": 30,
+        "Knockout": 2
+      },
+      "holly_claw": {
+        "n": 32,
+        "Pinfall": 29,
+        "Knockout": 3
+      },
+      "chad_young": {
+        "n": 30,
+        "Knockout": 4,
+        "Pinfall": 26
+      },
+      "dale": {
+        "n": 32,
+        "Pinfall": 27,
+        "Knockout": 4,
+        "Submission": 1
+      },
+      "dale_young": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 5,
+        "Submission": 1
+      },
+      "thomas": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 3,
+        "Submission": 1
+      },
+      "atlas": {
+        "n": 32,
+        "Pinfall": 30,
+        "Knockout": 2
+      },
+      "sonny": {
+        "n": 31,
+        "Knockout": 4,
+        "Pinfall": 26,
+        "Submission": 1
+      },
+      "sonny_young": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 4,
+        "Submission": 2
+      },
+      "wrecking_ball": {
+        "n": 32,
+        "Pinfall": 28,
+        "Knockout": 4
+      },
+      "steve": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 5,
+        "Submission": 1
+      },
+      "vex": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 6
+      },
+      "john": {
+        "n": 32,
+        "Pinfall": 29,
+        "Knockout": 2,
+        "Submission": 1
+      },
+      "justin": {
+        "n": 31,
+        "Knockout": 7,
+        "Pinfall": 22,
+        "Submission": 2
+      },
+      "mondo": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "nova": {
+        "n": 32,
+        "Pinfall": 26,
+        "Knockout": 6
+      },
+      "gil": {
+        "n": 31,
+        "Pinfall": 26,
+        "Knockout": 5
+      },
+      "josh": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 3,
+        "Submission": 1
+      },
+      "chelsea": {
+        "n": 32,
+        "Pinfall": 25,
+        "Knockout": 6,
+        "Submission": 1
+      },
+      "brick": {
+        "n": 31,
+        "Pinfall": 26,
+        "Knockout": 5
+      },
+      "britt": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "beer_bandit_bill": {
+        "n": 32,
+        "Pinfall": 30,
+        "Knockout": 2
+      },
+      "beer_bandit_ted": {
+        "n": 30,
+        "Pinfall": 24,
+        "Knockout": 4,
+        "Submission": 2
+      }
+    },
+    "exceptions": []
+  },
+  "fixed26": {
+    "n": 360,
+    "Pinfall": 291,
+    "Submission": 11,
+    "Knockout": 58,
+    "meanSeconds": 82.863,
+    "sameFamily": 1057,
+    "links": 11827,
+    "consecutivePercent": 8.937,
+    "longestRun": 5,
+    "longestSeed": 5215,
+    "longestQuietSeconds": 7.93,
+    "quietSeed": 5275,
+    "openings": 359,
+    "lastMoves": 103,
+    "venue": {
+      "dome": {
+        "n": 72,
+        "Pinfall": 60,
+        "Knockout": 11,
+        "Submission": 1
+      },
+      "turkey_dome": {
+        "n": 72,
+        "Pinfall": 60,
+        "Submission": 4,
+        "Knockout": 8
+      },
+      "yard": {
+        "n": 72,
+        "Pinfall": 56,
+        "Knockout": 14,
+        "Submission": 2
+      },
+      "backstage": {
+        "n": 72,
+        "Pinfall": 53,
+        "Knockout": 16,
+        "Submission": 3
+      },
+      "underground": {
+        "n": 72,
+        "Pinfall": 62,
+        "Knockout": 9,
+        "Submission": 1
+      }
+    },
+    "difficulty": {
+      "normal": {
+        "n": 120,
+        "Pinfall": 107,
+        "Submission": 4,
+        "Knockout": 9
+      },
+      "hard": {
+        "n": 120,
+        "Pinfall": 74,
+        "Knockout": 44,
+        "Submission": 2
+      },
+      "rookie": {
+        "n": 120,
+        "Pinfall": 110,
+        "Knockout": 5,
+        "Submission": 5
+      }
+    },
+    "appearances": {
+      "chad": {
+        "n": 32,
+        "Pinfall": 26,
+        "Submission": 2,
+        "Knockout": 4
+      },
+      "holly_claw": {
+        "n": 32,
+        "Pinfall": 26,
+        "Knockout": 4,
+        "Submission": 2
+      },
+      "chad_young": {
+        "n": 30,
+        "Pinfall": 21,
+        "Knockout": 9
+      },
+      "dale": {
+        "n": 32,
+        "Pinfall": 24,
+        "Knockout": 7,
+        "Submission": 1
+      },
+      "dale_young": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "thomas": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 3,
+        "Submission": 1
+      },
+      "atlas": {
+        "n": 32,
+        "Pinfall": 27,
+        "Knockout": 4,
+        "Submission": 1
+      },
+      "sonny": {
+        "n": 31,
+        "Pinfall": 26,
+        "Knockout": 5
+      },
+      "sonny_young": {
+        "n": 31,
+        "Pinfall": 21,
+        "Knockout": 8,
+        "Submission": 2
+      },
+      "wrecking_ball": {
+        "n": 32,
+        "Pinfall": 29,
+        "Knockout": 3
+      },
+      "steve": {
+        "n": 31,
+        "Knockout": 6,
+        "Pinfall": 25
+      },
+      "vex": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 4,
+        "Submission": 2
+      },
+      "john": {
+        "n": 32,
+        "Pinfall": 29,
+        "Knockout": 3
+      },
+      "justin": {
+        "n": 31,
+        "Pinfall": 21,
+        "Knockout": 8,
+        "Submission": 2
+      },
+      "mondo": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "nova": {
+        "n": 32,
+        "Pinfall": 26,
+        "Knockout": 6
+      },
+      "gil": {
+        "n": 31,
+        "Knockout": 5,
+        "Pinfall": 23,
+        "Submission": 3
+      },
+      "josh": {
+        "n": 31,
+        "Pinfall": 27,
+        "Submission": 1,
+        "Knockout": 3
+      },
+      "chelsea": {
+        "n": 32,
+        "Submission": 2,
+        "Pinfall": 24,
+        "Knockout": 6
+      },
+      "brick": {
+        "n": 31,
+        "Pinfall": 26,
+        "Knockout": 4,
+        "Submission": 1
+      },
+      "britt": {
+        "n": 31,
+        "Pinfall": 25,
+        "Knockout": 6
+      },
+      "beer_bandit_bill": {
+        "n": 32,
+        "Pinfall": 25,
+        "Knockout": 6,
+        "Submission": 1
+      },
+      "beer_bandit_ted": {
+        "n": 30,
+        "Knockout": 4,
+        "Pinfall": 25,
+        "Submission": 1
+      }
+    },
+    "exceptions": []
+  },
+  "holdout": {
+    "n": 360,
+    "Pinfall": 284,
+    "Knockout": 59,
+    "Submission": 17,
+    "meanSeconds": 82.536,
+    "sameFamily": 1001,
+    "links": 11782,
+    "consecutivePercent": 8.496,
+    "longestRun": 5,
+    "longestSeed": 460007,
+    "longestQuietSeconds": 7.17,
+    "quietSeed": 460013,
+    "openings": 359,
+    "lastMoves": 104,
+    "venue": {
+      "turkey_dome": {
+        "n": 72,
+        "Pinfall": 53,
+        "Knockout": 13,
+        "Submission": 6
+      },
+      "underground": {
+        "n": 72,
+        "Pinfall": 56,
+        "Knockout": 13,
+        "Submission": 3
+      },
+      "yard": {
+        "n": 72,
+        "Pinfall": 60,
+        "Submission": 4,
+        "Knockout": 8
+      },
+      "dome": {
+        "n": 72,
+        "Pinfall": 57,
+        "Submission": 2,
+        "Knockout": 13
+      },
+      "backstage": {
+        "n": 72,
+        "Knockout": 12,
+        "Pinfall": 58,
+        "Submission": 2
+      }
+    },
+    "difficulty": {
+      "normal": {
+        "n": 120,
+        "Pinfall": 103,
+        "Knockout": 10,
+        "Submission": 7
+      },
+      "hard": {
+        "n": 120,
+        "Pinfall": 67,
+        "Knockout": 48,
+        "Submission": 5
+      },
+      "rookie": {
+        "n": 120,
+        "Pinfall": 114,
+        "Submission": 5,
+        "Knockout": 1
+      }
+    },
+    "appearances": {
+      "chad": {
+        "n": 32,
+        "Pinfall": 22,
+        "Submission": 4,
+        "Knockout": 6
+      },
+      "holly_claw": {
+        "n": 32,
+        "Pinfall": 24,
+        "Submission": 3,
+        "Knockout": 5
+      },
+      "chad_young": {
+        "n": 32,
+        "Pinfall": 26,
+        "Knockout": 6
+      },
+      "dale": {
+        "n": 32,
+        "Pinfall": 28,
+        "Knockout": 3,
+        "Submission": 1
+      },
+      "dale_young": {
+        "n": 32,
+        "Pinfall": 27,
+        "Knockout": 5
+      },
+      "thomas": {
+        "n": 32,
+        "Knockout": 4,
+        "Pinfall": 25,
+        "Submission": 3
+      },
+      "atlas": {
+        "n": 32,
+        "Pinfall": 25,
+        "Knockout": 7
+      },
+      "sonny": {
+        "n": 32,
+        "Pinfall": 27,
+        "Knockout": 5
+      },
+      "sonny_young": {
+        "n": 31,
+        "Pinfall": 23,
+        "Knockout": 8
+      },
+      "wrecking_ball": {
+        "n": 31,
+        "Pinfall": 28,
+        "Submission": 1,
+        "Knockout": 2
+      },
+      "steve": {
+        "n": 31,
+        "Pinfall": 23,
+        "Knockout": 8
+      },
+      "vex": {
+        "n": 31,
+        "Knockout": 7,
+        "Pinfall": 22,
+        "Submission": 2
+      },
+      "john": {
+        "n": 31,
+        "Pinfall": 27,
+        "Submission": 1,
+        "Knockout": 3
+      },
+      "justin": {
+        "n": 31,
+        "Pinfall": 24,
+        "Knockout": 5,
+        "Submission": 2
+      },
+      "mondo": {
+        "n": 31,
+        "Pinfall": 23,
+        "Submission": 4,
+        "Knockout": 4
+      },
+      "nova": {
+        "n": 30,
+        "Pinfall": 23,
+        "Knockout": 6,
+        "Submission": 1
+      },
+      "gil": {
+        "n": 31,
+        "Pinfall": 21,
+        "Knockout": 5,
+        "Submission": 5
+      },
+      "josh": {
+        "n": 31,
+        "Knockout": 7,
+        "Pinfall": 23,
+        "Submission": 1
+      },
+      "chelsea": {
+        "n": 31,
+        "Pinfall": 29,
+        "Knockout": 1,
+        "Submission": 1
+      },
+      "brick": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "britt": {
+        "n": 31,
+        "Pinfall": 22,
+        "Knockout": 7,
+        "Submission": 2
+      },
+      "beer_bandit_bill": {
+        "n": 31,
+        "Pinfall": 27,
+        "Knockout": 4
+      },
+      "beer_bandit_ted": {
+        "n": 31,
+        "Pinfall": 22,
+        "Submission": 3,
+        "Knockout": 6
+      }
+    },
+    "exceptions": [
+      {
+        "seed": 460177,
+        "ids": [
+          "gil",
+          "holly_claw"
+        ],
+        "venue": "yard",
+        "issues": [
+          "one-sided"
+        ]
+      }
+    ]
+  },
+  "roster": {
+    "n": 2530,
+    "Pinfall": 2193,
+    "Knockout": 210,
+    "Submission": 127,
+    "meanSeconds": 79.495,
+    "sameFamily": 6479,
+    "links": 78845,
+    "consecutivePercent": 8.217,
+    "longestRun": 6,
+    "longestSeed": 241184,
+    "longestQuietSeconds": 11.9,
+    "quietSeed": 240294,
+    "openings": 2517,
+    "lastMoves": 161,
+    "venue": {
+      "dome": {
+        "n": 506,
+        "Pinfall": 430,
+        "Submission": 31,
+        "Knockout": 45
+      },
+      "turkey_dome": {
+        "n": 506,
+        "Pinfall": 440,
+        "Knockout": 38,
+        "Submission": 28
+      },
+      "yard": {
+        "n": 506,
+        "Pinfall": 439,
+        "Submission": 20,
+        "Knockout": 47
+      },
+      "backstage": {
+        "n": 506,
+        "Pinfall": 434,
+        "Submission": 27,
+        "Knockout": 45
+      },
+      "underground": {
+        "n": 506,
+        "Pinfall": 450,
+        "Submission": 21,
+        "Knockout": 35
+      }
+    },
+    "difficulty": {
+      "normal": {
+        "n": 2530,
+        "Pinfall": 2193,
+        "Knockout": 210,
+        "Submission": 127
+      }
+    },
+    "appearances": {
+      "chad": {
+        "n": 220,
+        "Pinfall": 201,
+        "Knockout": 13,
+        "Submission": 6
+      },
+      "holly_claw": {
+        "n": 220,
+        "Pinfall": 198,
+        "Knockout": 8,
+        "Submission": 14
+      },
+      "chad_young": {
+        "n": 220,
+        "Pinfall": 193,
+        "Knockout": 17,
+        "Submission": 10
+      },
+      "dale": {
+        "n": 220,
+        "Pinfall": 198,
+        "Knockout": 12,
+        "Submission": 10
+      },
+      "dale_young": {
+        "n": 220,
+        "Pinfall": 202,
+        "Submission": 4,
+        "Knockout": 14
+      },
+      "thomas": {
+        "n": 220,
+        "Pinfall": 192,
+        "Knockout": 14,
+        "Submission": 14
+      },
+      "atlas": {
+        "n": 220,
+        "Pinfall": 189,
+        "Knockout": 19,
+        "Submission": 12
+      },
+      "sonny": {
+        "n": 220,
+        "Pinfall": 188,
+        "Submission": 9,
+        "Knockout": 23
+      },
+      "sonny_young": {
+        "n": 220,
+        "Pinfall": 187,
+        "Knockout": 24,
+        "Submission": 9
+      },
+      "wrecking_ball": {
+        "n": 220,
+        "Pinfall": 191,
+        "Submission": 13,
+        "Knockout": 16
+      },
+      "steve": {
+        "n": 220,
+        "Pinfall": 175,
+        "Submission": 19,
+        "Knockout": 26
+      },
+      "vex": {
+        "n": 220,
+        "Pinfall": 195,
+        "Knockout": 20,
+        "Submission": 5
+      },
+      "john": {
+        "n": 220,
+        "Pinfall": 190,
+        "Knockout": 21,
+        "Submission": 9
+      },
+      "justin": {
+        "n": 220,
+        "Pinfall": 187,
+        "Knockout": 20,
+        "Submission": 13
+      },
+      "mondo": {
+        "n": 220,
+        "Pinfall": 187,
+        "Submission": 12,
+        "Knockout": 21
+      },
+      "nova": {
+        "n": 220,
+        "Pinfall": 184,
+        "Submission": 17,
+        "Knockout": 19
+      },
+      "gil": {
+        "n": 220,
+        "Submission": 16,
+        "Pinfall": 187,
+        "Knockout": 17
+      },
+      "josh": {
+        "n": 220,
+        "Pinfall": 186,
+        "Knockout": 17,
+        "Submission": 17
+      },
+      "chelsea": {
+        "n": 220,
+        "Pinfall": 183,
+        "Submission": 13,
+        "Knockout": 24
+      },
+      "brick": {
+        "n": 220,
+        "Pinfall": 189,
+        "Knockout": 20,
+        "Submission": 11
+      },
+      "britt": {
+        "n": 220,
+        "Pinfall": 189,
+        "Submission": 8,
+        "Knockout": 23
+      },
+      "beer_bandit_bill": {
+        "n": 220,
+        "Pinfall": 203,
+        "Knockout": 12,
+        "Submission": 5
+      },
+      "beer_bandit_ted": {
+        "n": 220,
+        "Pinfall": 192,
+        "Knockout": 20,
+        "Submission": 8
+      }
+    },
+    "exceptions": [
+      {
+        "seed": 240015,
+        "ids": [
+          "chad",
+          "dale_young"
+        ],
+        "venue": "dome",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 240088,
+        "ids": [
+          "chad",
+          "chelsea"
+        ],
+        "venue": "backstage",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 240551,
+        "ids": [
+          "thomas",
+          "chad"
+        ],
+        "venue": "turkey_dome",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 240567,
+        "ids": [
+          "thomas",
+          "dale"
+        ],
+        "venue": "yard",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 240645,
+        "ids": [
+          "thomas",
+          "britt"
+        ],
+        "venue": "dome",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 241019,
+        "ids": [
+          "wrecking_ball",
+          "thomas"
+        ],
+        "venue": "underground",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 242109,
+        "ids": [
+          "brick",
+          "dale"
+        ],
+        "venue": "underground",
+        "issues": [
+          "one-sided"
+        ]
+      },
+      {
+        "seed": 242172,
+        "ids": [
+          "brick",
+          "gil"
+        ],
+        "venue": "yard",
+        "issues": [
+          "one-sided"
+        ]
+      }
+    ]
+  }
+}

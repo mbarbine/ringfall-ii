@@ -43,10 +43,18 @@ export function recordDecision(m,f,p,raw,command) {
   const trace=traces.get(m);
   if(!trace || !raw.act)return;
   if(trace.length===120)trace.shift();
-  trace.push({tick:m.tick,seat:f.slot,act:raw.act,command:command.act,mode:f.mode,
+  trace.push({seq:(trace.at(-1)?.seq??0)+1,stance:f.rear?"rear":f.guard?"guard":f.mode,
+    pressure:f.poise,prior:f.action,queue:f.pendingPresses?.length??0,
+    age:f.age,options:[],tick:m.tick,seat:f.slot,act:raw.act,command:command.act,mode:f.mode,
     target:p?.slot,range:p?Math.hypot(f.x-p.x,f.z-p.z):null,angle:f.angle,
     x:raw.x,z:raw.z,run:raw.run,guard:raw.guard,speed:f.speed,stamina:f.stamina,
     rush:f.read?.rush,shell:f.read?.shell});
+}
+export function candidate(m,f,id,bid) {
+  const log=traces.get(m);
+  if(!log)return;
+  const row=log.findLast(r=>r.seat===f.slot && (!r.status || r.status==="queued"));
+  if(row && row.options.length<128)row.options.push({id,bid});
 }
 export function settleDecisions(m) {
   const log=traces.get(m);
@@ -57,6 +65,22 @@ export function settleDecisions(m) {
       const row=log.findLast(r=>r.seat===f.slot && r.tick===result.pressedAt);
       if(row)Object.assign(row,{status:result.status,reason:result.reason,move:result.move,
         resolved:m.tick,recovery:f.duration-f.age});
+    }
+    for(const row of log) {
+      if(row.seat!==f.slot)continue;
+      if(!row.status && row.tick===m.tick && f.breakout?.last===m.tick)
+        Object.assign(row,{status:"credited",resolved:m.tick});
+      const pending=f.pendingPresses?.some(e=>e.at===row.tick) ||
+        [f.buffer,f.commit,f.inside?.next,f.turnStart?.release].some(e=>e?.pressedAt===row.tick);
+      if(!row.status && row.tick===m.tick && !pending) {
+        const event=m.events.findLast(e=>e.t===m.tick && e.slot===f.slot);
+        const started=f.mode!==row.mode || event;
+        Object.assign(row,{status:started?"resolved":"ignored",resolved:m.tick,
+          reason:event?.type??(started?f.mode:"no-legal-transition")});
+      }
+      if(row.status==="queued" && !pending && row.tick<m.tick)
+        Object.assign(row,{status:"cancelled",resolved:m.tick,reason:"superseded-or-interrupted"});
+      if(row.status==="started" && row.move && row.done==null && f.action!==row.move)row.done=m.tick;
     }
     const contact=m.events.findLast(e=>e.t===m.tick && e.attacker===f.slot && e.outcome);
     if(contact) {

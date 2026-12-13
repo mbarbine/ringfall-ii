@@ -142,7 +142,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if (event.type==="miss" || (event.mat && type==="takeoff")) airAt(context,at);
+    if(type==="surface"){
+      const pitch=event.surface==="yard"?121:event.surface==="underground"?237:84;
+      toneAt(context,pitch,.124,at);
+      toneAt(context,pitch*.78,.169,at+.053);
+    }
+    else if (event.type==="miss" || (event.mat && type==="takeoff")) airAt(context,at);
     else if (event.mat && event.outcome==="hit") {
       impactAt(context,false,type==="punch"?"punch":null,event,at);
       cheer=true;

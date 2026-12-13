@@ -26,7 +26,7 @@ export function bookShow(seed,past,strategy) {
   }
   const b=selectShow(bouts,past,seed);
   return b?{...configuration(b),ticks:b.ticks,finish:b.finish,opening:b.opening,
-    lastMove:b.lastMove,winner:b.winner}:null;
+    lastMove:b.lastMove,winner:b.winner,pattern:b.pattern}:null;
 }
 
 // One bounded batch belongs to the channel, independent of audience size.
@@ -55,7 +55,8 @@ export async function rotateShow(storage,now,previous,book=bookShow) {
   }
   const failures=current && next?0:Math.min(6,(state.failures??0)+1);
   const updated={kind:"show",rules:currentRules,nonce,sequence,strategy,policyAt:state.policyAt??0,
-    current,next,past:past.slice(-24),updatedAt:now,failures};
+    current,next,past:past.slice(-24),updatedAt:now,failures,
+    retries:(state.retries??0)+Number(failures>0)};
   // Save the complete choice before scheduling; duplicate delivery reuses it.
   await storage.put("channel",updated);
   const retry=now+Math.min(60000,5000*2**failures);
@@ -73,8 +74,9 @@ export async function air(storage,now=Date.now()) {
   const alarm=await storage.getAlarm();
   // Reads repair a missing wake-up without letting audience traffic shorten
   // failure backoff or trigger another simulation batch.
-  if(alarm==null)await storage.setAlarm(active.length===2?active[0].end:now+100);
+  if(alarm==null || alarm<now-30000 || (active.length===2 && alarm>active[0].end+1000))await storage.setAlarm(active.length===2?active[0].end:now+100);
   return Response.json({now,rules:currentRules,updatedAt:state.updatedAt??null,
+    health:{ready:active.length,retries:state.retries??0,delayed:active.length<2},
     current:active[0]?publicCard(active[0]):null,next:active[1]?publicCard(active[1]):null},
     {headers:{"Cache-Control":"no-store"}});
 }

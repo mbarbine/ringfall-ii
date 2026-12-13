@@ -1,6 +1,6 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.26.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.27.0-validation.md) · [Branch review](branch-review.md)
 
 ## Local work
 
@@ -40,7 +40,23 @@ npm run check:edge
 - [GitHub Actions is disabled for this repository](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) as of 13 December 2026. [Game acceptance](../.github/workflows/verify.yml) and [Live federation](../.github/workflows/production.yml) remain as reference definitions. Pushes, pull requests and manual workflow dispatch cannot run them while the policy is off. Record local command results, revision and scope with the release.
 - Run `node tools/rhythm-card.mjs` to compare 360 seeded standard CPU singles. It counts grip transitions and real attack starts, and fails if a bout cannot finish within its budget.
 
+### Reproduce the Second Wind review
+
+Run these after assembling the build. Run WebGL tests with one browser worker, separate from memory-heavy roster sweeps. On constrained Linux runners, `FRWF_SOFTWARE_COMPOSITOR=1 npm run test:browser -- --workers=1` keeps WebGL on SwiftShader while limiting the compositor to two raster threads. Browser crashes invalidate the affected cases. Look for shader errors as well as a finished match.
+
+| Command | Evidence |
+| --- | --- |
+| `node tools/contact-card.mjs` | All 506 ordered non-mirror grip pairs. Read hand and support errors in millimeters |
+| `node tools/performance-card.mjs ledger.json` | 96 routes, three size fixtures, two seats, two directions and three responses |
+| `node tools/season27.mjs > season.jsonl` | 2,530 current venue bouts, 360 rules 25 controls, 360 matched current bouts and 360 fresh seeds |
+| `node tools/resilience.mjs` | Delayed input and packet loss simulation plus an accelerated schedule using eight recycled fixture results |
+| `npm run test:browser -- --workers=1` | Real browser controls, replay, score and fitted rendering. Preserve logs and inspect screenshots |
+
+Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce the [breakdown](evidence/0.27.0-season.json). The season tool accepts an optional zero-based shard index and total. Concatenate all shard files before aggregating by group. Never count incomplete shards. The accelerated schedule cannot establish production Worker cost or wall-clock uptime. Compare `health.ready`, `health.delayed` and `health.retries` with observed turnover and verify that public cards have no finish data.
+
 ## Production deployment
+
+**PR previews.** Cloudflare runs `npx wrangler preview` for a branch build. The [preview block](../wrangler.jsonc) binds metadata and the five same-Worker Durable Object classes. Cloudflare [allocates separate namespaces for each preview](https://developers.cloudflare.com/workers/previews/resources/#durable-objects). The production cron, custom domain and AI binding stay out of previews. Use authored coaching there. Check the branch commit and preview release manifest separately from the main build.
 
 **Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. This path is independent of GitHub Actions. Verify the build in Cloudflare or its commit status, then compare the public manifest and bundles. A successful upload alone does not establish acceptance.
 

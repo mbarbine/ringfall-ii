@@ -1,4 +1,29 @@
-# Ringfall II · next-phase proposal
+# Ringfall II · implementation and acceptance review
+
+**Second Wind · 0.27.0 · rules 26** · [Release measurements](evidence/0.27.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+
+## Execution status
+
+| Workstream | Implemented | Still requires review |
+| --- | --- | --- |
+| A · Intent | Stable per-action sampling, level changes, directional guards, local decision bids and outcomes | Correlate controller edges with the first visible motion and every refused prompt under load |
+| B · Holds | 22 ticks after hand placement, paced taps, clutch practice, ground pickup, save and exhaustion cues | Blind first-use trials, latency and balance at low reserves |
+| C · Contact | Coupled arm placement, planted rear boot, limited fixed-step limb response, floor and fixture checks | Largest misses, skin clearance, varied props, difficult recovery and full-body fall simulation |
+| D · Repertoire | 40 new strikes and 16 throws plus 40 variations with staged selection evidence | Human approval of distinct movement and the original reference set, ordinary play paths for every profile |
+| E · Venue | Surface-specific travel, Dome dive steering and four-seat mat interruption | Complete fixture destruction, all swept contacts and multi-body occlusion |
+| F · Presentation | Fabric and sweat response, uniform fix, official pursuit, audience timing, landing frame and audio | Creator extremes, uncut venue reels, contrast, fit and device performance |
+| G · Rematch | Timeline, opening response, daily reward, show history, alarm repair and public health | Blind replay preference, longer balance sample and production cost per card |
+| H · Release | Versioned simulation, deterministic fixtures, integrated local checks and independent Cloudflare path | Physical-device results, twelve-person study, real-time soak and operational recovery exercise |
+
+### Next review order
+
+1. Film the worst sleeve and collar pairs, then the same exchange with reversed seats. Examine the planted boot, turn, head clearance and the frame after release. Reject apparent contact when the hands miss on screen.
+2. Compare late-cover decisions and sequences by fighter. Keep a blind seed group for each new adjustment. Check changes against player steering, control and match length before accepting a change in finish mix.
+3. Run the participant study and hardware matrix below. Observe a full day of live bookings with a cost trace. Keep the first 24 actions and the new ledger in review until those observations are available.
+
+## Original acceptance brief
+
+The remainder preserves the agreed targets and the baseline for comparison. Its proposed tasks describe scope. The table above and the evidence record distinguish implemented work from outstanding acceptance.
 
 **For review · 13 December 2026 · based on [0.26.0 / rules 25](evidence/0.26.0-validation.md)**
 

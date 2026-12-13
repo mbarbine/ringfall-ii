@@ -1,4 +1,5 @@
 // src/fall-motion.js
+import {articulatedLift,supportTip} from "./secondary-motion.js";
 import {Vector3} from "three";
 import {solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
@@ -55,12 +56,16 @@ export function fallMotion(actor,f,m) {
       const release=smooth(time/.058)*gain;
       const sweep=spring(time,arm?13:15,4.8)*gain;
       const velocity=(arm?1.72:1.34)*(near?.83:1.17)*(mat?1:.86);
-      const lift=rebound(time,velocity,mat?.44:.27)*gain;
+      const full=m.version>=26 && !actor.lightRig;
+      const bounce=mat?.44:m.options.venue==="yard"?.19:.27;
+      const height=full?articulatedLift(time,chain,arm,velocity,bounce):NaN;
+      const lift=(Number.isFinite(height)?height:rebound(time,velocity,bounce))*gain;
       chain.tip.getWorldPosition(target);
       offset.set(c.side*(arm?.24:.13)*sweep,lift,(arm?-.19:.10)*sweep)
         .applyQuaternion(actor.root.quaternion);
       target.add(offset);
       target.y=Math.max(floor+(arm?.068:.084),target.y);
+      if(full)supportTip(m,f,target,floor,arm?.068:.084);
       pole.set(c.side*(arm?.94:.37),arm?.29:1,arm?-.56:.11)
         .applyQuaternion(actor.root.quaternion);
       // Interpolate the bend pole as well as the tip so a barely moving

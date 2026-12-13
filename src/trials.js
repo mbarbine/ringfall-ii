@@ -8,7 +8,11 @@ export const merit=b=>Math.min(b.families,15)*.47+Math.min(b.changes,14)*.32+
   Math.min(b.distinct,18)*.26-24*b.share-Math.max(0,b.quiet-5)*.67-
   Math.max(0,b.firstSeconds-3)*.7-12*b.issues.length;
 const valid=b=>b && [b.families,b.changes,b.distinct,b.share,b.quiet,b.firstSeconds]
-  .every(Number.isFinite) && Array.isArray(b.issues);
+  .every(Number.isFinite) && Array.isArray(b.issues) &&
+  (b.ticks==null || Number.isFinite(b.ticks) && b.ticks>0 && b.ticks<=21600) &&
+  (b.hits==null || Array.isArray(b.hits) && b.hits.length===2 &&
+    b.hits.every(n=>Number.isInteger(n)&&n>=0) && b.hits[0]+b.hits[1]>=b.distinct &&
+    b.hits[0]+b.hits[1]<=b.ticks/4);
 const compare=(a,b)=>({gain:round(merit(b)-merit(a)),flags:b.issues.length-a.issues.length,
   repeat:round(b.share-a.share),quiet:round(b.quiet-a.quiet)});
 const safe=p=>p.flags<=0 && p.repeat<=.06 && p.quiet<4;

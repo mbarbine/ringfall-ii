@@ -31,6 +31,7 @@ function sampleMat(previous,next,t) {
   const travel=easeInOut((age-definition.contact)/(definition.end-definition.contact-9));
   if(hold && age>=definition.contact)position=receiver?
     lerp(play.origin,play.end,travel):lerp(play.arrival,play.finish,travel);
+  if(receiver && play.rise && age>45)position=lerp(position,play.rise,easeInOut((age-45)/(definition.end-45)));
   return {...position,mode:next.mode,action:next.action,target:next.target,
     duration:age<definition.contact?definition.end:next.duration,age,matPlay:play,
     ...(play.id==="pull_out"&&receiver?{outside:travel>.42}:{})};
@@ -70,7 +71,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {

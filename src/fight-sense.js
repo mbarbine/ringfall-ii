@@ -1,4 +1,5 @@
 // src/fight-sense.js
+import {candidate} from "./exchange-read.js";
 import {moves,venues} from "./league.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import {sample} from "./initiative.js";
@@ -42,12 +43,31 @@ export function situation(m,f,p,input) {
   return {d,drive,across,closing,side,wall};
 }
 
+const salts=new Map();
+function stableSalt(id) {
+  if(!salts.has(id)) {
+    let hash=2166136261;
+    for(const c of String(id))hash=Math.imul(hash^c.charCodeAt(0),16777619);
+    salts.set(id,hash);
+  }
+  return salts.get(id);
+}
 function ticket(m,f,id,index,epoch,score) {
   // Exponential race, with one independent stable stream per candidate.
   // Higher affinity increases probability without turning into a fixed list.
-  const u=sample(m,f,epoch,12739+index*257);
+  // Use the action ID for new rules so adding or reordering candidates
+  // cannot disturb the random stream for any existing action.
+  const u=sample(m,f,epoch,m.version>=26?stableSalt(id):12739+index*257);
   const repeat=f.recentStrikes?.includes(id) || f.recentThrows?.includes(id);
-  return -Math.log(1-u)*Math.exp(-score)*(repeat?16:1);
+  // A neutral second press can change level without changing the requested
+  // button. Keep the original candidate in play for short or tired reaches.
+  const prior=f.recentStrikes?.at(-1);
+  const sameLine=m.version>=26 && prior && moves[prior] && moves[id] &&
+    ["punch","kick"].includes(moves[id].animationKey) &&
+    moves[id].animationKey===moves[prior].animationKey && contactZone(prior)===contactZone(id);
+  const bid=-Math.log(1-u)*Math.exp(-score)*(repeat?16:1)*(sameLine?3.6:1);
+  if(m.version>=26)candidate(m,f,id,bid);
+  return bid;
 }
 
 export function chooseStrike(m,f,p,input,fallback) {
@@ -139,7 +159,7 @@ export function chooseThrow(m,f,p,input,fallback) {
   let best=fallback,low=ticket(m,f,fallback,200,epoch,1.53);
   for(const [i,id] of casts.entries()) {
     const s=throws[id], shape=castShape(id);
-    if(id===f.recentThrows?.at(-1) || (f.stamina<12 && s.ticks>50))continue;
+    if(s.since>m.version || id===f.recentThrows?.at(-1) || (f.stamina<12 && s.ticks>50))continue;
     const yaw=f.angle+shape.turn;
     const x=f.x+shape.reach*Math.sin(yaw),z=f.z+shape.reach*Math.cos(yaw);
     if(Math.abs(x)>v.x+extra-.14 || Math.abs(z)>v.z+extra-.14 ||
@@ -169,7 +189,7 @@ export function flurry(m,f,p,input,prefix,selected,called) {
     input.guard || input.run || Math.max(Math.abs(input.x),Math.abs(input.z))>=.48 ||
     f.outside!==p.outside || !["ready","attack","stun","taunt"].includes(p.mode))return selected;
   // Let the first two-button link teach the familiar signature pair.
-  if(prefix.length===1 && f.chain+f.kicks===1 && selected!==last)return selected;
+  if(prefix.length===1 && f.chain+f.kicks===1 && selected!==last && !(m.version>=26 && p.guard))return selected;
   const hand=key==="punch";
   const {d,across,closing,wall,drive}=situation(m,f,p,input);
   const epoch=13*f.chain+23*f.kicks+3*p.blocks+71*f.throws;
@@ -192,6 +212,12 @@ export function flurry(m,f,p,input,prefix,selected,called) {
   const weights=blendFor(f);
   const cut=!!p.wear && p.wear[0]!==p.wear[1];
   const candidates=new Set([selected,...fundamentals[key]]);
+  if(m.version>=26) {
+    for(const id of pools[key]) {
+      const s=strikes[id];
+      if(s.wind<=18 && weights[s.style]>=5 && (!wall || Math.abs(s.coil)<.36))candidates.add(id);
+    }
+  }
   let result=selected,min=Infinity,i=0;
   for(const id of candidates) {
     i++;
@@ -212,7 +238,8 @@ export function flurry(m,f,p,input,prefix,selected,called) {
       (p.guard?high?-.98:low?1.1:.52:p.mode==="stun" && high?.91:0)+
       (low && p.speed>1?.72:0)+(prefix.length>=2 && move.damage>=10?.6:0)+
       (closing<-.2 || f.stamina<18 ? (11-move.staminaCost)*.27:0);
-    const bid=ticket(m,f,id,511+i,epoch,score);
+    const open=m.version>=26 && p.guard && contactZone(last)==="head" ? high?-1.45:1.65 : 0;
+    const bid=ticket(m,f,id,511+i,epoch,score+open);
     if(bid<min){result=id;min=bid;}
   }
   return result;
