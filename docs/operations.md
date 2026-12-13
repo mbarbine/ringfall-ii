@@ -1,6 +1,6 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.28.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.29.0-validation.md) · [Branch review](branch-review.md)
 
 ## Local work
 
@@ -18,7 +18,7 @@ The [Vite configuration](../vite.config.js) builds the desk and exhibition. The 
 
 ## Paired rules comparison
 
-Run `node tools/pressure-card.mjs` for 115 hard CPU bouts per format and ruleset. Compare completed contacts separately from the arena and room checks. This command does not publish.
+Run `node tools/crossfire-card.mjs` for 115 hard CPU bouts per format and ruleset. Run `node tools/crossfire-card.mjs 800000` for a second schedule. Both commands compare rules 27 and 28 in singles and Brawl. Each schedule reports outcomes, repeated hits, distinct moves, counter and ground exchanges, finishes and unobserved new profiles. Use `node tools/pressure-card.mjs` for the previous comparison.
 
 ## Acceptance at freeze
 

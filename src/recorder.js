@@ -21,7 +21,7 @@ export class Recorder {
     if (m.tick > this.length) {
       this.length = m.tick;
       if (m.tick % (2*HZ) === 0) this.checkpoints.set(m.tick, structuredClone(m));
-      const mark = events.find(e => highlight.has(e.type));
+      const mark = events.find(e=>e.pressure===3 || e.riposte) ?? events.find(e => highlight.has(e.type));
       if (mark) this.moments.push({ tick:m.tick, label:mark.type==="parry"?"Parry · "+mark.label:mark.label });
     }
     return events;

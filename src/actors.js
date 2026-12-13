@@ -702,10 +702,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     if(a.rules>=22){head?.rotateZ(response.whip);chest?.rotateZ(response.tilt);}
   }
   if(a.matBeat?.receiver) {
-    const {shock,tug,side}=a.matBeat;
-    head?.rotateY(.48*shock*side);
+    const {shock,tug,side,body,arch}=a.matBeat;
+    head?.rotateY((body?.11:.48)*shock*side);
     head?.rotateX(-.24*shock-.19*tug);
-    chest?.rotateX(.22*shock+.25*tug);
+    chest?.rotateX((body?.46:.22)*shock+.25*tug-.19*arch);
     chest?.rotateZ(side*.25*shock);
   }
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)

@@ -86,6 +86,29 @@ export function defend(m,f,p) {
     const t=f.guardContact.t, roll=sample(m,f,t,811);
     const delay={rookie:20,normal:14,hard:9}[m.options.difficulty];
     if(m.tick-t<delay+Math.floor(roll*7))return {guard:true};
+    if(m.version>=28) {
+      const last=m.events.findLast(e=>e.attacker===f.slot && e.outcome==="hit")?.move;
+      const d=Math.hypot(p.x-f.x,p.z-f.z);
+      const time=f.guardContact.until-m.tick;
+      const choices=[
+        {act:"punch"},{act:"punch",z:1},{act:"punch",z:-1},{act:"punch",x:f.guardContact.side},
+        {act:"kick"},{act:"kick",x:f.guardContact.side},{act:"kick",z:-1}
+      ];
+      // Late parries reward compact replies. Keep the drag as a change
+      // of pace and the cross as a last resort on low stamina.
+      if(f.stamina>=moves.arm_drag.staminaCost && last!=="arm_drag" &&
+         sample(m,f,t,844)<.26)return {act:"grapple"};
+      let best,score=-Infinity;
+      for(const [i,cmd] of choices.entries()) {
+        const {id}=returnOptions(m,f,cmd)[cmd.act],a=moves[id];
+        if(f.stamina<a.staminaCost || (i && id===neutral[cmd.act].id && (cmd.z || cmd.x)))continue;
+        const gap=d-(cmd.act==="punch"?1.23:1.42);
+        const value=sample(m,f,t,853+i)-(id===last?2:0)-
+          Math.max(0,a.anticipationDuration*60-time)*.046-Math.max(0,gap)*5;
+        if(value>score){best=cmd;score=value;}
+      }
+      return best ?? {};
+    }
     const answer=sample(m,f,t,817);
     if(m.version>=15 && f.stamina>=14 && answer>=.34) {
       // Short answers land sooner. A late catch gives the rival a chance

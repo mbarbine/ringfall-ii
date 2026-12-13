@@ -22,7 +22,12 @@ export function matMotion(a,f) {
   const pull=id==="pull_out",drag=id==="hair_drag",hold=pull||drag;
   const active=smooth(t/impact),rest=smooth((t-f.duration+26)/26);
   const weight=active*(1-(hold?smooth((t-f.duration+9)/9):rest));
-  const beat=g.queued??g.impact;
+  // Keep the last follow-through visible if the next button was tapped
+  // immediately. Only switch arms when the new wind-up actually starts.
+  const beat=a.rules>=28 && g.queued && t<g.queued-9?g.impact:g.queued??g.impact;
+  const body=beat===g.queued?g.body:g.impacts?.at(-1)?.body;
+  const bridge=g.bridge?(t-g.bridge.t)/27:0;
+  const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
   const punch=id==="mount" && blows.includes(beat) ? pulse(t-beat,9) : 0;
   const side=beat===66?-g.side:g.side;
   const shock=t>=g.impact?Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
@@ -36,7 +41,11 @@ export function matMotion(a,f) {
     anchor(a,.152+.105*shock+.078*Math.abs(turn)+.05*tug+bob+.12*dip,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*shock,
       .12*g.side*shock+.15*tug,turn*1.32);
-    const stand=g.rise?smooth((t-45)/(f.duration-45)):0;
+    if(arch) {
+      a.pivot.position.y+=.176*arch;
+      a.pivot.rotation.z+=.14*g.bridge.side*arch;
+    }
+    const stand=g.bridge?smooth((bridge-.15)/.85):g.rise?smooth((t-45)/(f.duration-45)):0;
     if(stand){
       const knee=Math.sin(Math.PI*stand);
       a.pivot.position.lerp(v.set(0,-.085-.19*knee,0),stand);
@@ -44,7 +53,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock,tug,turn,dip,side,stand};
+    return {receiver:true,shock,tug,turn,dip,side,stand,arch,body:g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -86,12 +95,18 @@ export function matMotion(a,f) {
       z=.05*plant;
     } else {
       height+=.49*arc-(.65-.14*lift)*plant-sink-.09*punch;
-      pitch+=.4*plant+.44*punch;
-      yaw=-.42*punch*side;
+      pitch+=.4*plant+(body?.30:.44)*punch;
+      yaw=-(body?.65:.42)*punch*side;
+      if(body)roll+=side*.15*punch;
+      if(g.bridge) {
+        height+=.21*arch;
+        pitch-=.36*arch;
+        roll-=g.bridge.side*.38*arch;
+      }
     }
   }
   anchor(a,height,z,pitch,roll,yaw);
-  return {plant,arc,weight,hold,side,punch,locomotion};
+  return {plant,arc,weight,hold,side,punch,locomotion,body,arch};
 }
 
 export function matLimbs(actor,f,partner) {
@@ -136,10 +151,15 @@ export function matLimbs(actor,f,partner) {
       aim(leg,s*width,c.ankle.y+arc*(lead?.89:.62)+(legDrop&&lead?.21:.02)*plant,
         z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1);
       if(mount&&lead&&punch) {
-        partner.bones.head.getWorldPosition(markTarget);
-        aim(arm,.045*s,.12,0,s,.4,-.3,punch,markTarget);
+        if(pose.body) {
+          partner.bones.chest.getWorldPosition(markTarget);
+          aim(arm,.115*s,.11,-.055,s,.24,-.61,punch,markTarget);
+        } else {
+          partner.bones.head.getWorldPosition(markTarget);
+          aim(arm,.045*s,.12,0,s,.4,-.3,punch,markTarget);
+        }
       } else if(mount) {
-        aim(arm,s*.33,lead?.78:.21,lead?.1:.44,s,.5,-.45,k);
+        aim(arm,s*(.33+.27*pose.arch),(lead?.78:.21)+.25*pose.arch,lead?.1:.44,s,.5,-.45,k);
       } else if(back && actor.rules>=23) {
         aim(arm,s*(.40+.27*arc),.082+1.33*arc,.47+.12*arc,s,.54,-.45,k);
       } else if(id==="elbow_drop") {

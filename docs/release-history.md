@@ -1,6 +1,10 @@
-# Ringfall II release notes through 0.28.0
+# Ringfall II release notes through 0.29.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.28.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.29.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+
+## 0.29.0 · Crossfire
+
+Neutral strikes commit to a short step. Sixteen new strike profiles and four paired throws extend the roster. Change level on a clean link, or answer a plain block or miss for Riposte. Brawl opponents pursue confirmed hits and vary their returns. A mounted rider can switch between head and body. A defender can bridge after a block. The coach, contact poses, sound, highlights, move list and live camera reflect the new exchanges. See the [paired results and limitations](evidence/0.29.0-validation.md).
 
 ## 0.28.0 · Aftershock
 

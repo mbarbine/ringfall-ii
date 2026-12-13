@@ -21,6 +21,23 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const along=(p,n)=>({x:p.x+n*Math.sin(p.angle),z:p.z+n*Math.cos(p.angle)});
 const mix=(a,b,t)=>a+(b-a)*t;
 export const blows=[45,66,87];
+export function bridgeOpen(m,p,age=p.age+1) {
+  const g=p.matPlay;
+  return m.version>=28 && p.mode==="grounded" && g?.id==="mount" && !g.bridge &&
+    g.block && g.impact<age && age-g.impact<=15 && p.stamina>=9;
+}
+
+// Return to standing over the defender's own feet. The attacker posts to
+// the open side of the pair. Never push the pair through a table or rope.
+function bridgePath(m,f,p,g,t) {
+  for(const side of [g.side,-g.side]) {
+    const end={x:f.x+.48*side*Math.cos(p.angle),z:f.z-.48*side*Math.sin(p.angle)};
+    if(!inside(m,f,end) || tableOnFloor(m,f) && cutsTable(m.table,f,end,.32))continue;
+    return {t,side,end};
+  }
+  // At a corner the rider can still be bucked straight up in place.
+  return {t,side:0,end:{x:f.x,z:f.z}};
+}
 
 // Use the receiver's authored build for spatial eligibility. The renderer
 // refines these targets against the fitted joints after both bodies pose.
@@ -96,12 +113,16 @@ export function matBot(m,f,p) {
     const defend=sample(m,f,m.tick-f.age,302);
     if(t===12 && defend<({rookie:.07,normal:.17,hard:.26}[m.options.difficulty]))
       return {act:"dodge"};
+    if(bridgeOpen(m,f,t) && t-f.matPlay.impact===8 &&
+       sample(m,f,m.tick,672)<({rookie:.12,normal:.34,hard:.59}[m.options.difficulty]))
+      return {act:"grapple",guard:true};
     if(id==="mount" && t===57 && defend<.52)return {act:"grapple"};
     return {guard:defend>.82};
   }
   if(f.mode==="mat") {
     if(f.action==="mount" && blows.includes(f.age+5) && sample(m,f,m.tick,701)>.15)
-      return {act:"punch"};
+      return {act:m.version>=28 && f.stamina>=5 && !f.matPlay?.body &&
+        sample(m,f,m.tick,702)<(f.matPlay?.block ? .74 : m.options.format==="brawl" ? .49 : .31)?"kick":"punch"};
     return {};
   }
   if(f.mode!=="ready" || p?.mode!=="down" || f.stamina<19)return;
@@ -235,6 +256,24 @@ export function advanceMat(m,inputs,api) {
       Object.assign(emit(m,"escape",p,f,"Slipped free"),{mat:true,move:id});
     }
   };
+  if(mount && (g.bridge || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
+    if(!g.bridge) {
+      g.bridge=bridgePath(m,f,p,g,t);
+      g.queued=null;
+      p.stamina-=9;
+      p.hype=Math.min(100,p.hype+6);
+      f.duration=p.duration=t+27;
+      Object.assign(emit(m,"reversal",p,f,"Bridge escape"),{mat:true,move:"bridge_escape"});
+    }
+    position(f,g.arrival,g.bridge.end,ease((t-g.bridge.t)/21));
+    f.matPlay=p.matPlay=g;
+    if(t>=f.duration) {
+      state(f,"stun",18);
+      ready(p);
+      p.matSafeUntil=m.tick+64;
+    }
+    return mask;
+  }
   if(m.players.length>2 && (t<def.contact || mount && t<blows.at(-1))) {
     const helper=m.players.find(a=>a!==f && a!==p && !a.eliminated && a.mode==="ready" &&
       a.outside===f.outside && a.stamina>=7 && distance(a,f)<1.38 &&
@@ -283,8 +322,10 @@ export function advanceMat(m,inputs,api) {
     const beat=blows.find(n=>n>=t), danger=beat && beat-t<=10;
     // Retain one deliberate press until the next beat. A cue painted near
     // the end of a beat must not eat a tap while the next frame catches up.
-    if(beat && cmd.act==="punch" && f.stamina>=4 && g.queued!==beat) {
+    const body=m.version>=28 && cmd.act==="kick";
+    if(beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
       g.queued=beat;g.queuedAt=t;
+      if(m.version>=28)g.body=body;
     }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
         !danger && t<=blows.at(-1)) {
@@ -293,9 +334,10 @@ export function advanceMat(m,inputs,api) {
   }
   const follow=mount && g.queued===t;
   if((drop && t===def.contact) || (pull && t===def.end-9) || follow) {
-    const name=follow?"Mounted strike":def.name,zone=follow?"head":"body";
+    const body=follow && g.body;
+    const name=body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":"body";
     const before=p.hp,guard=defense.guard && p.stamina>=4;
-    if(follow){f.stamina-=4;g.queued=null;}
+    if(follow){f.stamina-=body?5:4;g.queued=null;}
     const miss=!!g.evade && distance(p,g.origin)>.28;
     const result=miss?"evade":guard?"block":"hit";
     g.landed=!miss;
@@ -305,21 +347,25 @@ export function advanceMat(m,inputs,api) {
     } else if(guard) {
       p.stamina-=4;p.blocks++;
     } else {
-      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:follow?6:def.damage},"ground"));
+      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:body?7:follow?6:def.damage},"ground"));
       f.hits++;f.hype=Math.min(100,f.hype+(follow?3:7));
-      p.poise=Math.max(0,p.poise-(follow?5:13));
+      p.poise=Math.max(0,p.poise-(body?9:follow?5:13));
+      if(body)p.stamina=Math.max(0,p.stamina-3);
       stressKit(p,follow?.04:.11);
     }
     const side=follow && t===66?-g.side:g.side;
     const type=miss?"miss":guard?"block":follow?"punch":"dive-hit";
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
-    Object.assign(event,{mat:true,move:follow?(side>0?"mat_right":"mat_left"):id,
-      zone,side,impulse:miss?0:guard?.36:follow?.67:1.12});
+    Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
+      zone,side,impulse:miss?0:guard?.36:body?.84:follow?.67:1.12});
     if(!miss) {
-      g.impact=t;g.block=guard;g.impacts=[...(g.impacts??[]),{t,block:guard}];
+      g.impact=t;g.block=guard;
+      const contact={t,block:guard,...(body?{body:true}:{})};
+      if(follow && m.version>=28)contact.queuedAt=g.queuedAt;
+      g.impacts=[...(g.impacts??[]),contact];
       p.reaction={t:m.tick,angle:f.angle,mode:"reel",zone,side,impulse:event.impulse,
         duration:16,travel:0,settle:12};
-      if(follow&&!guard) {
+      if(follow&&!body&&!guard) {
         const wear=[...(p.wear??[0,0])],i=side>0?1:0;
         wear[i]=Math.min(1,wear[i]+.3);p.wear=wear;
         if(wear[i]>=.44) {event.mark=true;leaveMark(m,{...p,...along(p,-1.52)},side,wear[i]);}

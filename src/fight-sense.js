@@ -1,5 +1,6 @@
 // src/fight-sense.js
 import {strikeEnvelope} from "./rhythm.js";
+import {opening} from "./crossfire.js";
 import {pressure} from "./pressure.js";
 import {fighters} from "./league.js";
 import {candidate} from "./exchange-read.js";
@@ -157,7 +158,8 @@ export function chooseThrow(m,f,p,input,fallback) {
      Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return fallback;
   const {across,drive,wall,side}=situation(m,f,p,input);
   const brawl=m.version>=27 && m.options.format==="brawl";
-  if(!brawl && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
+  const chainFinish=m.version>=28 && f.gripLink==="inside";
+  if(!brawl && !chainFinish && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
   const v=venues[m.options.venue],extra=f.outside?2.6:0;
   const weights=blendFor(f),epoch=31+f.throws*109+f.chain+3*f.kicks;
   let best=fallback,low=ticket(m,f,fallback,200,epoch,1.53);
@@ -172,7 +174,8 @@ export function chooseThrow(m,f,p,input,fallback) {
     const intent=drive*Math.cos(shape.turn)+across*Math.sin(shape.turn);
     const fit=input.act==="kick"?s.grip==="sleeve"||s.grip==="bridge":
       input.act==="punch"?s.grip==="collar"||s.grip==="waist":s.ticks>=50;
-    const value=2*Math.log(weights[s.style]/5)+intent*3+.48*s.side*side+
+    const release=m.version>=28 && s.since===28?(chainFinish?2.4:1.1):0;
+    const value=release+2*Math.log(weights[s.style]/5)+intent*3+.48*s.side*side+
       (lands?(brawl?3.8:2.65):0)+(brawl && s.damage>=18?.75:0)+(fit?1.02:0)+(p.poise<35 && s.damage>18?.65:0);
     const t=ticket(m,f,id,150+i,epoch,value);
     if(t<low){best=id;low=t;}
@@ -279,7 +282,8 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   const brawl=m.options.format==="brawl";
   const count=f.chain+f.kicks;
   const fast=p.mode==="attack" && !p.hit;
-  const quiet=!p.guard && !fast && !wall && !brawl && Math.hypot(p.vx,p.vz)<.48;
+  const reply=opening(m,f,p);
+  const quiet=!reply && !p.guard && !fast && !wall && !brawl && Math.hypot(p.vx,p.vz)<.48;
   const affordable=moves[base]?.staminaCost<=f.stamina;
   // Preserve the familiar opening pair and allow a distant practice swing.
   if(quiet && affordable && ((!count && d>=.96 && f.speed<.3 && p.mode==="ready" && d<=1.32) ||
@@ -300,7 +304,7 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     if(!a || s?.since>m.version || a.staminaCost>f.stamina ||
        (a.animationKey==="kick")===hand || d<a.minimumRange ||
        (!prefix && id==="rail_cross") || (prefix==="PPPP" && id==="uppercut"))continue;
-    const {margin,wind}=forecast(f,p,a,d,away,cross);
+    const {margin,wind}=m.version>=28?leadStep(m,f,p,a,d):forecast(f,p,a,d,away,cross);
     const zone=contactZone(id),ticks=wind*60;
     const broad=ticks>20 || Math.abs(s?.coil??0)>.41;
     if(broad && (wall || d<.88 || f.stamina<a.staminaCost+4))continue;
@@ -318,20 +322,74 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     const fresh=zone===level?(blocked?-2:-.67):.3;
     const cost=Math.max(0,12-f.stamina+a.staminaCost)*.27;
     const impact=(heavy?1:-.25)*((closeOut?.88:0)+(brawl?.52:0)+(wall?.32:0));
-    const score=style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
+    const counter=reply && ticks<=reply.ticks ? 1.4+quick*.6:0;
+    const change=m.version>=28 && prior && level!==zone ? 1.12:0;
+    const risk=m.version>=28 ? Math.max(0,.155-margin)*5.6+
+      Math.max(0,wind-.2)*Math.min(10,3+Math.abs(cross)*3+Math.max(0,away)*3):0;
+    const score=counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
       (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
-      (pocket && id.includes("hook")?.53:0)+(s?.since===27?.75:0);
+      (pocket && id.includes("hook")?.53:0)+(s?.since>=27?.75:0);
     bestMargin=Math.max(bestMargin,margin);
-    choice.push({id,score,margin});
+    choice.push({id,score,margin,zone});
   }
   // Avoid dropping a tired player's input if only the last move is legal.
   const viable=choice.filter(c=>c.margin>=(bestMargin>=0?0:bestMargin-.035));
+  // Switch height on a confirmed neutral link when an affordable route
+  // can connect. A recipe, held modifier or directed call already won above.
+  const switchHeight=m.version>=28 && prior && viable.some(c=>c.zone!==level && c.id!==last);
   const alternate=viable.some(c=>c.id!==last);
   let result=base,low=Infinity;
-  for(const {id,score,margin} of viable) {
+  for(const {id,score,margin,zone} of viable) {
+    if(switchHeight && zone===level)continue;
     if(alternate && id===last)continue;
     const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2);
     if(bid<low){result=id;low=bid;}
   }
   return result;
+}
+
+// Rules 28. Plan once at commitment. A short read of velocity or the
+// remaining recoil is bounded by the existing step and contact volumes.
+// No retargeting, extra reach or home-in after a dodge.
+export function leadStep(m,f,p,move,d=Math.hypot(p.x-f.x,p.z-f.z)) {
+  const wind=move.anticipationDuration;
+  const kick=move.animationKey==="kick";
+  const reach=Math.min(reachLimit(move),
+    strikeEnvelope(move,wind,fighters[f.id].physics,false,p.guard));
+  const ux=(p.x-f.x)/(d||1),uz=(p.z-f.z)/(d||1);
+  const horizon=Math.min(.21,wind)*.84;
+  let x=p.vx*horizon,z=p.vz*horizon;
+  const h=p.reaction;
+  if(p.mode==="stun" && h && m.tick-h.t<h.duration) {
+    const remaining=h.travel*clamp(1-(m.tick-h.t)/h.duration)**3;
+    x=remaining*Math.sin(h.angle);
+    z=remaining*Math.cos(h.angle);
+  }
+  const v=venues[m.options.venue],edge=f.outside?2.6:-.22;
+  const bound=(value,axis)=>Math.min(v[axis]+edge,Math.max(-v[axis]-edge,value));
+  x=bound(p.x+x,"x")-p.x;
+  z=bound(p.z+z,"z")-p.z;
+  const along=x*ux+z*uz,across=x*uz-z*ux;
+  const angle=Math.atan2(ux,uz);
+  const yaw=Math.max(-.145,Math.min(.145,Math.atan2(across,Math.max(.65,d+along))));
+  const close=/knee|wizard/.test(move.id)?.69:kick?reachLimit(move)<1?.81:.99:
+    /headbutt|uppercut|head_bop/.test(move.id)?.73:["jab","rail_cross","high_punch"].includes(move.id)?1.05:.86;
+  const travel=d>move.maximumRange?0:Math.max(0,Math.min(kick?.55:.38,
+    d+Math.max(-.13,Math.min(.24,along))-Math.min(close,reach-.102)));
+  const lateral=across*Math.cos(yaw)-(d+along)*Math.sin(yaw);
+  const forward=(d+along)*Math.cos(yaw)+across*Math.sin(yaw)-travel;
+  const margin=Math.min(reach-Math.hypot(forward,lateral),.62-Math.abs(lateral),
+    move.maximumRange-d,forward-.12);
+  return {travel,angle:angle+yaw,margin,wind};
+}
+
+export function commitStep(m,f,p,input,running) {
+  if(m.version<28 || m.options.mode==="training" || running || input.guard || input.run ||
+     Math.max(Math.abs(input.x),Math.abs(input.z))>=.48 || f.outside!==p.outside ||
+     !["ready","stun","taunt","attack"].includes(p.mode))return;
+  const move=moves[f.action];
+  if(!["quick","heavy"].includes(move.category) || move.id==="prop")return;
+  const {travel,angle}=leadStep(m,f,p,move);
+  f.angle=angle;
+  f.stepIn={travel,angle};
 }

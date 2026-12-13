@@ -223,3 +223,72 @@ test("rules 19 retain the old ground inputs and current seeded play remains repr
   const head=matTargets(b).head;
   assert.ok(Number.isFinite(head.x)&&Number.isFinite(head.z));
 });
+
+test("a body hook spends one beat, spares head wear, and only appears when selected",()=>{
+  for(const slot of [0,1]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.age<42)play();
+    const before=room(m),hp=b.hp,wear=copy(b.wear),energy=a.stamina;
+    assert.equal(guidance(m,a,{}).kick,"Body hook");
+    play();
+    play({act:"kick"});
+    assert.equal(guidance(m,a,{}).cue,"Body hook queued");
+    play({act:"punch"});
+    play();
+    const after=room(m);
+    for(let age=43;age<=45;age++) {
+      const shown=sampleFrame(before,after,before.tick+age-42).players[slot].matPlay;
+      assert.equal(!!shown.queued,age===44);
+      assert.equal(!!shown.body,age>=44);
+      assert.equal(shown.impact,age===45?45:25);
+    }
+    assert.deepEqual(b.wear,wear);
+    assert.ok(b.hp<hp);
+    near(a.stamina,energy-5,"one charge");
+    assert.deepEqual(m.events.filter(e=>e.move==="mat_body_hook").map(e=>e.zone),["body"]);
+    while(a.mode==="mat" && m.tick<150)play();
+    assert.equal(m.events.filter(e=>e.outcome==="hit").length,2);
+  }
+});
+
+test("a blocked mount lets either defender bridge out and cancel the next queued beat",()=>{
+  for(const slot of [0,1]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.age<44)play({act:"kick"});
+    const hp=b.hp;
+    play({},{guard:true});
+    assert.equal(b.hp,hp);
+    assert.equal(guidance(m,b,{}).cue,"Guard + Grab · Bridge out");
+    const stamina=b.stamina,before=room(m);
+    play({act:"punch"});
+    play({},{act:"grapple",guard:true});
+    assert.equal(a.matPlay.queued,null);
+    near(b.stamina,stamina-9,"one escape");
+    play();
+    const after=room(m);
+    assert.equal(sampleFrame(before,after,before.tick+1).players[slot].matPlay.bridge,undefined);
+    assert.equal(sampleFrame(before,after,before.tick+2).players[slot].matPlay.bridge.t,47);
+    for(let i=1;i<27;i++)play({act:"kick"},{act:"grapple",guard:true});
+    assert.equal(a.mode,"stun");
+    assert.equal(b.mode,"ready");
+    assert.equal(b.hp,hp);
+    assert.equal(m.events.filter(e=>e.move==="bridge_escape").length,1);
+    assert.ok(b.matSafeUntil>m.tick);
+  }
+});
+
+test("bridge needs guard, stamina and a fresh block, and old rooms still ignore Kick on mount",()=>{
+  for(const reason of ["late","tired","unguarded","legacy"]) {
+    const {m,a,b,play}=setup("mount",0,reason==="legacy"?{rules:27}:{});
+    play(commands.mount);
+    while(a.age<25)play({},{guard:true});
+    if(reason==="late")while(a.age<40)play();
+    if(reason==="tired")b.stamina=8;
+    play({act:"kick"},{guard:reason!=="unguarded",act:"grapple"});
+    assert.ok(!a.matPlay?.bridge,reason);
+    if(reason==="legacy")assert.ok(!a.matPlay?.queued);
+    assert.ok(!m.events.some(e=>e.move==="bridge_escape"));
+  }
+});

@@ -1,4 +1,5 @@
 // src/initiative.js
+import {pressure} from "./pressure.js";
 import { longForm, regulation } from "./endurance.js";
 // Sample tactical choices separately from the outcome RNG. A replay with the
 // same inputs sees the same choices. No opponent input or future event is read.
@@ -116,6 +117,23 @@ export function chooseDive(m,f,p) {
 export function linkAttack(m,f,p) {
   if (!f.confirmed || !f.combo || f.buffer || f.stamina<12 ||
       f.combo.until-m.tick!==92 || f.target!==p.slot || p.mode==="down") return;
+  if(m.version>=28) {
+    const run=pressure(m,f,p);
+    if(!run || f.flight || !["stun","ready","taunt"].includes(p.mode))return;
+    const brawl=m.options.format==="brawl";
+    const distance=Math.hypot(p.x-f.x,p.z-f.z);
+    if(distance>1.56)return;
+    const skill={rookie:.31,normal:.54,hard:.69}[m.options.difficulty];
+    const chance=skill+(brawl?.12:0)+(run.pressure===2?.1:0)-(f.stamina<20?.24:0);
+    if(sample(m,f,run.n,832)>chance)return;
+    const roll=sample(m,f,run.n,837);
+    if(run.pressure===2 && distance<1.21 && roll<(brawl?.14:.24))return {act:"grapple"};
+    // The next legal button is a choice, never a scheduled hit. Leave
+    // room for guard, footwork, a parry, or an interrupt during recovery.
+    const leg=run.zone==="leg";
+    const kick=distance>1.23 || roll<(leg?.18:run.zone==="head"?.72:.48);
+    return {act:kick?"kick":"punch"};
+  }
   const chance = {rookie:.26,normal:.48,hard:.64}[m.options.difficulty];
   const roll = sample(m,f,m.tick,832);
   if (roll>chance) return;

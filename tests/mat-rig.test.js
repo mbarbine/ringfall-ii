@@ -119,3 +119,36 @@ test("current covers seat the sternum across the chest and keep a hand on the fo
     } finally { actors.forEach(a=>a.release()); }
   }
 });
+
+test("mounted body hooks reach the fitted chest and a bridge keeps both pelvis paths continuous",async()=>{
+  for(const ids of [["chad","dale"],["chelsea","atlas"],["atlas","chelsea"]]) {
+    const actors=await Promise.all(ids.map(rig));
+    try {
+      const m=createMatch({mode:"training",drill:"mat",ids});
+      m.options.mode="singles";
+      step(m,{0:commands.mount,1:{}});poseCard(actors,m);
+      const a=m.players[0];
+      let last=actors.map(actor=>point(actor.bones.pelvis)),contacts=0;
+      while(a.mode==="mat" && m.tick<145) {
+        const t=a.age+1;
+        step(m,{0:{act:"kick"},1:t===66?{guard:true}:t===70?{guard:true,act:"grapple"}:{}});
+        poseCard(actors,m);
+        const current=actors.map(actor=>point(actor.bones.pelvis));
+        current.forEach((hip,i)=>{
+          const jump=hip.distanceTo(last[i]);
+          assert.ok(jump<.18,ids+" "+t+" seat "+i+" hip jump "+jump);
+        });
+        last=current;
+        if(t===45 || t===66) {
+          const side=(t===66?-1:1)*a.matPlay.side;
+          const hand=actors[0].contacts[side>0?1:0].arm.tip;
+          const gap=point(hand).distanceTo(point(actors[1].bones.chest));
+          assert.ok(gap<.24,ids+" torso gap "+gap);
+          contacts++;
+        }
+      }
+      assert.equal(contacts,2);
+      assert.equal(a.mode,"stun");
+    } finally {actors.forEach(actor=>actor.release());}
+  }
+});

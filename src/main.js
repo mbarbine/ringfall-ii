@@ -46,6 +46,7 @@ import { crowdHeat, crowdCall } from "./crowd.js";
 import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
+import {opening} from "./crossfire.js";
 import { recipes } from "./impact.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
@@ -495,7 +496,7 @@ function showMovebook() {
   });
   book.append(strikes);
   const pressureTip=document.createElement("p");
-  pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run.";
+  pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer.";
   book.append(pressureTip);
   for (const guard of [false, true]) {
     const heading = document.createElement("h3");
@@ -546,13 +547,15 @@ function showMovebook() {
   const groundRows=groundBook.createTBody();
   for(const [button,move] of [
     ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
-    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Pounce, then Punch on each beat"],
+    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Pounce"],
+    ["Mounted Punch / Kick","Head strike / body hook on the next beat"],
+    ["Guard + Grab after a mounted block","Bridge to your feet for 9 stamina"],
     ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
   ]) {
     const row=groundRows.insertRow();row.insertCell().textContent=button;row.insertCell().textContent=move;
   }
   const groundNote=document.createElement("p");
-  groundNote.textContent="Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Dodge is in More on the on-screen pad. Play On the mat or Under the ropes in Training camp.";
+  groundNote.textContent="Jump / Pin covers when a pin is legal. Otherwise Jump can mount from the same ground position. Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Dodge is in More on the on-screen pad. Play On the mat or Under the ropes in Training camp.";
   book.append(groundBook,groundNote);
   const list = document.createElement("p");
   list.textContent =
@@ -855,9 +858,9 @@ function paintHud(m = match) {
   paintFall(m);
   if(!$("daily-live").hidden && campaign?.daily)
     label($("daily-live"),progressLine(campaign.daily,campaign.progress,m.players[0]));
-  const opening = reserveTicks(m);
-  $("reserve").hidden = !opening;
-  if (opening) label($("reserve"), "Safe "+Math.ceil(opening/60));
+  const reserve = reserveTicks(m);
+  $("reserve").hidden = !reserve;
+  if (reserve) label($("reserve"), "Safe "+Math.ceil(reserve/60));
   $("tally").hidden = !mobile.matches || !countsFalls(m.options.format);
   if (!$("tally").hidden) label($("tally"), m.score.join("–"));
   m.players.forEach((p, i) => {
@@ -1112,13 +1115,29 @@ function paintHud(m = match) {
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
   if(p.commit)label($("coach"),holdAdvice(m,p));
-  if(m.version>=27 && !training && !replay && !response && !m.pin && !m.lock &&
+  const coach=$("coach");
+  let exchange="";
+  if(m.version>=27 && !training && !replay && !response && !m.pin && !m.lock && !m.intermission &&
      !m.standCount && !m.result && (p.mode==="ready" || p.mode==="attack")) {
     const opponent=nearest(m,p);
     const streak=pressure(m,p,opponent);
-    if(streak?.pressure===2 && ["ready","attack","stun"].includes(opponent.mode))
-      label($("coach"),"Aftershock · Change level again · Neutral Punch or Kick");
+    const reply=opening(m,p,opponent);
+    if(m.version>=28 && opponent && ["ready","attack","taunt","stun"].includes(opponent.mode) &&
+       !gear && !p.airFrom && !p.flight && Math.hypot(p.x-opponent.x,p.z-opponent.z)<1.6) {
+      if(reply?.ticks>=9 && p.mode==="ready" && p.stamina>=5) {
+        exchange="reply";
+        label(coach,"Riposte · Quick strike now");
+        coach.style.setProperty("--exchange",Math.round(100*reply.ticks/26)+"%");
+      } else if(streak && p.stamina>=5 && !p.inputFeedback?.beats) {
+        exchange=streak.pressure===2?"finish":"link";
+        const last={head:"High",body:"Body",leg:"Low"}[streak.zone];
+        label(coach,last+" · "+streak.pressure+"/3 · "+(exchange==="finish"?"Change level for Aftershock":"Neutral tap to change level"));
+        coach.style.setProperty("--exchange",Math.round(100*(1-(m.tick-streak.t)/75))+"%");
+      }
+    } else if(m.version===27 && streak?.pressure===2 && ["ready","attack","stun"].includes(opponent.mode))
+      label(coach,"Aftershock · Change level again · Neutral Punch or Kick");
   }
+  if(coach.dataset.exchange!==exchange)coach.dataset.exchange=exchange;
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
      p.inputFeedback.tick<=m.tick && m.tick-p.inputFeedback.tick<47) {
@@ -1669,7 +1688,7 @@ function advancePlay(now, singleStep = false) {
             // Hold only the picture on local contacts. Taps are still queued,
             // and neither the fixed-step clock nor any network tick is lost.
             if (!settings.reduced && match.options.mode !== "training") {
-              const hold = impact.pressure===3 ? 65 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
+              const hold = impact.pressure===3 ? 65 : impact.riposte ? 53 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
               updateAt = Math.max(updateAt, now + hold);
             }
             pendingImpact = { game:match, tick:match.tick, at:now };

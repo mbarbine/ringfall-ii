@@ -83,3 +83,20 @@ test.describe("mobile ground combat",()=>{
     }
   });
 });
+
+test("a mounted body hook registers once from the visible Kick control",async({page})=>{
+  const errors=observeErrors(page);
+  await training(page,"mat");
+  await page.keyboard.down("i");
+  try {
+    await page.keyboard.press("j");
+    await expect(page.locator("#feed")).toContainText("Pounce",{timeout:15000});
+  } finally {await page.keyboard.up("i");}
+  const button=page.locator('[data-control="kick"]');
+  await expect(button).toHaveText("Body hook",{timeout:15000});
+  await button.click();
+  await expect(page.locator("#feed")).toContainText("Mounted body hook",{timeout:15000});
+  await capture(page,"ground-body-hook");
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
+  expect(errors).toEqual([]);
+});
