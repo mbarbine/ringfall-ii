@@ -226,10 +226,14 @@ export function advanceMat(m,inputs,api) {
     if(t===def.contact)Object.assign(emit(m,"grip",f,p,def.name),{mat:true,move:id});
   }
   if(mount && g.landed && t>def.contact) {
-    const beat=blows.find(n=>n>=t && n-t<=10);
-    if(beat && cmd.act==="punch" && f.stamina>=4) {g.queued=beat;g.queuedAt=t;}
+    const beat=blows.find(n=>n>=t), danger=beat && beat-t<=10;
+    // Retain one deliberate press until the next beat. A cue painted near
+    // the end of a beat must not eat a tap while the next frame catches up.
+    if(beat && cmd.act==="punch" && f.stamina>=4 && g.queued!==beat) {
+      g.queued=beat;g.queuedAt=t;
+    }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
-        !beat && t<=blows.at(-1)) {
+        !danger && t<=blows.at(-1)) {
       p.stamina-=6;release(true);return 3;
     }
   }

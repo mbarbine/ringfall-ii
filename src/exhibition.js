@@ -41,7 +41,7 @@ let loading = true, requesting = false, available = false, speed = 1;
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let continuous=url.searchParams.get("live")==="1" || (url.searchParams.get("live")!=="0" && !url.searchParams.has("seed"));
 let shared=continuous && (url.searchParams.get("broadcast")==="1" || !["seed","a","b","venue"].some(key=>url.searchParams.has(key)));
-let worker, workerTimer, scoutingId=0, candidates=[], fallback, elapsed=0, lastMove, opening=[], failedAt=0;
+let worker, workerTimer, scoutingId=0, candidates=[], fallback, changeAt=0, changeTimer, lastMove, opening=[], failedAt=0;
 let advancing=false, broadcast, serverOffset=0, sharedRequest, nextSync=0, bookId=0;
 let historyLog=[];
 const storeKey="ringfall2.ringside.20";
@@ -51,6 +51,31 @@ try {
 if(!url.searchParams.has("seed") && !url.searchParams.has("a") && !url.searchParams.has("b") && !selected)
   Object.assign(options,shortlist(historyLog,randomSeed(),1)[0]);
 const serverNow=()=>Date.now()+serverOffset;
+function clearChange(){
+  clearTimeout(changeTimer);
+  changeTimer=null;
+  changeAt=0;
+}
+// The broadcast clock must survive a slow GPU or a throttled animation loop.
+// Only deliberate viewer controls pause the changeover; rendering dt is capped
+// for interpolation and must never be used to measure five real seconds.
+function queueChange(retry){
+  if(!continuous || paused || loading || requesting || table.session ||
+      (!m?.result && !(shared && broadcast)))return;
+  if(!changeAt || retry!=null)changeAt=performance.now()+
+    (retry??(shared?Math.max(0,broadcast.end-serverNow()):5000));
+  clearTimeout(changeTimer);
+  const id=bookId;
+  changeTimer=setTimeout(()=>{
+    changeTimer=null;
+    if(id!==bookId || !continuous || paused || loading || requesting || table.session)return;
+    if(advancing){queueChange(100);return;}
+    // The shared authority already finished this bout. Catch up its real seed
+    // before recording history when the display could not keep up with time.
+    if(shared)while(!m.result && m.tick<m.limit)advance();
+    nextCard(false);
+  },Math.max(0,changeAt-performance.now()));
+}
 function sourceLabel(detail="") {
   $("source").textContent=(shared?"Federation broadcast":continuous?"Local continuous show":"Seed replay")+(detail?" · "+detail:"");
 }
@@ -100,6 +125,7 @@ function remember(){
 function localView(){
   if(!shared)return;
   shared=false;
+  clearChange();
   broadcast=null;
   url.searchParams.delete("broadcast");
   history.replaceState(null,"",url);
@@ -133,6 +159,7 @@ function setCard(card){
 async function nextCard(manual=true){
   if(advancing || loading && !failedAt || table.session || requesting)return;
   advancing=true;
+  clearChange();
   try {
     remember();
     if(manual)localView();
@@ -140,7 +167,7 @@ async function nextCard(manual=true){
       const card=await broadcastCard();
       if(card){
         if(card.seed===options.seed && card.ids.join("/")===options.ids.join("/")){
-          elapsed=4;
+          queueChange(1000);
           return;
         }
         broadcast=card;
@@ -162,19 +189,24 @@ $("live").onclick=()=>{
   history.replaceState(null,"",url);
   switchLabel();
   scout();
+  clearChange();
+  queueChange();
 };
 switchLabel();
 function pause(value) {
   paused = value;
   if (paused) {
+    clearChange();
     prior = null;
     debt = 0;
     cheers.pause();
   }
   $("pause").textContent = paused ? "Resume" : "Pause";
+  if(!paused)queueChange();
 }
 function restart() {
-  opening=[];lastMove=undefined;elapsed=0;
+  clearChange();
+  opening=[];lastMove=undefined;
   tape = new Recorder(options);
   m = tape.match;
   clock = prior = null;
@@ -195,6 +227,7 @@ function placement() {
 }
 async function book(openTick = 0) {
   const id=++bookId;
+  clearChange();
   loading = true;failedAt=0;
   scout();
   for (const button of document.querySelectorAll("button, input, select")) button.disabled = true;
@@ -233,7 +266,7 @@ async function book(openTick = 0) {
       warmPose(m.tick);
       pause(false);
     }
-    if(shared && m.result)elapsed=Math.max(0,(serverNow()-broadcast.end+5000)/1000);
+    queueChange();
     nextSync=performance.now()+15000;
     placement();
     sourceLabel();
@@ -242,6 +275,9 @@ async function book(openTick = 0) {
     localView();
     $("call").textContent = "Couldn’t load this card. Try a new matchup.";
     failedAt=performance.now()+4500;
+    changeTimer=setTimeout(()=>{
+      if(id===bookId && continuous && failedAt)nextCard(false);
+    },4500);
     $("live").disabled=$("next").disabled = false;
   }
 }
@@ -297,9 +333,8 @@ function draw(now, frame) {
   arena.draw(view, paused ? 0 : dt*speed, null, frame ? table : null);
   update();
   if(continuous && !paused && m.result && !table.session && !requesting){
-    elapsed+=dt;
-    $("call").textContent+=" · Next bout in "+Math.max(1,Math.ceil(5-elapsed));
-    if(elapsed>=5)nextCard(false);
+    if(!changeAt)queueChange();
+    $("call").textContent+=" · Next bout in "+Math.max(1,Math.ceil((changeAt-now)/1000));
   }
   if(shared && !paused && now>=nextSync && !m.result && !table.session){
     nextSync=now+15000;
@@ -343,7 +378,6 @@ function warmPose(tick){
 function seek(tick) {
   if (loading || table.session) return;
   localView();
-  elapsed=0;
   pause(true);
   if (tick > tape.length && !m.result) advance();
   warmPose(tick);
@@ -449,6 +483,8 @@ document.addEventListener("visibilitychange",()=>{
     else nextSync=0;
   }
 });
-window.addEventListener("pagehide",()=>{stopScouting();sharedRequest?.abort();cheers.pause();});
-window.addEventListener("pageshow",event=>{if(event.persisted && continuous && !shared)scout();});
+window.addEventListener("pagehide",()=>{clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
+window.addEventListener("pageshow",event=>{
+  if(event.persisted && continuous){if(!shared)scout();queueChange();}
+});
 start();

@@ -27,6 +27,8 @@ test("continuous play survives an unavailable worker and books a rested pairing"
   page.on("pageerror",error=>errors.push(error.message));
   await page.addInitScript(()=>{
     window.Worker=class {constructor(){throw Error("Worker unavailable in this browser");}};
+    window.requestAnimationFrame=callback=>setTimeout(()=>callback(performance.now()),1500);
+    window.cancelAnimationFrame=clearTimeout;
   });
   await page.goto("/exhibition.html?live=1&a=chad&b=dale&seed=87&rules=19&tick=18000");
   await ready(page);
@@ -95,6 +97,10 @@ test("rapid Next clicks commit only one new card",async({page})=>{
 });
 
 test("the federation broadcast advances across a real finish without replaying the old card",async({page})=>{
+  await page.addInitScript(()=>{
+    window.requestAnimationFrame=callback=>setTimeout(()=>callback(performance.now()),1500);
+    window.cancelAnimationFrame=clearTimeout;
+  });
   const first={ids:["chad","dale"],seed:87,venue:"dome",format:"standard",rules:19,difficulty:"hard"};
   const second={...first,ids:["atlas","beer_bandit_bill"],seed:91,venue:"yard"};
   const duration=measureBout(first).ticks/60*1000;

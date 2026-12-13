@@ -147,8 +147,9 @@ function tone(freq, len) {
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
-  captions:true,commentary:false,entrances:false,stats:false,...storage.get("settings",{})
+  captions:true,entrances:false,stats:false,...storage.get("settings",{})
 };
+delete settings.commentary;
 input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",.85);
 if (!rates.includes(pace)) pace = .85;
@@ -177,24 +178,22 @@ $("view-angle").onclick = () => {
   label($("view-angle"),"Cam · "+arena.angle);
   storage.set("angle",arena.angle);
 };
-let speechEvent=0,frames=[];
+let captionEvent=0,frames=[];
 let timing = null;
-for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",commentary:"commentary",entrances:"entrances",stats:"frame-stats"})){
+for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
     arena?.configure(settings.graphics,settings.reduced);
-    if(!settings.commentary)window.speechSynthesis?.cancel();
     if(!settings.stats)$("frame-readout").hidden=true;
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
 function stopPresentation(){
-  intro=celebration=null;frames=[];speechEvent=0;
+  intro=celebration=null;frames=[];captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
-  window.speechSynthesis?.cancel();
 }
 function showEntrance(){
   paused=true;intro={time:0};input.clear();
@@ -252,14 +251,11 @@ function updatePresentation(m,p,heat){
   const call=$("broadcast-call");
   const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
   call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
-  if(!pick||pick.n===speechEvent)return;
-  speechEvent=pick.n;
+  if(!pick||pick.n===captionEvent)return;
+  captionEvent=pick.n;
   const name=displayName(m.players[pick.slot]);
   const text=({switch:name+" slips behind. Watch the counter!",pressure:name+" has the clutch locked in!",escape:name+" fights free!",submission:name+" gets the tap!",reversal:name+" turns it around!",signature:name+" calls for "+pick.label+"!"})[pick.type]??(name+" · "+pick.label+(heat>=70?"! The house is on its feet!":"!"));
   call.textContent=text;
-  if(sound&&settings.commentary&&window.speechSynthesis&&!speechSynthesis.speaking&&m.tick-pick.t<20){
-    const line=new SpeechSynthesisUtterance(text);line.rate=1.12;line.volume=.75;speechSynthesis.speak(line);
-  }
 }
 function option(select, val, label) {
   select.add(new Option(label, val));
@@ -1126,7 +1122,7 @@ async function play(
       if (token !== epoch) return;
       if(branch) {
         resumeAt(game,branch.point,branch.changes);
-        eventsSeen=speechEvent=game.serial;
+        eventsSeen=captionEvent=game.serial;
         takeover=branch;
       } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
@@ -1658,7 +1654,7 @@ async function online(existing,pass){
       }
       if(msg.type==="start"){
         const generation=++loading;
-        latest=msg.match;speechEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
         const a=await getArena();

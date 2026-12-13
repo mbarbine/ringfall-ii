@@ -178,7 +178,19 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await expect(page.locator("#move-list")).toBeVisible();
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
-  await expect(page.locator("#move-tables table")).toHaveCount(4);
+  await expect(page.locator("#move-tables table")).toHaveCount(5);
+  const ground=page.getByRole("table",{name:/Ground combat/});
+  await expect(ground.locator("tbody tr")).toHaveCount(6);
+  await expect(ground.locator("tbody td")).toHaveText([
+    "Punch","Jumping elbow drop",
+    "Kick","Jumping leg drop",
+    "Guard + Kick","Flying head plunge",
+    "Guard + Punch or Jump","Pounce, then Punch on each beat",
+    "Grab near their head","Hair drag",
+    "Ringside Grab beside their boots","Apron pull-out"
+  ]);
+  await expect(page.locator("#move-tables > p").filter({hasText:"Dodge or Action early"}))
+    .toContainText("Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape.");
   const rack=page.getByRole("table",{name:/Shoulder carry/});
   await expect(rack.locator("tbody tr")).toHaveCount(4);
   await expect(rack.locator("tbody td")).toHaveText([

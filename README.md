@@ -264,7 +264,7 @@ At close range a taller wrestler lowers their stance. Wrestlers with a strong fo
 4. Try [Rivalry season](https://frwf2.ja1.io/?mode=season). Choose a two-point match or risk a harder stipulation for three. A regular loss costs one point. Earn six to face your hottest rival in a best-of-three title match. Losing that match leaves two points. The season saves separate rivalry records and remembers a portion of your guard, grip and strike habits between meetings. Champions can defend the belt.
 5. For a timed challenge, choose **Iron Man**. Fight for two minutes and bank as many falls as possible. Every fall restarts the action. Equal scores at the bell are a draw.
 
-**Controls** includes action-key remapping, performance and detail presets, frame timing, optional entrances, captions, browser voice calls and reduced motion. Keyboard directions, Guard and Run stay fixed. The guide lists the default keys. A season entrance can be skipped. Reduced motion skips entrances and automatic replay cuts. Voice needs game audio and speech synthesis support.
+**Controls** includes action-key remapping, performance and detail presets, frame timing, optional entrances, captions and reduced motion. Keyboard directions, Guard and Run stay fixed. The guide lists the default keys. A season entrance can be skipped. Reduced motion skips entrances and automatic replay cuts. Spoken commentary has been removed; combat sound remains tied to actual contact.
 
 ## Play
 

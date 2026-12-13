@@ -71,10 +71,14 @@ export function guidance(m, f, keys) {
   if(opt || f.matPlay) {
     const defend=f.mode==="grounded", play=f.matPlay;
     const mount=play?.id==="mount" && f.age>=actions.mount.contact;
-    const open=mount && blows.some(n=>n>f.age && n-f.age<=11);
-    const cue=defend ? mount ? (open?"Guard the strike":"Grab to escape") :
+    const next=mount && blows.find(n=>n>f.age);
+    const open=!!next && next-f.age<=11;
+    const mountedCue=!play?.landed ? "Recovering from the pounce" :
+      play.queued>f.age ? "Punch queued" : next ?
+        (open?"Punch now":"Punch to queue") : "Finishing the mount";
+    const cue=defend ? mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
       play.id==="hair_drag" && f.age>=20?"Grab to break the grip":"Dodge early or hold Guard" :
-      mount ? (open?"Punch now":"Wait for the next punch") : play ? actions[play.id].name :
+      mount ? mountedCue : play ? actions[play.id].name :
       opt.axis?"Grab feet to pull out · Action to return":
       "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
     return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",

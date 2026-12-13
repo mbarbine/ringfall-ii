@@ -5,6 +5,7 @@ import { createMatch, step } from "../src/simulation.js";
 import { actions, blows, matChoice, matOption, matTargets } from "../src/mat-exchange.js";
 import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
 import { venues } from "../src/league.js";
+import { guidance } from "../src/controls.js";
 
 const commands={elbow_drop:{act:"punch"},leg_drop:{act:"kick"},
   head_plunge:{act:"kick",guard:true},mount:{act:"punch",guard:true},
@@ -95,6 +96,37 @@ test("mounted punches require separate beats and allow defense between them",()=
     assert.equal(escaped.a.mode,"stun");assert.equal(escaped.b.mode,"down");
     assert.equal(escaped.m.events.at(-1).type,"escape");
     assert.equal(escaped.m.events.at(-1).mat,true);
+  }
+});
+
+test("a mounted press queues one next beat across a late painted cue, never an automatic follow-up",()=>{
+  for(const slot of [0,1])for(const [at,beat] of [[26,45],[46,66],[67,87]]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.age<25)play();
+    assert.equal(guidance(m,a,{}).cue,"Punch to queue");
+    while(a.age<at-1)play();
+    play({act:"punch"});
+    assert.equal(a.matPlay.queued,beat);
+    assert.equal(a.matPlay.queuedAt,at);
+    assert.equal(guidance(m,a,{}).cue,"Punch queued");
+    const packet=room(m);
+    assert.equal(packet.players[slot].matPlay.queued,beat);
+    assert.equal(packet.players[slot].matPlay.queuedAt,at);
+    // A second press before impact cannot reserve another automatic beat.
+    play({act:"punch"});
+    assert.equal(a.matPlay.queuedAt,at);
+    while(a.age<87)play();
+    const strikes=m.events.filter(e=>e.mat&&e.type==="punch");
+    assert.deepEqual(strikes.map(e=>e.t),[beat+1]);
+    assert.equal(guidance(m,a,{}).cue,"Finishing the mount");
+    assert.equal(guidance(m,b,{}).cue,"Mount ending");
+    const hp=b.hp;
+    play({act:"punch"});
+    assert.equal(a.matPlay.queued,null);
+    while(a.mode==="mat")play();
+    assert.equal(b.hp,hp);
+    assert.equal(a.hits,2,"pounce and exactly one deliberate strike");
   }
 });
 
