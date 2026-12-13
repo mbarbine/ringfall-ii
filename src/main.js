@@ -1,3 +1,4 @@
+import {attachCalls,nextCombo} from "./call-pad.js";
 import {variation} from "./variations.js";
 import {breakoutCue} from "./struggle.js";
 import {BoutStory,encoreGoals} from "./bout-story.js";
@@ -134,6 +135,7 @@ let updateAt = performance.now(), frameAt = updateAt,
   audioCtx;
 let inputFocused=true;
 const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter);
+const showCalls=attachCalls($("calls"),input);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -167,7 +169,7 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
-const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt"].map(k =>
+const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt","call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 // Acknowledge physical input independently of the authority's hit result.
 const keyLights=new Map();
@@ -949,6 +951,11 @@ function paintHud(m = match) {
   if (event && event.n > eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
+    if(!replay && !settings.reduced && !document.hidden) {
+      const contact=fresh.findLast(e=>m.tick-e.t<=6 && (e.outcome==="hit" || e.outcome==="block" ||
+        e.type==="throw") && ((e.attacker??e.slot)===seat || (e.defender??e.target)===seat));
+      if(contact)input.rumble(contact);
+    }
     if (sound && audioCtx && soundEvents(audioCtx, fresh)) {
       crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
       crowd.currentTime = 0;
@@ -957,8 +964,7 @@ function paintHud(m = match) {
   }
   const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
   const feed = $("feed");
-  // Keep coaching names in the gym. Let the movement and meters carry
-  // ordinary exchanges, with only a concise result in live competition.
+  // Name called strikes in live matches so the player can learn a sequence.
   const training = m.options.mode === "training";
   const feedback = event && m.tick-event.t<(training ? 48 : 29);
   const contact = feedback && m.events.findLast(e=>e.t===event.t && e.outcome);
@@ -968,7 +974,7 @@ function paintHud(m = match) {
     (m.pin && (m.pin.defender===seat || m.pin.attacker===seat) && ["cover","count"].includes(event?.type));
   const named=contact && (contact.move==="headbutt" || strikes[contact.move] || throws[contact.move] ||
     contact.mountFinish || contact.mat && contact.outcome==="hit" || event.type==="combo");
-  const concise = !training && contact && !named ? exchangeLabel(contact,seat).split(" · ")[0] : null;
+  const concise = m.version<31 && !training && contact && !named ? exchangeLabel(contact,seat).split(" · ")[0] : null;
   label(feed,!feedback || quiet ? "" : concise ?? (splashRecovery ? "Corner splash · recovering" :
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
     event.type==="lift" ? "Lift · "+event.label : event.label));
@@ -1116,6 +1122,7 @@ function paintHud(m = match) {
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
   }
   const tip = guidance(m,p,input.keys);
+  showCalls(m,p,nearest(m,p),tip,gear,!!replay);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
@@ -1223,6 +1230,12 @@ function paintHud(m = match) {
     const count=p.pendingPresses?.length??0;
     label(coach,"Kicks blocked "+m.progress+"/10 · "+(count?count+" queued · Guard cancels":"Tap Kick once per strike"));
   }
+  const path=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
+    !m.standCount && !m.result && !m.intermission && !input.aim.guard && ["ready","attack"].includes(p.mode) &&
+    nextCombo(m,p,nearest(m,p),recipes);
+  padLabels.punch.classList.toggle("chain-next",path?.next==="P");
+  padLabels.kick.classList.toggle("chain-next",path?.next==="K");
+  if(path)label(coach,path.cue);
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
@@ -1327,6 +1340,7 @@ async function play(
       ground = visit;
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
+      $("calls").hidden=true;
       padLabels.action.dataset.command="action";
       for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))
         label(padLabels[k],v);

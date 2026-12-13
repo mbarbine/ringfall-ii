@@ -219,8 +219,14 @@
           <button data-control="action" data-primary="Action" data-key="E">Action</button>
           <button data-control="jump" data-primary="Jump / Pin" data-key="Space">Jump</button>
         </div>
+        <div id="calls" role="group" aria-label="Move shortcuts" hidden>
+          <button type="button" data-control="call1"></button>
+          <button type="button" data-control="call2"></button>
+          <button type="button" data-control="call3"></button>
+          <button type="button" data-control="call4"></button>
+        </div>
         <button data-control="headbutt" id="hardline" data-primary="Headbutt" data-key="H">Headbutt</button>
-        <button id="more-moves" aria-controls="moves-tray" aria-expanded="false">More</button>
+        <button id="more-moves" aria-controls="moves-tray calls" aria-expanded="false">More</button>
         <div id="moves-tray" hidden>
           <button data-control="prop">Gear</button>
           <button data-control="corner">Corner</button>
@@ -299,6 +305,7 @@
     </dialog>
     <dialog id="help">
       <h2>Controls</h2>
+      <p><b>Press H for a headbutt.</b> Use 1–4 for the moves shown between your controls. Hold Guard to change the list. Jump first for four aerial catches, Grab for inside work, or get beside a fallen opponent for drops and a mount. On touch, open More. A custom binding takes priority over a number shortcut.</p>
       <p><b>Turn a block into an attack.</b> Tap Guard just before a punch or a mid or high kick lands. On the double slap, press Punch for a cross, Kick for a leg sweep, or Grab for an arm drag. Hold Up as you reply for an uppercut or a high crescent, and Left or Right for a hook or a boot. Down + Punch goes to the body. Longer returns need more stamina and can miss. Holding Guard early gives a normal block. Try Parry and return in Training.</p>
       <p><b>Change levels.</b> After your first hit, centre the stick and slide from Guard to Punch or Kick. After a punch you get a check hook or a low kick. After a kick you get a rising uppercut or a high pendulum kick. On a controller, hold Guard and tap the attack.</p>
       <p>Drag the stick to walk. Push to the rim to run. Tap Punch and Kick to chain hits. Up + Punch throws an uppercut. Grab to tie up, then hold Guard and tap Punch or Kick for an inside strike. Slide from Guard to Grab for a headbutt, or to Kick with the stick diagonal for an alternate kick. Jump / Pin stays on the primary pad. More opens Dodge, Gear, Corner, Taunt, Run and the camera.</p>
@@ -331,7 +338,7 @@
           <tr><td>Inside reap / inside shin</td><td>I + down diagonal + K</td><td>RB + down diagonal + B</td></tr>
           <tr><td>Sweep / shin kick</td><td>Down-left or down-right + K</td><td>Down diagonal + B</td></tr>
           <tr><td>Front grip · short hook / knee</td><td>Hold I + J or K</td><td>Hold RB + A or B</td></tr>
-          <tr><td>Headbutt in a standing exchange</td><td>I + L</td><td>RB + X</td></tr>
+          <tr><td>Headbutt in a standing exchange</td><td>H or I + L</td><td>D-pad Up or RB + X</td></tr>
           <tr><td>Clothesline / flying uppercut / diving forearm after a run or rebound</td><td>Shift + move, then J</td><td>Click stick + move, then A</td></tr>
           <tr><td>Running knee / spear</td><td>Run, then K / L</td><td>Run, then B / X</td></tr>
           <tr><td>Grab feet from ringside</td><td>L near the apron</td><td>X near the apron</td></tr>

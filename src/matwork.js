@@ -27,7 +27,9 @@ export function matPhase(f, style) {
   const recoil = impact < 0 || impact > 18 ? 0 : Math.sin(impact*Math.PI/18)*Math.exp(-impact/10);
   const sit = smooth(rise/.43), kneel = smooth((rise-.27)/.43), drive = smooth((rise-.6)/.4);
   const lift = Math.sin(Math.PI*smooth(rise));
-  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall};
+  const protect=catchFall || f.wake ? 0 : smooth((impact-4)/17)*(1-smooth(rise/.35))*
+    (.81+.13*Math.sin(impact*.179)+.06*Math.cos(impact*.27));
+  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect};
 }
 
 export function matBody(actor,f,k,style) {
@@ -76,7 +78,8 @@ export function matSupport(actor,f,blend) {
     const strikeAge=f.age-(f.landed?0:24);
     const settled=(catchFall?0:fall)*(1-sit);
     const shock=strikeAge>0?Math.sin(strikeAge*.26)*Math.exp(-strikeAge/15):0;
-    const restBend=(lead?.093:.034)*settled;
+    const pull=actor.rules>=31 && lead?k.protect:0;
+    const restBend=(lead?.093:.034)*settled+.123*pull;
     const z = start*(1-fall+drive)-restBend + (lead ? -.125 : -.39)*sit + (lead ? .19 : -.27)*kneel +
       (lead ? -.065 : .66)*drive + .22*caught;
     point.set(base+c.side*((lead?.06:.25)*tuck+.069*settled), c.ankle.y + h*(.014*(fall-sit)+.19*recoil+
@@ -84,7 +87,7 @@ export function matSupport(actor,f,blend) {
       .22*caught+.06*tuck+(lead?0:.115*(kneel-drive))), h*z);
     actor.root.localToWorld(point);
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
-    const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16) : 0;
+    const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16)+.27*pull : 0;
     pole.set(c.side*(.14+open+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
     solveChain(leg,point,pole);
     bindBoot(c,blend*(1-.95*(fall-sit)));

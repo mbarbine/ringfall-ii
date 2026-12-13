@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import {posture} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
@@ -965,6 +966,8 @@ export function shapeGuard(actor, f, weight) {
     palm.y += (-0.34 + guard * 0.245 + (lead ? 0.035 : -0.018) +
       0.024 * style.breath + 0.041 * style.pulse * side) * reach;
     palm.z += (f.guard ? 0.295 : lead ? 0.225 + 0.055 * style.accent : 0.185) * reach - recoil;
+    if(!returning && !f.guard && actor.handStyle!=null)
+      posture(palm,actor.handStyle,side,lead,actor.transition.tick,actor.effort??0);
     if (actor.turning) {
       // Keep both hands on their own side of the ribs while the back
       // faces the opponent. World-facing guards used to cross the spine.

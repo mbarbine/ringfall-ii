@@ -1249,3 +1249,32 @@ dialog p {
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
   #game:not(.expanded) #coach {padding-left:0}
 }
+
+/* The move list sits above the coach and leaves both thumbs free. */
+#calls {
+  position:absolute;display:flex;gap:5px;justify-content:center;
+  left:calc(var(--edge) + 2 * var(--unit) + 18px);
+  right:calc(var(--edge) + 3 * var(--pad-width) + 26px);
+  bottom:calc(var(--bottom) + 60px);
+}
+#game #calls button {
+  flex:1 1 0;max-width:116px;min-width:0;height:44px;border-radius:8px;
+  padding:3px 5px;gap:5px;font:750 12px/1.08 Arial,sans-serif;
+  background:linear-gradient(165deg,#281f1eee,#15171beb);color:#fff2da;
+  border-color:#df9660a6 #e792542e #d971312b;box-shadow:0 3px 10px #080a1161;
+}
+#game #calls button::before {content:attr(data-key);font:800 12px/1 monospace;color:#ff9e5b}
+#game #calls button:is(:hover,:focus-visible) {border-color:#ffbd85}
+#game #calls button.pressed-edge {background:#ffba78;color:#231309;outline:2px solid white}
+#game #calls button.pressed-edge::before {color:#451b07}
+@media (pointer:coarse),(max-width:750px) {
+  #game:not(.expanded) #calls {display:none}
+  #game #calls {top:calc(var(--top) + 99px);left:var(--edge);right:var(--edge);bottom:auto;justify-content:flex-start}
+  #game #calls button {padding:3px;max-width:94px}
+  #game #calls button::before {display:none}
+  #game.expanded:has(#calls:not([hidden])) #director {top:calc(var(--top) + 149px)}
+}
+#game .buttons button.chain-next:not(.held):not(.pressed-edge) {
+  outline:2px solid #a6e8fb;outline-offset:1px;opacity:1;
+  box-shadow:inset 0 -3px 0 #4396b8,0 0 13px #62d7ff87;
+}

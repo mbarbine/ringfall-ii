@@ -1,4 +1,5 @@
 // src/tie-pose.js
+import {posture} from "./fight-performance.js";
 import { blendFor } from "./spotbook.js";
 import { Quaternion, Vector3 } from "three";
 import { smooth } from "./motion.js";
@@ -134,7 +135,9 @@ export function facingGuard(actor,f,p,tick) {
       local.x+=side*close*(lead?.026:.017);
       local.y+=close*(lead?-.025:.018);
     }
-    if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
+    if(actor.discipline!=null && !f.guard) {
+      posture(local,actor.discipline,side,lead,tick);
+    } else if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
       const [kung,ginga,grapple,brawl]=blendFor(f);
       local.x+=side*(.007*grapple+.046*actor.motion.pulse*ginga/10);
       local.y-=.011*grapple+.008*ginga-.007*brawl;
