@@ -5,6 +5,12 @@ import { sample } from "./initiative.js";
 // Each arc has a different windup, contact height, elbow/knee path, trunk
 // rotation and recovery. Timings are measured on the authority's 60 Hz clock.
 export const arcs = {
+  tie_headbutt:{name:"Collar-lock Headbutt",contact:9,release:22,cost:9,damage:9,zone:"head",
+    power:1.02,turn:.09,duck:.054},
+  collar_slap:{name:"Collar Slap",contact:7,release:18,cost:5,damage:6,zone:"head",
+    power:.76,swing:.27,rise:.09,turn:.41,duck:.03},
+  clinching_knee:{name:"Rising Switch Knee",contact:10,release:22,cost:8,damage:8,zone:"body",
+    power:.94,knee:true,swing:.14,rise:.16,turn:.28,duck:.08},
   short_hook: {contact:12,release:25,cost:6,zone:"body",power:.62},
   tie_knee: {contact:16,release:31,cost:9,zone:"body",power:.85,knee:true},
   gate_palm: {name:"Open Gate Palm",contact:10,release:23,cost:6,damage:6,zone:"head",

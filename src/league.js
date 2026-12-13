@@ -1,7 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
-export const currentRules = 32;
+export const currentRules = 33;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;

@@ -5,7 +5,7 @@ import {opening} from "./crossfire.js";
 import {pressure} from "./pressure.js";
 import {fighters} from "./league.js";
 import {candidate} from "./exchange-read.js";
-import {moves,venues} from "./league.js";
+import {moves,venues,moveAt} from "./league.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import {sample} from "./initiative.js";
 import {contactZone} from "./impact.js";
@@ -334,11 +334,11 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   const epoch=23*count+71*f.throws+11*p.slot;
   const menu=new Set([base,...fundamentals[input.act],...pools[input.act]]);
   const pocket=d<1.04;
-  const committed=fast?Math.ceil((moves[p.action]?.anticipationDuration??.3)*60)-p.age:Infinity;
+  const committed=fast?Math.ceil(((m.version>=33?moveAt(p.action,m.version):moves[p.action])?.anticipationDuration??.3)*60)-p.age:Infinity;
   const choice=[];
   let bestMargin=-Infinity;
   for(const id of menu) {
-    const a=moves[id],s=strikes[id];
+    const a=m.version>=33?moveAt(id,m.version):moves[id],s=strikes[id];
     if(!a || s?.since>m.version || a.staminaCost>f.stamina ||
        (a.animationKey==="kick")===hand || d<a.minimumRange ||
        (!prefix && id==="rail_cross") || (prefix==="PPPP" && id==="uppercut"))continue;
@@ -443,7 +443,7 @@ export function commitStep(m,f,p,input,running) {
   if(m.version<28 || m.options.mode==="training" || running || input.guard || input.run ||
      Math.max(Math.abs(input.x),Math.abs(input.z))>=.48 || f.outside!==p.outside ||
      !["ready","stun","taunt","attack"].includes(p.mode))return;
-  const move=moves[f.action];
+  const move=m.version>=33?moveAt(f.action,m.version):moves[f.action];
   if(!["quick","heavy"].includes(move.category) || move.id==="prop")return;
   const {travel,angle}=leadStep(m,f,p,move);
   f.angle=angle;

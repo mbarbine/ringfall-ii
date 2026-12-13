@@ -112,7 +112,7 @@ export class ImpactFX {
         // Start the spray at the surface between the two posed rigs.
         const tip = /knee|wizard/.test(hit.move) ? limb?.leg?.lower :
           hit.move==="spear" ? limb?.arm?.upper :
-          hit.move==="headbutt"?source?.bones.head:
+          hit.move?.endsWith("headbutt")?source?.bones.head:
           (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
         if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
         else if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
@@ -137,7 +137,7 @@ export class ImpactFX {
         this.light.draw(origin,hit,age,!mat);
       }
       const marked=blood && !guard && hit.mark;
-      const heavy=hit.move==="headbutt" || hit.mountFinish || hit.riposte;
+      const heavy=hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
       const turn=/heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
@@ -149,7 +149,7 @@ export class ImpactFX {
         const seed=i*13.71+(hit.n??0);
         // A short tangential fan separates from the heavier falling drops.
         const a=axis+(mat?i*2.4:turn?shear*1.52+Math.sin(seed)*.47:
-          hit.move==="headbutt"?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
+          hit.move?.endsWith("headbutt")?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
         const v=(.68+((i*7)%19)*.11)*strength*(mat?1.35:1);
         const t=age+.007;
         const life=guard?.18:mat?.39:red?.85:.34;

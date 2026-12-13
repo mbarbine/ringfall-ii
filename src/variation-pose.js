@@ -1,6 +1,6 @@
 // src/variation-pose.js
 import {variation} from "./variations.js";
-import {moves} from "./league.js";
+import {moveAt} from "./league.js";
 import {actions} from "./mat-exchange.js";
 import {smooth} from "./motion.js";
 
@@ -11,7 +11,7 @@ export function variationPose(a,f) {
   if(!profile)return;
   const {entry,yaw,bank,reach,fold,family}=profile;
   const wind=family==="mat"?actions[f.action].contact:
-    f.mode==="throw"?f.duration*.55:moves[f.action].anticipationDuration*60;
+    f.mode==="throw"?f.duration*.55:moveAt(f.action,a.rules).anticipationDuration*60;
   const phase=f.age/wind,side=f.flight?.side || f.spring?.side || f.matPlay?.side || a.strikeSide || 1;
   const draw=Math.sin(Math.PI*smooth(phase/.83));
   const lead=Math.sin(Math.PI*smooth((phase-.18)/.82));

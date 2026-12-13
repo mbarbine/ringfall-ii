@@ -37,19 +37,21 @@ export function contactPose(hit, age, rules=0) {
   const after=pulse(age-4,4,18)*Math.min(1.4,force);
   const recoilTurn=side*(face?.19:leg?.07:.095)*after;
   const follow=rules>=31?giveWay(hit,age):null;
+  const palm=hit.direct==="palm"?pulse(age+.4,2.6,13)*jolt:0;
+  const brow=hit.direct==="brow"?pulse(age+.7,3.1,14)*jolt:0;
   const carry=follow?.catch??0, cover=follow?.cover??0;
   return {
     whip: side*(face?.178*cover:0)-recoilTurn+ side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
     tilt: side*(leg?-.134:body?.112:.04)*carry+.13*side*recoil+side*(leg?.21:body?.17:.12)*(weight-.52*brace),
     spread: (leg?.26:body?-.19:-.122)*cover+.28*surge+(face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
-    yaw: side*(face?-.233:.042)*cover+side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
-    nod: (face?.126:body?-.087:0)*after-.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
+    yaw: .17*side*palm-.29*side*brow+side*(face?-.233:.042)*cover+side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
+    nod: -.25*brow+.077*palm+(face?.126:body?-.087:0)*after-.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
     spine: (body?.173:leg?.067:.105)*cover+.19*fold-.33*drive-.17*launch + (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
-    twist: recoilTurn+side*.16*recoil+side*.22*surge+side * (face ? .33 : .14) * weight,
-    pitch: (body ? .15 : face ? -.095 : .11) * weight,
+    twist: .137*side*palm+recoilTurn+side*.16*recoil+side*.22*surge+side * (face ? .33 : .14) * weight,
+    pitch: -.10*brow+(body ? .15 : face ? -.095 : .11) * weight,
     roll: side*(.21*spin+.16*trip) + side * (leg ? .23 : face ? .112 : .076) * weight,
     sink: (leg?.079:body?.037:.013)*carry+.054*recoil+.074*surge+.055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,
-    yield: .092*drive + (body ? .125 : .092) * weight + .035*brace,
+    yield: .054*brow+.092*drive + (body ? .125 : .092) * weight + .035*brace,
     flinch: pulse(age - .85, 3.9, hit.duration + 4) * jolt,
     brace:follow?Math.min(1.18,brace+cover*(face?.34:body?.27:.09)):brace,
     side,

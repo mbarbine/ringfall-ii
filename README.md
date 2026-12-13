@@ -2,6 +2,24 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Riot Act · 0.34.0 · rules 33
+
+[Play Riot Act](https://frwf2.ja1.io/?gym=riot) · [Cutter into head plunge](https://frwf2.ja1.io/?gym=fallout) · [Powerbomb from the floor](https://frwf2.ja1.io/?gym=pickup)
+
+**Try L → B → H → V → Down + N.** Grab first. In the tie, chain a collar slap, a headbutt and a rising knee into Crater Drop. Every beat requires a press. A block can stop the sequence, and the opponent can escape the grip. The final quarter second of a throw accepts a fresh follow-up. Guard cancels it.
+
+| Position | V | B | N | M | H |
+| --- | --- | --- | --- | --- | --- |
+| Standing | Kung kick | Smack | Slam | Drag | Headbutt |
+| Front grip | Switch knee | Collar slap | Slam | Steer drag | Collar-lock headbutt |
+| Rear control | Nelson slam | German suplex | Olympic slam | — | — |
+| Rising jump | Air kick | Air strike | Flying catch | — | — |
+| Opponent down | Leg drop | Mount | Lift into powerbomb | Hair drag or apron pull | Head plunge |
+| Mounted | Body | Head | — | — | — |
+| Carry | Running powerslam | Powerbomb | Press slam | Side toss | Driver |
+
+The named buttons change with the position. The mounted sequence B → V → B hits head, body, head. A new grounded pickup needs a nearby target and 12 stamina. During the carry you can steer, change the throw or cancel the booked release with Dodge. The rider can escape before release. Open Gym now offers 35 sequences.
+
 ## Roughhouse · 0.33.0 · rules 32
 
 [Drag into Crater Drop](https://frwf2.ja1.io/?gym=slam) · [Smack into kung kick](https://frwf2.ja1.io/?gym=switchback) · [Hardline headbutt](https://frwf2.ja1.io/?gym=hardline) · [Ten kicks](https://frwf2.ja1.io/?gym=ten) · [Cutter to mount](https://frwf2.ja1.io/?gym=thunder)

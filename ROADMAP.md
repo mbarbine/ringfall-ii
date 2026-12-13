@@ -1,6 +1,12 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Roughhouse 0.33.0 · rules 32**
+**13 December 2026 · Riot Act 0.34.0 · rules 33**
+
+[Position-sensitive controls](README.md#riot-act--0340--rules-33) · [Try the clinch sequence](https://frwf2.ja1.io/?gym=riot)
+
+The new input map links standing attacks to clinches, catches, carries and mat work. Sprint attacks open at tick nine above 3.2 m/s, and release remains available for six ticks after letting go. New presentation work includes a close clinch camera, shoulder and head clearance in a pin, hand support during lifts, hair movement and a narrower resting stance. These are procedural changes. The latest passes have production builds only. The earlier timing numbers cover 0.32.0.
+
+**Roughhouse 0.33.0 · rules 32**
 
 [Direct controls and throw directions](README.md#roughhouse--0330--rules-32) · [Open Gym](https://frwf2.ja1.io/?gym=slam) · [Current delivery and remaining art work](docs/first-bell.md)
 

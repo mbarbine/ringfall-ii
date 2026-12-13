@@ -28,7 +28,11 @@ export function gripPoint(palm,actor,other,f,i,u) {
       a=lead?arm.upper:pelvis;b=lead?chest:arm.upper;
       blend=lead?.29:.21;width=lead?.036:.095;break;
     case "seat":
-      a=leg.upper;b=leg.lower;blend=.24+.18*smooth(u/.43);
+      a=leg.upper;b=leg.lower;
+      blend=actor.rules>=33?.18+.13*smooth(u/.43):.24+.18*smooth(u/.43);
+      if(actor.rules>=33 && !lead && cast.base==="gorilla_press_slam") {
+        a=chest;b=pelvis;blend=.29;
+      }
       width=.062;depth=-.03;y=-.055;break;
     case "rack":
       a=lead?arm.upper:leg.upper;b=lead?chest:leg.lower;

@@ -63,8 +63,8 @@ export function rackSupport(receiver,owner,f) {
   if((!weight && !f.rack.origin) || release===1)return;
   owner.bones.chest.getWorldPosition(start);
   owner.root.worldToLocal(start);
-  start.x=-.035;
-  start.y+=.22;
+  start.x=receiver.rules>=33?-.078:-.035;
+  start.y+=receiver.rules>=33?.25:.22;
   start.z+=.28;
   if(airborne) {
     const effort=smooth(t/shape.apex);
@@ -105,7 +105,7 @@ export function rackSupport(receiver,owner,f) {
   receiver.bones.chest.getWorldPosition(spine).sub(belt);
   const h=closest.subVectors(head,start).dot(spine)/Math.max(1e-6,spine.lengthSq());
   closest.copy(start).addScaledVector(spine,Math.max(0,Math.min(1.42,h))).sub(head);
-  const margin=.34;
+  const margin=receiver.rules>=33?.376:.34;
   if(closest.lengthSq()<margin*margin) {
     const length=closest.length();
     // A taller rider can still be folded toward a shorter carrier on the

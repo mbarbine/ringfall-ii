@@ -87,7 +87,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart","haul","vx","vz",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart","haul","vx","vz","afterThrow","tieFinish",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -97,7 +97,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks) {
     marks: previousMarks === m.marks ? undefined : m.marks,
     // The HUD only needs to know a release is booked. Keep the actual
     // buffered direction and modifiers on the authority.
-    p: m.players.map((f) => fields.map((k) => k==="commit" && f.commit ? true : f[k])),
+    p: m.players.map((f) => fields.map((k) => (k==="commit" || k==="afterThrow" || k==="tieFinish") && f[k] ? true : f[k])),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,

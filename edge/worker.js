@@ -273,6 +273,8 @@ export class RingRoom {
     delete f.haul;
     delete f.weaveReply;
     delete f.tieQueue;
+    delete f.tieFinish;
+    delete f.afterThrow;
     delete f.rideInputs;
     delete f.groundPress;
     if(f.mode==="mat" && f.matPlay?.id==="mount")f.matPlay.queued=null;

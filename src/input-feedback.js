@@ -11,6 +11,7 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   if(decision.reason==="knockdown")return "Rival down · Tap for a ground attack";
   if(decision.reason==="target-changed")return "Target moved · Reset";
   if(decision.reason==="interrupted")return "";
+  if(decision.status==="queued" && decision.reason==="landing")return "Follow-up queued";
   if(decision.status==="queued")return decision.reason==="grip"?"Release set · Dodge to switch":name+" queued"+(decision.depth>1?" ×"+decision.depth:"");
   if(decision.status==="started")return tick-decision.tick<16?
     moves[decision.move]?.displayName??name:"";

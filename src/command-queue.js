@@ -160,6 +160,18 @@ export function recoveryBeat(m,f,p,input) {
 // settles converts both deliberate presses to inside work. Guard + strike
 // starts immediately. Every subsequent beat is interruptible.
 export function tieBeat(m,f,input,ready) {
+  if(m.version>=33) {
+    if(input.act==="slam" && (f.tieQueue?.length || f.inside) && f.inside?.outcome!=="block") {
+      f.tieFinish=input;
+      feedback(f,m.tick,"slam","queued","grip");
+      input={...input,act:null};
+    } else if((input.act && !taps.has(input.act)) || (input.guard && !input.act))delete f.tieFinish;
+    if(ready && f.tieFinish && !f.tieQueue?.length && !input.act) {
+      const finish=f.tieFinish;
+      delete f.tieFinish;
+      return finish;
+    }
+  }
   const tap=taps.has(input.act) && !input.run;
   const queued=f.tieQueue;
   const neutral=tap && !input.guard && Math.hypot(input.x,input.z)<.48;

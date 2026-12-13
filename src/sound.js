@@ -197,7 +197,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
         env.gain.exponentialRampToValueAtTime(.001,at+.071);
         clip.connect(band).connect(env).connect(context.destination);
         clip.start(at);clip.stop(at+.08);
-      } else if(event.outcome==="hit" && event.move==="headbutt") {
+      } else if(event.outcome==="hit" && event.move?.endsWith("headbutt")) {
         toneAt(context,162,.089,at+.009);
         toneAt(context,83,.19,at+.042);
         cheer=true;

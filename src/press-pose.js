@@ -200,10 +200,16 @@ export function bracePress(actor, partner) {
     if (!weight) continue;
     arm.upper.getWorldPosition(origin);
     actor.root.worldToLocal(origin);
-    target.set(origin.x + c.side * (near ? 0.14 : 0.08), 0.080, 0.83 + 0.05 * cross);
+    const post=actor.rules>=33 && !near;
+    target.set(origin.x+c.side*(post?.214:near?.14:.08),.080,post?.748:.83+.05*cross);
     actor.root.localToWorld(target);
     if (near) {
       caught.lower.getWorldPosition(origin);
+      if(actor.rules>=33) {
+        // Catch behind the bend, not through the centre of the shin.
+        origin.lerp(caught.upper.getWorldPosition(pole),.122);
+        origin.addScaledVector(pole.set(c.side,0,0).applyQuaternion(turn),.069);
+      }
       origin.y -= 0.061;
       origin.x -= 0.077 * Math.sin(actor.root.rotation.y);
       origin.z -= 0.077 * Math.cos(actor.root.rotation.y);
@@ -241,7 +247,17 @@ export function fitGroundContact(actor,partner,f) {
     if(actor.rules>=30 && !actor.press.exit)target.y+=.044*actor.press.bridge;
     offset.subVectors(target,origin);
     offset.y=Math.max(offset.y,chest.y+.248-head.y);
-    offset.clampLength(0,.125);
+    if(actor.rules>=33) {
+      // Shift the owner's head away from the defending shoulder and the
+      // lifted knee before solving either wrist against the new position.
+      partner.bones.head.getWorldPosition(origin);
+      pole.subVectors(head,origin);
+      pole.y=0;
+      const gap=pole.length();
+      if(gap<.36 && gap>.001)offset.addScaledVector(pole,(.36-gap)*.6/gap);
+      offset.y=Math.max(offset.y,chest.y+.286-head.y);
+    }
+    offset.clampLength(0,actor.rules>=33?.161:.125);
   } else {
     target.y+=.255;
     offset.subVectors(target,head).clampLength(0,.27);
