@@ -33,14 +33,16 @@ export function contactPose(hit, age) {
   const surge=hit.surge?pulse(age-1,5,hit.duration+6):0;
   const spin=hit.flight==="turn" || hit.accent==="turn" ? weight : 0;
   const trip=hit.flight==="trip" || hit.accent==="trip" ? weight : 0;
+  const after=pulse(age-4,4,18)*Math.min(1.4,force);
+  const recoilTurn=side*(face?.19:leg?.07:.095)*after;
   return {
-    whip: side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
+    whip: -recoilTurn+ side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
     tilt: .13*side*recoil+side*(leg?.21:body?.17:.12)*(weight-.52*brace),
     spread: .28*surge+(face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
     yaw: side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
-    nod: -.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
+    nod: (face?.126:body?-.087:0)*after-.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
     spine: .19*fold-.33*drive-.17*launch + (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
-    twist: side*.16*recoil+side*.22*surge+side * (face ? .33 : .14) * weight,
+    twist: recoilTurn+side*.16*recoil+side*.22*surge+side * (face ? .33 : .14) * weight,
     pitch: (body ? .15 : face ? -.095 : .11) * weight,
     roll: side*(.21*spin+.16*trip) + side * (leg ? .23 : face ? .112 : .076) * weight,
     sink: .054*recoil+.074*surge+.055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,

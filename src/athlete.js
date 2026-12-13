@@ -155,6 +155,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
   const time={value:0};
+  const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
+  const overlap={value:false};
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
   mesh.material.onBeforeCompile = (shader) => {
@@ -162,6 +164,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
     shader.uniforms.frTeam={value:new Color(creation?.color??palette.primary)};
     shader.uniforms.frTrim={value:new Color(creation?.trim??palette.emissive)};
     shader.uniforms.frTime=time;
+    shader.uniforms.frContact=contact;
+    shader.uniforms.frOverlap=overlap;
     shader.uniforms.frWet = wet;
     shader.uniforms.frFabric = fabric;
     shader.uniforms.frHeight = {value:g.boundingBox.max.y};
@@ -175,7 +179,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform vec2 frWear; varying float frShade; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <begin_vertex>",
@@ -184,12 +188,28 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
         transformed.y -= .015 * lowerFace * frJaw;
-        transformed.z -= .005 * lowerFace * frJaw;`,
-      );
+        transformed.z -= .005 * lowerFace * frJaw;
+        float cheekSide = frMask.z < 0. ? frWear.x : frWear.y;
+        transformed.x += frMask.z*.0045*smoothstep(.21,.91,cheekSide);
+        transformed.z += abs(frMask.z)*.003*smoothstep(.21,.91,cheekSide);`,
+      )
+      .replace("#include <project_vertex>",`#include <project_vertex>
+        // Soft occlusion from the other posed body. Evaluate after skinning
+        // so a gripping hand casts its shade where the wrist really landed.
+        frShade=0.;
+        if(frOverlap) {
+          vec3 frWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+          for(int i=0;i<7;i++) {
+            vec3 delta=frWorld-frContact[i];
+            float radius=i<2?.29:i<4?.32:i==4?.36:.48;
+            float shade=1.-smoothstep(radius*radius*.09,radius*radius,dot(delta,delta));
+            frShade=max(frShade,shade*(i<4?.31:.41));
+          }
+        }`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frTeam,frTrim; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -212,6 +232,9 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
         ${faceLayer}
+        diffuseColor.rgb *= 1.-frShade*vec3(.90,.98,1.);
+        float flush=abs(frMask.z)*frWet;
+        diffuseColor.rgb *= vec3(1.+.043*flush,1.-.109*flush,1.-.142*flush);
       `,
       )
       .replace(
@@ -237,8 +260,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-8-claw":"frwf-athlete-8";
-  return { mesh, canFlex, wet, time, wear, fresh, fabric, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-9-claw":"frwf-athlete-9";
+  return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
@@ -253,4 +276,33 @@ export function updateAthlete(surface, f, tension, blood, tick=0) {
   const recent=blood && reaction?.zone==="head" && age>=0?Math.exp(-age/330):0;
   surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
   if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension);
+}
+
+// Keep one set of joint uniforms per material. With four fighters, prefer
+// the committed partner, then the nearest active body on the same floor.
+export function shadeContact(actors,m) {
+  for(const [i,actor] of actors.entries()) {
+    const f=m.players[i];
+    let best=2.95,partner;
+    if(f && !f.eliminated)for(const p of m.players) {
+      if(p===f || p.eliminated || p.outside!==f.outside)continue;
+      const d=Math.hypot(p.x-f.x,p.z-f.z);
+      if(d>=2.95 || d>=best && p.slot!==f.target)continue;
+      best=d;
+      partner=actors[p.slot];
+      if(p.slot===f.target)break;
+    }
+    for(const surface of actor.surfaces) {
+      surface.overlap.value=!!partner;
+      if(!partner)continue;
+      const points=surface.contact.value;
+      for(const [index,c] of partner.contacts.entries()) {
+        c.arm.tip.getWorldPosition(points[index]);
+        c.leg.tip.getWorldPosition(points[index+2]);
+      }
+      partner.bones.head.getWorldPosition(points[4]);
+      partner.bones.chest.getWorldPosition(points[5]);
+      partner.bones.pelvis.getWorldPosition(points[6]);
+    }
+  }
 }

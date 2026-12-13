@@ -147,7 +147,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       if(type==="gear-stop")toneAt(context,event.prop==="bin"?273:402,.14,at+.027);
     } else if(type==="gear-throw") {
       airAt(context,at);
-    } else if(type==="lift" && event.pursued) {
+    } else if(type==="lift" && (event.pursued || event.aerialCatch)) {
       // Save the heavy impact and cheer until the lift survives a reversal.
       toneAt(context,96,.087,at);
       airAt(context,at+.018);
@@ -159,6 +159,10 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     else if (event.type==="miss" || (event.mat && type==="takeoff")) airAt(context,at);
     else if (event.mat && event.outcome==="hit") {
       impactAt(context,false,type==="punch"?"punch":null,event,at);
+      if(event.mountFinish) {
+        toneAt(context,event.zone==="head"?92:65,.13,at+.018);
+        toneAt(context,49,.17,at+.076);
+      }
       cheer=true;
     }
     else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;

@@ -17,8 +17,18 @@ export const leaps={
 export const profiles=Object.fromEntries(Object.entries(leaps).map(([id,
   [name,base,wind,end,damage,cost,close,travel,lift,force,sell]])=>
   [id,{name,base,wind,end,damage,cost,close,travel,lift,force,sell,kick:base.endsWith("kick")}]));
+// A catch goes straight into a paired performance. It spends stamina at
+// takeoff and has no strike damage of its own, even on a guarded contact.
+const catchProfile={name:"Flying clinch",base:"high_punch",wind:13,end:43,
+  damage:0,cost:16,close:.68,travel:1.24,lift:.44,force:0,sell:"catch",kick:false};
+export const flightProfile=id=>id==="flying_clinch"?catchProfile:profiles[id];
+export function canFlyGrab(m,f,p) {
+  return m.version>=31 && (m.options.mode!=="training" || m.options.drill==="skycatch") && f.mode==="jump" &&
+    f.age<29 && f.stamina>=catchProfile.cost && p && !p.eliminated && f.outside===p.outside &&
+    ["ready","stun","taunt","attack","dodge"].includes(p.mode);
+}
 export function flightMoves(data) {
-  return Object.fromEntries(Object.entries(profiles).map(([id,s])=>[id,{
+  return Object.fromEntries(Object.entries({...profiles,flying_clinch:catchProfile}).map(([id,s])=>[id,{
     ...data[s.base],id,displayName:s.name,category:"flight",
     damage:s.damage,staminaCost:s.cost,anticipationDuration:s.wind/60,
     activeDuration:4/60,recoveryDuration:(s.end-s.wind-4)/60,
@@ -46,7 +56,7 @@ export function sprintKick(m,f,p,input) {
   return "jumping_knee";
 }
 export function flightPlan(f,p,input,id) {
-  const s=profiles[id],gap=Math.hypot(p.x-f.x,p.z-f.z);
+  const s=flightProfile(id),gap=Math.hypot(p.x-f.x,p.z-f.z);
   const {across}=relative(f,p,input);
   const side=Math.abs(across)>.36?Math.sign(across):((s.kick?f.kicks:f.chain)%2?-1:1);
   const rise=f.mode==="jump"?f.age:0;
@@ -55,7 +65,7 @@ export function flightPlan(f,p,input,id) {
   return {start,side,travel,angle:Math.atan2(p.x-f.x,p.z-f.z),rise};
 }
 export function fly(f,clear) {
-  const {wind}=profiles[f.action];
+  const {wind}=flightProfile(f.action);
   if(f.age>wind)return;
   const t=(f.age-.5)/wind;
   // Integrate instead of resetting position. A wall, a sidestep or a

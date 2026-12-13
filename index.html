@@ -135,6 +135,10 @@
                 <option value="brawl">Brawl · standing ten-count</option>
               </select>
             </div>
+            <div id="discipline-field">
+              <label for="discipline">Your fighting style</label>
+              <select id="discipline"><option value="">Wrestler’s mix</option></select>
+            </div>
             <div id="difficulty-field">
               <label for="difficulty">Opponent difficulty</label
               ><select id="difficulty">
@@ -198,7 +202,7 @@
       <div id="director" role="group" aria-label="Camera and speed">
         <span id="guard-cue">I / RB Guard</span>
         <button id="view-angle" title="Cycle camera · C">Cam · Auto</button>
-        <button id="pace" title="Change local match speed">0.85×</button>
+        <button id="pace" title="Change local match speed">1×</button>
       </div>
       <button class="pause" id="pause" aria-label="Pause or leave match">
         II
@@ -215,6 +219,7 @@
           <button data-control="action" data-primary="Action" data-key="E">Action</button>
           <button data-control="jump" data-primary="Jump / Pin" data-key="Space">Jump</button>
         </div>
+        <button data-control="headbutt" id="hardline" data-primary="Headbutt" data-key="H">Headbutt</button>
         <button id="more-moves" aria-controls="moves-tray" aria-expanded="false">More</button>
         <div id="moves-tray" hidden>
           <button data-control="prop">Gear</button>
@@ -401,6 +406,9 @@
         Try Beat the count in Training.
       </p>
       <p><b>Air time.</b> Press Jump, then Punch or Kick before landing. Steer sideways to spin.
+        In matches, Jump then Grab catches a standing opponent. Leave the stick centered for Blue Ridge Cutter,
+        drive toward them for Quarry Drop or steer across for Mill Wheel or Switchblade Toss.
+        Block, dodge or tap Grab early in the lift to escape. Try <b>Flying catch</b> in Training camp.
         Running Jump launches a press if you leave it alone. Add Punch or Kick on the way up to change it.
         From a post, add Guard to flip or steer across to twist. When down near a standing rival, tap Punch to spring up or Kick to sweep.
       </p>
@@ -414,7 +422,9 @@
       <p><b>Break a grip</b> · An early release is held for a short window. Tap Punch, Kick or Grab repeatedly to fight free, or time Guard + Grab for a reversal. The attacker can switch behind with Dodge before the throw. With Paced escapes on, tap on each cue and release between taps. Try Break the clutch to practise.</p>
       <p><b>Inside the tie-up</b> · Grab after a clean hit and steer to turn the pair. Hold Guard and tap Punch or Kick. After contact, repeat or change attacks for up to three hits. Use the stick for a different arc. Release Guard and tap Punch or Kick to cash in the chain. On defense, block and tap Grab to escape, or keep Guard held and tap Grab to reverse.</p>
       <p>At 75 hype, release the stick and tap Action to start your signature. Tap Action again while <b>Pursue</b> is lit to spend four stamina on one more step. The direction stays fixed. Guard or dodge to deny it. Try <b>Follow through</b> in Training camp.</p>
-      <p>Beside a downed opponent, Punch drops an elbow and Kick drops a leg. Guard + Kick starts a head plunge. Guard + Punch mounts them. Choose Punch for the head or Kick for a body hook on each beat. After blocking a mounted hit, hold Guard and tap Grab to bridge out. Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Grab near their head to drag. In singles, add Guard to bring them up into rear control, then Guard + Action to lock the clutch if available. In four-way play, get close and use Action or Grab to break up a ground exchange. In tag, save your teammate. From ringside, Grab beside their boots pulls them under the ropes. Defend with an early Dodge, hold Guard against the impact, or Grab between mounted strikes to escape. Try <b>On the mat</b> and <b>Under the ropes</b> in Training camp.</p>
+      <p>Beside a downed opponent, Punch drops an elbow and Kick drops a leg. Guard + Kick starts a head plunge. Guard + Punch mounts them. Choose Punch for the head or Kick for a body hook on each beat.
+        In matches, queue three taps during the pounce. Punch, Kick, Punch finishes with Thunder Roll.
+        Kick, Punch, Kick finishes with Rib Rattler. A block stops the sequence. Dodge cancels uncommitted taps. After blocking a mounted hit, hold Guard and tap Grab to bridge out. Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Grab near their head to drag. In singles, add Guard to bring them up into rear control, then Guard + Action to lock the clutch if available. In four-way play, get close and use Action or Grab to break up a ground exchange. In tag, save your teammate. From ringside, Grab beside their boots pulls them under the ropes. Defend with an early Dodge, hold Guard against the impact, or Grab between mounted strikes to escape. Try <b>Mount rush</b>, <b>On the mat</b> and <b>Under the ropes</b> in Training camp.</p>
       <label class="effect-choice"
         ><input type="checkbox" id="auto-replay" /> Auto replay decisive hits in
         local matches</label
@@ -427,7 +437,7 @@
       <label class="effect-choice"><input type="checkbox" id="motion-reduced" /> Reduce motion and disable flashes</label>
       <label class="effect-choice"><input type="checkbox" id="captions" /> Ringside captions</label>
       <label class="effect-choice"><input type="checkbox" id="entrances" /> Wrestler entrances</label>
-      <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time and input queue</label>
+      <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time, input queue and press to pose</label>
       <details><summary>Remap action keys</summary><p>Choose an action, then a letter, number or Space. Assigned actions swap. Movement, Shift and I stay fixed. The guide shows defaults.</p><div id="bindings"></div><button id="reset-keys">Restore defaults</button></details>
       <button class="primary" id="close-help">Back</button>
     </dialog>

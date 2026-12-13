@@ -18,6 +18,7 @@ function sampleMat(previous,next,t) {
   const impact=play.impacts.at(-1);
   play.impact=impact?.t;
   play.block=impact?.block;
+  if(play.finale>age)delete play.finale;
   if(age<definition.contact)delete play.landed;
   if(play.queuedAt>age || play.queued<age) {
     play.queued=previous.matPlay?.queued;
@@ -184,13 +185,14 @@ export function sampleFrame(a, b, t) {
       if(b.version>=29 && p.stepIn?.drive?.t>t)
         p.stepIn={angle:p.stepIn.angle,travel:p.stepIn.travel};
       if(b.version>=29 && (next.mode==="throw" || next.mode==="thrown") &&
-         next.action?.startsWith("signature_") && next.mode!==f.mode) {
+         (next.action?.startsWith("signature_") || b.version>=31 && b.events.some(e=>
+           e.aerialCatch && e.t>a.tick && (e.slot===i || e.target===i))) && next.mode!==f.mode) {
         // The receiver may already have advanced once on the lift tick.
         // Use the owner's clock for both poses, irrespective of seat order.
         const owner=next.mode==="throw"?next:b.players[next.target];
         const boundary=b.tick-owner.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{mode:next.mode,age:next.age-(b.tick-t),
-          action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit});
+          action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit,...(b.version>=31?{flight:null,strikeKey:null}:{})});
       }
       if(b.version>=24 && next.breakout?.last<=t)p.breakout=next.breakout;
       if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;

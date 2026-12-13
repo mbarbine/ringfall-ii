@@ -602,7 +602,8 @@ export function strikeContact(actor, f, partner, opponent) {
   actor.baseAdjusted = false;
   if (f.mode!=="attack" || !f.hit || f.age===0) actor.impactMark=null;
   if (f.mode==="attack" && !f.flight) freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
-  if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
+  if(f.mode==="attack" && f.flight?.finish) reachForClinch(actor,f,partner,opponent);
+  else if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
   else aimStrike(actor,f,partner,opponent);
   // Keep a zero sample while out of reach. A late connect otherwise jumps
   // the full weight transfer in one frame if no previous correction ran.
@@ -613,6 +614,32 @@ export function strikeContact(actor, f, partner, opponent) {
 // Keep the shoulder on the near ribs and the head to the side. Both
 // hands close around the hips only when this drive actually connects.
 const rib=new Vector3(),grip=new Vector3(),offset=new Vector3();
+// A catch reaches with both open hands. The spinebuster gathers low, the
+// cutter hooks one shoulder, and the turning catches split across the torso.
+// Solve in world space against the actual build. Keep the leap ballistic.
+function reachForClinch(actor,f,partner,p) {
+  if(!partner?.bones.chest || !p || f.outside!==p.outside || p.mode==="dodge")return;
+  const {finish}=f.flight;
+  const time=f.age-Math.ceil(60*moveAt(f.action,actor.rules).anticipationDuration);
+  const weight=ease((time+8)/7)*(1-ease(time/6))*
+    (1-ease((Math.hypot(p.x-f.x,p.z-f.z)-.84)/.5));
+  if(!weight)return;
+  partner.bones.chest.getWorldPosition(rib);
+  partner.bones.pelvis.getWorldPosition(grip);
+  actor.root.getWorldQuaternion(rootQ);
+  for(const c of actor.contacts) {
+    if(!c.arm)continue;
+    const near=c.side===f.flight.side;
+    const cutter=finish==="bell_cutter" && near;
+    const depth=finish==="quarry_spinebuster"?.79:cutter?-.22:near?.12:.39;
+    palm.copy(rib).lerp(grip,depth);
+    palm.add(offset.set(c.side*(cutter?.13:.208),0,p.guard?-.26:-.073).applyQuaternion(rootQ));
+    c.arm.tip.getWorldPosition(wrist);
+    palm.lerp(wrist,1-weight);
+    pole.set(c.side,cutter?.52:-.6,-.2).applyQuaternion(rootQ);
+    solveChain(c.arm,palm,pole);
+  }
+}
 function meetShoulder(actor,f,partner,p) {
   if(!partner || !p || f.outside!==p.outside || !partner.bones.chest) return;
   const {tick}=actor.transition;

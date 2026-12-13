@@ -5,6 +5,7 @@ import { currentRules } from "./simulation.js";
 const keys = {
   KeyJ: "punch",
   KeyK: "kick",
+  KeyH: "headbutt",
   KeyL: "grapple",
   KeyE: "action",
   KeyQ: "dodge",
@@ -16,7 +17,7 @@ const keys = {
 const currentPad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
-  6: "corner", 7: "jump", 8: "taunt", 11: "prop",
+  6: "corner", 7: "jump", 8: "taunt", 11: "prop", 12: "headbutt",
 };
 export class Input {
   constructor(active, onPress, onAim) {
@@ -26,6 +27,7 @@ export class Input {
     this.edges = [];
     this.padButtons = [];
     this.queueMs = null;
+    this.lastEdgeAt = null;
     this.active = active;
     const {stick,reset} = bindStick(document.getElementById("stick"),active,onAim);
     this.stick = stick;
@@ -104,8 +106,14 @@ export class Input {
     const defaults=Object.values(keys);
     const allowed=code=>/^(Key[BCE-HJ-RT-VX-Z]|Digit[0-9]|Space)$/.test(code);
     const saved=storage.get("bindings",null);
+    // Upgrade an existing layout without displacing a custom H binding.
+    if(saved && typeof saved==="object" && Object.keys(saved).length===defaults.length-1 &&
+       defaults.every(k=>k==="headbutt" || Object.values(saved).includes(k))) {
+      const free=["KeyH","KeyB","KeyV","KeyN","KeyM","KeyY","KeyG","KeyU","KeyX","KeyZ"].find(k=>!(k in saved));
+      saved[free]="headbutt";
+    }
     if(saved && Object.keys(saved).length===defaults.length && Object.keys(saved).every(allowed) && defaults.every(k=>Object.values(saved).includes(k)))this.keys=saved;
-    const names={grapple:"Grab",action:"Action",dodge:"Dodge",corner:"Corner",prop:"Gear",punch:"Punch",kick:"Kick",jump:"Jump",taunt:"Taunt"};
+    const names={headbutt:"Headbutt",grapple:"Grab",action:"Action",dodge:"Dodge",corner:"Corner",prop:"Gear",punch:"Punch",kick:"Kick",jump:"Jump",taunt:"Taunt"};
     let pending;
     const draw=()=>{
       pending=null;
@@ -146,6 +154,7 @@ export class Input {
       this.rejected={act,reason:"queue-full",at};
       return;
     }
+    this.onCapture?.(act);
     // Run after the keyboard/pointer handler has updated held state. Polling
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
@@ -161,6 +170,7 @@ export class Input {
     this.edges = [];
     this.padButtons = Array.from(currentPad()?.buttons ?? [], b=>b.pressed);
     this.queueMs = null;
+    this.lastEdgeAt = null;
     document
       .querySelectorAll(".held")
       .forEach((e) => e.classList.remove("held"));
@@ -224,6 +234,7 @@ export class Input {
     const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls);
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
+    this.lastEdgeAt=edge.at;
     this.queueMs = Math.max(0, Math.round(performance.now() - edge.at));
     return edge.command;
   }

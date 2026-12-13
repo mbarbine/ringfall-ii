@@ -1,6 +1,8 @@
 // src/director.js
+import {aerialThrows} from "./first-bell.js";
+const catches=new Set(aerialThrows.flat().map(row=>row[0]));
 export const angles = ["Auto","Apron","Hard cam","Corner","Crane","Ringside"];
-export const rates = [.85, .7, 1];
+export const rates = [1, .7, .85];
 
 export function cycle(items,value) {
   return items[(items.indexOf(value)+1)%items.length];
@@ -45,6 +47,7 @@ export function impactAngle(m, live) {
     const id=owner.action;
     if (id==="arm_drag" || id==="takedown") return;
     const phase=owner.age/owner.duration;
+    if(catches.has(id))return {name:phase<.69?"Hoist":"Apron",slot:owner.slot,phase};
     if (owner.rack?.id && phase<.72 && !m.players[owner.target]?.spillLanding)
       return {name:"Hoist",slot:owner.slot,phase};
     if (!owner.spillLanding && !owner.rear && phase<.681 && owner.duration>=49 &&
@@ -54,6 +57,7 @@ export function impactAngle(m, live) {
       {name:/suplex|hammer/.test(id)?"Corner":"Apron",slot:owner.slot} : undefined;
   }
   const event=m.events.findLast(e=>e.type==="throw" && m.tick-e.t<=14);
+  if (event && catches.has(event.move))return {name:"Apron",slot:event.slot,hold:true};
   if (!event || !/suplex|driver|bomb|breaker|buster|hammer|slam/i.test(event.label)) return;
   return {name:/suplex|hammer/i.test(event.label)?"Corner":"Apron",slot:event.slot,hold:true};
 }

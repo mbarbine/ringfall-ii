@@ -26,7 +26,7 @@ export function freeSwing(actor,f,move,solve) {
   const chain=kick?limb.leg:limb.arm;
   if (!chain) return;
   const reach=chain.first+chain.second;
-  const quick=f.action==="jab" || f.action==="high_punch";
+  const quick=f.action==="jab" || f.action==="high_punch" || strikes[f.action]?.since===31;
   const rise=ease(phase/(quick?.21:.34));
   const extend=quick ? ease(phase) : ease((phase-.31)/.69);
   const retract=ease((out-(kick?.052:.036))/(kick?.26:.185));
@@ -123,6 +123,13 @@ export function freeSwing(actor,f,move,solve) {
     pole.x+=side*accent.coil*arc;
     if(accent.entry) {
       const arc2=Math.sin(2*Math.PI*ease(phase)),prep=Math.sin(Math.PI*ease(phase/.58));
+      if(accent.since===31) {
+        // A second short arc around the shoulder or knee, zero at contact.
+        const flick=accent.entry==="flick", low=accent.entry==="skim";
+        local.set(side*(low?.11:flick?-.04:.075)*arc2,
+          (low?-.093:flick?.052:.11)*prep,(flick?.12:-.055)*prep);
+        hand.add(local.applyQuaternion(actor.root.quaternion));
+      }
       const reverse=accent.entry==="switch" || accent.entry==="draw";
       local.set(side*(reverse?.155*arc2:0),accent.entry==="dip"?-.13*prep:
         accent.entry==="sail"?.14*arc2:0,accent.entry==="check"?.19*prep:-.083*prep);

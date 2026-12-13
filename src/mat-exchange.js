@@ -219,6 +219,55 @@ function start(m,f,p,cmd,id,{state,emit}) {
   return true;
 }
 
+// A strike entered while the rival is falling belongs to that knockdown.
+// Recheck the target, landing space and cost before spending it. Never turn
+// a lost ground opportunity into a standing attack, or track a new target.
+function onTheWayDown(m,f,p,input,api) {
+  if(m.version<31 || m.players.length!==2 || m.options.mode==="training")return false;
+  const prior=f.groundPress;
+  const fresh=["punch","kick","grapple"].includes(input.act) && input.pressedAt===m.tick;
+  if(!prior && !fresh)return false;
+  const active=p?.mode==="down" && !p.wake && !p.eliminated && !m.standCount &&
+    !input.run && !f.eliminated && (f.mode==="ready" || f.mode==="attack" &&
+      f.target===p.slot && f.duration-f.age<=22 && f.hit);
+  const cancel=reason=>{
+    delete f.groundPress;
+    f.inputFeedback={tick:m.tick,pressedAt:prior.pressedAt,act:prior.act,status:"rejected",reason};
+  };
+  const continuing=prior && active && p.slot===prior.target && m.tick<=prior.until && p.age>=prior.age;
+  const follow=continuing && prior.id==="mount" && fresh && input.act!=="grapple";
+  if(follow) {
+    // Preserve the same three buttons even if the entire burst arrives
+    // before the opponent settles. A fall is never an extra strike window.
+    const ride=prior.ride??(prior.ride=[]),body=input.act==="kick";
+    const available=f.stamina-actions.mount.cost-ride.reduce((n,b)=>n+(b?5:4),0);
+    const reason=ride.length===blows.length?"queue-full":available<(body?5:4)?"stamina":"landing";
+    if(reason==="landing")ride.push(body);
+    f.inputFeedback={tick:m.tick,pressedAt:m.tick,act:input.act,reason,
+      status:reason==="landing"?"queued":"rejected",depth:ride.length};
+    input.act=null;
+  } else if(prior && (!continuing || input.act || input.guard && !prior.guard))cancel("interrupted");
+  if(!active)return false;
+  if(fresh && !follow && (p.age<24 || f.mode!=="ready")) {
+    const id=matChoice(m,{...f,mode:"ready"},{...p,age:Math.max(24,p.age)},input);
+    if(!id || f.stamina<actions[id].cost)return false;
+    f.buffer=null;
+    f.groundPress={...input,target:p.slot,age:p.age,until:m.tick+26,id};
+    f.inputFeedback={tick:m.tick,pressedAt:m.tick,act:input.act,status:"queued",reason:"landing",move:id};
+    input.act=null;
+    return false;
+  }
+  if(!f.groundPress || p.age<24 || f.mode!=="ready")return false;
+  delete f.groundPress;
+  if(matChoice(m,f,p,prior)!==prior.id || !start(m,f,p,prior,prior.id,api)) {
+    cancel("target-changed");
+    return false;
+  }
+  if(prior.ride)f.rideInputs=prior.ride;
+  f.inputFeedback={tick:m.tick,pressedAt:prior.pressedAt,act:prior.act,status:"started",move:prior.id};
+  return true;
+}
+
 // Both seats advance in one pass, before the ordinary input loop. Return a
 // bit mask including released seats so the same press cannot be spent twice.
 export function advanceMat(m,inputs,api) {
@@ -228,6 +277,7 @@ export function advanceMat(m,inputs,api) {
   if(!f) {
     for(const a of m.players) {
       const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
+      if(onTheWayDown(m,a,p,cmd,api))return (1<<a.slot)|(1<<p.slot);
       const id=matChoice(m,a,p,cmd);
       if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
     }
@@ -318,12 +368,34 @@ export function advanceMat(m,inputs,api) {
     }
     if(t===def.contact)Object.assign(emit(m,"grip",f,p,def.name),{mat:true,move:id});
   }
+  // Store only intentional button edges, including taps during the pounce.
+  // Only the committed beat is public. A defense wipes the remaining orders.
+  const burst=mount && m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder");
+  if(burst && !g.evade && t<=blows.at(-1)) {
+    const tail=f.rideInputs??(f.rideInputs=[]);
+    if(cmd.act==="dodge") {
+      tail.length=0;
+      if(g.queued-t>10)g.queued=null;
+    }
+    if(["punch","kick"].includes(cmd.act)) {
+      const free=blows.filter(n=>n>=t && n!==g.queued).length-tail.length;
+      const cost=(g.queued?(g.body?5:4):0)+tail.reduce((sum,b)=>sum+(b?5:4),0);
+      const body=cmd.act==="kick";
+      if(free>0 && cost+(body?5:4)<=f.stamina)tail.push(body);
+    }
+    if(g.landed && !g.queued && tail.length && f.stamina<(tail[0]?5:4))tail.length=0;
+    if(g.landed && !g.queued && tail.length) {
+      g.queued=blows.find(n=>n>=t);
+      g.queuedAt=t;
+      g.body=tail.shift();
+    }
+  }
   if(mount && g.landed && t>def.contact) {
     const beat=blows.find(n=>n>=t), danger=beat && beat-t<=10;
     // Retain one deliberate press until the next beat. A cue painted near
     // the end of a beat must not eat a tap while the next frame catches up.
     const body=m.version>=28 && cmd.act==="kick";
-    if(beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
+    if(!burst && beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
       g.queued=beat;g.queuedAt=t;
       if(m.version>=28)g.body=body;
     }
@@ -335,11 +407,14 @@ export function advanceMat(m,inputs,api) {
   const follow=mount && g.queued===t;
   if((drop && t===def.contact) || (pull && t===def.end-9) || follow) {
     const body=follow && g.body;
-    const name=body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":"body";
+    const finale=burst && follow && t===blows[2] && g.impacts?.length===3 &&
+      g.impacts.slice(1).every(hit=>!hit.block) && !!g.impacts[1].body===!!body && !!g.impacts[2].body!==!!body;
+    const name=finale?(body?"Rib Rattler":"Thunder Roll"):body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":"body";
     const before=p.hp,guard=defense.guard && p.stamina>=4;
     if(follow){f.stamina-=body?5:4;g.queued=null;}
     const miss=!!g.evade && distance(p,g.origin)>.28;
     const result=miss?"evade":guard?"block":"hit";
+    if(burst && (guard || miss) && f.rideInputs)f.rideInputs.length=0;
     g.landed=!miss;
     if(miss) {
       f.stamina=Math.max(0,f.stamina-7);
@@ -347,7 +422,7 @@ export function advanceMat(m,inputs,api) {
     } else if(guard) {
       p.stamina-=4;p.blocks++;
     } else {
-      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:body?7:follow?6:def.damage},"ground"));
+      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:finale?10:body?7:follow?6:def.damage},"ground"));
       f.hits++;f.hype=Math.min(100,f.hype+(follow?3:7));
       p.poise=Math.max(0,p.poise-(body?9:follow?5:13));
       if(body)p.stamina=Math.max(0,p.stamina-3);
@@ -357,8 +432,13 @@ export function advanceMat(m,inputs,api) {
     const type=miss?"miss":guard?"block":follow?"punch":"dive-hit";
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
-      zone,side,impulse:miss?0:guard?.36:body?.84:follow?.67:1.12});
+      zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:1.12});
     if(!miss) {
+      if(finale && !guard) {
+        event.pressure=3;
+        event.mountFinish=true;
+        g.finale=t;
+      }
       g.impact=t;g.block=guard;
       const contact={t,block:guard,...(body?{body:true}:{})};
       if(follow && m.version>=28)contact.queuedAt=g.queuedAt;
@@ -367,7 +447,7 @@ export function advanceMat(m,inputs,api) {
         duration:16,travel:0,settle:12};
       if(follow&&!body&&!guard) {
         const wear=[...(p.wear??[0,0])],i=side>0?1:0;
-        wear[i]=Math.min(1,wear[i]+.3);p.wear=wear;
+        wear[i]=Math.min(1,wear[i]+(burst?(finale?.52:.39):.3));p.wear=wear;
         if(wear[i]>=.44) {event.mark=true;leaveMark(m,{...p,...along(p,-1.52)},side,wear[i]);}
       }
     }
@@ -387,6 +467,7 @@ export function advanceMat(m,inputs,api) {
       return mask;
     }
     release();
+    if(g.finale)api.qualify(m,f,"mount-finish");
     if(g.credit)api.qualify(m,f,pull?"pull-out":"mat-hit");
   }
   return mask;

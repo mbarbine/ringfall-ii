@@ -2,6 +2,31 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## First Bell · 0.32.0 · rules 31
+
+[Ten kicks](https://frwf2.ja1.io/?mode=training&drill=ten) · [Hardline headbutt](https://frwf2.ja1.io/?mode=training&drill=hardline) · [Flying catch](https://frwf2.ja1.io/?mode=training&drill=skycatch) · [Mount rush](https://frwf2.ja1.io/?mode=training&drill=thunder)
+
+Choose **Your fighting style** for a local singles, brawl, tag or battle royal. Compare **Punch, Kick, Punch** on Kung fu, Capoeira, Jiu-jitsu and Prison brawl with the same wrestler. This changes the neutral strike and throw selection. Leave it on **Wrestler’s mix** for the original fighter preferences. A deliberate direction or a confirmed combo can override the choice.
+
+**Press H, D-pad Up or Headbutt** when standing in reach. Guard + Grab still works. Tap Kick ten times in the Ten kicks drill. The number on a button shows recent presses. The coach shows queued strikes. The drill counts the partner’s actual blocks. In a fight a counter, loss of stamina, knockdown, new target or Guard can stop the chain. A held key never generates automatic blows.
+
+**Quick match now opens in reach.** The clock waits for you. Tap **J, J, K** on the keyboard, **A, A, B** on a controller or **Punch, Punch, Kick** on screen. Leave the stick centered for assistance. Use a firm direction for a called strike. Use Guard to abandon a standing sequence. Normal Start keeps the full walk-in.
+
+| Try this | Keyboard | Pad | What happens |
+| --- | --- | --- | --- |
+| Hardline headbutt | H | D-pad Up | A close standing hit. Can be blocked and can miss. |
+| Flying catch | Space, then L | RT, then X | Jump then Grab. Hold toward for Quarry Drop, go across for Mill Wheel or Switchblade Toss, or release direction for Blue Ridge Cutter. |
+| Stop the catch | I, Q or L | RB, LB or X | Guard before contact, Dodge across the line or tap Grab early in the lift. |
+| Attack a fall | J, K or I + K | A, B or RB + B | Elbow drop, leg drop or head plunge. Tap during a fall to queue a landing in a two-person match. |
+| Mount rush | I + J, release I | RB + A, release RB | Tap Punch, Kick, Punch for Thunder Roll or Kick, Punch, Kick for Rib Rattler. A block clears future taps. |
+| Escape on the mat | I + L after blocking | RB + X after blocking | Bridge out. An early Dodge can also spoil the pounce. |
+
+Try **Flying catch** and **Mount rush** in Training camp. Turn on frame stats to see the time from a direct local strike press to submission of its first moving pose. This omits controller polling before capture, GPU completion and display scanout. The default pace is now 1×. Existing saved speeds are respected.
+
+[Combat review and production plan](docs/first-bell.md) · [Measured results and limitations](docs/evidence/0.32.0-validation.md)
+
+## Earlier combat systems
+
 **Contact Repair 0.31.0 · rules 30** keeps the next strike you tap as you recover. In [ordinary singles](https://frwf2.ja1.io/?mode=singles), try five quick taps against a guard. Then grab at close range, center the stick and double tap Punch or Kick while the tie settles. Each press asks for one inside strike, up to five. A single tap still books a throw. Hold Guard with a strike to go straight to inside work. Use Grab to throw. A block, escape, reversal or exhausted wrestler can end the sequence. The [Inside three lesson](https://frwf2.ja1.io/?mode=training&drill=inside) keeps its three-hit exercise.
 
 Two eligible strikes that land on each other at the same instant now send both wrestlers back. Try going for a Grab at the same time as your opponent. In a four-person match, point toward a nearby rival as you start a standing attack. Neutral assistance considers recent movement, guard and tempo. Directional calls still take priority.

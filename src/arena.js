@@ -13,6 +13,7 @@ import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
 import {clearLens} from "./sightline.js";
 import { poseCard } from "./ensemble.js";
+import { shadeContact } from "./athlete.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lightVenue, crowdReaction, ImpactFX } from "./ringside.js";
@@ -493,6 +494,7 @@ export class Arena {
             f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
         }
       }
+      shadeContact(this.actors,m);
       this.deflection=q;
     }
     drawEquipment(this.decoration?.equipment, m, this.actors);
@@ -545,7 +547,16 @@ export class Arena {
       this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
         cz + dolly*Math.cos(angle));
       this.toward.y = carry ? 1.19 : low ? .76 : 1.05;
-      if(ground)groundFrame(this.actors,this.toward,this.camPos,this.camera.aspect,angle);
+      if(ground){
+        const rider=m.version>=31 && live.find(f=>f.mode==="mat" && f.action==="mount");
+        // Hold the open shoulder through the whole burst. Avoid a cut on
+        // each tap and leave room for the defender's counter on the HUD.
+        const lean=rider?.matPlay?.landed && !rider.matPlay.bridge?
+          Math.min(1,(rider.age-24)/18,(rider.duration-rider.age)/14):0;
+        const bias=lean ? .35*lean*Math.sin(rider.angle-angle) : 0;
+        groundFrame(this.actors,this.toward,this.camPos,this.camera.aspect,angle+bias);
+        if(lean>0 && this.camera.aspect>1.15)this.camPos.lerp(this.toward,.22*lean);
+      }
     }
     if (live.length>2 && !m.showground && !replayEvent) {
       // Make room above and below simultaneous exchanges. The projected
@@ -769,8 +780,20 @@ export class Arena {
         const age=m.tick-hit.t;
         const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
         this.camera.position.lerp(this.target,.028*pulse);
-        this.camera.position.x+=.037*pulse*Math.sin(hit.axis);
+        const axis=hit.axis??m.players[hit.attacker]?.angle??0;
+        const roll=(hit.side??1)*(hit.zone==="head"?.037:.014)*pulse;
+        this.camera.position.x+=.047*pulse*Math.sin(axis)+roll*Math.cos(axis);
+        this.camera.position.z+=.047*pulse*Math.cos(axis)-roll*Math.sin(axis);
+        this.camera.position.y+=pulse*(hit.zone==="leg"?-.045:hit.zone==="head"?.028:-.016);
       }
+    }
+    // Track the depth of the back row behind the combatants, even as the
+    // camera closes for a lift. Keep the whole ring clear on wider cards.
+    if(this.scene.fog?.isFog) {
+      const widest=m.players.reduce((r,p)=>p.eliminated?r:Math.max(r,
+        Math.hypot(p.x-this.target.x,p.z-this.target.z)),0);
+      this.scene.fog.near=this.camera.position.distanceTo(this.target)+widest+.25;
+      this.scene.fog.far=this.scene.fog.near+(m.showground?29:this.venueId==="yard"?18:13);
     }
     this.camera.lookAt(this.target);
     if (!m.showground && m.showcase == null && pair !== null)

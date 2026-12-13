@@ -49,10 +49,10 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   };
   const left=power("lampLeft"),right=power("lampRight");
   key.color.set(warm);rim.color.set(cool);
-  key.intensity=2.88+.81*left+.19*heat;
+  key.intensity=2.64+.81*left+.19*heat;
   rim.position.set(side*3.4,3.9,-6.6);
-  rim.intensity=1.65+1.25*right+.48*heat+.59*beat;
-  arena.ambient.intensity=performance?1.56:1.21;
+  rim.intensity=2.02+1.25*right+.48*heat+.59*beat;
+  arena.ambient.intensity=performance?1.17:1.02;
   renderer.toneMappingExposure=exposure;
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
   fill.position.set(aim.x*1.9+side*1.35,3.1,aim.z*1.9+1.8);

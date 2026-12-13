@@ -1,6 +1,6 @@
 // src/flight-pose.js
 import {Vector3} from "three";
-import {profiles} from "./breakaway.js";
+import {flightProfile} from "./breakaway.js";
 import {smooth} from "./motion.js";
 
 const hip=new Vector3(),before=new Vector3();
@@ -24,7 +24,7 @@ export function springPose(a,f,wind) {
   p.position.y+=.28*Math.sin(Math.PI*t);
 }
 export function flightPose(a,f) {
-  const {wind,end,lift,sell,kick}=profiles[f.action];
+  const {wind,end,lift,sell,kick}=flightProfile(f.action);
   const {side,start,rise}=f.flight;
   const t=f.age/wind;
   const landing=smooth((f.age-wind)/(end-wind-6));
@@ -38,6 +38,17 @@ export function flightPose(a,f) {
   // Continue through the existing leap. A late downward punch must not
   // teleport a falling wrestler back to the apex.
   const peak=rise>17?Math.min(lift,start+.02):lift;
+  if(sell==="catch") {
+    // Close the arms on the descent. The plant and shoulder line meet
+    // the next paired gather without cancelling the jump's initial height.
+    const descend=smooth(t), coil=Math.sin(Math.PI*Math.min(1,t));
+    const height=start*(1-descend)+Math.max(.08,peak-start*.55)*coil-.072*curl;
+    const scoop=reach*(1-.75*landing);
+    const wheel=f.flight.finish==="mill_whirl", low=f.flight.finish==="quarry_spinebuster";
+    centre(a,(low?.36:.16)*scoop+.15*curl,side*(wheel?.66:.22)*coil,
+      side*(wheel?.24:.08)*coil,height,.09*scoop);
+    return {catching:true,side,reach:scoop,load:coil,curl,low};
+  }
   const arc=start+(peak-start)*Math.sin(Math.min(1,t)*Math.PI*.5)-peak*landing;
   const height=arc-.14*curl-(low?.39*reach:0)-.47*gather;
   const pitch=(kick?-.26:press?.64:.22)*reach+.31*gather+.23*curl;
@@ -48,6 +59,14 @@ export function flightPose(a,f) {
     tuck:Math.min(1,(arc+gather)*1.65+curl*.46), double:f.action==="runway_kick"};
 }
 export function airborneLimb(p,bone,side,limb) {
+  if(p.catching) {
+    const arm=bone==="UpperArm" || bone==="Forearm";
+    const open=p.load*(1-p.reach), bend=p.load+(side===p.side?.42:.16)*p.curl;
+    const aim=arm ? [side*(.29+open*.78-.17*p.reach),p.low?-.38:.13,.46+.57*p.reach] :
+      [side*.21,-1+.43*bend,bone==="Thigh"?.18+.75*bend:-.12-.96*bend];
+    const weight=Math.min(1,p.load+p.reach+.56*p.curl);
+    return limb.map((v,i)=>v+(aim[i]-v)*weight);
+  }
   const lead=p.side===side;
   const shot=(lead || p.double || p.press)?p.reach:0;
   const arm=bone==="UpperArm" || bone==="Forearm";

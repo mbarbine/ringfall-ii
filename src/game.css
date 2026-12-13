@@ -1209,3 +1209,43 @@ dialog p {
   width:var(--exchange);
   background:currentColor;
 }
+
+/* Leave the ring visible between inputs on a keyboard or gamepad. */
+@media (pointer:fine) and (min-width:751px) {
+  #game {--unit:50px;--pad-width:73px}
+  #game .buttons button {font-size:12px;border-radius:7px;background-blend-mode:multiply;opacity:.82}
+  #game .buttons button:is(:hover,:focus-visible,.urgent,.on-target,.pressed-edge) {opacity:1}
+  #game #stick:not(:hover) {opacity:.53}
+}
+#game .buttons button.pressed-edge {
+  outline:2px solid #ffe6a7;
+  outline-offset:2px;
+  box-shadow:inset 0 0 13px #fffc,0 0 12px #ffb45480
+}
+
+/* Show the physical burst on the button. The coach separately shows how
+   many attacks are still scheduled, including the Guard cancel. */
+#game .touch #hardline {
+  position:absolute;left:calc(var(--edge) + 70px);
+  bottom:calc(var(--bottom) + 2 * var(--unit) + 10px);
+  width:102px;height:44px;border-radius:9px;border-color:#af714b;
+  background:linear-gradient(155deg,#5a2f23,#281a1b);color:#ffe0bc;font-size:12px;
+}
+#game #hardline::after {content:attr(data-key);font:700 10px monospace;margin-left:7px;opacity:.8}
+#game .touch button.tap-run::after {
+  content:"×" attr(data-taps);display:block;font:800 12px/1 monospace;
+  color:#fff;background:#241c16;padding:2px 4px;border-radius:4px;opacity:1;
+}
+#game .touch #hardline.pressed-edge {border-color:#fff;box-shadow:0 0 12px #fa833d}
+@media (pointer:coarse),(max-width:750px) {
+  #game .touch #hardline {
+    left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 14px);
+    width:78px;font-size:12px;
+  }
+  #game #hardline::after {display:none}
+  #game.expanded #hardline {visibility:hidden}
+  #game:not(.expanded) #coach {padding-left:80px}
+}
+@media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
+  #game:not(.expanded) #coach {padding-left:0}
+}

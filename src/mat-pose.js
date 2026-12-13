@@ -30,7 +30,8 @@ export function matMotion(a,f) {
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
   const punch=id==="mount" && blows.includes(beat) ? pulse(t-beat,9) : 0;
   const side=beat===66?-g.side:g.side;
-  const shock=t>=g.impact?Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
+  const accent=g.finale && t>=g.finale?1.42:1;
+  const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
   const turn=g.evade ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
   if(f.mode==="grounded") {
     const tug=drag?smooth((t-9)/13)*(1-smooth((t-55)/18)):0;
@@ -98,6 +99,15 @@ export function matMotion(a,f) {
       pitch+=.4*plant+(body?.30:.44)*punch;
       yaw=-(body?.65:.42)*punch*side;
       if(body)roll+=side*.15*punch;
+      // A clean change of level comes over the top on the third beat.
+      if(a.rules>=31 && beat===87 && g.impacts?.length>=3 &&
+          !g.impacts[1].block && !g.impacts[2].block &&
+          !!g.impacts[1].body===!!body && !!g.impacts[2].body!==!!body) {
+        const draw=pulse(t-80,7),follow=pulse(t-90,7);
+        pitch+=.16*follow-.18*draw;
+        yaw+=side*(.35*draw-.27*follow);
+        roll+=side*(.16*follow-.14*draw);
+      }
       if(g.bridge) {
         height+=.21*arch;
         pitch-=.36*arch;

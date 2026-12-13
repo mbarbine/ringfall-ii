@@ -297,8 +297,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     // A dropped render frame may already be several ticks into a swing.
     // Start the blend on the simulation boundary, including on a remote seat.
     const elapsed = restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
-    previous.since = previous.mode && !reversing ? tick - elapsed : tick - 12;
+    // After dropped samples an airborne transform can be several tenths
+    // of a metre above the scored landing. Spend the skipped blend time
+    // now, without shortening the ordinary consecutive-frame handoff.
+    const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
+    previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
+      previous.duration = strikes[f.action]?.since===31 ? 2.5 : 3.5;
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
@@ -725,7 +731,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     ? Math.max(drive, rhythm.push) : drive;
   applyFingerCurl(
     a.fingers,
-    throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
+    f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
       : attack && strikes[f.action] && f.action.includes("palm") ? .24-.18*swing
       : f.exploring
       ? 0.25
