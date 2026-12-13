@@ -1,3 +1,4 @@
+import {profiles} from "./breakaway.js";
 import { fighters } from "./league.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -77,6 +78,7 @@ export function strikeZone(action = "") {
   return "body";
 }
 export function contactZone(action) {
+  if (action==="pendulum_sweep" || action==="backspin_sweep")return "leg";
   if (action==="shovel_hook" || action==="short_hook" || action==="tie_knee") return "body";
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
@@ -112,12 +114,13 @@ export function hitBalance(f, p, move, tick, rules = 2) {
       : p.poise < 65
         ? "stagger"
         : "check";
-  const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode];
+  const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode]+(f.flight?Math.round(7*move.knockdownStrength):0);
   const zone = contactZone(f.action);
   p.reaction = {
     t: tick,
     angle: f.angle,
-    side:
+    ...(f.flight?{flight:profiles[f.action].sell}:{}),
+    side:f.flight?f.flight.side:
       rules >= 3 && /^(left|right)_hook$/.test(f.action)
         ? f.action === "left_hook"
           ? -1

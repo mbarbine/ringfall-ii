@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { turningKick, runningLine, risingKnee, flyingPunch } from "./drive-pose.js";
+import {flightPose,airborneLimb,springPose} from "./flight-pose.js";
 import { groundedStrike, strikeBase } from "./strike-base.js";
 import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
 import {matMotion} from "./mat-pose.js";
@@ -113,7 +114,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
   articulate(body, bones);
   body.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id);
+    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id, creation);
     if (surface) surfaces.push(surface);
     if (o.material.name === "hair") hairMotion = groom(o, id);
   });
@@ -272,6 +273,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.impactMark = a.weightShift = null;
   }
   const press = a.press = pressPhase(f);
+  const contest=f.breakout??partner?.breakout;
+  const pulse=contest && !contest.out && tick>=contest.last && tick-contest.last<11 ?
+    Math.sin(Math.PI*(tick-contest.last)/11)*(.42+.58*contest.points/contest.need):0;
+  if(press && pulse) {
+    press.pressure+=pulse;
+    press.bridge+=pulse*.32;
+  }
   const continuous = previous.mode != null;
   // A splash can land on someone already partway through a get-up.
   const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
@@ -618,7 +626,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.tie=tieUp(pivot, f, range, tick);
     if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
   }
-  const strikeSide =
+  if(pulse && held && !f.inside && !partner?.inside) {
+    pivot.position.y-=.041*pulse;
+    pivot.rotation.z+=pulse*.084*(f.mode==="held"?1:-1);
+  }
+  const air=f.flight?flightPose(a,f):null;
+  if(f.spring)springPose(a,f,wind);
+  const strikeSide = air ? air.side :
     f.action === "right_hook"
       ? 1
       : f.action === "left_hook"
@@ -989,6 +1003,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     if (f.mode==="thrown" && !f.rear && !low && arm)
       [x,y,z] = releaseArms(flightTime,s,j.parent==="UpperArm",x,y,z);
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
+    if(air)[x,y,z]=airborneLimb(air,j.parent,s,[x,y,z]);
+    if(f.mode==="jump" && !arm) {
+      const high=(s===style.lead?1:.52)*arc;
+      y+=high*(j.parent==="Thigh"?.59:.23);
+      z+=high*(j.parent==="Thigh"?1.05:-.85);
+    }
     aim(a, j, x, y, z);
   }
   const blend = smooth(

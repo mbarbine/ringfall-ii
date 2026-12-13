@@ -1,4 +1,6 @@
 // src/controls.js
+import {sprintKick} from "./breakaway.js";
+import {liveStruggle} from "./struggle.js";
 import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
@@ -122,7 +124,14 @@ export function guidance(m, f, keys) {
   const up = m.version>=8 && f.mode==="down" && !m.standCount;
   const cover = ready && canCover(m,f,other);
   let cue = "";
-  if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
+  const spring=m.version>=24 && up && !f.wake && f.age>=25 && other?.mode==="ready" && f.hp>5 &&
+    other.outside===f.outside && Math.hypot(f.x-other.x,f.z-other.z)<1.56 && f.stamina>=12;
+  const leap=m.version>=24 && f.mode==="jump";
+  const runningKick=sprint && sprintKick(m,f,other,{});
+  if(leap)cue="Punch or Kick in the air · Steer across to turn";
+  else if(spring)cue="Punch to spring up · Kick to sweep · Action to roll";
+  else if(m.version>=24 && f.mode==="perched")cue="Punch, Kick, Jump or Grab · Add Guard to flip or steer across to spin";
+  else if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
     action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
   else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
   else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
@@ -138,8 +147,8 @@ export function guidance(m, f, keys) {
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
     grab: f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
-    kick: sprint && m.version>=8 ? "Knee" : "Kick",
+    punch: leap?"Air fist":spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
+    kick: leap?"Air kick":spring?"Sweep":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
   };
@@ -226,6 +235,8 @@ export function pinPrompt(m, seat, keys, touch) {
   const open = defending && canKickOut(pin,m.version,Math.floor(pin.age)+1);
   const button = Object.keys(keys).find(code=>keys[code]==="action")?.replace(/^(Key|Digit)/,"");
   const input = touch ? "Tap Kick out" : (button ? button+" / Y" : "Y")+" · Kick out";
+  if(liveStruggle(m))return {count,open,defending,spent,cue:defending?"Tap to escape":"Holding cover",
+    note:defending?"Tap fast · Green gives extra progress":defender.breakout?.out?"No strength left":""};
   const reserve = hasReserve(m,defender);
   const cue = !defending ? (reserve ? "Early cover" : "Holding cover") :
     spent ? "Good timing" : open ? input+" now" : input+" on green";

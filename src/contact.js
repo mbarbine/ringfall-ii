@@ -138,7 +138,7 @@ export function plantFeet(actor, f, tick) {
       "stun",
       "taunt",
       "carrier","lock","trapped","whipped","snare",
-    ].includes(f.mode) && moveAt(f.action,actor.rules)?.category !== "aerial";
+    ].includes(f.mode) && (!f.flight || f.age>=f.duration-5) && moveAt(f.action,actor.rules)?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
     !old ||
@@ -601,7 +601,7 @@ export function strikeContact(actor, f, partner, opponent) {
   actor.kickTarget = null;
   actor.baseAdjusted = false;
   if (f.mode!=="attack" || !f.hit || f.age===0) actor.impactMark=null;
-  if (f.mode==="attack") freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
+  if (f.mode==="attack" && !f.flight) freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
   if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
   else aimStrike(actor,f,partner,opponent);
   // Keep a zero sample while out of reach. A late connect otherwise jumps
@@ -686,7 +686,7 @@ function aimStrike(actor, f, partner, opponent) {
   const move = moveAt(f.action,actor.rules);
   if (
     !move ||
-    !["quick", "heavy"].includes(move.category) ||
+    !["quick", "heavy", "flight"].includes(move.category) ||
     f.action==="spear"
   )
     return;
@@ -795,7 +795,7 @@ function aimStrike(actor, f, partner, opponent) {
   }
   // The defender can now recoil independently of the attacking limb.
   // Tracking the face during recoil used to glue the fist to a moving head.
-  if(actor.planted && f.hit && !deflected) {
+  if((actor.planted || f.flight) && f.hit && !deflected) {
     const key=actor.transition.tick-f.age;
     const saved=actor.impactMark;
     if(!saved || saved.action!==f.action || Math.abs(saved.start-key)>.5 ||
@@ -818,7 +818,7 @@ function aimStrike(actor, f, partner, opponent) {
     palm.z-=Math.cos(f.angle)*slip;
   }
   const kneeStrike = /knee|wizard/.test(f.action);
-  if (actor.planted || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
+  if (actor.planted || f.flight || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
     const reach = Math.min(reachLimit(move),
       strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,false));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.

@@ -1,3 +1,4 @@
+import {breakoutCue} from "./struggle.js";
 import {attachScore,scoreTable} from "./scoreboard.js";
 import {dailyCard,finishDaily,readDaily,stars,progressLine} from "./daily.js";
 import { TurningPoints, resumeAt } from "./turning-point.js";
@@ -236,7 +237,10 @@ function measureFrame(dt){
 }
 function updatePresentation(m,p,heat){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
+  const battle=breakoutCue(m,p);
   const counter=m.version>=5&&p.mode==="held";
+  meter.classList.toggle("struggle",!!battle);
+  meter.classList.toggle("spent",!!battle?.out);
   const involved=pin && (pin.defender===seat || pin.attacker===seat);
   meter.hidden=!(lock||involved||counter)||!!m.result||!!(involved && pin.path && pin.entry < pin.path.duration);
   meter.classList.toggle("pin-meter",!!involved);
@@ -259,11 +263,23 @@ function updatePresentation(m,p,heat){
     $("pressure").style.width=(lock?.score??0)+"%";
     $("meter-name").textContent=lock?"Riverbend clutch · "+(lock.owner===seat?"Action":"Grab"):prompt?prompt.cue:"Reversal · Grab";
     if (mobile.matches && counter) $("meter-name").textContent=open?"Counter now":"Reversal";
-    meter.classList.toggle("on-beat",open);
+    if(battle) {
+      const {points,need,out,title,kind,last}=battle;
+      const early=kind==="grip";
+      label($("meter-name"),out?"No strength left":title+" · "+points+" / "+need);
+      label($("pin-note"),out?"":early?"Tap fast · Punch, Kick or Grab":
+        battle.beat?"Bonus tap!":reserveTicks(m)>0?"Tap fast · Opening reserve active":"Tap fast · Punch, Kick, Grab or Action");
+      $("pressure").parentElement.hidden=out;
+      $("pressure").style.width=(100*points/need)+"%";
+      $("needle").parentElement.hidden=early || out;
+      meter.style.setProperty("--surge",Math.max(0,1-(m.tick-last)/8));
+    }
+    meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || m.tick-battle.last<6):open);
   }
   padLabels.action.classList.toggle("on-target",!meter.hidden && (pin?.defender===seat || lock?.owner===seat));
   padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
   padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
+  for(const key of ["punch","kick"])padLabels[key].classList.toggle("on-target",!!battle && !battle.out);
   const call=$("broadcast-call");
   const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
   call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
@@ -1031,7 +1047,7 @@ function paintHud(m = match) {
   }
   // A pin takes precedence over climbing or exiting at a turnbuckle.
   if (!spot && p.mode === "ready" && canCover(m, p, nearest(m, p)))
-    $("coach").textContent = hasReserve(m,nearest(m,p)) ?
+    $("coach").textContent = (m.version>=24 ? reserveTicks(m)>0 : hasReserve(m,nearest(m,p))) ?
       "Action to cover · A reserve escape costs them stamina" : "ACTION NOW · Cover the opponent";
   if (timing?.cue && ["ready", "attack", "stun"].includes(p.mode)) {
     const next = m.lastStrike && m.progress < d.goal ? (m.lastStrike==="punch" ? "Kick next" : "Punch next") : d.title;
@@ -1076,6 +1092,11 @@ function paintHud(m = match) {
   padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
   label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
   $("guard-cue").classList.toggle("blocking",!!p.guard);
+  if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
+    label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
+  const fightOut=breakoutCue(m,p);
+  if(fightOut)label($("coach"),fightOut.out?"No strength left":fightOut.kind==="grip"?
+    "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
   $("director").classList.toggle("practice",!!timing && !ws);
   $("pace").hidden = !!ws || (training && !timing);
   if (!$("pace").hidden) label($("pace"),(timing?.pace ?? pace)+"×");
@@ -1498,7 +1519,9 @@ function advancePlay(now, singleStep = false) {
       !rider.matPlay.queued && rider.matPlay.impacts?.length===1 && rider.age<87;
     const insideLesson=!ws && !ground && match?.options.mode==="training" &&
       match.options.drill==="inside" && match.players[0].mode==="grip";
-    const rate = insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
+    const learnAir=!ws && !replay && match?.options.mode==="training" &&
+      match.options.drill==="airborne" && match.players[0].mode==="jump";
+    const rate = learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);

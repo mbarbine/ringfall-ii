@@ -11,8 +11,8 @@ export const textile = `
   float clothRelief=.000035*clothCover*weave*weaveDetail;
   diffuseColor.rgb*=1.+clothCover*weave*.018*weaveDetail;
   float upper=1.-smoothstep(.114,.147,abs(suit.x));
-  float shirt=upper*smoothstep(.558,.598,suit.y)*(1.-smoothstep(.795,.837,suit.y))*(1.-warm);
-  float legging=smoothstep(.34,.37,suit.y)*(1.-smoothstep(.44,.49,suit.y))*(1.-warm);
+  float shirt=upper*smoothstep(.558,.598,suit.y)*(1.-smoothstep(.795,.837,suit.y))*(1.-warm*(1.-shell));
+  float legging=smoothstep(.34,.37,suit.y)*(1.-smoothstep(.44,.49,suit.y))*(1.-warm*(1.-shell));
   if(shirt+legging>.009) {
     float frontPanel=step(.01,suit.z);
     float thread=sin(suit.x*832.)*sin(suit.y*610.);
