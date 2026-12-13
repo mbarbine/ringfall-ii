@@ -646,6 +646,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.y+=style.lead*.136*plantIn;
     pivot.rotation.x+=.07*plantIn;
   }
+  const cable=f.wire?Math.sin(Math.PI*smooth((tick-f.wire.t)/17)):0;
+  const bounce=a.rules>=35 && f.mode==="ready" && !f.guard && !f.salute && !f.exploring && !response?
+    (1-style.travel)*Math.sin(.139*tick+f.slot*2.75+style.lead*1.15):0;
+  if(bounce) {
+    pivot.rotation.y+=style.lead*.094*bounce;
+    pivot.position.y+=.018*bounce;
+    pivot.position.x+=.032*bounce;
+    pivot.position.z+=style.lead*.039*bounce;
+  }
   const sprint = moving && !held ? smooth((f.speed - 2.7) / 2.1) : 0;
   const travel=a.rules>=32 && moving && f.mode==="ready" ? style.travel : 0;
   const speed=Math.max(.1,f.speed||0);
@@ -658,6 +667,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.z+=.048*load*travel-.115*lateral;
     pivot.rotation.x+=.064*forward;
     pivot.rotation.y+=.087*stride*forward;
+    if(a.rules>=35) {
+      const push=Math.sin(4*Math.PI*((f.gaitPhase??0)-.10));
+      pivot.position.y+=sprint*(.026-.031*push);
+      pivot.rotation.x+=.087*sprint*forward+.026*push*travel;
+      pivot.rotation.z-=.079*lateral*sprint;
+      pivot.rotation.y+=.071*stride*forward;
+    }
   }
   if (sprint) {
     pivot.rotation.x += .095 * sprint;
@@ -743,6 +759,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     const pulse = Math.sin(tick * .133);
     head?.rotateX(-.19 + .055 * pulse);
     chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
+  }
+  if(bounce || cable) {
+    chest?.rotateY(-style.lead*(.17*bounce+.18*cable));
+    head?.rotateY(.06*style.lead*bounce);
+    head?.rotateX(.088*bounce);
+    chest?.rotateX(-.113*cable);
   }
   if(travel) {
     chest?.rotateY(-.205*stride*forward-.12*lateral);
@@ -979,6 +1001,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         z += brace * 0.19;
         x -= s * brace * 0.22;
       }
+    }
+    if(arm && cable) {
+      const upper=j.parent==="UpperArm";
+      x+=(s*(upper?1.17:.38)-x)*cable;
+      y+=((upper?-.39:.31)-y)*cable;
+      z+=((upper?-.51:.62)-z)*cable;
     }
     if (arm && guardYield && s === -f.guardContact.side) {
       z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);

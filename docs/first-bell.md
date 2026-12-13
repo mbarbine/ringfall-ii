@@ -102,3 +102,9 @@ For the visual target, compare short anonymized matching-camera clips of license
 ### Release decision
 
 Use automated acceptance for the initial testing release. Reserve any claim of human playability or realism for the human review above. Run the [acceptance checklist](evidence/0.32.0-validation.md) and [release procedure](operations.md). On a release, pair the client and room authority, confirm the deployed commit and rules, then test a fresh session and an existing recording. If results diverge, restore the last verified client and Worker together and preserve new-version tapes for a compatible build.
+
+### Live Wire follow-through
+
+Rules 35 brings the ordinary Punch, Kick and Grab buttons into the next exchange. The authority owns advances, contact strength, rope load, return timing and style endings. A new card stores its opening in match options. The camera and pre-bell idle movement run on the client. See [playable openings and controls](../README.md#live-wire--0360--rules-35).
+
+The evidence above is specific to the initial First Bell build. Later releases used production packaging and deployment verification at the owner's request. Human review and visual evaluation remain open.

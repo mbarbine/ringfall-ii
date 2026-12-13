@@ -152,6 +152,42 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
       if(profile.entry==="dip"){lift-=.072*prep;pitch+=.08*prep;roll+=.13*side*load;}
       if(profile.entry==="switch"){across+=side*.054*cross;turn+=side*.26*cross;}
       if(profile.entry==="sail"){roll-=side*.18*load;turn+=side*.33*load;}
+      if(profile.entry==="rise") {
+        lift+=.10*send-.052*prep;
+        pitch-=.13*send;
+        turn+=side*(.22*prep-.18*send);
+      }
+      if(profile.entry==="chop") {
+        lift+=.113*prep-.046*recover;
+        pitch-=.27*prep-.08*send;
+        roll+=side*.13*cross;
+      }
+      if(profile.entry==="wind") {
+        turn+=side*(.51*prep-.32*send-.25*recover);
+        roll+=side*.19*cross;
+        across+=side*.091*prep;
+      }
+      if(profile.entry==="shovel") {
+        lift-=.075*send;
+        turn+=side*.33*cross;
+        across-=side*.12*load;
+      }
+      if(profile.entry==="cut") {
+        lift-=.119*send;
+        roll+=side*.19*send;
+        actor.supportYaw-=side*.42*send;
+      }
+      if(profile.entry==="hammer") {
+        lift+=.091*prep-.085*recover;
+        turn-=side*.37*send;
+        roll-=side*(.17*prep-.21*send);
+      }
+      if(profile.entry==="drive") {
+        across-=side*.071*load;
+        turn-=side*.39*send;
+        pitch-=.21*send;
+        actor.supportYaw-=side*.32*send;
+      }
     }
     turn+=coil*(load*.76-send*.33)-side*profile.follow*recover;
     lift+=profile.dip*(.58*load+.27*send);

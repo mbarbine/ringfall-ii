@@ -1,3 +1,4 @@
+import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
 import {launches} from "./breakaway.js";
 import {dressCorners,apronLights,cameras} from "./arena-dress.js";
@@ -384,6 +385,7 @@ export class Arena {
         for (const side of [-1, 1])
           this.bar([side * 9, 3.55, rear], [0, 6.6, rear], 0.18, wood);
     }
+    this.night=hangRig(this,v,id);
     // Merge untouched stage pieces sharing a material. Animated ropes stay separate.
     const batches = new Map();
     for (const mesh of this.venue.children) {
@@ -452,13 +454,20 @@ export class Arena {
     }
     if (this.decoration?.table)
       this.decoration.table.visible = !m.table?.broken;
+    this.night?.(m,this.minimizeMotion.matches);
     this.apron?.(m,this.minimizeMotion.matches);
     this.glints?.(m,this.minimizeMotion.matches || this.quality==="performance" || !!tabletop);
     this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
-    if (this.poseTick !== m.tick) {
-      this.poseTick = m.tick;
+    // Let the wrestlers breathe before the first input. The menu clock
+    // cannot advance the opponent, drain stamina or write replay commands.
+    const atBell=m.version>=35 && m.tick===0 && m.options.closeStart && !m.showground &&
+      m.showcase==null && !replayEvent && !tabletop && !this.minimizeMotion.matches;
+    this.bellTime=atBell?(this.bellTime??0)+dt*60:0;
+    const poseTick=atBell?this.bellTime:m.tick;
+    if (this.poseTick !== poseTick) {
+      this.poseTick = poseTick;
       for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
-      poseCard(this.actors, m, this.blood);
+      poseCard(this.actors,atBell?{...m,tick:poseTick}:m,this.blood);
       const v = venues[this.venueId];
       const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
       if (q) {
@@ -695,6 +704,9 @@ export class Arena {
     // Retain the exchange axis. An operator dips with a sweep and pushes
     // in over the shoulders on a headbutt, without slowing either fighter.
     let closeHands=0;
+    if(m.version>=35 && !fixed && !replayEvent && !tabletop && !shot && !closePin &&
+       !m.showground && !m.result && m.showcase==null && !this.minimizeMotion.matches)
+      closeHands=followExchange(m,live,this.camPos,this.toward,phone);
     if(m.version>=31 && !fixed && !replayEvent && !tabletop && !shot && !closePin &&
        !m.showground && !m.result && m.showcase==null && !this.minimizeMotion.matches &&
        live.length===2 && !phone && this.camera.aspect>=1.2 &&
@@ -747,7 +759,7 @@ export class Arena {
       !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
     const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
     if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
-    const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
+    const smooth = this.snap ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;
     this.target.lerp(this.toward, smooth);

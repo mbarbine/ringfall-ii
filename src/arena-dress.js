@@ -66,7 +66,7 @@ export function apronLights(arena,v) {
   let previous;
   return (m,reduced)=>{
     const contact=m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<55 &&
-      (["throw","signature","break","dive-hit"].includes(e.type) || e.flight || e.mountFinish || e.pressure===3));
+      (["throw","signature","break","dive-hit"].includes(e.type) || e.flight || e.flurry || e.wire || e.mountFinish || e.pressure===3));
     const a=m.players[0],b=m.players[1];
     if(!a || !b)return;
     const race=m.race && targets[m.options.contract];
@@ -107,7 +107,7 @@ export function cameras(arena,v,halo) {
   });
   return (m,reduced)=>{
     const event=!reduced && m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<37 &&
-      (e.type==="throw" || e.type==="signature" || e.flight || e.mountFinish || e.type==="dive-hit"));
+      (e.type==="throw" || e.type==="signature" || e.flight || e.flurry || e.wire || e.mountFinish || e.type==="dive-hit"));
     bulbs.forEach((bulb,i)=>{
       const age=event?(m.tick-event.t-i*3)/14:-1;
       bulb.visible=age>=0 && age<1;

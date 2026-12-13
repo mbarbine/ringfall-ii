@@ -137,7 +137,7 @@ export class ImpactFX {
         this.light.draw(origin,hit,age,!mat);
       }
       const marked=blood && !guard && hit.mark;
-      const heavy=!!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
+      const heavy=hit.flurry || hit.wire || !!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));

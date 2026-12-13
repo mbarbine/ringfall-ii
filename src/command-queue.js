@@ -59,12 +59,14 @@ export const strikeQueue=m=>m.version>=25 && (m.options.mode!=="training" ||
   m.version>=31 && ["ten","hardline","timing","combo","alternate"].includes(m.options.drill));
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
-const glyph={punch:"P",kick:"K",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M",fly:"U"};
+const glyph={punch:"P",kick:"K",grapple:"L",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M",fly:"U"};
 export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.act]??"·").join("");
 export function sequence(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const tick=m.tick;
-  const tap=taps.has(input.act) || m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
+  const special=m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
+  const grab=m.version>=35 && input.act==="grapple" && !input.run && !input.guard;
+  const tap=taps.has(input.act) || special || grab;
   const direct=input.act?{...input,pressedAt:tick}:input;
   // Keep the follow-up edges behind a leap. The feet must return to the
   // floor before the next strike starts. Never inherit a clinch or a dive.
@@ -95,6 +97,10 @@ export function sequence(m,f,p,input) {
     const old=queue.shift();
     feedback(f,tick,old.command.act,"rejected","expired",old.at);
   }
+  // Changing to a deliberate special cancels a long homogeneous tail.
+  // Keep a single booked link and mixed strings (including J, K, Grab).
+  if(m.version>=35 && special && queue.length>1 && taps.has(queue[0].command.act) &&
+     queue.every(e=>e.command.act===queue[0].command.act))abandon("changed-move");
   if(tap) {
     const accepted=enqueuePress(queue,input,tick,strikeLimit(m));
     if(accepted) {

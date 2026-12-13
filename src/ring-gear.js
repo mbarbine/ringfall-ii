@@ -63,6 +63,15 @@ export function fitPads(body, palette, creation) {
       [.95,.221],[.975,.215],[1,.218],[1.048,.216],[1.1,.213],[1.154,.205],
       [1.16, 0.205], [1.18, 0.207, edge], [1.2, 0.205], [1.21, 0.156],
     ], true);
+    // The throwing elbow has a thicker outer cap. Geometry above and
+    // below the hinge shares the corresponding forearm's weight.
+    if(side==="right" || creation) {
+      section("UpperArm","Forearm",[
+        [.72,.189],[.75,.222],[.78,.23,edge],[.795,.231,edge],
+        [.805,.235],[.87,.239],[.94,.232],[1,.237],[1.055,.225],
+        [1.108,.217],[1.122,.214,edge],[1.142,.21],[1.15,.169],
+      ],true);
+    }
     // Raised boot cuffs stay weighted to the shin when the ankle rolls.
     section("Shin","Foot",[
       [.46,.127],[.475,.147],[.486,.15,edge],[.502,.148],[.524,.14],
