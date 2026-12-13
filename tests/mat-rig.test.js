@@ -152,3 +152,32 @@ test("mounted body hooks reach the fitted chest and a bridge keeps both pelvis p
     } finally {actors.forEach(actor=>actor.release());}
   }
 });
+
+test("the follow step loads the knee and both feet clear the mat through the planted approach",async()=>{
+  let gap=0,lowest=Infinity;
+  for(const ids of [["chad","dale"],["chelsea","atlas"],["atlas","chelsea"]]){
+    const actors=await Promise.all(ids.map(rig));
+    try {
+      const m=createMatch({mode:"training",drill:"pursuit",ids});
+      const [a]=m.players;
+      let previous;
+      for(let t=0;t<75;t++) {
+        step(m,{0:t===0||t===11?{act:"action"}:{}});
+        poseCard(actors,m);
+        if(a.mode!=="attack")break;
+        const hip=point(actors[0].bones.pelvis);
+        if(previous)gap=Math.max(gap,hip.distanceTo(previous));
+        previous=hip;
+        for(const c of actors[0].contacts){
+          const ankle=point(c.leg.tip);
+          lowest=Math.min(lowest,ankle.y-actors[0].root.position.y);
+          assert.ok(Number.isFinite(ankle.x+ankle.y+ankle.z));
+        }
+      }
+      assert.equal(a.mode,"throw");
+    } finally {actors.forEach(actor=>actor.release());}
+  }
+  assert.ok(lowest>.04,"ankle under mat "+lowest);
+  assert.ok(gap<.14,"abrupt weight shift "+gap);
+  console.log("Follow step maximum hip motion",gap,"minimum ankle clearance",lowest);
+});

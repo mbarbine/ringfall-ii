@@ -1,6 +1,10 @@
 # Ringfall II · implementation and acceptance review
 
-**Crossfire · 0.29.0 · rules 28** · [Release measurements](evidence/0.29.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+**Follow Through · 0.30.0 · rules 29** · [Release measurements](evidence/0.30.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+
+## Test a retreat, a stop and a sidestep
+
+Start [Follow through](https://frwf2.ja1.io/?mode=training&drill=pursuit) and let the first attempt miss. Repeat with two taps and watch the boot, hip and first frame of the lift. Try it at full speed with a second player who can stop or step sideways. Check both roles in a remote room. Compare the cue with the last accepted input on real displays. Count failed setups, blocks and short strikes separately. Review tired kicks in Brawl before extending any move's reach.
 
 ## Review Crossfire in both seats
 

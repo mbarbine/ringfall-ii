@@ -322,6 +322,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     rec = move?.recoveryDuration ?? 0.24;
   const rhythm = attack ? strikeRhythm(phase, wind, active, rec, kick, f.feint) : null;
   const swing = rhythm?.reach ?? 0;
+  const chase=attack && f.stepIn?.drive;
+  const strideIn=chase?smooth((f.age-chase.start)/(chase.end-chase.start)):0;
+  const plantIn=chase?Math.sin(Math.PI*strideIn):0;
   const sore = landingSoreness(f, tick),
     stride = moving ? style.swing * (1 - sore * 0.24) : 0;
   const mat = a.mat = matPhase(f,style);
@@ -603,6 +606,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         }
       }
     }
+  }
+  if(plantIn) {
+    pivot.position.y-=.092*plantIn;
+    pivot.rotation.y+=style.lead*.136*plantIn;
+    pivot.rotation.x+=.07*plantIn;
   }
   const sprint = moving && !held ? smooth((f.speed - 2.7) / 2.1) : 0;
   if (sprint) {
@@ -988,6 +996,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       const side = x * Math.cos(yaw) - z * Math.sin(yaw);
       z = x * Math.sin(yaw) + z * Math.cos(yaw);
       x = side;
+    }
+    if(plantIn && !arm) {
+      // Lift the lead knee first. Bring the trail foot under the hips
+      // before the separate paired throw clock takes over.
+      const wave=Math.sin(Math.PI*smooth((strideIn-(s===style.lead?0:.39))/.61));
+      const thigh=j.parent==="Thigh";
+      z+=wave*(thigh?.45:-.28)+.18*plantIn*s*style.lead;
+      y+=wave*(thigh?.17:.07);
     }
     if (attack && (f.action==="grapple_miss" || move?.category==="finisher") && arm) {
       x=s*(.2+.33*swing);

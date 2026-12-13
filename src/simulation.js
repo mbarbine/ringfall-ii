@@ -22,6 +22,7 @@ import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
 import { clearLooseProps } from "./prop-clearance.js";
 import {pressure,strikeRun} from "./pressure.js";
+import {advanceChase,bookChase,chaseIntent,chaseLesson,initialApproach,winding} from "./pursuit.js";
 import {opening,riposte} from "./crossfire.js";
 import { commitStep,assistedStrike,flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
 import { throwStage } from "./performance.js";
@@ -281,6 +282,9 @@ export function createMatch(options = {}) {
   }
   if(rules>=24 && mode==="training") {
     const [f,p]=match.players;
+    if(chaseLesson(match)) {
+      f.x=-.56;p.x=.56;f.hype=100;
+    }
     if(match.options.drill==="airborne") {
       f.x=-.56;p.x=.56;
     }
@@ -357,6 +361,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if(f.flight)f.flight=null;
   if(f.jumpRun)f.jumpRun=false;
   if(f.spring)f.spring=null;
+  if(f.pursued)delete f.pursued;
   if(f.breakout)f.breakout=null;
   if(f.matPlay)f.matPlay=null;
   if (f.weaveReply) f.weaveReply=null;
@@ -449,7 +454,7 @@ function awardFall(m, winner, method) {
 function qualify(m, f, type) {
   if (m.options.mode !== "training" || f.slot !== 0) return;
   const event = {
-    mat:"mat-hit",apron:"pull-out",escape:"dismount", parry: "return", weave:"weave-return",
+    pursuit:"pursuit",mat:"mat-hit",apron:"pull-out",escape:"dismount", parry: "return", weave:"weave-return",
     inside:"inside-finish",airborne:"air-hit",breakout:"kick-out",
     timing: "punch",
     alternate: "alternate",
@@ -800,11 +805,13 @@ function contact(m, f, p) {
   // A standing signature commits to a real lift. An evasion during the approach
   // or a reversal during the gather denies the landing and all its damage.
   if (m.version>=9 && a.category==="finisher") {
+    const chased=!!f.stepIn?.drive;
     const duration = Math.max(55,throwTicks(f.action));
     f.throws++;
     state(f,"throw",duration,a.id,p.slot);
     state(p,"thrown",duration,a.id,f.slot);
-    emit(m,"lift",f,p,a.displayName);
+    const gathered=emit(m,"lift",f,p,a.displayName);
+    if(chased)f.pursued=gathered.pursued=true;
     return;
   }
   const kind =
@@ -2216,6 +2223,8 @@ function advance(m, f, p, input, human=false) {
       (["quick", "heavy"].includes(move.category) || (m.version>=9 && move.category==="finisher"))
     ) {
       const wind = ticks(move.anticipationDuration);
+      if(f.age===1 && !f.stepIn && m.version>=29 && move.category==="finisher")
+        f.stepIn=initialApproach(f,opponent,move);
       if (f.age === 1 && !f.stepIn) {
         const range = dist(f, opponent),
           kicking = move.animationKey === "kick" && (m.version < 8 || f.action !== "rebound");
@@ -2242,6 +2251,7 @@ function advance(m, f, p, input, human=false) {
         f.x += delta * Math.sin(f.stepIn.angle);
         f.z += delta * Math.cos(f.stepIn.angle);
       }
+      if(f.stepIn?.drive)advanceChase(m,f,opponent);
     }
     if (m.version >= 4 && move?.category === "aerial" && f.airFrom) {
       const landing = Math.ceil(move.anticipationDuration * HZ);
@@ -2348,6 +2358,11 @@ function advance(m, f, p, input, human=false) {
           move,
           f.action.startsWith("signature_") ? "signature" : "throw",
         );
+        if(f.pursued) {
+          const finish=m.events.at(-1);
+          finish.pursued=true;
+          finish.label+=" · Pursuit";
+        }
         if(f.insideFinish) {
           const finish=m.events.at(-1);
           finish.label="Inside three · "+finish.label;
@@ -2357,6 +2372,7 @@ function advance(m, f, p, input, human=false) {
         if(f.rear&&f.action==="german_suplex")qualify(m,f,"rear-throw");
         knockdown(m, victim, 2.8, true);
         if(f.insideFinish)qualify(m,f,"inside-finish");
+        if(f.pursued)qualify(m,f,"pursuit");
         if (
           m.version < 4 &&
           !m.table.broken &&
@@ -2659,6 +2675,12 @@ function decide(m, f) {
   }
   const p = nearest(m, f);
   if (!p || f.eliminated) return {};
+  if(chaseLesson(m) && f.slot===1) {
+    // The practice partner retreats at normal walking speed.
+    return winding(p) && p.age<18 && Math.hypot(p.x-f.x,p.z-f.z)<1.52 ? {x:.54} : {};
+  }
+  if(m.version>=29 && winding(f) && m.options.mode!=="training")
+    return chaseIntent(m,f) ?? {};
   if(m.version>=20) {
     if(m.options.mode==="training" && ["mat","apron"].includes(m.options.drill))return {};
     const intent=matBot(m,f,p);
@@ -3083,11 +3105,34 @@ function decide(m, f) {
   else if (range < 1.4 && random(m) < 0.23) act = "grapple";
   else if (range < 1.45 && f.stamina > 8)
     act = f.hype >= 75 ? "action" : random(m) < 0.62 ? "punch" : "kick";
+  // When both wrestlers are tired, close a retreating opponent's gap
+  // before committing. Never defer a live link or a player's input.
+  if(m.version>=29 && !practice && !guard && !heldPiece(m,f.slot) && !inStride(f) &&
+    f.outside===p.outside && p.mode==="ready" && !p.guard && range>1.13 && range<1.52 &&
+    f.stamina<18 && p.stamina<12 && !pressure(m,f,p) && (act==="punch" || act==="kick" || act==="action")) {
+    f.aiIntent={x:dx*.66,z:dz*.66};
+    f.aiUntil=Math.min(f.aiUntil,m.tick+4);
+    return f.aiIntent;
+  }
   if (m.version >= 6 && f.outside === p.outside && act === "action" &&
       p.mode !== "down" && f.hype >= 75) {
     // A standing signature takes almost a second. Secure the opponent
     // first when they are moving or have already slipped a signature.
     if(m.version>=28 && !practice && !heldPiece(m,f.slot)) {
+      if(m.version>=29 && !inStride(f)) {
+        // A full meter is an option. Keep building an exchange against
+        // a fresh rival instead of repeatedly forcing the same signature.
+        const roll=sample(m,f,m.tick,3886);
+        const upright=["ready","stun","taunt"].includes(p.mode);
+        if(range<1.33 && upright && f.stamina>=17 && roll<(p.mode==="stun"?.31:.095))
+          return {act:"grapple"};
+        if(range<1.38 && f.stamina>=9 && (upright || p.mode==="attack" && p.hit) &&
+           roll<(p.hp>40?.76:p.hp>20?.48:.25))
+          return {act:sample(m,f,m.tick,3887)<(range>1.19?.68:.39)?"kick":"punch"};
+        // Leave enough in reserve for the second step on a moving start.
+        if(f.stamina<16 && p.mode==="ready" && p.speed>.35)
+          return range>1.1 ? {x:dx*.52,z:dz*.52} : {x:-dz*.32,z:dx*.32};
+      }
       const denied=m.events.some(e=>e.attacker===f.slot && e.move?.startsWith("signature_") &&
         e.outcome!=="hit" && m.tick-e.t<480);
       if(range>1.36)return {x:dx,z:dz};
@@ -3291,6 +3336,17 @@ export function step(m, commands = {}) {
   if (m.version >= 4) gearFlight(m);
   if (m.phase !== "live") return;
   if (!m.intermission) handlePin(m, inputs);
+  // Read both seats before movement. A second Action cannot be buffered
+  // as a new signature or spend stamina twice during one approach.
+  if(m.version>=29 && !m.intermission && m.phase==="live")for(const f of m.players) {
+    const cmd=inputs[f.slot];
+    if(cmd.act!=="action" || !winding(f) || cmd.guard)continue;
+    if(bookChase(m,f)) {
+      if(Object.hasOwn(commands,f.slot))f.inputFeedback={tick:m.tick,pressedAt:cmd.pressedAt??m.tick,
+        act:"action",status:"committed",reason:"pursuit"};
+      cmd.act=null;
+    }
+  }
   // Commit before either seat advances so last-tick dodges are symmetric.
   if(m.version>=19 && !m.intermission && m.phase==="live")for(const f of m.players) {
     const input=inputs[f.slot];
@@ -3344,6 +3400,16 @@ export function step(m, commands = {}) {
     advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
   if(m.version>=25)settleDecisions(m);
+  if(m.phase==="live" && chaseLesson(m)) {
+    const [a,b]=m.players;
+    if(a.mode==="ready" && b.mode==="ready") {
+      a.hype=100;
+      if(a.age<=24) {
+        b.x+=clamp(a.x+1.12-b.x,-.035,.035);
+        b.z+=clamp(a.z-b.z,-.035,.035);
+      }
+    }
+  }
   if(m.phase==="live" && m.options.mode==="training" && m.options.drill==="airborne") {
     const [a,b]=m.players;
     if(a.mode==="ready" && b.mode==="ready" && a.age>0 && a.age<=24) {

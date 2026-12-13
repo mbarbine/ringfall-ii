@@ -50,10 +50,13 @@ export function recordDecision(m,f,p,raw,command) {
     x:raw.x,z:raw.z,run:raw.run,guard:raw.guard,speed:f.speed,stamina:f.stamina,
     rush:f.read?.rush,shell:f.read?.shell});
 }
-export function candidate(m,f,id,bid) {
+export function candidate(m,f,id,bid,pressedAt) {
   const log=traces.get(m);
   if(!log)return;
-  const row=log.findLast(r=>r.seat===f.slot && (!r.status || r.status==="queued"));
+  // A burst can contain several still-pending commands. The authority
+  // keeps the original press tick even when the oldest one starts later.
+  const row=log.findLast(r=>r.seat===f.slot && (pressedAt==null || r.tick===pressedAt) &&
+    (!r.status || r.status==="queued"));
   if(row && row.options.length<128)row.options.push({id,bid});
 }
 export function settleDecisions(m) {
