@@ -1162,3 +1162,19 @@ dialog p {
   .fighter-ui h3 {text-wrap:balance}
   .fighter-ui.long-name h3 {font-size:clamp(14px,1.8vw,25px)}
 }
+
+#match-meter.struggle {
+  background: linear-gradient(105deg,#161315fa,#211b18f5);
+  border:0;border-left:3px solid var(--gold);border-radius:0;
+  box-shadow:0 5px 20px #0006,0 0 calc(var(--surge,0) * 13px) #ffbe5050;
+}
+#match-meter.struggle .resist {clear:both;background:#544d45;margin:5px 0;overflow:hidden}
+#match-meter.struggle #pressure {height:9px;background:linear-gradient(90deg,#db5838,#ffce69);transition:width 55ms linear}
+#match-meter.struggle.on-beat #pressure {background:#70e1c9}
+#match-meter.struggle.spent {border-color:#ed6240}
+#match-meter.struggle.spent #meter-name {color:#ff936e}
+#match-meter.struggle .window {margin:5px 0}
+@media (max-height:510px) {
+  #match-meter.struggle #pin-note {font-size:10px;line-height:1.1}
+  #match-meter.struggle #pressure {height:6px}
+}

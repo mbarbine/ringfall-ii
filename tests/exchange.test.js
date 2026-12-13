@@ -210,7 +210,7 @@ test("one inside strike, a queued release and a live counter share the same hold
       assert.equal(contact.loss>0,reply==="hit");
       assert.equal(lift.type,"lift");
       // A rules 23 block reserves all 16 response ticks before the lift.
-      assert.equal(lift.t,rules===23 && reply==="block"?contact.t+17:act==="kick"?41:35);
+      assert.equal(lift.t,rules>=23 && reply==="block"?contact.t+17:act==="kick"?41:35);
     }
   }
 });

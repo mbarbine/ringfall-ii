@@ -70,7 +70,7 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring",
 ];
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
@@ -145,10 +145,11 @@ export function sampleFrame(a, b, t) {
         if(boundary>a.tick && boundary<=t)Object.assign(p,{
           mode:next.mode,age:t-boundary,action:next.action,target:next.target,
           duration:next.duration,guard:next.guard,stepIn:next.stepIn,
-          strikeKey:next.strikeKey,gripLink:next.gripLink,airFrom:next.airFrom,
+          strikeKey:next.strikeKey,gripLink:next.gripLink,airFrom:next.airFrom,flight:next.flight,jumpRun:next.jumpRun,spring:next.spring,
           inside:next.inside,rear:next.rear,landed:next.landed,
         });
       }
+      if(b.version>=24 && next.breakout?.last<=t)p.breakout=next.breakout;
       if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;
       // When the release falls between two room snapshots, change both
       // poses together on its simulation tick. A frozen carrier alongside

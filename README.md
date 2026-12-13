@@ -6,6 +6,22 @@ Book a one-on-one match, a standing ten-count Brawl, a four-wrestler battle roya
 
 ![Chad and Dale in the new 3D arena](docs/media/exhibition.jpg)
 
+## Breakaway · 0.25.0 · rules 24
+
+[Try Air time](https://frwf2.ja1.io/?mode=training&drill=airborne) or [Beat the count](https://frwf2.ja1.io/?mode=training&drill=breakout). Both are short lessons for the existing match controls. The hold timing lessons keep their precision windows.
+
+| Situation | Input | Result |
+| --- | --- | --- |
+| Standing | Tap Punch or Kick repeatedly | Each press weighs distance, posture, previous contact, fatigue, guard, ring position and fighter style. A firm direction calls your move. |
+| Jumping | Space then J or K, RT then A or B, or Jump then Punch or Kick | Cross or switch kick. Add sideways input or Guard for a hook or rotating kick. |
+| Running | Punch, Kick, Grab or Jump | Punch chooses a line, uppercut or forearm. Kick chooses a knee, dropkick or low sweep. Grab drives. Jump launches a press in range. Punch or Kick in the first 16 ticks changes the flight. |
+| Corner | Action at the post, then attack | Add Guard for a flip or steer across for a corkscrew. Land a twisting dive for extra hype, with a longer penalty on a missed standing dive. |
+| Recovering | Punch or Kick near a standing rival | After the initial landing, spring up with an uppercut or scissor sweep. Action still rolls away. |
+| Defending | Tap Guard just before impact | A clean airborne parry restores stamina and rewards hype. Tap Punch, Kick or Grab to reply. |
+| Grip, clutch or pin | Repeatedly tap Punch, Kick, Grab, Dodge, Jump or Action | Fill the escape meter. Green gives a bonus on a hold or count. Guard plus Grab can still reverse the initial tie. After an inside block, Grab breaks it. |
+
+In standard singles, the existing 30-second opening reserve prevents an instant finish. After that window, even a fresh defender must fight out. The authority takes at most one escape tap every three ticks and freezes the target as the hold starts. Power, technique, health, stamina, balance and accumulated falls all matter. Zero health or a combination of critical health and exhaustion, low balance or repeated falls can lock the meter once the opening reserve expires. A held key creates no repeat input. Older replays retain their original count and reversal rules.
+
 ## Inside three · 0.24.0 · rules 23
 
 [Play the new drill](https://frwf2.ja1.io/?mode=training&drill=inside) or choose **Play daily** on the match desk. Each UTC day brings a new singles booking. Pick your wrestler and chase the hit target, block target and win. Your best effort for each star survives retries on this device. Earn all three for a gold star on your local HUD. Consecutive clears build a streak. Replays, room matches and alternate finishes do not award crowns.

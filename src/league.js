@@ -1,6 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
-export const currentRules = 23;
+import { flightMoves } from "./breakaway.js";
+export const currentRules = 24;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -13,6 +14,7 @@ const link = (base,id,displayName,damage,anticipationDuration,staminaCost) => ({
 export const moves = {
   ...data.moves,
   ...expand(data.moves),
+  ...flightMoves(data.moves),
   ...Object.fromEntries(Object.entries(arcs).filter(([,a])=>a.name).map(([id,a])=>[id,{
     ...link(a.knee?"jumping_knee":"high_punch",id,a.name,a.damage,a.contact/60,a.cost),
     category:"clinch",activeDuration:2/60,recoveryDuration:(a.release-a.contact-2)/60,
@@ -99,6 +101,8 @@ export const venues = {
 };
 export const drills = {
   mat:{title:"On the mat",instruction:"Punch for elbow, Kick for leg drop, Guard + Kick for head plunge. Guard + Punch to mount, then Punch on each beat. Grab to drag by the hair. Land a drop or mount.",goal:1},
+  airborne:{title:"Air time",instruction:"Jump, then Punch. Jump again and Kick. Steer across the opponent for a turning attack.",goal:2},
+  breakout:{title:"Beat the count",instruction:"Once the cover lands, tap Punch, Kick, Grab or Action repeatedly. Green gives bonus progress.",goal:1},
   inside:{title:"Inside three",instruction:"Grab. Hold Guard and tap Punch or Kick on each hit. Land three, release Guard and throw with Punch or Kick.",goal:1},
   apron:{title:"Under the ropes",instruction:"At ringside, tap Grab beside a downed opponent’s boots to pull them out.",goal:1},
   weave:{title:"Step outside",instruction:"Hold Up or Down and tap Dodge on green. Answer with Punch, Kick or Grab. Land two counters.",goal:2},

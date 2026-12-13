@@ -36,7 +36,13 @@ export const faceLayer = `
       float split=abs(cutAt.x+3.+1.48*sin(cutAt.y*.18)-.17*cutAt.y+broken*.64);
       float rivulet=(1.-smoothstep(.42,1.85+pixel,split))*smoothstep(1.,7.,cutAt.y)
         *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,wear-.62)))*smoothstep(.61,.84,wear);
-      float stain = max(max(cut,run),rivulet);
+      float cheekMark=abs(e.y-15.+.39*e.x+.47*jag);
+      float scrape=(1.-smoothstep(.49,1.73+pixel,cheekMark))*
+        (1.-smoothstep(4.,13.,abs(e.x-11.)))*smoothstep(.58,.88,wear);
+      float rimLight=(1.-smoothstep(.12,1.2+pixel,abs(line-2.4)))*
+        (1.-smoothstep(3.,11.,abs(cutAt.x)))*smoothstep(.31,.68,wear);
+      diffuseColor.rgb+=vec3(.088,.033,.022)*rimLight*(.64+.36*fresh);
+      float stain = max(max(cut,run),max(rivulet,.77*scrape));
       stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
         *smoothstep(.51,.91,wear));
       float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));

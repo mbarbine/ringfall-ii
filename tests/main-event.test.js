@@ -261,7 +261,7 @@ test("either corner can call the tandem with either partner holding the opponent
 });
 
 test("a depleted defender needs two distinct beats and earns a near-fall on the last count", () => {
-  const m = createMatch();
+  const m = createMatch({rules:23});
   const [a, b] = m.players;
   Object.assign(a, { mode: "cover", target: 1, duration: 180 });
   Object.assign(b, { mode: "covered", target: 0, duration: 180, hp: 20 });

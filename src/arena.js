@@ -676,6 +676,16 @@ export class Arena {
       }
       this.lastShot={slot:shot.slot,name,releaseAxis};
     } else this.lastShot=null;
+    if(m.version>=24 && !fixed && !tabletop && !replayEvent && !shot && !closePin &&
+       !this.minimizeMotion.matches && !m.showground && m.showcase==null && live.length===2) {
+      const defender=live.find(p=>p.mode==="held" || p.mode==="trapped");
+      if(defender) {
+        const focus=Math.min(1,(defender.age+2)/15);
+        const ratio=Math.max(.45,Math.min(1,this.camera.aspect/1.35));
+        this.toward.y+=focus*(1.18-(defender.outside?.67:0)-this.toward.y);
+        this.camPos.lerp(this.toward,.20*focus*ratio);
+      }
+    }
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     if (this.snap) this.retreat = 0;
     this.snap = false;

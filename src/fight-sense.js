@@ -144,3 +144,51 @@ export function chooseThrow(m,f,p,input,fallback) {
   }
   return best;
 }
+
+const fundamentals={
+  punch:["jab","rail_cross","low_punch","high_punch","left_hook","right_hook","shovel_hook","uppercut","check_hook"],
+  kick:["low_kick","side_kick","front_kick","calf_kick","high_kick","switch_kick","roundhouse","step_kick","arc_kick"]
+};
+// Keep the existing discipline selector as a candidate. Neutral repeats
+// can also double up on a fast jab, change levels or exploit an open side.
+// Use the tap sequence rather than the render clock as the random stream.
+export function flurry(m,f,p,input,prefix,selected,called) {
+  const key=input.act,last=f.recentStrikes?.at(-1);
+  if(m.version<24 || !last || called || m.options.mode==="training" ||
+    input.guard || input.run || Math.max(Math.abs(input.x),Math.abs(input.z))>=.48 ||
+    f.outside!==p.outside || !["ready","attack","stun","taunt"].includes(p.mode))return selected;
+  // Let the first two-button link teach the familiar signature pair.
+  if(prefix.length===1 && f.chain+f.kicks===1 && selected!==last)return selected;
+  const hand=key==="punch";
+  const {d,across,closing,wall,drive}=situation(m,f,p,input);
+  const epoch=13*f.chain+23*f.kicks+3*p.blocks+71*f.throws;
+  const favored=hand?f.chain%2?-1:1:f.kicks%2?-1:1;
+  const changes=contactZone(last);
+  const weights=blendFor(f);
+  const cut=!!p.wear && p.wear[0]!==p.wear[1];
+  const candidates=new Set([selected,...fundamentals[key]]);
+  let result=selected,min=Infinity,i=0;
+  for(const id of candidates) {
+    i++;
+    const move=moves[id];
+    if(prefix==="PPPP" && id==="uppercut")continue; // save the six-hit payoff
+    if(id==="rail_cross" && !prefix)continue;
+    if(!move || id===last || (move.animationKey==="kick")===hand || f.stamina<move.staminaCost ||
+       d>Math.min(move.maximumRange,reachLimit(move)+(hand?.38:.55)))continue;
+    const hook=id.includes("hook"),quick=id==="jab" || id==="rail_cross";
+    const zone=contactZone(id), low=zone==="leg", high=zone==="head";
+    const side=id==="left_hook"?-1:id==="right_hook"?1:favored;
+    const near=d<.95, rush=p.mode==="attack" && !p.hit;
+    const score=(id===selected?2.25:0)+(zone!==changes?.43:-.22)+
+      (quick?(rush?1.6:near?-.51:.64)+weights[0]*.08:0)+
+      (hook?(near || wall?.79:-.39)+weights[3]*.075+.37*(side===favored)+side*across*2:0)+
+      (id==="low_punch" || id==="shovel_hook"?weights[2]*.065+drive:0)+
+      (high && cut && (p.wear[1]-p.wear[0])*side>0?.49:0)+
+      (p.guard?high?-.98:low?1.1:.52:p.mode==="stun" && high?.91:0)+
+      (low && p.speed>1?.72:0)+(prefix.length>=2 && move.damage>=10?.6:0)+
+      (closing<-.2 || f.stamina<18 ? (11-move.staminaCost)*.27:0);
+    const bid=ticket(m,f,id,511+i,epoch,score);
+    if(bid<min){result=id;min=bid;}
+  }
+  return result;
+}

@@ -36,11 +36,11 @@ export function guardEdge(m,f,input) {
 
 export function deflectable(f) {
   return f.mode==="attack" && f.strikeKey && !f.hit &&
-    ["quick","heavy"].includes(moves[f.action]?.category) && contactZone(f.action)!=="leg" &&
+    ["quick","heavy","flight"].includes(moves[f.action]?.category) && contactZone(f.action)!=="leg" &&
     !/knee|wizard|spear|head|stiff_arm|rebound|prop/.test(f.action);
 }
 export function catchStrike(m,defender,attacker) {
-  const side=attacker.action==="left_hook"?-1:attacker.action==="right_hook"?1:
+  const side=attacker.flight?attacker.flight.side:attacker.action==="left_hook"?-1:attacker.action==="right_hook"?1:
     (moves[attacker.action].animationKey==="kick"?attacker.kicks:attacker.chain)%2?1:-1;
   defender.guardStart=null;
   defender.guardContact={parry:true,t:m.tick,until:m.tick+returnTicks,

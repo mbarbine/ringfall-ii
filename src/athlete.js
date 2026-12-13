@@ -1,10 +1,11 @@
 // src/athlete.js
 import { clawInk } from "./claw-gear.js";
+import {sportswear,perspiration} from "./sportswear.js";
 import { textile } from "./textile.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
 import { contour } from "./anatomy.js";
-import { balance } from "./league.js";
-import { Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3 } from "three";
+import { fighters,balance } from "./league.js";
+import { Color,Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3 } from "three";
 
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 const sleeve = /UpperArm|Forearm/;
@@ -24,7 +25,7 @@ export function exertion(f) {
 }
 
 // Shape the existing skinned surface in bind space. Joint centers and the source face stay put.
-export function bindAthlete(mesh, physics, build, original, id) {
+export function bindAthlete(mesh, physics, build, original, id, creation) {
   if (mesh.material.name !== "skin-and-ring-gear") return null;
   const g = mesh.geometry,
     positions = g.getAttribute("position"),
@@ -55,6 +56,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     point = new Vector3(),
     radial = new Vector3(),
     offset = new Vector3();
+  const kit = new Float32Array(positions.count);
   const skin = new Float32Array(positions.count * 3);
   const flex = new Float32Array(positions.count * 3);
   const shape = clamp(
@@ -73,6 +75,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
       if (w <= 0) continue;
       const index = joints.getComponent(i, j),
         name = bones[index].name;
+      if (/Thigh|Shin|UpperArm/.test(name) || ["chest","abdomen","pelvis"].includes(name))kit[i]+=w;
       if (name === "head") {
         skin[i * 3] += w;
         if (w > 0.65) head.expandByPoint(point);
@@ -137,6 +140,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     skin[i * 3 + 2] = Math.sign(x) * cheek * clamp((z - 0.4) * 4) * skin[i * 3];
   }
   positions.needsUpdate = true;
+  g.setAttribute("kitWeight",new Float32BufferAttribute(kit,1));
   g.setAttribute("athleteSurface", new Float32BufferAttribute(skin, 3));
   const canFlex = !g.morphAttributes.position?.length;
   if (canFlex) {
@@ -150,9 +154,14 @@ export function bindAthlete(mesh, physics, build, original, id) {
   const { iris, look, brow } = faceUniforms(id);
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
+  const time={value:0};
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
   mesh.material.onBeforeCompile = (shader) => {
+    const palette=fighters[id]?.palette??fighters.chad.palette;
+    shader.uniforms.frTeam={value:new Color(creation?.color??palette.primary)};
+    shader.uniforms.frTrim={value:new Color(creation?.trim??palette.emissive)};
+    shader.uniforms.frTime=time;
     shader.uniforms.frWet = wet;
     shader.uniforms.frFabric = fabric;
     shader.uniforms.frHeight = {value:g.boundingBox.max.y};
@@ -166,12 +175,12 @@ export function bindAthlete(mesh, physics, build, original, id) {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nattribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        frMask=athleteSurface; frLocal=position;
+        frKit=kitWeight; frMask=athleteSurface; frLocal=position;
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
         transformed.y -= .015 * lowerFace * frJaw;
@@ -180,7 +189,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frTeam,frTrim; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -194,7 +203,9 @@ export function bindAthlete(mesh, physics, build, original, id) {
         float detail=1.-smoothstep(.55,1.8,length(fwidth(frLocal))*195.);
         vec3 drop=fract(frLocal*195.)-.5;
         float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
+        ${sportswear}
         ${textile}
+        ${perspiration}
         ${id==="holly_claw"?clawInk:""}
         // Fine sweat beads break up highlights while distant pixels use smooth skin.
         float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
@@ -208,7 +219,7 @@ export function bindAthlete(mesh, physics, build, original, id) {
         `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
         roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
-        roughnessFactor=mix(roughnessFactor,.18,max(wetEye,.69*stainWet));
+        roughnessFactor=mix(roughnessFactor,.18,max(film,max(wetEye,.69*stainWet)));
       `,
       )
       .replace(
@@ -219,17 +230,19 @@ export function bindAthlete(mesh, physics, build, original, id) {
         vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
         vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
         float clothDet=dot(clothDx,clothR1);
-        if(clothCover>.01 && abs(clothDet)>.0000000001)
+        float surfaceRelief=clothRelief+film*.00045+skin*frWet*bead*.00011;
+        if(abs(clothDet)>.0000000001)
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
-            (dFdx(clothRelief)*clothR1+dFdy(clothRelief)*clothR2));
+            (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-7-claw":"frwf-athlete-7";
-  return { mesh, canFlex, wet, wear, fresh, fabric, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-8-claw":"frwf-athlete-8";
+  return { mesh, canFlex, wet, time, wear, fresh, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
+  surface.time.value=tick/60;
   surface.wet.value = exertion(f);
   surface.fabric.value = clamp(f.fabric??0);
   surface.wear.value.set(

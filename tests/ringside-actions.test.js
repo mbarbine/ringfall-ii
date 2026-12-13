@@ -137,7 +137,7 @@ test("fresh one-fall matches use a five-minute clock without stretching sprints 
   assert.equal(pair().limit,18000);
   assert.equal(pair({format:"sprint"}).limit,3600);
   assert.equal(pair({rules:7}).limit,10800);
-  const m=pair();
+  const m=pair({rules:23}); // the previous one-use reversal
   step(m,[{act:"grapple"},{}]);
   advance(m,8);
   step(m,[{},{act:"punch"}]);

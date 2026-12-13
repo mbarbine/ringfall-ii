@@ -55,7 +55,7 @@ test("guard spends stamina, detects contacts and progresses the training drill",
   assert.equal(m.players[0].blocks, 3);
 });
 test("secured grips reserve the receiver, permit a timed reversal and expire", () => {
-  const m = pair();
+  const m = pair({rules:23});
   both(m, { act: "grapple" });
   both(m, {}, { act: "punch" });
   assert.equal(m.players[1].mode, "held");
@@ -94,7 +94,7 @@ test("throw, three-count, pinfall, frozen result and clean rematch", () => {
   assert.equal(createMatch(m.options).players[0].hp, 100);
 });
 test("only a timed kick-out breaks a cover", () => {
-  const m = pair();
+  const m = pair({rules:23});
   cover(m);
   both(m, {}, { act: "action" });
   assert.ok(m.pin);
