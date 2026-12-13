@@ -117,14 +117,17 @@ export function matBot(m,f,p) {
       if(p.age<24 && d<=1.05)return {guard:true};
     }
   }
-  if(p.hp<26)return;
+  const brawl=m.version>=27 && m.options.format==="brawl";
+  const retry=m.version>=27 && f.scout?.escaped>0 && p.hp>=12;
+  if(p.hp<26 && !brawl && !retry)return;
   const option=matOption(m,f,p);
   if(!option)return;
   if(option.axis)return {act:"grapple"};
   const epoch=m.tick-p.age;
-  if(sample(m,f,epoch,991)>(m.options.strategy==="pressure"?.72:.48))return;
+  const chance=brawl?.84:p.hp<26?.31:m.options.strategy==="pressure"?.72:.48;
+  if(sample(m,f,epoch,991)>chance)return;
   const choices=[{act:"punch"},{act:"kick"},{act:"jump"},{act:"kick",guard:true}];
-  if(option.drag)choices.push({act:"grapple"});
+  if(option.drag && (!brawl || p.hp>24))choices.push({act:"grapple"});
   const recent=f.matHistory??[];
   const fresh=choices.filter(cmd=>!recent.includes(matChoice(m,f,p,cmd)));
   const candidates=fresh.length?fresh:choices;

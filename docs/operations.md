@@ -1,6 +1,6 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.27.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.28.0-validation.md) · [Branch review](branch-review.md)
 
 ## Local work
 
@@ -15,6 +15,10 @@ Use Node 22.13 or newer. The retained workflow definitions reference Node 24. Ru
 | Exercise the wrapper without publishing | `./cloudflare-deploy.sh --dry-run` | Includes a fresh install and acceptance. Registry access may still be needed |
 
 The [Vite configuration](../vite.config.js) builds the desk and exhibition. The [Worker configuration](../wrangler.jsonc) binds `dist`, routes API requests through the Worker, sets the custom domain and provides version metadata. The production configuration has Workers AI and the six-hour trigger. The local configuration has no custom route, AI or cron. Local coaching uses authored material. Keep secrets out of source and client bundles.
+
+## Paired rules comparison
+
+Run `node tools/pressure-card.mjs` for 115 hard CPU bouts per format and ruleset. Compare completed contacts separately from the arena and room checks. This command does not publish.
 
 ## Acceptance at freeze
 

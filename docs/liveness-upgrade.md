@@ -1,8 +1,8 @@
 # Combat, presentation and the continuous show
 
-**Runtime guide · 0.27.0 · rules 26**
+**Runtime guide · 0.28.0 · rules 27**
 
-[Play guide](../README.md) · [Evidence](evidence/0.27.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
+[Play guide](../README.md) · [Evidence](evidence/0.28.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 
 The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, state and collision decide the outcome, and the fitted bodies present it. A camera cut, a slow renderer or a rewind must not award a second hit. A complete game review follows all three stages.
 
@@ -14,15 +14,19 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | Venues | 5 | Two equipped rings, three open floors |
 | Drills | 23 | Includes Break the clutch, Inside three, Air time, Beat the count and older timing lessons |
 | Imported move keys | 148 | Base catalog in `src/data/catalog.json` |
-| Runtime move keys | 314 | Includes finishers, utility actions, shared bases and variants |
-| Discipline-specific additions | 96 strikes and 32 paired releases | Four weighted influences in `src/spotbook.js` |
+| Runtime move keys | 322 | Includes finishers, utility actions, shared bases and variants |
+| Discipline-specific additions | 104 strikes and 32 paired releases | Four weighted influences in `src/spotbook.js` |
 | Inside paths | 10 | Two existing and eight additional arcs in `src/infighting.js` |
 | Flight profiles | 11 | Four ordinary jump strikes, three running jump outcomes, two sprint kicks and two get-up attacks |
 | Paired mat actions | 6 | Separate state machine in `src/mat-exchange.js` |
 
-The rows overlap. The 314 entries in [league.js](../src/league.js) are quick 53, heavy 120, grapple 81, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+The rows overlap. The 322 entries in [league.js](../src/league.js) are quick 56, heavy 125, grapple 81, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
 
-The [action ledger](evidence/0.27.0-ledger.json) separates 40 new strikes and 16 releases from 40 variations. [Second Wind](../src/second-wind.js) defines the new contact profiles. [Variations](../src/variations.js) and [joint poses](../src/variation-pose.js) layer 12 running and airborne choices, eight returns, twelve ground and eight post variations onto existing motions. Rebuild the ledger when the neutral weighting changes. A staged selection test measures reachability under those conditions only.
+[Aftershock](../src/pressure.js) adds eight strike profiles. Its run is derived from confirmed events for the same pair over a rolling 75-tick interval. A hit at the same level starts a new run. The third hit adds hype and a reaction accent without a damage multiplier. A new run requires three fresh contacts.
+
+[Assisted selection](../src/fight-sense.js) projects the gap over a short horizon, accounting for lateral movement, guard and the committed step. When no eligible move projects within reach it favors the nearest fit. The forecast never moves a target or awards contact. The seeded draw scores legal alternatives using the wrestler’s blend, exhaustion, available space, counter timing and previous outcomes. A training drill, a booked recipe or a firm direction keeps its direct mapping.
+
+The prior [action ledger](evidence/0.27.0-ledger.json) separates 40 new strikes and 16 releases from 40 variations. [Second Wind](../src/second-wind.js) defines the new contact profiles. [Variations](../src/variations.js) and [joint poses](../src/variation-pose.js) layer 12 running and airborne choices, eight returns, twelve ground and eight post variations onto existing motions. Rebuild the ledger when the neutral weighting changes. A staged selection test measures reachability under those conditions only.
 
 ## From a press to a result
 

@@ -29,19 +29,20 @@ export function contactPose(hit, age) {
   const fold=hit.accent==="fold"?weight:0;
   const launch=hit.flight==="lift" || hit.accent==="lift" ? weight : 0;
   const drive=hit.flight==="push" || hit.flight==="crash" || hit.accent==="crash" || hit.accent==="push" ? weight : 0;
+  const surge=hit.surge?pulse(age-1,5,hit.duration+6):0;
   const spin=hit.flight==="turn" || hit.accent==="turn" ? weight : 0;
   const trip=hit.flight==="trip" || hit.accent==="trip" ? weight : 0;
   return {
     whip: side*.15*snap+side*(face?.26:body?.088:.13)*(front-.72*recover),
     tilt: side*(leg?.21:body?.17:.12)*(weight-.52*brace),
-    spread: (face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
+    spread: .28*surge+(face?.57:leg?.38:-.19)*pulse(age-2,5,hit.duration+7)*jolt,
     yaw: side*.34*spin + side * (face ? .74 : .12) * (front - recover * .17),
     nod: -.16*snap+.12*fold+(face ? -.31 : body ? .24 : .075) * front + .08*recover,
     spine: .19*fold-.33*drive-.17*launch + (body ? .48 : leg ? .16 : -.24) * weight + .07*recover,
-    twist: side * (face ? .33 : .14) * weight,
+    twist: side*.22*surge+side * (face ? .33 : .14) * weight,
     pitch: (body ? .15 : face ? -.095 : .11) * weight,
     roll: side*(.21*spin+.16*trip) + side * (leg ? .23 : face ? .112 : .076) * weight,
-    sink: .055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,
+    sink: .074*surge+.055*fold+.12*trip-.072*launch + (leg ? .21 : body ? .115 : .056) * weight,
     yield: .092*drive + (body ? .125 : .092) * weight + .035*brace,
     flinch: pulse(age - .85, 3.9, hit.duration + 4) * jolt,
     brace,

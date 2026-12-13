@@ -1,4 +1,5 @@
 // src/spotbook.js
+import {pressureBook} from "./pressure.js";
 import {handsAndFeet,lifts} from "./second-wind.js";
 // Four influences per wrestler, independent of mode. Punch, kick and
 // tie-up use the same blend but have separate spatial and timing costs.
@@ -128,9 +129,10 @@ for(const [style,rows] of paired.entries())
   for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
     throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip};
 
-for(const [style,rows] of handsAndFeet.entries())
+for(const [since,book] of [[26,handsAndFeet],[27,pressureBook]])
+for(const [style,rows] of book.entries())
   for(const [id,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry] of rows)
-    strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry,since:26};
+    strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry,since};
 for(const [style,rows] of lifts.entries())
   for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
     throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip,since:26};

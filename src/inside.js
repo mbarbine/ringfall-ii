@@ -3,7 +3,7 @@ import { stressKit,leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { moves } from "./league.js";
 
-import { arcs, insideChoice, insideInput } from "./infighting.js";
+import { arcs, insideChoice, pressureInside, insideInput } from "./infighting.js";
 
 export const insideTiming=arcs;
 export const releaseAt=(m,beat)=>beat.t+(m.version>=23 && beat.outcome==="block" ?
@@ -25,7 +25,7 @@ export function insideCommand(m,f,p,input) {
   const link=modern && f.insideLink;
   // A blocked string must never fall through to an unintended throw.
   if(modern && f.gripSpent && (!link || link.until<m.tick || link.chain>=3))return true;
-  const {id,side}=insideChoice(f,modern?input:{act:input.act},link);
+  const {id,side}=m.version>=27?pressureInside(m,f,p,input,link):insideChoice(f,modern?input:{act:input.act},link);
   const timing=arcs[id];
   if(f.stamina<timing.cost || p.mode!=="held" || f.target!==p.slot)return modern;
   f.stamina-=timing.cost;

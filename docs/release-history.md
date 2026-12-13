@@ -1,6 +1,10 @@
-# Ringfall II release notes through 0.27.0
+# Ringfall II release notes through 0.28.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.27.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.28.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+
+## 0.28.0 · Aftershock
+
+Eight standing profiles join the roster. Neutral presses use one forecast at commitment. Changing levels twice on three clean contacts earns Aftershock. Brawl favors short strings in the tie, throws with room to land and ground follow-ups. Direct input, the three-contact cap and escape windows remain available. See the [paired comparison](evidence/0.28.0-validation.md).
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
 

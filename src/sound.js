@@ -168,6 +168,10 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
+      if(event.pressure===3) {
+        toneAt(context,62,.13,at+.022);
+        cheer=true;
+      }
     } else if (type === "round") {
       toneAt(context, 780, .45, at);
       toneAt(context, 1040, .25, at + .14);
