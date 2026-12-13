@@ -1293,6 +1293,15 @@ function paintHud(m = match) {
       label(coach,m.race?rivalNames[rival?.cornerStyle]+" · Win the race or finish the fight":
         mobile.matches?"Steer + Fly · Drag then Slam":"U Fly · V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
   }
+  if(!replay && !training && m.version>=35) {
+    const rival=nearest(m,p);
+    if(!m.tick && !m.race && m.options.opening)label(coach,m.options.opening==="space"?
+      "Tap Punch or Kick to leap into range":m.options.opening==="rail"?
+      "Drive them into the ropes · Guard against the rebound":m.options.opening==="back"?
+      "Your back is to the ropes · Punch or Kick to spring back":"Punch › Kick › Punch   /   Kick › Kick › Kick");
+    if(p.wire)label(coach,p.wire.reply?"Return set · Guard to brace":"On the ropes · Punch or Kick to spring back · Guard to brace");
+    else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
+  }
   const fightOut=breakoutCue(m,p);
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
@@ -1311,7 +1320,7 @@ async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
     arena = new Arena($("arena"));
-    const angle = storage.get("angle","Auto");
+    const angle = new URLSearchParams(location.search).get("cam")==="live"?"Auto":storage.get("angle","Auto");
     arena.angle = angles.includes(angle) ? angle : "Auto";
     label($("view-angle"),"Cam · "+arena.angle);
     label($("pace"),pace+"×");
@@ -2144,7 +2153,18 @@ function wildCard() {
   play(options);
 }
 $("wild").onclick=wildCard;
-$("quick").onclick = () => play({...card("singles"),closeStart:true});
+const layouts=["rail","back","pocket","space"];
+function quickMatch(force) {
+  const options=card("singles");
+  if(force==="rail" || force==="back")options.venue="dome";
+  const starts=venues[options.venue].ring?["rail","pocket","space"]:["pocket","space"];
+  const previous=storage.get("lastOpening","");
+  const candidates=starts.filter(s=>s!==previous);
+  const opening=layouts.includes(force)?force:previous?candidates[options.seed%candidates.length]:starts[0];
+  storage.set("lastOpening",opening);
+  play({...options,opening,closeStart:true});
+}
+$("quick").onclick=()=>quickMatch();
 
 // A featured booking supplies only normal singles options. Player one
 // takes the left corner and every input from the bell is theirs.
@@ -2262,7 +2282,7 @@ document.addEventListener("visibilitychange", () => {
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
 const gymOptions=lesson=>({ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,
-  mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
+  opening:lesson.opening,mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
 function closeGym() {
   gym=null;
   $("gym-bar").hidden=true;
@@ -2312,10 +2332,12 @@ $("gym-speed").onclick=()=>{
   if(gym){gym.rate=cycle([1,.5,.25],gym.rate);showGym();}
 };
 $("gym-exit").onclick=leave;
+const requestedQuick=new URLSearchParams(location.search).get("quick");
 const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search).get("gym"));
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
 else if(new URLSearchParams(location.search).get("wild")==="1")wildCard();
+else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
 setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

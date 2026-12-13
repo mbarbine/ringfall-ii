@@ -46,6 +46,7 @@ import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
 import {landingInput} from "./continuations.js";
+import {placeOpening,surge,loadRope,springReturn,reachIn} from "./live-wire.js";
 import {startCard,scoreCard,specialty} from "./wild-card.js";
 import { acceleration,directActions,handCall,slamCall,launchCall } from "./roughhouse.js";
 import { legLoad, recordLeg } from "./footwork.js";
@@ -230,6 +231,7 @@ export function createMatch(options = {}) {
     match.players[0].x=-.55;
     match.players[1].x=.55;
   }
+  placeOpening(match,venues[venue],options.opening);
   if(rules>=31 && ["singles","tag","royale"].includes(mode) &&
      Number.isInteger(options.discipline) && options.discipline>=0 && options.discipline<4)
     match.options.discipline=options.discipline;
@@ -378,6 +380,7 @@ function resetMatDrill(m) {
 }
 function state(f, mode, duration = 0, action = null, target = null) {
   if(f.groundPress && mode!=="ready")delete f.groundPress;
+  if(f.wire)delete f.wire;
   if(f.haul)delete f.haul;
   if(f.rideInputs)delete f.rideInputs;
   if(f.actionStart!=null)delete f.actionStart;
@@ -923,6 +926,7 @@ function contact(m, f, p, preview=false) {
       Object.assign(hit, { zone, side, impulse });
       strikeRun(m,f,p,prior,hit);
       riposte(m,f,p,hit,reply);
+      surge(m,f,p,hit);
       if (m.version>=11 && zone==="body") stressKit(p,.046+.072*impulse);
       if (m.version>=11 && zone==="leg") {
         hit.legSide=recordLeg(p,m.tick,f.action,impulse);
@@ -943,7 +947,11 @@ function contact(m, f, p, preview=false) {
       knockdown(m,p,1.86);
       emit(m,"drive",f,p,"Circuit Breaker Spear");
     } else if (fall) knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
-    else state(p, "stun", duration);
+    else {
+      const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
+      state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
+      if(wire)p.wire=wire;
+    }
     terminal(m, f, p);
     return;
   }
@@ -2007,6 +2015,10 @@ function performAction(m, f, p, input, human=false) {
     } else startMove(f, "grapple_miss", p);
     return;
   }
+  if(human && !inStride(f) && !heldPiece(m,f.slot)) {
+    const entry=reachIn(m,f,p,input,range);
+    if(entry && launchStrike(m,f,p,input,entry))return;
+  }
   if (key === "punch") {
     const running=inStride(f);
     let id = style.chain[f.chain % style.chain.length];
@@ -2160,6 +2172,27 @@ function advance(m, f, p, input, human=false) {
   if (apronStep(m, f, input)) return;
   if(m.version>=26)redirectStep(m,f);
   if (m.version >= 2) recoverBalance(f, m.tick, m.version);
+  if(f.wire) {
+    const reply=springReturn(m,f,p,input,emit);
+    if(reply) {
+      ready(f);
+      if(reply==="guard") {
+        f.guard=f.stamina>1;
+        emit(m,"escape",f,p,"Braced on the ropes");
+      } else {
+        const kick=reply==="kick",id=kick?"jetstream_kick":"vault_high_cross";
+        if(!launchStrike(m,f,p,input,id)) {
+          act(m,f,p,{...input,act:reply,guard:false,run:false},human);
+        } else {
+          f.returning=true;
+          emit(m,"rally",f,p,kick?"Slingshot boot":"Slingshot cross");
+        }
+      }
+      return;
+    }
+    if(f.wire && (input.guard || ["punch","kick","dodge"].includes(input.act)))
+      input={...input,act:null};
+  }
   f.rebound = Math.max(0, f.rebound - 1);
   if (f.mode === "ready") {
     if (m.version >= 6) input = reboundInput(f, input);
@@ -2184,7 +2217,7 @@ function advance(m, f, p, input, human=false) {
     );
     f.speed =
       length *
-      (input.run ? (f.launch ? 5.65 : 4.8) : 2.8) *
+      (input.run ? (f.launch ? 5.65 : m.version>=35 && m.options.mode!=="training"?5.25:4.8) : m.version>=35 && m.options.mode!=="training"?3.08:2.8) *
       (0.78 + stats.speed * 0.003) *
       (f.guard ? 0.4 : 1) * (1-.17*legLoad(f,m.tick)) *
       (m.version >= 4 ? 1 - 0.115 * landingSoreness(f, m.tick) : 1);
@@ -2791,6 +2824,11 @@ function separate(m) {
 // scores well. Only change a free neutral CPU call, never a human input,
 // a protected response, a booked combo or a committed approach.
 export function bot(m,f) {
+  if(f.wire && m.tick-f.wire.t===10) {
+    const roll=sample(m,f,m.tick,2602);
+    if(roll<(m.options.difficulty==="hard"?.77:m.options.difficulty==="rookie"?.17:.47))
+      return {act:roll<.25?"kick":"punch"};
+  }
   const cmd=decide(m,f);
   if(m.version<26 || f.mode!=="ready" || m.options.mode==="training" ||
     (f.combo?.until>=m.tick && f.combo.code.length>=2) ||
@@ -3531,7 +3569,7 @@ export function step(m, commands = {}) {
         const input=contextualCommand(m,f,p,command);
         recordDecision(m,f,p,raw,input);
         if(m.version>=30) {
-          const recovery=recoveryBeat(m,f,p,input);
+          const recovery=!f.wire && recoveryBeat(m,f,p,input);
           if(recovery)return recovery;
         }
         return sequence(m,f,p,input);

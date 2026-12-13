@@ -212,6 +212,11 @@ export function soundEvents(context, fresh, at = context.currentTime) {
         airAt(context,at+.013);
         toneAt(context,event.zone==="head"?124:76,.148,at+.037);
       }
+      if(event.flurry) {
+        toneAt(context,event.zone==="head"?131:71,.14,at+.006);
+        toneAt(context,47,.186,at+.041);
+        cheer=true;
+      }
       if(event.riposte) {
         toneAt(context,event.zone==="head"?185:98,.082,at+.018);
         cheer=true;
@@ -226,6 +231,9 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     } else if (type === "count") {
       impactAt(context, false, "block", { impulse:.68 }, at);
       toneAt(context, 188, .085, at);
+    } else if(type==="rally") {
+      airAt(context,at);
+      toneAt(context,147,.12,at+.027);
     } else if (type === "rope" || type === "whip") {
       toneAt(context, type === "rope" ? 132 : 79, .2, at);
       toneAt(context, 239, .11, at + .03);

@@ -1,5 +1,11 @@
 # Ringfall II production roadmap
 
+**13 December 2026 · Live Wire 0.36.0 · rules 35**
+
+[Open a real fight at the ropes](https://frwf2.ja1.io/?quick=rail&cam=live) · [Controls and openings](README.md#live-wire--0360--rules-35)
+
+New normal-match openings, advancing strikes, three-hit style endings, queued grabs, rope reversals, running footwork and broadcast art. Production packaging and release checks only. Human playability, low-end frame times, screen-space contact and hardware input latency still need measurement.
+
 **13 December 2026 · Wild Card 0.35.0 · rules 34**
 
 [Play a shuffled match](https://frwf2.ja1.io/?wild=1) · [Directional launches and air catches](README.md#wild-card--0350--rules-34)

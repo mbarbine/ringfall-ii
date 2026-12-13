@@ -1,4 +1,5 @@
 // src/spotbook.js
+import {closers} from "./live-wire.js";
 import {roughHands,roughThrows} from "./roughhouse.js";
 import {quickStrikes,aerialThrows} from "./first-bell.js";
 import {crossfireStrikes,crossfireThrows} from "./crossfire.js";
@@ -132,7 +133,7 @@ for(const [style,rows] of paired.entries())
   for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
     throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip};
 
-for(const [since,book] of [[26,handsAndFeet],[27,pressureBook],[28,crossfireStrikes],[31,quickStrikes],[32,roughHands]])
+for(const [since,book] of [[26,handsAndFeet],[27,pressureBook],[28,crossfireStrikes],[31,quickStrikes],[32,roughHands],[35,closers]])
 for(const [style,rows] of book.entries())
   for(const [id,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry] of rows)
     strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry,since};

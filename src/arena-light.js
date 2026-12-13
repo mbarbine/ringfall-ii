@@ -61,7 +61,7 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   fill.intensity=8+heat*3.2+beat*3.6;
   if(m.version>=31 && !performance && !arena.minimizeMotion.matches) {
     const hit=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<37 && e.outcome==="hit" &&
-      (e.flight || e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
+      (e.flight || e.flurry || e.wire || e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
     if(hit) {
       const t=m.tick-hit.t;
       const lift=Math.min(1,(t+1)/4)*Math.exp(-t/13);

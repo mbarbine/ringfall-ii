@@ -11,6 +11,16 @@ const shot=(id,title,line,hint,end,script,options={})=>({id,title,line,hint,end,
 // Both seats send ordinary button edges. Use the same neutral opening as
 // Quick match or the existing mat/apron starts. No animation or hit overrides.
 export const sequences=[
+  shot("livewire","Rope reversal","Kick as the ropes stretch",
+    "The rival attacks first. Tap Kick on the rebound or guard to brace.",128,
+    {24:kick},{opening:"back",rival:{6:{act:"fly",x:1}}}),
+  shot("comeback","Leap into range","Punch from outside the pocket",
+    "Start with space. A neutral punch commits the jump at takeoff.",87,{6:punch},{opening:"space"}),
+  shot("turbine","Turbine","Kick › Kick › Kick",
+    "Land three neutral kicks using Capoeira. A fourth calls the heel finisher.",119,
+    sequence(5,7,[kick,kick,kick]),{discipline:1}),
+  shot("blackout","Blackout","Punch › Kick › Punch",
+    "Land punch, kick and punch with Prison brawl.",109,sequence(5,7,[punch,kick,punch]),{discipline:3}),
   shot("hardline","Hardline headbutt","Headbutt","Watch the pullback, contact and recoil. Use H or D-pad Up.",86,{8:{act:"headbutt"}}),
   shot("skywheel","Skywheel","↑ + U  /  Fly","Spin through a high kick. Hold Up and tap Fly.",91,{8:{act:"fly",z:-1}}),
   shot("net","Air catch","Guard at contact  ›  Slam","Catch Skywheel with a late guard, then tap Slam within 16 ticks.",139,

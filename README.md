@@ -2,6 +2,18 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Live Wire · 0.36.0 · rules 35
+
+[Start at the ropes](https://frwf2.ja1.io/?quick=rail&cam=live) · [Fight out of trouble](https://frwf2.ja1.io/?quick=back&cam=live) · [Start a step apart](https://frwf2.ja1.io/?quick=space&cam=live) · [Rope reversal in Open Gym](https://frwf2.ja1.io/?gym=livewire)
+
+Quick match changes the distance and starting position on each new card. The two rope links put you in FRWF Arena. The live camera link temporarily selects Auto. Fixed camera preferences and reduced motion are still available.
+
+* Tap Punch or Kick from a step outside range for a committed flying attack. A sidestep can make it miss. Approach or back away to change the distance.
+* Land three clean neutral hits up close. Existing recipes take priority. The other endings depend on your style and stamina. Try [Capoeira's K K K](https://frwf2.ja1.io/?gym=turbine) or [Prison brawl's J K J](https://frwf2.ja1.io/?gym=blackout).
+* In singles, drive a rival into the ropes. Cover the return or try to grab them first. If your own back hits the ropes, press J or K during compression to launch back, or brace with Guard.
+* Enter J K L to queue a Grab behind a punch and kick. In a string of repeated punches or kicks, H, V, B, U, M or N replaces two or more identical waiting punches or kicks. A single waiting strike and mixed strings keep their order. Guard still cancels the string.
+* The Auto camera drops toward the exchange. Look for the step that catches a hard hit, the shift in the trailing boot at speed, the ringside boards, elbow pads and individual nameplates.
+
 ## Wild Card · 0.35.0 · rules 34
 
 [Play Wild Card](https://frwf2.ja1.io/?wild=1) · [Skywheel](https://frwf2.ja1.io/?gym=skywheel) · [Cathedral Heel](https://frwf2.ja1.io/?gym=cathedral) · [Catch a flying rival](https://frwf2.ja1.io/?gym=net) · [Blue Ridge Senton](https://frwf2.ja1.io/?gym=senton)

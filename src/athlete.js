@@ -1,4 +1,5 @@
 // src/athlete.js
+import {printKit,embroidery} from "./fight-kit.js";
 import { clawInk } from "./claw-gear.js";
 import {sportswear,perspiration} from "./sportswear.js";
 import { textile } from "./textile.js";
@@ -159,7 +160,13 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
   const overlap={value:false};
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
+  const number=Math.max(0,Object.keys(fighters).indexOf(id));
+  let print;
+  mesh.material.addEventListener("dispose",()=>print?.dispose());
   mesh.material.onBeforeCompile = (shader) => {
+    print??=printKit(id,creation,fighters[id]??fighters.chad,number);
+    shader.uniforms.frPrint={value:print};
+    shader.uniforms.frLayout={value:number};
     const palette=fighters[id]?.palette??fighters.chad.palette;
     shader.uniforms.frTeam={value:new Color(creation?.color??palette.primary)};
     shader.uniforms.frTrim={value:new Color(creation?.trim??palette.emissive)};
@@ -209,7 +216,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -224,6 +231,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         vec3 drop=fract(frLocal*195.)-.5;
         float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
         ${sportswear}
+        ${embroidery}
         ${textile}
         ${perspiration}
         ${id==="holly_claw"?clawInk:""}
@@ -253,14 +261,14 @@ export function bindAthlete(mesh, physics, build, original, id, creation) {
         vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
         vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
         float clothDet=dot(clothDx,clothR1);
-        float surfaceRelief=clothRelief+film*.00045+skin*frWet*bead*.00011;
+        float surfaceRelief=clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011;
         if(abs(clothDet)>.0000000001)
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
             (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-9-claw":"frwf-athlete-9";
+  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-10-claw":"frwf-athlete-10";
   return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

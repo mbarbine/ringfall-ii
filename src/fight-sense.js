@@ -1,4 +1,5 @@
 // src/fight-sense.js
+import {closingStrike} from "./live-wire.js";
 import {quickChoice,quickStrikes} from "./first-bell.js";
 import {strikeEnvelope} from "./rhythm.js";
 import {opening} from "./crossfire.js";
@@ -290,6 +291,11 @@ function continuousKick(m,f,p,input,d,discipline) {
 }
 export function assistedStrike(m,f,p,input,prefix,base,booked) {
   const discipline=f.slot===0?m.options.discipline:f.cornerStyle;
+  const close=closingStrike(m,f,p,input,prefix,booked,discipline);
+  if(close) {
+    candidate(m,f,close,0,input.pressedAt);
+    return close;
+  }
   if(m.version>=31 && !booked) {
     const light=continuousKick(m,f,p,input,Math.hypot(p.x-f.x,p.z-f.z),discipline);
     if(light) {
@@ -430,7 +436,8 @@ export function leadStep(m,f,p,move,d=Math.hypot(p.x-f.x,p.z-f.z)) {
   const yaw=Math.max(-.145,Math.min(.145,Math.atan2(across,Math.max(.65,d+along))));
   const close=/knee|wizard/.test(move.id)?.69:kick?reachLimit(move)<1?.81:.99:
     /headbutt|uppercut|head_bop/.test(move.id)?.73:["jab","rail_cross","high_punch"].includes(move.id)?1.05:.86;
-  const travel=d>move.maximumRange?0:Math.max(0,Math.min(kick?.55:.38,
+  const stride=m.version>=35 && m.options.mode!=="training" && d<=1.5;
+  const travel=!stride && d>move.maximumRange?0:Math.max(0,Math.min(stride?kick?.68:.62:kick?.55:.38,
     d+Math.max(-.13,Math.min(.24,along))-Math.min(close,reach-.102)));
   const lateral=across*Math.cos(yaw)-(d+along)*Math.sin(yaw);
   const forward=(d+along)*Math.cos(yaw)+across*Math.sin(yaw)-travel;

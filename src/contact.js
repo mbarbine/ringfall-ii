@@ -193,6 +193,19 @@ export function plantFeet(actor, f, tick) {
       goal.y += (active ? .11 : .04) * sweep;
       actor.root.localToWorld(goal);
       foot.placed.lerpVectors(foot.anchor, goal, ease(u / .24));
+    } else if (f.mode==="stun" && f.wire) {
+      // Catch the recoil in two steps. The boot nearest the ropes plants first.
+      if(foot.catchAt!==f.wire.t || discontinuity) {
+        foot.catchAt=f.wire.t;
+        foot.takeoff.copy(foot.placed);
+      }
+      const age=tick-f.wire.t,lead=foot.side===style.lead;
+      const land=ease((age-(lead?3:0))/8);
+      const push=ease((age-(lead?10:13))/9);
+      ideal[f.wire.axis]-=f.wire.sign*((lead?.24:.10)+.097*push);
+      foot.placed.lerpVectors(foot.takeoff,ideal,land);
+      foot.placed.y+=.115*Math.sin(Math.PI*land)+.073*Math.sin(Math.PI*push);
+      foot.anchor.copy(foot.placed);
     } else if (f.mode === "stun" && f.reaction && !f.guard &&
         tick >= f.reaction.t && tick - f.reaction.t <= 15) {
       // One foot catches the displaced centre of mass. Keep the other
@@ -267,6 +280,11 @@ export function plantFeet(actor, f, tick) {
           const lift=Math.sin(Math.PI*u);
           foot.roll=forward*lift*((.44+.3*run)*(1-u)-.22*u);
           foot.yaw=foot.side*(.09+.05*(1-run))*lift;
+          if(actor.rules>=35) {
+            const lateral=foot.heading.x*Math.cos(f.angle)-foot.heading.z*Math.sin(f.angle);
+            foot.yaw+=.27*lateral*lift;
+            foot.roll+=forward*.41*run*Math.sin(Math.PI*ease(u/.66));
+          }
         }
         goal
           .copy(ideal)
@@ -276,6 +294,11 @@ export function plantFeet(actor, f, tick) {
           );
         foot.placed.lerpVectors(foot.takeoff, goal, u * u * (3 - 2 * u));
         foot.placed.y += (style?.lift ?? 0.11) * Math.sin(Math.PI * u);
+        if(actor.rules>=35 && f.mode==="ready") {
+          const heel=ease((f.speed-2.75)/2.15)*Math.sin(Math.PI*ease(u/.72));
+          foot.placed.addScaledVector(foot.heading,-.117*heel);
+          foot.placed.y+=.125*heel;
+        }
         if(actor.rules>=32) {
           const swing=Math.sin(Math.PI*u);
           foot.placed.y+=.10*Math.max(0,foot.roll);

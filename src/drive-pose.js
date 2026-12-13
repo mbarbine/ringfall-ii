@@ -3,7 +3,7 @@ import { smooth } from "./motion.js";
 import { contactZone } from "./impact.js";
 
 const turns = {
-  armada_roundhouse:.78,
+  turbine_crescent_kick:.79,armada_roundhouse:.78,
   spinning_back_kick: .50, spin_side_kick: .59, spinning_heel_kick: .68,
   spinning_hook_kick: .72, spinning_roundhouse: .78, heel_hook_kick: .64,
 };

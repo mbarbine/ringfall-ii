@@ -23,6 +23,7 @@ export function deal(card,roster,venues,previous={}) {
   const contract=pick(Object.keys(targets),[previous?.contract],16);
   const history={rivals:[...recent,rival],venue,contract};
   return {history,options:{...card,ids:[player,rival],designs:[card.designs[0],null],
+    opening:contract==="flight"?"space":venues[venue].ring && contract==="casts"?"rail":"pocket",
     contract,venue,format:venues[venue].ring?"standard":"brawl",closeStart:true}};
 }
 
