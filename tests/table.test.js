@@ -57,8 +57,8 @@ test("a body crosses the board on descent, breaks it once, then takes one landin
   // The carry preview must recognise the torso even when the boots miss.
   assert.equal(landingAt(m,a.x,a.z-1.36,false,0),"table");
   assert.notEqual(landingAt(m,a.x,a.z-1.36,false,Math.PI),"table");
-  // Front grip starts at 11. Early kick at 20 waits until 33.
-  const delay=22-(20-11);
+  // Front grip starts at 11. Early kick at 20 waits until 43.
+  const delay=32-(20-11);
   let pre,post;
   while(m.tick<85+delay) {
     step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"kick"}:{},{}]);

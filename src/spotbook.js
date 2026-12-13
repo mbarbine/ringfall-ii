@@ -1,4 +1,5 @@
 // src/spotbook.js
+import {handsAndFeet,lifts} from "./second-wind.js";
 // Four influences per wrestler, independent of mode. Punch, kick and
 // tie-up use the same blend but have separate spatial and timing costs.
 export const disciplines=["Kung fu","Capoeira","Jiu-jitsu","Prison brawl"];
@@ -126,6 +127,13 @@ for(const [style,rows] of returns.entries())
 for(const [style,rows] of paired.entries())
   for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
     throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip};
+
+for(const [style,rows] of handsAndFeet.entries())
+  for(const [id,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry] of rows)
+    strikes[id]={style,displayName,base,wind,recovery,cost,damage,bow,arc,coil,dip,follow,sell,entry,since:26};
+for(const [style,rows] of lifts.entries())
+  for(const [id,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip] of rows)
+    throws[id]={style,displayName,base,ticks,damage,peak,depth,wind,lift,side,angle,reach,grip,since:26};
 
 export function expand(base) {
   const book={};

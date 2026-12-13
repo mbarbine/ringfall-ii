@@ -108,7 +108,11 @@ export function rackSupport(receiver,owner,f) {
   const margin=.34;
   if(closest.lengthSq()<margin*margin) {
     const length=closest.length();
-    if(length>1e-6)start.addScaledVector(closest,(margin/length-1)*smooth(weight*4));
+    // A taller rider can still be folded toward a shorter carrier on the
+    // first step out of a tie. Protect the trunk before taking the weight.
+    const guard=receiver.rules>=26 && !airborne && !exit && !f.rack.origin ? .315 : 0;
+    const correction=Math.max(guard-length,(margin-length)*smooth(weight*4));
+    if(length>1e-6)start.addScaledVector(closest,correction/length);
   }
   if(f.rack.origin && f.age<20) {
     // Apply the same translation to all joints when a bent knee or a

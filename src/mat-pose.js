@@ -36,8 +36,15 @@ export function matMotion(a,f) {
     anchor(a,.152+.105*shock+.078*Math.abs(turn)+.05*tug+bob+.12*dip,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*shock,
       .12*g.side*shock+.15*tug,turn*1.32);
+    const stand=g.rise?smooth((t-45)/(f.duration-45)):0;
+    if(stand){
+      const knee=Math.sin(Math.PI*stand);
+      a.pivot.position.lerp(v.set(0,-.085-.19*knee,0),stand);
+      a.pivot.rotation.x+=(.14+.3*knee-a.pivot.rotation.x)*stand;
+      a.pivot.rotation.z*=1-stand;
+    }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock,tug,turn,dip,side};
+    return {receiver:true,shock,tug,turn,dip,side,stand};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -109,8 +116,10 @@ export function matLimbs(actor,f,partner) {
       const lift=pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
       aim(leg,s*(.18+.09*shock),.114+lift+Math.max(0,shock)*(lead?.24:.13),
         -.056-.12*brace-.11*pose.dip,s*.18,1,.14);
-      aim(arm,s*(.46-.31*brace),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug,
-        -1.07-.4*brace,s,.28,.35);
+      const up=pose.stand??0;
+      aim(arm,s*(.46-.31*brace-.16*up),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13,
+        -1.07-.4*brace+1.28*up,s,.28,.35);
+      if(up)aim(leg,s*.20,.111,s*.17,s*.18,.18,1,up);
       continue;
     }
     if(hold) {

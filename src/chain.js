@@ -1,5 +1,7 @@
 import { hasReserve } from "./endurance.js";
 // Shared timing for the match authority, player cues and replay.
+// A fresh tie settles at pose age ten. Preserve a complete response after it.
+export const gripTicks=m=>m.version>=26?32:22;
 export const lowThrow = id => id === "arm_drag" || id === "takedown";
 export const counterOpen = f => f.mode==="held" && f.age>=(f.rear?10:5) && f.age<(f.rear?25:22);
 export const counterCost = f => 8+6*(f.switches??0);
@@ -19,7 +21,7 @@ export function holdAdvice(m,f){
     return f.switches>=2||f.stamina<counterCost(f)?"GRAB NOW · Break free":"GRAB NOW · Guard + Grab to reverse for "+counterCost(f)+" stamina";
   }
   if(f.mode!=="grip")return "";
-  if(f.commit)return "Release set · "+((Math.max(0,22-m.tick+f.claspAt))/60).toFixed(1)+"s · Dodge to switch";
+  if(f.commit)return (m.version>=26 && f.commit.act?"Queued "+f.commit.act:"Release set")+" · "+((Math.max(0,gripTicks(m)-m.tick+f.claspAt))/60).toFixed(1)+"s · Dodge to switch";
   if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":"Rear control · Punch suplex · Kick slam · Grab toss"+
     (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
   if(m.version>=17 && m.options.mode!=="training" && f.stamina>=12 && !f.gripLink && f.hype<75)

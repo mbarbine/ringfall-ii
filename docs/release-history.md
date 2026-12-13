@@ -1,8 +1,17 @@
-# Ringfall II release notes through 0.26.0
+# Ringfall II release notes through 0.27.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.26.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.27.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
+
+## Second Wind · 0.27.0 · rules 26
+
+- The front grip settles at tick 10. An early ordinary throw waits until tick 32. Choose rapid or paced taps. Practise in **Break the clutch**.
+- Steer a timed defense. Change the angle of a return. Use Guard + Grab by the head to stand a rival into rear control. A nearby third wrestler can save the defender in a four-person ground exchange.
+- Forty strikes, sixteen paired releases and forty variations use the existing controls. The [interaction ledger](evidence/0.27.0-ledger.json) records staged calls and responses.
+- The hand solver follows the actual supporting arm. The referee has a separate uniform shader. Surface response, fall motion, audience attention and the camera follow the exchange.
+- Review solo singles chronologically, retry the setup or give the CPU a fresh opening. Look for Encore on the daily booking. The show can prepare the next pair of models, report delayed bookings and return to live playback.
+- [Measurements and outstanding review](evidence/0.27.0-validation.md) distinguish automated checks, physical testing and visual approval. GitHub Actions remain off.
 
 ## Ringside Rhythm · 0.26.0 · rules 25
 

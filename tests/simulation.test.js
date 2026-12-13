@@ -71,6 +71,8 @@ function cover(m) {
   both(m, { act: "grapple" });
   advance(m, 8);
   both(m, { act: "kick" });
+  if(m.players[0].commit)advance(m, m.players[0].claspAt+(m.version>=26?32:22)-m.tick);
+  assert.equal(m.players[0].mode,"throw");
   advance(m, m.players[0].duration);
   assert.equal(m.players[1].mode, "down");
   both(m, { act: "action" });
@@ -176,7 +178,7 @@ test("a table at the landing point breaks once and registers the impact", () => 
   both(m, { act: "grapple" });
   both(m, { act: "kick" });
   assert.equal(m.players[0].commit.act,"kick");
-  advance(m, 21+50);
+  advance(m, 31+50);
   assert.ok(m.table.broken);
   assert.equal(m.events.filter((e) => e.type === "break").length, 1);
 });

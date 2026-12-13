@@ -11,6 +11,7 @@ import { clearance, replayFrame, liftFrame, pinFrame, countView, groundFrame } f
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
+import {clearLens} from "./sightline.js";
 import { poseCard } from "./ensemble.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -477,6 +478,7 @@ export class Arena {
     this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
     if (this.poseTick !== m.tick) {
       this.poseTick = m.tick;
+      for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
       poseCard(this.actors, m, this.blood);
       const v = venues[this.venueId];
       const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
@@ -495,6 +497,10 @@ export class Arena {
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
     this.showLight(this,m,venues[this.venueId],tabletop);
+    if(this.venueId==="underground" && !this.minimizeMotion.matches){
+      const rail=m.events.findLast(e=>e.type==="surface" && m.tick-e.t<36);
+      if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
+    }
     this.decoration?.equipment?.stains?.draw(m,this.blood,venues[this.venueId],this.deflection);
     crowdReaction(this.decoration,m,this.minimizeMotion.matches,this.actors,
       this.quality==="performance" || !this.renderer.shadowMap.enabled);
@@ -697,6 +703,8 @@ export class Arena {
         this.camPos.lerp(this.toward,.20*focus*ratio);
       }
     }
+    if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
+      clearLens(m,this.camPos,this.toward);
     const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
     if (this.snap) this.retreat = 0;
     this.snap = false;

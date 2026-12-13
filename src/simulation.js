@@ -10,11 +10,15 @@ import {
   recordLanding,
   breakOnDescent,
 } from "./environment.js";
+import {variation} from "./variations.js";
+import {gripTicks} from "./chain.js";
+import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
 import {liveStruggle,resistance,struggle,struggleBot} from "./struggle.js";
 import { airChoice, flightPlan, profiles, fly, relative, sprintKick } from "./breakaway.js";
 import { runningPunch,leapingPunch } from "./run-choice.js";
 import {clearancePairs,clearBodies} from "./body-clearance.js";
 import {contextualCommand,canContextCover} from "./context-command.js";
+import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
 import { clearLooseProps } from "./prop-clearance.js";
 import { flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
@@ -22,7 +26,7 @@ import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
-import { comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
+import { contactZone, comboPrefix, recipes, hitBalance, recoverBalance } from "./impact.js";
 import { throwChoice, throwTicks, standingStrike, calledStrike } from "./movebook.js";
 import { currentRules, fighters, moves, moveAt, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
@@ -72,6 +76,7 @@ export function cleanInput(raw = {}) {
     z: axis(raw.z),
     guard: raw.guard === true,
     run: raw.run === true,
+    ...(raw.paced===true && ACTIONS.includes(raw.act)?{paced:true}:{}),
     act: ACTIONS.includes(raw.act) ? raw.act : null,
   };
 }
@@ -204,6 +209,8 @@ export function createMatch(options = {}) {
     },
     limit: HZ * timeLimit(format, mode, rules),
   };
+  if(rules>=26 && mode==="singles" && ["angle","press","circle"].includes(options.reply))
+    match.options.reply=options.reply;
   if(rules>=20 && mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
   if(rules>=20 && mode==="training" && ["mat","apron"].includes(match.options.drill))
@@ -215,10 +222,10 @@ export function createMatch(options = {}) {
       for(const k of ["guard","grip","strike"])scout[k]=clamp(Number(options.scouting[k])||0,0,.65);
       match.options.scouting={...scout};
     }
-    if(mode==="training" && ["switch","pressure","iron","inside"].includes(match.options.drill)){
+    if(mode==="training" && ["switch","pressure","iron","inside","clutch"].includes(match.options.drill)){
       const [a,b]=match.players;
       a.x=-.45;b.x=.45;
-      if(match.options.drill==="iron")applyLock(match,b,a);
+      if(["iron","clutch"].includes(match.options.drill))applyLock(match,b,a);
     }
   }
   if (rules>=20 && mode==="training" && match.options.drill==="runway") {
@@ -450,7 +457,7 @@ function qualify(m, f, type) {
     rise: "stand",
     corner: "corner-cover",
     slip: "slipped",
-    switch:"rear-throw", pressure:"tap", iron:"break-lock", wreckage: "wreckage",
+    switch:"rear-throw", pressure:"tap", iron:"break-lock", clutch:"break-lock", wreckage: "wreckage",
   }[m.options.drill];
   if (type === event && ++m.progress >= drills[m.options.drill].goal)
     end(m, f, "Drill complete");
@@ -619,6 +626,10 @@ function observeHit(m, f, p, a, kind) {
     event.counter=true;
     qualify(m,f,f.returning==="weave"?"weave-return":"return");
   }
+  if(m.version>=26) {
+    const shape=variation(f);
+    if(shape)event.performance=shape.id;
+  }
   if (kind === "punch") qualify(m, f, "punch");
   if (m.runway && f.slot===0 && f.mode==="attack" && !m.runway.includes(a.id) &&
       (a.id==="rebound" || a.id==="spear" || (a.id==="jumping_knee" && f.runningKnee))) {
@@ -667,7 +678,7 @@ function contact(m, f, p) {
     p.eliminated ||
     (p.mode==="dodge" && !(p.guardContact?.weave && p.guardContact.attacker===f.slot)) ||
     onRopes(p) ||
-    (crossing(p) || ["carried", "carrier"].includes(p.mode)) ||
+    (crossing(p) || ["mat","grounded","carried", "carrier"].includes(p.mode)) ||
     f.outside !== p.outside ||
     [
       "jump",
@@ -723,13 +734,15 @@ function contact(m, f, p) {
     return;
   }
   const parry=m.version>=14 && p.guardStart!=null && p.mode==="ready" &&
-    !heldPiece(m,p.slot) && deflectable(f);
+    !heldPiece(m,p.slot) && (deflectable(f) || m.version>=26 && p.guardStep?.low &&
+      f.strikeKey==="K" && contactZone(f.action)==="leg");
   f.hit = true;
   const heldGear = f.action === "prop" && heldPiece(m, f.slot);
   if (heldGear) spendPiece(m, f, heldGear.kind);
   const guarding = p.guard && Math.cos(p.angle - Math.atan2(-dx, -dz)) > 0.1;
   if (guarding && parry) {
     catchStrike(m,p,f);
+    if(m.version>=26)redirect(m,p,f);
     if(m.version>=25 && f.pendingPresses?.length) {
       f.pendingPresses.length=0;
       f.inputFeedback=null;
@@ -769,6 +782,11 @@ function contact(m, f, p) {
         force: Math.min(1, 0.32 + a.damage * 0.026),
       };
       blocked.zone = "guard";
+    }
+    if(m.version>=26 && m.options.mode!=="training" && slowGuard(m,p,a)) {
+      blocked.brokenGuard=true;
+      blocked.label="Guard broken";
+      state(p,"stun",21);
     }
     qualify(m, p, "block");
     if (p.stamina <= 0)
@@ -1224,6 +1242,7 @@ function applyLock(m,f,p){
   p.angle=f.angle;
   f.x=p.x-Math.sin(p.angle)*.48;f.z=p.z-Math.cos(p.angle)*.48;
   m.lock={owner:f.slot,defender:p.slot,age:0,score,attack:-1,escape:-1};
+  if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"lock");
   emit(m,"pressure",f,p,"Riverbend clutch");
 }
 function resolveLock(m,inputs){
@@ -1234,6 +1253,7 @@ function resolveLock(m,inputs){
     m.lock=null;state(f,"stun",25);ready(p);
     p.hype=Math.min(100,p.hype+7);
     emit(m,"escape",p,f,"Broke the clutch");
+    if(m.options.drill==="clutch")qualify(m,p,"break-lock");
     return;
   }
   if(beatOpen(lock.age)){
@@ -1259,7 +1279,7 @@ function resolveLock(m,inputs){
   } else if(lock.score===100){
     emit(m,"submission",f,p,"Tap out");m.lock=null;
     if(m.options.mode!=="training")awardFall(m,f,"Submission");
-    else if(m.options.drill==="iron" && f.slot===1){
+    else if(["iron","clutch"].includes(m.options.drill) && f.slot===1){
       f.stamina=p.stamina=80;applyLock(m,f,p);
     }else{qualify(m,f,"tap");ready(f);ready(p);}
   }else if(lock.score===0 || beat===5 || !f.stamina){
@@ -1321,7 +1341,7 @@ function performAction(m, f, p, input, human=false) {
       if(f.commit)delete f.commit;
       return;
     }
-    if(f.claspAt!=null && m.tick-f.claspAt<22 &&
+    if(f.claspAt!=null && m.tick-f.claspAt<gripTicks(m) &&
        ["punch","kick","grapple","action","corner","prop"].includes(key)) {
       f.commit={...input};
       return;
@@ -1406,12 +1426,19 @@ function performAction(m, f, p, input, human=false) {
       f.airFrom = {
         x: f.x,
         z: f.z,
+        ...(m.version>=26?{call:key}:{}),
         toX: p.x,
         toZ: p.z,
         lift,
         fromOutside: f.outside,
         toOutside: p.outside,
       };
+      if(m.version>=26 && m.options.venue==="turkey_dome" && twist) {
+        const s=clamp(across,-1,1)*.54;
+        f.airFrom.toX+=Math.cos(f.angle)*s;
+        f.airFrom.toZ-=Math.sin(f.angle)*s;
+        f.airFrom.bank=s;
+      }
       if (m.version>=8 && matDive(dive)) {
         f.airFrom.grounded = p.mode==="down";
         if (f.airFrom.grounded) {
@@ -1788,6 +1815,7 @@ function performAction(m, f, p, input, human=false) {
       state(p, "held", hold, null, f.slot);
       f.angle = Math.atan2(p.x - f.x, p.z - f.z);
       p.angle = f.angle + Math.PI;
+      if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"grip");
       emit(m, "grip", f, p, "Tie-up");
     } else startMove(f, "grapple_miss", p);
     return;
@@ -1909,7 +1937,7 @@ function advance(m, f, p, input, human=false) {
     if (f.age >= f.duration) ready(f);
     return;
   }
-  if(f.mode==="grip" && f.commit && m.tick-f.claspAt>=22) {
+  if(f.mode==="grip" && f.commit && m.tick-f.claspAt>=gripTicks(m)) {
     if(!input.act)input=f.commit;
     delete f.commit;
   }
@@ -1928,6 +1956,7 @@ function advance(m, f, p, input, human=false) {
   }
   if (m.version >= 4 && carryTick(m, f, input)) return;
   if (apronStep(m, f, input)) return;
+  if(m.version>=26)redirectStep(m,f);
   if (m.version >= 2) recoverBalance(f, m.tick, m.version);
   f.rebound = Math.max(0, f.rebound - 1);
   if (f.mode === "ready") {
@@ -2127,6 +2156,11 @@ function advance(m, f, p, input, human=false) {
       f.outside = true;
     f.x = a.x + (dx / (range || 1)) * travel * u;
     f.z = a.z + (dz / (range || 1)) * travel * u;
+    if(a.bank){
+      const curve=a.bank*Math.sin(Math.PI*u);
+      f.x+=curve*Math.cos(f.angle);
+      f.z-=curve*Math.sin(f.angle);
+    }
     if (a.connected) {
       const fall = easeInOut((f.age-Math.ceil(moves[f.action].anticipationDuration*HZ))/24);
       f.x += (a.dx-.22*Math.sin(f.angle))*fall;
@@ -2382,6 +2416,7 @@ function secureCover(m, f, p) {
     )
   )
     qualify(m, f, "corner-cover");
+  if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"pin");
   qualify(m, f, "cover");
 }
 
@@ -2430,6 +2465,10 @@ function handlePin(m, inputs) {
     if(mash) {
       d.breakout=null;
       d.stamina=Math.max(0,d.stamina-5);
+    }
+    if(m.version>=26) {
+      a.scout.escaped=Math.min(1,(a.scout.escaped??0)*.58+.55);
+      a.scout.failedAt=m.tick;
     }
     if (pin.path) releasePress(a, d, pin.path.side);
     else {
@@ -2536,7 +2575,28 @@ function separate(m) {
       b.z += uz * gap;
     }
 }
-export function bot(m, f) {
+// Avoid replaying a successful string just because the last press still
+// scores well. Only change a free neutral CPU call, never a human input,
+// a protected response, a booked combo or a committed approach.
+export function bot(m,f) {
+  const cmd=decide(m,f);
+  if(m.version<26 || f.mode!=="ready" || m.options.mode==="training" ||
+    (f.combo?.until>=m.tick && f.combo.code.length>=2) ||
+    !["punch","kick"].includes(cmd?.act) || inStride(f) ||
+    cmd.guard || cmd.run || f.stamina<12 || heldPiece(m,f.slot))return cmd;
+  const p=nearest(m,f);
+  // Ordinary block history persists for posing. Only an active counter
+  // opportunity should reserve the player's intended return.
+  if(!p || !["ready","attack","stun","taunt"].includes(p.mode) || returnOpen(m,f,p) ||
+     p.outside!==f.outside || dist(f,p)>1.48)return cmd;
+  const last=m.events.findLast(e=>e.attacker===f.slot && e.outcome==="hit");
+  if(last?.type!==cmd.act || m.tick-last.t>540 || sample(m,f,last.t,1718)>.94)return cmd;
+  const target=contactZone(last.move);
+  if(target==="head")return {act:cmd.act==="kick"?"punch":"kick",z:1};
+  return {act:cmd.act==="kick"?"punch":"kick",z:target==="leg"?-1:0};
+}
+
+function decide(m, f) {
   if(liveStruggle(m)) {
     if(f.mode==="jump" && f.age===9) {
       const r=sample(m,f,m.tick,921);
@@ -2648,7 +2708,7 @@ export function bot(m, f) {
   }
   if(m.lock){
     if(m.lock.age%42!==26)return {};
-    if(m.options.mode==="training")return m.options.drill==="iron"&&f.slot===1?{act:"action"}:{};
+    if(m.options.mode==="training")return ["iron","clutch"].includes(m.options.drill)&&f.slot===1?{act:"action"}:{};
     const skill={rookie:.28,normal:.47,hard:.62}[m.options.difficulty];
     const chance=m.lock.owner===f.slot?Math.min(.98,skill+.38+Math.max(0,f.stats.technique-80)*.005):skill*(.46+.54*f.hp/100);
     return random(m)<chance?{act:m.lock.owner===f.slot?"action":"grapple"}:{};
@@ -2664,6 +2724,17 @@ export function bot(m, f) {
     if(decision)return decision;
   }
   if(m.version>=5 && f.mode==="grip" && m.players.length===2){
+    if(m.version>=26 && !f.rear && !f.inside && f.age===7 &&
+       (p.hp<55 || p.poise<29 || p.hp<68 && f.stats.technique>=85) &&
+       f.stamina>=18 && !f.outside && m.options.format!=="brawl" &&
+       sample(m,f,m.tick,7108)<.34+(f.stats.technique-68)*.013+(f.scout.escaped??0)*.17)
+      return {act:"dodge"};
+    if(m.version>=26 && f.rear && !f.outside && m.options.format!=="brawl" && f.stamina>=14 &&
+       (f.age===12 || f.age===19 || f.age===27)) {
+      const danger=(1-p.hp/100)*.43+Math.max(0,1-p.poise/60)*.19;
+      const edge=(f.stats.technique-70)*.011+danger+(f.scout?.escaped??0)*.18;
+      if((f.age!==12 || f.turnStart && p.hp<47) && sample(m,f,m.tick,8162)<Math.min(.84,.08+edge))return {act:"action",guard:true};
+    }
     if(m.version>=25 && f.rear && (f.age===21 || f.age===29)) {
       const mat=f.stats.technique>=80;
       const hurt=p.hp<55 || p.stamina<24 || p.poise<29;
@@ -2687,7 +2758,7 @@ export function bot(m, f) {
     }
     if(f.rear)return {};
     if(m.version>=25 && f.commit)return {};
-    const pivot = regulation(m) && p.hp < 56 ? (f.stats.technique>=80?.87:.58) :
+    const pivot = m.version>=26 && m.tick-f.scout.failedAt<580 ? .84 : regulation(m) && p.hp < 56 ? (f.stats.technique>=80?.87:.58) :
       tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18;
     if(f.age===14&&f.stamina>17&&random(m)<pivot)return {act:"dodge"};
   }
@@ -2861,6 +2932,7 @@ export function bot(m, f) {
     const detour=skirtTable(m,f,p);
     if (detour) return detour;
   }
+  if(m.version>=26 && !practice && f.scout.escaped && m.tick%120===0)f.scout.escaped*=.86;
   if (m.tick < f.aiUntil) return { ...f.aiIntent, act: null };
   if (canSnare(m,f,p) && !practice && random(m)<.68) return {act:"grapple"};
   const slow =
@@ -2869,7 +2941,8 @@ export function bot(m, f) {
       : m.options.difficulty === "hard"
         ? 0.73
         : 1;
-  f.aiUntil = m.tick + Math.round((7 + random(m) * 12) * slow);
+  const response=m.version>=26?clamp(1+(82-f.stats.speed)/120-(f.scout.escaped??0)*.12,.76,1.2):1;
+  f.aiUntil = m.tick + Math.round((7 + random(m) * 12) * slow*response);
   const plan = m.version >= 7 && !practice ? approach(m, f, p) : null;
   let act = null,
     guard = false;
@@ -2895,6 +2968,9 @@ export function bot(m, f) {
       return f.scout.strike>.29 ? {act:"dodge"} : {act:"grapple",guard:true};
     }
     if (plan && p.mode === "down" && f.outside === p.outside) {
+      const recentlyDenied=m.version>=26 && m.tick-f.scout.failedAt<560;
+      if(recentlyDenied && !f.outside && f.stamina>19 && range<1.33 && p.hp>12 &&
+          sample(m,f,m.tick,1189)<.68)return {act:"prop"};
       const intent = followDown(m, f, p, venues[m.options.venue], range);
       if (intent) {
         f.aiIntent = intent;
@@ -3062,7 +3138,7 @@ function betweenFalls(m) {
   if (age >= fallBreak) m.intermission = null;
 }
 
-const matAPI={emit,state,ready,terminal,damage:strikeDamage,qualify};
+const matAPI={nearest,emit,state,ready,terminal,damage:strikeDamage,qualify};
 export function step(m, commands = {}) {
   if (m.phase !== "live") return;
   m.tick++;
@@ -3132,12 +3208,14 @@ export function step(m, commands = {}) {
   if(m.lock){
     if(m.version>=11 && m.visitor) runIn(m,emit);
     resolveLock(m,inputs);contain(m);clearLooseProps(m);
+    if(m.version>=26)settleDecisions(m);
     if(m.phase!=="live"||m.tick<m.limit)return;
     m.lock=null;
   }
   if (m.version>=9) {
     for (const p of m.players) {
       if (m.version>=14) guardEdge(m,p,inputs[p.slot]);
+      if (m.version>=26 && (p.guardStart!=null || p.guardStep)) captureGuard(m,p,inputs[p.slot],nearest(m,p));
       if (p.mode==="ready") p.guard=inputs[p.slot].guard && p.stamina>1;
     }
   }
@@ -3189,7 +3267,8 @@ export function step(m, commands = {}) {
     emit(m,"reversal",f,owner,"Fought out of the grip");
   }
   const matPair=m.version>=20 ? advanceMat(m,inputs,matAPI) : 0;
-  const paired=matPair || (m.version>=17 && !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0);
+  const paired=matPair | (m.version>=17 && (!matPair || m.players.length>2) &&
+    !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0);
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
@@ -3213,6 +3292,7 @@ export function step(m, commands = {}) {
   if (m.version >= 8) resolveSnare(m, inputs);
   separate(m);
   if(m.version>=22)for(const f of m.players) {
+    if(m.version>=26)surfaceStep(m,f,emit);
     const source=sceneryImpact(m,f,emit);
     if(!source)continue;
     if(f.mode==="whipped")state(f,"stun",31);

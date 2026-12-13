@@ -1,34 +1,30 @@
 # Ringfall II production roadmap
 
-**Reviewed 13 December 2026 · Ringside Rhythm 0.26.0 / rules 25**
+**13 December 2026 · Second Wind 0.27.0 · rules 26**
 
-[Next phase for review](docs/next-phase.md) · [Current controls](README.md) · [Branch ledger](docs/branch-review.md) · [Release evidence](docs/evidence/0.26.0-validation.md) · [Operations](docs/operations.md)
+[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.27.0-validation.md) · [Operations](docs/operations.md)
 
-## What needs attention first
+## What to review in this build
 
-Watch five quick taps at full speed in both seats. Rules 25 preserves the opening and four queued attacks through a miss or a block. The target is one visible start per accepted press in a controlled exchange. Test the same exchange with late input, a target change, an interruption and a slow frame. Report accepted, expired and interrupted commands separately.
+Try a short exchange in both seats, including a timed low check, a failed cover and an escape on the last available tap. Compare the same matchup at the fence and at a post. Use the result timeline to retry the setup before taking a fresh rematch.
 
-A fresh front grip now delays early releases to offset 22, giving perfect taps a path out across all [4,048 cases](docs/evidence/0.26.0-validation.md). The next question is how much time a person gets after seeing both hands land. Test that with a real controller, touch and a remote opponent.
-
-Across the same 360 ordinary CPU singles, pressure holds rose from 10 to 123 and distinct attack IDs from 134 to 155. Pins still ended 306 bouts. The [next phase](docs/next-phase.md) starts with hand contact, believable object interactions, clearer consequences for a miss and more varied ways to win a rematch. Phase 10 open-world work remains separate.
-
-## Current state and remaining work
-
-| Area | In the reviewed release | Remaining work in the proposal |
+| Area | Integrated | Remaining decision |
 | --- | --- | --- |
-| Controls and movement | Six primary actions, four pending strikes, rush and guard estimates, explicit running and jump follow-ups | A · Align prompts with actual eligibility, explain rejected inputs, preserve direction and intent across stalls and reconnects |
-| Close wrestling | Steered ties, contested first release, inside chains, clutch, parry and escape meter | B · Measure cue-to-release time in real play, improve holds and counterplay, support paced escape input and clarify exhaustion |
-| Contact and falls | Fitted limbs, paired release clocks, support feet, reaction curves and damped falls | C · Measure visible surfaces and grip persistence, correct forward pitching, constrain secondary body physics and blend recovery |
-| Variety | 258 runtime IDs including 56 discipline strikes, 24 new in this pass | D · Audit reachability and visual distinctness, review the 24 new profiles then expand toward 96 reviewed additions |
-| World | Two rings, three open floors, ringside fall clearance, selected props and breakage | E · Resolve volume and landing conflicts, floor-specific responses, interruption, four-seat ownership and a clear camera lane |
-| Characters and showmanship | Rig-weighted kit, sweat, optional wear, shadows, nearby fan reactions, finish staging and an official who tracks the landing | F · Review every outfit, improve faces and materials, add situational official movement, crowd response, sound and accessible cues |
-| Return play | Daily stars and streaks, live scores, replay, exhibition schedule and bounded spectator policy trials | G · More varied decisions and stories across rematches, replayable turning points, broader holdouts and visible fallback status |
-| Delivery | Cloudflare Worker and assets, five Durable Object classes and direct deployment command | H · Keep GitHub Actions disabled, retain local acceptance records and run hardware, latency, full visual and 24-hour show checks, rehearse recovery |
+| Controls | Seeded neutral choices, directional defense, timed grip release and paced escapes | Measure how long it takes a player to see and answer the cue on a real display |
+| Contact | Paired landmarks, foot plant, recoil and fixed-step secondary motion | Review the largest sleeve gap, all support surfaces and the transition back to a standing pose on film |
+| Moves | 56 new action IDs and 40 variations on existing actions | Review silhouettes and misses at full speed, starting with the original 24 profiles |
+| Arena | Deflections, skid, targeted dive steering, ground saves, official pursuit and crowd anticipation | Record four-player occlusion, edge clearance and clothing coverage at creator extremes |
+| Rematch | Timeline, repeatable setup, CPU opening response and daily Encore | Compare player choices and measure fatigue from repeated contacts and pins |
+| Broadcast | Private opening memory, next-card prefetch, retry count and late-alarm recovery | Observe a full production day, resource cost and policy cycle |
+| Delivery | Local validation and independent Cloudflare deployment with Actions disabled | Verify exact Worker, both pages and reconnect behavior at release |
+
+Keep Phase 10 exploration separate until the short exchange is convincing on film and returning players prefer the rematch.
 
 ## Recent delivery and evidence
 
 | Release | Rules | Record |
 | --- | ---: | --- |
+| 0.27.0 · Second Wind | 26 | [Contests, surfaces, motion coverage, CPU and replay evidence](docs/evidence/0.27.0-validation.md) |
 | 0.26.0 · Ringside Rhythm | 25 | [Tap sequences, early throws, ringside clearance, audience and CPU results](docs/evidence/0.26.0-validation.md) |
 | 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) · [CPU study](docs/evidence/0.25.0-cpu.md) |
 | 0.24.0 · Inside three | 23 | [Tie steering, daily card, scoreboard and deployment](docs/evidence/0.24.0-validation.md) |
@@ -37,7 +33,7 @@ Across the same 360 ordinary CPU singles, pressure holds rose from 10 to 123 and
 | 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
 | 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
 
-PRs 1 through 8 are included in the 0.26.0 base. An older branch has two commits whose behavior reached main separately. The [path-by-path review](docs/branch-review.md) explains why the old version bump stays in history. No additional source port was identified.
+PRs 1 through 9 are included in the 0.27.0 base. An older branch has two commits whose behavior reached main separately. The [path-by-path review](docs/branch-review.md) explains why the old version bump stays in history. No additional source port was identified.
 
 GitHub Actions is disabled for FRWF-2. Local acceptance and [Cloudflare deployment verification](docs/operations.md) are separate steps. The broader hardware, player and endurance studies are open.
 

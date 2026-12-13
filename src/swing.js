@@ -121,6 +121,13 @@ export function freeSwing(actor,f,move,solve) {
     local.set(side*accent.bow,accent.arc,-Math.abs(accent.bow)*.44);
     hand.addScaledVector(local.applyQuaternion(actor.root.quaternion),arc);
     pole.x+=side*accent.coil*arc;
+    if(accent.entry) {
+      const arc2=Math.sin(2*Math.PI*ease(phase)),prep=Math.sin(Math.PI*ease(phase/.58));
+      const reverse=accent.entry==="switch" || accent.entry==="draw";
+      local.set(side*(reverse?.155*arc2:0),accent.entry==="dip"?-.13*prep:
+        accent.entry==="sail"?.14*arc2:0,accent.entry==="check"?.19*prep:-.083*prep);
+      hand.add(local.applyQuaternion(actor.root.quaternion));
+    }
   }
   anchor.copy(pole).applyQuaternion(actor.root.quaternion);
   solve(chain,hand,anchor);

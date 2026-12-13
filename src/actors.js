@@ -21,6 +21,7 @@ import { fitPads } from "./ring-gear.js";
 import { bindAthlete, updateAthlete } from "./athlete.js";
 import { prepareGarment } from "./garment.js";
 import { landingSoreness } from "./house.js";
+import {variationPose} from "./variation-pose.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
@@ -623,7 +624,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   a.tie=null;
   if (partner && (f.mode === "grip" || f.mode === "held")) {
-    a.tie=tieUp(pivot, f, range, tick);
+    a.tie=tieUp(pivot, f, range, tick,a.rules);
+    if(a.rules>=26 && !f.rear && !f.inside && !partner.inside) {
+      const bend=Math.max(0,-heightDelta)*smooth(f.age/10)*(a.tie?.release??1);
+      pivot.position.y-=Math.min(.125,bend*.41);
+      pivot.rotation.x+=Math.min(.14,bend*.47);
+    }
     if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
   }
   if(pulse && held && !f.inside && !partner?.inside) {
@@ -1027,6 +1033,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     groundGather(a,f);
     a.root.updateMatrixWorld(true);
   }
+  if(a.rules>=26)variationPose(a,f);
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));

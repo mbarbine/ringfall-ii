@@ -104,8 +104,20 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
   // Shift the pelvis on the wind-up, turn the shoulder after the hand,
   // and unwind into the return. The contact solver still owns reach.
   const profile=strikes[id];
-  if(profile?.since===25) {
+  if(profile?.since>=25) {
     const coil=side*profile.coil;
+    if(profile.entry) {
+      const prep=Math.sin(Math.PI*smooth(phase/.67));
+      const cross=Math.sin(2*Math.PI*smooth(phase));
+      // The knee or shoulder precedes the trunk. Keep the planted boot
+      // under the centre of mass through the release.
+      pitch-=.07*load;
+      if(profile.entry==="check"){turn-=side*.24*prep;forward+=.042*prep;}
+      if(profile.entry==="draw"){across-=side*.064*prep;turn-=.21*side*cross;}
+      if(profile.entry==="dip"){lift-=.072*prep;pitch+=.08*prep;roll+=.13*side*load;}
+      if(profile.entry==="switch"){across+=side*.054*cross;turn+=side*.26*cross;}
+      if(profile.entry==="sail"){roll-=side*.18*load;turn+=side*.33*load;}
+    }
     turn+=coil*(load*.76-send*.33)-side*profile.follow*recover;
     lift+=profile.dip*(.58*load+.27*send);
     across+=side*profile.bow*.26*(load-.65*recover);

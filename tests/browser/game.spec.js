@@ -92,6 +92,12 @@ test("ordinary singles reaches a result and accepts a rematch", async ({
   }
   await expect(page.locator("#overlay-title")).toContainText(/wins|Time expired/);
   await expect(page.locator("#overlay-text")).toContainText("hits");
+  await page.getByRole("button",{name:"Timeline",exact:true}).click();
+  await expect(page.locator("#overlay-title")).toHaveText("Turning points");
+  await expect(page.locator("#overlay-text")).toContainText(/\d+:\d{2}/);
+  await expect(page.getByRole("button",{name:"Same seed",exact:true})).toBeVisible();
+  await page.screenshot({path:"test-results/timeline.jpg"});
+  await page.getByRole("button",{name:"Back to result",exact:true}).click();
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 30000 });
 });

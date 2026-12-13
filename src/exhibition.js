@@ -1,4 +1,5 @@
 // src/exhibition.js
+import art from "./data/visuals.json" with {type:"json"};
 import {attachScore} from "./scoreboard.js";
 import {formats,shortlist,selectShow,showCard,showHistory} from "./show.js";
 import { exchangeLabel } from "./exchange.js";
@@ -80,6 +81,7 @@ function queueChange(retry){
   },Math.max(0,changeAt-performance.now()));
 }
 function sourceLabel(detail="") {
+  $("join-air").hidden=shared;
   $("source").textContent=(shared?"Federation broadcast":continuous?"Local continuous show":"Seed replay")+(detail?" · "+detail:"");
 }
 function switchLabel(){
@@ -128,12 +130,32 @@ function remember(){
 function localView(){
   if(!shared)return;
   shared=false;
+  warmCard(null);
   clearChange();
   broadcast=null;
   url.searchParams.delete("broadcast");
   history.replaceState(null,"",url);
   sourceLabel();
   scout();
+}
+// Only warm the public fighters. Keep the current bout and low-data
+// viewers ahead of speculative downloads, including on a slow connection.
+const warmModels=new Map();
+function warmCard(card){
+  const link=navigator.connection;
+  const skip=document.hidden || link?.saveData || /2g|3g/.test(link?.effectiveType) ||
+    navigator.deviceMemory<4;
+  const models=new Set((skip?[]:card?.ids??[]).slice(0,2)
+    .map(id=>art.fighters[id]?.model).filter(Boolean));
+  for(const [path,node] of warmModels)if(!models.has(path)){
+    node.remove();warmModels.delete(path);
+  }
+  for(const path of models)if(!warmModels.has(path)){
+    const node=Object.assign(document.createElement("link"),{
+      rel:"prefetch",as:"fetch",crossOrigin:"anonymous",href:path,fetchPriority:"low"
+    });
+    warmModels.set(path,node);document.head.append(node);
+  }
 }
 async function broadcastCard(){
   sharedRequest?.abort();
@@ -150,6 +172,7 @@ async function broadcastCard(){
         value.end>value.start && value.end-value.start<=370000 ? {...card,start:value.start,end:value.end}:null;
     };
     const current=valid(data.current), next=valid(data.next);
+    if(!request.signal.aborted && shared)warmCard(next);
     serverOffset=data.now-Date.now();
     const target=next && next.start<=serverNow()?next:current;
     return target && target.start<=serverNow()+1000 && target.end>serverNow()?target:null;
@@ -169,7 +192,7 @@ async function nextCard(manual=true){
     if(shared){
       const card=await broadcastCard();
       if(card){
-        if(card.seed===options.seed && card.ids.join("/")===options.ids.join("/")){
+        if(broadcast && card.seed===options.seed && card.ids.join("/")===options.ids.join("/")){
           queueChange(1000);
           return;
         }
@@ -185,6 +208,15 @@ async function nextCard(manual=true){
     await book();
   } finally { advancing=false; }
 }
+$("join-air").onclick=()=>{
+  if(loading || requesting || advancing || table.session)return;
+  continuous=shared=true;
+  url.searchParams.set("live","1");url.searchParams.set("broadcast","1");
+  history.replaceState(null,"",url);
+  stopScouting();
+  switchLabel();
+  nextCard(false);
+};
 $("live").onclick=()=>{
   continuous=!continuous;
   localView();

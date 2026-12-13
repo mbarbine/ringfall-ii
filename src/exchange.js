@@ -56,7 +56,7 @@ export function reachLimit(move) {
   // reach after stepping into a parry, but not after the opponent retreats.
   // Switch hands use a shorter final step. Only score when the wrist can
   // cross the target plane on the shortest fitted reach.
-  if (strikes[move.id]?.since===25 && move.animationKey!=="kick") return Math.min(1.075,move.maximumRange);
+  if (strikes[move.id]?.since>=25 && move.animationKey!=="kick") return Math.min(1.075,move.maximumRange);
   if (move.id==="return_high_cross") return 1.04;
   if (move.id==="spear") return .98;
   if (move.id==="headbutt") return .89;

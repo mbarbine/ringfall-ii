@@ -1,4 +1,7 @@
+import {variation} from "./variations.js";
 import {breakoutCue} from "./struggle.js";
+import {BoutStory,encoreGoals} from "./bout-story.js";
+let story=null;
 import {attachScore,scoreTable,rematchCue} from "./scoreboard.js";
 import {dailyCard,finishDaily,readDaily,stars,progressLine} from "./daily.js";
 import { TurningPoints, resumeAt } from "./turning-point.js";
@@ -196,7 +199,7 @@ $("view-angle").onclick = () => {
 };
 let captionEvent=0,frames=[];
 let timing = null;
-for(const [key,id] of Object.entries({graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
+for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
   el[prop]=settings[key];
   el.onchange=()=>{
@@ -271,6 +274,12 @@ function updatePresentation(m,p,heat){
         battle.beat?"Bonus tap!":reserveTicks(m)>0?"Tap fast · Opening reserve active":"Tap fast · Punch, Kick, Grab or Action");
       $("pressure").parentElement.hidden=out;
       $("pressure").style.width=(100*points/need)+"%";
+      if(m.version>=26 && !out) {
+        const progress=lock?"Pressure "+lock.score+"%":early && battle.remaining?
+          "Release in "+(battle.remaining/60).toFixed(1)+"s":battle.beat?"Bonus beat":"";
+        const cue=settings.paced?(m.tick-last>=6?"Tap now":"Release"):"Tap to escape";
+        label($("pin-note"),[cue,progress].filter(Boolean).join(" · "));
+      }
       $("needle").parentElement.hidden=early || out;
       meter.style.setProperty("--surge",Math.max(0,1-(m.tick-last)/8));
     }
@@ -322,7 +331,8 @@ function showDaily() {
   $("daily-label").textContent="Daily challenge · "+count+"/3";
   $("daily-bout").textContent="vs "+fighters[card.rival].name+" · "+venues[card.venue].name;
   $("daily-goals").textContent=progressLine(card,log);
-  $("daily-record").textContent=log.streak+" day streak · Best "+log.record+" · "+log.crowns+" crowns";
+  $("daily-record").textContent=log.streak+" day streak · Best "+log.record+" · "+log.crowns+" crowns · "+
+    (storage.get("encore",0)===card.day?"Encore earned":"Encore · "+encoreGoals[card.day%encoreGoals.length]);
   $("daily").classList.toggle("cleared",count===3);
   $("daily-play").textContent=count===3?"Defend crown":log.attempts?"Try again":"Play daily";
 }
@@ -781,6 +791,9 @@ function hud(m) {
     if(f.slot===seat && !ws && !replay && m.options.mode!=="training" &&
        dailyLog?.cleared===dailyCard(f.id).day)
       box.classList.add("crowned");
+    if(f.slot===seat && !ws && !replay && storage.get("encore",0)===dailyCard(f.id).day) {
+      box.querySelector(".hud-tag").textContent+=" · ★ SECOND WIND";
+    }
     lines.push(attachScore(box));
     $("fighters-hud").append(box);
   }
@@ -1098,11 +1111,11 @@ function paintHud(m = match) {
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
      p.inputFeedback.tick<=m.tick && m.tick-p.inputFeedback.tick<47) {
-    const action=moves[p.action]?.displayName??"Strike";
+    const action=(m.version>=26 && variation(p)?.name)||moves[p.action]?.displayName||"Strike";
     label($("coach"),action+" · Next "+beats.split("").join(" › ")+" · Guard cancels");
   }
   const fightOut=breakoutCue(m,p);
-  if(fightOut)label($("coach"),fightOut.out?"No strength left":fightOut.kind==="grip"?
+  if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
   $("director").classList.toggle("practice",!!timing && !ws);
   $("pace").hidden = !!ws || (training && !timing);
@@ -1143,6 +1156,7 @@ function beginView() {
   $("replay-strip").hidden = true;
   seat = 0;
   eventsSeen = 0;
+  story=null;
   takeover=chances=null;
   recording = [];
   lastInput = "";
@@ -1225,6 +1239,7 @@ async function play(
       } else if(!saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
+      if(!branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
       if (!saved && game.options.mode === "training" && ["timing","alternate","runway"].includes(game.options.drill))
         timing = new StrikeTiming();
       replay = saved;
@@ -1296,7 +1311,11 @@ function finish() {
     const progress=campaign.progress=readDaily(dailyLog,daily.day);
     const count=stars(daily,progress).filter(Boolean).length;
     resultKicker=count===3?"Daily crown · "+progress.streak+" day streak":"Daily challenge · "+count+"/3";
-    scoreNote=progressLine(daily,progress)+" · Attempt "+progress.attempts;
+    const goal=daily.day%encoreGoals.length;
+    if(story?.bonus.has(goal))storage.set("encore",daily.day);
+    const star=storage.get("encore",0)===daily.day;
+    scoreNote=progressLine(daily,progress)+" · Attempt "+progress.attempts+
+      " · "+(star?"Second Wind banner earned":encoreGoals[goal]+" for a banner");
     actions.push([count===3?"Defend crown":"Retry daily",playDaily]);
   }else if(campaign?.season&&!replayed){
     const {id,booking}=campaign;
@@ -1375,7 +1394,21 @@ function finish() {
     }
     if (!campaign)
       actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options.mode === "training" ? m.options :
-        { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0] }, null, null, excursion)]);
+        { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0],
+          reply:m.result.winner===0?story?.adjustment():undefined }, null, null, excursion)]);
+    if(story && !campaign && !excursion && m.options.mode==="singles") {
+      const rows=story.rows(m,m.players.map(displayName));
+      actions.push(["Timeline",()=>{
+        overlay("Match review","Turning points","",
+          [["Same seed",()=>play(m.options)],["Back to result",()=>restoreOverlay()]]);
+        for(const row of rows){
+          const line=document.createElement("span");
+          line.style.display="block";
+          line.textContent=row;
+          $("overlay-text").append(line);
+        }
+      }]);
+    }
     if (replay?.demo) actions.push(["Watch again", () => play(replay.options,replay)]);
     else if (lastReplay && !takeover)
       actions.push([
@@ -1571,7 +1604,7 @@ function advancePlay(now, singleStep = false) {
       } else if (match) {
         if (ws) {
           if (ws.readyState === 1) {
-            const c = cleanInput(input.sample(match.players[seat],match.version)),
+            const c = cleanInput({...input.sample(match.players[seat],match.version),paced:settings.paced}),
               packed = JSON.stringify(c);
             if (c.act || packed !== lastInput || now - lastNet > 900) {
               ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
@@ -1590,7 +1623,7 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          cmd = cleanInput(input.sample(match.version >= 9 ? match.players[0] : undefined,match.version));
+          cmd = cleanInput({...input.sample(match.version >= 9 ? match.players[0] : undefined,match.version),paced:settings.paced});
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if (mobile.matches && !match.tick && match.options.mode!=="training" &&
@@ -1614,6 +1647,7 @@ function advancePlay(now, singleStep = false) {
           };
         step(match, { 0: cmd });
         chances?.observe(match);
+        story?.observe(match);
         if (match.version >= 9 && match.phase === "live") {
           const impact = match.events.findLast(e => e.t === match.tick &&
             (e.outcome === "hit" || e.outcome === "block" || e.type === "corner-hit"));

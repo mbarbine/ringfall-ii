@@ -212,11 +212,11 @@ export function plantFeet(actor, f, tick) {
       // Plant the front boot before drawing up the rear one. Walk back
       // out of an expired tie, with no change to the room coordinates.
       const lead=foot.side===style.lead;
-      const u=ease((f.age-(lead?0:6))/(lead?6:7));
+      const u=actor.rules>=26?ease((f.age-(lead?0:4))/6):ease((f.age-(lead?0:6))/(lead?6:7));
       if(discontinuity || !old.tie || f.age<old.age || old.target!==f.target)
         foot.takeoff.copy(foot.placed);
       const {advance,release}=actor.tie;
-      const stride=lead ? .057+advance : .69*advance;
+      const stride=lead ? (actor.rules>=26?.047:.057)+advance : .69*advance;
       goal.set(0,0,stride*release).applyQuaternion(turn).add(ideal);
       if(circling && moving && f.age>13 && release===1) {
         // Short alternating steps around the shared centre, with one

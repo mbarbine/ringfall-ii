@@ -2,6 +2,14 @@
 
 **Review date · 13 December 2026**
 
+## Integration review for Second Wind
+
+The reviewed [main revision](https://github.com/mbarbine/plathorm-FRWF-2/commit/4dad2bb42690943c1e8320267ed1ed0a1fb58870) includes [PR 9](https://github.com/mbarbine/plathorm-FRWF-2/pull/9). The pre-integration scan found twelve branch heads and zero open PRs. The previously reviewed alternate history below still supplied no missing implementation. The 0.26.0 build already contained the scoreboards, direct Cloudflare wrapper, recovered roster, tap queue and rehearsal routes. The new work extends those paths. No branch was deleted, rewritten or transplanted. Repository Actions remain disabled.
+
+One change arrived during the review. [441f0ef4](https://github.com/mbarbine/plathorm-FRWF-2/commit/441f0ef4ff83c1a49804e2e544f3bd296bef642f) moves PostCSS from 8.5.34 to 8.5.35 in the pnpm lockfile, matching the npm lockfile and installed version. That commit is the new release parent. Its file is retained byte for byte.
+
+## Earlier review for Breakaway
+
 **Base · [main at 865e93bc](https://github.com/mbarbine/plathorm-FRWF-2/commit/865e93bc765072eff39ed38477cc478ae14c7976) · 0.25.0 · rules 24**
 
 All seven release PRs were merged. Before opening the documentation branch, the repository had ten branch heads including main and no open PRs. Eight non-main tips are ancestors of the base. The remaining tip contains two commits whose behavior was integrated separately. No unique gameplay change was found to transplant. No source branches were deleted or rewritten.

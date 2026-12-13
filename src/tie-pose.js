@@ -10,10 +10,49 @@ const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
 const load = new Vector3(), elbow = new Vector3(), base = new Vector3();
 const local = new Vector3(), shoulder = new Vector3(), turn = new Quaternion();
 
+import {palmCenter,patchError} from "./contact-patches.js";
+const surface=new Vector3(),error=new Vector3(),normal=new Vector3();
+function fit(a,chain,goal,side,w,spread,name) {
+  reach(a,chain,goal,side,w,spread);
+  if(a.rules<26)return;
+  // Correct in wrist space, leaving elbow limits and bone lengths intact.
+  for(let i=0;i<2;i++){
+    error.copy(goal).sub(palmCenter(chain,surface));
+    chain.tip.getWorldPosition(wrist).addScaledVector(error,w);
+    solveChain(chain,wrist,pole);
+  }
+  if(a.patchSample) {
+    normal.set(0,0,-1).applyQuaternion(a.root.quaternion);
+    a.patchSample(name,side,patchError(chain,goal,normal));
+  }
+}
+
 function reach(actor,arm,target,side,weight,wide=.6) {
   arm.tip.getWorldPosition(wrist).lerp(target,weight);
   pole.set(side*wide,-.82,-.24).applyQuaternion(actor.root.quaternion);
   solveChain(arm,wrist,pole);
+}
+
+// Once the owner has laid both arms across the torso, the defender can
+// catch those actual wrists. Alternate the load with each credited effort.
+export function poseClutch(owner,defender,f,tick) {
+  if(!owner || !defender)return;
+  const effort=f.breakout;
+  const pulse=effort?.points?Math.max(0,1-(tick-effort.last)/10):0;
+  const flex=Math.sin(Math.PI*2*f.age/42);
+  for(const [i,{arm,side}] of defender.contacts.entries()){
+    const other=owner.contacts[i].arm;
+    if(!other || !arm)continue;
+    const w=smooth((f.age-i*2)/9);
+    const pull=(effort?.points??0)%2===i?pulse:0;
+    other.tip.getWorldPosition(aim);
+    other.lower.getWorldPosition(elbow);
+    aim.lerp(elbow,.39+.04*side*flex+.17*pull);
+    base.set(.058*side,.024+.018*pull,.024).applyQuaternion(defender.root.quaternion);
+    aim.add(base);
+    fit(defender,arm,aim,side,w,.88+.21*pull,"clutch");
+  }
+  applyFingerCurl(defender.fingers,(.47+.28*pulse)*smooth(f.age/9),turn);
 }
 
 // A collar tie has two jobs: one wrestler controls the neck and upper arm,
@@ -41,19 +80,27 @@ export function poseTie(owner,receiver,f,p) {
   owner.root.getWorldQuaternion(turn);
   receiver.bones.head.getWorldPosition(aim);
   aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(turn));
-  reach(owner,upper,aim,side,weight,.67);
+  fit(owner,upper,aim,side,weight,.67,"collar");
   facing.upper.getWorldPosition(shoulder);
   facing.lower.getWorldPosition(aim).lerp(shoulder,.43);
   aim.add(local.set(-side*.054,.018,-.065).applyQuaternion(turn));
-  reach(owner,lower,aim,-side,weight,.77);
+  if(owner.rules<26)reach(owner,lower,aim,-side,weight,.77);
   // The receiver's near hand follows the controlling forearm as pressure
   // changes. The free hand braces the opposite shoulder rather than copying it.
   upper.tip.getWorldPosition(aim).lerp(upper.lower.getWorldPosition(shoulder),.27);
   aim.add(local.set(side*.028,.035,-.045).applyQuaternion(turn));
-  reach(receiver,facing,aim,-side,weight,.56);
+  fit(receiver,facing,aim,-side,weight,.56,"forearm");
   lower.upper.getWorldPosition(aim);
   aim.add(local.set(-side*.035,-.055,.075).applyQuaternion(turn));
-  reach(receiver,post,aim,side,weight,.48);
+  fit(receiver,post,aim,side,weight,.48,"shoulder");
+  if(owner.rules>=26) {
+    // The receiver faces the opposite way. Follow the posted upper arm
+    // on this side of the tie after it has settled onto the shoulder.
+    post.upper.getWorldPosition(shoulder);
+    post.lower.getWorldPosition(aim).lerp(shoulder,.43);
+    aim.add(local.set(-side*.054,.018,-.065).applyQuaternion(turn));
+    fit(owner,lower,aim,-side,weight,.77,"sleeve");
+  }
   // Keep the fingers wrapped around a contact instead of forming two fists.
   applyFingerCurl(owner.fingers,.53,turn);
   applyFingerCurl(receiver.fingers,.42,turn);

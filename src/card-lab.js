@@ -17,6 +17,8 @@ const matMoves=new Set(["elbow_drop","leg_drop","head_plunge","mount","hair_drag
 export function measureBout(options) {
   const m=createMatch(options);
   const chances=new TurningPoints();
+  const ledger={starts:0,misses:0,grips:0,escapes:0,turns:0,repeatFamily:0,longest:0};
+  const previousFamily=[],runs=[0,0],pattern=[];
   let parries=0, counters=0, highKicks=0, matHits=0, firstContact=null;
   const carries={attempts:0,escapes:0,reversals:0,landed:[]};
   const names=new Set(), families=new Set(), turns=new Set(), opening=[];
@@ -33,6 +35,13 @@ export function measureBout(options) {
       if(e.n<=before) continue;
       const clean=e.outcome==="hit" && e.move;
       const beat=momentum.has(e.type);
+      if(e.type==="grip")ledger.grips++;
+      if(e.type==="escape")ledger.escapes++;
+      if(e.type==="miss" || e.outcome==="evade")ledger.misses++;
+      if(e.type==="switch" || e.type==="reversal")ledger.turns++;
+      if(e.outcome || e.type==="grip")ledger.starts++;
+      if(pattern.length<6 && (clean || e.type==="miss" || e.type==="grip" || e.outcome==="block"))
+        pattern.push(e.outcome==="block"?"block":e.type);
       if(firstContact==null && (clean || e.outcome==="block" || e.type==="grip" || e.type==="parry"))
         firstContact=e.t;
       if(e.type==="hoist")carries.attempts++;
@@ -60,7 +69,12 @@ export function measureBout(options) {
         hits[slot]++;
         moves.push(e.move);
         names.add(e.move);
-        families.add(["throw","signature"].includes(e.type)?"lift-"+choreography(e.move):e.type+"-"+contactZone(e.move));
+        const family=["throw","signature"].includes(e.type)?"lift-"+choreography(e.move):e.type+"-"+contactZone(e.move);
+        families.add(family);
+        if(previousFamily[slot]===family){ledger.repeatFamily++;runs[slot]++;}
+        else runs[slot]=1;
+        previousFamily[slot]=family;
+        ledger.longest=Math.max(ledger.longest,runs[slot]);
       }
       exchanges.push({t:e.t,key:clean?e.move:e.type});
       while(exchanges[0].t<e.t-360)exchanges.shift();
@@ -82,7 +96,7 @@ export function measureBout(options) {
   if(share>.24) mistakes.push("repeat");
   if(seconds<30 || seconds>300) mistakes.push("duration");
   if(Math.min(...hits)<3) mistakes.push("one-sided");
-  return {ids,venue,seed,rules,difficulty,seconds,firstSeconds,carries,distinct,families:families.size,
+  return {ids,venue,seed,rules,difficulty,seconds,firstSeconds,carries,ledger,pattern:pattern.join("-"),distinct,families:families.size,
     highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     ticks:m.tick,format:m.options.format,strategy:m.options.strategy??"classic",matHits,

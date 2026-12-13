@@ -1,8 +1,8 @@
 # Combat, presentation and the continuous show
 
-**Runtime guide · 0.26.0 · rules 25**
+**Runtime guide · 0.27.0 · rules 26**
 
-[Play guide](../README.md) · [Evidence](evidence/0.26.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
+[Play guide](../README.md) · [Evidence](evidence/0.27.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 
 The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, state and collision decide the outcome, and the fitted bodies present it. A camera cut, a slow renderer or a rewind must not award a second hit. A complete game review follows all three stages.
 
@@ -12,15 +12,17 @@ The match is a fixed 60 Hz simulation. Inputs decide what the wrestlers try, sta
 | --- | ---: | --- |
 | Roster | 23 | 19 available initially, three Young variants and Mike unlockable |
 | Venues | 5 | Two equipped rings, three open floors |
-| Drills | 22 | Includes Inside three, Air time, Beat the count and older timing lessons |
+| Drills | 23 | Includes Break the clutch, Inside three, Air time, Beat the count and older timing lessons |
 | Imported move keys | 148 | Base catalog in `src/data/catalog.json` |
-| Runtime move keys | 258 | Includes finishers, utility actions, shared bases and variants |
-| Discipline-specific additions | 56 strikes and 16 paired releases | Four weighted influences in `src/spotbook.js` |
+| Runtime move keys | 314 | Includes finishers, utility actions, shared bases and variants |
+| Discipline-specific additions | 96 strikes and 32 paired releases | Four weighted influences in `src/spotbook.js` |
 | Inside paths | 10 | Two existing and eight additional arcs in `src/infighting.js` |
 | Flight profiles | 11 | Four ordinary jump strikes, three running jump outcomes, two sprint kicks and two get-up attacks |
 | Paired mat actions | 6 | Separate state machine in `src/mat-exchange.js` |
 
-The rows overlap. The 258 entries in [league.js](../src/league.js) are quick 34, heavy 99, grapple 65, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+The rows overlap. The 314 entries in [league.js](../src/league.js) are quick 53, heavy 120, grapple 81, finisher 24, aerial 4, ground 3, prop 2, utility 6, flight 11 and clinch 10. Individual IDs can share a rig, animation curve or release shape. A press sequence, a mirror image and a pairing are separate coverage cases. Only a review of timing, pose and outcome can establish a distinct performance.
+
+The [action ledger](evidence/0.27.0-ledger.json) separates 40 new strikes and 16 releases from 40 variations. [Second Wind](../src/second-wind.js) defines the new contact profiles. [Variations](../src/variations.js) and [joint poses](../src/variation-pose.js) layer 12 running and airborne choices, eight returns, twelve ground and eight post variations onto existing motions. Rebuild the ledger when the neutral weighting changes. A staged selection test measures reachability under those conditions only.
 
 ## From a press to a result
 
@@ -34,21 +36,23 @@ The rows overlap. The 258 entries in [league.js](../src/league.js) are quick 34,
 | Pose | [ensemble.js](../src/ensemble.js), [actors.js](../src/actors.js), [contact.js](../src/contact.js) | Pose both rigs, fit a support foot, aim the active limb or pair of grips, then apply reactions and clearances. Earlier poses can affect interpolation. Test cold seeks separately. |
 | Transfer | [broadcast.js](../src/broadcast.js), [recorder.js](../src/recorder.js) | Compact state includes totals, flight, breakout, spring, tie and recent-strike fields. Show checkpoints and short highlights support different kinds of rewind. Compare event times as well as final state. |
 
-[Exchange read](../src/exchange-read.js) uses two decaying Bayesian estimates for a rush and a guarded opponent. Closing speed, a recent retreat, guarding and an incoming swing update hand-tuned likelihoods. Tap rate and changes in lateral direction bias neutral selection. No model trains on player accounts. To inspect a match, call `observeDecisions(match)` before stepping it. The returned local log keeps at most 120 press records, with resolution and contact fields when available. Capture and render timestamps still need separate instrumentation.
+[Exchange read](../src/exchange-read.js) uses two decaying Bayesian estimates for a rush and a guarded opponent. Closing speed, a recent retreat, guarding and an incoming swing update hand-tuned likelihoods. Tap rate and changes in lateral direction bias neutral selection. No model trains on player accounts. To inspect a match, call `observeDecisions(match)` before stepping it. The returned local log keeps at most 120 press records, with stance, target, axes, weighted bids, resolution and contact fields when available. The log lives in a weak map. It never enters the broadcast packet. Rules 26 give each candidate its own seeded sample based on a stable ID. Direct action chords and legal commitments keep priority over neutral ranking. Capture and render timestamps still need separate instrumentation.
 
 The timing drill measures command-to-contact simulation ticks separately from browser queue time. Neither measures physical button-to-photon latency. A captured edge may be accepted, buffered, rejected or expire. Review those outcomes before blaming animation timing.
 
 ## Contact and control windows
 
-- **Grip.** The owner steers the tied pair. A defender with stamina can hold Guard to slow travel. Guard + Punch or Kick starts a short exchange. Three confirmed contacts can lead to a throw. A blocked inside strike opens 16 ticks for a counter. The ordinary early reversal window uses held ages 5–21 or rear ages 10–24. A turn locks in a rear release after the pivot. A live fresh Grab delays an ordinary release to offset 22. The owner can replace the stored choice, enter an inside exchange or pivot. Defender taps resolve first, including the last eligible tick. The room sends the countdown and a flag for the stored release. Training and earlier rules retain their timing.
-- **Clutch.** The owner switches behind, then uses Guard + Action in a two-person, non-Brawl bout inside the playing area. The pressure check uses six beats of 42 ticks. The owner presses Action at phases 20–35. The defender taps to escape under live rules. The CPU can consider a clutch earlier from rear control. Beyond the opening reserve, a CPU defender’s fatigue, skill and a seeded timing tendency influence tap consistency. See the [before and after sample](evidence/0.26.0-validation.md).
+- **Guard.** [Directional defense](../src/defensive-step.js) samples a fresh Guard edge. A timed lateral response can travel up to 24 cm across eight ticks in a clear lane. A low check restores six poise. Repeated passive blocks within 78 ticks drain balance. Only the original contact scores.
+
+- **Grip.** The owner steers the tied pair. A defender with stamina can hold Guard to slow travel. Guard + Punch or Kick starts a short exchange. Three confirmed contacts can lead to a throw. A blocked inside strike opens 16 ticks for a counter. The ordinary early reversal window uses held ages 5–21 or rear ages 10–24. A turn locks in a rear release after the pivot. A live fresh Grab delays an ordinary release to offset 32 under rules 26. The hands settle by offset 10, leaving 22 contest ticks. Rules 25 kept offset 22. The owner can replace the stored choice, enter an inside exchange or pivot. Defender taps resolve first, including the last eligible tick. The room sends the countdown and a flag for the stored release. An online opponent sees the commitment flag without the private action choice.
+- **Clutch.** The owner switches behind, then uses Guard + Action in a two-person, non-Brawl bout inside the playing area. The pressure check uses six beats of 42 ticks. The owner presses Action at phases 20–35. The defender taps to escape under live rules. The CPU can consider a clutch earlier from rear control. Beyond the opening reserve, a CPU defender’s fatigue, skill and a seeded timing tendency influence tap consistency. See the [before and after sample](evidence/0.27.0-validation.md).
 - **Pin.** The fitted cover path finishes before the count. Phases 39–53 of each 60-tick count offer a bonus. The escape target depends on health, stamina, balance, accumulated falls and opposing power versus technique. The first 1,800 ticks in standard singles and online standard protect against an early finish. The clock, teammate save and recovery logic remain distinct from the escape UI.
-- **Effort.** [struggle.js](../src/struggle.js) accepts one eligible press every three ticks, with at most one bonus per scoring beat. It stores the target on first evaluation of that contest. Once the reserve expires, zero health or health below eight combined with severe fatigue, low balance or four falls can close the meter. The final qualifying grip tap resolves ahead of a simultaneous throw. Training uses the live struggle only in Beat the count. A carry, a standing count and a mounted escape follow separate rules.
+- **Effort.** [struggle.js](../src/struggle.js) accepts one eligible press every three ticks, with at most one bonus per scoring beat. It stores the target on first evaluation of that contest. Once the reserve expires, zero health or health below eight combined with severe fatigue, low balance or four falls can close the meter. The final qualifying grip tap resolves ahead of a simultaneous throw. Paced input can earn two steps after a six-tick interval following the last credited tap. A first tap earns one base step. Both styles use the same fatigue and bonus logic. Beat the count and Break the clutch use live effort. A carry, a standing count and a mounted escape follow separate rules.
 - **Flight.** [breakaway.js](../src/breakaway.js) fixes direction and bounded travel at launch. A running jump checks for an automatic press at age 16. A manual attack can change the choice beforehand. A recovery strike needs a nearby eligible opponent on the same side, age at least 26, health above five, room and stamina. [flight-pose.js](../src/flight-pose.js) rotates about the hips. The rules determine contact even when the fitted limb cannot reach a visible surface exactly.
 
 ### Mat contact ages
 
-These two-person actions use relative animation age in simulation ticks. A guarded drop, missed landing, escape or obstruction can shorten or change the route. A downed opponent’s simulation origin is at the boots. Shoulder and head targets are estimated from build and orientation, then refined by the fitted rig.
+These paired actions use relative animation age in simulation ticks. A guarded drop, missed landing, escape or obstruction can shorten or change the route. A downed opponent’s simulation origin is at the boots. Shoulder and head targets are estimated from build and orientation, then refined by the fitted rig.
 
 | Action | Entry | Contact | Normal end | Cost | Defender |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -59,9 +63,14 @@ These two-person actions use relative animation age in simulation ticks. A guard
 | Hair drag | Grab near the head | 20 | 74 | 12 | Escape early or break the grip |
 | Apron pull | Grab from ringside by the boots | 17, landing 59 | 68 | 14 | Escape before extraction |
 
-A legal cover takes priority over a Jump mount. A table can block the travel corridor. Dragging changes position without continuous damage. A short protected interval limits immediate recapture. Four-person interference with paired mat actions remains open.
+A legal cover takes priority over a Jump mount. A table can block the travel corridor. Dragging changes position without continuous damage. A short protected interval limits immediate recapture. In rules 26 one active pair can reserve a mat exchange while the other wrestlers keep playing. A third wrestler within 1.38 units can spend seven stamina on Action or Grab before contact or between mounted blows. Tag limits the save to the defender’s teammate. A Guard + Grab drag in eligible two-seat play can bring the defender up into rear control after a contested pickup. The standing clutch still requires another decision.
 
 ## What the audience sees
+
+- **Grip.** [Contact patches](../src/contact-patches.js) use landmarks on the fitted arms, shoulder and collar. Solve the supporting arm before targeting the opposing sleeve. [Grip fit](../src/tie-pose.js) preserves segment lengths. The study measures hand landmarks against fitted patches, with independent checks for planted boot travel.
+- **Falls and edges.** [Secondary motion](../src/secondary-motion.js) reconstructs a limited two-segment response at 120 Hz from the impact. [Surface response](../src/surface-response.js) changes travel on turf, ropes and hard edges. The 60 Hz authority owns contact, damage and recovery. The solver does not simulate full-body rigid dynamics.
+- **Presentation.** The camera accounts for nearby fixtures and flight. Uniform highlights, cloth seams and underlayer coverage use the original meshes. The official follows a moving target and the crowd anticipates a committed exchange. A separate shader scope keeps the official’s stripes compatible with the athlete material.
+- **Timeline.** [Bout history](../src/bout-story.js) keeps the first turn, longest exchange, greatest recovery of the score margin and final action without retaining the entire bout. A CPU loss can affect its opening in the next local rematch. A same-seed retry preserves the original settings. The local daily Encore mark is cosmetic.
 
 - **Bodies.** [Grip fit](../src/grip-fit.js), [cover posing](../src/press-pose.js) and [prop clearance](../src/prop-clearance.js) cooperate with paired animation. [Fall motion](../src/fall-motion.js) adds damped limb response and surface-dependent movement to authored paths. [Body clearance](../src/body-clearance.js) projects seven points along a falling ringside body, including the head and shoulders. [Finish poses](../src/finish-frame.js) continue the fall and move the winner clear on copies of the result. Full joint-constrained collision and an active physics recovery controller remain proposed.
 - **Wear.** [Sportswear](../src/sportswear.js) applies rig-weighted underlayers, trims and sweat on the original meshes. [Wear](../src/wear.js) and [canvas marks](../src/canvas-marks.js) capture the visible history of impact. Optional blood and reduced motion remain user choices. Individual garment coverage and every close-up angle still need direct inspection.
@@ -70,6 +79,8 @@ A legal cover takes priority over a Jump mount. A table can block the travel cor
 - **Scoring.** [Scoreboard](../src/scoreboard.js) reads per-wrestler cumulative counters. `m.score` tracks match points. [Daily](../src/daily.js) stores each objective’s best value by UTC day with a local streak. Replays and the spectator show have no daily award path.
 
 ## Continuous spectator show
+
+The shared schedule exposes a small health record with ready count, delayed state and accumulated retry cycles. The channel retains opening patterns privately. Alarm repair handles a missing or overdue wake-up. Pending public lineup hints can prefetch up to two models at low priority on a visible, adequately provisioned connection. Low-memory or data-saving clients skip that hint. Use **Return to live** after local viewing.
 
 [The exhibition](https://frwf2.ja1.io/exhibition.html) follows the shared current and next cards. A viewer reconstructs elapsed simulation time, including on return from a suspended tab. Manual seek, playback speed, replay and Next allow local control. A shared clip carries its wrestler pair, seed, rules, format, strategy, venue and tick. A paused or suspended browser cannot guarantee continuous execution.
 

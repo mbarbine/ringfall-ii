@@ -1,3 +1,4 @@
+import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
 import { fighters } from "./league.js";
@@ -117,11 +118,14 @@ export function hitBalance(f, p, move, tick, rules = 2) {
         : "check";
   const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode]+(f.flight?Math.round(7*move.knockdownStrength):0);
   const zone = contactZone(f.action);
+  const motion=rules>=26 && variation(f);
+  const contactSpeed=rules>=26?Math.min(1.24,1+(f.stepIn?.travel??0)*.18+Math.min(4,p.speed??0)*.014):1;
   p.reaction = {
     t: tick,
     angle: f.angle,
     ...(f.flight?{flight:profiles[f.action].sell}:{}),
     ...(rules>=25 && strikes[f.action]?.sell?{accent:strikes[f.action].sell}:{}),
+    ...(motion?{accent:motion.sell}:{}),
     side:f.flight?f.flight.side:
       rules >= 3 && /^(left|right)_hook$/.test(f.action)
         ? f.action === "left_hook"
@@ -138,7 +142,7 @@ export function hitBalance(f, p, move, tick, rules = 2) {
   };
   if (rules >= 3) {
     const reaction = p.reaction;
-    reaction.impulse = limit(cost / 27, 0.36, 1.26);
+    reaction.impulse = limit(cost * contactSpeed / 27, 0.36, 1.26);
     reaction.settle = Math.round(
       11 + (1 - (physics?.balanceRecovery ?? 0.7)) * 12 + fatigue * 5,
     );

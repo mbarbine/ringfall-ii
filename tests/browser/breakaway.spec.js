@@ -39,3 +39,25 @@ test("Beat the count accepts repeated taps on the primary touch controls",async(
   await expect(title).toHaveText("Drill complete",{timeout:12000});
   await context.close();
 });
+
+test("paced escape survives a reload and lets a defender break the clutch",async({page})=>{
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("/?mode=training&drill=clutch");
+  await page.locator("#controls").click();
+  await page.locator("#paced-escape").check();
+  await page.locator("#close-help").click();
+  await page.reload();
+  await expect(page.locator("#paced-escape")).toBeChecked();
+  await page.locator("#start").click();
+  await expect(page.locator("#match-meter.struggle")).toBeVisible({timeout:60000});
+  await expect(page.locator("#meter-name")).toContainText("Break hold");
+  await expect(page.locator("#pin-note")).toContainText("Tap now");
+  await page.screenshot({path:"test-results/clutch.jpg"});
+  for(let n=0;n<24 && !await page.locator("#overlay").isVisible();n++){
+    await page.keyboard.press("j");
+    await page.waitForTimeout(125);
+  }
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:12000});
+  expect(errors).toEqual([]);
+});

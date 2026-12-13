@@ -1,0 +1,4486 @@
+{
+  "rights": "Original game code and choreography over the fitted FRWF roster",
+  "rules": 26,
+  "pairs": [
+    [
+      "chelsea",
+      "atlas"
+    ],
+    [
+      "atlas",
+      "chelsea"
+    ],
+    [
+      "chad",
+      "dale"
+    ]
+  ],
+  "review": "Automated interaction evidence only. Visual sign-off pending.",
+  "method": "Three ordered size fixtures, both seats, two approaches and three replies. State at entry is staged. Selection, wind-up, impact and recovery run on the game authority.",
+  "contracts": {
+    "punch": "Neutral Punch at close range. Alternate sides by chain parity. Plant opposite boot. Guard or evade.",
+    "kick": "Neutral Kick at close range. Alternate sides by kick parity. Plant opposite boot. Guard or evade.",
+    "throw": "Front grip after a previous throw. Choose Punch or Kick with slight steer. Two hand contact then release. Counter during lift if eligible.",
+    "defense": "Timed guard return. Direction and action follow the stored input. Opposing recovery controls the next opening.",
+    "mat": "Ground command from the side or apron. Hold a direction for the turn variation. Roll or guard on approach.",
+    "post": "Perched primary. Guard with primary to turn. Commit on launch. Opponent may move off line.",
+    "run": "Stride or jump entry. Direction selects the trajectory. Opponent may guard or sidestep."
+  },
+  "routing": "Standard strategy and room command. Read action, age, target, flight, airFrom, matPlay and returning from the match frame. Score, sound and camera use the committed impact event.",
+  "entries": {
+    "kite_high_cross": {
+      "key": "kite_high_cross",
+      "family": "punch",
+      "name": "Kite String",
+      "style": "Kung fu",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        265,
+        265,
+        7,
+        7,
+        69,
+        69
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 7,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "kite_high_cross",
+        "contact": 10,
+        "end": 31,
+        "target": "head"
+      }
+    },
+    "cloud_palm": {
+      "key": "cloud_palm",
+      "family": "punch",
+      "name": "Parting Cloud",
+      "style": "Kung fu",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        20,
+        20,
+        12,
+        12,
+        630,
+        630,
+        260,
+        260,
+        89,
+        89,
+        62,
+        62
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 20,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "cloud_palm",
+        "contact": 13,
+        "end": 37,
+        "target": "body"
+      }
+    },
+    "heron_hook": {
+      "key": "heron_hook",
+      "family": "punch",
+      "name": "Heron Wing",
+      "style": "Kung fu",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        10,
+        10,
+        14,
+        14,
+        15,
+        15,
+        476,
+        476,
+        15,
+        15,
+        96,
+        96
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 10,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "heron_hook",
+        "contact": 17,
+        "end": 43,
+        "target": "head"
+      }
+    },
+    "bamboo_uppercut": {
+      "key": "bamboo_uppercut",
+      "family": "punch",
+      "name": "Bamboo Spring",
+      "style": "Kung fu",
+      "response": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        9,
+        9,
+        17,
+        17,
+        252,
+        252,
+        735,
+        735,
+        113,
+        113,
+        17,
+        17
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 9,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "bamboo_uppercut",
+        "contact": 16,
+        "end": 45,
+        "target": "head"
+      }
+    },
+    "pulse_punch": {
+      "key": "pulse_punch",
+      "family": "punch",
+      "name": "Reed Switch",
+      "style": "Kung fu",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        13,
+        13,
+        22,
+        22,
+        520,
+        520,
+        22,
+        22,
+        30,
+        30,
+        22,
+        22
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 13,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "pulse_punch",
+        "contact": 9,
+        "end": 34,
+        "target": "body"
+      }
+    },
+    "gate_high_palm": {
+      "key": "gate_high_palm",
+      "family": "punch",
+      "name": "Close the Gate",
+      "style": "Kung fu",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        19,
+        19,
+        18,
+        18,
+        186,
+        186,
+        1991,
+        1991,
+        186,
+        186,
+        230,
+        230
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 19,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "gate_high_palm",
+        "contact": 15,
+        "end": 41,
+        "target": "head"
+      }
+    },
+    "lantern_high_kick": {
+      "key": "lantern_high_kick",
+      "family": "kick",
+      "name": "Lantern Rise",
+      "style": "Kung fu",
+      "response": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        55,
+        55,
+        15,
+        15,
+        123,
+        123,
+        559,
+        559,
+        117,
+        117,
+        80,
+        80
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 55,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "lantern_high_kick",
+        "contact": 18,
+        "end": 51,
+        "target": "head"
+      }
+    },
+    "river_reap_kick": {
+      "key": "river_reap_kick",
+      "family": "kick",
+      "name": "River Reap",
+      "style": "Kung fu",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        39,
+        39,
+        11,
+        11,
+        405,
+        405,
+        895,
+        895,
+        69,
+        69,
+        11,
+        11
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 39,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "river_reap_kick",
+        "contact": 21,
+        "end": 55,
+        "target": "leg"
+      }
+    },
+    "needle_front_kick": {
+      "key": "needle_front_kick",
+      "family": "kick",
+      "name": "Needle Point",
+      "style": "Kung fu",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        5,
+        5,
+        7,
+        7,
+        345,
+        345,
+        71,
+        71,
+        21,
+        21,
+        61,
+        61
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 5,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "needle_front_kick",
+        "contact": 12,
+        "end": 40,
+        "target": "body"
+      }
+    },
+    "crane_calf_kick": {
+      "key": "crane_calf_kick",
+      "family": "kick",
+      "name": "Crane Step",
+      "style": "Kung fu",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        14,
+        14,
+        5,
+        5,
+        16,
+        16,
+        1333,
+        1333,
+        16,
+        16,
+        78,
+        78
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 14,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "crane_calf_kick",
+        "contact": 15,
+        "end": 43,
+        "target": "leg"
+      }
+    },
+    "tide_hook": {
+      "key": "tide_hook",
+      "family": "punch",
+      "name": "Riptide",
+      "style": "Capoeira",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        66,
+        66,
+        56,
+        56,
+        1634,
+        1634,
+        7945,
+        7945,
+        1634,
+        1634,
+        115,
+        115
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 66,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "tide_hook",
+        "contact": 17,
+        "end": 46,
+        "target": "head"
+      }
+    },
+    "lua_high_palm": {
+      "key": "lua_high_palm",
+      "family": "punch",
+      "name": "Lua Switch",
+      "style": "Capoeira",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        53,
+        53,
+        45,
+        45,
+        6630,
+        6630,
+        4497,
+        4497,
+        5195,
+        5195,
+        823,
+        823
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 53,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "lua_high_palm",
+        "contact": 12,
+        "end": 37,
+        "target": "head"
+      }
+    },
+    "canto_punch": {
+      "key": "canto_punch",
+      "family": "punch",
+      "name": "Canto",
+      "style": "Capoeira",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        12,
+        12,
+        1,
+        1,
+        826,
+        826,
+        2104,
+        2104,
+        697,
+        697,
+        456,
+        456
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 12,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "canto_punch",
+        "contact": 14,
+        "end": 39,
+        "target": "body"
+      }
+    },
+    "marimba_uppercut": {
+      "key": "marimba_uppercut",
+      "family": "punch",
+      "name": "Marimba Lift",
+      "style": "Capoeira",
+      "response": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        44,
+        44,
+        35,
+        35,
+        400,
+        400,
+        35,
+        35,
+        400,
+        400,
+        35,
+        35
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 44,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "marimba_uppercut",
+        "contact": 18,
+        "end": 49,
+        "target": "head"
+      }
+    },
+    "vento_high_cross": {
+      "key": "vento_high_cross",
+      "family": "punch",
+      "name": "Vento",
+      "style": "Capoeira",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        77,
+        77,
+        58,
+        58,
+        5742,
+        5742,
+        1810,
+        1810,
+        5742,
+        5742,
+        89,
+        89
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 77,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "vento_high_cross",
+        "contact": 15,
+        "end": 45,
+        "target": "head"
+      }
+    },
+    "orbit_palm": {
+      "key": "orbit_palm",
+      "family": "punch",
+      "name": "Outer Orbit",
+      "style": "Capoeira",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        5,
+        5,
+        21,
+        21,
+        2526,
+        2526,
+        202,
+        202,
+        2526,
+        2526,
+        202,
+        202
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 5,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "orbit_palm",
+        "contact": 16,
+        "end": 44,
+        "target": "body"
+      }
+    },
+    "giro_roundhouse": {
+      "key": "giro_roundhouse",
+      "family": "kick",
+      "name": "Giro",
+      "style": "Capoeira",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        159,
+        159,
+        59,
+        59,
+        721,
+        721,
+        326,
+        326,
+        721,
+        721,
+        326,
+        326
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 159,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "giro_roundhouse",
+        "contact": 21,
+        "end": 59,
+        "target": "head"
+      }
+    },
+    "onda_crescent_kick": {
+      "key": "onda_crescent_kick",
+      "family": "kick",
+      "name": "Onda",
+      "style": "Capoeira",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        12,
+        12,
+        21,
+        21,
+        4147,
+        4147,
+        310,
+        310,
+        169,
+        169,
+        310,
+        310
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 12,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "onda_crescent_kick",
+        "contact": 18,
+        "end": 52,
+        "target": "head"
+      }
+    },
+    "queda_low_kick": {
+      "key": "queda_low_kick",
+      "family": "kick",
+      "name": "Queda",
+      "style": "Capoeira",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        23,
+        23,
+        13,
+        13,
+        1243,
+        1243,
+        1114,
+        1114,
+        1243,
+        1243,
+        1114,
+        1114
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 23,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "queda_low_kick",
+        "contact": 16,
+        "end": 48,
+        "target": "leg"
+      }
+    },
+    "bandeira_side_kick": {
+      "key": "bandeira_side_kick",
+      "family": "kick",
+      "name": "Bandeira",
+      "style": "Capoeira",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        13,
+        13,
+        12,
+        12,
+        2205,
+        2205,
+        241,
+        241,
+        2205,
+        2205,
+        241,
+        241
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 13,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "bandeira_side_kick",
+        "contact": 20,
+        "end": 55,
+        "target": "body"
+      }
+    },
+    "scoop_palm": {
+      "key": "scoop_palm",
+      "family": "punch",
+      "name": "Under Frame",
+      "style": "Jiu-jitsu",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        35,
+        35,
+        88,
+        88,
+        35,
+        35,
+        58,
+        58,
+        35,
+        35,
+        58,
+        58
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 35,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "scoop_palm",
+        "contact": 11,
+        "end": 33,
+        "target": "body"
+      }
+    },
+    "hook_pass_high": {
+      "key": "hook_pass_high",
+      "family": "punch",
+      "name": "Pass and Post",
+      "style": "Jiu-jitsu",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        40,
+        40,
+        110,
+        110,
+        141,
+        141,
+        31,
+        31,
+        141,
+        141,
+        84,
+        84
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 40,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "hook_pass_high",
+        "contact": 14,
+        "end": 39,
+        "target": "head"
+      }
+    },
+    "hip_uppercut": {
+      "key": "hip_uppercut",
+      "family": "punch",
+      "name": "Hip Turn",
+      "style": "Jiu-jitsu",
+      "response": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        8,
+        8,
+        123,
+        123,
+        8,
+        8,
+        123,
+        123,
+        8,
+        8,
+        123,
+        123
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 8,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "hip_uppercut",
+        "contact": 15,
+        "end": 44,
+        "target": "head"
+      }
+    },
+    "post_hook": {
+      "key": "post_hook",
+      "family": "punch",
+      "name": "Frame Hook",
+      "style": "Jiu-jitsu",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        58,
+        58,
+        249,
+        249,
+        58,
+        58,
+        103,
+        103,
+        18,
+        18,
+        103,
+        103
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 58,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "post_hook",
+        "contact": 12,
+        "end": 38,
+        "target": "head"
+      }
+    },
+    "seam_punch": {
+      "key": "seam_punch",
+      "family": "punch",
+      "name": "Seam Split",
+      "style": "Jiu-jitsu",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        6,
+        6,
+        20,
+        20,
+        6,
+        6,
+        63,
+        63,
+        6,
+        6,
+        63,
+        63
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 6,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "seam_punch",
+        "contact": 10,
+        "end": 34,
+        "target": "body"
+      }
+    },
+    "bind_high_cross": {
+      "key": "bind_high_cross",
+      "family": "punch",
+      "name": "Bind and Release",
+      "style": "Jiu-jitsu",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        125,
+        125,
+        189,
+        189,
+        125,
+        125,
+        170,
+        170,
+        125,
+        125,
+        189,
+        189
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 125,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "bind_high_cross",
+        "contact": 16,
+        "end": 45,
+        "target": "head"
+      }
+    },
+    "scissor_sweep_kick": {
+      "key": "scissor_sweep_kick",
+      "family": "kick",
+      "name": "Scissor Step",
+      "style": "Jiu-jitsu",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        19,
+        19,
+        22,
+        22,
+        19,
+        19,
+        11,
+        11,
+        19,
+        19,
+        22,
+        22
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 19,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "scissor_sweep_kick",
+        "contact": 19,
+        "end": 53,
+        "target": "leg"
+      }
+    },
+    "ankle_calf_kick": {
+      "key": "ankle_calf_kick",
+      "family": "kick",
+      "name": "Ankle Switch",
+      "style": "Jiu-jitsu",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        88,
+        88,
+        27,
+        27,
+        80,
+        80,
+        41,
+        41,
+        93,
+        93,
+        41,
+        41
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 88,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "ankle_calf_kick",
+        "contact": 13,
+        "end": 42,
+        "target": "leg"
+      }
+    },
+    "posting_front_kick": {
+      "key": "posting_front_kick",
+      "family": "kick",
+      "name": "Frame Kick",
+      "style": "Jiu-jitsu",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        50,
+        50,
+        31,
+        31,
+        83,
+        83,
+        31,
+        31,
+        17,
+        17,
+        31,
+        31
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 50,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "posting_front_kick",
+        "contact": 15,
+        "end": 46,
+        "target": "body"
+      }
+    },
+    "leg_pick_side_kick": {
+      "key": "leg_pick_side_kick",
+      "family": "kick",
+      "name": "Hip Hinge",
+      "style": "Jiu-jitsu",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        40,
+        40,
+        9,
+        9,
+        27,
+        27,
+        9,
+        9,
+        27,
+        27,
+        9,
+        9
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 40,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "leg_pick_side_kick",
+        "contact": 18,
+        "end": 50,
+        "target": "body"
+      }
+    },
+    "lockbox_hook": {
+      "key": "lockbox_hook",
+      "family": "punch",
+      "name": "Lockbox",
+      "style": "Prison brawl",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        905,
+        905,
+        616,
+        616,
+        10,
+        10,
+        3,
+        3,
+        10,
+        10,
+        3,
+        3
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 905,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "lockbox_hook",
+        "contact": 13,
+        "end": 44,
+        "target": "head"
+      }
+    },
+    "freight_high_cross": {
+      "key": "freight_high_cross",
+      "family": "punch",
+      "name": "Freight Line",
+      "style": "Prison brawl",
+      "response": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        130,
+        130,
+        863,
+        863,
+        85,
+        85,
+        25,
+        25,
+        100,
+        100,
+        25,
+        25
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 130,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "freight_high_cross",
+        "contact": 20,
+        "end": 53,
+        "target": "head"
+      }
+    },
+    "sidewall_punch": {
+      "key": "sidewall_punch",
+      "family": "punch",
+      "name": "Sidewall",
+      "style": "Prison brawl",
+      "response": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        253,
+        253,
+        1762,
+        1762,
+        4,
+        4,
+        2,
+        2,
+        14,
+        14,
+        2,
+        2
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 253,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "sidewall_punch",
+        "contact": 11,
+        "end": 35,
+        "target": "body"
+      }
+    },
+    "boiler_uppercut": {
+      "key": "boiler_uppercut",
+      "family": "punch",
+      "name": "Boiler Room",
+      "style": "Prison brawl",
+      "response": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        295,
+        295,
+        987,
+        987,
+        12,
+        12,
+        28,
+        28,
+        12,
+        12,
+        28,
+        28
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 295,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "boiler_uppercut",
+        "contact": 17,
+        "end": 50,
+        "target": "head"
+      }
+    },
+    "breakout_high_palm": {
+      "key": "breakout_high_palm",
+      "family": "punch",
+      "name": "Breakout",
+      "style": "Prison brawl",
+      "response": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        2428,
+        2428,
+        59,
+        59,
+        29,
+        29,
+        1,
+        1,
+        102,
+        102,
+        1,
+        1
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 2428,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "breakout_high_palm",
+        "contact": 12,
+        "end": 39,
+        "target": "head"
+      }
+    },
+    "blockade_punch": {
+      "key": "blockade_punch",
+      "family": "punch",
+      "name": "Blockade",
+      "style": "Prison brawl",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        620,
+        620,
+        262,
+        262,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 620,
+        "stage": "ready",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "blockade_punch",
+        "contact": 18,
+        "end": 46,
+        "target": "body"
+      }
+    },
+    "stairwell_low_kick": {
+      "key": "stairwell_low_kick",
+      "family": "kick",
+      "name": "Stairwell",
+      "style": "Prison brawl",
+      "response": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        541,
+        541,
+        642,
+        642,
+        24,
+        24,
+        21,
+        21,
+        24,
+        24,
+        21,
+        21
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 541,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "stairwell_low_kick",
+        "contact": 14,
+        "end": 43,
+        "target": "leg"
+      }
+    },
+    "shutout_axe_kick": {
+      "key": "shutout_axe_kick",
+      "family": "kick",
+      "name": "Shutout",
+      "style": "Prison brawl",
+      "response": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        1215,
+        1215,
+        270,
+        270,
+        8,
+        8,
+        7,
+        7,
+        8,
+        8,
+        7,
+        7
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 1215,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "shutout_axe_kick",
+        "contact": 22,
+        "end": 60,
+        "target": "head"
+      }
+    },
+    "shove_front_kick": {
+      "key": "shove_front_kick",
+      "family": "kick",
+      "name": "Running Board",
+      "style": "Prison brawl",
+      "response": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        18,
+        18,
+        121,
+        121,
+        7,
+        7,
+        27,
+        27,
+        18,
+        18,
+        27,
+        27
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 18,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "shove_front_kick",
+        "contact": 17,
+        "end": 50,
+        "target": "body"
+      }
+    },
+    "concrete_roundhouse": {
+      "key": "concrete_roundhouse",
+      "family": "kick",
+      "name": "Concrete Curve",
+      "style": "Prison brawl",
+      "response": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        52,
+        52,
+        3157,
+        3157,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        8,
+        8
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 52,
+        "stage": "ready",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "concrete_roundhouse",
+        "contact": 20,
+        "end": 56,
+        "target": "head"
+      }
+    },
+    "lotus_side_toss": {
+      "key": "lotus_side_toss",
+      "family": "throw",
+      "name": "Lotus Wheel",
+      "style": "Kung fu",
+      "response": "sleeve",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        20,
+        38,
+        7,
+        10,
+        112,
+        1182,
+        162,
+        162,
+        24,
+        38,
+        10,
+        13
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 20,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "lotus_side_toss",
+        "contact": 49,
+        "end": 49,
+        "target": "paired"
+      }
+    },
+    "willow_cutter": {
+      "key": "willow_cutter",
+      "family": "throw",
+      "name": "Willow Bend",
+      "style": "Kung fu",
+      "response": "collar",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        9,
+        9,
+        17,
+        1,
+        123,
+        123,
+        27,
+        27,
+        33,
+        33,
+        17,
+        17
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 9,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "willow_cutter",
+        "contact": 44,
+        "end": 44,
+        "target": "paired"
+      }
+    },
+    "gale_suplex": {
+      "key": "gale_suplex",
+      "family": "throw",
+      "name": "Gale Bridge",
+      "style": "Kung fu",
+      "response": "waist",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        7,
+        7,
+        5,
+        23,
+        49,
+        243,
+        130,
+        130,
+        7,
+        7,
+        5,
+        97
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 7,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "gale_suplex",
+        "contact": 62,
+        "end": 62,
+        "target": "paired"
+      }
+    },
+    "sunrise_press": {
+      "key": "sunrise_press",
+      "family": "throw",
+      "name": "Sunrise",
+      "style": "Kung fu",
+      "response": "rack",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        40,
+        4,
+        8,
+        8,
+        40,
+        40,
+        199,
+        199,
+        40,
+        30,
+        8,
+        8
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 40,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "sunrise_press",
+        "contact": 68,
+        "end": 68,
+        "target": "paired"
+      }
+    },
+    "roda_whirl": {
+      "key": "roda_whirl",
+      "family": "throw",
+      "name": "Roda Turn",
+      "style": "Capoeira",
+      "response": "rack",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        50,
+        50,
+        9,
+        9,
+        555,
+        555,
+        913,
+        913,
+        329,
+        555,
+        913,
+        913
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 50,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "roda_whirl",
+        "contact": 66,
+        "end": 66,
+        "target": "paired"
+      }
+    },
+    "tide_destroyer": {
+      "key": "tide_destroyer",
+      "family": "throw",
+      "name": "Turning Tide",
+      "style": "Capoeira",
+      "response": "waist",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        83,
+        1,
+        49,
+        49,
+        83,
+        83,
+        609,
+        609,
+        83,
+        83,
+        105,
+        105
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 83,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "tide_destroyer",
+        "contact": 60,
+        "end": 60,
+        "target": "paired"
+      }
+    },
+    "giro_side_toss": {
+      "key": "giro_side_toss",
+      "family": "throw",
+      "name": "Giro Sweep",
+      "style": "Capoeira",
+      "response": "sleeve",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        48,
+        68,
+        12,
+        46,
+        412,
+        514,
+        1487,
+        1785,
+        514,
+        514,
+        358,
+        1487
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 48,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "giro_side_toss",
+        "contact": 52,
+        "end": 52,
+        "target": "paired"
+      }
+    },
+    "sol_spinebuster": {
+      "key": "sol_spinebuster",
+      "family": "throw",
+      "name": "Sol Drop",
+      "style": "Capoeira",
+      "response": "seat",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        15,
+        15,
+        87,
+        44,
+        15,
+        15,
+        768,
+        768,
+        15,
+        15,
+        768,
+        768
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 15,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "sol_spinebuster",
+        "contact": 49,
+        "end": 49,
+        "target": "paired"
+      }
+    },
+    "thread_gutwrench": {
+      "key": "thread_gutwrench",
+      "family": "throw",
+      "name": "Thread the Needle",
+      "style": "Jiu-jitsu",
+      "response": "bridge",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        75,
+        75,
+        2,
+        200,
+        50,
+        75,
+        22,
+        22,
+        50,
+        50,
+        22,
+        22
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 75,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "thread_gutwrench",
+        "contact": 54,
+        "end": 54,
+        "target": "paired"
+      }
+    },
+    "underhook_ddt": {
+      "key": "underhook_ddt",
+      "family": "throw",
+      "name": "Shoulder Roll",
+      "style": "Jiu-jitsu",
+      "response": "sleeve",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        228,
+        26,
+        74,
+        43,
+        156,
+        130,
+        10,
+        10,
+        192,
+        130,
+        131,
+        10
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 228,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "underhook_ddt",
+        "contact": 47,
+        "end": 47,
+        "target": "paired"
+      }
+    },
+    "hip_side_toss": {
+      "key": "hip_side_toss",
+      "family": "throw",
+      "name": "Hip Wheel",
+      "style": "Jiu-jitsu",
+      "response": "waist",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        51,
+        52,
+        3,
+        3,
+        51,
+        41,
+        4,
+        4,
+        41,
+        41,
+        4,
+        4
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 51,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "hip_side_toss",
+        "contact": 46,
+        "end": 46,
+        "target": "paired"
+      }
+    },
+    "anchor_suplex": {
+      "key": "anchor_suplex",
+      "family": "throw",
+      "name": "Anchor Bridge",
+      "style": "Jiu-jitsu",
+      "response": "bridge",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        36,
+        36,
+        171,
+        171,
+        22,
+        36,
+        24,
+        70,
+        22,
+        36,
+        24,
+        146
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 36,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "anchor_suplex",
+        "contact": 59,
+        "end": 59,
+        "target": "paired"
+      }
+    },
+    "sidetrack_lariat": {
+      "key": "sidetrack_lariat",
+      "family": "throw",
+      "name": "Sidetrack",
+      "style": "Prison brawl",
+      "response": "collar",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        57,
+        57,
+        1159,
+        1159,
+        8,
+        21,
+        1,
+        3,
+        8,
+        57,
+        1,
+        3
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 57,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "sidetrack_lariat",
+        "contact": 41,
+        "end": 41,
+        "target": "paired"
+      }
+    },
+    "freight_powerslam": {
+      "key": "freight_powerslam",
+      "family": "throw",
+      "name": "Freight Drop",
+      "style": "Prison brawl",
+      "response": "rack",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        6537,
+        1388,
+        425,
+        425,
+        17,
+        4,
+        21,
+        9,
+        17,
+        8,
+        21,
+        9
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 6537,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "freight_powerslam",
+        "contact": 49,
+        "end": 49,
+        "target": "paired"
+      }
+    },
+    "lockbox_powerbomb": {
+      "key": "lockbox_powerbomb",
+      "family": "throw",
+      "name": "Last Call",
+      "style": "Prison brawl",
+      "response": "seat",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        2983,
+        2983,
+        961,
+        574,
+        34,
+        22,
+        50,
+        24,
+        64,
+        64,
+        11,
+        11
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 2983,
+        "stage": "grip",
+        "cmd": {
+          "act": "punch",
+          "x": -0.14
+        },
+        "move": "lockbox_powerbomb",
+        "contact": 61,
+        "end": 61,
+        "target": "paired"
+      }
+    },
+    "yard_gutwrench": {
+      "key": "yard_gutwrench",
+      "family": "throw",
+      "name": "Yard Shift",
+      "style": "Prison brawl",
+      "response": "waist",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        1094,
+        1094,
+        173,
+        173,
+        2,
+        2,
+        8,
+        29,
+        2,
+        2,
+        37,
+        39
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 1094,
+        "stage": "grip",
+        "cmd": {
+          "act": "kick",
+          "x": -0.14
+        },
+        "move": "yard_gutwrench",
+        "contact": 55,
+        "end": 55,
+        "target": "paired"
+      }
+    },
+    "run/vault_high_cross": {
+      "id": "run/vault_high_cross",
+      "key": "vault_high_cross",
+      "family": "run",
+      "name": "Vault and Post",
+      "entry": "post",
+      "yaw": -0.4,
+      "bank": 0.13,
+      "reach": 0.32,
+      "fold": 0.7,
+      "sell": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "jump",
+        "cmd": {
+          "act": "punch",
+          "z": 0
+        },
+        "move": "vault_high_cross",
+        "contact": 10,
+        "end": 24,
+        "target": "head"
+      }
+    },
+    "run/comet_hook": {
+      "id": "run/comet_hook",
+      "key": "comet_hook",
+      "family": "run",
+      "name": "Inside Comet",
+      "entry": "wheel",
+      "yaw": 0.71,
+      "bank": -0.26,
+      "reach": 0.54,
+      "fold": 0.34,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "jump",
+        "cmd": {
+          "act": "punch",
+          "z": -1
+        },
+        "move": "comet_hook",
+        "contact": 13,
+        "end": 27,
+        "target": "head"
+      }
+    },
+    "run/switch_air_kick": {
+      "id": "run/switch_air_kick",
+      "key": "switch_air_kick",
+      "family": "run",
+      "name": "Scissor Switch",
+      "entry": "split",
+      "yaw": -0.29,
+      "bank": 0.19,
+      "reach": 0.68,
+      "fold": 0.77,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "jump",
+        "cmd": {
+          "act": "kick",
+          "z": 0
+        },
+        "move": "switch_air_kick",
+        "contact": 12,
+        "end": 28,
+        "target": "body"
+      }
+    },
+    "run/orbit_high_kick": {
+      "id": "run/orbit_high_kick",
+      "key": "orbit_high_kick",
+      "family": "run",
+      "name": "Blind Orbit",
+      "entry": "wheel",
+      "yaw": -0.62,
+      "bank": 0.31,
+      "reach": 0.53,
+      "fold": 0.47,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "jump",
+        "cmd": {
+          "act": "kick",
+          "z": -1
+        },
+        "move": "orbit_high_kick",
+        "contact": 15,
+        "end": 31,
+        "target": "head"
+      }
+    },
+    "run/meteor_high_punch": {
+      "id": "run/meteor_high_punch",
+      "key": "meteor_high_punch",
+      "family": "run",
+      "name": "Meteor Drive",
+      "entry": "tuck",
+      "yaw": 0.45,
+      "bank": 0.2,
+      "reach": 0.31,
+      "fold": 0.87,
+      "sell": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "running jump",
+        "cmd": {
+          "act": "punch",
+          "z": 0
+        },
+        "move": "meteor_high_punch",
+        "contact": 10,
+        "end": 26,
+        "target": "head"
+      }
+    },
+    "run/jetstream_kick": {
+      "id": "run/jetstream_kick",
+      "key": "jetstream_kick",
+      "family": "run",
+      "name": "Jetstream Split",
+      "entry": "split",
+      "yaw": 0.58,
+      "bank": -0.19,
+      "reach": 0.63,
+      "fold": 0.56,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "running jump",
+        "cmd": {
+          "act": "kick",
+          "z": 0
+        },
+        "move": "jetstream_kick",
+        "contact": 12,
+        "end": 29,
+        "target": "body"
+      }
+    },
+    "run/canyon_press": {
+      "id": "run/canyon_press",
+      "key": "canyon_press",
+      "family": "run",
+      "name": "Canyon Spread",
+      "entry": "spread",
+      "yaw": -0.24,
+      "bank": 0.25,
+      "reach": 0.89,
+      "fold": 0.38,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "running jump",
+        "cmd": {},
+        "move": "canyon_press",
+        "contact": 12,
+        "end": 32,
+        "target": "body"
+      }
+    },
+    "run/runway_kick": {
+      "id": "run/runway_kick",
+      "key": "runway_kick",
+      "family": "run",
+      "name": "Runway Tuck",
+      "entry": "tuck",
+      "yaw": 0.31,
+      "bank": -0.26,
+      "reach": 0.76,
+      "fold": 0.86,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "run",
+        "cmd": {
+          "act": "kick",
+          "run": true,
+          "x": 0.82,
+          "z": 0
+        },
+        "move": "runway_kick",
+        "contact": 19,
+        "end": 37,
+        "target": "body"
+      }
+    },
+    "run/pendulum_sweep": {
+      "id": "run/pendulum_sweep",
+      "key": "pendulum_sweep",
+      "family": "run",
+      "name": "Crosswind",
+      "entry": "wheel",
+      "yaw": -0.48,
+      "bank": 0.32,
+      "reach": 0.66,
+      "fold": -0.15,
+      "sell": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "run",
+        "cmd": {
+          "act": "kick",
+          "run": true,
+          "x": 0.82,
+          "z": -0.84
+        },
+        "move": "pendulum_sweep",
+        "contact": 15,
+        "end": 31,
+        "target": "leg"
+      }
+    },
+    "run/running_uppercut": {
+      "id": "run/running_uppercut",
+      "key": "running_uppercut",
+      "family": "run",
+      "name": "Flying Switch",
+      "entry": "dip",
+      "yaw": -0.58,
+      "bank": 0.24,
+      "reach": 0.42,
+      "fold": 0.12,
+      "sell": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "run",
+        "cmd": {
+          "act": "punch",
+          "run": true,
+          "x": 0.82,
+          "z": 0
+        },
+        "move": "running_uppercut",
+        "contact": 14,
+        "end": 54,
+        "target": "head"
+      }
+    },
+    "run/diving_forearm": {
+      "id": "run/diving_forearm",
+      "key": "diving_forearm",
+      "family": "run",
+      "name": "Reaching Line",
+      "entry": "post",
+      "yaw": 0.52,
+      "bank": -0.32,
+      "reach": 0.63,
+      "fold": 0.24,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "run",
+        "cmd": {
+          "act": "punch",
+          "run": true,
+          "x": 0.82,
+          "z": 0
+        },
+        "move": "diving_forearm",
+        "contact": 16,
+        "end": 57,
+        "target": "body"
+      }
+    },
+    "run/rebound": {
+      "id": "run/rebound",
+      "key": "rebound",
+      "family": "run",
+      "name": "Inside Lariat",
+      "entry": "spread",
+      "yaw": 0.64,
+      "bank": 0.17,
+      "reach": 0.52,
+      "fold": 0.09,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "short": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "run",
+        "cmd": {
+          "act": "punch",
+          "run": true,
+          "x": 0.82,
+          "z": 0
+        },
+        "move": "rebound",
+        "contact": 5,
+        "end": 46,
+        "target": "body"
+      }
+    },
+    "defense/return_high_cross": {
+      "id": "defense/return_high_cross",
+      "key": "return_high_cross",
+      "family": "defense",
+      "name": "Catch and Send",
+      "entry": "post",
+      "yaw": -0.34,
+      "bank": 0.16,
+      "reach": 0.31,
+      "fold": 0,
+      "sell": "snap",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "punch"
+        },
+        "move": "return_high_cross",
+        "contact": 9,
+        "end": 40,
+        "target": "head"
+      }
+    },
+    "defense/return_sweep_kick": {
+      "id": "defense/return_sweep_kick",
+      "key": "return_sweep_kick",
+      "family": "defense",
+      "name": "Outside Sweep",
+      "entry": "dip",
+      "yaw": 0.53,
+      "bank": -0.21,
+      "reach": 0.44,
+      "fold": 0,
+      "sell": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "kick"
+        },
+        "move": "return_sweep_kick",
+        "contact": 14,
+        "end": 50,
+        "target": "leg"
+      }
+    },
+    "defense/corkscrew_uppercut": {
+      "id": "defense/corkscrew_uppercut",
+      "key": "corkscrew_uppercut",
+      "family": "defense",
+      "name": "Coil Return",
+      "entry": "wheel",
+      "yaw": -0.56,
+      "bank": 0.24,
+      "reach": 0.33,
+      "fold": 0,
+      "sell": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "punch",
+          "z": -1
+        },
+        "move": "corkscrew_uppercut",
+        "contact": 15,
+        "end": 46,
+        "target": "head"
+      }
+    },
+    "defense/wheel_kick": {
+      "id": "defense/wheel_kick",
+      "key": "wheel_kick",
+      "family": "defense",
+      "name": "Stepping Crescent",
+      "entry": "split",
+      "yaw": 0.49,
+      "bank": 0.18,
+      "reach": 0.56,
+      "fold": 0,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "kick",
+          "z": -1
+        },
+        "move": "wheel_kick",
+        "contact": 19,
+        "end": 49,
+        "target": "head"
+      }
+    },
+    "defense/check_hook": {
+      "id": "defense/check_hook",
+      "key": "check_hook",
+      "family": "defense",
+      "name": "Shoulder Check",
+      "entry": "draw",
+      "yaw": 0.46,
+      "bank": 0.23,
+      "reach": 0.32,
+      "fold": 0,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "punch",
+          "x": 1
+        },
+        "move": "check_hook",
+        "contact": 12,
+        "end": 43,
+        "target": "head"
+      }
+    },
+    "defense/step_kick": {
+      "id": "defense/step_kick",
+      "key": "step_kick",
+      "family": "defense",
+      "name": "Push Through",
+      "entry": "post",
+      "yaw": -0.32,
+      "bank": -0.16,
+      "reach": 0.61,
+      "fold": 0,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "kick",
+          "x": 1
+        },
+        "move": "step_kick",
+        "contact": 14,
+        "end": 44,
+        "target": "body"
+      }
+    },
+    "defense/shovel_hook": {
+      "id": "defense/shovel_hook",
+      "key": "shovel_hook",
+      "family": "defense",
+      "name": "Short Shovel",
+      "entry": "dip",
+      "yaw": -0.26,
+      "bank": -0.28,
+      "reach": 0.32,
+      "fold": 0,
+      "sell": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 36
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "punch",
+          "z": 1
+        },
+        "move": "shovel_hook",
+        "contact": 13,
+        "end": 43,
+        "target": "body"
+      }
+    },
+    "defense/arm_drag": {
+      "id": "defense/arm_drag",
+      "key": "arm_drag",
+      "family": "defense",
+      "name": "Slip and Turn",
+      "entry": "draw",
+      "yaw": 0.33,
+      "bank": 0.24,
+      "reach": 0.16,
+      "fold": 0,
+      "sell": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 24,
+        "reversal": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "return",
+        "cmd": {
+          "act": "grapple"
+        },
+        "move": "arm_drag",
+        "contact": 56,
+        "end": 56,
+        "target": "paired"
+      }
+    },
+    "post/punch": {
+      "id": "post/punch",
+      "key": "punch",
+      "family": "post",
+      "name": "High Point Elbow",
+      "entry": "post",
+      "yaw": -0.51,
+      "bank": 0.21,
+      "reach": 0.56,
+      "fold": 0.61,
+      "sell": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "punch",
+          "guard": false
+        },
+        "move": "aerial_elbow",
+        "contact": 29,
+        "end": 88,
+        "target": "body"
+      }
+    },
+    "post/kick": {
+      "id": "post/kick",
+      "key": "kick",
+      "family": "post",
+      "name": "Missile Split",
+      "entry": "split",
+      "yaw": 0.41,
+      "bank": 0.14,
+      "reach": 0.69,
+      "fold": 0.47,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "kick",
+          "guard": false
+        },
+        "move": "aerial_kick",
+        "contact": 33,
+        "end": 97,
+        "target": "body"
+      }
+    },
+    "post/jump": {
+      "id": "post/jump",
+      "key": "jump",
+      "family": "post",
+      "name": "Flying Cross",
+      "entry": "spread",
+      "yaw": -0.22,
+      "bank": -0.14,
+      "reach": 0.84,
+      "fold": 0.19,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "jump",
+          "guard": false
+        },
+        "move": "aerial",
+        "contact": 26,
+        "end": 107,
+        "target": "body"
+      }
+    },
+    "post/grapple": {
+      "id": "post/grapple",
+      "key": "grapple",
+      "family": "post",
+      "name": "Knees In",
+      "entry": "tuck",
+      "yaw": 0.23,
+      "bank": 0.14,
+      "reach": 0.32,
+      "fold": 0.9,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "grapple",
+          "guard": false
+        },
+        "move": "frog_splash",
+        "contact": 36,
+        "end": 101,
+        "target": "body"
+      }
+    },
+    "post/punch_turn": {
+      "id": "post/punch_turn",
+      "key": "punch_turn",
+      "family": "post",
+      "name": "Turning Elbow",
+      "entry": "wheel",
+      "yaw": 0.74,
+      "bank": -0.23,
+      "reach": 0.49,
+      "fold": 0.51,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "punch",
+          "guard": true
+        },
+        "move": "aerial_elbow",
+        "contact": 29,
+        "end": 88,
+        "target": "body"
+      }
+    },
+    "post/kick_turn": {
+      "id": "post/kick_turn",
+      "key": "kick_turn",
+      "family": "post",
+      "name": "Spiral Missile",
+      "entry": "wheel",
+      "yaw": -0.64,
+      "bank": 0.29,
+      "reach": 0.61,
+      "fold": 0.62,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "kick",
+          "guard": true
+        },
+        "move": "aerial_kick",
+        "contact": 33,
+        "end": 97,
+        "target": "body"
+      }
+    },
+    "post/jump_turn": {
+      "id": "post/jump_turn",
+      "key": "jump_turn",
+      "family": "post",
+      "name": "Half Twist",
+      "entry": "split",
+      "yaw": 0.49,
+      "bank": 0.27,
+      "reach": 0.76,
+      "fold": 0.72,
+      "sell": "lift",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "jump",
+          "guard": true
+        },
+        "move": "frog_splash",
+        "contact": 36,
+        "end": 101,
+        "target": "body"
+      }
+    },
+    "post/grapple_turn": {
+      "id": "post/grapple_turn",
+      "key": "grapple_turn",
+      "family": "post",
+      "name": "Folding Press",
+      "entry": "tuck",
+      "yaw": -0.46,
+      "bank": -0.32,
+      "reach": 0.35,
+      "fold": 0.93,
+      "sell": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "miss": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "perched",
+        "cmd": {
+          "act": "grapple",
+          "guard": true
+        },
+        "move": "frog_splash",
+        "contact": 36,
+        "end": 101,
+        "target": "body"
+      }
+    },
+    "mat/elbow_drop": {
+      "id": "mat/elbow_drop",
+      "key": "elbow_drop",
+      "family": "mat",
+      "name": "Falling Elbow",
+      "entry": "post",
+      "yaw": -0.47,
+      "bank": 0.25,
+      "reach": 0.41,
+      "fold": 0.26,
+      "sell": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "punch",
+          "x": 0
+        },
+        "move": "elbow_drop",
+        "contact": 28,
+        "end": 65,
+        "target": "mat"
+      }
+    },
+    "mat/leg_drop": {
+      "id": "mat/leg_drop",
+      "key": "leg_drop",
+      "family": "mat",
+      "name": "Long Leg Drop",
+      "entry": "split",
+      "yaw": 0.33,
+      "bank": -0.15,
+      "reach": 0.55,
+      "fold": 0.46,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "kick",
+          "x": 0
+        },
+        "move": "leg_drop",
+        "contact": 32,
+        "end": 75,
+        "target": "mat"
+      }
+    },
+    "mat/head_plunge": {
+      "id": "mat/head_plunge",
+      "key": "head_plunge",
+      "family": "mat",
+      "name": "Rising Plunge",
+      "entry": "tuck",
+      "yaw": -0.22,
+      "bank": 0.16,
+      "reach": 0.39,
+      "fold": 0.57,
+      "sell": "crash",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "kick",
+          "guard": true,
+          "x": 0
+        },
+        "move": "head_plunge",
+        "contact": 36,
+        "end": 86,
+        "target": "mat"
+      }
+    },
+    "mat/mount": {
+      "id": "mat/mount",
+      "key": "mount",
+      "family": "mat",
+      "name": "Post and Pounce",
+      "entry": "post",
+      "yaw": 0.26,
+      "bank": 0.12,
+      "reach": 0.38,
+      "fold": 0.32,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "punch",
+          "guard": true,
+          "x": 0
+        },
+        "move": "mount",
+        "contact": 25,
+        "end": 104,
+        "target": "mat"
+      }
+    },
+    "mat/hair_drag": {
+      "id": "mat/hair_drag",
+      "key": "hair_drag",
+      "family": "mat",
+      "name": "Shoulder Haul",
+      "entry": "draw",
+      "yaw": -0.29,
+      "bank": 0.15,
+      "reach": 0.3,
+      "fold": 0,
+      "sell": "lift",
+      "cases": 36,
+      "responses": {
+        "grip": 24,
+        "escape": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "grapple",
+          "x": 0
+        },
+        "move": "hair_drag",
+        "contact": 20,
+        "end": 74,
+        "target": "mat"
+      }
+    },
+    "mat/pull_out": {
+      "id": "mat/pull_out",
+      "key": "pull_out",
+      "family": "mat",
+      "name": "Slide to Floor",
+      "entry": "dip",
+      "yaw": 0.21,
+      "bank": 0.13,
+      "reach": 0.32,
+      "fold": 0,
+      "sell": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "escape": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "apron",
+        "cmd": {
+          "act": "grapple",
+          "x": 0
+        },
+        "move": "pull_out",
+        "contact": 17,
+        "end": 68,
+        "target": "mat"
+      }
+    },
+    "mat/elbow_drop_turn": {
+      "id": "mat/elbow_drop_turn",
+      "key": "elbow_drop_turn",
+      "family": "mat",
+      "name": "Folding Elbow",
+      "entry": "tuck",
+      "yaw": 0.45,
+      "bank": -0.31,
+      "reach": 0.27,
+      "fold": 0.51,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "punch",
+          "x": -1
+        },
+        "move": "elbow_drop",
+        "contact": 28,
+        "end": 65,
+        "target": "mat"
+      }
+    },
+    "mat/leg_drop_turn": {
+      "id": "mat/leg_drop_turn",
+      "key": "leg_drop_turn",
+      "family": "mat",
+      "name": "Cross Leg Drop",
+      "entry": "wheel",
+      "yaw": -0.47,
+      "bank": 0.26,
+      "reach": 0.56,
+      "fold": 0.33,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "kick",
+          "x": -1
+        },
+        "move": "leg_drop",
+        "contact": 32,
+        "end": 75,
+        "target": "mat"
+      }
+    },
+    "mat/head_plunge_turn": {
+      "id": "mat/head_plunge_turn",
+      "key": "head_plunge_turn",
+      "family": "mat",
+      "name": "Wide Plunge",
+      "entry": "spread",
+      "yaw": 0.32,
+      "bank": -0.24,
+      "reach": 0.74,
+      "fold": 0.31,
+      "sell": "push",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "kick",
+          "guard": true,
+          "x": -1
+        },
+        "move": "head_plunge",
+        "contact": 36,
+        "end": 86,
+        "target": "mat"
+      }
+    },
+    "mat/mount_turn": {
+      "id": "mat/mount_turn",
+      "key": "mount_turn",
+      "family": "mat",
+      "name": "Knee Pass",
+      "entry": "split",
+      "yaw": -0.39,
+      "bank": 0.23,
+      "reach": 0.33,
+      "fold": 0.51,
+      "sell": "fold",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "evade": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "punch",
+          "guard": true,
+          "x": -1
+        },
+        "move": "mount",
+        "contact": 25,
+        "end": 104,
+        "target": "mat"
+      }
+    },
+    "mat/hair_drag_turn": {
+      "id": "mat/hair_drag_turn",
+      "key": "hair_drag_turn",
+      "family": "mat",
+      "name": "Pivot Haul",
+      "entry": "wheel",
+      "yaw": 0.43,
+      "bank": -0.2,
+      "reach": 0.23,
+      "fold": 0,
+      "sell": "turn",
+      "cases": 36,
+      "responses": {
+        "grip": 24,
+        "escape": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "down",
+        "cmd": {
+          "act": "grapple",
+          "x": -1
+        },
+        "move": "hair_drag",
+        "contact": 20,
+        "end": 74,
+        "target": "mat"
+      }
+    },
+    "mat/pull_out_turn": {
+      "id": "mat/pull_out_turn",
+      "key": "pull_out_turn",
+      "family": "mat",
+      "name": "Step-back Pull",
+      "entry": "draw",
+      "yaw": -0.39,
+      "bank": 0.19,
+      "reach": 0.28,
+      "fold": 0,
+      "sell": "trip",
+      "cases": 36,
+      "responses": {
+        "hit": 12,
+        "block": 12,
+        "escape": 12
+      },
+      "directions": [
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535,
+        535
+      ],
+      "route": {
+        "ids": [
+          "chelsea",
+          "atlas"
+        ],
+        "seat": 0,
+        "dir": -1,
+        "seed": 535,
+        "stage": "apron",
+        "cmd": {
+          "act": "grapple",
+          "x": -1
+        },
+        "move": "pull_out",
+        "contact": 17,
+        "end": 68,
+        "target": "mat"
+      }
+    }
+  },
+  "totals": {
+    "cases": 3456,
+    "reached": 96,
+    "complete": 96,
+    "excluded": 0
+  }
+}
