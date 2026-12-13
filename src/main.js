@@ -47,6 +47,7 @@ import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
+import {chaseCue,chaseLesson,winding} from "./pursuit.js";
 import { recipes } from "./impact.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
@@ -496,7 +497,7 @@ function showMovebook() {
   });
   book.append(strikes);
   const pressureTip=document.createElement("p");
-  pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer.";
+  pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer. With 75 hype, tap Action to start a standing signature. Tap again during Pursue to step in for four stamina. A defender can guard or dodge.";
   book.append(pressureTip);
   for (const guard of [false, true]) {
     const heading = document.createElement("h3");
@@ -1137,6 +1138,23 @@ function paintHud(m = match) {
     } else if(m.version===27 && streak?.pressure===2 && ["ready","attack","stun"].includes(opponent.mode))
       label(coach,"Aftershock · Change level again · Neutral Punch or Kick");
   }
+  const chase=!replay && !response && chaseCue(m,p,nearest(m,p));
+  if(chase) {
+    label(coach,chase.cue);
+    if(chase.word)label(padLabels.action,chase.word);
+    if(!chase.defend)padLabels.action.classList.toggle("urgent",!!chase.fill);
+    exchange=chase.defend?"defend":chase.fill?"finish":"";
+    if(chase.fill)coach.style.setProperty("--exchange",Math.round(100*chase.fill)+"%");
+  } else if(!replay && chaseLesson(m)) {
+    label(coach,p.mode==="throw"?"Lift secured · Watch the landing":p.mode==="ready"?
+      "Tap Action · Start a signature":"Opening closed · Let the wrestler reset");
+  }
+  // The same clock stays visible above the controls and under the
+  // active button, including when simulation time slows or stops.
+  const timed=chase?.fill && (chase.defend?padLabels.guard:padLabels.action);
+  padLabels.action.classList.toggle("timed",timed===padLabels.action);
+  padLabels.guard.classList.toggle("timed",timed===padLabels.guard);
+  if(timed)timed.style.setProperty("--window",Math.round(100*chase.fill)+"%");
   if(coach.dataset.exchange!==exchange)coach.dataset.exchange=exchange;
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
@@ -1591,7 +1609,10 @@ function advancePlay(now, singleStep = false) {
       match.options.drill==="inside" && match.players[0].mode==="grip";
     const learnAir=!ws && !replay && match?.options.mode==="training" &&
       match.options.drill==="airborne" && match.players[0].mode==="jump";
-    const rate = learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
+    const learnChase=!ws && !replay && !ground && match && chaseLesson(match) &&
+      winding(match.players[0]) && !match.players[0].stepIn?.drive &&
+      match.players[0].age<Math.round(moves[match.players[0].action].anticipationDuration*60)-11;
+    const rate = learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       pace*(1-.45*focus*focus);

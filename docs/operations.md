@@ -1,6 +1,6 @@
 # Running, verifying and releasing Ringfall II
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.29.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.30.0-validation.md) · [Branch review](branch-review.md)
 
 ## Local work
 
@@ -17,6 +17,8 @@ Use Node 22.13 or newer. The retained workflow definitions reference Node 24. Ru
 The [Vite configuration](../vite.config.js) builds the desk and exhibition. The [Worker configuration](../wrangler.jsonc) binds `dist`, routes API requests through the Worker, sets the custom domain and provides version metadata. The production configuration has Workers AI and the six-hour trigger. The local configuration has no custom route, AI or cron. Local coaching uses authored material. Keep secrets out of source and client bundles.
 
 ## Paired rules comparison
+
+Compare rules 28 and 29 with `node tools/crossfire-card.mjs 0 --pursuit` and `node tools/crossfire-card.mjs 800000 --pursuit`. Compare both miss and short outcomes against the sum of hits, blocks, evades, shorts and misses. Standing starts include interruptions. Signature outcomes also include finishes from grips. Only a hit carrying the pursuit flag counts as a landed follow-step. Run `node --test tests/pursuit.test.js tests/mat-rig.test.js` for timing, contact and replay checks.
 
 Run `node tools/crossfire-card.mjs` for 115 hard CPU bouts per format and ruleset. Run `node tools/crossfire-card.mjs 800000` for a second schedule. Both commands compare rules 27 and 28 in singles and Brawl. Each schedule reports outcomes, repeated hits, distinct moves, counter and ground exchanges, finishes and unobserved new profiles. Use `node tools/pressure-card.mjs` for the previous comparison.
 

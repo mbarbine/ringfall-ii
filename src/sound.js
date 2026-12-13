@@ -142,7 +142,11 @@ export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
   for (const event of fresh) {
     const { type } = event;
-    if(type==="surface"){
+    if(type==="lift" && event.pursued) {
+      // Save the heavy impact and cheer until the lift survives a reversal.
+      toneAt(context,96,.087,at);
+      airAt(context,at+.018);
+    } else if(type==="surface"){
       const pitch=event.surface==="yard"?121:event.surface==="underground"?237:84;
       toneAt(context,pitch,.124,at);
       toneAt(context,pitch*.78,.169,at+.053);

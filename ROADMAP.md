@@ -1,8 +1,8 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Crossfire 0.29.0 · rules 28**
+**13 December 2026 · Follow Through 0.30.0 · rules 29**
 
-[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.29.0-validation.md) · [Operations](docs/operations.md)
+[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.30.0-validation.md) · [Operations](docs/operations.md)
 
 ## What to review in this build
 
@@ -10,7 +10,7 @@ Try a short exchange in both seats, including a timed low check, a failed cover 
 
 | Area | Integrated | Remaining decision |
 | --- | --- | --- |
-| Controls | Seeded neutral choices, directional defense, timed grip release and paced escapes | Measure how long it takes a player to see and answer the cue on a real display |
+| Controls | Timed neutral replies, signature pursuit, directional defense, timed grip release and paced escapes | Measure how long it takes a player to see and answer the cue on a real display |
 | Contact | Paired landmarks, foot plant, recoil and fixed-step secondary motion | Review the largest sleeve gap, all support surfaces and the transition back to a standing pose on film |
 | Moves | Sixteen new strike profiles, four throws, mounted body hooks and a timed bridge | Review silhouettes and misses at full speed, starting with the original 24 profiles |
 | Arena | Deflections, skid, targeted dive steering, ground saves, official pursuit and crowd anticipation | Record four-player occlusion, edge clearance and clothing coverage at creator extremes |
@@ -24,6 +24,7 @@ Keep Phase 10 exploration separate until the short exchange is convincing on fil
 
 | Release | Rules | Record |
 | --- | ---: | --- |
+| 0.30.0 · Follow Through | 29 | [Signature pursuit, retreat practice, timed replies and paired lift playback](docs/evidence/0.30.0-validation.md) |
 | 0.29.0 · Crossfire | 28 | [Neutral footwork, Riposte, Brawl links, body hooks and bridge defense](docs/evidence/0.29.0-validation.md) |
 | 0.28.0 · Aftershock | 27 | [Assisted contact, clinch choices and paired Brawl card](docs/evidence/0.28.0-validation.md) |
 | 0.27.0 · Second Wind | 26 | [Contests, surfaces, motion coverage, CPU and replay evidence](docs/evidence/0.27.0-validation.md) |
@@ -35,7 +36,7 @@ Keep Phase 10 exploration separate until the short exchange is convincing on fil
 | 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
 | 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
 
-PRs 1 through 11 and all 13 side branches are included in the Crossfire base. The [branch review](docs/branch-review.md) records the earlier timing reconciliation.
+PRs 1 through 12 and all 14 side branches are included in the Follow Through base. The [branch review](docs/branch-review.md) records the earlier timing reconciliation.
 
 GitHub Actions is disabled for FRWF-2. Local acceptance and [Cloudflare deployment verification](docs/operations.md) are separate steps. The broader hardware, player and endurance studies are open.
 

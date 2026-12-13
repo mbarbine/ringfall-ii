@@ -56,7 +56,7 @@ function stableSalt(id) {
   }
   return salts.get(id);
 }
-function ticket(m,f,id,index,epoch,score) {
+function ticket(m,f,id,index,epoch,score,pressedAt) {
   // Exponential race, with one independent stable stream per candidate.
   // Higher affinity increases probability without turning into a fixed list.
   // Use the action ID for new rules so adding or reordering candidates
@@ -70,7 +70,7 @@ function ticket(m,f,id,index,epoch,score) {
     ["punch","kick"].includes(moves[id].animationKey) &&
     moves[id].animationKey===moves[prior].animationKey && contactZone(prior)===contactZone(id);
   const bid=-Math.log(1-u)*Math.exp(-score)*(repeat?16:1)*(sameLine?3.6:1);
-  if(m.version>=26)candidate(m,f,id,bid);
+  if(m.version>=26)candidate(m,f,id,bid,pressedAt);
   return bid;
 }
 
@@ -333,7 +333,12 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     choice.push({id,score,margin,zone});
   }
   // Avoid dropping a tired player's input if only the last move is legal.
-  const viable=choice.filter(c=>c.margin>=(bestMargin>=0?0:bestMargin-.035));
+  const inRange=choice.filter(c=>c.margin>=(bestMargin>=0?0:bestMargin-.035));
+  // A live reply should use the remaining clock, even when another
+  // strike has a higher style score. A firm direction still wins.
+  const timely=m.version>=29 && reply ? inRange.filter(c=>c.margin>=0 &&
+    Math.ceil(moves[c.id].anticipationDuration*60)<=reply.ticks):[];
+  const viable=timely.length?timely:inRange;
   // Switch height on a confirmed neutral link when an affordable route
   // can connect. A recipe, held modifier or directed call already won above.
   const switchHeight=m.version>=28 && prior && viable.some(c=>c.zone!==level && c.id!==last);
@@ -342,7 +347,7 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   for(const {id,score,margin,zone} of viable) {
     if(switchHeight && zone===level)continue;
     if(alternate && id===last)continue;
-    const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2);
+    const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2,input.pressedAt);
     if(bid<low){result=id;low=bid;}
   }
   return result;

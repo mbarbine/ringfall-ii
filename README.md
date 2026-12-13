@@ -2,7 +2,11 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-**Crossfire 0.29.0 · rules 28** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
+**Follow Through 0.30.0 · rules 29** gives you one more step when a rival retreats. Open [Follow through](https://frwf2.ja1.io/?mode=training&drill=pursuit). Tap **Action**, release it, then tap again when **Pursue** appears. Use **E** on a keyboard or **Y** on a standard controller. The practice partner backs away and the wind-up slows briefly. One tap falls short in this drill.
+
+In a match, stand close with at least 75 hype. The second tap costs four extra stamina and commits you to the original line. Save it if your opponent stands still. When defending, watch the timer on Guard. A sidestep, guard, dodge or reversal can spoil the finish. When answering a block or a miss, a neutral strike now favors a move that can arrive before the opening closes.
+
+**Crossfire** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
 
 **Watch for gold.** After a plain block or an opponent’s missed strike, release Guard and answer quickly. Land a standing strike within 26 ticks (about 0.43 seconds) to earn a Riposte. It adds recoil and four hype, seven in Brawl. The step commits when you attack. Your opponent can still move clear. A well-timed parry or weave keeps its own return.
 
@@ -12,7 +16,7 @@ Try Punch, Punch, Kick at close range against a stationary rival. Aim for three 
 
 In Brawl, Guard + Punch or Guard + Kick during a tie lets your wrestler choose a short strike based on the guard and stamina. Opponents pursue more ground exchanges, including late in a bout. Keep a roll or a timed guard ready.
 
-**Returning controls.** Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 23 drills.
+**Returning controls.** Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 24 drills.
 
 **Try this in ordinary singles.** Close the distance, tap Punch twice, then Kick. Watch the remaining P and K marks. Take a step back and try it again. A miss costs more recovery. Hold Guard to stop a queued follow-up. Up to four presses can wait behind the first strike. Losing the target, getting interrupted, running away or falling short on stamina can cut the sequence short.
 
@@ -113,7 +117,7 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.29.0 evidence](docs/evidence/0.29.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.30.0 evidence](docs/evidence/0.30.0-validation.md) separates local results, GitHub workflow status and production identity.
 
 ## Project guide
 
