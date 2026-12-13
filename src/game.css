@@ -1376,3 +1376,17 @@ dialog p {
   #game #rough button {font-size:11px;padding:2px}
   .hero-copy #wild,.hero-copy #gym {padding:12px 10px}
 }
+
+/* Keep the decision on the two buttons already under the player's thumb. */
+#game .buttons button.lift-call {
+  opacity:1;outline:2px solid #fff1b5;outline-offset:1px;
+  box-shadow:inset 0 -4px 0 #793713,0 0 14px #ffd89561;
+}
+#game:has(#coach[data-exchange="defend"]) .buttons button.lift-call {
+  background:linear-gradient(150deg,#cbfff9,#70e4d3);color:#061c25;
+  outline-color:#d7fffe;box-shadow:inset 0 -4px 0 #218078,0 0 15px #6cfde78c;
+}
+@media (pointer:fine) and (min-width:751px) {
+  #game #calls,#game #rough {left:calc(var(--edge) + 182px)}
+  #game .touch {background:linear-gradient(to top,#0d1017ea,#0d10176b 84px,transparent 164px)}
+}

@@ -2,6 +2,21 @@
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
+## Breakfall · 0.37.0 · rules 36
+
+[Start in close](https://frwf2.ja1.io/?quick=pocket&cam=live) · [Sling](https://frwf2.ja1.io/?gym=sling&cam=live) · [Drive into senton](https://frwf2.ja1.io/?gym=drive&cam=live) · [Escape and counter](https://frwf2.ja1.io/?gym=breakfall&cam=live)
+
+**In singles, press N in reach, then choose how to release.** The direction held at N chooses the base slam. During the grip or the first 46% of the lift, the first neutral Punch or Kick sets its release. The same buttons work on a controller and on screen.
+
+| Choice | Effect |
+| --- | --- |
+| N alone | Keep the ordinary throw and its existing counters. |
+| N then J / A | Sling adds up to 0.48 m of reach and a sideways swing. A successful landing gains 9 extra hype. |
+| N then K / B | Drive lands closer with a stronger impact. Tap U during the last quarter second to request a senton. |
+| Defending | Match the highlighted Punch or Kick before the timer expires. The first choice counts. Escape to your feet and counter while the rival is still off balance. |
+
+The optional releases apply to the eight directional slams and other supported front throws. Separate carry, rear-grip, signature and aerial-catch sequences keep their own rules. The defender can still challenge the initial grip. A successful Breakfall cancels impact, damage, knockdown, landing credit and any queued ground follow-up. The opponent recovers in 30 ticks and the defender in 10. The CPU makes a seeded, independent guess. A missed attack or a blocked approach can interrupt a sequence.
+
 ## Live Wire · 0.36.0 · rules 35
 
 [Start at the ropes](https://frwf2.ja1.io/?quick=rail&cam=live) · [Fight out of trouble](https://frwf2.ja1.io/?quick=back&cam=live) · [Start a step apart](https://frwf2.ja1.io/?quick=space&cam=live) · [Rope reversal in Open Gym](https://frwf2.ja1.io/?gym=livewire)

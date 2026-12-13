@@ -45,11 +45,12 @@ export function impactAngle(m, live) {
   if (flight) return {name:"Flight",slot:flight.slot};
   const landing=m.events.findLast(e=>["dive-hit","dive-miss","signature"].includes(e.type) && m.tick-e.t<=17);
   if (landing) return {hold:true,slot:landing.slot};
-  const owner=live.find(f=>f.mode==="throw" && (power.has(f.action)?f.age>6:f.age>13 && f.duration>=43));
+  const owner=live.find(f=>f.mode==="throw" && (f.releaseMove?.lane || power.has(f.action)?f.age>6:f.age>13 && f.duration>=43));
   if (owner) {
     const id=owner.action;
     if (id==="arm_drag" || id==="takedown") return;
     const phase=owner.age/owner.duration;
+    if(owner.releaseMove?.lane)return {name:"Hoist",slot:owner.slot,phase};
     if(power.has(id))return {name:phase<.71?"Hoist":landingAngle(id),slot:owner.slot,phase};
     if(catches.has(id))return {name:phase<.69?"Hoist":"Apron",slot:owner.slot,phase};
     if (owner.rack?.id && phase<.72 && !m.players[owner.target]?.spillLanding)
@@ -61,6 +62,7 @@ export function impactAngle(m, live) {
       {name:/suplex|hammer/.test(id)?"Corner":"Apron",slot:owner.slot} : undefined;
   }
   const event=m.events.findLast(e=>e.type==="throw" && m.tick-e.t<=14);
+  if(event?.branch)return {name:"Apron",slot:event.slot,hold:true};
   if(event && power.has(event.move))return {name:landingAngle(event.move),slot:event.slot,hold:true};
   if (event && catches.has(event.move))return {name:"Apron",slot:event.slot,hold:true};
   if (!event || !/suplex|driver|bomb|breaker|buster|hammer|slam/i.test(event.label)) return;

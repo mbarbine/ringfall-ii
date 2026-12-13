@@ -11,6 +11,15 @@ const shot=(id,title,line,hint,end,script,options={})=>({id,title,line,hint,end,
 // Both seats send ordinary button edges. Use the same neutral opening as
 // Quick match or the existing mat/apron starts. No animation or hit overrides.
 export const sequences=[
+  shot("sling","Turntable Sling","← + N  ›  J",
+    "Call Punch while the grip settles. Swing them out wide.",145,
+    {7:{act:"slam",x:-1},16:punch}),
+  shot("drive","Crater Drive","↓ + N  ›  K  ›  U",
+    "Tap Kick in the lift, then Fly as they fall for the senton.",161,
+    {7:{act:"slam",z:1},37:kick,67:{act:"fly"}}),
+  shot("breakfall","Breakfall","Match the lift  ›  counter",
+    "Wait for Drive. Tap Kick to land on your feet, then Punch to counter.",151,
+    {47:kick,91:punch},{rival:{7:{act:"slam",z:1},17:kick}}),
   shot("livewire","Rope reversal","Kick as the ropes stretch",
     "The rival attacks first. Tap Kick on the rebound or guard to brace.",128,
     {24:kick},{opening:"back",rival:{6:{act:"fly",x:1}}}),

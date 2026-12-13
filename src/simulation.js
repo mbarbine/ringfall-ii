@@ -46,6 +46,7 @@ import { stressKit, leaveMark } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
 import {landingInput} from "./continuations.js";
+import {releaseChoice,landingArc} from "./breakfall.js";
 import {placeOpening,surge,loadRope,springReturn,reachIn} from "./live-wire.js";
 import {startCard,scoreCard,specialty} from "./wild-card.js";
 import { acceleration,directActions,handCall,slamCall,launchCall } from "./roughhouse.js";
@@ -381,6 +382,8 @@ function resetMatDrill(m) {
 function state(f, mode, duration = 0, action = null, target = null) {
   if(f.groundPress && mode!=="ready")delete f.groundPress;
   if(f.wire)delete f.wire;
+  if(f.releaseMove)delete f.releaseMove;
+  if(f.missedLift)delete f.missedLift;
   if(f.haul)delete f.haul;
   if(f.rideInputs)delete f.rideInputs;
   if(f.actionStart!=null)delete f.actionStart;
@@ -1762,6 +1765,10 @@ function performAction(m, f, p, input, human=false) {
     f.throws++;
     state(f, "throw", duration, id, held.slot);
     state(held, "thrown", duration, id, f.slot);
+    if(m.version>=36 && slam && !rear && input.branch && m.players.length===2 && m.options.mode!=="training") {
+      // An early second press belongs to this launch only.
+      f.releaseMove={lane:input.branch,start:m.tick};
+    }
     if (low) f.dragSide = held.dragSide = Math.sign(input.x) || (f.slot % 2 ? 1 : -1);
     if(rear)f.rear=held.rear=true;
     if(insideFinish)f.insideFinish=true;
@@ -2502,14 +2509,15 @@ function advance(m, f, p, input, human=false) {
         family = throwFamily(f.action);
       const low = m.version >= 7 && lowThrow(f.action);
       const shape=castShape(f.action);
-      const turn = shape ? shape.turn*easeInOut((u-.13)/.79) : low
+      const branch=landingArc(f,u);
+      const turn = shape ? shape.turn*easeInOut((u-.13)/.79)+(branch?.turn??0) : low
         ? f.dragSide * (f.action === "arm_drag" ? 1.12 : .23) * easeInOut((u-.16)/.73)
         : family === "arch"
           ? Math.PI * curve
           : family === "turn"
             ? 1.72 * curve
             : 0;
-      const reach = shape ? .54+(shape.reach-.54)*easeInOut((u-.38)/.62) : low ? .76 - .36 * easeInOut((u-.23)/.66) :
+      const reach = shape ? .54+(shape.reach-.54)*easeInOut((u-.38)/.62)+(branch?.reach??0) : low ? .76 - .36 * easeInOut((u-.23)/.66) :
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
       if (m.version >= 6 && !victim.takeoff)
         victim.takeoff = { x: victim.x, z: victim.z, angle: victim.angle };
@@ -2542,12 +2550,29 @@ function advance(m, f, p, input, human=false) {
       }
       // Sample the same release curve as the receiver's rig. The top gives
       // way before the floor impact, including on faster shoulder releases.
-      if (m.version>=12 && !m.table.broken && f.age<f.duration &&
+      if (!f.releaseMove?.escape && m.version>=12 && !m.table.broken && f.age<f.duration &&
           (low ? u>=.63 : throwStage(f)>=(family==="drop"?.77:family==="turn"?.805:.84)) &&
           bodyOnTable(m,victim))
         breakOnDescent(m,f,victim,emit);
       if (f.age >= f.duration) {
-        const move = moves[f.action] ?? moves.slam;
+        const r=f.releaseMove;
+        if(r?.escape) {
+          // The feet got underneath the fall. Neither a knockdown nor a
+          // landing event can be awarded for this missed release.
+          const side=r.side;
+          state(f,"stun",30);
+          state(victim,"stun",10);
+          f.missedLift=side;
+          f.combo=f.buffer=victim.combo=victim.buffer=null;
+          f.reaction=victim.reaction=null;
+          f.stamina=Math.max(0,f.stamina-6);
+          victim.hype=Math.min(100,victim.hype+11);
+          victim.angle=Math.atan2(f.x-victim.x,f.z-victim.z);
+          emit(m,"reversal",victim,f,"Breakfall · Counter now").breakfall=true;
+          return;
+        }
+        const base=moves[f.action]??moves.slam;
+        const move=r?.lane?{...base,damage:base.damage+(r.lane==="drive"?6:4)}:base;
         const assist = m.options.mode === "tag" && m.players[(f.slot + 2) % 4];
         const tandem =
           assist?.mode === "assist" && assist.target === victim.slot;
@@ -2556,13 +2581,22 @@ function advance(m, f, p, input, human=false) {
           assist.hype = Math.min(100, assist.hype + 12);
           assist.hits++;
         }
-        observeHit(
+        const landed=observeHit(
           m,
           f,
           victim,
           move,
           f.action.startsWith("signature_") ? "signature" : "throw",
         );
+        if(r?.lane) {
+          landed.branch=r.lane;
+          landed.side=r.side;
+          landed.landingAxis=f.angle+turn;
+          landed.label+=(r.lane==="drive"?" · Drive":" · Sling");
+          landed.impulse=r.lane==="drive"?1.54:1.35;
+          if(landed.deck)landed.deck[2]=landed.impulse;
+          f.hype=Math.min(100,f.hype+(r.lane==="drive"?4:9));
+        }
         if(f.pursued) {
           const finish=m.events.at(-1);
           finish.pursued=true;
@@ -2595,6 +2629,8 @@ function advance(m, f, p, input, human=false) {
           m.options.mode === "training"
         )
           qualify(m, f, "wreckage");
+        if(landed.branch && victim.sell?.t===m.tick)
+          Object.assign(victim.sell,{branch:landed.branch,side:landed.side,impulse:landed.impulse});
         if (m.phase === "live") terminal(m, f, victim);
       }
     }
@@ -3578,6 +3614,7 @@ export function step(m, commands = {}) {
     const input=m.version>=21 && human?contextualCommand(m,f,nearest(m,f),raw):raw;
     return m.version>=21 && human?commandFor(f,input,m.tick):input;
   });
+  if(m.version>=36)releaseChoice(m,inputs,commands,emit);
   if (m.standCount) {
     const c = m.standCount,
       down = m.players[c.defender],

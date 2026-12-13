@@ -669,8 +669,11 @@ export class Arena {
             this.hoistAxis=ref?.referee.visible ?
               clearLiftYaw(preferred,ref.referee.position.x-cx,ref.referee.position.z-cz) : preferred;
           }
+          const branch=owner.releaseMove;
+          const orbit=branch?.at ? (branch.lane==="sling"?.46:-.17)*branch.side*
+            Math.sin(Math.PI*Math.min(1,(owner.age-branch.at)/(owner.duration-branch.at))) : 0;
           const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
-            this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);
+            this.toward,this.camPos,this.camera.aspect,this.hoistAxis+orbit,shot.phase??.68);
           pair=inverted ? [this.actors[owner.slot],this.actors[receiver.slot]] : null;
         }
       }

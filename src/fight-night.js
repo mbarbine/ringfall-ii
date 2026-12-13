@@ -55,7 +55,7 @@ export function hangRig(arena,v,id) {
   let previous;
   return (m,reduced)=>{
     const event=m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<65 &&
-      (e.flurry || e.wire || e.counter || e.type==="throw" || e.type==="rally" || e.mountFinish));
+      (e.branch || e.breakfall || e.flurry || e.wire || e.counter || e.type==="throw" || e.type==="rally" || e.mountFinish));
     const lead=m.players[event?.attacker??event?.slot??0];
     if(!lead)return;
     const heat=event && !reduced?Math.sin(Math.PI*Math.min(1,(m.tick-event.t)/50)):0;

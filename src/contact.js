@@ -383,6 +383,11 @@ export function carryReceiver(receiver, owner, f, family) {
         ? 0.14
         : 0;
   saddle.y += overhead * lift;
+  if(f.releaseMove?.lane && f.releaseMove.at) {
+    const load=ease((f.age-f.releaseMove.at)/10)*lift;
+    if(f.releaseMove.lane==="drive")saddle.y+=.205*load;
+    else saddle.x+=f.releaseMove.side*.23*load;
+  }
   saddle.y += -0.35 * (1 - lift) + lift * height;
   saddle.z += 0.36 * (1 - lift) + (family === "arch" ? -0.06 : 0.16) * lift;
   if (jungle(f.action)) {
