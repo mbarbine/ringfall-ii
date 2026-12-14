@@ -331,7 +331,7 @@ try {
   const second=await connect(endpoint+sprint.code+"?v=3");
   await first.read(e=>e.type==="start");
   first.s.send(JSON.stringify({seq:30,guard:true}));
-  const bell=await first.read(e=>e.type==="sample"&&e.frame.result,95000);
+  const bell=await first.read(e=>e.type==="sample"&&e.frame.result,Number(process.env.FRWF_SPRINT_TIMEOUT_MS)||95000);
   assert.equal(bell.frame.t,3600);
   first.s.send(JSON.stringify({type:"rematch"}));
   first.s.send(JSON.stringify({type:"rematch"}));

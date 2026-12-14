@@ -15,7 +15,7 @@ export function tieUp(pivot, f, separation, tick, rules) {
   if (!f.rear) {
     pivot.rotation.y = hold * ((owner ? -.12 : .1) + drive * .1);
     pivot.rotation.z = hold * (.061 + .038 * pulse);
-    return { advance: settle*.5, release };
+    return { advance: settle*(rules>=38?.42:.5), release };
   }
 }
 

@@ -28,6 +28,20 @@ export function bridgeOpen(m,p,age=p.age+1) {
     g.block && g.impact<age && age-g.impact<=15 && p.stamina>=9;
 }
 
+// Use the same next-tick windows on the pad and the authority. A kick off
+// the mat still costs stamina and cannot beat the danger part of a strike.
+export function matKick(m,p) {
+  const g=p.matPlay;
+  if(m.version<38 || p.mode!=="grounded" || !g || g.bridge || g.evade)return;
+  const t=Math.floor(p.age)+1,contact=actions[g.id].contact;
+  if(t<contact-3 && p.stamina>=5)return "Roll";
+  if(g.id==="hair_drag" && t>contact && t<46)return "Break";
+  if(g.id!=="mount")return;
+  if(bridgeOpen(m,p,t))return "Bridge";
+  const beat=blows.find(n=>n>=t);
+  if(g.landed && t>contact && beat-t>10 && p.stamina>=6)return "Kick off";
+}
+
 // Return to standing over the defender's own feet. The attacker posts to
 // the open side of the pair. Never push the pair through a table or rope.
 function bridgePath(m,f,p,g,t) {
@@ -46,7 +60,7 @@ export function matTargets(p) {
   const height=fighters[p.id]?.physics.standingHeightM??1.93;
   return {head:along(p,-.824*height),body:along(p,-.59*height)};
 }
-function sweptMat(m,p,from,to,bounds=true) {
+export function sweptMat(m,p,from,to,bounds=true) {
   const head=matTargets({...p,...from}).head;
   const endHead=matTargets({...p,...to}).head;
   if(bounds && (!inside(m,p,to)||!inside(m,p,endHead)))return false;
@@ -294,7 +308,17 @@ export function advanceMat(m,inputs,api) {
     if(!p?.eliminated && p?.mode==="grounded" && p.target===f.slot) {state(p,"down",43);p.landed=true;return mask;}
     return 1<<f.slot;
   }
-  const cmd=inputs[f.slot],defense=inputs[p.slot],t=++f.age;
+  const cmd=inputs[f.slot],defense={...inputs[p.slot]};
+  if(m.version>=38 && defense.act==="kick") {
+    const move=matKick(m,p);
+    if(move) {
+      defense.act=move==="Roll"?"dodge":"grapple";
+      if(move==="Bridge")defense.guard=true;
+    }
+    p.inputFeedback={tick:m.tick,pressedAt:defense.pressedAt??m.tick,act:"kick",
+      status:move?"started":"rejected",reason:move??"recovering"};
+  }
+  const t=++f.age;
   p.age=t;
   p.guard=!!defense.guard && p.stamina>1;
   const g={...f.matPlay},id=g.id;
@@ -385,7 +409,10 @@ export function advanceMat(m,inputs,api) {
       const free=blows.filter(n=>n>=t && n!==g.queued).length-tail.length;
       const cost=(g.queued?(g.body?5:4):0)+tail.reduce((sum,b)=>sum+(b?5:4),0);
       const body=cmd.act==="kick";
-      if(free>0 && cost+(body?5:4)<=f.stamina)tail.push(body);
+      const accepted=free>0 && cost+(body?5:4)<=f.stamina;
+      if(accepted)tail.push(body);
+      if(m.version>=38)f.inputFeedback={tick:m.tick,pressedAt:cmd.pressedAt??m.tick,act:cmd.act,
+        status:accepted?"queued":"rejected",reason:accepted?"mount":free<=0?"queue-full":"stamina"};
     }
     if(g.landed && !g.queued && tail.length && f.stamina<(tail[0]?5:4))tail.length=0;
     if(g.landed && !g.queued && tail.length) {

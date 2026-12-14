@@ -172,6 +172,7 @@ export class RingRoom {
     const url = new URL(request.url);
     if (url.pathname === "/setup" && request.method === "POST") {
       const card = await request.json();
+      card.rules=currentRules;
       card.expires=Date.now()+(card.ranked?30000:900000);
       await this.ctx.storage.put("card",card);
       await this.ctx.storage.setAlarm(card.expires);
@@ -191,6 +192,8 @@ export class RingRoom {
     // Never turn an interrupted match into a fresh match on the same invite.
     if(card.started && !this.match)
       return reply({error:"Match interrupted. Create a new room."},410);
+    if(!card.started && card.rules!==currentRules)
+      return reply({error:"Match rules changed. Create a new room."},410);
     this.card=card;
     const token=url.searchParams.get("host"),protocol=url.searchParams.get("v");
     let slot;
@@ -288,6 +291,7 @@ export class RingRoom {
       this.lastPacket=card.ids.map(()=>null);
       this.sentEvent=0;this.sentObjects=this.sentMarks=null;
       this.match=createMatch({
+        rules:card.rules,
         mode:card.mode==="tag"?"tag":"online",
         ids: card.ids,
         format: card.format,

@@ -29,7 +29,7 @@ test("a blocked or missed hook cannot pad the contact stats", () => {
   assert.match(miss.timing.cue, /missed/);
   const guard = drill(1.1, true);
   guard.advance(14, punch);
-  assert.match(guard.timing.cue, /blocked in 12 ticks/);
+  assert.match(guard.timing.cue, /blocked in 9 ticks/);
   assert.equal(guard.timing.summary(), "");
   assert.equal(guard.timing.misses, 0);
 });
@@ -97,20 +97,20 @@ test("a three-button burst between paints preserves each link and replays exactl
 });
 
 test("room interpolation starts contact, reaction and damage together inside a four-tick packet", () => {
-  for (const guard of [false,true]) {
-    const m=createMatch();
+  for(const [rules,t] of [[31,12],[38,9]]) for (const guard of [false,true]) {
+    const m=createMatch({rules});
     m.players[0].x = -.55;
     m.players[1].x = .55;
-    while (m.tick < 10) step(m,[m.tick ? {} : punch,{guard}]);
+    while (m.tick < t-2) step(m,[m.tick ? {} : punch,{guard}]);
     const before = structuredClone(m);
-    while (m.tick < 14) step(m,[{},{guard}]);
+    while (m.tick < t+2) step(m,[{},{guard}]);
     const after = readFrame(before,JSON.parse(JSON.stringify(packFrame(m,before.serial))));
-    const early = sampleFrame(before,after,11.99);
-    const frame = sampleFrame(before,after,12);
+    const early = sampleFrame(before,after,t-.01);
+    const frame = sampleFrame(before,after,t);
     assert.ok(!early.players[0].hit && early.players[1].hp===100);
     assert.ok(frame.players[0].hit);
     assert.equal(frame.events.at(-1).outcome,guard ? "block" : "hit");
-    assert.equal(frame.players[1][guard ? "guardContact" : "reaction"].t,12);
+    assert.equal(frame.players[1][guard ? "guardContact" : "reaction"].t,t);
     assert.equal(frame.players[1].hp,m.players[1].hp);
     assert.equal(before.players[1].hp,100);
   }

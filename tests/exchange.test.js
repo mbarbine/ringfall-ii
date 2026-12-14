@@ -13,12 +13,14 @@ function approach(m, style, seat=0) {
   if (a.mode==="grip") {
     // One release press. Additional presses now deliberately request
     // inside strikes. Preserve the original tape on historical rules.
-    if (style==="pin") return m.version>=30 && a.commit?{}:{act:"kick"};
+    if (style==="pin") return m.version>=30 && a.commit?{}:{act:m.version>=37?"grapple":"kick"};
     return a.rear ? {guard:true,act:"action"} : {act:"dodge"};
   }
   if (canCover(m,a,b)) return {act:"action"};
   const d=Math.hypot(b.x-a.x,b.z-a.z);
   const move=d>1.08?{x:(b.x-a.x)/d,z:(b.z-a.z)/d,run:true}:{};
+  // Enter a tie from a walk. At sprint speed Grab calls a spear.
+  if(m.version>=32 && d<2.05)move.run=false;
   if (d<=1.1) move.act="grapple";
   return move;
 }
@@ -117,7 +119,7 @@ test("four buffered neutral follow-ups actually contact, and a block breaks the 
     const hits=m.events.filter(e=>e.outcome==="hit");
     assert.equal(hits.length,2);
     assert.equal(hits[1].move,id);
-    assert.ok(hits[1].t-hits[0].t>15);
+    assert.equal(hits[1].t-hits[0].t,({rail_cross:12,step_kick:15,shovel_hook:13,arc_kick:16})[id]);
   }
   const guard=pair();
   for(let i=0;i<60;i++) step(guard,[i===0||i===12?{act:"punch"}:{},{guard:true}]);

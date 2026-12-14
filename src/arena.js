@@ -835,6 +835,16 @@ export class Arena {
       this.scene.fog.far=this.scene.fog.near+(m.showground?29:this.venueId==="yard"?18:13);
     }
     this.camera.lookAt(this.target);
+    if(!fixed && !tabletop && !this.minimizeMotion.matches) {
+      const hit=m.events.findLast(e=>e.slamPower && e.t<=m.tick && m.tick-e.t<=29);
+      if(hit) {
+        const t=(m.tick-hit.t)/60;
+        const shock=hit.slamPower*Math.exp(-8.9*t);
+        this.camera.translateY(-.064*shock*Math.cos(49*t));
+        this.camera.translateX(.053*shock*Math.sin(57*t));
+        this.camera.rotateZ(.022*shock*Math.sin(33*t));
+      }
+    }
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
     if (tabletop) tabletop.present(this);

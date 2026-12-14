@@ -73,7 +73,7 @@ const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,288);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,448);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
@@ -141,10 +141,10 @@ export class ImpactFX {
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:18)*strength);
+      const count=marked && hit.bleed?Math.round(53+59*hit.bleed):mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:18)*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
-        const red=marked && i%7!==0;
+        const red=marked && (mat?i%3===0:i%7!==0);
         const mist=!mat && !guard && i%4===0;
         const seed=i*13.71+(hit.n??0);
         // A short tangential fan separates from the heavier falling drops.
@@ -179,10 +179,10 @@ export class ImpactFX {
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        const size=(red && hit.bleed?.93+.71*hit.bleed:1)*(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
         dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
-        this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);
+        this.drops.setColorAt(n,red?bloodColor:mat?dustColor:guard?blockColor:sweatColor);
         dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
       }
     }

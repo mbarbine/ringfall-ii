@@ -1,5 +1,9 @@
 # Ringfall II · First Bell
 
+## Current controls
+
+[Breakneck](breakneck.md) adds a running move set, an airborne set and charged specials. After a clean hand combination, Grab from the tie requests the wrestler's chain throw. A front Kick starts a knee. In Change Levels the neutral standing kick seeks the missing zone. Direct calls still override assistance. For repeatable input checks see [validation](evidence/0.39.0-validation.md).
+
 **Combat review and implementation plan · 13 December 2026**
 
 [Wild Card controls and release notes](../README.md#wild-card--0350--rules-34)

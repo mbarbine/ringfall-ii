@@ -1,3 +1,4 @@
+import {gripTicks} from "../src/chain.js";
 // tests/exhibition.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -90,7 +91,7 @@ test("front grip reserves the signature, streams the direction and leaves a reve
     step(m,[{act:"action",guard:true,x},{}]);
     assert.equal(a.commit.act,"action");
     assert.equal(a.hype,98);
-    for(let t=1;t<32;t++)step(m,[{},{}]);
+    for(let t=1;t<gripTicks(m);t++)step(m,[{},{}]);
     assert.equal(a.action,x?"arm_drag":"takedown");
     assert.equal(a.hype,98);
     const packet=JSON.parse(JSON.stringify(packFrame(m)));

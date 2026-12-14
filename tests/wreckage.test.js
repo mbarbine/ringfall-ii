@@ -1,3 +1,4 @@
+import {gripTicks} from "../src/chain.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMatch, step } from "../src/simulation.js";
@@ -186,9 +187,9 @@ test("confirmed two-hit clinches select a roster-authored chain finisher; world 
     b.x = 0.9;
     a.combo = { target: 1, code: "PP", until: 96 };
     step(m, [{ act: "grapple" }, {}]);
-    step(m, [{ act: "kick" }, {}]);
-    assert.equal(a.commit.act,"kick");
-    advance(m,31);
+    step(m, [{ act: "grapple" }, {}]);
+    assert.equal(a.commit.act,"grapple");
+    advance(m,gripTicks(m)-1);
     assert.ok(fighters[id].style.powerMoves.includes(a.action));
     selected.add(a.action);
     assert.ok(m.events.some((e) => e.type === "chain-slam"));

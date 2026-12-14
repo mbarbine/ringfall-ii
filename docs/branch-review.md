@@ -1,5 +1,9 @@
 # What reached Ringfall II
 
+## Breakneck reconciliation
+
+[PR 19](https://github.com/mbarbine/plathorm-FRWF-2/pull/19) brought in the Contact Repair integration document. [Full Contact](https://github.com/mbarbine/plathorm-FRWF-2/commit/8c8a608d0cba067fedf053777ce4ca9648055940) then updated the game. Before Breakneck, all 26 non-main heads compared at zero commits ahead of that revision and the open pull request list was empty. No branch needed a second merge. See [current release](breakneck.md).
+
 **Review date · 13 December 2026**
 
 ## Contact Repair baseline

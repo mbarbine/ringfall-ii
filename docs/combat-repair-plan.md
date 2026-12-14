@@ -1,4 +1,9 @@
 # FRWF-2 — Combat, Physics and World Upgrade
+
+## Rules 38 follow-up
+
+[Play Rush](https://frwf2.ja1.io/?quick=rush&cam=live) and [review implemented controls](breakneck.md). The timing fixtures now follow the actual move and grip clocks. The fitted contact test measures the Overcast elbow and the Low Orbit ankle. Guard contact uses the receiving wrist. Crawl, mount defense, public throw cues and localized wear have dedicated checks. Treat the older planning sections below as history.
+
 ## Repository audit, screenshot repair plan and execution program
 
 **13 December 2026 · Contact Repair 0.31.0 · rules 30**

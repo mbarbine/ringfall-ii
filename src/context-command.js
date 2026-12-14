@@ -1,4 +1,5 @@
 // src/context-command.js
+import {rushRoute} from "./breakneck.js";
 import {positionalInput} from "./continuations.js";
 import { heldPiece, loosePiece } from "./environment.js";
 import { bodyOnTable, tableOnFloor, cutsTable } from "./table.js";
@@ -83,6 +84,7 @@ export function contextualCommand(m,f,p,input) {
        !input.run && !input.guard && ["kick","punch"].includes(input.act) &&
        !(f.commit?.act==="slam" && Math.hypot(input.x,input.z)<.48))
       return {...input,guard:true,burst:true};
+    if(rushRoute(m,f,p,input) && !heldPiece(m,f.slot))return input;
     const named=positionalInput(f,p,input);
     if(named)return named;
   }

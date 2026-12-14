@@ -29,7 +29,9 @@ export function matPhase(f, style) {
   const lift = Math.sin(Math.PI*smooth(rise));
   const protect=catchFall || f.wake ? 0 : smooth((impact-4)/17)*(1-smooth(rise/.35))*
     (.81+.13*Math.sin(impact*.179)+.06*Math.cos(impact*.27));
-  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect};
+  const crawl=f.crawl?.weight??0;
+  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect:protect*(1-crawl),crawl,
+    stroke:crawl?Math.sin(f.crawl.phase):0};
 }
 
 export function matBody(actor,f,k,style) {
@@ -45,8 +47,10 @@ export function matBody(actor,f,k,style) {
   // Let the posted arm carry the shoulders while the lead knee clears
   // the sternum. Return the spine to its neutral line over the planted leg.
   const post=actor.rules>=31 ? sit*(1-drive) : 0;
-  place(actor, height+.105*recoil-.085*pull+.044*post, z-.11*pull, pitch+.16*pull-.21*post,
-    side*.44*lift, side*(roll*lift+.1*pull+.065*recoil));
+  // A supine crawl alternates the planted heel and opposite elbow.
+  const pullUp=k.crawl*(.94+.06*Math.abs(k.stroke));
+  place(actor, height+.105*recoil-.085*pull+.044*post+.052*pullUp, z-.11*pull+.12*pullUp, pitch+.16*pull-.21*post+.66*pullUp,
+    side*.44*lift+.15*k.stroke*pullUp, side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp);
 }
 
 export function reachBody(actor, f) {
@@ -85,6 +89,11 @@ export function matSupport(actor,f,blend) {
     point.set(base+c.side*((lead?.06:.25)*tuck+.069*settled), c.ankle.y + h*(.014*(fall-sit)+.19*recoil+
       Math.max(0,shock)*(lead?.12:.21)*settled+
       .22*caught+.06*tuck+(lead?0:.115*(kneel-drive))), h*z);
+    const press=.5+.5*k.stroke*c.side;
+    if(k.crawl) {
+      point.z-=h*k.crawl*(.08+.24*press);
+      point.y+=.057*k.crawl*(1-press);
+    }
     actor.root.localToWorld(point);
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
     const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16)+.27*pull : 0;
@@ -98,10 +107,11 @@ export function matSupport(actor,f,blend) {
     // The trailing hand takes the weight until the lead boot is underneath.
     const post = lead ? 0 : smooth(rise/.23)*(1-smooth((rise-.52)/.26));
     c.arm.tip.getWorldPosition(current);
-    point.set(c.side*.4*h,.066,h*(-1+.47*kneel));
-    actor.root.localToWorld(point).lerp(current,1-post);
+    if(k.crawl)point.set(c.side*h*(.33+.046*press),.066+.079*press,h*(-1.16-.29*press));
+    else point.set(c.side*.4*h,.066,h*(-1+.47*kneel));
+    actor.root.localToWorld(point).lerp(current,1-Math.max(k.crawl,post));
     point.y = Math.max(actor.root.position.y+.062,point.y);
-    if (post || point.y>current.y) {
+    if (post || k.crawl || point.y>current.y) {
       pole.set(c.side,.12,-.6).applyQuaternion(world);
       solveChain(c.arm,point,pole);
     }

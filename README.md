@@ -1,5 +1,15 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Breakneck · 0.39.0 · rules 38
+
+[Play Rush with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Find all twenty moves](docs/breakneck.md) · [Release checks](docs/evidence/0.39.0-validation.md)
+
+As Chad, hold **Shift + D** for a short run. Tap **Space** and then **U** on the way up for Summit Breaker. On touch, push the stick to its rim, then tap **Jump** and **Fly**. Try V, B, H or U on the ground and in the air. Steer across the opponent to change lanes. The star on Fly means you can spend 75 hype on a special.
+
+**Steer while down to crawl.** Kick lets you roll before a drop, push free between mounted hits or bridge after a block. A blocked strike and an empty stamina bar still matter. Watch the button for the open window. Long slams slow down through impact in local play. Match damage builds on the struck side and affects swelling, cloth, blood transfer and floor marks. Controls includes reduced motion and a blood switch.
+
+Grab now finishes a confirmed clinch combination. Punch and Kick keep working inside. The Full Contact table below still applies to standing attacks and Change Levels.
+
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
 ## Full Contact · 0.38.0 · rules 37

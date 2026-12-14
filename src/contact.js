@@ -584,6 +584,16 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
   transfer.subVectors(target, hip);
   const length = transfer.length();
   let shortfall = length - chain.first - (knee ? 0 : chain.second);
+  // In tight quarters an elbow can pass the target before it unfolds.
+  // Draw the shoulder back along local forward until the upper arm fits.
+  if(actor.rules>=38 && actor.transition.action==="comet_high_elbow" && shortfall<0) {
+    actor.root.getWorldQuaternion(rootQ);
+    transfer.applyQuaternion(inverse.copy(rootQ).invert());
+    const plane=Math.sqrt(Math.max(0,chain.first**2-transfer.x**2-transfer.y**2));
+    const pull=Math.min(.36,Math.max(0,plane-transfer.z));
+    moveBase(actor,transfer.set(0,0,-pull*weight));
+    return;
+  }
   if (shortfall < .006) return;
   const kick = chain === contact.leg;
   // At the edge of reach, turn the shoulder into the line of the punch
@@ -602,7 +612,7 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
     chest.updateWorldMatrix(true,true);
     chain.upper.getWorldPosition(hip);
     transfer.subVectors(target,hip);
-    shortfall = transfer.length() - chain.first - chain.second;
+    shortfall = transfer.length() - chain.first - (knee?0:chain.second);
     if (shortfall < .006) return;
   }
   if (actor.planted && !kick && transfer.y > 0) {
@@ -612,7 +622,7 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
     transfer.y = 0;
     shortfall = transfer.length()-horizontal + Math.min(.035,shortfall*.34);
   }
-  const budget = kick ? .33 : .246;
+  const budget = actor.rules>=38 ? actor.planted ? (kick?.33:.375) : kick?.4:knee?.46:.246 : kick?.33:.246;
   const step = Math.min(shortfall-.005,budget) * weight;
   actor.root.getWorldQuaternion(rootQ);
   transfer.setLength(step).applyQuaternion(inverse.copy(rootQ).invert());
@@ -629,7 +639,8 @@ function moveBase(actor, offset) {
   const dt=tick-last.tick;
   if (last.action===action && dt>=0 && dt<=4 && age>=dt) {
     const change=last.delta.distanceTo(offset);
-    if (change>dt*.105) offset.lerp(last.delta,1-dt*.105/change);
+    const speed=actor.rules>=38 && action==="headbutt"?.20:.105;
+    if (change>dt*speed) offset.lerp(last.delta,1-dt*speed/change);
   }
   last.tick=tick;
   last.action=action;
@@ -647,6 +658,7 @@ function moveBase(actor, offset) {
 
 // The visible striking limb follows the opponent through the contact frames.
 export function strikeContact(actor, f, partner, opponent) {
+  actor.fittedStrike=null;
   actor.kickTarget = null;
   actor.baseAdjusted = false;
   if (f.mode!=="attack" || !f.hit || f.age===0) actor.impactMark=null;
@@ -709,13 +721,13 @@ function meetShoulder(actor,f,partner,p) {
     partner.bones.pelvis.getWorldPosition(grip);
     actor.root.getWorldQuaternion(rootQ);
     const braking=clamp(-time*.055,0,.13);
-    rib.add(offset.set(-side*.055,-.095,-.196-braking).applyQuaternion(rootQ));
+    rib.add(offset.set(-side*.055,-.095,(actor.rules>=38?-.191:-.196)-braking).applyQuaternion(rootQ));
     if(f.hit)actor.impactMark={action:f.action,target:f.target,tick,start:tick-f.age,range,
       point:rib.clone(),grip:grip.clone()};
   }
   body.upper.getWorldPosition(shoulder);
   transfer.subVectors(rib,shoulder).applyQuaternion(inverse.copy(actor.root.quaternion).invert());
-  transfer.clampLength(0,.22).multiplyScalar(weight*weight);
+  transfer.clampLength(0,actor.rules>=38?.235:.22).multiplyScalar(weight*weight);
   moveBase(actor,transfer);
   for(const c of actor.contacts) {
     if(!c.arm)continue;
@@ -733,19 +745,19 @@ function meetShoulder(actor,f,partner,p) {
 // assuming the receiver's head is centred over their standing position.
 function meetHead(actor,partner,f,opponent,move) {
   const phase=f.age/(60*move.anticipationDuration);
-  if (phase<.38 || phase>1.95 || !actor.bones.head || !partner.bones.head) return;
+  if (phase<(actor.rules>=38?.2:.38) || phase>1.95 || !actor.bones.head || !partner.bones.head) return;
   actor.bones.head.getWorldPosition(crown);
   partner.bones.head.getWorldPosition(transfer);
   transfer.sub(crown).applyQuaternion(inverse.copy(actor.root.getWorldQuaternion(rootQ)).invert());
   const forward=transfer.z;
   const reset=ease((phase-1)/.57);
-  const clearance=opponent.guard ? .31 : .222+.065*reset;
-  const drive=ease((phase-.38)/.54)*(1-ease((phase-1.21)/.58));
+  const clearance=opponent.guard ? .31 : (actor.rules>=38?.207:.222)+.065*reset;
+  const drive=ease(actor.rules>=38?(phase-.2)/.44:(phase-.38)/.54)*(1-ease((phase-1.21)/.58));
   const contact=(f.hit || phase<1) && Math.hypot(f.x-opponent.x,f.z-opponent.z)<.97;
   // Keep the follow-through clear, even after the opponent starts to recoil.
   transfer.x=contact ? clamp(transfer.x,-.065,.065)*drive : 0;
   transfer.y=contact ? clamp(transfer.y,-.13,actor.rules>=21?.15:.12)*drive : 0;
-  transfer.z=forward<clearance ? Math.max(-.31,forward-clearance) :
+  transfer.z=forward<clearance ? Math.max(actor.rules>=38?-.48:-.31,forward-clearance) :
     contact ? Math.min(.085,forward-clearance)*drive*(1-reset) : 0;
   moveBase(actor,transfer);
 }
@@ -785,7 +797,7 @@ function aimStrike(actor, f, partner, opponent) {
   const touched = opponent.guard || deflected ? opponent.guardContact?.t : opponent.reaction?.t;
   const since = f.hit && touched != null ? Math.min(time,(actor.transition.tick-touched)/60) : time;
   // Finish the rotation before locking a wrist or ankle to the target.
-  const approach=f.flight && launches[f.action]?ease(1+time/(move.anticipationDuration*.30)):actor.turning ? ease(1+time/(move.anticipationDuration*.61)) : ease((time+lead)/lead);
+  const approach=f.flight && launches[f.action]?ease(1+time/(move.anticipationDuration*(f.action==="comet_high_elbow"?.62:.42))):actor.turning ? ease(1+time/(move.anticipationDuration*.61)) : ease((time+lead)/lead);
   const weight = approach*(1-ease((since-.021)/release));
   if (!weight) return;
   const dx = opponent.x - f.x,
@@ -840,7 +852,7 @@ function aimStrike(actor, f, partner, opponent) {
   const heel=f.action==="spinning_back_kick";
   const front = guarded ? (hook ? .076 : .095) :
     kneeDrive ? .206+clamp((Math.ceil(60*move.anticipationDuration)-f.age)*.094,0,.135) : heel ? .21 : f.action==="rebound" ? .199 :
-    line ? .133 : hook ? .129 : zone === "head" ? .126 : actor.kickingSide ? .135 : .16;
+    line ? .133 : hook ? .129 : zone === "head" ? (actor.rules>=38 && actor.kickingSide && !f.flight ? .093 : .126) : actor.kickingSide ? .135 : .16;
   palm.x -= front * Math.sin(f.angle);
   palm.z -= front * Math.cos(f.angle);
   if (zone === "head" && !guarded) {
@@ -894,6 +906,7 @@ function aimStrike(actor, f, partner, opponent) {
     palm.x-=Math.sin(f.angle)*slip;
     palm.z-=Math.cos(f.angle)*slip;
   }
+  if(actor.rules>=38 && f.hit && since<=.025 && weight>.95)actor.fittedStrike=chain;
   const elbow=f.action==="comet_high_elbow";
   const kneeStrike = /knee|wizard/.test(f.action);
   if (actor.planted || f.flight || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
@@ -964,7 +977,7 @@ function aimStrike(actor, f, partner, opponent) {
       actor.kickingSide ? 1 : -0.3,
     )
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
-  if(f.action==="split_boot_kick") {
+  if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)) {
     // Both soles arrive in the same body plane, a boot width apart.
     const pair=actor.contacts[actor.strikeSide<0?1:0]?.leg;
     if(pair) {
@@ -986,6 +999,21 @@ function aimStrike(actor, f, partner, opponent) {
     }
   }
   solveChain(chain, palm, pole);
+  // A retreating guard meets a short hook part way. Use the actual wrist
+  // separation and the blocker's own bend plane, leaving room for gloves.
+  if(actor.rules>=38 && guarded && hook && f.hit && !deflected && since<=.025) {
+    const shield=partner.contacts[actor.strikeSide<0?1:0].arm;
+    shield.tip.getWorldPosition(wrist);
+    chain.tip.getWorldPosition(goal);
+    const gap=goal.distanceTo(wrist);
+    if(gap>.112) {
+      shield.lower.getWorldPosition(pole);
+      shield.upper.getWorldPosition(ideal);
+      pole.sub(ideal);
+      wrist.lerp(goal,Math.min(.14,gap-.101)/gap);
+      solveChain(shield,wrist,pole);
+    }
+  }
 }
 
 function ease(value) {
@@ -1161,7 +1189,7 @@ export function followThrough(actor, tick) {
       chain.tip.getWorldPosition(goal);
       const running = actor.transition.action === "rebound" || actor.transition.action === "stiff_arm";
       const speed = foot ? .226 : running ? .248 : .235;
-      if (follow && last.distanceToSquared(goal) > (dt * speed) ** 2) {
+      if (follow && chain!==actor.fittedStrike && last.distanceToSquared(goal) > (dt * speed) ** 2) {
         const limit = dt * speed;
         goal.lerp(last, 1 - limit / goal.distanceTo(last));
         chain.lower.getWorldPosition(pole);

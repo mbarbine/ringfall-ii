@@ -1,5 +1,15 @@
 # Ringfall II production roadmap
 
+**13 December 2026 · Breakneck 0.39.0 · rules 38**
+
+[Play the new opening](https://frwf2.ja1.io/?quick=rush&cam=live) · [Moves and limits](docs/breakneck.md) · [Checks](docs/evidence/0.39.0-validation.md)
+
+The game now pairs the twenty running routes with CPU selection, crawl movement, Kick escapes, local slam timing and accumulated damage. Review contact on each side, especially on phones. Remaining art work includes individual head geometry, hair and garment fit across the rest of the roster.
+
+**Full Contact 0.38.0 · rules 37**
+
+[Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) uses neutral Kick to seek missing targets at close range. Front ties accept individual strike presses. Chad and Mondo use their archive references.
+
 **13 December 2026 · Breakfall 0.37.0 · rules 36**
 
 [Play](https://frwf2.ja1.io/?quick=pocket&cam=live) · [How to change a throw and escape](README.md#breakfall--0370--rules-36)

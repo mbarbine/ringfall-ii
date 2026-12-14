@@ -16,7 +16,7 @@ test("Quick match waits in reach and a real first key can score",async({page})=>
   await page.locator("#opponent").selectOption("dale");
   await page.locator("#quick").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
-  await expect(page.locator("#coach")).toContainText("In reach");
+  await expect(page.locator("#coach")).toHaveText(/In reach|Step in · Punch or Kick to leap into range/);
   await expect(page.locator("#pace")).toHaveText("1×");
   await page.waitForTimeout(1200);
   await expect(page.locator("#clock")).toHaveText("5:00");
@@ -81,4 +81,71 @@ test("the dedicated Headbutt button lands from the Hardline opening",async({page
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await page.locator("#hardline").click();
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:40000});
+});
+
+test("Rush opens with two charged wrestlers and the running controls",async({page})=>{
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",e=>{if(e.type()==="error" && /shader|WebGLProgram/.test(e.text()))errors.push(e.text());});
+  await page.goto("/?quick=rush&cam=live");
+  await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
+  await expect(page.locator("#coach")).toContainText("Both specials ready",{timeout:30000});
+  for(const i of [0,1])await expect(page.locator(".fighter-stats").nth(i)).toContainText("75 HYPE");
+  await expect(page.getByRole("button",{name:"U Fly"})).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Rush lets a player finish the advertised running jump from the bell",async({page})=>{
+  await page.goto("/?quick=rush&cam=live");
+  await expect(page.locator("#coach")).toContainText("Both specials ready",{timeout:60000});
+  // React to the visible move names. No wall-clock delays or simulation edits.
+  await page.evaluate(()=>{
+    const fly=document.querySelector('[data-control="fly"]');
+    const tap=code=>{
+      for(const type of ["keydown","keyup"])window.dispatchEvent(new KeyboardEvent(type,{code}));
+    };
+    let jumped=false;
+    const observer=new MutationObserver(()=>{
+      if(!jumped && fly.textContent.includes("Fault Line")){
+        jumped=true;
+        tap("Space");
+      }else if(jumped && fly.textContent.includes("Summit Breaker")){
+        observer.disconnect();
+        tap("KeyU");
+      }
+    });
+    observer.observe(fly,{childList:true,characterData:true,subtree:true});
+  });
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("d");
+  const stats=page.locator(".fighter-stats");
+  await expect(stats.first()).toContainText(/\b0 HYPE/,{timeout:45000});
+  await page.keyboard.up("d");
+  await page.keyboard.up("Shift");
+  await expect(stats.nth(1)).not.toContainText("100 HP",{timeout:45000});
+  await expect(page.locator(".live-score [data-stat=hits] strong").first()).toHaveText("1");
+});
+
+test("after a portrait to landscape turn one touch Kick scores the leg in Change Levels",async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  try{
+    const page=await context.newPage();
+    await page.goto("/?wild=levels&cam=live");
+    await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
+    const kick=page.locator(".buttons [data-control=kick]");
+    await expect(kick).toHaveText("Low kick");
+    await page.setViewportSize({width:844,height:390});
+    const direct=page.locator("#rough button, #hardline");
+    await expect(direct).toHaveCount(6);
+    const clear=await direct.evaluateAll(buttons=>buttons.every(button=>{
+      const r=button.getBoundingClientRect();
+      const target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return (r.right<=innerWidth*.34 || r.left>=innerWidth*.66) &&
+        r.width>=44 && r.height>=44 && target?.closest("button")===button;
+    }));
+    expect(clear).toBe(true);
+    await kick.tap();
+    await expect(page.locator("#home-points")).toHaveText("1",{timeout:40000});
+    await expect(page.locator("#race-call")).toContainText("Need head + body",{timeout:15000});
+  }finally{await context.close();}
 });

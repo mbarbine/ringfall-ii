@@ -65,6 +65,8 @@ import {
 import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
+import {slamRate} from "./wear.js";
+import {rushLabels} from "./breakneck.js";
 import { Input,extraKeys } from "./input.js";
 import {moveRow} from "./continuations.js";
 import { StrikeTiming } from "./strike-timing.js";
@@ -1177,7 +1179,8 @@ function paintHud(m = match) {
   padLabels.headbutt.hidden=m.version<31 || !!replay;
   $("rough").hidden=m.version<32 || !!replay;
   const row=m.version>=33?moveRow(p,nearest(m,p)):["Kung kick","Smack","Slam","Drag","Headbutt"];
-  label(padLabels.headbutt,row[4]);
+  const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
+  label(padLabels.headbutt,rush.headbutt??row[4]);
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
@@ -1185,7 +1188,8 @@ function paintHud(m = match) {
       if(act==="fly")padLabels.fly.hidden=m.version<34;
       const diving=act==="fly" && (row[0]==="Leg drop" ||
         p.mode==="attack" && nearest(m,p)?.mode==="down");
-      label(padLabels[act],act==="fly"?(diving?"Senton":"Fly"):row[i++]);
+      const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
+      label(padLabels[act],rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1297,10 +1301,11 @@ function paintHud(m = match) {
   }
   if(!replay && !training && m.version>=35) {
     const rival=nearest(m,p);
-    if(!m.tick && !m.race && m.options.opening)label(coach,m.options.opening==="space"?
-      "Tap Punch or Kick to leap into range":m.options.opening==="rail"?
-      "Drive them into the ropes · Guard against the rebound":m.options.opening==="back"?
-      "Your back is to the ropes · Punch or Kick to spring back":"Punch › Kick › Punch   /   Kick › Kick › Kick");
+    if(!m.tick && !m.race && m.options.opening)label(coach,m.options.opening==="rush"?
+      (mobile.matches?"Run, then Jump + Fly":"Hold Shift + D, then Space and U")+" · Both specials ready":m.options.opening==="space"?
+      "Step in · Punch or Kick to leap into range":m.options.opening==="rail"?
+      "In reach · Drive them into the ropes":m.options.opening==="back"?
+      "In reach · Punch or Kick to spring off the ropes":"In reach · Punch › Kick › Punch or three kicks");
     if(p.wire)label(coach,p.wire.reply?"Return set · Guard to brace":"On the ropes · Punch or Kick to spring back · Guard to brace");
     else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
   }
@@ -1332,7 +1337,10 @@ function paintHud(m = match) {
   }
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
+  if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
+    label(coach,(p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
   const fightOut=breakoutCue(m,p);
+  if(m.version>=38 && fightOut && !fightOut.out)label(padLabels.kick,fightOut.kind==="pin"?"Kick out":"Break");
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
   $("director").classList.toggle("practice",!!timing && !ws);
@@ -1803,7 +1811,7 @@ function advancePlay(now, singleStep = false) {
     const rate = gym ? gym.rate : learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
-      pace*(1-.45*focus*focus);
+      pace*Math.min(1-.45*focus*focus,replay?1:slamRate(match,settings.reduced));
     credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
     while (credit >= DT && !paused) {
       credit -= DT;
@@ -1888,7 +1896,7 @@ function advancePlay(now, singleStep = false) {
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if ((mobile.matches || match.options.closeStart) && !match.tick && match.options.mode!=="training" &&
-              !cmd.act && !cmd.x && !cmd.z && !cmd.guard && !cmd.run) {
+              !cmd.act && !cmd.x && !cmd.z && !cmd.guard && (!cmd.run || match.options.opening==="rush")) {
             credit = 0;
             break;
           }
@@ -1932,7 +1940,7 @@ function advancePlay(now, singleStep = false) {
             // Hold only the picture on local contacts. Taps are still queued,
             // and neither the fixed-step clock nor any network tick is lost.
             if (!settings.reduced && match.options.mode !== "training") {
-              const hold = match.version>=31 ?
+              const hold = impact.slamPower?Math.round(39+21*impact.slamPower):match.version>=31 ?
                 (impact.pressure===3 ? 32 : impact.riposte ? 22 : impact.outcome==="block" ? 0 :
                  ["punch","kick"].includes(impact.type) ? 0 : 34) :
                 impact.pressure===3 ? 65 : impact.riposte ? 53 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
@@ -2367,6 +2375,9 @@ const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search)
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
+else if(requestedQuick==="rush")
+  play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
+    format:"brawl",closeStart:true,opening:"rush"});
 else if(new URLSearchParams(location.search).get("wild")==="levels")
   play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"backstage",
     format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});

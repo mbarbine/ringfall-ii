@@ -13,6 +13,14 @@ export const textile = `
   float upper=1.-smoothstep(.114,.147,abs(suit.x));
   float shirt=upper*smoothstep(.558,.598,suit.y)*(1.-smoothstep(.795,.837,suit.y))*(1.-warm*(1.-shell));
   float legging=smoothstep(.34,.37,suit.y)*(1.-smoothstep(.44,.49,suit.y))*(1.-warm*(1.-shell));
+  // Side-specific rib and thigh contusions, under the same cloth mask as the kit.
+  float ribs=suit.x<0.?frBruises.x:frBruises.y;
+  float thigh=suit.x<0.?frBruises.z:frBruises.w;
+  vec2 strike=vec2(abs(suit.x),suit.y);
+  float noise=.16*grain+.054*sin(156.*suit.y+49.*suit.x);
+  float bruiseLoad=max(ribs*(1.-smoothstep(.1,1.2,length((strike-vec2(.083,.63))*vec2(23.,17.))+noise)),
+      thigh*(1.-smoothstep(.1,1.2,length((strike-vec2(.061,.34))*vec2(26.,13.))+noise)));
+  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.64,.54,.51),vec3(.57,.21,.32),skin),bruiseLoad);
   if(shirt+legging>.009) {
     float frontPanel=step(.01,suit.z);
     float thread=sin(suit.x*832.)*sin(suit.y*610.);
@@ -29,10 +37,10 @@ export const textile = `
         vec2 d=cloth-vec2(s*(.066+.011*frBrow.x),centre+.012*frBrow.y);
         float end=1.-smoothstep(.017*phase,.027*phase+.001,abs(d.x));
         float jag=.00065*sin(439.*d.x+i)+.00024*sin(1261.*d.x);
-        float width=.0016*phase*end;
+        float width=(.0017+.0026*max(thigh,ribs))*phase*end;
         float gap=abs(d.y+s*d.x*(.28+.12*i)+jag);
         float edge=max(.0006,.5*fwidth(gap));
-        float amount=phase*end*(ri==2?legging:shirt);
+        float amount=phase*end*(ri==2?legging:shirt)*(.47+.53*max(ri==2?thigh:ribs,frFabric));
         seam=max(seam,(1.-smoothstep(width,width+edge,gap))*amount);
         fray=max(fray,(1.-smoothstep(.00025,.0008+edge,abs(gap-width)))*amount);
       }
@@ -49,8 +57,10 @@ export const textile = `
         float edge=length(q*vec2(16.,9.))+.07*sin(q.y*266.)+.13*grain;
         float drip=1.-smoothstep(.002,.005+fwidth(q.x),abs(q.x+.008*sin(q.y*63.)));
         float spill=1.-smoothstep(.28,.72,edge);
-        float streak=drip*smoothstep(.77-.14*(bleed-.45),.82,q.y+.796);
-        float stain=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(spill,streak);
+        float streak=drip*smoothstep(.77-.29*(bleed-.45),.82,q.y+.796);
+        float wick=(1.-smoothstep(.002,.006+fwidth(q.x),abs(q.x-.012-.007*sin(q.y*44.+1.5))))*
+          smoothstep(.612,.72,q.y+.796)*smoothstep(.62,.97,bleed);
+        float stain=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(max(spill,streak),wick);
         float fresh=si==0?frFresh.x:frFresh.y;
         stainWet=max(stainWet,stain*(.15+.85*fresh));
         vec3 bloodTone=mix(vec3(.078,.006,.010),vec3(.235,.006,.009),fresh);

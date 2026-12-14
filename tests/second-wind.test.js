@@ -47,16 +47,16 @@ test("landing on either side retires the dive and restores a standing punch queu
   }
 });
 
-test("fresh hands have 22 ticks after contact, even with the final edge on the release tick",()=>{
+test("fresh hands have the full 22 or 13 ticks after contact, even with the final edge on the release tick",()=>{
   let cases=0;
   for(const a of roster)for(const b of roster)if(a!==b)
-    for(const owner of [0,1])for(const paced of [false,true])for(const final of [22,32]){
-      const m=createMatch({ids:[a.id,b.id],venue:"dome",seed:101});
+    for(const owner of [0,1])for(const paced of [false,true])for(const rules of [31,38])for(const final of [22,rules===31?32:23]){
+      const m=createMatch({ids:[a.id,b.id],rules,venue:"dome",seed:101});
       m.players[0].x=-.53;m.players[1].x=.53;
-      assert.equal(gripTicks(m)-10,22);
+      assert.equal(gripTicks(m)-10,rules===31?22:13);
       for(let t=0;t<=final;t++){
         const tap=paced?[final-6,final].includes(t):[final-6,final-3,final].includes(t);
-        const pair=[!t?{act:"grapple"}:t===1?{act:"punch"}:{},tap?{act:"kick",paced}:{}];
+        const pair=[!t?{act:"grapple"}:t===1?{act:rules===31?"punch":"grapple"}:{},tap?{act:"kick",paced}:{}];
         step(m,owner?pair.reverse():pair);
         if(t===10)assert.equal(m.players[1-owner].breakout.points,0);
       }
@@ -64,7 +64,7 @@ test("fresh hands have 22 ticks after contact, even with the final edge on the r
       assert.equal(m.players[1-owner].mode,"ready");
       cases++;
     }
-  assert.equal(cases,4048);
+  assert.equal(cases,8096);
 });
 test("paced effort never accumulates on hold and terminal fatigue stays closed",()=>{
   const m=createMatch(),p=m.players[0];m.tick=3900;

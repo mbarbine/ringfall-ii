@@ -1,6 +1,22 @@
-# Ringfall II release notes through 0.31.0
+# Ringfall II release notes through 0.39.0
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.31.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+## 0.39.0 · Breakneck
+
+[Twenty new attacks](breakneck.md), floor movement, mount escapes and paired release cues arrive in rules 38. Local slams gain a time ramp, camera response and layered ring sound. Damage accumulates on each side of the body and affects clothing, swelling, cuts and transfer to the mat.
+
+## 0.32–0.38
+
+| Release | Rules | Main change |
+| --- | --- | --- |
+| 0.38 Full Contact | 37 | Chase missing targets with Kick, use single inside strikes and see new Chad and Mondo gear |
+| 0.37 Breakfall | 36 | Sling, Drive and turn-out decisions during throws |
+| 0.36 Live Wire | 35 | Rope returns, varied openings and three-hit finishes |
+| 0.35 Wild Card | 34 | Shuffled match objectives and starting opponents |
+| 0.34 Riot Act | 33 | Positional shortcuts and queued ground follow-ups |
+| 0.33 Roughhouse | 32 | Faster strikes, clinches, direct controls and Open Gym |
+| 0.32 Ringside | 31 | Ten-tap storage, aerial catches and mounted sequences |
+
+[Current controls and play guide](../README.md) · [Release evidence](evidence/0.39.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 ## 0.31.0 · Contact Repair
 

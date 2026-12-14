@@ -130,14 +130,14 @@ test("guest booking respects match type, ring, cover and a live hold",()=>{
 test("room frames keep bounded canvas marks, cloth and leg condition through a delta",()=>{
   const m=createMatch({mode:"online"});
   const p=m.players[0];
-  for(let i=1;i<=13;i++){
+  for(let i=1;i<=33;i++){
     m.tick=i;
     leaveMark(m,p,1,.7);
   }
   p.fabric=.74;
   p.legHit={side:1,t:13,load:.6};
   const frame=readFrame(createMatch({mode:"online"}),JSON.parse(JSON.stringify(packFrame(m))));
-  assert.equal(frame.spots.length,12);
+  assert.equal(frame.spots.length,32);
   assert.equal(frame.spots[0].t,2);
   assert.equal(frame.players[0].fabric,p.fabric);
   assert.deepEqual(frame.players[0].legHit,p.legHit);
@@ -148,6 +148,6 @@ test("room frames keep bounded canvas marks, cloth and leg condition through a d
   leaveMark(m,p,-1,.8);
   m.events.push({n:2,t:m.tick,mark:true});
   const update=readFrame(frame,packFrame(m,1,m.objects,m.marks));
-  assert.equal(frame.spots.at(-1).t,13);
-  assert.equal(update.spots.at(-1).t,14);
+  assert.equal(frame.spots.at(-1).t,33);
+  assert.equal(update.spots.at(-1).t,34);
 });

@@ -7,7 +7,7 @@ import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
 import { venues } from "../src/league.js";
 import { guidance } from "../src/controls.js";
 
-const commands={elbow_drop:{act:"punch"},leg_drop:{act:"kick"},
+const commands={senton:{act:"fly"},elbow_drop:{act:"punch"},leg_drop:{act:"kick"},
   head_plunge:{act:"kick",guard:true},mount:{act:"punch",guard:true},
   hair_drag:{act:"grapple"},pull_out:{act:"grapple"}};
 const copy=value=>structuredClone(value);
@@ -24,7 +24,7 @@ function setup(id="elbow_drop",slot=0,options={}) {
 }
 const room=m=>readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
 
-test("six ground moves commit both seats, charge stamina, land once, and restore control",()=>{
+test("seven ground moves commit both seats, charge stamina, land once, and restore control",()=>{
   for(const slot of [0,1])for(const id of Object.keys(actions)) {
     const {m,a,b,play}=setup(id,slot),start=copy(b),def=actions[id];
     assert.equal(matChoice(m,a,b,commands[id]),id);
@@ -340,5 +340,18 @@ test("a press during the fall waits for a legal landing and never becomes a stra
       assert.equal(a.inputFeedback.pressedAt,1);
       assert.equal(a.inputFeedback.status,"started");
     }else assert.ok(!["mat","attack"].includes(a.mode));
+  }
+});
+
+test("Kick rolls before a drop, breaks a mount between beats and bridges a blocked beat",()=>{
+  for(const slot of [0,1])for(const at of [8,28,45]) {
+    const {m,a,b,play}=setup("mount",slot);
+    play(commands.mount);
+    while(a.age<at)play(a.age===37?{act:"kick"}:{},{guard:a.age===44});
+    assert.equal(guidance(m,b,{}).kick,at===8?"Roll":at===28?"Kick off":"Bridge");
+    play({},{act:"kick"});
+    if(at===8)assert.ok(b.matPlay.evade);
+    if(at===28)assert.equal(a.mode,"stun");
+    if(at===45)assert.ok(b.matPlay.bridge);
   }
 });

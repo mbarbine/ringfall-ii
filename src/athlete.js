@@ -7,7 +7,7 @@ import { textile } from "./textile.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
 import { contour } from "./anatomy.js";
 import { fighters,balance } from "./league.js";
-import { Color,Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3 } from "three";
+import { Color,Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3, Vector4 } from "three";
 
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 const sleeve = /UpperArm|Forearm/;
@@ -159,6 +159,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const time={value:0};
   const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
   const overlap={value:false};
+  const bruises={value:new Vector4()};
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
   const number=Math.max(0,Object.keys(fighters).indexOf(id));
@@ -180,6 +181,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.uniforms.frOverlap=overlap;
     shader.uniforms.frWet = wet;
     shader.uniforms.frFabric = fabric;
+    shader.uniforms.frBruises = bruises;
     shader.uniforms.frHeight = {value:g.boundingBox.max.y};
     shader.uniforms.frEyeCenter = { value: eyeCenter };
     shader.uniforms.frIris = iris;
@@ -202,8 +204,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         transformed.y -= .015 * lowerFace * frJaw;
         transformed.z -= .005 * lowerFace * frJaw;
         float cheekSide = frMask.z < 0. ? frWear.x : frWear.y;
-        transformed.x += frMask.z*.0045*smoothstep(.21,.91,cheekSide);
-        transformed.z += abs(frMask.z)*.003*smoothstep(.21,.91,cheekSide);`,
+        transformed.x += frMask.z*.0072*smoothstep(.21,.91,cheekSide);
+        transformed.z += abs(frMask.z)*.005*smoothstep(.21,.91,cheekSide);`,
       )
       .replace("#include <project_vertex>",`#include <project_vertex>
         // Soft occlusion from the other posed body. Evaluate after skinning
@@ -222,7 +224,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -278,20 +280,23 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       );
   };
   mesh.material.customProgramCacheKey = () => "frwf-athlete-11-"+(mondo?"mondo":photo?"chad-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, iris, look, jaw, eyeCenter };
+  return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
   surface.time.value=tick/60;
   surface.wet.value = exertion(f);
   surface.fabric.value = clamp(f.fabric??0);
+  const d=f.damageMap;
+  surface.bruises.value.set(d?.body?.[0]??0,d?.body?.[1]??0,d?.leg?.[0]??0,d?.leg?.[1]??0);
   surface.wear.value.set(
     blood ? (f.wear?.[0] ?? 0) : 0,
     blood ? (f.wear?.[1] ?? 0) : 0,
   );
   const reaction=f.reaction,age=tick-(reaction?.t??-Infinity);
   const recent=blood && reaction?.zone==="head" && age>=0?Math.exp(-age/330):0;
-  surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
+  if(blood && d?.fresh)surface.fresh.value.set(...d.fresh.map(t=>Math.exp(-Math.max(0,tick-t)/330)));
+  else surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
   if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension);
 }
 

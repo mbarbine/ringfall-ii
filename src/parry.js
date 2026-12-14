@@ -77,7 +77,9 @@ export function trainingPartner(m,f,p) {
   if(f.mode!=="ready" || p.mode!=="ready")return {};
   const d=Math.hypot(f.x-p.x,f.z-p.z);
   if(d>1.12)return {x:(p.x-f.x)/d,z:(p.z-f.z)/d};
-  return m.tick%120===60?{act:"punch",z:-1}:{};
+  // Align contact with the lesson marker, including the faster uppercut.
+  const start=m.version>=38?78-Math.ceil(moveAt("uppercut",m.version).anticipationDuration*60):60;
+  return m.tick%120===start?{act:"punch",z:-1}:{};
 }
 
 export function defend(m,f,p) {

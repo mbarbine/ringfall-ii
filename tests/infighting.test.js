@@ -82,6 +82,16 @@ test("the entire roster resolves reproducible style and stick combinations with 
         assert.deepEqual([f.hits,p.blocks],block?[0,1]:[1,0]);
         contacts++;
       }
+  for(const act of ["headbutt","kung","smack"])for(const slot of [0,1]){
+    const m=pair(undefined,38);
+    step(m,seats(slot,grab));round(m,12);
+    step(m,seats(slot,{act}));
+    const id=m.players[slot].inside.id;
+    round(m,arcs[id].contact);
+    assert.equal(m.events.at(-1).move,id);
+    assert.equal(m.players[slot].hits,1);
+    all.add(id);contacts++;
+  }
   console.log("Inside paths",all.size,"resolved exchanges",contacts);
   assert.deepEqual(all,new Set(Object.keys(arcs)));
 });

@@ -376,7 +376,11 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     const adjust=read?(read.shell-.25)*(zone==="head"?-.94:.47)+
       (read.rush+read.pace-.5)*.55*quick+
       (read.retreat-.25)*(.49*quick+Math.min(.26,margin)):0;
-    const score=adjust+counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
+    // Keep conventional left and right hooks in the close rotation next
+    // to the short style-specific attacks, without changing their reach.
+    const classic=m.version>=38 && pocket && !fast && !reply && /^(left_hook|right_hook|low_punch|high_punch)$/.test(id)?
+      1.7+(turn && turn!==Math.sign(strikes[last]?.coil??0)?1.42:0):0;
+    const score=classic+adjust+counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
       (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
       (pocket && id.includes("hook")?.53:0)+(s?.since>=27?.75:0);
     bestMargin=Math.max(bestMargin,margin);

@@ -15,7 +15,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildActor, pose } from "../src/actors.js";
 import { strikeContact } from "../src/contact.js";
 import art from "../src/data/visuals.json" with { type: "json" };
-import { moves, roster } from "../src/league.js";
+import { moves, roster, moveAt } from "../src/league.js";
 import { contactZone } from "../src/impact.js";
 import { signaturePhase, throwStage } from "../src/performance.js";
 import { createMatch, step } from "../src/simulation.js";
@@ -31,6 +31,7 @@ const position = (bone) => bone.getWorldPosition(new Vector3());
 
 function hook(actor, opponent, x, guard, range = 1.1, stride = 1, angle = Math.PI / 2) {
   const m = createMatch({ ids: [actor.id, opponent.id] });
+  actor.rules=opponent.rules=m.version;
   const [a, b] = m.players;
   a.x = -(b.x = Math.sin(angle) * range * 0.5);
   a.z = -(b.z = Math.cos(angle) * range * 0.5);
@@ -45,7 +46,7 @@ function hook(actor, opponent, x, guard, range = 1.1, stride = 1, angle = Math.P
     strikeContact(actor, a, opponent, b);
     if (!a.hit) continue;
     assert.equal(m.events.at(-1).type, guard ? "block" : "punch");
-    assert.equal(m.tick, 12, label);
+    assert.equal(m.tick, 9, label);
     assert.equal(a.action, x > 0 ? "right_hook" : "left_hook", label);
     for (const foot of actor.contacts)
       assert.ok(Math.abs(position(foot.leg.tip).y - foot.ankle.y) < 0.006, label);
@@ -397,7 +398,7 @@ test("every ordered pairing clears both heads and agrees across local, room and 
           a.angle = angle;
           b.angle = angle + Math.PI;
           const highlight = new Highlight();
-          for (let t = 0; t < 12; t++) {
+          for (let t = 0; t < 9; t++) {
             step(m, [t ? {} : { act: "punch", x }, { guard }]);
             highlight.record(m);
           }
@@ -426,6 +427,7 @@ test("every ordered pairing clears both heads and agrees across local, room and 
 
 function movingHook(actor, opponent, range, x, target, animate = false) {
   const m = createMatch({ ids: [actor.id, opponent.id] });
+  actor.rules=opponent.rules=m.version;
   const [a, b] = m.players;
   a.x = -range / 2;
   b.x = range / 2;
@@ -1135,7 +1137,7 @@ test("standing strikes lead with the limb, keep support and finish the step with
       const m=createMatch({ids}),[a,b]=m.players;
       a.x=-(b.x=.64);
       const kick=act==="kick";
-      const wind=Math.ceil(60*moves[id].anticipationDuration);
+      const wind=Math.ceil(60*moveAt(id,m.version).anticipationDuration);
       const boot=actor.contacts[0],lead=actor.contacts[1];
       let readyHead,readyHand,start,impact,mark,front;
       for(let i=-12;i<=wind+24;i++) {
@@ -1150,7 +1152,8 @@ test("standing strikes lead with the limb, keep support and finish the step with
           continue;
         }
         const label=id+" +"+i;
-        assert.equal(a.action,id);
+        if(a.mode==="attack" || i<=wind)assert.equal(a.action,id);
+        else {assert.equal(a.mode,"ready");continue;}
         assert.ok(free.y>=lead.ankle.y-.006,label+" foot below deck");
         if(i<=wind*.3)assert.ok(head.x-readyHead<.10,label+" early head dive");
         if(id==="jab" && i===2)assert.ok(hand.x-readyHand>.056 && hand.x-readyHand>head.x-readyHead,label);

@@ -1,6 +1,6 @@
 # Contact Repair 0.33 — integration and release contract
 
-**December 13, 2026. Execution authorized; draft integration in progress.**
+**Archived proposal from [PR 19](https://github.com/mbarbine/plathorm-FRWF-2/pull/19).** The merge added this checklist. For delivered behavior see [Breakneck](breakneck.md) and [the branch review](branch-review.md). The proposed gates below remain a historical record and do not certify visual approval.
 
 ## Why this change is needed
 

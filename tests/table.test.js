@@ -1,3 +1,4 @@
+import {gripTicks} from "../src/chain.js";
 // tests/table.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -57,25 +58,25 @@ test("a body crosses the board on descent, breaks it once, then takes one landin
   // The carry preview must recognise the torso even when the boots miss.
   assert.equal(landingAt(m,a.x,a.z-1.36,false,0),"table");
   assert.notEqual(landingAt(m,a.x,a.z-1.36,false,Math.PI),"table");
-  // Front grip starts at 11. Early kick at 20 waits until 43.
-  const delay=32-(20-11);
+  // Grab at tick 20 commits the release after the initial tie.
+  const delay=gripTicks(m)-(20-11);
   let pre,post;
-  while(m.tick<85+delay) {
-    step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"kick"}:{},{}]);
-    if(m.tick===60+delay)pre=readFrame(createMatch(m.options),packFrame(m));
-    if(m.tick===64+delay)post=readFrame(pre,packFrame(m,pre.serial));
+  while(m.tick<98+delay) {
+    step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"grapple"}:{},{}]);
+    if(m.tick===74+delay)pre=readFrame(createMatch(m.options),packFrame(m));
+    if(m.tick===78+delay)post=readFrame(pre,packFrame(m,pre.serial));
   }
   const breaks=m.events.filter(e=>e.prop==="table");
   assert.equal(breaks.length,1);
-  assert.equal(breaks[0].t,62+delay);
-  assert.ok(!sampleFrame(pre,post,61.9+delay).table.broken);
-  assert.equal(sampleFrame(pre,post,62+delay).table.brokeAt,62+delay);
+  assert.equal(breaks[0].t,76+delay);
+  assert.ok(!sampleFrame(pre,post,75.9+delay).table.broken);
+  assert.equal(sampleFrame(pre,post,76+delay).table.brokeAt,76+delay);
   assert.ok(post.table.broken);
   assert.equal(post.players[1].hp,100);
   assert.equal(m.marks.length,1);
-  assert.equal(m.marks[0].t,69+delay);
+  assert.equal(m.marks[0].t,86+delay);
   // Opening reserve scales damage. The table bonus sets a 390-tick sell.
-  assert.ok(b.hp>95 && b.hp<96);
+  assert.ok(Math.abs(b.hp-94.834)<.001);
   assert.equal(b.sell.duration,390);
   assert.equal(a.hits,1);
   assert.ok(tableGap(m.table,b)>.26);

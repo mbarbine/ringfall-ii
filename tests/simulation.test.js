@@ -1,3 +1,4 @@
+import {gripTicks} from "../src/chain.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMatch, step, cleanInput } from "../src/simulation.js";
@@ -70,8 +71,8 @@ test("secured grips reserve the receiver, permit a timed reversal and expire", (
 function cover(m) {
   both(m, { act: "grapple" });
   advance(m, 8);
-  both(m, { act: "kick" });
-  if(m.players[0].commit)advance(m, m.players[0].claspAt+(m.version>=26?32:22)-m.tick);
+  both(m, { act: m.version>=37?"grapple":"kick" });
+  if(m.players[0].commit)advance(m, m.players[0].claspAt+gripTicks(m)-m.tick);
   assert.equal(m.players[0].mode,"throw");
   advance(m, m.players[0].duration);
   assert.equal(m.players[1].mode, "down");
@@ -176,9 +177,9 @@ test("a table at the landing point breaks once and registers the impact", () => 
   m.players[0].z = -1.65;
   m.players[1].z = -2.66;
   both(m, { act: "grapple" });
-  both(m, { act: "kick" });
-  assert.equal(m.players[0].commit.act,"kick");
-  advance(m, 31+50);
+  both(m, { act: "grapple" });
+  assert.equal(m.players[0].commit.act,"grapple");
+  advance(m, gripTicks(m)+72);
   assert.ok(m.table.broken);
   assert.equal(m.events.filter((e) => e.type === "break").length, 1);
 });

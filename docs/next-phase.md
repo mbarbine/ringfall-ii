@@ -1,5 +1,11 @@
 # Ringfall II · implementation and acceptance review
 
+## Breakneck acceptance
+
+[Use the current move guide](breakneck.md) and [check the results](evidence/0.39.0-validation.md). In Rush, compare a straight run, cross run, running jump and cross jump with the same attack. A spent star must clear immediately. Under a mount, compare a free push, a guarded bridge and an attempted escape during danger. Switch reduced motion on, then repeat a slam. Spectator and network play must retain the server clock.
+
+The following sections preserve earlier acceptance plans. Outstanding review includes real-device ergonomics, independent likeness feedback and visual inspection of hair, cloth and arm intersections under each camera.
+
 **Ringside · 0.32.1 · rules 31** · [Combat review](first-bell.md) · [Validation](evidence/0.32.0-validation.md)
 
 Start Quick match with a single punch. Then try Punch, Punch, Kick. Compare standing still with closing distance through normal Start. Switch to Ten kicks, Hardline headbutt, Flying catch and Mount rush in Training camp. Try the same combination in each of the four styles. Repeat against resistance, switch seats and log which inputs felt late or produced a different action. Keep the original commands, card and equipment settings with the observation.

@@ -35,12 +35,12 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
         assert.equal(a.hits,1,id);
         const limb=actors[0].contacts[side<0?0:1],chain=s.kick?limb.leg:limb.arm;
         const target=actors[1].bones[{head:"head",body:"chest",leg:"leftShin"}[contactZone(id)]];
-        const gap=pos(chain.tip).distanceTo(pos(target));
+        const gap=pos(id==="comet_high_elbow"?chain.lower:chain.tip).distanceTo(pos(target));
         worst[id]=Math.max(worst[id]??0,gap);
         assert.ok(pos(chain.upper).distanceTo(pos(chain.tip))<=chain.first+chain.second+.001,id);
       }
     } finally {actors.forEach(a=>a.release());}
   }
-  console.log("Wrist or ankle to target joint, max mm",Object.fromEntries(Object.entries(worst).map(([k,d])=>[k,Math.round(d*1000)])));
+  console.log("Wrist, elbow or ankle to target joint, max mm",Object.fromEntries(Object.entries(worst).map(([k,d])=>[k,Math.round(d*1000)])));
   for(const [id,d] of Object.entries(worst))assert.ok(d<=.185,id+" missed target joint by "+d);
 });

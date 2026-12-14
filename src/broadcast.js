@@ -89,6 +89,21 @@ const fields = [
   "spillLanding",
   "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart","haul","vx","vz","afterThrow","tieFinish",
 ];
+const liveFields=[...fields,"releaseMove","wire","missedLift","aerialCatch","crawl","damageMap"];
+const transmitted=m=>m.version>=38?liveFields:fields;
+function publicField(f,k) {
+  const v=f[k];
+  if(!v)return v;
+  if(k==="commit" || k==="afterThrow" || k==="tieFinish")return true;
+  if(k==="wire")return {...v,reply:!!v.reply};
+  if(k==="releaseMove") {
+    const {start,side,lane,at,escape,answeredAt}=v;
+    // The choice is secret until the lift calls it. A defender's wrong
+    // guess never goes on the wire, only whether the window has closed.
+    return {start,side,lane:at?lane:undefined,at,escape,answeredAt,answer:!!answeredAt};
+  }
+  return v;
+}
 export function packFrame(m, since = 0, previousObjects, previousMarks) {
   return {
     t:m.tick,lock:m.lock,
@@ -97,7 +112,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks) {
     marks: previousMarks === m.marks ? undefined : m.marks,
     // The HUD only needs to know a release is booked. Keep the actual
     // buffered direction and modifiers on the authority.
-    p: m.players.map((f) => fields.map((k) => (k==="commit" || k==="afterThrow" || k==="tieFinish") && f[k] ? true : f[k])),
+    p: m.players.map((f) => transmitted(m).map(k=>publicField(f,k))),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,
@@ -119,7 +134,7 @@ export function readFrame(prior, packet) {
     spots: packet.spots ?? prior.spots,
     players: packet.p.map((row, i) => {
       const p = { ...prior.players[i] };
-      fields.forEach((k, j) => {
+      transmitted(prior).forEach((k, j) => {
         p[k] = row[j];
       });
       return p;
@@ -191,7 +206,7 @@ export function sampleFrame(a, b, t) {
       if(b.version>=29 && p.stepIn?.drive?.t>t)
         p.stepIn={angle:p.stepIn.angle,travel:p.stepIn.travel};
       if(b.version>=29 && (next.mode==="throw" || next.mode==="thrown") &&
-         (next.action?.startsWith("signature_") || b.version>=31 && b.events.some(e=>
+         (b.version>=38 || next.action?.startsWith("signature_") || b.version>=31 && b.events.some(e=>
            e.aerialCatch && e.t>a.tick && (e.slot===i || e.target===i))) && next.mode!==f.mode) {
         // The receiver may already have advanced once on the lift tick.
         // Use the owner's clock for both poses, irrespective of seat order.
@@ -199,6 +214,25 @@ export function sampleFrame(a, b, t) {
         const boundary=b.tick-owner.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{mode:next.mode,age:next.age-(b.tick-t),
           action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit,...(b.version>=31?{flight:null,strikeKey:null}:{})});
+      }
+      if(b.version>=38) {
+        if(next.damageMap?.t<=t)p.damageMap=next.damageMap;
+        if(next.crawl && next.crawl.t<=t && p.mode==="down") {
+          const last=f.crawl??{phase:0,weight:0};
+          p.crawl={...next.crawl,phase:last.phase+(next.crawl.phase-last.phase)*k,
+            weight:last.weight+(next.crawl.weight-last.weight)*k};
+        } else if(p.mode!=="down")p.crawl=null;
+        if(next.wire?.t<=t)p.wire={...next.wire,reply:f.wire?.t===next.wire.t && !!f.wire.reply};
+        else if(p.mode!=="stun")p.wire=null;
+        if(["throw","thrown"].includes(p.mode)) {
+          p.aerialCatch=next.aerialCatch;
+          const r=next.releaseMove;
+          if(r?.at && t>=r.start+r.at) {
+            const answered=r.answeredAt && t>=r.start+r.answeredAt;
+            p.releaseMove={...r,answer:!!answered,answeredAt:answered?r.answeredAt:undefined,
+              escape:r.start+r.escape<=t?r.escape:undefined};
+          }
+        } else p.releaseMove=p.aerialCatch=null;
       }
       if(b.version>=24 && next.breakout?.last<=t)p.breakout=next.breakout;
       if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;

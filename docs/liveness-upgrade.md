@@ -1,5 +1,9 @@
 # Combat, presentation and the continuous show
 
+## Rules 38 runtime
+
+[Breakneck](breakneck.md) uses ordinary commands for the CPU and player. The CPU selects a running lane at commitment, filters recently attempted moves and can crawl while hurt. A local presentation ramp operates after the throw answer window. Authoritative rooms and the continuous show keep their normal clocks. Samples carry the public release choice and time, the boolean answer, rope reaction, crawl and regional damage. A rules change invalidates unstarted invitations from older versions. See [release procedure](operations.md).
+
 **Runtime guide · 0.30.0 · rules 29**
 
 [Play guide](../README.md) · [Evidence](evidence/0.30.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)

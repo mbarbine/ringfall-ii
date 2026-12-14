@@ -181,6 +181,11 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;
     else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       impactAt(context, type === "break", null, event, at);
+      if(event.slamPower) {
+        toneAt(context,64,.34,at);
+        toneAt(context,43,.42,at+.046);
+        toneAt(context,191,.075,at+.087);
+      }
       if(type==="throw") {
         // Canvas drop, then the frame resonating below the mat.
         if(event.branch==="drive") {

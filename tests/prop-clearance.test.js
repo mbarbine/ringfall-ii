@@ -99,7 +99,9 @@ test("compact rooms slide only loose props and preserve the landing for a commit
   const [owner,receiver]=slam.players,bin=gear(slam);
   Object.assign(owner,{x:bin.x-1.48,z:bin.z,angle:Math.PI/2});
   Object.assign(receiver,{x:owner.x+.74,z:bin.z,angle:-Math.PI/2});
-  for(const act of ["grapple","prop","punch"])step(slam,[{act},{}]);
+  for(const act of ["grapple","prop"])step(slam,[{act},{}]);
+  for(let t=0;t<40 && owner.mode==="grip";t++)step(slam,quiet);
+  step(slam,[{act:"punch"},{}]);
   for(let t=0;t<110;t++)step(slam,quiet);
   assert.equal(slam.events.filter(e=>e.type==="break" && e.prop==="bin").length,1);
   assert.ok(gear(slam).brokenAt>0);
@@ -113,8 +115,8 @@ test("fitted lower bodies clear the bin in a backstage collar tie and release",a
     Object.assign(b,{x:o.x-.96,z:o.z,angle:Math.PI/2});
     let min=Infinity,at;
     try {
-      for(let tick=0;tick<100;tick++) {
-        const act=tick===0?"grapple":tick===19?"kick":null;
+      for(let tick=0;tick<128;tick++) {
+        const act=tick===0?"grapple":tick===19?"grapple":null;
         step(m,[{act},{}]);poseCard(actors,m);
         const bin=gear(m);
         if(bin.brokenAt!=null)break;

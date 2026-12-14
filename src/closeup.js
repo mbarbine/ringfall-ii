@@ -19,7 +19,7 @@ export const faceLayer = `
       float broken = sin(face.x*.53 + sin(face.y*.57))*sin(face.y*.77+face.x*.18);
       float rim = length((e-vec2(3.,6.))/vec2(21.,13.));
       float bruise = (1.-smoothstep(.25,1.35,rim+.094*broken)) * smoothstep(.09,.76,wear);
-      diffuseColor.rgb *= mix(vec3(1.),vec3(.78,.39,.48),bruise);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.69,.27,.39),bruise);
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.08,.028,.04),
         bruise*.33*(.96+.04*broken));
       float rel = side < 0. ? frBrow.x : frBrow.y;
@@ -32,10 +32,10 @@ export const faceLayer = `
       float cut = (1.-smoothstep(.32,1.25+pixel,line)) *
         (1.-smoothstep(5.,10.,abs(cutAt.x))) * smoothstep(.46,.60,wear);
       float trail = abs(cutAt.x - 2. - (2.+rel)*sin(.092*cutAt.y) - (.10+.10*rel)*cutAt.y - broken*.44);
-      float run = (1.-smoothstep(.34,1.42+pixel,trail)) * smoothstep(-.9,1.,cutAt.y)
+      float run = (1.-smoothstep(.34,2.21+pixel,trail)) * smoothstep(-.9,1.,cutAt.y)
         * (1.-smoothstep(0.,1.,cutAt.y-82.*max(0.,wear-.5))) * smoothstep(.5,.68,wear);
       float split=abs(cutAt.x+3.+1.48*sin(cutAt.y*.18)-.17*cutAt.y+broken*.64);
-      float rivulet=(1.-smoothstep(.42,1.85+pixel,split))*smoothstep(1.,7.,cutAt.y)
+      float rivulet=(1.-smoothstep(.42,2.38+pixel,split))*smoothstep(1.,7.,cutAt.y)
         *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,wear-.62)))*smoothstep(.61,.84,wear);
       float cheekMark=abs(e.y-15.+.39*e.x+.47*jag);
       float scrape=(1.-smoothstep(.49,1.73+pixel,cheekMark))*

@@ -29,6 +29,11 @@ export function closingStrike(m,f,p,input,prefix,booked,style) {
 // An opening is a real position in the venue. Save the drawn layout
 // with the match, so a replay does not depend on the current menu state.
 export function placeOpening(m,v,layout) {
+  if(m.version>=38 && layout==="rush" && m.options.closeStart) {
+    m.options.opening=layout;
+    for(const f of m.players){f.x=f.slot?1.85:-1.85;f.hype=75;}
+    return;
+  }
   if(m.version<35 || !m.options.closeStart || !["rail","space","pocket","back"].includes(layout))return;
   const [a,b]=m.players;
   const sign=(m.options.seed&1)?1:-1;

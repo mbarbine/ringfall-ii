@@ -1,4 +1,5 @@
 // src/flight-pose.js
+import {aerialStyle} from "./breakneck.js";
 import {Vector3} from "three";
 import {flightProfile,launches} from "./breakaway.js";
 import {smooth} from "./motion.js";
@@ -60,22 +61,25 @@ export function flightPose(a,f) {
     // A full revolution is left in the transform through recovery.
     const pitch=(flip?2*Math.PI*twist:0)+(elbow?.51:double?-.93:low?.17:-.32)*extend+.24*curl;
     const yaw=side*((wheel||butterfly?2*Math.PI*twist:0)+
-      (elbow?.85:low?1.12:.26)*load-(low?.69:elbow?.48:wheel?.24:.15)*extend);
+      (elbow?.85:low?1.12:.26)*load-(low?.39:elbow?.22:wheel?.24:.15)*extend);
     const roll=side*((butterfly?1.23:wheel?.52:elbow?-.36:.11)*load+
-      (low?.59:butterfly?.62:double?.08:wheel?.32:.14)*extend);
+      (low?.35:butterfly?.62:double?.08:wheel?.32:.14)*extend);
     const dip=start?0:.092*Math.sin(Math.PI*smooth(t/.26));
     const height=arc+(flip?.18:butterfly?.13:0)*load-.12*curl-(low?.43*extend:0)-dip;
-    centre(a,pitch,yaw,roll,height,(elbow?.045:.08)*extend);
+    centre(a,pitch,yaw,roll,height,(elbow?.061:low?.235:.08)*extend);
     return {launch:true,side,elbow,wheel,flip,butterfly,double,low,load,curl,
       reach:extend,tuck:Math.min(1,arc*1.72+load*.74+curl*.72)};
   }
   const height=arc-.14*curl-(low?.39*reach:0)-.47*gather;
-  const pitch=(kick?-.26:press?.64:.22)*reach+.31*gather+.23*curl;
-  const roll=side*((turn?.35:low?.40:.12)*reach-.11*load);
-  centre(a,pitch,side*(drive*load-(turn?.88:drive)*reach),roll,height,
+  const style=aerialStyle[f.action];
+  const pitch=(style?.[0]??(kick?-.26:press?.64:.22))*reach+.31*gather+.23*curl;
+  const roll=side*((style?.[1]??(turn?.35:low?.40:.12))*reach-.11*load);
+  const spin=f.action==="comet_crescent" || f.action==="eclipse_hook" || f.action==="summit_high_kick";
+  const twist=spin?Math.PI*2*smooth((t-.075)/.81):0;
+  centre(a,pitch,side*(twist+(style?.[2]??drive)*load-(style?style[2]*.58:turn?.88:drive)*reach),roll,height,
     (kick?.12:press?.05:.14)*reach);
   return {reach,side,kick,low,turn,press,load,curl,gather,
-    tuck:Math.min(1,(arc+gather)*1.65+curl*.46), double:f.action==="runway_kick"};
+    tuck:Math.min(1,(arc+gather)*1.65+curl*.46), double:style?.[3] || f.action==="runway_kick"};
 }
 export function airborneLimb(p,bone,side,limb) {
   if(p.launch) {

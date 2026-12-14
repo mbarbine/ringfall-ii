@@ -1397,3 +1397,25 @@ dialog p {
 }
 #game:has(#overlay:not([hidden])) .touch,
 #game:has(#overlay:not([hidden])) #coach {visibility:hidden;pointer-events:none}
+
+/* Leave the wrestlers visible between the thumb controls on a wide phone.
+   Line up Fly with Jump so the same thumb can make both taps. */
+@media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
+  #game .touch {--direct:clamp(44px,min(10.6vw,calc(var(--unit) + 12px)),76px)}
+  #game #rough:not([hidden]) {display:contents}
+  #game .touch #hardline,#game #rough button {
+    position:absolute;width:var(--direct);height:44px;
+    bottom:calc(var(--bottom) + 2.28 * var(--unit) + 6px);
+    font-size:clamp(10px,1.48vw,12px);overflow-wrap:anywhere;padding:2px;
+  }
+  #game .touch #hardline {left:var(--edge)}
+  #game #rough [data-control=slam] {left:calc(var(--edge) + var(--direct) + 4px)}
+  #game #rough [data-control=drag] {left:calc(var(--edge) + 2 * var(--direct) + 8px)}
+  #game #rough [data-control=kung] {right:calc(var(--edge) + 2 * var(--direct) + 8px)}
+  #game #rough [data-control=smack] {right:calc(var(--edge) + var(--direct) + 4px)}
+  #game #rough [data-control=fly] {right:var(--edge)}
+}
+@media (orientation:portrait) and (max-width:420px) {
+  #game .touch #hardline {width:58px;font-size:11px;overflow-wrap:anywhere}
+  #game #rough button {overflow-wrap:anywhere}
+}

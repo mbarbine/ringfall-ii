@@ -320,6 +320,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     if(a.rules>=32 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom) {
       previous.since-=.8;
       previous.duration=f.strikeKey==="P"?1.75:2.25;
+      // Keep the run's forward lean while the support foot catches up.
+      if(a.rules>=38 && ["spear","rebound","jumping_knee","running_uppercut","diving_forearm"].includes(f.action)) {
+        previous.since+=.8;
+        previous.duration=5.2;
+      }
     }
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);

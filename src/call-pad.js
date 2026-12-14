@@ -52,7 +52,7 @@ function choices(m,f,p,tip,guard,gear) {
   if(f.mode==="held")return turn;
   if(f.mode==="grip") {
     if(f.rear)return rear;
-    if(f.gripLink)return finish;
+    if(f.gripLink)return m.version>=37 && m.options.mode!=="training"?grip:finish;
     if((guard || f.gripSpent && !f.inside && !(f.insideLink?.until>=m.tick)) && !f.inside)
       return venues[m.options.venue].ring && !f.outside && m.options.mode!=="royale"?whips:[...whips.slice(0,2),...grip.slice(2)];
     return tip.tie?grip:[grip[2],grip[3]];

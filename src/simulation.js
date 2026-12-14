@@ -17,6 +17,8 @@ import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
 import {liveStruggle,resistance,struggle,struggleBot} from "./struggle.js";
 import {landingThrow} from "./first-bell.js";
+import {crawlStep} from "./crawl.js";
+import {rushRoute,isSpecial} from "./breakneck.js";
 import { airChoice, flightPlan, profiles, fly, relative, sprintKick, canFlyGrab } from "./breakaway.js";
 import { runningPunch,leapingPunch } from "./run-choice.js";
 import {clearancePairs,clearBodies} from "./body-clearance.js";
@@ -43,7 +45,7 @@ import { enterPress, planPress, canKickOut, kicksRequired } from "./pin.js";
 import { sample, approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
 import { canSnare, scramble } from "./scramble.js";
-import { stressKit, leaveMark } from "./wear.js";
+import { stressKit, leaveMark, recordDamage } from "./wear.js";
 import { bodyOnTable, clearTable, cutsTable, skirtTable, tableOnFloor } from "./table.js";
 import { runIn } from "./run-in.js";
 import {landingInput} from "./continuations.js";
@@ -382,6 +384,7 @@ function resetMatDrill(m) {
 }
 function state(f, mode, duration = 0, action = null, target = null) {
   if(f.groundPress && mode!=="ready")delete f.groundPress;
+  if(f.crawl)delete f.crawl;
   if(f.wire)delete f.wire;
   if(f.releaseMove)delete f.releaseMove;
   if(f.missedLift)delete f.missedLift;
@@ -1429,6 +1432,11 @@ function performAction(m, f, p, input, human=false) {
   if (!key || !p) return;
   const special=directActions.includes(key);
   if(special && m.version<32)return;
+  const route=(special || key==="headbutt") && rushRoute(m,f,p,input);
+  if(route && !heldPiece(m,f.slot) && launchStrike(m,f,p,input,route)) {
+    if(isSpecial(route))f.hype-=75;
+    return;
+  }
   const slam=key==="slam",drag=key==="drag";
   if(key==="fly") {
     if(m.version<34 || !["ready","jump"].includes(f.mode) || heldPiece(m,f.slot) ||
@@ -1455,6 +1463,7 @@ function performAction(m, f, p, input, human=false) {
       state(f,"throw",duration,id,p.slot);
       state(p,"thrown",duration,id,f.slot);
       f.returning=true;
+      if(m.version>=38)f.aerialCatch=p.aerialCatch=true;
       emit(m,"lift",f,p,"Air catch · "+moves[id].displayName).aerialCatch=true;
       return;
     }
@@ -1741,7 +1750,8 @@ function performAction(m, f, p, input, human=false) {
     const low = m.version >= 7 && !f.rear && key === "action" && input.guard
       ? Math.abs(input.x) > .47 ? "arm_drag" : "takedown" : null;
     const signature = !low && m.version >= 2 && key === "action" && f.hype >= 75;
-    const link = f.gripLink && ["punch", "kick"].includes(key);
+    const link = f.gripLink && (["punch", "kick"].includes(key) ||
+      m.version>=38 && key==="grapple" && !input.run && !input.guard && !f.rear);
     const insideFinish=link && f.gripLink==="inside";
     const rear=f.rear;
     let id = low ?? (rear && controlMoves[key] && !input.run?controlMoves[key]:link
@@ -2120,7 +2130,10 @@ function advance(m, f, p, input, human=false) {
   }
   f.age++;
   if (m.version >= 8) {
-    if (f.mode === "down") scramble(f,input);
+    if (f.mode === "down") {
+      scramble(f,input);
+      if(m.version>=38) crawlStep(m,f,p,input,human);
+    }
     if (m.version<24 && longForm(m) && f.mode === "held" && ["punch","kick"].includes(input.act) &&
         counterOpen(f) && f.stamina >= 22 && !f.struggled && f.hp > 45) {
       // A single burst of resistance per bout. Manual counters always remain available.
@@ -2866,6 +2879,17 @@ function separate(m) {
 // scores well. Only change a free neutral CPU call, never a human input,
 // a protected response, a booked combo or a committed approach.
 export function bot(m,f) {
+  // At the pocket bell the CPU used to commit on the very first tick.
+  // Allow one 150 ms reaction beat. Blocks and clashes still resolve normally.
+  if(m.version>=38 && m.options.contract==="levels" && m.options.opening==="pocket" &&
+      f.slot===1 && m.tick<=9)return {};
+  // The Rush lesson gives the player one approach before the opponent
+  // spends a charged special. End the approach early on contact.
+  if(m.version>=38 && m.options.opening==="rush" && f.slot===1 && m.tick<=64 &&
+      f.mode==="ready" && !m.players[0].hits && !f.hits) {
+    const a=m.players[0],d=dist(f,a);
+    return d>1.85?{x:.53*(a.x-f.x)/d,z:.53*(a.z-f.z)/d}:{};
+  }
   if(f.wire && m.tick-f.wire.t===10) {
     const roll=sample(m,f,m.tick,2602);
     if(roll<(m.options.difficulty==="hard"?.77:m.options.difficulty==="rookie"?.17:.47))
@@ -2893,6 +2917,22 @@ export function bot(m,f) {
 }
 
 function decide(m, f) {
+  // Let the broadcast and CPU opponent use the same lanes as both local
+  // seats. Commit once at takeoff, never after reading the coming block.
+  if(m.version>=38 && m.options.mode!=="training" && (f.mode==="jump" && f.jumpRun && f.age===8 ||
+       f.mode==="ready" && inStride(f) && f.stamina>=19 && sample(m,f,m.tick,2820)<.11)) {
+    const p=nearest(m,f);
+    if(p && !heldPiece(m,f.slot) && dist(f,p)<2.22) {
+      const angle=Math.atan2(p.x-f.x,p.z-f.z)+(sample(m,f,m.tick,2821)<.47?Math.PI/2:0);
+      const pool=["smack","kung","headbutt","fly"];
+      const start=f.hype>=75?3:Math.floor(sample(m,f,m.tick,2822)*4);
+      for(let i=0;i<4;i++) {
+        const cmd={act:pool[(start+i)%4],run:true,x:Math.sin(angle),z:Math.cos(angle)};
+        const route=rushRoute(m,f,p,cmd);
+        if(route && !f.recentStrikes?.includes(route))return cmd;
+      }
+    }
+  }
   if(liveStruggle(m)) {
     if(f.mode==="jump" && f.age===9) {
       const r=sample(m,f,m.tick,921);
@@ -3590,6 +3630,12 @@ function simultaneous(m,inputs,paired) {
   return paired;
 }
 export function step(m, commands = {}) {
+  const serial=m.serial;
+  const value=advanceTick(m,commands);
+  if(m.version>=38)recordDamage(m,serial);
+  return value;
+}
+function advanceTick(m,commands) {
   if (m.phase !== "live") return;
   m.tick++;
   if (m.intermission) {

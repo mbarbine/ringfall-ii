@@ -258,7 +258,10 @@ export function groundPelvis(actor) {
     sink=Math.max(sink,socket.y-Math.sqrt(Math.max(0,extent)));
   }
   if(sink>0) {
-    actor.pivot.position.y-=Math.min(sink,.20);
+    // A runner can still have a trailing foot a full stride behind.
+    // Loading that leg on frame zero used to drop the head by 20 cm.
+    const start=actor.rules>=38 && actor.runningStrike ? smooth((actor.transition.age-3)/5) : 1;
+    actor.pivot.position.y-=Math.min(sink,.046+.154*start);
     actor.pivot.updateWorldMatrix(true,true);
   }
 }

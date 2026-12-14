@@ -4,7 +4,7 @@ import { deckHeight } from "./deck.js";
 
 // Each tile has a different centre of mass, edge, spray cone and absorption
 // pattern. The whole card shares a single canvas texture and draw call.
-const tiles=12, stride=224;
+const capacity=32,tiles=12, stride=224;
 function makeAtlas() {
   const c=document.createElement("canvas");
   c.width=stride*4;c.height=stride*3;
@@ -55,9 +55,9 @@ function makeAtlas() {
 export function canvasMarks(group) {
   const map=makeAtlas();
   const geo=new T.BufferGeometry();
-  const make=size=>new T.BufferAttribute(new Float32Array(tiles*4*size),size).setUsage(T.DynamicDrawUsage);
+  const make=size=>new T.BufferAttribute(new Float32Array(capacity*4*size),size).setUsage(T.DynamicDrawUsage);
   const position=make(3),uv=make(2),color=make(3),index=[];
-  for(let n=0;n<tiles*4;n+=4)index.push(n,n+1,n+2,n+2,n+1,n+3);
+  for(let n=0;n<capacity*4;n+=4)index.push(n,n+1,n+2,n+2,n+1,n+3);
   geo.setIndex(index);
   geo.setAttribute("position",position);geo.setAttribute("color",color);geo.setAttribute("uv",uv);
   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({
@@ -71,13 +71,13 @@ export function canvasMarks(group) {
     draw(m,enabled,v,q) {
       let n=0;
       if(enabled)for(const spot of m.spots??[]) {
-        if(n>=tiles)break;
+        if(n>=capacity)break;
         const age=m.tick-spot.t-(spot.delay??29);
         if(age<0)continue;
         const seed=Math.abs(Math.sin(spot.t*19.387+spot.angle*31.6));
         const tile=Math.min(tiles-1,Math.floor(tiles*seed));
         const mounted=spot.delay===12;
-        const size=(mounted?.66:1)*(.44+.69*spot.load)*(.42+.58*(1-Math.exp(-(age+1)/3.7)));
+        const size=(mounted?.66:1)*(.44+(m.version>=38?.98:.69)*spot.load)*(.42+.58*(1-Math.exp(-(age+1)/3.7)));
         const angle=spot.angle+.22*Math.cos(spot.t);
         const sx=Math.sin(angle),sz=Math.cos(angle);
         tint.set(0xffffff).lerp(dry,1-Math.exp(-age/520));

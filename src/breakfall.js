@@ -21,8 +21,9 @@ export function releaseChoice(m,inputs,commands,emit) {
   const p=m.players[f.target];
   if(!p || p.target!==f.slot || p.outside!==f.outside || p.spillLanding)return;
   const hand=inputs[f.slot],reply=inputs[p.slot];
+  const neutral=m.version<38 || (!hand.run && Math.max(Math.abs(hand.x),Math.abs(hand.z))<.48);
   if(committed(f)) {
-    if(p.mode==="held" && Object.hasOwn(commands,f.slot) && !hand.guard && lane(hand.act)) {
+    if(p.mode==="held" && Object.hasOwn(commands,f.slot) && neutral && !hand.guard && lane(hand.act)) {
       if(!f.commit.branch)f.commit={...f.commit,branch:lane(hand.act)};
       hand.act=null;
     }
@@ -34,12 +35,12 @@ export function releaseChoice(m,inputs,commands,emit) {
   turn.side??=throws[f.action].side;
   if(!turn.lane && age<=limit(f)) {
     if(Object.hasOwn(commands,f.slot)) {
-      if(!hand.guard)turn.lane=lane(hand.act);
+      if(neutral && !hand.guard)turn.lane=lane(hand.act);
     } else if(age===3 && sample(m,f,turn.start,2650)<.72) {
       turn.lane=sample(m,f,turn.start,2651)<.5?"sling":"drive";
     }
   }
-  if(age<=limit(f) && lane(hand.act))hand.act=null;
+  if(neutral && age<=limit(f) && lane(hand.act))hand.act=null;
   if(turn.lane && turn.at==null) {
     turn.at=age;
     emit(m,"release",f,p,turn.lane==="sling"?"Sling":"Drive").branch=turn.lane;
@@ -53,6 +54,7 @@ export function releaseChoice(m,inputs,commands,emit) {
       if(sample(m,p,turn.start,2652)<chance)
         turn.answer=sample(m,p,turn.start,2653)<.5?"sling":"drive";
     }
+    if(m.version>=38 && turn.answer)turn.answeredAt=age;
     if(turn.answer===turn.lane) {
       turn.escape=age;
       emit(m,"slip",p,f,"Turned out of the lift").branch=turn.lane;

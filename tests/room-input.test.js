@@ -22,7 +22,7 @@ test("room packets preserve press order and press-time modifiers through a timer
   globalThis.setInterval=fn=>{timer=fn;return null;};
   Date.now=()=>now;
   try {
-    const initial=createMatch(),card={ids:initial.options.ids,host:"fixture",expires:now+60000};
+    const initial=createMatch(),card={rules:initial.version,ids:initial.options.ids,host:"fixture",expires:now+60000};
     let saved;
     const ctx={waitUntil:()=>{},storage:{get:async()=>saved??card,setAlarm:async()=>{},
       put:async(key,value)=>{assert.equal(key,"card");saved=structuredClone(value);}}};
