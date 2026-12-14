@@ -300,9 +300,19 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
             (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
         `,
+      )
+      .replace("#include <opaque_fragment>",`
+        // Soft warm return from the mat below the jaw and arms. The wet
+        // highlight follows the viewing angle and fades at grip contacts.
+        float returnLight=max(0.,dot(normal,mat3(viewMatrix)*vec3(0.,-1.,0.)));
+        float edgeGlow=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        vec3 bounce=diffuseColor.rgb*vec3(.175,.113,.083)*returnLight;
+        vec3 sheen=vec3(.047,.062,.078)*edgeGlow*(.32+frWet*.68);
+        outgoingLight+=(bounce+sheen)*skin*(1.-frShade);
+        #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-13-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-14-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

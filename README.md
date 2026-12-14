@@ -2,6 +2,8 @@
 
 ## Ultra · 0.5.0 · rules 38
 
+On current main, [start a royal match](https://frwf2.ja1.io/?quick=royal) and press **K** or tap **Kick** at the bell. With assist on, the wrestler runs into range. Use the speaker in the match to hear contact. [Inspect the airborne kick from behind at frame 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse). **Copy frame link** shares a built-in shot with its angle and frame.
+
 [Play the Front Royal block party](https://frwf2.ja1.io/?quick=royal). The desk opens with the King and Queen of England, two original FRWF characters. Book the full roster from either corner.
 
 [Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear) · [Release checks](docs/evidence/0.5.0-validation.md)

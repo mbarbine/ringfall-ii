@@ -75,6 +75,7 @@ export function buildGallery(group,scene,v,id) {
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
   const merch=tourShirts();
+  const washLight={value:new T.Vector3()};
   const shadows=seatShadows(group,seats);
   const variants=[];
   scene.traverse(c=>{if(c.isMesh && Object.hasOwn(anchors.variants,c.name))variants.push(c);});
@@ -99,7 +100,7 @@ export function buildGallery(group,scene,v,id) {
     geometry.setAttribute("fanBody",body);geometry.setAttribute("fanKit",kit);
     geometry.setAttribute("fanAngles",angles);geometry.setAttribute("fanForward",forward);
     attachCrowdDeformation(material,{left:elbow(data.left),right:elbow(data.right)});
-    dressStand(geometry,material,data.head,merch);
+    dressStand(geometry,material,data.head,merch,washLight);
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
@@ -132,6 +133,8 @@ export function buildGallery(group,scene,v,id) {
       }
       const who=event && (m.players[event.target]??m.players[event.slot]);
       const t=m.tick/60;
+      const pulse=event?.slamPower?event.slamPower*Math.exp(-Math.max(0,m.tick-event.t)/24):0;
+      washLight.value.set(reduced?0:t,reduced?0:heat,reduced?0:pulse);
       const flight=m.version>=26 && !reduced && m.players.find(p=>p.mode==="perched" || p.airFrom || p.flight);
       const watchLift=m.version>=30 && !reduced && m.players.find(p=>
         p.mode==="throw" || p.mode==="carrier" || p.inside || p.stepIn?.drive);

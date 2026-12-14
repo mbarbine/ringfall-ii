@@ -270,7 +270,7 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   }
   const impact = m.events.findLast((e) =>
     [
-      "punch","kick","clash","gear-stop","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
+      "punch","kick","clash","gear-stop","scenery-hit","surface","fan-in","fan-out","fan-ko","fan-aid",
       "lift","release","slip",
       "throw",
       "signature",

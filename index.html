@@ -190,8 +190,11 @@
         <strong id="fall-winner"></strong>
       </div>
       <div id="replay-strip" hidden>
-        <span>IMPACT REPLAY</span><strong id="replay-name"></strong
+        <span id="impact-title">IMPACT REPLAY</span>
+        <button id="film-copy" aria-live="polite" hidden>Copy frame link</button>
+        <strong id="replay-name"></strong
         ><button id="exit-highlight">Back to match</button>
+        <input id="film-link" type="text" aria-label="Frame link" readonly hidden>
         <div id="film-tools" role="group" aria-label="Replay controls">
           <button id="film-play">Pause</button>
           <button id="film-back" aria-label="Previous frame">−1</button>
@@ -231,8 +234,15 @@
         <div id="pin-note"></div>
       </div>
       <div id="intro" hidden><small id="billing"></small><strong id="billing-name"></strong><span id="arrival-tale">One plunge into the spring. Twenty-five again. Stronger than ever.</span><button id="skip-intro">Skip entrance</button></div>
-      <div id="director" role="group" aria-label="Camera and speed">
+      <div id="director" role="group" aria-label="Camera, sound and speed">
         <span id="guard-cue">I / RB Guard</span>
+        <button id="live-audio" aria-label="Match sound" aria-pressed="false" title="Turn on match sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9h4l5-4v14l-5-4H3z"/>
+            <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+            <path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+          </svg>
+        </button>
         <button id="view-angle" title="Cycle camera · C">Cam · Auto</button>
         <button id="pace" title="Change local match speed">1×</button>
       </div>

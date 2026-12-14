@@ -45,7 +45,7 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
 
 // Extend the original two-arm shader with a bend about the pelvis and an
 // independent neck turn. All transforms below leave the soles in place.
-export function dressStand(geometry,material,head,merch=null) {
+export function dressStand(geometry,material,head,merch=null,washLight={value:new T.Vector3()}) {
   const {min,max}=geometry.boundingBox, height=max.y-min.y;
   const pos=geometry.attributes.position,colour=geometry.attributes.color;
   // Eye whites are an independent island on every body. Use them to fit
@@ -92,11 +92,13 @@ export function dressStand(geometry,material,head,merch=null) {
     shader.uniforms.fanNeck={value:new T.Vector3(head[0],eyeY-.105,head[2])};
     shader.uniforms.fanEye={value:new T.Vector2(eyeX/height,.105/height)};
     shader.uniforms.fanMerch={value:merch};
+    shader.uniforms.fanWash=washLight;
     shader.vertexShader=`attribute vec4 fanBody;
       attribute vec4 fanKit; varying vec4 fanStyle;
       uniform float fanHeight;
       uniform vec3 fanNeck;
-      varying vec3 fanCloth,fanShade;
+      uniform vec3 fanWash;
+      varying vec3 fanCloth,fanShade,fanBounce;
     `+shader.vertexShader.replace("#include <project_vertex>",`
       fanCloth=position/fanHeight;
       fanShade=fanKit.rgb; fanStyle=vec4((position-fanNeck)/fanHeight,fanKit.w);
@@ -108,8 +110,17 @@ export function dressStand(geometry,material,head,merch=null) {
       transformed=mix(transformed,pivot+fanTurn(fanBody.y)*fanCurl(fanBody.x)*(transformed-pivot),hips);
       transformed.y-=fanBody.w*smoothstep(.08,.53,h);
       transformed.z+=fanBody.w*(1.12*smoothstep(.08,.24,h)-1.68*smoothstep(.24,.51,h));
+      // Sweep the two banks independently across seats, without new lights
+      // or extra draw calls on the mobile renderer.
+      vec2 seatXZ=instanceMatrix[3].xz;
+      float west=dot(seatXZ,vec2(.49,.63))-fanWash.x*.57;
+      float east=dot(seatXZ,vec2(-.56,.44))+fanWash.x*.48;
+      vec3 spill=vec3(.085,.105,.135)
+        +vec3(.086,.255,.51)*smoothstep(.38,1.,cos(west))
+        +vec3(.47,.172,.075)*smoothstep(.48,1.,sin(east));
+      fanBounce=spill*(.62+.38*hips)*(1.+.45*fanWash.y+.42*fanWash.z);
       #include <project_vertex>`);
-    shader.fragmentShader="uniform sampler2D fanMerch; uniform vec2 fanEye; varying vec4 fanStyle; varying vec3 fanCloth,fanShade;\n"+shader.fragmentShader.replace(
+    shader.fragmentShader="uniform sampler2D fanMerch; uniform vec2 fanEye; varying vec4 fanStyle; varying vec3 fanCloth,fanShade,fanBounce;\n"+shader.fragmentShader.replace(
       "#include <color_fragment>",`#include <color_fragment>
       float h=fanCloth.y;
       float w=abs(fanCloth.x);
@@ -172,10 +183,13 @@ export function dressStand(geometry,material,head,merch=null) {
         diffuseColor.rgb=mix(diffuseColor.rgb,hair,hairMask*.91);
       }
       // The bank of seats is lit by reflected arena light and cool spill.
-      diffuseColor.rgb*=vec3(.57,.61,.73)*(1.-.19*variant);
-      `);
+      diffuseColor.rgb*=vec3(.63,.66,.76)*(1.-.17*variant);
+      `).replace("#include <opaque_fragment>",`
+        vec3 houseDir=mat3(viewMatrix)*normalize(vec3(-.55,.59,.44));
+        outgoingLight+=fanBounce*(diffuseColor.rgb*.75+vec3(.011))*(.23+.77*abs(dot(normal,houseDir)));
+        #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=>"ringfall-terrace-27-"+Number(!!merch);
+  material.customProgramCacheKey=()=>"ringfall-terrace-28-"+Number(!!merch);
 }
 
 // A cutaway moves only the instance's vertical translation beyond the far

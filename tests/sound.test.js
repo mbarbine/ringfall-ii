@@ -1,10 +1,10 @@
 // tests/sound.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { impactAt, muteEffects, soundEvents } from "../src/sound.js";
+import { impactAt, muteEffects, soundEvents, setImpactVolume } from "../src/sound.js";
 
 function audioContext() {
-  const sources = [], pans = [], outputs = [], levels = [];
+  const sources = [], pans = [], outputs = [], levels = [], gains=[];
   const param = () => ({
     setValueAtTime(value, time) { assert.ok(value > 0 && Number.isFinite(time)); },
     exponentialRampToValueAtTime(value, time) { this.setValueAtTime(value, time); },
@@ -18,7 +18,7 @@ function audioContext() {
     return item;
   }
   return {
-    sources, pans, outputs, levels, currentTime:10, sampleRate:48000,
+    sources, pans, outputs, levels, gains, currentTime:10, sampleRate:48000,
     createWaveShaper() {
       const output = {...node(), disconnect() { this.muted = true; }};
       outputs.push(output);
@@ -26,6 +26,7 @@ function audioContext() {
     },
     createGain() {
       const gain = param();
+      gains.push(gain);
       gain.exponentialRampToValueAtTime = (v, t) => {
         gain.setValueAtTime(v, t);
         levels.push(v);
@@ -44,6 +45,17 @@ function audioContext() {
   };
 }
 
+test("impact volume controls dry and reflected audio independently per context",()=>{
+  for(const [setting,expected] of [[0,0],[1.25,1.25],[7,1.6]]){
+    const ctx=audioContext(),other=audioContext();
+    setImpactVolume(ctx,setting);
+    impactAt(ctx,false);
+    impactAt(other,false);
+    const values=c=>c.gains.map(g=>g.value).filter(Number.isFinite);
+    assert.deepEqual(values(ctx),[expected,expected]);
+    assert.deepEqual(values(other),[]);
+  }
+});
 test("a heavier slam has a longer, stronger response at its deck position", () => {
   function landing(slamPower, x) {
     const ctx = audioContext();

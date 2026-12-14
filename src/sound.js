@@ -1,6 +1,10 @@
 // src/sound.js
 // All clients use the same cue clock. No timers or looping sources survive a mute.
 const mixes = new WeakMap();
+const impactLevels = new WeakMap();
+export function setImpactVolume(ctx,level) {
+  if(ctx && Number.isFinite(level))impactLevels.set(ctx,clamp(level,0,1.6));
+}
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const crowdFile = "/audio/frwf-crowd.ef8d497c5c43.mp3";
 
@@ -34,8 +38,15 @@ export function muteEffects(ctx) {
   mixes.delete(ctx);
 }
 
-function position(ctx, pan) {
-  const out = mix(ctx).output;
+function position(ctx, pan, impact=false) {
+  let out = mix(ctx).output;
+  const level=impact && impactLevels.get(ctx);
+  if(impact && level!=null && level!==1){
+    const volume=ctx.createGain();
+    volume.gain.value=level;
+    volume.connect(out);
+    out=volume;
+  }
   if (!ctx.createStereoPanner) return out;
   const panner = ctx.createStereoPanner();
   panner.pan.value = clamp(pan, -.82, .82);
@@ -118,7 +129,7 @@ function hardware(ctx, out, at, prop, broken, seed) {
 }
 
 export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime) {
-  const pan = locationPan(hit), out = position(ctx, pan);
+  const pan = locationPan(hit), out = position(ctx, pan,true);
   const seed = hit?.n ?? 0;
   const force = clamp(hit?.impulse ?? 1, .29, 1.6);
   const pitch = (hit?.zone === "body" ? .81 : hit?.zone === "head" ? 1.12 : 1)
@@ -159,7 +170,7 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
     burst(ctx, out, now + .091, 1340, 311, .239 * power, .138, seed + 9);
   }
   // A quieter far-side reflection widens the tail without delaying contact.
-  burst(ctx, position(ctx, pan > 0 ? -.57 : .57), now + .048, 1560, 251, .23 * power, .345, seed + 13, .015);
+  burst(ctx, position(ctx, pan > 0 ? -.57 : .57,true), now + .048, 1560, 251, .23 * power, .345, seed + 13, .015);
 }
 
 // A missed swing has an airy tail, with no impact transient or bass.

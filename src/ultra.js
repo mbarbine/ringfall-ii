@@ -6,6 +6,7 @@ export const dials=[
   ["hands","Punch speed",.65,1.1,.01,.87],
   ["slam","Slam slow motion",0,1.2,.05,1],
   ["shock","Impact shake",0,1.5,.05,.85],
+  ["hitMix","Impact volume",0,1.6,.05,1.1],
   ["hold","Impact hold",0,1.5,.05,1],
   ["replay","Replay speed",.2,1.5,.05,.8],
   ["light","Exposure",.72,1.22,.01,.97],

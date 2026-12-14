@@ -4,9 +4,28 @@ import assert from "node:assert/strict";
 import {createMatch,step,cleanInput} from "../src/simulation.js";
 import {surgeInput,surgeHint} from "../src/surge.js";
 import {rushBook} from "../src/breakneck.js";
+import {blockParty} from "../src/royal-card.js";
 
 const pair=(seed=123)=>createMatch({ids:["chad","mondo"],seed,venue:"dome",opening:"rush",closeStart:true});
 const start={run:true,act:"action"};
+test("a single neutral bell strike reaches the royal opponent and respects manual overrides",()=>{
+  for(const act of ["kick","punch","kung","smack"]){
+    for(let seed=0;seed<48;seed++){
+      const m=createMatch(blockParty({seed}));
+      for(let t=0;t<=65;t++)step(m,{0:surgeInput(m,cleanInput(t?{}:{act}),true)});
+      assert.ok(m.players[0].hits>0,act+" seed "+seed);
+    }
+    for(const raw of [{guard:true},{x:1},{z:-1},{run:true}]){
+      const m=createMatch(blockParty({seed:1})),input=cleanInput({act,...raw});
+      assert.equal(surgeInput(m,input,true),input);
+    }
+    const m=createMatch(blockParty({seed:1})),input=cleanInput({act});
+    assert.equal(surgeInput(m,input,false),input);
+    play(m);
+    assert.equal(surgeInput(m,input,true),input);
+  }
+});
+
 function play(m,raw={},enabled=true) {
   const cmd=surgeInput(m,cleanInput(raw),enabled);
   assert.deepEqual(cmd,cleanInput(cmd));

@@ -1,5 +1,9 @@
 # Ringfall II release notes through 0.5.0
 
+## Main after 0.5.0 · First strike and replay polish
+
+The bell preserves the first input and held modifiers. Wide assisted starts can run into a single strike. Live audio, impact volume and weighted controller feedback cover both ordinary exchanges and big landings. Reverse shots recoil along the lens. Long hair spreads at deck height, the house moves before the bell and ringside spectators react to surface impacts. [Film room](ultra.md) adds exact frame links. The original tag and rules 38 are unchanged.
+
 ## 0.5.0 · Ultra
 
 The release name follows the requested 0.5.0 numbering after 0.39.0. The default royal match uses original characters, gold-trimmed ring gear and established finishers. The new crowd, HDR lighting and depth-aware camera retain the direct rendering fallback.

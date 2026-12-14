@@ -43,14 +43,62 @@ export function makeReel(scene,seed=scene==="mondo"?738:739){
 }
 
 const angles=["Auto","Side","Reverse","High","Tight"];
+// A link names only a built-in sequence, its integer tick and the camera.
+// Never carry room credentials, a personal booking or a URL fragment.
+export function frameLink(s,href){
+  if(!scenes.includes(s.scene))return null;
+  const url=new URL(href);
+  url.search=new URLSearchParams({film:s.scene,frame:Math.round(s.tick),angle:angles[s.angle].toLowerCase()});
+  url.hash="";
+  return url.href;
+}
+export function startShot(clip,scene,query){
+  const start=clip.frames[0].tick,end=clip.frames.at(-1).tick;
+  const s={tick:start,start,end,hold:0,angle:0,rate:0,playing:true,loop:!!scene,manual:false,scene};
+  if(scenes.includes(scene) && query){
+    const frame=query.get("frame");
+    if(/^\d{1,6}$/.test(frame)){
+      s.tick=Math.max(start,Math.min(end,Number(frame)));
+      s.playing=false;s.manual=true;
+    }
+    s.angle=Math.max(0,angles.findIndex(a=>a.toLowerCase()===query.get("angle")?.toLowerCase()));
+  }
+  return s;
+}
 export function transport(get,seek,change){
   const $=id=>document.getElementById("film-"+id);
+  let copied;
+  function clearLink(){
+    clearTimeout(copied);
+    $("link").hidden=true;
+    $("copy").textContent="Copy frame link";
+  }
   function scrub(tick){
     const s=get(); if(!s)return;
-    s.playing=false;s.hold=0;s.tick=Math.max(s.start,Math.min(s.end,Math.round(tick)));
+    clearLink();
+    s.playing=false;s.manual=true;s.hold=0;s.tick=Math.max(s.start,Math.min(s.end,Math.round(tick)));
     seek();paint(s);
   }
+  $("copy").onclick=async()=>{
+    const s=get();
+    if(!s?.scene)return;
+    if(s.playing)scrub(s.tick);
+    const url=frameLink(s,location.href);
+    const current=()=>get()===s && !s.playing && frameLink(s,location.href)===url;
+    try{
+      await navigator.clipboard.writeText(url);
+      if(!current())return;
+      clearLink();
+      $("copy").textContent="Link copied";
+      copied=setTimeout(clearLink,2000);
+    }catch{
+      if(!current())return;
+      $("link").value=url;$("link").hidden=false;$("link").select();
+    }
+  };
   $("play").onclick=()=>{const s=get();if(!s)return;
+    if(s.playing)return scrub(s.tick);
+    clearLink();
     if(s.tick>=s.end){s.tick=s.start;seek();}
     s.playing=!s.playing;s.manual=true;paint(s);
   };
@@ -59,7 +107,7 @@ export function transport(get,seek,change){
   $("scrub").oninput=e=>scrub(e.target.valueAsNumber);
   $("rate").onchange=e=>{get().rate=Number(e.target.value);get().manual=true;};
   $("loop").onclick=()=>{const s=get();s.loop=!s.loop;s.manual=true;paint(s);};
-  $("angle").onclick=()=>{const s=get();s.angle=(s.angle+1)%angles.length;seek();paint(s);};
+  $("angle").onclick=()=>{const s=get();clearLink();s.angle=(s.angle+1)%angles.length;seek();paint(s);};
   $("scene").onchange=e=>change(e.target.value);
   document.getElementById("replay-strip").addEventListener("keydown",e=>{
     if(e.key!=="Escape" && e.code!=="F2")e.stopPropagation();
@@ -72,10 +120,12 @@ export function transport(get,seek,change){
     $("frame").value="F "+Math.round(s.tick);
   }
   return {
-    start(clip,scene){
-      const start=clip.frames[0].tick,end=clip.frames.at(-1).tick;
-      const s={tick:start,start,end,hold:0,angle:0,rate:0,playing:true,loop:!!scene,manual:false,scene};
-      $("scrub").min=start;$("scrub").max=end;
+    start(clip,scene,query){
+      const s=startShot(clip,scene,query);
+      clearLink();
+      $("copy").hidden=!scene;
+      document.getElementById("impact-title").hidden=!!scene;
+      $("scrub").min=s.start;$("scrub").max=s.end;
       $("scene").hidden=!scene;
       if(scene)$("scene").value=scene;
       $("rate").value="0";paint(s);return s;

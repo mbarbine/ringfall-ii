@@ -75,12 +75,18 @@ export function surgeInput(m,input,enabled) {
     return input;
   }
   if(!s?.play) {
-    if(input.act!=="action" || !input.run || !available(f,p,d) || m.tick<s?.cooldown)return input;
+    // The wide Rush bell puts a stationary opener out of reach. Carry only
+    // a neutral first strike into a running route. A direction, guard or
+    // manual run still means the player owns their footwork.
+    const bell=m.tick===0 && m.options.closeStart && m.options.opening==="rush" &&
+      !input.run && !input.x && !input.z && ["punch","kick","smack","kung"].includes(input.act);
+    if(!bell && (input.act!=="action" || !input.run))return input;
+    if(!available(f,p,d) || m.tick<s?.cooldown)return input;
     if(!s) {
       s={count:0,cooldown:0};
       controllers.set(m,s);
     }
-    s.play={start:m.tick,default:neutral(m,f,p,s)};
+    s.play={start:m.tick,default:neutral(m,f,p,s),bell};
   }
   const play=s.play;
   if(play.id)return follow(m,f,p,s,input);
@@ -103,7 +109,7 @@ export function surgeInput(m,input,enabled) {
   const act=play.branch||play.default;
   const cmd=play.side?cleanInput({x:-z*play.side,z:x*play.side,run:true,act}):{...run,act};
   const id=rushRoute(m,f,p,cmd);
-  if(!id)return stop(s,input);
+  if(!id)return stop(s,play.bell && !input.act?{...run,act}:input);
   s.last=act;
   s.count++;
   s.cooldown=m.tick+120;

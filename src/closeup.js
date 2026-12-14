@@ -1,5 +1,6 @@
 // src/closeup.js
 import {arcs} from "./infighting.js";
+import {strandContact} from "./filaments.js";
 import { Color, Vector2 } from "three";
 import { fighterVisual } from "./heritage/fighterVisuals.js";
 
@@ -185,13 +186,13 @@ export function groom(mesh, id) {
   mesh.material.alphaTest=.29;
   mesh.material.alphaToCoverage=true;
   if(id==="mondo")mesh.material.color.set(0x61442b);
-  const sway = { value: new Vector2(),clock:{value:0},amplitude:{value:1} };
+  const sway = { value: new Vector2(),clock:{value:0},amplitude:{value:1},floor:{value:0} };
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;
   mesh.material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
+    Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, frFloor:sway.floor, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
     const hairFields="varying vec3 frStrandView; varying vec2 frLock;\n";
-    shader.vertexShader = hairFields+"uniform vec2 frSway; uniform float frCrown, frLength,frClock,frAmplitude;\n" +
+    shader.vertexShader = hairFields+"uniform vec2 frSway; uniform float frCrown,frLength,frClock,frAmplitude,frFloor;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
         float locks = sin(position.x*82.+position.z*29.+position.y*6.);
@@ -223,6 +224,7 @@ export function groom(mesh, id) {
           transformed+=(hanging-strandDown)*fall*freeEnd*(.31+.19*pitch);
           transformed+=mat3(skinMatrix)*vec3(.021*sign(position.x),0.,-.025)*freeEnd*pitch;
         #endif
+        if(frLength>.37 && freeEnd>.03){${strandContact}}
         frStrandView=normalize(mat3(modelViewMatrix)*frGrowth);
       `);
     shader.fragmentShader = hairFields+shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
@@ -256,6 +258,6 @@ export function groom(mesh, id) {
       #endif
       #include <opaque_fragment>`);
   };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-6";
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-7";
   return sway;
 }

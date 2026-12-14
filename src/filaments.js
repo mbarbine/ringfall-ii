@@ -4,6 +4,17 @@
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,DoubleSide,Vector3,Color,Quaternion,MathUtils} from "three";
 import {studio} from "./ultra.js";
 
+// Both the skinned groom and the head-local ribbons touch the same deck.
+// Project along world vertical, then spread sideways in the contact plane.
+export const strandContact=`
+  vec3 upRow=vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y);
+  float sink=max(0.,frFloor+.007-dot(upRow,transformed)-modelMatrix[3].y);
+  float norm2=max(1.e-6,dot(upRow,upRow));
+  vec3 tangentX=vec3(1.,0.,0.)-upRow*upRow.x/norm2;
+  transformed+=upRow*(sink/norm2)+tangentX*min(.105,sink*.43)*
+    inversesqrt(norm2)*tanh(position.x*37.);
+`;
+
 export function fitFibres(root,head,hair,surface,gear,id){
   if(!hair || !head || !surface)return;
   const {eyeCenter:eye,mesh}=surface;
@@ -92,12 +103,12 @@ export function fitFibres(root,head,hair,surface,gear,id){
   g.setIndex(indices);
   g.computeVertexNormals();
   const uniforms={jawOpen:surface.jaw,flowTime:{value:0},motionGain:{value:1},liftLeft:{value:new Vector3()},
-    liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion};
+    liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion,frFloor:hair.motion.floor};
   const material=new MeshStandardMaterial({vertexColors:true,roughness:.44,side:DoubleSide});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=`attribute vec3 fibre;
-      uniform float flowTime,motionGain,tension,jawOpen;
+      uniform float flowTime,motionGain,tension,jawOpen,frFloor;
       uniform vec2 sway; uniform vec3 gravity,liftLeft,liftRight;\n`+
       shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         if(fibre.z<0.){
@@ -115,9 +126,10 @@ export function fitFibres(root,head,hair,surface,gear,id){
           float bunch=smoothstep(.0,.35,u)*(1.-smoothstep(.36,1.,u));
           transformed=mix(transformed,wrist+vec3(.009*cos(phase),.01*sin(phase),.008*pulse),
             tension*bunch*(.65+.34*smoothstep(-1.,.3,cos(phase))));
+          if(fibre.z>.5 && u>.1){${strandContact}}
         }`);
   };
-  material.customProgramCacheKey=()=>"frwf-hair-filaments-2";
+  material.customProgramCacheKey=()=>"frwf-hair-filaments-3";
   const locks=new Mesh(g,material);
   locks.name="Side light · fibres";
   locks.frustumCulled=false;

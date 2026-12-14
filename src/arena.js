@@ -496,12 +496,13 @@ export class Arena {
       m.showcase==null && !replayEvent && !tabletop && !this.minimizeMotion.matches;
     this.bellTime=atBell?(this.bellTime??0)+dt*60:0;
     const poseTick=atBell?this.bellTime:m.tick;
+    const house=atBell?{...m,tick:poseTick}:m;
     if(m.royalArrival!=null)this.arrival??=royalArrival(this.scene);
     this.arrival?.(this.actors,m.players,m.royalArrival,this.minimizeMotion.matches);
     if (this.poseTick !== poseTick) {
       this.poseTick = poseTick;
       for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
-      poseCard(this.actors,atBell?{...m,tick:poseTick}:m,this.blood);
+      poseCard(this.actors,house,this.blood);
       const v = venues[this.venueId];
       const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
       if (q) {
@@ -521,6 +522,7 @@ export class Arena {
           skin.finish.value.set(studio.definition,studio.veins,kit,
             studio.ink && !actor.creation && kit && actor.id!=="holly_claw"?1:0);
         }
+        if(actor.hairMotion)actor.hairMotion.floor.value=actor.root.position.y;
         actor.fibres?.(actor,this.actors[f?.target],poseTick,this.quality==="performance",this.minimizeMotion.matches);
       }
       shadeContact(this.actors,m);
@@ -528,7 +530,7 @@ export class Arena {
     }
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
-    this.showLight(this,m,venues[this.venueId],tabletop);
+    this.showLight(this,house,venues[this.venueId],tabletop);
     if(!tabletop){
       this.renderer.toneMappingExposure*=studio.light;
       this.rim.intensity*=studio.rim;
@@ -538,8 +540,8 @@ export class Arena {
       if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
     }
     this.decoration?.equipment?.stains?.draw(m,this.blood,venues[this.venueId],this.deflection);
-    crowdReaction(this.decoration,m,this.minimizeMotion.matches,this.actors,
-      this.quality==="performance" || !this.renderer.shadowMap.enabled);
+    crowdReaction(this.decoration,house,this.minimizeMotion.matches,this.actors,
+      this.quality==="performance" || (!still && !this.renderer.shadowMap.enabled));
     this.impactFX.draw(
       m,
       this.actors,
@@ -891,7 +893,9 @@ export class Arena {
           studio.shock*(landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1);
         this.camera.position.y -=
           amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
-        this.camera.position.z -= amount * 0.12 * Math.exp(-age * 8);
+        // Recoil along the lens axis, including when the camera reverses.
+        this.targetPoint.subVectors(this.target,this.cameraBase).normalize();
+        this.camera.position.addScaledVector(this.targetPoint,amount*.12*Math.exp(-age*8));
       }
     }
     if (!fixed && !tabletop && !this.minimizeMotion.matches) {

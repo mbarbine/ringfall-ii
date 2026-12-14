@@ -1,7 +1,7 @@
 // tests/ultra.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import {makeReel,scenes} from "../src/film-room.js";
+import {makeReel,scenes,frameLink,startShot} from "../src/film-room.js";
 import {localRate,normalizeTuning,wardrobe,toggleStreak} from "../src/ultra.js";
 import {spectator,blocksView} from "../src/audience.js";
 import {royalRole,blockParty} from "../src/royal-card.js";
@@ -44,6 +44,18 @@ test("the royal performers use a real saved design and existing signed moves",()
     for(let t=0;t<=180;t++)step(m,t===12?(slot?[{},{act:"action"}]:[{act:"action"},{}]):[{},{}]);
     assert.ok(m.events.some(e=>e.type==="signature" && e.slot===slot));
   }
+});
+test("frame links round-trip just the built-in shot, clamp bounds and exclude match details",()=>{
+  const base="https://example.org/?room=private&booking=personal#credentials";
+  const clip=makeReel("surge").film.best;
+  const link=frameLink({scene:"surge",tick:45.8,angle:2},base);
+  assert.equal(link,"https://example.org/?film=surge&frame=46&angle=reverse");
+  const shot=startShot(clip,"surge",new URL(link).searchParams);
+  assert.deepEqual([shot.playing,shot.tick,shot.angle],[false,46,2]);
+  assert.equal(frameLink({...shot,scene:null},base),null);
+  const bad=startShot(clip,"surge",new URLSearchParams("frame=NaN&angle=fly"));
+  assert.ok(bad.playing && bad.angle===0);
+  assert.equal(startShot(clip,"surge",new URLSearchParams("frame=9999")).tick,shot.end);
 });
 test("nine reels preserve contact, damage order, release timing and one-tick resolution",()=>{
   for(const scene of scenes){

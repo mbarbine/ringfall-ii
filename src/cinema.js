@@ -35,7 +35,7 @@ export function cinemaLens(renderer){
         float coc=smoothstep(zone.y+.36,zone.y+5.8,z)*blur;
         vec3 c=texture2D(colour,v).rgb;
         if(coc>.035){
-          vec2 stepUV=px*min(8.,coc*4.8);
+          vec2 stepUV=px*min(6.,coc*3.35);
           float sum=1.;
           vec2 a=vec2(.41,.0);
           for(int i=0;i<12;i++){

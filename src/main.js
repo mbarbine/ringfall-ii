@@ -13,7 +13,7 @@ import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvic
 import { contextualChoice } from "./context-command.js";
 import { inputCaption } from "./input-feedback.js";
 import { angles, rates, cycle } from "./director.js";
-import { toneAt, soundEvents, muteEffects } from "./sound.js";
+import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
   roster,
   fighters,
@@ -155,25 +155,45 @@ music.loop = true;
 music.volume = 0.1;
 const crowd = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 crowd.volume = 0.31;
+function paintAudio(){
+  for(const id of ["audio","film-audio","live-audio"]){
+    const button=$(id);
+    button.setAttribute("aria-pressed",String(sound));
+    if(id==="live-audio")button.title=sound?"Mute match sound":"Turn on match sound";
+    else button.textContent=sound?"Sound on":"Sound off";
+  }
+}
+function startAudio(){
+  if(!sound)return;
+  try {
+    audioCtx ??= new AudioContext();
+    setImpactVolume(audioCtx,studio.hitMix);
+    if(audioCtx.state!=="running")audioCtx.resume().catch(()=>{});
+  }catch{}
+  if(screen==="game" && !showing && !paused && !match?.result && music.paused)
+    music.play().catch(()=>{});
+}
 function audio(on) {
   sound = on;
   storage.set("sound", on);
-  $("film-audio").textContent=on?"Sound on":"Sound off";
-  $("film-audio").setAttribute("aria-pressed",String(on));
-  $("audio").textContent = on ? "Sound on" : "Sound off";
-  $("audio").setAttribute("aria-pressed", String(on));
+  paintAudio();
   if (on) {
-    try {
-      audioCtx ??= new AudioContext();
-      audioCtx.resume().catch(() => {});
-    } catch {}
-    if (screen === "game" && !showing) music.play().catch(() => {});
+    startAudio();
   } else {
     music.pause();
     muteEffects(audioCtx);
     crowd.pause();
   }
 }
+// On a direct play or film URL the saved preference can predate a user
+// gesture. Retry inside the first real input, before sampling the attack.
+function resumeAudio(){
+  if(!sound || screen!=="game" || document.hidden)return;
+  if(audioCtx?.state!=="running" || (!showing && !paused && music.paused))startAudio();
+}
+window.addEventListener("keydown",resumeAudio,true);
+window.addEventListener("pointerdown",resumeAudio,true);
+window.addEventListener("pointerup",resumeAudio,true);
 function tone(freq, len) {
   if (audioCtx && sound) toneAt(audioCtx, freq, len);
 }
@@ -263,11 +283,15 @@ function showEntrance(royal=false){
   if(royal)$("billing").textContent="Front Royal, VA    /    The spring under the Blue Ridge";
   $("intro").hidden=false;
 }
-function skipEntrance(){
-  intro=null;paused=false;input.clear();credit=0;frameAt=updateAt=performance.now();
+function skipEntrance(first){
+  if(!intro)return;
+  // The first sample has already left the queue. Hand it to the exact
+  // first simulation tick, retaining held modifiers and any later taps.
+  openingPress=first??null;
+  intro=null;paused=false;credit=0;frameAt=updateAt=performance.now();
   $("intro").hidden=true;tone(780,.4);
 }
-$("skip-intro").onclick=skipEntrance;
+$("skip-intro").onclick=()=>skipEntrance();
 // A local sample ends when the first moving pose has been submitted.
 // The display, compositor and physical device are outside this measurement.
 const strokeTimes=new Map();
@@ -662,9 +686,12 @@ function resetShot(){
   if(arena){arena.snap=true;arena.poseTick=null;arena.lastShot=null;}
 }
 const filmTools=transport(()=>showing,resetShot,openReel);
-installStudio(storage,resetShot);
+installStudio(storage,()=>{
+  setImpactVolume(audioCtx,studio.hitMix);
+  resetShot();
+});
 const rememberBooking=installSeedBook(storage,play);
-async function openReel(scene){
+async function openReel(scene,shot){
   if(!scenes.includes(scene))return;
   const token=beginView();
   try{
@@ -675,20 +702,21 @@ async function openReel(scene){
     if(token!==epoch)return;
     match=game;highlights=film;restoreOverlay=leave;
     $("hud").hidden=true;
-    openImpact(scene);
+    openImpact(scene,shot);
   }catch(e){problem(e,token);}
 }
 $("review-desk").onclick=()=>openReel("dale");
-function openImpact(scene) {
+function openImpact(scene,shot) {
   if(!scenes.includes(scene))scene=null;
   const clip = highlights.best;
   if (!clip || !restoreOverlay) return;
   paused = true;
   input.clear();
   $("game").classList.remove("clean-feed");
-  showing = filmTools.start(clip,scene);
+  showing = filmTools.start(clip,scene,shot);
   music.pause();
-  if(sound)audio(true);
+  crowd.pause();
+  startAudio();
   arena.snap = true;
   arena.poseTick = null;
   $("overlay").hidden = true;
@@ -699,6 +727,7 @@ function openImpact(scene) {
 }
 function closeImpact() {
   if (!showing) return;
+  $("game").classList.remove("clean-feed");
   if(sound)muteEffects(audioCtx);
   if(showing.scene){leave();return;}
   showing = null;
@@ -1018,8 +1047,10 @@ function paintHud(m = match) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     if((!gym || gym.practice) && !replay && !settings.reduced && !document.hidden) {
-      const contact=fresh.findLast(e=>m.tick-e.t<=6 && (e.outcome==="hit" || e.outcome==="block" ||
-        e.type==="throw") && ((e.attacker??e.slot)===seat || (e.defender??e.target)===seat));
+      const contacts=fresh.filter(e=>m.tick-e.t<=6 && (e.outcome==="hit" || e.outcome==="block" ||
+        e.type==="throw" || e.type==="signature" || e.type==="dive-hit" || e.slamPower>0) &&
+        ((e.attacker??e.slot)===seat || (e.defender??e.target)===seat));
+      const contact=contacts.findLast(e=>e.slamPower>0)??contacts.at(-1);
       if(contact)input.rumble(contact);
     }
     if (sound && audioCtx && soundEvents(audioCtx, fresh)) {
@@ -1353,7 +1384,7 @@ function paintHud(m = match) {
     else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
   }
   const route=!replay && !ws && !training && surgeHint(m,studio.surge);
-  if(route)label(coach,!m.tick && m.options.opening==="rush"?route+" · Both specials ready":!m.tick?"Step in · Punch or Kick to leap into range · "+route:route);
+  if(route)label(coach,!m.tick && m.options.opening==="rush"?"Tap Punch or Kick to run in · Both specials ready":!m.tick?"Step in · Punch or Kick to leap into range · "+route:route);
   const lift=!replay && releaseHint(m,p);
   const keyName=act=>Object.keys(input.keys).find(k=>input.keys[k]===act)?.replace(/^(Key|Digit)/,"");
   const cue=lift && (lift.pick || lift.call);
@@ -1413,6 +1444,10 @@ async function getArena() {
   return arena;
 }
 function beginView() {
+  $("game").classList.remove("clean-feed");
+  music.pause();
+  crowd.pause();
+  muteEffects(audioCtx);
   $("race").hidden=true;
   closeGym();
   $("director").hidden = false;
@@ -1551,7 +1586,7 @@ async function play(
     paused = false;
     $("overlay").hidden = true;
     frameAt = updateAt = performance.now();
-    if(sound)audio(true);
+    startAudio();
     const royal=match?.options.opening==="rush" && match.options.mode==="singles" &&
       match.players.every(p=>royalRole(p.design));
     if(!gym&&match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season||royal))showEntrance(royal);
@@ -1765,12 +1800,15 @@ function pause() {
   }
   if (paused) {
     paused = false;
+    startAudio();
     input.clear();
     $("overlay").hidden = true;
     frameAt = updateAt = performance.now();
     return;
   }
   paused = true;
+  music.pause();
+  crowd.pause();
   input.clear();
   restoreOverlay = () =>
     overlay("FRWF · RINGFALL II", "Paused", "", [
@@ -2040,10 +2078,8 @@ function frame() {
     if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
     arena.draw(stage,dt);
     const first=input.sample();
-    if(intro.time>=length||first.act||first.x||first.z||first.run){
-      skipEntrance();
-      if(first.act && match.options.closeStart)openingPress=first;
-    }
+    if(first.act||first.x||first.z||first.guard||first.run)skipEntrance(first);
+    else if(intro.time>=length)skipEntrance();
   }
   if(screen==="game"&&celebration&&!showing){
     celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
@@ -2173,8 +2209,9 @@ async function online(existing,pass){
         const a=await getArena();
         await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
         if(token!==epoch||generation!==loading)return;
-        match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();tone(780,.3);
+        match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
         $("overlay").hidden=true;paused=false;
+        startAudio();tone(780,.3);
         if(match.result)finish();
         else if(disconnected)reconnect();
       }
@@ -2224,8 +2261,7 @@ setMode(
     ? requestedMode
     : "singles",
 );
-$("audio").textContent = sound ? "Sound on" : "Sound off";
-$("audio").setAttribute("aria-pressed", String(sound));
+paintAudio();
 for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => setMode(b.dataset.mode);
 for (const b of document.querySelectorAll("[data-page]"))
@@ -2243,9 +2279,7 @@ $("home").onclick = (e) => {
   e.preventDefault();
   leave();
 };
-$("film-audio").textContent=sound?"Sound on":"Sound off";
-$("film-audio").setAttribute("aria-pressed",String(sound));
-$("film-audio").onclick=$("audio").onclick=()=>audio(!sound);
+$("live-audio").onclick=$("film-audio").onclick=$("audio").onclick=()=>audio(!sound);
 $("last-replay").onclick = () => {
   if (lastReplay) play(lastReplay.options, lastReplay);
 };
@@ -2445,20 +2479,21 @@ $("gym-speed").onclick=()=>{
   if(gym){gym.rate=cycle([1,.5,.25],gym.rate);showGym();}
 };
 $("gym-exit").onclick=leave;
-const requestedQuick=new URLSearchParams(location.search).get("quick");
-const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search).get("gym"));
-const invite = new URLSearchParams(location.search).get("room");
+const request=new URLSearchParams(location.search);
+const requestedQuick=request.get("quick");
+const requestedGym=sequences.find(l=>l.id===request.get("gym"));
+const invite = request.get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
-else if(scenes.includes(new URLSearchParams(location.search).get("film")))openReel(new URLSearchParams(location.search).get("film"));
+else if(scenes.includes(request.get("film")))openReel(request.get("film"),request);
 else if(requestedQuick==="royal")play(blockParty(card("singles")));
 else if(requestedQuick==="rush")
   play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
     format:"brawl",closeStart:true,opening:"rush"});
-else if(new URLSearchParams(location.search).get("wild")==="levels")
+else if(request.get("wild")==="levels")
   play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"backstage",
     format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});
-else if(new URLSearchParams(location.search).get("wild")==="1")wildCard();
+else if(request.get("wild")==="1")wildCard();
 else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
 setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

@@ -10,11 +10,13 @@ test("the desk defaults to the touring pair and settings survive reload",async({
   await theme.click();
   await expect(page.locator("#studio")).toBeVisible();
   await page.locator("#dial-hands").press("Home");
+  await page.locator("#dial-hitMix").press("End");
   await page.locator("#kit-choice").selectOption("classic");
   await page.locator("#surge-choice").uncheck();
   await page.locator("#studio-done").click();
   await page.reload();
   await expect(page.locator("#dial-hands")).toHaveValue("0.65");
+  await expect(page.locator("#dial-hitMix")).toHaveValue("1.6");
   await expect(page.locator("#kit-choice")).toHaveValue("classic");
   await expect(page.locator("#surge-choice")).not.toBeChecked();
 });
@@ -61,6 +63,39 @@ test("the film room renders all nine shots with working frame controls",async({p
   }
   await page.locator("#exit-highlight").click();
   await expect(page.locator("#desk")).toBeVisible();
+});
+test("a link opens paused on the requested frame and camera and steps exactly once",async({page})=>{
+  await page.goto("/?film=surge&frame=46&angle=reverse");
+  await expect(page.locator("#film-play")).toHaveText("Play",{timeout:45000});
+  await expect(page.locator("#film-angle")).toHaveText("Reverse");
+  await expect(page.locator("#film-frame")).toHaveText("F 46");
+  await page.locator("#film-next").click();
+  await expect(page.locator("#film-frame")).toHaveText("F 47");
+  await page.locator("#film-copy").click();
+  await expect(page.locator("#film-link:visible, #film-copy:has-text('Link copied')")).toBeVisible();
+});
+test("a royal entrance kick starts the match and the live sound switch persists",async({page})=>{
+  await page.goto("/?quick=royal");
+  await expect(page.locator("#intro")).toBeVisible({timeout:45000});
+  await page.keyboard.press("k");
+  await expect(page.locator("#intro")).toBeHidden({timeout:15000});
+  await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:45000});
+  await page.locator("#live-audio").click();
+  await expect(page.locator("#live-audio")).toHaveAttribute("aria-pressed","true");
+  await page.goto("/");
+  await expect(page.locator("#audio")).toHaveText("Sound on");
+});
+test("one tap on the phone Kick button reaches the rival at the royal bell",async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  try{
+    const page=await context.newPage();
+    await page.goto("/?quick=royal");
+    const kick=page.locator('[data-control="kick"]');
+    await expect(kick).toBeVisible({timeout:60000});
+    await expect(page.locator(".fighter-stats").nth(1)).toContainText("100 HP");
+    await kick.tap();
+    await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:45000});
+  }finally{await context.close();}
 });
 test("a royal quick card reaches the opening bell with both wrestlers",async({page},info)=>{
   const errors=[];
