@@ -298,7 +298,7 @@ test("the Cyclone back kick extends toward the opponent, even with the torso tur
 test("trip and both drag directions load below standing height, land and flow into a pinfall", async () => {
   const ids = ["chad","dale"], actors = await Promise.all(ids.map(id=>rig(id)));
   for (const x of [-1,0,1]) {
-    const m = createMatch({ids});
+    const m = createMatch({rules:25,ids});
     const [a,b] = m.players;
     a.x = -.5;
     b.x = .5;
@@ -709,7 +709,7 @@ test("inside knees and hooks reach the torso or the actual blocking hand",async(
   for(const ids of [["dale","chad"],["chad","dale"],["chelsea","atlas"],["atlas","chelsea"]]) {
     const actors=await Promise.all(ids.map(id=>rig(id))),[owner,victim]=actors;
     for(const guard of [false,true]) for (const act of ["punch","kick"]) for (const range of [.72,1.03,1.35]) {
-      const m=createMatch({ids}),[f,p]=m.players;
+      const m=createMatch({rules:25,ids}),[f,p]=m.players;
       f.x=range/2; p.x=-range/2;
       const end=act==="punch"?31:35;
       for(let i=0;i<=end;i++) {
@@ -1040,7 +1040,7 @@ test("shoulder holds, eight releases and both dismounts have continuous pelvis p
     const actors=await Promise.all(ids.map(id=>rig(id)));
     const [owner,rider]=actors;
     for(let i=0;i<landings.length+2;i++) {
-      const m=createMatch({ids,mode:"training",drill:"wreckage"});
+      const m=createMatch({rules:25,ids,mode:"training",drill:"wreckage"});
       const lane=landings[i];
       let previous;
       for(let j=0;j<140;j++) {
@@ -1299,8 +1299,12 @@ test("directional inside contacts finish on a torso, face or blocking wrist acro
       for(const act of ["punch","kick"])for(const guard of [true,false]) {
         const m=createMatch({ids}),[f,p]=m.players;
         f.x=-.52;p.x=.52;
-        for(let i=0;i<44;i++) {
-          step(m,[i===1?{act:"grapple"}:i===15?{act,guard:true,x,z}:{},{guard}]);
+        let pressed=false,measured=false;
+        for(let i=0;i<100;i++) {
+          const ready=f.mode==="grip" && m.tick>=(f.gripReadyAt??Infinity);
+          const command=i===1?{act:"grapple"}:!pressed&&ready?{act,guard:true,x,z}:{};
+          if(command.act===act)pressed=true;
+          step(m,[command,{guard}]);
           poseCard(actors,m);
           if(!f.inside?.outcome)continue;
           const event=m.events.at(-1);
@@ -1313,8 +1317,10 @@ test("directional inside contacts finish on a torso, face or blocking wrist acro
             event.zone==="head"?position(d.bones.head):trunk.closestPointToPoint(tip,true,new Vector3());
           const gap=tip.distanceTo(goal);
           assert.ok(gap>.045 && gap<(guard?.153:.238),[event.move,guard,gap].join("/"));
+          measured=true;
           break;
         }
+        assert.ok(pressed && measured,[id,act,guard,"inside contact never started"].join("/"));
       }
     } finally {actors.forEach(a=>a.release());}
   }

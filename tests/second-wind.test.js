@@ -47,16 +47,16 @@ test("landing on either side retires the dive and restores a standing punch queu
   }
 });
 
-test("fresh hands have the full 22 or 13 ticks after contact, even with the final edge on the release tick",()=>{
+test("fresh hands retain their full 22 or 13 ticks through the release boundary across preserved and current rules",()=>{
   let cases=0;
   for(const a of roster)for(const b of roster)if(a!==b)
-    for(const owner of [0,1])for(const paced of [false,true])for(const rules of [31,38])for(const final of [22,rules===31?32:23]){
-      const m=createMatch({ids:[a.id,b.id],rules,venue:"dome",seed:101});
+    for(const owner of [0,1])for(const paced of [false,true])for(const rules of [26,31,38,39])for(const final of [22,rules<38?32:23]){
+      const m=createMatch({rules,ids:[a.id,b.id],venue:"dome",seed:101});
       m.players[0].x=-.53;m.players[1].x=.53;
-      assert.equal(gripTicks(m)-10,rules===31?22:13);
+      assert.equal(gripTicks(m)-10,rules<38?22:13);
       for(let t=0;t<=final;t++){
         const tap=paced?[final-6,final].includes(t):[final-6,final-3,final].includes(t);
-        const pair=[!t?{act:"grapple"}:t===1?{act:rules===31?"punch":"grapple"}:{},tap?{act:"kick",paced}:{}];
+        const pair=[!t?{act:"grapple"}:t===1?{act:rules<38?"punch":rules===38?"grapple":"throw"}:{},tap?{act:"kick",paced}:{}];
         step(m,owner?pair.reverse():pair);
         if(t===10)assert.equal(m.players[1-owner].breakout.points,0);
       }
@@ -64,7 +64,7 @@ test("fresh hands have the full 22 or 13 ticks after contact, even with the fina
       assert.equal(m.players[1-owner].mode,"ready");
       cases++;
     }
-  assert.equal(cases,8096);
+  assert.equal(cases,16192);
 });
 test("paced effort never accumulates on hold and terminal fatigue stays closed",()=>{
   const m=createMatch(),p=m.players[0];m.tick=3900;
@@ -83,8 +83,8 @@ test("paced effort never accumulates on hold and terminal fatigue stays closed",
   assert.equal(drill.result?.method,"Drill complete");
 });
 test("trace distinguishes five separate starts and their contact results",()=>{
-  for(const seat of [0,1]){
-    const m=createMatch({seed:101}),log=observeDecisions(m);
+  for(const rules of [26,27])for(const seat of [0,1]){
+    const m=createMatch({rules,seed:101}),log=observeDecisions(m);
     m.players[0].x=-1.72;m.players[1].x=1.72;
     for(let i=0;i<250;i++){
       const commands=[i<5?{act:"punch"}:{},{}];

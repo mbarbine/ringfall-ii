@@ -1,38 +1,16 @@
 # Running, verifying and releasing Ringfall II
 
-## Ultra deployment checks
+**Contact Repair · 0.5.1 · rules 39**
 
-For a local client-only check use `FRWF_STATIC_PREVIEW=1 npm run test:browser -- ultra.spec.js first-bell.spec.js gamepad-stall.spec.js`. Leave the variable unset for Worker, room and API coverage. On memory-constrained machines run the rig suite and Chromium in sequence. Check for shader errors on all nine shots and inspect both long and short hair after changing scenes.
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Release evidence](evidence/0.5.1-validation.md) · [Source review](branch-review.md)
 
-For the polish on main, compare the production Worker version with the build for the exact GitHub revision. Check the [paused reverse shot](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse), step one tick and copy its link. In a fresh royal match, try K during the intro and a single touch Kick after the bell in separate runs. Check the opponent's HP, mute, resume and reload. The tag predates these changes.
+The integration combines main through `75a5a692`, Contact Repair `d9b9a70` and the separate room edits. Record the full commit tested and compare the main head again before promotion. Keep the other working tree intact. See the [validation record](evidence/0.5.1-validation.md) for completed checks, omissions and deployment status.
 
-Confirm [production](https://frwf2.ja1.io/api/release) reports 0.5.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.
-
-For the current card, play an [Air surge](https://frwf2.ja1.io/?film=surge), watch the [reverse angle](https://frwf2.ja1.io/?film=queen) using the camera control, toggle sound, seek without triggering impacts and restore the overlays with F2. Reload after pinning a card and compare the visible seed before starting it again. Recheck both orientation changes on the Kick control.
-
-## Breakneck deployment checks
-
-Verify `/api/release` returns 0.39.0, rules 38 and the Cloudflare build's Worker ID. Check `/api/show` and `/api/fight-lab` after warm-up. Open [Rush](https://frwf2.ja1.io/?quick=rush&cam=live) and [Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) in fresh tabs. Verify new invitations and a rematch with both seats. Old unstarted rooms return 410 after a rules change. A slow local emulator can set `FRWF_SPRINT_TIMEOUT_MS=200000` to allow more wall time. The game must still ring the sprint bell at tick 3600.
-
-Use the connected main branch path for production. To roll back, redeploy the previous verified Worker with its matching assets. The preceding Full Contact receipt was `c8995a64-0eca-4d1e-9d45-88dc05b3f329` for `8c8a608`.
-
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Breakneck evidence](evidence/0.39.0-validation.md) · [Branch review](branch-review.md)
-
-## First Bell checks
-
-Check the [combat evidence](evidence/0.32.0-validation.md). Confirm the Ten kicks drill finishes with ten separate keyboard presses, then with ten button clicks. Confirm Headbutt works without a modifier. Check all four style openings and compare the same saved card after reloading. Test a canceled burst and a disconnected player before joining a fresh room. Check both new client controls and rules 31 on the release endpoint.
-
-## Contact Repair checks
-
-Run `npm run test:contact`, `node tools/check-legacy.mjs` and `node tools/crossfire-card.mjs 0 --contact` alongside the checks below. The replay fixture uses Node 24 on Linux and the exact JSON representation of each sample. If a digest changes, rerun on the reference runtime and compare individual snapshots before updating a fixture.
-
-Rooms renew held controls every 150 ms during play and release them after 600 ms of silence. A restarted authority rejects a previously started card with HTTP 410. Follow the existing ranked decision and expiry path. There is no live checkpoint restore. The ledger and seats still have different lifetimes.
-
-After a rules change, visit `/api/show` and `/api/fight-lab`. Allow the new channel to warm, then verify both rules numbers, two distinct show bookings, the live clock and fresh lab health. Old alarms compare immutable object IDs and retire when invoked. Inspect actual alarm counts and costs before declaring cleanup complete. Keep the prior Worker version and static build together for rollback. A rollback cannot restore an in-memory bout.
+New bookings use rules 39. Preserve the archived simulation, codecs and Arena dependencies for rules 30–38. The [rules 38 reference](051-source-reconciliation.md) is Block Party `05cb6b72`. Other sources with the same rules number can differ. An ambiguous unstarted invitation must be recreated. Never infer its rules from the current default. [Historical reports](evidence/0.5.0-source-attribution.md) apply to their original builds.
 
 ## Local work
 
-Use Node 22.13 or newer. The retained workflow definitions reference Node 24. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
+Use Node 22.13 or newer. Match the [CI environment](../.github/workflows/verify.yml) when reproducing an acceptance run. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
 
 | Need | Command | Boundary |
 | --- | --- | --- |
@@ -46,9 +24,13 @@ The [Vite configuration](../vite.config.js) builds the desk and exhibition. The 
 
 ## Paired rules comparison
 
+The comparison commands below retain their documented historical rules pairs. The release build must also run the prescribed legacy, full rig, contact and guard gates in [the release evidence record](evidence/0.5.1-validation.md). A narrow comparison is not a substitute for those gates.
+
 Compare rules 28 and 29 with `node tools/crossfire-card.mjs 0 --pursuit` and `node tools/crossfire-card.mjs 800000 --pursuit`. Compare both miss and short outcomes against the sum of hits, blocks, evades, shorts and misses. Standing starts include interruptions. Signature outcomes also include finishes from grips. Only a hit carrying the pursuit flag counts as a landed follow-step. Run `node --test tests/pursuit.test.js tests/mat-rig.test.js` for timing, contact and replay checks.
 
 Run `node tools/crossfire-card.mjs` for 115 hard CPU bouts per format and ruleset. Run `node tools/crossfire-card.mjs 800000` for a second schedule. Both commands compare rules 27 and 28 in singles and Brawl. Each schedule reports outcomes, repeated hits, distinct moves, counter and ground exchanges, finishes and unobserved new profiles. Use `node tools/pressure-card.mjs` for the previous comparison.
+
+The [Aftershock comparison](evidence/0.28.0-validation.md) remains pinned to rules 26 and 27; the [Crossfire comparison](evidence/0.29.0-validation.md) remains pinned to rules 27 and 28; the [Follow Through comparison](evidence/0.30.0-validation.md) uses rules 28 and 29. Compare completed contacts separately from the arena and room checks. The preserved `--contact` mode compares historical rules 29 and 30; the incoming paired schedules both informed tuning. These commands do not publish or qualify rules 39, and its proposed measured CPU setup is not adopted without new paired/holdout evidence.
 
 ## Acceptance at freeze
 
@@ -61,9 +43,10 @@ node --version
 npm ci
 npm run verify:art
 npm run verify:archive
-npm run test:timing
-node tools/check-legacy.mjs
 npm test
+npm run test:timing
+npm run test:contact
+npm run test:legacy
 npm run test:rooms
 npx playwright install chromium
 npm run test:browser
@@ -73,8 +56,16 @@ npm run check:edge
 - `npm test` runs the Node suite and a 252-bout card. `npm run test:card` repeats only the card. `npm run test:rooms` builds and starts a local Worker for integration. The [browser configuration](../playwright.config.js) starts its own local Worker on port 4187. `FRWF_CHROMIUM` can specify an installed executable. Software-rendered browser results cannot establish physical GPU performance.
 - For policy or animation changes add `npm run test:show`, `npm run test:rematches -- --venues` and `FRWF_FULL_CARD=1 node --test tests/exchange.test.js`. The rematch command compares 506 ordered non-mirror pairings across five venues under rules 17 and the current rules. For current-versus-candidate comparisons run the same fixture on both pinned builds.
 - `node tools/roster-sweep.mjs > bouts.csv` exports a broader report. Keep generated reports out of runtime assets. Capture representative failure seeds, both seat orders and examples at full speed before stepping through contacts.
-- [GitHub Actions is disabled for this repository](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) as of 13 December 2026. [Game acceptance](../.github/workflows/verify.yml) and [Live federation](../.github/workflows/production.yml) remain as reference definitions. Pushes, pull requests and manual workflow dispatch cannot run them while the policy is off. Record local command results, revision and scope with the release.
+- Check [Game acceptance](../.github/workflows/verify.yml) and [Live federation](../.github/workflows/production.yml) for runs on the intended revision. Record local checks, CI results and Cloudflare deployment receipts separately. [Earlier workflow observations](branch-review.md) describe their own dates and revisions.
 - Run `node tools/rhythm-card.mjs` to compare 360 seeded standard CPU singles. It counts grip transitions and real attack starts, and fails if a bout cannot finish within its budget.
+
+### First strike and replay checks
+
+For a client-only check, run `FRWF_STATIC_PREVIEW=1 npm run test:browser -- ultra.spec.js first-bell.spec.js gamepad-stall.spec.js`. Leave the variable unset for Worker, room and API tests. Run the rig suite and Chromium in sequence on machines with limited memory.
+
+1. Load Rush on a fresh profile. In separate royal matches, press K during the entrance and tap Kick once at the bell. Compare assist on and off. Check the attack, opponent HP and any block or clash.
+2. Toggle sound during a scheduled impact, resume and play an impact replay. Turn blood off, reload and confirm the setting persists.
+3. Open [Air surge at frame 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse) on the target build. Step one tick and copy the link. Reopen it and check the camera and tick. Inspect both long and short hair after switching scenes and check all [nine shots](ultra.md#try-a-sequence) for shader errors. See the [current replay controls](../README.md#film-room-and-surge).
 
 ### Reproduce the Second Wind review
 
@@ -84,7 +75,7 @@ Run these after assembling the build. Run WebGL tests with one browser worker, s
 | --- | --- |
 | `node tools/contact-card.mjs` | All 506 ordered non-mirror grip pairs. Read hand and support errors in millimeters |
 | `node tools/performance-card.mjs ledger.json` | 96 routes, three size fixtures, two seats, two directions and three responses |
-| `node tools/season27.mjs > season.jsonl` | 2,530 current venue bouts, 360 rules 25 controls, 360 matched current bouts and 360 fresh seeds |
+| `node tools/season27.mjs > season.jsonl` | 2,530 rules 26 venue bouts, 360 rules 25 controls, 360 matched rules 26 bouts and 360 fresh rules 26 seeds |
 | `node tools/resilience.mjs` | Delayed input and packet loss simulation plus an accelerated schedule using eight recycled fixture results |
 | `npm run test:browser -- --workers=1` | Real browser controls, replay, score and fitted rendering. Preserve logs and inspect screenshots |
 
@@ -116,12 +107,23 @@ The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID fr
 
 ## Verify or restore
 
-1. Compare the deployment’s commit and ID with [the release record](https://frwf2.ja1.io/api/release). Package version alone cannot distinguish two deployments. The release endpoint supplies a Worker ID and build time. Use the build record to relate them to Git.
-2. Run `npm run test:live` for public reads or `npm run test:live -- --rollout` for retries. These check the game bundle, shared schedule, Fight Lab, ladder and wrestler catalog. Open both [the game](https://frwf2.ja1.io/) and [the show](https://frwf2.ja1.io/exhibition.html). Confirm an advancing clock and the correct controls.
+1. After promoting this revision, confirm [the release record](https://frwf2.ja1.io/api/release) reports **0.5.1 / rules 39**. Match its Worker ID to the build for the exact Git commit. Package version alone cannot distinguish two deployments. The release endpoint supplies a Worker ID and build time. Use the build record to relate them to Git.
+2. Run `npm run test:live` for public endpoint checks or `npm run test:live -- --rollout` for retries. These check the game bundle, shared schedule, Fight Lab, ladder and wrestler catalog. Scheduler GETs may initialize state or repair a missing alarm; they are not a guarantee of zero storage side effects. Open both [the game](https://frwf2.ja1.io/) and [the show](https://frwf2.ja1.io/exhibition.html). Confirm an advancing clock and the correct controls.
 3. For a deliberate live play check, run `node tools/live-play.mjs`. It exercises real production services including a private four-seat booking, reconnect and forfeit. Keep those actions out of a read-only audit. Record the command output and whether browser artifacts were produced.
 4. If the build, rooms, content or API regress, identify the last compatible verified Worker and its static assets in deployment history. Check compatibility with any stored schema changes before restoring. Coordinate a source revert or corrective PR so the next main build preserves the fix. Recheck identity, both entries, show progression, and an isolated reconnect. Avoid resetting live player or league data.
 
 ## Runtime services
+
+### Rules 39 operational changes
+
+- The browser sends held-control heartbeats every 250 ms. The room leases movement, Run and Guard for at most 1,000 ms from a fresh server receipt, using a monotonic clock. Historical rules 30–38 retain their published 600 ms lease. Replayed sequence numbers and client timestamps cannot refresh that lease. Explicit neutral input also cancels queued offense; an ordinary zero-axis heartbeat does not.
+- A successful human seat admission cancels old pending commands and starts that seat’s physical-press namespace again. Neutral input, heartbeat, lease expiry and a refused or duplicate admission do not reset it. The other player’s namespace is unchanged.
+- Room setup, creator and ladder JSON are byte-limited while streaming, before parsing or forwarding. The application admission ledger reuses the LADDER binding under a separate named object. It bounds active rooms and per-source creation, queue, connect and design traffic. Source digests rotate daily; raw IP addresses are not stored. This is an application budget, not a claim of infrastructure-level DDoS protection.
+- A room writes its started marker before the bell. If an in-progress authority restarts without its transient simulation, reconnect reports an interruption and closes ranked participation without inventing a winner. A previously persisted completed result is preserved. Seamless match checkpoint recovery remains open.
+- Old LAB/show epochs retire their own alarms based on immutable object identity. A rules-field rewrite cannot make an old object canonical. Missing alarms are repaired without defeating a stored retry backoff. Health distinguishes stale scheduling and degraded operation; the live checker validates freshness against time as well as rotation structure.
+- After the initial full snapshot, compact rules 39 packets send only new action transitions and input receipts. Clients retain bounded histories and reconstruct action boundaries before interpolation. Rules 30/31 retain their 67-field packets, rules 32 its 70-field packet, rules 33–37 their 72-field packets and canonical public 38 its 78-field packet. New rules 39 packets have 86 fields, including action instances, receipts, dated haul/velocity, crawl and regional damage; none are reinterpreted through historical indices. Private release choices remain private until their dated public cue. Legacy authority and presentation dispatch remain separate compatibility gates.
+
+No account-wide settings, WAF policy, billing controls, GitHub Actions policy or Durable Object class migration is changed by this release. State added to the existing classes must remain compatible with rollback; a Worker code rollback does not erase newer stored data. Review the exact recovery tests in the release evidence.
 
 | Binding | Owner | Review surface |
 | --- | --- | --- |

@@ -197,6 +197,7 @@
         <input id="film-link" type="text" aria-label="Frame link" readonly hidden>
         <div id="film-tools" role="group" aria-label="Replay controls">
           <button id="film-play">Pause</button>
+          <button id="film-impact" title="Pause at contact">Impact</button>
           <button id="film-back" aria-label="Previous frame">−1</button>
           <button id="film-next" aria-label="Next frame">+1</button>
           <input type="range" id="film-scrub" step="1" aria-label="Replay position">
@@ -205,7 +206,7 @@
           <button id="film-angle">Auto</button><button id="film-loop">Loop</button>
           <button data-theme-switch aria-label="Theme">◑ Fire</button>
           <button id="film-audio" aria-pressed="false">Sound off</button>
-          <select id="film-scene" aria-label="Film room scene" hidden><option value="dale">Dale</option><option value="mondo">Mondo</option><option value="drag">Hair drag</option><option value="punch">Punch</option><option value="wear">Blood flow</option><option value="kick">Kick</option><option value="surge">Air surge</option><option value="king">King</option><option value="queen">Queen</option></select>
+          <select id="film-scene" aria-label="Film room scene" hidden><option value="dale">Dale</option><option value="mondo">Mondo</option><option value="drag">Hair drag</option><option value="punch">Punch</option><option value="wear">Blood flow</option><option value="kick">Kick</option><option value="surge">Air surge</option><option value="king">King</option><option value="queen">Queen</option><option value="recovery">Crawl and rise</option><option value="trade">Punch trade</option></select>
         </div>
       </div>
       <div id="race" hidden>
@@ -278,6 +279,8 @@
         <button id="more-moves" aria-controls="moves-tray calls" aria-expanded="false">More</button>
         <div id="moves-tray" hidden>
           <button data-control="prop">Gear</button>
+          <button data-control="headbutt" data-key="H">Headbutt</button>
+          <button data-control="throw" data-key="Y">Throw</button>
           <button data-control="corner">Corner</button>
           <button data-control="dodge">Dodge</button>
           <button data-control="taunt">Taunt</button>
@@ -374,7 +377,7 @@
       <p><b>Turn a block into an attack.</b> Tap Guard just before a punch or a mid or high kick lands. On the double slap, press Punch for a cross, Kick for a leg sweep, or Grab for an arm drag. Hold Up as you reply for an uppercut or a high crescent, and Left or Right for a hook or a boot. Down + Punch goes to the body. Longer returns need more stamina and can miss. Holding Guard early gives a normal block. Try Parry and return in Training.</p>
       <p><b>Change Levels in Wild Card</b> · Tap Kick with the stick centered at close range to aim for a missing target. Hold Down + Kick for the leg, Right + Kick for the body or Up + Kick for the head. Only clean hits score. In a front tie, Punch and Kick attack inside. Grab or Slam throws.</p>
       <p><b>Switch attacks.</b> After your first hit, centre the stick and slide from Guard to Punch or Kick. After a punch you get a check hook or a low kick. After a kick you get a rising uppercut or a high pendulum kick. On a controller, hold Guard and tap the attack.</p>
-      <p>Drag the stick to walk. Push to the rim to run. Tap Punch and Kick to chain hits. Up + Punch throws an uppercut. Grab to tie up, then hold Guard and tap Punch or Kick for an inside strike. Slide from Guard to Grab for a headbutt, or to Kick with the stick diagonal for an alternate kick. Jump / Pin stays on the primary pad. More opens Dodge, Gear, Corner, Taunt, Run and the camera.</p>
+      <p>Drag the stick to walk. Push to the rim to run. Tap Punch and Kick to chain hits. Up + Punch throws an uppercut. Grab to tie up: Punch keeps striking with the hands and Kick drives a knee. Action commits to a throw; steer to choose its direction. More opens Headbutt, Throw, Dodge, Gear, Corner, Taunt and Run. Jump / Pin stays on the primary pad.</p>
       <table>
         <thead>
           <tr>
@@ -403,8 +406,8 @@
           <tr><td>Reverse crescent / heel drop</td><td>I + up diagonal + K</td><td>RB + up diagonal + B</td></tr>
           <tr><td>Inside reap / inside shin</td><td>I + down diagonal + K</td><td>RB + down diagonal + B</td></tr>
           <tr><td>Sweep / shin kick</td><td>Down-left or down-right + K</td><td>Down diagonal + B</td></tr>
-          <tr><td>Front grip · short hook / knee</td><td>Hold I + J or K</td><td>Hold RB + A or B</td></tr>
-          <tr><td>Headbutt in a standing exchange</td><td>H or I + L</td><td>D-pad Up or RB + X</td></tr>
+          <tr><td>Front or rear grip · hand strike / knee</td><td>J / K</td><td>A / B</td></tr>
+          <tr><td>Headbutt</td><td>H, or I + L while standing</td><td>D-pad Up; RB + X while standing</td></tr>
           <tr><td>Clothesline / flying uppercut / diving forearm after a run or rebound</td><td>Shift + move, then J</td><td>Click stick + move, then A</td></tr>
           <tr><td>Running knee / spear</td><td>Run, then K / L</td><td>Run, then B / X</td></tr>
           <tr><td>Grab feet from ringside</td><td>L near the apron</td><td>X near the apron</td></tr>
@@ -417,8 +420,8 @@
           </tr>
           <tr>
             <td>Grapple / throw</td>
-            <td>L, then J or K</td>
-            <td>X, then A or B</td>
+            <td>L, then Y or E + direction</td>
+            <td>X, then Y + stick; More → Throw</td>
           </tr>
           <tr>
             <td>Lift a held or downed opponent / pick up or drop gear</td>
@@ -495,10 +498,11 @@
         strike. Run into the ropes to bounce back. Punch chooses a running hand or forearm attack. Kick uses range and direction to choose a knee, dropkick or sweep. Guard brakes the run. At a corner, hold outward and press Action to leave, or release the stick and press Action to climb.
       </p>
       <p>In a one-fall singles match in either ring, a fan in orange can rush in to help the trailing wrestler. Guard as they approach from the front to send them over the ropes.</p>
-      <p><b>Build a combination</b> · Tap Punch or Kick up to four times behind a standing strike. P and K show the order. Press Guard to cancel queued attacks. A missed strike takes longer to recover. A timed parry, an interruption or a downed opponent ends the sequence.</p>
+      <p><b>Build a combination</b> · Each tap books one attack in a short queue. P and K show their order. Punch and Kick also queue through a short recovery or an inside exchange. Guard cancels a standing combination. A hit, parry or change in the opponent’s position can interrupt it; the input cue explains why a press could not continue. More taps never make a strike hit through a guard or out of range.</p>
       <p><b>Change the angle</b> · Time Guard with a sideways step to slip around a strike in open space. Hold down or away when you time Guard against a low kick. Repeated passive blocks can cost your balance.</p>
       <p><b>Break a grip</b> · An early release is held for a short window. Tap Punch, Kick or Grab repeatedly to fight free, or time Guard + Grab for a reversal. The attacker can switch behind with Dodge before the throw. With Paced escapes on, tap on each cue and release between taps. Try Break the clutch to practise.</p>
-      <p><b>Inside the tie-up</b> · Grab after a clean hit and steer to turn the pair. Hold Guard and tap Punch or Kick. After contact, repeat or change attacks for up to three hits. Use the stick for a different arc. Release Guard and tap Punch or Kick to cash in the chain. On defense, block and tap Grab to escape, or keep Guard held and tap Grab to reverse.</p>
+      <p><b>Inside the tie-up</b> · Grab after a clean hit and steer to turn the pair. Punch throws a short hand strike; Kick drives a knee. After three clean inside hits, Action or Throw cashes in the chain. Guard + Action chooses a front takedown, or a submission from rear control. Dodge switches behind; Grab releases your own tie-up. On defense, tap the attack buttons to struggle, or time Guard + Grab to reverse. The same controls apply in Training and a live match.</p>
+      <p><b>Use the ringside gear</b> · Action or Gear near a loose chair or bin starts a short, interruptible pickup. Punch swings it; Guard + Punch uses its close strike. Kick or Throw winds up and releases it along your aim. Steer deliberately to throw away from the opponent. Gear drops it; Guard + Gear sets it down for a landing. A thrown object can miss, hit a fixture, be blocked or run out of durability.</p>
       <p>At 75 hype, release the stick and tap Action to start your signature. Tap Action again while <b>Pursue</b> is lit to spend four stamina on one more step. The direction stays fixed. Guard or dodge to deny it. Try <b>Follow through</b> in Training camp.</p>
       <p>Beside a downed opponent, Punch drops an elbow and Kick drops a leg. Guard + Kick starts a head plunge. Guard + Punch mounts them. Choose Punch for the head or Kick for a body hook on each beat.
         In matches, queue three taps during the pounce. Punch, Kick, Punch finishes with Thunder Roll.

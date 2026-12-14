@@ -5,7 +5,7 @@ import {formats,shortlist,selectShow,showCard,showHistory,recordPattern} from ".
 import { exchangeLabel } from "./exchange.js";
 import { angles, cycle } from "./director.js";
 import { poseCard } from "./ensemble.js";
-import { Arena } from "./arena.js";
+import { ArenaRuntime } from "./arena-runtime.js";
 import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
@@ -17,13 +17,9 @@ import { sampleFrame } from "./broadcast.js";
 const $ = id => document.getElementById(id);
 const lines=[0,1].map(i=>attachScore($("hp"+i).parentElement));
 const url = new URL(location.href);
-const arena = new Arena($("view"), true);
-try {
-  arena.blood=localStorage.getItem("ringfall2.blood") !== "false";
-  if (JSON.parse(localStorage.getItem("ringfall2.settings"))?.reduced)
-    arena.configure("auto",true);
-} catch { arena.blood=false; }
-const table = new Tabletop(arena);
+const arenaRuntime = new ArenaRuntime($("view"), true);
+let arena;
+const table = new Tabletop(null);
 const getId = (key, fallback) => {
   const id = url.searchParams.get(key);
   return Object.hasOwn(fighters, id) ? id : fallback;
@@ -269,6 +265,19 @@ async function book(openTick = 0) {
   cheers.pause();
   $("call").textContent = "Loading the ring…";
   try {
+    const next = await arenaRuntime.get(options.rules ?? currentRules);
+    if(id!==bookId)return;
+    if (arena !== next) {
+      next.angle = arena?.angle;
+      arena = next;
+      table.arena = arena;
+      try {
+        arena.blood=localStorage.getItem("ringfall2.blood") !== "false";
+        if (JSON.parse(localStorage.getItem("ringfall2.settings"))?.reduced)
+          arena.configure("auto",true);
+      } catch { arena.blood=false; }
+      arena.renderer.setAnimationLoop(draw);
+    }
     await arena.setCard(options.ids,options.venue);
     if(id!==bookId)return;
     arena.inspect = undefined;
@@ -504,7 +513,6 @@ $("tabletop").onclick = async () => {
     $("tabletop").disabled = false;
   } finally { requesting = false; }
 };
-arena.renderer.setAnimationLoop(draw);
 const openTick=Number(url.searchParams.get("tick"));
 async function start(){
   if(shared){

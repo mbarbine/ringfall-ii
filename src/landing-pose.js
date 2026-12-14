@@ -5,6 +5,7 @@ import { throwStage } from "./performance.js";
 import { tableGap, tableSize } from "./table.js";
 import { venues } from "./league.js";
 import { smooth } from "./motion.js";
+import { pelvisRelease } from "./contact.js";
 
 const point=new Vector3();
 const trunk=[["head",.16],["chest",.165],["pelvis",.142]];
@@ -81,9 +82,16 @@ export function supportFlight(actor,f,m) {
     const shoulder=name==="chest" && vertical ? .024*support/tableSize.height : 0;
     dy=Math.max(dy,floor+(crown?.132:radius)+support+shoulder-point.y);
   }
+  // Branched releases blend onto their articulated floor constraints. Keep
+  // ordinary cast support intact and transfer gradually, so an already raised
+  // pivot cannot drop when the late limb layer first becomes active.
+  const jointFloor=pelvisRelease(f,m.version) && !actor.lightRig &&
+    f.releaseMove?.lane && !f.releaseMove.escape;
+  const jointWeight=jointFloor?smooth((phase-.65)/.16):0;
   for(const [name,radius] of knees) {
     actor.bones[name].getWorldPosition(point);
-    dy=Math.max(dy,floor+radius-point.y);
+    const foot=m.version>=39 && name.endsWith("Foot") ? actor.contacts[name.startsWith("left")?0:1] : null;
+    dy=Math.max(dy,(floor+Math.max(radius,foot?.ankle.y??0)-point.y)*(1-jointWeight));
   }
   if(vertical) {
     // The crown must continue to describe an arc instead of skating along

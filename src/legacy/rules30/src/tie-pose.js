@@ -1,0 +1,309 @@
+// src/tie-pose.js
+import { blendFor } from "./spotbook.js";
+import { Quaternion, Vector3 } from "three";
+import { smooth } from "./motion.js";
+import { insideTiming } from "./inside.js";
+import { solveChain, aimAt } from "./contact.js";
+import { applyFingerCurl } from "./heritage/handPose.js";
+
+const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
+const load = new Vector3(), elbow = new Vector3(), base = new Vector3();
+const local = new Vector3(), shoulder = new Vector3(), turn = new Quaternion();
+
+import {palmCenter,patchError} from "./contact-patches.js";
+const surface=new Vector3(),error=new Vector3(),normal=new Vector3();
+function fit(a,chain,goal,side,w,spread,name) {
+  reach(a,chain,goal,side,w,spread);
+  if(a.rules<26)return;
+  // Correct in wrist space, leaving elbow limits and bone lengths intact.
+  for(let i=0;i<2;i++){
+    error.copy(goal).sub(palmCenter(chain,surface));
+    chain.tip.getWorldPosition(wrist).addScaledVector(error,w);
+    solveChain(chain,wrist,pole);
+  }
+  if(a.patchSample) {
+    normal.set(0,0,-1).applyQuaternion(a.root.quaternion);
+    a.patchSample(name,side,patchError(chain,goal,normal));
+  }
+}
+
+function reach(actor,arm,target,side,weight,wide=.6) {
+  arm.tip.getWorldPosition(wrist).lerp(target,weight);
+  pole.set(side*wide,-.82,-.24).applyQuaternion(actor.root.quaternion);
+  solveChain(arm,wrist,pole);
+}
+
+// Once the owner has laid both arms across the torso, the defender can
+// catch those actual wrists. Alternate the load with each credited effort.
+export function poseClutch(owner,defender,f,tick) {
+  if(!owner || !defender)return;
+  const effort=f.breakout;
+  const pulse=effort?.points?Math.max(0,1-(tick-effort.last)/10):0;
+  const flex=Math.sin(Math.PI*2*f.age/42);
+  for(const [i,{arm,side}] of defender.contacts.entries()){
+    const other=owner.contacts[i].arm;
+    if(!other || !arm)continue;
+    const w=smooth((f.age-i*2)/9);
+    const pull=(effort?.points??0)%2===i?pulse:0;
+    other.tip.getWorldPosition(aim);
+    other.lower.getWorldPosition(elbow);
+    aim.lerp(elbow,.39+.04*side*flex+.17*pull);
+    base.set(.058*side,.024+.018*pull,.024).applyQuaternion(defender.root.quaternion);
+    aim.add(base);
+    fit(defender,arm,aim,side,w,.88+.21*pull,"clutch");
+  }
+  applyFingerCurl(defender.fingers,(.47+.28*pulse)*smooth(f.age/9),turn);
+}
+
+// A collar tie has two jobs: one wrestler controls the neck and upper arm,
+// the other peels that wrist and posts on the shoulder. Solving the second
+// pair from the first pair's joints avoids four mirrored hands at the chin.
+export function poseTie(owner,receiver,f,p) {
+  if(f.rear || p.rear || f.mode!=="grip" || p.mode!=="held")return;
+  const weight=smooth(f.age/10)*(owner.tie?.release??1);
+  if(!weight)return;
+  if(owner.rules>=23 && !f.inside && !f.rack?.exit && !p.rack?.exit) {
+    // Leave a cheek-width gap between the two faces before fitting the
+    // collar hands. Pivot above the waist to preserve both foot plants.
+    owner.bones.head.getWorldPosition(aim);
+    receiver.bones.head.getWorldPosition(base);
+    const crowd=Math.max(0,.372-aim.distanceTo(base));
+    if(crowd)for(const a of [owner,receiver]) {
+      a.bones.chest.rotateX(-Math.min(.22,crowd*1.47)*weight);
+      a.bones.head.rotateY(a.motion.lead*.13*weight);
+      a.root.updateMatrixWorld(true);
+    }
+  }
+  const side=owner.motion.lead, collar=side<0?0:1, check=1-collar;
+  const upper=owner.contacts[collar].arm, lower=owner.contacts[check].arm;
+  const facing=receiver.contacts[check].arm, post=receiver.contacts[collar].arm;
+  owner.root.getWorldQuaternion(turn);
+  receiver.bones.head.getWorldPosition(aim);
+  aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(turn));
+  fit(owner,upper,aim,side,weight,.67,"collar");
+  facing.upper.getWorldPosition(shoulder);
+  facing.lower.getWorldPosition(aim).lerp(shoulder,.43);
+  aim.add(local.set(-side*.054,.018,-.065).applyQuaternion(turn));
+  if(owner.rules<26)reach(owner,lower,aim,-side,weight,.77);
+  // The receiver's near hand follows the controlling forearm as pressure
+  // changes. The free hand braces the opposite shoulder rather than copying it.
+  upper.tip.getWorldPosition(aim).lerp(upper.lower.getWorldPosition(shoulder),.27);
+  aim.add(local.set(side*.028,.035,-.045).applyQuaternion(turn));
+  fit(receiver,facing,aim,-side,weight,.56,"forearm");
+  lower.upper.getWorldPosition(aim);
+  aim.add(local.set(-side*.035,-.055,.075).applyQuaternion(turn));
+  fit(receiver,post,aim,side,weight,.48,"shoulder");
+  if(owner.rules>=26) {
+    // The receiver faces the opposite way. Follow the posted upper arm
+    // on this side of the tie after it has settled onto the shoulder.
+    post.upper.getWorldPosition(shoulder);
+    post.lower.getWorldPosition(aim).lerp(shoulder,.43);
+    aim.add(local.set(-side*.054,.018,-.065).applyQuaternion(turn));
+    fit(owner,lower,aim,-side,weight,.77,"sleeve");
+  }
+  // Keep the fingers wrapped around a contact instead of forming two fists.
+  applyFingerCurl(owner.fingers,.53,turn);
+  applyFingerCurl(receiver.fingers,.42,turn);
+}
+
+// A block record can outlive its visible recoil. Only the active reaction
+// owns the arms. Afterwards both hands may fit the close guard again.
+export function reactingGuard(f,tick) {
+  const c=f.guardContact;
+  return !!c && (tick-c.t<17 || tick<=c.until);
+}
+
+// At close range the lead hand measures distance and the rear forearm covers
+// the cheek. This uses the opponent only for facing; it does not invent a grip.
+export function facingGuard(actor,f,p,tick) {
+  if(f.mode!=="ready" || !p || f.salute || f.exploring ||
+      (actor.rules>=30?reactingGuard(f,tick):f.guardContact) ||
+      f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
+  const weight=smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
+  actor.root.getWorldQuaternion(turn);
+  for(const {arm,side} of actor.contacts) {
+    const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;
+    actor.bones.head.getWorldPosition(aim);
+    local.set(side*(lead?.205:.132),lead?-.16:-.075,
+      (lead?.145:.085)+.03*guard);
+    if(actor.rules>=30 && p.mode==="ready" && !reactingGuard(p,tick)) {
+      // At chest range tuck the rear hand and keep the lead below it.
+      // This preserves a clear line of sight without moving either root.
+      const close=smooth((1.04-Math.hypot(f.x-p.x,f.z-p.z))/.38);
+      local.z-=close*(lead?.055:.026);
+      local.x+=side*close*(lead?.026:.017);
+      local.y+=close*(lead?-.025:.018);
+    }
+    if(actor.rules>=22 && !f.guard && p.mode==="ready" && Math.hypot(f.x-p.x,f.z-p.z)>1.32) {
+      const [kung,ginga,grapple,brawl]=blendFor(f);
+      local.x+=side*(.007*grapple+.046*actor.motion.pulse*ginga/10);
+      local.y-=.011*grapple+.008*ginga-.007*brawl;
+      local.z+=lead?.014*kung+.008*grapple:-.003*brawl;
+    }
+    local.applyQuaternion(turn);
+    aim.add(local);
+    reach(actor,arm,aim,side,weight,lead?.62:.34);
+  }
+}
+
+// Split only the palm overlap. Re-solve from the actual posed landmarks,
+// never from the last frame, so a replay seek cannot accumulate drift.
+export function clearGuards(a,b) {
+  for(const left of a.contacts)for(const right of b.contacts) {
+    if(!left.arm || !right.arm)continue;
+    for(let pass=0;pass<2;pass++) {
+      palmCenter(left.arm,aim);
+      palmCenter(right.arm,base);
+      const gap=aim.distanceTo(base);
+      if(gap>=.113)break;
+      normal.subVectors(aim,base);
+      if(gap<.001)normal.subVectors(a.root.position,b.root.position);
+      normal.normalize().multiplyScalar((.113-gap)*.5);
+      left.arm.tip.getWorldPosition(aim).add(normal);
+      right.arm.tip.getWorldPosition(base).sub(normal);
+      reach(a,left.arm,aim,left.side,1,left.side===a.motion.lead?.62:.34);
+      reach(b,right.arm,base,right.side,1,right.side===b.motion.lead?.62:.34);
+    }
+  }
+}
+
+function beats(beat, tick) {
+  const {contact,release}=insideTiming[beat.id];
+  const age=tick-beat.t;
+  const t=Math.max(0,age/contact);
+  const chamber=Math.sin(Math.PI*smooth(t/.85));
+  const push=smooth((t-.21)/.79)*(1-smooth((age-contact-1)/(release-contact-2)));
+  const shock=beat.outcome==="hit"||beat.outcome==="block" ?
+    smooth((age-contact)/4)*(1-smooth((age-contact-4)/(release-contact-5))) : 0;
+  return {push,chamber,shock,t,age,release};
+}
+
+// Stage the two torsos before either arm reaches for the other shoulder.
+export function loadInside(a,f,p,tick,heightDelta) {
+  const owner=f.mode==="grip";
+  const beat=owner ? f.inside : p.inside;
+  if (!beat) return;
+  const {push,chamber,shock}=beats(beat,tick);
+  const {knee,turn:twist=.23,duck,zone,power}=insideTiming[beat.id];
+  const body=a.pivot;
+  if (owner) {
+    body.position.y-=chamber*(duck??(knee?.076:.115));
+    if(zone==="head")body.position.y+=push*Math.min(.095,.04+.13*heightDelta);
+    body.position.z+=push*(knee ? .174+.34*heightDelta : .036)-.048*chamber;
+    body.rotation.x+=chamber*.1-push*(knee?.27:.09);
+    body.rotation.y+=beat.side*(chamber*twist-push*(.175+twist*.5));
+    body.rotation.z-=beat.side*.086*push;
+  } else {
+    const hit=shock*(beat.outcome==="block"?.38:1);
+    if(zone==="head") {
+      body.rotation.x-=.19*hit*power;
+      body.rotation.y+=.23*beat.side*hit;
+      body.position.y-=.05*hit;
+      body.position.z-=.036*hit;
+      return;
+    }
+    body.position.z-=.125*hit;
+    body.position.y-=.093*hit;
+    body.rotation.x+=.24*hit;
+    body.rotation.z+=.117*beat.side*hit;
+  }
+}
+
+export function poseInside(source,victim,beat,tick) {
+  const {push,chamber,t,age,release,shock:recoil}=beats(beat,tick);
+  const s=beat.side,{knee,swing=0,rise=0,zone,power}=insideTiming[beat.id];
+  const high=zone==="head";
+  const bow=Math.sin(Math.PI*smooth(t));
+  const material=beat.outcome==="block"?.34:1;
+  const shock=recoil*power*material;
+  if(shock && beat.chain) {
+    victim.bones.head.rotateX((high?-.42:.21)*shock);
+    victim.bones.head.rotateY(s*(high?.49:.16)*shock);
+    victim.bones.chest.rotateZ(s*.085*shock);
+    victim.root.updateMatrixWorld(true);
+  }
+  const part=source.contacts[s<0?0:1];
+  victim.bones.chest.getWorldPosition(aim);
+  aim.y = knee ? Math.max(victim.bones.pelvis.getWorldPosition(base).y+.03,
+    Math.min(aim.y-.12,part.leg.upper.getWorldPosition(elbow).y+part.leg.first*.48)) : aim.y-.083;
+  if(high) {
+    victim.bones.head.getWorldPosition(aim);
+    aim.y-=.026;
+  }
+  const axis=source.root.quaternion;
+  base.set(s*.058,0,-.145).applyQuaternion(axis);
+  aim.add(base);
+  const cover=beat.outcome ? beat.outcome==="block" : beat.cover;
+  if (cover) {
+    const arm=victim.contacts[s<0?1:0].arm;
+    arm.tip.getWorldPosition(wrist);
+    aim.lerp(wrist,1-smooth(t/.67)*(1-smooth((age-release+8)/8)));
+    pole.set(-s*.52,-1,-.3).applyQuaternion(victim.root.quaternion);
+    solveChain(arm,aim,pole);
+    arm.tip.getWorldPosition(aim);
+    aim.add(base.set(0,0,-.085).applyQuaternion(axis));
+  }
+  if (knee) {
+    const leg=part.leg;
+    leg.lower.getWorldPosition(elbow);
+    load.set(s*(.07+swing),.04+rise,-.14).applyQuaternion(axis);
+    elbow.addScaledVector(load,chamber).lerp(aim,push);
+    aimAt(leg.upper,leg.lower,elbow);
+    leg.lower.getWorldPosition(elbow);
+    leg.tip.getWorldPosition(wrist);
+    load.set(s*(.115+swing),-.9,-.51+rise).applyQuaternion(axis).add(elbow);
+    wrist.lerp(load,push);
+    aimAt(leg.lower,leg.tip,wrist);
+    leg.tip.quaternion.slerp(source.rest.get(leg.tip),push);
+    if (cover && push>0) {
+      const arm=victim.contacts[s<0?1:0].arm;
+      const target=elbow.add(base.set(0,.038,.091).applyQuaternion(axis));
+      arm.tip.getWorldPosition(wrist).lerp(target,push);
+      solveChain(arm,wrist,pole);
+    }
+  } else {
+    const arm=part.arm;
+    arm.tip.getWorldPosition(wrist);
+    arm.upper.getWorldPosition(load);
+    load.add(base.set(s*(.20+swing*.5),-.27+rise,.12).applyQuaternion(axis));
+    wrist.lerp(load,chamber).lerp(aim,push);
+    wrist.addScaledVector(base.set(s*swing,rise*.65,0).applyQuaternion(axis),bow);
+    if(beat.chain)applyFingerCurl(source.fingers,beat.id==="gate_palm"?.35:.53+.41*push,turn);
+    pole.set(s,-.45,-.35).applyQuaternion(axis);
+    solveChain(arm,wrist,pole);
+  }
+}
+
+// The guarding wrestler reaches the runner only during the ejection.
+// A new command cancels the gesture immediately.
+export function redirectVisitor(actors,m) {
+  const guest=m.visitor;
+  if (!guest) return;
+  if (guest.outcome==="fan-ko") {
+    const actor=actors[guest.actor],f=m.players[guest.actor];
+    const age=m.tick-guest.end;
+    if (age<0 || age>8 || f.mode!=="attack" || f.action!==guest.move || /knee|spear|headbutt/.test(f.action)) return;
+    const limb=actor.contacts[actor.strikeSide<0?0:1];
+    const chain=actor.kickingSide?limb.leg:limb.arm;
+    const height=guest.zone==="head"?1.56:guest.zone==="leg"?.51:1.22;
+    aim.set(guest.x,height,guest.z);
+    aim.add(base.set(0,0,-.128).applyQuaternion(actor.root.quaternion));
+    chain.tip.getWorldPosition(wrist).lerp(aim,1-smooth(age/8));
+    pole.set(actor.strikeSide*.7,actor.kickingSide?.6:-.75,actor.kickingSide?1:-.21).applyQuaternion(actor.root.quaternion);
+    solveChain(chain,wrist,pole);
+    return;
+  }
+  if(guest.outcome!=="fan-out")return;
+  const t=m.tick-guest.end;
+  if(t<0 || t>=26 || m.players[guest.actor].mode!=="ready") return;
+  const source=actors[guest.actor],lift=smooth(t/12);
+  const weight=smooth((t+1)/5)*(1-smooth((t-12)/14));
+  for(const {arm,side} of source.contacts) {
+    arm.tip.getWorldPosition(wrist);
+    aim.set(guest.x,1.01+.98*lift,guest.z);
+    aim.add(base.set(side*.16,.01,-.122-.19*lift).applyQuaternion(source.root.quaternion));
+    wrist.lerp(aim,weight);
+    pole.set(side*.67,-1,-.3).applyQuaternion(source.root.quaternion);
+    solveChain(arm,wrist,pole);
+  }
+}

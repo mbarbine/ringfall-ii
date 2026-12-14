@@ -1,5 +1,6 @@
 // Only a room binding can address /result. Public requests use /api/ladder.
-import {fighters} from "../src/league.js";
+import {fighters,currentRules} from "../src/league.js";
+import {AdmissionLedger,admission,admissionName} from "./admission.js";
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const keyFor=async token=>{
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
@@ -14,13 +15,24 @@ export class FederationLadder{
   constructor(ctx,env){
     this.ctx=ctx;this.env=env;this.db=ctx.storage.sql;
     this.db.exec("CREATE TABLE IF NOT EXISTS standings(player TEXT PRIMARY KEY,rating INTEGER DEFAULT 1000,played INTEGER DEFAULT 0,wins INTEGER DEFAULT 0,wrestler TEXT)");
-    this.db.exec("CREATE TABLE IF NOT EXISTS entrants(player TEXT PRIMARY KEY,wrestler TEXT,expires INTEGER,room TEXT,pass TEXT,seat INTEGER)");
+    this.db.exec("CREATE TABLE IF NOT EXISTS entrants(player TEXT PRIMARY KEY,wrestler TEXT,expires INTEGER,room TEXT,pass TEXT,seat INTEGER,rules INTEGER)");
+    // Unassigned opponents must use this release's rules. Issued room tickets
+    // retain their original identity and remain retrievable after a cutover.
+    if(!this.db.exec("PRAGMA table_info(entrants)").toArray().some(column=>column.name==="rules"))
+      this.db.exec("ALTER TABLE entrants ADD COLUMN rules INTEGER");
     this.db.exec("CREATE INDEX IF NOT EXISTS entrants_age ON entrants(expires)");
     this.db.exec("CREATE TABLE IF NOT EXISTS decisions(room TEXT PRIMARY KEY,ended INTEGER,a INTEGER,b INTEGER)");
   }
   row(sql,...values){return this.db.exec(sql,...values).toArray()[0];}
   async fetch(request){
-    if(new URL(request.url).pathname==="/result"){
+    const path=new URL(request.url).pathname;
+    if(path==="/_admission") {
+      if(this.ctx.id && String(this.ctx.id)!==String(this.env.LADDER.idFromName(admissionName)))
+        return reply({error:"Wrong admission object"},403);
+      const value=await request.json().catch(()=>null);
+      return (this.admission??=new AdmissionLedger(this.ctx.storage)).apply(value);
+    }
+    if(path==="/result"){
       const data=await request.json();
       return this.ctx.storage.transactionSync(()=>this.record(data));
     }
@@ -44,20 +56,25 @@ export class FederationLadder{
       }
       if(action!=="join")return reply({error:"Unknown action"},400);
       if(old?.room)return reply({...sheet,code:old.room,host:old.pass});
-      const opponent=this.row("SELECT * FROM entrants WHERE room IS NULL AND player<>? ORDER BY expires LIMIT 1",player);
+      const opponent=this.row("SELECT * FROM entrants WHERE room IS NULL AND player<>? AND rules=? ORDER BY expires LIMIT 1",player,currentRules);
       if(!opponent){
-        this.db.exec("INSERT OR REPLACE INTO entrants(player,wrestler,expires) VALUES(?,?,?)",player,id,now+8500);
+        this.db.exec("INSERT OR REPLACE INTO entrants(player,wrestler,expires,rules) VALUES(?,?,?,?)",player,id,now+8500,currentRules);
         return reply({...sheet,queued:true});
       }
       const entries=[opponent,{player,wrestler:id}];
       const code=crypto.randomUUID(),passes=entries.map(()=>crypto.randomUUID());
+      const admitted=await admission(this.env,{action:"reserve",source:player,room:code,expires:now+350000});
+      if(!admitted.ok)return admitted;
       const room=this.env.RING.get(this.env.RING.idFromName(code));
       const setup=await room.fetch("https://room/setup",{method:"POST",body:JSON.stringify({
-        ids:entries.map(e=>e.wrestler),venue:"dome",format:"standard",ranked:code,passes,designs:[null,null]
+        ids:entries.map(e=>e.wrestler),venue:"dome",format:"standard",ranked:code,passes,designs:[null,null],admission:code
       })});
-      if(!setup.ok)return reply({error:"Unable to book match"},503);
+      if(!setup.ok){
+        await admission(this.env,{action:"release",room:code});
+        return reply({error:"Unable to book match"},503);
+      }
       this.ctx.storage.transactionSync(()=>{
-        entries.forEach((e,i)=>this.db.exec("INSERT OR REPLACE INTO entrants VALUES(?,?,?,?,?,?)",e.player,e.wrestler,now+350000,code,passes[i],i));
+        entries.forEach((e,i)=>this.db.exec("INSERT OR REPLACE INTO entrants(player,wrestler,expires,room,pass,seat,rules) VALUES(?,?,?,?,?,?,?)",e.player,e.wrestler,now+350000,code,passes[i],i,currentRules));
       });
       return reply({...sheet,code,host:passes[1]});
     });

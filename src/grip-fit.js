@@ -2,6 +2,7 @@
 import {Vector3,Quaternion} from "three";
 import {throws} from "./spotbook.js";
 import {smooth} from "./motion.js";
+import {choreography} from "./movebook.js";
 
 const point=new Vector3(), next=new Vector3(), offset=new Vector3();
 const center=new Vector3(), direction=new Vector3(), inside=new Vector3();
@@ -11,6 +12,11 @@ const from=new Quaternion(), turn=new Quaternion(), goal=new Quaternion(), paren
 // from elbow to wrist. A rack has one supporting thigh and one shoulder.
 export function gripPoint(palm,actor,other,f,i,u) {
   const cast=throws[f.action];
+  if(actor.rules>=39 && supportGrip(point,actor,other,f,i)) {
+    const gain=supportWeight(u);
+    palm.lerp(point,gain);
+    return gain;
+  }
   if(!cast)return 0;
   const c=actor.contacts[i],lead=c.side===cast.side;
   const {arm,leg}=other.contacts[1-i],{pelvis,chest,head}=other.bones;
@@ -48,6 +54,32 @@ export function gripPoint(palm,actor,other,f,i,u) {
   return gain;
 }
 
+export const supportWeight=u=>smooth((u-.035)/.22)*(1-smooth((u-.61)/.20));
+
+// These are surface contacts, not the centre of a thigh or the pelvis joint.
+// A horizontal rack needs separated load points; a seated bomb uses both
+// proximal thighs. Sleeve/collar throws retain their own hand-control paths.
+export function supportGrip(out,actor,other,f,i) {
+  const shape=choreography(f.action),cast=throws[f.action];
+  const grip=cast?.grip??(["bomb","drive"].includes(shape)||f.action?.startsWith("signature_dale")?"seat":
+    ["rack","press"].includes(shape)?"rack":"waist");
+  if(["sleeve","collar","bridge"].includes(grip) || ["lariat","drag","trip"].includes(shape))return false;
+  const c=actor.contacts[i],leg=other.contacts[1-i].leg;
+  const lead=c.side===(cast?.side??actor.motion.lead);
+  if(grip==="seat" || grip==="rack"&&!lead) {
+    leg.upper.getWorldPosition(out).lerp(leg.lower.getWorldPosition(next),grip==="seat"?.21:.25);
+    c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(.132);
+    offset.addScaledVector(next.set(c.side,0,0).applyQuaternion(actor.root.quaternion),.026);
+  } else {
+    other.bones.pelvis.getWorldPosition(out).lerp(other.bones.chest.getWorldPosition(next),
+      grip==="rack"?.78:lead?.52:.12);
+    c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(grip==="rack"?.19:.183);
+  }
+  (c.gripCenter??=new Vector3()).copy(out);
+  out.add(offset);
+  return true;
+}
+
 // Aim the palm normal from the skinned knuckle landmarks. Limit the wrist
 // deviation from the posed forearm and fade out before release.
 export function cupHand(actor,i,gain,target=point) {
@@ -59,7 +91,7 @@ export function cupHand(actor,i,gain,target=point) {
   hand.getWorldPosition(center);
   direction.subVectors(index.getWorldPosition(next),little.getWorldPosition(offset));
   direction.cross(finger.getWorldPosition(next).sub(center)).normalize().multiplyScalar(i?-1:1);
-  inside.subVectors(target,center);
+  inside.subVectors(actor.rules>=39 && target===point ? actor.contacts[i].gripCenter??target : target,center);
   if(inside.lengthSq()<.0001 || direction.lengthSq()<.1)return;
   hand.getWorldQuaternion(from);
   turn.setFromUnitVectors(direction,inside.normalize());

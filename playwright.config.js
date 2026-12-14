@@ -1,7 +1,7 @@
 // playwright.config.js
 import { defineConfig } from "@playwright/test";
-// UI and rendering checks can use the built client on its own. Use the
-// default Worker for every test that depends on rooms or the API.
+// Render-only checks can use the exact build without a second Worker runtime
+// competing with SwiftShader. Room/API checks keep the default Worker server.
 const staticPreview=process.env.FRWF_STATIC_PREVIEW==="1";
 export default defineConfig({
   testDir: "./tests/browser",
@@ -24,9 +24,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    command:staticPreview
+    command: staticPreview
       ? "npm run build && vite preview --host 127.0.0.1 --port 4187"
-      : "npm run build && wrangler dev --env local --local --ip 127.0.0.1 --port 4187",
+      : "npm run build && wrangler dev --env local --local --ip 127.0.0.1 --port 4187 --inspector-port 0",
     url: "http://127.0.0.1:4187",
     reuseExistingServer: false,
   },

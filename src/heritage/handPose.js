@@ -60,6 +60,8 @@ export function bindFingerPoses(scene) {
       : ([1.4, 1.55, 1][link] ?? closedAngle);
     fingers.push({
       bone: node,
+      side: side === "left" ? -1 : 1,
+      reach: node.name.includes("Index") ? 1 : node.name.includes("Middle") ? .86 : thumb ? .5 : .66,
       rest: node.quaternion.clone(),
       curlAxis,
       closedAngle,
@@ -70,14 +72,16 @@ export function bindFingerPoses(scene) {
   });
   return fingers;
 }
-export function applyFingerCurl(fingers, amount, scratch) {
+export function applyFingerCurl(fingers, amount, scratch, phrase=null) {
   const strength = Math.max(0, Math.min(1, amount));
   for (let i = 0; i < fingers.length; i++) {
     const finger = fingers[i];
     if (!finger) continue;
+    const open=phrase && finger.side===phrase.side ? phrase.check*finger.reach : 0;
+    const grip=strength*(1-.82*open);
     scratch.setFromAxisAngle(
       finger.curlAxis,
-      fingerFlexion(finger, strength, strength),
+      fingerFlexion(finger, open ? actionFingerCurl(finger,grip) : grip, grip),
     );
     finger.bone.quaternion.copy(finger.rest).multiply(scratch);
   }

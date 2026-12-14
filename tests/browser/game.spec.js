@@ -3,6 +3,7 @@ async function training(page, drill) {
   await page.goto("/");
   await page.locator("[data-mode=training]").click();
   await page.locator("#drill").selectOption(drill);
+  if(drill==="throw")await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 60000 });
   await expect(page.locator("#range")).toContainText("m");
@@ -33,9 +34,9 @@ test("grapple training, cover, recorded replay and rematch through the match des
   await expect(page.locator("#coach")).toContainText("Tie-up secured", {
     timeout: 10000,
   });
-  await page.keyboard.press("k");
+  await page.keyboard.press("y");
   // Distinguish a missed command from a slow SwiftShader landing.
-  await expect(page.locator("#feed")).toContainText("Dome Powerbomb", {timeout:15000});
+  await expect(page.locator("#feed")).toContainText("Gorilla Press Slam", {timeout:15000});
   await expect(
     page.locator("#fighters-hud .fighter-stats").nth(1),
   ).not.toContainText("100 HP", { timeout: 30000 });
@@ -184,7 +185,7 @@ test("the move list, title circuit and alternate match rules are reachable from 
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await expect(page.locator("#move-list")).toBeVisible();
   await expect(page.locator("#move-title")).toContainText("SIXXSHOT");
-  await expect(page.locator("#move-tables table")).toHaveCount(5);
+  await expect(page.locator("#move-tables table")).toHaveCount(4);
   const ground=page.getByRole("table",{name:/Ground combat/});
   await expect(ground.locator("tbody tr")).toHaveCount(8);
   await expect(page.locator("#move-tables")).toContainText("Answer a plain block or miss with a fast hit for Riposte");
@@ -495,12 +496,12 @@ test("leaving the guest page awards the remaining online wrestler a forfeit", as
   }
 });
 
-test("a remapped punch closes the switch drill", async ({page})=>{
+test("a remapped Action closes the switch drill", async ({page})=>{
   await page.goto("/");
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#help summary").click();
-  await page.locator("#bindings button").filter({hasText:"Punch"}).click();
+  await page.locator("#bindings button").filter({hasText:"Action"}).click();
   await page.keyboard.press("b");
   await page.locator("#close-help").click();
   await training(page,"switch");
@@ -558,7 +559,7 @@ test("touch and gamepad can each complete the switch drill",async ({browser,base
     });
     for(const device of ["touch","pad"]){
       await training(p,"switch");
-      for(const [command,index,cue] of [["grapple",2,"Dodge to switch"],["dodge",4,"Rear control"],["punch",0,null]]){
+      for(const [command,index,cue] of [["grapple",2,"Dodge to switch"],["dodge",4,"Rear control"],["action",3,null]]){
         if(device==="touch") {
           if(command==="dodge") {
             await expect(p.locator('[data-control="dodge"]')).toBeHidden();
@@ -710,9 +711,9 @@ test("a keyboard tie-up flows into an arm drag and a settled cover", async ({pag
     const frozenFrames = await page.evaluate(() => window.paintProbe.delivered);
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
     await page.keyboard.down("i");
-    await page.keyboard.down("a");
+    await page.keyboard.down("w");
     await page.keyboard.press("e");
-    await page.keyboard.up("a");
+    await page.keyboard.up("w");
     await page.keyboard.up("i");
     await expect(page.locator("#feed")).toContainText("Prism Arm Drag");
     expect(await page.evaluate(() => window.paintProbe.delivered)).toBe(frozenFrames);
@@ -964,12 +965,13 @@ test.describe("touch counters",()=>{
 
 test.describe("shoulder controls",()=>{
   test.use({hasTouch:true,viewport:{width:390,height:780}});
-  test("the front pad lifts and a Guard slide selects the press without opening More",async({page})=>{
+  test("Gear lifts and a Guard slide selects the press from the primary pad",async({page})=>{
     await training(page,"wreckage");
     const pad=k=>page.locator('[data-control="'+k+'"]');
     await pad("grapple").tap();
-    await expect(pad("action")).toHaveText("Lift",{timeout:12000});
-    await pad("action").tap();
+    await expect(pad("action")).toHaveText("Throw",{timeout:12000});
+    await page.locator("#more-moves").tap();
+    await pad("prop").tap();
     await expect(pad("grapple")).toHaveText("Toss",{timeout:12000});
     const session=await page.context().newCDPSession(page);
     const finger=async(type,k)=>{

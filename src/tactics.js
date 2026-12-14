@@ -6,6 +6,7 @@ import { sample } from "./initiative.js";
 import { calledStrike, throwChoice, choreography, standingStrike } from "./movebook.js";
 import { moves } from "./league.js";
 import { contactZone } from "./impact.js";
+import { gripThrow } from "./grip-intent.js";
 
 // Select among the same commands a player can send. Separate random streams
 // mean an extra decision never advances the pin or damage sequence.
@@ -124,7 +125,33 @@ export function tactics(m,f,p,range,dx,dz) {
     ??selectStrike(m,f,"punch",range,plan);
 }
 
-export function changeLevel(m,f) {
+function releaseLevel(m,f,p) {
+  if(!p)return {};
+  const prev=recent(m,f);
+  const seen=new Set(m.events.filter(e=>e.type==="throw"||e.type==="signature")
+    .map(e=>choreography(e.move)));
+  const options=lanes.slice(0,5);
+  if(m.options.mode!=="training" && sample(m,f,f.throws+m.tick,807)<.66)
+    options.push([.14*signs(m,f),.17]);
+  const ids=new Set();
+  let high=-Infinity,best={};
+  for(const [i,[x,z]] of options.entries()) {
+    // Preview the same CPU command the authority will commit. Aliases must
+    // not buy a move extra tickets or score another button's release.
+    const cmd={act:"throw",x,z,cpu:true};
+    const id=gripThrow(m,f,p,cmd),move=moves[id];
+    if(!move || move.staminaCost>f.stamina || ids.has(id))continue;
+    ids.add(id);
+    const score=sample(m,f,m.tick,3001+41*(3*i+2))
+      -(prev.includes(id)?1:0)-(seen.has(choreography(id))?
+        (m.options.strategy==="variety"?1.15:.8):0);
+    if(score>high){high=score;best=cmd;}
+  }
+  return best;
+}
+
+export function changeLevel(m,f,p=m.players[f.target]) {
+  if(m.version>=39)return releaseLevel(m,f,p);
   if(m.version>=22 && m.options.mode!=="training" && sample(m,f,f.throws+m.tick,807)<.66)
     return {act:["kick","punch","grapple"][Math.floor(sample(m,f,m.tick,809)*3)],x:.14*signs(m,f),z:.17};
   const prev=recent(m,f);

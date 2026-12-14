@@ -1,0 +1,80 @@
+// src/sightlines.js
+import {Box3,Ray,Vector3} from "three";
+import {blocksView} from "./audience.js";
+
+// Reuse one segment per landmark across all the stand and prop tests. A
+// fallen wrestler's head can be nearly two metres from their simulation root.
+const landmarks=["head","chest","pelvis","leftFoot","rightFoot","leftHand","rightHand"];
+const pool=[],targets=[],rays=[],hit=new Vector3(),bounds=new Box3();
+const stages=new WeakMap();
+
+function frameTargets(actors,players,eye){
+  let n=0;
+  for(let i=0;i<actors.length;i++){
+    if(!players[i] || players[i].eliminated)continue;
+    for(const name of landmarks){
+      const bone=actors[i].bones[name];
+      if(!bone)continue;
+      const target=pool[n]??=new Vector3();
+      bone.getWorldPosition(target);
+      const ray=rays[n]??=new Ray();
+      ray.origin.copy(eye);
+      ray.direction.subVectors(target,eye).normalize();
+      targets[n++]=target;
+    }
+  }
+  targets.length=n;
+}
+
+function crosses(box,eye){
+  if(box.containsPoint(eye))return true;
+  for(let i=0;i<targets.length;i++){
+    if(rays[i].intersectBox(box,hit) &&
+       hit.distanceToSquared(eye)<targets[i].distanceToSquared(eye))return true;
+  }
+  return false;
+}
+
+function stageBounds(set){
+  const scenery=[];
+  for(const parent of [set.group,set.group.parent]){
+    if(!parent)continue;
+    for(const model of parent.children){
+      if(!model.userData.sightline)continue;
+      model.updateWorldMatrix(true,false);
+      scenery.push({model,box:new Box3().setFromObject(model).expandByScalar(.18)});
+    }
+  }
+  const props=Object.entries(set.equipment?.models??{});
+  const stage={scenery,props};
+  stages.set(set,stage);
+  return stage;
+}
+
+// Run after the final camera shake, dolly and clearance. Only presentation
+// objects are cut. Match state, shared materials and athlete roots stay intact.
+export function clearSightlines(set,eye,actors,m,tabletop=false){
+  const stage=stages.get(set)??stageBounds(set);
+  if(tabletop)targets.length=0;
+  else frameTargets(actors,m.players,eye);
+  for(const {model,box} of stage.scenery)
+    model.visible=!targets.length || !crosses(box,eye);
+  set.gallery?.clear(eye,targets);
+  for(const {group,sign} of set.fans??[])
+    group.visible=!blocksView(group.position,eye,targets,.83,sign?2.78:2.35);
+  if(!targets.length)return;
+  // followOfficial and drawEquipment establish the original visibility
+  // every frame. Preserve the count and props in active play.
+  const ref=set.ref?.referee;
+  if(ref?.visible && !m.pin && set.ref.crouch<.1 &&
+     blocksView(ref.position,eye,targets,.39,1.96))ref.visible=false;
+  for(const [kind,model] of stage.props){
+    if(!model.visible)continue;
+    const obj=m.objects?.find(o=>o.kind===kind);
+    if(obj?.owner!=null || obj?.flight || obj?.brokenAt!=null)continue;
+    // Fitted meshes have cached geometry bounds. Use the current rotation
+    // and scale rather than gameplay collision radii for thin fixtures.
+    bounds.setFromObject(model).expandByScalar(.12);
+    if(crosses(bounds,eye))model.visible=false;
+  }
+}

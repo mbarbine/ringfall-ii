@@ -22,27 +22,20 @@ test("room packets preserve press order and press-time modifiers through a timer
   globalThis.setInterval=fn=>{timer=fn;return null;};
   Date.now=()=>now;
   try {
-    const initial=createMatch(),card={rules:initial.version,ids:initial.options.ids,host:"fixture",expires:now+60000};
-    let saved;
-    const ctx={waitUntil:()=>{},storage:{get:async()=>saved??card,setAlarm:async()=>{},
-      put:async(key,value)=>{assert.equal(key,"card");saved=structuredClone(value);}}};
-    const room=new RingRoom(ctx,{});
+    const initial=createMatch(),card={ids:initial.options.ids,host:"fixture",rules:24,expires:now+60000};
+    const data=new Map([["card",card]]);
+    const room=new RingRoom({storage:{get:async k=>data.get(k),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{}}},{});
+    room.clock=()=>now;
     await room.fetch(new Request("https://room/?host=fixture&v=3"));
-    room.start();
-    assert.ok(saved.started);
-    const restarted=new RingRoom(ctx,{});
-    for(const params of ["host=fixture","resume=orphan","v=3"]) {
-      const result=await restarted.fetch(new Request("https://room/?"+params));
-      assert.equal(result.status,410);
-      assert.match((await result.json()).error,/interrupted/);
-    }
+    await room.start();
+    assert.equal(data.get("card").started,true,"Start marker is durable before the bell");
     const peer=room.clients.get(0),f=room.match.players[0];
     peer.receive({seq:1,act:"punch",x:-1,guard:true});
     peer.receive({seq:2,x:1,guard:false});
     assert.deepEqual(room.presses[0][0].command,{act:"punch",x:-1,z:0,guard:true,run:false});
     now+=17;timer();
     assert.equal(f.action,"slap","later movement must not rewrite the guarded left-hand press");
-    room.start();
+    await room.start();
     peer.receive({seq:3,act:"punch"});peer.receive({seq:4,act:"kick"});
     assert.deepEqual(room.presses[0].map(e=>e.command.act),["punch","kick"]);
     now+=34;timer();
@@ -52,19 +45,168 @@ test("room packets preserve press order and press-time modifiers through a timer
     assert.equal(room.presses[0].length,4);
     const rejected=peer.sent.map(value=>JSON.parse(value)).filter(value=>value.type==="input");
     assert.deepEqual(rejected.map(value=>[value.seq,value.reason]),[[9,"queue-full"],[10,"queue-full"]]);
-    peer.receive({seq:11,neutral:true});
-    assert.equal(room.presses[0].length,0);
-    assert.equal(room.match.players[0].pendingPresses.length,0);
-    assert.deepEqual(room.inputs[0],{});
-    peer.receive({seq:12,run:true,guard:true,x:1});
-    now+=590;timer();
+    await room.start();
+    peer.receive({seq:11,x:1,run:true,guard:true,act:"punch",at:Number.MAX_SAFE_INTEGER});
+    const received=room.receivedAt[0];
+    now+=900;
+    peer.receive({seq:11,x:1,run:true,guard:true});
+    assert.equal(room.receivedAt[0],received,"Replayed packet seq cannot extend a held lease");
+    room.expireInputs(now);
     assert.equal(room.inputs[0].guard,true);
-    now+=20;timer();
-    assert.deepEqual(room.inputs[0],{act:null});
-    peer.receive({seq:13,act:"kick"});
+    now+=100;
+    timer();
+    assert.deepEqual(room.inputs[0],{x:0,z:0,guard:false,run:false,act:null});
+    assert.equal(room.presses[0].length,0,"Stalled rendering cannot release old button edges later");
+    peer.receive({seq:12,x:1,run:true,act:"kick"});
+    peer.receive({seq:13,neutral:true});
+    assert.equal(room.inputs[0].run,false);
+    assert.equal(room.presses[0].length,0,"Explicit focus loss cancels queued edges immediately");
+    // Exercise the transport policy independently of the simulation's rules
+    // fixtures: changing protocol version here does not run a fabricated bout.
+    room.match.version=39;
+    for(let i=1;i<=12;i++)peer.receive({seq:20+i,pressId:100+i,act:"punch"});
+    assert.equal(room.presses[0].length,10);
+    const authority=room.match.players[0];
+    authority.pendingPresses=[{command:{act:"kick",pressId:90}}];
+    authority.buffer={act:"grapple",pressId:91};
+    room.clearControls(0,"lease-expired");
+    const terminal=authority.inputReceipts.filter(r=>["rejected","canceled"].includes(r.status));
+    assert.deepEqual(terminal.map(r=>r.pressId).sort((a,b)=>a-b),[90,91,101,102,103,104,105,106,107,108,109,110,111,112]);
+    assert.equal(terminal.find(r=>r.pressId===111).reason,"capture-full");
+    assert.equal(terminal.find(r=>r.pressId===101).reason,"lease-expired");
+    room.clearControls(0,"lease-expired");
+    assert.equal(authority.inputReceipts.length,terminal.length,"Each canceled press has one terminal receipt");
     room.leave(0,peer,true);
     assert.ok(room.presses.every(q=>q.length===0));
     assert.ok(room.match.players.every(p=>!p.buffer && p.pendingPresses.length===0));
+  } finally {
+    Object.assign(globalThis,{Response:native.Response,setInterval:native.setInterval});
+    if(native.WebSocketPair)globalThis.WebSocketPair=native.WebSocketPair;else delete globalThis.WebSocketPair;
+    Date.now=native.now;
+  }
+});
+
+test("a restarted active room cannot silently reassign seats or fabricate a ranked result",async()=>{
+  const initial=createMatch(),roomId=crypto.randomUUID();
+  const data=new Map([["card",{ids:initial.options.ids,rules:25,host:"fixture",ranked:roomId,
+    started:true,expires:Date.now()+60000,absoluteExpires:Date.now()+60000}]]);
+  const tasks=[],submitted=[];
+  const room=new RingRoom({waitUntil:task=>tasks.push(task),storage:{
+    get:async k=>data.get(k),put:async(k,v)=>data.set(k,v),delete:async keys=>{
+      for(const key of Array.isArray(keys)?keys:[keys])data.delete(key);
+    },deleteAlarm:async()=>{},setAlarm:async()=>{}}},{LADDER:{idFromName:id=>id,get:()=>({
+      fetch:async(url,options)=>{submitted.push(JSON.parse(options.body));return Response.json({abandoned:true});}})}});
+  const response=await room.fetch(new Request("https://room/?host=fixture&v=3"));
+  assert.equal(response.status,410);
+  assert.equal((await response.json()).code,"room-interrupted");
+  await Promise.all(tasks);
+  assert.deepEqual(submitted,[{room:roomId,winner:null,abandoned:true}]);
+  assert.equal(room.match,undefined);
+  assert.equal(room.seats.size,0);
+  assert.equal(data.has("card"),false);
+});
+
+test("restart recovery preserves a finished decision awaiting ladder delivery",async()=>{
+  const decision={room:crypto.randomUUID(),winner:1,abandoned:false};
+  const data=new Map([["decision",decision]]),tasks=[],sent=[];
+  const room=new RingRoom({waitUntil:task=>tasks.push(task),storage:{
+    get:async key=>data.get(key),put:async(k,v)=>data.set(k,v),
+    delete:async keys=>keys.forEach(k=>data.delete(k)),deleteAlarm:async()=>{},setAlarm:async()=>{}}},
+    {LADDER:{idFromName:id=>id,get:()=>({fetch:async(_url,options)=>{
+      sent.push(JSON.parse(options.body));return Response.json({ratings:[988,1012]});}})}});
+  room.card={ranked:decision.room};
+  room.finish();
+  await Promise.all(tasks);
+  assert.deepEqual(sent,[decision]);
+  assert.equal(data.has("decision"),false);
+});
+
+test("a resumed seat admits fresh press IDs while neutral, heartbeat and lease expiry keep the current identity",async()=>{
+  const native={Response:globalThis.Response,WebSocketPair:globalThis.WebSocketPair,
+    setInterval:globalThis.setInterval,now:Date.now};
+  let now=1700000000000,timer;
+  class Socket {
+    listeners={};sent=[];
+    accept(){} send(value){this.sent.push(JSON.parse(value));}
+    addEventListener(type,fn){this.listeners[type]=fn;}
+    receive(value){this.listeners.message({data:JSON.stringify(value)});}
+    disconnect(){this.listeners.close({code:4001});}
+  }
+  globalThis.WebSocketPair=class {constructor(){this[0]=new Socket();this[1]=new Socket();}};
+  globalThis.Response=class {
+    constructor(body,options){Object.assign(this,options);}
+    static json(...args){return native.Response.json(...args);}
+  };
+  globalThis.setInterval=fn=>{timer=fn;return null;};
+  Date.now=()=>now;
+  try {
+    const card={ids:["chad","dale"],venue:"dome",host:"fixture",rules:39,expires:now+60000};
+    const data=new Map([["card",card]]);
+    const room=new RingRoom({storage:{get:async k=>data.get(k),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{}}},{});
+    room.clock=()=>now;
+    await room.fetch(new Request("https://room/?host=fixture&v=4&rules=39"));
+    await room.fetch(new Request("https://room/?v=4&rules=39"));
+    assert.equal(room.match.version,39);
+    const oldPeer=room.clients.get(0),opponent=room.clients.get(1),f=room.match.players[0];
+    const advance=()=>{now+=17;timer();};
+    oldPeer.receive({seq:1,pressId:50,act:"punch"});
+    opponent.receive({seq:1,pressId:80,act:"kick"});
+    advance();
+    assert.equal(f.lastInputPressId,50);
+    assert.equal(f.inputReceipts.find(r=>r.pressId===50)?.status,"started");
+    const history=structuredClone(f.inputReceipts),receiptSeq=f.inputReceiptSeq;
+    oldPeer.receive({seq:2});
+    oldPeer.receive({seq:3,neutral:true});
+    assert.equal(f.lastInputPressId,50);
+    assert.deepEqual(f.inputReceipts,history,"Ordinary focus changes cannot reset press deduplication");
+    oldPeer.receive({seq:4,x:1,run:true});
+    now+=1000;room.expireInputs(now);
+    assert.equal(f.lastInputPressId,50);
+    assert.equal(f.inputReceiptSeq,receiptSeq);
+    assert.deepEqual(f.inputReceipts,history,"A held-state timeout retains the same owner's history");
+    assert.equal((await room.fetch(new Request("https://room/?host=fixture&v=4&rules=39"))).status,409);
+    assert.deepEqual(f.inputReceipts,history,"A refused admission cannot clear accepted history");
+
+    oldPeer.receive({seq:5,pressId:51,act:"kick"});advance();
+    oldPeer.receive({seq:6,pressId:52,act:"grapple"});
+    assert.equal(room.presses[0].at(-1).command.pressId,52);
+    const ticket=room.seats.get(0);
+    oldPeer.disconnect();
+    assert.ok(room.missing.has(0));
+    assert.equal(f.inputReceipts.find(r=>r.pressId===52)?.status,"canceled");
+    assert.ok(room.presses.every(q=>q.length===0));
+    assert.ok(room.match.players.every(p=>!p.pendingPresses.length && !p.buffer));
+    const canceledSeq=f.inputReceiptSeq,action=f.actionInstance;
+    const otherHistory=structuredClone(room.match.players[1].inputReceipts);
+    assert.equal((await room.fetch(new Request("https://room/?v=4&rules=39&resume=invalid"))).status,403);
+    assert.equal(f.lastInputPressId,51);
+
+    await room.fetch(new Request("https://room/?v=4&rules=39&resume="+ticket));
+    const fresh=room.clients.get(0);
+    assert.notEqual(fresh,oldPeer);
+    assert.notEqual(room.seats.get(0),ticket);
+    assert.equal(f.lastInputPressId,undefined);
+    assert.equal(f.pressSerial,0);
+    assert.deepEqual(f.inputReceipts,[]);
+    assert.equal(f.inputFeedback,null);
+    assert.equal(f.inputReceiptSeq,canceledSeq,"Observers retain a monotonically increasing receipt sequence");
+    assert.equal(f.actionInstance,action,"Rejoining cannot restart the active animation");
+    assert.equal(room.match.players[1].lastInputPressId,80);
+    assert.deepEqual(room.match.players[1].inputReceipts,otherHistory,"Only the newly admitted seat resets");
+    assert.equal(fresh.sent.find(packet=>packet.type==="start").resumed,true);
+
+    oldPeer.receive({seq:9999,pressId:9999,act:"punch"});
+    assert.equal(room.presses[0].length,0,"The disconnected socket cannot submit into the new namespace");
+    fresh.receive({seq:1,pressId:1,act:"kick"});
+    for(let i=0;i<90 && !f.inputReceipts.some(r=>r.pressId===1 && r.status==="started");i++)advance();
+    const accepted=f.inputReceipts.find(r=>r.pressId===1 && r.status==="started");
+    assert.ok(accepted,"A fresh browser's first press starts through the real authority");
+    assert.ok(accepted.seq>canceledSeq);
+    assert.equal(f.lastInputPressId,1);
+    const seen=f.inputReceiptSeq;
+    fresh.receive({seq:2,pressId:1,act:"kick"});advance();
+    assert.equal(f.inputReceiptSeq,seen,"Replaying the fresh owner's physical press is still deduplicated");
+    assert.equal(f.inputReceipts.filter(r=>r.pressId===1 && r.status==="started").length,1);
   } finally {
     Object.assign(globalThis,{Response:native.Response,setInterval:native.setInterval});
     if(native.WebSocketPair)globalThis.WebSocketPair=native.WebSocketPair;else delete globalThis.WebSocketPair;

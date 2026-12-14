@@ -1,0 +1,112 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frwf-ringfall-ii@0.5.1 test:browser
+> playwright test tests/browser/ultra.spec.js --grep film room --output /tmp/frwf051-browser-fixed --reporter line
+
+[WebServer] (node:31) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+[WebServer] (node:44) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] [plugin builtin:vite-reporter]
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+[WebServer] (node:86) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] ▲ [WARNING] Proxy environment variables detected. We'll use your proxy for fetch requests.
+[WebServer]
+[WebServer]
+
+[WebServer] (node:94) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] ▲ [WARNING] USE `cf`, THE CLOUDFLARE CLI
+[WebServer]
+[WebServer]   `cf` 1.0 is now Cloudflare's recommended default CLI.
+[WebServer]   Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+[WebServer]   For Workers, `cf` offers typed configuration and reusable builds.
+[WebServer]
+[WebServer]   Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+[WebServer]   Each option requires explicit user approval before running or installing `cf` or changing the project.
+[WebServer]   Read the docs at https://developers.cloudflare.com/cf/
+[WebServer]   Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+[WebServer]
+[WebServer]
+
+[WebServer] ▲ [WARNING] Processing wrangler.jsonc configuration:
+[WebServer]
+[WebServer]
+[WebServer]     - "env.local" environment configuration
+[WebServer]       - "ai" exists at the top level, but not on "env.local".
+[WebServer]         This is not what you probably want, since "ai" is not inherited by environments.
+[WebServer]         Please add "ai" to "env.local".
+[WebServer]
+[WebServer]
+
+
+Running 1 test using 1 worker
+
+(node:150) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] tests/browser/ultra.spec.js:21:1 › the film room renders all nine shots with working frame controls
+tests/browser/ultra.spec.js:21:1 › the film room renders all nine shots with working frame controls
+  pw:browser <launching> /tmp/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,SuppressFullscreenFromUnfocusedView,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --optimization-guide-performance-class=8 --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --use-angle=swiftshader --disable-gpu-compositing --num-raster-threads=2 --disable-dev-shm-usage --enable-unsafe-swiftshader --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-RcNlrC --remote-debugging-pipe --no-startup-window +0ms
+
+  pw:browser <launched> pid=162 +4ms
+
+  pw:browser [pid=162][err] [1213/205630.125378:ERROR:../net/base/address_tracker_linux.cc:224] Could not create NETLINK socket: Operation not permitted (1) +50ms
+
+  pw:browser [pid=162][err] [1213/205630.143336:WARNING:../sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process. +22ms
+
+  pw:browser [pid=162][err] [1213/205630.725035:ERROR:../gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x1d7c003c0a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels +577ms
+
+  pw:browser [pid=162][err] [1213/205630.781530:INFO:CONSOLE:0] "[.WebGL-0x1d7c003c0a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:4187/?film=dale (0) +56ms
+
+  pw:browser [pid=162][err] [1213/205631.634231:WARNING:../services/audio/sync_reader.cc:154] ASR: No room in socket buffer.: Broken pipe (32) +853ms
+
+  pw:browser [pid=162] <gracefully close start> +34ms
+
+  pw:browser [pid=162] <process did exit: exitCode=0, signal=null> +13ms
+
+  pw:browser [pid=162] starting temporary directories cleanup +1ms
+
+  pw:browser [pid=162] finished temporary directories cleanup +3ms
+
+  pw:browser [pid=162] <gracefully close end> +0ms
+
+  1) tests/browser/ultra.spec.js:21:1 › the film room renders all nine shots with working frame controls
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('#film-play')
+    Expected: visible
+    Error: Target crashed
+
+    Call log:
+      - Expect "toBeVisible" locator('#film-play') with timeout 45000ms
+      - waiting for locator('#film-play')
+      - Target crashed
+
+
+      28 |   for(const [scene,tick] of [["dale",87],["mondo",105],["drag",37],["punch",21],["wear",64],["kick",23],["surge",46],["king",128],["queen",113]]){
+      29 |     if(scene!=="dale")await page.locator("#film-scene").selectOption(scene);
+    > 30 |     await expect(page.locator("#film-play")).toBeVisible({timeout:45000});
+         |                                              ^
+      31 |     await page.locator("#film-scrub").fill(String(tick));
+      32 |     await expect(page.locator("#film-frame")).toHaveText("F "+tick);
+      33 |     await page.locator("#film-next").click();
+        at tests/browser/ultra.spec.js:30:46
+
+    Error Context: ../../../../tmp/frwf051-browser-fixed/ultra-the-film-room-render-d3a59-with-working-frame-controls/error-context.md
+
+
+  1 failed
+    tests/browser/ultra.spec.js:21:1 › the film room renders all nine shots with working frame controls

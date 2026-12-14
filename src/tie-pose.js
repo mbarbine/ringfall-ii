@@ -6,6 +6,7 @@ import { smooth } from "./motion.js";
 import { insideTiming } from "./inside.js";
 import { solveChain, aimAt } from "./contact.js";
 import { applyFingerCurl } from "./heritage/handPose.js";
+import {jointReach} from "./joint-constraints.js";
 
 const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
 const load = new Vector3(), elbow = new Vector3(), base = new Vector3();
@@ -48,8 +49,27 @@ export function poseClutch(owner,defender,f,tick) {
     const pull=(effort?.points??0)%2===i?pulse:0;
     other.tip.getWorldPosition(aim);
     other.lower.getWorldPosition(elbow);
-    aim.lerp(elbow,.39+.04*side*flex+.17*pull);
+    let along=.39+.04*side*flex+.17*pull;
     base.set(.058*side,.024+.018*pull,.024).applyQuaternion(defender.root.quaternion);
+    if(defender.rules>=39) {
+      // Slide the catch along the real forearm when the nominal palm point
+      // would fold the defender's elbow past its anatomical limit.
+      arm.upper.getWorldPosition(shoulder);
+      local.copy(aim).add(base).sub(shoulder);
+      load.subVectors(elbow,aim);
+      const radius=jointReach(arm,0)+.026;
+      normal.copy(local).addScaledVector(load,along);
+      if(normal.lengthSq()<radius*radius) {
+        const a=load.lengthSq(),b=2*local.dot(load),c=local.lengthSq()-radius*radius;
+        const discriminant=b*b-4*a*c;
+        if(a>1e-9 && discriminant>=0) {
+          const root=Math.sqrt(discriminant),candidates=[(-b-root)/(2*a),(-b+root)/(2*a)]
+            .filter(t=>t>=.04 && t<=.96);
+          if(candidates.length)along=candidates.reduce((best,t)=>Math.abs(t-along)<Math.abs(best-along)?t:best);
+        }
+      }
+    }
+    aim.lerp(elbow,along);
     aim.add(base);
     fit(defender,arm,aim,side,w,.88+.21*pull,"clutch");
   }
@@ -108,7 +128,7 @@ export function poseTie(owner,receiver,f,p) {
 }
 
 // A block record can outlive its visible recoil. Only the active reaction
-// owns the arms. Afterwards both hands may fit the close guard again.
+// owns the arms; afterwards the close guard can fit both hands again.
 export function reactingGuard(f,tick) {
   const c=f.guardContact;
   return !!c && (tick-c.t<17 || tick<=c.until);
@@ -118,7 +138,7 @@ export function reactingGuard(f,tick) {
 // the cheek. This uses the opponent only for facing; it does not invent a grip.
 export function facingGuard(actor,f,p,tick) {
   if(f.mode!=="ready" || !p || f.salute || f.exploring ||
-      (actor.rules>=30?reactingGuard(f,tick):f.guardContact) ||
+      (actor.rules>=39?reactingGuard(f,tick):f.guardContact) ||
       f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
   const weight=smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
   actor.root.getWorldQuaternion(turn);
@@ -127,13 +147,14 @@ export function facingGuard(actor,f,p,tick) {
     actor.bones.head.getWorldPosition(aim);
     local.set(side*(lead?.205:.132),lead?-.16:-.075,
       (lead?.145:.085)+.03*guard);
-    if(actor.rules>=30 && p.mode==="ready" && !reactingGuard(p,tick)) {
-      // At chest range tuck the rear hand and keep the lead below it.
-      // This preserves a clear line of sight without moving either root.
-      const close=smooth((1.04-Math.hypot(f.x-p.x,f.z-p.z))/.38);
-      local.z-=close*(lead?.055:.026);
-      local.x+=side*close*(lead?.026:.017);
-      local.y+=close*(lead?-.025:.018);
+    if(actor.rules>=39) {
+      local.y-=f.guard?.025:lead?.045:.052;
+      if(p.mode==="ready" && !reactingGuard(p,tick)) {
+        const close=smooth((1.04-Math.hypot(f.x-p.x,f.z-p.z))/.38);
+        local.z-=close*(lead?.055:.026);
+        local.x+=side*close*(lead?.026:.017);
+        local.y+=close*(lead?-.025:.018);
+      }
     }
     if(actor.discipline!=null && !f.guard) {
       posture(local,actor.discipline,side,lead,tick);
@@ -155,8 +176,8 @@ export function facingGuard(actor,f,p,tick) {
   }
 }
 
-// Split only the palm overlap. Re-solve from the actual posed landmarks,
-// never from the last frame, so a replay seek cannot accumulate drift.
+// Split only the palm overlap. Re-solve from the current posed landmarks
+// so sparse packets and replay seeks cannot accumulate separation drift.
 export function clearGuards(a,b) {
   for(const left of a.contacts)for(const right of b.contacts) {
     if(!left.arm || !right.arm)continue;
@@ -205,7 +226,7 @@ export function loadInside(a,f,p,tick,heightDelta) {
   if (owner) {
     body.position.y-=chamber*(duck??(knee?.076:.115));
     if(zone==="head")body.position.y+=push*Math.min(.095,.04+.13*heightDelta);
-    body.position.z+=push*(knee ? .174+.34*heightDelta : .036)-.048*chamber;
+    body.position.z+=push*(knee ? (a.rules>=39&&f.rear?.34+.25*heightDelta:.174+.34*heightDelta) : .036)-.048*chamber;
     body.rotation.x+=chamber*.1-push*(knee?.27:.09);
     body.rotation.y+=beat.side*(chamber*twist-push*(.175+twist*.5));
     body.rotation.z-=beat.side*.086*push;
@@ -283,6 +304,7 @@ export function poseInside(source,victim,beat,tick) {
     load.set(s*(.07+swing),.04+rise,-.14).applyQuaternion(axis);
     elbow.addScaledVector(load,chamber).lerp(aim,push);
     aimAt(leg.upper,leg.lower,elbow);
+    if(source.rules>=39)leg.middleFixed=tick;
     leg.lower.getWorldPosition(elbow);
     leg.tip.getWorldPosition(wrist);
     load.set(s*(.115+swing),-.9,-.51+rise).applyQuaternion(axis).add(elbow);

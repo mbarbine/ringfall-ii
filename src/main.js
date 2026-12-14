@@ -11,7 +11,7 @@ import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
-import { inputCaption } from "./input-feedback.js";
+import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
@@ -42,6 +42,13 @@ import {
   gauntletLength,
 } from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
+import { ArenaRuntime } from "./arena-runtime.js";
+import { drills as rules30Drills } from "./legacy/rules30/src/league.js";
+import { drills as rules31Drills } from "./legacy/rules31/src/league.js";
+import { drills as rules32Drills } from "./legacy/rules32/src/league.js";
+import { holdAdvice as rules30HoldAdvice } from "./legacy/rules30/src/chain.js";
+import { holdAdvice as rules31HoldAdvice } from "./legacy/rules31/src/chain.js";
+import { holdAdvice as rules32HoldAdvice } from "./legacy/rules32/src/chain.js";
 import { setVenuePlate } from "./venue-images.js";
 import { lessons, review } from "./corner.js";
 import { crowdHeat, crowdCall } from "./crowd.js";
@@ -49,8 +56,8 @@ import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
+import { recipesFor } from "./impact.js";
 import {chaseCue,chaseLesson,winding} from "./pursuit.js";
-import { recipes } from "./impact.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
 import { directions, throwChoice, standingStrike } from "./movebook.js";
@@ -77,7 +84,7 @@ import {moveRow} from "./continuations.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
-import {holdAdvice,beatOpen} from "./chain.js";
+import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
 import {stageMoment} from "./performance.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 const $ = (id) => document.getElementById(id);
@@ -100,6 +107,7 @@ const storage = {
 let mode = "singles",
   screen = "desk",
   arena,
+  arenaRuntime,
   match,
   ground,
   paused = false,
@@ -141,14 +149,14 @@ let ws,
   replay = null,
   replayIndex = 0,
   replayInput = {};
-let focusUntil = 0, pendingImpact = null;
+let focusUntil = 0, pendingImpact = null, pendingNeutral = false;
 let updateAt = performance.now(), frameAt = updateAt,
   flags = storage.get("unlocks", {}),
   record = storage.get("record", { wins: 0, bouts: 0 }),
   sound = storage.get("sound", false),
   audioCtx;
 let inputFocused=true;
-const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter);
+const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
 const showCalls=attachCalls($("calls"),input);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
@@ -540,7 +548,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a front tie, tap Punch for a hand strike or Kick for a knee. Slam chooses a directional throw. Grab releases the tie into a throw. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release. Land two strikes and grab to unlock your wrestler’s chain finish. F beside loose gear picks it up. Punch swings it and Kick throws it. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in a grip to switch behind. Punch bridges, Kick slams and Grab tosses. Guard + Action starts the clutch in singles with submissions. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch swings it, Guard + Punch uses a close strike, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind; Grab releases it. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -579,29 +587,24 @@ function showMovebook() {
   const pressureTip=document.createElement("p");
   pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer. With 75 hype, tap Action to start a standing signature. Tap again during Pursue to step in for four stamina. A defender can guard or dodge.";
   book.append(pressureTip);
-  for (const guard of [false, true]) {
-    const heading = document.createElement("h3");
-    heading.textContent = guard
-      ? "Guard held · alternate throws"
-      : "Grapple throws";
-    book.append(heading);
-    const table = document.createElement("table"),
-      head = table.createTHead().insertRow();
-    for (const text of ["Direction", "Punch", "Kick", "Grab"]) {
-      const th = document.createElement("th");
-      th.textContent = text;
-      head.append(th);
-    }
-    const body = table.createTBody();
-    axes.forEach(([x, z], i) => {
-      const row = body.insertRow();
-      row.insertCell().textContent = directions[i];
-      for (const act of ["punch", "kick", "grapple"])
-        row.insertCell().textContent =
-          moves[throwChoice(f.id, { x, z, guard, act })].displayName;
-    });
-    book.append(table);
+  const throws = document.createElement("table");
+  const throwKey=Object.keys(input.keys).find(key=>input.keys[key]==="throw")?.replace(/^(Key|Digit)/,"");
+  throws.createCaption().textContent = "Front grip · Throw"+(throwKey?" ("+throwKey+")":"")+" or Action · authored routes";
+  const throwHead = throws.createTHead().insertRow();
+  for (const text of ["Direction", "Throw / Action"]) {
+    const th = document.createElement("th");
+    th.textContent = text;
+    throwHead.append(th);
   }
+  const throwBody = throws.createTBody();
+  axes.forEach(([x, z], i) => {
+    const row = throwBody.insertRow();
+    row.insertCell().textContent = directions[i];
+    row.insertCell().textContent = moves[throwChoice(f.id, {x,z,guard:false,act:"action"})].displayName;
+  });
+  const throwNote = document.createElement("p");
+  throwNote.textContent = "These are the front-grip starting routes. Position, nearby objects and recent moves can select a better legal throw. Action uses the signature when hype is ready; Throw keeps a normal release. Guard + Throw selects a takedown, or an arm drag when steering across the opponent. From behind, Throw uses a German suplex with a neutral or retreating stick, a full nelson slam toward the opponent, or an Olympic slam across them. Guard + Action from behind starts a submission. Punch and Kick remain inside strikes.";
+  book.append(throws,throwNote);
   const rack=document.createElement("table");
   rack.createCaption().textContent="Shoulder carry · Lift from a tie-up (F / R3)";
   const row=rack.createTHead().insertRow();
@@ -649,7 +652,7 @@ function showMovebook() {
   title.textContent = "Confirmed-hit combos";
   book.append(title);
   const combos = document.createElement("p");
-  combos.textContent = Object.entries(recipes)
+  combos.textContent = Object.entries(recipesFor(currentRules))
     .map(([code, r]) => code + " · " + r.name)
     .join("   /   ");
   const links = document.createElement("p");
@@ -842,7 +845,7 @@ function switchPage(page) {
 function leave() {
   closeGym();
   epoch++;stopPresentation();
-  arena?.retireCard();
+  arena?.retireCard?.();
   if (ws) {
     ws.close();
     ws = null;
@@ -1077,7 +1080,7 @@ function paintHud(m = match) {
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
     event.type==="lift" ? "Lift · "+event.label : event.label));
   const p = m.players[seat] ?? m.players[0],
-    d = drills[m.options.drill];
+    d = (m.version === 30 ? rules30Drills : m.version === 31 ? rules31Drills : m.version === 32 ? rules32Drills : drills)[m.options.drill];
   const decision=inputCaption(p,m.tick,event?.t??-1);
   if(decision && !replay)label(feed,decision);
   if(!replay && input.rejected && performance.now()-input.rejected.at<650)
@@ -1112,14 +1115,14 @@ function paintHud(m = match) {
         : p.mode === "perched" && m.version >= 4
           ? "Top rope · Punch elbow / Kick missile / Jump crossbody"
           : p.gripLink
-            ? "Combo clinch · Punch or Kick for your chain finish"
+            ? m.version>=39 ? "Combo clinch · Action or Throw for your chain finish" : "Combo clinch · Punch or Kick for your chain finish"
             : p.mode === "grip" && m.options.drill === "wreckage"
               ? "Lift / Gear (F or R3) · shoulder the opponent"
               : p.mode === "ready" && gear
                 ? equipment[gear.kind].name +
-                  " · Punch to swing / Kick to throw / F to drop"
+                  " · Punch to swing · Guard + Punch for close pressure · Kick to throw · Guard + Gear to set down"
                 : loose && !spot && m.options.mode !== "training"
-                  ? "Lift / Gear (F or R3) · pick up " +
+                  ? "Action or Gear · pick up " +
                     equipment[loose.kind].name
                   : spot
                     ? spot.kind === "save"
@@ -1162,7 +1165,7 @@ function paintHud(m = match) {
                                       (p.mode === "grip"
                                         ? m.options.drill === "corner"
                                           ? "Tie-up secured. Press Corner (R or LT)."
-                                          : "Tie-up secured. Choose a direction + Punch, Kick or Grab."
+                                          : m.version>=39 ? "Tie-up secured. Punch or Kick inside · Action or Throw to finish." : m.version>=30 ? "Tie-up secured. Guard + Punch or Kick inside · Release Guard and tap Punch or Kick to throw." : "Tie-up secured. Choose a direction + Punch, Kick or Grab."
                                         : d.instruction)
                                     : p.mode === "whipped"
                                       ? "Off the ropes · Punch or kick close to the opponent for a return strike"
@@ -1171,7 +1174,9 @@ function paintHud(m = match) {
                                         : p.outside
                                           ? "Ringside · Move toward the ropes and press Action to re-enter"
                                           : p.mode === "grip"
-                                            ? "Tie-up · Direction + attack to throw · Run + Grab for ropes · R for corner"
+                                            ? m.version>=39 ? "Tie-up · Punch or Kick inside · Action to throw · Run + Grab for ropes" : m.version>=30 ?
+                                              p.claspAt!=null && m.tick-p.claspAt<gripTicks(m) ? "Clasping · One neutral Punch/Kick books a throw; two quick taps queue inside strikes" :
+                                                "Tie-up · Guard + Punch/Kick inside · Neutral Punch/Kick to throw · Run + Grab for ropes" : "Tie-up · Direction + attack to throw · Run + Grab for ropes · R for corner"
                                             : p.mode === "thrown" &&
                                                 p.duration >= 55 &&
                                                 p.age >= 4 &&
@@ -1214,7 +1219,8 @@ function paintHud(m = match) {
     const next = m.lastStrike && m.progress < d.goal ? (m.lastStrike==="punch" ? "Kick next" : "Punch next") : d.title;
     label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
   }
-  $("coach").textContent=holdAdvice(m,p)||$("coach").textContent;
+  const holdCue=(m.version===30?rules30HoldAdvice:m.version===31?rules31HoldAdvice:m.version===32?rules32HoldAdvice:holdAdvice)(m,p);
+  $("coach").textContent=holdCue||$("coach").textContent;
   if (timing && m.runway && !m.lock && !m.pin) {
     const advice=runwayAdvice(m,p,input.keys,mobile.matches);
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
@@ -1228,8 +1234,8 @@ function paintHud(m = match) {
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
-  const inside=tip.tie && p.mode==="grip" && input.aim.guard && !p.gripLink &&
-    (!p.gripSpent || p.inside || p.insideLink?.until>=m.tick);
+  const inside=tip.tie && p.mode==="grip" && (m.version>=39 || input.aim.guard && !p.gripLink &&
+    (!p.gripSpent || p.inside || p.insideLink?.until>=m.tick));
   padLabels.grapple.classList.toggle("urgent",!!tip.counter);
   if (reply) paintCounter(response);
   else {
@@ -1259,7 +1265,8 @@ function paintHud(m = match) {
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
-      const key=input.keys[code]?"":code.slice(-1);
+      const assigned=Object.keys(input.keys).find(k=>input.keys[k]===act);
+      const key=(assigned ?? (input.keys[code]?"":code)).replace(/^(Key|Digit)/,"");
       if(act==="fly")padLabels.fly.hidden=m.version<34;
       const diving=act==="fly" && (row[0]==="Leg drop" ||
         p.mode==="attack" && nearest(m,p)?.mode==="down");
@@ -1269,6 +1276,11 @@ function paintHud(m = match) {
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
     padLabels.drag.classList.toggle("set",!!p.haul);
+  }
+  for(const button of document.querySelectorAll("#moves-tray [data-key]")) {
+    const code=Object.keys(input.keys).find(k=>input.keys[k]===button.dataset.control);
+    const key=code?.replace(/^(Key|Digit)/,"")??"";
+    if(button.dataset.key!==key)button.dataset.key=key;
   }
   padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
   label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
@@ -1282,7 +1294,7 @@ function paintHud(m = match) {
     else if(p.mode==="mat" && p.action==="mount" && !p.matPlay?.queued && p.age<45)
       label($("coach"),"Punch › Kick › Punch · Tap all three now");
   }
-  if(p.commit)label($("coach"),holdAdvice(m,p));
+  if(p.commit)label($("coach"),holdCue);
   const coach=$("coach");
   let exchange="";
   if(m.version>=27 && !training && !replay && !response && !m.pin && !m.lock && !m.intermission &&
@@ -1347,7 +1359,7 @@ function paintHud(m = match) {
   }
   const comboRoute=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
     !m.standCount && !m.result && !m.intermission && !input.aim.guard && ["ready","attack"].includes(p.mode) &&
-    nextCombo(m,p,nearest(m,p),recipes);
+    nextCombo(m,p,nearest(m,p),recipesFor(m.version));
   padLabels.punch.classList.toggle("chain-next",comboRoute?.next==="P");
   padLabels.kick.classList.toggle("chain-next",comboRoute?.next==="K");
   if(comboRoute)label(coach,comboRoute.cue);
@@ -1416,6 +1428,10 @@ function paintHud(m = match) {
     label(padLabels.kick,"Knee");
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,(p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
+  if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {
+    const interrupted=interruptedStrike(m,p);
+    if(interrupted)label(coach,interrupted);
+  }
   const fightOut=breakoutCue(m,p);
   if(m.version>=38 && fightOut && !fightOut.out)label(padLabels.kick,fightOut.kind==="pin"?"Kick out":"Break");
   if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
@@ -1431,11 +1447,11 @@ function paintHud(m = match) {
     if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
 }
-async function getArena() {
-  if (!arena) {
-    const { Arena } = await import("./arena.js");
-    if(arena)return arena;
-    arena = new Arena($("arena"));
+async function getArena(rules = currentRules) {
+  arenaRuntime ??= new ArenaRuntime($("arena"));
+  const next = await arenaRuntime.get(rules);
+  if (arena !== next) {
+    arena = next;
     const angle = new URLSearchParams(location.search).get("cam")==="live"?"Auto":storage.get("angle","Auto");
     arena.angle = angles.includes(angle) ? angle : "Auto";
     label($("view-angle"),"Cam · "+arena.angle);
@@ -1468,6 +1484,9 @@ function beginView() {
   netPrevious = null;
   localPrevious = null;
   pendingImpact = null;
+  // The old bout's input lease has ended. It must not consume the new
+  // bout's first deliberate press while the entrance is being dismissed.
+  pendingNeutral = false;
   $("replay-strip").hidden = true;
   seat = 0;
   eventsSeen = 0;
@@ -1516,7 +1535,9 @@ async function play(
   excursion = outing;
   try {
     setVenuePlate(options.venue);
-    const a = await getArena();
+    const selected = saved && Number.isInteger(saved.v) && saved.v >= 1 && saved.v <= currentRules
+      ? { ...options, rules: saved.v } : options;
+    const a = await getArena(options.mode === "ground" ? currentRules : selected.rules);
     if (token !== epoch) return;
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
@@ -1543,11 +1564,7 @@ async function play(
       $("hud").hidden = true;
     } else {
       focusUntil = 0;
-      const game = createMatch(
-        saved && Number.isInteger(saved.v) && saved.v>=1 && saved.v<=currentRules
-          ? { ...options, rules: saved.v }
-          : options,
-      );
+      const game = createMatch(selected);
       await a.setCard(
         game.options.ids,
         game.options.venue,
@@ -1777,7 +1794,7 @@ function finish() {
     openImpact();
 }
 function pause() {
-  input.clear();
+  releaseRoomInput();
   if(intro){skipEntrance();return;}
   if (showing) {
     closeImpact();
@@ -1964,9 +1981,9 @@ function advancePlay(now, singleStep = false) {
         }
         if (ws) {
           if (ws.readyState === 1) {
-            const c = cleanInput({...input.sample(match.players[seat],match.version),paced:settings.paced}),
+            const c = sampleControls(match.players[seat],match.version),
               packed = JSON.stringify(c);
-            if (c.act || packed !== lastInput || now - lastNet > 150) {
+            if (c.act || packed !== lastInput || now - lastNet > 250) {
               ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
               lastNet = now;
               lastInput = packed;
@@ -1974,7 +1991,7 @@ function advancePlay(now, singleStep = false) {
           }
           break;
         }
-        let cmd,capturedAt;
+        let cmd, capturedAt=null;
         if (replay) {
           while (
             replayIndex < replay.changes.length &&
@@ -1983,10 +2000,14 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          const first=openingPress;
-          cmd = cleanInput({...(first?.command??input.sample(match.version >= 9 ? match.players[0] : undefined,match.version)),paced:settings.paced});
-          capturedAt=first?first.at:input.lastEdgeAt;
-          openingPress=null;
+          if(pendingNeutral || !openingPress) {
+            cmd=sampleControls(match.version >= 9 ? match.players[0] : undefined,match.version);
+            capturedAt=input.lastEdgeAt;
+          } else {
+            cmd=cleanInput({...openingPress.command,paced:settings.paced},match.version);
+            capturedAt=openingPress.at;
+            openingPress=null;
+          }
           if(!gym)cmd=surgeInput(match,cmd,studio.surge);
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
@@ -2054,6 +2075,28 @@ function advancePlay(now, singleStep = false) {
     }
 }
 
+// A held movement/guard is a short lease. Losing focus must release it even
+// when the browser stops scheduling frames and the room clock keeps running.
+function sampleControls(player,version) {
+  if(pendingNeutral) {
+    pendingNeutral=false;
+    return cleanInput({x:0,z:0,guard:false,run:false,act:null,...(version>=39?{neutral:true}:{})},version);
+  }
+  return cleanInput({...input.sample(player,version),paced:settings.paced},version);
+}
+
+function releaseRoomInput() {
+  openingPress=null;
+  input.clear();
+  pendingNeutral=true;
+  if (ws?.readyState !== 1) return;
+  const neutral = {x:0,z:0,guard:false,run:false,act:null,neutral:true};
+  ws.send(JSON.stringify({...neutral,seq:++netSeq}));
+  lastInput=JSON.stringify(neutral);
+  lastNet=performance.now();
+  pendingNeutral=false;
+}
+
 function serviceInput() {
   // Capture short pad presses between frames, including the entrance.
   input.pollGamepad();
@@ -2080,7 +2123,7 @@ function frame() {
     const stage=stageMoment(match,intro.time*2.25/length,false);
     if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
     arena.draw(stage,dt);
-    const first=input.sample();
+    const first=input.sample(undefined,match.version);
     if(first.act||first.x||first.z||first.guard||first.run)skipEntrance(first);
     else if(intro.time>=length)skipEntrance();
   }
@@ -2154,10 +2197,12 @@ async function online(existing,pass){
   try{
     let code=existing,host=pass;
     if(!code){
-      const response=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json"},
+      const response=await fetch("/api/rooms",{method:"POST",headers:{"Content-Type":"application/json","x-ringfall-rules":String(currentRules)},
         body:JSON.stringify(card(mode==="online-tag"?"tag":"online"))});
-      if(response.status!==201)throw Error("Could not open a private room on the game server.");
-      ({code,host}=await response.json());
+      const booking=await response.json().catch(()=>null);
+      if(response.status!==201)throw Error(typeof booking?.error==="string"?booking.error:
+        "Could not open a private room on the game server.");
+      ({code,host}=booking);
     }
     if(token!==epoch)return;
     const join=new URL(location.origin+location.pathname);
@@ -2209,8 +2254,8 @@ async function online(existing,pass){
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
-        const a=await getArena();
-        if(token!==epoch||generation!==loading)return;
+        const a=await getArena(msg.match.version);
+        if(token!==epoch || generation!==loading)return;
         await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
         if(token!==epoch||generation!==loading)return;
         match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
@@ -2379,7 +2424,7 @@ $("impact-blood").onchange = (e) => {
 };
 installCreator(customs, fillRoster, updateCard);
 $("pause").onclick = pause;
-$("controls").onclick = () => $("help").showModal();
+$("controls").onclick = () => {releaseRoomInput();$("help").showModal();};
 $("close-help").onclick = () => $("help").close();
 let codeBuffer = "";
 window.addEventListener("keydown", (e) => {
@@ -2414,21 +2459,17 @@ window.addEventListener("keydown", (e) => {
 });
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", e => {
+  releaseRoomInput();
   ws?.close(true);
-  if(!e.persisted)arena?.expose?.dispose();
+  if(!e.persisted)arena?.expose?.dispose?.();
 });
-function relinquishInput() {
-  openingPress=null;
-  input.clear();
-  if(ws?.readyState===1 && match && !match.result) {
-    ws.send(JSON.stringify({seq:++netSeq,neutral:true}));
-    lastInput=null;
-  }
-}
-window.addEventListener("blur",()=>{inputFocused=false;relinquishInput();});
-window.addEventListener("focus",()=>{input.clear();inputFocused=true;});
+window.addEventListener("blur", () => {
+  inputFocused=false;
+  releaseRoomInput();
+});
+window.addEventListener("focus", () => { input.clear();inputFocused=true; });
 document.addEventListener("visibilitychange", () => {
-  if(document.hidden)relinquishInput();
+  if (document.hidden) releaseRoomInput();
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();
 });

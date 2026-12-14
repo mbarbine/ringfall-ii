@@ -8,6 +8,7 @@ import { sample } from "./initiative.js";
 import { easeInOut as ease } from "./rhythm.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
+import { inputReceipt } from "./command-queue.js";
 
 export const actions = {
   senton:{name:"Blue Ridge Senton",cost:18,contact:36,end:79,damage:19,reach:-.17},
@@ -22,6 +23,18 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const along=(p,n)=>({x:p.x+n*Math.sin(p.angle),z:p.z+n*Math.cos(p.angle)});
 const mix=(a,b,t)=>a+(b-a)*t;
 export const blows=[45,66,87];
+const bodyPress=press=>typeof press==="boolean"?press:press.body;
+function matReceipt(m,f,press,status,reason,details={}) {
+  if(m.version>=39)return inputReceipt(f,m.tick,press,status,reason,details);
+  f.inputFeedback={tick:m.tick,pressedAt:press.pressedAt??m.tick,act:press.act,status,
+    ...(reason?{reason}:{}),...details};
+}
+function cancelRide(m,f,g,reason) {
+  if(m.version>=39)for(const press of [g?.press,...(f.rideInputs??[])])
+    if(press)inputReceipt(f,m.tick,press,"canceled",reason);
+  if(f.rideInputs)f.rideInputs.length=0;
+  if(g?.press)g.press=null;
+}
 export function bridgeOpen(m,p,age=p.age+1) {
   const g=p.matPlay;
   return m.version>=28 && p.mode==="grounded" && g?.id==="mount" && !g.bridge &&
@@ -142,7 +155,30 @@ export function matBot(m,f,p) {
         sample(m,f,m.tick,702)<(f.matPlay?.block ? .74 : m.options.format==="brawl" ? .49 : .31)?"kick":"punch"};
     return {};
   }
-  if(f.mode!=="ready" || p?.mode!=="down" || f.stamina<19)return;
+  if(m.version>=39 && f.groundPress)return {};
+  if(f.mode!=="ready" || p?.mode!=="down")return;
+  // Pick a legal follow-up once per fall before an automatic cover consumes
+  // the opening. A power wrestler may recover the effort for a drop, but
+  // only while the visible get-up clock leaves time for its actual contact.
+  if(m.version>=39 && p.hp<38 && !p.wake && m.options.format!=="brawl") {
+    const epoch=m.tick-p.age;
+    const pressure=.16+Math.max(0,f.stats.power-70)*.005+
+      (m.options.strategy=="pressure"?.08:0);
+    if(sample(m,f,epoch,986)<pressure) {
+      const forecast={...f,stamina:Math.max(18,f.stamina)};
+      const landing={...p,age:Math.max(24,p.age)};
+      const options=[{act:"punch"},{act:"kick"},{act:"fly"}].map(cmd=>{
+        const id=matChoice(m,forecast,landing,cmd),move=actions[id];
+        return {cmd,id,move,wait:move?Math.ceil(Math.max(0,move.cost-f.stamina)*5):Infinity};
+      }).filter(({id,move,wait})=>move && id!==f.matHistory?.at(-1) &&
+        wait+move.contact+Math.max(0,24-p.age)<p.duration-p.age);
+      if(options.length) {
+        const {cmd,wait}=options[Math.floor(sample(m,f,epoch,987)*options.length)];
+        return wait?{}:cmd;
+      }
+    }
+  }
+  if(f.stamina<(m.version>=39?12:19))return;
   if(canTurnUp(m,f,p) && (p.hp<58 || p.poise<26) && p.duration-Math.max(24,p.age)>24 &&
      f.matHistory?.at(-1)!=="hair_drag" && !heldPiece(m,f.slot)) {
     // Commit once per fall. A failed cover, a strong grappling background or
@@ -166,9 +202,11 @@ export function matBot(m,f,p) {
   if(sample(m,f,epoch,991)>chance)return;
   const choices=[{act:"punch"},{act:"kick"},{act:"jump"},{act:"kick",guard:true}];
   if(option.drag && (!brawl || p.hp>24))choices.push({act:"grapple"});
+  const affordable=m.version>=39?choices.filter(cmd=>actions[matChoice(m,f,p,cmd)]?.cost<=f.stamina):choices;
+  if(!affordable.length)return;
   const recent=f.matHistory??[];
-  const fresh=choices.filter(cmd=>!recent.includes(matChoice(m,f,p,cmd)));
-  const candidates=fresh.length?fresh:choices;
+  const fresh=affordable.filter(cmd=>!recent.includes(matChoice(m,f,p,cmd)));
+  const candidates=fresh.length?fresh:affordable;
   return candidates[Math.floor(sample(m,f,epoch,681)*candidates.length)];
 }
 
@@ -229,10 +267,14 @@ function start(m,f,p,cmd,id,{state,emit}) {
   f.angle=angle;
   f.buffer=p.buffer=f.combo=p.combo=null;
   f.runTicks=f.rebound=0;
+  const active=f.activePressId;
+  if(m.version>=39)f.activePressId=cmd.pressId??null;
   state(f,"mat",def.end,id,p.slot);
   state(p,"grounded",def.end,id,f.slot);
+  if(m.version>=39)f.activePressId=active;
   f.matPlay=p.matPlay=plan;
   Object.assign(emit(m,pull||drag?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  if(m.version>=39)matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
 
@@ -243,14 +285,15 @@ function onTheWayDown(m,f,p,input,api) {
   if(m.version<31 || m.players.length!==2 || m.options.mode==="training")return false;
   const prior=f.groundPress;
   const fresh=(["punch","kick","grapple"].includes(input.act) ||
-    m.version>=34 && input.act==="fly") && (input.pressedAt===m.tick || m.version>=37 && input.fromLanding);
+    m.version>=34 && input.act==="fly") && (input.pressedAt===m.tick || m.version>=39 && input.landing===true);
   if(!prior && !fresh)return false;
   const active=p?.mode==="down" && !p.wake && !p.eliminated && !m.standCount &&
     !input.run && !f.eliminated && (f.mode==="ready" || f.mode==="attack" &&
-      f.target===p.slot && f.duration-f.age<=22 && f.hit);
+      f.target===p.slot && f.duration-(f.age+(m.version>=39?1:0))<=22 && f.hit);
   const cancel=reason=>{
     delete f.groundPress;
-    f.inputFeedback={tick:m.tick,pressedAt:prior.pressedAt,act:prior.act,status:"rejected",reason};
+    matReceipt(m,f,prior,m.version>=39?"canceled":"rejected",reason);
+    if(m.version>=39)for(const press of prior.ride??[])inputReceipt(f,m.tick,press,"canceled",reason);
   };
   const continuing=prior && active && p.slot===prior.target && m.tick<=prior.until && p.age>=prior.age;
   const follow=continuing && prior.id==="mount" && fresh && ["punch","kick"].includes(input.act);
@@ -258,20 +301,24 @@ function onTheWayDown(m,f,p,input,api) {
     // Preserve the same three buttons even if the entire burst arrives
     // before the opponent settles. A fall is never an extra strike window.
     const ride=prior.ride??(prior.ride=[]),body=input.act==="kick";
-    const available=f.stamina-actions.mount.cost-ride.reduce((n,b)=>n+(b?5:4),0);
+    const available=f.stamina-actions.mount.cost-ride.reduce((n,b)=>n+(bodyPress(b)?5:4),0);
     const reason=ride.length===blows.length?"queue-full":available<(body?5:4)?"stamina":"landing";
-    if(reason==="landing")ride.push(body);
-    f.inputFeedback={tick:m.tick,pressedAt:m.tick,act:input.act,reason,
-      status:reason==="landing"?"queued":"rejected",depth:ride.length};
+    if(reason==="landing")ride.push(m.version>=39?{...input,body}:body);
+    matReceipt(m,f,input,reason==="landing"?"queued":"rejected",reason,{depth:ride.length});
     input.act=null;
   } else if(prior && (!continuing || input.act || input.guard && !prior.guard))cancel("interrupted");
   if(!active)return false;
   if(fresh && !follow && (p.age<24 || f.mode!=="ready")) {
     const id=matChoice(m,{...f,mode:"ready"},{...p,age:Math.max(24,p.age)},input);
-    if(!id || f.stamina<actions[id].cost)return false;
+    if(!id || f.stamina<actions[id].cost) {
+      if(m.version>=39 && input.landing) {
+        matReceipt(m,f,input,"rejected",id?"stamina":"landing-unavailable");input.act=null;
+      }
+      return false;
+    }
     f.buffer=null;
     f.groundPress={...input,target:p.slot,age:p.age,until:m.tick+26,id};
-    f.inputFeedback={tick:m.tick,pressedAt:m.tick,act:input.act,status:"queued",reason:"landing",move:id};
+    matReceipt(m,f,input,"queued","landing",{move:id});
     input.act=null;
     return false;
   }
@@ -282,7 +329,7 @@ function onTheWayDown(m,f,p,input,api) {
     return false;
   }
   if(prior.ride)f.rideInputs=prior.ride;
-  f.inputFeedback={tick:m.tick,pressedAt:prior.pressedAt,act:prior.act,status:"started",move:prior.id};
+  matReceipt(m,f,prior,"started",undefined,{move:prior.id,actionInstance:f.actionInstance});
   return true;
 }
 
@@ -336,6 +383,7 @@ export function advanceMat(m,inputs,api) {
   };
   if(mount && (g.bridge || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
     if(!g.bridge) {
+      cancelRide(m,f,g,"escaped");
       g.bridge=bridgePath(m,f,p,g,t);
       g.queued=null;
       p.stamina-=9;
@@ -378,6 +426,7 @@ export function advanceMat(m,inputs,api) {
     }
   }
   if(g.evade) {
+    cancelRide(m,f,g,"escaped");
     position(p,g.origin,g.escapeEnd,ease((t-g.evade)/15));
   }
   position(f,g.from,g.arrival,ease((t-(drop?4:0))/(def.contact-(drop?4:0))));
@@ -402,23 +451,30 @@ export function advanceMat(m,inputs,api) {
   if(burst && !g.evade && t<=blows.at(-1)) {
     const tail=f.rideInputs??(f.rideInputs=[]);
     if(cmd.act==="dodge") {
+      if(m.version>=39)for(const press of tail)inputReceipt(f,m.tick,press,"canceled","defense");
       tail.length=0;
-      if(g.queued-t>10)g.queued=null;
+      if(g.queued-t>10) {
+        if(m.version>=39 && g.press)inputReceipt(f,m.tick,g.press,"canceled","defense");
+        g.queued=null;g.press=null;
+      }
+      if(m.version>=39)matReceipt(m,f,cmd,"started","defense",{move:"mount-cancel",actionInstance:f.actionInstance});
     }
     if(["punch","kick"].includes(cmd.act)) {
       const free=blows.filter(n=>n>=t && n!==g.queued).length-tail.length;
-      const cost=(g.queued?(g.body?5:4):0)+tail.reduce((sum,b)=>sum+(b?5:4),0);
+      const cost=(g.queued?(g.body?5:4):0)+tail.reduce((sum,b)=>sum+(bodyPress(b)?5:4),0);
       const body=cmd.act==="kick";
-      const accepted=free>0 && cost+(body?5:4)<=f.stamina;
-      if(accepted)tail.push(body);
-      if(m.version>=38)f.inputFeedback={tick:m.tick,pressedAt:cmd.pressedAt??m.tick,act:cmd.act,
-        status:accepted?"queued":"rejected",reason:accepted?"mount":free<=0?"queue-full":"stamina"};
+      const reason=free<=0?"queue-full":cost+(body?5:4)>f.stamina?"stamina":"mount";
+      if(reason==="mount")tail.push(m.version>=39?{...cmd,body}:body);
+      if(m.version>=39)matReceipt(m,f,cmd,reason==="mount"?"queued":"rejected",reason,
+        {move:body?"mat_body_hook":"mounted-strike",depth:tail.length});
     }
-    if(g.landed && !g.queued && tail.length && f.stamina<(tail[0]?5:4))tail.length=0;
+    if(g.landed && !g.queued && tail.length && f.stamina<(bodyPress(tail[0])?5:4))cancelRide(m,f,g,"stamina");
     if(g.landed && !g.queued && tail.length) {
       g.queued=blows.find(n=>n>=t);
       g.queuedAt=t;
-      g.body=tail.shift();
+      const press=tail.shift();
+      g.body=bodyPress(press);
+      if(m.version>=39)g.press=press;
     }
   }
   if(mount && g.landed && t>def.contact) {
@@ -429,6 +485,10 @@ export function advanceMat(m,inputs,api) {
     if(!burst && beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
       g.queued=beat;g.queuedAt=t;
       if(m.version>=28)g.body=body;
+      if(m.version>=39) {
+        g.press={...cmd};
+        matReceipt(m,f,cmd,"queued","mount",{move:body?"mat_body_hook":"mounted-strike"});
+      }
     }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
         !danger && t<=blows.at(-1)) {
@@ -445,7 +505,12 @@ export function advanceMat(m,inputs,api) {
     if(follow){f.stamina-=body?5:4;g.queued=null;}
     const miss=!!g.evade && distance(p,g.origin)>.28;
     const result=miss?"evade":guard?"block":"hit";
-    if(burst && (guard || miss) && f.rideInputs)f.rideInputs.length=0;
+    if(burst && (guard || miss)) {
+      // The current beat still receives its contact result; only later
+      // physical presses are cancelled by the defender's successful answer.
+      if(m.version>=39)for(const press of f.rideInputs??[])inputReceipt(f,m.tick,press,"canceled",guard?"blocked":"escaped");
+      if(f.rideInputs)f.rideInputs.length=0;
+    }
     g.landed=!miss;
     if(miss) {
       f.stamina=Math.max(0,f.stamina-7);
@@ -464,6 +529,10 @@ export function advanceMat(m,inputs,api) {
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
       zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:1.12});
+    if(m.version>=39 && follow && g.press) {
+      matReceipt(m,f,g.press,"started",undefined,{move:event.move,actionInstance:f.actionInstance});
+      g.press=null;
+    }
     if(id==="senton") {
       event.flight="crash";
       if(event.deck)event.deck=[g.arrival.x,g.arrival.z,1.23];

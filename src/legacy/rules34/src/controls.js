@@ -1,0 +1,251 @@
+// src/controls.js
+import {canFlyGrab,sprintKick} from "./breakaway.js";
+import {liveStruggle} from "./struggle.js";
+import { counterWindow } from "./infighting.js";
+import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
+import { canWriggle, landings, releaseTick } from "./carry.js";
+import { equipment, heldPiece } from "./environment.js";
+import { hasReserve } from "./endurance.js";
+import { runningPunch,runLabel } from "./run-choice.js";
+import { inStride, canDrive } from "./running.js";
+import { venues, moveAt } from "./league.js";
+import { bridgeOpen, canTurnUp, matOption, actions, blows } from "./mat-exchange.js";
+import { canSnare } from "./scramble.js";
+import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
+import { canCover, nearest } from "./simulation.js";
+
+// The advice follows the simulation clock through slow motion and pauses.
+export function parryAdvice(m,f,keys,mobile,axes) {
+  if(m.version<14)return;
+  const rival=nearest(m,f);
+  const guard=mobile?"Guard":"Guard (I / RB)";
+  if(returnOpen(m,f,rival)) {
+    const button=action=>Object.keys(keys).find(k=>keys[k]===action)?.replace(/^(Key|Digit)/,"");
+    const {punch,kick}=returnOptions(m,f,axes);
+    const cue=mobile?"Counter · "+punch.label+", "+kick.label+" or Drag":
+      button("punch")+" / A "+punch.label+" · "+button("kick")+" / B "+kick.label+" · "+button("grapple")+" / X Drag";
+    return {cue,stage:"reply",punch:punch.label,kick:kick.label,fill:(f.guardContact.until-m.tick)/returnTicks};
+  }
+  if(!rehearsing(m) || !rival)return;
+  if(weaving(m) && !f.returning) {
+    const left=rival.mode==="attack"?Math.ceil(moveAt(rival.action,m.version).anticipationDuration*60)-rival.age:0;
+    if(f.guardContact?.evaded && f.mode==="dodge")return {cue:"Queue Punch, Kick or Grab"};
+    if(f.mode==="ready" && left>0 && left<=weaveTicks)
+      return {cue:"Move sideways + Dodge now",stage:"catch",fill:left/weaveTicks};
+    return {cue:"Wait for green · Dodge across the attack",stage:"watch",fill:0};
+  }
+  if(f.returning)return {cue:"Watch the landing"};
+  if(rival.mode==="attack" && !rival.hit) {
+    const left=Math.ceil(moveAt(rival.action,m.version).anticipationDuration*60)-rival.age;
+    if(left>0 && left<=parryTicks)return {cue:"Tap "+guard+" now",stage:"catch",fill:left/parryTicks};
+    if(left>0)return {cue:"Wait for green",stage:"watch",fill:(left-parryTicks)/10};
+  }
+  if(f.guard)return {cue:"Release Guard · Wait for green"};
+  if(f.mode==="stun" || f.mode==="down")return {cue:"Caught · Try a little earlier"};
+  return {cue:"Tap "+guard+" on green · Then Punch, Kick or Grab"};
+}
+
+export function runwayAdvice(m,p,keys,mobile) {
+  const other=m.players[1];
+  const gap=Math.hypot(p.x-other.x,p.z-other.z);
+  if ((other.x-p.x)*p.vx+(other.z-p.z)*p.vz<-.45)
+    return gap<2.95 ? "Back up to 3 m · "+gap.toFixed(1)+" m" : "Turn and sprint toward them";
+  const [id,act,label]=[
+    ["rebound","punch","Line"], ["jumping_knee","kick","Knee"], ["spear","grapple","Spear"],
+  ].find(([id])=>!m.runway.includes(id)) ?? [];
+  if (!id || p.mode!=="ready") return;
+  if (other.mode!=="ready") return "Back up while they recover";
+  if (id==="spear" && p.coast && !canDrive(p,gap)) return "Back up and keep sprinting through the grab";
+  if (inStride(p) && !p.guard) {
+    if (gap>1.64) return "Keep running";
+    const key=Object.keys(keys).find(k=>keys[k]===act)?.replace(/^Key/,"");
+    return mobile ? "Tap "+label+" now" : label+" now · "+key+" / "+({punch:"A",kick:"B",grapple:"X"})[act];
+  }
+  if (p.runTicks>0) return "Keep sprinting toward them";
+  if (gap<2.95) return "Back up to 3 m · "+gap.toFixed(1)+" m";
+  return mobile ? "Push the stick all the way toward them" : "Sprint toward them · Shift / L3";
+}
+
+// Use the same eligibility checks for the prompt and the resulting action.
+export function guidance(m, f, keys) {
+  const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
+  const action = button("action"), grab = button("grapple"), punch = button("punch");
+  const other = nearest(m,f);
+  // In the corner lesson the objective is the pin. A second route opens
+  // after the receiver settles, but must not overwrite the live cover cue.
+  const finishCorner=m.options.mode==="training" && m.options.drill==="corner" &&
+    canCover(m,f,other);
+  const opt=finishCorner?undefined:matOption(m,f,other);
+  if(opt || f.matPlay) {
+    const defend=f.mode==="grounded", play=f.matPlay;
+    const mount=play?.id==="mount" && f.age>=actions.mount.contact;
+    const next=mount && blows.find(n=>n>f.age);
+    const open=!!next && next-f.age<=11;
+    const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
+      m.version>=31 && play.queued>f.age && f.rideInputs?.length ?
+        [play.body,...f.rideInputs].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
+      play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
+        (m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder")?"Punch head · Kick body · Alternate all three":open?"Punch now":"Punch to queue") : "Finishing the mount";
+    const cue=defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
+      play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
+      mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
+      opt.axis?"Grab feet to pull out · Action to return":
+      opt.drag && canTurnUp(m,f,other) && f.guard?"Grab to stand behind · Punch to mount · Kick to plunge":
+      "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
+    return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
+      grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",
+      punch:opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
+      kick:mount && !defend && next && !play.bridge && m.version>=28?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
+      guard:"Guard",defense:cue,open};
+  }
+  if(m.version>=23 && !f.rear && (f.mode==="grip" || f.mode==="held") &&
+     (m.options.mode!=="training" || m.options.drill==="inside")) {
+    const b=f.mode==="grip"?f.inside:m.players[f.target]?.inside;
+    const counter=counterWindow(m,f,Math.floor(m.tick)+1);
+    const linked=f.insideLink?.until>=m.tick;
+    const finish=f.gripLink==="inside";
+    const cue=f.mode==="held" ?
+      counter?"GRAB NOW · Guard + Grab to take control":
+      b?"Guard the strike · Grab after a block":"Grab to escape · Guard + Grab to reverse":
+      finish?"Chain finish · Release Guard and press Punch or Kick":
+      b?.outcome==="block"?"Blocked · Queue a throw or switch":
+      b || linked ? "Inside "+(b?.chain??f.insideLink.chain)+"/3 · Guard + Punch or Kick to link · Grab to throw":
+      f.gripSpent?"Grab to throw · Dodge to switch behind":
+      m.options.drill==="inside"?"Guard + Punch or Kick · Link three hits":
+      "Steer the tie · Guard + Punch or Kick inside · Grab to throw";
+    return {tie:true,cue,action:"Action",grab:f.mode==="held"?"Counter":"Throw",
+      guard:"Guard",defense:counter?"Counter now":"Guard",counter,
+      punch:"Punch",kick:"Kick"};
+  }
+  const snare = canSnare(m,f,other);
+  const v = venues[m.options.venue];
+  const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
+  const ready = f.mode==="ready";
+  const sprint = ready && !f.guard && inStride(f) && !!other && f.outside===other.outside;
+  const running=sprint?runningPunch(m,f,other):null;
+  const spear = sprint && m.version>=8 && canDrive(f,Math.hypot(f.x-other.x,f.z-other.z));
+  const up = m.version>=8 && f.mode==="down" && !m.standCount;
+  const cover = ready && canCover(m,f,other);
+  let cue = "";
+  const spring=m.version>=24 && up && !f.wake && f.age>=25 && other?.mode==="ready" && f.hp>5 &&
+    other.outside===f.outside && Math.hypot(f.x-other.x,f.z-other.z)<1.56 && f.stamina>=12;
+  const leap=m.version>=24 && f.mode==="jump";
+  const runningKick=sprint && sprintKick(m,f,other,{});
+  const catchable=canFlyGrab(m,f,other) && !heldPiece(m,f.slot);
+  if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
+  else if(leap)cue="Punch or Kick in the air · Steer across to turn";
+  else if(spring)cue="Punch to spring up · Kick to sweep · Action to roll";
+  else if(m.version>=24 && f.mode==="perched")cue="Punch, Kick, Jump or Grab · Add Guard to flip or steer across to spin";
+  else if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
+    action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
+  else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
+  else if (f.mode==="caught") cue = f.age<=24 ? "Hold I / RB or Dodge to slip the catch" : "Pulled off balance";
+  else if (f.mode==="perched") cue = m.version>=9 ?
+    punch+" Elbow · "+grab+" Splash · Kick or Jump to dive" : punch+" / A Elbow drop · Kick or Jump to dive";
+  else if (sprint && !f.launch) cue = punch+" / A "+(running==="rebound"?"Clothesline":running==="diving_forearm"?"Diving Forearm":"Flying Uppercut")+" · Hold I / RB to guard";
+  else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
+      m.options.mode!=="training" && m.version>=8 && f.guard)
+    cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
+  return {
+    cue,
+    action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
+      ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
+    grab: catchable?"Catch":f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
+      ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
+    punch: leap?"Air fist":spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
+    kick: leap?"Air kick":spring?"Sweep":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
+    guard: f.mode==="caught" ? "Escape" : "Guard",
+    defense: f.guard ? "Guard up" : "I / RB Guard"
+  };
+}
+
+// Use the same timing boundaries as the authority. The cue describes
+// the next sampled tick, including the last legal response on a tie.
+export function carryAdvice(m,p,keys,mobile,guard,surface) {
+  if(m.version<17)return;
+  if(m.options.mode==="training" && m.options.drill==="escape" && ["ready","held"].includes(p.mode))
+    return {cue:"Let the partner lift you · Wait for green"};
+  if(!p.rack)return;
+  const button=act=>Object.keys(keys).find(k=>keys[k]===act)?.replace(/^(Key|Digit)/,"");
+  if(p.mode==="carried") {
+    const age=Math.floor(p.age)+1;
+    const phase=(age+55)%75;
+    const open=canWriggle(age);
+    const lift=mobile?"Tap Slip":button("grapple")+" / X";
+    const counter=mobile?"Guard → Slip": "Guard + "+button("grapple");
+    return {stage:open?"slip":"watch",fill:open?(18-phase)/18:(75-phase)/(age<20?20:57),
+      grab:open?"Slip":"Wait",action:open?"Slip":"Wait",command:"grapple",urgent:open,
+      cue:open ? lift+" now"+(p.stamina>=16?" · "+counter+" to reverse":"") :
+        "Watch for green · "+lift+" to escape"};
+  }
+  if(p.mode!=="carrier")return;
+  const bank=landings.slice(guard?4:0,guard?8:4);
+  const pads=Object.fromEntries(bank.map(l=>[l.act==="grapple"?"grab":l.act,l.pad]));
+  const choice=landings.find(l=>l.id===p.rack.id);
+  const target=surface==="table"?"Table":equipment[surface]?.name??"floor";
+  const help=mobile?"Slide from Guard for more":
+    bank.map(l=>button(l.act)+" "+l.pad).join(" · ")+" · Guard for more";
+  return {...pads,command:"action",cue:choice ? choice.pad+" queued · "+target+" · Dodge to cancel" :
+    "Carry · land on "+target+" · "+help,fill:1-p.age/releaseTick,stage:p.age<releaseTick?"watch":null};
+}
+
+// Touch players need a command they can issue with the thumb already on
+// the screen. Keep the action in one spot and name what it will do now.
+export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
+  const other = nearest(m,p);
+  const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
+  const urgent = (word,cue)=>({word,cue,urgent:true});
+  if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
+  if(tip.tie)return {word:"Action",cue:tip.cue};
+  if(tip.mat)return {word:tip.action,cue:tip.cue,urgent:tip.open};
+  if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));
+  if (m.pin?.defender===p.slot) return urgent("Kick out",coach.replace(" · Action",""));
+  if (p.mode==="down" && m.version>=8) return urgent("Get up",p.wake?"Hold Guard as you rise":"Tap Get up · Drag to roll away");
+  if (p.mode==="caught") return {word:"Action",cue:p.age<=24?"Hold Guard to slip free":"Pulled off balance"};
+  if (m.lock || m.pin || spot || p.mode==="apron") return {word:"Action",cue:coach};
+  if (p.mode==="held") return {word:"Action",cue:"Tap Counter to escape · Slide from Guard to reverse"};
+  if (p.mode==="perched") return {word:"Down",cue:m.version>=9?"Elbow, Splash or Kick to dive":"Tap Elbow or Kick to dive"};
+  if(m.version>=17 && p.mode==="grip" && !guard && !p.rear && p.stamina>=12 &&
+      p.hype<75 && !p.gripLink && (m.options.mode!=="training" || m.options.drill==="wreckage"))
+    return {word:"Lift",command:"prop",cue:"Punch or Kick to throw · Lift to carry"};
+  if (p.mode==="grip" && m.options.mode!=="training")
+    return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":"Punch or Kick to throw · Dodge to switch"};
+  if (tip.action==="Cover") return urgent("Cover",hasReserve(m,other)?"Cover drains stamina · Rival can escape":"Tap Cover to start the count");
+  if (m.options.mode==="training")
+    return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};
+  if (p.mode==="ready") {
+    if (tip.grab==="Grab feet") return urgent("Return","Grab feet at the apron or tap Return");
+    if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
+    if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
+    if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
+    if (tip.action==="Climb") return {word:"Climb",cue:"Climb the corner · Push out to exit"};
+    if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
+    if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};
+    if (gear) return {word:"Drop",command:"prop",cue:"Punch to swing · Kick to throw"};
+    if (near && other.mode==="down") return {word:"Lift",command:"prop",cue:"Move in close and tap Lift"};
+    if (loose && !near) return {word:"Pick up",command:"prop",cue:"Pick up "+equipment[loose.kind].name};
+    if (m.tick<260) return {word:"Jump",command:"jump",cue:"Drag to move · Push to the edge to run"};
+    return {word:"Jump",command:"jump",cue:near?"Grab to tie up · Hold Guard to block":""};
+  }
+  return {word:tip.action,cue:p.mode==="attack" || p.mode==="stun" || coach.startsWith("Move with")?"":coach};
+}
+
+export function pinPrompt(m, seat, keys, touch) {
+  const {pin} = m;
+  const defender = m.players[pin.defender];
+  const defending = pin.defender === seat;
+  const needed = kicksRequired(defender);
+  const count = Math.floor(pin.age/kickWindow.period);
+  const spent = m.version>=3 && pin.lastBeat === count;
+  const open = defending && canKickOut(pin,m.version,Math.floor(pin.age)+1);
+  const button = Object.keys(keys).find(code=>keys[code]==="action")?.replace(/^(Key|Digit)/,"");
+  const input = touch ? "Tap Kick out" : (button ? button+" / Y" : "Y")+" · Kick out";
+  if(liveStruggle(m))return {count,open,defending,spent,cue:defending?"Tap to escape":"Holding cover",
+    note:defending?"Tap fast · Green gives extra progress":defender.breakout?.out?"No strength left":""};
+  const reserve = hasReserve(m,defender);
+  const cue = !defending ? (reserve ? "Early cover" : "Holding cover") :
+    spent ? "Good timing" : open ? input+" now" : input+" on green";
+  const note = !defending ? (reserve ? "Reserve escape at two" : "") :
+    needed>1 ? (needed-pin.kicks===1 ? "1 beat left" : "2 beats needed") : reserve ? "Time it to save stamina" : "";
+  return {count,cue,note,open,defending,spent};
+}

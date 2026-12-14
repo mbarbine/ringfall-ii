@@ -1,0 +1,7022 @@
+{
+  "roster": [
+    {
+      "id": "chad",
+      "name": "CHAD “THE CLAW” KINSEY",
+      "nickname": "The Mountain Hand",
+      "archetype": "Ringside Roughneck",
+      "locomotionStyle": "baseline",
+      "bio": "A fearless climber with scrapyard balance and an iron grip, Chad treats the FRWF Arena like a piece of heavy equipment: get above it, hold on, and make the landing count.",
+      "signature": "CLAW HAMMER",
+      "taunt": "Raises one iron claw toward the rafters, then points straight down at the landing zone.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 4,
+        "showman": 91,
+        "technical": 69,
+        "aggressive": 82,
+        "reckless": 94,
+        "dirty": 62,
+        "athletic": 72,
+        "powerhouse": 88
+      },
+      "palette": {
+        "primary": "#8a3f32",
+        "secondary": "#263646",
+        "skin": "#c58c70",
+        "emissive": "#f3b84b"
+      },
+      "proportions": {
+        "height": 1.07,
+        "width": 1.12,
+        "headwear": "mullet"
+      },
+      "physics": {
+        "massKg": 109,
+        "standingHeightM": 1.91,
+        "shoulderWidthM": 0.57,
+        "hipWidthM": 0.39,
+        "armLength": 1.07,
+        "legLength": 1,
+        "torsoLength": 1.04,
+        "centerOfMassBias": -0.05,
+        "reachM": 2.02,
+        "muscleStrength": 0.92,
+        "gripStrength": 0.97,
+        "balanceRecovery": 0.7,
+        "jointStiffness": 0.84
+      },
+      "stats": {
+        "power": 88,
+        "speed": 67,
+        "stamina": 42,
+        "technique": 74,
+        "charisma": 94
+      },
+      "portrait": {
+        "url": "/portraits/chad.png",
+        "position": "50% 12%"
+      },
+      "style": {
+        "stride": 1,
+        "guard": 0.88,
+        "armSwing": 1.04,
+        "stance": 0.048,
+        "signatureBase": "skyhook",
+        "commitment": 1.12,
+        "turn": -0.12,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "skyhook",
+          "powerbomb",
+          "gorilla_press_slam",
+          "running_powerslam",
+          "piledriver",
+          "lariat_driver",
+          "jackhammer",
+          "chokeslam",
+          "last_ride_powerbomb",
+          "spinebuster",
+          "death_valley_driver",
+          "f5_whirlwind",
+          "package_piledriver",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_kick",
+        "front_kick",
+        "jumping_front_kick",
+        "bicycle_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "holly_claw",
+      "name": "HOLLY CLAW",
+      "nickname": "The Strongest",
+      "archetype": "Power Grappler",
+      "locomotionStyle": "baseline",
+      "bio": "Holly Claw brings the strongest grip and power in FRWF. Her playable MakeHuman foundation is provisional while the photo-matched likeness is authored.",
+      "signature": "CLAWQUAKE",
+      "taunt": "Raises one iron claw toward the rafters, then points straight down at the landing zone.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 4,
+        "showman": 91,
+        "technical": 69,
+        "aggressive": 82,
+        "reckless": 94,
+        "dirty": 62,
+        "athletic": 72,
+        "powerhouse": 88
+      },
+      "palette": {
+        "primary": "#8a3f32",
+        "secondary": "#263646",
+        "skin": "#c58c70",
+        "emissive": "#f3b84b"
+      },
+      "proportions": {
+        "height": 1.07,
+        "width": 1.12,
+        "headwear": "mullet"
+      },
+      "physics": {
+        "massKg": 109,
+        "standingHeightM": 1.91,
+        "shoulderWidthM": 0.57,
+        "hipWidthM": 0.39,
+        "armLength": 1.07,
+        "legLength": 1,
+        "torsoLength": 1.04,
+        "centerOfMassBias": -0.05,
+        "reachM": 2.02,
+        "muscleStrength": 1,
+        "gripStrength": 1,
+        "balanceRecovery": 0.7,
+        "jointStiffness": 0.84
+      },
+      "stats": {
+        "power": 100,
+        "speed": 62,
+        "stamina": 76,
+        "technique": 80,
+        "charisma": 96
+      },
+      "portrait": {
+        "url": "/assets/roster/holly-claw/reference-original.jpg",
+        "position": "49% 28%"
+      },
+      "style": {
+        "stride": 1,
+        "guard": 0.88,
+        "armSwing": 1.04,
+        "stance": 0.048,
+        "signatureBase": "skyhook",
+        "commitment": 1.12,
+        "turn": -0.12,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "skyhook",
+          "powerbomb",
+          "gorilla_press_slam",
+          "running_powerslam",
+          "piledriver",
+          "lariat_driver",
+          "jackhammer",
+          "chokeslam",
+          "last_ride_powerbomb",
+          "spinebuster",
+          "death_valley_driver",
+          "f5_whirlwind",
+          "package_piledriver",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_kick",
+        "front_kick",
+        "jumping_front_kick",
+        "bicycle_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "chad_young",
+      "name": "YOUNG CHAD “THE CLAW” KINSEY",
+      "nickname": "Young The Mountain Hand",
+      "archetype": "Ringside Roughneck",
+      "locomotionStyle": "baseline",
+      "bio": "A fearless climber with scrapyard balance and an iron grip, Chad treats the FRWF Arena like a piece of heavy equipment: get above it, hold on, and make the landing count.",
+      "signature": "CLAW HAMMER",
+      "taunt": "Raises one iron claw toward the rafters, then points straight down at the landing zone.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 4,
+        "showman": 91,
+        "technical": 69,
+        "aggressive": 82,
+        "reckless": 94,
+        "dirty": 62,
+        "athletic": 72,
+        "powerhouse": 88
+      },
+      "palette": {
+        "primary": "#8a3f32",
+        "secondary": "#263646",
+        "skin": "#c58c70",
+        "emissive": "#f3b84b"
+      },
+      "proportions": {
+        "height": 1.07,
+        "width": 1.12,
+        "headwear": "mullet"
+      },
+      "physics": {
+        "massKg": 109,
+        "standingHeightM": 1.91,
+        "shoulderWidthM": 0.57,
+        "hipWidthM": 0.39,
+        "armLength": 1.07,
+        "legLength": 1,
+        "torsoLength": 1.04,
+        "centerOfMassBias": -0.05,
+        "reachM": 2.02,
+        "muscleStrength": 0.92,
+        "gripStrength": 0.97,
+        "balanceRecovery": 0.7,
+        "jointStiffness": 0.84
+      },
+      "stats": {
+        "power": 88,
+        "speed": 67,
+        "stamina": 42,
+        "technique": 74,
+        "charisma": 94
+      },
+      "portrait": {
+        "url": "/portraits/chad.png",
+        "position": "50% 12%"
+      },
+      "style": {
+        "stride": 1,
+        "guard": 0.88,
+        "armSwing": 1.04,
+        "stance": 0.048,
+        "signatureBase": "skyhook",
+        "commitment": 1.12,
+        "turn": -0.12,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "skyhook",
+          "powerbomb",
+          "gorilla_press_slam",
+          "running_powerslam",
+          "piledriver",
+          "lariat_driver",
+          "jackhammer",
+          "chokeslam",
+          "last_ride_powerbomb",
+          "spinebuster",
+          "death_valley_driver",
+          "f5_whirlwind",
+          "package_piledriver",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_kick",
+        "front_kick",
+        "jumping_front_kick",
+        "bicycle_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "dale",
+      "name": "DALE DAMAGE",
+      "nickname": "The Wrecking Crew",
+      "archetype": "Towering Powerhouse",
+      "locomotionStyle": "baseline",
+      "bio": "6′4″, 225 lb of bearded backyard trouble. Dale traps an opponent’s face under his raised arm for Welcome to the Jungle.",
+      "signature": "WELCOME TO THE JUNGLE",
+      "taunt": "Spreads his arms, plants his boots, and dares anyone to move him.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 6,
+        "showman": 80,
+        "technical": 65,
+        "aggressive": 90,
+        "reckless": 45,
+        "dirty": 35,
+        "athletic": 52,
+        "powerhouse": 99
+      },
+      "palette": {
+        "primary": "#b84932",
+        "secondary": "#172329",
+        "skin": "#b98464",
+        "emissive": "#d7b877"
+      },
+      "proportions": {
+        "height": 1.08,
+        "width": 1.12,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 102.0583,
+        "standingHeightM": 1.9304,
+        "shoulderWidthM": 0.58,
+        "hipWidthM": 0.39,
+        "armLength": 1.08,
+        "legLength": 1.03,
+        "torsoLength": 1.06,
+        "centerOfMassBias": -0.06,
+        "reachM": 2.06,
+        "muscleStrength": 1,
+        "gripStrength": 0.96,
+        "balanceRecovery": 0.65,
+        "jointStiffness": 0.94
+      },
+      "stats": {
+        "power": 99,
+        "speed": 48,
+        "stamina": 73,
+        "technique": 68,
+        "charisma": 87
+      },
+      "portrait": {
+        "url": "/portraits/dale.png",
+        "position": "48% 12%"
+      },
+      "style": {
+        "stride": 1.06,
+        "guard": 0.93,
+        "armSwing": 0.78,
+        "stance": 0.052,
+        "signatureBase": "exploder_suplex",
+        "commitment": 1.24,
+        "turn": 0.08,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "exploder_suplex",
+          "jackhammer",
+          "gutwrench",
+          "chokeslam",
+          "lariat_driver",
+          "death_valley_driver",
+          "sidewalk_slam",
+          "muscle_buster",
+          "spinebuster",
+          "powerbomb",
+          "mountain_drop",
+          "f5_whirlwind",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "crescent_kick",
+        "calf_kick",
+        "crane_kick",
+        "question_mark_kick",
+        "spinning_back_kick"
+      ]
+    },
+    {
+      "id": "dale_young",
+      "name": "YOUNG DALE DAMAGE",
+      "nickname": "Young The Wrecking Crew",
+      "archetype": "Towering Powerhouse",
+      "locomotionStyle": "baseline",
+      "bio": "6′4″, 225 lb of bearded backyard trouble. Dale traps an opponent’s face under his raised arm for Welcome to the Jungle.",
+      "signature": "WELCOME TO THE JUNGLE",
+      "taunt": "Spreads his arms, plants his boots, and dares anyone to move him.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 6,
+        "showman": 80,
+        "technical": 65,
+        "aggressive": 90,
+        "reckless": 45,
+        "dirty": 35,
+        "athletic": 52,
+        "powerhouse": 99
+      },
+      "palette": {
+        "primary": "#b84932",
+        "secondary": "#172329",
+        "skin": "#b98464",
+        "emissive": "#d7b877"
+      },
+      "proportions": {
+        "height": 1.08,
+        "width": 1.12,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 102.0583,
+        "standingHeightM": 1.9304,
+        "shoulderWidthM": 0.58,
+        "hipWidthM": 0.39,
+        "armLength": 1.08,
+        "legLength": 1.03,
+        "torsoLength": 1.06,
+        "centerOfMassBias": -0.06,
+        "reachM": 2.06,
+        "muscleStrength": 1,
+        "gripStrength": 0.96,
+        "balanceRecovery": 0.65,
+        "jointStiffness": 0.94
+      },
+      "stats": {
+        "power": 99,
+        "speed": 48,
+        "stamina": 73,
+        "technique": 68,
+        "charisma": 87
+      },
+      "portrait": {
+        "url": "/portraits/dale.png",
+        "position": "48% 12%"
+      },
+      "style": {
+        "stride": 1.06,
+        "guard": 0.93,
+        "armSwing": 0.78,
+        "stance": 0.052,
+        "signatureBase": "exploder_suplex",
+        "commitment": 1.24,
+        "turn": 0.08,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "exploder_suplex",
+          "jackhammer",
+          "gutwrench",
+          "chokeslam",
+          "lariat_driver",
+          "death_valley_driver",
+          "sidewalk_slam",
+          "muscle_buster",
+          "spinebuster",
+          "powerbomb",
+          "mountain_drop",
+          "f5_whirlwind",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "crescent_kick",
+        "calf_kick",
+        "crane_kick",
+        "question_mark_kick",
+        "spinning_back_kick"
+      ]
+    },
+    {
+      "id": "thomas",
+      "name": "THOMAS “DOUBLE H” MORSE",
+      "nickname": "Double H",
+      "archetype": "Towering Slam Specialist",
+      "locomotionStyle": "baseline",
+      "bio": "A tall, muscular FRWF original with long blonde hair and a beard. Double H closes the distance, lifts with his legs, and drives his opponent into the mat with the Spine Buster.",
+      "signature": "SPINE BUSTER",
+      "taunt": "Spreads his arms, then draws a line across his chest.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 8,
+        "showman": 85,
+        "technical": 82,
+        "aggressive": 92,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 59,
+        "powerhouse": 92
+      },
+      "palette": {
+        "primary": "#af9156",
+        "secondary": "#171a20",
+        "skin": "#be9576",
+        "emissive": "#af9156"
+      },
+      "proportions": {
+        "height": 1.08,
+        "width": 1.226,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 124,
+        "standingHeightM": 2.03,
+        "shoulderWidthM": 0.65,
+        "hipWidthM": 0.43,
+        "armLength": 1.08,
+        "legLength": 1.08,
+        "torsoLength": 1.08,
+        "centerOfMassBias": -0.04,
+        "reachM": 2.11,
+        "muscleStrength": 0.92,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 92,
+        "speed": 59,
+        "stamina": 82,
+        "technique": 82,
+        "charisma": 85
+      },
+      "portrait": null,
+      "style": {
+        "stride": 1.12,
+        "guard": 0.98,
+        "armSwing": 0.86,
+        "stance": 0.046,
+        "signatureBase": "spinebuster",
+        "commitment": 1.16,
+        "turn": 0,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "high_punch"
+        ],
+        "powerMoves": [
+          "spinebuster",
+          "sidewalk_slam",
+          "olympic_slam",
+          "powerbomb",
+          "jackhammer",
+          "running_powerslam",
+          "suplex",
+          "full_nelson_slam",
+          "gutwrench",
+          "last_ride_powerbomb",
+          "lariat_driver",
+          "emerald_flowsion",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "front_snap_kick",
+        "jumping_front_kick",
+        "jumping_side_kick",
+        "dragon_kick",
+        "spin_side_kick",
+        "twisting_fly_kick"
+      ]
+    },
+    {
+      "id": "atlas",
+      "name": "UFO MARK",
+      "nickname": "The Fault Line",
+      "archetype": "Heavyweight Powerhouse",
+      "locomotionStyle": "baseline",
+      "bio": "A former orbital-yard rigger who treats gravity as a negotiable clause. UFO Mark came to the Circuit to make every landing historic.",
+      "signature": "CROWN BREAKER",
+      "taunt": "Raises both fists and dares the Dome to get louder.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 8,
+        "showman": 78,
+        "technical": 64,
+        "aggressive": 92,
+        "reckless": 66,
+        "dirty": 28,
+        "athletic": 54,
+        "powerhouse": 98
+      },
+      "palette": {
+        "primary": "#ff5b35",
+        "secondary": "#35182f",
+        "skin": "#a9654c",
+        "emissive": "#ffcc33"
+      },
+      "proportions": {
+        "height": 1.1,
+        "width": 1.24,
+        "headwear": "crown"
+      },
+      "physics": {
+        "massKg": 126,
+        "standingHeightM": 2.04,
+        "shoulderWidthM": 0.61,
+        "hipWidthM": 0.39,
+        "armLength": 1.04,
+        "legLength": 1.02,
+        "torsoLength": 1.08,
+        "centerOfMassBias": -0.07,
+        "reachM": 2.01,
+        "muscleStrength": 0.98,
+        "gripStrength": 0.91,
+        "balanceRecovery": 0.68,
+        "jointStiffness": 0.94
+      },
+      "stats": {
+        "power": 96,
+        "speed": 48,
+        "stamina": 68,
+        "technique": 70,
+        "charisma": 84
+      },
+      "portrait": null,
+      "style": {
+        "stride": 1.08,
+        "guard": 0.9,
+        "armSwing": 0.72,
+        "stance": 0.055,
+        "signatureBase": "tiger_driver",
+        "commitment": 1.18,
+        "turn": 0.05,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "left_hook",
+          "right_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "tiger_driver",
+          "powerbomb",
+          "jackhammer",
+          "gorilla_press_slam",
+          "choke_powerbomb",
+          "spinebuster",
+          "tombstone",
+          "brainbuster",
+          "f5_whirlwind",
+          "package_piledriver",
+          "thunder_powerbomb",
+          "burning_hammer",
+          "last_ride_powerbomb",
+          "suplex",
+          "mountain_drop",
+          "v_trigger_knee",
+          "lariat_driver"
+        ]
+      },
+      "kicks": [
+        "front_snap_kick",
+        "jumping_front_kick",
+        "crescent_kick",
+        "thrust_kick",
+        "superkick",
+        "twisting_fly_kick"
+      ]
+    },
+    {
+      "id": "sonny",
+      "name": "SONNY SIXXSHOT",
+      "nickname": "Sixxshot",
+      "archetype": "Fast Counter Striker",
+      "locomotionStyle": "baseline",
+      "bio": "The bandana-masked FRWF original brings quick feet, sharp counters and fearless aerial offense.",
+      "signature": "SIXXSHOT FALLOUT",
+      "taunt": "Crosses his arms, then points toward his opponent.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 8,
+        "showman": 91,
+        "technical": 82,
+        "aggressive": 68,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 92,
+        "powerhouse": 68
+      },
+      "palette": {
+        "primary": "#d9d5c5",
+        "secondary": "#36413e",
+        "skin": "#c49a79",
+        "emissive": "#d9d5c5"
+      },
+      "proportions": {
+        "height": 0.952,
+        "width": 0.906,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 82,
+        "standingHeightM": 1.79,
+        "shoulderWidthM": 0.48,
+        "hipWidthM": 0.35,
+        "armLength": 0.952,
+        "legLength": 0.952,
+        "torsoLength": 0.952,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.87,
+        "muscleStrength": 0.68,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 68,
+        "speed": 92,
+        "stamina": 87,
+        "technique": 82,
+        "charisma": 91
+      },
+      "portrait": {
+        "url": "/portraits/sonny.png",
+        "position": "77% 16%"
+      },
+      "style": {
+        "stride": 0.88,
+        "guard": 1.16,
+        "armSwing": 1.12,
+        "stance": 0.02,
+        "signatureBase": "olympic_slam",
+        "commitment": 0.84,
+        "turn": -0.38,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "high_punch",
+          "left_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "olympic_slam",
+          "cutter",
+          "falcon_arrow",
+          "german_suplex",
+          "northern_lights_suplex",
+          "michi_driver",
+          "v_trigger_knee",
+          "canadian_destroyer",
+          "stko_slam",
+          "exploder_suplex",
+          "skyhook",
+          "side_toss",
+          "hammerlock_ddt",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "high_kick",
+        "switch_kick",
+        "capoeira_kick",
+        "tornado_kick",
+        "shining_wizard_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "sonny_young",
+      "name": "YOUNG SONNY SIXXSHOT",
+      "nickname": "Young Sixxshot",
+      "archetype": "Fast Counter Striker",
+      "locomotionStyle": "baseline",
+      "bio": "The bandana-masked FRWF original brings quick feet, sharp counters and fearless aerial offense.",
+      "signature": "SIXXSHOT FALLOUT",
+      "taunt": "Crosses his arms, then points toward his opponent.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 8,
+        "showman": 91,
+        "technical": 82,
+        "aggressive": 68,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 92,
+        "powerhouse": 68
+      },
+      "palette": {
+        "primary": "#d9d5c5",
+        "secondary": "#36413e",
+        "skin": "#c49a79",
+        "emissive": "#d9d5c5"
+      },
+      "proportions": {
+        "height": 0.952,
+        "width": 0.906,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 82,
+        "standingHeightM": 1.79,
+        "shoulderWidthM": 0.48,
+        "hipWidthM": 0.35,
+        "armLength": 0.952,
+        "legLength": 0.952,
+        "torsoLength": 0.952,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.87,
+        "muscleStrength": 0.68,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 68,
+        "speed": 92,
+        "stamina": 87,
+        "technique": 82,
+        "charisma": 91
+      },
+      "portrait": {
+        "url": "/portraits/sonny.png",
+        "position": "77% 16%"
+      },
+      "style": {
+        "stride": 0.88,
+        "guard": 1.16,
+        "armSwing": 1.12,
+        "stance": 0.02,
+        "signatureBase": "olympic_slam",
+        "commitment": 0.84,
+        "turn": -0.38,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "high_punch",
+          "left_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "olympic_slam",
+          "cutter",
+          "falcon_arrow",
+          "german_suplex",
+          "northern_lights_suplex",
+          "michi_driver",
+          "v_trigger_knee",
+          "canadian_destroyer",
+          "stko_slam",
+          "exploder_suplex",
+          "skyhook",
+          "side_toss",
+          "hammerlock_ddt",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "high_kick",
+        "switch_kick",
+        "capoeira_kick",
+        "tornado_kick",
+        "shining_wizard_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "wrecking_ball",
+      "name": "THE WRECKING BALL",
+      "nickname": "The Wrecking Ball",
+      "archetype": "Super Heavyweight",
+      "locomotionStyle": "baseline",
+      "bio": "A tall, enormous FRWF original with glasses and a cream vest. His size gives every lift, body check and landing unmistakable weight.",
+      "signature": "WRECKING BALL CRUSH",
+      "taunt": "Plants his feet and raises a clenched fist.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 8,
+        "showman": 89,
+        "technical": 63,
+        "aggressive": 99,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 36,
+        "powerhouse": 99
+      },
+      "palette": {
+        "primary": "#d4c49a",
+        "secondary": "#191c20",
+        "skin": "#c29b7d",
+        "emissive": "#d4c49a"
+      },
+      "proportions": {
+        "height": 1.069,
+        "width": 1.434,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "torsoDepthM": 0.48,
+        "massKg": 181,
+        "standingHeightM": 2.01,
+        "shoulderWidthM": 0.76,
+        "hipWidthM": 0.56,
+        "armLength": 1.069,
+        "legLength": 1.069,
+        "torsoLength": 1.069,
+        "centerOfMassBias": -0.04,
+        "reachM": 2.09,
+        "muscleStrength": 0.99,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 99,
+        "speed": 36,
+        "stamina": 67,
+        "technique": 63,
+        "charisma": 89
+      },
+      "portrait": {
+        "url": "/portraits/wrecking_ball.png",
+        "position": "50% 16%"
+      },
+      "style": {
+        "stride": 0.82,
+        "guard": 0.8,
+        "armSwing": 0.6,
+        "stance": 0.085,
+        "signatureBase": "mountain_drop",
+        "commitment": 1.32,
+        "turn": 0.02,
+        "chain": [
+          "jab",
+          "slap",
+          "chop",
+          "right_hook",
+          "headbutt",
+          "low_punch"
+        ],
+        "powerMoves": [
+          "mountain_drop",
+          "gorilla_press_slam",
+          "chokeslam",
+          "powerbomb",
+          "tombstone",
+          "package_piledriver",
+          "piledriver",
+          "burning_hammer",
+          "f5_whirlwind",
+          "death_valley_driver",
+          "jackhammer",
+          "spinebuster",
+          "emerald_flowsion",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_shin_kick",
+        "stomp_kick",
+        "mule_kick",
+        "sweep_kick",
+        "jumping_knee",
+        "crane_kick"
+      ]
+    },
+    {
+      "id": "steve",
+      "name": "STEVE “STRIKING LIGHTNING” LEWBALLIN",
+      "nickname": "Striking Lightning",
+      "archetype": "Precision Brawler",
+      "locomotionStyle": "baseline",
+      "bio": "The FRWF original in glasses and a dark jacket. Steve works close, counters cleanly and builds toward an explosive signature slam.",
+      "signature": "LIGHTNING DRIVER",
+      "taunt": "Adjusts his jacket, then raises his guard.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 8,
+        "showman": 90,
+        "technical": 92,
+        "aggressive": 79,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 79,
+        "powerhouse": 79
+      },
+      "palette": {
+        "primary": "#70a190",
+        "secondary": "#24262b",
+        "skin": "#b89375",
+        "emissive": "#70a190"
+      },
+      "proportions": {
+        "height": 0.984,
+        "width": 0.981,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 94,
+        "standingHeightM": 1.85,
+        "shoulderWidthM": 0.52,
+        "hipWidthM": 0.38,
+        "armLength": 0.984,
+        "legLength": 0.984,
+        "torsoLength": 0.984,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.93,
+        "muscleStrength": 0.79,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 79,
+        "speed": 79,
+        "stamina": 84,
+        "technique": 92,
+        "charisma": 90
+      },
+      "portrait": {
+        "url": "/portraits/steve.png",
+        "position": "50% 16%"
+      },
+      "style": {
+        "stride": 0.94,
+        "guard": 1.2,
+        "armSwing": 0.76,
+        "stance": 0.029,
+        "signatureBase": "piledriver",
+        "commitment": 1.02,
+        "turn": -0.08,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "high_punch"
+        ],
+        "powerMoves": [
+          "piledriver",
+          "tiger_driver",
+          "brainbuster",
+          "storm_breaker_driver",
+          "package_piledriver",
+          "michi_driver",
+          "tombstone",
+          "canadian_destroyer",
+          "jackhammer",
+          "powerbomb",
+          "exploder_suplex",
+          "emerald_flowsion",
+          "falcon_suplex_bomb",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "front_kick",
+        "high_kick",
+        "switch_kick",
+        "capoeira_kick",
+        "superkick",
+        "twisting_fly_kick"
+      ]
+    },
+    {
+      "id": "vex",
+      "name": "HUPMAN",
+      "nickname": "Live Wire",
+      "archetype": "Agile Striker",
+      "locomotionStyle": "baseline",
+      "bio": "A rooftop courier turned combat showstopper. Hupman attacks in bright, impossible angles and leaves before the echo arrives.",
+      "signature": "VOLT FALLOUT",
+      "taunt": "Sketches a lightning bolt in the air with one glowing glove.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 22,
+        "showman": 96,
+        "technical": 76,
+        "aggressive": 72,
+        "reckless": 88,
+        "dirty": 18,
+        "athletic": 99,
+        "powerhouse": 42
+      },
+      "palette": {
+        "primary": "#d7ff38",
+        "secondary": "#20364a",
+        "skin": "#7e513f",
+        "emissive": "#50f7ff"
+      },
+      "proportions": {
+        "height": 1.02,
+        "width": 0.86,
+        "headwear": "mohawk"
+      },
+      "physics": {
+        "massKg": 78,
+        "standingHeightM": 1.82,
+        "shoulderWidthM": 0.46,
+        "hipWidthM": 0.34,
+        "armLength": 1.04,
+        "legLength": 1.08,
+        "torsoLength": 0.96,
+        "centerOfMassBias": 0.02,
+        "reachM": 1.88,
+        "muscleStrength": 0.72,
+        "gripStrength": 0.7,
+        "balanceRecovery": 0.94,
+        "jointStiffness": 0.82
+      },
+      "stats": {
+        "power": 64,
+        "speed": 97,
+        "stamina": 82,
+        "technique": 78,
+        "charisma": 91
+      },
+      "portrait": null,
+      "style": {
+        "stride": 0.9,
+        "guard": 1.12,
+        "armSwing": 1.18,
+        "stance": 0.018,
+        "signatureBase": "cutter",
+        "commitment": 0.88,
+        "turn": 0.4,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "high_punch",
+          "left_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "cutter",
+          "falcon_arrow",
+          "exploder_suplex",
+          "michi_driver",
+          "german_suplex",
+          "northern_lights_suplex",
+          "skyhook",
+          "stko_slam",
+          "hammerlock_ddt",
+          "canadian_destroyer",
+          "side_toss",
+          "olympic_slam",
+          "v_trigger_knee",
+          "falcon_suplex_bomb",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "switch_kick",
+        "roundhouse",
+        "capoeira_kick",
+        "tornado_kick",
+        "enzuigiri",
+        "heel_hook_kick"
+      ]
+    },
+    {
+      "id": "john",
+      "name": "JOHN “THE TRAIN” THUNDAS",
+      "nickname": "The Train",
+      "archetype": "Ringside Power Brawler",
+      "locomotionStyle": "baseline",
+      "bio": "The FRWF original with long dark hair, a goatee and green shades. The Train builds momentum and commits his whole body to the finish.",
+      "signature": "THUNDER RAIL",
+      "taunt": "Throws both arms wide and calls for the crowd.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 8,
+        "showman": 96,
+        "technical": 73,
+        "aggressive": 89,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 64,
+        "powerhouse": 89
+      },
+      "palette": {
+        "primary": "#85a949",
+        "secondary": "#202223",
+        "skin": "#c19a79",
+        "emissive": "#85a949"
+      },
+      "proportions": {
+        "height": 1.016,
+        "width": 1.094,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 109,
+        "standingHeightM": 1.91,
+        "shoulderWidthM": 0.58,
+        "hipWidthM": 0.4,
+        "armLength": 1.016,
+        "legLength": 1.016,
+        "torsoLength": 1.016,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.99,
+        "muscleStrength": 0.89,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 89,
+        "speed": 64,
+        "stamina": 78,
+        "technique": 73,
+        "charisma": 96
+      },
+      "portrait": {
+        "url": "/portraits/john.png",
+        "position": "50% 25%"
+      },
+      "style": {
+        "stride": 1.04,
+        "guard": 0.87,
+        "armSwing": 1.08,
+        "stance": 0.057,
+        "signatureBase": "powerbomb",
+        "commitment": 1.08,
+        "turn": -0.22,
+        "chain": [
+          "jab",
+          "chop",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "high_punch"
+        ],
+        "powerMoves": [
+          "powerbomb",
+          "jackhammer",
+          "spinebuster",
+          "choke_powerbomb",
+          "full_nelson_slam",
+          "running_powerslam",
+          "last_ride_powerbomb",
+          "lariat_driver",
+          "f5_whirlwind",
+          "chokeslam",
+          "tombstone",
+          "mountain_drop",
+          "emerald_flowsion",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_kick",
+        "front_snap_kick",
+        "jumping_front_kick",
+        "flying_knee_strike"
+      ]
+    },
+    {
+      "id": "justin",
+      "name": "JUSTIN “THE CHEF” COOK",
+      "nickname": "The Chef",
+      "archetype": "Technical Showman",
+      "locomotionStyle": "baseline",
+      "bio": "The FRWF original in glasses, a white chef hat and black apron. The Chef works the clinch patiently before serving up his signature slam.",
+      "signature": "THE MAIN COURSE",
+      "taunt": "Raises a fist and beckons his opponent closer.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 8,
+        "showman": 94,
+        "technical": 92,
+        "aggressive": 76,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 76,
+        "powerhouse": 76
+      },
+      "palette": {
+        "primary": "#d9d3b6",
+        "secondary": "#202221",
+        "skin": "#b9997b",
+        "emissive": "#d9d3b6"
+      },
+      "proportions": {
+        "height": 0.995,
+        "width": 1,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 93,
+        "standingHeightM": 1.87,
+        "shoulderWidthM": 0.53,
+        "hipWidthM": 0.38,
+        "armLength": 0.995,
+        "legLength": 0.995,
+        "torsoLength": 0.995,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.95,
+        "muscleStrength": 0.76,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 76,
+        "speed": 76,
+        "stamina": 88,
+        "technique": 92,
+        "charisma": 94
+      },
+      "portrait": {
+        "url": "/portraits/justin.png",
+        "position": "76% 20%"
+      },
+      "style": {
+        "stride": 0.95,
+        "guard": 1.06,
+        "armSwing": 0.88,
+        "stance": 0.033,
+        "signatureBase": "michi_driver",
+        "commitment": 1.13,
+        "turn": 0.24,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "michi_driver",
+          "tiger_driver",
+          "falcon_arrow",
+          "northern_lights_suplex",
+          "v_trigger_knee",
+          "cutter",
+          "exploder_suplex",
+          "steenalizer",
+          "brainbuster",
+          "german_suplex",
+          "olympic_slam",
+          "falcon_suplex_bomb",
+          "hammerlock_ddt",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "jumping_side_kick",
+        "dragon_kick",
+        "capoeira_kick",
+        "dropkick",
+        "tornado_heel_kick",
+        "heel_hook_kick"
+      ]
+    },
+    {
+      "id": "mondo",
+      "name": "MONDO",
+      "nickname": "Mondo",
+      "archetype": "Masked Chaos Brawler",
+      "locomotionStyle": "baseline",
+      "bio": "The FRWF original in a green mask, colorful head wrap and tie-dye shirt. Mondo brings unpredictable movement and a heavy landing.",
+      "signature": "MONDO MELTDOWN",
+      "taunt": "Tilts his head, opens his arms and lets the crowd answer.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 8,
+        "showman": 98,
+        "technical": 77,
+        "aggressive": 85,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 65,
+        "powerhouse": 85
+      },
+      "palette": {
+        "primary": "#6db47d",
+        "secondary": "#37483d",
+        "skin": "#bc9575",
+        "emissive": "#6db47d"
+      },
+      "proportions": {
+        "height": 1,
+        "width": 1.132,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 112,
+        "standingHeightM": 1.88,
+        "shoulderWidthM": 0.6,
+        "hipWidthM": 0.43,
+        "armLength": 1,
+        "legLength": 1,
+        "torsoLength": 1,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.96,
+        "muscleStrength": 0.85,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 85,
+        "speed": 65,
+        "stamina": 79,
+        "technique": 77,
+        "charisma": 98
+      },
+      "portrait": {
+        "url": "/portraits/mondo.png",
+        "position": "29% 20%"
+      },
+      "style": {
+        "stride": 0.92,
+        "guard": 0.82,
+        "armSwing": 1.15,
+        "stance": 0.071,
+        "signatureBase": "brainbuster",
+        "commitment": 1.2,
+        "turn": -0.3,
+        "chain": [
+          "jab",
+          "slap",
+          "chop",
+          "right_hook",
+          "headbutt",
+          "low_punch"
+        ],
+        "powerMoves": [
+          "brainbuster",
+          "storm_breaker_driver",
+          "exploder_suplex",
+          "german_suplex",
+          "tombstone",
+          "package_piledriver",
+          "piledriver",
+          "burning_hammer",
+          "death_valley_driver",
+          "tiger_driver",
+          "chokeslam",
+          "emerald_flowsion",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "roundhouse",
+        "spinning_hook_kick",
+        "tornado_heel_kick",
+        "twisting_fly_kick",
+        "enzuigiri",
+        "scorpion_kick"
+      ]
+    },
+    {
+      "id": "nova",
+      "name": "ROB RAGE",
+      "nickname": "The Lockstar",
+      "archetype": "Technical Grappler",
+      "locomotionStyle": "baseline",
+      "bio": "Raised in a zero-gravity acrobatics house, Rob Rage sees a match as a moving equation—and every opponent as the final variable.",
+      "signature": "EVENT HORIZON",
+      "taunt": "Calmly traces a circle, then snaps it shut.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 14,
+        "showman": 82,
+        "technical": 99,
+        "aggressive": 62,
+        "reckless": 68,
+        "dirty": 10,
+        "athletic": 94,
+        "powerhouse": 42
+      },
+      "palette": {
+        "primary": "#b77bff",
+        "secondary": "#181734",
+        "skin": "#d39a77",
+        "emissive": "#ff63c3"
+      },
+      "proportions": {
+        "height": 1.05,
+        "width": 0.94,
+        "headwear": "mask"
+      },
+      "physics": {
+        "massKg": 81,
+        "standingHeightM": 1.78,
+        "shoulderWidthM": 0.49,
+        "hipWidthM": 0.37,
+        "armLength": 1.06,
+        "legLength": 1.08,
+        "torsoLength": 0.94,
+        "centerOfMassBias": -0.025,
+        "reachM": 1.97,
+        "muscleStrength": 0.76,
+        "gripStrength": 0.98,
+        "balanceRecovery": 0.99,
+        "jointStiffness": 0.96
+      },
+      "stats": {
+        "power": 68,
+        "speed": 86,
+        "stamina": 94,
+        "technique": 98,
+        "charisma": 84
+      },
+      "portrait": null,
+      "style": {
+        "stride": 0.96,
+        "guard": 1.08,
+        "armSwing": 0.82,
+        "stance": 0.035,
+        "signatureBase": "falcon_arrow",
+        "commitment": 1.04,
+        "turn": -0.18,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "falcon_arrow",
+          "german_suplex",
+          "northern_lights_suplex",
+          "skyhook",
+          "suplex",
+          "falcon_suplex_bomb",
+          "olympic_slam",
+          "cutter",
+          "michi_driver",
+          "steenalizer",
+          "exploder_suplex",
+          "hammerlock_ddt",
+          "stko_slam",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "jumping_side_kick",
+        "shining_wizard_kick",
+        "overhead_kick",
+        "dropkick",
+        "scorpion_kick"
+      ]
+    },
+    {
+      "id": "gil",
+      "name": "G.I. JIL",
+      "nickname": "G.I. Jil",
+      "archetype": "Agile Grappler",
+      "locomotionStyle": "baseline",
+      "bio": "The FRWF original with long brown hair, a camouflage cap, black top and denim shorts. Quick footwork sets up precise counters and a decisive throw.",
+      "signature": "FIELD MANEUVER",
+      "taunt": "Salutes the crowd, then settles into a ready stance.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 12,
+        "showman": 92,
+        "technical": 94,
+        "aggressive": 72,
+        "reckless": 76,
+        "dirty": 28,
+        "athletic": 99,
+        "powerhouse": 52
+      },
+      "palette": {
+        "primary": "#898659",
+        "secondary": "#20252a",
+        "skin": "#c39b81",
+        "emissive": "#898659"
+      },
+      "proportions": {
+        "height": 0.94,
+        "width": 0.9,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 73,
+        "standingHeightM": 1.72,
+        "shoulderWidthM": 0.46,
+        "hipWidthM": 0.38,
+        "armLength": 0.94,
+        "legLength": 0.98,
+        "torsoLength": 0.96,
+        "centerOfMassBias": -0.02,
+        "reachM": 1.84,
+        "muscleStrength": 0.7,
+        "gripStrength": 0.94,
+        "balanceRecovery": 0.93,
+        "jointStiffness": 0.88
+      },
+      "stats": {
+        "power": 70,
+        "speed": 96,
+        "stamina": 94,
+        "technique": 94,
+        "charisma": 92
+      },
+      "portrait": {
+        "url": "/portraits/gil.png",
+        "position": "57% 15%"
+      },
+      "style": {
+        "stride": 0.86,
+        "guard": 1.14,
+        "armSwing": 0.94,
+        "stance": 0.024,
+        "signatureBase": "german_suplex",
+        "commitment": 0.9,
+        "turn": 0.32,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "high_punch",
+          "left_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "german_suplex",
+          "northern_lights_suplex",
+          "suplex",
+          "falcon_arrow",
+          "falcon_suplex_bomb",
+          "olympic_slam",
+          "skyhook",
+          "steenalizer",
+          "gutwrench",
+          "michi_driver",
+          "exploder_suplex",
+          "hammerlock_ddt",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "front_snap_kick",
+        "switch_kick",
+        "jumping_side_kick",
+        "scissor_kick",
+        "spin_side_kick",
+        "crane_kick"
+      ]
+    },
+    {
+      "id": "josh",
+      "name": "JOSH “THE ENFORCER”",
+      "nickname": "The Enforcer",
+      "archetype": "Counter Brawler",
+      "locomotionStyle": "baseline",
+      "bio": "An FRWF original with a cap, goatee and black sleeveless shirt. The Enforcer works behind a sharp jab and answers pressure with a committed counter.",
+      "signature": "ENFORCER SLAM",
+      "taunt": "Raises his fists and settles into a firm guard.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 8,
+        "showman": 76,
+        "technical": 84,
+        "aggressive": 82,
+        "reckless": 40,
+        "dirty": 30,
+        "athletic": 78,
+        "powerhouse": 72
+      },
+      "palette": {
+        "primary": "#b7a37c",
+        "secondary": "#202124",
+        "skin": "#c49a79",
+        "emissive": "#b7a37c"
+      },
+      "proportions": {
+        "height": 0.984,
+        "width": 0.96,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 88,
+        "standingHeightM": 1.85,
+        "shoulderWidthM": 0.51,
+        "hipWidthM": 0.37,
+        "armLength": 1,
+        "legLength": 1,
+        "torsoLength": 1,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.93,
+        "muscleStrength": 0.78,
+        "gripStrength": 0.86,
+        "balanceRecovery": 0.84,
+        "jointStiffness": 0.88
+      },
+      "stats": {
+        "power": 78,
+        "speed": 78,
+        "stamina": 84,
+        "technique": 84,
+        "charisma": 76
+      },
+      "portrait": {
+        "url": "/portraits/josh.png",
+        "position": "50% 35%"
+      },
+      "style": {
+        "stride": 0.97,
+        "guard": 1.1,
+        "armSwing": 0.92,
+        "stance": 0.038,
+        "signatureBase": "running_powerslam",
+        "commitment": 0.98,
+        "turn": -0.14,
+        "chain": [
+          "jab",
+          "slap",
+          "chop",
+          "right_hook",
+          "headbutt",
+          "low_punch"
+        ],
+        "powerMoves": [
+          "running_powerslam",
+          "spinebuster",
+          "sidewalk_slam",
+          "chokeslam",
+          "jackhammer",
+          "lariat_driver",
+          "powerbomb",
+          "full_nelson_slam",
+          "muscle_buster",
+          "death_valley_driver",
+          "mountain_drop",
+          "stko_slam",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_shin_kick",
+        "stomp_kick",
+        "low_kick",
+        "crane_kick",
+        "axe_heel_kick",
+        "crescent_axe_kick"
+      ]
+    },
+    {
+      "id": "chelsea",
+      "name": "CHELSEA WHIPLASH",
+      "nickname": "Whiplash",
+      "archetype": "Agile Grappler",
+      "locomotionStyle": "baseline",
+      "bio": "An FRWF original inspired by the supplied archive. A playable movement and signature profile; the shared model is provisional while the individual likeness and attire are authored.",
+      "signature": "WHIPLASH REVERSAL",
+      "taunt": "Salutes the crowd, then settles into a ready stance.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 18,
+        "showman": 96,
+        "technical": 91,
+        "aggressive": 74,
+        "reckless": 88,
+        "dirty": 24,
+        "athletic": 96,
+        "powerhouse": 58
+      },
+      "palette": {
+        "primary": "#dba56d",
+        "secondary": "#20252a",
+        "skin": "#c39b81",
+        "emissive": "#898659"
+      },
+      "proportions": {
+        "height": 0.92,
+        "width": 0.96,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 73,
+        "standingHeightM": 1.69,
+        "shoulderWidthM": 0.45,
+        "hipWidthM": 0.38,
+        "armLength": 0.92,
+        "legLength": 0.98,
+        "torsoLength": 0.94,
+        "centerOfMassBias": -0.015,
+        "reachM": 1.82,
+        "muscleStrength": 0.72,
+        "gripStrength": 0.84,
+        "balanceRecovery": 0.94,
+        "jointStiffness": 0.84
+      },
+      "stats": {
+        "power": 68,
+        "speed": 94,
+        "stamina": 92,
+        "technique": 91,
+        "charisma": 96
+      },
+      "portrait": {
+        "url": "/archive/chelsea-whiplash.png",
+        "position": "70% 25%"
+      },
+      "style": {
+        "stride": 0.91,
+        "guard": 1.02,
+        "armSwing": 0.81,
+        "stance": 0.026,
+        "signatureBase": "chokeslam",
+        "commitment": 0.95,
+        "turn": -0.27,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "chokeslam",
+          "cutter",
+          "v_trigger_knee",
+          "northern_lights_suplex",
+          "exploder_suplex",
+          "michi_driver",
+          "canadian_destroyer",
+          "falcon_arrow",
+          "german_suplex",
+          "skyhook",
+          "side_toss",
+          "stko_slam",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "high_kick",
+        "capoeira_kick",
+        "dragon_kick",
+        "shining_wizard_kick",
+        "twisting_fly_kick"
+      ]
+    },
+    {
+      "id": "brick",
+      "name": "MIKE MCMAHAN",
+      "nickname": "Last Courtesy",
+      "archetype": "Balanced Brawler",
+      "locomotionStyle": "baseline",
+      "bio": "A scrapyard pit champion with one rule: return every favor with interest. Mike McMahan can turn any loose object into a headline.",
+      "signature": "MERCY DROP",
+      "taunt": "Dusts off both hands with theatrical disappointment.",
+      "tendency": "aggressive",
+      "personality": {
+        "cowardly": 12,
+        "showman": 72,
+        "technical": 70,
+        "aggressive": 86,
+        "reckless": 70,
+        "dirty": 84,
+        "athletic": 71,
+        "powerhouse": 82
+      },
+      "palette": {
+        "primary": "#41b8ff",
+        "secondary": "#1b2735",
+        "skin": "#553a32",
+        "emissive": "#ff4d88"
+      },
+      "proportions": {
+        "height": 1.07,
+        "width": 1.08,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 122,
+        "standingHeightM": 1.8,
+        "shoulderWidthM": 0.55,
+        "hipWidthM": 0.38,
+        "armLength": 1.02,
+        "legLength": 1.01,
+        "torsoLength": 1.03,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.93,
+        "muscleStrength": 0.87,
+        "gripStrength": 0.84,
+        "balanceRecovery": 0.82,
+        "jointStiffness": 0.86
+      },
+      "stats": {
+        "power": 82,
+        "speed": 76,
+        "stamina": 80,
+        "technique": 79,
+        "charisma": 82
+      },
+      "portrait": null,
+      "style": {
+        "stride": 0.98,
+        "guard": 0.86,
+        "armSwing": 0.95,
+        "stance": 0.06,
+        "signatureBase": "death_valley_driver",
+        "commitment": 1.1,
+        "turn": 0.16,
+        "chain": [
+          "jab",
+          "right_hook",
+          "low_punch",
+          "left_hook",
+          "headbutt",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "death_valley_driver",
+          "chokeslam",
+          "sidewalk_slam",
+          "mountain_drop",
+          "spinebuster",
+          "powerbomb",
+          "tombstone",
+          "package_piledriver",
+          "emerald_flowsion",
+          "muscle_buster",
+          "jackhammer",
+          "brainbuster",
+          "f5_whirlwind",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_shin_kick",
+        "low_kick",
+        "front_snap_kick",
+        "mule_kick",
+        "axe_heel_kick",
+        "crane_kick"
+      ]
+    },
+    {
+      "id": "britt",
+      "name": "ANASTASIA BRITT",
+      "nickname": "Anastasia Britt",
+      "archetype": "Agile Grappler",
+      "locomotionStyle": "baseline",
+      "bio": "A poised FRWF grappler with quick footwork and a sharp counter game. Her shared model remains provisional while her individual likeness and attire are authored.",
+      "signature": "BASH LANDING",
+      "taunt": "Salutes the crowd, then settles into a ready stance.",
+      "tendency": "technical",
+      "personality": {
+        "cowardly": 12,
+        "showman": 99,
+        "technical": 78,
+        "aggressive": 94,
+        "reckless": 82,
+        "dirty": 52,
+        "athletic": 78,
+        "powerhouse": 91
+      },
+      "palette": {
+        "primary": "#e14798",
+        "secondary": "#20252a",
+        "skin": "#c39b81",
+        "emissive": "#898659"
+      },
+      "proportions": {
+        "height": 0.92,
+        "width": 1.01,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 88,
+        "standingHeightM": 1.72,
+        "shoulderWidthM": 0.53,
+        "hipWidthM": 0.42,
+        "armLength": 0.96,
+        "legLength": 0.98,
+        "torsoLength": 1.02,
+        "centerOfMassBias": -0.06,
+        "reachM": 1.9,
+        "muscleStrength": 0.88,
+        "gripStrength": 0.93,
+        "balanceRecovery": 0.79,
+        "jointStiffness": 0.96
+      },
+      "stats": {
+        "power": 91,
+        "speed": 73,
+        "stamina": 78,
+        "technique": 79,
+        "charisma": 99
+      },
+      "portrait": {
+        "url": "/portraits/anastasia-britt.png",
+        "position": "50% 34%"
+      },
+      "style": {
+        "stride": 1.03,
+        "guard": 1.06,
+        "armSwing": 0.8700000000000001,
+        "stance": 0.031,
+        "signatureBase": "full_nelson_slam",
+        "commitment": 1.02,
+        "turn": -0.1,
+        "chain": [
+          "jab",
+          "combo",
+          "headbutt",
+          "high_punch",
+          "left_hook",
+          "uppercut"
+        ],
+        "powerMoves": [
+          "full_nelson_slam",
+          "tiger_driver",
+          "powerbomb",
+          "gorilla_press_slam",
+          "emerald_flowsion",
+          "mountain_drop",
+          "spinebuster",
+          "muscle_buster",
+          "jackhammer",
+          "running_powerslam",
+          "brainbuster",
+          "lariat_driver",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "crescent_kick",
+        "front_snap_kick",
+        "switch_kick",
+        "thrust_kick",
+        "spinning_back_kick"
+      ]
+    },
+    {
+      "id": "beer_bandit_bill",
+      "name": "BEER BANDIT BILL",
+      "nickname": "Beer Bandit Bill",
+      "archetype": "Fast Counter Striker",
+      "locomotionStyle": "baseline",
+      "bio": "An FRWF original inspired by the supplied archive. A playable movement and signature profile; the shared model is provisional while the individual likeness and attire are authored.",
+      "signature": "GREEN LIGHT HEIST",
+      "taunt": "Crosses his arms, then points toward his opponent.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 8,
+        "showman": 91,
+        "technical": 82,
+        "aggressive": 68,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 92,
+        "powerhouse": 68
+      },
+      "palette": {
+        "primary": "#76bd3b",
+        "secondary": "#36413e",
+        "skin": "#c49a79",
+        "emissive": "#d9d5c5"
+      },
+      "proportions": {
+        "height": 0.952,
+        "width": 0.906,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 82,
+        "standingHeightM": 1.79,
+        "shoulderWidthM": 0.48,
+        "hipWidthM": 0.35,
+        "armLength": 0.952,
+        "legLength": 0.952,
+        "torsoLength": 0.952,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.87,
+        "muscleStrength": 0.68,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 68,
+        "speed": 92,
+        "stamina": 87,
+        "technique": 82,
+        "charisma": 91
+      },
+      "portrait": {
+        "url": "/archive/beer-bandits.png",
+        "position": "22% 30%"
+      },
+      "style": {
+        "stride": 0.93,
+        "guard": 1.1,
+        "armSwing": 0.93,
+        "stance": 0.036,
+        "signatureBase": "jackhammer",
+        "commitment": 1.0899999999999999,
+        "turn": 0.07,
+        "chain": [
+          "jab",
+          "slap",
+          "chop",
+          "right_hook",
+          "headbutt",
+          "low_punch"
+        ],
+        "powerMoves": [
+          "jackhammer",
+          "running_powerslam",
+          "brainbuster",
+          "storm_breaker_driver",
+          "piledriver",
+          "f5_whirlwind",
+          "powerbomb",
+          "last_ride_powerbomb",
+          "death_valley_driver",
+          "spinebuster",
+          "tombstone",
+          "package_piledriver",
+          "thunder_powerbomb"
+        ]
+      },
+      "kicks": [
+        "low_shin_kick",
+        "stomp_kick",
+        "sweep_kick",
+        "crane_kick",
+        "jumping_knee",
+        "twisting_fly_kick"
+      ]
+    },
+    {
+      "id": "beer_bandit_ted",
+      "name": "BEER BANDIT TED",
+      "nickname": "Beer Bandit Ted",
+      "archetype": "Fast Counter Striker",
+      "locomotionStyle": "baseline",
+      "bio": "An FRWF original inspired by the supplied archive. A playable movement and signature profile; the shared model is provisional while the individual likeness and attire are authored.",
+      "signature": "LAST CALL DRIVER",
+      "taunt": "Crosses his arms, then points toward his opponent.",
+      "tendency": "opportunistic",
+      "personality": {
+        "cowardly": 8,
+        "showman": 91,
+        "technical": 82,
+        "aggressive": 68,
+        "reckless": 45,
+        "dirty": 25,
+        "athletic": 92,
+        "powerhouse": 68
+      },
+      "palette": {
+        "primary": "#696f76",
+        "secondary": "#36413e",
+        "skin": "#c49a79",
+        "emissive": "#d9d5c5"
+      },
+      "proportions": {
+        "height": 0.952,
+        "width": 0.906,
+        "headwear": "bandana"
+      },
+      "physics": {
+        "massKg": 82,
+        "standingHeightM": 1.79,
+        "shoulderWidthM": 0.48,
+        "hipWidthM": 0.35,
+        "armLength": 0.952,
+        "legLength": 0.952,
+        "torsoLength": 0.952,
+        "centerOfMassBias": -0.04,
+        "reachM": 1.87,
+        "muscleStrength": 0.68,
+        "gripStrength": 0.9,
+        "balanceRecovery": 0.8,
+        "jointStiffness": 0.9
+      },
+      "stats": {
+        "power": 68,
+        "speed": 92,
+        "stamina": 87,
+        "technique": 82,
+        "charisma": 91
+      },
+      "portrait": {
+        "url": "/archive/beer-bandits.png",
+        "position": "70% 20%"
+      },
+      "style": {
+        "stride": 1.07,
+        "guard": 1.14,
+        "armSwing": 0.99,
+        "stance": 0.041,
+        "signatureBase": "tombstone",
+        "commitment": 1.16,
+        "turn": 0.24,
+        "chain": [
+          "jab",
+          "slap",
+          "chop",
+          "right_hook",
+          "headbutt",
+          "low_punch"
+        ],
+        "powerMoves": [
+          "tombstone",
+          "death_valley_driver",
+          "powerbomb",
+          "choke_powerbomb",
+          "package_piledriver",
+          "burning_hammer",
+          "full_nelson_slam",
+          "mountain_drop",
+          "chokeslam",
+          "jackhammer",
+          "piledriver",
+          "emerald_flowsion",
+          "death_sentence_driver"
+        ]
+      },
+      "kicks": [
+        "front_kick",
+        "high_kick",
+        "jumping_front_kick",
+        "flying_knee_strike"
+      ]
+    }
+  ],
+  "moves": {
+    "head_bop": {
+      "id": "head_bop",
+      "displayName": "Double Fist Head Bop",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.35,
+      "staminaCost": 9,
+      "momentumGain": 10,
+      "damage": 9,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.28,
+      "knockback": 0.65,
+      "knockdownStrength": 0.1,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 8,
+      "animationKey": "heavyStrike"
+    },
+    "ground_head_bop": {
+      "id": "ground_head_bop",
+      "displayName": "Ground Double Fist Smash",
+      "category": "ground",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.8,
+      "staminaCost": 9,
+      "momentumGain": 8,
+      "damage": 8,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.34,
+      "knockback": 0.1,
+      "knockdownStrength": 0,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 7,
+      "animationKey": "heavyStrike"
+    },
+    "jab": {
+      "id": "jab",
+      "displayName": "Circuit Jab",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.35,
+      "staminaCost": 5,
+      "momentumGain": 7,
+      "damage": 5,
+      "anticipationDuration": 0.14,
+      "activeDuration": 0.3,
+      "recoveryDuration": 0.2,
+      "knockback": 0.55,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 3,
+      "animationKey": "jab"
+    },
+    "slap": {
+      "id": "slap",
+      "displayName": "Open Palm Slap",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.4,
+      "staminaCost": 6,
+      "momentumGain": 8,
+      "damage": 5,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.26,
+      "knockback": 0.55,
+      "knockdownStrength": 0.05,
+      "counterWindow": [
+        0.07,
+        0.15
+      ],
+      "hypeValue": 6,
+      "animationKey": "jab"
+    },
+    "chop": {
+      "id": "chop",
+      "displayName": "Knife Edge Chop",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.5,
+      "staminaCost": 8,
+      "momentumGain": 10,
+      "damage": 8,
+      "anticipationDuration": 0.23,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.3,
+      "knockback": 0.7,
+      "knockdownStrength": 0.08,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 10,
+      "animationKey": "heavyStrike"
+    },
+    "low_punch": {
+      "id": "low_punch",
+      "displayName": "Body Shot",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.35,
+      "staminaCost": 7,
+      "momentumGain": 8,
+      "damage": 7,
+      "anticipationDuration": 0.17,
+      "activeDuration": 0.34,
+      "recoveryDuration": 0.25,
+      "knockback": 0.45,
+      "knockdownStrength": 0.05,
+      "counterWindow": [
+        0.06,
+        0.14
+      ],
+      "hypeValue": 6,
+      "animationKey": "jab"
+    },
+    "combo": {
+      "id": "combo",
+      "displayName": "Lead Cross",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.42,
+      "staminaCost": 8,
+      "momentumGain": 9,
+      "damage": 7,
+      "anticipationDuration": 0.11,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.26,
+      "knockback": 0.7,
+      "knockdownStrength": 0.08,
+      "counterWindow": null,
+      "hypeValue": 4,
+      "animationKey": "jab"
+    },
+    "right_hook": {
+      "id": "right_hook",
+      "displayName": "Right Hook",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.5,
+      "staminaCost": 9,
+      "momentumGain": 10,
+      "damage": 9,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.2,
+      "recoveryDuration": 0.27,
+      "knockback": 0.92,
+      "knockdownStrength": 0.16,
+      "counterWindow": [
+        0.08,
+        0.15
+      ],
+      "hypeValue": 7,
+      "animationKey": "heavyStrike"
+    },
+    "left_hook": {
+      "id": "left_hook",
+      "displayName": "Left Hook",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.5,
+      "staminaCost": 9,
+      "momentumGain": 10,
+      "damage": 9,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.2,
+      "recoveryDuration": 0.27,
+      "knockback": 0.92,
+      "knockdownStrength": 0.16,
+      "counterWindow": [
+        0.08,
+        0.15
+      ],
+      "hypeValue": 7,
+      "animationKey": "heavyStrike"
+    },
+    "high_punch": {
+      "id": "high_punch",
+      "displayName": "Skyline Cross",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.1,
+      "maximumRange": 1.75,
+      "staminaCost": 7,
+      "momentumGain": 9,
+      "damage": 7,
+      "anticipationDuration": 0.14,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.22,
+      "knockback": 0.75,
+      "knockdownStrength": 0.1,
+      "counterWindow": null,
+      "hypeValue": 5,
+      "animationKey": "jab"
+    },
+    "heavy": {
+      "id": "heavy",
+      "displayName": "Fault Hook",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.88,
+      "staminaCost": 17,
+      "momentumGain": 13,
+      "damage": 13,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.16,
+      "recoveryDuration": 0.38,
+      "knockback": 1.45,
+      "knockdownStrength": 0.42,
+      "counterWindow": [
+        0.1,
+        0.22
+      ],
+      "hypeValue": 8,
+      "animationKey": "heavyStrike"
+    },
+    "uppercut": {
+      "id": "uppercut",
+      "displayName": "Voltage Uppercut",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.15,
+      "maximumRange": 1.65,
+      "staminaCost": 15,
+      "momentumGain": 15,
+      "damage": 15,
+      "anticipationDuration": 0.3,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.34,
+      "knockback": 1.35,
+      "knockdownStrength": 0.55,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 11,
+      "animationKey": "heavyStrike"
+    },
+    "headbutt": {
+      "id": "headbutt",
+      "displayName": "Hardline Headbutt",
+      "category": "quick",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.18,
+      "staminaCost": 9,
+      "momentumGain": 11,
+      "damage": 9,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.36,
+      "recoveryDuration": 0.34,
+      "knockback": 0.72,
+      "knockdownStrength": 0.2,
+      "counterWindow": [
+        0.07,
+        0.16
+      ],
+      "hypeValue": 8,
+      "animationKey": "heavyStrike"
+    },
+    "low_kick": {
+      "id": "low_kick",
+      "displayName": "Circuit Low Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.05,
+      "staminaCost": 8,
+      "momentumGain": 10,
+      "damage": 8,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.36,
+      "recoveryDuration": 0.3,
+      "knockback": 0.55,
+      "knockdownStrength": 0.24,
+      "counterWindow": null,
+      "hypeValue": 6,
+      "animationKey": "kick"
+    },
+    "high_kick": {
+      "id": "high_kick",
+      "displayName": "Halo High Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.35,
+      "staminaCost": 16,
+      "momentumGain": 16,
+      "damage": 16,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.32,
+      "recoveryDuration": 0.42,
+      "knockback": 1.5,
+      "knockdownStrength": 0.68,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 13,
+      "animationKey": "kick"
+    },
+    "roundhouse": {
+      "id": "roundhouse",
+      "displayName": "Arc Roundhouse",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.45,
+      "maximumRange": 2.55,
+      "staminaCost": 19,
+      "momentumGain": 18,
+      "damage": 18,
+      "anticipationDuration": 0.3,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 1.85,
+      "knockdownStrength": 0.78,
+      "counterWindow": [
+        0.12,
+        0.26
+      ],
+      "hypeValue": 16,
+      "animationKey": "kick"
+    },
+    "front_kick": {
+      "id": "front_kick",
+      "displayName": "Piston Boot",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.18,
+      "staminaCost": 14,
+      "momentumGain": 14,
+      "damage": 14,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.3,
+      "recoveryDuration": 0.36,
+      "knockback": 1.7,
+      "knockdownStrength": 0.58,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 11,
+      "animationKey": "kick"
+    },
+    "ground": {
+      "id": "ground",
+      "displayName": "Ground Stomp",
+      "category": "ground",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.8,
+      "staminaCost": 10,
+      "momentumGain": 8,
+      "damage": 8,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.12,
+      "recoveryDuration": 0.28,
+      "knockback": 0.2,
+      "knockdownStrength": 0.1,
+      "counterWindow": null,
+      "hypeValue": 5,
+      "animationKey": "kick"
+    },
+    "ground_punch": {
+      "id": "ground_punch",
+      "displayName": "Ground Hammerfist",
+      "category": "ground",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 7,
+      "momentumGain": 7,
+      "damage": 6,
+      "anticipationDuration": 0.16,
+      "activeDuration": 0.32,
+      "recoveryDuration": 0.32,
+      "knockback": 0.15,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 5,
+      "animationKey": "jab"
+    },
+    "piledriver": {
+      "id": "piledriver",
+      "displayName": "Voltage Piledriver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.22,
+      "staminaCost": 26,
+      "momentumGain": 26,
+      "damage": 28,
+      "anticipationDuration": 1.52,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.82,
+      "knockback": 0.38,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.44,
+        1.18
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "slam": {
+      "id": "slam",
+      "displayName": "Voltage Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.28,
+      "staminaCost": 19,
+      "momentumGain": 17,
+      "damage": 16,
+      "anticipationDuration": 1.08,
+      "activeDuration": 0.28,
+      "recoveryDuration": 0.54,
+      "knockback": 1.1,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.24,
+        0.82
+      ],
+      "hypeValue": 11,
+      "animationKey": "slam"
+    },
+    "suplex": {
+      "id": "suplex",
+      "displayName": "Arc Suplex",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 22,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 1.12,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.78,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.3,
+        0.86
+      ],
+      "hypeValue": 14,
+      "animationKey": "throw"
+    },
+    "takedown": {
+      "id": "takedown",
+      "displayName": "Circuit Trip",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.6,
+      "staminaCost": 13,
+      "momentumGain": 14,
+      "damage": 11,
+      "anticipationDuration": 0.78,
+      "activeDuration": 0.18,
+      "recoveryDuration": 0.52,
+      "knockback": 0.7,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.2,
+        0.6
+      ],
+      "hypeValue": 8,
+      "animationKey": "grappleEntry"
+    },
+    "whip": {
+      "id": "whip",
+      "displayName": "Livewire Whip",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.65,
+      "staminaCost": 15,
+      "momentumGain": 13,
+      "damage": 5,
+      "anticipationDuration": 0.82,
+      "activeDuration": 0.16,
+      "recoveryDuration": 0.46,
+      "knockback": 4.6,
+      "knockdownStrength": 0.15,
+      "counterWindow": [
+        0.22,
+        0.63
+      ],
+      "hypeValue": 10,
+      "animationKey": "throw"
+    },
+    "arm_drag": {
+      "id": "arm_drag",
+      "displayName": "Prism Arm Drag",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.6,
+      "staminaCost": 11,
+      "momentumGain": 12,
+      "damage": 9,
+      "anticipationDuration": 0.74,
+      "activeDuration": 0.18,
+      "recoveryDuration": 0.48,
+      "knockback": 1.2,
+      "knockdownStrength": 0.82,
+      "counterWindow": [
+        0.18,
+        0.56
+      ],
+      "hypeValue": 8,
+      "animationKey": "throw"
+    },
+    "leg_drag": {
+      "id": "leg_drag",
+      "displayName": "Ringside Leg Drag",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.45,
+      "staminaCost": 10,
+      "momentumGain": 3,
+      "damage": 0,
+      "anticipationDuration": 0.72,
+      "activeDuration": 0.18,
+      "recoveryDuration": 0.32,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 2,
+      "animationKey": "grappleEntry"
+    },
+    "skyhook": {
+      "id": "skyhook",
+      "displayName": "Skyhook Suplex",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 24,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 1.24,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.82,
+      "knockback": 2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.34,
+        0.94
+      ],
+      "hypeValue": 16,
+      "animationKey": "lift"
+    },
+    "powerbomb": {
+      "id": "powerbomb",
+      "displayName": "Dome Powerbomb",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 27,
+      "momentumGain": 24,
+      "damage": 23,
+      "anticipationDuration": 1.38,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.9,
+      "knockback": 0.9,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.04
+      ],
+      "hypeValue": 20,
+      "animationKey": "slam"
+    },
+    "clutch": {
+      "id": "clutch",
+      "displayName": "Claw Choke",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 14,
+      "momentumGain": 15,
+      "damage": 12,
+      "anticipationDuration": 1.15,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.58,
+      "knockback": 0.5,
+      "knockdownStrength": 0.75,
+      "counterWindow": [
+        0.3,
+        0.88
+      ],
+      "hypeValue": 13,
+      "animationKey": "grappleEntry"
+    },
+    "spinebuster": {
+      "id": "spinebuster",
+      "displayName": "Gridline Spinebuster",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 21,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 1.08,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.76,
+      "knockback": 1,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.28,
+        0.82
+      ],
+      "hypeValue": 15,
+      "animationKey": "slam"
+    },
+    "side_toss": {
+      "id": "side_toss",
+      "displayName": "Sidewinder Toss",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.6,
+      "staminaCost": 16,
+      "momentumGain": 16,
+      "damage": 14,
+      "anticipationDuration": 0.86,
+      "activeDuration": 0.19,
+      "recoveryDuration": 0.58,
+      "knockback": 2.25,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.22,
+        0.66
+      ],
+      "hypeValue": 12,
+      "animationKey": "throw"
+    },
+    "mountain_drop": {
+      "id": "mountain_drop",
+      "displayName": "Mountain Drop",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 25,
+      "momentumGain": 22,
+      "damage": 21,
+      "anticipationDuration": 1.3,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.86,
+      "knockback": 1.35,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.35,
+        0.98
+      ],
+      "hypeValue": 18,
+      "animationKey": "lift"
+    },
+    "chokeslam": {
+      "id": "chokeslam",
+      "displayName": "Crater Chokeslam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 26,
+      "momentumGain": 25,
+      "damage": 25,
+      "anticipationDuration": 1.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.82,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.36,
+        1
+      ],
+      "hypeValue": 22,
+      "animationKey": "lift"
+    },
+    "brainbuster": {
+      "id": "brainbuster",
+      "displayName": "Apex Brainbuster",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 27,
+      "momentumGain": 26,
+      "damage": 27,
+      "anticipationDuration": 1.42,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.86,
+      "knockback": 0.6,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.4,
+        1.1
+      ],
+      "hypeValue": 26,
+      "animationKey": "slam"
+    },
+    "gutwrench": {
+      "id": "gutwrench",
+      "displayName": "Iron Gutwrench",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 23,
+      "momentumGain": 22,
+      "damage": 22,
+      "anticipationDuration": 1.18,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.76,
+      "knockback": 1.5,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.9
+      ],
+      "hypeValue": 19,
+      "animationKey": "lift"
+    },
+    "german_suplex": {
+      "id": "german_suplex",
+      "displayName": "Impact German Suplex",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 24,
+      "momentumGain": 23,
+      "damage": 24,
+      "anticipationDuration": 1.22,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.8,
+      "knockback": 1.9,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.92
+      ],
+      "hypeValue": 23,
+      "animationKey": "throw"
+    },
+    "running_powerslam": {
+      "id": "running_powerslam",
+      "displayName": "Avalanche Powerslam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.6,
+      "staminaCost": 25,
+      "momentumGain": 25,
+      "damage": 26,
+      "anticipationDuration": 1.32,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.84,
+      "knockback": 1.4,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.35,
+        1
+      ],
+      "hypeValue": 24,
+      "animationKey": "slam"
+    },
+    "death_valley_driver": {
+      "id": "death_valley_driver",
+      "displayName": "Valley Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 25,
+      "momentumGain": 24,
+      "damage": 24,
+      "anticipationDuration": 1.35,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.84,
+      "knockback": 1.6,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.35,
+        0.98
+      ],
+      "hypeValue": 22,
+      "animationKey": "slam"
+    },
+    "cutter": {
+      "id": "cutter",
+      "displayName": "Riptide Cutter",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 22,
+      "momentumGain": 22,
+      "damage": 21,
+      "anticipationDuration": 1.15,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.75,
+      "knockback": 1.5,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.3,
+        0.88
+      ],
+      "hypeValue": 19,
+      "animationKey": "throw"
+    },
+    "falcon_arrow": {
+      "id": "falcon_arrow",
+      "displayName": "Falcon Arrow Suplex",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 24,
+      "momentumGain": 23,
+      "damage": 23,
+      "anticipationDuration": 1.25,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.8,
+      "knockback": 1.7,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.92
+      ],
+      "hypeValue": 21,
+      "animationKey": "lift"
+    },
+    "tiger_driver": {
+      "id": "tiger_driver",
+      "displayName": "Voltage Tiger Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 26,
+      "momentumGain": 25,
+      "damage": 26,
+      "anticipationDuration": 1.4,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.85,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.05
+      ],
+      "hypeValue": 25,
+      "animationKey": "slam"
+    },
+    "exploder_suplex": {
+      "id": "exploder_suplex",
+      "displayName": "Chaos Exploder",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 23,
+      "momentumGain": 22,
+      "damage": 22,
+      "anticipationDuration": 1.2,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.78,
+      "knockback": 2.1,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.9
+      ],
+      "hypeValue": 20,
+      "animationKey": "throw"
+    },
+    "olympic_slam": {
+      "id": "olympic_slam",
+      "displayName": "Dome Olympic Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 22,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 1.12,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.76,
+      "knockback": 1.4,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.28,
+        0.84
+      ],
+      "hypeValue": 18,
+      "animationKey": "slam"
+    },
+    "superkick": {
+      "id": "superkick",
+      "displayName": "Voltage Superkick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.38,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.4,
+      "knockback": 1.9,
+      "knockdownStrength": 0.82,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 18,
+      "animationKey": "kick"
+    },
+    "bicycle_kick": {
+      "id": "bicycle_kick",
+      "displayName": "Overdrive Bicycle Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.4,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.25,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.85,
+      "counterWindow": [
+        0.09,
+        0.21
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "side_kick": {
+      "id": "side_kick",
+      "displayName": "Prism Side Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.25,
+      "staminaCost": 15,
+      "momentumGain": 16,
+      "damage": 15,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.38,
+      "knockback": 1.6,
+      "knockdownStrength": 0.65,
+      "counterWindow": [
+        0.07,
+        0.17
+      ],
+      "hypeValue": 14,
+      "animationKey": "kick"
+    },
+    "calf_kick": {
+      "id": "calf_kick",
+      "displayName": "Circuit Calf Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.2,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 13,
+      "damage": 12,
+      "anticipationDuration": 0.16,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.34,
+      "knockback": 0.9,
+      "knockdownStrength": 0.35,
+      "counterWindow": null,
+      "hypeValue": 10,
+      "animationKey": "kick"
+    },
+    "overhead_kick": {
+      "id": "overhead_kick",
+      "displayName": "Halo Overhead Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.2,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.46,
+      "knockback": 2.2,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 21,
+      "animationKey": "kick"
+    },
+    "dropkick": {
+      "id": "dropkick",
+      "displayName": "Dropkick Fallout",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.4,
+      "maximumRange": 2.45,
+      "staminaCost": 17,
+      "momentumGain": 18,
+      "damage": 17,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.28,
+      "recoveryDuration": 0.46,
+      "knockback": 1.75,
+      "knockdownStrength": 0.85,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 17,
+      "animationKey": "kick"
+    },
+    "spinning_heel_kick": {
+      "id": "spinning_heel_kick",
+      "displayName": "Cyclone Heel Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.45,
+      "maximumRange": 2.5,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.48,
+      "knockback": 2,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.1,
+        0.24
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "axe_kick": {
+      "id": "axe_kick",
+      "displayName": "Hammer Axe Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.1,
+      "staminaCost": 16,
+      "momentumGain": 17,
+      "damage": 16,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.4,
+      "knockback": 1.4,
+      "knockdownStrength": 0.72,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 15,
+      "animationKey": "kick"
+    },
+    "enzuigiri": {
+      "id": "enzuigiri",
+      "displayName": "Flash Enzuigiri",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.3,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.42,
+      "knockback": 2.1,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.08,
+        0.18
+      ],
+      "hypeValue": 21,
+      "animationKey": "kick"
+    },
+    "spin_side_kick": {
+      "id": "spin_side_kick",
+      "displayName": "Tornado Side Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.45,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.42,
+      "knockback": 2.1,
+      "knockdownStrength": 0.85,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "question_mark_kick": {
+      "id": "question_mark_kick",
+      "displayName": "Phantom Crescent Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.3,
+      "staminaCost": 17,
+      "momentumGain": 18,
+      "damage": 17,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.38,
+      "knockback": 1.7,
+      "knockdownStrength": 0.75,
+      "counterWindow": [
+        0.08,
+        0.19
+      ],
+      "hypeValue": 18,
+      "animationKey": "kick"
+    },
+    "hook_kick": {
+      "id": "hook_kick",
+      "displayName": "Lightning Hook Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.2,
+      "staminaCost": 16,
+      "momentumGain": 17,
+      "damage": 16,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.36,
+      "knockback": 1.5,
+      "knockdownStrength": 0.7,
+      "counterWindow": [
+        0.07,
+        0.18
+      ],
+      "hypeValue": 16,
+      "animationKey": "kick"
+    },
+    "sweep_kick": {
+      "id": "sweep_kick",
+      "displayName": "Low Sweep Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.2,
+      "maximumRange": 2,
+      "staminaCost": 14,
+      "momentumGain": 15,
+      "damage": 14,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.34,
+      "knockback": 1.1,
+      "knockdownStrength": 0.8,
+      "counterWindow": null,
+      "hypeValue": 12,
+      "animationKey": "kick"
+    },
+    "jumping_knee": {
+      "id": "jumping_knee",
+      "displayName": "Overdrive Knee Strike",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.35,
+      "staminaCost": 20,
+      "momentumGain": 22,
+      "damage": 20,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.44,
+      "knockback": 2.3,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "tornado_kick": {
+      "id": "tornado_kick",
+      "displayName": "Apex Tornado Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.5,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.46,
+      "knockback": 2.2,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "dragon_kick": {
+      "id": "dragon_kick",
+      "displayName": "Dragon Whip Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.4,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.42,
+      "knockback": 1.95,
+      "knockdownStrength": 0.82,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "scissor_kick": {
+      "id": "scissor_kick",
+      "displayName": "Overhead Scissor Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.3,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.86,
+      "counterWindow": [
+        0.1,
+        0.23
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "thrust_kick": {
+      "id": "thrust_kick",
+      "displayName": "Crescent Thrust Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.35,
+      "staminaCost": 17,
+      "momentumGain": 18,
+      "damage": 17,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.38,
+      "knockback": 1.8,
+      "knockdownStrength": 0.78,
+      "counterWindow": [
+        0.07,
+        0.18
+      ],
+      "hypeValue": 17,
+      "animationKey": "kick"
+    },
+    "mule_kick": {
+      "id": "mule_kick",
+      "displayName": "Mule Back Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.2,
+      "maximumRange": 2.15,
+      "staminaCost": 16,
+      "momentumGain": 17,
+      "damage": 16,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.36,
+      "knockback": 1.6,
+      "knockdownStrength": 0.72,
+      "counterWindow": [
+        0.06,
+        0.16
+      ],
+      "hypeValue": 15,
+      "animationKey": "kick"
+    },
+    "spinning_back_kick": {
+      "id": "spinning_back_kick",
+      "displayName": "Cyclone Back Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.35,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.42,
+      "knockback": 2,
+      "knockdownStrength": 0.85,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "flying_knee_strike": {
+      "id": "flying_knee_strike",
+      "displayName": "Skyline Flying Knee",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.5,
+      "staminaCost": 20,
+      "momentumGain": 22,
+      "damage": 20,
+      "anticipationDuration": 0.25,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 2.3,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.08,
+        0.21
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "heel_hook_kick": {
+      "id": "heel_hook_kick",
+      "displayName": "Viper Heel Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.25,
+      "staminaCost": 17,
+      "momentumGain": 18,
+      "damage": 17,
+      "anticipationDuration": 0.21,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.38,
+      "knockback": 1.8,
+      "knockdownStrength": 0.78,
+      "counterWindow": [
+        0.07,
+        0.18
+      ],
+      "hypeValue": 18,
+      "animationKey": "kick"
+    },
+    "crescent_axe_kick": {
+      "id": "crescent_axe_kick",
+      "displayName": "Crescent Axe Drop",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.2,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.23,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.42,
+      "knockback": 1.9,
+      "knockdownStrength": 0.82,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "scorpion_kick": {
+      "id": "scorpion_kick",
+      "displayName": "Scorpion Tail Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.2,
+      "maximumRange": 2.15,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.86,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "rolling_thunder_kick": {
+      "id": "rolling_thunder_kick",
+      "displayName": "Rolling Thunder Boot",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.4,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.46,
+      "knockback": 2.2,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.09,
+        0.23
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "crescent_kick": {
+      "id": "crescent_kick",
+      "displayName": "Crescent Moon Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.3,
+      "staminaCost": 17,
+      "momentumGain": 18,
+      "damage": 17,
+      "anticipationDuration": 0.22,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.38,
+      "knockback": 1.8,
+      "knockdownStrength": 0.78,
+      "counterWindow": [
+        0.08,
+        0.19
+      ],
+      "hypeValue": 18,
+      "animationKey": "kick"
+    },
+    "spinning_hook_kick": {
+      "id": "spinning_hook_kick",
+      "displayName": "Cyclone Hook Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.45,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.85,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "jumping_side_kick": {
+      "id": "jumping_side_kick",
+      "displayName": "Apex Flying Side Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.4,
+      "maximumRange": 2.5,
+      "staminaCost": 20,
+      "momentumGain": 22,
+      "damage": 20,
+      "anticipationDuration": 0.25,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.44,
+      "knockback": 2.25,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.08,
+        0.21
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "axe_heel_kick": {
+      "id": "axe_heel_kick",
+      "displayName": "Hammer Heel Drop",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.2,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.23,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.42,
+      "knockback": 1.9,
+      "knockdownStrength": 0.82,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 19,
+      "animationKey": "kick"
+    },
+    "stomp_kick": {
+      "id": "stomp_kick",
+      "displayName": "Overdrive Heavy Stomp",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.15,
+      "maximumRange": 2,
+      "staminaCost": 15,
+      "momentumGain": 16,
+      "damage": 15,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.36,
+      "knockback": 1.4,
+      "knockdownStrength": 0.75,
+      "counterWindow": [
+        0.07,
+        0.18
+      ],
+      "hypeValue": 15,
+      "animationKey": "kick"
+    },
+    "roundhouse_high": {
+      "id": "roundhouse_high",
+      "displayName": "High Arc Roundhouse",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.4,
+      "maximumRange": 2.55,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.46,
+      "knockback": 2.15,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.1,
+        0.24
+      ],
+      "hypeValue": 21,
+      "animationKey": "kick"
+    },
+    "package_piledriver": {
+      "id": "package_piledriver",
+      "displayName": "Package Piledriver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 29,
+      "momentumGain": 28,
+      "damage": 29,
+      "anticipationDuration": 1.5,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.88,
+      "knockback": 0.45,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.4,
+        1.12
+      ],
+      "hypeValue": 29,
+      "animationKey": "slam"
+    },
+    "v_trigger_knee": {
+      "id": "v_trigger_knee",
+      "displayName": "V-Trigger Knee Bomb",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 26,
+      "momentumGain": 25,
+      "damage": 25,
+      "anticipationDuration": 1.25,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.8,
+      "knockback": 2.1,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.92
+      ],
+      "hypeValue": 25,
+      "animationKey": "slam"
+    },
+    "falcon_suplex_bomb": {
+      "id": "falcon_suplex_bomb",
+      "displayName": "Falcon Suplex Bomb",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 28,
+      "momentumGain": 26,
+      "damage": 27,
+      "anticipationDuration": 1.38,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.85,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.36,
+        1.02
+      ],
+      "hypeValue": 26,
+      "animationKey": "lift"
+    },
+    "f5_whirlwind": {
+      "id": "f5_whirlwind",
+      "displayName": "F5 Whirlwind Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 29,
+      "momentumGain": 28,
+      "damage": 28,
+      "anticipationDuration": 1.48,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.9,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.08
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "lariat_driver": {
+      "id": "lariat_driver",
+      "displayName": "Apex Lariat Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 25,
+      "momentumGain": 24,
+      "damage": 24,
+      "anticipationDuration": 1.22,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.78,
+      "knockback": 1.9,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.3,
+        0.9
+      ],
+      "hypeValue": 23,
+      "animationKey": "slam"
+    },
+    "stko_slam": {
+      "id": "stko_slam",
+      "displayName": "STKO Shoulder Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 26,
+      "momentumGain": 25,
+      "damage": 25,
+      "anticipationDuration": 1.3,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.82,
+      "knockback": 1.7,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.34,
+        0.96
+      ],
+      "hypeValue": 24,
+      "animationKey": "slam"
+    },
+    "emerald_flowsion": {
+      "id": "emerald_flowsion",
+      "displayName": "Emerald Flowsion Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.42,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.86,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.36,
+        1.04
+      ],
+      "hypeValue": 27,
+      "animationKey": "slam"
+    },
+    "hammerlock_ddt": {
+      "id": "hammerlock_ddt",
+      "displayName": "Hammerlock DDT Drop",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 24,
+      "momentumGain": 23,
+      "damage": 23,
+      "anticipationDuration": 1.2,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.78,
+      "knockback": 1.1,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.3,
+        0.88
+      ],
+      "hypeValue": 22,
+      "animationKey": "slam"
+    },
+    "jackhammer": {
+      "id": "jackhammer",
+      "displayName": "Voltage Jackhammer",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.45,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.88,
+      "knockback": 1.5,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.05
+      ],
+      "hypeValue": 27,
+      "animationKey": "slam"
+    },
+    "tombstone": {
+      "id": "tombstone",
+      "displayName": "Apex Tombstone",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.4,
+      "staminaCost": 30,
+      "momentumGain": 28,
+      "damage": 30,
+      "anticipationDuration": 1.55,
+      "activeDuration": 0.28,
+      "recoveryDuration": 0.92,
+      "knockback": 0.4,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.42,
+        1.15
+      ],
+      "hypeValue": 30,
+      "animationKey": "slam"
+    },
+    "full_nelson_slam": {
+      "id": "full_nelson_slam",
+      "displayName": "Titan Full Nelson Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 25,
+      "momentumGain": 24,
+      "damage": 24,
+      "anticipationDuration": 1.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.82,
+      "knockback": 1.6,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.32,
+        0.94
+      ],
+      "hypeValue": 23,
+      "animationKey": "slam"
+    },
+    "michi_driver": {
+      "id": "michi_driver",
+      "displayName": "Thunder Michinoku Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 26,
+      "momentumGain": 25,
+      "damage": 25,
+      "anticipationDuration": 1.35,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.84,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.34,
+        1
+      ],
+      "hypeValue": 25,
+      "animationKey": "slam"
+    },
+    "thunder_powerbomb": {
+      "id": "thunder_powerbomb",
+      "displayName": "Thunderbolt Powerbomb",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.4,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.86,
+      "knockback": 1.6,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.05
+      ],
+      "hypeValue": 27,
+      "animationKey": "slam"
+    },
+    "death_sentence_driver": {
+      "id": "death_sentence_driver",
+      "displayName": "Death Sentence Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 30,
+      "momentumGain": 29,
+      "damage": 29,
+      "anticipationDuration": 1.5,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.88,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.4,
+        1.1
+      ],
+      "hypeValue": 29,
+      "animationKey": "slam"
+    },
+    "canadian_destroyer": {
+      "id": "canadian_destroyer",
+      "displayName": "Canadian Destroyer Flip",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 29,
+      "momentumGain": 28,
+      "damage": 29,
+      "anticipationDuration": 1.45,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.88,
+      "knockback": 0.45,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.4,
+        1.12
+      ],
+      "hypeValue": 29,
+      "animationKey": "slam"
+    },
+    "steenalizer": {
+      "id": "steenalizer",
+      "displayName": "Steenalizer Drop",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.4,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.85,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.36,
+        1.02
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "burning_hammer": {
+      "id": "burning_hammer",
+      "displayName": "Apex Burning Hammer",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.4,
+      "staminaCost": 31,
+      "momentumGain": 30,
+      "damage": 30,
+      "anticipationDuration": 1.55,
+      "activeDuration": 0.28,
+      "recoveryDuration": 0.92,
+      "knockback": 0.5,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.42,
+        1.15
+      ],
+      "hypeValue": 31,
+      "animationKey": "slam"
+    },
+    "last_ride_powerbomb": {
+      "id": "last_ride_powerbomb",
+      "displayName": "Elevated Last Ride",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 30,
+      "momentumGain": 28,
+      "damage": 29,
+      "anticipationDuration": 1.48,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.9,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.08
+      ],
+      "hypeValue": 29,
+      "animationKey": "slam"
+    },
+    "muscle_buster": {
+      "id": "muscle_buster",
+      "displayName": "Gridline Muscle Buster",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.42,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.86,
+      "knockback": 1.3,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.36,
+        1.04
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "gorilla_press_slam": {
+      "id": "gorilla_press_slam",
+      "displayName": "Gorilla Press Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 28,
+      "momentumGain": 27,
+      "damage": 28,
+      "anticipationDuration": 1.45,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.88,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.05
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "northern_lights_suplex": {
+      "id": "northern_lights_suplex",
+      "displayName": "Northern Lights Suplex",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 23,
+      "momentumGain": 22,
+      "damage": 22,
+      "anticipationDuration": 1.18,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.78,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.3,
+        0.88
+      ],
+      "hypeValue": 21,
+      "animationKey": "throw"
+    },
+    "choke_powerbomb": {
+      "id": "choke_powerbomb",
+      "displayName": "Choke Powerbomb",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.5,
+      "staminaCost": 29,
+      "momentumGain": 28,
+      "damage": 29,
+      "anticipationDuration": 1.48,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.9,
+      "knockback": 1.6,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.38,
+        1.08
+      ],
+      "hypeValue": 28,
+      "animationKey": "slam"
+    },
+    "sidewalk_slam": {
+      "id": "sidewalk_slam",
+      "displayName": "Sidewalk Slam",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.55,
+      "staminaCost": 22,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 1.12,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.76,
+      "knockback": 1.5,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.28,
+        0.84
+      ],
+      "hypeValue": 18,
+      "animationKey": "slam"
+    },
+    "storm_breaker_driver": {
+      "id": "storm_breaker_driver",
+      "displayName": "Storm Breaker Driver",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.45,
+      "staminaCost": 30,
+      "momentumGain": 29,
+      "damage": 30,
+      "anticipationDuration": 1.52,
+      "activeDuration": 0.27,
+      "recoveryDuration": 0.9,
+      "knockback": 1.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.4,
+        1.12
+      ],
+      "hypeValue": 30,
+      "animationKey": "slam"
+    },
+    "switch_kick": {
+      "id": "switch_kick",
+      "displayName": "Switch Snap Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.3,
+      "staminaCost": 16,
+      "momentumGain": 17,
+      "damage": 16,
+      "anticipationDuration": 0.21,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.38,
+      "knockback": 1.7,
+      "knockdownStrength": 0.72,
+      "counterWindow": [
+        0.08,
+        0.19
+      ],
+      "hypeValue": 16,
+      "animationKey": "kick"
+    },
+    "jumping_front_kick": {
+      "id": "jumping_front_kick",
+      "displayName": "Leaping Piston Boot",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.45,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.25,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.44,
+      "knockback": 2.15,
+      "knockdownStrength": 0.86,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "spinning_roundhouse": {
+      "id": "spinning_roundhouse",
+      "displayName": "Cyclone Roundhouse",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.4,
+      "maximumRange": 2.55,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.28,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.46,
+      "knockback": 2.2,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.1,
+        0.24
+      ],
+      "hypeValue": 21,
+      "animationKey": "kick"
+    },
+    "shining_wizard_kick": {
+      "id": "shining_wizard_kick",
+      "displayName": "Shining Wizard Knee",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.38,
+      "staminaCost": 20,
+      "momentumGain": 22,
+      "damage": 21,
+      "anticipationDuration": 0.24,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.42,
+      "knockback": 2.3,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.08,
+        0.2
+      ],
+      "hypeValue": 23,
+      "animationKey": "kick"
+    },
+    "low_shin_kick": {
+      "id": "low_shin_kick",
+      "displayName": "Shin Chopper Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.2,
+      "maximumRange": 2.05,
+      "staminaCost": 12,
+      "momentumGain": 13,
+      "damage": 13,
+      "anticipationDuration": 0.16,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.34,
+      "knockback": 0.85,
+      "knockdownStrength": 0.32,
+      "counterWindow": null,
+      "hypeValue": 10,
+      "animationKey": "kick"
+    },
+    "tornado_heel_kick": {
+      "id": "tornado_heel_kick",
+      "displayName": "Tornado Heel Drop",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.48,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.86,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "capoeira_kick": {
+      "id": "capoeira_kick",
+      "displayName": "Capoeira Whip Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.45,
+      "staminaCost": 19,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.44,
+      "knockback": 2.15,
+      "knockdownStrength": 0.88,
+      "counterWindow": [
+        0.09,
+        0.22
+      ],
+      "hypeValue": 20,
+      "animationKey": "kick"
+    },
+    "front_snap_kick": {
+      "id": "front_snap_kick",
+      "displayName": "Piston Snap Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.25,
+      "maximumRange": 2.15,
+      "staminaCost": 15,
+      "momentumGain": 16,
+      "damage": 15,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.36,
+      "knockback": 1.5,
+      "knockdownStrength": 0.65,
+      "counterWindow": [
+        0.07,
+        0.17
+      ],
+      "hypeValue": 15,
+      "animationKey": "kick"
+    },
+    "jumping_roundhouse": {
+      "id": "jumping_roundhouse",
+      "displayName": "Skyline Leaping Roundhouse",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.4,
+      "maximumRange": 2.55,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.26,
+      "activeDuration": 0.24,
+      "recoveryDuration": 0.46,
+      "knockback": 2.2,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.09,
+        0.23
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "twisting_fly_kick": {
+      "id": "twisting_fly_kick",
+      "displayName": "360 Tornado Flying Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.38,
+      "maximumRange": 2.5,
+      "staminaCost": 20,
+      "momentumGain": 21,
+      "damage": 20,
+      "anticipationDuration": 0.27,
+      "activeDuration": 0.25,
+      "recoveryDuration": 0.46,
+      "knockback": 2.25,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.09,
+        0.23
+      ],
+      "hypeValue": 22,
+      "animationKey": "kick"
+    },
+    "crane_kick": {
+      "id": "crane_kick",
+      "displayName": "Crane Front Kick",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.3,
+      "maximumRange": 2.35,
+      "staminaCost": 18,
+      "momentumGain": 19,
+      "damage": 18,
+      "anticipationDuration": 0.23,
+      "activeDuration": 0.23,
+      "recoveryDuration": 0.4,
+      "knockback": 1.85,
+      "knockdownStrength": 0.8,
+      "counterWindow": [
+        0.08,
+        0.19
+      ],
+      "hypeValue": 18,
+      "animationKey": "kick"
+    },
+    "corner_smash": {
+      "id": "corner_smash",
+      "displayName": "Turnbuckle Rail Shot",
+      "category": "grapple",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 1.6,
+      "staminaCost": 18,
+      "momentumGain": 20,
+      "damage": 18,
+      "anticipationDuration": 1.05,
+      "activeDuration": 0.2,
+      "recoveryDuration": 0.72,
+      "knockback": 1.3,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.26,
+        0.78
+      ],
+      "hypeValue": 19,
+      "animationKey": "throw"
+    },
+    "rebound": {
+      "id": "rebound",
+      "displayName": "Left-Line Clothesline",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.15,
+      "staminaCost": 8,
+      "momentumGain": 15,
+      "damage": 15,
+      "anticipationDuration": 0.08,
+      "activeDuration": 0.16,
+      "recoveryDuration": 0.42,
+      "knockback": 1.9,
+      "knockdownStrength": 0.65,
+      "counterWindow": [
+        0.02,
+        0.12
+      ],
+      "hypeValue": 13,
+      "animationKey": "kick"
+    },
+    "stiff_arm": {
+      "id": "stiff_arm",
+      "displayName": "Railway Clothesline",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.3,
+      "staminaCost": 13,
+      "momentumGain": 17,
+      "damage": 17,
+      "anticipationDuration": 0.08,
+      "activeDuration": 0.18,
+      "recoveryDuration": 0.44,
+      "knockback": 2.1,
+      "knockdownStrength": 0.72,
+      "counterWindow": [
+        0.02,
+        0.07
+      ],
+      "hypeValue": 15,
+      "animationKey": "jab"
+    },
+    "spear": {
+      "id": "spear",
+      "displayName": "Circuit Breaker Spear",
+      "category": "heavy",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0.35,
+      "maximumRange": 2.35,
+      "staminaCost": 18,
+      "momentumGain": 20,
+      "damage": 19,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.2,
+      "recoveryDuration": 0.62,
+      "knockback": 2.35,
+      "knockdownStrength": 0.9,
+      "counterWindow": [
+        0.06,
+        0.17
+      ],
+      "hypeValue": 19,
+      "animationKey": "run"
+    },
+    "aerial": {
+      "id": "aerial",
+      "displayName": "Domefall Dive",
+      "category": "aerial",
+      "requiredActorStates": [
+        "idle",
+        "locomotion",
+        "climbing"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "blocking",
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0.7,
+      "maximumRange": 7.5,
+      "staminaCost": 24,
+      "momentumGain": 21,
+      "damage": 21,
+      "anticipationDuration": 0.44,
+      "activeDuration": 0.56,
+      "recoveryDuration": 0.78,
+      "knockback": 1.55,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.16,
+        0.38
+      ],
+      "hypeValue": 24,
+      "animationKey": "aerial"
+    },
+    "aerial_elbow": {
+      "id": "aerial_elbow",
+      "displayName": "Neon Drop Elbow",
+      "category": "aerial",
+      "requiredActorStates": [
+        "climbing"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "blocking",
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0.7,
+      "maximumRange": 7.5,
+      "staminaCost": 19,
+      "momentumGain": 19,
+      "damage": 19,
+      "anticipationDuration": 0.48,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.72,
+      "knockback": 1.35,
+      "knockdownStrength": 0.92,
+      "counterWindow": [
+        0.17,
+        0.38
+      ],
+      "hypeValue": 21,
+      "animationKey": "aerial"
+    },
+    "aerial_kick": {
+      "id": "aerial_kick",
+      "displayName": "Top-Rope Missile Kick",
+      "category": "aerial",
+      "requiredActorStates": [
+        "climbing"
+      ],
+      "requiredTargetStates": [
+        "idle",
+        "locomotion",
+        "blocking",
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0.8,
+      "maximumRange": 7.5,
+      "staminaCost": 22,
+      "momentumGain": 22,
+      "damage": 22,
+      "anticipationDuration": 0.55,
+      "activeDuration": 0.27,
+      "recoveryDuration": 0.8,
+      "knockback": 1.8,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.19,
+        0.43
+      ],
+      "hypeValue": 25,
+      "animationKey": "aerial"
+    },
+    "prop": {
+      "id": "prop",
+      "displayName": "Hardware Check",
+      "category": "prop",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.2,
+      "staminaCost": 9,
+      "momentumGain": 14,
+      "damage": 15,
+      "anticipationDuration": 0.32,
+      "activeDuration": 0.15,
+      "recoveryDuration": 0.42,
+      "knockback": 1.5,
+      "knockdownStrength": 0.55,
+      "counterWindow": [
+        0.13,
+        0.28
+      ],
+      "hypeValue": 15,
+      "animationKey": "heavyStrike"
+    },
+    "prop_throw": {
+      "id": "prop_throw",
+      "displayName": "Air Mail",
+      "category": "prop",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 2.1,
+      "maximumRange": 10,
+      "staminaCost": 8,
+      "momentumGain": 17,
+      "damage": 14,
+      "anticipationDuration": 0.08,
+      "activeDuration": 0.92,
+      "recoveryDuration": 0.22,
+      "knockback": 1.7,
+      "knockdownStrength": 0.62,
+      "counterWindow": [
+        0.02,
+        0.07
+      ],
+      "hypeValue": 18,
+      "animationKey": "heavyStrike"
+    },
+    "finisher": {
+      "id": "finisher",
+      "displayName": "Signature Finisher",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.78,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.85,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.28,
+        0.58
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher"
+    },
+    "counter": {
+      "id": "counter",
+      "displayName": "Flash Reversal",
+      "category": "utility",
+      "requiredActorStates": [
+        "idle",
+        "locomotion",
+        "attacking",
+        "blocking",
+        "grappling",
+        "grabbed",
+        "staggered"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 10,
+      "momentumGain": 18,
+      "damage": 9,
+      "anticipationDuration": 0.04,
+      "activeDuration": 0.16,
+      "recoveryDuration": 0.28,
+      "knockback": 1.1,
+      "knockdownStrength": 0.28,
+      "counterWindow": null,
+      "hypeValue": 18,
+      "animationKey": "counter"
+    },
+    "kick_up": {
+      "id": "kick_up",
+      "displayName": "Livewire Kick-Up",
+      "category": "utility",
+      "requiredActorStates": [
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 99,
+      "staminaCost": 12,
+      "momentumGain": 2,
+      "damage": 0,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.2,
+      "recoveryDuration": 0.34,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 3,
+      "animationKey": "recovery"
+    },
+    "grapple_miss": {
+      "id": "grapple_miss",
+      "displayName": "Collar Reach",
+      "category": "utility",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 99,
+      "staminaCost": 0,
+      "momentumGain": 0,
+      "damage": 0,
+      "anticipationDuration": 0.18,
+      "activeDuration": 0.26,
+      "recoveryDuration": 0.28,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 0,
+      "animationKey": "grappleEntry"
+    },
+    "prop_pickup": {
+      "id": "prop_pickup",
+      "displayName": "Hardware Pickup",
+      "category": "utility",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 99,
+      "staminaCost": 0,
+      "momentumGain": 0,
+      "damage": 0,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.28,
+      "recoveryDuration": 0.24,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 0,
+      "animationKey": "heavyStrike"
+    },
+    "prop_drop": {
+      "id": "prop_drop",
+      "displayName": "Hardware Drop",
+      "category": "utility",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 99,
+      "staminaCost": 0,
+      "momentumGain": 0,
+      "damage": 0,
+      "anticipationDuration": 0.12,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.2,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 0,
+      "animationKey": "heavyStrike"
+    },
+    "taunt": {
+      "id": "taunt",
+      "displayName": "Signature Taunt",
+      "category": "utility",
+      "requiredActorStates": [
+        "idle",
+        "locomotion",
+        "climbing"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 99,
+      "staminaCost": 0,
+      "momentumGain": 13,
+      "damage": 0,
+      "anticipationDuration": 0.2,
+      "activeDuration": 0.45,
+      "recoveryDuration": 0.35,
+      "knockback": 0,
+      "knockdownStrength": 0,
+      "counterWindow": null,
+      "hypeValue": 7,
+      "animationKey": "taunt"
+    },
+    "signature_atlas": {
+      "id": "signature_atlas",
+      "displayName": "CROWN BREAKER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9204,
+      "activeDuration": 0.22,
+      "recoveryDuration": 1.003,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.236,
+        0.59
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "tiger_driver"
+    },
+    "signature_vex": {
+      "id": "signature_vex",
+      "displayName": "VOLT FALLOUT",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.6864,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.748,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.17600000000000002,
+        0.44
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "cutter"
+    },
+    "signature_nova": {
+      "id": "signature_nova",
+      "displayName": "EVENT HORIZON",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8112,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.884,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.20800000000000002,
+        0.52
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "falcon_arrow"
+    },
+    "signature_brick": {
+      "id": "signature_brick",
+      "displayName": "MERCY DROP",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8580000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.935,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.22000000000000003,
+        0.55
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "death_valley_driver"
+    },
+    "signature_chad": {
+      "id": "signature_chad",
+      "displayName": "CLAW HAMMER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8736000000000002,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9520000000000001,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.22400000000000003,
+        0.56
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "skyhook"
+    },
+    "signature_dale": {
+      "id": "signature_dale",
+      "displayName": "WELCOME TO THE JUNGLE",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9672000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 1.054,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.248,
+        0.62
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "exploder_suplex"
+    },
+    "signature_thomas": {
+      "id": "signature_thomas",
+      "displayName": "SPINE BUSTER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9047999999999999,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9859999999999999,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.23199999999999998,
+        0.58
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "spinebuster"
+    },
+    "signature_sonny": {
+      "id": "signature_sonny",
+      "displayName": "SIXXSHOT FALLOUT",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.6552,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.714,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.168,
+        0.42
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "olympic_slam"
+    },
+    "signature_wrecking_ball": {
+      "id": "signature_wrecking_ball",
+      "displayName": "WRECKING BALL CRUSH",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 1.0296,
+      "activeDuration": 0.22,
+      "recoveryDuration": 1.122,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.264,
+        0.66
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "mountain_drop"
+    },
+    "signature_steve": {
+      "id": "signature_steve",
+      "displayName": "LIGHTNING DRIVER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.7956000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.867,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.20400000000000001,
+        0.51
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "piledriver"
+    },
+    "signature_john": {
+      "id": "signature_john",
+      "displayName": "THUNDER RAIL",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8424,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.918,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.21600000000000003,
+        0.54
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "powerbomb"
+    },
+    "signature_justin": {
+      "id": "signature_justin",
+      "displayName": "THE MAIN COURSE",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8814,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9604999999999999,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.22599999999999998,
+        0.565
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "michi_driver"
+    },
+    "signature_mondo": {
+      "id": "signature_mondo",
+      "displayName": "MONDO MELTDOWN",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9359999999999999,
+      "activeDuration": 0.22,
+      "recoveryDuration": 1.02,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.24,
+        0.6
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "brainbuster"
+    },
+    "signature_gil": {
+      "id": "signature_gil",
+      "displayName": "FIELD MANEUVER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.7020000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.765,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.18000000000000002,
+        0.45
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "german_suplex"
+    },
+    "signature_josh": {
+      "id": "signature_josh",
+      "displayName": "ENFORCER SLAM",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.7644,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.833,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.196,
+        0.49
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "running_powerslam"
+    },
+    "signature_chelsea": {
+      "id": "signature_chelsea",
+      "displayName": "WHIPLASH REVERSAL",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.741,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.8075,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.19,
+        0.475
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "chokeslam"
+    },
+    "signature_britt": {
+      "id": "signature_britt",
+      "displayName": "BASH LANDING",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.7956000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.867,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.20400000000000001,
+        0.51
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "full_nelson_slam"
+    },
+    "signature_beer_bandit_bill": {
+      "id": "signature_beer_bandit_bill",
+      "displayName": "GREEN LIGHT HEIST",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8502,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9264999999999999,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.21799999999999997,
+        0.5449999999999999
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "jackhammer"
+    },
+    "signature_beer_bandit_ted": {
+      "id": "signature_beer_bandit_ted",
+      "displayName": "LAST CALL DRIVER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9047999999999999,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9859999999999999,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.23199999999999998,
+        0.58
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "tombstone"
+    },
+    "signature_holly_claw": {
+      "id": "signature_holly_claw",
+      "displayName": "CLAWQUAKE",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8736000000000002,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9520000000000001,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.22400000000000003,
+        0.56
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "skyhook"
+    },
+    "signature_chad_young": {
+      "id": "signature_chad_young",
+      "displayName": "CLAW HAMMER",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.8736000000000002,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.9520000000000001,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.22400000000000003,
+        0.56
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "skyhook"
+    },
+    "signature_dale_young": {
+      "id": "signature_dale_young",
+      "displayName": "WELCOME TO THE JUNGLE",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.9672000000000001,
+      "activeDuration": 0.22,
+      "recoveryDuration": 1.054,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.248,
+        0.62
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "exploder_suplex"
+    },
+    "signature_sonny_young": {
+      "id": "signature_sonny_young",
+      "displayName": "SIXXSHOT FALLOUT",
+      "category": "finisher",
+      "requiredActorStates": [
+        "idle",
+        "locomotion"
+      ],
+      "requiredTargetStates": [
+        "staggered",
+        "downed"
+      ],
+      "minimumRange": 0,
+      "maximumRange": 2.1,
+      "staminaCost": 12,
+      "momentumGain": 0,
+      "damage": 32,
+      "anticipationDuration": 0.6552,
+      "activeDuration": 0.22,
+      "recoveryDuration": 0.714,
+      "knockback": 2.2,
+      "knockdownStrength": 1,
+      "counterWindow": [
+        0.168,
+        0.42
+      ],
+      "hypeValue": 38,
+      "animationKey": "finisher",
+      "signatureBase": "olympic_slam"
+    }
+  },
+  "balance": {
+    "damageScale": 0.92,
+    "hypeScale": 0.55,
+    "stamina": {
+      "baseCap": 55,
+      "statScale": 0.45,
+      "beersPerFighter": 5,
+      "beerCapBoost": 5
+    },
+    "block": {
+      "holdDrainPerSecond": 2.2,
+      "strikeStaminaMultiplier": 0.72,
+      "chipDamageMultiplier": 0.12,
+      "grappleStaminaCost": 14,
+      "guardBreakStagger": 0.8
+    },
+    "ai": {
+      "earliestPinSeconds": 60,
+      "pinHealthThreshold": 62
+    },
+    "knockout": {
+      "earliestSeconds": 60,
+      "healthThreshold": 55,
+      "staminaThreshold": 15,
+      "minimumMoveDamage": 11
+    }
+  }
+}

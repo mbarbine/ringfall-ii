@@ -8,7 +8,8 @@ const stock=["#ffe26b","#ffefcb","#c2f6fe","#ea8a76","#b9f589"];
 const home=["FRONT ROYAL","HELLTOWN","THE VALLEY","FIGHT NIGHT","FRWF"];
 const pull=["BRING IT!","GET UP!","ONE MORE!","LET'S GO","NO MERCY!"];
 const reaction={
-  clash:"LOCKED UP!", "gear-stop":"WHAT A SAVE!", "near-fall":"TWO?!",escape:"STILL IN!",signature:"FINISH IT!",reversal:"OH SNAP!",
+  "grip-contest":"STAND YOUR GROUND!", "gear-clang":"CLANG!", "gear-stop":"WHAT A SAVE!",
+  "near-fall":"TWO?!",escape:"STILL IN!",signature:"FINISH IT!",reversal:"OH SNAP!",
   throw:"BOOM!",break:"SPLINTERS!",cover:"COUNT IT!",combo:"AGAIN!", "dive-hit":"AIR TIME!",
   "fan-in":"WHO IS THAT?", "fan-out":"GOODBYE!", "fan-ko":"LIGHTS OUT!", "fan-aid":"WE GOT YOU!"
 };

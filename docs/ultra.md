@@ -2,11 +2,7 @@
 
 ## Try a sequence
 
-On current main, **Copy frame link** pauses a built-in scene on a whole tick. The link opens on that tick and camera, as in [Air surge, reverse, F 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse). If the browser blocks clipboard access, copy the selected URL. Local graphics and tuning still apply. Personal match replays stay local.
-
-Try [Blood flow at F 74](https://frwf2.ja1.io/?film=wear&frame=74&angle=side) with blood and motion enabled. This frame is 13 ticks after the last strike. The renderer uses the contact poses at 35 and 61 to place the overlapping sprays. Stepping back and returning restores the drops and the spectators’ gestures without replaying any impact sounds. Long hair casts a shadow from the same bent shape as the visible hair.
-
-Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse and High keep both heads in frame on standing facial strikes. Tight prioritizes the point of contact. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match. Turn on Sound to hear contact during playback. Seeking a still frame stays silent. Press **F2** to hide the overlays and again to restore them.
+Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse, High and Tight change the camera. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match. Turn on Sound to hear contact during playback. Seeking a still frame stays silent. Press **F2** to hide the overlays and again to restore them.
 
 | Shot | Look for |
 | --- | --- |
@@ -30,7 +26,6 @@ Click **Fire / Ice** six times in succession on the desk, in Controls or on the 
 | --- | --- |
 | Match speed and Punch speed | Multiply local presentation time. Standard hand exchanges start at 87% speed. The clock is shared by both wrestlers. Online and training keep their own timing. |
 | Slam slow motion, Impact hold and Impact shake | Control the landing ramp, hit pause and camera recoil. Reduced motion takes priority over shake. |
-| Impact volume | Set hits and their reflections from 0% to 160%, initially 110%. The speaker button in the match controls all audio. Open More on compact screens. Music and crowd keep their own levels. |
 | Replay speed, Exposure and Replay framing | Adjust auto playback, light response and lens distance. Wider shots still protect the framing of both wrestlers. |
 | Hair movement, Muscle definition, Vein detail, Sweat and Fabric wear | Adjust secondary motion, flex, skin relief and fabric stress. Performance graphics skips the extra hair geometry. |
 | Blood flow and Mat stains | Default to 165% and 135%. Blood flow at zero hides bleeding and stains. Mat stains at zero clears the floor only. Controls → Blood and facial marks switches off all blood effects. |
@@ -69,13 +64,9 @@ These two fictional FRWF wrestlers use the existing design format and original r
 
 Cinema graphics uses a WebGL2 floating-point colour buffer when supported, reads depth to soften distant seats and rolls the highlights off after the lighting pass. Auto can drop the lens pass as the frame budget shrinks. Performance uses direct rendering. Film contrast, Background blur, Crowd energy and Backlight are independent controls. Dale's existing poster supplies luminance over the lower face and camouflage chest graphic. The live eye rig remains visible.
 
-The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. On a close escape, one section applauds and the other raises hands toward faces. A nearby crash makes the front row flinch. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.
-
-Long hair and its separate ribbons bend around approximate shapes fitted to the wrestler and the nearest opponent or active partner. Loose ends spread at the deck. This can still miss contact with limbs and props.
+The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.
 
 ## Play Surge
-
-At the wide **Rush** or **Royal** bell in local singles, tap Punch, Kick, Smack or Kung kick with the stick centred. With assist on, this runs into the chosen strike. Touch Punch or Kick during the entrance to skip straight to that move. A keyboard or gamepad press also carries through to the bell. Steering, Guard and explicit Run keep manual control. The opening shortcut ends as soon as the match clock starts. The opponent can still block or clash.
 
 From 2.2 to 5.4 metres out in a local singles match, hold **Run** and press **Action**. Use **Shift + E** on the keyboard or push the touch stick to its rim while tapping Action. Steer across the other wrestler for a different line. Tap **Jump** before contact to take the aerial route. Choose Punch, Kick, Grab or Fly to change the attack. Without a choice, the assist uses the opponent’s posture, the opening seed and your last run. Guard or pull away to cancel the run.
 

@@ -14,7 +14,7 @@ import {DatabaseSync} from "node:sqlite";
 const idle=[{},{}];
 function wait(m,n){for(let i=0;i<n;i++)step(m,idle);}
 function rear(drill="switch"){
-  const m=createMatch({mode:"training",drill});
+  const m=createMatch({rules:25,mode:"training",drill});
   step(m,[{act:"grapple"},{}]);wait(m,7);
   step(m,[{act:"dodge"},{}]);wait(m,22);
   return m;
@@ -170,7 +170,7 @@ test("fresh wrestlers retain more health against the same ordinary kick",()=>{
 
 test("late pivot input survives eight ticks, live input wins and a reversal clears the intent",()=>{
   function queue(){
-    const m=createMatch({mode:"training",drill:"switch"});
+    const m=createMatch({rules:25,mode:"training",drill:"switch"});
     step(m,[{act:"grapple"},{}]);wait(m,7);
     step(m,[{act:"dodge"},{}]);wait(m,10);
     step(m,[{act:"punch"},{}]);

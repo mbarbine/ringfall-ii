@@ -1,6 +1,5 @@
 // One fixed-step authority per match, including all four tag seats.
 export { FederationLadder } from "./ladder.js";
-import {directActions} from "../src/roughhouse.js";
 import pkg from "../package.json" with { type: "json" };
 import {
   createMatch,
@@ -13,32 +12,23 @@ export { CornerCoach } from "./corner.js";
 import { lessons } from "../src/corner.js";
 export { WrestlerRegistry } from "./creators.js";
 import { design } from "../src/creations.js";
-import { packFrame } from "../src/broadcast.js";
+import { packFrame, publicFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
-import { captureLimit, enqueuePress } from "../src/command-queue.js";
+import { captureLimit, intentCaptureLimit, enqueuePress, inputReceipt, cancelPresses } from "../src/command-queue.js";
+import {smallJSON,smallText} from "./request.js";
+import {admission,requestSource,admissionLimits} from "./admission.js";
+import {roomRules} from "./room.js";
+import {directActions as public32Actions} from "../src/legacy/rules32/src/roughhouse.js";
+import {directActions as public34Actions} from "../src/legacy/rules34/src/roughhouse.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 import {lab} from "./fight-lab.js";
 import {channel} from "./channel.js";
 export {FightLab} from "./fight-lab.js";
-// Bound actual bytes even for chunked bodies. Downstream services only
-// receive complete, size-checked payloads.
-async function limitedBody(request,limit) {
-  if(Number(request.headers.get("content-length"))>limit)return null;
-  const reader=request.body?.getReader();
-  if(!reader)return null;
-  const chunks=[];
-  let size=0;
-  try {
-    for(;;) {
-      const {value,done}=await reader.read();
-      if(done)return new Request(request,{body:new Blob(chunks)});
-      size+=value.byteLength;
-      if(size>limit){await reader.cancel();return null;}
-      chunks.push(value);
-    }
-  } finally {reader.releaseLock();}
-}
+const inputLeaseMs=1000;
+const currentClient=request=>request.headers.get("x-ringfall-rules")===String(currentRules);
+const upgradeRequired=()=>reply({code:"rules-upgrade",rules:currentRules,
+  error:"The game has updated. Reload before starting a new online match."},409);
 export default {
   async scheduled(event,env) {
     const result=await lab(env).fetch("https://lab/rotate",{
@@ -63,6 +53,7 @@ export default {
         game: "Front Royal Wrestling Federation · Ringfall II",
         version: pkg.version,
         rules: currentRules,
+        roomProtocol:4,
         workerVersion: env.CF_VERSION_METADATA?.id ?? null,
         builtAt: env.CF_VERSION_METADATA?.timestamp ?? null,
       });
@@ -70,9 +61,12 @@ export default {
     if(url.pathname==="/api/ladder"){
       if(request.method!=="GET"&&request.headers.get("origin")!==url.origin)return reply({error:"Use the game origin"},403);
       if(request.method==="POST"){
-        request=await limitedBody(request,1024);
-        if(!request)return reply({error:"Send a small JSON entry"},413);
-        if(!request.headers.get("content-type")?.includes("application/json"))return reply({error:"JSON required"},415);
+        const body=await smallJSON(request,1024);
+        if(body.error)return body.error;
+        if(body.value?.action==="join" && !currentClient(request))return upgradeRequired();
+        request=body.request;
+        const allowed=await admission(env,{action:"consume",kind:"queue",source:await requestSource(request)});
+        if(!allowed.ok)return allowed;
       }
       return env.LADDER.get(env.LADDER.idFromName("federation")).fetch(request);
     }
@@ -89,10 +83,11 @@ export default {
       if (request.method === "POST") {
         if (request.headers.get("origin") !== url.origin)
           return reply({ error: "Use the game origin" }, 403);
-        if (!request.headers.get("content-type")?.includes("application/json"))
-          return reply({ error: "JSON required" }, 415);
-        request=await limitedBody(request,2048);
-        if(!request)return reply({error:"Design too large or missing"},413);
+        const body=await smallJSON(request,2048);
+        if(body.error)return body.error;
+        request=body.request;
+        const allowed=await admission(env,{action:"consume",kind:"design",source:await requestSource(request)});
+        if(!allowed.ok)return allowed;
       }
       return env.WRESTLERS.get(
         env.WRESTLERS.idFromName("public-catalog"),
@@ -101,16 +96,9 @@ export default {
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       if (request.headers.get("origin") !== url.origin)
         return reply({ error: "Use the game origin" }, 403);
-      const code = crypto.randomUUID(),
-        host = crypto.randomUUID();
-      let card;
-      try {
-        request=await limitedBody(request,4096);
-        if(!request)return reply({error:"Match card too large or missing"},413);
-        card = await request.json();
-      } catch {
-        return reply({ error: "Invalid match card" }, 400);
-      }
+      const body=await smallJSON(request,4096);
+      if(body.error)return body.error;
+      const card=body.value;
       if (
         !Array.isArray(card?.ids) ||
         card.ids.length !== (card.mode==="tag"?4:2) ||
@@ -118,11 +106,18 @@ export default {
         typeof card.venue!=="string"||!Object.hasOwn(venues, card.venue)
       )
         return reply({ error: "Unknown wrestler or venue" }, 400);
+      if(!currentClient(request))return upgradeRequired();
+      const source=await requestSource(request);
+      const allowed=await admission(env,{action:"consume",kind:"room",source});
+      if(!allowed.ok)return allowed;
+      const code=crypto.randomUUID(),host=crypto.randomUUID();
+      const reserved=await admission(env,{action:"reserve",source,room:code,expires:Date.now()+900000});
+      if(!reserved.ok)return reserved;
       const room = env.RING.get(env.RING.idFromName(code));
       const created = await room.fetch("https://room/setup", {
         method: "POST",
         body: JSON.stringify({
-          host,mode:card.mode==="tag"?"tag":"online",
+          host,mode:card.mode==="tag"?"tag":"online",admission:code,
           venue: card.venue,
           ids: card.ids,
           format: card.format,
@@ -132,6 +127,7 @@ export default {
           }),
         }),
       });
+      if(!created.ok)await admission(env,{action:"release",room:code});
       return created.ok
         ? reply({ code, host }, 201)
         : reply({ error: "Room unavailable" }, 503);
@@ -139,8 +135,10 @@ export default {
     const leave=url.pathname.match(/^\/api\/rooms\/([0-9a-f-]{36})\/leave$/);
     if(leave&&request.method==="POST"){
       if(request.headers.get("origin")!==url.origin)return reply({error:"Use the game origin"},403);
-      if(Number(request.headers.get("content-length"))!==36)return reply({error:"Seat ticket required"},400);
-      return env.RING.get(env.RING.idFromName(leave[1])).fetch(request);
+      const body=await smallText(request,36);
+      if(body.error)return body.error;
+      if(!/^[0-9a-f-]{36}$/.test(body.value))return reply({error:"Seat ticket required"},400);
+      return env.RING.get(env.RING.idFromName(leave[1])).fetch(body.request);
     }
     const match = url.pathname.match(/^\/api\/rooms\/([0-9a-f-]{36})$/);
     if (match) {
@@ -148,6 +146,8 @@ export default {
         return reply({ error: "Use the game origin" }, 403);
       if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")
         return reply({ error: "WebSocket required" }, 426);
+      const allowed=await admission(env,{action:"consume",kind:"connect",source:await requestSource(request)});
+      if(!allowed.ok)return allowed;
       return env.RING.get(env.RING.idFromName(match[1])).fetch(request);
     }
     if (url.pathname.startsWith("/api/"))
@@ -162,18 +162,24 @@ export class RingRoom {
     this.ctx = ctx;
     this.clients = new Map();
     this.compact = new Set();
+    this.sentHistory = new Set();
     this.sentEvent = 0;
     this.inputs = [{}, {}];
     this.presses = [[], []];
+    this.receivedAt = [0,0];
+    this.clock=()=>performance.now();
     this.tickTimer = null;
     this.closed = false;
   }
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/setup" && request.method === "POST") {
+      if(await this.ctx.storage.get("card"))return reply({error:"Room already booked"},409);
       const card = await request.json();
-      card.rules=currentRules;
-      card.expires=Date.now()+(card.ranked?30000:900000);
+      const now=Date.now();
+      card.rules=currentRules;card.createdAt=now;
+      card.absoluteExpires=now+admissionLimits.leaseMs;
+      card.expires=now+(card.ranked?30000:900000);
       await this.ctx.storage.put("card",card);
       await this.ctx.storage.setAlarm(card.expires);
       return reply({ready:true});
@@ -188,14 +194,25 @@ export class RingRoom {
     const card=await this.ctx.storage.get("card");
     const resume=url.searchParams.get("resume");
     if(!card||this.closed||(!resume&&Date.now()>card.expires))return reply({error:"Invite expired"},410);
-    // Losing the in-memory authority also loses every ticket and score.
-    // Never turn an interrupted match into a fresh match on the same invite.
-    if(card.started && !this.match)
-      return reply({error:"Match interrupted. Create a new room."},410);
-    if(!card.started && card.rules!==currentRules)
-      return reply({error:"Match rules changed. Create a new room."},410);
     this.card=card;
+    if(card.started && !this.match && !this.starting) {
+      // No seat or winner may be invented after an isolate loses its live state.
+      // A started marker is durable before the first start packet is emitted.
+      this.finish();
+      return reply({error:"Match interrupted by a server restart. Create a new room.",code:"room-interrupted"},410);
+    }
+    const rules=roomRules(card,this.match);
+    if(rules==null)return reply({code:"room-version-unknown",
+      error:"This invitation predates a game update and its rules version was not recorded. Create a new room."},409);
+    if(card.rules==null) {
+      card.rules=rules;
+      await this.ctx.storage.put("card",card);
+    }
+    if(card.absoluteExpires && Date.now()>=card.absoluteExpires){this.finish();return reply({error:"Room ended"},410);}
     const token=url.searchParams.get("host"),protocol=url.searchParams.get("v");
+    const clientRules=Number(url.searchParams.get("rules"));
+    if(card.rules>=39 && clientRules!==currentRules)return upgradeRequired();
+    if(protocol==="4" && clientRules!==currentRules)return upgradeRequired();
     let slot;
     if(resume)slot=[...this.seats.keys()].find(i=>this.missing.has(i)&&this.seats.get(i)===resume);
     else if(card.ranked)slot=card.passes.indexOf(token);
@@ -206,8 +223,17 @@ export class RingRoom {
     const pair = new WebSocketPair(),
       peer = pair[1];
     peer.accept();
+    // A replacement browser has its own physical-press counter. Cancel the
+    // previous owner's accepted tail before opening that new ID namespace.
+    // Receipt sequence and action instances remain monotonic for observers.
+    this.clearControls(slot,"ownership");
+    if(this.match?.version>=39) {
+      const f=this.match.players[slot];
+      delete f.lastInputPressId;
+      f.pressSerial=0;f.inputReceipts=[];f.inputFeedback=null;f.inputGuard=false;
+    }
     this.clients.set(slot, peer);
-    if(protocol==="2"||protocol==="3")this.compact.add(slot);
+    if(protocol==="2"||protocol==="3"||protocol==="4")this.compact.add(slot);
     const ticket=crypto.randomUUID();
     this.seats.set(slot,ticket);this.missing.delete(slot);
     peer.send(JSON.stringify({type:"seat",slot,ticket,capacity:card.ids.length,ranked:!!card.ranked}));
@@ -233,88 +259,103 @@ export class RingRoom {
         if(this.match?.phase!=="result"||this.card.ranked||this.closed)return;
         this.votes.add(slot);
         this.broadcast({type:"votes",count:this.votes.size,total:this.card.ids.length});
-        if(this.votes.size===this.card.ids.length)this.start();
+        if(this.votes.size===this.card.ids.length)void this.start();
         return;
       }
       if(previous!==this.match){previous=this.match;last=-1;}
       if(!this.match||this.missing.size||!Number.isSafeInteger(value?.seq)||value.seq<=last)return;
       last = value.seq;
+      const clean = cleanInput(value,this.match.version);
+      // Packet seq orders the transport; pressId identifies one physical edge.
+      if(this.match.version>=39 && Number.isSafeInteger(value.pressId) && value.pressId>=0)
+        clean.pressId=value.pressId;
+      this.receivedAt[slot]=this.clock();
       if(value.neutral===true) {
-        this.releaseControls(slot);
+        if(clean.act && this.match.version>=39)
+          inputReceipt(this.match.players[slot],this.match.tick,clean,"canceled","focus-lost");
+        this.clearControls(slot,"focus-lost");
         return;
       }
-      this.lastPacket[slot]=Date.now();
-      const clean = cleanInput(value);
       if(this.match.version>=21) {
         const version=this.match.version;
-        const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt") || (version>=32 && directActions.includes(clean.act));
-        const capacity=striking && version>=25 ? (version>=31 ? captureLimit : 6) : undefined;
-        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,capacity))
+        const direct=version>=34 && version<=38?public34Actions:
+          version>=32 && version<=33?public32Actions:[];
+        const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt") || direct.includes(clean.act);
+        const limit=version>=39?intentCaptureLimit:
+          striking && version>=25?(version>=31?10:captureLimit):undefined;
+        if(clean.act && !enqueuePress(this.presses[slot],clean,value.seq,limit)) {
+          if(this.match.version>=39)
+            inputReceipt(this.match.players[slot],this.match.tick,clean,"rejected","capture-full");
           peer.send(JSON.stringify({type:"input",seq:value.seq,tick:this.match.tick,
-            status:"rejected",reason:"queue-full"}));
+            ...(clean.pressId!=null?{pressId:clean.pressId}:{}),
+            status:"rejected",reason:this.match.version>=39?"capture-full":"queue-full"}));
+        }
         this.inputs[slot]={...clean,act:null};
       } else this.inputs[slot] = { ...clean, act: clean.act ?? this.inputs[slot].act };
     });
-    peer.addEventListener("close",e=>this.leave(slot,peer,protocol==="3"&&e.code!==1000));
-    peer.addEventListener("error",()=>this.leave(slot,peer,protocol==="3"));
+    const resumable=protocol==="3"||protocol==="4";
+    peer.addEventListener("close",e=>this.leave(slot,peer,resumable&&e.code!==1000));
+    peer.addEventListener("error",()=>this.leave(slot,peer,resumable));
     if(resume){
-      peer.send(JSON.stringify({type:"start",match:this.match,resumed:true}));
+      // A fresh press namespace clears the replaced seat's history for all
+      // observers. Restart everyone's deltas at the same paused tick.
+      if(this.match.version>=39)this.sendFrame(slot);
+      else peer.send(JSON.stringify({type:"start",match:this.match,resumed:true}));
       this.broadcast({type:"connection",waiting:this.missing.size});
-    }else if(this.clients.size===card.ids.length)this.start();
+    }else if(this.clients.size===card.ids.length)await this.start();
     else this.broadcast({type:"lobby",count:this.clients.size,total:card.ids.length});
     return new Response(null,{status:101,webSocket:pair[0]});
   }
-  releaseControls(slot) {
-    this.inputs[slot]={};
-    this.lastPacket[slot]=null;
-    this.presses[slot].length=0;
-    const f=this.match?.players[slot];
-    if(!f)return;
-    f.pendingPresses=[];
-    f.buffer=null;
-    delete f.commit;
-    delete f.haul;
-    delete f.weaveReply;
-    delete f.tieQueue;
-    delete f.tieFinish;
-    delete f.afterThrow;
-    delete f.rideInputs;
-    delete f.groundPress;
-    if(f.mode==="mat" && f.matPlay?.id==="mount")f.matPlay.queued=null;
-    if(f.turnStart)delete f.turnStart.release;
-    if(f.inside)delete f.inside.next;
-  }
   start(){
+    if(this.closed)return Promise.resolve();
+    if(this.starting)return this.starting;
+    this.starting=this.begin().catch(()=>{
+      this.broadcast({type:"error",error:"The room could not start safely. Create a new room."});
+      this.finish();
+    }).finally(()=>{this.starting=null;});
+    return this.starting;
+  }
+  async begin(){
       const card=this.card;
+      const rules=roomRules(card,this.match);
+      if(rules==null)throw Error("Room authority version is unknown");
+      const now=Date.now();
+      card.absoluteExpires??=now+admissionLimits.leaseMs;
+      card.started=true;card.startedAt??=now;
+      card.expires=Math.min(card.absoluteExpires,now+(card.ranked?300000:900000));
+      if(card.expires<=now)throw Error("Room expired");
+      if(card.admission) {
+        const renewed=await admission(this.env,{action:"renew",room:card.admission,expires:card.expires});
+        if(!renewed.ok)throw Error("Room admission expired");
+      }
+      await this.ctx.storage.put("card",card);
+      await this.ctx.storage.setAlarm(card.expires);
+      if(this.closed)return;
+      clearInterval(this.tickTimer);
       this.votes.clear();this.inputs=card.ids.map(()=>({}));
       this.presses=card.ids.map(()=>[]);
-      this.lastPacket=card.ids.map(()=>null);
-      this.sentEvent=0;this.sentObjects=this.sentMarks=null;
+      this.receivedAt=card.ids.map(()=>rules>=30 && rules<=32?null:this.clock());
+      this.sentEvent=0;this.sentTick=0;this.sentObjects=this.sentMarks=null;
+      this.sentHistory.clear();
       this.match=createMatch({
-        rules:card.rules,
         mode:card.mode==="tag"?"tag":"online",
         ids: card.ids,
         format: card.format,
         designs: card.designs,
         venue: card.venue,
+        rules,
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
       });
-      if(!card.started) {
-        card.started=true;
-        this.ctx.waitUntil(this.ctx.storage.put("card",card));
-      }
       this.broadcast({ type: "start", match: this.match });
-      this.ctx.storage.setAlarm(Date.now()+(card.ranked?300000:900000));
-      let last = Date.now(),
+      let last = this.clock(),
         credit = 0;
       this.tickTimer = setInterval(() => {
         const now = Date.now();
-        credit = Math.min(12, credit + ((now - last) * HZ) / 1000);
-        last = now;
+        const clock=this.clock();
+        credit = Math.min(12, credit + Math.max(0,clock-last) * HZ / 1000);
+        last = clock;
+        this.expireInputs(clock);
         if(this.missing.size){credit=0;for(const [slot,deadline] of this.missing)if(now>=deadline){this.forfeit(slot);break;}return;}
-        // A disconnected background tab must not keep running or guarding.
-        for(const [slot,t] of this.lastPacket.entries())
-          if(t!=null && now-t>=600)this.releaseControls(slot);
         while (credit >= 1 && this.match.phase === "live") {
           credit--;
           const commands=this.match.version>=21 ? this.inputs.map((input,slot)=>
@@ -336,37 +377,80 @@ export class RingRoom {
         }
       },1000/30);
   }
+  clearControls(slot,reason) {
+    this.inputs[slot]={x:0,z:0,guard:false,run:false,act:null};
+    this.receivedAt[slot]=null;
+    const peer=this.clients.get(slot);
+    const f=this.match?.players[slot];
+    for(const press of this.presses[slot]??[]) {
+      if(f && this.match.version>=39)inputReceipt(f,this.match.tick,press.command,"canceled",reason);
+      try {peer?.send(JSON.stringify({type:"input",seq:press.at,tick:this.match?.tick,
+        ...(press.command.pressId!=null?{pressId:press.command.pressId}:{}),
+        status:"canceled",reason}));}catch{}
+    }
+    this.presses[slot]=[];
+    if(f){
+      if(this.match.version>=39)cancelPresses(f,this.match.tick,reason);
+      else {f.pendingPresses=[];f.buffer=null;delete f.commit;}
+      delete f.haul;
+      delete f.weaveReply;
+      delete f.tieQueue;
+      delete f.tieFinish;
+      delete f.afterThrow;
+      delete f.rideInputs;
+      delete f.groundPress;
+      if(f.mode==="mat" && f.matPlay?.id==="mount")f.matPlay.queued=null;
+      if(f.turnStart)delete f.turnStart.release;
+      if(f.inside)delete f.inside.next;
+    }
+  }
+  expireInputs(now=this.clock()) {
+    const lease=this.match?.version>=30 && this.match.version<=38?600:inputLeaseMs;
+    for(let slot=0;slot<this.receivedAt.length;slot++)
+      if(this.receivedAt[slot]!=null && now-this.receivedAt[slot]>=lease)
+        this.clearControls(slot,"lease-expired");
+  }
   broadcast(data) {
-    const message = JSON.stringify(data);
-    for (const peer of this.clients.values()) {
+    const scoped=data.match?.version>=39;
+    const message=scoped?null:JSON.stringify(data);
+    for (const [slot,peer] of this.clients) {
       try {
-        peer.send(message);
+        peer.send(scoped?JSON.stringify({...data,match:publicFrame(data.match,slot)}):message);
       } catch {
         /* Close event releases the seat. */
       }
     }
   }
-  sendFrame() {
+  sendFrame(resumedSlot) {
     let full, compact;
+    const scoped=this.match.version>=39;
+    const sample=slot=>JSON.stringify({
+      type:"sample",
+      frame:packFrame(this.match,this.sentEvent,this.sentObjects,this.sentMarks,this.sentTick,slot,this.sentHistory),
+    });
+    const snapshot=slot=>JSON.stringify({
+      ...(resumedSlot!=null && slot===resumedSlot?{type:"start",resumed:true}:{type:"frame"}),
+      match:publicFrame(this.match,slot),
+    });
     for (const [slot, peer] of this.clients) {
-      const packet = this.compact.has(slot)
-        ? (compact ??= JSON.stringify({
-            type: "sample",
-            frame: packFrame(
-              this.match,
-              this.sentEvent,
-              this.sentObjects,
-              this.sentMarks,
-            ),
-          }))
-        : (full ??= JSON.stringify({ type: "frame", match: this.match }));
+      const packet = resumedSlot==null && this.compact.has(slot)
+        ? scoped?sample(slot):(compact??=sample())
+        : scoped?snapshot(slot):(full??=snapshot());
       try {
         peer.send(packet);
       } catch {}
     }
     this.sentEvent = this.match.serial;
+    this.sentTick = this.match.tick;
     this.sentObjects = this.match.objects;
     this.sentMarks = this.match.marks;
+    // All viewers share the same history boundary, with per-seat redaction
+    // applied at serialization. Keep at most 8 poses and 16 receipts per seat.
+    this.sentHistory.clear();
+    if(scoped)for(const f of this.match.players) {
+      for(const row of f.actionTransitions??[])this.sentHistory.add(row);
+      for(const row of f.inputReceipts??[])this.sentHistory.add(row);
+    }
   }
   async alarm(){
     if(!this.card)this.card=await this.ctx.storage.get("card");
@@ -392,9 +476,17 @@ export class RingRoom {
   finish(){
     if(this.closed)return;
     this.closed=true;clearInterval(this.tickTimer);
+    if(this.card?.admission)this.ctx.waitUntil(admission(this.env,{action:"release",room:this.card.admission})
+      .catch(()=>{})); // The bounded lease still expires if admission is unavailable.
     if(this.card?.ranked){
       const decision={room:this.card.ranked,winner:this.match?.result?.winner??null,abandoned:!this.match?.result};
-      this.ctx.waitUntil(this.ctx.storage.put("decision",decision).then(()=>this.submit(decision)));
+      this.ctx.waitUntil((async()=>{
+        // A reconnect after an isolate restart must not replace a completed,
+        // durably saved result that is only waiting for the ladder to accept it.
+        const saved=await this.ctx.storage.get("decision");
+        if(!saved)await this.ctx.storage.put("decision",decision);
+        await this.submit(saved??decision);
+      })());
     }else{
       this.closeAll();
       this.ctx.waitUntil(Promise.all([this.ctx.storage.delete("card"),this.ctx.storage.deleteAlarm()]));
@@ -422,7 +514,7 @@ export class RingRoom {
       if(this.card.ranked||slot===0)this.finish();
       else this.broadcast({type:"lobby",count:this.clients.size,total:this.card.ids.length});
     }else if(recover&&this.match.phase==="live"){
-      for(const f of this.match.players)this.releaseControls(f.slot);
+      this.card.ids.forEach((_,i)=>this.clearControls(i,"connection-lost"));
       this.missing.set(slot,Date.now()+12000);
       this.broadcast({type:"connection",waiting:this.missing.size});
     }else this.forfeit(slot);

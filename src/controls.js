@@ -1,4 +1,13 @@
 // src/controls.js
+import * as rules30 from "./legacy/rules30/src/controls.js";
+import * as rules31 from "./legacy/rules31/src/controls.js";
+import * as rules32 from "./legacy/rules32/src/controls.js";
+import * as rules33 from "./legacy/rules33/src/controls.js";
+import * as rules34 from "./legacy/rules34/src/controls.js";
+import * as rules35 from "./legacy/rules35/src/controls.js";
+import * as rules36 from "./legacy/rules36/src/controls.js";
+import * as rules37 from "./legacy/rules37/src/controls.js";
+import * as rules38 from "./legacy/rules38/src/controls.js";
 import {canFlyGrab,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
 import { counterWindow } from "./infighting.js";
@@ -16,6 +25,15 @@ import { canCover, nearest } from "./simulation.js";
 
 // The advice follows the simulation clock through slow motion and pauses.
 export function parryAdvice(m,f,keys,mobile,axes) {
+  if(m.version===30)return rules30.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===31)return rules31.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===32)return rules32.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===33)return rules33.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===34)return rules34.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===35)return rules35.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===36)return rules36.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===37)return rules37.parryAdvice(m,f,keys,mobile,axes);
+  if(m.version===38)return rules38.parryAdvice(m,f,keys,mobile,axes);
   if(m.version<14)return;
   const rival=nearest(m,f);
   const guard=mobile?"Guard":"Guard (I / RB)";
@@ -46,6 +64,15 @@ export function parryAdvice(m,f,keys,mobile,axes) {
 }
 
 export function runwayAdvice(m,p,keys,mobile) {
+  if(m.version===30)return rules30.runwayAdvice(m,p,keys,mobile);
+  if(m.version===31)return rules31.runwayAdvice(m,p,keys,mobile);
+  if(m.version===32)return rules32.runwayAdvice(m,p,keys,mobile);
+  if(m.version===33)return rules33.runwayAdvice(m,p,keys,mobile);
+  if(m.version===34)return rules34.runwayAdvice(m,p,keys,mobile);
+  if(m.version===35)return rules35.runwayAdvice(m,p,keys,mobile);
+  if(m.version===36)return rules36.runwayAdvice(m,p,keys,mobile);
+  if(m.version===37)return rules37.runwayAdvice(m,p,keys,mobile);
+  if(m.version===38)return rules38.runwayAdvice(m,p,keys,mobile);
   const other=m.players[1];
   const gap=Math.hypot(p.x-other.x,p.z-other.z);
   if ((other.x-p.x)*p.vx+(other.z-p.z)*p.vz<-.45)
@@ -69,6 +96,15 @@ export function runwayAdvice(m,p,keys,mobile) {
 // Use the same eligibility checks for the prompt and the resulting action.
 import {matKick} from "./mat-exchange.js";
 export function guidance(m, f, keys) {
+  if(m.version===30)return rules30.guidance(m, f, keys);
+  if(m.version===31)return rules31.guidance(m, f, keys);
+  if(m.version===32)return rules32.guidance(m, f, keys);
+  if(m.version===33)return rules33.guidance(m, f, keys);
+  if(m.version===34)return rules34.guidance(m, f, keys);
+  if(m.version===35)return rules35.guidance(m, f, keys);
+  if(m.version===36)return rules36.guidance(m, f, keys);
+  if(m.version===37)return rules37.guidance(m, f, keys);
+  if(m.version===38)return rules38.guidance(m, f, keys);
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
   const other = nearest(m,f);
@@ -84,7 +120,7 @@ export function guidance(m, f, keys) {
     const open=!!next && next-f.age<=11;
     const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
       m.version>=31 && play.queued>f.age && f.rideInputs?.length ?
-        [play.body,...f.rideInputs].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
+        [play.body,...f.rideInputs.map(p=>p.body)].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
       play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
         (m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder")?"Punch head · Kick body · Alternate all three":open?"Punch now":"Punch to queue") : "Finishing the mount";
     const escape=defend && matKick(m,f);
@@ -99,6 +135,39 @@ export function guidance(m, f, keys) {
       punch:opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
       kick:defend && m.version>=38 ? escape || (open?"Guard now":"Wait") : mount && !defend && next && !play.bridge && m.version>=28?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
       guard:"Guard",defense:cue,open};
+  }
+  if(m.version>=39 && (f.mode==="grip" || f.mode==="held")) {
+    const counter=counterWindow(m,f,Math.floor(m.tick)+1),held=f.mode==="held";
+    const b=held?m.players[f.target]?.inside:f.inside;
+    const acquiring=!held && m.tick<(f.gripReadyAt??0);
+    const linked=f.insideLink?.until>=m.tick?f.insideLink:null;
+    const beat=b??linked;
+    const stage=acquiring?"Securing grip":f.rear?"Rear control":"Tie-up secured";
+    const drill=m.options.mode==="training"?m.options.drill:null;
+    const lesson=drill==="wreckage"?"Lift / Gear · Shoulder the opponent":
+      ["switch","pressure"].includes(drill)?f.rear?
+        drill==="pressure"?"Guard + Action to hold · Tap Action on each cue":
+          "Release the stick · Throw or Action for the bridging suplex":
+        "Dodge to switch behind":
+      drill==="corner"?"Corner · Send them to the post":
+      drill==="whip"?"Hold Run + Grab · Send them to the ropes":
+      drill==="throw"?"Throw or Action · Then cover beside the downed partner":null;
+    // Keep the live lesson and confirmed link visible when the generic tie
+    // advice replaces the main coach text. Punch and Kick need no Guard.
+    const instruction=f.gripLink==="inside"?"Inside 3/3 · Throw or Action for the chain finish":
+      b?.outcome==="block"?"Blocked · Punch or Kick to restart · Throw or Action to release":
+      b?.outcome==="short"?"Missed · Punch or Kick to restart · Throw or Action to release":
+      beat?"Inside "+Math.min(3,beat.chain)+"/3 · Punch or Kick to link · Throw or Action to release":
+      acquiring?"Punch, Kick or Throw can queue":
+      lesson?lesson:
+      drill==="inside"?"Link three hits with Punch or Kick":
+      "Punch hand · Kick knee · Throw or Action · Grab releases · Dodge switches";
+    const cue=held?counter?"Grab now · Guard + Grab takes control":
+      b?"Guard the strike · Tap to escape":"Tap to escape · Guard + Grab to reverse":
+      stage+" · "+instruction;
+    return {tie:true,cue,action:held?"Escape":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
+      grab:held?"Counter":"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,
+      punch:"Punch",kick:"Knee"};
   }
   if(m.version>=23 && !f.rear && (f.mode==="grip" || f.mode==="held") &&
      (m.options.mode!=="training" || m.options.drill==="inside")) {

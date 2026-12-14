@@ -1,0 +1,291 @@
+import * as T from "three";
+import { clearDebris } from "./canvas-marks.js";
+import { contactZone } from "./impact.js";
+import { playStands,showVisitor } from "./stands.js";
+import { ContactLight } from "./contact-light.js";
+import { crowdHeat } from "./crowd.js";
+
+const palettes = {
+  dome: [0x151b2b, 0xffc699, 0x719adc],
+  turkey_dome: [0x241a16, 0xffbc75, 0x8abac0],
+  yard: [0x172325, 0xffcea3, 0x89bdaf],
+  backstage: [0x132124, 0xc5e7dd, 0xffb47e],
+  underground: [0x1b172b, 0xf3b19e, 0xb69cff],
+};
+export function lightVenue(arena, id, venue) {
+  const [night, warm, cool] = palettes[id];
+  arena.scene.background = new T.Color(night);
+  arena.scene.fog = new T.Fog(night, 6, 22);
+  arena.key.color.set(warm);
+  arena.rim.color.set(cool);
+  if (id === "yard") {
+    const sky = arena.texture("/kit/night.webp");
+    // The two ends of the cloud photograph differ. Mirror the wrap at
+    // the side camera seam so a lift never reveals a vertical cut.
+    sky.wrapS = T.MirroredRepeatWrapping;
+    sky.repeat.x = 2;
+    sky.needsUpdate = true;
+    const skyPanel = arena.mesh(
+      new T.SphereGeometry(39, 32, 16),
+      new T.MeshBasicMaterial({
+        map: sky,
+        side: T.BackSide,
+        fog: false,
+        color: 0xb7c6dc,
+        toneMapped: false,
+        depthWrite: false,
+      }),
+    );
+    skyPanel.receiveShadow = false;
+    skyPanel.renderOrder = -2;
+  }
+  const rear = -venue.z - 5.8;
+  for (const side of [-1, 1]) {
+    const beam = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      side: T.FrontSide,
+      uniforms: { tint: { value: new T.Color(side === 1 ? cool : warm) } },
+      vertexShader:
+        "varying vec2 coord; void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying vec2 coord; uniform vec3 tint; void main(){float b=sin(3.14159*coord.y);gl_FragColor=vec4(tint,b*b*(.016+.030*coord.y));}",
+    });
+    const a = new T.Vector3(side * 4.15, 4.35, rear),
+      b = new T.Vector3(side * 1.4, -0.25, -venue.z + 1);
+    const axis = a.clone().sub(b);
+    const cone = arena.mesh(
+      new T.CylinderGeometry(0.065, 1.26, axis.length(), 28, 1, true),
+      beam,
+    );
+    cone.position.copy(a).add(b).multiplyScalar(0.5);
+    cone.quaternion.setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      axis.normalize(),
+    );
+    cone.receiveShadow = false;
+  }
+}
+const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
+const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0xb90e16);
+const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
+export class ImpactFX {
+  constructor(scene) {
+    const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,288);
+    this.drops.frustumCulled = false;
+    this.drops.visible = false;
+    this.light = new ContactLight(scene);
+    this.origin = new T.Vector3();
+    this.bursts=[];
+    scene.add(this.drops);
+  }
+  draw(m,actors,enabled,blood) {
+    this.light.sprite.visible=this.drops.visible=false;
+    if(!enabled || this.tick>m.tick || this.actors!==actors)this.bursts.length=0;
+    this.tick=m.tick;this.actors=actors;
+    if(!enabled)return;
+    this.bursts=this.bursts.filter(b=>m.tick-b.t<53);
+    for(let j=m.events.length-1;j>=0;j--) {
+      const hit=m.events[j];
+      if(m.tick-hit.t>6)break;
+      if(hit.t>m.tick || !(hit.outcome==="block" ||
+        ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type)))continue;
+      const victim=actors[hit.defender??hit.target];
+      if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
+      const guard=hit.outcome==="block";
+      const mat=hit.type==="throw" || hit.type==="dive-hit" ||
+        (hit.type==="signature" && hit.rear!=null);
+      const source=actors[hit.attacker??hit.slot];
+      const axis=hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
+      const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
+      const side = inside || hit.mat ? hit.side : source?.strikeSide;
+      const limb = source?.contacts[side>0?1:0];
+      const shield = (side>0 ? "left" : "right") +
+        (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
+      const bone = mat ? "pelvis" : guard ? shield :
+        hit.zone==="leg"?(hit.legSide>0?"rightShin":"leftShin"):hit.zone==="body"?"chest":"head";
+      (victim.bones[bone]??victim.root).getWorldPosition(point);
+      if (mat) point.y = victim.root.position.y+.055;
+      else {
+        // Start the spray at the surface between the two posed rigs.
+        const tip = hit.move==="comet_high_elbow"?limb?.arm?.lower:/knee|wizard/.test(hit.move) ? limb?.leg?.lower :
+          hit.move==="spear" ? limb?.arm?.upper :
+          hit.move?.endsWith("headbutt")?source?.bones.head:
+          (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
+        if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
+        else if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
+          point.lerp(contactPoint,.62);
+        else {
+          point.x-=Math.sin(axis)*.11;
+          point.z-=Math.cos(axis)*.11;
+        }
+      }
+      const floor=m.players[hit.defender??hit.target].outside?-.67:0;
+      const spot=hit.mark && m.spots?.findLast(s=>s.t===hit.t);
+      this.bursts.push({t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot});
+    }
+    this.bursts.sort((a,b)=>b.t-a.t||b.hit.n-a.hit.n);
+    this.bursts.length=Math.min(this.bursts.length,4);
+    let n=0;
+    for(const b of this.bursts) {
+      const {hit,guard,mat,axis,origin,floor,spot}=b;
+      const age=(m.tick-b.t)/60;
+      if(b===this.bursts[0]) {
+        this.origin.copy(origin);
+        this.light.draw(origin,hit,age,!mat);
+      }
+      const marked=blood && !guard && hit.mark;
+      const heavy=hit.flurry || hit.wire || !!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
+      const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
+      const burst=heavy || turn;
+      const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
+      const count=mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:20)*strength);
+      const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
+      for(let i=0;i<count;i++) {
+        const red=marked && i%7!==0;
+        const mist=!mat && !guard && i%4===0;
+        const seed=i*13.71+(hit.n??0);
+        // A short tangential fan separates from the heavier falling drops.
+        const a=axis+(mat?i*2.4:turn?shear*1.52+Math.sin(seed)*.47:
+          hit.move?.endsWith("headbutt")?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
+        const v=(.68+((i*7)%19)*.11)*strength*(mat?1.35:1);
+        const t=age+.007;
+        const life=guard?.18:mat?.39:red?.85:.34;
+        if(t>=life)continue;
+        let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
+        let vy=mat?1.09+.91*Math.sin(seed):.41+((i*11)%17)*.106;
+        if(mist) {
+          const fan=turn?1.69:heavy?1.38:1.25;
+          vx*=fan;vz*=fan;vy*=heavy?1.41:1.12;
+        }
+        if(red && spot && !mist) {
+          // Solve the arc to the stored print, including the lower apron
+          // and the much shorter path from a mounted strike.
+          const land=((spot.delay??29)+(i%9))/60;
+          const length=(hit.mat?.22:.51)*(i%15)/15;
+          const bias=spot.angle+Math.sin(seed)*.49;
+          vx=(spot.x-origin.x+length*Math.sin(bias)+.063*Math.sin(seed))/land;
+          vz=(spot.z-origin.z+length*Math.cos(bias)+.063*Math.cos(seed))/land;
+          vy=(floor-origin.y+4.905*land*land)/land;
+        }
+        dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
+        if(dummy.position.y<floor+.005)continue;
+        const size=(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
+        dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
+        this.drops.setColorAt(n,mat?dustColor:guard?blockColor:red?bloodColor:sweatColor);
+        dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
+      }
+    }
+    this.drops.count=n;
+    this.drops.visible=n>0;
+    if(n)this.drops.instanceMatrix.needsUpdate=this.drops.instanceColor.needsUpdate=true;
+  }
+}
+export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
+  if (!decoration?.fans) return;
+  const debris = decoration.debris;
+  if (debris) {
+    debris.visible = !!m.table.broken;
+    const age = Math.min(1.2, Math.max(0, (m.tick - (m.table.brokeAt ?? m.tick - 72)) / 60));
+    decoration.fold?.(debris.visible && m.version>=12,age);
+    if (debris.visible) {
+      const t = age,
+        ground = decoration.table.position.y;
+      for (let i = 0; i < debris.count; i++) {
+        const angle = i * 2.399,
+          v = m.version>=12 ? .48 + (i%5)*.245 : 0.38 + (i % 5) * 0.16;
+        dummy.position.set(
+          m.table.x + Math.cos(angle) * t * v,
+          ground +
+            Math.max(0.05, 0.62 + (1.25 + 0.2 * (i % 3)) * t - 4 * t * t),
+          m.table.z + Math.sin(angle) * t * v,
+        );
+        clearDebris(dummy.position,actors,m.players,.64);
+        dummy.rotation.set(
+          0.3 * Math.sin(t * 3 + i),
+          angle + i * t,
+          0.12 * Math.cos(t * 4 + i),
+        );
+        if(m.version>=12)dummy.scale.set(.085+(i%4)*.056,.022,.024+(i%2)*.035);
+        else dummy.scale.set(0.23 + (i % 4) * 0.1, 0.04, 0.085 + (i % 2) * 0.13);
+        dummy.updateMatrix();
+        debris.setMatrixAt(i, dummy.matrix);
+      }
+      debris.instanceMatrix.needsUpdate = true;
+    }
+  }
+  const impact = m.events.findLast((e) =>
+    [
+      "punch","kick","clash","gear-stop","scenery-hit","fan-in","fan-out","fan-ko","fan-aid",
+      "lift",
+      "throw",
+      "signature",
+      "combo",
+      "rope",
+      "reversal",
+      "break",
+      "count",
+      "cover",
+      "charge",
+      "buckles",
+      "corner-hit",
+      "pad-crash",
+      "dive-hit",
+      "team-finish",
+      "near-fall",
+      "gear-hit",
+      "rope-save",
+    ].includes(e.type),
+  );
+  const age = impact ? (m.tick - impact.t) / 60 : 20;
+  const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
+  const buzz = crowdHeat(m.events, m.tick) / 100;
+  playStands(decoration,m,buzz,reduced);
+  decoration.gallery?.draw(m,buzz,reduced,impact,compact);
+  showVisitor(decoration,m,reduced);
+  decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
+    const delayed =
+      age -
+      (focus ? Math.abs(group.position.x - focus.x) * 0.026 : 0) -
+      (i % 3) * 0.035;
+    const lift =
+      delayed >= 0 && delayed < 2.3
+        ? Math.sin(Math.PI * Math.min(1, delayed / 0.19) * 0.5) *
+          Math.exp(-Math.max(0, delayed - 0.27) * 2.5)
+        : 0;
+    const glance =
+      focus && age >= 0 && age < 3
+        ? Math.max(
+            -0.56,
+            Math.min(
+              0.56,
+              Math.atan2(
+                focus.x - group.position.x,
+                Math.max(1, focus.z - group.position.z),
+              ),
+            ),
+          )
+        : 0;
+    if (idle && cheer && idle !== cheer) {
+      const weight = reduced ? 0 : Math.min(1, lift*(.57+.13*(i%5)) + buzz * (.26+.16*(i%4)));
+      idle.setEffectiveWeight(1 - weight);
+      cheer.setEffectiveWeight(weight);
+    }
+    const slow = m.tick * (0.014 + (i % 3) * 0.001) + i * 1.73;
+    group.rotation.x = reduced
+      ? 0
+      : (0.017 + buzz * 0.048) * Math.sin(slow) +
+        lift * (0.06 + (i % 4) * 0.043);
+    group.rotation.y =
+      angle +
+      (reduced
+        ? 0
+        : 0.05 * Math.sin(slow * 0.6) +
+          glance * Math.min(1, lift + buzz * 0.32));
+    group.scale.y = 1 + (reduced ? 0 : lift * (i % 3) * 0.025);
+    group.position.y = base;
+  });
+}

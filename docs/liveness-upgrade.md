@@ -1,16 +1,10 @@
 # Combat, presentation and the continuous show
 
-## Ultra replay
+> This page records an earlier release. For Contact Repair 0.5.1 and rules 39 use [current controls](controls.md), [reconciled source](branch-review.md) and [release evidence](evidence/0.5.1-validation.md).
 
-The [film room](ultra.md) records one snapshot per available simulation tick for rules 38, retaining the recent 116 ticks plus the best highlight. The renderer can change the playback cadence independently. No new server command, protocol field or room role is involved.
+**Follow Through runtime baseline · 0.30.0 · rules 29**
 
-Compare the nine shots with the same camera and replay rate. Press **F2** for an unobstructed view. When you pause, automatic graphics spends one frame restoring detail. Play resumes with the previous live budget. For local singles, **Shift + E** starts Surge within range. Saved matchups keep the opening seed, while a replay retains the actions that led to contact.
-
-## Rules 38 runtime
-
-[Breakneck](breakneck.md) uses ordinary commands for the CPU and player. The CPU selects a running lane at commitment, filters recently attempted moves and can crawl while hurt. A local presentation ramp operates after the throw answer window. Authoritative rooms and the continuous show keep their normal clocks. Samples carry the public release choice and time, the boolean answer, rope reaction, crawl and regional damage. A rules change invalidates unstarted invitations from older versions. See [release procedure](operations.md).
-
-**Runtime guide · 0.30.0 · rules 29**
+This document retains the historical Follow Through 0.30.0 / rules-29 runtime catalogue, including Crossfire. PR15, First Bell/Ringside, Roughhouse, Riot Act, Wild Card, Live Wire, Breakfall, Full Contact, Breakneck, Ultra and Block Party subsequently changed the runtime. Their reports and published behavior keep their source-specific attribution. The combined repair is **0.5.1 / rules 39**, with final qualification and publication pending. The [latest reconciliation](051-source-reconciliation.md) records the pinned `05cb6b72` baseline and same-epoch public-38 ambiguity. Current receipts, inside-strike grammar, contact, objects and service ownership are tracked in the [repair plan](combat-repair-plan.md), [current controls](controls.md) and [candidate evidence](evidence/0.5.1-validation.md). Historical catalogue counts and measurements below are not new-source acceptance. The six visual references extend the contact, material, lighting and independent crowd targets; headless tests do not establish that those targets are achieved.
 
 [Play guide](../README.md) · [Evidence](evidence/0.30.0-validation.md) · [Operations](operations.md) · [Next phase](next-phase.md) · [Earlier design record](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/liveness-upgrade.md)
 

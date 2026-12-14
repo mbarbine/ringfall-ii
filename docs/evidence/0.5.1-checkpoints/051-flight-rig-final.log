@@ -1,0 +1,49 @@
+✔ Switchback leads with the boot at contact in real time and on a direct seek (613.267293ms)
+Wrist, elbow or ankle to target joint, max mm {
+  skywheel_high_kick: 136,
+  orbit_sweep: 135,
+  comet_high_elbow: 139,
+  split_boot_kick: 171,
+  roll_high_kick: 136,
+  butterfly_side_kick: 135,
+  ridge_high_punch: 136,
+  canyon_hook: 142,
+  stampede_kick: 135,
+  scythe_sweep: 135,
+  rail_crossbody: 160,
+  switch_uppercut: 136,
+  overpass_high_kick: 136,
+  blue_ridge_kick: 171,
+  thunder_high_punch: 136,
+  hawk_hook: 138,
+  switchback_kick: 135,
+  skyline_high_kick: 136,
+  falling_cross: 163,
+  sunset_high_punch: 136,
+  cascade_kick: 171,
+  comet_crescent: 136,
+  faultline_kick: 171,
+  summit_high_kick: 136,
+  rockslide_cross: 160,
+  eclipse_hook: 136,
+  vault_high_cross: 136,
+  comet_hook: 138,
+  switch_air_kick: 135,
+  orbit_high_kick: 136,
+  meteor_high_punch: 139,
+  jetstream_kick: 135,
+  canyon_press: 161,
+  runway_kick: 135,
+  pendulum_sweep: 135,
+  spring_uppercut: 145,
+  backspin_sweep: 135
+}
+✔ flight contacts reach fitted joints with rigid limbs across weight classes (2689.061819ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4169.539988

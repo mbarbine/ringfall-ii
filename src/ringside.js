@@ -74,21 +74,36 @@ const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 // Legacy packets have a single cut flag. Their two overlapping sprays
 // must fit the old 192-drop budget. Measured bleeding scales up to 192
 // per impact, with at most four active contacts in the same draw.
+const burstLimit=4,dropLimit=192,burstTicks=53;
 function sprayCount(hit,volume,mat,guard,burst,strength) {
   if(!volume)return mat?72:guard?10:Math.round((burst?31:18)*strength);
   if(!Number.isFinite(hit.bleed))return Math.min(96,Math.round(32+42*volume));
-  return Math.min(192,Math.round(26+88*volume));
+  return Math.min(dropLimit,Math.round(26+88*volume));
 }
 // Preserve the same atomization and cast-off in a saved replay. Keep the
 // independent directions, velocities and sizes out of the gameplay RNG.
 const fraction=x=>x-Math.floor(x);
 const randomDrop=(seed)=>fraction(Math.sin(seed*127.1+311.7)*43758.5453);
-const impactSource=hit=>hit.outcome==="block" ||
-  ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type);
+const impactTypes=new Set(["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"]);
+const impactSource=hit=>hit.outcome==="block" || impactTypes.has(hit.type);
+const crowdCues=new Set([
+  ...impactTypes,"clash","grip-contest","gear-stop","surface","fan-in","fan-out","fan-ko","fan-aid",
+  "lift","release","slip","combo","rope","reversal","break","count","cover","charge","buckles",
+  "pad-crash","team-finish","near-fall","rope-save",
+]);
+// Every frame writes the visible prefix. A small contact should not upload
+// the capacity of four simultaneous full sprays.
+function updateDrops(attribute,count){
+  if(!attribute.version)attribute.setUsage(T.DynamicDrawUsage);
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.51,metalness:0});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,768);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,burstLimit*dropLimit);
+    this.drops.count=0;
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
@@ -100,6 +115,8 @@ export class ImpactFX {
   bind(actors) {
     if(this.actors===actors)return;
     this.actors=actors;
+    this.light.sprite.visible=this.drops.visible=false;
+    this.drops.count=0;
     this.tick=undefined;
     this.bursts.length=0;
     this.impacts=new WeakMap();
@@ -109,10 +126,10 @@ export class ImpactFX {
   // frame. No sound, match steps or extra GPU draws during reconstruction.
   primeReplay(m,actors,frames,poseAt) {
     this.bind(actors);
-    let remaining=4,pending;
+    let remaining=burstLimit,pending;
     for(let j=m.events.length-1;j>=0 && remaining;j--){
       const hit=m.events[j];
-      if(m.tick-hit.t>=53)break;
+      if(m.tick-hit.t>=burstTicks)break;
       if(hit.t>m.tick || !impactSource(hit))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim)continue;
@@ -142,8 +159,9 @@ export class ImpactFX {
       (hit.type==="signature" && hit.rear!=null);
     const source=actors[hit.attacker??hit.slot];
     const axis=hit.landingAxis??hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
-    const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
-    const side = inside || hit.mat ? hit.side : source?.strikeSide;
+    // Alternating inside strikes and airborne contacts can use a different
+    // limb than the last standing pose. Prefer the recorded contacting side.
+    const side = hit.side ?? source?.strikeSide ?? 1;
     const limb = source?.contacts[side>0?1:0];
     const shield = (side>0 ? "left" : "right") +
       (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
@@ -182,11 +200,13 @@ export class ImpactFX {
     this.bind(actors);
     if(!enabled || this.tick>m.tick)this.bursts.length=0;
     this.tick=m.tick;
-    if(!enabled)return;
-    this.bursts=this.bursts.filter(b=>m.tick-b.t<53);
+    if(!enabled){this.drops.count=0;return;}
+    const firstBell=m.version>=31,rough=m.version>=32;
+    // Active contacts stay sorted newest first.
+    while(this.bursts.length && m.tick-this.bursts.at(-1).t>=burstTicks)this.bursts.pop();
     for(let j=m.events.length-1;j>=0;j--) {
       const hit=m.events[j];
-      if(m.tick-hit.t>=53)break;
+      if(m.tick-hit.t>=burstTicks)break;
       if(hit.t>m.tick || !impactSource(hit))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
@@ -198,7 +218,7 @@ export class ImpactFX {
       this.bursts.push(this.capture(m,actors,hit,victim));
     }
     this.bursts.sort((a,b)=>b.t-a.t||b.hit.n-a.hit.n);
-    this.bursts.length=Math.min(this.bursts.length,4);
+    this.bursts.length=Math.min(this.bursts.length,burstLimit);
     let n=0;
     for(const b of this.bursts) {
       const {hit,guard,mat,axis,origin,floor,spot}=b;
@@ -207,31 +227,32 @@ export class ImpactFX {
         this.origin.copy(origin);
         this.light.draw(origin,hit,age,!mat);
       }
-      const marked=blood && studio.bleed>0 && !guard && hit.mark;
+      const marked=blood && studio.bleed>0 && (!firstBell || !guard) && hit.mark;
+      const t=age+.007;
+      if(t>=(guard?.18:marked?.85:mat?.39:.34))continue;
       const heavy=hit.flurry || hit.wire || !!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
       const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66)) : 0;
-      const count=sprayCount(hit,volume,mat,guard,burst,strength);
+      const count=firstBell?sprayCount(hit,volume,mat,guard,burst,strength):mat?39:guard?10:marked?48:Math.round(18*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
-        const red=marked && (mat?i%3!==1:i%8!==0);
-        const seed=b.key+i*13.71;
+        const red=marked && (firstBell?(mat?i%3!==1:i%8!==0):i%4!==0);
+        const seed=firstBell?b.key+i*13.71:i*13.71+(hit.n??0);
         const radius=randomDrop(seed);
-        const mist=!mat && !guard && (red?radius<.37:i%4===0);
+        const mist=firstBell && !mat && !guard && (red?radius<.37:i%4===0);
         const angleNoise=2*randomDrop(seed+1)-1;
         const speed=randomDrop(seed+2);
         const rise=randomDrop(seed+3);
         // A short tangential fan separates from the heavier falling drops.
-        const a=axis+(mat?i*2.4:turn?shear*1.52+angleNoise*.47:
+        const a=axis+(mat?i*2.4:!firstBell?Math.sin(seed)*1.32:turn?shear*1.52+angleNoise*.47:
           hit.move?.endsWith("headbutt")?angleNoise*.74:shear+angleNoise*(mist?.53:1.17));
-        const v=(.68+speed*1.99)*strength*(mat?1.35:1);
-        const t=age+.007;
+        const v=(.68+(firstBell?speed*1.99:((i*7)%19)*.11))*strength*(rough && mat?1.35:1);
         const life=guard?.18:red?(mist?.18+.21*speed:.85):mat?.39:.34;
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
-        let vy=mat?1.09+.91*angleNoise:.41+rise*1.71;
+        let vy=firstBell?(mat?1.09+.91*angleNoise:.41+rise*1.71):mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
         if(mat && hit.branch==="sling") {
           vx+=Math.sin(axis)*1.45;vz+=Math.cos(axis)*1.45;
           vy*=.77;
@@ -246,11 +267,16 @@ export class ImpactFX {
         if(red && spot && !mist) {
           // Solve the arc to the stored print, including the lower apron
           // and the much shorter path from a mounted strike.
-          const land=((spot.delay??29)+speed*8)/60;
-          const length=(hit.mat?.28:.68)*rise*rise;
-          const bias=spot.angle+angleNoise*.81;
-          vx=(spot.x-origin.x+length*Math.sin(bias)+.063*angleNoise)/land;
-          vz=(spot.z-origin.z+length*Math.cos(bias)+.063*(radius-.68)*3)/land;
+          const land=((spot.delay??29)+(firstBell?speed*8:i%9))/60;
+          if(firstBell) {
+            const length=(hit.mat?.28:.68)*rise*rise;
+            const bias=spot.angle+angleNoise*.81;
+            vx=(spot.x-origin.x+length*Math.sin(bias)+.063*angleNoise)/land;
+            vz=(spot.z-origin.z+length*Math.cos(bias)+.063*(radius-.68)*3)/land;
+          } else {
+            vx=(spot.x-origin.x+.27*Math.sin(seed))/land;
+            vz=(spot.z-origin.z+.27*Math.cos(seed))/land;
+          }
           vy=(floor-origin.y+4.905*land*land)/land;
         }
         // The smallest droplets shed forward speed quickly. Integrate
@@ -262,7 +288,7 @@ export class ImpactFX {
         if(dummy.position.y<floor+.005)continue;
         // Fine cast-off dominates. Vary radius and breakup independently of
         // volume so a heavy hit never produces a cluster of bright beads.
-        const size=red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
+        const size=!firstBell?(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2):red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
           (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
         const vertical=vy*(1-drag*travel)-9.81*travel;
         const horizontal=Math.hypot(vx,vz)*(1-drag*travel);
@@ -275,7 +301,10 @@ export class ImpactFX {
     }
     this.drops.count=n;
     this.drops.visible=n>0;
-    if(n)this.drops.instanceMatrix.needsUpdate=this.drops.instanceColor.needsUpdate=true;
+    if(n){
+      updateDrops(this.drops.instanceMatrix,n);
+      updateDrops(this.drops.instanceColor,n);
+    }
   }
 }
 export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
@@ -311,29 +340,7 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
       debris.instanceMatrix.needsUpdate = true;
     }
   }
-  const impact = m.events.findLast((e) =>
-    [
-      "punch","kick","clash","gear-stop","scenery-hit","surface","fan-in","fan-out","fan-ko","fan-aid",
-      "lift","release","slip",
-      "throw",
-      "signature",
-      "combo",
-      "rope",
-      "reversal",
-      "break",
-      "count",
-      "cover",
-      "charge",
-      "buckles",
-      "corner-hit",
-      "pad-crash",
-      "dive-hit",
-      "team-finish",
-      "near-fall",
-      "gear-hit",
-      "rope-save",
-    ].includes(e.type),
-  );
+  const impact = m.events.findLast(e=>e.t<=m.tick && crowdCues.has(e.type));
   const age = impact ? (m.tick - impact.t) / 60 : 20;
   const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
   const buzz = crowdHeat(m.events, m.tick) / 100;

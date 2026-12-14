@@ -1,7 +1,7 @@
 // tests/infighting.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createMatch,step} from "../src/simulation.js";
+import {createMatch,step,currentRules} from "../src/simulation.js";
 import {roster} from "../src/league.js";
 import {arcs,counterWindow} from "../src/infighting.js";
 import {packFrame,readFrame,sampleFrame} from "../src/broadcast.js";
@@ -82,8 +82,8 @@ test("the entire roster resolves reproducible style and stick combinations with 
         assert.deepEqual([f.hits,p.blocks],block?[0,1]:[1,0]);
         contacts++;
       }
-  for(const act of ["headbutt","kung","smack"])for(const slot of [0,1]){
-    const m=pair(undefined,38);
+  for(const rules of [38,currentRules])for(const act of ["headbutt","kung","smack"])for(const slot of [0,1]){
+    const m=pair(undefined,rules);
     step(m,seats(slot,grab));round(m,12);
     step(m,seats(slot,{act}));
     const id=m.players[slot].inside.id;
@@ -115,7 +115,7 @@ test("steering turns both bodies together, guard resists the drive and archived 
 
 test("the Inside three drill finishes only on the landing and replays the same counters",()=>{
   const play=()=>{
-    const m=createMatch({mode:"training",drill:"inside"});
+    const m=createMatch({rules:25,mode:"training",drill:"inside"});
     for(let i=0;i<260 && !m.result;i++) {
       const cmd=({0:grab,9:hook,25:knee,54:hook,80:{act:"punch"}})[i]??{};
       step(m,{0:cmd});

@@ -1,0 +1,47 @@
+{
+  "scope": "Compatibility checkpoint; not a complete release freeze, GPU/browser pass, or production receipt",
+  "candidate": {
+    "package": "0.5.1",
+    "rules": 39
+  },
+  "canonicalPublic38": {
+    "head": "05cb6b72ca224acf25be5a36b9a68ca2b68337c7",
+    "tree": "40a31a0c8ddb42713fab284d74dcc25e452590b2",
+    "files": 145,
+    "bytes": 1241553,
+    "sha256": "841ee0eab19d41232973b0fa032c9627e2270c22b2bee9b8c12e521e9f76d570"
+  },
+  "gates": [
+    {
+      "name": "focused compatibility and release",
+      "exitCode": 0,
+      "tests": 70,
+      "pass": 70,
+      "fail": 0,
+      "durationMs": 12092.042304,
+      "log": "051-compatibility-focused.log",
+      "logSHA256": "479bd1e1152cc07ac8070b90dcc5fc993e50857a804cf01547dd696b82d48664"
+    },
+    {
+      "name": "unchanged golden replay paths1\u201337",
+      "exitCode": 0,
+      "log": "051-legacy-1-37.log",
+      "logSHA256": "489a9c89df7258a077700b6565992b27affe678040eef275c2a581d87a269b73"
+    }
+  ],
+  "priorFailure": {
+    "tests": 8,
+    "pass": 6,
+    "fail": 2,
+    "reason": "Missing public38 observer wrapper; corrected before the focused run",
+    "log": "051-rules38-parity-first.log",
+    "logSHA256": "78825350a2f2bb9bb8f88b987fd836371e9c6863dd85a441c6c307fbd7a08f1d"
+  },
+  "media": "Gameplay images/videos excluded. Royal portraits are exact existing remote blobs and remain in the remote base.",
+  "unrun": [
+    "final complete Node/fight-card gates",
+    "final contact/full-rig gates",
+    "browser/WebGL and actual phone/tablet",
+    "final production receipt"
+  ]
+}

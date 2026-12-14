@@ -2,7 +2,7 @@
 // Walk in from the normal bell. No position, balance, stamina or HP resets.
 import { createMatch, step, currentRules } from "../src/simulation.js";
 import { roster } from "../src/league.js";
-import { recipes } from "../src/impact.js";
+import { recipesFor } from "../src/impact.js";
 import assert from "node:assert/strict";
 
 const frames = data => {
@@ -23,9 +23,9 @@ function attempt(rules, i, code, interval, resist=false) {
     for(const e of m.events)if(e.t===m.tick && e.outcome && e.attacker===0)impacts.push(e);
   }
   return {starts,impacts,first:impacts[0]?.t-start-1,
-    complete:m.events.some(e=>e.type==="combo" && e.label===recipes[code].name)};
+    complete:m.events.some(e=>e.type==="combo" && e.label===recipesFor(rules)[code].name)};
 }
-for(const rules of new Set([30,currentRules])) {
+for(const rules of new Set([30,31,32,currentRules])) {
   const punch=[],kick=[],links=[],hits={},runs={};
   let blocked=0, completed=0;
   for(const i of roster.keys()) {
@@ -39,26 +39,26 @@ for(const rules of new Set([30,currentRules])) {
       if(guarded.impacts.some(e=>e.outcome==="block"))blocked++;
       assert.equal(guarded.complete,false,"guard did not stop "+code);
     }
-    for(const code of Object.keys(recipes))for(const gap of [6,15,24,32]){
+    for(const code of Object.keys(recipesFor(rules)))for(const gap of [6,15,24,32]){
       const trial=attempt(rules,i,code,gap);
       runs[gap]=(runs[gap]??0)+Number(trial.complete);
       hits[code]=(hits[code]??0)+Number(trial.complete);
       completed+=Number(trial.complete);
     }
   }
-  if(rules===31) {
+  if(rules>=31) {
     assert.ok(frames(punch).p95<=9 && frames(kick).p95<=11,"slow approach");
     assert.ok(frames(links).p95<=22,"recovery regression");
     assert.equal(blocked,roster.length*2);
     assert.ok(completed>=1260 && Math.min(...Object.values(hits))>=82,"string regression");
   }
   console.log(JSON.stringify({rules,punch:frames(punch),kick:frames(kick),links:frames(links),blocked,
-    attempts:roster.length*4*Object.keys(recipes).length,completed,runs,hits}));
+    attempts:roster.length*4*Object.keys(recipesFor(rules)).length,completed,runs,hits}));
 }
 
 // The other seat gets the actual bot. Sample a deliberately simple player's
 // movement every 12 ticks. No access to CPU decisions or future events.
-for(const rules of new Set([30,currentRules])) {
+for(const rules of new Set([30,31,32,currentRules])) {
   const first=[],variety=new Set();
   let hits=0,taken=0,blocks=0,rounds=0;
   for(const difficulty of ["rookie","normal","hard"])for(const [i,{id}] of roster.entries()) {
@@ -85,9 +85,9 @@ for(const rules of new Set([30,currentRules])) {
       }
     }
   }
-  if(rules===31) {
+  console.log(JSON.stringify({rules,rounds,seconds:15,first:frames(first),hits,taken,blocks,moves:variety.size}));
+  if(rules>=31) {
     assert.ok(first.length>=66 && frames(first).median<=60,"missed opening");
     assert.ok(variety.size>=90,"assistance has narrowed the roster");
   }
-  console.log(JSON.stringify({rules,rounds,seconds:15,first:frames(first),hits,taken,blocks,moves:variety.size}));
 }

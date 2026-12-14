@@ -45,6 +45,8 @@ test("a moving wrestler pushes either loose prop without moving a previous repla
     assert.deepEqual(gear(before,kind),prior);
     assert.equal(loosePiece(m,a).kind,kind);
     step(m,[{act:"prop"},{}]);
+    assert.equal(heldPiece(m,0),undefined);
+    for(let tick=0;tick<15;tick++)step(m,[{},{}]);
     assert.equal(heldPiece(m,0).kind,kind);
   }
 });
@@ -95,28 +97,33 @@ test("compact rooms slide only loose props and preserve the landing for a commit
   updatePiece(m,"bin",{owner:0});
   assert.equal(sampleLooseProps(old.objects,m.objects,.5),old.objects);
 
-  const slam=createMatch({venue:"backstage"});
-  const [owner,receiver]=slam.players,bin=gear(slam);
-  Object.assign(owner,{x:bin.x-1.48,z:bin.z,angle:Math.PI/2});
-  Object.assign(receiver,{x:owner.x+.74,z:bin.z,angle:-Math.PI/2});
-  for(const act of ["grapple","prop"])step(slam,[{act},{}]);
-  for(let t=0;t<40 && owner.mode==="grip";t++)step(slam,quiet);
-  step(slam,[{act:"punch"},{}]);
-  for(let t=0;t<110;t++)step(slam,quiet);
-  assert.equal(slam.events.filter(e=>e.type==="break" && e.prop==="bin").length,1);
-  assert.ok(gear(slam).brokenAt>0);
+  for(const rules of [25,38,39]) {
+    const slam=createMatch({rules,venue:"backstage"});
+    const [owner,receiver]=slam.players,bin=gear(slam);
+    Object.assign(owner,{x:bin.x-1.48,z:bin.z,angle:Math.PI/2});
+    Object.assign(receiver,{x:owner.x+.74,z:bin.z,angle:-Math.PI/2});
+    for(const act of ["grapple","prop"])step(slam,[{act},{}]);
+    if(rules>=38) {
+      for(let t=0;t<40 && owner.mode==="grip";t++)step(slam,quiet);
+      assert.equal(owner.mode,"carrier");
+    }
+    step(slam,[{act:"punch"},{}]);
+    for(let t=0;t<110;t++)step(slam,quiet);
+    assert.equal(slam.events.filter(e=>e.type==="break" && e.prop==="bin").length,1);
+    assert.ok(gear(slam).brokenAt>0);
+  }
 });
 
 test("fitted lower bodies clear the bin in a backstage collar tie and release",async()=>{
-  for(const ids of [["chad","dale"],["atlas","chelsea"]]) {
-    const m=createMatch({ids,venue:"backstage"}),[a,b]=m.players,o=gear(m);
+  for(const rules of [25,38,39])for(const ids of [["chad","dale"],["atlas","chelsea"]]) {
+    const m=createMatch({rules,ids,venue:"backstage"}),[a,b]=m.players,o=gear(m);
     const actors=await Promise.all(ids.map(actor));
     Object.assign(a,{x:o.x,z:o.z,angle:-Math.PI/2});
     Object.assign(b,{x:o.x-.96,z:o.z,angle:Math.PI/2});
     let min=Infinity,at;
     try {
-      for(let tick=0;tick<128;tick++) {
-        const act=tick===0?"grapple":tick===19?"grapple":null;
+      for(let tick=0;tick<(rules>=38?128:100);tick++) {
+        const act=tick===0?"grapple":tick===19?(rules===39?"throw":rules===38?"grapple":"kick"):null;
         step(m,[{act},{}]);poseCard(actors,m);
         const bin=gear(m);
         if(bin.brokenAt!=null)break;
@@ -128,7 +135,7 @@ test("fitted lower bodies clear the bin in a backstage collar tie and release",a
         }
       }
       assert.ok(m.events.some(e=>e.type==="throw"));
-      assert.ok(Number.isFinite(min) && min>=0,JSON.stringify({ids,min,at}));
+      assert.ok(Number.isFinite(min) && min>=0,JSON.stringify({rules,ids,min,at}));
     } finally {for(const a of actors)a.release();}
   }
 });

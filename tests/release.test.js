@@ -1,4 +1,3 @@
-import {gripTicks} from "../src/chain.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMatch, step, bot } from "../src/simulation.js";
@@ -19,6 +18,7 @@ import {
 } from "../src/broadcast.js";
 import { circuitCard, advanceRun, venueBooking } from "../src/circuit.js";
 import { design, attributes } from "../src/creations.js";
+import {gripTicks} from "../src/chain.js";
 const quiet = { 0: {}, 1: {} };
 function pair(options = {}) {
   const m = createMatch(options);
@@ -131,19 +131,19 @@ test("original confirmed-hit recipe selects the actual named finisher; guards an
   assert.ok(!blocked.players[0].confirmed);
 });
 test("commitment exposes a timed counter, while a powered tie-up consumes hype", () => {
-  const m = pair(),
+  const m = pair({rules:25}),
     a = m.players[0],
     b = m.players[1];
   step(m, { 0: { act: "grapple" }, 1: {} });
-  step(m, { 0: { act: "grapple" }, 1: {} });
-  assert.equal(a.commit.act,"grapple");
+  step(m, { 0: { act: "punch" }, 1: {} });
+  assert.equal(a.commit.act,"punch");
   for(let t=1;t<gripTicks(m);t++)step(m,quiet);
   assert.equal(a.mode,"throw");
   for (let i = 0; i < 6; i++) step(m, quiet);
   step(m, { 0: {}, 1: { act: "grapple" } });
   assert.equal(a.mode, "stun");
   assert.equal(b.mode, "ready");
-  const fin = pair();
+  const fin = pair({rules:25});
   fin.players[0].hype = 100;
   step(fin, { 0: { act: "grapple" }, 1: {} });
   step(fin, { 0: { act: "action" }, 1: {} });
@@ -286,7 +286,7 @@ test("showground venues book distinct rivals and staging rules", () => {
 });
 
 test("a defender can take the tie-up, whip the other wrestler into the ropes and answer the return", () => {
-  const m = pair(),
+  const m = pair({rules:25}),
     [left, right] = m.players;
   step(m, { 0: { act: "grapple" }, 1: {} });
   for (let i = 0; i < 6; i++) step(m, quiet);

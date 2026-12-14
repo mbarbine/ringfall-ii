@@ -1,0 +1,54 @@
+// src/secondary-motion.js
+import {tableOnFloor,tableSize} from "./table.js";
+import {venues} from "./league.js";
+import {equipment} from "./environment.js";
+
+// Integrate from the landing impulse at 120 Hz. Replaying the short contact
+// instead of sharing a frame accumulator also works on a backwards seek.
+export function articulatedLift(t,chain,arm,velocity,elasticity) {
+  const a=chain.first,b=chain.second;
+  if(!(a>0&&b>0))return NaN;
+  const h=1/120,steps=Math.floor(t*120);
+  let q=0,r=0,u=.66*velocity/a,v=.34*velocity/b;
+  const stop=arm?1.18:.86;
+  for(let i=0;i<=steps;i++){
+    const dt=i===steps?t-steps*h:h;
+    const torque=(r-q)*10+1.7*(v-u);
+    u+=dt*(torque-5.9*Math.cos(q)/a-3.8*u-14*q);
+    v+=dt*(-torque-3.91*Math.cos(r)/b-2.6*v-9*r);
+    q+=dt*u;r+=dt*v;
+    if(q<0){q=0;u=Math.abs(u)*elasticity;}
+    if(q>stop){q=stop;u=-Math.abs(u)*.21;}
+    if(r>q+stop){r=q+stop;v=Math.min(v,u);}
+    if(r<-.52){r=-.52;v=Math.abs(v)*.18;}
+    if(a*Math.sin(q)+b*Math.sin(r)<0) {
+      r=-Math.asin(Math.min(1,a*Math.sin(q)/b));
+      v=Math.abs(v)*elasticity;
+    }
+  }
+  return Math.max(0,a*Math.sin(q)+b*Math.sin(r));
+}
+
+function project(point,x,z,rx,rz) {
+  const dx=point.x-x,dz=point.z-z;
+  if(Math.abs(dx)>=rx || Math.abs(dz)>=rz)return;
+  if(rx-Math.abs(dx)<rz-Math.abs(dz))point.x=x+(dx<0?-rx:rx);
+  else point.z=z+(dz<0?-rz:rz);
+}
+
+export function supportTip(m,f,point,floor,r) {
+  const v=venues[m.options.venue];
+  for(const k of ["x","z"]) {
+    const limit=v[k]+(f.outside?2.6:0)-r;
+    point[k]=Math.max(-limit,Math.min(limit,point[k]));
+  }
+  if(f.outside)project(point,0,0,v.x+r,v.z+r);
+  if(m.table && tableOnFloor(m,f) && point.y<floor+tableSize.height+r)
+    project(point,m.table.x,m.table.z,tableSize.width/2+r,tableSize.depth/2+r);
+  for(const o of m.objects??[]){
+    const spec=equipment[o.kind];
+    if(!spec || spec.portable || o.brokenAt!=null || o.outside!==f.outside)continue;
+    project(point,o.x,o.z,spec.rx+r,spec.rz+r);
+  }
+  point.y=Math.max(floor+r,point.y);
+}

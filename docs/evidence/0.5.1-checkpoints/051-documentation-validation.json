@@ -1,0 +1,51 @@
+{
+  "plan": {
+    "uniqueFindingsUnchanged": 54,
+    "registerAndCrossReferenceRowsUnchanged": 65,
+    "screenshotsUnchanged": 11,
+    "phaseHeadingsUnchanged": 10,
+    "additionalReferences": [
+      "IMG_3527",
+      "IMG_3528",
+      "IMG_3529",
+      "IMG_3530",
+      "IMG_3531",
+      "IMG_3532"
+    ],
+    "detailedTenPhaseContentUnchanged": true
+  },
+  "exactHistoricalDocs": [
+    "docs/ultra.md",
+    "docs/evidence/0.5.0-validation.md"
+  ],
+  "breakneckGuide": "one evidence-link relocation only",
+  "breakneckReport": "byte-identical to both 316e4aa3 and latest05 historical source",
+  "priorRepairReport": "unchanged",
+  "relativeLinks": {
+    "checked": 419,
+    "missing": []
+  },
+  "diffCheck": "passed",
+  "historicalSourceAndRetainedHashesVerified": true,
+  "filesChecked": [
+    "README.md",
+    "ROADMAP.md",
+    "docs/051-source-reconciliation.md",
+    "docs/branch-review.md",
+    "docs/combat-repair-plan.md",
+    "docs/controls.md",
+    "docs/first-bell.md",
+    "docs/liveness-upgrade.md",
+    "docs/next-phase.md",
+    "docs/operations.md",
+    "docs/release-history.md",
+    "docs/evidence/0.5.1-validation.md",
+    "docs/evidence/0.5.0-source-attribution.md",
+    "docs/ultra.md",
+    "docs/breakneck.md",
+    "docs/evidence/0.5.0-validation.md",
+    "docs/evidence/0.39.0-breakneck-316e4aa3-validation.md"
+  ],
+  "checkpointReceiptAttributionVerified": true,
+  "terminalWhitespaceNormalizationOnly": true
+}

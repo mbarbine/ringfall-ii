@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 import { WebSocket } from "ws";
 import { mkdir } from "node:fs/promises";
+import {currentRules} from "../src/league.js";
 
 const origin = "https://frwf2.ja1.io";
 const call = async (path,init={}) => {
@@ -15,10 +16,10 @@ const call = async (path,init={}) => {
 async function roomCheck(){
   const ids=["chad","dale","mondo","sonny"];
   const room=await call("/api/rooms",{
-    method:"POST",headers:{origin,"content-type":"application/json"},
+    method:"POST",headers:{origin,"content-type":"application/json","x-ringfall-rules":String(currentRules)},
     body:JSON.stringify({venue:"dome",mode:"tag",ids})
   });
-  const endpoint=origin.replace("https:","wss:")+"/api/rooms/"+room.code+"?v=3";
+  const endpoint=origin.replace("https:","wss:")+"/api/rooms/"+room.code+"?v=4&rules="+currentRules;
   const sockets=[];
   async function join(query=""){
     const ws=new WebSocket(endpoint+query,{origin,handshakeTimeout:12000});

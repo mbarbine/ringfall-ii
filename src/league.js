@@ -1,7 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
-export const currentRules = 38;
+export const currentRules = 39;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
 export const roster = data.roster;
@@ -122,11 +122,11 @@ export const drills = {
   airborne:{title:"Air time",instruction:"Jump, then Punch. Jump again and Kick. Steer across the opponent for a turning attack.",goal:2},
   clutch:{title:"Break the clutch",instruction:"Escape the clutch. Tap a primary on the bright beats. Each beat can add one bonus.",goal:1},
   breakout:{title:"Beat the count",instruction:"Once the cover lands, tap Punch, Kick, Grab or Action repeatedly. Green gives bonus progress.",goal:1},
-  inside:{title:"Inside three",instruction:"Grab. Hold Guard and tap Punch or Kick on each hit. Land three, release Guard and throw with Punch or Kick.",goal:1},
+  inside:{title:"Inside three",instruction:"Grab. Tap Punch or Kick for inside strikes. Land three, then Throw (U) or Action for the chain finish. Guard + Throw takes them down.",goal:1},
   apron:{title:"Under the ropes",instruction:"At ringside, tap Grab beside a downed opponent’s boots to pull them out.",goal:1},
   weave:{title:"Step outside",instruction:"Hold Up or Down and tap Dodge on green. Answer with Punch, Kick or Grab. Land two counters.",goal:2},
   parry:{title:"Parry and return",instruction:"Tap Guard just before contact, then Punch, Kick or Grab. Try Up + Kick for a high return.",goal:1},
-  switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Press Punch once you have rear control.",goal:1},
+  switch:{title:"Switch behind",instruction:"Grab, then Dodge to circle behind. Release the stick and press Throw (U) or Action for a bridging suplex.",goal:1},
   pressure:{title:"Win the hold",instruction:"Grab, Dodge to switch, then hold Guard and press Action. Tap Action on each cue to build pressure.",goal:1},
   iron:{title:"Beat the hold",instruction:"Tap Grab on the bright beats. Drain all pressure or survive six beats.",goal:1},
   escape: {
@@ -195,7 +195,7 @@ export const drills = {
   throw: {
     title: "Clinch to cover",
     instruction:
-      "Close in, grapple, then punch or kick to throw. Use Action beside the downed partner to cover.",
+      "Close in, Grab, then Throw (U) or Action to throw. Use Action beside the downed partner to cover.",
     goal: 1,
   },
 };

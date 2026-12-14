@@ -1,5 +1,5 @@
 export const lessons = {
-  switch:{title:"Win rear control",drill:"switch",tip:"Start a tie-up with Grab, then tap Dodge. Once behind, press Punch for a bridging suplex, Kick for a full nelson slam or Grab for an Olympic slam."},
+  switch:{title:"Win rear control",drill:"switch",tip:"Start a tie-up with Grab, then tap Dodge. Once behind, use Throw or Action: a neutral or retreating stick selects a bridging suplex, toward the rival selects a full nelson slam, and across them selects an Olympic slam. Punch and Kick remain inside strikes."},
   pressure:{title:"Earn a submission",drill:"pressure",tip:"Switch behind a single opponent. Hold Guard and press Action, then tap Action on each bright beat until the pressure reaches 100%."},
   iron:{title:"Escape the clutch",drill:"iron",tip:"Press Grab as the marker crosses the bright zone. Reach zero pressure or survive the sixth beat."},
   corner: {
@@ -20,7 +20,7 @@ export const lessons = {
   throws: {
     title: "Turn a tie-up into a fall",
     drill: "throw",
-    tip: "At close range, press Grab to tie up. Pick a direction and press Kick to throw, then press Action beside the grounded opponent to cover.",
+    tip: "At close range, press Grab to tie up. Pick a direction and press Throw or Action to release, then press Jump / Pin beside the grounded opponent to cover. Punch and Kick remain inside strikes.",
   },
   rope: {
     title: "Win a rope exchange",

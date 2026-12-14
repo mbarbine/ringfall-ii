@@ -1,0 +1,85 @@
+{
+  "candidate": "0.5.1",
+  "rules": 39,
+  "localCommit": "3b784b4c4bd013349dda139e13f486d69186c249",
+  "upstreamPresentationBase": "316e4aa34096ea84a584797c0cbc6200548fd65c",
+  "upstreamPresentationIntegrated": "05cb6b72",
+  "files": {
+    "src/actors.js": "aa19ecaf264d53d2f523c5ea9db6813ab7f05524ecf847d277d151cf2e9eee6c",
+    "src/arena-dress.js": "aa14f7139df750167dc9ed8b9ccc24ae8ddd5f8ba47c7b80cf3cc1c6a6b80d18",
+    "src/arena-light.js": "8437bc7d172fb496a739a41bea558a9bc8fc90cc87e80bce7603195d71219306",
+    "src/arena.js": "bdde558893870deb58d12dfac4f23f0cc61482b08077c002a31794e99569c79e",
+    "src/athlete.js": "1a34d958272ba1cbed479f34247e8e1908adebd943109d1bba5ac3f82eb95bd4",
+    "src/audience.js": "0677c68e5d52d1bb864fec9963c538b6af430a065f2bc97584100fcf777d7e03",
+    "src/band-shirts.js": "6c340dc628c23e3464ee8d653d553d07f3faa291528a557edbd9b9086fcd40eb",
+    "src/canvas-marks.js": "344322d8babd46bafadb619f4db02858f5e2cbd75c7abe222ae43704cb95054c",
+    "src/canvas-print.js": "90991669158a8a90c256f45da3191ee43f775ff0ce01a75bee26f89e5887e418",
+    "src/cinema.js": "db4253fef77ceacb21d5ca27c90560848b34e0abeed01c940e23a07bb3121158",
+    "src/closeup.js": "3d4ad4af569b0d5ff62eae7237388a4a7e0f82208827ccf61f1b56dca8456040",
+    "src/contact-shadows.js": "5be88437a6a001f892db09a137cd1652211ac300acde50f5264423bcc893a9f5",
+    "src/contact.js": "8e4c9d652f657e21a516989046de3dc8071e940bf791e9b7d66bef5d0424af9c",
+    "src/ensemble.js": "e24b3c1211e9ec5ffb169ea7a5143ba5ac549c70e8c7fb105ade62200d73a3e2",
+    "src/filaments.js": "2c6ee0a5dfcaf45b4bb34cfb43ff28afb68da2244811efd7626cc4bd0777e3be",
+    "src/flight-pose.js": "24adc2784d912d218661410074106429f574267b37e3c693692d7a541d241102",
+    "src/grip-fit.js": "dd28e4554ca144520a5a7646b5c8b11dcaed0cf18d0b389095942df0ea00a8eb",
+    "src/heritage/bodyVolume.js": "bc3f64897c8ea3e1265d6859db9eefe6d564747f195fd5db6d5e96c0ae01699a",
+    "src/heritage/fitBodyVolume.js": "660587f965dc30d44c3a23efaecd03eddd278ad25002b5d7a2f78a28c663eed4",
+    "src/house-light.js": "a91976865af3d9151a976c73f4bc0d535e08329de04a69e3741be2ce990ec2f4",
+    "src/joint-constraints.js": "f0f7f4f4b9347acdfd2b4ba53e3e4d0fe7f9a8b8655d4340030aa48d4fd864c8",
+    "src/landing-pose.js": "b6b7542717e5441dddb144d07b740ca79ebf8dbd624006e146fa69ee2245026c",
+    "src/lift-support.js": "5120548976c2fadae8a11bf3e3cce6f50f3e4234f2fcd2eb64de6d12fe0e706d",
+    "src/mat-pose.js": "2806ed3785e6ae04dd520f36d3dbf2152936d03c60fa6e8e2da0dbd69fdea674",
+    "src/matwork.js": "b6487eace9a29ba59d0b45d92edbe156de5deb3b480cc4587a260b1514991f5b",
+    "src/press-pose.js": "cf743e7429394a6b44f0c6e9dc6318c57b89dcdaea53fc616eecca63fb50fdc8",
+    "src/reference-kit.js": "ea3991d6ceb9f90c384bcfa5fe23bab2a6bca2fabd8aa22600c7f938ee21d7e8",
+    "src/regalia.js": "093dc7b1d1d22c206ed3d406d8c11af55f43d2dab165e15a3b8c686165150546",
+    "src/ringside-detail.js": "d80063e2e52801251405d9177627aad0766c4c28719a049409439de4211a2f10",
+    "src/ringside.js": "ae4813c8e73f8694184c0d0ed1d5158a67a3cd9393df597b9474cd8279ae000d",
+    "src/royal-arrival.js": "94eccc6a82b982bd5c9e9e13bcf7831fb8e8dd11664c7250d11e85b07523638a",
+    "src/scenery.js": "46ba224edf2ed8be3be8cf89b2970b21270d4350e76714214b292e2c8ab06e65",
+    "src/sightlines.js": "53c31fb43dbfb88fd86f30327eb621fabc940cd2e387acabc9af59c01b839f2d",
+    "src/sound.js": "ad25b4baabdf0e67bf97f7c1e89f52f083010752f265df0c3ded389a2283c589",
+    "src/strike-base.js": "a75ebf65da71c0dc506595992ac558eb692164ac7993fa7c72e638fc988284df",
+    "src/terrace.js": "c17d525846938ec139d828f043bc1646c63dfb30fdae6238ba45df05b26b013c",
+    "src/textile.js": "aa3001d47e3ffc74f321fd29d68a587b060d7da8f910aa56ef6db3ad6a235f78",
+    "src/tie-pose.js": "e91282f0bc26b427afeea43df59ddc084c7964f67817dbb3278e2afc215583d1",
+    "tests/articulated-contact.test.js": "b24726571f2871240d483bedd3712829cf4f8c557528b88bdc8250a05b505e56",
+    "tests/flight-rig.test.js": "4f14a017873e837e65d43ec6b8d11e4019a871eef7b8e0d1c04e36456544cfab",
+    "tests/rig-contact.test.js": "c864f038bdf4d8c27d1b0e42baa7559aa1d7bc18039f68e161745dab0c529f0f",
+    "tests/sound.test.js": "39f2e7754308b849aef21e8e9cea2f235d9c6a55b84921fa4be01da4a7364a82"
+  },
+  "validation": {
+    "strictCover": {
+      "exit": 0,
+      "casesCurrent": 36,
+      "framesCurrent": 4362,
+      "maxHookMm": 81,
+      "thresholdHookMm": 115,
+      "minHeadGapMm": 637,
+      "log": "051-cover-fit.log"
+    },
+    "presentationSweepBeforeCometFix": {
+      "pass": 52,
+      "total": 53,
+      "failures": [
+        "Comet elbow contact drift"
+      ],
+      "log": "051-presentation-suite.log"
+    },
+    "flightAfterFix": {
+      "pass": 2,
+      "total": 2,
+      "maxCometMm": 139,
+      "thresholdMm": 185,
+      "rigidLinkToleranceM": 1e-06,
+      "unchangedAnatomicalLimits": true,
+      "log": "051-flight-rig-final.log"
+    }
+  },
+  "limitations": [
+    "Final combined full suite remains required.",
+    "GPU skin/hair shader compilation and frame review remains required; no browser run in this lane.",
+    "No physical-device frame-rate claim.",
+    "No AAA fidelity or unrestricted full-body rigid-body ragdoll claim."
+  ]
+}

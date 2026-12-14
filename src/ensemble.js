@@ -1,12 +1,24 @@
 // src/ensemble.js
+import { poseCard as poseRules30 } from "./legacy/rules30/src/ensemble.js";
+import { poseCard as poseRules31 } from "./legacy/rules31/src/ensemble.js";
+import { poseCard as poseRules32 } from "./legacy/rules32/src/ensemble.js";
+import { poseCard as poseRules33 } from "./legacy/rules33/src/ensemble.js";
+import { poseCard as poseRules34 } from "./legacy/rules34/src/ensemble.js";
+import { poseCard as poseRules35 } from "./legacy/rules35/src/ensemble.js";
+import { poseCard as poseRules36 } from "./legacy/rules36/src/ensemble.js";
+import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
+import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
+import {fitLiftSupport,braceLiftReceiver} from "./lift-support.js";
+import {articulatedFall} from "./articulated-response.js";
+import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
 import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
 import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
-import { carryReceiver, followKick, followThrough, lockHands, strikeContact } from "./contact.js";
+import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
 import { bracePress,fitGroundContact } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
@@ -15,6 +27,15 @@ import { heldPiece } from "./environment.js";
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true) {
+  if (m.version === 30) return poseRules30(actors, m, blood);
+  if (m.version === 31) return poseRules31(actors, m, blood);
+  if (m.version === 32) return poseRules32(actors, m, blood);
+  if (m.version === 33) return poseRules33(actors, m, blood);
+  if (m.version === 34) return poseRules34(actors, m, blood);
+  if (m.version === 35) return poseRules35(actors, m, blood);
+  if (m.version === 36) return poseRules36(actors, m, blood);
+  if (m.version === 37) return poseRules37(actors, m, blood);
+  if (m.version === 38) return poseRules38(actors, m, blood);
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
     if (!f) continue;
@@ -22,6 +43,7 @@ export function poseCard(actors, m, blood = true) {
     actor.rules=m.version;
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
+    if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
   }
   if(m.version>=23)for(const f of m.players)
     if(f.target!=null)fitGroundContact(actors[f.slot],actors[f.target],f);
@@ -29,7 +51,7 @@ export function poseCard(actors, m, blood = true) {
     const f=m.players[i];
     if(f && !heldPiece(m,f.slot))facingGuard(actor,f,nearest(m,f),m.tick);
   }
-  if(m.version>=30)for(const a of m.players) {
+  if(m.version>=39)for(const a of m.players) {
     if(a.mode!=="ready" || a.eliminated || reactingGuard(a,m.tick) || a.salute || a.exploring || heldPiece(m,a.slot))continue;
     for(const b of m.players) {
       if(a.slot>=b.slot || b.mode!=="ready" || b.eliminated || reactingGuard(b,m.tick) || b.salute ||
@@ -44,14 +66,21 @@ export function poseCard(actors, m, blood = true) {
       carryReceiver(actor, actors[f.target], f, throwFamily(f.action ?? ""));
     if(m.version>=21 && f) {
       lariatFall(actor,f,actors[f.target]);
-      if(m.version===21 || f.mode!=="down" || (!f.landed && f.age<=24))
+      if((m.version<39 || actor.lightRig) && (m.version===21 || f.mode!=="down" || (!f.landed && f.age<=24)))
         reactToFall(actor,f,m);
     }
-    if (f?.mode==="thrown" && m.version>=12) supportFlight(actor,f,m);
+    if (f?.mode==="thrown" && m.version>=12 && !pelvisRelease(f,m.version)) supportFlight(actor,f,m);
     if (actor.press && !actor.press.owner) bracePress(actor, actors[f.target]);
   }
   if(m.version>=21)for(const f of m.players)
     if(f.target!=null)fitAerialElbow(actors[f.slot],f,actors[f.target],m.players[f.target]);
+  if(m.version>=39)for(const f of m.players)
+    if(f.mode==="throw" && f.target!=null)
+      fitLiftSupport(actors[f.slot],actors[f.target],f,m.players[f.target]);
+  if(m.version>=39)for(const f of m.players)if(pelvisRelease(f,m.version)) {
+    releaseReceiver(actors[f.slot],actors[f.target],f);
+    supportFlight(actors[f.slot],f,m);
+  }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
     if (f?.target == null) continue;
@@ -63,6 +92,7 @@ export function poseCard(actors, m, blood = true) {
     if(m.version>=21)lariatContact(actor,f,partner);
   }
   for (const f of m.players) {
+    if(m.version>=39 && f.mode==="thrown")braceLiftReceiver(actors[f.slot],actors[f.target],f);
     if(m.version>=26 && f.mode==="trapped" && m.players[f.target]?.mode==="lock")
       poseClutch(actors[f.target],actors[f.slot],f,m.tick);
     if(m.version>=21 && f.mode==="grip" && m.players[f.target]?.mode==="held")
@@ -75,7 +105,14 @@ export function poseCard(actors, m, blood = true) {
   redirectVisitor(actors,m);
   for (const [i,actor] of actors.entries()) {
     followKick(actor, m.tick);
-    followThrough(actor, m.tick);
-    if(m.version>=22)fallMotion(actor,m.players[i],m);
+    const f=m.players[i];
+    // The fallback already models post-impact tip motion. Applying the
+    // previous sample's velocity limit a second time makes a rewind diverge.
+    const settling=f.mode==="down" && f.age<(f.landed?5:24);
+    if(m.version<39 || actor.lightRig && (settling || f.mode==="thrown"))followThrough(actor,m.tick);
+    if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m);
+    else if(m.version>=22)fallMotion(actor,f,m);
+    if(m.version>=39)finishContacts(actor,m.tick);
+    fitGroom(actor,actors[f?.target]);
   }
 }

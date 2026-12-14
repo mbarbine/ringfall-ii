@@ -1,3 +1,4 @@
+// tests/wreckage.test.js
 import {gripTicks} from "../src/chain.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -25,7 +26,7 @@ function take(m) {
   assert.equal(m.players[0].mode, "carrier");
 }
 test("steer a real carry into a table, complete its drill, and preserve the intact pre-impact replay", () => {
-  const m = createMatch({ mode: "training", drill: "wreckage", venue: "dome" });
+  const m = createMatch({ rules:25, mode: "training", drill: "wreckage", venue: "dome" });
   assert.equal(m.options.venue, "backstage");
   take(m);
   for (
@@ -116,7 +117,7 @@ test("all scenery footprints break once and empty court records a bounded surfac
   }
 });
 test("one wrestler owns loose gear; real swings spend durability and a thrown bin has a swept travel path", () => {
-  const m = createMatch({ venue: "backstage" }),
+  const m = createMatch({ rules:25, venue: "backstage" }),
     [a, b] = m.players,
     chair = m.objects.find((o) => o.kind === "chair");
   Object.assign(a, { x: chair.x, z: chair.z });
@@ -179,25 +180,37 @@ test("three perch buttons have separate airborne moves, a miss leaves a mark, an
   assert.equal(old.objects, undefined);
 });
 test("confirmed two-hit clinches select a roster-authored chain finisher; world packets omit unchanged geometry", () => {
-  const selected = new Set();
-  for (const id of ["chad", "sonny", "mondo", "vex"]) {
-    const m = createMatch({ ids: [id, "dale"] }),
-      [a, b] = m.players;
-    a.x = 0;
-    b.x = 0.9;
-    a.combo = { target: 1, code: "PP", until: 96 };
-    step(m, [{ act: "grapple" }, {}]);
-    step(m, [{ act: "grapple" }, {}]);
-    assert.equal(a.commit.act,"grapple");
-    advance(m,gripTicks(m)-1);
-    assert.ok(fighters[id].style.powerMoves.includes(a.action));
-    selected.add(a.action);
-    assert.ok(m.events.some((e) => e.type === "chain-slam"));
-    const patch = packFrame(m, 0, m.objects, m.marks);
-    assert.equal(patch.objects, undefined);
-    assert.equal(readFrame(m, patch).objects, m.objects);
+  for(const rules of [25,38,39]) {
+    const selected = new Set();
+    for (const id of ["chad", "sonny", "mondo", "vex"]) {
+      const m = createMatch({ rules, ids: [id, "dale"] }),
+        [a, b] = m.players;
+      a.x = 0;
+      b.x = 0.9;
+      a.combo = { target: 1, code: "PP", until: 96 };
+      step(m, [{ act: "grapple" }, {}]);
+      const release=rules===39?"throw":rules===38?"grapple":"kick";
+      step(m, [{ act:release }, {}]);
+      if(rules===39) {
+        assert.equal(a.gripLink,"PP");
+        assert.equal(a.pendingPresses.length,1);
+        assert.equal(a.pendingPresses[0].command.act,release);
+        assert.equal(a.inputReceipts.at(-1).status,"queued");
+      } else assert.equal(a.commit.act,release);
+      advance(m,rules>=38?gripTicks(m)-1:31);
+      assert.ok(fighters[id].style.powerMoves.includes(a.action),rules+" / "+id+" / "+a.action);
+      selected.add(a.action);
+      assert.ok(m.events.some((e) => e.type === "chain-slam"));
+      if(rules===39) {
+        assert.equal(a.pendingPresses.length,0);
+        assert.equal(a.inputReceipts.at(-1).status,"started");
+      }
+      const patch = packFrame(m, 0, m.objects, m.marks);
+      assert.equal(patch.objects, undefined);
+      assert.equal(readFrame(m, patch).objects, m.objects);
+    }
+    assert.ok(selected.size >= 2);
   }
-  assert.ok(selected.size >= 2);
 });
 
 test("house challenges belong to the wrestler who earned them, survive a loss, and keep prior venue records", async () => {

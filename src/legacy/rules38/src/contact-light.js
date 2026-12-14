@@ -1,0 +1,64 @@
+// src/contact-light.js
+import * as T from "three";
+
+// Analytic texture, generated once. The two off-centre arcs read as
+// deflection even in monochrome. There is no full-screen flash.
+function scatter(guard) {
+  const n = 128;
+  const data = new Uint8Array(n*n*4);
+  for (let i=0; i<n*n; i++) {
+    const x = (i%n+.5)*2/n-1, y = (Math.floor(i/n)+.5)*2/n-1;
+    const d = Math.hypot(x,y);
+    if (d>=1) continue;
+    const a = Math.atan2(y,x);
+    let v;
+    if (guard) {
+      const arc = Math.max(0,(Math.cos(2*a+.38)+.52)*.66);
+      const ridge = d => Math.exp(-480*d*d);
+      v = arc*(ridge(d-.69)+.6*ridge(d-.49))+.42*Math.exp(-7*d*d);
+    } else {
+      const streak = Math.pow(Math.max(0, Math.cos(7*a+Math.sin(3*a))),16);
+      const line = Math.exp(-y*y*1950);
+      v = Math.exp(-28*d*d) + (.33*line + .56*streak)*(1-d)**1.4;
+      v += .25*Math.exp(-5*d*d);
+    }
+    data[4*i] = guard ? 97 : 255;
+    data[4*i+1] = guard ? 217 : 207+Math.round(48*Math.exp(-58*d*d));
+    data[4*i+2] = guard ? 255 : 127+Math.round(128*Math.exp(-45*d*d));
+    data[4*i+3] = Math.min(255,Math.round(300*v));
+  }
+  const map = new T.DataTexture(data,n,n);
+  map.colorSpace = T.SRGBColorSpace;
+  map.minFilter = map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+export class ContactLight {
+  constructor(scene) {
+    this.deflect = scatter(true);
+    this.strike = scatter(false);
+    this.sprite = new T.Sprite(new T.SpriteMaterial({
+      map:this.strike, transparent:true, toneMapped:false, depthWrite:false,
+      depthTest:false, fog:false, blending:T.AdditiveBlending,
+    }));
+    this.sprite.visible = false;
+    this.sprite.renderOrder = 4;
+    scene.add(this.sprite);
+  }
+  draw(origin, event, age, enabled) {
+    const sprite = this.sprite;
+    const guard = event?.outcome === "block";
+    const u = age / (guard ? .158 : .126);
+    sprite.visible = !!(enabled && (guard || event?.outcome === "hit") && u>=0 && u<1);
+    if (!sprite.visible) return;
+    sprite.position.copy(origin);
+    const power = Math.min(1.35, .78+.43*(event.impulse ?? .6));
+    const size = (guard ? .29+.34*u : .34+.27*u)*power;
+    const parry=event.type==="parry";
+    sprite.scale.set(size*(parry?1+u:1),size*(parry?.56:guard?1:.86),1);
+    sprite.material.map = guard ? this.deflect : this.strike;
+    sprite.material.rotation = parry ? event.side*(.21+.64*u) : guard ? .32*u : .28*Math.sin(event.n*3.7);
+    sprite.material.opacity = (guard ? .67 : .29)*Math.pow(1-u,guard ? 1 : 1.4);
+  }
+}

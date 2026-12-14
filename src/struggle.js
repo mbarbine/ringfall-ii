@@ -2,6 +2,7 @@
 import {sample} from "./initiative.js";
 import {hasReserve,reserveTicks} from "./endurance.js";
 import {beatOpen,gripTicks} from "./chain.js";
+import {inputReceipt} from "./command-queue.js";
 
 export const liveStruggle=m=>m.version>=24 && (m.options.mode!=="training" || m.options.drill==="breakout" || m.version>=26 && m.options.drill==="clutch");
 const tapKeys=new Set(["punch","kick","grapple","action","jump","dodge"]);
@@ -22,13 +23,20 @@ export function resistance(m,f,kind) {
 export function struggle(m,f,kind,input,beat=false) {
   const initial=f.breakout?.kind===kind?f.breakout:resistance(m,f,kind);
   f.breakout=initial;
-  if(initial.out || !tapKeys.has(input.act) || m.tick-initial.last<3)return false;
+  const tap=tapKeys.has(input.act) || m.version>=31 && ["headbutt","throw"].includes(input.act);
+  if(initial.out || !tap || m.tick-initial.last<3) {
+    if(m.version>=31 && input.act)inputReceipt(f,m.tick,input,"rejected",
+      initial.out?"exhausted":!tap?"unavailable":"too-fast");
+    return false;
+  }
   const bonus=beat && m.tick-(initial.bonus??-99)>18;
   // Paced input harvests up to two elapsed slots. The first press earns one.
   // Mixing styles or tapping early can never spend the same three ticks twice.
   const slots=m.version>=26 && input.paced && initial.points && m.tick-initial.last>=6?2:1;
   const points=Math.min(initial.need,initial.points+slots+Number(bonus));
   f.breakout={...initial,points,last:m.tick,...(bonus?{bonus:m.tick}:{})};
+  if(m.version>=31)inputReceipt(f,m.tick,input,"started",points>=initial.need?"escaped":"struggle",
+    {move:"escape-effort",points,required:initial.need});
   return points>=initial.need;
 }
 export function struggleBot(m,f,kind,age) {

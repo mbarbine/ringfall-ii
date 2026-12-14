@@ -1,0 +1,393 @@
+// src/mat-exchange.js
+// A downed wrestler's simulation origin is at their boots. Project the
+// shoulders from that point and commit to a landing before the opponent rolls.
+import { fighters, venues } from "./league.js";
+import { heldPiece } from "./environment.js";
+import { cutsTable, tableOnFloor } from "./table.js";
+import { sample } from "./initiative.js";
+import { easeInOut as ease } from "./rhythm.js";
+import { stressKit, leaveMark } from "./wear.js";
+import { resolveStrike } from "./exchange.js";
+
+export const actions = {
+  elbow_drop: {name:"Jumping elbow drop", cost:13, contact:28, end:65, damage:14, reach:.35},
+  leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
+  head_plunge: {name:"Flying head plunge", cost:18, contact:36, end:86, damage:19, reach:.67},
+  mount: {name:"Pounce", cost:14, contact:25, end:104, damage:8, reach:.13},
+  hair_drag: {name:"Hair drag", cost:12, contact:20, end:74, damage:0, reach:.48},
+  pull_out: {name:"Apron pull-out", cost:14, contact:17, end:68, damage:9, reach:.49}
+};
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const along=(p,n)=>({x:p.x+n*Math.sin(p.angle),z:p.z+n*Math.cos(p.angle)});
+const mix=(a,b,t)=>a+(b-a)*t;
+export const blows=[45,66,87];
+export function bridgeOpen(m,p,age=p.age+1) {
+  const g=p.matPlay;
+  return m.version>=28 && p.mode==="grounded" && g?.id==="mount" && !g.bridge &&
+    g.block && g.impact<age && age-g.impact<=15 && p.stamina>=9;
+}
+
+// Return to standing over the defender's own feet. The attacker posts to
+// the open side of the pair. Never push the pair through a table or rope.
+function bridgePath(m,f,p,g,t) {
+  for(const side of [g.side,-g.side]) {
+    const end={x:f.x+.48*side*Math.cos(p.angle),z:f.z-.48*side*Math.sin(p.angle)};
+    if(!inside(m,f,end) || tableOnFloor(m,f) && cutsTable(m.table,f,end,.32))continue;
+    return {t,side,end};
+  }
+  // At a corner the rider can still be bucked straight up in place.
+  return {t,side:0,end:{x:f.x,z:f.z}};
+}
+
+// Use the receiver's authored build for spatial eligibility. The renderer
+// refines these targets against the fitted joints after both bodies pose.
+export function matTargets(p) {
+  const height=fighters[p.id]?.physics.standingHeightM??1.93;
+  return {head:along(p,-.824*height),body:along(p,-.59*height)};
+}
+function sweptMat(m,p,from,to,bounds=true) {
+  const head=matTargets({...p,...from}).head;
+  const endHead=matTargets({...p,...to}).head;
+  if(bounds && (!inside(m,p,to)||!inside(m,p,endHead)))return false;
+  if(!m.table?.broken && tableOnFloor(m,p) &&
+      (cutsTable(m.table,from,to,.31)||cutsTable(m.table,head,endHead,.31)||
+       cutsTable(m.table,to,endHead,.31)))return false;
+  return true;
+}
+
+export function matOption(m,f,p) {
+  if(m.version<20 || (m.version<26 && m.players.length!==2) || !p || f.eliminated || p.eliminated || f.mode!=="ready" ||
+      p.mode!=="down" || p.wake || m.lock || m.pin || m.standCount || m.intermission ||
+      p.age<24 || p.duration-p.age<24 || f.stamina<12 || heldPiece(m,f.slot) ||
+      m.tick<(p.matSafeUntil??0))return;
+  // Reserve a single pair. A carry, pin or changing active seat has priority.
+  if(m.players.length>2 && (m.players.some(a=>["mat","grounded","carrier","carried","throw","thrown","grip","held","cover","covered","assist"].includes(a.mode)) ||
+      m.options.mode==="tag" && f.slot%2===p.slot%2 ||
+      m.players.some(a=>a!==p && a!==f && !a.eliminated && a.outside===p.outside &&
+        distance(a,matTargets(p).body)<.91)))return;
+  const v=venues[m.options.venue];
+  if(f.outside!==p.outside) {
+    if(!v.ring || !f.outside || f.stamina<14 || distance(f,p)>1.35)return;
+    for(const axis of ["x","z"]) {
+      const tangent=axis==="x"?"z":"x", sign=Math.sign(f[axis]);
+      if(Math.abs(f[axis])<v[axis] || Math.abs(f[tangent])>v[tangent]-.94 ||
+        Math.abs(f[tangent]-p[tangent])>.56 || Math.abs(p[tangent])>v[tangent]-.94 ||
+        (axis==="x" ? Math.sin(p.angle) : Math.cos(p.angle))*sign<.65)continue;
+      const end={x:p.x,z:p.z,[axis]:sign*(v[axis]+2.39)};
+      const head=matTargets(p).head,endHead=matTargets({...p,...end}).head;
+      if(!m.table.broken && (cutsTable(m.table,p,end,.5)||
+          cutsTable(m.table,head,endHead,.35)))return;
+      return {axis,sign,end};
+    }
+    return;
+  }
+  const {head,body}=matTargets(p);
+  if(distance(f,body)>2.48 || (tableOnFloor(m,f) &&
+      (cutsTable(m.table,f,body,.35)||cutsTable(m.table,p,head,.28))))return;
+  return {body,head,drag:distance(f,head)<2.12};
+}
+
+export function matChoice(m,f,p,input) {
+  if(!["punch","kick","jump","grapple"].includes(input.act))return;
+  const option=matOption(m,f,p);
+  if(!option)return;
+  if(option.axis)return input.act==="grapple"?"pull_out":undefined;
+  if(input.act==="grapple")return option.drag?"hair_drag":undefined;
+  if(input.act==="punch")return input.guard?"mount":"elbow_drop";
+  if(input.act==="kick")return input.guard?"head_plunge":"leg_drop";
+  return "mount";
+}
+
+// Decide once per fall. The same commands and counter windows apply to a
+// person, a CPU match, the authoritative room and an exhibition recording.
+export function canTurnUp(m,f,p) {
+  return m.version>=26 && m.players.length===2 && !f.outside && !p.outside &&
+    m.options.mode!=="training" && m.options.format!=="brawl" && f.stamina>=23 &&
+    p.hp>0 && !p.wake && m.tick>=(p.matSafeUntil??0);
+}
+
+export function matBot(m,f,p) {
+  if((m.version<26 && m.players.length!==2) || m.options.mode==="training")return;
+  if(f.mode==="grounded" && f.matPlay) {
+    const {id}=f.matPlay, t=f.age+1;
+    const defend=sample(m,f,m.tick-f.age,302);
+    if(t===12 && defend<({rookie:.07,normal:.17,hard:.26}[m.options.difficulty]))
+      return {act:"dodge"};
+    if(bridgeOpen(m,f,t) && t-f.matPlay.impact===8 &&
+       sample(m,f,m.tick,672)<({rookie:.12,normal:.34,hard:.59}[m.options.difficulty]))
+      return {act:"grapple",guard:true};
+    if(id==="mount" && t===57 && defend<.52)return {act:"grapple"};
+    return {guard:defend>.82};
+  }
+  if(f.mode==="mat") {
+    if(f.action==="mount" && blows.includes(f.age+5) && sample(m,f,m.tick,701)>.15)
+      return {act:m.version>=28 && f.stamina>=5 && !f.matPlay?.body &&
+        sample(m,f,m.tick,702)<(f.matPlay?.block ? .74 : m.options.format==="brawl" ? .49 : .31)?"kick":"punch"};
+    return {};
+  }
+  if(f.mode!=="ready" || p?.mode!=="down" || f.stamina<19)return;
+  if(canTurnUp(m,f,p) && (p.hp<58 || p.poise<26) && p.duration-Math.max(24,p.age)>24 &&
+     f.matHistory?.at(-1)!=="hair_drag" && !heldPiece(m,f.slot)) {
+    // Commit once per fall. A failed cover, a strong grappling background or
+    // an exposed shoulder favours the ride. A roll can still spoil the entry.
+    const weight=.13+.009*(f.stats.technique-65)+.17*(f.scout?.escaped??0);
+    if(sample(m,f,m.tick-p.age,307)<weight){
+      const goal=matTargets(p).head,d=distance(f,goal);
+      if(d<2.08 && matOption(m,f,p)?.drag)return {act:"grapple",guard:true};
+      if(d>1.05 && d<3)return {x:(goal.x-f.x)/d,z:(goal.z-f.z)/d};
+      if(p.age<24 && d<=1.05)return {guard:true};
+    }
+  }
+  const brawl=m.version>=27 && m.options.format==="brawl";
+  const retry=m.version>=27 && f.scout?.escaped>0 && p.hp>=12;
+  if(p.hp<26 && !brawl && !retry)return;
+  const option=matOption(m,f,p);
+  if(!option)return;
+  if(option.axis)return {act:"grapple"};
+  const epoch=m.tick-p.age;
+  const chance=brawl?.84:p.hp<26?.31:m.options.strategy==="pressure"?.72:.48;
+  if(sample(m,f,epoch,991)>chance)return;
+  const choices=[{act:"punch"},{act:"kick"},{act:"jump"},{act:"kick",guard:true}];
+  if(option.drag && (!brawl || p.hp>24))choices.push({act:"grapple"});
+  const recent=f.matHistory??[];
+  const fresh=choices.filter(cmd=>!recent.includes(matChoice(m,f,p,cmd)));
+  const candidates=fresh.length?fresh:choices;
+  return candidates[Math.floor(sample(m,f,epoch,681)*candidates.length)];
+}
+
+function position(p,a,b,t) {
+  p.x=mix(a.x,b.x,t);
+  p.z=mix(a.z,b.z,t);
+}
+function inside(m,f,target) {
+  const v=venues[m.options.venue];
+  if(!f.outside)return Math.abs(target.x)<v.x-.23 && Math.abs(target.z)<v.z-.23;
+  return Math.abs(target.x)<=v.x+2.59 && Math.abs(target.z)<=v.z+2.59 &&
+    (Math.abs(target.x)>v.x+.26 || Math.abs(target.z)>v.z+.26);
+}
+
+function start(m,f,p,cmd,id,{state,emit}) {
+  const def=actions[id];
+  if(f.stamina<def.cost)return false;
+  const opt=matOption(m,f,p),pull=id==="pull_out",drag=id==="hair_drag";
+  const spot=pull?p:drag?opt.head:opt.body;
+  const angle=Math.atan2(spot.x-f.x,spot.z-f.z);
+  const arrival=along({...spot,angle},-def.reach);
+  const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
+    side:Math.sin(angle-p.angle)>=0?1:-1,
+    facing:id==="mount"?p.angle+Math.PI:angle};
+  if(m.version>=26 && Math.hypot(cmd.x,cmd.z)>.54)plan.flank=true;
+  if(pull) {
+    plan.axis=opt.axis;
+    plan.end=opt.end;
+    plan.arrival={...plan.from,[opt.axis]:opt.sign*(venues[m.options.venue][opt.axis]+.36)};
+    plan.finish={...opt.end,[opt.axis]:opt.end[opt.axis]+opt.sign*.18};
+  } else {
+    if(!inside(m,f,arrival))return false;
+    if(drag) {
+      const mag=Math.hypot(cmd.x,cmd.z);
+      const x=mag>.32?cmd.x/mag:-Math.sin(angle), z=mag>.32?cmd.z/mag:-Math.cos(angle);
+      // Test the whole swept segment, stopping short of any solid table or rope.
+      let length=1.16;
+      for(;length>.19;length-=.12) {
+        const end={x:p.x+x*length,z:p.z+z*length};
+        const finish={x:arrival.x+x*length,z:arrival.z+z*length};
+        if(!sweptMat(m,p,p,end)||!inside(m,f,finish))continue;
+        if(tableOnFloor(m,f) && cutsTable(m.table,arrival,finish,.31))continue;
+        plan.end=end;plan.finish=finish;break;
+      }
+      if(!plan.end)return false;
+    }
+  }
+  if(drag && cmd.guard && canTurnUp(m,f,p)){
+    const stand=along({...plan.finish,angle},.55);
+    if(inside(m,p,stand) && sweptMat(m,p,plan.end,stand)) {
+      plan.rise=stand;
+      plan.yaw=p.angle;
+      f.stamina-=7;
+    }
+  }
+  f.stamina-=def.cost;
+  f.matHistory=[...(f.matHistory??[]).slice(-1),id];
+  f.angle=angle;
+  f.buffer=p.buffer=f.combo=p.combo=null;
+  f.runTicks=f.rebound=0;
+  state(f,"mat",def.end,id,p.slot);
+  state(p,"grounded",def.end,id,f.slot);
+  f.matPlay=p.matPlay=plan;
+  Object.assign(emit(m,pull||drag?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  return true;
+}
+
+// Both seats advance in one pass, before the ordinary input loop. Return a
+// bit mask including released seats so the same press cannot be spent twice.
+export function advanceMat(m,inputs,api) {
+  if((m.version<26 && m.players.length!==2) || m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
+  const {emit,state,ready,terminal,damage}=api;
+  const f=m.players.find(a=>a.mode==="mat");
+  if(!f) {
+    for(const a of m.players) {
+      const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
+      const id=matChoice(m,a,p,cmd);
+      if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
+    }
+    return 0;
+  }
+  const p=m.players[f.target], def=actions[f.action];
+  const mask=(1<<f.slot)|(p?1<<p.slot:0);
+  if(f.eliminated || p?.eliminated || !def || !f.matPlay || p?.mode!=="grounded" || p.target!==f.slot) {
+    if(!f.eliminated)ready(f);
+    if(!p?.eliminated && p?.mode==="grounded" && p.target===f.slot) {state(p,"down",43);p.landed=true;return mask;}
+    return 1<<f.slot;
+  }
+  const cmd=inputs[f.slot],defense=inputs[p.slot],t=++f.age;
+  p.age=t;
+  p.guard=!!defense.guard && p.stamina>1;
+  const g={...f.matPlay},id=g.id;
+  const pull=id==="pull_out", drag=id==="hair_drag", mount=id==="mount";
+  const drop=!pull&&!drag;
+  const release=(escape=false)=>{
+    ready(f);
+    state(p,"down",escape?43:54);
+    p.landed=true;
+    p.matSafeUntil=m.tick+100;
+    if(escape) {
+      state(f,"stun",22);
+      Object.assign(emit(m,"escape",p,f,"Slipped free"),{mat:true,move:id});
+    }
+  };
+  if(mount && (g.bridge || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
+    if(!g.bridge) {
+      g.bridge=bridgePath(m,f,p,g,t);
+      g.queued=null;
+      p.stamina-=9;
+      p.hype=Math.min(100,p.hype+6);
+      f.duration=p.duration=t+27;
+      Object.assign(emit(m,"reversal",p,f,"Bridge escape"),{mat:true,move:"bridge_escape"});
+    }
+    position(f,g.arrival,g.bridge.end,ease((t-g.bridge.t)/21));
+    f.matPlay=p.matPlay=g;
+    if(t>=f.duration) {
+      state(f,"stun",18);
+      ready(p);
+      p.matSafeUntil=m.tick+64;
+    }
+    return mask;
+  }
+  if(m.players.length>2 && (t<def.contact || mount && t<blows.at(-1))) {
+    const helper=m.players.find(a=>a!==f && a!==p && !a.eliminated && a.mode==="ready" &&
+      a.outside===f.outside && a.stamina>=7 && distance(a,f)<1.38 &&
+      (m.options.mode!=="tag" || a.slot%2===p.slot%2) &&
+      ["action","grapple"].includes(inputs[a.slot]?.act));
+    if(helper){
+      helper.stamina-=7;
+      release(true);
+      emit(m,"save",helper,p,"Broke up the hold");
+      return mask|(1<<helper.slot);
+    }
+  }
+  const roll=(defense.act==="action"||defense.act==="dodge");
+  if(!g.evade && t<def.contact-3 && roll && p.stamina>=5) {
+    if(!drop) {p.stamina-=5;release(true);return mask;}
+    const dir=defense.x*Math.cos(p.angle)-defense.z*Math.sin(p.angle);
+    const preferred=Math.sign(dir)||g.side;
+    const sides=dir?[preferred]:[preferred,-preferred];
+    for(const side of sides) {
+      const end={x:g.origin.x+Math.cos(p.angle)*side*.92,
+        z:g.origin.z-Math.sin(p.angle)*side*.92};
+      if(!sweptMat(m,p,g.origin,end))continue;
+      p.stamina-=5;g.evade=t;g.roll=side;g.escapeEnd=end;break;
+    }
+  }
+  if(g.evade) {
+    position(p,g.origin,g.escapeEnd,ease((t-g.evade)/15));
+  }
+  position(f,g.from,g.arrival,ease((t-(drop?4:0))/(def.contact-(drop?4:0))));
+  f.angle=g.angle+Math.atan2(Math.sin(g.facing-g.angle),Math.cos(g.facing-g.angle))*ease(t/def.contact);
+  if((drag||pull) && t>=def.contact) {
+    const k=ease((t-def.contact)/(def.end-def.contact-9));
+    position(p,g.origin,g.end,k);position(f,g.arrival,g.finish,k);
+    if(g.rise && t>45) {
+      const u=ease((t-45)/(def.end-45));
+      position(p,p,g.rise,u);
+      p.angle=g.yaw+Math.atan2(Math.sin(g.angle-g.yaw),Math.cos(g.angle-g.yaw))*u;
+    }
+    if(pull && k>.42)p.outside=true;
+    if(drag && t>def.contact && t<46 && defense.act==="grapple") {
+      release(true);return mask;
+    }
+    if(t===def.contact)Object.assign(emit(m,"grip",f,p,def.name),{mat:true,move:id});
+  }
+  if(mount && g.landed && t>def.contact) {
+    const beat=blows.find(n=>n>=t), danger=beat && beat-t<=10;
+    // Retain one deliberate press until the next beat. A cue painted near
+    // the end of a beat must not eat a tap while the next frame catches up.
+    const body=m.version>=28 && cmd.act==="kick";
+    if(beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
+      g.queued=beat;g.queuedAt=t;
+      if(m.version>=28)g.body=body;
+    }
+    if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
+        !danger && t<=blows.at(-1)) {
+      p.stamina-=6;release(true);return mask;
+    }
+  }
+  const follow=mount && g.queued===t;
+  if((drop && t===def.contact) || (pull && t===def.end-9) || follow) {
+    const body=follow && g.body;
+    const name=body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":"body";
+    const before=p.hp,guard=defense.guard && p.stamina>=4;
+    if(follow){f.stamina-=body?5:4;g.queued=null;}
+    const miss=!!g.evade && distance(p,g.origin)>.28;
+    const result=miss?"evade":guard?"block":"hit";
+    g.landed=!miss;
+    if(miss) {
+      f.stamina=Math.max(0,f.stamina-7);
+      f.duration=p.duration=t+32;
+    } else if(guard) {
+      p.stamina-=4;p.blocks++;
+    } else {
+      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:body?7:follow?6:def.damage},"ground"));
+      f.hits++;f.hype=Math.min(100,f.hype+(follow?3:7));
+      p.poise=Math.max(0,p.poise-(body?9:follow?5:13));
+      if(body)p.stamina=Math.max(0,p.stamina-3);
+      stressKit(p,follow?.04:.11);
+    }
+    const side=follow && t===66?-g.side:g.side;
+    const type=miss?"miss":guard?"block":follow?"punch":"dive-hit";
+    const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
+    Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
+      zone,side,impulse:miss?0:guard?.36:body?.84:follow?.67:1.12});
+    if(!miss) {
+      g.impact=t;g.block=guard;
+      const contact={t,block:guard,...(body?{body:true}:{})};
+      if(follow && m.version>=28)contact.queuedAt=g.queuedAt;
+      g.impacts=[...(g.impacts??[]),contact];
+      p.reaction={t:m.tick,angle:f.angle,mode:"reel",zone,side,impulse:event.impulse,
+        duration:16,travel:0,settle:12};
+      if(follow&&!body&&!guard) {
+        const wear=[...(p.wear??[0,0])],i=side>0?1:0;
+        wear[i]=Math.min(1,wear[i]+.3);p.wear=wear;
+        if(wear[i]>=.44) {event.mark=true;leaveMark(m,{...p,...along(p,-1.52)},side,wear[i]);}
+      }
+    }
+    if(p.hp<=0) {
+      release();terminal(m,f,p);return mask;
+    }
+    if(result==="hit" && !follow)g.credit=true;
+  }
+  f.matPlay=p.matPlay=g;
+  if(t>=f.duration) {
+    if(g.rise) {
+      state(f,"grip",86,null,p.slot);
+      state(p,"held",86,null,f.slot);
+      f.rear=p.rear=true;
+      f.switches=p.switches=1;
+      emit(m,"switch",f,p,"Drawn up into rear control");
+      return mask;
+    }
+    release();
+    if(g.credit)api.qualify(m,f,pull?"pull-out":"mat-hit");
+  }
+  return mask;
+}

@@ -17,7 +17,8 @@ jobs:
       - run: npm run verify:archive
       - run: npm test
       - run: npm run test:timing
-      - run: node tools/check-legacy.mjs
+      - run: npm run test:contact
+      - run: npm run test:legacy
       - run: npm run test:rooms
   browser:
     runs-on: ubuntu-latest
@@ -39,5 +40,11 @@ jobs:
         if: failure()
         with:
           name: playwright-failure-${{ matrix.shard }}
-          path: test-results/
+          # Keep gameplay captures local; publish text diagnostics only.
+          path: |
+            test-results/**/*.txt
+            test-results/**/*.log
+            test-results/**/*.json
+            test-results/**/*.md
+          if-no-files-found: ignore
           retention-days: 7

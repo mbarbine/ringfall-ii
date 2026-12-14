@@ -49,9 +49,9 @@ test("the worker measures full matches and can replay the selected exchange from
 });
 
 test("cold start schedules one alarm, duplicate and stale scheduled deliveries cannot replace a card",async()=>{
-  let cards,alarm,calls=0;
+  const data=new Map();let alarm,calls=0;
   const worker=new FightLab({storage:{
-    get:async()=>cards,put:async(k,v)=>{assert.equal(k,"cards");cards=v;},
+    get:async k=>data.get(k),put:async(k,v)=>{data.set(k,v);},
     getAlarm:async()=>alarm??null,setAlarm:async n=>{alarm=n;calls++}
   }});
   const read=async()=> (await worker.fetch(new Request("https://lab/current"))).json();
@@ -63,7 +63,10 @@ test("cold start schedules one alarm, duplicate and stale scheduled deliveries c
   assert.equal(a.rules,currentRules);
   await worker.update(a.latest.at-100);
   await worker.update(a.latest.at+1);
-  assert.deepEqual(await read(),a);
+  const unchanged=await read();
+  assert.deepEqual(unchanged.latest,a.latest);
+  assert.deepEqual(unchanged.history,a.history);
+  assert.equal(unchanged.health.lastSuccessAt,a.health.lastSuccessAt);
   await worker.update(a.latest.at+rotation);
   assert.equal((await read()).history.length,1);
 });

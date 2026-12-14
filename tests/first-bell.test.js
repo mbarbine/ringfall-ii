@@ -129,7 +129,7 @@ test("a single unedited bout links the cutter, buffered mount and all three foll
         cancel && i===80?{act:"dodge"}:jump(i);
       step(m,[cmd,{}]);
       if(i===77) {
-        assert.deepEqual(m.players[0].groundPress.ride,[false,true,false]);
+        assert.deepEqual(m.players[0].groundPress.ride.map(press=>press.body),[false,true,false]);
         assert.equal(room(m).players[0].groundPress,undefined);
       }
     }
@@ -192,12 +192,12 @@ test("a dedicated headbutt lands, blocks, misses and never becomes a throw",()=>
   }
 });
 test("every chosen discipline delivers its own neutral hands, boots and throws in a saved card",()=>{
-  for(const discipline of [0,1,2,3])for(const act of ["punch","kick","grapple"]){
-    const m=createMatch({closeStart:true,discipline});
+  for(const rules of [31,32,37,38,39])for(const discipline of [0,1,2,3])for(const act of ["punch","kick","grapple"]){
+    const m=createMatch({rules,closeStart:true,discipline});
     assert.deepEqual(createMatch(m.options),m);
     step(m,[{act},{}]);
     if(act==="grapple"){
-      for(let i=0;i<36;i++)step(m,[!i?{act:"grapple"}:{},{}]);
+      for(let i=0;i<36;i++)step(m,[!i?{act:rules>=39?"throw":rules>=37?"grapple":"kick"}:{},{}]);
     }
     const id=m.players[0].action;
     assert.equal((act==="grapple"?throws:strikes)[id]?.style,discipline,id);

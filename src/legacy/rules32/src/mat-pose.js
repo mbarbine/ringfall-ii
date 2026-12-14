@@ -1,0 +1,183 @@
+// src/mat-pose.js
+// Pelvis-relative arcs keep short and tall builds on the same canvas.
+// Solve the wrists only after the receiving skeleton has reached its pose.
+import {Vector3,Quaternion} from "three";
+import {actions,blows} from "./mat-exchange.js";
+import {smooth} from "./motion.js";
+import {solveChain} from "./contact.js";
+
+const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
+const pulse=(x,w)=>Math.abs(x)<w ? .5+.5*Math.cos(Math.PI*x/w) : 0;
+
+function anchor(a,height,z,tilt,bank,turn=0) {
+  const h=a.hipBind.y;
+  a.pivot.rotation.set(tilt,turn,bank,"YXZ");
+  v.copy(a.hipBind).applyQuaternion(a.pivot.quaternion);
+  a.pivot.position.set(-v.x,h*height-v.y,z-v.z);
+  a.pivot.rotation.reorder("XYZ");
+}
+export function matMotion(a,f) {
+  const g=f.matPlay,t=f.age,id=g.id,impact=actions[id].contact;
+  const lag=t-impact;
+  const pull=id==="pull_out",drag=id==="hair_drag",hold=pull||drag;
+  const active=smooth(t/impact),rest=smooth((t-f.duration+26)/26);
+  const weight=active*(1-(hold?smooth((t-f.duration+9)/9):rest));
+  // Keep the last follow-through visible if the next button was tapped
+  // immediately. Only switch arms when the new wind-up actually starts.
+  const beat=a.rules>=28 && g.queued && t<g.queued-9?g.impact:g.queued??g.impact;
+  const body=beat===g.queued?g.body:g.impacts?.at(-1)?.body;
+  const bridge=g.bridge?(t-g.bridge.t)/27:0;
+  const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
+  const punch=id==="mount" && blows.includes(beat) ? pulse(t-beat,9) : 0;
+  const side=beat===66?-g.side:g.side;
+  const accent=g.finale && t>=g.finale?1.42:1;
+  const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
+  const turn=g.evade ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
+  if(f.mode==="grounded") {
+    const tug=drag?smooth((t-9)/13)*(1-smooth((t-55)/18)):0;
+    const slide=pull?smooth((t-35)/19):0;
+    if(pull)a.root.position.y=-.67*slide;
+    const dip=Math.sin(Math.PI*slide);
+    const bob=.025*Math.sin(t*.37)*tug;
+    anchor(a,.152+.105*shock+.078*Math.abs(turn)+.05*tug+bob+.12*dip,
+      -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*shock,
+      .12*g.side*shock+.15*tug,turn*1.32);
+    if(arch) {
+      a.pivot.position.y+=.176*arch;
+      a.pivot.rotation.z+=.14*g.bridge.side*arch;
+    }
+    const stand=g.bridge?smooth((bridge-.15)/.85):g.rise?smooth((t-45)/(f.duration-45)):0;
+    if(stand){
+      const knee=Math.sin(Math.PI*stand);
+      a.pivot.position.lerp(v.set(0,-.085-.19*knee,0),stand);
+      a.pivot.rotation.x+=(.14+.3*knee-a.pivot.rotation.x)*stand;
+      a.pivot.rotation.z*=1-stand;
+    }
+    if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
+    return {receiver:true,shock,tug,turn,dip,side,stand,arch,body:g.impacts?.at(-1)?.body};
+  }
+  const gather=pulse(t-5,5);
+  const air=smooth((t-6)/(impact-6));
+  const arc=4*air*(1-air);
+  const plant=smooth((t-7)/(impact-7))*(1-rest);
+  const rebound=lag>=0?Math.exp(-lag/7)*Math.sin(.54*lag):0;
+  const lift=g.landed===false?0:1;
+  const locomotion=hold?Math.sin(Math.PI*smooth((t-impact)/(f.duration-impact-9))):0;
+  let height=1-.24*gather, pitch=.12+.22*gather, roll=0, yaw=0, z=0;
+  if(hold) {
+    const lower=pull?smooth((t-30)/20):0;
+    height=1-weight*(pull?.30+.16*lower+.08*locomotion:.4+.09*locomotion);
+    pitch=.14+weight*(pull?.45+.43*lower:.73)-(pull?.12:.33)*locomotion;
+    yaw=.12*weight*Math.sin(t*.23);
+    z=-.13*weight;
+  } else {
+    const sink=.075*rebound;
+    if(id==="elbow_drop") {
+      roll=-side*1.13*plant;
+      pitch+=.38*plant;
+      yaw=-side*.52*plant;
+      height+=.61*arc-(.78-.15*lift)*plant-sink;
+    } else if(id==="leg_drop") {
+      height+=.77*arc-(.83-.04*lift)*plant-sink;
+      pitch-=.4*plant;
+      yaw=-.19*side*plant;
+      z=.12*plant;
+    } else if(id==="head_plunge") {
+      height+=.79*arc-(.79-.13*lift)*plant-sink;
+      pitch+=1.39*plant;
+      if(a.rules>=23) {
+        // Cushion the landing, then push back up through both palms.
+        const liftOff=smooth((lag-6)/20)*plant;
+        height+=.068*plant+.115*liftOff;
+        pitch-=.32*liftOff;
+        roll+=side*.082*liftOff;
+      }
+      roll=.19*side*plant;
+      z=.05*plant;
+    } else {
+      height+=.49*arc-(.65-.14*lift)*plant-sink-.09*punch;
+      pitch+=.4*plant+(body?.30:.44)*punch;
+      yaw=-(body?.65:.42)*punch*side;
+      if(body)roll+=side*.15*punch;
+      // A clean change of level comes over the top on the third beat.
+      if(a.rules>=31 && beat===87 && g.impacts?.length>=3 &&
+          !g.impacts[1].block && !g.impacts[2].block &&
+          !!g.impacts[1].body===!!body && !!g.impacts[2].body!==!!body) {
+        const draw=pulse(t-80,7),follow=pulse(t-90,7);
+        pitch+=.16*follow-.18*draw;
+        yaw+=side*(.35*draw-.27*follow);
+        roll+=side*(.16*follow-.14*draw);
+      }
+      if(g.bridge) {
+        height+=.21*arch;
+        pitch-=.36*arch;
+        roll-=g.bridge.side*.38*arch;
+      }
+    }
+  }
+  anchor(a,height,z,pitch,roll,yaw);
+  return {plant,arc,weight,hold,side,punch,locomotion,body,arch};
+}
+
+export function matLimbs(actor,f,partner) {
+  const pose=actor.matBeat;
+  if(!pose||!partner)return;
+  const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
+  const t=f.age,id=f.action, pull=id==="pull_out",drag=id==="hair_drag";
+  actor.root.getWorldQuaternion(q);
+  const aim=(chain,x,y,z,px,py,pz,mix=1,target=null)=>{
+    v.set(x,y,z);
+    if(target) v.applyQuaternion(q).add(target);
+    else actor.root.localToWorld(v);
+    v.lerp(chain.tip.getWorldPosition(mark),1-mix);
+    pole.set(px,py,pz).applyQuaternion(q);
+    solveChain(chain,v,pole);
+  };
+  for(const c of actor.contacts) {
+    const s=c.side,leg=c.leg,arm=c.arm,lead=s===side;
+    if(receiver) {
+      const guard=f.guard||(f.matPlay.block&&t-f.matPlay.impact<10)?1:.32;
+      const brace=drag?pose.tug:id==="mount"?guard:Math.max(0,shock)*.85;
+      const lift=pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
+      aim(leg,s*(.18+.09*shock),.114+lift+Math.max(0,shock)*(lead?.24:.13),
+        -.056-.12*brace-.11*pose.dip,s*.18,1,.14);
+      const up=pose.stand??0;
+      aim(arm,s*(.46-.31*brace-.16*up),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13,
+        -1.07-.4*brace+1.28*up,s,.28,.35);
+      if(up)aim(leg,s*.20,.111,s*.17,s*.18,.18,1,up);
+      continue;
+    }
+    if(hold) {
+      const step=Math.max(0,Math.sin((t-15)*.23+s*1.57))*pose.locomotion;
+      aim(leg,s*.25,.115+.12*step,.15*s*Math.cos(t*.23)*pose.locomotion,s*.23,0,1);
+      const target=pull ? partner.contacts[s>0?0:1].leg.tip : partner.bones.head;
+      target.getWorldPosition(markTarget);
+      aim(arm,pull?0:s*.087,pull?.025:.081,pull?0:-.015,s,-.66,-.42,weight,markTarget);
+    } else {
+      const k=Math.min(1,arc+plant),mount=id==="mount",legDrop=id==="leg_drop";
+      const back=id==="head_plunge";
+      const z=legDrop?(lead?.99:.55):back?-.83:mount?-.42:-.33;
+      const width=mount?.39:legDrop?lead?.03:.55:lead?.27:.46;
+      aim(leg,s*width,c.ankle.y+arc*(lead?.89:.62)+(legDrop&&lead?.21:.02)*plant,
+        z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1);
+      if(mount&&lead&&punch) {
+        if(pose.body) {
+          partner.bones.chest.getWorldPosition(markTarget);
+          aim(arm,.115*s,.11,-.055,s,.24,-.61,punch,markTarget);
+        } else {
+          partner.bones.head.getWorldPosition(markTarget);
+          aim(arm,.045*s,.12,0,s,.4,-.3,punch,markTarget);
+        }
+      } else if(mount) {
+        aim(arm,s*(.33+.27*pose.arch),(lead?.78:.21)+.25*pose.arch,lead?.1:.44,s,.5,-.45,k);
+      } else if(back && actor.rules>=23) {
+        aim(arm,s*(.40+.27*arc),.082+1.33*arc,.47+.12*arc,s,.54,-.45,k);
+      } else if(id==="elbow_drop") {
+        aim(arm,s*.24,lead?.55:.21,lead?.49:.05,s*.2,-1,.55,k);
+      } else {
+        aim(arm,s*(.43+.28*arc),.13+1.31*arc,back?.62:-.28,s,.41,-.32,k);
+      }
+    }
+  }
+}
+const markTarget=new Vector3();

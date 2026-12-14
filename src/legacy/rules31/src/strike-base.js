@@ -1,0 +1,228 @@
+// src/strike-base.js
+import {strikes} from "./spotbook.js";
+import { turningKick, runningLine, risingKnee, flyingPunch, runPose, turnPose } from "./drive-pose.js";
+import { Vector3 } from "three";
+import { smooth } from "./motion.js";
+import { kickLane } from "./footwork.js";
+import { contactZone } from "./impact.js";
+
+const pivotPoint=new Vector3();
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+
+// Which attacks have a planned footfall, including a return from flight.
+export function groundedStrike(move) {
+  if (!move || !["quick","heavy"].includes(move.category)) return false;
+  if (strikes[move.id])return true;
+  if (turningKick(move.id) || runningLine(move.id) || risingKnee(move.id) || flyingPunch(move.id) || move.id==="spear") return true;
+  return !/jump|knee|wizard|aerial|tornado|bicycle|fly|scissor|overhead|enzuigiri|dropkick|capoeira|rolling|dragon|scorpion|spin|heel_hook|hook_kick|spear|stiff_arm|rebound|headbutt/.test(move.id);
+}
+
+// The simulation already advances the root by the attacker's step. Rotate
+// about the fitted pelvis, not the floor, then add only the weight transfer
+// relative to that step. Otherwise a small pitch moves the whole skeleton.
+export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
+  const {pivot,hipBind,motion:style}=actor;
+  const id=move.id, zone=contactZone(id);
+  const wind=move.anticipationDuration;
+  const phase=f.age/(60*wind), out=f.age/60-wind;
+  const plant=smooth(phase/.62);
+  const settle=1-smooth((out-.026)/(kick?.286:.216));
+  const send=smooth((phase-.23)/.77)*settle;
+  const load=Math.sin(Math.PI*smooth(phase/.89));
+  const recover=Math.sin(Math.PI*smooth(out/(kick?.30:.235)));
+  const hook=id.includes("hook")||id==="slap";
+  const rising=id.endsWith("uppercut")||id==="shovel_hook";
+  const low=id==="low_punch"||id==="shovel_hook";
+  const fast=id==="jab"||id==="high_punch";
+  const high=zone==="head";
+  const cut=zone==="leg";
+  const lane=kick ? kickLane(id) : null;
+  const wide=lane==="round" || lane==="wheel" || lane==="drop";
+  // The defender's post-hit travel is not a second invitation to advance.
+  const mark=actor.impactMark;
+  if (f.hit && mark?.action===id && mark.target===f.target &&
+      Math.abs(actor.transition.tick-f.age-mark.start)<.5) range=mark.range;
+  if (actor.turning || actor.runningStrike) {
+    // Estimate the gap at touchdown. Reaching for the current gap while
+    // the last stride is still in flight doubles the forward motion.
+    if (actor.runningStrike && phase<1)
+      range-=(f.stepIn?.travel??0)*(1-smooth(f.age/Math.ceil(60*wind)));
+    const pose=actor.turning ? turnPose(id,side,phase,out,range) :
+      runPose(id,side,phase,out,range,height,f.hit);
+    pivot.rotation.x+=pose.pitch;
+    pivot.rotation.z+=pose.roll;
+    pivot.rotation.y+=pose.yaw;
+    pivotPoint.copy(hipBind).applyQuaternion(pivot.quaternion);
+    pivot.position.x+=hipBind.x-pivotPoint.x+pose.across;
+    pivot.position.y+=hipBind.y-pivotPoint.y+pose.lift;
+    pivot.position.z+=hipBind.z-pivotPoint.z+pose.forward+
+      clamp(hipBind.y*Math.sin(style.lean*.52),-.052,.106);
+    actor.supportYaw=pose.supportYaw;
+    actor.flight=pose.flight??0;
+    return pose;
+  }
+  const tight=smooth((1.017-range)/.30);
+  const lean=style.lean*.52;
+  const transfer=plant*settle;
+  const travel=f.stepIn?.travel??0;
+  let forward=0,lift=0,across=0,pitch=0,roll=0,turn=0;
+  if(kick) {
+    // Keep the trunk above the support leg during the chamber. The free
+    // hip turns into the extension while the shoulders counterbalance it.
+    const leanBack=high?.38:cut?.17:.248;
+    pitch=-leanBack*send-.072*load;
+    roll=side*((high?.255:cut?.10:.155)*send+.055*load);
+    across=-side*((high?.115:.083)*transfer+.03*load);
+    // Make room for a folded knee in the pocket, especially after a parry.
+    const reach=high ? clamp(range-.938,-.205,.17) : clamp(range-.75,0,.105);
+    forward=reach*send-.034*load;
+    lift=(high?.086:cut?-.027:.026)*send-.037*load;
+    turn=side*((wide?.32:.122)*load-(wide?.74:cut?.42:.32)*send-.075*recover);
+    if(id==="inside_reap_kick" || id==="inside_shin_kick")turn+=side*(.28*send-.23*load);
+    if(id==="switch_low_kick")turn+=side*(.44*send-.38*load);
+    if(lane==="drop")lift+=.069*load;
+    if(lane==="reap") {
+      lift-=.071*send;
+      turn+=side*(.24*load-.19*send);
+    }
+    if(id==="pendulum_high_kick")across+=side*.078*load;
+    actor.supportYaw=-side*(wide?.86:lane==="drive"?.7:cut?.43:.55)*send;
+  } else {
+    const stretch=smooth((range-.82)/.4);
+    const windBack=fast?.018:rising?.067:hook?.056:.032;
+    const reach=clamp((range-.73)*.48,.012,hook?.15:rising?.115:.156);
+    forward=(reach-.088*tight)*send-windBack*load;
+    across=side*((hook?.055:rising?.049:.017)*load-(hook?.056:.022)*send);
+    pitch=(rising?.06:.008)*load+((low?.132:rising?-.062:fast?.04:.061)+.046*stretch)*send;
+    pitch-=.114*tight*send;
+    lift=-(rising?.116:low?.10:fast?.014:.044)*load+
+      (low?-.12:rising?.052:.015)*send+clamp(height*.2,-.08,.044)*send;
+    roll=side*((rising?.13:hook?.09:.027)*load-(rising?.08:hook?.11:.035)*send);
+    turn=side*((fast?.044:hook?.22:.15)*load-
+      (hook?.48:fast?.22:rising?.36:.31)*send-.068*recover);
+  }
+  // Shift the pelvis on the wind-up, turn the shoulder after the hand,
+  // and unwind into the return. The contact solver still owns reach.
+  const profile=strikes[id];
+  if(profile?.since>=25) {
+    const coil=side*profile.coil;
+    if(profile.entry) {
+      const prep=Math.sin(Math.PI*smooth(phase/.67));
+      const cross=Math.sin(2*Math.PI*smooth(phase));
+      // The knee or shoulder precedes the trunk. Keep the planted boot
+      // under the centre of mass through the release.
+      pitch-=.07*load;
+      if(profile.entry==="flick") {
+        turn-=side*.155*prep;
+        forward+=.034*prep;
+        roll+=side*.075*recover;
+      }
+      if(profile.entry==="skim") {
+        lift-=.054*prep;
+        across+=side*.067*prep;
+        roll+=side*(.12*cross-.085*recover);
+      }
+      if(profile.entry==="skip") {
+        lift+=.035*prep-.036*recover;
+        turn+=side*(.16*prep-.14*recover);
+        across-=side*.041*cross;
+      }
+      if(profile.entry==="stutter") {
+        turn+=side*.139*cross;
+        pitch-=.053*prep;
+        forward+=.038*cross;
+      }
+      if(profile.entry==="roll") {
+        across+=side*.073*prep;
+        lift-=.085*prep;
+        roll+=side*(.14*cross-.065*recover);
+      }
+      if(profile.entry==="stamp") {
+        lift+=.046*prep-.054*load;
+        turn+=side*(.24*prep-.12*recover);
+        forward-=.044*prep;
+      }
+      if(profile.entry==="feint") {
+        turn+=side*.19*cross;
+        across-=side*.055*load;
+        pitch-=.052*prep;
+      }
+      if(profile.entry==="check"){turn-=side*.24*prep;forward+=.042*prep;}
+      if(profile.entry==="draw"){across-=side*.064*prep;turn-=.21*side*cross;}
+      if(profile.entry==="dip"){lift-=.072*prep;pitch+=.08*prep;roll+=.13*side*load;}
+      if(profile.entry==="switch"){across+=side*.054*cross;turn+=side*.26*cross;}
+      if(profile.entry==="sail"){roll-=side*.18*load;turn+=side*.33*load;}
+    }
+    turn+=coil*(load*.76-send*.33)-side*profile.follow*recover;
+    lift+=profile.dip*(.58*load+.27*send);
+    across+=side*profile.bow*.26*(load-.65*recover);
+    roll-=coil*.22*load;
+    pitch-=profile.arc*.17*send;
+  }
+  // A missed strike finishes around the stance instead of tipping forward.
+  if(!f.hit)turn-=side*recover*(kick?.14:.115);
+  pivot.rotation.x+=pitch;
+  pivot.rotation.z+=roll;
+  pivot.rotation.y+=turn;
+  pivotPoint.copy(hipBind).applyQuaternion(pivot.quaternion);
+  const stance=clamp(hipBind.y*Math.sin(lean),-.052,.106);
+  pivot.position.x+=hipBind.x-pivotPoint.x+across;
+  pivot.position.z+=hipBind.z-pivotPoint.z+stance+forward-
+    Math.min(.085,travel*.26)*load;
+  pivot.position.y+=hipBind.y-pivotPoint.y+lift;
+  return {reach:Math.max(0,rhythm.reach),load,follow:recover,send,turn};
+}
+
+const stepTarget=new Vector3(),socket=new Vector3();
+// Plan each boot from the same step-in distance used by the room. Land the
+// front foot first. Hold its world mark even if the other player recoils.
+export function strikeStep(actor,foot,f,wind,start) {
+  const kick=!!actor.kickingSide;
+  const front=kick || actor.motion.lead===foot.side;
+  const travel=f.stepIn?.travel??0;
+  const angle=f.stepIn?.angle??f.angle;
+  const t=f.age/wind;
+  const touchdown=actor.turning?.43:kick?.51:actor.runningStrike?.66:.60;
+  const u=front ? smooth(t/touchdown) :
+    actor.runningStrike ? smooth((t-.185)/.71) : smooth((t-.41)/.59);
+  if(start)foot.takeoff.copy(foot.placed);
+  if(start || u<1 || actor.lastGround.age<wind*(front?touchdown:1)) {
+    const ahead=travel*(1-smooth(t));
+    stepTarget.copy(foot.ankle);
+    if(actor.turning) stepTarget.x*=.35;
+    stepTarget.x+=foot.side*actor.motion.width*(actor.turning?.28:kick?.48:.92);
+    stepTarget.z+=actor.turning?.033:kick?.105:front?.251:actor.runningStrike?.007:-.092;
+    actor.root.localToWorld(stepTarget);
+    stepTarget.x+=Math.sin(angle)*ahead;
+    stepTarget.z+=Math.cos(angle)*ahead;
+    const distance=stepTarget.distanceTo(foot.takeoff);
+    foot.placed.lerpVectors(foot.takeoff,stepTarget,u);
+    foot.placed.y+=Math.sin(Math.PI*u)*Math.min(distance*.14,kick?.026:front?.047:.031);
+    foot.anchor.copy(foot.placed);
+  }
+  if (actor.runningStrike && (kick || flyingPunch(f.action))) {
+    foot.placed.copy(foot.anchor);
+    const diving=f.action==="diving_forearm";
+    foot.placed.y+=(diving?.40:.32)*actor.flight;
+    const tuck=kick?.33:diving?(foot.side===actor.motion.lead?.52:.69):foot.side===actor.motion.lead?.18:.34;
+    foot.placed.x-=Math.sin(angle)*tuck*actor.flight;
+    foot.placed.z-=Math.cos(angle)*tuck*actor.flight;
+  }
+}
+
+// The projected length of the weight-bearing leg bounds pelvis height.
+// Recheck after contact IK, which may have asked for another few cm.
+export function groundPelvis(actor) {
+  let sink=0;
+  for(const foot of actor.contacts) {
+    if(foot.phase==null || !foot.leg) continue;
+    const {upper,first,second}=foot.leg;
+    upper.getWorldPosition(socket).sub(foot.placed);
+    const extent=(first+second-.002)**2-socket.x**2-socket.z**2;
+    sink=Math.max(sink,socket.y-Math.sqrt(Math.max(0,extent)));
+  }
+  if(sink>0) {
+    actor.pivot.position.y-=Math.min(sink,.20);
+    actor.pivot.updateWorldMatrix(true,true);
+  }
+}

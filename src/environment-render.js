@@ -1,6 +1,7 @@
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
+import {objectArc, objectProfiles} from "./object-combat.js";
 const dummy = new T.Object3D(),
   point = new T.Vector3(),
   grip = new T.Vector3();
@@ -127,6 +128,20 @@ export function drawEquipment(set, m, actors) {
     model.scale.set(1, 1, 1);
     model.rotation.set(0, model.userData.baseAngle ?? 0, 0,"XYZ");
     model.position.set(obj.x, ground, obj.z);
+    if(m.version>=31 && obj.owner==null && !obj.flight && obj.brokenAt==null && obj.restTilt!=null) {
+      model.rotation.order="YXZ";
+      model.rotation.y=obj.restAngle??0;
+      model.rotation.x=obj.restTilt;
+      model.position.y+=obj.restTilt>.5?.21:0;
+      if(obj.settle) {
+        const s=obj.settle,age=Math.max(0,(m.tick-s.t)/60);
+        const bounce=Math.max(0,s.vy*age-4.9*age*age);
+        const remaining=Math.max(0,1-age/.65);
+        model.position.y+=Math.max(0,(s.y-ground)*remaining*remaining)+bounce;
+        model.rotation.y+=s.spin*Math.min(.65,age);
+        model.rotation.z=.13*Math.sin(18*age)*remaining;
+      }
+    }
     if(obj.struck!=null && obj.brokenAt==null) {
       const t=(m.tick-obj.struck)/60;
       const bend=t>=0?.24*Math.sin(21*t)*Math.exp(-t*6.8):0;
@@ -197,6 +212,10 @@ export function drawEquipment(set, m, actors) {
         hand = actor?.bones.rightHand;
       if (!hand) continue;
       hand.getWorldPosition(point);
+      if(m.version>=31 && p.objectMove?.style!=="pickup" && actor.bones.leftHand) {
+        actor.bones.leftHand.getWorldPosition(grip);
+        point.lerp(grip,.5);
+      }
       const u =
         p.mode === "attack" && p.action === "prop" ? p.age / p.duration : 0;
       model.rotation.set(
@@ -205,24 +224,25 @@ export function drawEquipment(set, m, actors) {
         -0.45,
         "YXZ",
       );
+      if(m.version>=31) {
+        const style=p.objectMove?.style,side=p.objectMove?.side??1;
+        const wind=Math.min(1,p.age/19.2),follow=Math.max(0,Math.min(1,(p.age-19.2)/25.2));
+        const wave=Math.sin(Math.PI*wind)*(1-follow);
+        model.rotation.set(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave,
+          p.angle+(style==="chair_sweep"?side*(.7-1.4*wind)*(1-follow):.08),
+          style==="chair_sweep"?side*.22:0,"YXZ");
+      }
       grip
-        .set(0, obj.kind === "chair" ? 0.76 : 0.7, 0)
+        .set(0, m.version>=31?objectProfiles[obj.kind].grip:obj.kind === "chair" ? 0.76 : 0.7, 0)
         .applyQuaternion(model.quaternion);
       model.position.copy(point).sub(grip);
-      if(m.version>=30) {
-        if(p.mode==="pickup") {
-          const lift=T.MathUtils.smoothstep(p.age,4,15);
-          model.position.lerp(point.set(obj.x,ground,obj.z),1-lift);
-          model.rotation.x*=lift;model.rotation.z*=lift;
-        }
-        if(obj.flight) {
-          const release=T.MathUtils.smoothstep(m.tick-obj.flight.t,-5,0);
-          model.position.lerp(point.set(obj.flight.x,ground+.92,obj.flight.z),release);
-          model.rotation.x*=1-release;model.rotation.z*=1-release;
-        }
-        model.position.y=Math.max(ground,model.position.y);
-      }
     } else if (obj.flight) {
+      if(obj.flight.physical) {
+        const arc=objectArc(obj.flight,m.tick),age=Math.max(0,(m.tick-obj.flight.t)/60);
+        model.position.set(arc.x,arc.y-.28,arc.z);
+        model.rotation.set(age*obj.flight.spin,obj.flight.angle+age*.8,age*1.4,"YXZ");
+        continue;
+      }
       const u = Math.min(
         1,
         Math.max(0, (m.tick - obj.flight.t) / obj.flight.duration),
@@ -232,12 +252,6 @@ export function drawEquipment(set, m, actors) {
       model.position.y = ground + 0.92 * (1 - u) + 0.65 * Math.sin(Math.PI * u);
       model.rotation.z = u * 4.9;
       model.rotation.y = u * 2.2;
-      if(m.version>=30 && obj.kind==="bin")model.rotation.z=u*3.1;
-    } else if(m.version>=30 && obj.settled!=null) {
-      const t=Math.max(0,(m.tick-obj.settled)/60);
-      const sway=Math.exp(-8*t)*Math.sin(29*t);
-      model.rotation.z=sway*(obj.kind==="bin"?.39:.24);
-      model.position.y+=Math.abs(sway)*.11;
     }
   }
   fragments.count = k;

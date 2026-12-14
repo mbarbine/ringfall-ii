@@ -1,4 +1,5 @@
 // Tickets remain scoped to the tab that joined the match.
+import {currentRules} from "./league.js";
 export function joinRoom({code,host,onMessage,onLost}){
   let current,ticket,closed=false,deadline=0,timer,active=false;
   function retry(){
@@ -10,7 +11,8 @@ export function joinRoom({code,host,onMessage,onLost}){
   function connect(resume){
     const url=new URL("/api/rooms/"+code,location.href);
     url.protocol=location.protocol==="https:"?"wss:":"ws:";
-    url.searchParams.set("v","3");
+    url.searchParams.set("v","4");
+    url.searchParams.set("rules",String(currentRules));
     if(resume)url.searchParams.set("resume",ticket);
     else if(host)url.searchParams.set("host",host);
     const socket=new WebSocket(url);
@@ -48,7 +50,8 @@ export async function ladder(action,id){
   const key="ringfall2.ranked";
   const token=localStorage.getItem(key)||crypto.randomUUID();
   localStorage.setItem(key,token);
-  const response=await fetch("/api/ladder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,token,id})});
+  const response=await fetch("/api/ladder",{method:"POST",headers:{"Content-Type":"application/json",
+    "x-ringfall-rules":String(currentRules)},body:JSON.stringify({action,token,id})});
   const data=await response.json();
   if(!response.ok)throw Error(data.error||"Matchmaking unavailable");
   return data;

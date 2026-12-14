@@ -1,0 +1,12 @@
+✔ published30–38 choose their actual Arena classes while older/current rules keep their graph (2.606502ms)
+✔ Arena disposal cancels late card ownership and releases only arena-owned resources (2.649786ms)
+✔ concurrent public30–38/current/replay selections dispose the prior renderer before creating the next (5.385371ms)
+✔ a failed module load keeps the prior arena and does not poison later selection (1.375659ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1254.938137

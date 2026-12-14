@@ -1,0 +1,754 @@
+{
+  "schema": 1,
+  "description": "Immutable exact published rules30 source dependency closure; wrappers and new behavior belong outside this directory.",
+  "rules": 30,
+  "repository": "mbarbine/plathorm-FRWF-2",
+  "sourceHead": "708faa43598663504997f7cabac2ebeb015d0a2c",
+  "sourceTree": "594e3064bc28317ca138810d93814b9903957996",
+  "deployedMerge": "d1a428f7b584645a2741faa5253c44ddc3086dda",
+  "copiedAt": "2026-12-13T22:49:47.502774+00:00",
+  "layout": "Original repository-relative paths beneath this directory; source entries remain under src/.",
+  "entries": {
+    "authority": "src/simulation.js",
+    "codec": "src/broadcast.js",
+    "arena": "src/arena.js",
+    "pose": "src/ensemble.js",
+    "actors": "src/actors.js",
+    "impact": "src/impact.js",
+    "controls": "src/controls.js"
+  },
+  "fileCount": 119,
+  "sourceBytes": 999484,
+  "sourceSHA256": "5b279c53aaaa0b14a216ccf08a60633ab024f2d915fc190f39c0ca00c0cf8cc4",
+  "fingerprintEncoding": "UTF-8 concatenation of sorted entries: SHA-256, two spaces, repository-relative path, LF.",
+  "localImportsVerified": true,
+  "unresolvedLocalImports": [],
+  "importsOutsideOriginalSrc": [],
+  "externalImports": [
+    "three",
+    "three/addons/loaders/GLTFLoader.js",
+    "three/addons/utils/BufferGeometryUtils.js",
+    "three/addons/utils/SkeletonUtils.js"
+  ],
+  "sharedDependencyVersions": {
+    "three": "0.187.0"
+  },
+  "publicAssets": "Not copied. Original absolute public asset URLs and content-hashed references remain unchanged in data/visuals.json and source.",
+  "packageContext": "No source import of package.json was found. ESM type is inherited from the owning project package; bare Three imports resolve the existing pinned dependency.",
+  "files": [
+    {
+      "path": "src/actors.js",
+      "bytes": 41115,
+      "gitBlob": "318b998019a44b84c51c8aa999140cd4e65e27ff",
+      "sha256": "3caeac86ffefb5902619d82828fd11661fe1121eab735258fe3684db39f11962"
+    },
+    {
+      "path": "src/aerial-contact.js",
+      "bytes": 4648,
+      "gitBlob": "1f6ed306e1665e65669e273031eb0a52c5695125",
+      "sha256": "3b0a51dc57693d24872c238c4d1f0bfa91347f79deb4e9efc09320a9415e3de3"
+    },
+    {
+      "path": "src/anatomy.js",
+      "bytes": 2325,
+      "gitBlob": "b6397846e52211167f49da7777014f3825fbc8d9",
+      "sha256": "92246854f60de63f80d8ad77bfca9ee0e27812fd6651f2ab6b8ae7609eeddafe"
+    },
+    {
+      "path": "src/arena-light.js",
+      "bytes": 2468,
+      "gitBlob": "900a06dad0d34798d27215e40f660901e3640688",
+      "sha256": "518266816dc99ef0a265b7a45fe3e93b03033f17e77f0192310ca3479742b92a"
+    },
+    {
+      "path": "src/arena.js",
+      "bytes": 33299,
+      "gitBlob": "17b920e3a17223c235792dbe16c9577837ddd46d",
+      "sha256": "99c25d2186746e73127c5a7ac0b5557e58e5cff088ea35f482d150d222798689"
+    },
+    {
+      "path": "src/athlete.js",
+      "bytes": 11314,
+      "gitBlob": "0fbe0c03faae53ee6945f4efb19ab8582a119cd6",
+      "sha256": "caefb22947aacf821e0324230b804d27ed3e4bb7240d6a215f3cd999852e14dd"
+    },
+    {
+      "path": "src/body-clearance.js",
+      "bytes": 8469,
+      "gitBlob": "98b5ba6a3ccb317ea5d2144a78265d0fb2542cb9",
+      "sha256": "1a1ac836e41df1d30bf05a3a63e249f8cd0339d8bf6bdbd440fe0d46b1ce2cc7"
+    },
+    {
+      "path": "src/breakaway.js",
+      "bytes": 3632,
+      "gitBlob": "735beb11925beb68e852c73e4911913563f7980d",
+      "sha256": "0999d8e410c243319b7c263a485bd359397a9e132c331639e4402946e706ff91"
+    },
+    {
+      "path": "src/broadcast.js",
+      "bytes": 14637,
+      "gitBlob": "1c63961377efbe314626bc76bd1c44b0cd29e6e4",
+      "sha256": "3c8b7d68ceee85e72d7c33face6a39e5d841e7ba812ed4c9c0698fab05861c5b"
+    },
+    {
+      "path": "src/canvas-marks.js",
+      "bytes": 3246,
+      "gitBlob": "133c83c0ec81eb6741580104655468ab39f9cc28",
+      "sha256": "c811e2239cc4b517bdff175359875355c2e217d0d7845ae92841b8f7018af121"
+    },
+    {
+      "path": "src/carry.js",
+      "bytes": 2951,
+      "gitBlob": "b0ae337c78d5c9bbc2e369f0ddd7b7d4cdbdcbfb",
+      "sha256": "fe431ac1f3b16db7a80ddce168c32ab254e451923192501a1f81eb3914a73b31"
+    },
+    {
+      "path": "src/chain.js",
+      "bytes": 2917,
+      "gitBlob": "0bd01d94a532a926f0ae3fc6decee862821ad10e",
+      "sha256": "71d05e9b991a19ec7bba4092bee7fe9c2ee8f87ed16fa3b8b259a6354060e165"
+    },
+    {
+      "path": "src/claw-gear.js",
+      "bytes": 2862,
+      "gitBlob": "5959fa39abf90b57bfb3ced9149d660f27fc62ca",
+      "sha256": "a94dee69e1ec96fbe9fad2748778faea98f0417d042ea43427ccadfdcc1ff22a"
+    },
+    {
+      "path": "src/closeup.js",
+      "bytes": 7701,
+      "gitBlob": "cc78c0b6e2bb2ec39a45cd596ccf461813b7e4de",
+      "sha256": "4a166fd8133a7a28b10f7f8054a8be200360f83bd73b52620f8886f4c35710d7"
+    },
+    {
+      "path": "src/combat-intent.js",
+      "bytes": 3185,
+      "gitBlob": "534993c5caf88eab98c530e6c4b94cb229398c5f",
+      "sha256": "60fd48edb1a2febc36caa31950e00aa04f89420438e7bc63ba5e6d1263808d30"
+    },
+    {
+      "path": "src/command-queue.js",
+      "bytes": 7160,
+      "gitBlob": "7587f5ccd9c3fbf6174a5fb7cedec21457bcafcb",
+      "sha256": "770e0c975fb11f6ad09af8338a71d73db0e67e9b3374976d38e1c1a354ee737a"
+    },
+    {
+      "path": "src/contact-light.js",
+      "bytes": 2504,
+      "gitBlob": "45730b022f13ce038a5f15f2e675e99e5179f4e1",
+      "sha256": "3f5028d9085c4765b0c54ed7647d1581db74174eed3f40a8204d2685640520f1"
+    },
+    {
+      "path": "src/contact-patches.js",
+      "bytes": 1044,
+      "gitBlob": "a964c04f5ec09d0e07086726c1ef6ae4ac3560dd",
+      "sha256": "145f1616b8e183be48c8a873f3446e32daea767080655d46fbd2d18a53325e9b"
+    },
+    {
+      "path": "src/contact-shadows.js",
+      "bytes": 5025,
+      "gitBlob": "c9f0507d77f7cb1046ca2ba0f2850c3f927759ab",
+      "sha256": "0ea19a8402292d237125dc71022c517b4a2149ca7b77554edf0bcbed10808c7a"
+    },
+    {
+      "path": "src/contact.js",
+      "bytes": 48151,
+      "gitBlob": "efe2cafbc8c43b2c8c1542e46d6203729568a312",
+      "sha256": "1b97a627560406191ac5d07d472dbf2439426e1d819636066f29028675cf9b25"
+    },
+    {
+      "path": "src/context-command.js",
+      "bytes": 4498,
+      "gitBlob": "90044aa31d3aa28cbcb3cff74d0157b4f5c61765",
+      "sha256": "9fd74a29985677287ff85f45e328a489c53972172146e6bb6f5c64fda9b58230"
+    },
+    {
+      "path": "src/controls.js",
+      "bytes": 16223,
+      "gitBlob": "b9dab86ddae6657f82da8f55fcd356768511750b",
+      "sha256": "a837d3c178f71ca8e9c18b5beb10d5f5af0a64d78091f007cc8606fd9b672b62"
+    },
+    {
+      "path": "src/creations.js",
+      "bytes": 1445,
+      "gitBlob": "01e224688d674b6dd51c7871745ad0bafcb1e8b2",
+      "sha256": "654674ac8b27d69da0e148718dd73859b246f7fea3f204359576526ed7308aad"
+    },
+    {
+      "path": "src/crossfire.js",
+      "bytes": 3561,
+      "gitBlob": "5ad65fb2814a19fefe92b51d0103fe5ed18575d6",
+      "sha256": "c4ea9f50bc3358cdb2f7d0a43349f9e7bd8263a4bdea7e2bedde0b1d34e49c0a"
+    },
+    {
+      "path": "src/crowd.js",
+      "bytes": 1705,
+      "gitBlob": "f557f309dfb24a900d5df2d64754a9fc75740265",
+      "sha256": "78c7eede98ad7d97d54486c0f865fe900b9febe665b053bf38a2ddc36be7a664"
+    },
+    {
+      "path": "src/data/catalog.json",
+      "bytes": 169519,
+      "gitBlob": "da5ba4b4cce9e5df5c84c65db5187141c47c9081",
+      "sha256": "356da429fe086529ae98696d0f82d5b43cc8bbc806b52ce381abe7f17655bcf6"
+    },
+    {
+      "path": "src/data/crowd-anchors.json",
+      "bytes": 11621,
+      "gitBlob": "b2ffd5a0a0b128a706b588f1cfee0e56f025cef5",
+      "sha256": "e7a1b1e3eeb0527599d52f40f4785348eb205d180da1c595dd66709824187591"
+    },
+    {
+      "path": "src/data/visuals.json",
+      "bytes": 6027,
+      "gitBlob": "22604e375d2f23c1dc68217f51095c2ae5f7d19d",
+      "sha256": "e4357eec6e3bfa6b6537c3cf6d3e2b1d4b2096d4bde66daebd9cd02717d32097"
+    },
+    {
+      "path": "src/deck.js",
+      "bytes": 1517,
+      "gitBlob": "7f1489924a20772f36fba7374b7bdc99192fc802",
+      "sha256": "4414b84e9eb06dc2c52714e82ceaf87a6738747805266a0e2793773056b3b850"
+    },
+    {
+      "path": "src/defensive-step.js",
+      "bytes": 1867,
+      "gitBlob": "f0333768ce51d1df5d911d994cbc21058f97101a",
+      "sha256": "204ae9720f4ed08809bf75627472b2090d9d95f8c54530d9ed184b9c577adc9d"
+    },
+    {
+      "path": "src/director.js",
+      "bytes": 5260,
+      "gitBlob": "6382541bc8fb329b0e344656e24377d71ca7d28c",
+      "sha256": "79d8b55893fd40fe776ce50dfa1f8ee1f06e0ef86130ff5073b322177033d899"
+    },
+    {
+      "path": "src/drive-pose.js",
+      "bytes": 4238,
+      "gitBlob": "5ef6b5f874a1bc84374657af854829856afcebbd",
+      "sha256": "483147eb462813e0faaa4b432901907e6901eac7a8fa27d3051c6f5b03fbc7c7"
+    },
+    {
+      "path": "src/endurance.js",
+      "bytes": 1979,
+      "gitBlob": "87bf341efa05791a38907d1a908c6098b627747e",
+      "sha256": "640eec84550b8d73a05c52c865d3dab8359df4b04795923a926dac93dc236ce2"
+    },
+    {
+      "path": "src/ensemble.js",
+      "bytes": 3938,
+      "gitBlob": "c844a692091316a9ee4d3b3a8a5a06386d89c4a8",
+      "sha256": "eb1a8b3c0edc1a9be1a1180e25d8e0ff7116006e98f7131c116cd515d14f115f"
+    },
+    {
+      "path": "src/environment-render.js",
+      "bytes": 9664,
+      "gitBlob": "7db446d5ee2653df84bd6a46b0cd2b3cb250cc7b",
+      "sha256": "3a7ea56dcbc6fd4295e5689f6d30d7212ccc945ebf30baae8c4f38714e63495f"
+    },
+    {
+      "path": "src/environment.js",
+      "bytes": 6538,
+      "gitBlob": "f3e7c2f65ba75a5727448733ba8130914e0a28a8",
+      "sha256": "cf791ca5f73f21e0ff63ad809eb7d7089237b0c915975f8674889347c60e3bc1"
+    },
+    {
+      "path": "src/exchange-read.js",
+      "bytes": 6785,
+      "gitBlob": "b2e3c80e7cab116ccdcc3d054517b9e5d69d3996",
+      "sha256": "bb50a7dd25d0b84c5350c65ada6b16d2b12b294d4c9ecfe4105d93281df28c43"
+    },
+    {
+      "path": "src/exchange.js",
+      "bytes": 3495,
+      "gitBlob": "e11812ffb51f275222ed28541589a2425be97111",
+      "sha256": "7ca4ac28126f6d28a146972a798257b6ac666e8877885c3df84ff3675173011c"
+    },
+    {
+      "path": "src/fall-motion.js",
+      "bytes": 3561,
+      "gitBlob": "432154fc3378ea8df63c0657e1375c12c1581705",
+      "sha256": "c75c5bbfd24e76c04276089b5ca790a46a4019b70412069ea9b34a5d87ab0a9d"
+    },
+    {
+      "path": "src/fall-pose.js",
+      "bytes": 6442,
+      "gitBlob": "10b104d953999433bf8e7b2164fe986bd0b90bba",
+      "sha256": "5866db557887e8a5ff8b61294f4179265c00570216e243c54f1b286a0a92b16f"
+    },
+    {
+      "path": "src/fight-sense.js",
+      "bytes": 21730,
+      "gitBlob": "310b9f47c2080eb0b31f4d87b0cc9b379f9bad91",
+      "sha256": "1354c3be57bc69df59512f8fa31ecd0c95c649ad201f71c2c6036a3d8dbf109c"
+    },
+    {
+      "path": "src/finish-frame.js",
+      "bytes": 2626,
+      "gitBlob": "875b28d6a7189e7567592aff6c29e21617ded945",
+      "sha256": "9119ae93b657bd1f7e6cec9ac34a35a946ea65606e4b87ba23866800eebbb4ab"
+    },
+    {
+      "path": "src/flight-pose.js",
+      "bytes": 3263,
+      "gitBlob": "e67c95e80af30643fcd84a80a635d13a6577281b",
+      "sha256": "76ce91451967047a131bd8735e09d7ae07b9baf0b441f117a289790786a19e0b"
+    },
+    {
+      "path": "src/footwork.js",
+      "bytes": 3969,
+      "gitBlob": "1367178a3999fdb595d6b82e48e890ebb8777ad7",
+      "sha256": "edb0bfcbca254968afa816685c75fc72866314d9e435c7020b095c2efb9472ae"
+    },
+    {
+      "path": "src/frame-budget.js",
+      "bytes": 1199,
+      "gitBlob": "eff9430817a12b4965f26a0824c54abfedd8f035",
+      "sha256": "1db72869ac6f4341a239eac25b1147836ae8d7d2dc7cbc324011c34f8522aeae"
+    },
+    {
+      "path": "src/framing.js",
+      "bytes": 7391,
+      "gitBlob": "a9524dad85517a408634787e56ec49b37be30ec8",
+      "sha256": "5bb9ebdb6788424c3c0683f28065ad22ed8710af2ebcd9428934a30cdb5864b1"
+    },
+    {
+      "path": "src/gallery.js",
+      "bytes": 7557,
+      "gitBlob": "02eddcc4fd312dcffe3143a95027c431f31ce500",
+      "sha256": "0f36dba2a284394b18d63ae6eadbe60922054c9c55b61f4451a864aea7e2135e"
+    },
+    {
+      "path": "src/garment.js",
+      "bytes": 2976,
+      "gitBlob": "651ed341b7c9da07f037d0097bf60e7b3b33be03",
+      "sha256": "83dd890c115182e83147a0356b1b3a018fc26bbe5853a4f343e252625441a852"
+    },
+    {
+      "path": "src/grappling.js",
+      "bytes": 2825,
+      "gitBlob": "303c6d144710be295d3648c860418f327df3bd90",
+      "sha256": "bfd6009db4fe0b0ebbae66166bad494944c400d1d630700508e6886b959c0091"
+    },
+    {
+      "path": "src/grip-fit.js",
+      "bytes": 2865,
+      "gitBlob": "e20a58ea85aff393dff54438b84481d74a1fab98",
+      "sha256": "a20cf33b8dcca60ac501ece8dafa31e27e6e8348b778d4cb9c2884a2605d928a"
+    },
+    {
+      "path": "src/heritage/armAnatomy.js",
+      "bytes": 1317,
+      "gitBlob": "e8158cb9364dfe5153661f4f95714bb94e763bcc",
+      "sha256": "dec41ef0b6f3e3ca176dd2a16c64bcc83d79613a3fc54656e66487321b323a13"
+    },
+    {
+      "path": "src/heritage/bodyVolume.js",
+      "bytes": 1244,
+      "gitBlob": "63799909c4d34691839a36136a16add24c6028c1",
+      "sha256": "f4c10b255b00600d3a48419d329ff9c643682d895a6d54185ebc3a6a7b9af8fe"
+    },
+    {
+      "path": "src/heritage/bootLast.js",
+      "bytes": 5027,
+      "gitBlob": "78964c43573e919813728a0f4289366edf997176",
+      "sha256": "5ad061dcef86c14278727767254653df7cb5c08334a370cdde229c61e6f9764f"
+    },
+    {
+      "path": "src/heritage/bootUpper.js",
+      "bytes": 3991,
+      "gitBlob": "5c813016c34d2c411a69ebd33538fd2523df9e02",
+      "sha256": "282bfd203d2c86e4380b8d0f9203630482f92e971cd80d6c8e5e3bdcad545b94"
+    },
+    {
+      "path": "src/heritage/fan-gestures.js",
+      "bytes": 5880,
+      "gitBlob": "5aa45d3366fa8f04e432366bcf66b4aaa09d13a7",
+      "sha256": "6f91c38b041c669b5944ada463841388961e918b53d0733b0c9b8c1b36da4368"
+    },
+    {
+      "path": "src/heritage/fighterVisuals.js",
+      "bytes": 6207,
+      "gitBlob": "142c930ebd12ea933adbf584e677a6f996b21894",
+      "sha256": "76e75e88be7856d2558af4238271b4df286da82574caa2699a5ef76b810988bc"
+    },
+    {
+      "path": "src/heritage/fitBodyVolume.js",
+      "bytes": 3057,
+      "gitBlob": "2603085b28106766644f93a111180077bafc2a35",
+      "sha256": "9e636030cba1daae3a949c6ef11a9b7dcc68d681cca6c3d482c199f1e41d7cce"
+    },
+    {
+      "path": "src/heritage/handPose.js",
+      "bytes": 3580,
+      "gitBlob": "c45654b1ca2332c5bb1654b8f2cc7a5ea3b8146c",
+      "sha256": "d4852aec78aaa788fbae88ea53a8a79da7cb7530f01912e181463bae3690bbef"
+    },
+    {
+      "path": "src/heritage/variants.js",
+      "bytes": 202,
+      "gitBlob": "68c3c7f6713ca2df3807460921e1e7ecc5fa229f",
+      "sha256": "7b0f5dd59d64d8ba1bd2b9f9c5a933eabbfd9aabba96fd3dcd8b9401ac9da058"
+    },
+    {
+      "path": "src/hoist.js",
+      "bytes": 2188,
+      "gitBlob": "f2d0a28dadd619b31bbffaec84e39a16ba532f07",
+      "sha256": "1d539c07e12cdd60499f754be65c1e8688ba9f6d2b29fe6969d02ab44c3cb602"
+    },
+    {
+      "path": "src/house-light.js",
+      "bytes": 2850,
+      "gitBlob": "e1bdc796b3cbbf74ef826777ba93981d0ef40bb2",
+      "sha256": "5bf7670efc5f1f84b9e25f224fca907609166780c59c9dd68c221bc0de9b4864"
+    },
+    {
+      "path": "src/house.js",
+      "bytes": 2802,
+      "gitBlob": "9140afd795e2bff8a7ba7014bc88b10304104596",
+      "sha256": "be73ea8e8d3213091b966495d7fdd6e475bc466585529140b382c45d58548c6e"
+    },
+    {
+      "path": "src/impact.js",
+      "bytes": 5552,
+      "gitBlob": "f6f0696816a4cc1f226b62a928fbd4a937e2c5be",
+      "sha256": "3996767601d8b872f07b1016d1e5096ed35e20f755fc3269c4f6b493fc62e088"
+    },
+    {
+      "path": "src/infighting.js",
+      "bytes": 6973,
+      "gitBlob": "3ece118031afc805b721209f6859873df98dc798",
+      "sha256": "42dbf3c3be8b28eb55262e108c7e974c2cd4640f2653bebfc95f35696a7a1522"
+    },
+    {
+      "path": "src/initiative.js",
+      "bytes": 7512,
+      "gitBlob": "ec30711251cdb859bad086f3134a0edc8501c7e1",
+      "sha256": "8b34fca9fb3884727359b4671c5c3276baaeddae564dc7c5acfeac85d304c07a"
+    },
+    {
+      "path": "src/inside.js",
+      "bytes": 4235,
+      "gitBlob": "09c1b3b21965ea234b7d969e658291f7bb0e1a12",
+      "sha256": "e4461190ca652aab270ea49b8e2bdbbe78be006704dc6761799b3cc5047a2821"
+    },
+    {
+      "path": "src/landing-pose.js",
+      "bytes": 5001,
+      "gitBlob": "aab460a9b41b8261fe367c94500b803a6938db7d",
+      "sha256": "d5024f651541671787eef22fee1ba164e3dfa70ed55530af2db083ff0c29f983"
+    },
+    {
+      "path": "src/league.js",
+      "bytes": 8528,
+      "gitBlob": "e9461ca34d4b829e461d1a7a4adb79ada2483bbf",
+      "sha256": "e4abd0484d9363bde5b1083d2a26a1495642378a801b259c414d59501cd013c7"
+    },
+    {
+      "path": "src/locomotion.js",
+      "bytes": 1221,
+      "gitBlob": "24c698f00fd87b433762603103519647a09fdd08",
+      "sha256": "a643d321dd7bf53857a694d0c78f422975639ccf1e76ee8ddc9adf81ccf4344a"
+    },
+    {
+      "path": "src/mat-exchange.js",
+      "bytes": 17438,
+      "gitBlob": "5f982f0b8d3637cf724f1eb86f0e2e4c18353db9",
+      "sha256": "3a45ae4240b8f2673fb4aedd800bec145116bca89faba25cc99ec3a3dffa2f34"
+    },
+    {
+      "path": "src/mat-pose.js",
+      "bytes": 7424,
+      "gitBlob": "25d3f08e957e5c6c789f79978f3f505863670bd2",
+      "sha256": "59b3cb5e2b7f7f245cde074bf7636b4ed9cb8907367d1766427ef2e4ffa95d78"
+    },
+    {
+      "path": "src/matwork.js",
+      "bytes": 6890,
+      "gitBlob": "7697a7f7052aca364b8523d7c62991e5e1e15c2e",
+      "sha256": "3f924ec0da6626ecfb019ffc9f35cf8a363a5ea021d2e11c609a0d14d18a21e3"
+    },
+    {
+      "path": "src/motion.js",
+      "bytes": 6934,
+      "gitBlob": "51b763bb03fb0d428d2d82e1d497cd24864c4671",
+      "sha256": "b9b6c0e4c4758741d7b904359ccb6faf83c00a93b42277aee5003affcfc5b035"
+    },
+    {
+      "path": "src/movebook.js",
+      "bytes": 7737,
+      "gitBlob": "e83c8fca80a73717f1a46d8add4f110835502576",
+      "sha256": "37597c6368a8eb30832558cf26f3e4e7f1ec94350aad10ce14cbf2e824146450"
+    },
+    {
+      "path": "src/official.js",
+      "bytes": 11144,
+      "gitBlob": "ebb34631df218aef6691890ecc6df497f0c97030",
+      "sha256": "3cc3abf2256ba9451fb1cc3e22619b9d8fbc80b1136f08d05cf45b1d8f759b51"
+    },
+    {
+      "path": "src/opening.js",
+      "bytes": 2847,
+      "gitBlob": "e11134d3ee1992391151c73627d83a38cf73df03",
+      "sha256": "3ac1f9bf3da484db0fd19fa09876dafc84cc8392e34220e9802a1ca094504d07"
+    },
+    {
+      "path": "src/parry.js",
+      "bytes": 6760,
+      "gitBlob": "a23c643d3cb0cb75cf70bb7e13538b77531db1e1",
+      "sha256": "b64e3ea6682af8c2faed26c35bd492c888d19da1604e72176c7510a0e7671361"
+    },
+    {
+      "path": "src/performance.js",
+      "bytes": 3407,
+      "gitBlob": "e6b4fdb034f1ddb27dc64d8edee7794c2e8cade0",
+      "sha256": "8d822dc41073cec102424fadd1478a0636ca54fae0d84e2e7ea338936d6e9b09"
+    },
+    {
+      "path": "src/pin.js",
+      "bytes": 3132,
+      "gitBlob": "a8faf8e0762fd29d652a5e19247d3d8645f1bf65",
+      "sha256": "288d68de452023b2e8fbfb74387e9059002a103d1741e9c69c1487833199c6c3"
+    },
+    {
+      "path": "src/portrait.js",
+      "bytes": 1644,
+      "gitBlob": "a1485abf7b4f5975a899210c48898c3eaba82577",
+      "sha256": "25660d19a8356580ab0e2ae667a92aa719252765a21a077899c90272fe8575d7"
+    },
+    {
+      "path": "src/press-pose.js",
+      "bytes": 11018,
+      "gitBlob": "14e2cb8da23680b7aab481836547c0b4598e7264",
+      "sha256": "2fe0127648f99188d44506592eda2db4eea2849850f2643bf14e91b82ac7faa6"
+    },
+    {
+      "path": "src/pressure.js",
+      "bytes": 2296,
+      "gitBlob": "d29d76f260b74a899a59a1d562603cbfa7f22480",
+      "sha256": "c9bbeed42fdf4e43709c09a5a5e5e8e0d2942e74efa2b4baa35b189ad525240d"
+    },
+    {
+      "path": "src/prop-clearance.js",
+      "bytes": 4039,
+      "gitBlob": "a381ebe2133ec7916212e5fef39f403f30b88095",
+      "sha256": "cf1a30b825dfb7ce7b3186e00609f7b5b4d0efb69aeef2845027a27051c0713d"
+    },
+    {
+      "path": "src/prop-flight.js",
+      "bytes": 1913,
+      "gitBlob": "83987eb9dd383dece334b2499c4d675f8358bc35",
+      "sha256": "143af3e7a7307bf8b79b18190a8cc892fbd11b824eae0f253b1cfaf843dda4aa"
+    },
+    {
+      "path": "src/pursuit.js",
+      "bytes": 4008,
+      "gitBlob": "34fe24e0c0ffb4742fe7064382f6bf7c2f240332",
+      "sha256": "357d36a5e228becc7a9cf7e7cc6e7698b826819a9d843040d412513bfdbd7e15"
+    },
+    {
+      "path": "src/rack-pose.js",
+      "bytes": 6441,
+      "gitBlob": "4f51ceed9df0aa6b852ed30818b17de5f4acc15e",
+      "sha256": "20a5e4579df75e3c5a54c7d6a8a5e1ed9c6d96740ef0b09f23ee57191acd0de4"
+    },
+    {
+      "path": "src/referee-beats.js",
+      "bytes": 1860,
+      "gitBlob": "c12db2541c776a7429f1422942294d9bb2ac528a",
+      "sha256": "6e8ebb5afd2d090d5e45b654d43c047ab1aa981e60644634a3feb18c94b160fd"
+    },
+    {
+      "path": "src/response.js",
+      "bytes": 2655,
+      "gitBlob": "5d8e353a0fe6f4e3cdce2ba2c317e8dbc025d2db",
+      "sha256": "c75440e95277230e127b47a0fc0e887316bab2c595fe3eaf20806d702bbe71c9"
+    },
+    {
+      "path": "src/rhythm.js",
+      "bytes": 1774,
+      "gitBlob": "c2e7b79b8445adacc6d3c675b6116808b69522df",
+      "sha256": "e9458af8794fc001142ebf195bd35aae9f8ca183e4350cb425637ac76b4a703f"
+    },
+    {
+      "path": "src/ring-gear.js",
+      "bytes": 3904,
+      "gitBlob": "63cd66ffc38deeddefffe8c5247c12570390131d",
+      "sha256": "bdbf9731d2c5c5bc95876c4bbea2e44beb4450043e8df66ab684247b9e82f489"
+    },
+    {
+      "path": "src/ringside.js",
+      "bytes": 11122,
+      "gitBlob": "2214913ea3034c872a7124132f428d38860a71fb",
+      "sha256": "5e8b77107cc3974526361fa58b7c93bbdf6cac830d7a4dc997fed612faed5087"
+    },
+    {
+      "path": "src/rope-contact.js",
+      "bytes": 2225,
+      "gitBlob": "c4aec26552b03d62d0fd9f4261172e41cb7e8262",
+      "sha256": "6afe3742863a6ec27baa840b8c8207a9171f18cc93bd12ef292161a3c528b9e9"
+    },
+    {
+      "path": "src/run-choice.js",
+      "bytes": 1978,
+      "gitBlob": "67fa7993cf98602cbd7b9fe7de2b7ae1b2d10f0f",
+      "sha256": "0c477d12917041fcb0126d513bd8fa5a2eccd76a90fe1df827e7194736ff2bef"
+    },
+    {
+      "path": "src/run-in.js",
+      "bytes": 4298,
+      "gitBlob": "5ba0ba76bb497ebf83d2f96b5ba44fb396557d80",
+      "sha256": "2bc32733568c1b4bd54d8b261861522126727c26df6f3f5798d28daada145776"
+    },
+    {
+      "path": "src/running.js",
+      "bytes": 3016,
+      "gitBlob": "53313449cf7192857d00bc9f27ba6e1e38ef9586",
+      "sha256": "b44e0f71268242baa84a91c261e20647745ce0c7913092d4caf834c81e4b7f1b"
+    },
+    {
+      "path": "src/scenery-impact.js",
+      "bytes": 2200,
+      "gitBlob": "9e543611c772848c38dad7a6ea6ea3d8b963f4ad",
+      "sha256": "55e905ee6ee02b2f87aff9bbfbe087b4c6f0c2d1a2e30f2e081ec4f6c1d6bc61"
+    },
+    {
+      "path": "src/scenery.js",
+      "bytes": 10766,
+      "gitBlob": "47572bd1e3bf58720d991f84939e3a77d8396fe0",
+      "sha256": "e389b962b071b4abf99a0493e2ce6592515062860845a69757e3b365b4f48879"
+    },
+    {
+      "path": "src/scramble.js",
+      "bytes": 1390,
+      "gitBlob": "21d21e3d91e5b9b9938f98ad506cf4f7e6d57068",
+      "sha256": "ee28bb4007894f0ddcefa13aeef0a057b317bb7cd9265974784b46ccbaf845b0"
+    },
+    {
+      "path": "src/second-wind.js",
+      "bytes": 5763,
+      "gitBlob": "7ef3f89bc534acf34b6fb53247ffa2385e61f59e",
+      "sha256": "787ea9dcf0d11710f6eeb8dcf598ea7bbe06fbf92ea826301d20a25d1e60d6dc"
+    },
+    {
+      "path": "src/secondary-motion.js",
+      "bytes": 2013,
+      "gitBlob": "aa4b66505c79c2e4c32cf1034c7b6fd53ea18efd",
+      "sha256": "f33b61d098a94a15028dd8c11f3e228290ba0a38ee18d8634376f35a35fc8e29"
+    },
+    {
+      "path": "src/sightline.js",
+      "bytes": 1156,
+      "gitBlob": "cc1be6d363299e2fbcdf53e5994951b0f542ab62",
+      "sha256": "e9c101b897c283150fe8da5e1d9387f0459d3cad4fd9496977779aeb764857d1"
+    },
+    {
+      "path": "src/simulation.js",
+      "bytes": 135197,
+      "gitBlob": "d0bc24b079cbcbb2865e0ca61ae3556909ed5459",
+      "sha256": "bded0ed7589639934f7351166f71220d4b199be6b0f85a573bb7771ccd858aa1"
+    },
+    {
+      "path": "src/sportswear.js",
+      "bytes": 2732,
+      "gitBlob": "9a08899fc1b01419d1aa11cd24953a41ba8f725a",
+      "sha256": "2bb88a651adda3a169ce876fb8814976dfe1afd4aeb193d34a8dfd76193757f8"
+    },
+    {
+      "path": "src/spotbook.js",
+      "bytes": 10118,
+      "gitBlob": "db205f2bc016a0e85aef606d053377c5ca77f070",
+      "sha256": "d3affae2c0511f9fbe9fa2d9edfc9e9cf4a2f02607c278b3479828276ac8cae2"
+    },
+    {
+      "path": "src/stands.js",
+      "bytes": 8807,
+      "gitBlob": "3ffe8f5a2801d9c618f845475082aef5f2d9fa3d",
+      "sha256": "e7fd2201df9edfa9f8203e6202329d4b5a34529b028582f1de8ee4e75a0c3ceb"
+    },
+    {
+      "path": "src/strike-base.js",
+      "bytes": 9806,
+      "gitBlob": "056efb23a14954df3224a932b6c1ad2e301a3581",
+      "sha256": "09e0e4952adef2d200de322e05446a94e3cd4638472e38778f7ae428c1ba5ea4"
+    },
+    {
+      "path": "src/strikes.js",
+      "bytes": 5016,
+      "gitBlob": "b5e8a6fcd6111b2a9a603c7f5343999f64cdbe55",
+      "sha256": "de6682bb12e673f9cbe28604e309328d54aa6a7d74a20364c06624c07f1b6a7e"
+    },
+    {
+      "path": "src/struggle.js",
+      "bytes": 3866,
+      "gitBlob": "4662118c2a3e73e440f59647fabfeedfce285ef3",
+      "sha256": "ca5677a540f61ae526296c9ba70fadd599988362b8cf531c507f8305875eca4e"
+    },
+    {
+      "path": "src/surface-response.js",
+      "bytes": 1678,
+      "gitBlob": "ce76a501b049e06f1ae377777216aeb5c6549661",
+      "sha256": "ea684284355a0a5ee760caf51ee2541269adb9ed12e9b4bfa05f866bf3c532c5"
+    },
+    {
+      "path": "src/swing.js",
+      "bytes": 6036,
+      "gitBlob": "fb20fdd95e84de7a892be62c9acd15ea00f263ed",
+      "sha256": "95e261ee284f46cc8cc9210898b66d3fd925363a2f5d2397c7525392e0a6041d"
+    },
+    {
+      "path": "src/table.js",
+      "bytes": 5165,
+      "gitBlob": "249755e1effc6f1245a69b169dab81fc5dfe04e7",
+      "sha256": "30b18010b3e588ba322f907c8838f11b030a49d716764914343033e3931ad4da"
+    },
+    {
+      "path": "src/tactics.js",
+      "bytes": 6724,
+      "gitBlob": "db865859ff76f9d2f13f3034f888d696dcf8927f",
+      "sha256": "08c6d68e5c05b92eb1407b8b873509deca3ab089c54b5f51f7824343c12c2d40"
+    },
+    {
+      "path": "src/terrace.js",
+      "bytes": 5551,
+      "gitBlob": "d1f3ad947dae1266123f053e2f7a9b9b9f366901",
+      "sha256": "6e1d4f1e806b6a6ee7e32b289cd4d0ab2b458a3dbdf3aaed25834c22f110799e"
+    },
+    {
+      "path": "src/textile.js",
+      "bytes": 3078,
+      "gitBlob": "935febded1c0d97eb9fdf5d065acde3a88cc2e5a",
+      "sha256": "1c680d9750242561934b2524b98ab838211d1332f1fdd1a0df1c3a3e52f2784b"
+    },
+    {
+      "path": "src/tie-pose.js",
+      "bytes": 13702,
+      "gitBlob": "f200a81e9f7a94ad833ea658e184aa6a8a205cd4",
+      "sha256": "ae0f297c38e23602314ba4a7f3125c125f19f5f5c4969d2bc81bd51b6378120e"
+    },
+    {
+      "path": "src/variation-pose.js",
+      "bytes": 2060,
+      "gitBlob": "039fda64886abd6eb199149a4b3a0c15dea50022",
+      "sha256": "80d92d3e6bceeb2f7f0ae934c820d27d3ddfe6508a05ca737f2cab9a64b8ccdf"
+    },
+    {
+      "path": "src/variations.js",
+      "bytes": 3671,
+      "gitBlob": "daeccc489a6798551d240f076e55692ed32eeb21",
+      "sha256": "0ba64e206b84da5e400c71afc7201302623487b20bdf6a1afba2adcc7035bccd"
+    },
+    {
+      "path": "src/venue-live.js",
+      "bytes": 2066,
+      "gitBlob": "29ea51318552f86c878cd3292377eba373f54233",
+      "sha256": "2bbdfba509e15b979811548f0d42d3ea18a17ff9eab1b724f423d4c051b9fee7"
+    },
+    {
+      "path": "src/wear.js",
+      "bytes": 715,
+      "gitBlob": "1494078b278056c553e606e5bc048658ec8c19c9",
+      "sha256": "777aa195a5928651f8777515b15d3d5ce88970d8e341ec46a12dd3230b165535"
+    }
+  ]
+}

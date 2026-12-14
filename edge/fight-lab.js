@@ -2,13 +2,13 @@
 import { runCard, rotation } from "../src/card-lab.js";
 import { currentRules } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
-import { air,channel,rotateShow } from "./channel.js";
+import { air,channel,channelName,rotateShow } from "./channel.js";
+import { labHealth } from "./health.js";
 
 // One isolated object per ruleset. Only scheduled work can run the simulator.
 // No player accounts, ranked results, inputs or browser identifiers are read.
-export function lab(env) {
-  return env.LAB.get(env.LAB.idFromName("rules-"+currentRules));
-}
+export const labName="rules-"+currentRules;
+export const lab=env=>env.LAB.get(env.LAB.idFromName(labName));
 
 export class FightLab {
   constructor(ctx,env) { this.ctx=ctx;this.env=env;this.pending=Promise.resolve(); }
@@ -21,6 +21,18 @@ export class FightLab {
     return job;
   }
 
+  async active(kind) {
+    // Stored rules can already have been overwritten by an old deployment.
+    // Only the canonical object identity may schedule current-epoch work.
+    if(!this.ctx.id || !this.env?.LAB)return true;
+    const expected=this.env.LAB.idFromName(kind==="show"?channelName:labName);
+    if(String(this.ctx.id)===String(expected))return true;
+    await this.ctx.storage.deleteAlarm();
+    if(!await this.ctx.storage.get("retired"))
+      await this.ctx.storage.put("retired",{kind,retiredAt:Date.now(),rules:currentRules});
+    return false;
+  }
+
   async publishPolicy(card) {
     if(!this.env?.LAB || !card?.trial)return;
     const sent=await channel(this.env).fetch("https://show/policy",{method:"POST",
@@ -31,34 +43,60 @@ export class FightLab {
   async update(when) {
     if(!Number.isSafeInteger(when) || when<0)throw Error("Invalid rotation time");
     const storage=this.ctx.storage;
+    if(!await this.active("lab"))return;
     const history=await storage.get("cards")??[];
     const cycle=Math.floor(when/rotation)*rotation;
-    if(history[0]?.at>=cycle) {await this.publishPolicy(history[0]);return;}
-    const began=Date.now(),next=runCard(cycle,history);
-    next.computeMs=Date.now()-began;
-    await storage.put("cards",[next,...history].slice(0,8));
-    console.log("Fight Lab",next.at,next.rules,next.count,next.flagged.length,next.pick?.seed);
-    await this.publishPolicy(next);
+    if(history[0]?.at>=cycle) {
+      const prior=await storage.get("health")??{},began=Date.now();
+      try {
+        await this.publishPolicy(history[0]);
+        if(prior.failures)await storage.put("health",{...prior,failures:0,
+          lastAttemptAt:began,lastSuccessAt:Date.now()});
+      } catch(error) {
+        await this.failed(prior,began);
+        throw error;
+      }
+      if(await storage.getAlarm()===null)
+        await storage.setAlarm(Math.max(Date.now()+1000,history[0].at+rotation));
+      return;
+    }
+    const began=Date.now(),prior=await storage.get("health")??{};
+    await storage.put("health",{...prior,lastAttemptAt:began});
+    try {
+      const next=runCard(cycle,history);
+      next.computeMs=Date.now()-began;
+      await storage.put("cards",[next,...history].slice(0,8));
+      await this.publishPolicy(next);
+      await storage.put("health",{lastAttemptAt:began,lastSuccessAt:Date.now(),
+        computeMs:next.computeMs,failures:0});
+      await storage.setAlarm(Math.max(Date.now()+1000,cycle+rotation));
+      console.log("Fight Lab",next.at,next.rules,next.count,next.flagged.length,next.pick?.seed,
+        "computeMs",next.computeMs);
+    } catch(error) {
+      await this.failed(prior,began);
+      throw error;
+    }
+  }
+
+  async failed(prior,began) {
+    const failures=Math.min(6,(prior.failures??0)+1);
+    await this.ctx.storage.put("health",{...prior,lastAttemptAt:began,failures});
+    await this.ctx.storage.setAlarm(Date.now()+Math.min(300000,15000*2**failures));
   }
 
   async alarm(info={}) {
     return this.exclusive(async()=>{
-      const id=this.ctx.id, ns=this.env?.LAB;
-      const state=await this.ctx.storage.get("channel");
-      // A previous deployment can leave an alarm behind. Never migrate
-      // its mutable schedule onto the new channel or retry obsolete work.
-      if(id && ns && !id.equals(ns.idFromName(
-        (state?.kind==="show"?"broadcast-rules-":"rules-")+currentRules))) {
-        await this.ctx.storage.deleteAlarm();
-        return;
-      }
       try {
+        const state=await this.ctx.storage.get("channel");
+        if(!await this.active(state?.kind==="show"?"show":"lab"))return;
         if(state?.kind==="show")return await rotateShow(this.ctx.storage,Date.now(),state);
         await this.update(Date.now());
       } catch(error) {
         // A persistent service fault must not exhaust Cloudflare's finite retry
         // count and leave the channel permanently asleep.
-        await this.ctx.storage.setAlarm(Date.now()+Math.min(300000,15000*2**(info.retryCount??0)));
+        const alarm=await this.ctx.storage.getAlarm();
+        if(alarm==null || alarm<=Date.now())
+          await this.ctx.storage.setAlarm(Date.now()+Math.min(300000,15000*2**(info.retryCount??0)));
         throw error;
       }
     });
@@ -70,6 +108,9 @@ export class FightLab {
 
   async respond(request) {
     const path=new URL(request.url).pathname;
+    if(!await this.active(path==="/air" || path==="/policy"?"show":"lab"))
+      return Response.json({error:"Rules epoch retired",rules:currentRules},{status:410,
+        headers:{"Cache-Control":"no-store"}});
     if(path==="/air" && request.method==="GET")return air(this.ctx.storage);
     if(path==="/policy" && request.method==="POST") {
       const {strategy,at}=await request.json();
@@ -96,12 +137,14 @@ export class FightLab {
     if(!cards.length && await storage.getAlarm()===null)
       await storage.setAlarm(Date.now()+1000);
     const latest=cards[0]??null;
+    // Cron is the primary schedule; reads also repair a lost wake-up for a
+    // stale report without running a simulation on a visitor request.
+    if(latest && await storage.getAlarm()===null)
+      await storage.setAlarm(Math.max(Date.now()+1000,latest.at+rotation));
+    const health=labHealth(latest,await storage.get("health"),Date.now(),await storage.getAlarm());
     const featured=cards.find(c=>c.pick);
-    const lag=latest?Date.now()-latest.at:null;
-    const health=!latest?"warming":lag<0?"clock-skew":lag<rotation+300000?"fresh":
-      lag<2*rotation?"stale":"stopped";
     return Response.json({
-      health,rules:currentRules,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
+      rules:currentRules,health,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
       nextAt:latest?latest.at+rotation:null,
       history:cards.slice(1).map(({trial,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged,pick})=>({
         decision:trial?.decision,selected:trial?.selected,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged:flagged.length,seed:pick?.seed??null

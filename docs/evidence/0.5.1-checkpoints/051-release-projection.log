@@ -1,0 +1,16 @@
+✔ sparse packets date actual Sling/Drive choices and replies without leaking private commands (219.993355ms)
+✔ twenty distinct rush attacks take off, charge once and connect at their authored tick (182.617163ms)
+✔ a crawl moves the boots, spends stamina and leaves the recovery deadline intact (17.375366ms)
+✔ the sling call and successful reply appear only on their ticks, with no private lane in a queue (8.284956ms)
+✔ a completed slam slows locally through contact and transfers only existing blood (14.07366ms)
+✔ repeated hits build on the struck side and do not rewrite earlier pictures (16.787329ms)
+✔ only the Rush opening seeds both specials and reproduces their cost (21.960519ms)
+✔ the Change Levels CPU takes one beat to react and a human can still guard at the bell (79.600925ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1548.149178

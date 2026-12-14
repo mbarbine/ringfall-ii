@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "scope": "Test output content and results preserved; only trailing terminal whitespace normalized for repository formatting. Raw logs remain in the local audit record.",
+  "files": [
+    {
+      "file": "051-arena-lifecycle.log",
+      "rawSHA256": "ae0923d38a7856cb12e90678f2e9eab0725f9c205d75cc63a0d46ba0b115dc7a",
+      "retainedSHA256": "ae0923d38a7856cb12e90678f2e9eab0725f9c205d75cc63a0d46ba0b115dc7a",
+      "normalization": "none"
+    },
+    {
+      "file": "051-compatibility-focused.log",
+      "rawSHA256": "479bd1e1152cc07ac8070b90dcc5fc993e50857a804cf01547dd696b82d48664",
+      "retainedSHA256": "479bd1e1152cc07ac8070b90dcc5fc993e50857a804cf01547dd696b82d48664",
+      "normalization": "none"
+    },
+    {
+      "file": "051-cover-fit.log",
+      "rawSHA256": "75dc84eec97729956ef3f752782a986d4c5152c7823dc5d6ef352c3fca13d84c",
+      "retainedSHA256": "75dc84eec97729956ef3f752782a986d4c5152c7823dc5d6ef352c3fca13d84c",
+      "normalization": "none"
+    },
+    {
+      "file": "051-film-browser-after-lifecycle.log",
+      "rawSHA256": "e362d4014ed57a859355a842943ec535ba17b249bec20ddb62980b5ef571f780",
+      "retainedSHA256": "d6870eb8b70175a459ba4b1dbd28719b389598ed0643d044ecc0fe6d468339c0",
+      "normalization": "trailing terminal whitespace only"
+    },
+    {
+      "file": "051-flight-rig-final.log",
+      "rawSHA256": "85f02b0d975943a51ebe17c5b0141532bd9ac154c2c8637bada974997ed9d50f",
+      "retainedSHA256": "85f02b0d975943a51ebe17c5b0141532bd9ac154c2c8637bada974997ed9d50f",
+      "normalization": "none"
+    },
+    {
+      "file": "051-latest-fixture-final-after-boundary.log",
+      "rawSHA256": "b3d9fe725cc49f66064cfc3a4f6daaf0cea5e147c911d4d399c8f6924cbd554f",
+      "retainedSHA256": "b3d9fe725cc49f66064cfc3a4f6daaf0cea5e147c911d4d399c8f6924cbd554f",
+      "normalization": "none"
+    },
+    {
+      "file": "051-latest-fixture-final.log",
+      "rawSHA256": "d90f15629d74779b9eed2768fbe58e434a658f9b30b6b1f27f1992bef26589ef",
+      "retainedSHA256": "ec4c83130742cc25f6cce1be0edfea14063345504b62aeef7aa969ae6cf3900f",
+      "normalization": "trailing terminal whitespace only"
+    },
+    {
+      "file": "051-legacy-1-37.log",
+      "rawSHA256": "489a9c89df7258a077700b6565992b27affe678040eef275c2a581d87a269b73",
+      "retainedSHA256": "489a9c89df7258a077700b6565992b27affe678040eef275c2a581d87a269b73",
+      "normalization": "none"
+    },
+    {
+      "file": "051-live-frame-projection.log",
+      "rawSHA256": "e33f43a980c9979aa8bcf1e471127de4952eb3de6979efe88f96083e90a0e354",
+      "retainedSHA256": "e33f43a980c9979aa8bcf1e471127de4952eb3de6979efe88f96083e90a0e354",
+      "normalization": "none"
+    },
+    {
+      "file": "051-presentation-lifecycle-venues.log",
+      "rawSHA256": "f37a15b431bbace868cdf4f9380f61adaf5aec325fa6603bc6f60fd2c7ca24a2",
+      "retainedSHA256": "f37a15b431bbace868cdf4f9380f61adaf5aec325fa6603bc6f60fd2c7ca24a2",
+      "normalization": "none"
+    },
+    {
+      "file": "051-presentation-lifecycle.log",
+      "rawSHA256": "c8b902e0a2118d334fab8d2cf7011cfb145309ce21276153004e23914c7b76ef",
+      "retainedSHA256": "c8b902e0a2118d334fab8d2cf7011cfb145309ce21276153004e23914c7b76ef",
+      "normalization": "none"
+    },
+    {
+      "file": "051-presentation-suite.log",
+      "rawSHA256": "367279f638cb0e6263f11189b5f09ba74a7f3654ee06198c5c90b1dde0a4189a",
+      "retainedSHA256": "367279f638cb0e6263f11189b5f09ba74a7f3654ee06198c5c90b1dde0a4189a",
+      "normalization": "none"
+    },
+    {
+      "file": "051-release-projection.log",
+      "rawSHA256": "241bd5cca84e1c9c0d3db1bf5a9cd599a770673faa1721ae51bb78909061dfd3",
+      "retainedSHA256": "241bd5cca84e1c9c0d3db1bf5a9cd599a770673faa1721ae51bb78909061dfd3",
+      "normalization": "none"
+    },
+    {
+      "file": "051-root-fixtures.log",
+      "rawSHA256": "580851370832b13ead0c6c553646811b05b2016d806d0f24b840613ac4068616",
+      "retainedSHA256": "e43b1fae44082187516b5a2f6822e479f81d4d93e0b61583ca2d8e075a721e67",
+      "normalization": "trailing terminal whitespace only"
+    },
+    {
+      "file": "051-root-focused.log",
+      "rawSHA256": "985ef29dd5eb164b779b48e3f3bd08c79abe2f6e1f45c9687bd9efec9ff551b9",
+      "retainedSHA256": "985ef29dd5eb164b779b48e3f3bd08c79abe2f6e1f45c9687bd9efec9ff551b9",
+      "normalization": "none"
+    }
+  ]
+}

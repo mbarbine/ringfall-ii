@@ -7,7 +7,7 @@ import { tableGap } from "./table.js";
 
 // Circumscribed floor radii of the fitted assets, including lid and chair feet.
 export const looseRadius = { bin: .29, chair: .38 };
-export const loose = o => !!looseRadius[o.kind] && !o.flight && o.owner == null && o.brokenAt == null;
+export const loose = o => !!looseRadius[o.kind] && !o.flight && !o.pickup && o.owner == null && o.brokenAt == null;
 const prone = new Set(["down","covered","grounded","caught","kickout","out"]);
 const rays = Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
 

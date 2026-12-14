@@ -1,0 +1,153 @@
+// src/articulated-response.js
+// A bounded articulated secondary layer: fixed-step joint particles, motors,
+// segment constraints and surface contacts. The authored torso/root remains
+// kinematic, so this is not a replacement for authoritative rigid-body physics.
+import {Vector3} from "three";
+import {solveChain} from "./contact.js";
+import {throwStage} from "./performance.js";
+import {smooth} from "./motion.js";
+import {lowThrow} from "./chain.js";
+import {supportTip} from "./secondary-motion.js";
+
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const difference=new Vector3(),nearest=new Vector3(),axis=new Vector3();
+
+function lengthConstraint(a,b,length,aWeight,bWeight) {
+  difference.subVectors(b,a);
+  const distance=difference.length();
+  if(distance<1e-8)return;
+  difference.multiplyScalar((distance-length)/(distance*(aWeight+bWeight)));
+  a.addScaledVector(difference,aWeight);b.addScaledVector(difference,-bWeight);
+}
+
+function exclude(point,a,b,radius) {
+  axis.subVectors(b,a);
+  const t=clamp(nearest.subVectors(point,a).dot(axis)/Math.max(1e-8,axis.lengthSq()),0,1);
+  nearest.copy(a).addScaledVector(axis,t);
+  difference.subVectors(point,nearest);
+  const distance=difference.length();
+  if(distance<radius && distance>1e-6)point.addScaledVector(difference,radius/distance-1);
+}
+
+// Integration starts from the sampled authored pose, never a previous paint.
+// That makes pause/seek, skipped frames and two room clients deterministic.
+export function integrateLimb(anchor,bend,tip,options) {
+  const {time,impulse=new Vector3(),floor=0,first,second,arm=true,body=null}=options;
+  const joint=bend.clone(),end=tip.clone(),homeJoint=bend.clone(),homeEnd=tip.clone();
+  const jointVelocity=impulse.clone().multiplyScalar(.63),endVelocity=impulse.clone();
+  const oldJoint=new Vector3(),oldEnd=new Vector3();
+  const minFlex=arm?.055:.035,maxFlex=arm?2.70:2.62;
+  const span=a=>Math.sqrt(first*first+second*second+2*first*second*Math.cos(a));
+  const shortest=span(maxFlex),longest=span(minFlex);
+  const radius=arm?.052:.087,dt=1/120,steps=Math.ceil(Math.max(0,time)/dt);
+  let contacts=0;
+  for(let step=0;step<steps;step++) {
+    const h=Math.min(dt,time-step*dt);if(h<=0)break;
+    oldJoint.copy(joint);oldEnd.copy(end);
+    const damping=Math.exp(-5.8*h),motor=arm?53:71;
+    jointVelocity.addScaledVector(difference.subVectors(homeJoint,joint),motor*1.8*h);
+    endVelocity.addScaledVector(difference.subVectors(homeEnd,end),motor*h);
+    jointVelocity.y-=9.81*h;endVelocity.y-=9.81*h;
+    jointVelocity.multiplyScalar(damping);endVelocity.multiplyScalar(damping);
+    joint.addScaledVector(jointVelocity,h);end.addScaledVector(endVelocity,h);
+    const falling=endVelocity.y;
+    let touch=false;
+    for(let iteration=0;iteration<6;iteration++) {
+      lengthConstraint(anchor,joint,first,0,1);
+      lengthConstraint(joint,end,second,.35,.65);
+      difference.subVectors(end,anchor);
+      const length=difference.length(),reach=clamp(length,shortest,longest);
+      if(length>1e-8)end.copy(anchor).addScaledVector(difference,reach/length);
+      if(body && arm) {
+        exclude(joint,body[0],body[1],body[2]+radius);
+        exclude(end,body[0],body[1],body[2]+radius*.65);
+      }
+      if(joint.y<floor+radius){joint.y=floor+radius;touch=true;}
+      if(end.y<floor+radius){end.y=floor+radius;touch=true;}
+    }
+    jointVelocity.subVectors(joint,oldJoint).multiplyScalar(1/h);
+    endVelocity.subVectors(end,oldEnd).multiplyScalar(1/h);
+    if(touch) {
+      contacts++;
+      jointVelocity.x*=.82;jointVelocity.z*=.82;
+      endVelocity.x*=.76;endVelocity.z*=.76;
+      if(end.y<=floor+radius+.0005 && falling<0)endVelocity.y=Math.min(.44,-falling*.18);
+    }
+  }
+  return {joint,end,contacts};
+}
+
+export function angularImpulse(time,velocity,stiffness=92,damping=13,limit=.27) {
+  let angle=0,speed=velocity;
+  for(let t=0;t<time;t+=1/120) {
+    const h=Math.min(1/120,time-t);
+    speed+=(-stiffness*angle-damping*speed)*h;
+    angle=clamp(angle+speed*h,-limit,limit);
+  }
+  return angle;
+}
+
+const origin=new Vector3(),knee=new Vector3(),tip=new Vector3(),impulse=new Vector3();
+const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3();
+export function articulatedFall(actor,f,m) {
+  const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;
+  const down=f.mode==="down" && actor.mat && !f.matPlay && !actor.mat.catchFall;
+  if(!airborne && !down)return;
+  if(f.wake || m.pin?.defender===f.slot || (actor.mat?.rise??0)>.14)return;
+  const stage=airborne?throwStage(f):0;
+  if(airborne && stage<.65)return;
+  const age=airborne?Math.max(0,(stage-.65)*f.duration):f.age-(f.landed?0:24);
+  if(age<0 || age>72)return;
+  const event=m.events.findLast(e=>e.defender===f.slot && e.impulse>0 &&
+    e.t>=m.tick-f.age-3 && e.t<=m.tick);
+  const hit=event??(f.landed?f.sell:f.reaction);
+  const force=clamp((hit?.impulse??(airborne?.72:.56))*Math.sqrt(105/actor.mass),.15,1.7);
+  const side=hit?.side??actor.motion.lead;
+  const angle=hit?.landingAxis??hit?.axis??hit?.angle??f.reaction?.angle??actor.root.rotation.y;
+  const fade=(1-smooth((age-41)/31))*(1-smooth((actor.mat?.rise??0)/.14));
+  const weight=(airborne?smooth((stage-.65)/.16):smooth(age/3))*fade;
+  if(!weight)return;
+  const time=Math.min(age/60,.9);
+  if(down) {
+    const bend=angularImpulse(time,force*1.6),neck=angularImpulse(Math.max(0,time-.022),force*2.1,125,15,.24);
+    actor.bones.chest.rotateX(bend*.52*fade);
+    actor.bones.chest.rotateZ(side*bend*.76*fade);
+    actor.bones.head.rotateX(-neck*.78*fade);
+    actor.bones.head.rotateY(side*neck*.8*fade);
+    if(hit?.branch) {
+      // Carry the recorded release lane into this single articulated layer.
+      // The wide sling loads one shoulder; the drive loads trunk flexion.
+      const sling=hit.branch==="sling";
+      const branchTurn=angularImpulse(time,force*(sling?2.8:.7));
+      const branchBend=angularImpulse(time,force*(sling?.55:2.4),108,14,.21);
+      actor.bones.chest.rotateZ(side*branchTurn*fade);
+      actor.bones.chest.rotateX(branchBend*fade);
+      actor.bones.head.rotateY(side*neck*(sling?.26:.09)*fade);
+    }
+    actor.root.updateMatrixWorld(true);
+    actor.bones.head.getWorldPosition(origin);
+    actor.pivot.position.y+=Math.max(0,actor.root.position.y+.125-origin.y)*smooth(age/4)*fade;
+    actor.pivot.updateWorldMatrix(true,true);
+  }
+  actor.bones.pelvis.getWorldPosition(pelvis);actor.bones.chest.getWorldPosition(chest);
+  const body=[pelvis,chest,Math.min(.205,.146+Math.max(0,actor.mass-80)*.00045)];
+  actor.articulatedContacts=0;
+  for(const c of actor.contacts)for(const arm of [true,false]) {
+    const chain=arm?c.arm:c.leg;
+    chain.upper.getWorldPosition(origin);chain.lower.getWorldPosition(knee);chain.tip.getWorldPosition(tip);
+    const near=c.side===side;
+    const branch=hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1;
+    const scale=(near?.86:1.13)*(arm?1:.76)*force*branch;
+    impulse.set(Math.sin(angle)*.40+c.side*.25,airborne?.12:1.08,Math.cos(angle)*.37).multiplyScalar(scale);
+    const solved=integrateLimb(origin,knee,tip,{time,impulse,floor:actor.root.position.y,
+      first:chain.first,second:chain.second,arm,body});
+    const target=solved.end.lerp(tip,1-weight);
+    target.y=Math.max(actor.root.position.y+(arm?.052:c.ankle.y),target.y);
+    // Preserve the released baseline's rail/table/solid-object projection.
+    // The old oscillation solver does not run on top of this joint solve.
+    supportTip(m,f,target,actor.root.position.y,arm?.052:c.ankle.y);
+    pole.subVectors(solved.joint,origin).lerp(knee.sub(origin),1-weight);
+    solveChain(chain,target,pole,arm?null:{tip:actor.root.position.y+c.ankle.y,bend:actor.root.position.y+.091});
+    actor.articulatedContacts+=solved.contacts;
+  }
+}

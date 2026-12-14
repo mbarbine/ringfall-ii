@@ -174,7 +174,7 @@ test("the defensive drill runs an actual attacking partner and scores a timely s
 test("a corner splash settles the receiver and cover inside all four ropes", () => {
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
-      const m = createMatch({ mode: "training", drill: "corner" });
+      const m = createMatch({ rules:25, mode: "training", drill: "corner" });
       const [a, b] = m.players;
       a.x = 0;
       b.x = 0.93;

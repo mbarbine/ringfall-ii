@@ -1,15 +1,17 @@
 // src/input-feedback.js
 import {moves} from "./league.js";
 
-const names={fly:"Fly",kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",headbutt:"Headbutt",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
+const names={fly:"Fly",kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",headbutt:"Headbutt",throw:"Throw",punch:"Punch",kick:"Kick",grapple:"Grab",jump:"Jump",action:"Action",dodge:"Dodge",prop:"Gear",corner:"Climb",taunt:"Taunt"};
 export function inputCaption(f,tick,lastEventTick=-1) {
   const decision=f.inputFeedback;
   if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";
   const name=names[decision.act]??"Move";
-  if(decision.reason==="clash")return "Clash · Reset";
   if(decision.reason==="pursuit")return "Pursuit · Step committed";
   if(decision.reason==="knockdown")return "Rival down · Tap for a ground attack";
   if(decision.reason==="target-changed")return "Target moved · Reset";
+  if(decision.status==="canceled")return name+" canceled";
+  if(decision.status==="expired")return name+" expired";
+  if(decision.reason==="duplicate")return "";
   if(decision.reason==="interrupted")return "";
   if(decision.status==="queued" && decision.reason==="landing")return "Follow-up queued";
   if(decision.status==="queued")return decision.reason==="grip"?"Release set · Dodge to switch":name+" queued"+(decision.depth>1?" ×"+decision.depth:"");
@@ -21,4 +23,23 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   if(decision.reason==="expired")return "Opening passed";
   if(decision.reason==="unconfirmed-string")return "Opening missed";
   return "No opening";
+}
+
+// Keep a lost wind-up legible through hit stun. The other wrestler's hit
+// still has its own feed line. Never infer an interruption from HP alone.
+export function interruptedStrike(m,f) {
+  const press=f.inputFeedback;
+  if(m.version<39 || m.phase!=="live" || f.mode!=="stun" || press?.status!=="started" ||
+    !["kick","punch","kung","smack","headbutt"].includes(press.act) ||
+    press.tick>m.tick || m.tick-press.tick>42)return "";
+  const move=moves[press.move];
+  if(!move)return "";
+  const deadline=press.tick+Math.ceil(move.anticipationDuration*60);
+  let stopped=false;
+  for(const event of m.events) {
+    if(!event.outcome || event.t<press.tick || event.t>m.tick)continue;
+    if(event.attacker===f.slot && event.move===press.move)return "";
+    if(event.defender===f.slot && event.outcome==="hit" && event.t<=deadline)stopped=true;
+  }
+  return stopped?names[press.act]+" interrupted · Guard, then counter":"";
 }

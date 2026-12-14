@@ -499,6 +499,12 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
+    // A current arena can also play older cards. Keep their original haze
+    // when the same canvas changes rules without changing its venue.
+    if(m.version>=31 && this.scene.fog?.isFogExp2)
+      this.scene.fog=new T.Fog(this.scene.fog.color,6,22);
+    else if(m.version<31 && this.scene.fog?.isFog)
+      this.scene.fog=new T.FogExp2(this.scene.fog.color,.041);
     if(m.version>=25 && m.result?.winner!=null && m.options.mode!=="training" &&
         m.showcase==null && !replayEvent && !tabletop && (m.options.mode==="online" || this.minimizeMotion.matches))
       m=stageMoment(m,2.35,true);
@@ -928,11 +934,13 @@ export class Arena {
         const age=m.tick-hit.t;
         const pulse=studio.shock*Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
         this.camera.position.lerp(this.target,.028*pulse);
-        const axis=hit.axis??m.players[hit.attacker]?.angle??0;
-        const roll=(hit.side??1)*(hit.zone==="head"?.037:.014)*pulse;
-        this.camera.position.x+=.047*pulse*Math.sin(axis)+roll*Math.cos(axis);
-        this.camera.position.z+=.047*pulse*Math.cos(axis)-roll*Math.sin(axis);
-        this.camera.position.y+=pulse*(hit.zone==="leg"?-.045:hit.zone==="head"?.028:-.016);
+        if(m.version>=31) {
+          const axis=hit.axis??m.players[hit.attacker]?.angle??0;
+          const roll=(hit.side??1)*(hit.zone==="head"?.037:.014)*pulse;
+          this.camera.position.x+=.047*pulse*Math.sin(axis)+roll*Math.cos(axis);
+          this.camera.position.z+=.047*pulse*Math.cos(axis)-roll*Math.sin(axis);
+          this.camera.position.y+=pulse*(hit.zone==="leg"?-.045:hit.zone==="head"?.028:-.016);
+        }else this.camera.position.x+=.037*pulse*Math.sin(hit.axis);
       }
     }
     // Track the depth of the back row behind the combatants, even as the

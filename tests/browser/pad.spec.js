@@ -40,6 +40,7 @@ test("desktop mouse uses the same six primaries and lands the labelled elbow",as
 
 test("Jump stays on the primary pad and the real authority turns it into a pin after a mouse throw",async({page})=>{
   await training(page,"throw");
+  await expect(page.locator("#player")).toHaveValue("king");
   const stick=await page.locator("#stick").boundingBox();
   await page.mouse.move(stick.x+stick.width/2,stick.y+stick.height/2);
   await page.mouse.down();
@@ -50,8 +51,8 @@ test("Jump stays on the primary pad and the real authority turns it into a pin a
   } finally {await page.mouse.up();}
   await pad(page,"grapple").click();
   await expect(page.locator("#coach")).toContainText("Tie-up secured",{timeout:15000});
-  await pad(page,"kick").click();
-  await expect(page.locator("#feed")).toContainText("Dome Powerbomb",{timeout:15000});
+  await pad(page,"action").click();
+  await expect(page.locator("#feed")).toContainText("Voltage Jackhammer",{timeout:15000});
   await expect(pad(page,"jump")).toHaveText("Pin",{timeout:30000});
   await expect(pad(page,"action")).toHaveText("Cover");
   await expect(pad(page,"jump")).toHaveAttribute("data-command","jump");
@@ -69,7 +70,8 @@ test("phone and tablet retain reachable primaries through rotation and keep Dodg
       await page.setViewportSize({width,height});
       await expect(page.locator(".buttons button:visible")).toHaveCount(6);
       const issues=await page.evaluate(()=>{
-        const nodes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock")];
+        const nodes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock,#hardline,#rough button")]
+          .filter(node=>node.getClientRects().length && getComputedStyle(node).visibility!=="hidden");
         const issues=[];
         for(const [i,node] of nodes.entries()) {
           const b=node.getBoundingClientRect();
@@ -84,6 +86,23 @@ test("phone and tablet retain reachable primaries through rotation and keep Dodg
         return issues;
       });
       expect(issues).toEqual([]);
+      await page.locator("#more-moves").tap();
+      await expect(page.locator('#moves-tray [data-control="headbutt"]')).toBeVisible();
+      await expect(page.locator('#moves-tray [data-control="throw"]')).toBeVisible();
+      const advancedIssues=await page.locator("#moves-tray button").evaluateAll(nodes=>{
+        const boxes=nodes.map(node=>({label:node.textContent,box:node.getBoundingClientRect()}));
+        return boxes.flatMap(({label,box:b},i)=>{
+          const bad=[];
+          if(b.left<0 || b.top<0 || b.right>innerWidth+.01 || b.bottom>innerHeight+.01 ||
+             Math.min(b.width,b.height)<44)bad.push("unreachable "+label);
+          for(const {label:prior,box:a} of boxes.slice(0,i))
+            if(b.right>a.left && b.left<a.right && b.top<a.bottom && b.bottom>a.top)
+              bad.push("overlap "+label+" / "+prior);
+          return bad;
+        });
+      });
+      expect(advancedIssues).toEqual([]);
+      await page.locator("#more-moves").tap();
       if(width===390)await capture(page,"combat-pad-phone");
       if(width===844)await capture(page,"combat-pad-landscape");
     }
@@ -122,4 +141,22 @@ test("a held Guard plus a second thumb selects Mount, and a cancelled slide cann
     await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
     await session.detach();
   } finally {await context.close();}
+});
+
+test("More Headbutt and Throw dispatch separate live attacks from the same grip",async({page})=>{
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  for(const act of ["headbutt","throw"]) {
+    await training(page,"inside");
+    await pad(page,"grapple").click();
+    await expect(page.locator("#coach")).toContainText("Link three",{timeout:15000});
+    await page.locator("#more-moves").click();
+    await page.locator('#moves-tray [data-control="'+act+'"]').click();
+    const hits=page.locator('#fighters-hud .live-score').first().locator('[data-stat="hits"] strong');
+    await expect(hits).toHaveText("1",{timeout:25000});
+    if(act==="headbutt")await expect(page.locator("#feed")).toContainText(/headbutt/i);
+    else await expect(page.locator('#fighters-hud .live-score').nth(1).locator('[data-stat="falls"] strong'))
+      .toHaveText("1",{timeout:25000});
+    await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP");
+  }
+  expect(errors).toEqual([]);
 });

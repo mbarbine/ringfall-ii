@@ -1,0 +1,70 @@
+✖ sparse packets date actual Sling/Drive choices and replies without leaking private commands (74.384479ms)
+Inside paths 13 resolved exchanges 1668
+✔ three deliberate contacts earn one throw, a fourth hit and one fall on either side (29.332179ms)
+✔ block cancels the buffered link, opens a reversal and cannot credit the attacker (10.487407ms)
+✔ the entire roster resolves reproducible style and stick combinations with real contact (752.110819ms)
+✔ steering turns both bodies together, guard resists the drive and archived ties stay fixed (3.533345ms)
+✔ the Inside three drill finishes only on the landing and replays the same counters (10.457821ms)
+✔ daily stars preserve separate best efforts, award one crown per UTC day and reset missed streaks (0.799585ms)
+✔ both seats can catch on any of eight ticks, but an early hold, a whiff and rules 13 cannot (97.076931ms)
+✔ the lesson waits for a real reply, including the full arm drag landing (30.150362ms)
+✔ Guard cannot be pumped, low kicks only block, and the arm drag can be reversed (6.17104ms)
+✔ both CPU film and player inputs restore exact live state and accept a different next action (1486.083583ms)
+✔ steering a parry changes the actual scoring limb, target and contact tick for either seat (16.108097ms)
+✔ steering respects archived inputs, stamina and an opponent who recovers before a late return (2.011915ms)
+✔ every roster entry has complete move chains, a signature and stable unlock rules (1.36091ms)
+✔ contacts require range and direction and can only land once during a swing (28.557295ms)
+✔ guard spends stamina, detects contacts and progresses the training drill (8.39853ms)
+✔ secured grips reserve the receiver, permit a timed reversal and expire (7.65844ms)
+✔ throw, three-count, pinfall, frozen result and clean rematch (9.858629ms)
+✔ only a timed kick-out breaks a cover (4.271955ms)
+✔ a complete input replay reproduces event order, health and outcome (574.288404ms)
+✔ four entrants resolve an elimination match across venues, independent of input frame rate (3833.302097ms)
+✔ directional uppercut, rebound selection, and out-of-bounds input (3.111173ms)
+✔ rope exit and re-entry respect the edge and the action direction (2.903971ms)
+✔ corner climb and aerial attack rejoin grounded play (4.327517ms)
+✔ a table at the landing point breaks once and registers the impact (2.026987ms)
+✔ a blocked or missed hook cannot pad the contact stats (20.645131ms)
+✔ buffered punch timing includes recovery under rules 7 (3.649455ms)
+✔ buffered punch timing includes recovery under rules 8 (1.628185ms)
+✔ queued touches and simultaneous pad presses retain independent control snapshots (0.956884ms)
+✔ a three-button burst between paints preserves each link and replays exactly (59.870908ms)
+✔ room interpolation starts contact, reaction and damage together inside a four-tick packet (52.370474ms)
+✔ Hands and feet scores alternating hits from either side and replays without a presentation clock (152.585682ms)
+✔ a blocked or missed kick leaves the next strike open and cannot advance the drill (2.087279ms)
+✔ room interpolation plans the lead foot from the same step as a local attack (1.267282ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 33
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9728.491083
+
+✖ failing tests:
+
+test at tests/breakfall-frames.test.js:8:1
+✖ sparse packets date actual Sling/Drive choices and replies without leaking private commands (74.384479ms)
+  AssertionError [ERR_ASSERTION]: 0/punch/true/27.5 release context
+  + actual - expected
+
+    {
+  +   lane: null,
+  -   answer: false,
+      side: 1,
+      start: 24
+    }
+
+      at TestContext.<anonymous> (tests/breakfall-frames.test.js:42:16)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: { start: 24, side: 1, lane: null },
+    expected: { start: 24, side: 1, answer: false },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

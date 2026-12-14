@@ -1,5 +1,5 @@
 import { bindStick } from "./thumbstick.js";
-import { captureLimit, enqueuePress } from "./command-queue.js";
+import { enqueuePress, captureLimit, intentCaptureLimit } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
 // All devices produce the same per-tick command. Held buttons cannot repeat edge actions.
 const keys = {
@@ -13,18 +13,44 @@ const keys = {
   KeyT: "taunt",
   KeyR: "corner",
   KeyF: "prop",
+  KeyU: "fly",
+  KeyY: "throw",
 };
 // Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
 export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"fly"};
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
-const currentPad = () => Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+function currentPad() {
+  const pads = navigator.getGamepads?.();
+  if (!pads) return;
+  for (let i = 0; i < pads.length; i++) {
+    if (pads[i]) return pads[i];
+  }
+}
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
   6: "corner", 7: "jump", 8: "taunt", 9: "fly", 11: "prop", 12: "headbutt",
   14: "call1", 13: "call2", 15: "call3",
 };
+
+const allowedKey=code=>/^(Key[BCE-HJ-RT-VX-Z]|Digit[0-9]|Space)$/.test(code);
+const newActions={headbutt:"KeyH",fly:"KeyU",throw:"KeyY"};
+// Upgrade only complete older maps, preserving every deliberate assignment.
+export function migrateBindings(saved) {
+  if(!saved || typeof saved!=="object" || Array.isArray(saved))return {...keys};
+  const map={...saved},defaults=Object.values(keys),values=Object.values(map);
+  const missing=defaults.filter(action=>!values.includes(action));
+  if(!Object.keys(map).every(allowedKey) || new Set(values).size!==values.length ||
+      values.some(action=>!defaults.includes(action)) || missing.some(action=>!newActions[action]))return {...keys};
+  for(const action of missing) {
+    const free=[newActions[action],"KeyY","KeyG","KeyX","KeyZ","KeyH","KeyU","KeyC","KeyO","KeyP"]
+      .find(code=>!Object.hasOwn(map,code));
+    if(!free)return {...keys};
+    map[free]=action;
+  }
+  return map;
+}
 export class Input {
-  constructor(active, onPress, onAim) {
+  constructor(active, onPress, onAim, rules = () => currentRules) {
     this.onPress = onPress;
     this.keys={...keys};
     this.held = new Set();
@@ -33,6 +59,7 @@ export class Input {
     this.queueMs = null;
     this.lastEdgeAt = null;
     this.active = active;
+    this.rules = rules;
     const {stick,reset} = bindStick(document.getElementById("stick"),active,onAim);
     this.stick = stick;
     this.resetStick = reset;
@@ -64,7 +91,7 @@ export class Input {
         e.preventDefault();
       // A quick brake can begin and end between two rendered frames.
       if (!e.repeat && e.code === "KeyI") {
-        this.guardTap = Math.max(this.guardTap || 0, 1);
+        this.captureGuard();
         if(this.onPress)queueMicrotask(this.onPress);
       }
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
@@ -86,6 +113,7 @@ export class Input {
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
+        this.guardAfter = 0;
         if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
         if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
@@ -120,16 +148,9 @@ export class Input {
   }
   bind(panel,reset,storage){
     const defaults=Object.values(keys);
-    const allowed=code=>/^(Key[BCE-HJ-RT-VX-Z]|Digit[0-9]|Space)$/.test(code);
     const saved=storage.get("bindings",null);
-    // Upgrade an existing layout without displacing a custom H binding.
-    if(saved && typeof saved==="object" && Object.keys(saved).length===defaults.length-1 &&
-       defaults.every(k=>k==="headbutt" || Object.values(saved).includes(k))) {
-      const free=["KeyH","KeyB","KeyV","KeyN","KeyM","KeyY","KeyG","KeyU","KeyX","KeyZ"].find(k=>!(k in saved));
-      saved[free]="headbutt";
-    }
-    if(saved && Object.keys(saved).length===defaults.length && Object.keys(saved).every(allowed) && defaults.every(k=>Object.values(saved).includes(k)))this.keys=saved;
-    const names={headbutt:"Headbutt",grapple:"Grab",action:"Action",dodge:"Dodge",corner:"Corner",prop:"Gear",punch:"Punch",kick:"Kick",jump:"Jump",taunt:"Taunt"};
+    this.keys=migrateBindings(saved);
+    const names={grapple:"Grab",action:"Action",dodge:"Dodge",corner:"Corner",prop:"Gear",punch:"Punch",kick:"Kick",jump:"Jump",taunt:"Taunt",headbutt:"Headbutt",throw:"Throw",fly:"Fly"};
     let pending;
     const draw=()=>{
       pending=null;
@@ -153,7 +174,7 @@ export class Input {
       if(!pending||e.ctrlKey||e.metaKey||e.altKey)return;
       e.preventDefault();e.stopImmediatePropagation();
       if(e.key==="Escape")return draw();
-      if(!allowed(e.code)){pending.button.textContent="Use a free letter, number or Space";return;}
+      if(!allowedKey(e.code)){pending.button.textContent="Use a free letter, number or Space";return;}
       const old=pending.code,swap=this.keys[e.code],current=this.keys[old];
       delete this.keys[old];
       if(swap)this.keys[old]=swap;
@@ -164,11 +185,18 @@ export class Input {
   get pendingAction() {
     return this.edges.length > 0 || this.guardTap>0;
   }
+  captureGuard() {
+    this.guardTap = Math.max(this.guardTap || 0, 1);
+    this.guardAfter = this.pressSerial ?? 0;
+  }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {
+    if(this.active && !this.active())return;
     const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
     if(!command)return;
-    if (!enqueuePress(this.edges,command,at,captureLimit)) {
+    const pressId=this.pressSerial=(this.pressSerial??0)+1;
+    const limit=(this.rules?.() ?? currentRules) <= 30 ? captureLimit : intentCaptureLimit;
+    if (!enqueuePress(this.edges,{...command,pressId},at,limit)) {
       this.rejected={act,reason:"queue-full",at};
       return;
     }
@@ -180,15 +208,18 @@ export class Input {
   clear() {
     this.rejected = null;
     this.guardTap = 0;
+    this.guardAfter = 0;
     this.axes = undefined;
     this.resetStick();
     this.openTray(false);
     this.held.clear();
     this.touches.clear();
     this.edges = [];
-    const buttons=currentPad()?.buttons??[];
-    this.padButtons = Array.from(buttons, b=>b.pressed);
-    if(!buttons[5]?.pressed)this.chordHeld=false;
+    // Keep physical button history across pauses, focus changes and entrances.
+    // A held attack needs a release and a new press.
+    const buttons = currentPad()?.buttons ?? [];
+    this.padButtons = Array.from(buttons, button => button.pressed);
+    if (!buttons[5]?.pressed) this.chordHeld = false;
     this.queueMs = null;
     this.lastEdgeAt = null;
     document
@@ -202,8 +233,8 @@ export class Input {
   }
   controls(p) {
     const h = this.held,
-      t = new Set(this.touches.values());
-    const has = (...k) => k.some((v) => h.has(v) || t.has(v));
+      t = this.touches.size ? new Set(this.touches.values()) : null;
+    const has = (...k) => k.some((v) => h.has(v) || t?.has(v));
     const buttons = p?.buttons ?? [];
     const axis = (n, d) =>
       Math.max(-1, Math.min(1, n + (Math.abs(d ?? 0) > 0.18 ? d : 0)));
@@ -226,32 +257,32 @@ export class Input {
   pollGamepad() {
     const pad = currentPad();
     const buttons = pad?.buttons ?? [];
+    const enabled = !this.active || this.active();
     // A chord can end while the pause menu or a different tab has focus.
-    if(!buttons[5]?.pressed)this.chordHeld=false;
-    if (this.active && !this.active()) {
-      // Observe the buttons over menus, but require a new edge on return.
-      this.padButtons = Array.from(buttons, b=>b.pressed);
-      this.edges.length=0;
-      this.guardTap=0;
-      return {x:0,z:0,guard:false,run:false,act:null};
+    if (!buttons[5]?.pressed) this.chordHeld = false;
+    if (!enabled) {
+      this.edges.length = 0;
+      this.guardTap = 0;
     }
-    if (!pad) this.padButtons.length = 0;
-    const controls = this.controls(pad);
-    if(buttons[5]?.pressed && !this.padButtons[5])
-      this.guardTap=Math.max(this.guardTap||0,1);
-    buttons.forEach((button, i) => {
-      if(button.pressed && !this.padButtons[i])this.padUsed=performance.now();
-      if (button.pressed && !this.padButtons[i] && padActions[i]) {
-        const chord=buttons[5]?.pressed && padChord[i];
-        if(chord) {
-          this.chordHeld=true;
-          this.guardTap=0;
-          controls.guard=false;
-        }
-        this.push(chord || padActions[i], performance.now(), controls);
+    const controls = enabled ? this.controls(pad) : {x:0,z:0,guard:false,run:false,act:null};
+    if (enabled && buttons[5]?.pressed && !this.padButtons[5]) this.captureGuard();
+    // Observe releases over menus without dispatching or assigning press IDs.
+    this.padButtons.length = buttons.length;
+    for (let i = 0; i < buttons.length; i++) {
+      const pressed = buttons[i].pressed;
+      const rising = pressed && !this.padButtons[i];
+      this.padButtons[i] = pressed;
+      if (!enabled || !rising) continue;
+      this.padUsed = performance.now();
+      if (!padActions[i]) continue;
+      const chord = buttons[5]?.pressed && padChord[i] && (this.rules?.() ?? currentRules) >= 32;
+      if (chord) {
+        this.chordHeld = true;
+        this.guardTap = 0;
+        controls.guard = false;
       }
-      this.padButtons[i] = button.pressed;
-    });
+      this.push(chord ? padChord[i] : padActions[i], this.padUsed, controls);
+    }
     return controls;
   }
   rumble(hit) {
@@ -273,15 +304,23 @@ export class Input {
   sample(fighter,rules=currentRules) {
     const controls = this.pollGamepad();
     this.axes = controls;
-    if (this.guardTap>0) {
-      this.guardTap--;
-      controls.guard=true;
+    if (this.guardTap > 0) {
+      // Earlier strikes keep their modifiers without spending a later Guard tap.
+      const first = this.edges[0];
+      if (rules < 39 || !first || first.command.pressId > this.guardAfter) {
+        this.guardTap--;
+        controls.guard = true;
+      }
     }
     const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls);
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.lastEdgeAt=edge.at;
     this.queueMs = Math.max(0, Math.round(performance.now() - edge.at));
+    if(rules<39) {
+      const {pressId,...legacy}=edge.command;
+      return legacy;
+    }
     return edge.command;
   }
 }

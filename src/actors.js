@@ -2,10 +2,12 @@ import {royalRole} from "./royal-card.js";
 import {fitCirclet} from "./regalia.js";
 import {fitFibres} from "./filaments.js";
 import {studio} from "./ultra.js";
-import {fitMondoWrap} from "./reference-kit.js";
 // Drive the original skinned meshes from match state, including the receiver of each throw.
+import {fitMondoWrap} from "./reference-kit.js";
 import {releasePose as breakfallPose} from "./breakfall.js";
 import { fitClawGear } from "./claw-gear.js";
+import {configureJoints} from "./joint-constraints.js";
+import {objectBody,objectHands} from "./object-pose.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -18,7 +20,7 @@ import {matMotion} from "./mat-pose.js";
 import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
 import { lowThrow } from "./chain.js";
-import {shoulderLine} from "./fight-performance.js";
+import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
@@ -227,6 +229,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     limb,
     body,
     id,
+    mass:f.physics.massKg,
     creation,
     fingers,
     surfaces,
@@ -277,6 +280,7 @@ function aim(actor, j, x, y, z) {
   b.updateWorldMatrix(false, false);
 }
 export function pose(a, f, tick, partner, blood = true, gear = null) {
+  configureJoints(a,a.rules);
   // Start every sample from the hand and boot bind rotations. Limiting a
   // fast tip on the previous frame must never change the next local pose.
   for (const {arm,leg} of a.contacts) {
@@ -291,12 +295,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     f.hp,
     f.gaitPhase,
   );
-  // Narrow the resting base without shortening the travelling stride.
+  // Keep the compact resting base while preserving the travelling stride.
   if(a.rules>=33 && f.mode==="ready" && !f.exploring) {
     const still=1-style.travel;
-    style.width*=1-.32*still;
+    style.width*=1-(a.rules>=39?.55:.32)*still;
     style.stagger*=1-.14*still;
     style.height+=still*(f.guard?.017:.034);
+  } else if(a.rules>=39 && ["stun","taunt"].includes(f.mode)) {
+    style.width*=.45;
   }
   a.motion = style;
   const previous = a.transition;
@@ -307,32 +313,33 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.impactMark = a.weightShift = null;
   }
   const press = a.press = pressPhase(f);
+  if(press)press.rules=a.rules;
   const contest=f.breakout??partner?.breakout;
   const pulse=contest && !contest.out && tick>=contest.last && tick-contest.last<11 ?
     Math.sin(Math.PI*(tick-contest.last)/11)*(.42+.58*contest.points/contest.need):0;
   if(press && pulse) {
     press.pressure+=pulse;
     press.bridge+=pulse*.32;
-    if(a.rules>=30) {
-      // Retain the defender's bridge without doubling the compression
-      // from a simultaneous count beat and escape effort.
-      press.pressure=Math.min(1.12,press.pressure);
-    }
+    // Count compression and escape effort share one supported pose.
+    if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
   }
   const continuous = previous.mode != null;
   // A splash can land on someone already partway through a get-up.
   const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
-  const restart = refall || (f.mode === "attack" && (previous.action !== f.action || f.age < previous.age));
+  const instance=a.rules>=39 && Number.isFinite(f.actionInstance) &&
+    previous.actionInstance!==f.actionInstance;
+  const restart = instance || refall || (f.mode === "attack" && (previous.action !== f.action || f.age < previous.age));
+  if(instance){a.impactMark=a.weightShift=null;a.kickTick=a.tipTick=undefined;}
   const pivotGrip = (f.mode === "grip" || f.mode === "held") && previous.rear !== f.rear;
   if (previous.mode !== f.mode || restart || previous.guard !== f.guard || pivotGrip) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
     const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
     // A dropped render frame may already be several ticks into a swing.
     // Start the blend on the simulation boundary, including on a remote seat.
-    const elapsed = restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
-    // After dropped samples an airborne transform can be several tenths
-    // of a metre above the scored landing. Spend the skipped blend time
-    // now, without shortening the ordinary consecutive-frame handoff.
+    const elapsed = instance && Number.isFinite(f.actionStartedAt) ? Math.max(0,tick-f.actionStartedAt) :
+      restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
+    // A skipped landing sample must spend its elapsed blend time without
+    // changing the authoritative start of a repeated action instance.
     const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
     previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
@@ -354,6 +361,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   previous.rear = f.rear;
   previous.action = f.action;
+  previous.actionInstance=f.actionInstance;
   previous.age = f.age;
   previous.guard = f.guard;
   const elapsed = tick - previous.tick;
@@ -427,7 +435,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const flat = ["grounded","caught","down", "covered", "kickout", "out"].includes(f.mode);
   const response =
     !flat && ["stun", "ready", "attack"].includes(f.mode)
-      ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0),a.rules)
+      ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0), a.rules)
       : null;
   const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
   const guardYield =
@@ -458,7 +466,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.hairMotion.value.multiplyScalar(a.lightRig?0:studio.locks);
   }
   for (const surface of a.surfaces) {
-    expression(surface,f,tick,partner);
+    surface.modern.value=a.rules>=39?1:0;
+    surface.firstBell.value=a.rules>=31?1:0;
+    expression(surface,f,tick,partner,a.rules);
     updateAthlete(
       surface,
       f,
@@ -796,6 +806,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   const air=f.flight?flightPose(a,f):null;
   if(f.spring)springPose(a,f,wind);
+  if(a.rules>=39)objectBody(a,f,gear);
   const strikeSide = air ? air.side :
     f.action === "right_hook"
       ? 1
@@ -866,6 +877,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     chest?.rotateZ(cast.side*.18*curl);
     head?.rotateY(-cast.side*.24*curl);
   }
+  const phrase=a.guardPhrase=a.rules>=39 && !gear && !response
+    ? guardPhrase(f,style,tick,range) : null;
+  if(phrase) {
+    const turn=phrase.side*(.112*phrase.check-.087*phrase.roll);
+    chest?.rotateY(turn);
+    chest?.rotateZ(phrase.side*.091*phrase.roll);
+    chest?.rotateX(.046*phrase.exhale);
+    head?.rotateY(-.84*turn);
+    head?.rotateZ(-phrase.side*.052*phrase.roll);
+    head?.rotateX(-.034*phrase.exhale+.048*phrase.check);
+  }
   const postureFree=a.rules>=31 && !gear && !f.salute && !f.exploring && !f.guard;
   a.handStyle=postureFree && (attack || f.mode==="ready") ?
     (attack ? strikes[f.action]?.style??a.discipline : a.discipline) : undefined;
@@ -907,8 +929,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       head?.rotateX(-.18*press.cross-.16*effort);
       chest?.rotateZ(press.side*.115*press.cross);
     }
-    head?.rotateX(press.owner ? -0.43 * press.cross : 0.23 * press.bridge);
-    head?.rotateY(press.side * (press.owner ? -0.76 * press.drop : 0.39 * press.lift));
+    head?.rotateX(press.owner ? (a.rules>=39?-.55:-.43) * press.cross : 0.23 * press.bridge);
+    head?.rotateY(press.side * (press.owner ? (a.rules>=39?-.46:-.76) * press.drop : 0.39 * press.lift));
     chest?.rotateY(press.side * (press.owner ? -0.12 * press.cross : 0.21 * press.bridge));
   }
   if (attack && f.action==="rail_cross") chest?.rotateY(-strikeSide*.14*rhythm.push);
@@ -928,9 +950,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   }
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
+  const objectCurl=a.rules>=39 && a.objectPose ?
+    f.action==="prop_throw" && f.age>=a.objectPose.release ? .18 :
+    f.mode==="pickup" ? .18+.52*smooth(f.age/15) : .7 : null;
   applyFingerCurl(
     a.fingers,
-    f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
+    objectCurl??(f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
       : attack && strikes[f.action] && /palm|slap/.test(f.action) ? .24-.18*swing
       : a.handStyle===0 && !attack ? .22
       : a.handStyle===2 && !attack ? .41
@@ -943,8 +968,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
           ? 0.14
           : style.gesture === "claw"
             ? Math.max(fist, 0.4 + 0.22 * style.accent)
-            : Math.max(fist, 0.79 + 0.14 * style.guard),
-    q,
+            : Math.max(fist, 0.79 + 0.14 * style.guard)),
+    q, phrase,
   );
   a.root.updateMatrixWorld(true);
   for (const j of a.limb) {
@@ -1179,22 +1204,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
         y += 0.98 * flight;
       }
     }
-    if (gear && arm && s === 1) {
+    if (a.rules<39 && gear && arm && s === 1) {
       const sweep =
         attack && f.action === "prop" ? Math.sin(Math.PI * u * 2) : 0;
       x += 0.28 * sweep;
       z += 0.34 + 0.48 * Math.max(0, -sweep);
       y += 0.18 + 0.85 * Math.max(0, sweep);
     }
-    if(a.rules>=30 && gear && arm && f.action==="prop_throw") {
-      const duration=gear.kind==="bin"?8:6;
-      const release=smooth(f.age/duration);
-      const brace=gear.kind==="bin" || s===1?1:.3;
-      x+=s*.19*brace;
-      y+=brace*(.4+.73*Math.sin(Math.PI*release));
-      z+=brace*(1.18*release-.29);
-    }
-    if (f.mode === "pickup" && arm && s === 1) {
+    if (a.rules<39 && f.mode === "pickup" && arm && s === 1) {
       y -= 0.78 * arc;
       z += arc * 0.59;
     }
@@ -1317,4 +1334,5 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));
+  if(a.rules>=39)objectHands(a,f,gear);
 }

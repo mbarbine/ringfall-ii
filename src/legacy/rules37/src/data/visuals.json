@@ -1,0 +1,134 @@
+{
+  "fighters": {
+    "atlas": {
+      "model": "/characters/ring-boots.e3515cd02eff.glb",
+      "skin": "/characters/atlas-present-face.522824c7bae9.webp",
+      "hair": "/characters/atlas-present-face.522824c7bae9.webp"
+    },
+    "vex": {
+      "model": "/characters/ring-boots.9593b355aff7.glb",
+      "skin": "/characters/vex-present-face.c2e6c3db8ff5.webp",
+      "hair": "/characters/vex-present-face.c2e6c3db8ff5.webp"
+    },
+    "nova": {
+      "model": "/characters/nova-strand-groom.bbea574cab45.glb",
+      "skin": "/characters/nova-present-face.db122d894335.webp",
+      "hair": "/characters/short01-neutral-strands.1d01be323c5d.webp"
+    },
+    "brick": {
+      "model": "/characters/brick-strand-groom.b88eb349bbe9.glb",
+      "skin": "/characters/brick-present-face.bf864c1886b7.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "chad": {
+      "model": "/characters/chad-strand-groom.e7138c119bf8.glb",
+      "skin": "/characters/chad-present-wardrobe-groom.d64dca1b2287.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "chad_young": {
+      "model": "/characters/chad-strand-groom.e7138c119bf8.glb",
+      "skin": "/characters/chad-young-wardrobe-groom.ef9100ce1562.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "dale": {
+      "model": "/characters/dale-strand-groom.c0c3a90a20fd.glb",
+      "skin": "/characters/dale-present-face.fcc66769bee9.webp",
+      "hair": "/characters/long01-neutral-strands.e80de893a621.webp"
+    },
+    "dale_young": {
+      "model": "/characters/dale-strand-groom.c0c3a90a20fd.glb",
+      "skin": "/characters/dale-young-face.6d89eaad1037.webp",
+      "hair": "/characters/long01-neutral-strands.e80de893a621.webp"
+    },
+    "thomas": {
+      "model": "/characters/thomas-strand-groom.aeef714b285f.glb",
+      "skin": "/characters/thomas-present-face.35900c0d1805.webp",
+      "hair": "/characters/long01-blonde-neutral-strands.7039ff393db0.webp"
+    },
+    "sonny": {
+      "model": "/characters/sonny-strand-groom.d5035c98475c.glb",
+      "skin": "/characters/sonny-present-face.7eb37673987c.webp",
+      "hair": "/characters/sonny-hair.b171205c70a7.webp"
+    },
+    "sonny_young": {
+      "model": "/characters/sonny-strand-groom.d5035c98475c.glb",
+      "skin": "/characters/sonny-young-face.6fe956eb13dc.webp",
+      "hair": "/characters/sonny-hair.b171205c70a7.webp"
+    },
+    "wrecking_ball": {
+      "model": "/characters/wrecking_ball-strand-groom.bdd8fcbed3a6.glb",
+      "skin": "/characters/wrecking_ball-present-face.1e466c793648.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "steve": {
+      "model": "/characters/steve-strand-groom.ad2287e10a2d.glb",
+      "skin": "/characters/steve-present-face.c6e900f4c7cc.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "john": {
+      "model": "/characters/john-strand-groom.a87c210e4491.glb",
+      "skin": "/characters/john-present-face.80aa5c517696.webp",
+      "hair": "/characters/long01-neutral-strands.e80de893a621.webp"
+    },
+    "justin": {
+      "model": "/characters/justin-strand-groom.465fd18270aa.glb",
+      "skin": "/characters/justin-present-face.edce333b5c39.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    },
+    "mondo": {
+      "model": "/characters/mondo-strand-groom.bd4eb64bd0b9.glb",
+      "skin": "/characters/mondo-present-face.82408d209057.webp",
+      "hair": "/characters/mondo-hair.f615717aca38.webp"
+    },
+    "gil": {
+      "model": "/characters/gil-strand-groom.f1f8d9c93587.glb",
+      "skin": "/characters/gil-present-face.224c81aee490.webp",
+      "hair": "/characters/long01-neutral-strands.e80de893a621.webp"
+    },
+    "josh": {
+      "model": "/characters/ring-boots.06c134aad11b.glb",
+      "skin": "/characters/josh-present-face.7eb37673987c.webp",
+      "hair": "/characters/sonny-hair.b171205c70a7.webp"
+    },
+    "chelsea": {
+      "model": "/characters/chelsea-reference-head.b0259c7569a8.glb",
+      "skin": "/characters/chelsea-sleeveless.30ccfcea8025.webp",
+      "hair": "/characters/chelsea-straight-strands.6cfad23fdf51.webp"
+    },
+    "britt": {
+      "model": "/characters/ring-boots.4365259c281c.glb",
+      "skin": "/characters/britt-present-face.224c81aee490.webp",
+      "hair": "/characters/long01-neutral-strands.e80de893a621.webp"
+    },
+    "beer_bandit_bill": {
+      "model": "/characters/beer_bandit_bill-hair.bf4df0337a55.glb",
+      "skin": "/characters/beer_bandit_bill-present-face.26696188626f.webp",
+      "hair": "/characters/short01-neutral-strands.1d01be323c5d.webp"
+    },
+    "beer_bandit_ted": {
+      "model": "/characters/beer_bandit_ted-hair.2e85427ba8ec.glb",
+      "skin": "/characters/beer_bandit_ted-present-face.581cecebdfa4.webp",
+      "hair": "/characters/short01-neutral-strands.1d01be323c5d.webp"
+    },
+    "holly_claw": {
+      "model": "/characters/chad-strand-groom.e7138c119bf8.glb",
+      "skin": "/characters/chad-present-face.432381f85888.webp",
+      "hair": "/characters/short02-neutral-strands.750c8257f83b.webp"
+    }
+  },
+  "surfaces": {
+    "timber": "/venue/surfaces/timber-photo.49c60b40ba5e.webp",
+    "solidTimber": "/venue/surfaces/solidTimber.387a1ef315c6.webp",
+    "bark": "/venue/surfaces/bark-photo.fcdce8a22d7a.webp",
+    "concrete": "/venue/surfaces/concrete-photo.630f6dea6f5f.webp",
+    "steel": "/venue/surfaces/steel-photo.3bbb4d558ce9.webp",
+    "yardTurf": "/venue/surfaces/yardTurf-photo.2ba810eaa2ec.webp",
+    "canvas": "/venue/surfaces/canvas-photo.0acd6f0325de.webp",
+    "vinyl": "/venue/surfaces/vinyl-photo.58d46a33dcb4.webp",
+    "rope": "/venue/surfaces/rope-photo.fe01ccc9e5f5.webp",
+    "rubber": "/venue/surfaces/rubber-photo.25785ec19c66.webp",
+    "barnFloor": "/venue/surfaces/barnFloor-photo.76593693344a.webp",
+    "earth": "/venue/surfaces/earth-photo.85b72974ef47.webp",
+    "foliage": "/venue/surfaces/foliage-photo.3cff59c7f9d6.webp"
+  }
+}

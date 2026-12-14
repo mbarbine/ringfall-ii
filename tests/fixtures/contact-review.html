@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Fitted contact review</title>
+<style>html,body{margin:0;background:#20252d;overflow:hidden}canvas{display:block}#label{position:fixed;left:20px;top:16px;color:#fff;font:16px system-ui;background:#111b;padding:10px 14px;border-radius:4px}</style>
+<div id="label">Loading production rigs…</div>
+<script type="module">
+import * as T from 'three';
+import {loadActor} from '/src/actors.js';
+import {poseCard} from '/src/ensemble.js';
+import {createMatch,step} from '/src/simulation.js';
+import {throwTicks} from '/src/movebook.js';
+const query=new URLSearchParams(location.search),ids=(query.get('ids')||'dale,chad').split(',');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#252a32');
+scene.add(new T.HemisphereLight(0xe1ebff,0x77705d,2.3));
+const key=new T.DirectionalLight(0xfff0d9,3.4);key.position.set(-3,6,4);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=key.shadow.camera.bottom=-4;
+key.shadow.camera.right=key.shadow.camera.top=4;key.shadow.bias=-.0003;scene.add(key);
+const fill=new T.DirectionalLight(0xc0d4ff,1.5);fill.position.set(3,3,-2);scene.add(fill);
+const floor=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0xb2ac9f,roughness:.95}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const camera=new T.PerspectiveCamera(33,innerWidth/innerHeight,.1,50);
+const actors=await Promise.all(ids.map(id=>loadActor(id)));actors.forEach(a=>scene.add(a.root));
+function frameActors(kind,angle,motion=false) {
+  const bounds=new T.Box3(),point=new T.Vector3();
+  for(const a of actors)for(const bone of Object.values(a.bones))bounds.expandByPoint(bone.getWorldPosition(point));
+  if(motion){bounds.max.y=Math.max(2.15,bounds.max.y);bounds.min.y=Math.min(0,bounds.min.y);bounds.expandByScalar(.35);}
+  bounds.expandByScalar(.21);
+  const center=bounds.getCenter(new T.Vector3()),pitch=kind==='cover'||kind==='fall'?Math.PI*.26:Math.PI*.12;
+  const direction=new T.Vector3(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch));
+  const right=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+  const up=new T.Vector3().crossVectors(direction,right),tan=Math.tan(camera.fov*Math.PI/360);
+  let distance=0;
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+    point.set(x,y,z).sub(center);
+    distance=Math.max(distance,point.dot(direction)+Math.max(Math.abs(point.dot(up))/tan,Math.abs(point.dot(right))/(tan*camera.aspect)));
+  }
+  camera.position.copy(center).addScaledVector(direction,distance*1.04);camera.lookAt(center);
+}
+window.advance=function advance(commands=[{},{}]) {
+  const {m}=window.reviewState;step(m,commands);poseCard(actors,m);
+  scene.updateMatrixWorld(true);renderer.render(scene,camera);
+  return {tick:m.tick,pin:m.pin,events:m.events,players:m.players.map(f=>({mode:f.mode,age:f.age}))};
+};
+window.review=async function review({kind='guard',action='signature_dale',age=24,rules=25,angle=.58,rotation=0,escape=false,motion=false}={}){
+  age=Number(age);rules=Number(rules);
+  const m=createMatch({ids,venue:'yard',rules});m.tick=1900;
+  const [f,p]=m.players;
+  Object.assign(f,{x:0,z:-.54,angle:0});Object.assign(p,{x:0,z:.54,angle:Math.PI});
+  actors.forEach(a=>{a.transition.tick=-99;a.lastGround=null;});
+  if(kind==='cover'){
+    Object.assign(p,{x:0,z:0,angle:rotation,mode:'down',landed:true,hp:28,age:30,duration:280});
+    Object.assign(f,{x:-Math.cos(rotation)-.88*Math.sin(rotation),z:Math.sin(rotation)-.88*Math.cos(rotation),angle:rotation+Math.PI/2});
+    for(let i=0;i<age;i++){step(m,[i===3?{act:'action'}:{},escape&&[65,79,93].includes(i)?{act:'action'}:{}]);poseCard(actors,m);}
+  }else if(kind==='lift'||kind==='release'){
+    const duration=throwTicks(action);Object.assign(f,{mode:'throw',action,duration,target:1});
+    Object.assign(p,{mode:'thrown',action,duration,target:0});
+    for(let i=0;i<=age;i++){if(i)step(m,[{},{}]);poseCard(actors,m);}
+  }else if(kind==='fall'){
+    Object.assign(p,{x:.5,z:0,mode:'down',landed:true,age:0,duration:200,sell:{side:1,impulse:1.2,t:1900}});
+    for(let i=0;i<=age;i++){m.tick=1900+i;p.age=i;poseCard(actors,m);}
+  }else if(kind==='tie'){
+    for(let i=0;i<=age;i++){step(m,[i===0?{act:'grapple'}:{},{}]);poseCard(actors,m);}
+  }else{
+    for(let i=0;i<=age;i++){step(m,[{},{}]);poseCard(actors,m);}
+  }
+  scene.updateMatrixWorld(true);frameActors(kind,Number(angle),motion);renderer.render(scene,camera);
+  document.querySelector('#label').textContent=`${ids.join(' / ')} · ${kind} ${kind==='lift'||kind==='release'?action:''} · tick ${age} · rules ${rules}`;
+  window.reviewState={m,actors,renderer,scene,camera};
+  return {mode:f.mode,receiver:p.mode,action:f.action};
+};
+await window.review(Object.fromEntries(query));window.ready=true;
+</script></html>

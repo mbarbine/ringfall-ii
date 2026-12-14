@@ -55,3 +55,33 @@ export function giveWay(hit,age) {
   const power=Math.min(1.1,Math.max(.36,hit.impulse??.65));
   return {catch:yieldAt*power,cover:settle*power};
 }
+
+// Each lead hand measures distance, opens, and returns to guard. A second
+// breath raises the ribs a little later. Drive the whole phrase by fight
+// time so a paused camera, a seek and a live exchange use the same pose.
+export function guardPhrase(f,style,tick,distance) {
+  const calm=(1-style.travel)*easeInOut((f.age-5)/11)*easeInOut((distance-1.14)/.65);
+  if(!calm || f.guard || f.mode!=="ready" || f.salute || f.exploring)return null;
+  const tired=1-Math.min(1,Math.max(0,((f.stamina??100)*.65+(f.hp??100)*.35)/100));
+  const time=tick*style.tempo+f.slot*63+23*style.lead;
+  const cycle=(time%196+196)%196;
+  const sweep=Math.sin(Math.PI*easeInOut((cycle-14)/49))**2;
+  const recover=Math.sin(Math.PI*easeInOut((cycle-71)/60))**2;
+  const breath=.5-.5*Math.cos(time*.071);
+  const reach=style.gesture==="claw"?1:style.gesture==="reach"?.87:.56;
+  return {side:style.lead,check:calm*sweep*reach,roll:calm*recover*(.48+tired*.52),
+    exhale:calm*breath*tired,rest:calm*tired};
+}
+
+export function guardWrist(palm,phrase,side) {
+  const {check,roll,exhale,rest}=phrase;
+  if(side===phrase.side) {
+    palm.x+=side*(.031*check-.021*roll);
+    palm.y+=.041*check-.055*roll-.024*exhale;
+    palm.z+=.128*check-.036*roll;
+  } else {
+    palm.x-=side*.025*check;
+    palm.y+=.045*check+.046*roll-.048*rest;
+    palm.z-=.033*check+.028*exhale;
+  }
+}

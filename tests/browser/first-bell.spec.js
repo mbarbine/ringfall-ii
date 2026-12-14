@@ -1,6 +1,59 @@
 // tests/browser/first-bell.spec.js
 import {test, expect} from "@playwright/test";
 
+// Pin the booking draw only. The real CPU can interrupt a kick before
+// contact. Test that branch separately from a successful hit.
+async function setBookingSeed(page,seed) {
+  await page.evaluate(seed=>{
+    const random=crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues=values=>{
+      if(!(values instanceof Uint32Array) || values.length!==1)return random(values);
+      delete crypto.getRandomValues;
+      values[0]=seed;
+      return values;
+    };
+  },seed);
+}
+
+for(const [device,seed] of [["keyboard",1],["touch",1],["touch",2]]) {
+  test("one "+device+" Kick through the entrance "+(seed===1?"connects":"reports the CPU interruption"),async({browser,baseURL})=>{
+    const context=await browser.newContext({baseURL,hasTouch:device==="touch",isMobile:device==="touch",
+      viewport:device==="touch"?{width:390,height:844}:{width:960,height:540}});
+    try {
+      const page=await context.newPage();
+      await page.goto("/");
+      // Opening Controls releases the previous lease even from the desk.
+      await page.locator("#controls").click();
+      await page.locator("#graphics").selectOption("performance");
+      await page.locator("#entrances").check();
+      await page.locator("#frame-stats").check();
+      await page.locator("#close-help").click();
+      await page.locator("#player").selectOption("chad");
+      await page.locator("#opponent").selectOption("dale");
+      await setBookingSeed(page,seed);
+      await page.locator("#quick").click();
+      await expect(page.locator("#intro")).toBeVisible({timeout:60000});
+      // The cue only lasts through hit stun. Observe from before the tap
+      // so the round trip to the frame-time readout cannot miss it.
+      if(seed===2)await page.evaluate(()=>{
+        const coach=document.querySelector("#coach");
+        window.cues=[];
+        new MutationObserver(()=>{
+          if(window.cues.at(-1)!==coach.textContent)window.cues.push(coach.textContent);
+        }).observe(coach,{childList:true,subtree:true,characterData:true});
+      });
+      if(device==="touch")await page.locator('.buttons [data-control="kick"]').tap();
+      else await page.keyboard.press("k");
+      await expect(page.locator("#intro")).toBeHidden();
+      await expect(page.locator("#frame-readout")).toContainText("Press to pose",{timeout:60000});
+      if(seed===2){
+        await expect.poll(()=>page.evaluate(()=>window.cues.join(" / ")),{timeout:12000}).toContain("Kick interrupted");
+        await expect(page.locator(".fighter-stats").first()).not.toContainText("100 HP");
+      }else await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:30000});
+    } finally {await context.close();}
+  });
+}
+
 test("Quick match waits in reach and a real first key can score",async({page})=>{
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -14,17 +67,7 @@ test("Quick match waits in reach and a real first key can score",async({page})=>
   await page.locator("#close-help").click();
   await page.locator("#player").selectOption("chad");
   await page.locator("#opponent").selectOption("dale");
-  // Fix only the next booking draw. The live normal CPU can legitimately
-  // meet this opener with a clash (seed 2). Seed 1 tests scored contact.
-  await page.evaluate(()=>{
-    const random=crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues=values=>{
-      if(!(values instanceof Uint32Array) || values.length!==1)return random(values);
-      delete crypto.getRandomValues;
-      values[0]=1;
-      return values;
-    };
-  });
+  await setBookingSeed(page,1);
   await page.locator("#quick").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#coach")).toHaveText(/In reach|Step in · Punch or Kick to leap into range/);

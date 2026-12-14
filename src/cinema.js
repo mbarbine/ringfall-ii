@@ -2,6 +2,8 @@
 import * as T from "three";
 import {studio} from "./ultra.js";
 
+const focusBones=["head","pelvis","rightFoot","leftFoot","rightHand","leftHand"];
+
 // Resolve scene-linear highlights once, after depth-aware diffusion. The
 // sharp interval spans both bodies, including the far end of a long throw.
 export function cinemaLens(renderer){
@@ -10,7 +12,7 @@ export function cinemaLens(renderer){
   const hdr=renderer.extensions.has("EXT_color_buffer_float");
   if(!hdr)return null;
   const counts=gpu.getInternalformatParameter(gpu.RENDERBUFFER,gpu.RGBA16F,gpu.SAMPLES);
-  const samples=Array.from(counts??[]).filter(n=>n<=4)[0]??0;
+  const samples=Math.max(0,...Array.from(counts??[]).filter(n=>n<=4));
   let film=null,disposed=false;
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
@@ -31,11 +33,10 @@ export function cinemaLens(renderer){
         return n*f/(f-texture2D(depth,uv).x*(f-n));
       }
       void main(){
-        float z=rangeAt(v);
-        float coc=smoothstep(zone.y+.36,zone.y+5.8,z)*blur;
+        float coc=blur>0. ? smoothstep(zone.y+.36,zone.y+5.8,rangeAt(v))*blur : 0.;
         vec3 c=texture2D(colour,v).rgb;
         if(coc>.035){
-          vec2 stepUV=px*min(6.,coc*3.35);
+          vec2 stepUV=px*min(8.,coc);
           float sum=1.;
           vec2 a=vec2(.41,.0);
           for(int i=0;i<12;i++){
@@ -81,28 +82,41 @@ export function cinemaLens(renderer){
     const k=Math.min(1,Math.sqrt(cap/(resolution.x*resolution.y)));
     const w=Math.max(1,Math.round(resolution.x*k)),h=Math.max(1,Math.round(resolution.y*k));
     if(!film || film.width!==w || film.height!==h){
-      film?.dispose();
+      releaseFilm();
       film=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples,
         depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
       colour.value=film.texture;depth.value=film.depthTexture;
     }
-    camera.updateMatrixWorld(true);
-    let low=Infinity,high=0;
-    for(const actor of actors){
-      for(const name of ["head","pelvis","rightFoot","leftFoot"]){
-        const z=-actor.bones[name].getWorldPosition(at).applyMatrix4(camera.matrixWorldInverse).z;
-        low=Math.min(low,z);high=Math.max(high,z);
+    blur.value=0;
+    if(studio.focus){
+      camera.updateMatrixWorld(true);
+      let low=Infinity,high=0;
+      for(const actor of actors){
+        if(actor.root?.visible===false)continue;
+        for(const name of focusBones){
+          const bone=actor.bones[name];
+          if(!bone)continue;
+          const z=-bone.getWorldPosition(at).applyMatrix4(camera.matrixWorldInverse).z;
+          low=Math.min(low,z);high=Math.max(high,z);
+        }
+      }
+      if(high>0){
+        nearFar.value.set(camera.near,camera.far);
+        zone.value.set(low,high);
+        // Keep distant seats soft at higher resolution while protecting
+        // extended hands. Use the short edge for portrait and landscape.
+        const radius=T.MathUtils.clamp(3.35*Math.min(w,h)/720,3.35,4.8);
+        blur.value=studio.focus*(review?1.22:.91)*radius;
       }
     }
-    nearFar.value.set(camera.near,camera.far);
-    zone.value.set(low,high);
-    blur.value=studio.focus*(review?1.22:.91);
     grade.value=studio.grade;
     px.value.set(1/w,1/h);
     const old=renderer.getRenderTarget();
-    renderer.setRenderTarget(film);
-    try{renderer.render(arena.scene,camera);}
-    finally{renderer.setRenderTarget(old);}
+    const face=renderer.getActiveCubeFace?.(),level=renderer.getActiveMipmapLevel?.();
+    try{
+      renderer.setRenderTarget(film);
+      renderer.render(arena.scene,camera);
+    }finally{renderer.setRenderTarget(old,face,level);}
     renderer.render(scene,ortho);
   }
   // This pass lives outside the arena scene graph. Its owner must release

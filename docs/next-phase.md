@@ -1,34 +1,10 @@
 # Ringfall II · implementation and acceptance review
 
-## Ultra acceptance
-
-Use [all nine scenes](ultra.md). Scrub forward and back through the same hit. Inspect grip release, the hair bundle and shirt wear from both sides. Repeat at ⅛×, with reduced motion and with blood disabled. Confirm speed remains independent of shared room timing.
-
-Compare Air surge at F 46 from Side and Reverse. The sole should lead the knee into the opponent. Resize the paused view, step back once and advance again. For the two royal finishes inspect the last five ticks before F 128 or F 113 and the first seven after. Save the matchup link, view, frame, device and input sequence when reporting a mismatch. [Release evidence](evidence/0.5.0-validation.md)
-
-## Breakneck acceptance
-
-[Use the current move guide](breakneck.md) and [check the results](evidence/0.39.0-validation.md). In Rush, compare a straight run, cross run, running jump and cross jump with the same attack. A spent star must clear immediately. Under a mount, compare a free push, a guarded bridge and an attempted escape during danger. Switch reduced motion on, then repeat a slam. Spectator and network play must retain the server clock.
-
-The following sections preserve earlier acceptance plans. Outstanding review includes real-device ergonomics, independent likeness feedback and visual inspection of hair, cloth and arm intersections under each camera.
-
-**Ringside · 0.32.1 · rules 31** · [Combat review](first-bell.md) · [Validation](evidence/0.32.0-validation.md)
-
-Start Quick match with a single punch. Then try Punch, Punch, Kick. Compare standing still with closing distance through normal Start. Switch to Ten kicks, Hardline headbutt, Flying catch and Mount rush in Training camp. Try the same combination in each of the four styles. Repeat against resistance, switch seats and log which inputs felt late or produced a different action. Keep the original commands, card and equipment settings with the observation.
-
-## Earlier Contact Repair review
-
-**Contact Repair · 0.31.0 · rules 30** · [Measurements](evidence/0.31.0-validation.md) · [Plan and open work](combat-repair-plan.md#8-contact-repair-implementation-and-next-tests)
-
-## Test the new controls with two people
-
-Switch seats after each round. Start a fresh tie with one tap, then two. Follow with a five-tap burst. Test a block, escape, interruption and a deliberate throw. Distinguish a missed press from a move that started but missed. Try both players reaching for a grab on the same frame. Move apart and try it again. Confirm the result remains clear on replay.
-
-Compare an overhead cover and a low camera through every escape pulse. Look for light between wrist and knee, a floating supporting hand, merged heads or a change of identity when rewinding. In a room, switch tabs while running and check that control expires. Repeat with a real controller and a phone over Wi-Fi. Record the build, venue, seed, seat, device and frame times with each issue.
-
-## Earlier Follow Through review
+> This page records an earlier release. For Contact Repair 0.5.1 and rules 39 use [current controls](controls.md), [reconciled source](branch-review.md) and [release evidence](evidence/0.5.1-validation.md).
 
 **Follow Through · 0.30.0 · rules 29** · [Release measurements](evidence/0.30.0-validation.md) · [96-route ledger](evidence/0.27.0-ledger.json)
+
+This review remains pinned to Follow Through. Incoming [PR15 0.31.0 / rules 30](evidence/0.31.0-validation.md), First Bell/Ringside, Roughhouse, Riot Act, Wild Card, Live Wire, Breakfall, Full Contact, Breakneck, Ultra and Block Party are retained in the **0.5.1 / rules-39 combined candidate**. The [latest source reconciliation](051-source-reconciliation.md) and earlier [integration decisions](pr16-pr18-reconciliation.md) describe their separate boundaries. Use [current controls](controls.md) for the six-button contract and [the full repair plan](combat-repair-plan.md) for the eleven defects, six visual references and remaining ten-phase program. Earlier measurements below are historical; [current validation](evidence/0.5.1-validation.md) remains pending for the final combined source.
 
 ## Test a retreat, a stop and a sidestep
 

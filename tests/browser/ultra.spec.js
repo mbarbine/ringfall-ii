@@ -145,3 +145,42 @@ test("a royal quick card reaches the opening bell with both wrestlers",async({pa
   await expect(page.locator("#seed-book select")).toHaveValue(card);
   expect(errors).toEqual([]);
 });
+
+test("impact seek, manual recovery and simultaneous punches keep their camera and event frame",async({page},info)=>{
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("console",event=>{
+    if(event.type()==="error" && /shader|webgl|uncaught/i.test(event.text()))errors.push(event.text());
+  });
+  await page.goto("/?film=recovery&frame=129&angle=side");
+  const frame=page.locator("#film-frame");
+  await expect(frame).toHaveText("F 129",{timeout:60000});
+  const still=async name=>{
+    await page.keyboard.press("F2");
+    await expect(page.locator("#film-tools")).toBeHidden();
+    await page.screenshot({path:info.outputPath(name+".png")});
+    await page.keyboard.press("F2");
+  };
+  await still("plant");
+  await page.locator("#film-impact").click();
+  await expect(frame).toHaveText("F 82");
+  await expect(page.locator("#film-play")).toHaveText("Play");
+  await expect(page.locator("#film-angle")).toHaveText("Side");
+  await still("landing");
+  for(const tick of [117,128,130,139,156,184]){
+    await page.locator("#film-scrub").fill(String(tick));
+    await expect(frame).toHaveText("F "+tick);
+    await still("rise-"+tick);
+  }
+  await page.locator("#film-scene").selectOption("trade");
+  await expect(page.locator("#film-scrub")).toHaveAttribute("max","54",{timeout:45000});
+  await page.locator("#film-impact").click();
+  await expect(frame).toHaveText("F 9");
+  await still("trade");
+  await page.locator("#film-angle").click();
+  await still("trade-side");
+  await page.locator("#film-angle").click();
+  await still("trade-reverse");
+  await expect(frame).toHaveText("F 9");
+  expect(errors).toEqual([]);
+});

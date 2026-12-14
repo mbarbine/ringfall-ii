@@ -1,6 +1,7 @@
 // src/infighting.js
 import { blendFor } from "./spotbook.js";
 import { sample } from "./initiative.js";
+import { amendActionInstance } from "./action-state.js";
 
 // Each arc has a different windup, contact height, elbow/knee path, trunk
 // rotation and recovery. Timings are measured on the authority's 60 Hz clock.
@@ -91,8 +92,8 @@ export function steerTie(m,inputs) {
     if(!f.age)continue;
     let a=inputs[f.slot];
     const b=inputs[p.slot];
-    const haul=m.version>=32 && f.haul && m.tick-f.haul.start<39;
-    if(f.haul && (!haul || a.guard || f.inside || f.commit))delete f.haul;
+    const haul=m.version>=32 && f.haul && m.tick-f.haul.start<39 && !a.guard && !f.inside && !f.commit;
+    if(f.haul && !haul){delete f.haul;amendActionInstance(f);}
     if(haul && !a.act && !a.guard && Math.hypot(a.x,a.z)<.2) {
       const length=Math.hypot(f.haul.x,f.haul.z);
       a={...a,x:length>.2?f.haul.x/length:-Math.sin(f.angle),

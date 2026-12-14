@@ -23,6 +23,11 @@ export function scramble(f, input) {
   if (!f.wake && input.act === "action") {
     const length = Math.max(1, Math.hypot(input.x,input.z));
     f.wake = { x:input.x/length, z:input.z/length, start:Math.max(f.age,24) };
+    // The crawl stops immediately. Retain only the last supporting pose
+    // so a manual rise can lift the palm smoothly on every camera.
+    if(f.rules>=39 && f.crawl) {
+      f.wake.plant={weight:f.crawl.weight,phase:f.crawl.phase};
+    }
   }
   if (!f.wake || f.age < f.wake.start) return;
   const t = f.age - f.wake.start;

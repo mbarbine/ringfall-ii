@@ -1,6 +1,7 @@
 // src/continuations.js
 // The label and the match command are derived from the same position.
 // Never translate an old standing burst into attacks on a falling opponent.
+import {inputReceipt} from "./command-queue.js";
 const inside={kung:"clinching_knee",smack:"collar_slap",headbutt:"tie_headbutt"};
 const buttons=["kung","smack","slam","drag","headbutt"];
 export function moveRow(f,p) {
@@ -25,6 +26,9 @@ export function positionalInput(f,p,raw) {
   if(f.mode==="carrier")return send(["kick","punch","punch","grapple","action"][i],i===2);
   if(f.mode==="jump" && i<3)return send(["kick","punch","grapple"][i]);
   if(f.mode==="grip") {
+    if(f.rules>=39 && f.rear && i<3)return {...send("throw"),
+      requestedAct:raw.requestedAct??raw.act,
+      releaseCall:["full_nelson_slam","german_suplex","olympic_slam"][i]};
     if(f.rear && i<3)return send(["kick","punch","grapple"][i]);
     if(!f.rear && inside[raw.act])return {...send(i===0?"kick":"punch",true),clinch:inside[raw.act]};
   }
@@ -42,6 +46,32 @@ export function positionalInput(f,p,raw) {
 // Only a fresh, explicit call in the last quarter second of a throw can
 // survive the landing. Reversals, a new target and a guard all erase it.
 export function landingInput(m,f,p,raw) {
+  if(m.version>=39) {
+    const prior=f.afterThrow;
+    const cancel=reason=>{
+      if(f.afterThrow)inputReceipt(f,m.tick,f.afterThrow.cmd,"canceled",reason);
+      delete f.afterThrow;
+    };
+    if(prior && (raw.guard || raw.neutral || raw.act))cancel(raw.guard||raw.neutral?"defense":"replaced");
+    if(f.mode==="throw" && p?.mode==="thrown" && f.target===p.slot && p.target===f.slot) {
+      if(!raw.guard && (buttons.includes(raw.act) || raw.act==="fly") && f.duration-f.age<=15) {
+        f.afterThrow={cmd:{...raw},pressedAt:raw.pressedAt??m.tick,slot:p.slot,until:m.tick+16};
+        inputReceipt(f,m.tick,raw,"queued","landing");
+        return {...raw,act:null};
+      }
+      return raw;
+    }
+    const entry=f.afterThrow;
+    if(entry) {
+      if(!raw.act && !raw.guard && m.tick<=entry.until && f.mode==="ready" &&
+         p?.mode==="down" && p.slot===entry.slot && p.outside===f.outside) {
+        delete f.afterThrow;
+        return {...entry.cmd,landing:true};
+      }
+      cancel(m.tick>entry.until?"expired":"target-changed");
+    }
+    return raw;
+  }
   if(f.mode==="throw" && p?.mode==="thrown" && f.target===p.slot && p.target===f.slot) {
     if(raw.guard || raw.act)delete f.afterThrow;
     if(!raw.guard && (buttons.includes(raw.act) || m.version>=34 && raw.act==="fly") && f.duration-f.age<=15) {
@@ -55,7 +85,7 @@ export function landingInput(m,f,p,raw) {
   if(entry) {
     delete f.afterThrow;
     if(!raw.act && !raw.guard && m.tick<=entry.until && f.mode==="ready" &&
-       p?.mode==="down" && p.slot===entry.slot && p.outside===f.outside)return m.version>=37?{...entry.cmd,pressedAt:entry.pressedAt,fromLanding:true}:entry.cmd;
+       p?.mode==="down" && p.slot===entry.slot && p.outside===f.outside)return entry.cmd;
   }
   return raw;
 }

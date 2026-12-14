@@ -1,28 +1,38 @@
 # Front Royal Wrestling Federation · Ringfall II
 
-## Ultra · 0.5.0 · rules 38
+[Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Screenshot repair and execution plan](docs/combat-repair-plan.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
-On current main, [start a royal match](https://frwf2.ja1.io/?quick=royal) and press **K** or tap **Kick** at the bell. With assist on, the wrestler runs into range. Use the speaker in the match to hear contact. [Inspect the airborne kick from behind at frame 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse). **Copy frame link** shares a built-in shot with its angle and frame.
+## Contact Repair · 0.5.1 · rules 39
 
-[Play the Front Royal block party](https://frwf2.ja1.io/?quick=royal). The desk opens with the King and Queen of England, two original FRWF characters. Book the full roster from either corner.
+[Current controls](docs/controls.md) · [Film room and Surge](#film-room-and-surge) · [Validation and remaining limits](docs/evidence/0.5.1-validation.md)
 
-[Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear) · [Release checks](docs/evidence/0.5.0-validation.md)
+[Start a royal match](https://frwf2.ja1.io/?quick=royal) with the fictional King and Queen of England. Centre the stick and press **K** or tap **Kick** at the bell. With assist on, the wrestler runs into range. The opponent can still block or clash. These links open the live build. [Check its version](https://frwf2.ja1.io/api/release) before comparing it with this release.
 
-Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Use F2 for a clean shot. See the [Kick](https://frwf2.ja1.io/?film=kick), [Air surge](https://frwf2.ja1.io/?film=surge) and both royal finishes in the nine-scene Film room. Choose **Classic** to put Chad in wrestling trunks.
+**Keyboard defaults** are J Punch, K Kick, L Grab, I Guard, E Action, Space Jump/Pin, H Headbutt, U Fly and Y Throw. Existing custom assignments keep their actions. Touch has six primary buttons and extra moves under More. In a grip, Punch and Kick stay strikes. Use Action or Throw to release. Only the named release window changes Punch and Kick to Sling and Drive.
 
-Hold Run and tap Action from several steps away for **Surge**. Pick a strike on the way in. Choose the follow-up on a knockdown. **Saved matchups** remembers the most recent eight singles starts, including the seed. Pin six favourites or send a friend the opening. [Controls and timing](docs/ultra.md#play-surge).
+**Kick interrupted** means a faster strike caught you before contact. Guard and counter on the next opening. Each press has its own receipt. Repeated attacks keep separate start times in online play. A receipt can tell you that an attack started. The combat event tells you whether it landed. This revision also adjusts guards, lifts, covers and the way limbs respond to impact.
 
-## Breakneck · 0.39.0 · rules 38
+## Film room and Surge
 
-[Play Rush with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Find all twenty moves](docs/breakneck.md) · [Release checks](docs/evidence/0.39.0-validation.md)
+- **Opening strike.** In local Rush or Royal singles, the assist works for a neutral Punch, Kick, Smack or Kung kick at the opening bell. Tap Punch or Kick during the entrance to go straight to the move. Keyboard and controller presses also carry through. Steering, Guard or explicit Run keeps footwork manual. Once the clock starts, use [Run + Action](docs/ultra.md#play-surge) for Surge.
+- **Get back up.** [Watch Chad recover](https://frwf2.ja1.io/?film=recovery&frame=129&angle=side). Step back once for the last crawling pose. Step forward to see the planted hand release as he brings his feet under him. During a match, steer while down and press Action to get up.
+- **Trade punches.** [See both punches connect](https://frwf2.ja1.io/?film=trade&frame=9&angle=reverse). Choose **Impact** to return to the contact tick from any angle. Auto playback eases into and out of slow motion.
+- **Frame links.** [Inspect the airborne kick from behind at frame 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse). Choose **Copy frame link** to pause a built-in shot and share its tick and camera. If clipboard access is blocked, copy the selected URL. Local graphics settings still apply. Personal replays stay local.
+- **Contact.** [Open Blood flow at frame 74](https://frwf2.ja1.io/?film=wear&frame=74&angle=side) with blood and motion enabled. Step back to the hits at ticks 35 and 61, then return to 74. Check the overlapping drops and spectator reactions. Seeking stays silent. Auto, Side, Reverse and High frame both heads for standing facial strikes. Tight favours the contact point.
+- **Sound.** Use the speaker in the match or open More on compact screens. [Impact volume](docs/ultra.md#tune-the-presentation) sets hits and their reflections from 0% to 160%, starting at 110%. Music and crowd levels stay independent.
+- **Audience and hair.** Watch for the front row flinching at a crash and rival sections reacting differently to an escape. Long locks, ribbons and their shadows bend around two approximate body shapes and spread at the deck. Limbs and props can still intersect the hair.
 
-As Chad, hold **Shift + D** for a short run. Tap **Space** and then **U** on the way up for Summit Breaker. On touch, push the stick to its rim, then tap **Jump** and **Fly**. Try V, B, H or U on the ground and in the air. Steer across the opponent to change lanes. The star on Fly means you can spend 75 hype on a special.
+Both corners can use the full roster. The [Block Party guide](docs/ultra.md) covers local tuning, the original nine of eleven shots and [saving a matchup](docs/ultra.md#save-an-opening).
 
-**Steer while down to crawl.** Kick lets you roll before a drop, push free between mounted hits or bridge after a block. A blocked strike and an empty stamina bar still matter. Watch the button for the open window. Long slams slow down through impact in local play. Match damage builds on the struck side and affects swelling, cloth, blood transfer and floor marks. Controls includes reduced motion and a blood switch.
+## Compatibility and remaining work
 
-Grab now finishes a confirmed clinch combination. Punch and Kick keep working inside. The Full Contact table below still applies to standing attacks and Change Levels.
+The [source review](docs/branch-review.md) tracks main through [`75a5a692`](https://github.com/mbarbine/plathorm-FRWF-2/commit/75a5a69279adc0535ffa30df0b7cf814a897bfd6) alongside the rules 39 repair. Public rules 30–38 keep their own simulation, packet and rendering code. The rules 38 archive reproduces [Block Party `05cb6b72`](https://github.com/mbarbine/plathorm-FRWF-2/commit/05cb6b72ca224acf25be5a36b9a68ca2b68337c7). [Breakneck](docs/breakneck.md) used the same rules number with different behavior. See the [historical reports](docs/evidence/0.5.0-source-attribution.md) for the scope of earlier results.
 
-[Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Review delivery and remaining work](docs/next-phase.md) · [Check the live build](https://frwf2.ja1.io/api/release)
+The [repair plan](docs/combat-repair-plan.md) tracks eleven defect screenshots, 54 findings, ten phases and six visual references. Physical GPU testing and human review of contact, faces, materials, lighting and audience movement remain open. Voiceover is outside this release.
+
+## Earlier published controls and release context
+
+The following versioned sections preserve earlier releases. The [current rules 39 guide](docs/controls.md) governs the candidate when an older tie, shortcut or release instruction differs.
 
 ## Full Contact · 0.38.0 · rules 37
 
@@ -41,7 +51,7 @@ In **Change Levels**, close the gap and release the stick. Tap **Kick**, **K** o
 
 Chad wears his white vest and uses a feathered facial projection from his roster photo. Mondo wears his green mask, folded striped wrap and mushroom tie-dye shirt. These are fitted changes to the existing bodies. Custom creations keep their own gear.
 
-The release sections below record older controls. The table above takes precedence for current matches.
+This section records the published Full Contact controls. The candidate keeps its level-kick targeting and gear; the current defaults above also provide explicit Action/Throw/Slam release controls and per-press receipts.
 
 ## Breakfall · 0.37.0 · rules 36
 
@@ -108,7 +118,7 @@ The first player to meet the objective wins. Regular finishes still count. Air S
 | Mounted | Body | Head | — | — | — |
 | Carry | Running powerslam | Powerbomb | Press slam | Side toss | Driver |
 
-The named buttons change with the position. The mounted sequence B → V → B hits head, body, head. A new grounded pickup needs a nearby target and 12 stamina. During the carry you can steer, change the throw or cancel the booked release with Dodge. The rider can escape before release. Open Gym now offers 35 sequences.
+The named buttons change with the position. The mounted sequence B → V → B hits head, body, head. A new grounded pickup needs a nearby target and 12 stamina. During the carry you can steer, change the throw or cancel the booked release with Dodge. The rider can escape before release. Riot Act introduced 35 Open Gym sequences; the current catalogue contains 50, including Fly, rope reversals and Breakfall.
 
 ## Roughhouse · 0.33.0 · rules 32
 
@@ -133,7 +143,7 @@ Use the stick, arrows or WASD with N to choose a throw. Centering the stick vari
 
 **Open Gym** runs 32 input sequences against a partner using the game clock. Choose Watch, cycle 1×, 0.5× or 0.25×, then press Your turn to repeat the setup. An attack during a demo also restarts it under your control. Reset restages the pair. Gym results do not count toward your record. Outside the gym, stamina, misses, counters and knockdowns still limit a string.
 
-## Ringside · 0.32.1 · rules 31
+## Context shortcuts
 
 **Start a Quick match and press 2 for a wheel kick.** The move strip changes with your position. On a phone tap **More**. On a controller the first three shortcuts use D-pad Left, Down and Right. Up remains Headbutt. Remapped number keys retain their bindings. Each shortcut sends one normal input, so timing, stamina, counters and distance still matter.
 
@@ -143,15 +153,15 @@ Use the stick, arrows or WASD with N to choose a throw. Centering the stick vari
 | Holding Guard | Chop | Heel drop | Spinning back kick | Inside reap |
 | Airborne, early in a jump | Blue Ridge Cutter | Mill Wheel | Switchblade Toss | Quarry Drop |
 | Fresh front grip | Inside strike | Knee | Lift | Throw |
-| Front grip with Guard in the ring | Arm drag | Takedown | Irish whip | Corner whip |
+| Front grip with Guard | Arm drag | Takedown | Lift | Release hold |
 | Opponent down and in reach | Elbow drop | Leg drop | Head plunge | Mount |
 | Mounted | Head shot | Body hook | Cancel pending taps | — |
 
 **Try a chain.** Jump, then tap 1. When the opponent lands and the strip switches to the mat, press 4. Tap 1, 2, 1 for Thunder Roll or 2, 1, 2 for Rib Rattler. Blocking, escape and reversal can break the sequence. On your feet, watch the highlighted Punch or Kick after a confirmed hit. Keep the stick centered to follow the named combo.
 
-**New presentation.** Each discipline now has its own guard, shoulder movement and free-hand animation. Hits travel through the head, torso or supporting leg, followed by a protective motion and recovery. Auto camera tracks high and low strikes, heavy exchanges get a rim light, and the canvas carries twelve different patterns. Reduced motion disables camera accents and supported controller rumble. Turn off blood to hide marks. The linked measurements cover First Bell, before this presentation update.
+**Retained presentation.** Each discipline now has its own guard, shoulder movement and free-hand animation. Hits travel through the head, torso or supporting leg, followed by a protective motion and recovery. Auto camera tracks high and low strikes, heavy exchanges get a rim light, and the canvas carries twelve different patterns. Reduced motion disables camera accents and supported controller rumble. Turn off blood to hide marks. The linked measurements cover First Bell, before this presentation update.
 
-## First Bell · 0.32.0 · rules 31
+## First Bell exchanges retained
 
 [Ten kicks](https://frwf2.ja1.io/?mode=training&drill=ten) · [Hardline headbutt](https://frwf2.ja1.io/?mode=training&drill=hardline) · [Flying catch](https://frwf2.ja1.io/?mode=training&drill=skycatch) · [Mount rush](https://frwf2.ja1.io/?mode=training&drill=thunder)
 
@@ -174,43 +184,33 @@ Try **Flying catch** and **Mount rush** in Training camp. Turn on frame stats to
 
 [Combat review and production plan](docs/first-bell.md) · [Measured results and limitations](docs/evidence/0.32.0-validation.md)
 
-## Earlier combat systems
-
-**Contact Repair 0.31.0 · rules 30** keeps the next strike you tap as you recover. In [ordinary singles](https://frwf2.ja1.io/?mode=singles), try five quick taps against a guard. Then grab at close range, center the stick and double tap Punch or Kick while the tie settles. Each press asks for one inside strike, up to five. A single tap still books a throw. Hold Guard with a strike to go straight to inside work. Use Grab to throw. A block, escape, reversal or exhausted wrestler can end the sequence. The [Inside three lesson](https://frwf2.ja1.io/?mode=training&drill=inside) keeps its three-hit exercise.
-
-Two eligible strikes that land on each other at the same instant now send both wrestlers back. Try going for a Grab at the same time as your opponent. In a four-person match, point toward a nearby rival as you start a standing attack. Neutral assistance considers recent movement, guard and tempo. Directional calls still take priority.
-
-**Online** sends a neutral input when you switch windows. The room releases silent controls after 600 ms. A brief disconnect still has its seat reservation. If the server loses the live match, start a new room.
-
-[Review the measurements](docs/evidence/0.31.0-validation.md) or [follow the upgrade plan](docs/combat-repair-plan.md#8-contact-repair-implementation-and-next-tests).
+## Core fighting controls
 
 **Follow Through** gives you one more step when a rival retreats. Open [Follow through](https://frwf2.ja1.io/?mode=training&drill=pursuit). Tap **Action**, release it, then tap again when **Pursue** appears. Use **E** on a keyboard or **Y** on a standard controller. The practice partner backs away and the wind-up slows briefly. One tap falls short in this drill.
 
 In a match, stand close with at least 75 hype. The second tap costs four extra stamina and commits you to the original line. Save it if your opponent stands still. When defending, watch the timer on Guard. A sidestep, guard, dodge or reversal can spoil the finish. When answering a block or a miss, a neutral strike now favors a move that can arrive before the opening closes.
 
-**Crossfire** reads the exchange when you press Punch or Kick. Leave the stick neutral for assistance. A light angle nudges the choice. Give a firm direction to call your own move. Keep using the existing controls for running, jumping and booked combinations.
+**Assisted fighting.** Leave the stick neutral when pressing Punch or Kick for a legal choice based on range, available space and the visible exchange. Crossfire commits a short step; a light angle nudges the choice and a firm direction calls your own move. Running, jumping and booked combinations retain their controls. Aftershock rewards three clean standing hits that change level each time, with no more than 1.25 seconds between hits; a miss, block or counter ends the run. The third contact adds recoil and six hype, or ten in Brawl. Each press remains defendable.
 
 **Watch for gold.** After a plain block or an opponent’s missed strike, release Guard and answer quickly. Land a standing strike within 26 ticks (about 0.43 seconds) to earn a Riposte. It adds recoil and four hype, seven in Brawl. The step commits when you attack. Your opponent can still move clear. A well-timed parry or weave keeps its own return.
 
 **Take the mount.** Open [On the mat](https://frwf2.ja1.io/?mode=training&drill=mat) and press Guard + Punch. After the pounce, choose Punch for the head or Kick for a body hook. Press once per beat. Defending in a match, block a landing or strike, keep Guard held and tap Grab within a quarter second to bridge out. Keep nine stamina in reserve.
 
-Try Punch, Punch, Kick at close range against a stationary rival. Aim for three clean standing hits, changing level on each contact. Land the next hit within 1.25 seconds of the last one. A block, miss or counter ends the run. The third hit earns stronger recoil and six extra hype, or ten in Brawl. The opponent can still defend each press.
+Inside a grip, Punch or Kick selects a short strike; neutral inputs can use guard and stamina to choose its form. Action or Throw releases. Brawl opponents pursue more late ground exchanges. These Aftershock features from 0.28 remain in the repair.
 
-In Brawl, Guard + Punch or Guard + Kick during a tie lets your wrestler choose a short strike based on the guard and stamina. Opponents pursue more ground exchanges, including late in a bout. Keep a roll or a timed guard ready.
-
-**Returning controls.** Turn a timed guard into a step, bring a grounded rival into rear control or save a teammate before a landing. The roster blends kung fu, capoeira, jiu-jitsu and prison brawl across 23 wrestlers, five venues and 24 drills.
-
-**Try this in ordinary singles.** Close the distance, tap Punch twice, then Kick. Watch the remaining P and K marks. Take a step back and try it again. A miss costs more recovery. Hold Guard to stop a queued follow-up. Up to four presses can wait behind the first strike. Losing the target, getting interrupted, running away or falling short on stamina can cut the sequence short.
+**Try this in ordinary singles.** Close the distance and tap Punch five times. Watch each accepted attack and the remaining P marks. Repeat while recovering, then inside a secured grip. Punch remains a hand strike; Kick remains a knee or leg attack. Action or Throw commits to the release. A miss costs recovery. Guard can stop a standing sequence, and an opponent can interrupt it. A press receipt distinguishes a queued attack from a refusal or cancellation; accepted presses do not guarantee hits.
 
 ## Start with one exchange
 
 1. Try [Air time](https://frwf2.ja1.io/?mode=training&drill=airborne). Jump, tap Punch while airborne, then try Jump followed by Kick. Steer across your opponent for a turning attack.
-2. In [Inside three](https://frwf2.ja1.io/?mode=training&drill=inside), Grab and hold Guard. Press Punch or Kick on each confirmed contact. After three, release Guard and throw with Punch or Kick.
+2. In [Inside three](https://frwf2.ja1.io/?mode=training&drill=inside), Grab, then press Punch or Kick. After three clean contacts, use Action or Throw for the chain finish. Training uses the live control grammar.
 3. In [Beat the count](https://frwf2.ja1.io/?mode=training&drill=breakout), release and tap again to fill the escape meter. A tap on green adds progress. Holding a button supplies one press.
 4. Open **Controls → Paced escapes**. In [Break the clutch](https://frwf2.ja1.io/?mode=training&drill=clutch), tap when the prompt changes to **Tap now**. Release before trying again. A green beat can earn an extra step.
 5. Return to the desk for **Quick match** or **Play daily**. In a match your opponent can move out of range, turn a block into a counter or roll out of a landing. The drills simplify selected choices and timing.
 
 ## Controls
+
+These are candidate 0.5.1 defaults. Full device qualification remains pending; see the [current control contract](docs/controls.md).
 
 | Intent | Default keyboard | Standard controller | Touch |
 | --- | --- | --- | --- |
@@ -219,6 +219,8 @@ In Brawl, Guard + Punch or Guard + Kick during a tie lets your wrestler choose a
 | Guard or modify | Hold I | Hold RB | Hold Guard, use a second thumb or slide to the attack |
 | Action | E | Y | Action, changes with position |
 | Jump / Pin | Space | RT | Jump / Pin |
+| Headbutt / explicit Throw | H / Y | D-pad Up; RB + X for a standing headbutt; Action throws from a grip | More → Headbutt / Throw |
+| Fly | U | Start | More → Fly |
 | Dodge / Corner | Q / R | LB / LT | More → Dodge / Corner |
 | Lift or set down gear / Taunt | F / T | R3 / View | More → Gear / Taunt |
 | Pause a local bout | Esc | On-screen pause | Pause |
@@ -238,9 +240,9 @@ In a live match, start Guard while steering across an incoming strike for a time
 
 | Situation | What to do |
 | --- | --- |
-| Front tie | Grab at close range. Steer to turn both wrestlers. The defender can hold Guard to slow travel. Use Guard + Punch or Kick inside, Guard + Action for a trip, or add left or right to the trip for an arm drag. Punch, Kick and Grab call releases. |
+| Front tie | Grab at close range. Steer to turn both wrestlers. Punch strikes inside; Kick drives a knee. Action or Throw releases; Guard + Action or Throw trips, with an arm drag when steering across the opponent. Grab releases your own tie. The defender can hold Guard to slow travel. |
 | Defending a tie | Tap repeatedly to get out. Guard + Grab can reverse a fresh grip with enough stamina. After blocking an inside strike, Grab breaks the tie for the next 16 ticks. Guard + Grab can take rear control. |
-| Rear control | [Switch behind](https://frwf2.ja1.io/?mode=training&drill=switch) with Dodge from a front grip. Use Guard + Action after the turn for a clutch in an eligible two-person bout. As owner, press Action on the pressure beats. |
+| Rear control | [Switch behind](https://frwf2.ja1.io/?mode=training&drill=switch) with Dodge. Punch and Kick remain inside strikes. Throw uses a German suplex on a neutral or retreating stick, a full nelson slam toward the opponent, or an Olympic slam across them. Guard + Action starts an eligible clutch; press Action on its pressure beats. |
 | Carry | Use Lift in a grip or near a downed opponent. Steer, then choose a [release](docs/release-history.md#fight-out-of-the-carry--0170). As defender, [press Grab on green](https://frwf2.ja1.io/?mode=training&drill=escape) to slip or Guard + Grab to take the back with enough stamina. |
 | Corner and ropes | In a tie, aim Corner at a post or Run + Grab toward the ropes. Follow pad contact with Punch or Kick for a splash. Near the ropes, point outward and press Action to exit, inward to return. |
 | On the post | At a free corner, release the stick and press Action to climb. Punch for an elbow, Kick for a missile kick, Jump for a crossbody or Grab for a frog splash. Add Guard for a flip or steer across for a twist. Action steps down. |
@@ -250,11 +252,19 @@ In a live match, start Guard while steering across an incoming strike for a time
 | On your back | Roll early where allowed, guard a landing or Grab between mounted strikes. Guard + Grab just after a mounted block bridges out. After 26 ticks on the mat, Punch or Kick can launch a rising uppercut or scissor against a nearby standing rival. Low health, obstacles and an active count can close the option. |
 | Cover | Action or Jump beside a legal downed rival starts the pin. Jump can mount where covering is unavailable. A count, the table, ring position or a teammate can change the prompt. |
 
-**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. Rapid taps can earn a step every three ticks at 60 Hz. In Paced escapes the first tap earns one step. Wait at least six ticks between presses to earn two at a time. Holding the button still counts only once. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release for 32 ticks (about 0.53 seconds from the grab, including 22 ticks after the grip settles). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
+**Escaping through the meter** takes fresh taps of Punch, Kick, Grab, Action, Jump or Dodge. Rapid taps can earn a step every three ticks at 60 Hz. In Paced escapes the first tap earns one step. Wait at least six ticks between presses to earn two at a time. Holding the button still counts only once. Green beats help in clutches and pins. Damage, stamina, balance, falls and the opposing matchup affect the target. An exhausted wrestler can be unable to escape. Standard singles, including online singles, protect the opening 30 seconds. Other formats have their own finish rules. The older precision lessons, carry escape and Brawl standing count use their own cues. A fresh standing Grab in live play holds an early release until 23 simulation ticks after acquisition begins (about 0.38 seconds at 60 Hz). As defender, tap immediately. A last qualifying tap wins a simultaneous release. As owner, watch the countdown, choose a different release or switch behind. Inside strikes have their own clock.
 
 ### Signatures and the grounds
 
-Build 75 hype for a signature. Use Action at close range or from an eligible grip. Two confirmed strikes followed by a close Grab and Punch or Kick can lead into a chain throw. Lift an opponent and steer toward an intact table for the [table drill](https://frwf2.ja1.io/?mode=training&drill=wreckage). Keep space to complete the landing.
+Build 75 hype for a signature. Use Action at close range or from an eligible grip. Throw keeps a normal release when a signature is ready. Confirm strikes, enter a close grip and use Action or Throw for a chain release. Three clean inside contacts earn the inside finish. Use Gear to lift an opponent and steer toward an intact table for the [table drill](https://frwf2.ja1.io/?mode=training&drill=wreckage). Keep space to complete the landing.
+
+### Chairs and bins
+
+Action or Gear starts a short pickup near loose gear. Contact can interrupt the reach. Punch swings it; Guard + Punch uses a different close strike. Kick or Throw keeps it in hand through a windup, then releases a ballistic projectile. Deliberate stick input sets the aim; neutral input uses the acquired opponent line. Objects can miss, be blocked, hit scenery and settle on the floor. Gear drops the item; Guard + Gear sets it down for a later landing. These are bounded game trajectories and swept collision tests, not a general rigid-body world.
+
+### Contact and reactions
+
+Compact guards, joint limits, measured lift support and explicit floor posts improve measured support and selected comparable poses. Released limbs use a fixed-step articulated response with gravity, segment lengths, floor contact and friction. Gameplay still uses authoritative, authored fall and landing states: this is a hybrid response, not unrestricted active ragdoll. Face/hair and dense cover occlusion remain, and the late-release trunk still follows an authored horizontal path. Existing character meshes, faces and hair limit close-up realism. No voiceover is included.
 
 | Showground gate | House spot |
 | --- | --- |
@@ -280,12 +290,13 @@ The daily card rotates at UTC midnight. Earn a star for reaching the hit target,
 
 - **[Online Tag](https://frwf2.ja1.io/?mode=online-tag)** needs four players. Share the same guest link with three friends. They join as the other captain, your partner, then the other captain’s partner. All four wrestle at once. In private singles and tag, everyone must vote for a rematch within 90 seconds of a normal result.
 - **A lost socket** during play pauses the match. The tab automatically attempts to reclaim its seat within a 12-second server window. Keep the tab open. Leaving or navigating away forfeits the match for that side. Switching tabs preserves the seat. Reloading loses its temporary ticket.
+- **Stale held controls** expire at the authority after one second without a fresh packet. A hidden or unfocused game sends an explicit release. A restarted live room reports interruption instead of silently recreating a match; it does not manufacture a ranked winner. A saved completed result remains valid. Admission budgets bound room creation and active room lifetime.
 - **[Ranked singles](https://frwf2.ja1.io/?mode=ranked)** is a beta queue for two live players using original roster stats in the Dome. Both must join within 30 seconds. Each browser profile starts at 1,000 Elo with K = 24. Only the room reports the decision. The [public top ten](https://frwf2.ja1.io/api/ladder) shows badges, wrestlers and records. Clearing site data loses access to that identity. No verified player accounts or prizes are involved.
 - **Shared designs** appear in the studio. Search published creations by name or build and import them to your roster. The first publisher of a new design can withdraw and restore its public listing from the same browser. Earlier designs have no retroactive ownership claim. Withdrawn designs remain on devices that imported them. Reporting hides a design locally and queues it for review. Reports require human review.
 
 ## Run locally
 
-Use Node 22.13 or newer with npm. CI uses Node 24. The renderer needs WebGL 2.
+Use Node 22.13 or newer with npm. See the [acceptance workflow](.github/workflows/verify.yml) for the CI environment. The renderer needs WebGL 2.
 
 ```sh
 # Repository root
@@ -297,15 +308,15 @@ Open the Vite URL for local play. Use `npm run dev:edge` for the Worker, invitat
 
 ## Deploy the full game
 
-From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. GitHub Actions is disabled for this repository. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release.
+From a clean, intended release checkout with `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` supplied by the environment, run `./cloudflare-deploy.sh`. It builds the game and show, publishes the Worker and assets, then confirms the live ID and bundles. No interactive login is required. `--skip-tests` skips the acceptance commands. `--dry-run` builds without publishing. A merge to main independently triggers Cloudflare Workers Builds. Choose one publication route per release; retain exact local acceptance results and the separate deployment receipt. See [operations](docs/operations.md) for the observed Actions status.
 
-Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.31.0 evidence](docs/evidence/0.31.0-validation.md) separates local results, GitHub workflow status and production identity.
+Read the [release and recovery procedure](docs/operations.md) for checks, credentials, archive verification and rollback. [0.5.1 evidence](docs/evidence/0.5.1-validation.md) separates current results, incomplete qualification and publication. [First Bell’s 0.32.0 evidence](docs/evidence/0.32.0-validation.md) remains its original release record. [Incoming Contact Repair’s exact 0.31.0 evidence](docs/evidence/0.31.0-validation.md), [Follow Through’s 0.30.0 evidence](docs/evidence/0.30.0-validation.md) and [Crossfire’s 0.29.0 evidence](docs/evidence/0.29.0-validation.md) remain separate upstream release records.
 
 ## Project guide
 
 | To understand | Start here |
 | --- | --- |
-| What shipped, what remains and which decisions are open | [Roadmap](ROADMAP.md) and [next-phase plan](docs/next-phase.md) |
+| What shipped, what remains and which decisions are open | [Roadmap](ROADMAP.md) and [complete repair and upgrade plan](docs/combat-repair-plan.md) |
 | Where recent work landed | [Branch and pull request review](docs/branch-review.md) |
 | How controls, poses, the show and Fight Lab interact | [Runtime guide](docs/liveness-upgrade.md) |
 | CPU decisions before the grip change | [Reproducible bout study](docs/evidence/0.25.0-cpu.md) |

@@ -3,7 +3,7 @@
 import {readFile} from "node:fs/promises";
 import {Vector3} from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
-import {createMatch,step} from "../src/simulation.js";
+import {createMatch,step,currentRules} from "../src/simulation.js";
 import {buildActor} from "../src/actors.js";
 import {poseCard} from "../src/ensemble.js";
 import art from "../src/data/visuals.json" with {type:"json"};
@@ -17,7 +17,8 @@ for(const id of ids){
   rigs.set(id,buildActor(id,scene));
 }
 import {palmCenter} from "../src/contact-patches.js";
-for(const [rules,afterBlock] of [[29,false],[30,false],[30,true],[31,false],[31,true]]){
+for(const [rules,afterBlock] of [...new Set([29,30,31,32,currentRules])].flatMap(rules=>
+  rules>=30?[[rules,false],[rules,true]]:[[rules,false]])){
   const palms=[],knuckles=[],faces=[];
   for(const id of ids)for(const other of ids)if(id!==other) {
     const actors=[rigs.get(id),rigs.get(other)];

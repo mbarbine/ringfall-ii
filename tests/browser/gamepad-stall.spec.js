@@ -17,6 +17,7 @@ test("a 60 ms controller pulse starts once during a paint stall and finishes aft
   try {
     await page.goto("/");
     await page.locator("[data-mode=training]").click();
+    await expect(page.locator("#player")).toHaveValue("king");
     await page.locator("#drill").selectOption("throw");
     await page.locator("#start").click();
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
@@ -32,11 +33,11 @@ test("a 60 ms controller pulse starts once during a paint stall and finishes aft
     await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,200)));
     const frames=await page.evaluate(()=>window.paintProbe.delivered);
     await page.evaluate(()=>new Promise(resolve=>{
-      window.pad.buttons[1].pressed=true;
-      setTimeout(()=>{window.pad.buttons[1].pressed=false;resolve();},60);
+      window.pad.buttons[3].pressed=true;
+      setTimeout(()=>{window.pad.buttons[3].pressed=false;resolve();},60);
     }));
-    await expect(page.locator("#feed")).toContainText("Dome Powerbomb",{timeout:5000});
-    expect(await page.evaluate(()=>window.pad.buttons[1].pressed)).toBe(false);
+    await expect(page.locator("#feed")).toContainText("Voltage Jackhammer",{timeout:5000});
+    expect(await page.evaluate(()=>window.pad.buttons[3].pressed)).toBe(false);
     expect(await page.evaluate(()=>window.paintProbe.delivered)).toBe(frames);
     // Polling must not run an unattended throw behind a frozen picture.
     await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,1200)));

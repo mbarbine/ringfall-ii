@@ -1,0 +1,11 @@
+✔ repeated actor replacement releases cloned bones and fitted resources without retiring shared assets (757.335661ms)
+✔ cinema reuses its target across shots and releases its private framebuffer and quad once (4.862848ms)
+✔ disabling and restoring cinema retires only its own target (0.471908ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1350.949487

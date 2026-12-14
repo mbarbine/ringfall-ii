@@ -1,8 +1,18 @@
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
+import * as rules30 from "./legacy/rules30/src/broadcast.js";
+import * as rules31 from "./legacy/rules31/src/broadcast.js";
+import * as rules32 from "./legacy/rules32/src/broadcast.js";
+import * as rules33 from "./legacy/rules33/src/broadcast.js";
+import * as rules34 from "./legacy/rules34/src/broadcast.js";
+import * as rules35 from "./legacy/rules35/src/broadcast.js";
+import * as rules36 from "./legacy/rules36/src/broadcast.js";
+import * as rules37 from "./legacy/rules37/src/broadcast.js";
+import * as rules38 from "./legacy/rules38/src/broadcast.js";
 import { actions as matActions } from "./mat-exchange.js";
 import { easeInOut } from "./rhythm.js";
 import { sampleLooseProps } from "./prop-clearance.js";
 import { sampleGait } from "./locomotion.js";
+import { sampleObjectFrames } from "./object-combat.js";
 
 // A room packet may contain an impact that has not happened at the displayed
 // tick. Reveal decisions and damage together, then sample the committed path.
@@ -87,32 +97,176 @@ const fields = [
   "airFrom",
   "gripLink",
   "spillLanding",
-  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning","actionStart","haul","vx","vz","afterThrow","tieFinish",
+  "sell","rear","switches","pressSide","feint","launch","rebound","dragSide","wake","hit","cornerLanding","inside","gripSpent","legHit","fabric","rack","stepIn","runTicks","coast","matPlay","matSafeUntil","inputFeedback","gaitPhase","recentStrikes","insideLink","flight","jumpRun","breakout","spring","claspAt","commit","returning",
+  // Append wire fields so older replay rows retain their original indices.
+  "actionInstance","actionStartedAt","actionPressId","actionTransitions",
+  "inputReceipts","inputReceiptSeq","objectMove",
+  "actionStart","haul","vx","vz",
+  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch",
+  "crawl","damageMap",
 ];
-const liveFields=[...fields,"releaseMove","wire","missedLift","aerialCatch","crawl","damageMap"];
-const transmitted=m=>m.version>=38?liveFields:fields;
-function publicField(f,k) {
-  const v=f[k];
-  if(!v)return v;
-  if(k==="commit" || k==="afterThrow" || k==="tieFinish")return true;
-  if(k==="wire")return {...v,reply:!!v.reply};
-  if(k==="releaseMove") {
-    const {start,side,lane,at,escape,answeredAt}=v;
-    // The choice is secret until the lift calls it. A defender's wrong
-    // guess never goes on the wire, only whether the window has closed.
-    return {start,side,lane:at?lane:undefined,at,escape,answeredAt,answer:!!answeredAt};
+
+const poseFields = ["mode","action","target","duration","guard","hit","strikeKey","chain",
+  "stepIn","gripLink","airFrom","flight","jumpRun","spring","inside","rear","kicks","switches",
+  "turnStart","takeoff","pressSide","dragSide","guardContact","reaction","returning",
+  "landed","fromCarry","rack","spillLanding","matPlay","objectMove","wake","claspAt","commit",
+  "actionInstance","actionStartedAt","actionPressId","actionStart","haul","vx","vz",
+  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch"];
+
+// Action identity is independent of move name. Two consecutive jabs are two
+// motions; blending their ages can erase the second punch or run time backward.
+export function sampleAction(previous, next, fromTick, tick, toTick) {
+  const result = {};
+  const transitions = (next.actionTransitions ?? []).filter(event => {
+    const at=event.tick??event.t;
+    if(!Number.isFinite(at) || at>tick)return false;
+    if(at!==fromTick)return at>fromTick;
+    // A focus or lease cancellation may amend the last transmitted tick.
+    // Only replay that boundary when it actually withdrew an active cue.
+    const pose=event.pose??event;
+    return pose.actionInstance===previous.actionInstance && (
+      previous.commit && previous.actionTransitions?.at(-1)?.commit && !pose.commit ||
+      previous.releaseMove?.pending && !pose.releaseMove?.pending ||
+      previous.haul && !pose.haul || previous.wire?.reply && !pose.wire?.reply);
+  });
+  const latest = transitions.at(-1);
+  const changed = previous.actionInstance !== next.actionInstance;
+  const boundary = next.actionStartedAt ?? toTick - next.age;
+  const snapshot = latest ?? (changed && boundary > fromTick && boundary <= tick ? next : null);
+  if (snapshot) {
+    const pose = snapshot.pose ?? snapshot;
+    for (const key of poseFields) result[key] = pose[key];
+    const started = pose.actionStartedAt ?? snapshot.tick ?? snapshot.t ?? boundary;
+    result.age = Math.max(0, tick - started);
+  } else if (changed) {
+    result.age = Math.min(previous.duration || Infinity, previous.age + tick - fromTick);
+  } else {
+    result.age = previous.age + (next.age - previous.age) *
+      (tick - fromTick) / (toTick - fromTick);
   }
-  return v;
+  return result;
 }
-export function packFrame(m, since = 0, previousObjects, previousMarks) {
+function publicPressOwner(play) {
+  if(!play?.press)return play;
+  const {press,...visible}=play;
+  return visible;
+}
+
+// Release cues become visible when the lift calls them. A buffered lane and
+// a defender's unsuccessful guess belong only to the match authority.
+function publicRelease(play, ownLane=false) {
+  if(!play)return play;
+  if(play.pending && !ownLane)return undefined;
+  const {start,side,lane,at,escape,answeredAt}=play;
+  return {start,side,lane:at || ownLane?lane:undefined,at,escape,answeredAt,answer:!!answeredAt,
+    ...(ownLane && play.pending?{pending:true}:{})};
+}
+
+// A release acknowledgment confirms a press without publishing its lane or
+// the defender's guess. The owning seat alone retains its command feedback.
+function publicInput(receipt, own=false) {
+  if(!receipt || own)return receipt;
+  const privateChoice=["release-choice","breakfall-choice","choice-locked",
+    "no-release-choice","not-open","guarded"].includes(receipt.reason) ||
+    receipt.move==="sling" || receipt.move==="drive" || receipt.status==="queued";
+  if(!privateChoice && !receipt.beats)return receipt;
+  const {act,move,beats,...visible}=receipt;
+  return privateChoice?visible:{...visible,act,move};
+}
+
+function withoutChoice(value,key) {
+  if(!value?.[key])return value;
+  const visible={...value};delete visible[key];
+  return visible;
+}
+
+function publicTransition(event, own=false) {
+  const pose=event.pose??event;
+  if(!pose.matPlay?.press && !pose.rack?.press && !pose.commit && !pose.afterThrow && !pose.tieFinish && !pose.wire && !pose.releaseMove && !pose.turnStart?.release && !pose.inside?.next)return event;
+  const visible={...pose,
+    ...(pose.matPlay?.press?{matPlay:publicPressOwner(pose.matPlay)}:{}),
+    ...(pose.rack?.press?{rack:publicPressOwner(pose.rack)}:{}),
+    // A pending lift dates the grip commitment even when the pose history
+    // omits the original command. The coach also needs its acquisition tick.
+    ...(pose.commit || pose.mode==="grip" && pose.releaseMove?.pending?{commit:true}:{}),
+    ...(pose.mode==="grip" && pose.claspAt==null?{claspAt:pose.actionStartedAt}:{}),
+    ...(pose.afterThrow?{afterThrow:true}:{}),
+    ...(pose.tieFinish?{tieFinish:true}:{}),
+    ...(pose.releaseMove?{releaseMove:publicRelease(pose.releaseMove,
+      own && ["grip","throw"].includes(pose.mode))}:{}),
+    ...(pose.turnStart?.release?{turnStart:withoutChoice(pose.turnStart,"release")}:{}),
+    ...(pose.inside?.next?{inside:withoutChoice(pose.inside,"next")}:{}),
+    ...(pose.wire?{wire:publicWire(pose.wire)}:{})};
+  return event.pose?{...event,pose:visible}:visible;
+}
+
+function frameField(f,key,sinceTick,viewer,sentHistory) {
+  const own=Number.isInteger(viewer) && viewer===f.slot;
+  if(["commit","afterThrow","tieFinish"].includes(key) && f[key])return true;
+  if(key==="wire")return publicWire(f.wire);
+  if(key==="releaseMove")return publicRelease(f.releaseMove,own && ["grip","throw"].includes(f.mode));
+  if(key==="inside")return withoutChoice(f.inside,"next");
+  if(key==="inputFeedback")return publicInput(f.inputFeedback,own);
+  if(key==="matPlay" || key==="rack")return publicPressOwner(f[key]);
+  if(key!=="actionTransitions" && key!=="inputReceipts")return f[key];
+  // Socket messages can add receipts or replace poses on an already sent
+  // tick. Live rooms retain the immutable rows, replay callers use ticks.
+  const events=sentHistory?f[key]?.filter(event=>!sentHistory.has(event)):
+    Number.isFinite(sinceTick)?f[key]?.filter(event=>(event.tick??event.t)>sinceTick ||
+    key==="actionTransitions" && (event.pose??event).stepIn?.drive?.t>sinceTick):f[key];
+  return key==="actionTransitions"?events?.map(event=>publicTransition(event,own)):
+    events?.map(receipt=>publicInput(receipt,own));
+}
+
+function publicWire(wire) {
+  if(!wire)return wire;
+  const {press,command,cmd,replyCommand,...visible}=wire;
+  return {...visible,...(wire.reply?{reply:true}:{})};
+}
+
+const matchFields=["version","options","tick","phase","score","events","serial","pin",
+  "standCount","progress","result","table","limit","lock","objects","marks","spots",
+  "houseSpots","race","intermission","visitor"];
+const playerFields=["id","design","stats","slot","rules"];
+const frameViewer=(m,viewer)=>Number.isInteger(viewer) && viewer>=0 && viewer<m.players.length?viewer:null;
+
+// Full snapshots bootstrap identity and scenery, but never bypass the same
+// player projection used by compact frames. Historical protocols stay exact.
+export function publicFrame(m,viewer) {
+  if(!m || m.version<39)return m;
+  const seat=frameViewer(m,viewer),visible={};
+  for(const key of matchFields)if(Object.hasOwn(m,key))visible[key]=m[key];
+  visible.viewer=seat;
+  visible.players=m.players.map(f=>{
+    const player={};
+    for(const key of playerFields)if(Object.hasOwn(f,key))player[key]=f[key];
+    for(const key of fields)player[key]=frameField(f,key,undefined,seat);
+    return player;
+  });
+  return visible;
+}
+
+export function packFrame(m, since = 0, previousObjects, previousMarks, sinceTick, viewer, sentHistory) {
+  if (m.version === 30) return rules30.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 31) return rules31.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 32) return rules32.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 33) return rules33.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 34) return rules34.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 35) return rules35.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 36) return rules36.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 37) return rules37.packFrame(m, since, previousObjects, previousMarks, sinceTick);
+  if (m.version === 38) return rules38.packFrame(m, since, previousObjects, previousMarks, sinceTick);
   return {
     t:m.tick,lock:m.lock,
+    ...(m.version>=39?{viewer:frameViewer(m,viewer)}:{}),
+    race:m.race,
     spots: previousMarks===m.marks && since && !m.events.some(e=>e.n>since && e.mark) ? undefined : m.spots,
     objects: previousObjects === m.objects ? undefined : m.objects,
     marks: previousMarks === m.marks ? undefined : m.marks,
     // The HUD only needs to know a release is booked. Keep the actual
     // buffered direction and modifiers on the authority.
-    p: m.players.map((f) => transmitted(m).map(k=>publicField(f,k))),
+    p: m.players.map((f) => fields.map((k) => m.version>=39?frameField(f,k,sinceTick,viewer,sentHistory):
+      k==="commit" && f.commit?true:f[k])),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),
     pin: m.pin,
@@ -125,17 +279,39 @@ export function packFrame(m, since = 0, previousObjects, previousMarks) {
   };
 }
 export function readFrame(prior, packet) {
+  if (prior.version === 30) return rules30.readFrame(prior, packet);
+  if (prior.version === 31) return rules31.readFrame(prior, packet);
+  if (prior.version === 32) return rules32.readFrame(prior, packet);
+  if (prior.version === 33) return rules33.readFrame(prior, packet);
+  if (prior.version === 34) return rules34.readFrame(prior, packet);
+  if (prior.version === 35) return rules35.readFrame(prior, packet);
+  if (prior.version === 36) return rules36.readFrame(prior, packet);
+  if (prior.version === 37) return rules37.readFrame(prior, packet);
+  if (prior.version === 38) return rules38.readFrame(prior, packet);
+  // A change of viewpoint must also scope history retained from the base.
+  if(prior.version>=39 && prior.viewer!==packet.viewer)prior=publicFrame(prior,packet.viewer);
   return {
     ...prior,
+    ...(prior.version>=39?{viewer:packet.viewer??null,serial:packet.e.at(-1)?.n??prior.serial}:{}),
     tick:packet.t,lock:packet.lock,
+    race:packet.race??prior.race,
     houseSpots: packet.houseSpots,
     objects: packet.objects ?? prior.objects,
     marks: packet.marks ?? prior.marks,
     spots: packet.spots ?? prior.spots,
     players: packet.p.map((row, i) => {
       const p = { ...prior.players[i] };
-      transmitted(prior).forEach((k, j) => {
-        p[k] = row[j];
+      fields.forEach((k, j) => {
+        if(prior.version>=39 && (k==="actionTransitions" || k==="inputReceipts") && row[j]) {
+          // A settled grip may start or stop a haul without restarting its
+          // animation clock. Retain each dated context within that instance.
+          const identity=k==="actionTransitions"
+            ? item=>`${item.actionInstance}:${item.tick??item.t}`
+            : item=>item.seq;
+          const merged=new Map((p[k]??[]).map(item=>[identity(item),item]));
+          for(const item of row[j])merged.set(identity(item),item);
+          p[k]=[...merged.values()].slice(k==="actionTransitions"?-8:-16);
+        } else p[k] = row[j];
       });
       return p;
     }),
@@ -149,22 +325,66 @@ export function readFrame(prior, packet) {
     phase: packet.result ? "result" : "live",
   };
 }
+
+// Pair metadata must appear on the same tick as both sampled bodies. A
+// delayed pin/lock object otherwise leaves the meter one packet behind the pose.
+function samplePair(a,b,players,t,key) {
+  const owner=key==="pin"?"attacker":"owner";
+  const modes=key==="pin"?["cover","covered"]:["lock","trapped"];
+  const matches=pair=>pair && players[pair[owner]]?.mode===modes[0] &&
+    players[pair.defender]?.mode===modes[1] &&
+    players[pair[owner]].target===pair.defender;
+  const prior=a[key],next=b[key],k=(t-a.tick)/(b.tick-a.tick);
+  if(matches(prior) && matches(next) && prior[owner]===next[owner] && prior.defender===next.defender)
+    return {...prior,age:prior.age+(next.age-prior.age)*k,
+      ...(prior.path?{entry:prior.entry+(next.entry-prior.entry)*k}:{})};
+  const pair=matches(next)?next:matches(prior)?prior:null;
+  if(!pair)return null;
+  const elapsed=t-(pair===next?b.tick:a.tick);
+  if(pair.path) {
+    const total=Math.max(0,pair.entry+pair.age+elapsed);
+    return {...pair,entry:Math.min(pair.path.duration,total),age:Math.max(0,total-pair.path.duration)};
+  }
+  return {...pair,age:Math.max(0,pair.age+elapsed)};
+}
 export function sampleFrame(a, b, t) {
+  if (b.version === 30) return rules30.sampleFrame(a, b, t);
+  if (b.version === 31) return rules31.sampleFrame(a, b, t);
+  if (b.version === 32) return rules32.sampleFrame(a, b, t);
+  if (b.version === 33) return rules33.sampleFrame(a, b, t);
+  if (b.version === 34) return rules34.sampleFrame(a, b, t);
+  if (b.version === 35) return rules35.sampleFrame(a, b, t);
+  if (b.version === 36) return rules36.sampleFrame(a, b, t);
+  if (b.version === 37) return rules37.sampleFrame(a, b, t);
+  if (b.version === 38) return rules38.sampleFrame(a, b, t);
   if (!a || a.tick >= b.tick || t >= b.tick) return b;
+  if(b.version>=39 && Object.hasOwn(b,"viewer") && a.viewer!==b.viewer)a=publicFrame(a,b.viewer);
   if (t <= a.tick) return a;
   const k = (t - a.tick) / (b.tick - a.tick);
   const events = b.events.filter(e => e.t <= t);
   const players = a.players.map((f, i) => {
     const next = b.players[i],
       p = { ...f };
+    if(b.version>=39) {
+      // Several decisions may share a packet. Display each on its own tick,
+      // even if a ringside crossing holds the previous spatial pose.
+      const own=b.viewer===i;
+      p.inputReceipts=next.inputReceipts?.filter(receipt=>receipt.tick<=t)
+        .map(receipt=>publicInput(receipt,own));
+      const latest=p.inputReceipts?.at(-1);
+      p.inputReceiptSeq=latest?.seq??f.inputReceiptSeq;
+      const feedback=next.inputFeedback?.tick<=t?next.inputFeedback:
+        latest?.seq>f.inputReceiptSeq?latest:f.inputFeedback;
+      p.inputFeedback=publicInput(feedback,own);
+    }
     if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in" && f.action!=="pull_out") return p;
-    const transition=b.version>=30 && next.mode==="attack" && next.actionStart>a.tick;
-    if (!transition && f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
+    const sameInstance=b.version<39 || f.actionInstance===next.actionInstance;
+    if (sameInstance && f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
       p.stepIn = next.stepIn;
     if (f.launch && next.launch) p.launch = { ...f.launch, age: f.launch.age + (next.launch.age-f.launch.age)*k };
     for (const key of ["x", "z", "distance", "speed"])
       p[key] += (next[key] - f[key]) * k;
-    if(!transition && b.version>=29 && next.stepIn?.drive && f.mode==="attack" && f.action===next.action) {
+    if(sameInstance && b.version>=29 && next.stepIn?.drive && f.mode==="attack" && f.action===next.action) {
       const drive=next.stepIn.drive;
       if(t>=drive.t) {
         p.stepIn=next.stepIn;
@@ -172,7 +392,7 @@ export function sampleFrame(a, b, t) {
       } else if(!f.stepIn)p.stepIn={angle:next.stepIn.angle,travel:next.stepIn.travel};
     }
     if(b.version>=21)p.gaitPhase=sampleGait(f.gaitPhase,next.gaitPhase,k);
-    if(b.version>=32 && Number.isFinite(f.gaitPhase) && Number.isFinite(next.gaitPhase)) {
+    if(b.version>=39 && Number.isFinite(f.gaitPhase) && Number.isFinite(next.gaitPhase)) {
       const delta=((next.gaitPhase-f.gaitPhase+1.5)%1)-.5;
       p.gaitPhase=(f.gaitPhase+delta*k+1)%1;
       if(f.mode===next.mode && next.mode==="ready")for(const key of ["vx","vz"])
@@ -181,19 +401,44 @@ export function sampleFrame(a, b, t) {
     const turn = next.angle - f.angle;
     p.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
     p.age =
-      !transition && f.mode === next.mode && f.action === next.action
+      f.mode === next.mode && f.action === next.action
         ? f.age + (next.age - f.age) * k
         : Math.min(f.duration || Infinity, f.age + t - a.tick);
+    if (b.version >= 39) {
+      Object.assign(p, sampleAction(f, next, a.tick, t, b.tick));
+      // Pursuit amends the existing strike. Recover its dated commitment
+      // even when one packet also includes that strike's start or lift.
+      for(const event of next.actionTransitions??[]) {
+        const context=event.pose??event,drive=context.stepIn?.drive;
+        if(!drive || !Number.isFinite(drive.t) || drive.t>t)continue;
+        if(p.mode==="attack" && context.actionInstance===p.actionInstance)
+          p.stepIn=context.stepIn;
+        if(drive.t>a.tick && Number.isFinite(drive.stamina))p.stamina=drive.stamina;
+      }
+      p.actionTransitions=next.actionTransitions?.filter(event=>(event.tick??event.t)<=t);
+      if(next.damageMap?.t<=t)p.damageMap=next.damageMap;
+      if(next.crawl && next.crawl.t<=t && p.mode==="down") {
+        const last=f.crawl??{phase:0,weight:0};
+        p.crawl={...next.crawl,phase:last.phase+(next.crawl.phase-last.phase)*k,
+          weight:last.weight+(next.crawl.weight-last.weight)*k};
+      } else if(p.mode!=="down")p.crawl=null;
+      if(next.wire?.t<=t)p.wire={...next.wire,reply:p.wire?.t===next.wire.t && !!p.wire.reply};
+      else if(p.mode!=="stun")p.wire=null;
+      if(["throw","thrown"].includes(p.mode)) {
+        const release=next.releaseMove;
+        if(release?.at && t>=release.start+release.at) {
+          const answered=release.answeredAt && t>=release.start+release.answeredAt;
+          p.releaseMove={...release,answer:!!answered,
+            answeredAt:answered?release.answeredAt:undefined,
+            escape:release.start+release.escape<=t?release.escape:undefined};
+        }
+      } else if(!(p.mode==="grip" && b.viewer===i && p.releaseMove?.pending))
+        p.releaseMove=p.aerialCatch=null;
+    }
     // The room can deliver several ticks together. The pose, recoil and
     // effect must all start on the event tick inside the packet interval.
     if (b.tick - a.tick > 1 && b.version >= 9) {
-      if(transition && t>=next.actionStart) {
-        Object.assign(p,{mode:"attack",action:next.action,actionStart:next.actionStart,
-          age:t-next.actionStart,target:next.target,duration:next.duration,stepIn:next.stepIn,
-          strikeKey:next.strikeKey,hit:false,guard:next.guard,flight:next.flight,airFrom:next.airFrom,
-          spring:next.spring,feint:next.feint,returning:next.returning,inside:null});
-      }
-      if(!transition && b.version>=21 && f.mode!==next.mode &&
+      if(b.version>=21 && b.version<39 && f.mode!==next.mode &&
           ["attack","jump","grip","held","dodge","perched"].includes(next.mode)) {
         const boundary=b.tick-next.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{
@@ -206,40 +451,21 @@ export function sampleFrame(a, b, t) {
       if(b.version>=29 && p.stepIn?.drive?.t>t)
         p.stepIn={angle:p.stepIn.angle,travel:p.stepIn.travel};
       if(b.version>=29 && (next.mode==="throw" || next.mode==="thrown") &&
-         (b.version>=38 || next.action?.startsWith("signature_") || b.version>=31 && b.events.some(e=>
+         (next.action?.startsWith("signature_") || b.version>=39 && b.events.some(e=>
            e.aerialCatch && e.t>a.tick && (e.slot===i || e.target===i))) && next.mode!==f.mode) {
         // The receiver may already have advanced once on the lift tick.
         // Use the owner's clock for both poses, irrespective of seat order.
         const owner=next.mode==="throw"?next:b.players[next.target];
         const boundary=b.tick-owner.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{mode:next.mode,age:next.age-(b.tick-t),
-          action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit,...(b.version>=31?{flight:null,strikeKey:null}:{})});
-      }
-      if(b.version>=38) {
-        if(next.damageMap?.t<=t)p.damageMap=next.damageMap;
-        if(next.crawl && next.crawl.t<=t && p.mode==="down") {
-          const last=f.crawl??{phase:0,weight:0};
-          p.crawl={...next.crawl,phase:last.phase+(next.crawl.phase-last.phase)*k,
-            weight:last.weight+(next.crawl.weight-last.weight)*k};
-        } else if(p.mode!=="down")p.crawl=null;
-        if(next.wire?.t<=t)p.wire={...next.wire,reply:f.wire?.t===next.wire.t && !!f.wire.reply};
-        else if(p.mode!=="stun")p.wire=null;
-        if(["throw","thrown"].includes(p.mode)) {
-          p.aerialCatch=next.aerialCatch;
-          const r=next.releaseMove;
-          if(r?.at && t>=r.start+r.at) {
-            const answered=r.answeredAt && t>=r.start+r.answeredAt;
-            p.releaseMove={...r,answer:!!answered,answeredAt:answered?r.answeredAt:undefined,
-              escape:r.start+r.escape<=t?r.escape:undefined};
-          }
-        } else p.releaseMove=p.aerialCatch=null;
+          action:next.action,target:next.target,duration:next.duration,stepIn:null,hit:next.hit,...(b.version>=39?{flight:null,strikeKey:null}:{})});
       }
       if(b.version>=24 && next.breakout?.last<=t)p.breakout=next.breakout;
-      if(b.version>=21 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;
+      if(b.version>=21 && b.version<39 && next.inputFeedback?.tick<=t)p.inputFeedback=next.inputFeedback;
       // When the release falls between two room snapshots, change both
       // poses together on its simulation tick. A frozen carrier alongside
       // a rotating receiver causes a pop when the next packet arrives.
-      if (b.version>=17 && (next.rack || f.rack) && f.mode!==next.mode) {
+      if (b.version>=17 && b.version<39 && (next.rack || f.rack) && f.mode!==next.mode) {
         const boundary=b.tick-next.age;
         if(boundary>a.tick && boundary<=t) {
           Object.assign(p,{mode:next.mode,age:t-boundary,action:next.action,target:next.target,
@@ -248,7 +474,7 @@ export function sampleFrame(a, b, t) {
         }
       }
       if(next.matPlay && next.matPlay.t<=t)Object.assign(p,sampleMat(f,next,t));
-      else if(f.matPlay && !next.matPlay && f.mode!==next.mode) {
+      else if(b.version<39 && f.matPlay && !next.matPlay && f.mode!==next.mode) {
         const boundary=b.tick-next.age;
         if(boundary>a.tick && boundary<=t)Object.assign(p,{
           mode:next.mode,age:t-boundary,action:next.action,target:next.target,
@@ -264,7 +490,7 @@ export function sampleFrame(a, b, t) {
       if(contact?.defender===i && contact.outcome==="block")p.blocks=next.blocks;
       if(next.falls>f.falls && next.mode==="down" && b.tick-next.age<=t)p.falls=next.falls;
       if (contact?.attacker === i && p.mode === "attack" && contact.move === p.action &&
-          (!transition || t<next.actionStart || contact.t>=next.actionStart))
+          (b.version<39 || contact.t>=p.actionStartedAt))
         p.hit = true;
       if (contact?.attacker === i && f.inside && contact.move === f.inside.id)
         p.inside = {...f.inside, outcome:contact.outcome};
@@ -278,34 +504,31 @@ export function sampleFrame(a, b, t) {
           p.guard = true;
         } else if (next.reaction?.t === contact.t) {
           p.reaction = next.reaction;
-          if (next.mode === "stun" || next.mode === "down")
+          if (b.version<39 && (next.mode === "stun" || next.mode === "down"))
             Object.assign(p, {mode:next.mode, age:Math.max(0,next.age - (b.tick-t)),
               action:next.action, target:next.target, guard:false, duration:next.duration});
         }
       }
     }
+    if(b.version>=39) {
+      const own=b.viewer===i;
+      if(p.releaseMove)p.releaseMove=publicRelease(p.releaseMove,
+        own && ["grip","throw"].includes(p.mode));
+    }
     return p;
   });
-  const pin = a.pin && b.pin && a.pin.attacker === b.pin.attacker
+  const pin = b.version>=39?samplePair(a,b,players,t,"pin"):a.pin && b.pin && a.pin.attacker === b.pin.attacker
     ? { ...a.pin, age: a.pin.age + (b.pin.age - a.pin.age) * k,
         ...(a.pin.path ? { entry: a.pin.entry + (b.pin.entry - a.pin.entry) * k } : {}) }
     : a.pin;
   const visitor = a.visitor && b.visitor && !a.visitor.outcome ?
     {...a.visitor,x:a.visitor.x+(b.visitor.x-a.visitor.x)*k,z:a.visitor.z+(b.visitor.z-a.visitor.z)*k} : a.visitor;
   const table = b.version>=12 && b.table?.brokeAt<=t ? b.table : a.table;
-  let objects=b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
-  if(b.version>=30 && objects && b.objects && objects!==b.objects) {
-    for(const [i,next] of b.objects.entries()) {
-      const old=objects[i];
-      if(!old || old.kind!==next.kind || old===next)continue;
-      const boundary=next.settled??next.brokenAt??(next.owner!=null?next.pickupAt:next.flight?.t);
-      if(boundary>a.tick && boundary<=t) {
-        if(objects===a.objects)objects=objects.slice();
-        objects[i]=next;
-      }
-    }
-  }
-  return { ...a, pin, visitor, table, objects, tick: t, players, events };
+  const objects=b.version>=39?sampleObjectFrames(a.objects,b.objects,t,k):
+    b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
+  const lock=b.version>=39?samplePair(a,b,players,t,"lock"):a.lock;
+  return { ...a, ...(b.version>=39?{viewer:b.viewer??null}:{}),
+    pin, lock, visitor, table, objects, tick: t, players, events };
 }
 const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,
@@ -333,6 +556,15 @@ export class Highlight {
     this.seen = 0;
   }
   record(m) {
+    if (m?.version === 30) return rules30.Highlight.prototype.record.call(this, m);
+    if (m?.version === 31) return rules31.Highlight.prototype.record.call(this, m);
+    if (m?.version === 32) return rules32.Highlight.prototype.record.call(this, m);
+    if (m?.version === 33) return rules33.Highlight.prototype.record.call(this, m);
+    if (m?.version === 34) return rules34.Highlight.prototype.record.call(this, m);
+    if (m?.version === 35) return rules35.Highlight.prototype.record.call(this, m);
+    if (m?.version === 36) return rules36.Highlight.prototype.record.call(this, m);
+    if (m?.version === 37) return rules37.Highlight.prototype.record.call(this, m);
+    if (m?.version === 38) return rules38.Highlight.prototype.record.call(this, m);
     if (
       !m ||
       (m.version<38 && m.tick % 3 &&
@@ -343,6 +575,7 @@ export class Highlight {
     if (this.history.at(-1)?.tick === m.tick) return;
     const snap = {
       tick:m.tick,version:m.version,visitor:m.visitor,lock:m.lock?{...m.lock}:null,pin:m.pin?{...m.pin}:null,
+      ...(m.version>=39 && Object.hasOwn(m,"viewer")?{viewer:m.viewer}:{}),
       options: m.options,
       houseSpots: m.houseSpots,
       objects: m.objects,
@@ -350,11 +583,12 @@ export class Highlight {
       spots: m.spots,
       players: m.players.map((f) => {
         const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
-        for (const k of transmitted(m)) p[k] = f[k];
-        if(m.version>=38){
-          // Do not carry future damage or release decisions back through a seek.
-          for(const k of ["releaseMove","crawl","wire","wear","guardContact","inside","reaction"])
-            if(f[k] && typeof f[k]==="object")p[k]=Array.isArray(f[k])?[...f[k]]:{...f[k]};
+        for (const k of fields) p[k] = f[k];
+        if(m.version>=39) {
+          // Preserve a seekable frame when later contacts amend nested pose state.
+          for(const k of ["releaseMove","crawl","wire","wear","guardContact","inside","reaction",
+            "actionTransitions","inputReceipts","matPlay","rack","damageMap"])
+            if(f[k] && typeof f[k]==="object")p[k]=structuredClone(f[k]);
         }
         return p;
       }),
@@ -385,6 +619,15 @@ export class Highlight {
       this.best.frames.push(snap);
   }
   at(tick) {
+    if (this.best?.frames[0]?.version === 30) return rules30.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 31) return rules31.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 32) return rules32.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 33) return rules33.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 34) return rules34.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 35) return rules35.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 36) return rules36.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 37) return rules37.Highlight.prototype.at.call(this, tick);
+    if (this.best?.frames[0]?.version === 38) return rules38.Highlight.prototype.at.call(this, tick);
     const frames = this.best.frames,
       next = frames.findIndex((f) => f.tick >= tick);
     if (next <= 0) return next === 0 ? frames[0] : frames.at(-1);

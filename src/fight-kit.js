@@ -42,6 +42,8 @@ export function printKit(id,design,athlete,number) {
 }
 
 export const embroidery=`
+  float frInk=0.,frTrimMask=0.;
+  if(frFirstBell>.5) {
   // Sew in the trim around the hips and outside leg, leaving the central
   // archival shirt print legible. The style is constant across one mesh.
   float frFront=step(0.,panel.z);
@@ -52,7 +54,7 @@ export const embroidery=`
   float frBand=abs(panel.y-.414-frAngle);
   float frLadder=1.-smoothstep(.003,.006+teamAA,min(frBand,abs(frBand-.022)));
   float frFlash=1.-smoothstep(.003,.006+teamAA,abs(frFlank-.092));
-  float frTrimMask=frTights*max(frLadder,frFlash);
+  frTrimMask=frTights*max(frLadder,frFlash);
   vec3 frDeep=mix(vec3(.008,.011,.023),frTeam,.18+.24*frSide);
   diffuseColor.rgb=mix(diffuseColor.rgb,frDeep,frTights*(.43+.38*frSide));
   diffuseColor.rgb=mix(diffuseColor.rgb,frTrim,.78*frTrimMask);
@@ -67,6 +69,7 @@ export const embroidery=`
   float frClip=1.-smoothstep(.466,.496,max(abs(frUV.x-.5),abs(frUV.y-.5)));
   vec2 frPrintUV=vec2((1.-frFront+clamp(frUV.x,.01,.99))*.5,clamp(frUV.y,.01,.99));
   vec4 frThread=texture2D(frPrint,frPrintUV);
-  float frInk=frThread.a*frClip*shell;
+  frInk=frThread.a*frClip*shell;
   diffuseColor.rgb=mix(diffuseColor.rgb,frThread.rgb*(.87+.12*grain),frInk*.93);
+  }
 `;

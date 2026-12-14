@@ -17,14 +17,14 @@ import {refereeBeat} from "../src/referee-beats.js";
 import {rebound} from "../src/fall-motion.js";
 import art from "../src/data/visuals.json" with {type:"json"};
 
-test("all four influences are reachable through the same primary commands across the roster and venues",()=>{
+for(const rules of [25,26])test("all four influences remain reachable in the rules"+rules+" weighted selector across the roster and venues",()=>{
   const used=new Set(),histories=new Set();
   let decisions=0;
   for(const [i,{id}] of roster.entries()) {
     assert.equal(blends[id].length,4);
     const log=[];
     for(const venue of Object.keys(venues))for(let trial=0;trial<32;trial++){
-      const m=createMatch({venue,ids:[id,roster[(i+trial%21+1)%roster.length].id],seed:trial*8761+i*13+venue.length});
+      const m=createMatch({rules,venue,ids:[id,roster[(i+trial%21+1)%roster.length].id],seed:trial*8761+i*13+venue.length});
       const [f,p]=m.players;
       const x=.27*Math.cos(trial),z=.22*Math.sin(trial);
       Object.assign(f,{x:0,z:0,angle:Math.PI/2,chain:trial+1,kicks:3,throws:trial+1,vx:trial%4});
@@ -47,7 +47,8 @@ test("all four influences are reachable through the same primary commands across
     histories.add(log.join(" "));
   }
   assert.equal(histories.size,roster.length);
-  for(const id of [...Object.keys(strikes),...Object.keys(throws)])assert.ok(used.has(id),id);
+  for(const [id,profile] of [...Object.entries(strikes),...Object.entries(throws)])
+    if(profile.since<=rules)assert.ok(used.has(id),id);
   console.log(decisions+" deterministic selections across "+roster.length+" fighters");
 });
 

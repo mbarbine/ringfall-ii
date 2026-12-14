@@ -1,10 +1,9 @@
+// src/athlete.js
 import {royalRole} from "./royal-card.js";
 import {royalKit} from "./regalia.js";
-import {dalePortrait} from "./reference-kit.js";
 import {studio} from "./ultra.js";
 import {tailoring,complexion,beard} from "./ringside-detail.js";
-import {chadKit,chadFace,mondoKit,maskLayer} from "./reference-kit.js";
-// src/athlete.js
+import {chadKit,chadFace,mondoKit,maskLayer,dalePortrait} from "./reference-kit.js";
 import {printKit,embroidery} from "./fight-kit.js";
 import { clawInk } from "./claw-gear.js";
 import {sportswear,perspiration} from "./sportswear.js";
@@ -167,7 +166,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const { iris, look, brow } = faceUniforms(id);
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
-  const time={value:0};
+  const time={value:0},modern={value:0},firstBell={value:0};
   const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
   const overlap={value:false};
   const bruises={value:new Vector4()};
@@ -196,6 +195,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.uniforms.frTeam={value:new Color(creation?.color??palette.primary)};
     shader.uniforms.frTrim={value:new Color(creation?.trim??palette.emissive)};
     shader.uniforms.frTime=time;
+    shader.uniforms.frModern=modern;
+    shader.uniforms.frFirstBell=firstBell;
     shader.uniforms.frContact=contact;
     shader.uniforms.frOverlap=overlap;
     shader.uniforms.frWet = wet;
@@ -212,7 +213,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform vec2 frWear; varying float frShade; attribute vec4 limbWeight; varying vec4 frLimb; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform float frFirstBell; uniform vec2 frWear; varying float frShade; attribute vec4 limbWeight; varying vec4 frLimb; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <begin_vertex>",
@@ -223,8 +224,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         transformed.y -= .015 * lowerFace * frJaw;
         transformed.z -= .005 * lowerFace * frJaw;
         float cheekSide = frMask.z < 0. ? frWear.x : frWear.y;
-        transformed.x += frMask.z*.0072*smoothstep(.21,.91,cheekSide);
-        transformed.z += abs(frMask.z)*.005*smoothstep(.21,.91,cheekSide);`,
+        transformed.x += frMask.z*.0072*frFirstBell*smoothstep(.21,.91,cheekSide);
+        transformed.z += abs(frMask.z)*.005*frFirstBell*smoothstep(.21,.91,cheekSide);`,
       )
       .replace("#include <project_vertex>",`#include <project_vertex>
         // Soft occlusion from the other posed body. Evaluate after skinning
@@ -243,7 +244,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime,frModern,frFirstBell; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -267,8 +268,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         ${perspiration}
         ${id==="holly_claw"?clawInk:""}
         // Fine sweat beads break up highlights while distant pixels use smooth skin.
-        float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
-        diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
+        float frSkinEdge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),3.);
+        diffuseColor.rgb += skin*frSkinEdge*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
         ${photo && chad?chadFace:""}
         ${complexion}
@@ -276,7 +277,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         ${faceLayer}
         ${mondo?maskLayer:""}
         diffuseColor.rgb *= 1.-frShade*vec3(.90,.98,1.);
-        float flush=abs(frMask.z)*frWet;
+        float flush=abs(frMask.z)*frWet*frFirstBell;
         diffuseColor.rgb *= vec3(1.+.043*flush,1.-.109*flush,1.-.142*flush);
       `,
       )
@@ -309,12 +310,21 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         float edgeGlow=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         vec3 bounce=diffuseColor.rgb*vec3(.175,.113,.083)*returnLight;
         vec3 frCoolEdge=vec3(.047,.062,.078)*edgeGlow*(.32+frWet*.68);
-        outgoingLight+=(bounce+frCoolEdge)*skin*(1.-frShade);
+        // A narrow, warm falloff at the light boundary softens exposed
+        // skin. Corneas and opaque costumes retain their own response.
+        vec3 frScatter=vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+          float frKey=dot(normal,directionalLights[0].direction);
+          float frWrap=1.-smoothstep(.0,.47,abs(frKey+.06));
+          frScatter=directionalLights[0].color*diffuseColor.rgb*vec3(.019,.006,.003)*frWrap*frModern;
+        #endif
+        float frDermis=skin*(1.-smoothstep(1.25,1.56,frMask.x));
+        outgoingLight+=(bounce+frCoolEdge+frScatter)*frDermis*(1.-frShade);
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-14-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, finish, grooming, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-15-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
@@ -352,8 +362,8 @@ export function shadeContact(actors,m) {
     }
     fitHairContacts(actor,partner);
     for(const surface of actor.surfaces) {
-      surface.overlap.value=!!partner;
-      if(!partner)continue;
+      surface.overlap.value=m.version>=31 && !!partner;
+      if(!surface.overlap.value)continue;
       const points=surface.contact.value;
       for(const [index,c] of partner.contacts.entries()) {
         c.arm.tip.getWorldPosition(points[index]);

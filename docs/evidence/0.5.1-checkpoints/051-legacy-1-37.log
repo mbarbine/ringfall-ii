@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frwf-ringfall-ii@0.5.1 test:legacy
+> node tools/check-legacy.mjs
+
+Both sample paths match under rules 1 through 37.

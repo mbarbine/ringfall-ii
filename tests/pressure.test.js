@@ -8,21 +8,21 @@ import {pressure,pressureBook} from "../src/pressure.js";
 import {arcs,pressureInside,insideChoice} from "../src/infighting.js";
 
 test("Aftershock follows confirmed changes and replays under the original rules",()=>{
-  for(const rules of [26,27]){
+  for(const rules of [26,27,28,29,30,31]){
     const m=createMatch({rules,seed:777});
     const [f,p]=m.players;
     f.x=-.55;p.x=.55;
     for(let i=0;i<64;i++)step(m,[{act:({0:"punch",24:"punch",48:"kick"})[i]},{}]);
     const contacts=m.events.filter(e=>e.outcome==="hit");
     assert.deepEqual(contacts.map(e=>e.move),["jab","rail_cross","front_kick"]);
-    assert.deepEqual(contacts.map(e=>e.pressure),rules===27?[1,2,3]:[undefined,undefined,undefined]);
-    assert.equal(!!p.reaction.surge,rules===27);
+    assert.deepEqual(contacts.map(e=>e.pressure),rules>=27?[1,2,3]:[undefined,undefined,undefined]);
+    assert.equal(!!p.reaction.surge,rules>=27);
     assert.equal(pressure(m,f,p),undefined);
   }
 });
 
-test("broken exchanges cannot be cashed in",()=>{
-  const m=createMatch({rules:27}),[f,p]=m.players;
+for(const rules of [27,28,29,30,31])test("broken exchanges cannot be cashed in under rules"+rules,()=>{
+  const m=createMatch({rules}),[f,p]=m.players;
   const hit={slot:0,target:1,attacker:0,defender:1,t:0,outcome:"hit",pressure:2};
   for(const outcome of ["miss","evade","block","parry"]){
     m.events=[hit,{...hit,outcome,pressure:undefined}];
@@ -35,10 +35,10 @@ test("broken exchanges cannot be cashed in",()=>{
   assert.equal(pressure(m,f,p),undefined);
 });
 
-test("neutral choices are replayable, affordable and respect direct inputs",()=>{
+for(const rules of [27,28,29,30,31])test("neutral choices are replayable, affordable and respect direct inputs under rules"+rules,()=>{
   const seen=new Set();
   for(const [i,{id}] of roster.entries()) {
-    const m=createMatch({rules:27,format:"brawl",ids:[id,roster[(i+3)%roster.length].id],seed:300+i});
+    const m=createMatch({rules,format:"brawl",ids:[id,roster[(i+3)%roster.length].id],seed:300+i});
     const [f,p]=m.players;
     Object.assign(f,{x:0,z:0});
     for(let j=1;j<=100;j++){
@@ -60,8 +60,8 @@ test("neutral choices are replayable, affordable and respect direct inputs",()=>
   for(const [id] of pressureBook.flat())assert.ok(seen.has(id),id);
 });
 
-test("inside brawling reserves stamina and preserves directional calls",()=>{
-  const m=createMatch({format:"brawl",rules:27}),[f,p]=m.players;
+for(const rules of [27,28,29,30,31])test("inside brawling reserves stamina and preserves directional calls under rules"+rules,()=>{
+  const m=createMatch({format:"brawl",rules}),[f,p]=m.players;
   f.stamina=7;
   const previous={side:-1,id:"yard_upper",chain:1};
   for(const act of ["punch","kick"]){

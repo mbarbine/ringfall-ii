@@ -23,6 +23,9 @@ const child = spawn(
     "127.0.0.1",
     "--port",
     String(port),
+    // Let the OS allocate the inspector socket without scanning host interfaces.
+    "--inspector-port",
+    "0",
   ],
   {
     stdio: ["ignore", "pipe", "pipe"],
@@ -36,12 +39,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const post = (body, site = origin) =>
   fetch(origin + "/api/rooms", {
     method: "POST",
-    headers: { origin: site, "Content-Type": "application/json" },
+    headers: { origin: site, "Content-Type": "application/json", "x-ringfall-rules":String(currentRules) },
     body: JSON.stringify(body),
   });
 const rooms = [];
+const heartbeats=[];
 async function connect(url) {
-  const s = new WebSocket(url, { origin });
+  const negotiated=new URL(url);
+  negotiated.searchParams.set("rules",String(currentRules));
+  const s = new WebSocket(negotiated, { origin });
   rooms.push(s);
   const messages = [];
   s.on("message", (d) => messages.push(JSON.parse(d)));
@@ -222,35 +228,40 @@ try {
   await carrier.read((p) => p.type === "start");
   const sees = (pred) =>
     defender.read((p) => p.type === "frame" && pred(p.match));
-  // Model a live client for the full exchange, including the clasp.
-  // Heartbeats refresh the stick and never duplicate an action.
-  let sequence=0,stick={x:1,run:true};
-  const send=(input=stick)=>carrier.s.send(JSON.stringify({seq:++sequence,...input}));
-  send();
-  const heartbeat=setInterval(send,150);
-  try {
-    await sees(m=>Math.abs(m.players[0].x-m.players[1].x)<1.18);
-    stick={};
-    send({act:"grapple"});
-    await sees(m=>m.players[0].mode==="grip");
-    send({act:"prop"});
-    const hoisted=await sees(m=>m.players[1].mode==="carried");
-    const p=hoisted.match.players[0],dx=-p.x,dz=-3.6-p.z,rng=Math.hypot(dx,dz);
-    stick={x:dx/rng,z:dz/rng};
-    send();
-    await sees((m) => {
-      const f = m.players[0];
-      return (
-        f.mode === "carrier" &&
-        f.age > 18 &&
-        Math.hypot(
-          f.x + 1.36 * Math.sin(f.angle),
-          f.z + 1.36 * Math.cos(f.angle) + 3.6,
-        ) < 0.78
-      );
-    });
-  } finally {clearInterval(heartbeat);}
-  send({act:"punch"});
+  let carrierSeq=0,held={};
+  const send = (_seq, input) => {
+    held={...input,act:null};
+    carrier.s.send(JSON.stringify({seq:++carrierSeq,...input}));
+  };
+  // A carry is steered for longer than the held-input lease. Real clients
+  // refresh held state without repeating an action edge every 250ms.
+  heartbeats.push(setInterval(()=>{
+    if(carrier.s.readyState===WebSocket.OPEN)
+      carrier.s.send(JSON.stringify({seq:++carrierSeq,...held}));
+  },250));
+  send(1, { x: 1, run: true });
+  await sees((m) => Math.abs(m.players[0].x - m.players[1].x) < 1.18);
+  send(2, { act: "grapple" });
+  await sees((m) => m.players[0].mode === "grip");
+  send(3, { act: "prop" });
+  const hoisted = await sees((m) => m.players[1].mode === "carried");
+  const p = hoisted.match.players[0],
+    dx = -p.x,
+    dz = -3.6 - p.z,
+    rng = Math.hypot(dx, dz);
+  send(4, { x: dx / rng, z: dz / rng });
+  await sees((m) => {
+    const f = m.players[0];
+    return (
+      f.mode === "carrier" &&
+      f.age > 18 &&
+      Math.hypot(
+        f.x + 1.36 * Math.sin(f.angle),
+        f.z + 1.36 * Math.cos(f.angle) + 3.6,
+      ) < 0.78
+    );
+  });
+  send(5, { act: "punch" });
   const fracture = await carrier.read(p => p.type === "sample" && p.frame.broken &&
     p.frame.e.some(e => e.type === "break" && e.prop === "table"));
   const full = await sees(m => m.table.broken && m.marks?.length > 0);
@@ -305,7 +316,8 @@ try {
     assert.equal(final.frame.result.method,"Forfeit");
   }
   const query=async(token,action="join")=>{
-    const res=await fetch(origin+"/api/ladder",{method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify({id:"chad",action,token})});
+    const res=await fetch(origin+"/api/ladder",{method:"POST",headers:{origin,"content-type":"application/json",
+      "x-ringfall-rules":String(currentRules)},body:JSON.stringify({id:"chad",action,token})});
     assert.equal(res.status,200);
     return res.json();
   };
@@ -349,6 +361,7 @@ try {
     "Two mixed-protocol rooms passed movement, corner escape, a steered carry through the backstage table, shared surface damage, origin checks and forfeit.",
   );
 } finally {
+  for(const timer of heartbeats)clearInterval(timer);
   for (const s of rooms) s.terminate();
   child.kill("SIGTERM");
 }

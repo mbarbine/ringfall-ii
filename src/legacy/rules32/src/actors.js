@@ -1,0 +1,1162 @@
+// Drive the original skinned meshes from match state, including the receiver of each throw.
+import { fitClawGear } from "./claw-gear.js";
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import art from "./data/visuals.json" with { type: "json" };
+import { turningKick, runningLine, risingKnee, flyingPunch } from "./drive-pose.js";
+import {flightPose,airborneLimb,springPose} from "./flight-pose.js";
+import { groundedStrike, strikeBase } from "./strike-base.js";
+import { loadStrike, strikeLimb, splashLimb } from "./strikes.js";
+import {matMotion} from "./mat-pose.js";
+import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
+import { tieUp, lowPose, fallLimb } from "./grappling.js";
+import { lowThrow } from "./chain.js";
+import {shoulderLine} from "./fight-performance.js";
+import { strikeRhythm } from "./rhythm.js";
+import { crossing, crossingHeight } from "./running.js";
+import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
+import { expression, groom } from "./closeup.js";
+import { articulate } from "./anatomy.js";
+import { fitPads } from "./ring-gear.js";
+import { bindAthlete, updateAthlete } from "./athlete.js";
+import { prepareGarment } from "./garment.js";
+import { landingSoreness } from "./house.js";
+import {variationPose} from "./variation-pose.js";
+import {blendFor,strikes,throws} from "./spotbook.js";
+import { contactPose } from "./response.js";
+import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
+import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import { pivotKick, legLoad } from "./footwork.js";
+import { loadInside } from "./tie-pose.js";
+import { fitCrown } from "./landing-pose.js";
+import { releasePose, groundGather } from "./rack-pose.js";
+import { baseOfLift, releaseArms } from "./hoist.js";
+import { throwStage, finishPose } from "./performance.js";
+import { applyThrowAccent, strikeShape } from "./movebook.js";
+import { throwFamily } from "./simulation.js";
+import { fighters, moveAt } from "./league.js";
+import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
+import { fitBodyVolume } from "./heritage/fitBodyVolume.js";
+import { fitWrestlingBootLast } from "./heritage/bootLast.js";
+import { attachWrestlingBootUppers } from "./heritage/bootUpper.js";
+const sources = new Map(),
+  textures = new Map(),
+  loader = new GLTFLoader(),
+  images = new T.TextureLoader();
+function cached(map, key, load) {
+  if (!map.has(key))
+    map.set(
+      key,
+      load(key).catch((error) => {
+        map.delete(key);
+        throw error;
+      }),
+    );
+  return map.get(key);
+}
+const tex = (url, body=false) =>
+  cached(textures, (body?"body:":"hair:")+url, async () => {
+    const t = await images.loadAsync(url);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    return body?prepareGarment(t):t;
+  });
+const v = new T.Vector3(),
+  q = new T.Quaternion(),
+  r = new T.Quaternion(),
+  delta = new T.Quaternion();
+export async function loadActor(id, creation = null) {
+  const spec = art.fighters[id];
+  const [gltf, skin, hair] = await Promise.all([
+    cached(sources, spec.model, (url) => loader.loadAsync(url)),
+    tex(spec.skin,true),
+    tex(spec.hair,spec.hair===spec.skin),
+  ]);
+  return buildActor(id, gltf.scene, { skin, hair, creation });
+}
+
+// Use the same fitted rig in the arena and in headless contact measurements.
+export function buildActor(id, source, { skin = null, hair = null, creation = null } = {}) {
+  const f = fighters[id];
+  const root = new T.Group(),
+    pivot = new T.Group(),
+    body = clone(source),
+    bones = {};
+  root.add(pivot);
+  pivot.add(body);
+  body.traverse((o) => {
+    if (o.isSkinnedMesh) {
+      o.material = o.material.clone();
+      o.material.map = o.material.name === "hair" ? hair : skin;
+      o.material.roughness = 0.77;
+      o.material.metalness = 0;
+      o.material.color.set(o.material.name === "hair" ? 0x8b786c : 0xffffff);
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.frustumCulled = false;
+    }
+    if (o.isBone) bones[o.name] = o;
+  });
+  body.updateMatrixWorld(true);
+  let hairMotion;
+  const originals = new Map();
+  const owned = [],
+    surfaces = [];
+  body.traverse((o) => {
+    if (o.isSkinnedMesh) {
+      originals.set(o, o.geometry.attributes.position);
+      o.geometry = o.geometry.clone();
+      owned.push(o.geometry);
+      fitBodyVolume(o, id);
+    }
+  });
+  fitWrestlingBootLast(body, id);
+  const removeBoots = attachWrestlingBootUppers(body, id);
+  articulate(body, bones);
+  body.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id, creation);
+    if (surface) surfaces.push(surface);
+    if (o.material.name === "hair") hairMotion = groom(o, id);
+  });
+  const fingers = bindFingerPoses(body);
+  const removePads = fitPads(body, f.palette, creation);
+  const box = new T.Box3().setFromObject(body, true),
+    scale = f.physics.standingHeightM / (box.max.y - box.min.y);
+  body.scale.multiplyScalar(scale);
+  body.position.y = -box.min.y * scale;
+  // The source rigs use independent world-space bodies. Parent a cloned rig at
+  // runtime while retaining bind transforms so limbs carry the hands and feet.
+  body.updateMatrixWorld(true);
+  const parent = (a, b) => {
+    if (bones[a] && bones[b]) bones[a].attach(bones[b]);
+  };
+  parent("pelvis", "abdomen");
+  parent("abdomen", "chest");
+  parent("chest", "head");
+  for (const side of ["left", "right"]) {
+    parent("chest", side + "UpperArm");
+    parent(side + "UpperArm", side + "Forearm");
+    parent(side + "Forearm", side + "Hand");
+    parent("pelvis", side + "Thigh");
+    parent(side + "Thigh", side + "Shin");
+    parent(side + "Shin", side + "Foot");
+  }
+  const rest = new Map(
+    Object.values(bones).map((b) => [b, b.quaternion.clone()]),
+  );
+  const limb = [];
+  for (const side of ["left", "right"]) {
+    for (const [parent, child] of [
+      ["Thigh", "Shin"],
+      ["Shin", "Foot"],
+      ["UpperArm", "Forearm"],
+      ["Forearm", "Hand"],
+    ]) {
+      const bone = bones[side + parent],
+        end = bones[side + child];
+      if (bone && end)
+        limb.push({
+          side,
+          parent,
+          bone,
+          dir: end.position.clone().normalize().applyQuaternion(rest.get(bone)),
+        });
+    }
+  }
+  const gear = [];
+  if(id==="holly_claw" && !creation)fitClawGear(root,body,bones.head,gear);
+  if (creation) {
+    const band = (name, next, radius, length, color, offset) => {
+      if (!bones[name] || !bones[next]) return;
+      const start = bones[name].getWorldPosition(new T.Vector3()),
+        stop = bones[next].getWorldPosition(new T.Vector3());
+      const mesh = new T.Mesh(
+        new T.CylinderGeometry(radius, radius * 0.96, length, 16),
+        new T.MeshStandardMaterial({ color, roughness: 0.57, metalness: 0.12 }),
+      );
+      mesh.position.copy(start).lerp(stop, offset);
+      mesh.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        stop.sub(start).normalize(),
+      );
+      root.add(mesh);
+      bones[name].attach(mesh);
+      gear.push(mesh);
+    };
+    for (const side of ["left", "right"]) {
+      band(side + "Forearm", side + "Hand", 0.059, 0.105, creation.color, 0.63);
+      band(side + "Forearm", side + "Hand", 0.06, 0.025, creation.trim, 0.79);
+      band(side + "Shin", side + "Foot", 0.084, 0.114, creation.color, 0.22);
+      band(side + "Shin", side + "Foot", 0.086, 0.03, creation.trim, 0.16);
+      band(
+        side + "UpperArm",
+        side + "Forearm",
+        0.088,
+        0.073,
+        creation.trim,
+        0.41,
+      );
+    }
+  }
+  return {
+    root,
+    pivot,
+    bones,
+    rest,
+    limb,
+    body,
+    id,
+    creation,
+    fingers,
+    surfaces,
+    hairMotion,
+    crown: fitCrown(body,bones.head),
+    headBind: bones.head.getWorldQuaternion(new T.Quaternion()).invert(),
+    hipBind: bones.pelvis.getWorldPosition(new T.Vector3()),
+    contacts: bindContacts(bones),
+    transition: {
+      mode: null,
+      tick: -99,
+      since: -99,
+      position: new T.Vector3(),
+      rotation: new T.Quaternion(),
+      joints: [...limb.map((j) => j.bone), bones.chest, bones.head]
+        .filter(Boolean)
+        .map((b) => [b, new T.Quaternion()]),
+    },
+    travel: new T.Vector3(),
+    release() {
+      for (const m of gear) {
+        m.removeFromParent();
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+      removeBoots();
+      removePads();
+      owned.forEach((g) => g.dispose());
+      body.traverse((o) => {
+        if (o.isSkinnedMesh) o.material.dispose();
+      });
+    },
+  };
+}
+function aim(actor, j, x, y, z) {
+  const b = j.bone;
+  v.set(x, y, z).normalize().applyQuaternion(actor.pivot.getWorldQuaternion(q));
+  v.applyQuaternion(b.parent.getWorldQuaternion(r).invert());
+  b.quaternion
+    .copy(delta.setFromUnitVectors(j.dir, v))
+    .multiply(actor.rest.get(b));
+  b.updateWorldMatrix(false, false);
+}
+export function pose(a, f, tick, partner, blood = true, gear = null) {
+  // Start every sample from the hand and boot bind rotations. Limiting a
+  // fast tip on the previous frame must never change the next local pose.
+  for (const {arm,leg} of a.contacts) {
+    if (arm) arm.tip.quaternion.copy(a.rest.get(arm.tip));
+    if (leg) leg.tip.quaternion.copy(a.rest.get(leg.tip));
+  }
+  const style = movement(
+    a.creation?.motion ?? f.id,
+    tick,
+    f.distance,
+    f.speed,
+    f.hp,
+    f.gaitPhase,
+  );
+  a.motion = style;
+  const previous = a.transition;
+  if (tick < previous.tick || tick - previous.tick > 15) {
+    previous.mode = null;
+    a.tipTick = a.kickTick = undefined;
+    a.lastGround = null;
+    a.impactMark = a.weightShift = null;
+  }
+  const press = a.press = pressPhase(f);
+  const contest=f.breakout??partner?.breakout;
+  const pulse=contest && !contest.out && tick>=contest.last && tick-contest.last<11 ?
+    Math.sin(Math.PI*(tick-contest.last)/11)*(.42+.58*contest.points/contest.need):0;
+  if(press && pulse) {
+    press.pressure+=pulse;
+    press.bridge+=pulse*.32;
+    if(a.rules>=30) {
+      // Retain the defender's bridge without doubling the compression
+      // from a simultaneous count beat and escape effort.
+      press.pressure=Math.min(1.12,press.pressure);
+    }
+  }
+  const continuous = previous.mode != null;
+  // A splash can land on someone already partway through a get-up.
+  const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
+  const restart = refall || (f.mode === "attack" && (previous.action !== f.action || f.age < previous.age));
+  const pivotGrip = (f.mode === "grip" || f.mode === "held") && previous.rear !== f.rear;
+  if (previous.mode !== f.mode || restart || previous.guard !== f.guard || pivotGrip) {
+    const pairedFall = previous.mode === "thrown" && f.mode === "down";
+    const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
+    // A dropped render frame may already be several ticks into a swing.
+    // Start the blend on the simulation boundary, including on a remote seat.
+    const elapsed = restart || previous.mode!==f.mode ? Math.min(tick-previous.tick,f.age) : 0;
+    // After dropped samples an airborne transform can be several tenths
+    // of a metre above the scored landing. Spend the skipped blend time
+    // now, without shortening the ordinary consecutive-frame handoff.
+    const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
+    previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
+    previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
+      previous.duration = strikes[f.action]?.since===31 ? 2.5 : 3.5;
+    if(a.rules>=32 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom) {
+      previous.since-=.8;
+      previous.duration=f.strikeKey==="P"?1.75:2.25;
+    }
+    previous.position.copy(a.pivot.position);
+    previous.rotation.copy(a.pivot.quaternion);
+    for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
+    previous.mode = f.mode;
+  }
+  previous.rear = f.rear;
+  previous.action = f.action;
+  previous.age = f.age;
+  previous.guard = f.guard;
+  const elapsed = tick - previous.tick;
+  previous.tick = tick;
+  const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
+  const arc = Math.sin(Math.PI * u),
+    moving =
+      f.speed > 0.1 && ["ready", "whipped", "rush", "carrier"].includes(f.mode);
+  const move = moveAt(f.action,a.rules),
+    kick =
+      f.action !== "rebound" &&
+      (move?.animationKey === "kick" || f.action === "aerial_kick");
+  const throwing = f.mode === "throw",
+    held = ["grip", "held", "throw", "assist"].includes(f.mode);
+  const attack = f.mode === "attack",
+    phase = move && attack ? f.age / 60 : 0;
+  const wind = move?.anticipationDuration ?? 0.2,
+    active = move?.activeDuration ?? 0.25,
+    rec = move?.recoveryDuration ?? 0.24;
+  const rhythm = attack ? strikeRhythm(phase, wind, active, rec, kick, f.feint) : null;
+  const swing = rhythm?.reach ?? 0;
+  const chase=attack && f.stepIn?.drive;
+  const strideIn=chase?smooth((f.age-chase.start)/(chase.end-chase.start)):0;
+  const plantIn=chase?Math.sin(Math.PI*strideIn):0;
+  const sore = landingSoreness(f, tick),
+    stride = moving ? style.swing * (1 - sore * 0.24) : 0;
+  const mat = a.mat = matPhase(f,style);
+  const rise = mat?.rise ?? 0;
+  let elbow = 0, extension, splash;
+  const recovery = recoveryPose(style.recovery, rise, style.lead);
+  const neutral =
+    f.mode === "ready" || f.mode === "taunt" || f.mode === "stun"
+      ? 1
+      : attack
+        ? 0.42
+        : 0;
+  const planted = a.planted = attack && groundedStrike(move);
+  a.turning=planted && turningKick(f.action);
+  a.runningStrike=planted && (runningLine(f.action) || risingKnee(f.action) || flyingPunch(f.action) || f.action==="spear");
+  const strike = attack ? strikeShape(f.action, phase, move) : null;
+  const hook = attack && (f.action === "left_hook" || f.action === "right_hook");
+  const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
+  const range = partner ? Math.hypot(partner.x - f.x, partner.z - f.z) : Infinity;
+  const heightDelta = partner
+    ? fighters[partner.id].physics.standingHeightM - fighters[f.id].physics.standingHeightM
+    : 0;
+  // A taller wrestler drops into a closer stance against a smaller opponent.
+  // This depends on distance and facing, never on the opponent's next command.
+  const standing = partner && !f.salute && f.outside === partner.outside &&
+    (f.mode === "ready" || f.mode === "stun");
+  const level = standing
+    ? smooth((1.95 - range) / 0.73) * smooth(-heightDelta / 0.39) *
+      smooth(Math.cos(f.angle - Math.atan2(partner.x - f.x, partner.z - f.z)))
+    : 0;
+  // A wrestler who already leans forward should bend the knees more than
+  // the waist here. Keep the two heads clear as the shorter fighter rises.
+  const closeLean = style.lean * 0.52 + level * 0.1;
+  const crowding = standing ? smooth((1.48 - range) / 0.45) : 0;
+  const reachUp = drive * smooth((heightDelta + 0.03) / 0.38);
+  const flightTime = f.mode === "thrown" ? throwStage(f) : 0;
+  const low = (throwing || f.mode === "thrown") && lowThrow(f.action);
+  const carried =
+    !low && f.mode === "thrown" && throwFamily(f.action) === "lift"
+      ? smooth((flightTime - 0.08) / 0.36) * (1 - smooth((flightTime - 0.66) / 0.33))
+      : 0;
+  const flat = ["grounded","caught","down", "covered", "kickout", "out"].includes(f.mode);
+  const response =
+    !flat && ["stun", "ready", "attack"].includes(f.mode)
+      ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0),a.rules)
+      : null;
+  const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
+  const guardYield =
+    f.guard && guardAge >= 0 && guardAge < 13
+      ? Math.sin(Math.min(1, guardAge / 3) * Math.PI * 0.5) *
+        Math.exp(-guardAge / 5.7) *
+        f.guardContact.force
+      : 0;
+  if (a.hairMotion) {
+    const load = Math.min(1, (f.speed ?? 0) / 3 + Math.abs(swing) + (held ? .5 : 0));
+    a.hairMotion.value.set(.032 * load * Math.sin(tick*.23) + .035 * (response?.roll ?? 0),
+      -.042 * load - .076 * (response?.pitch ?? 0));
+  }
+  for (const surface of a.surfaces) {
+    expression(surface,f,tick,partner);
+    updateAthlete(
+      surface,
+      f,
+      held
+        ? 0.84
+        : attack
+          ? Math.max(0, swing)
+          : guardYield + (response?.brace ?? 0) * 0.5,
+      blood,
+      tick,
+    );
+  }
+  const pivot = a.pivot;
+  a.root.position.set(
+    f.x,
+    crossing(f) ? crossingHeight(f) : f.spillLanding && f.mode === "thrown"
+      ? -0.67 * smooth((u - 0.54) / 0.44)
+      : f.outside
+        ? -0.67
+        : 0,
+    f.z,
+  );
+  const diff = f.angle - a.root.rotation.y;
+  const follow =
+    f.mode === "ready" && elapsed >= 0 && elapsed < 12
+      ? 1 - Math.exp(-elapsed * 0.32)
+      : 1;
+  const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
+  const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
+  a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
+  pivot.rotation.set(0, 0, 0);
+  pivot.position.set(0, 0, 0);
+  a.matBeat=f.matPlay?matMotion(a,f):null;
+  if (a.matBeat) {
+    // Paired motion already placed the hips and the apron transition.
+  } else if (press) {
+    pressBody(pivot, f, partner, press, style);
+  } else if (mat) {
+    matBody(a,f,mat,style);
+  } else if (f.mode === "snare") {
+    reachBody(a, f);
+  } else if (flat) {
+    pivot.rotation.x = -Math.PI/2;
+    pivot.position.y = fighters[f.id].physics.standingHeightM * .068;
+  } else if (low) {
+    lowPose(pivot, f, u, throwing);
+  } else if (f.mode === "thrown" || throwing) {
+    const stage = throwStage(f);
+    throwPose(pivot, throwFamily(f.action), stage, !throwing);
+    applyThrowAccent(pivot, f.action, stage, !throwing);
+    finishPose(pivot,f.action,stage,!throwing);
+    if (throwing && throwFamily(f.action) !== "arch") {
+      const drive = smooth((stage - .72) / .23);
+      pivot.position.y -= .16 * drive;
+      pivot.position.z -= .12 * drive;
+      pivot.rotation.x += .39 * drive;
+    }
+    if(f.rack?.id) releasePose(pivot,f,u,!throwing);
+    if (throwing && !f.rear) baseOfLift(a,stage,f.action);
+    if(f.rear && f.action==="german_suplex"){
+      const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);
+      const gather=Math.sin(Math.PI*smooth(stage/.32));
+      pivot.rotation.set(throwing?.21*gather-.89*drive+.21*settle:
+        .14*gather-2.46*drive+.97*settle,0,0);
+      if(throwing)pivot.position.y=-.15*gather-.08*drive;
+      else pivot.position.y+=.31*Math.sin(Math.PI*settle);
+    }
+  }else if(f.mode==="lock"||f.mode==="trapped"){
+    const grip=f.mode==="lock",beat=Math.sin(2*Math.PI*f.age/42);
+    pivot.position.y=grip?-.19-.055*beat:-.28-.04*beat;
+    pivot.rotation.x=grip?.17-.08*beat:-.12+.16*beat;
+    pivot.rotation.z=.07*Math.sin(f.age*.12)*(grip?1:-1);
+  } else if (f.mode === "assist") {
+    pivot.position.y = -0.11 * arc;
+    pivot.rotation.x = 0.17 + 0.25 * arc;
+  } else if (crossing(f)) {
+    const dive = smooth(u / .35) * (1 - smooth((u - .61) / .39));
+    pivot.rotation.set(1.53*dive, 0, style.lead*.18*dive);
+    pivot.position.set(0,.15*dive-.21*Math.sin(Math.PI*dive),-.68*dive);
+  } else if (f.mode === "carried") {
+    const lift = smooth(f.age / 18);
+    pivot.rotation.z = 1.43 * lift;
+    pivot.rotation.x = -0.24 * lift;
+    pivot.position.y = 0.18 * lift;
+  } else if (f.mode === "carrier") {
+    const gather = Math.sin(Math.PI * smooth(f.age / 20));
+    pivot.position.y = -0.16 * gather + style.height * 0.32;
+    pivot.rotation.x = 0.14 + 0.15 * gather;
+    if(f.rack) baseOfLift(a,.46*smooth(f.age/20),"");
+    pivot.rotation.z = -0.085;
+  } else if (f.mode === "pickup") {
+    pivot.position.y = -0.23 * arc;
+    pivot.rotation.x = 0.82 * arc;
+  } else if (f.mode === "cover") {
+    pivot.rotation.x = 1.43;
+    pivot.position.set(0, 0.21, 0);
+  } else if (["over-rope", "apron", "climb-in", "spilling"].includes(f.mode)) {
+    if (f.mode === "over-rope") {
+      pivot.position.y = 0.2 * u + 0.83 * arc;
+      pivot.rotation.x = 1.2 * arc;
+      pivot.rotation.z = style.lead * 0.41 * arc;
+    } else if (f.mode === "climb-in") {
+      pivot.position.y = 0.2 * (1 - u) + 0.53 * arc;
+      pivot.rotation.x = 0.68 * arc;
+    } else if (f.mode === "spilling") {
+      pivot.position.y = 0.2 - 0.7 * u * u;
+      pivot.rotation.x = -1.44 * u;
+    } else {
+      pivot.position.y = 0.2 - 0.025 * Math.sin(f.age * 0.15);
+      pivot.rotation.x = 0.32;
+    }
+  } else if (f.mode === "cornered") {
+    const hit = Math.exp(-f.age / 9) * Math.sin(f.age * 0.41);
+    pivot.rotation.x = -0.25 - 0.27 * hit;
+    pivot.position.y = -0.1 + 0.055 * hit;
+  } else if (f.mode === "rush") {
+    const arc = Math.sin(Math.PI * smooth((u - 0.58) / 0.42));
+    pivot.position.y = 0.36 * arc;
+    pivot.rotation.x = 0.19 + 0.45 * arc;
+    pivot.position.z = 0.14 * arc;
+  } else if (f.mode === "sidestep") {
+    pivot.position.y = -0.16 * arc;
+    pivot.rotation.z = 0.52 * arc;
+  } else if (f.mode === "perched") {
+    const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
+    pivot.position.y = 1.12 * climb;
+    pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
+  } else if (attack && f.action === "frog_splash") {
+    splash = splashBody(a,f,wind);
+  } else if (attack && f.action === "aerial_elbow") {
+    elbow = elbowBody(a,f,wind,style);
+  } else if (move?.category === "aerial" && attack) {
+    const fly = Math.min(
+      1,
+      phase / (f.airFrom?.lift != null ? wind : wind + active),
+    );
+    const flight = Math.sin(Math.PI * fly),
+      takeoff = f.airFrom?.lift ?? 1;
+    pivot.position.y =
+      1.12 * takeoff * (1 - fly) + (0.83 + style.lift) * flight;
+    pivot.rotation.x =
+      (f.action === "aerial" ? 1.24 : .56) * flight;
+    pivot.rotation.z =
+      (f.action === "aerial" ? -.45 : .12) * flight * style.lead;
+  } else if (f.mode === "jump") {
+    pivot.position.y = 0.72 * arc;
+  } else if (f.mode === "dodge") {
+    if(f.guardContact?.weave) {
+      // Lead the lateral step with the shoulders, even on a late input.
+      const lean=f.guardContact.side*Math.sin(Math.PI*Math.pow(u,.65));
+      pivot.rotation.z=-.24*lean;
+      pivot.rotation.y=.32*lean;
+      pivot.rotation.x=.13*arc;
+    } else pivot.rotation.x = -0.34 * arc;
+    pivot.position.y = -0.1 * arc;
+  } else {
+    pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;
+    pivot.position.x = style.sway * 0.32;
+    pivot.rotation.x = closeLean - Math.max(0, closeLean - 0.115) * crowding;
+    pivot.rotation.y = style.twist * 0.42;
+    pivot.rotation.z = style.sway * 0.54;
+    if(a.rules>=22 && f.mode==="ready" && !f.guard && !f.salute && !f.exploring &&
+       partner && partner.mode==="ready" && f.speed<.3) {
+      const space=smooth((Math.hypot(f.x-partner.x,f.z-partner.z)-1.66)/.86);
+      const [kung,ginga,grapple,brawl]=blendFor(f);
+      const sway=space*style.pulse*(1-style.travel)*ginga/10;
+      pivot.rotation.y+=style.lead*(.009*space*(kung-grapple)+.115*sway);
+      pivot.position.x+=.052*sway;
+      pivot.rotation.z-=.045*sway;
+      pivot.position.y-=space*.004*grapple+.019*Math.abs(sway);
+      pivot.rotation.x+=space*.004*(brawl-kung);
+    }
+    if (f.mode === "ready" && sore) {
+      pivot.rotation.x += sore * 0.065;
+      pivot.position.y -= sore * 0.035;
+      pivot.rotation.z += sore * (f.sell.side ?? 1) * 0.04;
+    }
+    if (response) {
+      pivot.rotation.x += response.pitch;
+      pivot.rotation.z += response.roll;
+      pivot.position.y -= response.sink;
+    }
+    pivot.rotation.x -= guardYield * .188;
+    pivot.position.z -= guardYield * .096;
+    // Rotate the shoulder behind the catching wrist, then slip off line.
+    if (f.guardContact?.parry && guardAge>=0 && guardAge<17) {
+      const shift=f.guardContact.side*Math.sin(Math.PI*guardAge/17);
+      pivot.rotation.z-=.16*shift;
+      pivot.rotation.y+=.27*shift;
+      pivot.position.x+=.084*shift;
+    }
+    if (response) pivot.position.z -= response.yield;
+    if (!planted && attack && !kick && partner && !/head|knee/.test(f.action)) {
+      const approach = Math.max(0, Math.min(1, phase / wind));
+      const extension =
+        approach * approach * (1 - smooth((phase - wind - 0.025) / 0.22));
+      pivot.position.z += Math.min(0.1, Math.max(0, range - 0.64)) * extension;
+      pivot.rotation.x += 0.065 * extension;
+    }
+    if (strike) {
+      const side = f.action === "left_hook" ? -1 : f.action === "right_hook" ? 1 :
+        ((kick ? f.kicks : f.chain) % 2 ? 1 : -1);
+      if (planted) {
+        extension = strikeBase(a,f,move,side,kick,range,heightDelta,rhythm);
+      } else {
+        pivot.rotation.y += strike.turn + side * (rhythm.coil + rhythm.recover);
+        pivot.position.y -= 0.14 * rhythm.coil;
+        if (!kick && !hook) pivot.rotation.y -= side * 0.19 * rhythm.push;
+        if (f.action!=="headbutt") pivot.rotation.x += strike.pitch;
+        pivot.position.y += strike.lift;
+        if (kick) pivotKick(pivot,f.action,side,phase,wind);
+        extension = loadStrike(pivot,f.action,side,phase,wind,range,heightDelta,rhythm);
+        // A missed swing carries the weight past the target before retraction.
+        if (!f.hit && f.strikeKey && !strike.backTurn) {
+          const over = smooth((phase-wind)/.13)*(1-smooth((phase-wind-.13)/.26));
+          pivot.rotation.y -= side*.21*over;
+          pivot.rotation.x += .079*over;
+          pivot.position.z += .063*over;
+        }
+      }
+    }
+  }
+  if(plantIn) {
+    pivot.position.y-=.092*plantIn;
+    pivot.rotation.y+=style.lead*.136*plantIn;
+    pivot.rotation.x+=.07*plantIn;
+  }
+  const sprint = moving && !held ? smooth((f.speed - 2.7) / 2.1) : 0;
+  const travel=a.rules>=32 && moving && f.mode==="ready" ? style.travel : 0;
+  const speed=Math.max(.1,f.speed||0);
+  const lateral=travel*((f.vx||0)*Math.cos(f.angle)-(f.vz||0)*Math.sin(f.angle))/speed;
+  const forward=travel*((f.vx||0)*Math.sin(f.angle)+(f.vz||0)*Math.cos(f.angle))/speed;
+  if(travel) {
+    const load=Math.cos(2*Math.PI*((f.gaitPhase??0)-.18));
+    pivot.position.x+=.036*load*travel+.038*lateral;
+    pivot.position.y-=.023*load*load*travel;
+    pivot.rotation.z+=.048*load*travel-.115*lateral;
+    pivot.rotation.x+=.064*forward;
+    pivot.rotation.y+=.087*stride*forward;
+  }
+  if (sprint) {
+    pivot.rotation.x += .095 * sprint;
+    pivot.position.z -= .085 * sprint;
+    pivot.rotation.y += .13 * sprint * stride;
+  }
+  if (f.mode==="ready" && f.legHit) {
+    const limp=legLoad(f,tick);
+    const weight=limp*(.54+.46*f.legHit.side*stride);
+    pivot.rotation.z+=f.legHit.side*.10*weight;
+    pivot.position.y-=.068*weight;
+    pivot.position.x-=f.legHit.side*.048*weight;
+  }
+  if (f.mode === "ready" && f.launch) {
+    const load = Math.sin(Math.PI * Math.min(1,f.launch.age/12));
+    pivot.rotation.x += -.28*load + .11*style.travel;
+    pivot.position.y -= .14*load;
+  }
+  a.tie=null;
+  if (partner && (f.mode === "grip" || f.mode === "held")) {
+    a.tie=tieUp(pivot, f, range, tick,a.rules);
+    if(a.rules>=26 && !f.rear && !f.inside && !partner.inside) {
+      const bend=Math.max(0,-heightDelta)*smooth(f.age/10)*(a.tie?.release??1);
+      pivot.position.y-=Math.min(.125,bend*.41);
+      pivot.rotation.x+=Math.min(.14,bend*.47);
+    }
+    if(f.haul || partner.haul) {
+      const pulled=f.mode==="held";
+      const step=Math.sin((f.distance??0)*Math.PI/.38);
+      const weight=smooth(f.age/8)*Math.min(1,(f.speed??0)/1.25);
+      pivot.rotation.x+=(pulled?.23:-.128)*weight;
+      pivot.rotation.z+=step*(pulled?.093:-.062)*weight;
+      pivot.position.y-=(pulled?.096:.055)*weight;
+      pivot.rotation.y+=(pulled?-.22:.16)*weight;
+    }
+    if (f.inside || partner.inside) loadInside(a,f,partner,tick,heightDelta);
+  }
+  if(pulse && held && !f.inside && !partner?.inside) {
+    pivot.position.y-=.041*pulse;
+    pivot.rotation.z+=pulse*.084*(f.mode==="held"?1:-1);
+  }
+  const air=f.flight?flightPose(a,f):null;
+  if(f.spring)springPose(a,f,wind);
+  const strikeSide = air ? air.side :
+    f.action === "right_hook"
+      ? 1
+      : f.action === "left_hook"
+        ? -1
+        : (kick ? (f.kicks ?? 0) : f.chain) % 2
+          ? 1
+          : -1;
+  a.strikeSide = strikeSide;
+  a.kickingSide = kick ? strikeSide : 0;
+  const chest = a.bones.chest;
+  if (chest) {
+    chest.quaternion.copy(a.rest.get(chest));
+    chest.rotateY(
+      extension?.shoulder ?? (planted ? -strikeSide * extension.send * (kick ? -.19 : hook ? .54 : .37) :
+      hook ? -strikeSide * drive * 0.68 :
+      attack ? -strikeSide * swing * 0.36 : stride * 0.09),
+    );
+    chest.rotateX(
+      held ? 0.11 : style.lean * 0.53 * neutral + rise * 0.13 * recovery.brace,
+    );
+    chest.rotateY(style.twist * neutral * 0.58);
+    chest.rotateZ(style.sway * 0.44 * neutral + strikeSide * ((planted?.12:.28) * drive + 0.36 * reachUp));
+    chest.rotateX(level * 0.15);
+  }
+  const head = a.bones.head;
+  if (head) {
+    head.quaternion.copy(a.rest.get(head));
+    head.rotateY(-style.twist * 0.68 * neutral + (extension?.sight ?? (planted ?
+      -.85*extension.turn + strikeSide*extension.send*(kick ? -.19 : hook ? .45 : .29) :
+      strikeSide * drive * 0.62)));
+    head.rotateX(
+      (style.guard * 0.12 - style.lean * 0.34 + style.breath * 0.024) * neutral,
+    );
+    head.rotateZ(
+      -strikeSide * (0.23 * drive + 0.26 * reachUp) - style.sway * 0.58 * neutral + style.lead * recovery.brace * 0.16,
+    );
+  }
+  if (f.mode === "grip" || f.mode === "held") {
+    const pulse = Math.sin(tick * .133);
+    head?.rotateX(-.19 + .055 * pulse);
+    chest?.rotateY((f.mode === "grip" ? .15 : -.14) + .06 * pulse);
+  }
+  if(travel) {
+    chest?.rotateY(-.205*stride*forward-.12*lateral);
+    head?.rotateY(.081*stride*forward+.136*lateral);
+    head?.rotateX(-.06*forward-.088*sprint);
+  }
+  if(f.mode==="thrown" && throws[f.action]?.since===32) {
+    const cast=throws[f.action];
+    const curl=Math.sin(Math.PI*smooth((flightTime-.32)/.68));
+    chest?.rotateX(.28*curl);
+    head?.rotateX(.37*curl);
+    chest?.rotateZ(cast.side*.18*curl);
+    head?.rotateY(-cast.side*.24*curl);
+  }
+  const postureFree=a.rules>=31 && !gear && !f.salute && !f.exploring && !f.guard;
+  a.handStyle=postureFree && (attack || f.mode==="ready") ?
+    (attack ? strikes[f.action]?.style??a.discipline : a.discipline) : undefined;
+  a.effort=attack?rhythm.push:0;
+  if(a.handStyle!=null && !f.flight && !f.airFrom && !a.turning && f.action!=="headbutt")
+    shoulderLine(chest,head,a.handStyle,attack?strikeSide:style.lead,tick,a.effort,
+      attack || response?0:neutral*(1-sprint));
+  if (attack && f.action==="headbutt" && extension) {
+    head?.rotateX(.24*extension.reach-.15*extension.load);
+    if(a.rules>=31) {
+      const uncoil=Math.sin(Math.PI*smooth((phase-wind-.024)/.231));
+      head?.rotateX(-.177*uncoil);
+      head?.rotateY(strikeSide*.119*uncoil);
+      chest?.rotateZ(-strikeSide*(.083*extension.load+.094*uncoil));
+      chest?.rotateX(-.072*extension.load-.084*uncoil);
+    }
+  }
+  if(mat?.protect && a.rules>=31) {
+    const side=f.reaction?.side??style.lead;
+    head?.rotateY(.305*side*mat.protect);
+    head?.rotateX(.173*mat.protect);
+    chest?.rotateX(.098*mat.protect);
+    chest?.rotateY(-.091*side*mat.protect);
+  }
+  if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
+  if (press) {
+    if(press.owner && a.rules>=23) {
+      const effort=Math.sin(Math.PI*smooth((press.t-.52)/.48));
+      head?.rotateX(-.18*press.cross-.16*effort);
+      chest?.rotateZ(press.side*.115*press.cross);
+    }
+    head?.rotateX(press.owner ? -0.43 * press.cross : 0.23 * press.bridge);
+    head?.rotateY(press.side * (press.owner ? -0.76 * press.drop : 0.39 * press.lift));
+    chest?.rotateY(press.side * (press.owner ? -0.12 * press.cross : 0.21 * press.bridge));
+  }
+  if (attack && f.action==="rail_cross") chest?.rotateY(-strikeSide*.14*rhythm.push);
+  if (response) {
+    head?.rotateY(response.yaw);
+    head?.rotateX(response.nod);
+    chest?.rotateX(response.spine);
+    chest?.rotateY(response.twist);
+    if(a.rules>=22){head?.rotateZ(response.whip);chest?.rotateZ(response.tilt);}
+  }
+  if(a.matBeat?.receiver) {
+    const {shock,tug,side,body,arch}=a.matBeat;
+    head?.rotateY((body?.11:.48)*shock*side);
+    head?.rotateX(-.24*shock-.19*tug);
+    chest?.rotateX((body?.46:.22)*shock+.25*tug-.19*arch);
+    chest?.rotateZ(side*.25*shock);
+  }
+  const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
+    ? Math.max(drive, rhythm.push) : drive;
+  applyFingerCurl(
+    a.fingers,
+    f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
+      : attack && strikes[f.action] && /palm|slap/.test(f.action) ? .24-.18*swing
+      : a.handStyle===0 && !attack ? .22
+      : a.handStyle===2 && !attack ? .41
+      : f.exploring
+      ? 0.25
+      : held
+        ? 0.65
+        : f.mode === "thrown" ? .55-.38*smooth((flightTime-.31)/.29)
+        : flat || press
+          ? 0.14
+          : style.gesture === "claw"
+            ? Math.max(fist, 0.4 + 0.22 * style.accent)
+            : Math.max(fist, 0.79 + 0.14 * style.guard),
+    q,
+  );
+  a.root.updateMatrixWorld(true);
+  for (const j of a.limb) {
+    const s = j.side === "left" ? -1 : 1,
+      lead = strikeSide === s,
+      beat = stride * s;
+    let x, y, z;
+    if (j.parent === "UpperArm") {
+      x = s * 0.25;
+      y = -0.94;
+      z = 0.27;
+      if (flat) {
+        x = s * 0.64;
+        z = 0.05;
+      } else if (f.guard) {
+        x = s * 0.25;
+        y = -0.28;
+        z = 0.82;
+      } else if (held) {
+        x = s * 0.19;
+        y = throwing ? 0.4 * arc : -0.28;
+        z = 1;
+      } else if (f.mode === "taunt") {
+        x = s * 0.65;
+        y = arc;
+        z = 0.15;
+      } else if (attack && !kick && lead) {
+        y = -0.62 + 0.83 * swing;
+        z = 0.38 + 1.7 * swing;
+        x = s * (0.25 - 0.16 * swing);
+      } else if (moving) {
+        z += beat * 0.35;
+      }
+    } else if (j.parent === "Forearm") {
+      x = -s * 0.21;
+      y = 0.65;
+      z = 0.72;
+      if (flat) {
+        x = s * 0.34;
+        y = -0.9;
+        z = 0.02;
+      } else if (f.guard) {
+        x = -s * 0.45;
+        y = 1;
+        z = 0.2;
+      } else if (held) {
+        x = -s * 0.4;
+        y = 0.15 + arc * 0.38;
+        z = 0.75;
+      } else if (f.mode === "taunt") {
+        x = s * 0.2;
+        y = 1;
+        z = 0.04;
+      } else if (attack && !kick && lead) {
+        x = -s * 0.15;
+        y = 0.65 - 0.59 * swing;
+        z = 0.6 + 1.6 * swing;
+      }
+    } else if (j.parent === "Thigh") {
+      x = s * 0.13;
+      y = -1;
+      z = flat ? 0.04 : 0.12 + 0.58 * beat;
+      if (attack && kick && lead) {
+        const bend = 0.12 + swing * 1.39;
+        z = Math.sin(bend);
+        y = -Math.cos(bend);
+      }
+      if (carried) {
+        x += s * 0.58 * carried;
+        z += 1.3 * carried;
+        y += 0.89 * carried;
+      }
+      if (held || f.guard) {
+        z += 0.16;
+      }
+    } else {
+      x = s * 0.03;
+      y = -1;
+      z = flat ? 0.01 : -0.14 - 0.55 * Math.max(0, -beat) - 0.38 * carried;
+      if (attack && kick && lead) {
+        const bend = -0.14 + 1.75 * swing - 0.42 * Math.sin(Math.PI * Math.max(0, swing));
+        z = Math.sin(bend);
+        y = -Math.cos(bend);
+      }
+    }
+    const arm = j.parent === "UpperArm" || j.parent === "Forearm";
+    if (sprint && arm) {
+      const upper = j.parent === "UpperArm";
+      const mix=a.rules>=32?sprint:1;
+      const drive=travel?beat*forward:beat;
+      x+=((s*(upper?.17:-.12)-.16*lateral)-x)*mix;
+      y+=((upper?-.8:.34+.45*drive)-y)*mix;
+      z+=((upper?-.12-.90*drive:.86-.43*drive)-z)*mix;
+    }
+    if(travel && arm && !f.guard) {
+      const upper=j.parent==="UpperArm";
+      x+=s*(upper?.10:-.21)*travel*(1-sprint);
+      z-=(upper?.38:.21)*beat*forward*(1-sprint);
+      y+=(upper?.04:.16)*beat*travel;
+    }
+    if (arm && neutral && !f.guard) {
+      const [wide, high, reach] = handAccent(style, s);
+      const front = s === style.lead,
+        weight = neutral * (attack && lead ? 0.32 : 1) * (1 - sprint);
+      if (j.parent === "UpperArm") {
+        x += s * (wide + style.width) * weight;
+        y += (style.guard * 0.83 + high + (front ? 0.08 : 0)) * weight;
+        z += (style.guard * 0.36 + reach + (front ? 0.17 : -0.08)) * weight;
+      } else {
+        x += s * (wide * 0.51 - style.guard * 0.08) * weight;
+        y += (style.guard * 0.43 + high) * weight;
+        z += (reach * 0.7 - style.guard * 0.48) * weight;
+      }
+    }
+    if (f.exploring && arm) {
+      const swing = moving ? beat * (0.27 + style.width * 0.35) : 0;
+      if (j.parent === "UpperArm") {
+        x = s * (0.14 + style.width * 0.18);
+        y = -0.96;
+        z = 0.06 - swing;
+      } else {
+        x = -s * 0.12;
+        y = -0.81;
+        z = 0.32 - swing * 0.62;
+      }
+    }
+    if (arm && response) {
+      const open = response.zone === "head" ? 1 : response.zone === "body" ? -.6 : .65;
+      const jerk = response.flinch * (s === response.side ? .72 : 1);
+      x += s * jerk * open * (j.parent === "UpperArm" ? .53 : .32);
+      y -= jerk * (response.zone === "leg" ? -.25 : .34);
+      z -= jerk * (j.parent === "UpperArm" ? .37 : .14);
+    }
+    if(arm && response && a.rules>=22) {
+      x+=s*response.spread*(s===response.side?.64:1);
+      z-=response.spread*(j.parent==="UpperArm"?.48:.23);
+    }
+    if (arm && response && s === response.side) {
+      const brace = response.brace;
+      if (j.parent === "Forearm") {
+        y += brace * (response.zone === "head" ? 0.92 : -0.52);
+        z -= brace * 0.35;
+        x -= s * brace * 0.4;
+      } else {
+        z += brace * 0.19;
+        x -= s * brace * 0.22;
+      }
+    }
+    if (arm && guardYield && s === -f.guardContact.side) {
+      z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);
+      y += guardYield * 0.22;
+    }
+    if (arm && sore && f.mode === "ready" && s === f.sell.side) {
+      x -= s * 0.24 * sore;
+      y -= 0.26 * sore;
+      z += 0.11 * sore;
+    }
+    if (arm && rise > 0) {
+      z += recovery.brace * (s === style.lead ? 0.83 : 0.27);
+      y -= recovery.brace * 0.53;
+    }
+    if (j.parent === "Thigh" && rise > 0)
+      z += recovery.knee * (s === style.lead ? 1.45 : 0.52);
+    if (strike && lead) {
+      if (j.parent === "UpperArm" || j.parent === "Forearm") {
+        y += strike.handY;
+        x += s * strike.handX;
+        z += strike.handZ;
+      }
+      if (j.parent === "Thigh") {
+        x += s * strike.kneeX;
+        y += strike.kneeY;
+      }
+      if (j.parent === "Shin" && strike.kneeFold) {
+        y -= strike.kneeFold * 0.7;
+        z -= strike.kneeFold * 1.6;
+      }
+    }
+    if (["over-rope", "apron", "climb-in", "spilling"].includes(f.mode)) {
+      if (arm) {
+        x = s * 0.37;
+        y = j.parent === "UpperArm" ? -0.35 : 0.14;
+        z = 0.96;
+      } else if (j.parent === "Thigh") {
+        z += 0.62;
+        y += 0.27;
+      } else z -= 0.54;
+    }
+    if(f.salute&&arm&&(f.salute.double||s===f.salute.lead)){
+      const u=f.salute.amount;
+      x=x*(1-u)+s*(.24+f.salute.spread)*u;
+      y=y*(1-u)+(j.parent==="UpperArm"?.68:1.1)*u;
+      z=z*(1-u)+.14*u;
+    }
+    if((f.mode==="trapped"||f.mode==="lock"||(f.mode==="held"&&f.rear))&&arm){
+      x=s*(f.mode==="trapped"?.5:.31);
+      y=j.parent==="UpperArm"?-.25:.7;
+      z=j.parent==="UpperArm"?.63:.49;
+    }
+    if (f.mode === "carried") {
+      if (arm) {
+        y -= 0.52;
+        z += 0.38;
+      } else if (j.parent === "Thigh") {
+        z += 0.82;
+        y += 0.3;
+      } else z -= 0.64;
+    }
+    if (f.mode === "carrier" && arm) {
+      x = s * 0.65;
+      z = 0.48;
+      y = j.parent === "UpperArm" ? 0.59 : 0.81;
+    }
+    if (f.mode === "perched" && j.parent === "Thigh") {
+      z += s === style.lead ? 0.95 : 0.46;
+      y += 0.3;
+    }
+    if (attack && move?.category === "aerial") {
+      const flight = Math.sin(Math.PI * Math.min(1, phase / wind));
+      if (f.action === "aerial" && arm) {
+        x += s * 1.7 * flight;
+        y += flight * 0.52;
+      }
+      if (f.action === "aerial_kick" && !arm) {
+        z += 2.3 * flight;
+        y += 0.98 * flight;
+      }
+    }
+    if (gear && arm && s === 1) {
+      const sweep =
+        attack && f.action === "prop" ? Math.sin(Math.PI * u * 2) : 0;
+      x += 0.28 * sweep;
+      z += 0.34 + 0.48 * Math.max(0, -sweep);
+      y += 0.18 + 0.85 * Math.max(0, sweep);
+    }
+    if(a.rules>=30 && gear && arm && f.action==="prop_throw") {
+      const duration=gear.kind==="bin"?8:6;
+      const release=smooth(f.age/duration);
+      const brace=gear.kind==="bin" || s===1?1:.3;
+      x+=s*.19*brace;
+      y+=brace*(.4+.73*Math.sin(Math.PI*release));
+      z+=brace*(1.18*release-.29);
+    }
+    if (f.mode === "pickup" && arm && s === 1) {
+      y -= 0.78 * arc;
+      z += arc * 0.59;
+    }
+    if (f.mode === "cornered" && arm) {
+      x = s * 0.92;
+      y = 0.13;
+      z = -0.3;
+    }
+    if (f.mode === "rush" && arm && u > 0.48) {
+      const spread = smooth((u - 0.48) / 0.28);
+      x += s * spread * 1.32;
+      y += spread * 0.65;
+      z += spread * 0.53;
+    }
+    if (crossing(f)) {
+      const glide = smooth(u / .34) * (1 - smooth((u-.63)/.37));
+      if (arm) {
+        x = s*.27;
+        y += (1-y)*glide;
+        z += (.08-z)*glide;
+      } else z += (.04-z)*glide;
+    }
+    if (kick && lead && strike?.backTurn && !arm) {
+      // Keep the line of the kick in the attacker's original frame as the
+      // pelvis turns through it. Fold the knee before completing the turn.
+      const chamber = rhythm.push;
+      const extend = Math.max(0, swing);
+      const thigh = j.parent === "Thigh";
+      x = s * (0.14 + 0.16 * (chamber - extend));
+      y = -1 + (thigh ? 0.97 : 0.88) * extend;
+      z = thigh ? 0.12 + extend : -0.14 + 1.14 * extend;
+      const yaw = extension?.yaw ?? strike.turn;
+      const side = x * Math.cos(yaw) - z * Math.sin(yaw);
+      z = x * Math.sin(yaw) + z * Math.cos(yaw);
+      x = side;
+    }
+    if(plantIn && !arm) {
+      // Lift the lead knee first. Bring the trail foot under the hips
+      // before the separate paired throw clock takes over.
+      const wave=Math.sin(Math.PI*smooth((strideIn-(s===style.lead?0:.39))/.61));
+      const thigh=j.parent==="Thigh";
+      z+=wave*(thigh?.45:-.28)+.18*plantIn*s*style.lead;
+      y+=wave*(thigh?.17:.07);
+    }
+    if (attack && (f.action==="grapple_miss" || move?.category==="finisher") && arm) {
+      x=s*(.2+.33*swing);
+      y=(j.parent==="UpperArm"?-.67:.53)*(1-swing);
+      z=.5+.72*swing;
+    }
+    if (attack && (extension || f.action==="aerial_elbow"))
+      [x,y,z] = strikeLimb(f.action,j.parent,s,f.action==="aerial_elbow"?s===style.lead:lead,
+        extension??rhythm,elbow,x,y,z);
+    if (splash) [x,y,z] = splashLimb(splash,j.parent,s);
+    if (mat && arm) {
+      const recover = smooth((rise-.52)/.48);
+      const opening = Math.sin(mat.fall*Math.PI);
+      x = s * (.58+.46*opening-.33*recover);
+      y = j.parent==="UpperArm" ? -.9+.28*opening : -.91+1.72*recover;
+      z = .06+.39*opening+.18*mat.recoil+recover*(j.parent==="UpperArm"?.5:.38);
+    }
+    if (arm && a.rules>=31 && mat?.protect && s===(f.reaction?.side??style.lead)) {
+      const upper=j.parent==="UpperArm", face=f.reaction?.zone==="head";
+      const amount=mat.protect;
+      x+=((upper?.21:-.73)*s-x)*amount;
+      y+=((upper?(face?-.23:-.89):(face?.96:.38))-y)*amount;
+      z+=((upper?.77:.22)-z)*amount;
+    }
+    if (low && !throwing) [x,y,z] = fallLimb(f,u,j.parent,s);
+    if (f.mode==="thrown" && !f.rear && !low && arm)
+      [x,y,z] = releaseArms(flightTime,s,j.parent==="UpperArm",x,y,z);
+    if(f.mode==="thrown" && throws[f.action]?.since===32 && !arm) {
+      const side=throws[f.action].side;
+      const tuck=Math.sin(Math.PI*smooth((flightTime-(s===side?.18:.09))/.72));
+      const snap=Math.sin(Math.PI*smooth((flightTime-.67)/.33));
+      x+=s*(.23*tuck+.14*snap);
+      z+=(j.parent==="Thigh"?.63:-.76)*tuck*(s===side?1:.64);
+      y+=j.parent==="Thigh"?.39*tuck:.44*snap;
+    }
+    if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
+    if(air)[x,y,z]=airborneLimb(air,j.parent,s,[x,y,z]);
+    if(f.mode==="jump" && !arm) {
+      const high=(s===style.lead?1:.52)*arc;
+      y+=high*(j.parent==="Thigh"?.59:.23);
+      z+=high*(j.parent==="Thigh"?1.05:-.85);
+    }
+    aim(a, j, x, y, z);
+  }
+  const blend = smooth(
+    (tick - previous.since) / previous.duration,
+  );
+  if (blend < 1) {
+    a.pivot.position.lerp(previous.position, 1 - blend);
+    a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
+    for (const [bone, rot] of previous.joints)
+      bone.quaternion.slerp(rot, 1 - blend);
+    a.root.updateMatrixWorld(true);
+  }
+  if(f.rack?.origin && f.age<20) {
+    const from=f.rack.origin;
+    matBody(a,from,matPhase(from,style),style);
+    groundGather(a,f);
+    a.root.updateMatrixWorld(true);
+  }
+  if(a.rules>=26)variationPose(a,f);
+  plantFeet(a, f, tick);
+  matSupport(a,f,blend);
+  if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));
+}

@@ -1,3 +1,4 @@
+// tests/simulation.test.js
 import {gripTicks} from "../src/chain.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -71,7 +72,7 @@ test("secured grips reserve the receiver, permit a timed reversal and expire", (
 function cover(m) {
   both(m, { act: "grapple" });
   advance(m, 8);
-  both(m, { act: m.version>=37?"grapple":"kick" });
+  both(m, { act: m.version>=39?"throw":m.version>=37?"grapple":"kick" });
   if(m.players[0].commit)advance(m, m.players[0].claspAt+gripTicks(m)-m.tick);
   assert.equal(m.players[0].mode,"throw");
   advance(m, m.players[0].duration);
@@ -82,7 +83,7 @@ function cover(m) {
   assert.equal(m.pin.age, 0);
 }
 test("throw, three-count, pinfall, frozen result and clean rematch", () => {
-  const m = pair();
+  const m = pair({rules:25});
   m.tick = 1800;
   m.players[1].hp = 43;
   cover(m);
@@ -170,16 +171,16 @@ test("corner climb and aerial attack rejoin grounded play", () => {
   assert.equal(p.mode, "ready");
 });
 test("a table at the landing point breaks once and registers the impact", () => {
-  const m = pair({ venue: "backstage" });
+  const m = pair({ rules:25, venue: "backstage" });
   // Start on the approach. The original fixture spawned both wrestlers
   // inside the intact tabletop, which is now a solid obstacle.
   m.players[0].x = m.players[1].x = 0;
   m.players[0].z = -1.65;
   m.players[1].z = -2.66;
   both(m, { act: "grapple" });
-  both(m, { act: "grapple" });
-  assert.equal(m.players[0].commit.act,"grapple");
-  advance(m, gripTicks(m)+72);
+  both(m, { act: "kick" });
+  assert.equal(m.players[0].commit.act,"kick");
+  advance(m, 31+50);
   assert.ok(m.table.broken);
   assert.equal(m.events.filter((e) => e.type === "break").length, 1);
 });

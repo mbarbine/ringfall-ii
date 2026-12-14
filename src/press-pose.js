@@ -38,7 +38,7 @@ export function pressBody(pivot, f, other, phase, style) {
     return;
   }
   const receiver = fighters[other?.id]?.physics.standingHeightM ?? h;
-  const pitch = mix(style.lean * 0.52, 0.77, drop) + 0.53 * cross - 0.17 * bridge;
+  const pitch = mix(style.lean * 0.52, 0.77, drop) + (phase.rules>=39?.43:.53) * cross - 0.17 * bridge;
   const compress = drop * (1 - cross);
   const chestHeight = receiver * 0.15 + h * 0.093 - 0.012 * pressure;
   pivot.position.x += side * .023 * pressure;
@@ -97,10 +97,10 @@ export function bracePress(actor, partner) {
     const near = c.side === -side;
     if (!phase.owner) {
       const u = easeInOut((phase.elapsed - 0.18) / 0.5);
-      // A defender pushes at the moving shoulder and braces the other
-      // palm against the mat. The bridge unwinds both constraints.
+      // An effort pulse keeps both supports. The actual kick-out releases
+      // the shoulder push and mat post together with the paired pose.
       const push = easeInOut((t - .55) / .43) *
-        (actor.rules>=30 && !phase.exit ? 1 : 1 - bridge);
+        (actor.rules>=39 && !phase.exit ? 1 : 1 - bridge);
       if (push && c.arm) {
         const shoulder = partner.contacts[side === 1 ? 1 : 0].arm.upper;
         shoulder.getWorldPosition(target);
@@ -174,10 +174,10 @@ export function bracePress(actor, partner) {
       if(settle) {
         leg.upper.getWorldPosition(origin);
         actor.root.worldToLocal(origin);
-        const kneeY=.108,bootY=.203;
+        const kneeY=.108,bootY=phase.rules>=39?.132:.203;
         const thigh=Math.sqrt(Math.max(0,leg.first**2-(origin.y-kneeY)**2));
         const shin=Math.sqrt(Math.max(0,leg.second**2-(bootY-kneeY)**2));
-        const opening=near?.59:.29;
+        const opening=phase.rules>=39?(near?.42:.23):(near?.59:.29);
         pole.set(origin.x+c.side*Math.sin(opening)*(thigh+shin),bootY,
           origin.z-Math.cos(opening)*(thigh+shin));
         actor.root.localToWorld(pole);
@@ -187,21 +187,20 @@ export function bracePress(actor, partner) {
       leg.tip.getWorldPosition(origin);
       target.lerp(origin, 1 - easeInOut(t / 0.23));
       solveChain(leg, target, pole);
-      footQ.setFromAxisAngle(axisX, .67 * drop);
+      footQ.setFromAxisAngle(axisX, (phase.rules>=39?.25:.67) * drop);
       leg.tip.quaternion.copy(leg.lower.getWorldQuaternion(inverse).invert())
         .multiply(turn).multiply(footQ).multiply(c.footRest);
     }
     if (!c.arm || !caught) continue;
     const arm = c.arm;
-    // A struggle pulse lifts the torso. Keep the supporting hand posted
-    // and the hook under the knee until the actual kick-out starts.
-    const release = actor.rules>=30 && !phase.exit ? 0 : bridge;
+    const release=actor.rules>=39 && !phase.exit ? 0 : bridge;
     const weight = easeInOut((t - 0.29) / 0.47) * (1 - release);
     if (!weight) continue;
     arm.upper.getWorldPosition(origin);
     actor.root.worldToLocal(origin);
     const post=actor.rules>=33 && !near;
-    target.set(origin.x+c.side*(post?.214:near?.14:.08),.080,post?.748:.83+.05*cross);
+    target.set(origin.x+c.side*(post?.214:near?.14:.08),.080,
+      post?.748:(phase.rules>=39?.92:.83)+.05*cross);
     actor.root.localToWorld(target);
     if (near) {
       caught.lower.getWorldPosition(origin);
@@ -210,9 +209,13 @@ export function bracePress(actor, partner) {
         origin.lerp(caught.upper.getWorldPosition(pole),.122);
         origin.addScaledVector(pole.set(c.side,0,0).applyQuaternion(turn),.069);
       }
-      origin.y -= 0.061;
-      origin.x -= 0.077 * Math.sin(actor.root.rotation.y);
-      origin.z -= 0.077 * Math.cos(actor.root.rotation.y);
+      // The modern grip already targets the rear knee surface. Applying
+      // the old joint-centre offset again pushes the palm off the leg.
+      if(actor.rules<39) {
+        origin.y -= 0.061;
+        origin.x -= 0.077 * Math.sin(actor.root.rotation.y);
+        origin.z -= 0.077 * Math.cos(actor.root.rotation.y);
+      }
       target.lerp(origin, lift);
     }
     arm.tip.getWorldPosition(origin);
@@ -233,7 +236,7 @@ export function fitGroundContact(actor,partner,f) {
   if(!partner || (!cover && !dive))return;
   const pressure=cover?actor.press.pressure:0;
   const weight=cover?easeInOut((actor.press.cross-.46)/.54)*
-    (actor.rules>=30 && !actor.press.exit ? 1 : 1-actor.press.bridge):
+    (actor.rules>=39 && !actor.press.exit ? 1 : 1-actor.press.bridge):
     easeInOut((f.age-24)/12)*(1-easeInOut((f.age-45)/16));
   if(!weight)return;
   partner.bones.chest.getWorldPosition(chest);
@@ -245,7 +248,7 @@ export function fitGroundContact(actor,partner,f) {
   if(cover) {
     actor.bones.chest.getWorldPosition(origin);
     target.y+=.309-.012*pressure;
-    if(actor.rules>=30 && !actor.press.exit)target.y+=.044*actor.press.bridge;
+    if(actor.rules>=39 && !actor.press.exit)target.y+=.044*actor.press.bridge;
     offset.subVectors(target,origin);
     offset.y=Math.max(offset.y,chest.y+.248-head.y);
     if(actor.rules>=33) {

@@ -9,7 +9,7 @@ import {candidate} from "./exchange-read.js";
 import {moves,venues,moveAt} from "./league.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import {sample} from "./initiative.js";
-import {contactZone} from "./impact.js";
+import {contactZone,hitBalance} from "./impact.js";
 import {reachLimit} from "./exchange.js";
 import {landingAt} from "./environment.js";
 import {cutsTable,tableOnFloor} from "./table.js";
@@ -17,12 +17,12 @@ import {cutsTable,tableOnFloor} from "./table.js";
 // Soft evidence can rank only legal neutral strikes. A direction, a
 // running attack or a booked combo always takes precedence.
 function intentBias(f,move,zone,d) {
-  const r=f.read;
+  const r=f.rules>=39?f.intentRead:f.read;
   if(!r)return 0;
   const protectedHigh=r.shell*(zone==="head"?-1.2:.91);
   const quick=(.24-move.anticipationDuration)*9;
   const shortRange=d<1.05?1:.33;
-  const burst=r.pace*(quick+.48*shortRange)+r.turn*quick;
+  const burst=r.pace*(quick+.48*shortRange)+(r.turn??0)*quick;
   return protectedHigh+burst+r.rush*(d>1.19?move.maximumRange-.95:quick*.45);
 }
 const pools={punch:[],kick:[]};
@@ -58,9 +58,11 @@ function stableSalt(id) {
   }
   return salts.get(id);
 }
-function ticket(m,f,id,index,epoch,score,pressedAt) {
+function ticket(m,f,id,index,epoch,score,cpu=false,pressedAt) {
   // Exponential race, with one independent stable stream per candidate.
   // Higher affinity increases probability without turning into a fixed list.
+  // Human neutral calls retain the same weighted race: observed intent
+  // changes these scores, not the button category or the legal move menu.
   // Use the action ID for new rules so adding or reordering candidates
   // cannot disturb the random stream for any existing action.
   const u=sample(m,f,epoch,m.version>=26?stableSalt(id):12739+index*257);
@@ -91,7 +93,7 @@ export function chooseStrike(m,f,p,input,fallback) {
   const last=f.recentStrikes?.at(-1);
   const fresh=last && contactZone(last);
   let best=fallback;
-  let low=ticket(m,f,fallback,100,epoch,1.62);
+  let low=ticket(m,f,fallback,100,epoch,1.62,input.cpu,input.pressedAt);
   for(const [i,id] of pools[input.act].entries()) {
     const move=moves[id],s=strikes[id];
     if(s.since>m.version || last===id || f.stamina<s.cost || d<move.minimumRange ||
@@ -110,7 +112,7 @@ export function chooseStrike(m,f,p,input,fallback) {
     const value=intentBias(f,move,zone,d)+2*Math.log(style/5)+affinity+opening+tempo+torque+
       (fresh===zone?-.61:.27)+(last && strikes[last]?.style===s.style?-.34:0)-
       (f.stamina-s.cost<9?1.55:0);
-    const t=ticket(m,f,id,i+(kick?45:0),epoch,value);
+    const t=ticket(m,f,id,i+(kick?45:0),epoch,value,input.cpu,input.pressedAt);
     if(t<low){best=id;low=t;}
   }
   return best;
@@ -127,7 +129,7 @@ export function linkStrike(m,f,p,input,prefix,fallback) {
   const {d,drive,across,wall,closing}=situation(m,f,p,input);
   const weights=blendFor(f),first=contactZone(last);
   const epoch=61+f.chain+f.kicks*19+f.throws*139;
-  let best=fallback,low=ticket(m,f,fallback,320,epoch,1.87);
+  let best=fallback,low=ticket(m,f,fallback,320,epoch,1.87,input.cpu,input.pressedAt);
   for(const [i,id] of pools[input.act].entries()) {
     const next=strikes[id],move=moves[id];
     if(next.since>m.version || id===last || f.stamina<next.cost || next.wind>21 || (wall && Math.abs(next.coil)>.32) ||
@@ -140,7 +142,7 @@ export function linkStrike(m,f,p,input,prefix,fallback) {
     const score=intentBias(f,move,zone,d)+turn+level+Math.log(weights[next.style]/5)+
       (prev.style===next.style?.73:0)+2*across*Math.sign(next.coil)+
       .26*drive+(16-next.wind)*(closing<0?.19:.072);
-    const bid=ticket(m,f,id,330+i+(input.act==="kick"?46:0),epoch,score);
+    const bid=ticket(m,f,id,330+i+(input.act==="kick"?46:0),epoch,score,input.cpu,input.pressedAt);
     if(bid<low){best=id;low=bid;}
   }
   return best;
@@ -165,9 +167,11 @@ export function chooseThrow(m,f,p,input,fallback) {
   if(discipline==null && !brawl && !chainFinish && !f.throws && !wall && !across && !drive && input.act!=="action")return fallback;
   const v=venues[m.options.venue],extra=f.outside?2.6:0;
   const weights=blendFor(f),epoch=31+f.throws*109+f.chain+3*f.kicks;
-  let best=fallback,low=ticket(m,f,fallback,200,epoch,1.53);
+  let best=fallback,low=m.version>=39 && moves[fallback].staminaCost>f.stamina?Infinity:
+    ticket(m,f,fallback,200,epoch,1.53,input.cpu,input.pressedAt);
   for(const [i,id] of casts.entries()) {
     const s=throws[id], shape=castShape(id);
+    if(m.version>=39 && moves[id].staminaCost>f.stamina)continue;
     if((discipline!=null && s.style!==discipline) || s.since>m.version || id===f.recentThrows?.at(-1) || (f.stamina<12 && s.ticks>50))continue;
     const yaw=f.angle+shape.turn;
     const x=f.x+shape.reach*Math.sin(yaw),z=f.z+shape.reach*Math.cos(yaw);
@@ -180,7 +184,7 @@ export function chooseThrow(m,f,p,input,fallback) {
     const release=m.version>=28 && s.since===28?(chainFinish?2.4:1.1):0;
     const value=release+(discipline!=null?8:2*Math.log(weights[s.style]/5))+intent*3+.48*s.side*side+
       (lands?(brawl?3.8:2.65):0)+(brawl && s.damage>=18?.75:0)+(fit?1.02:0)+(p.poise<35 && s.damage>18?.65:0);
-    const t=ticket(m,f,id,150+i,epoch,value);
+    const t=ticket(m,f,id,150+i,epoch,value,input.cpu,input.pressedAt);
     if(t<low){best=id;low=t;}
   }
   return best;
@@ -212,7 +216,7 @@ export function flurry(m,f,p,input,prefix,selected,called) {
     for(const [i,id] of options.entries()) {
       const move=moves[id];
       if(id===last || move.staminaCost>f.stamina)continue;
-      const bid=ticket(m,f,id,861+i,epoch,intentBias(f,move,contactZone(id),d));
+      const bid=ticket(m,f,id,861+i,epoch,intentBias(f,move,contactZone(id),d),input.cpu,input.pressedAt);
       if(bid<best){best=bid;chosen=id;}
     }
     return chosen;
@@ -249,7 +253,7 @@ export function flurry(m,f,p,input,prefix,selected,called) {
       (low && p.speed>1?.72:0)+(prefix.length>=2 && move.damage>=10?.6:0)+
       (closing<-.2 || f.stamina<18 ? (11-move.staminaCost)*.27:0);
     const open=m.version>=26 && p.guard && contactZone(last)==="head" ? high?-1.45:1.65 : 0;
-    const bid=ticket(m,f,id,511+i,epoch,score+open);
+    const bid=ticket(m,f,id,511+i,epoch,score+open,input.cpu,input.pressedAt);
     if(bid<min){result=id;min=bid;}
   }
   return result;
@@ -370,17 +374,11 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
     const change=m.version>=28 && prior && level!==zone ? 1.12:0;
     const risk=m.version>=28 ? Math.max(0,.155-margin)*5.6+
       Math.max(0,wind-.2)*Math.min(10,3+Math.abs(cross)*3+Math.max(0,away)*3):0;
-    // History may break ties among viable neutral actions. It cannot
-    // extend a hitbox, spend missing stamina or override a directed call.
-    const read=m.version>=30 && f.rival?.slot===p.slot?f.rival:null;
-    const adjust=read?(read.shell-.25)*(zone==="head"?-.94:.47)+
-      (read.rush+read.pace-.5)*.55*quick+
-      (read.retreat-.25)*(.49*quick+Math.min(.26,margin)):0;
     // Keep conventional left and right hooks in the close rotation next
     // to the short style-specific attacks, without changing their reach.
     const classic=m.version>=38 && pocket && !fast && !reply && /^(left_hook|right_hook|low_punch|high_punch)$/.test(id)?
       1.7+(turn && turn!==Math.sign(strikes[last]?.coil??0)?1.42:0):0;
-    const score=classic+adjust+counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
+    const score=classic+counter+change-risk+style+bias+aims+pace+follow+fresh+impact-cost+intentBias(f,a,zone,d)+
       (pocket && compact?.69:0)+(id===base?1.65:0)+(p.guard && zone!=="head"?.76:0)+
       (pocket && id.includes("hook")?.53:0)+(s?.since>=27?.75:0);
     bestMargin=Math.max(bestMargin,margin);
@@ -399,7 +397,18 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   const depth=contested?0:(p.guard || /^PP+$/.test(prefix))?Math.min(2,count):count;
   const family=discipline==null?null:eligible.filter(c=>strikes[c.id]?.style===discipline);
   const available=family?.length?family:eligible;
-  const viable=immediate?quickChoice(available,hand,depth,p.guard):available;
+  // Repeated neutral hands mean combination punches. A quick startup alone
+  // does not make an uppercut light: its full impulse can end the string
+  // before the next physical press. Keep compact setup blows in rotation;
+  // a called direction, live counter or earned recipe still chooses power.
+  const setup=m.version>=39 && hand && !contested && /^PPP+$/.test(prefix)
+    ?available.filter(c=>moves[c.id].damage<=8 && moves[c.id].knockdownStrength<=.3):[];
+  // Read the same mass, fatigue and balance model as contact. This preview
+  // never changes the rival: an interruption, block or escape still resolves
+  // at impact, and a deliberate power call bypasses this neutral assistance.
+  const heldLine=setup.filter(c=>!hitBalance(f,{...p},moves[c.id],m.tick,m.version).fall);
+  const compact=heldLine.length?heldLine:setup.length?setup:available;
+  const viable=immediate?quickChoice(compact,hand,depth,p.guard):compact;
   // Switch height on a confirmed neutral link when an affordable route
   // can connect. A recipe, held modifier or directed call already won above.
   const switchHeight=m.version>=28 && prior && viable.some(c=>c.zone!==level && c.id!==last);
@@ -408,7 +417,7 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   for(const {id,score,margin,zone} of viable) {
     if(switchHeight && zone===level)continue;
     if(alternate && id===last)continue;
-    const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2,input.pressedAt);
+    const bid=ticket(m,f,id,0,epoch,score+Math.min(.15,margin)*2,input.cpu,input.pressedAt);
     if(bid<low){result=id;low=bid;}
   }
   return result;

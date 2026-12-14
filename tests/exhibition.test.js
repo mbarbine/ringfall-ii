@@ -1,4 +1,3 @@
-import {gripTicks} from "../src/chain.js";
 // tests/exhibition.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -6,6 +5,7 @@ import { createMatch, step } from "../src/simulation.js";
 import { Recorder } from "../src/recorder.js";
 import { packFrame, readFrame } from "../src/broadcast.js";
 import { planPress } from "../src/pin.js";
+import {gripTicks} from "../src/chain.js";
 
 const card = {ids:["beer_bandit_bill","atlas"],difficulty:"hard",seed:87};
 
@@ -82,7 +82,7 @@ test("the same pair produces varied openings, follow-ups and finishes in 96 comp
 
 test("front grip reserves the signature, streams the direction and leaves a reversal window",()=>{
   for (const x of [-1,0,1]) {
-    const m=createMatch(card);
+    const m=createMatch({...card,rules:25});
     const [a,b]=m.players;
     a.x=-.55;
     b.x=.55;
@@ -95,7 +95,7 @@ test("front grip reserves the signature, streams the direction and leaves a reve
     assert.equal(a.action,x?"arm_drag":"takedown");
     assert.equal(a.hype,98);
     const packet=JSON.parse(JSON.stringify(packFrame(m)));
-    const frame=readFrame(createMatch(card),packet);
+    const frame=readFrame(createMatch({...card,rules:25}),packet);
     assert.equal(frame.players[1].dragSide,x||-1);
     for(let i=0;i<6;i++)step(m,[{},{}]);
     step(m,[{},{act:"grapple"}]);

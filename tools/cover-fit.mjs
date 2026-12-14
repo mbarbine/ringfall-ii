@@ -4,7 +4,7 @@
 import {readFile} from "node:fs/promises";
 import {Vector3} from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
-import {createMatch,step} from "../src/simulation.js";
+import {createMatch,step,currentRules} from "../src/simulation.js";
 import {buildActor} from "../src/actors.js";
 import {poseCard} from "../src/ensemble.js";
 import art from "../src/data/visuals.json" with {type:"json"};
@@ -17,7 +17,7 @@ for(const id of ids){
   const {scene}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"");
   rigs.set(id,buildActor(id,scene));
 }
-for(const rules of [29,30,31]){
+for(const rules of new Set([29,30,31,32,currentRules])){
   const results={wrist:[],post:[],chest:[],knee:[],hipGap:[],heads:[]};
   let cases=0;
   for(let i=0;i<ids.length;i++)for(const angle of [0,1.23,2.53])for(const side of [-1,1]){

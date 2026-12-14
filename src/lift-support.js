@@ -1,0 +1,63 @@
+// src/lift-support.js
+// Solve the receiver and the carrier's reachable support points together.
+// This changes the rendered paired pose, never the recorded landing path.
+import {Quaternion,Vector3} from "three";
+import {supportGrip,supportWeight} from "./grip-fit.js";
+import {throwStage} from "./performance.js";
+import {lowThrow} from "./chain.js";
+import {clearLiftCrown,solveChain} from "./contact.js";
+import {smooth} from "./motion.js";
+import {choreography} from "./movebook.js";
+
+const target=new Vector3(),shoulder=new Vector3(),delta=new Vector3(),shift=new Vector3();
+const inverse=new Quaternion();
+export function fitLiftSupport(owner,receiver,f,p) {
+  if(!owner || !receiver || f.mode!=="throw" || p.mode!=="thrown" ||
+    f.rack || lowThrow(f.action) || f.rear)return;
+  // Let the released body follow its flight path. Carrying a reach
+  // correction past release makes it catch up abruptly in the last frames.
+  const u=throwStage(f),weight=supportWeight(u)*(1-smooth((u-.48)/.15));
+  if(!weight)return;
+  let error=0,previousError=Infinity;
+  const iterations=owner.rules>=39?6:3;
+  for(let iteration=0;iteration<iterations;iteration++) {
+    shift.set(0,0,0);let count=0;error=0;
+    for(let i=0;i<2;i++) {
+      if(!supportGrip(target,owner,receiver,f,i))continue;
+      const arm=owner.contacts[i].arm;
+      arm.upper.getWorldPosition(shoulder);
+      delta.subVectors(target,shoulder);
+      const distance=delta.length(),reach=(arm.first+arm.second)*.97;
+      const excess=Math.max(0,distance-reach);
+      error=Math.max(error,excess);
+      if(excess>0){shift.addScaledVector(delta,-excess/distance);count++;}
+    }
+    if(!count)break;
+    // A short carrier may need another projection after crown clearance.
+    // Stop if the coupled contacts no longer converge; never stretch a link
+    // or spend the correction after the authored release.
+    if(iteration>=3 && error>=previousError-1e-5)break;
+    previousError=error;
+    shift.multiplyScalar(weight/count).clampLength(0,.14);
+    receiver.root.getWorldQuaternion(inverse).invert();
+    receiver.pivot.position.add(shift.applyQuaternion(inverse));
+    receiver.pivot.updateWorldMatrix(true,true);
+    clearLiftCrown(receiver,owner,p,throwStage(p));
+  }
+  owner.supportResidual=error;
+}
+
+export function braceLiftReceiver(receiver,owner,f) {
+  if(!owner || f.mode!=="thrown" || f.rack || f.rear || lowThrow(f.action))return;
+  const shape=choreography(f.action);
+  if(!["bomb","drive"].includes(shape) && !f.action?.startsWith("signature_dale"))return;
+  const u=throwStage(f),weight=smooth((u-.13)/.17)*(1-smooth((u-.57)/.18));
+  if(!weight)return;
+  for(const c of receiver.contacts) {
+    owner.bones.head.getWorldPosition(target);
+    target.add(delta.set(-c.side*.17,-.035,.015).applyQuaternion(owner.root.quaternion));
+    c.arm.tip.getWorldPosition(shoulder);target.lerp(shoulder,1-weight);
+    delta.set(c.side*.72,-.58,.12).applyQuaternion(receiver.root.quaternion);
+    solveChain(c.arm,target,delta);
+  }
+}

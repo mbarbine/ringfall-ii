@@ -49,12 +49,14 @@ export function directLights(arena,m,venue,fill,heat,beat) {
     return t==null?1:Math.max(0,1-(m.tick-t)/16);
   };
   const left=power("lampLeft"),right=power("lampRight");
+  const firstBell=m.version>=31;
   key.color.set(warm);rim.color.set(cool);
   if(m.race)rim.color.lerp(tint.set(targets[m.options.contract].color),.48);
-  key.intensity=2.64+.81*left+.19*heat;
-  rim.position.set(side*4.6+aim.x*.54,3.2,-6.8+aim.z*.55);
-  rim.intensity=2.25+1.31*right+.54*heat+.86*beat;
-  arena.ambient.intensity=performance?1.04:.78;
+  key.intensity=(firstBell?2.64:2.88)+.81*left+.19*heat;
+  if(firstBell)rim.position.set(side*4.6+aim.x*.54,3.2,-6.8+aim.z*.55);
+  else rim.position.set(side*3.4,3.9,-6.6);
+  rim.intensity=firstBell?2.25+1.31*right+.54*heat+.86*beat:1.65+1.25*right+.48*heat+.59*beat;
+  arena.ambient.intensity=firstBell?(performance?1.04:.78):(performance?1.56:1.21);
   renderer.toneMappingExposure=exposure;
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
   fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);

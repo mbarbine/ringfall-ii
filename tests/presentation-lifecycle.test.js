@@ -7,6 +7,7 @@ import {Group,PerspectiveCamera,Scene,Texture,TextureLoader,Vector2} from "three
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {buildActor} from "../src/actors.js";
 import {cinemaLens} from "../src/cinema.js";
+import {studio} from "../src/ultra.js";
 import {stageVenue,stageFairground} from "../src/scenery.js";
 import {openGround} from "../src/showground.js";
 import {makeReel} from "../src/film-room.js";
@@ -32,6 +33,38 @@ function actorResources(root){
   });
   return {geometry,materials,skeletons};
 }
+
+function disposeFX({drops,light}){
+  for(const resource of [drops.geometry,drops.material,drops,light.deflect,light.strike,light.sprite.material])
+    resource.dispose();
+}
+
+test("recorded contact side overrides a stale stance and only visible drops are uploaded",()=>{
+  const fx=new ImpactFX(new Scene());
+  const head=new Group();
+  head.position.y=1.7;
+  const contacts=[-.2,.2].map(x=>{
+    const tip=new Group();
+    tip.position.set(x,1.7,0);
+    return {arm:{tip}};
+  });
+  const actors=[{contacts,strikeSide:1},{bones:{head}}];
+  const hit={t:7,n:1,type:"punch",slot:0,target:1,move:"jab",zone:"head",side:-1,outcome:"hit"};
+  const frame={version:39,tick:7,events:[hit],players:[{},{}]};
+  try{
+    fx.draw(frame,actors,true,true);
+    assert.ok(fx.origin.x<0);
+    assert.equal(fx.light.sprite.visible,true);
+    assert.ok(fx.drops.count>0 && fx.drops.count<fx.drops.instanceMatrix.count);
+    for(const attr of [fx.drops.instanceMatrix,fx.drops.instanceColor])
+      assert.deepEqual(attr.updateRanges,[{start:0,count:fx.drops.count*attr.itemSize}]);
+    fx.bind(null);
+    assert.equal(fx.drops.count,0);
+    assert.equal(fx.drops.visible,false);
+    assert.equal(fx.light.sprite.visible,false);
+    assert.equal(fx.bursts.length,0);
+  }finally{disposeFX(fx);}
+});
 
 test("a cold frame link and a rewind land every droplet at its continuous playback position",async()=>{
   const {film}=makeReel("wear");
@@ -84,7 +117,7 @@ test("a cold frame link and a rewind land every droplet at its continuous playba
     assert.equal(retired(),1);
   }finally{
     for(const actor of actors)actor.release();
-    for(const fx of [forward,linked]){fx.drops.geometry.dispose();fx.drops.material.dispose();fx.drops.dispose();}
+    for(const fx of [forward,linked])disposeFX(fx);
   }
 });
 
@@ -106,6 +139,14 @@ test("facial replays protect both crowns after roll and recoil on short and port
       assert.ok(Math.abs(p.x)<=.881 && Math.abs(p.y)<=.881);
     }
   }
+});
+
+test("both surface and grip cues reach the gallery without showing future events",()=>{
+  const seen=[];
+  const set={fans:[],gallery:{draw:(m,buzz,reduced,impact)=>seen.push(impact?.type)}};
+  const events=[{t:2,type:"grip-contest"},{t:5,type:"surface"}];
+  for(const tick of [1,2,5,2])crowdReaction(set,{tick,events,players:[]},false);
+  assert.deepEqual(seen,[undefined,"grip-contest","surface","grip-contest"]);
 });
 
 test("a fan's clip follows a replay seek, freezes for reduced motion and ignores render time",()=>{
@@ -203,6 +244,44 @@ test("cinema reuses its target across shots and releases its private framebuffer
   const draws=passes.length;
   expose(arena,true);
   assert.equal(passes.length,draws,"late frames cannot recreate resources after teardown");
+});
+
+test("cinema holds an extended hand in focus and skips pose reads for a grade-only shot",()=>{
+  const {renderer,arena,passes,size}=filmRenderer(),expose=cinemaLens(renderer);
+  const hand=arena.actors[0].bones.leftHand=new Group();
+  hand.position.z=-4.2;
+  const focus=studio.focus;
+  try{
+    expose(arena,true);
+    const {zone,blur}=passes.at(-1).scene.children[0].material.uniforms;
+    assert.equal(zone.value.y,4.2);
+    const small=blur.value;
+    size.set(1080,1920);expose(arena,true);
+    assert.ok(blur.value>small);
+    const portrait=blur.value;
+    size.set(1920,1080);expose(arena,true);
+    assert.equal(blur.value,portrait);
+    hand.getWorldPosition=()=>assert.fail("grade-only shot queried a bone");
+    studio.focus=0;expose(arena,true);
+    assert.equal(blur.value,0);
+  }finally{studio.focus=focus;expose.dispose();}
+});
+
+test("a failed scene render restores the parent framebuffer, cube face and mip level",()=>{
+  const {renderer,arena,targets,outer}=filmRenderer(),expose=cinemaLens(renderer);
+  let face=3,mip=1;
+  const setTarget=renderer.setRenderTarget;
+  renderer.getActiveCubeFace=()=>face;
+  renderer.getActiveMipmapLevel=()=>mip;
+  renderer.setRenderTarget=(target,f=0,l=0)=>{setTarget(target);face=f;mip=l;};
+  renderer.render=()=>{throw Error("failed shot");};
+  try{
+    assert.throws(()=>expose(arena,true),/failed shot/);
+    assert.equal(renderer.getRenderTarget(),outer);
+    assert.deepEqual([face,mip],[3,1]);
+  }finally{expose.dispose();}
+  assert.equal(targets.size,1);
+  assert.equal([...targets.values()][0](),1);
 });
 
 test("disabling and restoring cinema retires only its own target",()=>{

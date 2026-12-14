@@ -1,7 +1,7 @@
 // tests/parry.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMatch, step } from "../src/simulation.js";
+import { createMatch, step, currentRules } from "../src/simulation.js";
 import { returnOpen } from "../src/parry.js";
 import { parryAdvice } from "../src/controls.js";
 import { packFrame, readFrame } from "../src/broadcast.js";
@@ -53,9 +53,9 @@ test("both seats can catch on any of eight ticks, but an early hold, a whiff and
 });
 
 test("the lesson waits for a real reply, including the full arm drag landing",()=>{
-  for(const [act,move,zone] of [["punch","return_high_cross","head"],
+  for(const rules of [14,currentRules])for(const [act,move,zone] of [["punch","return_high_cross","head"],
     ["kick","return_sweep_kick","leg"],["grapple","arm_drag",undefined]]) {
-    const m=createMatch(lesson);
+    const m=createMatch({...lesson,rules});
     for(let i=1;i<160 && !m.result;i++) {
       step(m,{0:i===73?{guard:true}:i===88?{act,guard:true}:{}});
       if(i===78)assert.equal(m.events.at(-1).type,"parry");

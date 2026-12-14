@@ -1,24 +1,70 @@
 # Ringfall II production roadmap
 
-**Main after Ultra 0.5.0** · Reproduce contact issues with [frame links](docs/ultra.md#try-a-sequence). Check the neutral opening strike with assist on and off. Both layers of long hair now respond to the floor and two approximate body shapes. Compare ringside drops, inverted holds and the hair drag from both sides. Hands, props, individual strand collisions and hardware checks on physical phones remain open.
+**Contact Repair · 0.5.1 · rules 39**
 
-**13 December 2026 · Ultra 0.5.0 · rules 38** · [Release checks](docs/evidence/0.5.0-validation.md)
+[Complete screenshot repair and upgrade plan](docs/combat-repair-plan.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.5.1-validation.md) · [Operations](docs/operations.md)
 
-The goal is superhuman wrestling in a believable Front Royal. The block-party card opens with an original royal duo. Seats have distinct reactions, allegiances and response times. The camera protects the view of ringside action. The lighting pass separates spectators and athletes by depth. Next priorities are a higher-detail crowd mesh, calibrated face scans with permission, multi-angle contact review and performance profiling on physical phones.
+## 0.5.1 integration and follow-up
 
-[Review a replay](docs/ultra.md). This pass adds a local tuning panel, frame transport, revised grips, gear, simulated hair and wear. Remaining character work includes scanned likenesses, hair collision and manual review of every fighter pairing.
+The [source review](docs/branch-review.md) combines main through `75a5a692` with Contact Repair `d9b9a70` and the separate room edits. Preserve the archived rules 30–38 paths, including the rules 38 source at Block Party `05cb6b72`. Track results for this revision in the [validation record](docs/evidence/0.5.1-validation.md).
 
-The second Ultra pass adds an interruptible entrance, assisted rush branches, saved openings, camera cutaways, surface-dependent sound and improved landing poses. Preserve seed compatibility and check that an input used to enter the fight survives the entrance. Revisit grip fit at the two new heights and spectator occlusion on physical phones.
+- Compare [the new Film room sequences](README.md#film-room-and-surge) across detail levels. Check the supporting wrist on both sides of tick 129, the knee and heel transfer, and both faces on the simultaneous hit at tick 9.
+- Check one neutral opening strike with assist on and off, including a touch during the entrance. Compare the recorded press, visible attack and outcome.
+- Reproduce contact issues with [frame links](README.md#film-room-and-surge). Compare ringside drops, inverted holds and the hair drag from both sides. Both hair layers use the floor and two approximate body shapes. Hands, props, individual strand collisions and physical phone testing remain open.
+- Check both room seats after a reconnect. Confirm queued moves from the old connection cannot fire and the other player can continue.
 
-**13 December 2026 · Breakneck 0.39.0 · rules 38**
+## What this repair addresses
 
-[Play the new opening](https://frwf2.ja1.io/?quick=rush&cam=live) · [Moves and limits](docs/breakneck.md) · [Checks](docs/evidence/0.39.0-validation.md)
+A button press must survive capture, authority, networking and rendering as one identifiable attempt. The repair carries repeated attacks through short recovery and inside exchanges, keeps Punch and Kick as strikes in a clinch, and gives Action or Throw ownership of a release. It aligns paired metadata with action transitions, corrects supported lifts and cover posts, adds bounded articulated impact response, and stages chair/bin acquisition and projectiles. Room input ownership, reconnect identity, scheduler epochs and admission budgets have explicit regression cases.
 
-The game now pairs the twenty running routes with CPU selection, crawl movement, Kick escapes, local slam timing and accumulated damage. Review contact on each side, especially on phones. Remaining art work includes individual head geometry, hair and garment fit across the rest of the roster.
+The implementation preserves [Second Wind 0.27](docs/evidence/0.27.0-validation.md): paced escapes, the 32-tick fresh-grip contest, directional defense, ground pickup/saves, 96 reviewed routes, match timelines, Encore goals and preview bindings. It also preserves Aftershock 0.28: eight strike profiles, neutral range assistance, weighted inside choices, the three-contact level-change payoff and late Brawl pressure. The 0.26 standing queue and earlier rule paths remain.
 
-**Full Contact 0.38.0 · rules 37**
+[Crossfire 0.29](docs/evidence/0.29.0-validation.md), [Follow Through 0.30](docs/evidence/0.30.0-validation.md) and [PR15 Contact Repair 0.31](docs/evidence/0.31.0-validation.md) remain historical foundations. The [earlier integration decisions](docs/pr16-pr18-reconciliation.md) and [Breakneck-to-Block Party review](docs/051-source-reconciliation.md) cover their own source ranges. Breakneck and Block Party have different behavior under the same rules number.
 
-[Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) uses neutral Kick to seek missing targets at close range. Front ties accept individual strike presses. Chad and Mondo use their archive references.
+## Candidate work and remaining obligations
+
+| Area | Repair implemented | Remaining qualification or production work |
+| --- | --- | --- |
+| Input and agency | Physical press IDs, bounded receipts, distinct action instances, recovery/inside continuation, explicit Headbutt/Throw, category-preserving commands, ownership cancellation | Physical phone/tablet/controller timing, full device comfort and latency matrix; calibrated chaotic-input study |
+| Intention and CPU | Bounded Bayesian opponent beliefs from visible state, directional target hysteresis, retreat/rush responses, affordable grip/release decisions | Calibrated probabilities, richer player-intention model, broader fairness and human preference studies |
+| Contact and falls | Compact guard, supported paired fits, anatomical constraints, floor posts, bounded gravity/length/friction-driven secondary limbs | Full active ragdoll, mesh-surface penetration certification, complete motion-family review and corrective asset work |
+| Objects | Interruptible pickup, chair/bin handling, staged release, swept target/scenery contact, deterministic settling and ownership | Full volumetric pair/world collision, arbitrary destruction, multi-object persistence and broader counterplay |
+| Liveness and operation | Event-sensitive crowd, canonical scheduler retirement, fresh health, held-input leases, streamed limits, admission and explicit interrupted-room recovery | Actual cost/capacity, 24-hour wall-clock show, complete in-flight room restoration, account/moderation work |
+| Art and performance | Existing rigs/art and later Block Party material, hair, crowd and venue work retained; original archive verified | Six supplied visual-reference targets: natural hand/body contact, expressive faces, distinct cloth/skin/hair, worn roughness, localized cyan/magenta light and independent venue life. Better topology/weights/faces/grooms, authored animation, physical GPU/thermal budgets and continuous visual review remain obligations. |
+| Release | Incoming Block Party and Breakneck reports, earlier repair reports and original goldens preserved; new rules-39 source is being revalidated | Record Node, card, room, build, browser and rendering results against one revision. Keep deployment receipts separate. Earlier **431/431**, **252 bouts** and **18 static captures** belong only to `cc934bf`; physical-device, WAN and human-quality approval remain separate. |
+
+The 54-finding limitation register, eleven individual screenshot contracts, six IMG_3527–IMG_3532 reference targets and ten-phase plan are in [the master document](docs/combat-repair-plan.md). Phase 10 open world stays gated behind convincing, reliable fighting. No voiceover work is included. A completed repair release does not mean the full program is complete.
+
+## Candidate and recent releases
+
+| Release | Rules | Evidence |
+| --- | ---: | --- |
+| 0.5.1 · Contact Repair | 39 | [Combined validation and checkpoint results](docs/evidence/0.5.1-validation.md) |
+| 0.5.0 · Block Party, archived compatibility reference | 38 | [Exact historical report](docs/evidence/0.5.0-validation.md), [attribution](docs/evidence/0.5.0-source-attribution.md) and [five-commit source reconciliation](docs/051-source-reconciliation.md) |
+| 0.40.0 · Ultra | 38 | [Retained historical guide](docs/ultra.md); later 0.5.0 work kept the same rules epoch |
+| 0.39.0 · Breakneck | 38 | [Exact historical evidence at 316e4aa3](docs/evidence/0.39.0-breakneck-316e4aa3-validation.md); distinct from the earlier unpublished repair report |
+| 0.38.0 · Full Contact | 37 | [Targeted kicks, inside strikes and roster gear](https://github.com/mbarbine/plathorm-FRWF-2/commit/8c8a608d0cba067fedf053777ce4ca9648055940) |
+| 0.37.0 · Breakfall | 36 | [PR24: optional Sling/Drive and matching defensive response](https://github.com/mbarbine/plathorm-FRWF-2/pull/24) |
+| 0.36.0 · Live Wire | 35 | [PR23: rope reversals, advancing strikes and style endings](https://github.com/mbarbine/plathorm-FRWF-2/pull/23) |
+| 0.35.0 · Wild Card | 34 | [PR22: directional Fly, air catches and match objectives](https://github.com/mbarbine/plathorm-FRWF-2/pull/22) |
+| 0.34.0 · Riot Act | 33 | [PR21: contextual clinch, carry and landing actions](https://github.com/mbarbine/plathorm-FRWF-2/pull/21) |
+| 0.33.0 · Roughhouse | 32 | [PR20: named strikes/slams, standing drag and Open Gym](https://github.com/mbarbine/plathorm-FRWF-2/pull/20) |
+| 0.32.1 · Ringside | 31 | [PR17/18 presentation and HUD correction](docs/pr16-pr18-reconciliation.md) |
+| 0.32.0 · First Bell | 31 | [Exact incoming validation](docs/evidence/0.32.0-validation.md) |
+| 0.31.0 · Incoming Contact Repair | 30 | [Exact PR15 source-stage evidence](docs/evidence/0.31.0-validation.md) |
+| 0.30.0 · Follow Through | 29 | [Signature pursuit, retreat practice, timed replies and paired lift playback](docs/evidence/0.30.0-validation.md) |
+| 0.29.0 · Crossfire | 28 | [Neutral footwork, Riposte, Brawl links, body hooks and bridge defense](docs/evidence/0.29.0-validation.md) |
+| 0.28.0 · Aftershock | 27 | [Assisted contact, clinch choices and paired Brawl card](docs/evidence/0.28.0-validation.md) |
+| 0.27.0 · Second Wind | 26 | [Escapes, 96 routes, roster study and resilience](docs/evidence/0.27.0-validation.md) |
+| 0.26.0 · Ringside Rhythm | 25 | [Standing taps, grip contest, clearance and CPU results](docs/evidence/0.26.0-validation.md) |
+| 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) |
+| 0.24.0 · Inside three | 23 | [Tie steering, daily card and scoreboard](docs/evidence/0.24.0-validation.md) |
+
+The earlier prepublication review found active workflow definitions but no acceptance runs for the then-current main/draft, and could not read the repository-wide policy; no settings were changed. That dated observation is not a claim about the current policy or the newest remote commit. The 0.5.1 has no completed combined qualification or publication receipt in this document. Local acceptance, Cloudflare preview, main deployment and a live production playtest remain separate evidence. The source refresh preserves PRs through #13, merged as [9a759a24](https://github.com/mbarbine/plathorm-FRWF-2/commit/9a759a243e1d7856172c68eeb342637c0f03ab57), and the exact pnpm lock change. [PR #14](https://github.com/mbarbine/plathorm-FRWF-2/pull/14) subsequently merged **the plan only**, advancing main to `06777d1f`; that merge retained runtime 0.30.0 / rules 29. [PR15](https://github.com/mbarbine/plathorm-FRWF-2/pull/15) subsequently merged the distinct 0.31.0 / rules-30 source at `d1a428f7`. That earlier 0.39 repair checkpoint remains historical; the 0.5.1 / rules-39 candidate requires its own qualification and promotion receipts. PR #11 reconciles the old contact-timing branch in Git history without transplanting obsolete source. Follow Through’s base includes all 14 previously reviewed side branches. No branch is deleted by this repair.
+
+## Earlier release context
+
+The four release notices below retain their original source scope. Their build and timing statements do not qualify the current candidate.
 
 **13 December 2026 · Breakfall 0.37.0 · rules 36**
 
@@ -44,36 +90,11 @@ The new match rules, arena print, boot geometry, aerial contacts and ground foll
 
 The new input map links standing attacks to clinches, catches, carries and mat work. Sprint attacks open at tick nine above 3.2 m/s, and release remains available for six ticks after letting go. New presentation work includes a close clinch camera, shoulder and head clearance in a pin, hand support during lifts, hair movement and a narrower resting stance. These are procedural changes. The latest passes have production builds only. The earlier timing numbers cover 0.32.0.
 
-**Roughhouse 0.33.0 · rules 32**
-
-[Direct controls and throw directions](README.md#roughhouse--0330--rules-32) · [Open Gym](https://frwf2.ja1.io/?gym=slam) · [Current delivery and remaining art work](docs/first-bell.md)
-
-**Ringside 0.32.1 · rules 31**
-
-[Play the move strip and combo guide](README.md#ringside--0321--rules-31). This pass expands the controls, pose work and broadcast without changing room commands or damage. The measurements below cover the First Bell baseline.
-
-[Combat review and sequenced production plan](docs/first-bell.md) · [Validation and gaps](docs/evidence/0.32.0-validation.md)
-
-Quick match now waits at striking distance. Compare the Ten kicks and Hardline headbutt drills, the four selectable disciplines, flying catches and mount rush with live opposition. The next decisions depend on human playtests, moving-target contact, paired motion capture and client performance.
-
-**Previous baseline · Contact Repair 0.31.0 · rules 30**
-
-[Execution and review](docs/next-phase.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.31.0-validation.md) · [Operations](docs/operations.md)
-
-## Contact Repair priorities
-
-The [ten-phase plan](docs/combat-repair-plan.md#8-contact-repair-implementation-and-next-tests) tracks the original findings through implementation and acceptance. The first playable slice covers both seats, rapid presses, close guards, covers, same-tick collisions, directed attacks, portable props, crowd reactions, stale inputs and scheduler retirement.
-
-1. Reproduce the same exchange in a room, a local match and a recording. Compare command time, action start, contact and reaction. Use the saved rules 1–29 sample to detect historical drift.
-2. Review the closest palms, hook, knees and support hand at match speed. Capture the extreme height pairs at the corner and fence. Repeat for carried seats, racks and sleeves.
-3. Compare the same CPU seeds under both rulesets. Investigate increased misses, repeated finishes and idle time before accepting another policy. Keep authored overrides.
-4. Collect the device, network, long-running show and human play evidence in the plan before expanding the world.
-
-## Standing review checklist
+## Follow Through and Crossfire review retained for the candidate
 
 Try a short exchange in both seats, including a timed low check, a failed cover and an escape on the last available tap. Compare the same matchup at the fence and at a post. Use the result timeline to retry the setup before taking a fresh rematch.
 
-| Area | Integrated | Remaining decision |
+| Area | Retained upstream behavior | Remaining review |
 | --- | --- | --- |
 | Controls | Timed neutral replies, signature pursuit, directional defense, timed grip release and paced escapes | Measure how long it takes a player to see and answer the cue on a real display |
 | Contact | Paired landmarks, foot plant, recoil and fixed-step secondary motion | Review the largest sleeve gap, all support surfaces and the transition back to a standing pose on film |
@@ -81,33 +102,11 @@ Try a short exchange in both seats, including a timed low check, a failed cover 
 | Arena | Deflections, skid, targeted dive steering, ground saves, official pursuit and crowd anticipation | Record four-player occlusion, edge clearance and clothing coverage at creator extremes |
 | Rematch | Timeline, repeatable setup, CPU opening response and daily Encore | Compare player choices and measure fatigue from repeated contacts and pins |
 | Broadcast | Private opening memory, next-card prefetch, retry count and late-alarm recovery | Observe a full production day, resource cost and policy cycle |
-| Delivery | Local validation and independent Cloudflare deployment with Actions disabled | Verify exact Worker, both pages and reconnect behavior at release |
-
-Keep Phase 10 exploration separate until the short exchange is convincing on film and returning players prefer the rematch.
-
-## Recent delivery and evidence
-
-| Release | Rules | Record |
-| --- | ---: | --- |
-| 0.30.0 · Follow Through | 29 | [Signature pursuit, retreat practice, timed replies and paired lift playback](docs/evidence/0.31.0-validation.md) |
-| 0.29.0 · Crossfire | 28 | [Neutral footwork, Riposte, Brawl links, body hooks and bridge defense](docs/evidence/0.29.0-validation.md) |
-| 0.28.0 · Aftershock | 27 | [Assisted contact, clinch choices and paired Brawl card](docs/evidence/0.28.0-validation.md) |
-| 0.27.0 · Second Wind | 26 | [Contests, surfaces, motion coverage, CPU and replay evidence](docs/evidence/0.27.0-validation.md) |
-| 0.26.0 · Ringside Rhythm | 25 | [Tap sequences, early throws, ringside clearance, audience and CPU results](docs/evidence/0.26.0-validation.md) |
-| 0.25.0 · Breakaway | 24 | [Jump, sprint, recovery, struggles and kit](docs/evidence/0.25.0-validation.md) · [CPU study](docs/evidence/0.25.0-cpu.md) |
-| 0.24.0 · Inside three | 23 | [Tie steering, daily card, scoreboard and deployment](docs/evidence/0.24.0-validation.md) |
-| 0.23.1 · Cover cue | 22 | [Corner prompt fix](https://github.com/mbarbine/plathorm-FRWF-2/pull/5) |
-| 0.23.0 · Ringside | 22 | [Intent selection, environment, official and recovered assets](docs/evidence/0.23.0-validation.md) |
-| 0.22.0 · Close combat | 21 | [Input, pose and recovery changes integrated into Ringside](docs/evidence/0.22.0-validation.md) |
-| 0.21.0 · Keep the show running | 20 | [Ground exchanges and spectator evaluation](docs/evidence/0.21.0-validation.md) |
-
-PRs 1 through 12 and all 14 side branches are included in the Follow Through base. The [branch review](docs/branch-review.md) records the earlier timing reconciliation.
-
-GitHub Actions is disabled for FRWF-2. Local acceptance and [Cloudflare deployment verification](docs/operations.md) are separate steps. The broader hardware, player and endurance studies are open.
+| Delivery | Local validation and independent Cloudflare deployment; earlier release records describe the then-observed Actions block | Verify exact Worker, both pages and reconnect behavior at release |
 
 ## Historical work packages
 
-[Earlier release notes and controls](docs/release-history.md) preserve the release-by-release descriptions. The archived roadmap below keeps prior requirements and observations in their original context. Statements about the current version, pending work or planned order inside it are relative to each earlier release. Use the table above for current status.
+[Earlier release notes](docs/release-history.md) and [the previous execution brief](docs/next-phase.md) retain their original version-specific findings. The archive below is historical; the current tables and validation report govern this repair.
 
 <details>
 <summary>Expand earlier roadmap entries through 0.24.0</summary>

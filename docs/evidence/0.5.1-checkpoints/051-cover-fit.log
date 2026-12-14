@@ -1,0 +1,35 @@
+{ rules: 29, cases: 36, frames: 4362 }
+wrist mm min/median/p95/max 98 98 228 252
+post mm min/median/p95/max 0 0 55 64
+chest mm min/median/p95/max 292 310 330 336
+knee mm min/median/p95/max 0 0 0 0
+hipGap mm min/median/p95/max 523 589 631 660
+heads mm min/median/p95/max 605 651 684 697
+{ rules: 30, cases: 36, frames: 4362 }
+wrist mm min/median/p95/max 98 98 98 98
+post mm min/median/p95/max 0 0 0 0
+chest mm min/median/p95/max 298 311 330 336
+knee mm min/median/p95/max 0 0 0 0
+hipGap mm min/median/p95/max 523 592 627 640
+heads mm min/median/p95/max 628 650 684 697
+{ rules: 31, cases: 36, frames: 4362 }
+wrist mm min/median/p95/max 98 98 98 98
+post mm min/median/p95/max 0 0 0 0
+chest mm min/median/p95/max 298 311 330 336
+knee mm min/median/p95/max 0 0 0 0
+hipGap mm min/median/p95/max 523 592 627 640
+heads mm min/median/p95/max 628 650 684 697
+{ rules: 32, cases: 36, frames: 4362 }
+wrist mm min/median/p95/max 98 98 98 98
+post mm min/median/p95/max 0 0 0 0
+chest mm min/median/p95/max 298 311 330 336
+knee mm min/median/p95/max 0 0 0 0
+hipGap mm min/median/p95/max 523 592 627 640
+heads mm min/median/p95/max 628 650 684 697
+{ rules: 39, cases: 36, frames: 4362 }
+wrist mm min/median/p95/max 77 80 81 81
+post mm min/median/p95/max 0 0 0 0
+chest mm min/median/p95/max 298 311 323 324
+knee mm min/median/p95/max 0 0 0 0
+hipGap mm min/median/p95/max 532 605 637 650
+heads mm min/median/p95/max 637 663 681 684

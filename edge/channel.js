@@ -3,9 +3,11 @@ import { shortlist,selectShow } from "../src/show.js";
 import { measureBout } from "../src/card-lab.js";
 import { currentRules,HZ } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
+import { showHealth } from "./health.js";
 
 export const changeover=5000;
-export const channel=env=>env.LAB.get(env.LAB.idFromName("broadcast-rules-"+currentRules));
+export const channelName="broadcast-rules-"+currentRules;
+export const channel=env=>env.LAB.get(env.LAB.idFromName(channelName));
 const strategyFor=value=>strategies.includes(value)?value:"classic";
 const configuration=b=>({ids:b.ids,venue:b.venue,format:b.format,seed:b.seed,
   rules:currentRules,difficulty:"hard",strategy:strategyFor(b.strategy)});
@@ -32,6 +34,7 @@ export function bookShow(seed,past,strategy) {
 // One bounded batch belongs to the channel, independent of audience size.
 // Late alarms skip expired broadcasts instead of simulating an unbounded backlog.
 export async function rotateShow(storage,now,previous,book=bookShow) {
+  const began=Date.now();
   const state=previous?.rules===currentRules?previous:{};
   const past=[...(state.past??[])];
   const known=new Set(past.map(key));
@@ -56,7 +59,8 @@ export async function rotateShow(storage,now,previous,book=bookShow) {
   const failures=current && next?0:Math.min(6,(state.failures??0)+1);
   const updated={kind:"show",rules:currentRules,nonce,sequence,strategy,policyAt:state.policyAt??0,
     current,next,past:past.slice(-24),updatedAt:now,failures,
-    retries:(state.retries??0)+Number(failures>0)};
+    retries:(state.retries??0)+Number(failures>0),
+    lastSuccessAt:current && next?now:state.lastSuccessAt??null,computeMs:Date.now()-began};
   // Save the complete choice before scheduling; duplicate delivery reuses it.
   await storage.put("channel",updated);
   const retry=now+Math.min(60000,5000*2**failures);
@@ -74,9 +78,14 @@ export async function air(storage,now=Date.now()) {
   const alarm=await storage.getAlarm();
   // Reads repair a missing wake-up without letting audience traffic shorten
   // failure backoff or trigger another simulation batch.
-  if(alarm==null || alarm<now-30000 || (active.length===2 && alarm>active[0].end+1000))await storage.setAlarm(active.length===2?active[0].end:now+100);
+  let nextAttemptAt=alarm;
+  if(alarm==null || alarm<now-30000 || (active.length===2 && alarm>active[0].end+1000)) {
+    nextAttemptAt=active.length===2?active[0].end:now+100;
+    await storage.setAlarm(nextAttemptAt);
+  }
   return Response.json({now,rules:currentRules,updatedAt:state.updatedAt??null,
-    health:{ready:active.length,retries:state.retries??0,delayed:active.length<2},
+    health:{...showHealth(state,now,nextAttemptAt),
+      ready:active.length,retries:state.retries??0,delayed:active.length<2},
     current:active[0]?publicCard(active[0]):null,next:active[1]?publicCard(active[1]):null},
     {headers:{"Cache-Control":"no-store"}});
 }

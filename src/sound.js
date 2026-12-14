@@ -229,7 +229,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.48},at);
       impactAt(context,false,"block",{impulse:.29},at+.071);
       cheer=true;
-    } else if(type==="clash" || type==="gear-stop") {
+    } else if(type==="clash" || type==="grip-contest" || type==="gear-stop") {
       impactAt(context,false,"block",{...event,impulse:.62},at);
     } else if(type==="takeoff") {
       airAt(context,at,event);
@@ -247,6 +247,9 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       } else ropeAt(context, event, at);
     }
     else if (type==="miss") airAt(context,at,event);
+    else if(type==="gear-clang" || type==="gear-set" || type==="gear-drop") {
+      impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},at);
+    }
     else if (event.mat && event.outcome==="hit") {
       impactAt(context,false,type==="punch"?"punch":null,event,at);
       if(event.mountFinish) {

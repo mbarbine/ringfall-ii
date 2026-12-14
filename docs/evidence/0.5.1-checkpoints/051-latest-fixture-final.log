@@ -1,0 +1,69 @@
+✔ eight diagonal kicks distinguish clean contact, guard and open space (67.837447ms)
+✔ boot arcs have distinct midpoints and leave both endpoints to the reach solver (1.040258ms)
+✔ injury slows movement and expires without a permanent speed loss (39.204439ms)
+✔ the same local match reconstructs a single run-in from before entry and during contact (978.616581ms)
+✔ guest booking respects match type, ring, cover and a live hold (0.712694ms)
+✔ room frames keep bounded canvas marks, cloth and leg condition through a delta (18.24854ms)
+✔ a moving wrestler pushes either loose prop without moving a previous replay frame (31.135272ms)
+✔ an occupied center, a second wrestler and the apron cannot trap a loose bin (1.043051ms)
+✔ keep the full grounded body clear, preserve held, airborne, destroyed and old-rules objects (0.479442ms)
+✔ compact rooms slide only loose props and preserve the landing for a committed throw (55.353245ms)
+✔ fitted lower bodies clear the bin in a backstage collar tie and release (1741.009474ms)
+✔ the referee keeps fitted irises, blinks and uniform stripes in the same shader (55.465428ms)
+✖ prior rules 25 tapes retain the complete state from the December 13 build (186.443217ms)
+✔ landing on either side retires the dive and restores a standing punch queue (25.242681ms)
+✔ fresh hands retain their full 22 or 13 ticks through the release boundary across preserved and current rules (7585.057962ms)
+✔ paced effort never accumulates on hold and terminal fatigue stays closed (2.127216ms)
+✔ trace distinguishes five separate starts and their contact results (25.576115ms)
+✔ a third seat can save a pair without inheriting either input (2.186936ms)
+✔ a redirect turns off line, a checked low kick retains its position (0.388456ms)
+✔ landing constraints survive seeking and discard broken support (2.127447ms)
+✔ a rematch remembers the losing opening and a retry retains the selected approach (0.428806ms)
+✔ a guarded drag can stand into a contested rear grip, but a timely peel still breaks it (4.163805ms)
+✔ two wrestlers walking side by side stop before the Yard tabletop, old tapes keep their path (11.516627ms)
+✔ running, corner corrections and sideways movement preserve clearance on both floors (24.401805ms)
+✔ a body crosses the board on descent, breaks it once, then takes one landing (14.25341ms)
+✔ modern explicit releases preserve table fracture before the scored landing in room interpolation (131.246109ms)
+✔ a knockdown across the edge cannot be covered before the board breaks (2.839649ms)
+✔ opponents route around either axis of an intact table to resume combat (45.005245ms)
+✔ legacy backstage grapple recorded inside the table still breaks it at the landing (1.415193ms)
+✔ steer a real carry into a table, complete its drill, and preserve the intact pre-impact replay (19.883775ms)
+✔ a lift from the mat costs stamina, feels heavier with a bigger receiver and has a timed escape (8.038885ms)
+✔ a ringside carry powerbomb can cross the ropes and break the announce table from inside (11.044784ms)
+✔ all scenery footprints break once and empty court records a bounded surface impact (1.553281ms)
+✔ one wrestler owns loose gear; real swings spend durability and a thrown bin has a swept travel path (10.130348ms)
+✔ three perch buttons have separate airborne moves, a miss leaves a mark, and old input tapes still use a missile kick (19.944167ms)
+✔ confirmed two-hit clinches select a roster-authored chain finisher; world packets omit unchanged geometry (27.481426ms)
+✔ house challenges belong to the wrestler who earned them, survive a loss, and keep prior venue records (1.098286ms)
+✔ five distinct house spots unlock a playable rotating Cup, and only a title win advances the wrestler's record (0.526353ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 37
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13763.404736
+
+✖ failing tests:
+
+test at tests/second-wind.test.js:17:1
+✖ prior rules 25 tapes retain the complete state from the December 13 build (186.443217ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + '29d13f6297f220b9740f9227a950b1a27822839d91bb2b02f1cf03485255e69e'
+  - '762821ad14a76b126c4ff14b8eb0224475727a21b972e18f18cacb79cd48c289'
+
+      at TestContext.<anonymous> (tests/second-wind.test.js:22:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '29d13f6297f220b9740f9227a950b1a27822839d91bb2b02f1cf03485255e69e',
+    expected: '762821ad14a76b126c4ff14b8eb0224475727a21b972e18f18cacb79cd48c289',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

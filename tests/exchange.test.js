@@ -13,7 +13,7 @@ function approach(m, style, seat=0) {
   if (a.mode==="grip") {
     // One release press. Additional presses now deliberately request
     // inside strikes. Preserve the original tape on historical rules.
-    if (style==="pin") return m.version>=30 && a.commit?{}:{act:m.version>=37?"grapple":"kick"};
+    if (style==="pin") return m.version>=30 && a.commit?{}:{act:m.version>=39?"throw":m.version>=37?"grapple":"kick"};
     return a.rear ? {guard:true,act:"action"} : {act:"dodge"};
   }
   if (canCover(m,a,b)) return {act:"action"};
@@ -27,7 +27,7 @@ function approach(m, style, seat=0) {
 
 test("the two live opening exploits still replay in rules 8 but release both seats in regulation",()=>{
   for (const [style,tick,event] of [["lock",257,"escape"],["pin",318,"near-fall"]]) {
-    const options={seed:1,venue:"backstage"};
+    const options={rules:25,seed:1,venue:"backstage"};
     const archive=createMatch({...options,rules:8});
     while(!archive.result && archive.tick<360) step(archive,[approach(archive,style),{}]);
     assert.equal(archive.tick,tick);

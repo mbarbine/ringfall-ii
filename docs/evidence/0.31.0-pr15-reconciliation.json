@@ -1,0 +1,478 @@
+{
+  "baseline": "7110531",
+  "candidate": "cc934bf58f97c6d8164fe3c0c7d6091ca28573f0",
+  "incoming": "708faa43598663504997f7cabac2ebeb015d0a2c",
+  "runtimeIncoming": "a35ce1eb1f0f6ea3745aa5ac8630cd2d3437abda",
+  "files": [
+    {
+      "path": "docs/branch-review.md",
+      "classification": "both_changed_different",
+      "baselineSha": "28cd70982b848fc683ff376e25baf02453b032a4",
+      "candidateSha": "ddb5218f8c5a8c27ef5d311238f1d43ffc9758fe",
+      "incomingSha": "880feaeb001fc2f91415ad00229a423420fbe8ba",
+      "baselineBytes": 10199,
+      "candidateBytes": 11460,
+      "incomingBytes": 11726
+    },
+    {
+      "path": "docs/combat-repair-plan.md",
+      "classification": "divergent_new_file",
+      "baselineSha": null,
+      "candidateSha": "e1cfb45b1d33470e1980374ce81562bea045fe7c",
+      "incomingSha": "8a07ba143facf86b03f90974fa94055fd1df3fef",
+      "baselineBytes": 0,
+      "candidateBytes": 91450,
+      "incomingBytes": 94052
+    },
+    {
+      "path": "docs/evidence/0.30.0-replay.sha256",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "d8c748a993b490eaa222b0bd7add73d047d0a501",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 1885
+    },
+    {
+      "path": "docs/next-phase.md",
+      "classification": "both_changed_different",
+      "baselineSha": "0e344d99724daa81ed67e7a6019bdadafc6c8870",
+      "candidateSha": "3f4f43818c030f94c528892a90694675783cd67f",
+      "incomingSha": "5a6a5994541998d989d7fd7cd6591ccc805a8317",
+      "baselineBytes": 37253,
+      "candidateBytes": 36161,
+      "incomingBytes": 38262
+    },
+    {
+      "path": "docs/operations.md",
+      "classification": "both_changed_different",
+      "baselineSha": "4f9f5b8c118caf73f326fe5ea170d92d09a5a262",
+      "candidateSha": "57f216e9b4b395db3d16a45d687259e09c1f9e23",
+      "incomingSha": "99cc828163714d0dbbdabfc4d103ce2911500827",
+      "baselineBytes": 12091,
+      "candidateBytes": 14052,
+      "incomingBytes": 13207
+    },
+    {
+      "path": "docs/release-history.md",
+      "classification": "both_changed_different",
+      "baselineSha": "ce0646db27930b67abffacf077f8398d58cdb2b5",
+      "candidateSha": "597b6915e9f766320332be9c83ed85a252bb1d15",
+      "incomingSha": "4b4e0814d5b6a4d15869d46dc15b55034a5059c5",
+      "baselineBytes": 48287,
+      "candidateBytes": 49105,
+      "incomingBytes": 49078
+    },
+    {
+      "path": "edge/fight-lab.js",
+      "classification": "both_changed_different",
+      "baselineSha": "7f5db7f5bca06d6fed5cb7d0b298ba0d47a5d324",
+      "candidateSha": "7d8d85e92f26d76b1905096d1afb3907a7d52e87",
+      "incomingSha": "b0ff30cf36bf53d660ee7a70358abd16ae52bb53",
+      "baselineBytes": 4589,
+      "candidateBytes": 7188,
+      "incomingBytes": 5152
+    },
+    {
+      "path": "edge/worker.js",
+      "classification": "both_changed_different",
+      "baselineSha": "ce1d74980a1087e20568dc7946d0803d29f50227",
+      "candidateSha": "d7f47801d26e9e695ed9ff5830f50ce746e4fbd7",
+      "incomingSha": "704f2532011042659edd716843fc14344e1c1673",
+      "baselineBytes": 15732,
+      "candidateBytes": 20638,
+      "incomingBytes": 16921
+    },
+    {
+      "path": "package-lock.json",
+      "classification": "both_changed_different",
+      "baselineSha": "0e1dbe0551cc373c70034fc5621bb98d68a911b6",
+      "candidateSha": "2ab01b3e640705f75a2499c8a55b89154d1709a3",
+      "incomingSha": "7553da5bdd1bfae3e2a85b244e559e76793e3096",
+      "baselineBytes": 98896,
+      "candidateBytes": 98896,
+      "incomingBytes": 98896
+    },
+    {
+      "path": "package.json",
+      "classification": "both_changed_different",
+      "baselineSha": "f9b673d41352409f6f78799e6d886dd9998279fd",
+      "candidateSha": "56177e3046b61136c4f67cdb096e3beb23870ed8",
+      "incomingSha": "10665b6cefb644613aa1fc97bfb476e30e86903e",
+      "baselineBytes": 1019,
+      "candidateBytes": 1019,
+      "incomingBytes": 1095
+    },
+    {
+      "path": "README.md",
+      "classification": "both_changed_different",
+      "baselineSha": "27cf287a26c3e44e2b80f9b93bb8dfa1672a2cdc",
+      "candidateSha": "483e02afc59fb7e210b2f8a83615e036fda1aa15",
+      "incomingSha": "669577521dff040d215cb493161adfdadcf2582d",
+      "baselineBytes": 16795,
+      "candidateBytes": 17613,
+      "incomingBytes": 18106
+    },
+    {
+      "path": "ROADMAP.md",
+      "classification": "both_changed_different",
+      "baselineSha": "4eb5e4b4b2436eff25ac552cb619bca019202af6",
+      "candidateSha": "d0b2828a834944778ac488da9b202065920f8d66",
+      "incomingSha": "deabc50d9c855ef572f4dca58697788b4edd13db",
+      "baselineBytes": 89813,
+      "candidateBytes": 90713,
+      "incomingBytes": 90854
+    },
+    {
+      "path": "src/actors.js",
+      "classification": "both_changed_different",
+      "baselineSha": "256565d68a8dfb45dd35b1c176057951922118de",
+      "candidateSha": "52d033740f3c5e4c02ab89b05e0c9e40649470a5",
+      "incomingSha": "318b998019a44b84c51c8aa999140cd4e65e27ff",
+      "baselineBytes": 40588,
+      "candidateBytes": 41676,
+      "incomingBytes": 41115
+    },
+    {
+      "path": "src/broadcast.js",
+      "classification": "both_changed_different",
+      "baselineSha": "14e98f7ff4ed554db12a388edf634f2b305b829f",
+      "candidateSha": "4aaa999a127348fa125128e35251003ae4910ff7",
+      "incomingSha": "1c63961377efbe314626bc76bd1c44b0cd29e6e4",
+      "baselineBytes": 13523,
+      "candidateBytes": 18350,
+      "incomingBytes": 14637
+    },
+    {
+      "path": "src/chain.js",
+      "classification": "both_changed_different",
+      "baselineSha": "a96e3e9a60ef43cdc13b4429ca1b664e772d5f69",
+      "candidateSha": "e71e086304f6b56e08056ff4df5798e546feb9e5",
+      "incomingSha": "0bd01d94a532a926f0ae3fc6decee862821ad10e",
+      "baselineBytes": 2555,
+      "candidateBytes": 2952,
+      "incomingBytes": 2917
+    },
+    {
+      "path": "src/command-queue.js",
+      "classification": "both_changed_different",
+      "baselineSha": "209af81973f0560f1c16013ad79124c9899694cc",
+      "candidateSha": "be94c1913238bc9da10e69e7000d10e5f903c906",
+      "incomingSha": "7587f5ccd9c3fbf6174a5fb7cedec21457bcafcb",
+      "baselineBytes": 4715,
+      "candidateBytes": 10376,
+      "incomingBytes": 7160
+    },
+    {
+      "path": "src/crowd.js",
+      "classification": "both_changed_different",
+      "baselineSha": "4c5b31a3581d4a771c56b5a190702bb1b1cc4a36",
+      "candidateSha": "44a47f7047f79aac2219dbe4ad9ffebce5c23711",
+      "incomingSha": "f557f309dfb24a900d5df2d64754a9fc75740265",
+      "baselineBytes": 1679,
+      "candidateBytes": 5499,
+      "incomingBytes": 1705
+    },
+    {
+      "path": "src/ensemble.js",
+      "classification": "both_changed_different",
+      "baselineSha": "a92f87a1d622450d07fdfc2ace6183b11d583b26",
+      "candidateSha": "4c1f69262d000fcaf4687973b003711c3512db07",
+      "incomingSha": "c844a692091316a9ee4d3b3a8a5a06386d89c4a8",
+      "baselineBytes": 3371,
+      "candidateBytes": 4191,
+      "incomingBytes": 3938
+    },
+    {
+      "path": "src/environment-render.js",
+      "classification": "both_changed_different",
+      "baselineSha": "10e2434dba9f01f393903b850fd2d84eda51c41d",
+      "candidateSha": "fa83d36ddfb081979a6839487adfe0200664c351",
+      "incomingSha": "7db446d5ee2653df84bd6a46b0cd2b3cb250cc7b",
+      "baselineBytes": 8763,
+      "candidateBytes": 10429,
+      "incomingBytes": 9664
+    },
+    {
+      "path": "src/environment.js",
+      "classification": "both_changed_different",
+      "baselineSha": "246ca59e5fac8a1b80053b6326dbf507bfb3a4b7",
+      "candidateSha": "35627f40eecc273d429f6df13ddace1bd98ce33c",
+      "incomingSha": "f3e7c2f65ba75a5727448733ba8130914e0a28a8",
+      "baselineBytes": 6468,
+      "candidateBytes": 6597,
+      "incomingBytes": 6538
+    },
+    {
+      "path": "src/exchange-read.js",
+      "classification": "incoming_only_change",
+      "baselineSha": "78117e3a191b95039aa4dd9af1fb061038d4e253",
+      "candidateSha": "78117e3a191b95039aa4dd9af1fb061038d4e253",
+      "incomingSha": "b2e3c80e7cab116ccdcc3d054517b9e5d69d3996",
+      "baselineBytes": 4314,
+      "candidateBytes": 4314,
+      "incomingBytes": 6785
+    },
+    {
+      "path": "src/fight-sense.js",
+      "classification": "both_changed_different",
+      "baselineSha": "63df8cc9fd7235b00abdeb3f12211245b5670a69",
+      "candidateSha": "8a82e7790edd8d56f45718876e7b1f7cbfc27743",
+      "incomingSha": "310b9f47c2080eb0b31f4d87b0cc9b379f9bad91",
+      "baselineBytes": 21341,
+      "candidateBytes": 22181,
+      "incomingBytes": 21730
+    },
+    {
+      "path": "src/gallery.js",
+      "classification": "both_changed_different",
+      "baselineSha": "58e8b51b326ddfbb14c9d64ba72edbd6379f4a66",
+      "candidateSha": "a61c2bc97760224ec782da59da9900305e9e88b9",
+      "incomingSha": "02eddcc4fd312dcffe3143a95027c431f31ce500",
+      "baselineBytes": 6761,
+      "candidateBytes": 7538,
+      "incomingBytes": 7557
+    },
+    {
+      "path": "src/impact.js",
+      "classification": "both_changed_different",
+      "baselineSha": "7a4f7558f127181ca503eaf2f28a88cc3a274107",
+      "candidateSha": "39b130abca901030088fdff2ecdb27475a5e362a",
+      "incomingSha": "f6f0696816a4cc1f226b62a928fbd4a937e2c5be",
+      "baselineBytes": 5102,
+      "candidateBytes": 5459,
+      "incomingBytes": 5552
+    },
+    {
+      "path": "src/input-feedback.js",
+      "classification": "both_changed_different",
+      "baselineSha": "d7f8354d0a529cd92cc90d27710e5deba561ce62",
+      "candidateSha": "8e22e81eca23d0851fe67762eca250965261ec17",
+      "incomingSha": "34c666490829ff531294b7c3d17a01ac4b2827b7",
+      "baselineBytes": 1234,
+      "candidateBytes": 1430,
+      "incomingBytes": 1290
+    },
+    {
+      "path": "src/input.js",
+      "classification": "both_changed_different",
+      "baselineSha": "69a1a7ae909f866c02fb4baf3e2779d1e8f21c4b",
+      "candidateSha": "a4b1522b56e16d78674abe7fc1c91c08ff2e97fe",
+      "incomingSha": "95730f77d18b75ead98660fe33eacff6a606aef0",
+      "baselineBytes": 10306,
+      "candidateBytes": 11093,
+      "incomingBytes": 10643
+    },
+    {
+      "path": "src/inside.js",
+      "classification": "both_changed_different",
+      "baselineSha": "8698fd41f30de8ad694bc865c4c2565c30a35303",
+      "candidateSha": "0b90b094204e767e793ca94653153c831d9dd1db",
+      "incomingSha": "09c1b3b21965ea234b7d969e658291f7bb0e1a12",
+      "baselineBytes": 4137,
+      "candidateBytes": 4534,
+      "incomingBytes": 4235
+    },
+    {
+      "path": "src/league.js",
+      "classification": "both_changed_different",
+      "baselineSha": "34ca4e168ad87c796819e9138ad80852dc675c27",
+      "candidateSha": "f77432459ec7a3e3bc929b3a67777971f2940302",
+      "incomingSha": "e9461ca34d4b829e461d1a7a4adb79ada2483bbf",
+      "baselineBytes": 8528,
+      "candidateBytes": 8588,
+      "incomingBytes": 8528
+    },
+    {
+      "path": "src/main.js",
+      "classification": "both_changed_different",
+      "baselineSha": "e84ea97916968507ac6882d2f54304a6cae7c8d2",
+      "candidateSha": "2e5316a4c615df291cb7ccac28a37bdfb5136d1c",
+      "incomingSha": "47b08d83801bc94f476308425737deb53d947445",
+      "baselineBytes": 88485,
+      "candidateBytes": 90265,
+      "incomingBytes": 89049
+    },
+    {
+      "path": "src/press-pose.js",
+      "classification": "both_changed_different",
+      "baselineSha": "c853d1ff11715a08987c47ea5e8b6891ccfcb7cd",
+      "candidateSha": "740f826120acba0d674bf93beaa408a4b2d1fa35",
+      "incomingSha": "14e2cb8da23680b7aab481836547c0b4598e7264",
+      "baselineBytes": 10638,
+      "candidateBytes": 10878,
+      "incomingBytes": 11018
+    },
+    {
+      "path": "src/prop-flight.js",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "83987eb9dd383dece334b2499c4d675f8358bc35",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 1913
+    },
+    {
+      "path": "src/ringside.js",
+      "classification": "both_changed_different",
+      "baselineSha": "f39ab9d38270398423245d664a1d1ecb1341f209",
+      "candidateSha": "b133d847bc140fef696511557df2d071f551a6b7",
+      "incomingSha": "2214913ea3034c872a7124132f428d38860a71fb",
+      "baselineBytes": 11067,
+      "candidateBytes": 11206,
+      "incomingBytes": 11122
+    },
+    {
+      "path": "src/simulation.js",
+      "classification": "both_changed_different",
+      "baselineSha": "6d94c0721a597ee6015d3d01a67cb4d22ad75bea",
+      "candidateSha": "f2a1e7fdeebb80d22a214f25ea968a23c709866f",
+      "incomingSha": "d0bc24b079cbcbb2865e0ca61ae3556909ed5459",
+      "baselineBytes": 128681,
+      "candidateBytes": 147780,
+      "incomingBytes": 135197
+    },
+    {
+      "path": "src/sound.js",
+      "classification": "both_changed_different",
+      "baselineSha": "ce17c710cf7b9ad6e3fa6fc508952ff618c995f5",
+      "candidateSha": "660c94ec08b00617ac4c563ade67cc3cd9f51eef",
+      "incomingSha": "cb55908e092d5e4b62c5781951f3775b0f695e21",
+      "baselineBytes": 7789,
+      "candidateBytes": 7985,
+      "incomingBytes": 8045
+    },
+    {
+      "path": "src/stands.js",
+      "classification": "incoming_only_change",
+      "baselineSha": "c81ee5d7004094ebc09cc478b412eafeb403b9ab",
+      "candidateSha": "c81ee5d7004094ebc09cc478b412eafeb403b9ab",
+      "incomingSha": "3ffe8f5a2801d9c618f845475082aef5f2d9fa3d",
+      "baselineBytes": 8759,
+      "candidateBytes": 8759,
+      "incomingBytes": 8807
+    },
+    {
+      "path": "src/tie-pose.js",
+      "classification": "both_changed_different",
+      "baselineSha": "65b243158829039f65868cd784d56c8da50a442c",
+      "candidateSha": "c5672cced3c1936bc2dbb877ed5447e4a9ab2452",
+      "incomingSha": "f200a81e9f7a94ad833ea658e184aa6a8a205cd4",
+      "baselineBytes": 12086,
+      "candidateBytes": 13194,
+      "incomingBytes": 13702
+    },
+    {
+      "path": "tests/contact-repair.test.js",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "cf9b59eba040a64aa97bfd8c863d022dd67fe211",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 8274
+    },
+    {
+      "path": "tests/exchange.test.js",
+      "classification": "both_changed_different",
+      "baselineSha": "ceb8e7410a78143ec167791b1520460f2834df7c",
+      "candidateSha": "06ec025207f2410952f97c46e0d549506f1ce921",
+      "incomingSha": "3cafe26421eb04865fde1b9ee39f4ac0383a051f",
+      "baselineBytes": 8669,
+      "candidateBytes": 8678,
+      "incomingBytes": 8839
+    },
+    {
+      "path": "tests/gamepad-input.test.js",
+      "classification": "incoming_only_change",
+      "baselineSha": "79ac7dd1658f94302283a1aeba1b52329552b736",
+      "candidateSha": "79ac7dd1658f94302283a1aeba1b52329552b736",
+      "incomingSha": "56e12b654d638619b1b63449b2e411febd0d0af8",
+      "baselineBytes": 2213,
+      "candidateBytes": 2213,
+      "incomingBytes": 2714
+    },
+    {
+      "path": "tests/room-input.test.js",
+      "classification": "both_changed_different",
+      "baselineSha": "e7ae4880df9e193203fc215673972ef189bd2902",
+      "candidateSha": "3692757e776b04ade6be7ccf00800fb33111d61b",
+      "incomingSha": "39907228ec5937777d0caefe0c0e10e261056184",
+      "baselineBytes": 2708,
+      "candidateBytes": 12017,
+      "incomingBytes": 3597
+    },
+    {
+      "path": "tests/rooms.integration.mjs",
+      "classification": "both_changed_different",
+      "baselineSha": "5786b874fa243bf94ff2ea3a240f6dc932b841a6",
+      "candidateSha": "ca4a762db6ff472decbeb62390eb666aad6be4cf",
+      "incomingSha": "70f23f86576e59462a6d339d547f1801173474c9",
+      "baselineBytes": 15589,
+      "candidateBytes": 16159,
+      "incomingBytes": 15814
+    },
+    {
+      "path": "tools/check-legacy.mjs",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "03fea10c66f9dc588a761e421d30f7dff4672a2e",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 933
+    },
+    {
+      "path": "tools/cover-fit.mjs",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "e3b1391888218d23c080d7d048cc2e5abca5a527",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 3092
+    },
+    {
+      "path": "tools/crossfire-card.mjs",
+      "classification": "incoming_only_change",
+      "baselineSha": "4c6161c320739b8213f0e0ca20fa93169c56cf92",
+      "candidateSha": "4c6161c320739b8213f0e0ca20fa93169c56cf92",
+      "incomingSha": "2b4eea2ce42ac496e595d0a1f5e454cf14adc89d",
+      "baselineBytes": 2960,
+      "candidateBytes": 2960,
+      "incomingBytes": 3045
+    },
+    {
+      "path": "tools/guard-fit.mjs",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "e3e611c8864d3c7118ff7f5f17cc805b6c3640b7",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 2497
+    },
+    {
+      "path": "tools/live.mjs",
+      "classification": "both_changed_different",
+      "baselineSha": "544146a26945ddeb9c1712daa6d1d54d1c52e5bf",
+      "candidateSha": "b2290c73eeba9d0240b077cf7dc4b0f0e87cd972",
+      "incomingSha": "39ce5543a7ac7bb04877294548f4f63170cec207",
+      "baselineBytes": 5298,
+      "candidateBytes": 5865,
+      "incomingBytes": 5462
+    },
+    {
+      "path": "docs/evidence/0.31.0-validation.md",
+      "classification": "incoming_unique_file",
+      "baselineSha": null,
+      "candidateSha": null,
+      "incomingSha": "17116d6c4bbfb5895ffc4ad72a0fcb1cfc130685",
+      "baselineBytes": 0,
+      "candidateBytes": 0,
+      "incomingBytes": 7446
+    }
+  ]
+}

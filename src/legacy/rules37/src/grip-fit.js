@@ -1,0 +1,68 @@
+// src/grip-fit.js
+import {Vector3,Quaternion} from "three";
+import {throws} from "./spotbook.js";
+import {smooth} from "./motion.js";
+
+const point=new Vector3(), next=new Vector3(), offset=new Vector3();
+const center=new Vector3(), direction=new Vector3(), inside=new Vector3();
+const from=new Quaternion(), turn=new Quaternion(), goal=new Quaternion(), parent=new Quaternion();
+
+// Choose actual links on the posed receiver. Sleeve control transitions
+// from elbow to wrist. A rack has one supporting thigh and one shoulder.
+export function gripPoint(palm,actor,other,f,i,u) {
+  const cast=throws[f.action];
+  if(!cast)return 0;
+  const c=actor.contacts[i],lead=c.side===cast.side;
+  const {arm,leg}=other.contacts[1-i],{pelvis,chest,head}=other.bones;
+  let a=pelvis,b=chest,blend=.22;
+  let width=.142,depth=-.075,y=0;
+  switch(cast.grip) {
+    case "sleeve":
+      a=lead?arm.lower:arm.upper;b=lead?arm.tip:arm.lower;
+      blend=lead?.33+.47*smooth(u/.46):.31;
+      width=.035;depth=-.04;break;
+    case "collar":
+      a=lead?head:arm.upper;b=lead?chest:arm.lower;
+      blend=lead?.33:.58;width=lead?.096:.045;depth=-.046;break;
+    case "bridge":
+      a=lead?arm.upper:pelvis;b=lead?chest:arm.upper;
+      blend=lead?.29:.21;width=lead?.036:.095;break;
+    case "seat":
+      a=leg.upper;b=leg.lower;
+      blend=actor.rules>=33?.18+.13*smooth(u/.43):.24+.18*smooth(u/.43);
+      if(actor.rules>=33 && !lead && cast.base==="gorilla_press_slam") {
+        a=chest;b=pelvis;blend=.29;
+      }
+      width=.062;depth=-.03;y=-.055;break;
+    case "rack":
+      a=lead?arm.upper:leg.upper;b=lead?chest:leg.lower;
+      blend=lead?.3:.42;width=.052;depth=-.035;y=-.06;break;
+    case "waist":
+      blend=lead?.36:.08;width=.158;depth=-.04;break;
+  }
+  a.getWorldPosition(point).lerp(b.getWorldPosition(next),blend);
+  offset.set(c.side*width,y,depth).applyQuaternion(actor.root.quaternion);
+  const gain=smooth(u/.25)*(1-smooth((u-.55)/.25));
+  palm.lerp(point.add(offset),gain);
+  return gain;
+}
+
+// Aim the palm normal from the skinned knuckle landmarks. Limit the wrist
+// deviation from the posed forearm and fade out before release.
+export function cupHand(actor,i,gain) {
+  if(gain<=0)return;
+  const hand=actor.contacts[i].arm.tip,side=i?"right":"left";
+  const finger=hand.getObjectByName(side+"Middle1");
+  const index=hand.getObjectByName(side+"Index1"),little=hand.getObjectByName(side+"Little1");
+  if(!finger || !index || !little)return;
+  hand.getWorldPosition(center);
+  direction.subVectors(index.getWorldPosition(next),little.getWorldPosition(offset));
+  direction.cross(finger.getWorldPosition(next).sub(center)).normalize().multiplyScalar(i?-1:1);
+  inside.subVectors(point,center);
+  if(inside.lengthSq()<.0001 || direction.lengthSq()<.1)return;
+  hand.getWorldQuaternion(from);
+  turn.setFromUnitVectors(direction,inside.normalize());
+  goal.copy(from).premultiply(turn);
+  from.rotateTowards(goal,.74*gain);
+  hand.quaternion.copy(hand.parent.getWorldQuaternion(parent).invert()).multiply(from);
+}

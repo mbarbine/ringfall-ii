@@ -102,17 +102,27 @@ export function loadRope(m,f,p,v,hit,move) {
   return load;
 }
 const curve=t=>{const u=Math.min(1,Math.max(0,t));return u*u*(3-2*u);};
-export function springReturn(m,f,p,cmd,emit) {
+export function springReturn(m,f,p,cmd,emit,ledger={}) {
   const w=f.wire,age=m.tick-w.t;
   if(f.mode!=="stun" || !p || p.slot!==w.attacker || p.outside || f.outside || age>23) {
+    if(m.version>=39 && f.wirePress)ledger.receipt?.(f,m.tick,f.wirePress,"canceled",age>23?"expired":"target-changed");
+    delete f.wirePress;
     delete f.wire;
+    ledger.amend?.(f);
     return;
   }
   const displacement=t=>w.travel*curve(t/8)-.46*curve((t-9)/13);
   f[w.axis]+=w.sign*(displacement(age)-displacement(age-1));
   if(age===8)emit(m,"rope",f,p,"On the ropes");
-  if(cmd.guard || cmd.act==="dodge")w.reply="guard";
-  else if(["punch","kick"].includes(cmd.act))w.reply=cmd.act;
+  const reply=cmd.guard || cmd.act==="dodge"?"guard":["punch","kick"].includes(cmd.act)?cmd.act:null;
+  if(reply && (reply!==w.reply || cmd.act)) {
+    if(m.version>=39) {
+      if(f.wirePress)ledger.receipt?.(f,m.tick,f.wirePress,"canceled",reply==="guard"?"defense":"replaced");
+      f.wirePress=cmd.act?{...cmd}:null;
+      if(f.wirePress)ledger.receipt?.(f,m.tick,f.wirePress,"queued","rope");
+    }
+    w.reply=reply;ledger.amend?.(f);
+  }
   if(age<11 || !w.reply)return;
   return w.reply;
 }

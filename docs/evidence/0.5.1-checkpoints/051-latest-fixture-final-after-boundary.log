@@ -1,0 +1,46 @@
+✔ eight diagonal kicks distinguish clean contact, guard and open space (70.045412ms)
+✔ boot arcs have distinct midpoints and leave both endpoints to the reach solver (1.047599ms)
+✔ injury slows movement and expires without a permanent speed loss (40.202612ms)
+✔ the same local match reconstructs a single run-in from before entry and during contact (417.857366ms)
+✔ guest booking respects match type, ring, cover and a live hold (0.879715ms)
+✔ room frames keep bounded canvas marks, cloth and leg condition through a delta (24.592229ms)
+✔ a moving wrestler pushes either loose prop without moving a previous replay frame (29.380854ms)
+✔ an occupied center, a second wrestler and the apron cannot trap a loose bin (1.042271ms)
+✔ keep the full grounded body clear, preserve held, airborne, destroyed and old-rules objects (0.521256ms)
+✔ compact rooms slide only loose props and preserve the landing for a committed throw (54.247957ms)
+✔ fitted lower bodies clear the bin in a backstage collar tie and release (1587.92562ms)
+✔ the referee keeps fitted irises, blinks and uniform stripes in the same shader (91.113308ms)
+✔ prior rules 25 tapes retain the complete state from the December 13 build (259.622634ms)
+✔ landing on either side retires the dive and restores a standing punch queue (22.891625ms)
+✔ fresh hands retain their full 22 or 13 ticks through the release boundary across preserved and current rules (6523.492462ms)
+✔ paced effort never accumulates on hold and terminal fatigue stays closed (5.90594ms)
+✔ trace distinguishes five separate starts and their contact results (23.179569ms)
+✔ a third seat can save a pair without inheriting either input (3.171319ms)
+✔ a redirect turns off line, a checked low kick retains its position (0.516819ms)
+✔ landing constraints survive seeking and discard broken support (2.155458ms)
+✔ a rematch remembers the losing opening and a retry retains the selected approach (0.490599ms)
+✔ a guarded drag can stand into a contested rear grip, but a timely peel still breaks it (5.011632ms)
+✔ two wrestlers walking side by side stop before the Yard tabletop, old tapes keep their path (9.2435ms)
+✔ running, corner corrections and sideways movement preserve clearance on both floors (19.718493ms)
+✔ a body crosses the board on descent, breaks it once, then takes one landing (11.252917ms)
+✔ modern explicit releases preserve table fracture before the scored landing in room interpolation (35.570801ms)
+✔ a knockdown across the edge cannot be covered before the board breaks (2.119944ms)
+✔ opponents route around either axis of an intact table to resume combat (38.688621ms)
+✔ legacy backstage grapple recorded inside the table still breaks it at the landing (1.529406ms)
+✔ steer a real carry into a table, complete its drill, and preserve the intact pre-impact replay (64.427892ms)
+✔ a lift from the mat costs stamina, feels heavier with a bigger receiver and has a timed escape (17.332345ms)
+✔ a ringside carry powerbomb can cross the ropes and break the announce table from inside (15.282496ms)
+✔ all scenery footprints break once and empty court records a bounded surface impact (1.922579ms)
+✔ one wrestler owns loose gear; real swings spend durability and a thrown bin has a swept travel path (14.256387ms)
+✔ three perch buttons have separate airborne moves, a miss leaves a mark, and old input tapes still use a missile kick (23.817845ms)
+✔ confirmed two-hit clinches select a roster-authored chain finisher; world packets omit unchanged geometry (27.584646ms)
+✔ house challenges belong to the wrestler who earned them, survive a loss, and keep prior venue records (1.132168ms)
+✔ five distinct house spots unlock a playable rotating Cup, and only a title win advances the wrestler's record (0.668688ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11927.435253

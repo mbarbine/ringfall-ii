@@ -1,3 +1,12 @@
+import {recipesFor as recipes30} from "./legacy/rules30/src/impact.js";
+import {recipesFor as recipes31} from "./legacy/rules31/src/impact.js";
+import {recipesFor as recipes32} from "./legacy/rules32/src/impact.js";
+import {recipesFor as recipes33} from "./legacy/rules33/src/impact.js";
+import {recipesFor as recipes34} from "./legacy/rules34/src/impact.js";
+import {recipesFor as recipes35} from "./legacy/rules35/src/impact.js";
+import {recipesFor as recipes36} from "./legacy/rules36/src/impact.js";
+import {recipesFor as recipes37} from "./legacy/rules37/src/impact.js";
+import {recipesFor as recipes38} from "./legacy/rules38/src/impact.js";
 import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
@@ -5,7 +14,7 @@ import { fighters } from "./league.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
-const originalRecipes = {
+export const recipes = {
   PPPPPP: {
     name: "SIX PACK",
     move: "uppercut",
@@ -63,22 +72,22 @@ const originalRecipes = {
     move: "overhead_kick",
   },
 };
-// Older tapes retain their exact finish decisions. Keep all fourteen
-// input paths and make the four hand endings possible with a Punch.
-export const recipes = {
-  ...originalRecipes,
-  PKPP: {name:"RIB RATTLE",move:"shovel_hook"},
-  KKP: {name:"CHOP AND CROSS",move:"rail_cross"},
-  KPPP: {name:"PRISM DRIVE",move:"right_hook"},
-  KKKP: {name:"HALO UPPERCUT",move:"uppercut"},
+// Preserve the fourteen learned input paths while matching each hand ending
+// to a hand strike. Historical cards retain the original finishing choices.
+const modernRecipes={
+  ...recipes,
+  PKPP:{name:"RIB RATTLE",move:"shovel_hook"},
+  KKP:{name:"CHOP AND CROSS",move:"rail_cross"},
+  KPPP:{name:"PRISM DRIVE",move:"right_hook"},
+  KKKP:{name:"HALO UPPERCUT",move:"uppercut"},
 };
-export const recipesFor=rules=>rules>=30?recipes:originalRecipes;
-export function comboPrefix(f, target, tick) {
+export const recipesFor=rules=>rules===30?recipes30(rules):rules===31?recipes31(rules):rules===32?recipes32(rules):rules===33?recipes33(rules):rules===34?recipes34(rules):rules===35?recipes35(rules):rules===36?recipes36(rules):rules===37?recipes37(rules):rules===38?recipes38(rules):rules>=39?modernRecipes:recipes;
+export function comboPrefix(f, target, tick, rules=25) {
   const c = f.combo;
   return c &&
     c.target === target &&
     tick <= c.until &&
-    !recipes[c.code] &&
+    !recipesFor(rules)[c.code] &&
     c.code.length < 6
     ? c.code
     : "";

@@ -1,6 +1,6 @@
 {
   "name": "frwf-ringfall-ii",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,10 +10,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.js && npm run test:card",
-    "test:timing": "node tools/hand-speed.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.js && npm run test:card",
     "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",
+    "test:timing": "node tools/hand-speed.mjs",
     "test:live": "node tools/live.mjs",
     "verify:art": "node tools/verify-art.mjs",
     "verify:archive": "node tools/verify-archive.mjs",
@@ -21,8 +21,9 @@
     "dev:edge": "npm run build && wrangler dev --env local --local",
     "check:edge": "npm run build && wrangler deploy --dry-run",
     "test:rooms": "npm run build && node tests/rooms.integration.mjs",
+    "test:show": "node tools/show-lab.mjs",
     "test:contact": "node tools/guard-fit.mjs && node tools/cover-fit.mjs",
-    "test:show": "node tools/show-lab.mjs"
+    "test:legacy": "node tools/check-legacy.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

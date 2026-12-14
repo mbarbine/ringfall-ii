@@ -1,46 +1,77 @@
-# Ringfall II release notes through 0.5.0
+# Ringfall II release notes and 0.5.1
+
+[Current controls](controls.md) · [Play guide](../README.md) · [Release evidence](evidence/0.5.1-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+
+Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
+
+## Contact Repair · 0.5.1 · rules 39
+
+This revision combines [main through `75a5a692`](https://github.com/mbarbine/plathorm-FRWF-2/commit/75a5a69279adc0535ffa30df0b7cf814a897bfd6) with Contact Repair `d9b9a70` and separately captured room changes. See the [source review](branch-review.md) for provenance and the [0.5.1 validation record](evidence/0.5.1-validation.md) for checks, remaining gaps and publication status.
+
+- A wrestler at range now measures distance with the lead hand. Wrists, shoulders and fingers relax between exchanges. Steer to crawl and use Action to stand. The last supporting hand carries into the rise even if you trigger it manually.
+- The Film room adds two simulations, a slam through recovery and a simultaneous exchange. **Impact** returns to the event tick. Frame links keep the chosen angle. Auto playback eases through the slowdown.
+- Both seats retain separate controller feedback. Focus changes cancel held commands. Opening strikes respect manual movement. Long hair and its shadows move together, audience sections react independently, and a retired arena releases its rendering resources.
+- Deliberate rapid presses retain individual identities through short recovery and close inside exchanges. Action instances keep successive uses of the same move visually separate in room interpolation. Receipts distinguish queued, started, rejected, canceled and expired commands; combat events determine hits.
+- Punch and Kick stay hand and leg attacks in a front or rear grip. Action or explicit Throw releases; Gear lifts; Headbutt is explicit on H/More and the standing Guard + Grab route remains. Training follows the live command contract. The CPU reserves enough stamina to complete its intended grip/release.
+- Compact guards, support-aware lift fitting, joint limits, cover posts and a bounded articulated response address the supplied contact screenshots. This is hybrid authored gameplay plus secondary limb physics, not unrestricted full-body ragdoll. Existing mesh, face and hair limitations remain.
+- Chairs and bins have interruptible acquisition, differing close/swing poses, staged projectile release, swept target and scenery checks, one-hit ownership and settling. A hit on a downed wrestler does not force an upright stun. Paired air/throw states still need broader object coverage.
+- Crowd anticipation and event reactions retain instancing. Room controls use a short held-input lease, explicit neutral cancellation and a seat-admission-only press namespace reset. Old scheduler identities retire; health distinguishes stale and degraded work. Streamed input and admission budgets use the existing bindings.
+- The [first strike and replay changes](../README.md#film-room-and-surge) below carry forward alongside named attacks, standing drag, Open Gym, Surge, saved matchups, crawl and regional damage. Physical devices, wide-area networking, sustained operation and human visual review need separate evidence. This revision excludes voiceover and gameplay screenshot uploads.
+
+Rules 30–38 keep separate simulation, packet and rendering code. The rules 38 archive follows Block Party `05cb6b72`. Breakneck used the same number with different behavior. The [historical review](051-source-reconciliation.md) covers the five commits and 64 changed paths between those versions.
 
 ## Main after 0.5.0 · First strike and replay polish
 
-Opening [a paused frame after a strike](https://frwf2.ja1.io/?film=wear&frame=74&angle=side) restores active droplets from the earlier contacts. The crowd’s animation follows the match clock. Long hair now bends in the directional shadow pass, too. Desktop Auto restores key shadows on pause and keeps its live performance settings on resume.
+These changes reached main through `75a5a692` under rules 38. The 0.5.0 tag stays fixed.
 
-Punch and Kick are available during the entrance. Releasing a controller chord off-screen clears it on return. Replacing cards releases cloned skeletons, returning to the desk frees the cinema buffer and a cancelled fairground visit cannot replace a newer match. The skin shader now uses a distinct highlight name. Long locks bend around both wrestlers, and supporters react differently to a narrow escape.
+- The bell preserves the first input and held modifiers. Touch Punch or Kick during the entrance. With assist on, a single neutral strike can close the gap at a wide start. Releasing a controller chord off-screen clears it on return.
+- The speaker, impact volume and controller feedback cover ordinary exchanges and heavy landings. Reverse shots recoil along the lens. [Copy frame link](../README.md#film-room-and-surge) shares the tick and angle of a built-in shot.
+- [Opening a paused frame after a strike](https://frwf2.ja1.io/?film=wear&frame=74&angle=side) restores droplets from earlier contacts. The crowd moves before the bell, follows the match clock and reacts to close escapes and ringside impacts. Long hair bends around both wrestlers, spreads at the deck and casts a matching shadow. Desktop Auto restores key shadows on pause and resumes the live settings on playback.
+- Replacing cards releases cloned skeletons. Returning to the desk frees the cinema buffer. A cancelled fairground visit cannot replace a newer match. The skin shader uses a distinct highlight name.
 
-The bell preserves the first input and held modifiers. Wide assisted starts can run into a single strike. Live audio, impact volume and weighted controller feedback cover both ordinary exchanges and big landings. Reverse shots recoil along the lens. Long hair spreads at deck height, the house moves before the bell and ringside spectators react to surface impacts. [Film room](ultra.md) adds exact frame links. The original tag and rules 38 are unchanged.
+## Block Party · 0.5.0 · rules 38
 
-## 0.5.0 · Ultra
+The reviewed public source is [`05cb6b72`](https://github.com/mbarbine/plathorm-FRWF-2/commit/05cb6b72ca224acf25be5a36b9a68ca2b68337c7). It retains the Front Royal venue and royal defaults, later Surge routes and saved matchups, revised crowd/material presentation, sound, replay detail and airborne Kick changes. Its [upstream report](evidence/0.5.0-validation.md) remains exact and source-attributed. That report's build and deployment statements describe the upstream release, not this release. The [attribution record](evidence/0.5.0-source-attribution.md) also explains the same-epoch source change.
 
-The release name follows the requested 0.5.0 numbering after 0.39.0. The default royal match uses original characters, gold-trimmed ring gear and established finishers. The new crowd, HDR lighting and depth-aware camera retain the direct rendering fallback.
+## Ultra · 0.40.0 · rules 38
 
-[Film room and local tuning](ultra.md) add nine review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
+The [historical Ultra guide](ultra.md) is retained from `05cb6b72`, including the later Block Party follow-up. Film room, per-device rendering controls, fitted hair/gear and signature presentation remain available in the combined source. The guide is historical; the [current control contract](controls.md) and [candidate evidence](evidence/0.5.1-validation.md) govern current behavior and qualification.
 
-The spring entrance introduces two larger builds. Surge makes twenty run and jump branches accessible through Run + Action. On a knockdown, choose among five follow-ups. Eight recent openings and six pinned favourites keep their seed. Camera cutaways, revised grips, varied band shirts, venue wear and a new sound mix complete this pass.
+## Breakneck · 0.39.0 · rules 38
 
-The final contact pass corrects a folded shin on tight airborne kicks. Pausing an automatically scaled replay restores detail and resizing the paused window redraws the current tick. [Verification and limits](evidence/0.5.0-validation.md)
+Breakneck at [`316e4aa3`](https://github.com/mbarbine/plathorm-FRWF-2/commit/316e4aa34096ea84a584797c0cbc6200548fd65c) added running and airborne route work under public rules 38. Its [historical guide](breakneck.md) now links to the explicit [316e4aa3 validation report](evidence/0.39.0-breakneck-316e4aa3-validation.md), preserved unchanged. The one link relocation prevents collision with [the earlier unpublished 0.39 repair report](evidence/0.39.0-validation.md), which has a different source and remains separate. Later same-epoch changes are recorded in [the source reconciliation](051-source-reconciliation.md).
 
-## 0.39.0 · Breakneck
+## Full Contact · 0.38.0 · rules 37
 
-[Twenty new attacks](breakneck.md), floor movement, mount escapes and paired release cues arrive in rules 38. Local slams gain a time ramp, camera response and layered ring sound. Damage accumulates on each side of the body and affects clothing, swelling, cuts and transfer to the mat.
+[Commit 8c8a608d](https://github.com/mbarbine/plathorm-FRWF-2/commit/8c8a608d0cba067fedf053777ce4ca9648055940) adds neutral targeting of missing kick levels, affordable kick selection, immediate front-clinch strikes, resilient pointer capture, keyboard activation and Chad/Mondo gear. Its exact public source and 72-field codec are preserved separately.
 
-## 0.32–0.38
+## Breakfall · 0.37.0 · rules 36
 
-| Release | Rules | Main change |
-| --- | --- | --- |
-| 0.38 Full Contact | 37 | Chase missing targets with Kick, use single inside strikes and see new Chad and Mondo gear |
-| 0.37 Breakfall | 36 | Sling, Drive and turn-out decisions during throws |
-| 0.36 Live Wire | 35 | Rope returns, varied openings and three-hit finishes |
-| 0.35 Wild Card | 34 | Shuffled match objectives and starting opponents |
-| 0.34 Riot Act | 33 | Positional shortcuts and queued ground follow-ups |
-| 0.33 Roughhouse | 32 | Faster strikes, clinches, direct controls and Open Gym |
-| 0.32 Ringside | 31 | Ten-tap storage, aerial catches and mounted sequences |
+[PR24](https://github.com/mbarbine/plathorm-FRWF-2/pull/24) adds optional Sling and Drive choices during eligible front throws, a matching defender response, release cues and presentation. Matching responses cancel landing damage and return the defender to their feet. The exact public source remains archived.
 
-[Current controls and play guide](../README.md) · [Breakneck evidence](evidence/0.39.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+## Live Wire · 0.36.0 · rules 35
 
-## 0.31.0 · Contact Repair
+[PR23](https://github.com/mbarbine/plathorm-FRWF-2/pull/23) adds rope load/return counters, advancing strikes, style endings, distinct match openings, footwork and fight-night presentation.
 
-Rapid Punch and Kick presses now survive late recovery. In a fresh front tie, double tap with a centered stick for inside strikes or press once for a throw. Simultaneous eligible hits and grabs recoil together. All 14 combo recipes finish on the button shown. Opponent movement affects assistance, and a firm direction can select another nearby rival in a crowded ring.
+## Wild Card · 0.35.0 · rules 34
 
-Watch the new close guard and the supporting wrist during an escape. A prop stays with its owner until release and can be interrupted. Repeated attacks switch on their own replay ticks. Crowd and sound reactions follow the exchange. Online controls expire on silence, and a lost authority cannot silently reopen the same started match. See the [test record](evidence/0.31.0-validation.md).
+[PR22](https://github.com/mbarbine/plathorm-FRWF-2/pull/22) adds directional Fly attacks, airborne catches, senton follow-up, match objectives and presentation.
+
+## Riot Act · 0.34.0 · rules 33
+
+[PR21](https://github.com/mbarbine/plathorm-FRWF-2/pull/21) extends the direct controls across clinches, airborne catches, carries and mat positions, including booked landing actions. These published releases have separate source and validation boundaries from earlier unpublished repair checkpoints.
+
+## Roughhouse · 0.33.0 · rules 32
+
+[PR20](https://github.com/mbarbine/plathorm-FRWF-2/pull/20) adds Kung kick, Smack, direction-selected Slam, standing Drag, accelerated travel, compact strike timing and Open Gym demonstrations. It merged as `fd082401` on December 13 at 5:59:31 PM EST. Its public source and packet layout remain archived independently; the current repair incorporates its user-facing features under rules 39.
+
+## First Bell and Ringside · 0.32.0–0.32.1 · rules 31
+
+PR16 adds close openings, ten-press capture, faster primary strikes, selectable discipline, aerial catches and mounted continuations. PR17 adds named shortcuts and presentation; PR18 corrects a duplicate HUD declaration. Their exact validation remains in [0.32.0 evidence](evidence/0.32.0-validation.md), with reconciliation in [the integration record](pr16-pr18-reconciliation.md).
+
+## Incoming Contact Repair · 0.31.0 · rules 30
+
+[PR15](https://github.com/mbarbine/plathorm-FRWF-2/pull/15) merged at `d1a428f7` on December 13 at 4:40:11 PM EST. It has its own front-tie single/double-tap grammar, mutual-contact policy, actionStart codec, guard/cover fits, original combo codes with matching hand endings and CPU study. Its [exact validation document](evidence/0.31.0-validation.md) describes runtime `a35ce1e`; [the attribution wrapper](evidence/0.31.0-pr15-attribution.md) separates it from the earlier repair. Browser limitations and the mixed tuned CPU outcomes remain explicit. A source merge is not a combined-candidate production receipt.
 
 ## 0.30.0 · Follow Through
 
@@ -50,11 +81,9 @@ Tap Action again while **Pursue** is visible to follow a retreating opponent int
 
 Neutral strikes commit to a short step. Sixteen new strike profiles and four paired throws extend the roster. Change level on a clean link, or answer a plain block or miss for Riposte. Brawl opponents pursue confirmed hits and vary their returns. A mounted rider can switch between head and body. A defender can bridge after a block. The coach, contact poses, sound, highlights, move list and live camera reflect the new exchanges. See the [paired results and limitations](evidence/0.29.0-validation.md).
 
-## 0.28.0 · Aftershock
+## Aftershock · 0.28.0 · rules 27
 
 Eight standing profiles join the roster. Neutral presses use one forecast at commitment. Changing levels twice on three clean contacts earns Aftershock. Brawl favors short strings in the tie, throws with room to land and ground follow-ups. Direct input, the three-contact cap and escape windows remain available. See the [paired comparison](evidence/0.28.0-validation.md).
-
-Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
 
 ## Second Wind · 0.27.0 · rules 26
 

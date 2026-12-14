@@ -34,7 +34,7 @@ export function contactPose(hit, age, rules=0) {
   const surge=hit.surge?pulse(age-1,5,hit.duration+6):0;
   const spin=hit.flight==="turn" || hit.accent==="turn" ? weight : 0;
   const trip=hit.flight==="trip" || hit.accent==="trip" ? weight : 0;
-  const after=pulse(age-4,4,18)*Math.min(1.4,force);
+  const after=rules>=31 ? pulse(age-4,4,18)*Math.min(1.4,force) : 0;
   const recoilTurn=side*(face?.19:leg?.07:.095)*after;
   const follow=rules>=31?giveWay(hit,age):null;
   const palm=hit.direct==="palm"?pulse(age+.4,2.6,13)*jolt:0;

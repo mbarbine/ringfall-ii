@@ -21,12 +21,20 @@ export function holdAdvice(m,f){
     return f.switches>=2||f.stamina<counterCost(f)?"GRAB NOW · Break free":"GRAB NOW · Guard + Grab to reverse for "+counterCost(f)+" stamina";
   }
   if(f.mode!=="grip")return "";
-  if(m.version>=37 && !f.rear && !f.commit && m.options.mode!=="training")
+  if(f.commit)return (m.version>=26 && f.commit.act?"Queued "+f.commit.act:"Release set")+" · "+((Math.max(0,gripTicks(m)-m.tick+f.claspAt))/60).toFixed(1)+"s · Dodge to switch";
+  if(m.version>=39) {
+    if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":
+      "Rear control · Punch or Kick inside · Action or Throw to release"+
+      (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
+    if(f.inside?.outcome==="block")return "Guarded · Watch the counter";
+    return (f.inside?"Inside "+f.inside.chain+"/5 · ":"Tie-up · ")+
+      "Punch or Knee inside · Action, Throw or Slam to finish · Dodge to switch behind";
+  }
+  if(m.version>=37 && !f.rear && m.options.mode!=="training")
     return f.inside?.outcome==="block"?"Guarded · Watch the counter":
       (f.inside?"Inside "+f.inside.chain+"/5 · ":"")+"Punch or Knee · Slam to throw · Dodge to switch";
   if(m.version>=30 && !f.rear && m.options.mode!=="training" && f.inside)
     return "Inside "+f.inside.chain+"/5 · "+(f.inside.outcome==="block"?"Guarded · Watch the counter":"Punch or Kick · Grab to throw");
-  if(f.commit)return (m.version>=26 && f.commit.act?"Queued "+f.commit.act:"Release set")+" · "+((Math.max(0,gripTicks(m)-m.tick+f.claspAt))/60).toFixed(1)+"s · Dodge to switch";
   if(f.rear)return f.age<19?"Switching behind · Choose your follow-up":"Rear control · Punch suplex · Kick slam · Grab toss"+
     (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
   if(m.version>=30 && !f.gripSpent && m.options.mode!=="training")

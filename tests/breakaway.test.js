@@ -6,6 +6,7 @@ import {packFrame,readFrame} from "../src/broadcast.js";
 import {breakoutCue,resistance} from "../src/struggle.js";
 import {moves,roster} from "../src/league.js";
 import {profiles} from "../src/breakaway.js";
+import {contactZone} from "../src/impact.js";
 
 const cmd=act=>({act});
 const idle=[{},{}];
@@ -137,11 +138,11 @@ test("a lock accepts a mixed burst and denies single-press escapes",()=>{
   for(let i=0;i<90 && m.lock;i++)step(m,[{},i%5?{}:cmd(i%2?"punch":"kick")]);
   assert.equal(m.lock,null);assert.equal(d.mode,"ready");assert.equal(a.mode,"stun");
 });
-test("repeated neutral taps use both hands and levels while preserving called shots and seeded replays",()=>{
+test("rules 27 neutral taps retain their weighted fundamentals and seeded replays",()=>{
   const run=act=>{
     const stream=[];
     for(const [idx,who] of roster.entries()){
-      const ids=[who.id,roster[(idx+1)%roster.length].id],m=pair(.96,{ids,seed:1226+idx});
+      const ids=[who.id,roster[(idx+1)%roster.length].id],m=pair(.96,{ids,seed:1226+idx,rules:27});
       const [a,b]=m.players;
       for(let i=0;i<8;i++){
         Object.assign(a,{mode:"ready",age:0,x:-.49,stamina:90});
@@ -157,6 +158,71 @@ test("repeated neutral taps use both hands and levels while preserving called sh
   for(const act of ["punch","kick"]){
     const a=run(act);assert.deepEqual(a,run(act));assert.ok(new Set(a).size>10);
     if(act==="punch")for(const id of ["left_hook","right_hook","jab","low_punch","high_punch"])assert.ok(a.includes(id),id);
+  }
+});
+test("current neutral attempts use both contact sides and levels through full recovery",()=>{
+  const run=(act,slot)=>{
+    const stream=[];
+    for(const [idx,who] of roster.entries()){
+      const ids=seat(slot,who.id,roster[(idx+1)%roster.length].id);
+      const m=pair(.98,{ids,seed:1226+idx}),a=m.players[slot],b=m.players[1-slot];
+      Object.assign(a,{x:-.49,angle:Math.PI/2});
+      Object.assign(b,{x:.49,angle:-Math.PI/2});
+      for(let t=0;t<12;t++)step(m,seat(slot,{},{guard:true}));
+      const attempts=[];
+      for(let i=0;i<8;i++){
+        // Restore the practice distance only after the preceding action has
+        // recovered; no forced ready state manufactures another attempt.
+        assert.equal(a.mode,"ready");assert.equal(b.mode,"ready");
+        Object.assign(a,{x:-.49,z:0,stamina:90});
+        Object.assign(b,{x:.49,z:0,hp:100,poise:100,stamina:100});
+        step(m,seat(slot,{act,pressId:i+1},{guard:true}));
+        assert.equal(a.inputFeedback.status,"started");
+        assert.equal(a.actionPressId,i+1);
+        assert.equal(moves[a.action].animationKey==="kick",act==="kick");
+        const row={move:a.action,zone:contactZone(a.action),contacts:[]};
+        if(i)assert.notEqual(row.move,attempts.at(-1).move);
+        for(let t=0;t<100 && (a.mode!=="ready" || b.mode!=="ready");t++){
+          step(m,seat(slot,{},{guard:true}));
+          for(const event of m.events.filter(e=>e.t===m.tick && e.attacker===slot && e.outcome))
+            row.contacts.push({outcome:event.outcome,side:b.guardContact?.side,t:event.t});
+        }
+        assert.equal(a.mode,"ready");assert.equal(b.mode,"ready");
+        assert.equal(row.contacts.length,1,who.id+" "+row.move);
+        assert.equal(row.contacts[0].outcome,"block");
+        attempts.push(row);
+      }
+      assert.equal(b.blocks,8);
+      assert.deepEqual([...new Set(attempts.map(row=>row.contacts[0].side))].sort(),[-1,1],who.id+" "+act);
+      assert.ok(new Set(attempts.map(row=>row.zone)).size>=2,who.id+" "+act);
+      stream.push(...attempts);
+    }
+    return stream;
+  };
+  for(const act of ["punch","kick"])for(const slot of [0,1]){
+    const attempts=run(act,slot);
+    assert.deepEqual(attempts,run(act,slot));
+    assert.ok(new Set(attempts.map(row=>row.move)).size>10);
+  }
+});
+test("current directional calls retain the requested fundamentals in either seat",()=>{
+  const calls=[
+    [{act:"punch",x:-1},"left_hook"],
+    [{act:"punch",x:1},"right_hook"],
+    [{act:"punch",z:-1,guard:true},"high_punch"],
+    [{act:"punch",z:1,guard:true},"low_punch"],
+    [{act:"kick",z:-1},"high_kick"],
+    [{act:"kick",x:1},"side_kick"],
+    [{act:"kick",z:1},"calf_kick"],
+  ];
+  for(const [idx,who] of roster.entries())for(const slot of [0,1])for(const [input,expected] of calls){
+    const m=pair(.98,{ids:seat(slot,who.id,roster[(idx+1)%roster.length].id),seed:1226+idx});
+    const a=m.players[slot],b=m.players[1-slot];
+    Object.assign(a,{x:-.49,angle:Math.PI/2});
+    Object.assign(b,{x:.49,angle:-Math.PI/2});
+    step(m,seat(slot,{...input,pressId:1}));
+    assert.equal(a.inputFeedback.status,"started");
+    assert.equal(a.action,expected,who.id+" "+JSON.stringify(input));
   }
 });
 test("air time and beat the count can both be completed with primary controls",()=>{

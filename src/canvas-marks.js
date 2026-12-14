@@ -3,6 +3,24 @@ import {studio} from "./ultra.js";
 import * as T from "three";
 import { deckHeight } from "./deck.js";
 
+// One atlas is resident at a time, including when the same arena moves
+// between an older replay and a current card.
+export function canvasMarks(group) {
+  let marks, layered;
+  return {
+    draw(m,enabled,v,q) {
+      const next=m.version>=31;
+      if(!marks || layered!==next) {
+        marks?.release();
+        layered=next;
+        marks=(layered?layeredCanvasMarks:legacyCanvasMarks)(group);
+      }
+      marks.draw(m,enabled,v,q);
+    },
+    release(){marks?.release();marks=undefined;}
+  };
+}
+
 // Each tile has a different centre of mass, edge, spray cone and absorption
 // pattern. The whole card shares a single canvas texture and draw call.
 const capacity=96,tiles=12, stride=224;
@@ -70,7 +88,7 @@ function makeAtlas() {
   return map;
 }
 
-export function canvasMarks(group) {
+function layeredCanvasMarks(group) {
   const map=makeAtlas();
   const geo=new T.BufferGeometry();
   const make=size=>new T.BufferAttribute(new Float32Array(capacity*4*size),size).setUsage(T.DynamicDrawUsage);
@@ -145,7 +163,58 @@ export function canvasMarks(group) {
       geo.setDrawRange(0,n*6);
       if(n)position.needsUpdate=uv.needsUpdate=color.needsUpdate=true;
     },
-    release(){mesh.material.dispose();geo.dispose();map.dispose();}
+    release(){mesh.removeFromParent();mesh.material.dispose();geo.dispose();map.dispose();}
+  };
+}
+
+// Build a single directional print with an irregular leading pool, fine
+// radial trails and scattered secondary droplets. No frame-time randomness.
+function legacyCanvasMarks(group) {
+  const c=document.createElement("canvas");
+  c.width=c.height=256;
+  const g=c.getContext("2d");
+  let seed=152;
+  const draw=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  function dot(x,y,r,stretch,a,colour) {
+    g.fillStyle=colour;
+    g.beginPath();g.ellipse(x,y,r*stretch,r,a,0,Math.PI*2);g.fill();
+  }
+  for(let i=0;i<170;i++) {
+    const a=draw()*6.28,d=draw()**2*101;
+    const x=128+Math.cos(a)*d,y=143+Math.sin(a)*d;
+    const r=(.8+draw()*6)*(1-d/132);
+    dot(x,y,r,1+draw()*1.7,a,i%3?"#971419ee":"#740909f3");
+    if(i%6===0)dot(x+Math.cos(a)*12,y+Math.sin(a)*12,r*.38,4.1,a,"#a80c16d5");
+    if(i%3===0)dot(128+(draw()-.5)*142,8+draw()*113,1+draw()*2,1+draw()*1.9,1.57,"#b31019e0");
+  }
+  const map=new T.CanvasTexture(c);
+  map.colorSpace=T.SRGBColorSpace;
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),12);
+  mesh.frustumCulled=false;
+  mesh.count=0;
+  group.add(mesh);
+  const stamp=new T.Object3D(), tint=new T.Color(), dry=new T.Color(0x8a7069);
+  return {
+    draw(m,enabled,v,q) {
+      let n=0;
+      if (enabled) for(const spot of m.spots??[]) {
+        if(n>=mesh.instanceMatrix.count)break;
+        const age=m.tick-spot.t-(spot.delay??29);
+        if(age<0)continue;
+        const growth=1-Math.exp(-(age+1)/3.1);
+        const size=(.27+.63*spot.load)*(.34+.66*growth);
+        const y=spot.outside?-.67:q?deckHeight(v,q,spot.x,spot.z):0;
+        stamp.position.set(spot.x,y+.007,spot.z);
+        stamp.scale.set(size*(.52+.19*Math.cos(spot.t)),size,1);
+        stamp.rotation.set(-Math.PI/2,0,Math.PI+spot.angle);
+        mesh.setColorAt(n,tint.set(0xffffff).lerp(dry,1-Math.exp(-age/660)));
+        stamp.updateMatrix();mesh.setMatrixAt(n++,stamp.matrix);
+      }
+      mesh.count=n;
+      if(n)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
+    },
+    release(){mesh.removeFromParent();mesh.dispose();mesh.material.dispose();mesh.geometry.dispose();map.dispose();}
   };
 }
 

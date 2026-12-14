@@ -4,6 +4,8 @@ import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
 
 const point = new Vector3(), pole = new Vector3(), current = new Vector3();
+const wrist = new Vector3(), elbow = new Vector3(), shoulder = new Vector3();
+const surface = {tip:0,bend:0};
 const rest = new Quaternion(), world = new Quaternion();
 const mix = (a,b,t) => a + (b-a)*t;
 
@@ -29,9 +31,14 @@ export function matPhase(f, style) {
   const lift = Math.sin(Math.PI*smooth(rise));
   const protect=catchFall || f.wake ? 0 : smooth((impact-4)/17)*(1-smooth(rise/.35))*
     (.81+.13*Math.sin(impact*.179)+.06*Math.cos(impact*.27));
-  const crawl=f.crawl?.weight??0;
-  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect:protect*(1-crawl),crawl,
-    stroke:crawl?Math.sin(f.crawl.phase):0};
+  // The sit-up takes over the lift already supplied by the crawl. Otherwise
+  // both poses pitch the trunk forward while the last stroke winds down.
+  const plant=f.wake?.plant;
+  const effort=f.crawl?.weight??(plant?plant.weight*(1-smooth((f.age-f.wake.start)/16)):0);
+  const phase=f.crawl?.phase??plant?.phase??0;
+  const crawl=effort*(1-sit);
+  return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect:protect*(1-effort),crawl,
+    phase,stroke:crawl?Math.sin(phase):0};
 }
 
 export function matBody(actor,f,k,style) {
@@ -48,7 +55,7 @@ export function matBody(actor,f,k,style) {
   // the sternum. Return the spine to its neutral line over the planted leg.
   const post=actor.rules>=31 ? sit*(1-drive) : 0;
   // A supine crawl alternates the planted heel and opposite elbow.
-  const pullUp=k.crawl*(.94+.06*Math.abs(k.stroke));
+  const pullUp=k.crawl*(.95+.05*k.stroke*k.stroke);
   place(actor, height+.105*recoil-.085*pull+.044*post+.052*pullUp, z-.11*pull+.12*pullUp, pitch+.16*pull-.21*post+.66*pullUp,
     side*.44*lift+.15*k.stroke*pullUp, side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp);
 }
@@ -65,12 +72,35 @@ function bindBoot(c, weight) {
   c.leg.tip.quaternion.slerp(rest,weight);
 }
 
+// The ribs follow the loaded heel, the eyes stay forward. On the way up,
+// transfer weight over the trailing palm before the knee drives under it.
+function recoverShoulders(actor,f,k,blend) {
+  const {chest,head}=actor.bones;
+  const lead=actor.motion.lead;
+  const pull=k.crawl*blend;
+  const sweep=pull ? Math.sin(k.phase-.42)*pull : 0;
+  const brace=blend*smooth(k.rise/.26)*(1-k.kneel);
+  const fatigue=smooth(1-(f.stamina??100)/100);
+  const push=blend*k.kneel*(1-k.drive);
+  chest.rotateY(-.18*sweep+.11*lead*brace);
+  chest.rotateZ(.16*lead*brace-.06*sweep);
+  chest.rotateX(.055*pull+(.04+.095*fatigue)*push);
+  head.rotateY(.11*sweep-.21*lead*brace);
+  head.rotateZ(-.12*lead*brace+.04*sweep);
+  head.rotateX(.13*pull+.12*brace-(.22-.1*fatigue)*push);
+}
+
 export function matSupport(actor,f,blend) {
   const k = actor.mat;
   if (!k || !blend) return;
   const {rise,fall,sit,kneel,drive,recoil,catchFall} = k;
   const h = actor.hipBind.y;
   actor.root.getWorldQuaternion(world);
+  const recovery=actor.rules>=39 && (k.crawl>0 || rise>0);
+  if(recovery) {
+    recoverShoulders(actor,f,k,blend);
+    surface.bend=actor.root.position.y+.091;
+  }
   for (const c of actor.contacts) {
     const lead = c.side===actor.motion.lead, leg=c.leg;
     const caught = catchFall && c.side===-1 ? smooth(f.age/23)*(1-fall) : 0;
@@ -98,7 +128,8 @@ export function matSupport(actor,f,blend) {
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
     const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16)+.27*pull : 0;
     pole.set(c.side*(.14+open+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
-    solveChain(leg,point,pole);
+    if(recovery)surface.tip=actor.root.position.y+c.ankle.y;
+    solveChain(leg,point,pole,recovery?surface:null);
     bindBoot(c,blend*(1-.95*(fall-sit)));
     if (settled>0) {
       leg.tip.rotateZ(c.side*(lead?.23:.41)*settled*blend);
@@ -107,12 +138,22 @@ export function matSupport(actor,f,blend) {
     // The trailing hand takes the weight until the lead boot is underneath.
     const post = lead ? 0 : smooth(rise/.23)*(1-smooth((rise-.52)/.26));
     c.arm.tip.getWorldPosition(current);
-    if(k.crawl)point.set(c.side*h*(.33+.046*press),.066+.079*press,h*(-1.16-.29*press));
-    else point.set(c.side*.4*h,.066,h*(-1+.47*kneel));
-    actor.root.localToWorld(point).lerp(current,1-Math.max(k.crawl,post));
+    point.set(c.side*.4*h,.066,h*(-1+.47*kneel));
+    if(post)actor.root.localToWorld(point).lerp(current,1-post);
+    else point.copy(current);
+    if(k.crawl) {
+      wrist.set(c.side*h*(.33+.046*press),.066+.079*press,h*(-1.16-.29*press));
+      point.lerp(actor.root.localToWorld(wrist),k.crawl);
+    }
     point.y = Math.max(actor.root.position.y+.062,point.y);
     if (post || k.crawl || point.y>current.y) {
       pole.set(c.side,.12,-.6).applyQuaternion(world);
+      if(recovery) {
+        // Release the elbow plane along with the wrist, avoiding a swivel
+        // back to the authored guard on the first unsupported sample.
+        c.arm.lower.getWorldPosition(elbow).sub(c.arm.upper.getWorldPosition(shoulder));
+        pole.lerp(elbow.normalize(),(1-post)*(1-k.crawl));
+      }
       solveChain(c.arm,point,pole);
     }
   }

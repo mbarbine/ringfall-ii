@@ -967,8 +967,9 @@ dialog p {
     font:700 12px Arial,sans-serif;padding:0;box-shadow:none}
   #game #more-moves {left:var(--edge)}
   #game .pause {right:var(--edge);font-size:16px}
-  #moves-tray {display:flex;position:absolute;gap:4px;left:var(--edge);top:calc(var(--top) + 49px)}
-  #game #moves-tray button {width:clamp(51px,15vw,72px);height:44px;font-size:12px;border-radius:9px}
+  #moves-tray {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;gap:4px;
+    left:var(--edge);top:calc(var(--top) + 49px);width:min(308px,calc(100% - 2 * var(--edge)))}
+  #game #moves-tray button {width:100%;min-width:44px;height:44px;font-size:12px;border-radius:9px;padding:2px}
   #game.expanded #feed {visibility:hidden}
 }
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
@@ -1389,6 +1390,14 @@ dialog p {
 @media (pointer:fine) and (min-width:751px) {
   #game #calls,#game #rough {left:calc(var(--edge) + 182px)}
   #game .touch {background:linear-gradient(to top,#0d1017ea,#0d10176b 84px,transparent 164px)}
+}
+
+/* Six direct actions retain 44px targets on the narrowest portrait phones. */
+@media (max-width:360px) and (orientation:portrait) {
+  #game #rough {left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 62px)}
+  #game .touch #hardline {bottom:calc(var(--bottom) + 2 * var(--unit) + 14px)}
+  #game:not(.expanded):has(#rough:not([hidden])) #coach {bottom:calc(var(--bottom) + 2 * var(--unit) + 109px)}
+  #game:has(#rough:not([hidden])) #match-meter {bottom:calc(var(--bottom) + 2 * var(--unit) + 144px)}
 }
 
 #game .buttons button.level-target:not(.pressed-edge) {

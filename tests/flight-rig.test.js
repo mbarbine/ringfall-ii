@@ -57,7 +57,14 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
         const target=actors[1].bones[{head:"head",body:"chest",leg:"leftShin"}[contactZone(id)]];
         const gap=pos(id==="comet_high_elbow"?chain.lower:chain.tip).distanceTo(pos(target));
         worst[id]=Math.max(worst[id]??0,gap);
-        assert.ok(pos(chain.upper).distanceTo(pos(chain.tip))<=chain.first+chain.second+.001,id);
+        const upper=pos(chain.upper),middle=pos(chain.lower),tip=pos(chain.tip);
+        assert.ok(upper.distanceTo(tip)<=chain.first+chain.second+.001,id);
+        assert.ok(Math.abs(upper.distanceTo(middle)-chain.first)<1e-6,id+" upper link stretched");
+        assert.ok(Math.abs(middle.distanceTo(tip)-chain.second)<1e-6,id+" distal link stretched");
+        if(chain.limits){
+          const bend=middle.clone().sub(upper).angleTo(tip.clone().sub(middle));
+          assert.ok(bend>=chain.limits.min-1e-6 && bend<=chain.limits.max+1e-6,id+" joint flex "+bend);
+        }
       }
     } finally {actors.forEach(a=>a.release());}
   }

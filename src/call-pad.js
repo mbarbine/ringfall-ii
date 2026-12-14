@@ -1,4 +1,12 @@
 // src/call-pad.js
+import * as calls31 from "./legacy/rules31/src/call-pad.js";
+import * as calls32 from "./legacy/rules32/src/call-pad.js";
+import * as calls33 from "./legacy/rules33/src/call-pad.js";
+import * as calls34 from "./legacy/rules34/src/call-pad.js";
+import * as calls35 from "./legacy/rules35/src/call-pad.js";
+import * as calls36 from "./legacy/rules36/src/call-pad.js";
+import * as calls37 from "./legacy/rules37/src/call-pad.js";
+import * as calls38 from "./legacy/rules38/src/call-pad.js";
 import { inStride,canDrive } from "./running.js";
 import { runLabel,runningPunch } from "./run-choice.js";
 import { bodyOnTable } from "./table.js";
@@ -6,6 +14,7 @@ import { returnOpen,returnOptions } from "./parry.js";
 import { canFlyGrab,sprintKick } from "./breakaway.js";
 import { bridgeOpen } from "./mat-exchange.js";
 import { venues,moves } from "./league.js";
+import { gripThrow } from "./grip-intent.js";
 
 // One button edge issues one existing command. Neither the room nor the
 // recording needs a shortcut opcode or a client-side combat clock.
@@ -33,7 +42,27 @@ const turn=[call("Reverse","grapple",0,0,true),call("Escape","grapple")];
 const whips=[call("Arm drag","action",1,0,true),call("Takedown","action",0,0,true),
   call("Irish whip","grapple",0,0,false,true),call("Corner","corner")];
 
-function choices(m,f,p,tip,guard,gear) {
+function ownedGripCalls(m,f,p,guard) {
+  const release=command=>{
+    const id=gripThrow(m,f,p,command);
+    return {name:moves[id].displayName,command};
+  };
+  if(f.rear)return [
+    release(call("","throw").command),
+    release(call("","throw",Math.sin(f.angle),Math.cos(f.angle)).command),
+    call("Lift","prop"),
+    release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle)).command),
+  ];
+  if(guard && !f.inside)return [
+    release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle),true).command),
+    release(call("","throw",0,0,true).command),
+    call("Lift","prop"),call("Release hold","grapple"),
+  ];
+  return [call("Inside hit","punch"),call("Knee","kick"),call("Lift","prop"),
+    release(call("","throw").command)];
+}
+
+export function callChoices(m,f,p,tip,guard,gear) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear)return [];
   if(canFlyGrab(m,f,p)) {
     const dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz)||1;
@@ -51,6 +80,9 @@ function choices(m,f,p,tip,guard,gear) {
   }
   if(f.mode==="held")return turn;
   if(f.mode==="grip") {
+    // Published rules31 keep their original shortcuts. New ties reserve
+    // Punch/Kick for inside work and require an explicit release command.
+    if(m.version>=39)return ownedGripCalls(m,f,p,guard);
     if(f.rear)return rear;
     if(f.gripLink)return m.version>=37 && m.options.mode!=="training"?grip:finish;
     if((guard || f.gripSpent && !f.inside && !(f.insideLink?.until>=m.tick)) && !f.inside)
@@ -78,11 +110,24 @@ function choices(m,f,p,tip,guard,gear) {
 }
 
 export function attachCalls(root,input) {
+  const published={31:calls31,32:calls32,33:calls33,34:calls34,35:calls35,36:calls36,37:calls37,38:calls38};
+  let revision,paint;
+  return (...args)=>{
+    const selected=published[args[0].version]??null;
+    if(revision!==selected) {
+      revision=selected;
+      paint=selected?selected.attachCalls(root,input):attachCurrentCalls(root,input);
+    }
+    return paint(...args);
+  };
+}
+
+function attachCurrentCalls(root,input) {
   const buttons=Array.from(root.querySelectorAll("button"));
   let shown=[];
   input.resolveCall=id=>root.hidden?undefined:shown[Number(id.at(-1))-1]?.command;
   return (match,fighter,target,tip,gear,watching)=>{
-    shown=watching?[]:choices(match,fighter,target,tip,input.aim.guard,gear);
+    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear);
     if(root.hidden!==!shown.length)root.hidden=!shown.length;
     if(!shown.length)return;
     buttons.forEach((el,i)=>{
@@ -103,6 +148,14 @@ export function attachCalls(root,input) {
 // Show one reachable route after a confirmed hit. A player can still
 // choose a different finish or cancel at any point.
 export function nextCombo(m,f,p,recipes) {
+  if(m.version===31)return calls31.nextCombo(m,f,p,recipes);
+  if(m.version===32)return calls32.nextCombo(m,f,p,recipes);
+  if(m.version===33)return calls33.nextCombo(m,f,p,recipes);
+  if(m.version===34)return calls34.nextCombo(m,f,p,recipes);
+  if(m.version===35)return calls35.nextCombo(m,f,p,recipes);
+  if(m.version===36)return calls36.nextCombo(m,f,p,recipes);
+  if(m.version===37)return calls37.nextCombo(m,f,p,recipes);
+  if(m.version===38)return calls38.nextCombo(m,f,p,recipes);
   const prefix=f.combo?.code;
   if(!p || !prefix || recipes[prefix] || m.tick>f.combo.until || p?.slot!==f.combo.target ||
     !["stun","ready","taunt","attack"].includes(p.mode) || f.pendingPresses?.length ||

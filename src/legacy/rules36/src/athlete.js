@@ -1,0 +1,316 @@
+// src/athlete.js
+import {printKit,embroidery} from "./fight-kit.js";
+import { clawInk } from "./claw-gear.js";
+import {sportswear,perspiration} from "./sportswear.js";
+import { textile } from "./textile.js";
+import { faceLayer, faceUniforms } from "./closeup.js";
+import { contour } from "./anatomy.js";
+import { fighters,balance } from "./league.js";
+import { Color,Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3 } from "three";
+
+const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
+const sleeve = /UpperArm|Forearm/;
+const fingers = /Hand|Thumb|Index|Middle|Ring|Little/;
+const endSegment = { UpperArm: "Forearm", Forearm: "Hand", Thigh: "Shin", Shin: "Foot" };
+
+export function exertion(f) {
+  const cap =
+    balance.stamina.baseCap +
+    (f.stats?.stamina ?? 50) * balance.stamina.statScale;
+  return clamp(
+    0.07 +
+      0.34 * clamp(1 - f.stamina / cap) +
+      0.28 * clamp((f.distance ?? 0) / 75) +
+      0.3 * clamp((100 - f.hp) / 60),
+  );
+}
+
+// Shape the existing skinned surface in bind space. Joint centers and the source face stay put.
+export function bindAthlete(mesh, physics, build, original, id, creation) {
+  if (mesh.material.name !== "skin-and-ring-gear") return null;
+  const g = mesh.geometry,
+    positions = g.getAttribute("position"),
+    joints = g.getAttribute("skinIndex"),
+    weights = g.getAttribute("skinWeight");
+  if (!joints || !weights) return null;
+  const bones = mesh.skeleton.bones;
+  const toMesh = new Matrix4().copy(mesh.matrixWorld).invert();
+  const center = (b) => b.getWorldPosition(new Vector3()).applyMatrix4(toMesh);
+  const frames = bones.map((b) => {
+    const part = b.name.match(/^(left|right)(UpperArm|Forearm|Thigh|Shin)$/);
+    if (!part) return null;
+    const end = bones.find(
+      (other) => other.name === part[1] + endSegment[part[2]],
+    );
+    if (!end) return null;
+    const origin = center(b),
+      axis = center(end).sub(origin),
+      length = axis.length();
+    return length > 0.001
+      ? { origin, axis: axis.normalize(), length, part: part[2] }
+      : null;
+  });
+  const hips = frames.filter(frame => frame?.part === "Thigh");
+  const middle = hips.length === 2 ? (hips[0].origin.x + hips[1].origin.x) / 2 : 0;
+  const sockets = new Box3(), uv = g.attributes.uv;
+  const head = new Box3(),
+    point = new Vector3(),
+    radial = new Vector3(),
+    offset = new Vector3();
+  const kit = new Float32Array(positions.count);
+  const skin = new Float32Array(positions.count * 3);
+  const flex = new Float32Array(positions.count * 3);
+  const shape = clamp(
+    0.55 +
+      (physics.muscleStrength - 0.75) * 1.5 +
+      (build === "powerhouse" ? 0.24 : build === "flyer" ? -0.14 : 0),
+    0.35,
+    1.15,
+  );
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions, i);
+    offset.set(0, 0, 0);
+    let thigh = false;
+    for (let j = 0; j < 4; j++) {
+      const w = weights.getComponent(i, j);
+      if (w <= 0) continue;
+      const index = joints.getComponent(i, j),
+        name = bones[index].name;
+      if (/Thigh|Shin|UpperArm/.test(name) || ["chest","abdomen","pelvis"].includes(name))kit[i]+=w;
+      if (name === "head") {
+        skin[i * 3] += w;
+        if (w > 0.65) head.expandByPoint(point);
+        // Archive eyeballs are separate geometry with a zero UV island.
+        if (w > .99 && uv && uv.getX(i) === 0 && uv.getY(i) === 0) {
+          skin[i*3] = 2;
+          // Remove the baked black pupil from the clone. Three multiplies
+          // vertex colour *after* the face fragment, hiding the live iris.
+          g.attributes.color?.setXYZ(i, 1, 1, 1);
+          if (point.x > 0) sockets.expandByPoint(point);
+        }
+      } else if (fingers.test(name)) skin[i * 3] += w * 0.92;
+      else if (sleeve.test(name) || /Thigh|Shin/.test(name) ||
+        name === "chest" || name === "abdomen" || name === "pelvis")
+        skin[i * 3 + 1] += w;
+      const frame = frames[index];
+      if (!frame) continue;
+      if (frame.part === "Thigh") thigh = true;
+      radial.subVectors(point, frame.origin);
+      const along = radial.dot(frame.axis),
+        t = clamp(along / frame.length);
+      radial.addScaledVector(frame.axis, -along);
+      offset.addScaledVector(
+        radial,
+        w * shape * contour(frame.part, t, radial.z >= 0),
+      );
+    }
+    // Keep the separation in the original topology. Isotropic muscle gain
+    // can push the inner seam through its counterpart on a narrow stance.
+    if (thigh && original) {
+      const x = original.getX(i) - middle;
+      const extra = point.x - middle + offset.x - x;
+      if (x * extra < 0) {
+        const allowance = Math.abs(x) * 0.44;
+        const fitted = allowance * Math.tanh(extra / allowance);
+        offset.x *= Math.min(1, Math.abs(fitted / extra));
+        point.x = middle + x + fitted - offset.x;
+        positions.setX(i, point.x);
+      }
+    }
+    if (offset.lengthSq() > 0)
+      positions.setXYZ(
+        i,
+        point.x + offset.x,
+        point.y + offset.y,
+        point.z + offset.z,
+      );
+    flex.set([offset.x * 0.5, offset.y * 0.5, offset.z * 0.5], i * 3);
+  }
+  // Cheek coordinates are normalized separately on every original head, including shorter rigs.
+  const size = head.getSize(new Vector3()),
+    mid = head.getCenter(new Vector3());
+  for (let i = 0; i < positions.count && size.x > 0 && size.y > 0; i++) {
+    if (!skin[i * 3]) continue;
+    point.fromBufferAttribute(positions, i);
+    const x = (point.x - mid.x) / size.x,
+      y = (point.y - head.min.y) / size.y,
+      z = (point.z - head.min.z) / size.z;
+    const cheek = clamp(
+      1 - ((Math.abs(x) - 0.35) / 0.19) ** 2 - ((y - 0.47) / 0.17) ** 2,
+    );
+    skin[i * 3 + 2] = Math.sign(x) * cheek * clamp((z - 0.4) * 4) * skin[i * 3];
+  }
+  positions.needsUpdate = true;
+  g.setAttribute("kitWeight",new Float32BufferAttribute(kit,1));
+  g.setAttribute("athleteSurface", new Float32BufferAttribute(skin, 3));
+  const canFlex = !g.morphAttributes.position?.length;
+  if (canFlex) {
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = [new Float32BufferAttribute(flex, 3)];
+    mesh.updateMorphTargets();
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  const { iris, look, brow } = faceUniforms(id);
+  const jaw = { value: 0 };
+  const eyeCenter = sockets.getCenter(new Vector3());
+  const time={value:0};
+  const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
+  const overlap={value:false};
+  const wet = { value: 0 }, fabric={value:0},
+    wear = { value: new Vector2() },fresh={value:new Vector2()};
+  const number=Math.max(0,Object.keys(fighters).indexOf(id));
+  let print;
+  mesh.material.addEventListener("dispose",()=>print?.dispose());
+  mesh.material.onBeforeCompile = (shader) => {
+    print??=printKit(id,creation,fighters[id]??fighters.chad,number);
+    shader.uniforms.frPrint={value:print};
+    shader.uniforms.frLayout={value:number};
+    const palette=fighters[id]?.palette??fighters.chad.palette;
+    shader.uniforms.frTeam={value:new Color(creation?.color??palette.primary)};
+    shader.uniforms.frTrim={value:new Color(creation?.trim??palette.emissive)};
+    shader.uniforms.frTime=time;
+    shader.uniforms.frContact=contact;
+    shader.uniforms.frOverlap=overlap;
+    shader.uniforms.frWet = wet;
+    shader.uniforms.frFabric = fabric;
+    shader.uniforms.frHeight = {value:g.boundingBox.max.y};
+    shader.uniforms.frEyeCenter = { value: eyeCenter };
+    shader.uniforms.frIris = iris;
+    shader.uniforms.frBrow = brow;
+    shader.uniforms.frJaw = jaw;
+    shader.uniforms.frLook = look;
+    shader.uniforms.frWear = wear;
+    shader.uniforms.frFresh = fresh;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform vec2 frWear; varying float frShade; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        frKit=kitWeight; frMask=athleteSurface; frLocal=position;
+        float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
+          * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
+        transformed.y -= .015 * lowerFace * frJaw;
+        transformed.z -= .005 * lowerFace * frJaw;
+        float cheekSide = frMask.z < 0. ? frWear.x : frWear.y;
+        transformed.x += frMask.z*.0045*smoothstep(.21,.91,cheekSide);
+        transformed.z += abs(frMask.z)*.003*smoothstep(.21,.91,cheekSide);`,
+      )
+      .replace("#include <project_vertex>",`#include <project_vertex>
+        // Soft occlusion from the other posed body. Evaluate after skinning
+        // so a gripping hand casts its shade where the wrist really landed.
+        frShade=0.;
+        if(frOverlap) {
+          vec3 frWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+          for(int i=0;i<7;i++) {
+            vec3 delta=frWorld-frContact[i];
+            float radius=i<2?.29:i<4?.32:i==4?.36:.48;
+            float shade=1.-smoothstep(radius*radius*.09,radius*radius,dot(delta,delta));
+            frShade=max(frShade,shade*(i<4?.31:.41));
+          }
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec3 atlas=diffuseColor.rgb;
+        float warm=smoothstep(.04,.22,(atlas.r-atlas.b)/max(.045,atlas.r)) *
+          smoothstep(.025,.13,(atlas.r-atlas.g)/max(.045,atlas.r));
+        float skin=clamp(frMask.x+frMask.y*warm,0.,1.);
+        vec3 cell=floor(frLocal*195.);
+        float grain=fract(dot(fract(cell*.1031),fract(cell.yzx*.0973)+19.19));
+        float detail=1.-smoothstep(.55,1.8,length(fwidth(frLocal))*195.);
+        vec3 drop=fract(frLocal*195.)-.5;
+        float bead = smoothstep(.66,.95,grain)*detail*(1.-smoothstep(.08,.29,dot(drop,drop)));
+        ${sportswear}
+        ${embroidery}
+        ${textile}
+        ${perspiration}
+        ${id==="holly_claw"?clawInk:""}
+        // Fine sweat beads break up highlights while distant pixels use smooth skin.
+        float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
+        diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
+        diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
+        ${faceLayer}
+        diffuseColor.rgb *= 1.-frShade*vec3(.90,.98,1.);
+        float flush=abs(frMask.z)*frWet;
+        diffuseColor.rgb *= vec3(1.+.043*flush,1.-.109*flush,1.-.142*flush);
+      `,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
+        roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
+        roughnessFactor=mix(roughnessFactor,.18,max(film,max(wetEye,.69*stainWet)));
+      `,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        // Submillimetre fabric relief follows the deformed surface without
+        // another mesh or normal-map download. Distant weave is filtered out.
+        vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
+        vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
+        float clothDet=dot(clothDx,clothR1);
+        float surfaceRelief=clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011;
+        if(abs(clothDet)>.0000000001)
+          normal=normalize(abs(clothDet)*normal-sign(clothDet)*
+            (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
+        `,
+      );
+  };
+  mesh.material.customProgramCacheKey = () => id==="holly_claw"?"frwf-athlete-10-claw":"frwf-athlete-10";
+  return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, iris, look, jaw, eyeCenter };
+}
+export function updateAthlete(surface, f, tension, blood, tick=0) {
+  if (!surface) return;
+  surface.time.value=tick/60;
+  surface.wet.value = exertion(f);
+  surface.fabric.value = clamp(f.fabric??0);
+  surface.wear.value.set(
+    blood ? (f.wear?.[0] ?? 0) : 0,
+    blood ? (f.wear?.[1] ?? 0) : 0,
+  );
+  const reaction=f.reaction,age=tick-(reaction?.t??-Infinity);
+  const recent=blood && reaction?.zone==="head" && age>=0?Math.exp(-age/330):0;
+  surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
+  if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension);
+}
+
+// Keep one set of joint uniforms per material. With four fighters, prefer
+// the committed partner, then the nearest active body on the same floor.
+export function shadeContact(actors,m) {
+  for(const [i,actor] of actors.entries()) {
+    const f=m.players[i];
+    let best=2.95,partner;
+    if(f && !f.eliminated)for(const p of m.players) {
+      if(p===f || p.eliminated || p.outside!==f.outside)continue;
+      const d=Math.hypot(p.x-f.x,p.z-f.z);
+      if(d>=2.95 || d>=best && p.slot!==f.target)continue;
+      best=d;
+      partner=actors[p.slot];
+      if(p.slot===f.target)break;
+    }
+    for(const surface of actor.surfaces) {
+      surface.overlap.value=!!partner;
+      if(!partner)continue;
+      const points=surface.contact.value;
+      for(const [index,c] of partner.contacts.entries()) {
+        c.arm.tip.getWorldPosition(points[index]);
+        c.leg.tip.getWorldPosition(points[index+2]);
+      }
+      partner.bones.head.getWorldPosition(points[4]);
+      partner.bones.chest.getWorldPosition(points[5]);
+      partner.bones.pelvis.getWorldPosition(points[6]);
+    }
+  }
+}

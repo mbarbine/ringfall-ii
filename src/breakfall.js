@@ -1,14 +1,17 @@
 // src/breakfall.js
 import {throws} from "./spotbook.js";
 import {sample} from "./initiative.js";
+import {inputReceipt} from "./command-queue.js";
+import {amendActionInstance} from "./action-state.js";
 
 // A choice is optional. A normal throw remains the safe route when the
 // other wrestler keeps reading the release. No new wire commands or RNG.
 const lane=act=>act==="punch"?"sling":act==="kick"?"drive":null;
 const clamp=t=>Math.min(1,Math.max(0,t));
 const ease=t=>{const x=clamp(t);return x*x*(3-2*x);};
-const eligible=m=>m.version>=36 && m.players.length===2 && m.options.mode!=="training" &&
+export const canChooseRelease=m=>m.version>=36 && m.players.length===2 && m.options.mode!=="training" &&
   !m.intermission && !m.pin && !m.lock && !m.standCount;
+const eligible=canChooseRelease;
 const committed=f=>f.mode==="grip" && !f.rear && !f.inside && !f.haul && f.commit?.act==="slam";
 const limit=f=>Math.floor(f.duration*.46);
 const cutoff=f=>Math.floor(f.duration*.74);
@@ -24,14 +27,22 @@ export function releaseChoice(m,inputs,commands,emit) {
   const neutral=m.version<38 || (!hand.run && Math.max(Math.abs(hand.x),Math.abs(hand.z))<.48);
   if(committed(f)) {
     if(p.mode==="held" && Object.hasOwn(commands,f.slot) && neutral && !hand.guard && lane(hand.act)) {
-      if(!f.commit.branch)f.commit={...f.commit,branch:lane(hand.act)};
+      if(!f.commit.branch) {
+        f.commit={...f.commit,branch:lane(hand.act)};
+        if(m.version>=39) {
+          f.releaseMove={pending:true,start:m.tick,lane:lane(hand.act)};
+          amendActionInstance(f);
+          inputReceipt(f,m.tick,hand,"started","release-choice",
+            {move:lane(hand.act),target:p.slot,actionInstance:f.actionInstance});
+        }
+      }else if(m.version>=39)inputReceipt(f,m.tick,hand,"rejected","choice-locked");
       hand.act=null;
     }
     return;
   }
   if(p.mode!=="thrown")return;
   const age=f.age+1;
-  const turn=f.releaseMove=f.releaseMove?{...f.releaseMove}:{start:m.tick-1};
+  const previous=f.releaseMove,turn=f.releaseMove=f.releaseMove?{...f.releaseMove}:{start:m.tick-1};
   turn.side??=throws[f.action].side;
   if(!turn.lane && age<=limit(f)) {
     if(Object.hasOwn(commands,f.slot)) {
@@ -40,7 +51,13 @@ export function releaseChoice(m,inputs,commands,emit) {
       turn.lane=sample(m,f,turn.start,2651)<.5?"sling":"drive";
     }
   }
-  if(neutral && age<=limit(f) && lane(hand.act))hand.act=null;
+  if(neutral && age<=limit(f) && lane(hand.act)) {
+    if(m.version>=39 && Object.hasOwn(commands,f.slot))
+      inputReceipt(f,m.tick,hand,!hand.guard && !previous?.lane?"started":"rejected",
+        !hand.guard && !previous?.lane?"release-choice":hand.guard?"guarded":"choice-locked",
+        {move:turn.lane,actionInstance:f.actionInstance,target:p.slot});
+    hand.act=null;
+  }
   if(turn.lane && turn.at==null) {
     turn.at=age;
     emit(m,"release",f,p,turn.lane==="sling"?"Sling":"Drive").branch=turn.lane;
@@ -60,10 +77,21 @@ export function releaseChoice(m,inputs,commands,emit) {
       emit(m,"slip",p,f,"Turned out of the lift").branch=turn.lane;
     }
   }
-  if(lane(reply.act) && age<=cutoff(f))reply.act=null;
+  if(lane(reply.act) && age<=cutoff(f)) {
+    if(m.version>=39 && Object.hasOwn(commands,p.slot)) {
+      const accepted=!reply.guard && !!turn.lane && !previous?.answer && age>turn.at;
+      inputReceipt(p,m.tick,reply,accepted?"started":"rejected",accepted?"breakfall-choice":
+        reply.guard?"guarded":previous?.answer?"choice-locked":turn.lane?"not-open":"no-release-choice",
+        {move:accepted?turn.answer:undefined,actionInstance:p.actionInstance,target:f.slot});
+    }
+    reply.act=null;
+  }
   // Both renderers and both seats use the thrower's clock even if the
   // recipient was advanced one slot earlier in the previous frame.
   p.releaseMove={...turn};
+  if(m.version>=39 && (!previous || ["lane","at","answer","escape","side"].some(key=>previous[key]!==turn[key]))) {
+    amendActionInstance(f);amendActionInstance(p);
+  }
 }
 
 export function landingArc(f,u) {
@@ -78,7 +106,8 @@ export function landingArc(f,u) {
 
 export function releaseHint(m,p) {
   if(!eligible(m))return;
-  if(committed(p))return {pick:p.commit.branch,fill:1};
+  if(committed(p) || p.mode==="grip" && p.releaseMove?.pending)
+    return {pick:p.commit?.branch??p.releaseMove?.lane,fill:1};
   if(p.mode!=="throw" && p.mode!=="thrown")return;
   const defend=p.mode==="thrown",f=defend?m.players[p.target]:p;
   if(!f || !throws[f.action] || f.rear || f.rack || f.aerialCatch || f.fromCarry)return;

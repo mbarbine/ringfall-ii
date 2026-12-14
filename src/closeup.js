@@ -56,9 +56,9 @@ export const faceLayer = `
       float spray=smoothstep(.86,.99,fleckNoise)*smoothstep(.59,.92,flow)
         *(1.-smoothstep(1.5,6.,trail))*smoothstep(2.,12.,cutAt.y)
         *(1.-smoothstep(19.,42.,cutAt.y))*(1.-smoothstep(1.,3.,pixel));
-      run*=1.-smoothstep(endY,endY+2.,cutAt.y);
+      run*=mix(1.,1.-smoothstep(endY,endY+2.,cutAt.y),frFirstBell);
       float stain = max(max(cut,run),max(rivulet,.77*scrape));
-      stain=max(stain,max(beadEnd,.78*spray));
+      stain=max(stain,max(beadEnd,.78*spray)*frFirstBell);
       // Abrasions develop in separate patches along the cheekbone. The
       // trail from the mouth corner follows only the struck side.
       vec2 lip=vec2(e.x+16.-3.*rel,e.y-58.);
@@ -67,9 +67,9 @@ export const faceLayer = `
       float lipRun=abs(lip.x-1.3*sin(.25*lip.y)-.21*lip.y-.64*broken);
       float drip=(1.-smoothstep(.37,1.6+pixel,lipRun))*smoothstep(.2,2.,lip.y)
         *(1.-smoothstep(7.,11.+16.*progress,lip.y));
-      stain=max(stain,lipWear*max(.84*drip,1.-smoothstep(.62,3.5+pixel,splitLip)));
+      stain=max(stain,frFirstBell*lipWear*max(.84*drip,1.-smoothstep(.62,3.5+pixel,splitLip)));
       float graze=length((e-vec2(9.-rel*3.,21.))/vec2(14.,6.));
-      stain=max(stain,.62*smoothstep(.29,.76,flow)*smoothstep(.41,.86,pores)
+      stain=max(stain,frFirstBell*.62*smoothstep(.29,.76,flow)*smoothstep(.41,.86,pores)
         *(1.-smoothstep(.38,1.04,graze+broken*.26)));
       stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
         *smoothstep(.51,.91,flow));
@@ -104,20 +104,29 @@ export const faceLayer = `
       vec2 q = eye - vec2(frLook.x*1.85,.15);
       float r = length(q);
       float aa = clamp(fwidth(r),.32,2.);
-      float radial = .85+.15*sin(29.*atan(q.y,q.x)+1.2*r);
+      // Average the fine radial texture when the iris spans only a few pixels.
+      float irisDetail = 1.-smoothstep(.32,1.15,aa);
+      float radial = .85+.15*irisDetail*sin(29.*atan(q.y,q.x+.00001)+1.2*r);
       vec3 iris = frIris * (.49+.57*smoothstep(-3.,3.,-q.y)) * radial;
       iris *= 1.-.82*smoothstep(4.1,5.7,r);
       iris = mix(vec3(.003,.004,.006),iris,smoothstep(2.24,2.52+aa,r));
       vec3 globe = mix(iris,vec3(.35,.32,.29),smoothstep(5.4-aa*.4,5.7+aa*.4,r));
       globe *= 1.-.47*smoothstep(1.,5.,eye.y);
       vec2 glint = q-vec2(1.5,1.6);
-      globe += vec3(.42)*exp(-1.67*dot(glint,glint));
+      globe += vec3(mix(1.2,.28,frModern))*exp(-mix(1.21,1.67,frModern)*dot(glint,glint));
       float closed = smoothstep(.13,.53,frLook.y + clamp(eye.y*.052,-.4,.4)) * smoothstep(0.,.3,frLook.y);
       vec3 lid = texture2D(map,vec2(.855,.485)).rgb * .82;
       float arch=1.-clamp(eye.x*eye.x/240.,0.,1.);
       float lidLine=(3.45*arch-.26+.045*eye.x*sign(frLocal.x))*(1.-closed)-4.*closed;
       float top=smoothstep(lidLine-.6,lidLine+.35,eye.y);
-      float bottom=1.-smoothstep(-4.25*arch-.92,-3.72*arch-.21,eye.y);
+      float lowerLid=-4.25*arch-.92;
+      float bottom=1.-smoothstep(lowerLid,-3.72*arch-.21,eye.y);
+      // Keep the lower wet line inside the eyelids as they close. The
+      // corners are warmer and sit in the shadow of the socket.
+      float corner=smoothstep(6.,14.,abs(eye.x));
+      float meniscus=1.-smoothstep(.11,.34+aa*.34,abs(eye.y-lowerLid-.91));
+      globe*=1.-frModern*corner*vec3(.14,.28,.30);
+      globe+=frModern*arch*meniscus*(1.-closed)*vec3(.052,.059,.066);
       float lash=1.-smoothstep(.2,1.05,abs(eye.y-lidLine));
       float skinCover=max(closed,max(top,bottom));
       diffuseColor.rgb=mix(globe,lid,skinCover)*(1.-lash*.58);
@@ -138,7 +147,7 @@ export function faceUniforms(id = "chad") {
   const brow = new Vector2((seed%97)/49-1, ((seed>>>8)%89)/45-1);
   return { iris: {value:iris}, look:{value:new Vector2()}, brow:{value:brow} };
 }
-export function expression(surface, f, tick, partner) {
+export function expression(surface, f, tick, partner, rules=0) {
   const t = (tick + 37*f.slot + f.id.length*11) % 221;
   const blink = Math.exp(-((t - 60)**2)/6);
   const since = f.reaction?.zone === "head" ? tick - f.reaction.t : Infinity;
@@ -146,14 +155,15 @@ export function expression(surface, f, tick, partner) {
   const pain=tick-(f.reaction?.t??-100);
   const strain=pain>=0 && pain<29?Math.sin(Math.PI*Math.sqrt(pain/29))**2*(f.reaction?.impulse??0):0;
   const fatigue = f.mode==="out" ? 1 : ["down","covered","grounded"].includes(f.mode) ? .53 : 0;
+  const firstBell=surface.firstBell?.value??0;
   const landAge=f.mode==="down"?f.age-(f.landed?0:24):
     f.mode==="grounded" && f.matPlay?.landed?f.age-f.matPlay.impact:-1;
-  const gasp=landAge>=0 && landAge<33?Math.sin(Math.PI*Math.sqrt(landAge/33))**2:0;
-  const brace=f.mode==="attack" && f.action==="headbutt"?Math.sin(Math.PI*f.age/Math.max(1,f.duration))**2:0;
+  const gasp=firstBell && landAge>=0 && landAge<33?Math.sin(Math.PI*Math.sqrt(landAge/33))**2:0;
+  const brace=firstBell && f.mode==="attack" && f.action==="headbutt"?Math.sin(Math.PI*f.age/Math.max(1,f.duration))**2:0;
   const beat=f.mode==="held"?partner?.inside:f.inside;
   const contact=arcs[beat?.id]?.contact??0;
   const lag=beat?tick-beat.t-contact:-1;
-  const tied=beat?.outcome==="hit" && lag>=0 && lag<12?
+  const tied=rules>=33 && beat?.outcome==="hit" && lag>=0 && lag<12?
     Math.sin(Math.PI*Math.sqrt(lag/12))*(f.mode==="held"?1:.46):0;
   const angle = partner ? Math.atan2(partner.x-f.x,partner.z-f.z)-f.angle : 0;
   const look = Math.sin(angle)*.88+.19*Math.sin(tick*.039+f.slot);
@@ -188,11 +198,20 @@ export function groom(mesh, id) {
   if(id==="mondo")mesh.material.color.set(0x61442b);
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;
-  const sway = {value:new Vector2(),clock:{value:0},amplitude:{value:1},long:max.y-min.y>.37,contacts:hairContacts()};
+  const sway = {
+    value:new Vector2(),clock:{value:0},amplitude:{value:1},mesh,
+    long:max.y-min.y>.37,contacts:hairContacts(),gravity:{value:0},modern:{value:0},
+    legacy:new Color(visual.hairColor).lerp(new Color(0xa69c91),.65),
+    color:mesh.material.color.clone()
+  };
   // Feed the directional light the same fitted vertices as the camera.
   // Otherwise a raised lock leaves its shadow behind on the shirt or mat.
-  function fitGroom(shader,depth){
-    Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, ...sway.contacts, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
+  function compileGroom(shader,depth){
+    Object.assign(shader.uniforms, {
+      frSway:sway,frClock:sway.clock,frAmplitude:sway.amplitude,...sway.contacts,
+      frCrown:{value:max.y},frLength:{value:max.y-min.y},
+      frHairGravity:sway.gravity,frHairContact:sway.modern
+    });
     const hairFields="varying vec3 frStrandView; varying vec2 frLock;\n";
     if(depth)shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`
       #ifndef USE_DISPLACEMENTMAP
@@ -201,7 +220,7 @@ export function groom(mesh, id) {
         #include <skinnormal_vertex>
       #endif
       #include <begin_vertex>`);
-    shader.vertexShader = hairFields+strandFields+"uniform vec2 frSway; uniform float frCrown,frLength,frClock,frAmplitude;\n" +
+    shader.vertexShader = hairFields+strandFields+"uniform vec2 frSway; uniform float frCrown,frLength,frClock,frAmplitude,frHairGravity,frHairContact;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
         float locks = sin(position.x*82.+position.z*29.+position.y*6.);
@@ -230,18 +249,23 @@ export function groom(mesh, id) {
           vec3 strandDown=mat3(skinMatrix)*vec3(0.,-1.,0.);
           float fall=clamp(frCrown-position.y-.17,0.,.45);
           float pitch=1.-clamp(dot(hanging,strandDown),0.,1.);
-          transformed+=(hanging-strandDown)*fall*freeEnd*(.31+.19*pitch);
-          transformed+=mat3(skinMatrix)*vec3(.021*sign(position.x),0.,-.025)*freeEnd*pitch;
+          vec3 sag=frHairGravity*(hanging-strandDown)*freeEnd*(.31+.19*pitch);
+          transformed+=sag*fall;
+          // Tilt the specular grain with the lock as it falls away from
+          // the head. Keep a small root component even when inverted.
+          frGrowth+=.86*sag;
+          transformed+=frHairGravity*mat3(skinMatrix)*vec3(.021*sign(position.x),0.,-.025)*freeEnd*pitch;
         #endif
-        if(frLength>.37 && freeEnd>.03){
+        if(frHairContact>.5 && frLength>.37 && freeEnd>.03){
           float bend=smoothstep(.12,.68,depthAlong);
           ${strandContact}
         }
         frStrandView=normalize(mat3(modelViewMatrix)*frGrowth);
       `);
     const fringe=`#include <map_fragment>
-      float lockWave=sin(frLock.x*319.+1.1*sin(92.*frLock.x));
-      float wisp=sin(frLock.x*1103.+1.4*lockWave)*(1.-smoothstep(.001,.004,fwidth(frLock.x)));
+      float lockPixel=fwidth(frLock.x);
+      float lockWave=sin(frLock.x*319.+1.1*sin(92.*frLock.x))*(1.-smoothstep(.003,.012,lockPixel));
+      float wisp=sin(frLock.x*1103.+1.4*lockWave)*(1.-smoothstep(.001,.004,lockPixel));
       float hem=.943+.035*lockWave+.024*wisp;
       diffuseColor.a*=1.-smoothstep(hem-.024,hem+.014,frLock.y);`;
     if(depth){
@@ -251,7 +275,8 @@ export function groom(mesh, id) {
     shader.fragmentShader = hairFields+shader.fragmentShader.replace("#include <map_fragment>", fringe+`
       diffuseColor.rgb*=.86+.27*smoothstep(.08,.77,frLock.y)+.057*lockWave+.041*wisp;
       #ifdef USE_MAP
-        float ridge = sin(vMapUv.x*184.+sin(vMapUv.y*19.)*.78);
+        float ridgePhase=vMapUv.x*184.+sin(vMapUv.y*19.)*.78;
+        float ridge=sin(ridgePhase)*(1.-smoothstep(.9,3.1,fwidth(ridgePhase)));
         float ribbon = smoothstep(.50,1.,ridge)*.082;
         diffuseColor.rgb *= 1.04+1.8*ribbon+.087*ridge;
         float frHairEdge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),2.8);
@@ -266,8 +291,9 @@ export function groom(mesh, id) {
         vec3 hairLight=directionalLights[0].direction;
         vec3 hairHalf=normalize(normalize(vViewPosition)+hairLight);
         vec3 hairAxis=normalize(frStrandView);
-        float primaryDot=dot(normalize(hairAxis+.09*normal),hairHalf);
-        float secondDot=dot(normalize(hairAxis-.19*normal),hairHalf);
+        float grainShift=.035*lockWave+.016*wisp;
+        float primaryDot=dot(normalize(hairAxis+(.09+grainShift)*normal),hairHalf);
+        float secondDot=dot(normalize(hairAxis+(-.19+grainShift)*normal),hairHalf);
         float primaryLobe=pow(max(0.,1.-primaryDot*primaryDot),58.);
         float secondLobe=pow(max(0.,1.-secondDot*secondDot),24.);
         outgoingLight+=directionalLights[0].color*max(0.,dot(normal,hairLight))
@@ -275,12 +301,23 @@ export function groom(mesh, id) {
       #endif
       #include <opaque_fragment>`);
   }
-  mesh.material.onBeforeCompile=shader=>fitGroom(shader,false);
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-9";
+  mesh.material.onBeforeCompile=shader=>compileGroom(shader,false);
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-10";
   if(sway.long){
     mesh.customDepthMaterial=new MeshDepthMaterial();
-    mesh.customDepthMaterial.onBeforeCompile=shader=>fitGroom(shader,true);
-    mesh.customDepthMaterial.customProgramCacheKey=()=>"frwf-strands-depth-1";
+    mesh.customDepthMaterial.onBeforeCompile=shader=>compileGroom(shader,true);
+    mesh.customDepthMaterial.customProgramCacheKey=()=>"frwf-strands-depth-2";
   }
   return sway;
+}
+
+// The shared strand capsules are updated by shadeContact after both actors
+// finish posing and deck deflection has set the final floor height.
+export function fitGroom(actor) {
+  const g=actor.hairMotion;
+  if(!g)return;
+  g.gravity.value=actor.rules>=31?1:0;
+  g.modern.value=actor.rules>=39?1:0;
+  g.mesh.material.color.copy(g.gravity.value?g.color:g.legacy);
+  g.mesh.material.roughness=actor.rules>=38?.64:actor.rules>=37?.77:actor.rules>=33?.56:.61;
 }

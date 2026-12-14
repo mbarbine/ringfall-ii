@@ -1,0 +1,1107 @@
+{
+  "release": "0.31.0",
+  "rules": 30,
+  "candidate_status": "source-frozen-validation-in-progress",
+  "local_validation_commit": "cc934bf58f97c6d8164fe3c0c7d6091ca28573f0",
+  "publication_base": "9a759a243e1d7856172c68eeb342637c0f03ab57",
+  "publication_base_tree": "b2b8795f98dca6775e7cf97b3631cc46398a0c3f",
+  "upstream_releases": [
+    {
+      "release": "0.27.0",
+      "rules": 26,
+      "merge": "f4f04a333f816de916649e7753fb9e8eb3c007fb"
+    },
+    {
+      "release": "0.28.0",
+      "rules": 27,
+      "merge": "cb4ee59ab0f7ca9085198d5eabfd05776489f644"
+    },
+    {
+      "release": "0.29.0",
+      "rules": 28,
+      "merge": "163d40fd231f529bae7048153aae6385f1d0ee43"
+    },
+    {
+      "release": "0.30.0",
+      "rules": 29,
+      "merge": "9a759a243e1d7856172c68eeb342637c0f03ab57"
+    }
+  ],
+  "source_sha256": "392c6a4b5877b917d0d997d2d98c634bfa967e8451a0e10c56e8093bd67236f5",
+  "fingerprint_encoding": "UTF-8 concatenation of sorted file entries: sha256 + two spaces + path + LF",
+  "scope": "Tracked runtime, data, tests, build and deployment configuration, and tools. Documentation and unchanged binary art are excluded; art and archive manifests are verified separately. Local validation commit identifies the synthetic local snapshot; publish uses actual remote ancestry.",
+  "files": [
+    {
+      "path": ".github/workflows/production.yml",
+      "sha256": "80098c7f66835269a99f2c334f369b615f440f9a44df09ce66ab3b6be97eaa2e"
+    },
+    {
+      "path": ".github/workflows/verify.yml",
+      "sha256": "723e8c634d353ce8d2f29bf401280f482ef70c6cb83729b0664e49d0477c5553"
+    },
+    {
+      "path": "cloudflare-deploy.sh",
+      "sha256": "bc41ea3293989685757915170349afb76db7ccfb8802e046d20b851a752a51d2"
+    },
+    {
+      "path": "edge/admission.js",
+      "sha256": "75c9c61e1a2c07775dcb31394bd8d57bda1a24b2db8c1e42c1ca6ea8f081e75b"
+    },
+    {
+      "path": "edge/channel.js",
+      "sha256": "57d6e3506754039d8aa9585f7592f039979f3cfc315335dbec309743b4e13a6a"
+    },
+    {
+      "path": "edge/corner.js",
+      "sha256": "e561a4d769cbd12407819878d475710adaee3cfd3a61432081c0e450bfc2577e"
+    },
+    {
+      "path": "edge/creators.js",
+      "sha256": "061dec95e053e4cdb2b9cd1e6990ff2f8b6f2d32443966b848901c284faa7257"
+    },
+    {
+      "path": "edge/fight-lab.js",
+      "sha256": "31fa7010d9f4f9c3ade2a84faec838c51ec71fcdfe6fda4cc7021263e148868f"
+    },
+    {
+      "path": "edge/health.js",
+      "sha256": "89ccf28501743a15bf48af63b64956a3c958f556643fb01b803bc6decda889b1"
+    },
+    {
+      "path": "edge/ladder.js",
+      "sha256": "1085772926015419013a367fee008188e8b4f09329691e5faefc1efd82c21d15"
+    },
+    {
+      "path": "edge/request.js",
+      "sha256": "86b536cfcaa17dec274a133c2ecc3c8c0aa1b2a020bca6a1d0f2186b84a55fb5"
+    },
+    {
+      "path": "edge/worker.js",
+      "sha256": "d41b61fd32108cbc963b98794c13af0d5d768f3249b28c5bcd24bd5a00b0cbe9"
+    },
+    {
+      "path": "exhibition.html",
+      "sha256": "4b61a845941802c4c5540a506c9fbce5ca64d78f3665f1049b6a2854d8003001"
+    },
+    {
+      "path": "index.html",
+      "sha256": "52612416e22d2038bb3f24c25b07ad03f3a66c09c3aa46b7648a3c1d6f481170"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "44559fb17fb4e1c9b04178e43e8605cfe24f74253b414a34a03f4813799b1fba"
+    },
+    {
+      "path": "package.json",
+      "sha256": "d8c43070b57f3a62a2920c75888ea9e6fb36c8ebc89f39cfab97d712f478bd3b"
+    },
+    {
+      "path": "playwright.config.js",
+      "sha256": "095f3bef4714a86fea4a80c142a16a68b15b4786ee1658355bfd7c656ad82f79"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "e3f55aaf77ca1ada956225f99f520c1541b6e37686cdd274bd6ccccf4e2b6daf"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "sha256": "feada6fa997e94901ecd8e1b24f822c4ecfbaee8cd73ec5ad8bf285377a342d8"
+    },
+    {
+      "path": "src/action-state.js",
+      "sha256": "e85d5cb0ea8d3f3ce63edb56f86790065fed078d2134e233c7926036390dd293"
+    },
+    {
+      "path": "src/actors.js",
+      "sha256": "fb2f63c941e088af60d9225cb02d4b38dcdc6b8419ec56b4427ec97a6dbb8b31"
+    },
+    {
+      "path": "src/aerial-contact.js",
+      "sha256": "3b0a51dc57693d24872c238c4d1f0bfa91347f79deb4e9efc09320a9415e3de3"
+    },
+    {
+      "path": "src/anatomy.js",
+      "sha256": "92246854f60de63f80d8ad77bfca9ee0e27812fd6651f2ab6b8ae7609eeddafe"
+    },
+    {
+      "path": "src/arena-light.js",
+      "sha256": "518266816dc99ef0a265b7a45fe3e93b03033f17e77f0192310ca3479742b92a"
+    },
+    {
+      "path": "src/arena.js",
+      "sha256": "99c25d2186746e73127c5a7ac0b5557e58e5cff088ea35f482d150d222798689"
+    },
+    {
+      "path": "src/articulated-response.js",
+      "sha256": "5add9107a05bab193b2def95ab07362a4f442129aa8e9cf9b8a0add710681f26"
+    },
+    {
+      "path": "src/athlete.js",
+      "sha256": "14ebddb3483720809aff6acb4d4e2ba738640eb4c7ed4d684650585aa05c1311"
+    },
+    {
+      "path": "src/body-clearance.js",
+      "sha256": "1a1ac836e41df1d30bf05a3a63e249f8cd0339d8bf6bdbd440fe0d46b1ce2cc7"
+    },
+    {
+      "path": "src/bout-story.js",
+      "sha256": "c4039db44f30d785eca89f447a0e5ded4dcf19284a1d4b003f59ea9909ee312b"
+    },
+    {
+      "path": "src/breakaway.js",
+      "sha256": "0999d8e410c243319b7c263a485bd359397a9e132c331639e4402946e706ff91"
+    },
+    {
+      "path": "src/broadcast.js",
+      "sha256": "706ff8fd2ace49d1e36b4dd16aadc7cd2cd53d18bd601a6680650e7df3ee980e"
+    },
+    {
+      "path": "src/canvas-marks.js",
+      "sha256": "c811e2239cc4b517bdff175359875355c2e217d0d7845ae92841b8f7018af121"
+    },
+    {
+      "path": "src/card-lab.js",
+      "sha256": "bf0aec3fe1c4b5d82f984081391a3b52f32c3355b231320c7d1595a4ac5c8ebb"
+    },
+    {
+      "path": "src/carry.js",
+      "sha256": "fe431ac1f3b16db7a80ddce168c32ab254e451923192501a1f81eb3914a73b31"
+    },
+    {
+      "path": "src/chain.js",
+      "sha256": "92f0d13814ca9f0b92caac7aabcc271641ed0755a81c0a67672ee873015a0557"
+    },
+    {
+      "path": "src/circuit.js",
+      "sha256": "d763eb54eee4ddcb49715a3b1ad42004ede1ef7928aabdb44e7a6b9b2c252d7a"
+    },
+    {
+      "path": "src/claw-gear.js",
+      "sha256": "a94dee69e1ec96fbe9fad2748778faea98f0417d042ea43427ccadfdcc1ff22a"
+    },
+    {
+      "path": "src/closeup.js",
+      "sha256": "0025d6e14cfb80a2eb8e32db8c495c4ac91985222591c0a1c055896c37743d17"
+    },
+    {
+      "path": "src/combat-intent.js",
+      "sha256": "60fd48edb1a2febc36caa31950e00aa04f89420438e7bc63ba5e6d1263808d30"
+    },
+    {
+      "path": "src/command-queue.js",
+      "sha256": "a6de834fdc53dd1622f45c1ccb40d4bf65e32ca07a68bd5fb1424bb43c02dded"
+    },
+    {
+      "path": "src/contact-light.js",
+      "sha256": "3f5028d9085c4765b0c54ed7647d1581db74174eed3f40a8204d2685640520f1"
+    },
+    {
+      "path": "src/contact-patches.js",
+      "sha256": "145f1616b8e183be48c8a873f3446e32daea767080655d46fbd2d18a53325e9b"
+    },
+    {
+      "path": "src/contact-shadows.js",
+      "sha256": "0ea19a8402292d237125dc71022c517b4a2149ca7b77554edf0bcbed10808c7a"
+    },
+    {
+      "path": "src/contact.js",
+      "sha256": "746a5c635a6d0fb8823db2d9e66ba056f310a93f16715fd3b72b6fe99f92a818"
+    },
+    {
+      "path": "src/context-command.js",
+      "sha256": "b8669b426a3598c28cb9751534c58150e1223bff8668f7b86af1a6f581cc43d9"
+    },
+    {
+      "path": "src/controls.js",
+      "sha256": "4396f922dece8dfc984da4c2f7a58d6120510ec4af31082939341f61ff30db0d"
+    },
+    {
+      "path": "src/corner.js",
+      "sha256": "c4aea0f7d3c8ae4e4bb8b3f432fc7cf0017c7681086c816ab2a7b1d311e754e9"
+    },
+    {
+      "path": "src/creations.js",
+      "sha256": "654674ac8b27d69da0e148718dd73859b246f7fea3f204359576526ed7308aad"
+    },
+    {
+      "path": "src/creator-ui.js",
+      "sha256": "b14cd551e4924cabee0dacd38ccaf0e907289765c4d1006cd37cbf8444467ed6"
+    },
+    {
+      "path": "src/crossfire.js",
+      "sha256": "c4ea9f50bc3358cdb2f7d0a43349f9e7bd8263a4bdea7e2bedde0b1d34e49c0a"
+    },
+    {
+      "path": "src/crowd.js",
+      "sha256": "66acd8ed0cbe7b0a5d53ac804ed5b45449c576804bd74b6418ffc9f81eeb9d53"
+    },
+    {
+      "path": "src/daily.js",
+      "sha256": "d80cac7e47679f8ae80bdcbc90c1306df551c0f0adef7d3f0a212491d1c86f72"
+    },
+    {
+      "path": "src/data/catalog.json",
+      "sha256": "356da429fe086529ae98696d0f82d5b43cc8bbc806b52ce381abe7f17655bcf6"
+    },
+    {
+      "path": "src/data/crowd-anchors.json",
+      "sha256": "e7a1b1e3eeb0527599d52f40f4785348eb205d180da1c595dd66709824187591"
+    },
+    {
+      "path": "src/data/venue-images.json",
+      "sha256": "7ebde2e5b905eabd54d319034f4f947d1353f4a32fac4a2834380413bf8fa70b"
+    },
+    {
+      "path": "src/data/visuals.json",
+      "sha256": "e4357eec6e3bfa6b6537c3cf6d3e2b1d4b2096d4bde66daebd9cd02717d32097"
+    },
+    {
+      "path": "src/deck.js",
+      "sha256": "4414b84e9eb06dc2c52714e82ceaf87a6738747805266a0e2793773056b3b850"
+    },
+    {
+      "path": "src/defensive-step.js",
+      "sha256": "204ae9720f4ed08809bf75627472b2090d9d95f8c54530d9ed184b9c577adc9d"
+    },
+    {
+      "path": "src/demonstration.js",
+      "sha256": "15ae97edcbc1d33a2ae6e17d67774c3d52ee752762a3ab93c0f4a7866436b553"
+    },
+    {
+      "path": "src/director.js",
+      "sha256": "79d8b55893fd40fe776ce50dfa1f8ee1f06e0ef86130ff5073b322177033d899"
+    },
+    {
+      "path": "src/drive-pose.js",
+      "sha256": "483147eb462813e0faaa4b432901907e6901eac7a8fa27d3051c6f5b03fbc7c7"
+    },
+    {
+      "path": "src/endurance.js",
+      "sha256": "640eec84550b8d73a05c52c865d3dab8359df4b04795923a926dac93dc236ce2"
+    },
+    {
+      "path": "src/ensemble.js",
+      "sha256": "21061b1ce93b91b62e7eac850240f72625981836bd4c9fad358e1b36bad421d4"
+    },
+    {
+      "path": "src/environment-render.js",
+      "sha256": "2a0121991d242b7fc1a38e673e527846b1335b6f8bfaff4bb5754aa86a4eaa05"
+    },
+    {
+      "path": "src/environment.js",
+      "sha256": "352163f57bbe4eb0e9729b3eb7e32bc8cb021d3e4cc230030d75b777736655e6"
+    },
+    {
+      "path": "src/exchange-read.js",
+      "sha256": "37f14694d4187b204291de22d70a0836edcbc72a2880eb530b926fb736253ff2"
+    },
+    {
+      "path": "src/exchange.js",
+      "sha256": "7ca4ac28126f6d28a146972a798257b6ac666e8877885c3df84ff3675173011c"
+    },
+    {
+      "path": "src/exhibition.css",
+      "sha256": "7a23bd01dc8aee9e1c16befb153f3861a1de42de988537a22614e38c3e8937b5"
+    },
+    {
+      "path": "src/exhibition.js",
+      "sha256": "6ddb3349a7f956beff0ab5ef90eb5f37133f14c9c1db4c27d15b4f7b1d29b4ca"
+    },
+    {
+      "path": "src/fall-motion.js",
+      "sha256": "c75c5bbfd24e76c04276089b5ca790a46a4019b70412069ea9b34a5d87ab0a9d"
+    },
+    {
+      "path": "src/fall-pose.js",
+      "sha256": "c6edaba87b6ac9381fe3b2db49f5ef0dba997bf329e679f91561583afb21f970"
+    },
+    {
+      "path": "src/fight-sense.js",
+      "sha256": "3a1fbc7a825e2c5f0642dc46caee026efe8e52bceeef5ed254de911645264a58"
+    },
+    {
+      "path": "src/finish-frame.js",
+      "sha256": "9119ae93b657bd1f7e6cec9ac34a35a946ea65606e4b87ba23866800eebbb4ab"
+    },
+    {
+      "path": "src/flight-pose.js",
+      "sha256": "76ce91451967047a131bd8735e09d7ae07b9baf0b441f117a289790786a19e0b"
+    },
+    {
+      "path": "src/footwork.js",
+      "sha256": "edb0bfcbca254968afa816685c75fc72866314d9e435c7020b095c2efb9472ae"
+    },
+    {
+      "path": "src/frame-budget.js",
+      "sha256": "1db72869ac6f4341a239eac25b1147836ae8d7d2dc7cbc324011c34f8522aeae"
+    },
+    {
+      "path": "src/framing.js",
+      "sha256": "5bb9ebdb6788424c3c0683f28065ad22ed8710af2ebcd9428934a30cdb5864b1"
+    },
+    {
+      "path": "src/gallery.js",
+      "sha256": "05fe742c67a7177f4cabe6482717bc6e680d5e5b770d6056c67241600f9d24d0"
+    },
+    {
+      "path": "src/game.css",
+      "sha256": "9a309bae630b7246c7ee1386a08bbe4b30a53ed4c93bb7f2a2d5d5bec701e4f7"
+    },
+    {
+      "path": "src/garment.js",
+      "sha256": "83dd890c115182e83147a0356b1b3a018fc26bbe5853a4f343e252625441a852"
+    },
+    {
+      "path": "src/gauntlet.js",
+      "sha256": "d159a70c501abc52b519edbfc413bc38b792f954b4b97c869208e1ce0bdf5990"
+    },
+    {
+      "path": "src/grappling.js",
+      "sha256": "bfd6009db4fe0b0ebbae66166bad494944c400d1d630700508e6886b959c0091"
+    },
+    {
+      "path": "src/grip-fit.js",
+      "sha256": "ca6123b4e4c8bba75fb23b91daf0ff2a428ab1f5d194c1377f08e9339937aff4"
+    },
+    {
+      "path": "src/grip-intent.js",
+      "sha256": "928a7ae06c38155e3459fbb179b7bbcfd6d227a45e40f6c2a47b3d7517f799f5"
+    },
+    {
+      "path": "src/gym.js",
+      "sha256": "b503b0ad2c15ac81d0278d35463d25626741eb1527ed3dd623cbda0004e6e50a"
+    },
+    {
+      "path": "src/heritage/armAnatomy.js",
+      "sha256": "dec41ef0b6f3e3ca176dd2a16c64bcc83d79613a3fc54656e66487321b323a13"
+    },
+    {
+      "path": "src/heritage/bodyVolume.js",
+      "sha256": "f4c10b255b00600d3a48419d329ff9c643682d895a6d54185ebc3a6a7b9af8fe"
+    },
+    {
+      "path": "src/heritage/bootLast.js",
+      "sha256": "5ad061dcef86c14278727767254653df7cb5c08334a370cdde229c61e6f9764f"
+    },
+    {
+      "path": "src/heritage/bootUpper.js",
+      "sha256": "282bfd203d2c86e4380b8d0f9203630482f92e971cd80d6c8e5e3bdcad545b94"
+    },
+    {
+      "path": "src/heritage/fan-gestures.js",
+      "sha256": "6f91c38b041c669b5944ada463841388961e918b53d0733b0c9b8c1b36da4368"
+    },
+    {
+      "path": "src/heritage/fighterVisuals.js",
+      "sha256": "76e75e88be7856d2558af4238271b4df286da82574caa2699a5ef76b810988bc"
+    },
+    {
+      "path": "src/heritage/fitBodyVolume.js",
+      "sha256": "9e636030cba1daae3a949c6ef11a9b7dcc68d681cca6c3d482c199f1e41d7cce"
+    },
+    {
+      "path": "src/heritage/handPose.js",
+      "sha256": "d4852aec78aaa788fbae88ea53a8a79da7cb7530f01912e181463bae3690bbef"
+    },
+    {
+      "path": "src/heritage/variants.js",
+      "sha256": "7b0f5dd59d64d8ba1bd2b9f9c5a933eabbfd9aabba96fd3dcd8b9401ac9da058"
+    },
+    {
+      "path": "src/hoist.js",
+      "sha256": "1d539c07e12cdd60499f754be65c1e8688ba9f6d2b29fe6969d02ab44c3cb602"
+    },
+    {
+      "path": "src/house-light.js",
+      "sha256": "5bf7670efc5f1f84b9e25f224fca907609166780c59c9dd68c221bc0de9b4864"
+    },
+    {
+      "path": "src/house.js",
+      "sha256": "be73ea8e8d3213091b966495d7fdd6e475bc466585529140b382c45d58548c6e"
+    },
+    {
+      "path": "src/impact.js",
+      "sha256": "cf70a93dfed84719c80a1c5d69d2dff482e68673603e2498dc8df8e40c359ec1"
+    },
+    {
+      "path": "src/infighting.js",
+      "sha256": "42dbf3c3be8b28eb55262e108c7e974c2cd4640f2653bebfc95f35696a7a1522"
+    },
+    {
+      "path": "src/initiative.js",
+      "sha256": "8b34fca9fb3884727359b4671c5c3276baaeddae564dc7c5acfeac85d304c07a"
+    },
+    {
+      "path": "src/input-feedback.js",
+      "sha256": "d7882cc3fd5c4ad7a6c08758e6635ffc3ff689e38ef2db613bfc218714651bf0"
+    },
+    {
+      "path": "src/input.js",
+      "sha256": "286d7581e53a73918296d14a81ec07e0aff838afe978f90bf9894ba6a1707725"
+    },
+    {
+      "path": "src/inside.js",
+      "sha256": "7412dad341fffc2d769993d5e843b58a9bbb59d125199f8a19409e087bf7891d"
+    },
+    {
+      "path": "src/intent-model.js",
+      "sha256": "f96db5bc98438a406a38b1150a223692d6c39dbe5f9b3af4f3098ef7b672ef70"
+    },
+    {
+      "path": "src/joint-constraints.js",
+      "sha256": "9a2a17f6c3b4f71b85d306bd9018d1f928d89b2869ce4b12bedf3bf81297ed7e"
+    },
+    {
+      "path": "src/landing-pose.js",
+      "sha256": "d5024f651541671787eef22fee1ba164e3dfa70ed55530af2db083ff0c29f983"
+    },
+    {
+      "path": "src/league.js",
+      "sha256": "d83d8df459017713fafd1ba0ee54a6c66d746563c94a5ef0dfba45e10b598791"
+    },
+    {
+      "path": "src/lift-support.js",
+      "sha256": "82956665012a359c6ab9074b13dec476786f7152322c75d2e69fd97b0397be07"
+    },
+    {
+      "path": "src/locomotion.js",
+      "sha256": "a643d321dd7bf53857a694d0c78f422975639ccf1e76ee8ddc9adf81ccf4344a"
+    },
+    {
+      "path": "src/main.js",
+      "sha256": "dd88d3a0d7e499859da8b9be37583f5f4a9b5e0f7d2e3692c6d0bcb531241c80"
+    },
+    {
+      "path": "src/mat-exchange.js",
+      "sha256": "3a45ae4240b8f2673fb4aedd800bec145116bca89faba25cc99ec3a3dffa2f34"
+    },
+    {
+      "path": "src/mat-pose.js",
+      "sha256": "59b3cb5e2b7f7f245cde074bf7636b4ed9cb8907367d1766427ef2e4ffa95d78"
+    },
+    {
+      "path": "src/matwork.js",
+      "sha256": "3f924ec0da6626ecfb019ffc9f35cf8a363a5ea021d2e11c609a0d14d18a21e3"
+    },
+    {
+      "path": "src/motion.js",
+      "sha256": "b9b6c0e4c4758741d7b904359ccb6faf83c00a93b42277aee5003affcfc5b035"
+    },
+    {
+      "path": "src/movebook.js",
+      "sha256": "37597c6368a8eb30832558cf26f3e4e7f1ec94350aad10ce14cbf2e824146450"
+    },
+    {
+      "path": "src/object-combat.js",
+      "sha256": "6cf9d1118b9c7d2e5ea629eaf8b4e095bb3403edf92c6f8c5c4bea65e010b468"
+    },
+    {
+      "path": "src/object-pose.js",
+      "sha256": "e570b4db244f9d204c8b00b628dec8340693a2d676f953eccb4ba9f81c1f69b6"
+    },
+    {
+      "path": "src/official.js",
+      "sha256": "3cc3abf2256ba9451fb1cc3e22619b9d8fbc80b1136f08d05cf45b1d8f759b51"
+    },
+    {
+      "path": "src/opening.js",
+      "sha256": "3ac1f9bf3da484db0fd19fa09876dafc84cc8392e34220e9802a1ca094504d07"
+    },
+    {
+      "path": "src/parry.js",
+      "sha256": "b64e3ea6682af8c2faed26c35bd492c888d19da1604e72176c7510a0e7671361"
+    },
+    {
+      "path": "src/performance.js",
+      "sha256": "8d822dc41073cec102424fadd1478a0636ca54fae0d84e2e7ea338936d6e9b09"
+    },
+    {
+      "path": "src/pin.js",
+      "sha256": "288d68de452023b2e8fbfb74387e9059002a103d1741e9c69c1487833199c6c3"
+    },
+    {
+      "path": "src/portrait.js",
+      "sha256": "25660d19a8356580ab0e2ae667a92aa719252765a21a077899c90272fe8575d7"
+    },
+    {
+      "path": "src/press-pose.js",
+      "sha256": "d10b83db6174c4ef7bdc1f05ff8c711f6733b49065cefa9e6f35e145dd88ac46"
+    },
+    {
+      "path": "src/pressure.js",
+      "sha256": "c9bbeed42fdf4e43709c09a5a5e5e8e0d2942e74efa2b4baa35b189ad525240d"
+    },
+    {
+      "path": "src/prop-clearance.js",
+      "sha256": "dfde3156e655fd7d4a0ce25da8ce2d512050073fac389da5a312bcabd2c1abfc"
+    },
+    {
+      "path": "src/pursuit.js",
+      "sha256": "357d36a5e228becc7a9cf7e7cc6e7698b826819a9d843040d412513bfdbd7e15"
+    },
+    {
+      "path": "src/rack-pose.js",
+      "sha256": "20a5e4579df75e3c5a54c7d6a8a5e1ed9c6d96740ef0b09f23ee57191acd0de4"
+    },
+    {
+      "path": "src/recorder.js",
+      "sha256": "e360ceeb6cfa03370b8948277c8068d86e1941c439f3bbc6d960e427dca2498e"
+    },
+    {
+      "path": "src/referee-beats.js",
+      "sha256": "6e8ebb5afd2d090d5e45b654d43c047ab1aa981e60644634a3feb18c94b160fd"
+    },
+    {
+      "path": "src/response.js",
+      "sha256": "c75440e95277230e127b47a0fc0e887316bab2c595fe3eaf20806d702bbe71c9"
+    },
+    {
+      "path": "src/rhythm.js",
+      "sha256": "e9458af8794fc001142ebf195bd35aae9f8ca183e4350cb425637ac76b4a703f"
+    },
+    {
+      "path": "src/ring-gear.js",
+      "sha256": "bdbf9731d2c5c5bc95876c4bbea2e44beb4450043e8df66ab684247b9e82f489"
+    },
+    {
+      "path": "src/ringside.js",
+      "sha256": "aaebfa951089eb68a88c47590f8f14f26974169944ad3bb47ee0bd9bb82c6a7d"
+    },
+    {
+      "path": "src/rooms.js",
+      "sha256": "97b5f42ac6a90bba6d2b09a0dae7793382dc03a6ac6f78845f5c379e087dee67"
+    },
+    {
+      "path": "src/rope-contact.js",
+      "sha256": "6afe3742863a6ec27baa840b8c8207a9171f18cc93bd12ef292161a3c528b9e9"
+    },
+    {
+      "path": "src/run-choice.js",
+      "sha256": "0c477d12917041fcb0126d513bd8fa5a2eccd76a90fe1df827e7194736ff2bef"
+    },
+    {
+      "path": "src/run-in.js",
+      "sha256": "2bc32733568c1b4bd54d8b261861522126727c26df6f3f5798d28daada145776"
+    },
+    {
+      "path": "src/running.js",
+      "sha256": "b44e0f71268242baa84a91c261e20647745ce0c7913092d4caf834c81e4b7f1b"
+    },
+    {
+      "path": "src/scenery-impact.js",
+      "sha256": "55e905ee6ee02b2f87aff9bbfbe087b4c6f0c2d1a2e30f2e081ec4f6c1d6bc61"
+    },
+    {
+      "path": "src/scenery.js",
+      "sha256": "e389b962b071b4abf99a0493e2ce6592515062860845a69757e3b365b4f48879"
+    },
+    {
+      "path": "src/scoreboard.css",
+      "sha256": "40376e2dcdcf43503068d9bef895752721647846cade2c00170173b68b49dda1"
+    },
+    {
+      "path": "src/scoreboard.js",
+      "sha256": "ee6dc6e15eef5551a1d714239e75d0b6a26388fb9cdf36811d912d5b7fbe2b1b"
+    },
+    {
+      "path": "src/scramble.js",
+      "sha256": "ee28bb4007894f0ddcefa13aeef0a057b317bb7cd9265974784b46ccbaf845b0"
+    },
+    {
+      "path": "src/season.js",
+      "sha256": "5fefade9faa4814a4320f24b2907208eabd53d1d40f1020dc061e69903f508b0"
+    },
+    {
+      "path": "src/second-wind.js",
+      "sha256": "787ea9dcf0d11710f6eeb8dcf598ea7bbe06fbf92ea826301d20a25d1e60d6dc"
+    },
+    {
+      "path": "src/secondary-motion.js",
+      "sha256": "f33b61d098a94a15028dd8c11f3e228290ba0a38ee18d8634376f35a35fc8e29"
+    },
+    {
+      "path": "src/show-worker.js",
+      "sha256": "f5b020d8601c85737a6e94ffcc00003846abd16f26bc7606002479ed98d7702c"
+    },
+    {
+      "path": "src/show.js",
+      "sha256": "47869ea92b3688dcc8e05957081aa114704ca7ec3172906cf4e33fc25426f4cb"
+    },
+    {
+      "path": "src/showground.js",
+      "sha256": "7e312f4fc98b8235d3b94f21d2ca62656952e9fcdc6947b4b4adec6d950c7db4"
+    },
+    {
+      "path": "src/sightline.js",
+      "sha256": "e9c101b897c283150fe8da5e1d9387f0459d3cad4fd9496977779aeb764857d1"
+    },
+    {
+      "path": "src/simulation.js",
+      "sha256": "315a2a9ad0c29adc94d4c8e6149e3a801d9d48877af7411a88f8f549554168d9"
+    },
+    {
+      "path": "src/sound.js",
+      "sha256": "4a2d80c928a236541af193572d454094019abd26dbdec2a6215df1c2a1c782c8"
+    },
+    {
+      "path": "src/sportswear.js",
+      "sha256": "2bb88a651adda3a169ce876fb8814976dfe1afd4aeb193d34a8dfd76193757f8"
+    },
+    {
+      "path": "src/spotbook.js",
+      "sha256": "d3affae2c0511f9fbe9fa2d9edfc9e9cf4a2f02607c278b3479828276ac8cae2"
+    },
+    {
+      "path": "src/stands.js",
+      "sha256": "7e249d3440babd31277f66351d5fb27f35d2dee731ce3cbaa33757319081edf4"
+    },
+    {
+      "path": "src/strike-base.js",
+      "sha256": "09e0e4952adef2d200de322e05446a94e3cd4638472e38778f7ae428c1ba5ea4"
+    },
+    {
+      "path": "src/strike-timing.js",
+      "sha256": "372dcf68a1e40fa90fcb4dea03a3a7ee9898ceaf0b29d3fea77ac1eae85f0076"
+    },
+    {
+      "path": "src/strikes.js",
+      "sha256": "de6682bb12e673f9cbe28604e309328d54aa6a7d74a20364c06624c07f1b6a7e"
+    },
+    {
+      "path": "src/struggle.js",
+      "sha256": "268c1e3a01a879a7ad4bc045ce9d88e1022846802c56b8450d9b8ba5c441aaa6"
+    },
+    {
+      "path": "src/surface-response.js",
+      "sha256": "ea684284355a0a5ee760caf51ee2541269adb9ed12e9b4bfa05f866bf3c532c5"
+    },
+    {
+      "path": "src/swing.js",
+      "sha256": "95e261ee284f46cc8cc9210898b66d3fd925363a2f5d2397c7525392e0a6041d"
+    },
+    {
+      "path": "src/symmetric-exchange.js",
+      "sha256": "14aae78a9f39a5800aa6a31d30a5da3fb0638150545bbb09838ce4fa5f1222e0"
+    },
+    {
+      "path": "src/table.js",
+      "sha256": "30b18010b3e588ba322f907c8838f11b030a49d716764914343033e3931ad4da"
+    },
+    {
+      "path": "src/tabletop.js",
+      "sha256": "46eff99fa0e588d989e1ec4da2a7a638a6580f9dee24b3ec21257e2699cdbfe3"
+    },
+    {
+      "path": "src/tactics.js",
+      "sha256": "08c6d68e5c05b92eb1407b8b873509deca3ab089c54b5f51f7824343c12c2d40"
+    },
+    {
+      "path": "src/terrace.js",
+      "sha256": "464690cbc86e228eba1059837494c6c0d050d13ac37f6d7783bb3409289e885d"
+    },
+    {
+      "path": "src/textile.js",
+      "sha256": "1c680d9750242561934b2524b98ab838211d1332f1fdd1a0df1c3a3e52f2784b"
+    },
+    {
+      "path": "src/thumbstick.js",
+      "sha256": "27d7cdd0e9d04c28dbb031f12cdfc16824ae6c3898dfe801af612bbe3b2e2a5f"
+    },
+    {
+      "path": "src/tie-pose.js",
+      "sha256": "b2302b3422076968ebcae4062d5906fe60e75bb040ddb242258163b60da37bec"
+    },
+    {
+      "path": "src/trials.js",
+      "sha256": "78aeb2981ae2ac7598ee9826c461683ab276d7d0a389239193954a125ec5bd59"
+    },
+    {
+      "path": "src/turning-point.js",
+      "sha256": "e24fe5794d5ba0598f61555b3f395ef75f55c7546d1df624a9ebbd887a03bccc"
+    },
+    {
+      "path": "src/variation-pose.js",
+      "sha256": "80d92d3e6bceeb2f7f0ae934c820d27d3ddfe6508a05ca737f2cab9a64b8ccdf"
+    },
+    {
+      "path": "src/variations.js",
+      "sha256": "0ba64e206b84da5e400c71afc7201302623487b20bdf6a1afba2adcc7035bccd"
+    },
+    {
+      "path": "src/venue-images.js",
+      "sha256": "4bddf66718c56674ea9d2356bcdee3efad6700da0637882dd7e6b4e7b3067bb8"
+    },
+    {
+      "path": "src/venue-live.js",
+      "sha256": "2bbdfba509e15b979811548f0d42d3ea18a17ff9eab1b724f423d4c051b9fee7"
+    },
+    {
+      "path": "src/wear.js",
+      "sha256": "777aa195a5928651f8777515b15d3d5ce88970d8e341ec46a12dd3230b165535"
+    },
+    {
+      "path": "tests/action-frames.test.js",
+      "sha256": "d3ea8b29ec2746a59a5fc38ce2fc71500adcba36582d0603fefee68786a74755"
+    },
+    {
+      "path": "tests/articulated-contact.test.js",
+      "sha256": "e8926c8228c5d9fc0c8c807988d3b6fcf32585165f1a9fac06ce0d750e73f352"
+    },
+    {
+      "path": "tests/body-clearance.test.js",
+      "sha256": "a5a9969cc20ab62feeff048d68e5ed003ec53fd6d0a8ff402cf9fded34abe945"
+    },
+    {
+      "path": "tests/breakaway.test.js",
+      "sha256": "1583d82bd4a2e3588a847ad4d5bdb8a4e6d8734595d1a980f89f866433bab836"
+    },
+    {
+      "path": "tests/browser/breakaway.spec.js",
+      "sha256": "1af62e1d3368f19b90309ed935e72ae7f96ece2cbd14c253e97e357be1ddee05"
+    },
+    {
+      "path": "tests/browser/game.spec.js",
+      "sha256": "913fd5c0cf87e5bac0bdb1dd6818e9aefe42d7365ba299d7d248188e25d04403"
+    },
+    {
+      "path": "tests/browser/gamepad-stall.spec.js",
+      "sha256": "cb3ad465a6eb5923a545ff7802eba41f23eb7123a5846340f785a7ea42eee2e2"
+    },
+    {
+      "path": "tests/browser/mat.spec.js",
+      "sha256": "c41b76904de0965f0dbdc1948f26a780bec9eb1ac08dc2bc11814d7dce8a0643"
+    },
+    {
+      "path": "tests/browser/pad.spec.js",
+      "sha256": "8f3cdb8a6888c1b0ad02593794f5decdbe7ffa1fa401500becc979de2d514bec"
+    },
+    {
+      "path": "tests/browser/pursuit.spec.js",
+      "sha256": "361b5285a1e0225febe8c91bb56d2ace033d4959dcd7fcbb6404c6158c1ccf86"
+    },
+    {
+      "path": "tests/browser/scoreboard.spec.js",
+      "sha256": "0315461755f1859960e0aaac7f5ca17010516a6afb9bb3355e2a8297546de202"
+    },
+    {
+      "path": "tests/browser/show.spec.js",
+      "sha256": "5f007b68bc3f299693cc5512072c6105f16d37aeb88894e7733efd83594ede02"
+    },
+    {
+      "path": "tests/carry.test.js",
+      "sha256": "d5505f82fb80967c4b454752928ca88a52794ce3f445e56ec40a117660e429f9"
+    },
+    {
+      "path": "tests/championship.test.js",
+      "sha256": "2accc1b6968d3c0ad62de81436914c5e69e958603dd6fccb7be5c21482293692"
+    },
+    {
+      "path": "tests/command-input.test.js",
+      "sha256": "15ff12f6da7ef251478c73c2f8825dc162bff21a5de50bb71e2d5c0a3528b6ed"
+    },
+    {
+      "path": "tests/contact.test.js",
+      "sha256": "1245d214211b89716df800ad1f6f91b85ec6f364cfb46de395216424cc22c6e5"
+    },
+    {
+      "path": "tests/context-command.test.js",
+      "sha256": "6e25c8ba3e086307a1086c447a83ecaaa07e66998ccc4d810cd4197c34e769f6"
+    },
+    {
+      "path": "tests/control-guidance.test.js",
+      "sha256": "13a5859520af739a7de1f917ee6314b0185f332565de1d3878ea5aca0c309bcd"
+    },
+    {
+      "path": "tests/corner.test.js",
+      "sha256": "75a075ff24099e7571135f50fb4ad2d83f08948ec1373e6c4daa4a6a2f4b11af"
+    },
+    {
+      "path": "tests/crossfire-repair.test.js",
+      "sha256": "99d44b363b7c01dba13a2f265c2937c53e53a2fd542ab078d7842f9315bab688"
+    },
+    {
+      "path": "tests/crossfire.test.js",
+      "sha256": "af54842fab5294b0939398d1d16cd1e8ea321e09c46e2cffd5333353ab44ee9d"
+    },
+    {
+      "path": "tests/crowd-attention.test.js",
+      "sha256": "2391ce702d033ffd5d233a4b96c8d4011e76da1f7f77611b4fcd1e2866e14396"
+    },
+    {
+      "path": "tests/edge-limits.test.js",
+      "sha256": "ed1985a2ca65133d9ec6a2e740c5a75e2cd2159f4f520ea4c3e9821a89a27fa6"
+    },
+    {
+      "path": "tests/edge-show.test.js",
+      "sha256": "fc54fe1f6324473a01f6a435d95258ef59372e80c475ce158d92483e0b57d84b"
+    },
+    {
+      "path": "tests/exchange.test.js",
+      "sha256": "cc7c595e54da9bed90bb6003939c9844602c3e514321080a7a0946b5011f46c9"
+    },
+    {
+      "path": "tests/exhibition.test.js",
+      "sha256": "8d22b75e9bdfde5cec0c95d58e26ccc8cbb0a14a66d80d563d423d49ebb0f1c9"
+    },
+    {
+      "path": "tests/fight-lab.test.js",
+      "sha256": "d46cad8f4d3375f14ea747d5899184d09fe4cc316070b35df2e32c7f04cdf30b"
+    },
+    {
+      "path": "tests/fight-night.test.js",
+      "sha256": "f655d130a81e82f2cd2fa26baf221280c5825ff736e54f84f62e145c63c86f8b"
+    },
+    {
+      "path": "tests/fight-sense.test.js",
+      "sha256": "49a3ef616a07ea729717cd8ac926aecb5399ef545088130d3f542e10c58e7b8d"
+    },
+    {
+      "path": "tests/fixtures/contact-review.html",
+      "sha256": "52583dbef9502bad496356a8d9e40805bf29ef1173856721bd58a24d89f7b8a0"
+    },
+    {
+      "path": "tests/fixtures/rules24-authority-baseline.json",
+      "sha256": "9ce78029d5e750808133570aeeb57deb7df484babc4b15e039ed67157add8b60"
+    },
+    {
+      "path": "tests/flight-rig.test.js",
+      "sha256": "9feef8221b21a2e9d92fbb6d4054953a10d1c4bdad94b5f355ab09fba77f5ba6"
+    },
+    {
+      "path": "tests/followthrough-repair.test.js",
+      "sha256": "c0263a526361ff3f5b2bc05ab4ff6da7d57cf32e44fa1600f078420a990f7e0f"
+    },
+    {
+      "path": "tests/frame-budget.test.js",
+      "sha256": "af8fdfb40208c13bc3fd6ee6429316b08d5e0295ea6eb894b3a152c84e79a37d"
+    },
+    {
+      "path": "tests/gamepad-input.test.js",
+      "sha256": "891da408376d7043b48842e43b6f109c045689c711a1bb5bb684742a51c706f3"
+    },
+    {
+      "path": "tests/garment.test.js",
+      "sha256": "0c8dc364ae94c2d2e5631f988548ab098af723e31991b98c1bb8536b69d60277"
+    },
+    {
+      "path": "tests/headbutt-support.test.js",
+      "sha256": "69952974733bbec49c4c488f0c311d50d0868f87af4ff449d0ec1bd7223b4286"
+    },
+    {
+      "path": "tests/house-night.test.js",
+      "sha256": "07f364d0a2769d7aad53574a6b565b4a08ce7f77d9f5d4a74003a427418ae4cd"
+    },
+    {
+      "path": "tests/infighting.test.js",
+      "sha256": "001e279f39520e0bf8fbb5af077a105201a74f7a20abf9fcd13f2733446d7162"
+    },
+    {
+      "path": "tests/intent26-mechanics.test.js",
+      "sha256": "8bd53338bc51fc2c5dbfa4a604180a077dae086f8204b389563409765f95e000"
+    },
+    {
+      "path": "tests/intent26.test.js",
+      "sha256": "10c0e425f5c6ab7ff73eac4db1dd56726da539cad9d1c200c5b9bf163de5d605"
+    },
+    {
+      "path": "tests/locomotion.test.js",
+      "sha256": "f1081ab5e6cb711972c294a92fa139bf2c6841c599021c8a6f7f49834557d315"
+    },
+    {
+      "path": "tests/main-event.test.js",
+      "sha256": "7b082106a6a5b9d90c2734b6a22745ec3d07ea3c9196d36c1c0888a14a43cc74"
+    },
+    {
+      "path": "tests/mat-combat.test.js",
+      "sha256": "3ff3a5f68b73b5c0384809c330982ba3b86dd0bc016664ad7d7c24ea41e88d5a"
+    },
+    {
+      "path": "tests/mat-rig.test.js",
+      "sha256": "4f3a2d0a00d216f842582b1ed45d95a267c06bb7b4d36c82eb3de505c061c507"
+    },
+    {
+      "path": "tests/object-combat.test.js",
+      "sha256": "42b5e10fbaa13ed2ebcaffb4612e16e976e6689d79f03f1a4b9462386d202b94"
+    },
+    {
+      "path": "tests/object-regressions.test.js",
+      "sha256": "8477e350ed130148068867a94784773fdceaf85ad133c7c2388614583f892780"
+    },
+    {
+      "path": "tests/opening.test.js",
+      "sha256": "2965371a96c7ffb799953496984c5871d5982ec54844d11f18484a226bcd5d59"
+    },
+    {
+      "path": "tests/paired-pose.test.js",
+      "sha256": "7c50156c073ee2bc5868cebf5eae6304ff3a80a63c539659efd556c3c2c5bf73"
+    },
+    {
+      "path": "tests/parry.test.js",
+      "sha256": "08dbcf233f5d39c597dcf50ce685823a3f3929e1502bffac39736386686c457c"
+    },
+    {
+      "path": "tests/physical.test.js",
+      "sha256": "8305b4af7fc21de544da71249d031ac473fef04aadb3c0a77b0b6ca6585297e3"
+    },
+    {
+      "path": "tests/pressure.test.js",
+      "sha256": "3f623de5c658ee9960540820962a26c28c8086c63eecf8c9b8b299f7a1658f0f"
+    },
+    {
+      "path": "tests/prop-clearance.test.js",
+      "sha256": "929f50122958ee73c758aab0b6391f4f65a90f350a326517fc280ebace44647d"
+    },
+    {
+      "path": "tests/pursuit-frames.test.js",
+      "sha256": "14af5073e12a9f4b3d95f0522e09cee131371e3b01fe869d2079072adb87b53f"
+    },
+    {
+      "path": "tests/pursuit.test.js",
+      "sha256": "3442384c427c171149b913bbb8e2032720310edc6159af719a1cfd647cfd0250"
+    },
+    {
+      "path": "tests/release.test.js",
+      "sha256": "19f0505979fc42a3f64d51732118d6cf142baa7808fa827f48fa74a5cb8fb34d"
+    },
+    {
+      "path": "tests/rhythm25.test.js",
+      "sha256": "52835fd939525e6acc0916c68e6a5d66f2a3b38a7685423881fb71d053abe08e"
+    },
+    {
+      "path": "tests/rig-contact.test.js",
+      "sha256": "417ef8bc1f46709657c39426054912443a71d30ec079ce71081af6b82f59f2f7"
+    },
+    {
+      "path": "tests/ringside-actions.test.js",
+      "sha256": "f5a894f799bee8b34047fe258ae7df11ae5975cd37c7db1e60007e52724c0fd1"
+    },
+    {
+      "path": "tests/room-input.test.js",
+      "sha256": "18bb59d8b0c65be976790731e8d388100d145706a864ae7f96cb66b95952684a"
+    },
+    {
+      "path": "tests/rooms.integration.mjs",
+      "sha256": "3bf51debd76cf214e9d06738ad711c58800789d9240d3ffb7eb63da7dbe75beb"
+    },
+    {
+      "path": "tests/running-intent.test.js",
+      "sha256": "9be0f1adb48322fea29bb156c4d20429b075ffe31ad8daabebf0777188a4b017"
+    },
+    {
+      "path": "tests/second-wind.test.js",
+      "sha256": "f6afcbe497d16bc9f39475225729eebc5dbc3e4809c58b2cf4620ded804ebc16"
+    },
+    {
+      "path": "tests/show.test.js",
+      "sha256": "a470cfe5203a28d0afae604bb76834a58a8513f208e0b1d5971a86e70406278c"
+    },
+    {
+      "path": "tests/sightline.test.js",
+      "sha256": "940cef14656f37a78baa981425fab59df8041bf2cf5f26c98287568a68f484d9"
+    },
+    {
+      "path": "tests/simulation.test.js",
+      "sha256": "bdb924e05a9bea30e9077517931e09b952723ef4ba139c9923a85e30f95f7940"
+    },
+    {
+      "path": "tests/strike-timing.test.js",
+      "sha256": "dafcd3e438bda8f035765bdc13f37e8e6436ff3f4f84b3a3d11a18fc40d8e1cf"
+    },
+    {
+      "path": "tests/table.test.js",
+      "sha256": "3bfb8dfe78b48777672d8b3043c58df070710b34641143955a107fa5d13255c1"
+    },
+    {
+      "path": "tests/trials.test.js",
+      "sha256": "505a61e384791fe06f875d5c6723a683701008bd4e856e9aa07584cde81bbf27"
+    },
+    {
+      "path": "tests/weave.test.js",
+      "sha256": "88ebaaf711db34272e6c5b63f60fac43afc399c1b602e846ec2f9ad50f2a6ca9"
+    },
+    {
+      "path": "tests/wreckage.test.js",
+      "sha256": "bf86aca374fa5dd3126bd016ee30467c2521fd921a89bb3a45ca31b5be7c4086"
+    },
+    {
+      "path": "tools/confirm-cloudflare.mjs",
+      "sha256": "ff3935a506123e9ba115245476480df29be4e19b67a0234663f4e412e6cd3aaa"
+    },
+    {
+      "path": "tools/contact-card.mjs",
+      "sha256": "c089034d72300744fd230f9c5ada294dc92e2cd37a5b19fef62fcc733eb3f8f3"
+    },
+    {
+      "path": "tools/crossfire-card.mjs",
+      "sha256": "ff83c03938bf33d5521e9ae17c5692e61ecd41035d3efe0de1cda81cc5d5c9fb"
+    },
+    {
+      "path": "tools/fight-card.mjs",
+      "sha256": "87cb7b8a48a8374ddbe1b57cb694014889c8eb74a0627bd97c6f56fdf81c5a41"
+    },
+    {
+      "path": "tools/import-catalog.mjs",
+      "sha256": "65f1c1f174f7042ae2dcd0c262380c8533bfc272a1413e52d0b1ce251fd44d2e"
+    },
+    {
+      "path": "tools/live-play.mjs",
+      "sha256": "00bb00c14ca8e00f4832158cffacccbd99b0a8a69209c19c825c1e870f4433e6"
+    },
+    {
+      "path": "tools/live.mjs",
+      "sha256": "6e876418de589bee5fd3327683344e4cb600393bd6ea26d2e388896b3627bea7"
+    },
+    {
+      "path": "tools/pack-venue-kit.py",
+      "sha256": "9f83bb9055d38c32204090f49514e66c4b46e71b2925cd6ca30bf3f57347ee57"
+    },
+    {
+      "path": "tools/performance-card.mjs",
+      "sha256": "caae594de4b5497e7f7354be0f8aac6c25ea5202498ace0ce9942e1b5e4672c7"
+    },
+    {
+      "path": "tools/pressure-card.mjs",
+      "sha256": "e3f9f03c652f4dc692d9f624d655cd0b7acd1fa22fc8a2e3548dcc5ce8e9ef17"
+    },
+    {
+      "path": "tools/rematches.mjs",
+      "sha256": "319c52bdd12b7fe5b7544d44fc410fe476ca2aaee1d2471af25335c54e0bba08"
+    },
+    {
+      "path": "tools/resilience.mjs",
+      "sha256": "b3b4f4037082c016305221d240b4cc559991c03284f931825c38885beedbd0fc"
+    },
+    {
+      "path": "tools/rhythm-card.mjs",
+      "sha256": "5c613db9d69fb70a816d2bacf0883723716c8ff02d2b787fd51939a65cbb0c48"
+    },
+    {
+      "path": "tools/roster-sweep.mjs",
+      "sha256": "23877f67c52fd906ecca1f95c1a252ffea3179d05f1731afae9ceec2666fa485"
+    },
+    {
+      "path": "tools/season-report.mjs",
+      "sha256": "36a9719d153e51e4f14b7ab131bbece49c43c82efa0483d1d59fa90c2b853d00"
+    },
+    {
+      "path": "tools/season27.mjs",
+      "sha256": "b33ed0df416cc27be51352684f25224dcf6108ca2a9e60e46c05b81dcfde3175"
+    },
+    {
+      "path": "tools/show-lab.mjs",
+      "sha256": "b65898d5ce4c19b0152ed9f7d41784bf95a52f8c4f3c2d9747189057d7151358"
+    },
+    {
+      "path": "tools/verify-archive.mjs",
+      "sha256": "8b06ab2d6e9431c874f21a6d5856fe59ad27674db9a43362c2c97f8c69b0e2d6"
+    },
+    {
+      "path": "tools/verify-art.mjs",
+      "sha256": "8d90292ed52eee21a55c5b851c9420a5ba182a7f362aecd4c2ab75eed69d5564"
+    },
+    {
+      "path": "vite.config.js",
+      "sha256": "f7d748b3a96620624a2416076ea966e27c53b5f27f8420865f0f6dfd9534fb1d"
+    }
+  ]
+}

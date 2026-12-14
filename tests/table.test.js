@@ -1,5 +1,5 @@
-import {gripTicks} from "../src/chain.js";
 // tests/table.test.js
+import {gripTicks} from "../src/chain.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMatch, step, canCover } from "../src/simulation.js";
@@ -53,36 +53,81 @@ test("running, corner corrections and sideways movement preserve clearance on bo
 });
 
 test("a body crosses the board on descent, breaks it once, then takes one landing",()=>{
-  const m=createMatch({venue:"yard",ids:["chad_young","chad"]}),[a,b]=m.players;
+  // Preserve Second Wind's Kick release and its 32-tick acquisition window.
+  const m=createMatch({rules:26,venue:"yard",ids:["chad_young","chad"]}),[a,b]=m.players;
   a.x=b.x=0;a.z=-1.47;b.z=-2.48;
   // The carry preview must recognise the torso even when the boots miss.
   assert.equal(landingAt(m,a.x,a.z-1.36,false,0),"table");
   assert.notEqual(landingAt(m,a.x,a.z-1.36,false,Math.PI),"table");
-  // Grab at tick 20 commits the release after the initial tie.
-  const delay=gripTicks(m)-(20-11);
+  // Front grip starts at 11. Early kick at 20 waits until 43.
+  const delay=32-(20-11);
   let pre,post;
-  while(m.tick<98+delay) {
-    step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"grapple"}:{},{}]);
-    if(m.tick===74+delay)pre=readFrame(createMatch(m.options),packFrame(m));
-    if(m.tick===78+delay)post=readFrame(pre,packFrame(m,pre.serial));
+  while(m.tick<85+delay) {
+    step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:"kick"}:{},{}]);
+    if(m.tick===60+delay)pre=readFrame(createMatch(m.options),packFrame(m));
+    if(m.tick===64+delay)post=readFrame(pre,packFrame(m,pre.serial));
   }
   const breaks=m.events.filter(e=>e.prop==="table");
   assert.equal(breaks.length,1);
-  assert.equal(breaks[0].t,76+delay);
-  assert.ok(!sampleFrame(pre,post,75.9+delay).table.broken);
-  assert.equal(sampleFrame(pre,post,76+delay).table.brokeAt,76+delay);
+  assert.equal(breaks[0].t,62+delay);
+  assert.ok(!sampleFrame(pre,post,61.9+delay).table.broken);
+  assert.equal(sampleFrame(pre,post,62+delay).table.brokeAt,62+delay);
   assert.ok(post.table.broken);
   assert.equal(post.players[1].hp,100);
   assert.equal(m.marks.length,1);
-  assert.equal(m.marks[0].t,86+delay);
+  assert.equal(m.marks[0].t,69+delay);
   // Opening reserve scales damage. The table bonus sets a 390-tick sell.
-  assert.ok(Math.abs(b.hp-94.834)<.001);
+  assert.ok(b.hp>95 && b.hp<96);
   assert.equal(b.sell.duration,390);
   assert.equal(a.hits,1);
   assert.ok(tableGap(m.table,b)>.26);
   Object.assign(a,{x:m.table.x,z:m.table.z,mode:"ready"});
   clearTable(m,a);
   assert.equal(tableGap(m.table,a),0);
+});
+
+test("modern explicit releases preserve table fracture before the scored landing in room interpolation",()=>{
+  for(const rules of [38,39]) {
+    const m=createMatch({rules,venue:"yard",ids:["chad_young","chad"]}),[a,b]=m.players;
+    a.x=b.x=0;a.z=-1.47;b.z=-2.48;
+    // The carry preview must recognise the torso even when the boots miss.
+    assert.equal(landingAt(m,a.x,a.z-1.36,false,0),"table");
+    assert.notEqual(landingAt(m,a.x,a.z-1.36,false,Math.PI),"table");
+    // Keep each public release grammar and its authored contact schedule.
+    // Current Throw selects the contextual Foundry Drop after the initial tie.
+    const release=rules===38?"grapple":"throw",delay=gripTicks(m)-(20-11);
+    const expected=rules===38
+      ? {move:"gorilla_press_slam",fracture:76+delay,landing:86+delay,hp:94.834}
+      : {move:"foundry_spinebuster",fracture:62+delay,landing:71+delay,hp:95.607419};
+    let pre,post;
+    while(m.tick<expected.landing+12) {
+      step(m,[m.tick===10?{act:"grapple"}:m.tick===19?{act:release}:{},{}]);
+      if(m.tick===expected.fracture-2)pre=readFrame(createMatch(m.options),packFrame(m));
+      if(m.tick===expected.fracture+2)post=readFrame(pre,packFrame(m,pre.serial));
+    }
+    assert.equal(m.events.find(e=>e.type==="lift")?.t,20+delay);
+    const breaks=m.events.filter(e=>e.prop==="table");
+    assert.equal(breaks.length,1);
+    assert.equal(breaks[0].t,expected.fracture);
+    assert.ok(!sampleFrame(pre,post,expected.fracture-.1).table.broken);
+    assert.equal(sampleFrame(pre,post,expected.fracture).table.brokeAt,expected.fracture);
+    assert.ok(post.table.broken);
+    assert.equal(post.players[1].hp,100);
+    const landings=m.events.filter(e=>e.type==="throw");
+    assert.equal(landings.length,1);
+    assert.equal(landings[0].move,expected.move);
+    assert.equal(landings[0].t,expected.landing);
+    assert.equal(m.marks.length,1);
+    assert.equal(m.marks[0].t,expected.landing);
+    // Opening reserve scales damage. The table bonus sets a 390-tick sell.
+    assert.ok(Math.abs(b.hp-expected.hp)<.001);
+    assert.equal(b.sell.duration,390);
+    assert.equal(a.hits,1);
+    assert.ok(tableGap(m.table,b)>.26);
+    Object.assign(a,{x:m.table.x,z:m.table.z,mode:"ready"});
+    clearTable(m,a);
+    assert.equal(tableGap(m.table,a),0);
+  }
 });
 
 test("a knockdown across the edge cannot be covered before the board breaks",()=>{

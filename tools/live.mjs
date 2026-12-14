@@ -8,6 +8,7 @@ import {resumeAt} from "../src/turning-point.js";
 import {fighters,venues} from "../src/league.js";
 import {formats} from "../src/show.js";
 import {strategies} from "../src/trials.js";
+import {freshnessGrace} from "../edge/health.js";
 
 const origin = "https://frwf2.ja1.io";
 const {version}=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
@@ -64,10 +65,11 @@ async function verify(){
   const rotation=6*60*60*1000;
   assert.ok(Number.isSafeInteger(lab.latest.at) && lab.latest.at>=0 && lab.latest.at%rotation===0,
     "Fight Lab UTC rotation slot");
-  const lag=Date.now()-lab.latest.at;
-  assert.ok(lag>=-60000 && lag<rotation+300000,"Fight Lab outside the current rotation");
-  assert.equal(lab.health,"fresh");
   assert.equal(lab.nextAt,lab.latest.at+rotation,"Fight Lab next six-hour rotation");
+  assert.ok(lab.latest.at<=Date.now()+60000 && Date.now()-lab.latest.at<=rotation+freshnessGrace,
+    "Fight Lab latest evaluation is stale or from the future");
+  assert.equal(lab.health?.status,"ready","Fight Lab scheduler is not healthy");
+  assert.ok(Number.isSafeInteger(lab.health.nextAttemptAt),"Fight Lab has no scheduled wake-up");
   if(lab.match?.point) {
     const m=createMatch(lab.match);
     resumeAt(m,lab.match.point);
@@ -83,6 +85,8 @@ async function verify(){
   verifyShowCard(show.next,"Next broadcast");
   assert.ok(show.current.start<=show.now && show.now<show.current.end,"Broadcast is on air");
   assert.equal(show.current.end,show.next.start,"Broadcast cards are continuous");
+  assert.equal(show.health?.status,"ready","Broadcast booking is degraded");
+  assert.ok(Number.isSafeInteger(show.health.nextAttemptAt),"Broadcast has no scheduled wake-up");
   console.log("Verified broadcast",show.current.seed,show.next.seed,show.current.strategy);
   const ladder=await (await get("/api/ladder")).json();
   assert.ok(Array.isArray(ladder.rows)&&ladder.rows.length<=10);

@@ -1,5 +1,7 @@
-// Reconstruct the directed replay from ordinary inputs on the selected rigs.
+// src/demonstration.js
+// Teach the current controls with ordinary inputs on the selected rigs.
+import {currentRules} from "./league.js";
 export function switchTape(options){
-  return {v:5,demo:true,options:{...options,mode:"training",drill:"switch",venue:"dome",rules:5},
-    changes:[[0,{act:"grapple"}],[1,{}],[8,{act:"dodge"}],[9,{}],[31,{act:"punch"}],[32,{}]]};
+  return {v:currentRules,demo:true,options:{...options,mode:"training",drill:"switch",venue:"dome",rules:currentRules},
+    changes:[[0,{act:"grapple"}],[1,{}],[8,{act:"dodge"}],[9,{}],[31,{act:currentRules>=31?"action":"punch"}],[32,{}]]};
 }

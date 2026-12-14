@@ -4,7 +4,7 @@ import test from "node:test";
 import { Input, readPress } from "../src/input.js";
 import { StrikeTiming } from "../src/strike-timing.js";
 import { packFrame, readFrame, sampleFrame } from "../src/broadcast.js";
-import { createMatch, step } from "../src/simulation.js";
+import { createMatch, step, currentRules } from "../src/simulation.js";
 
 const punch = { act: "punch", x: 1 };
 function drill(range, guard = false, rules) {
@@ -59,11 +59,11 @@ test("queued touches and simultaneous pad presses retain independent control sna
     input.touches.clear();
     pad.axes[0] = 1;
     for (const i of [0, 1, 10]) pad.buttons[i].pressed = true;
-    assert.deepEqual(input.sample(), { act: "punch", x: -1, z: 0, guard: true, run: false });
+    assert.deepEqual(input.sample(), { act: "punch", pressId:1, x: -1, z: 0, guard: true, run: false });
     pad.axes[0] = -1;
     pad.buttons[10].pressed = false;
-    for (const act of ["punch", "kick"])
-      assert.deepEqual(input.sample(), { act, x: 1, z: 0, guard: false, run: true });
+    for (const [i,act] of ["punch", "kick"].entries())
+      assert.deepEqual(input.sample(), { act, pressId:i+2, x: 1, z: 0, guard: false, run: true });
     assert.deepEqual(input.sample(), { act: null, x: -1, z: 0, guard: false, run: false });
     assert.ok(Number.isFinite(input.queueMs));
   } finally {
@@ -97,7 +97,7 @@ test("a three-button burst between paints preserves each link and replays exactl
 });
 
 test("room interpolation starts contact, reaction and damage together inside a four-tick packet", () => {
-  for(const [rules,t] of [[31,12],[38,9]]) for (const guard of [false,true]) {
+  for(const [rules,t] of [[31,12],[38,9],[currentRules,9]]) for (const guard of [false,true]) {
     const m=createMatch({rules});
     m.players[0].x = -.55;
     m.players[1].x = .55;

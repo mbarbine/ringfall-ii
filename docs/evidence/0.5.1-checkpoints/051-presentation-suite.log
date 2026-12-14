@@ -1,0 +1,231 @@
+Fitted lift support {
+  grip: 0.08843110745877251,
+  crown: 0.37471748287377,
+  boot: 6.661338147750939e-16,
+  hipStep: 0.24397983106159685,
+  hipAt: 'chelsea,atlas signature_dale 47',
+  at: 'atlas,chelsea signature_dale 24',
+  bootAt: 'atlas,chelsea signature_dale 19'
+}
+Fitted cover support {
+  post: 8.743006318923108e-16,
+  hook: 0.08312049802117291,
+  knee: 2.3314683517128287e-15,
+  height: 0.38493284455930377
+} { pulses: 75, escapes: 9 }
+✔ resting guards settle into a compact base on the actual roster rigs (1597.6371ms)
+✔ paired lifts use reachable separated support surfaces while keeping both boots under the carrier (810.50246ms)
+✔ rotated covers keep a planted post and leg hook through real escape taps (701.755707ms)
+✔ articulated fall particles hit the floor, dissipate impulse and are independently seekable (251.323768ms)
+✔ two-handed object profiles keep both wrists on their handle spans through the contact beat (230.608995ms)
+✔ released limbs follow the recorded impact axis instead of the receiver's facing (192.417564ms)
+✔ normal rear-switch inputs lead to fitted hand and knee contacts in both seats (225.993348ms)
+Repeated jab render cycles [{"hz":60,"cycles":[{"travel":0.7900524205782147,"recovery":0.7538841902242037,"peakAt":8},{"travel":0.7542432111977393,"recovery":0.7542423144588535,"peakAt":8},{"travel":0.7538966400181988,"recovery":0.7530737751078755,"peakAt":8},{"travel":0.7545336757529351,"recovery":0.7545336757529351,"peakAt":8},{"travel":0.7536530488222132,"recovery":0.753507472010069,"peakAt":8}]},{"hz":30,"cycles":[{"travel":0.7900524205782147,"recovery":0.7538592397518398,"peakAt":8},{"travel":0.7542432111977393,"recovery":0.7542394650326869,"peakAt":8},{"travel":0.7539052425459469,"recovery":0.7530569020390397,"peakAt":8},{"travel":0.7545068055550257,"recovery":0.7545068055550257,"peakAt":8},{"travel":0.7536318130768763,"recovery":0.7534797025460803,"peakAt":8}]},{"hz":20,"cycles":[{"travel":0.6623327072260716,"recovery":0.6261395263996967,"peakAt":9},{"travel":0.6472862217089074,"recovery":0.6472835352823005,"peakAt":10},{"travel":0.7531561835621998,"recovery":0.7530416685535537,"peakAt":8},{"travel":0.6616551572549982,"recovery":0.6616551572549982,"peakAt":9},{"travel":0.6183330983880192,"recovery":0.6181809878572232,"peakAt":10}]}]
+✔ scored sidestep hooks stay fitted on both sides when cold-seeking the simultaneous-contact frame (212.987454ms)
+✔ five same-ID action instances retain five visible jab extension and recovery cycles at 60, 30 and 20 Hz (476.4623ms)
+Breakfall fitted paths {
+  rules: 39,
+  cases: 32,
+  escapes: 16,
+  hits: 16,
+  hipStep: 0.26278640429166406,
+  boundaryStep: 0.036950059369133724,
+  escapeBoot: 0.00015738468112824755,
+  escapeStance: 0.00004233724605263589,
+  shinFloor: 0.09099999999999966,
+  soleFloor: -5.551115123125783e-16,
+  shinAt: [ 'chelsea', 'atlas', 'freight_press', 'sling', false, 83, 60 ],
+  soleAt: [ 'chelsea', 'atlas', 'circuit_destroyer', 'sling', false, 32, 9 ],
+  hipAt: [
+    'chelsea',
+    'atlas',
+    'tide_side_toss',
+    'sling',
+    false,
+    59,
+    'thrown'
+  ]
+}
+✔ normal release choices preserve scored landings and matching turn-outs on fitted bodies (4314.187125ms)
+✔ Switchback leads with the boot at contact in real time and on a direct seek (459.721629ms)
+Wrist, elbow or ankle to target joint, max mm {
+  skywheel_high_kick: 136,
+  orbit_sweep: 135,
+  comet_high_elbow: 347,
+  split_boot_kick: 171,
+  roll_high_kick: 136,
+  butterfly_side_kick: 135,
+  ridge_high_punch: 136,
+  canyon_hook: 142,
+  stampede_kick: 135,
+  scythe_sweep: 135,
+  rail_crossbody: 160,
+  switch_uppercut: 136,
+  overpass_high_kick: 136,
+  blue_ridge_kick: 171,
+  thunder_high_punch: 136,
+  hawk_hook: 138,
+  switchback_kick: 135,
+  skyline_high_kick: 136,
+  falling_cross: 163,
+  sunset_high_punch: 136,
+  cascade_kick: 171,
+  comet_crescent: 136,
+  faultline_kick: 171,
+  summit_high_kick: 136,
+  rockslide_cross: 160,
+  eclipse_hook: 136,
+  vault_high_cross: 136,
+  comet_hook: 138,
+  switch_air_kick: 135,
+  orbit_high_kick: 136,
+  meteor_high_punch: 139,
+  jetstream_kick: 135,
+  canyon_press: 161,
+  runway_kick: 135,
+  pendulum_sweep: 135,
+  spring_uppercut: 145,
+  backspin_sweep: 135
+}
+✖ flight contacts reach fitted joints with rigid limbs across weight classes (3248.317865ms)
+Ground rig maxima (m) {
+  dropGap: 0.2778127102784727,
+  mountGap: 0.18236897727786644,
+  hairGap: 0.09279279766998018,
+  ankleGap: 0.1780271715891902,
+  hipStep: 0.16088142250053886,
+  lowestFoot: 0.089030499002835
+}
+✔ ground drops, hair grips, mounted strikes and apron pulls keep contact on fitted bodies (1321.124276ms)
+✔ current covers seat the sternum across the chest and keep a hand on the folded knee (1126.401826ms)
+✔ mounted body hooks reach the fitted chest and a bridge keeps both pelvis paths continuous (506.33634ms)
+Follow step maximum hip motion 0.037447190682627425 minimum ankle clearance 0.08903049900283516
+✔ the follow step loads the knee and both feet clear the mat through the planted approach (373.365864ms)
+Wrist to head joint 92 samples, p95 177 mm, max 179 mm
+Wrist to facing guard wrist 92 samples, p95 76 mm, max 76 mm
+Support ankle height error 4098 samples, p95 0 mm, max 0 mm
+Support ankle travel 4098 samples, p95 0 mm, max 0 mm
+✔ roster footwork and both hooks against the shortest and tallest rigs (3057.509807ms)
+✔ custom builds keep the facing hand through a rotated, sparsely sampled step (110.793877ms)
+✔ all signature pairs and carried releases sample the same pose clock (0.77598ms)
+Hand to hooked knee 341 samples, p95 98 mm, max 98 mm
+Hip motion per tick 4532 samples, p95 117 mm, max 245 mm
+Head motion per tick 4532 samples, p95 143 mm, max 329 mm
+Foot motion per walking tick 1926 samples, p95 92 mm, max 226 mm
+✔ a complete autonomous card keeps rigid links, sustained pins and room frames in sync (848.504994ms)
+✔ the backstage pickup maintains a grip without driving the head through the spine (225.734593ms)
+✔ the Cyclone back kick extends toward the opponent, even with the torso turned away (143.214712ms)
+✔ trip and both drag directions load below standing height, land and flow into a pinfall (309.168852ms)
+87 hips 6620 samples, p95 102 mm, max 247 mm
+87 head 6620 samples, p95 124 mm, max 334 mm
+87 wrist 13240 samples, p95 159 mm, max 276 mm
+87 ankle 13240 samples, p95 121 mm, max 237 mm
+17 hips 11226 samples, p95 79 mm, max 231 mm
+17 head 11226 samples, p95 109 mm, max 310 mm
+17 wrist 22452 samples, p95 130 mm, max 257 mm
+17 ankle 22452 samples, p95 106 mm, max 226 mm
+87 hips 8816 samples, p95 76 mm, max 231 mm
+87 head 8816 samples, p95 104 mm, max 316 mm
+87 wrist 17632 samples, p95 129 mm, max 257 mm
+87 ankle 17632 samples, p95 98 mm, max 237 mm
+42 hips 7026 samples, p95 85 mm, max 245 mm
+42 head 7026 samples, p95 107 mm, max 329 mm
+42 wrist 14052 samples, p95 139 mm, max 278 mm
+42 ankle 14052 samples, p95 112 mm, max 226 mm
+42 hips 8966 samples, p95 74 mm, max 253 mm
+42 head 8966 samples, p95 102 mm, max 329 mm
+42 wrist 17932 samples, p95 126 mm, max 278 mm
+42 ankle 17932 samples, p95 103 mm, max 226 mm
+87 hips 10728 samples, p95 91 mm, max 263 mm
+87 head 10728 samples, p95 114 mm, max 329 mm
+87 wrist 21456 samples, p95 148 mm, max 278 mm
+87 ankle 21456 samples, p95 116 mm, max 254 mm
+87 hips 8078 samples, p95 78 mm, max 263 mm
+87 head 8078 samples, p95 102 mm, max 329 mm
+87 wrist 16156 samples, p95 130 mm, max 278 mm
+87 ankle 16156 samples, p95 102 mm, max 226 mm
+7 hips 11626 samples, p95 81 mm, max 260 mm
+7 head 11626 samples, p95 109 mm, max 316 mm
+7 wrist 23252 samples, p95 136 mm, max 257 mm
+7 ankle 23252 samples, p95 108 mm, max 245 mm
+17 hips 10060 samples, p95 69 mm, max 263 mm
+17 head 10060 samples, p95 96 mm, max 355 mm
+17 wrist 20120 samples, p95 123 mm, max 255 mm
+17 ankle 20120 samples, p95 97 mm, max 226 mm
+11 hips 6682 samples, p95 77 mm, max 263 mm
+11 head 6682 samples, p95 102 mm, max 310 mm
+11 wrist 13364 samples, p95 125 mm, max 257 mm
+11 ankle 13364 samples, p95 105 mm, max 226 mm
+✔ live rules track both hands and boots through a whole unassisted match (10602.603453ms)
+2116 exchanges, minimum head-joint separation 294 mm
+✔ every ordered pairing clears both heads and agrees across local, room and highlight poses (8034.983526ms)
+Hooks across five paths 20246 samples, p95 176 mm, max 205 mm
+Blocks across five paths 23424 samples, p95 95 mm, max 109 mm
+52900 attempts, 43670 contacts, minimum head-joint separation 262 mm
+✔ moving opponents stay within hook reach across the cast and at the edge of range (44606.793233ms)
+✔ catch grips, mat recovery and high kicks use fitted bodies and clear the deck (879.000533ms)
+✔ contact uses the striking wrist, knee or boot on the first damage frame (464.460357ms)
+229 strikes, 3 size pairings 2476 samples, p95 204 mm, max 251 mm
+✔ different heights keep short and long strikes in reach without stretching a bone (46681.114711ms)
+✔ Guard and Grab follows the opponent’s stance through head contact and separation (486.548784ms)
+✔ the same press swings through air, stops on guard, or moves the defender (686.281953ms)
+✔ inside knees and hooks reach the torso or the actual blocking hand (1054.134593ms)
+✔ Jungle lift keeps Dale planted, the receiver's wrists aligned and both faces in frame (177.071746ms)
+✔ inverted lifts keep the crown above the timber and both boots inside the shot (694.375428ms)
+✔ the two sides of a cover plant the knees, brace the hand and leave the folded leg clear (625.776728ms)
+✔ the official's boots touch down and the counting hand lands on each beat (251.41692ms)
+✔ Yard 174506 plays through the table, a kick-out and the third count without intervention (884.643067ms)
+46 inverted table landings, minimum surface clearance 8 mm
+✔ every roster build clears the solid table on the piledriver and jackhammer (12544.451812ms)
+✔ a tap deflects the firing hand, separates the wrists and carries through to a counter (229.876891ms)
+✔ close parries leave room for the crescent to unfold on both sides in a live CPU exchange (253.662494ms)
+✔ shoulder holds, eight releases and both dismounts have continuous pelvis paths across body sizes (1312.660902ms)
+✔ live pickups from the floor keep head and hips on a continuous arc and boots above the mat (1177.946722ms)
+✔ Underground 60148 clears the table lane in motion and on seek (59.76643ms)
+✔ standing strikes lead with the limb, keep support and finish the step without chasing recoil (288.536851ms)
+✔ a live sprint and turn keep the fitted head, shoulder, knee and boots on their paths (539.094206ms)
+✔ a wide collar tie steps in on both sides and walks back out at the expiry (158.32011ms)
+✔ directional inside contacts finish on a torso, face or blocking wrist across the four styles (772.538994ms)
+✔ trapped hands stay on the controlling forearms across clutch beats and effort taps (627.320037ms)
+Roughhouse fitted support {
+  rules: 39,
+  cases: 24,
+  supported: 648,
+  grip: 0.15932153889778564,
+  crown: 0.3939609715390926,
+  releasedCrown: 0.3228946827631101,
+  boot: 6.661338147750939e-16,
+  hipStep: 0.23046516391116348,
+  landingStep: 0.004133495893529169,
+  hipAt: [ 'atlas', 'chelsea', 'overpass_gutwrench', 36, 'thrown' ],
+  gripAt: [ 'atlas', 'chelsea', 'overpass_gutwrench', 57 ]
+}
+✔ normal direction and Slam inputs retain support and continuity through all eight faster casts (3274.618398ms)
+✔ a heavier slam has a longer, stronger response at its deck position (4.79682ms)
+✔ a dive owns its landing and leaves simultaneous unrelated hits audible (3.087924ms)
+✔ crowd triggers are spaced and mute disconnects all tails before re-enabling (2.848273ms)
+✔ sections answer on the audio clock without playing a late cue after decode (3.378972ms)
+ℹ tests 53
+ℹ suites 0
+ℹ pass 52
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162727.464087
+
+✖ failing tests:
+
+test at tests/flight-rig.test.js:40:1
+✖ flight contacts reach fitted joints with rigid limbs across weight classes (3248.317865ms)
+  AssertionError [ERR_ASSERTION]: comet_high_elbow missed target joint by 0.34688197144596983
+      at TestContext.<anonymous> (tests/flight-rig.test.js:65:52)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

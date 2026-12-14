@@ -59,6 +59,7 @@ export function lariatContact(owner,f,receiver) {
     target.lerp(belt,.22);
     c.leg.lower.getWorldPosition(point).lerp(target,drive);
     aimAt(c.leg.upper,c.leg.lower,point);
+    if(owner.rules>=31)c.leg.middleFixed=owner.transition.tick;
     c.leg.upper.getWorldPosition(target);
     target.add(offset.set(side*.09,-.23,-.33).applyQuaternion(world));
     c.leg.tip.getWorldPosition(point).lerp(target,drive);

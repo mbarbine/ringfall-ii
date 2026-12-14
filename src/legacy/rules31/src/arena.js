@@ -1,0 +1,826 @@
+import {stageMoment} from "./performance.js";
+import { houseLight } from "./house-light.js";
+import { adapt, frameBudget } from "./frame-budget.js";
+import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
+// Venue construction and broadcast camera never feed state back into the match.
+import { Portrait } from "./portrait.js";
+import { contactShadows } from "./contact-shadows.js";
+import {bowRope} from "./rope-contact.js";
+import { followOfficial } from "./official.js";
+import { clearance, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
+import { liveVenue } from "./venue-live.js";
+import { drawEquipment } from "./environment-render.js";
+import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
+import {clearLens} from "./sightline.js";
+import { poseCard } from "./ensemble.js";
+import { shadeContact } from "./athlete.js";
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { lightVenue, crowdReaction, ImpactFX } from "./ringside.js";
+import { stageVenue } from "./scenery.js";
+import { loadActor } from "./actors.js";
+import art from "./data/visuals.json" with { type: "json" };
+import { venues } from "./league.js";
+const mat = (color, roughness = 0.72, metalness = 0) =>
+  new T.MeshStandardMaterial({ color, roughness, metalness });
+const posters = [
+  "helltown-throwdown",
+  "the-claw",
+  "claw-vs-trevor",
+  "dale-damage",
+  "beer-bandits",
+  "mondo-vs-karate-kyle",
+];
+export class Arena {
+  constructor(canvas, spectator = false) {
+    this.spectator = spectator;
+    this.touchDisplay = matchMedia("(pointer:coarse),(max-width:750px)");
+    this.canvas = canvas;
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      alpha: spectator,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
+    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.03;
+    this.scene = new T.Scene();
+    this.showLight=houseLight(this.scene);
+    this.drawShadows = contactShadows(this.scene);
+    this.impactFX = new ImpactFX(this.scene);
+    this.blood = true;
+    this.camera = new T.PerspectiveCamera(34, 1, 0.05, 100);
+    this.venue = new T.Group();
+    this.scene.add(this.venue);
+    this.actors = [];
+    this.tokens = 0;
+    this.target = new T.Vector3();
+    this.toward = new T.Vector3();
+    this.targetPoint = new T.Vector3();
+    this.previousView = new T.Vector3();
+    this.camPos = new T.Vector3();
+    this.textures = new Map();
+    this.textureLoader = new T.TextureLoader();
+    this.ambient=new T.HemisphereLight(0xfff0e1,0x42495c,1.32);
+    this.scene.add(this.ambient);
+    const key = new T.DirectionalLight(0xffe7d1, 3.1);
+    key.position.set(-4, 10, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, {
+      left: -12,
+      right: 12,
+      top: 10,
+      bottom: -10,
+    });
+    key.shadow.normalBias = 0.025;
+    this.scene.add(key,key.target);
+    this.key = key;
+    const rim = new T.DirectionalLight(0x88b5ed, 2.8);
+    rim.position.set(2, 4, -5);
+    this.scene.add(rim);
+    this.rim = rim;
+    this.camera.position.set(1, 4.3, 9.4);
+    this.cameraBase = this.camera.position.clone();
+    this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    this.budget = frameBudget(this.touchDisplay.matches);
+    this.pixelCap = this.budget.cap;
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
+    this.resize();
+  }
+  configure(quality,reduced){
+    this.quality=quality;
+    this.budget = frameBudget(this.touchDisplay.matches);
+    this.pixelCap = quality === "performance" ? 1 : quality === "cinema" ? 2 : this.budget.cap;
+    this.renderer.shadowMap.enabled = quality !== "performance";
+    this.minimizeMotion={matches:reduced};
+    this.resize();
+  }
+  resize() {
+    if (this.renderer.xr.isPresenting) return;
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.pixelCap));
+    this.renderer.setSize(w, h, false);
+    this.viewHeight=h;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+  texture(url, repeat = 1) {
+    const k = url + "#" + repeat;
+    if (this.textures.has(k)) return this.textures.get(k);
+    const t = this.textureLoader.load(url);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+    if (repeat !== 1) {
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(repeat, repeat);
+    }
+    this.textures.set(k, t);
+    return t;
+  }
+  mesh(geometry, material, x = 0, y = 0, z = 0) {
+    const m = new T.Mesh(geometry, material);
+    m.position.set(x, y, z);
+    m.receiveShadow = true;
+    this.venue.add(m);
+    return m;
+  }
+  box(x, y, z, w, h, d, material) {
+    return this.mesh(new T.BoxGeometry(w, h, d), material, x, y, z);
+  }
+  bar(a, b, r, material) {
+    const va = new T.Vector3(...a),
+      vb = new T.Vector3(...b),
+      d = vb.clone().sub(va);
+    const m = this.mesh(new T.CylinderGeometry(r, r, d.length(), 8), material);
+    m.position.copy(va.add(vb).multiplyScalar(0.5));
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    return m;
+  }
+  ringRope(length, across, x, y, z, material) {
+    const g = new T.CylinderGeometry(0.024, 0.024, length, 8, 20);
+    if (across) g.rotateZ(Math.PI / 2);
+    else g.rotateX(Math.PI / 2);
+    const vertices = g.attributes.position;
+    const vibration = new Float32Array(vertices.count * 3);
+    const bow = new Float32Array(vertices.count * 3);
+    for (let i = 0; i < vertices.count; i++) {
+      const along = across ? vertices.getX(i) : vertices.getZ(i);
+      const envelope = Math.cos((Math.PI * along) / length);
+      vertices.setY(i, vertices.getY(i) - envelope * 0.036);
+      bow[3 * i + (across ? 2 : 0)] = Math.sign(x || z) * 0.31 * envelope;
+      vibration[3 * i + 1] = 0.075 * envelope;
+      vibration[3 * i + (across ? 2 : 0)] = 0.034 * envelope;
+    }
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = [new T.Float32BufferAttribute(vibration, 3), new T.Float32BufferAttribute(bow, 3)];
+    const rope = this.mesh(g, material, x, y, z);
+    this.ropes.push(rope);
+  }
+  placard(label, sub) {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 192;
+    const g = c.getContext("2d");
+    g.fillStyle = "#141416";
+    g.fillRect(0, 0, 1024, 192);
+    g.fillStyle = "#ef532d";
+    g.fillRect(0, 0, 18, 192);
+    g.fillStyle = "#e7e2d5";
+    g.font = "italic 900 108px sans-serif";
+    g.fillText(label, 38, 116, 945);
+    g.font = "bold 29px monospace";
+    g.fillStyle = "#df9d69";
+    g.fillText(sub.toUpperCase(), 46, 165);
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    return new T.MeshBasicMaterial({ map: t });
+  }
+  build(id) {
+    if (this.venueId === id) return;
+    this.venueId = id;
+    this.ropes = [];
+    this.deck = [];
+    this.decoration?.release();
+    this.decoration?.group.removeFromParent();
+    this.decoration = null;
+    const resources = new Set();
+    this.venue.traverse((o) => {
+      if (o.isMesh || o.isSprite) {
+        if (o.isMesh) resources.add(o.geometry);
+        resources.add(o.material);
+        if (o.material.map?.isCanvasTexture) resources.add(o.material.map);
+      }
+    });
+    this.venue.clear();
+    resources.forEach((r) => r.dispose());
+    const v = venues[id],
+      x = v.x,
+      z = v.z;
+    lightVenue(this, id, v);
+    const firstRingPart = this.venue.children.length;
+    const steel = mat(0x444751, 0.38, 0.7),
+      ink = mat(0x20212a),
+      leather = mat(v.color, 0.44),
+      wood = mat(0x917157);
+    leather.map = this.texture("/kit/surface-turnbuckle-vinyl.webp", 1);
+    wood.map = this.texture(art.surfaces.timber, 4);
+    const floor = mat(v.ring ? 0xc6c0b3 : id === "yard" ? 0x8c9d6b : 0x797777);
+    const surface = v.ring
+      ? "/kit/canvas-worn-ivory.webp"
+      : id === "backstage"
+        ? "/kit/floor-backstage-concrete.webp"
+        : id === "underground"
+          ? "/kit/surface-safety-rubber.webp"
+          : art.surfaces[v.floor];
+    floor.map = this.texture(surface, 4);
+    floor.bumpMap = floor.map;
+    floor.bumpScale = v.ring ? 0.014 : 0.035;
+    if (v.ring) {
+      const canvas = this.mesh(deckGeometry(new T.PlaneGeometry(2*x, 2*z, 36, 28), v), floor, 0, 0, 0);
+      canvas.rotation.x = -Math.PI / 2;
+      this.deck.push(canvas);
+      this.box(0, -0.205, 0, 2*x, 0.21, 2*z, ink);
+    } else this.box(0, -0.16, 0, 2 * x, 0.32, 2 * z, floor);
+    const aisle=mat(0x47454a,.84);
+    if(v.ring) {
+      aisle.map=this.texture("/kit/floor-backstage-concrete.webp",14);
+      aisle.bumpMap=aisle.map;
+      aisle.bumpScale=.023;
+    }
+    this.box(0, -0.775, 0, 58, 0.2, 48, aisle);
+    if (v.ring) {
+      this.box(0, -0.48, 0, 2 * x, 0.55, 2 * z, ink);
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          this.bar([sx * x, -0.59, sz * z], [sx * x, 1.48, sz * z], 0.1, steel);
+          for (const h of [0.48, 0.9, 1.33])
+            this.box(
+              sx * (x - 0.035),
+              h,
+              sz * (z - 0.035),
+              0.26,
+              0.19,
+              0.25,
+              leather,
+            );
+        }
+      for (const h of [0.48, 0.9, 1.33]) {
+        const rope = mat(h === 0.9 ? 0xddd4c2 : v.color, 0.43);
+        for (const side of [-1, 1]) {
+          this.ringRope(2 * x, true, 0, h, side * z, rope);
+          this.ringRope(2 * z, false, side * x, h, 0, rope);
+        }
+      }
+      for (const side of [-1, 1])
+        this.mesh(
+          new T.PlaneGeometry(5, 0.52),
+          this.placard("FRWF", "Ringfall II"),
+          0,
+          -0.42,
+          z * side + 0.015 * side,
+        ).rotation.y = side === 1 ? 0 : Math.PI;
+      if (this.spectator) {
+        for (const part of this.venue.children.slice(firstRingPart))
+          if (part.position.y > -0.78) part.userData.ring = true;
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        this.box(
+          x * side,
+          0.34,
+          0,
+          0.12,
+          0.7,
+          z * 2,
+          id === "yard" ? wood : steel,
+        );
+        this.box(
+          0,
+          0.34,
+          z * side,
+          x * 2,
+          0.7,
+          0.12,
+          id === "yard" ? wood : steel,
+        );
+      }
+    }
+    const rear = -z - 6.0;
+    // Warm practical lights across the truss keep the fighters readable against darker seating.
+    const lamp = this.truss = new T.MeshBasicMaterial({ color: 0xffe0b4 });
+    const hazeCanvas = document.createElement("canvas");
+    hazeCanvas.width = hazeCanvas.height = 64;
+    const ctx = hazeCanvas.getContext("2d"),
+      glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, "rgba(255,230,182,.92)");
+    glow.addColorStop(0.12, "rgba(255,206,129,.63)");
+    glow.addColorStop(1, "rgba(255,193,120,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 64, 64);
+    const halo = new T.CanvasTexture(hazeCanvas);
+    const lightSprite = this.halo = new T.SpriteMaterial({
+      map: halo,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    });
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const lx = side * (3.5 + 0.46 * i);
+        this.box(lx, 4.05, rear, 0.24, 0.13, 0.15, lamp);
+        const sprite = new T.Sprite(lightSprite);
+        sprite.position.set(lx, 4.05, rear + 0.1);
+        sprite.scale.setScalar(1.27);
+        this.venue.add(sprite);
+      }
+    if (id !== "yard") {
+      const back = mat(id === "turkey_dome" ? 0x544233 : 0x302d32);
+      back.map = this.texture(
+        id === "turkey_dome" ? art.surfaces.timber : art.surfaces.concrete,
+        7,
+      );
+      this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back);
+      for (const side of [-1, 1])
+        this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back);
+    }
+    if (v.ring) {
+      const badge = document.createElement("canvas");
+      badge.width = 1024;
+      badge.height = 384;
+      const b = badge.getContext("2d");
+      b.textAlign = "center";
+      b.fillStyle = "#2a2925";
+      b.font = "italic 1000 232px Arial Black, sans-serif";
+      b.fillText("FRWF", 512, 245);
+      b.font = "700 42px monospace";
+      b.fillText("R I N G F A L L   I I", 512, 312);
+      const ink = new T.CanvasTexture(badge);
+      ink.colorSpace = T.SRGBColorSpace;
+      const decal = this.mesh(
+        deckGeometry(new T.PlaneGeometry(3.7, 1.45, 16, 8), v),
+        new T.MeshBasicMaterial({
+          map: ink,
+          transparent: true,
+          opacity: 0.16,
+          depthWrite: false,
+        }),
+        0,
+        0.003,
+        0,
+      );
+      decal.rotation.x = -Math.PI / 2;
+      this.deck.push(decal);
+    }
+    this.houseBoard = this.mesh(
+      new T.PlaneGeometry(7.9, 1.5),
+      this.placard(v.name.toUpperCase(), "FRWF   /   RINGFALL II"),
+      0,
+      3.7,
+      rear,
+    );
+    for (const side of [-1, 1]) {
+      this.bar([side * 7.4, -0.65, rear], [side * 7.4, 5.2, rear], 0.12, steel);
+      for (let i = 0; i < 3; i++)
+        this.box(
+          side * (5.2 + i * 0.75),
+          4.95,
+          rear,
+          0.52,
+          0.09,
+          0.14,
+          new T.MeshBasicMaterial({ color: i === 1 ? 0xffecd0 : v.accent }),
+        );
+    }
+    this.bar([-7.6, 5.18, rear], [7.6, 5.18, rear], 0.11, steel);
+    for (let i = 0; i < posters.length; i++) {
+      const screen = new T.MeshBasicMaterial({
+        map: this.texture("/archive/" + posters[i] + ".png"),
+        color: 0xbdb2a9,
+      });
+      this.mesh(
+        new T.PlaneGeometry(1.45, 1.68),
+        screen,
+        (i - 2.5) * 2.1,
+        2.08,
+        rear + 0.04,
+      );
+    }
+    if (id==="yard") {
+      // Both fan rows stand on the same levels as the imported risers.
+      const seats=-z-4.5;
+      this.box(0,-.58,seats+1.14,13.2,.22,.8,wood);
+      this.box(0,-.385,seats+.40,13.2,.61,.76,wood);
+      for (const x of [-6.48,-3.23,0,3.23,6.48])
+        this.bar([x,-.68,seats+1.61],[x,.36,seats+1.61],.028,steel);
+      for(const y of [-.13,.32])
+        this.bar([-6.48,y,seats+1.61],[6.48,y,seats+1.61],.028,steel);
+    }
+    if (id === "turkey_dome" || id === "yard") {
+      for (let i = -5; i <= 5; i++) {
+        this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood);
+      }
+      if (id === "turkey_dome")
+        for (const side of [-1, 1])
+          this.bar([side * 9, 3.55, rear], [0, 6.6, rear], 0.18, wood);
+    }
+    // Merge untouched stage pieces sharing a material. Animated ropes stay separate.
+    const batches = new Map();
+    for (const mesh of this.venue.children) {
+      if (
+        mesh.userData.ring ||
+        !mesh.isMesh ||
+        mesh.material.transparent ||
+        mesh.morphTargetInfluences ||
+        !mesh.receiveShadow
+      )
+        continue;
+      if (!batches.has(mesh.material)) batches.set(mesh.material, []);
+      batches.get(mesh.material).push(mesh);
+    }
+    for (const [material, meshes] of batches) {
+      if (meshes.length < 3) continue;
+      for (const mesh of meshes) {
+        mesh.updateMatrix();
+        mesh.geometry.applyMatrix4(mesh.matrix);
+      }
+      const combined = mergeGeometries(meshes.map((mesh) => mesh.geometry));
+      if (!combined) throw Error("Cannot batch static stage geometry");
+      for (const mesh of meshes) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+      }
+      this.mesh(combined, material);
+    }
+  }
+  async setCard(ids, venue, designs = []) {
+    const token = ++this.tokens;
+    this.build(venue);
+    const [actors, decor] = await Promise.all([
+      Promise.all(ids.map((id, i) => loadActor(id, designs?.[i]))),
+      this.decoration || stageVenue(venue, venues[venue]),
+    ]);
+    if (token !== this.tokens) {
+      actors.forEach((a) => a.release());
+      if (decor !== this.decoration) decor.release();
+      return;
+    }
+    this.decoration = decor;
+    this.venue.add(decor.group);
+    this.actors.forEach((a) => {
+      this.scene.remove(a.root);
+      a.release();
+    });
+    this.lastShot = null;
+    this.poseTick = null;
+    this.actors = actors;
+    actors.forEach((a) => this.scene.add(a.root));
+    this.snap = true;
+    this.poseTick = null;
+  }
+  draw(m, dt, replayEvent = null, tabletop = null) {
+    if (!m || !this.actors.length) return;
+    if(m.version>=25 && m.result?.winner!=null && m.options.mode!=="training" &&
+        m.showcase==null && !replayEvent && !tabletop && (m.options.mode==="online" || this.minimizeMotion.matches))
+      m=stageMoment(m,2.35,true);
+    if ((!this.quality || this.quality === "auto") && !tabletop &&
+        adapt(this.budget, dt, this.touchDisplay.matches)) {
+      const before = Math.min(devicePixelRatio, this.pixelCap);
+      this.pixelCap = this.budget.cap;
+      this.renderer.shadowMap.enabled = this.budget.shadows;
+      if (Math.min(devicePixelRatio, this.pixelCap) !== before) this.resize();
+    }
+    if (this.decoration?.table)
+      this.decoration.table.visible = !m.table?.broken;
+    this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
+    if (this.poseTick !== m.tick) {
+      this.poseTick = m.tick;
+      for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
+      poseCard(this.actors, m, this.blood);
+      const v = venues[this.venueId];
+      const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
+      if (q) {
+        for (const layer of this.deck) layer.morphTargetInfluences = q;
+        for (const [i, actor] of this.actors.entries()) {
+          const f = m.players[i];
+          if (f.outside || f.mode === "thrown") continue;
+          const onBack = f.mode === "grounded" || f.mode === "down" || f.mode === "covered";
+          actor.root.position.y += deckHeight(v, q,
+            f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
+        }
+      }
+      shadeContact(this.actors,m);
+      this.deflection=q;
+    }
+    drawEquipment(this.decoration?.equipment, m, this.actors);
+    liveVenue(this, m);
+    this.showLight(this,m,venues[this.venueId],tabletop);
+    if(this.venueId==="underground" && !this.minimizeMotion.matches){
+      const rail=m.events.findLast(e=>e.type==="surface" && m.tick-e.t<36);
+      if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
+    }
+    this.decoration?.equipment?.stains?.draw(m,this.blood,venues[this.venueId],this.deflection);
+    crowdReaction(this.decoration,m,this.minimizeMotion.matches,this.actors,
+      this.quality==="performance" || !this.renderer.shadowMap.enabled);
+    this.impactFX.draw(
+      m,
+      this.actors,
+      !this.minimizeMotion.matches,
+      this.blood,
+    );
+    const live = m.players.filter((f) => !f.eliminated);
+    const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),
+      cz = live.reduce((n, f) => n + f.z, 0) / Math.max(1, live.length);
+    const spread = live.reduce(
+      (n, f) => Math.max(n, Math.hypot(f.x - cx, f.z - cz)),
+      1,
+    );
+    // Frame close exchanges by skeleton clearance. Scaling the entire dolly
+    // by inverse aspect had made a phone portrait shot three times too wide.
+    const phone = this.touchDisplay.matches && !this.spectator;
+    const portrait = phone ? 1 : Math.max(1, 1.6 / this.camera.aspect),
+      distance = phone ? 4.18 + 1.18*(spread-1) : (4.6 + 1.6 * spread) * portrait;
+    const ref=this.decoration?.ref, count=countView(m);
+    if(ref)followOfficial(ref,m,cx,cz,dt,this.snap,this.minimizeMotion.matches,count);
+    this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
+    this.toward.set(cx, 1.05, cz);
+    this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
+    if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
+      const [a,b] = live;
+      const x = a.x - b.x, z = a.z - b.z;
+      const carry=live.find(f=>f.rack && (f.mode==="carrier" || (f.mode==="throw" && f.age<=13)));
+      const prior=this.snap?null:this.exchangeYaw;
+      const angle=this.exchangeYaw=carry ? shoulderYaw(carry.angle,prior,dt) : exchangeYaw(x,z,prior,dt);
+      const clinch = ["grip","held","throw","thrown","lock","trapped"].includes(a.mode);
+      const ground=m.version>=21 && live.some(f=>f.mode==="mat" || f.mode==="grounded");
+      const low = a.mode === "down" || b.mode === "down" || ground;
+      // Move in continuously from the approach. Stay low through the whole
+      // exchange, including the recovery between strikes.
+      const range = Math.hypot(x,z);
+      const tight = Math.max(0,Math.min(1,(3.15-range)/1.74));
+      const dolly = distance * (clinch ? .76 : low ? .86 : 1-(phone ? .265 : .337)*tight);
+      this.camPos.set(cx + dolly*Math.sin(angle), (low ? 2.48 : clinch ? 1.56 : 2-.95*tight) + dolly*.20,
+        cz + dolly*Math.cos(angle));
+      this.toward.y = carry ? 1.19 : low ? .76 : 1.05;
+      if(ground){
+        const rider=m.version>=31 && live.find(f=>f.mode==="mat" && f.action==="mount");
+        // Hold the open shoulder through the whole burst. Avoid a cut on
+        // each tap and leave room for the defender's counter on the HUD.
+        const lean=rider?.matPlay?.landed && !rider.matPlay.bridge?
+          Math.min(1,(rider.age-24)/18,(rider.duration-rider.age)/14):0;
+        const bias=lean ? .35*lean*Math.sin(rider.angle-angle) : 0;
+        groundFrame(this.actors,this.toward,this.camPos,this.camera.aspect,angle+bias);
+        if(lean>0 && this.camera.aspect>1.15)this.camPos.lerp(this.toward,.22*lean);
+      }
+    }
+    if (live.length>2 && !m.showground && !replayEvent) {
+      // Make room above and below simultaneous exchanges. The projected
+      // bounds pass still protects a thrown wrestler on the far side.
+      this.camPos.y+=.9+.21*spread;
+      this.toward.y=.96;
+    }
+    if (m.visitor && !this.minimizeMotion.matches && !replayEvent && !m.showground) {
+      const g=m.visitor;
+      const eject=g.outcome==="fan-out";
+      const fade=g.outcome?Math.min(1,Math.max(0,1-(m.tick-g.end-(eject?51:0))/58)):1;
+      const weight=Math.min(1,(m.tick-g.start)/27)*fade;
+      this.camPos.y+=weight*1.26;
+      this.camPos.z+=weight*1.35;
+      this.toward.z+=Math.max(-1.25,Math.min(1.25,(g.z-cz)*.31))*weight;
+      if(eject){
+        // Cut across the line of flight so the guest never fills the lens.
+        const front=g.toX===g.x, side=front?(cx>0?-1:1):1;
+        if (m.tick-g.end<3) this.snap=true;
+        const d=Math.max(6.7,distance)*Math.max(1,1.29/this.camera.aspect);
+        this.camPos.lerp(this.targetPoint.set(cx+(front?side*.94:.16)*d,4.03,cz+(front?.34:.98)*d),fade);
+        this.toward.lerp(this.targetPoint.set(cx+.34*(g.toX-cx),1.24,cz+.34*(g.toZ-cz)),fade);
+      }
+    }
+    if(m.showcase!=null && !this.minimizeMotion.matches){
+      const lead=m.players[m.showcase];
+      const deck=lead.outside?-.67:0;
+      this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2+deck,lead.z);
+      this.camPos.set(lead.x+1.5*Math.sin(m.tick*.012),1.28+deck,lead.z+4.65*Math.max(1,.9/this.camera.aspect));
+    }
+    if (m.showground) {
+      const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
+      this.toward.set(cx, 1.75, cz - 1.6);
+      this.camPos.set(cx + 1.45, 3.85, cz + d);
+    }
+    const charging = live.find((p) => p.mode === "rush"),
+      target = charging && m.players[charging.target];
+    if (target && !this.minimizeMotion.matches && !replayEvent) {
+      const progress = Math.min(1, charging.age / 24);
+      this.toward.x += (target.x - cx) * 0.28 * progress;
+      this.toward.z += (target.z - cz) * 0.28 * progress;
+      this.camPos.y -= 0.26 * progress;
+      this.camPos.x += Math.sign(target.x) * 0.37 * progress;
+    }
+    let pair;
+    if (replayEvent && !count?.path) {
+      const a = m.players[replayEvent.slot],
+        b = m.players[replayEvent.target];
+      if (a && b) {
+        const centerX = (a.x + b.x) / 2,
+          centerZ = (a.z + b.z) / 2;
+        const isThrow =
+          [
+            "throw",
+            "break",
+            "corner-hit",
+            "pad-crash",
+            "spill",
+            "rope-save",
+            "team-finish",
+            "pin-save",
+            "near-fall",
+            "dive-hit",
+            "chain-slam",
+          ].includes(replayEvent.type) ||
+          a.mode === "throw" ||
+          b.mode === "thrown";
+        const facial = replayEvent.zone === "head";
+        const head = facial && this.actors[replayEvent.target]?.bones.head;
+        const focusY = head
+          ? head.getWorldPosition(this.toward).y - 0.26
+          : (a.outside ? -0.67 : 0) + (isThrow ? 1.1 : 1.28);
+        const flank =
+          Math.cos(a.angle + 1.4) > Math.cos(a.angle - 1.4) ? 1 : -1;
+        const orbit = this.minimizeMotion.matches
+          ? 0
+          : 0.15 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55));
+        const axis=(replayEvent.axis??a.angle)+(facial?flank*1.4:1.22)+orbit;
+        pair = [this.actors[a.slot], this.actors[b.slot]];
+        const full = isThrow || [a, b].some(p =>
+          ["down", "covered", "cover", "kickout", "peel", "carrier", "carried", "out"].includes(p.mode));
+        if (full || !facial) {
+          replayFrame(pair, this.toward, this.camPos, this.camera.aspect, axis, a.outside ? -0.67 : 0);
+        } else {
+          const dist = 2.45 * Math.max(1, 1.54 / this.camera.aspect);
+          this.toward.set(centerX, focusY, centerZ);
+          this.camPos.set(centerX + Math.sin(axis) * dist, focusY + 0.19, centerZ + Math.cos(axis) * dist);
+          pair = null;
+        }
+      }
+    }
+    const fixed = this.angle && this.angle !== "Auto" && !m.showground &&
+      m.showcase == null && !replayEvent && !tabletop;
+    if (fixed) frameAngle(this.angle, this.camPos, this.toward, live, cx, cz, distance);
+    const closePin = !!(count?.path && live.length===2 && !tabletop && !m.showground &&
+      m.showcase==null && !this.minimizeMotion.matches && count.entry>=.6*count.path.duration);
+    if (closePin) pinFrame(m.players[count.defender],count.path.side,this.toward,this.camPos,fixed,this.camera.aspect,phone);
+    // Cut only on a crossing. Lerping opposing views travels through the mat.
+    if (closePin !== this.closePin && this.closePin != null &&
+        this.targetPoint.subVectors(this.camPos,this.toward).dot(
+          this.previousView.subVectors(this.cameraBase,this.target)) < 0) this.snap=true;
+    this.closePin=closePin;
+    const shot = !fixed && !replayEvent && !tabletop && !this.minimizeMotion.matches &&
+      !(m.visitor?.outcome==="fan-out" && m.tick-m.visitor.end<72) && impactAngle(m,live);
+    if (shot && (!shot.hold || this.lastShot?.slot===shot.slot)) {
+      const name = shot.hold ? this.lastShot.name : shot.name;
+      if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)
+        this.snap = true;
+      frameAngle(name,this.camPos,this.toward,live,cx,cz,distance);
+      if (name==="Hoist") {
+        const owner=m.players[shot.slot], receiver=m.players[owner.target];
+        if (receiver && receiver.mode==="thrown") {
+          if (this.snap || this.hoistAxis == null) {
+            const axis=owner.angle-Math.PI/2;
+            let sign=Math.cos(axis)<0 ? -1 : 1;
+            if (ref?.referee.visible && Math.abs(Math.cos(axis))<.62) {
+              const p=ref.referee.position;
+              sign=(p.x-cx)*Math.sin(axis)+(p.z-cz)*Math.cos(axis)>0?-1:1;
+            }
+            // Look across the grip with a slight bias toward the crowd.
+            const preferred=owner.rack && owner.action!=="suplex" ?
+              shoulderYaw(owner.angle,this.exchangeYaw??null,.08) :
+              Math.atan2(sign*Math.sin(axis),sign*Math.cos(axis)+.34);
+            this.hoistAxis=ref?.referee.visible ?
+              clearLiftYaw(preferred,ref.referee.position.x-cx,ref.referee.position.z-cz) : preferred;
+          }
+          const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
+            this.toward,this.camPos,this.camera.aspect,this.hoistAxis,shot.phase??.68);
+          pair=inverted ? [this.actors[owner.slot],this.actors[receiver.slot]] : null;
+        }
+      }
+      // Keep the open side through a lift and its landing. Cutting to
+      // the apron directly behind the thrower can hide a table break.
+      const releaseAxis=name==="Hoist" ? this.hoistAxis :
+        this.lastShot?.slot===shot.slot && name!=="Flight" ? this.lastShot.releaseAxis : null;
+      if (name!=="Hoist" && releaseAxis!=null) {
+        this.camPos.set(cx+4.32*Math.sin(releaseAxis),2.44,cz+4.32*Math.cos(releaseAxis));
+        this.toward.y=live.some(p=>p.outside) ? .31 : .96;
+      }
+      if (name==="Flight") {
+        // Keep the initial side through takeoff, apex and landing.
+        if (this.lastShot?.name!=="Flight" || this.lastShot.slot!==shot.slot)
+          this.flightAxis=Math.atan2(this.camPos.x-cx,this.camPos.z-cz);
+        this.camPos.x=cx+distance*.92*Math.sin(this.flightAxis);
+        this.camPos.z=cz+distance*.92*Math.cos(this.flightAxis);
+      }
+      this.lastShot={slot:shot.slot,name,releaseAxis};
+    } else this.lastShot=null;
+    if(m.version>=24 && !fixed && !tabletop && !replayEvent && !shot && !closePin &&
+       !this.minimizeMotion.matches && !m.showground && m.showcase==null && live.length===2) {
+      const defender=live.find(p=>p.mode==="held" || p.mode==="trapped");
+      if(defender) {
+        const focus=Math.min(1,(defender.age+2)/15);
+        const ratio=Math.max(.45,Math.min(1,this.camera.aspect/1.35));
+        this.toward.y+=focus*(1.18-(defender.outside?.67:0)-this.toward.y);
+        this.camPos.lerp(this.toward,.20*focus*ratio);
+      }
+    }
+    // Retain the exchange axis. An operator dips with a sweep and pushes
+    // in over the shoulders on a headbutt, without slowing either fighter.
+    let closeHands=0;
+    if(m.version>=31 && !fixed && !replayEvent && !tabletop && !shot && !closePin &&
+       !m.showground && !m.result && m.showcase==null && !this.minimizeMotion.matches &&
+       live.length===2 && !phone && this.camera.aspect>=1.2 &&
+       live.every(f=>["attack","ready","taunt","stun"].includes(f.mode))) {
+      const actor=live.find(f=>f.mode==="attack" && /headbutt|uppercut|wheel_kick|heel_drop|sweep|jumping_knee/.test(f.action));
+      if(actor) {
+        const arc=Math.sin(Math.PI*Math.min(1,actor.age/Math.max(1,actor.duration)));
+        const distance=Math.hypot(live[0].x-live[1].x,live[0].z-live[1].z);
+        const pressure=arc*Math.max(0,Math.min(1,(2.1-distance)/.84));
+        const low=/sweep/.test(actor.action);
+        closeHands=/headbutt|uppercut/.test(actor.action)?pressure:0;
+        this.camPos.y-=(low?.61:.22)*pressure;
+        this.camPos.lerp(this.toward,.17*pressure+.18*closeHands);
+        this.toward.y+=.226*closeHands-(low?.18*pressure:0);
+      }
+    }
+    if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
+      clearLens(m,this.camPos,this.toward);
+    // Reserve the actual score and call band. Split the lost space above
+    // and below the lens before dollying out so faces stay large at 540p.
+    const hud=m.version>=28 && this.viewHeight && !this.spectator && !replayEvent &&
+      !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
+    const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
+    if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
+    const smooth = this.snap ? 1 : 1 - Math.exp(-dt * 5.8);
+    if (this.snap) this.retreat = 0;
+    this.snap = false;
+    this.target.lerp(this.toward, smooth);
+    this.cameraBase.lerp(this.camPos, smooth);
+    this.camera.position.copy(this.cameraBase);
+    // A damped ringside camera response is sampled from event time, including on replays.
+    const landing = m.events.findLast((e) =>
+      [
+        "throw",
+        "break",
+        "scenery-hit",
+        "signature",
+        "rope",
+        "buckles",
+        "corner-hit",
+        "dive-hit",
+        "dive-miss",
+        "pad-crash",
+      ].includes(e.type),
+    );
+    const victim =
+      landing &&
+      m.players[landing.type === "rope" ? landing.slot : landing.target];
+    for (const rope of this.ropes ?? []) {
+      const edge=rope.position.x?"x":"z",plane=rope.position[edge];
+      const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
+      const obstructs = (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
+      rope.visible = !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
+      let response = 0;
+      if (victim && !victim.outside && !this.minimizeMotion.matches) {
+        const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];
+        const distance = Math.abs((edge === "x" ? x : z) - plane);
+        const age = (m.tick - landing.t) / 60 - distance * 0.018;
+        if (age > 0 && age < 0.8)
+          response = Math.exp(-age * 6.8 - distance * 0.33) * Math.sin(age * (34 + rope.position.y * 3));
+      }
+      bowRope(rope,this.actors,m,this.minimizeMotion.matches);
+      rope.morphTargetInfluences[0] = response;
+      rope.morphTargetInfluences[1] = landing?.edge ? response * (rope.position.y < 0.6 ? 0.42 : 1) : 0;
+    }
+    if (landing && !this.minimizeMotion.matches) {
+      const age = (m.tick - landing.t) / 60;
+      if (age >= 0 && age < 0.46) {
+        const amount =
+          landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1;
+        this.camera.position.y -=
+          amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
+        this.camera.position.z -= amount * 0.12 * Math.exp(-age * 8);
+      }
+    }
+    if (!fixed && !tabletop && !this.minimizeMotion.matches) {
+      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
+      if (hit) {
+        const age=m.tick-hit.t;
+        const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
+        this.camera.position.lerp(this.target,.028*pulse);
+        const axis=hit.axis??m.players[hit.attacker]?.angle??0;
+        const roll=(hit.side??1)*(hit.zone==="head"?.037:.014)*pulse;
+        this.camera.position.x+=.047*pulse*Math.sin(axis)+roll*Math.cos(axis);
+        this.camera.position.z+=.047*pulse*Math.cos(axis)-roll*Math.sin(axis);
+        this.camera.position.y+=pulse*(hit.zone==="leg"?-.045:hit.zone==="head"?.028:-.016);
+      }
+    }
+    // Track the depth of the back row behind the combatants, even as the
+    // camera closes for a lift. Keep the whole ring clear on wider cards.
+    if(this.scene.fog?.isFog) {
+      const widest=m.players.reduce((r,p)=>p.eliminated?r:Math.max(r,
+        Math.hypot(p.x-this.target.x,p.z-this.target.z)),0);
+      this.scene.fog.near=this.camera.position.distanceTo(this.target)+widest+.25;
+      this.scene.fog.far=this.scene.fog.near+(m.showground?29:this.venueId==="yard"?18:13);
+    }
+    this.camera.lookAt(this.target);
+    if (!m.showground && m.showcase == null && pair !== null)
+      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
+    if (tabletop) tabletop.present(this);
+    else if (this.spectator && this.actors[this.inspect]) {
+      this.portrait ??= new Portrait();
+      this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
+    } else this.renderer.render(this.scene, this.camera);
+  }
+}

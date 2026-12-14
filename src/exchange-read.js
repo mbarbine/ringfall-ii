@@ -1,4 +1,13 @@
 // src/exchange-read.js
+import { observeDecisions as observeRules30 } from "./legacy/rules30/src/exchange-read.js";
+import { observeDecisions as observeRules31 } from "./legacy/rules31/src/exchange-read.js";
+import { observeDecisions as observeRules32 } from "./legacy/rules32/src/exchange-read.js";
+import { observeDecisions as observeRules33 } from "./legacy/rules33/src/exchange-read.js";
+import { observeDecisions as observeRules34 } from "./legacy/rules34/src/exchange-read.js";
+import { observeDecisions as observeRules35 } from "./legacy/rules35/src/exchange-read.js";
+import { observeDecisions as observeRules36 } from "./legacy/rules36/src/exchange-read.js";
+import { observeDecisions as observeRules37 } from "./legacy/rules37/src/exchange-read.js";
+import { observeDecisions as observeRules38 } from "./legacy/rules38/src/exchange-read.js";
 // A short memory of observed play, local to each seat. Likelihoods are
 // hand-tuned, not learned from player accounts or other matches.
 const unit=x=>Math.max(0,Math.min(1,x));
@@ -35,6 +44,15 @@ export function readApproach(m,f,p,cmd) {
 // Opt-in debugging only. No trace is serialized into a match, room or tape.
 const traces=new WeakMap();
 export function observeDecisions(match) {
+  if (match.version === 30) return observeRules30(match);
+  if (match.version === 31) return observeRules31(match);
+  if (match.version === 32) return observeRules32(match);
+  if (match.version === 33) return observeRules33(match);
+  if (match.version === 34) return observeRules34(match);
+  if (match.version === 35) return observeRules35(match);
+  if (match.version === 36) return observeRules36(match);
+  if (match.version === 37) return observeRules37(match);
+  if (match.version === 38) return observeRules38(match);
   const log=[];
   traces.set(match,log);
   return log;
@@ -48,6 +66,7 @@ export function recordDecision(m,f,p,raw,command) {
     age:f.age,options:[],tick:m.tick,seat:f.slot,act:raw.act,command:command.act,mode:f.mode,
     target:p?.slot,range:p?Math.hypot(f.x-p.x,f.z-p.z):null,angle:f.angle,
     x:raw.x,z:raw.z,run:raw.run,guard:raw.guard,speed:f.speed,stamina:f.stamina,
+    ...(m.version>=31 && raw.pressId!=null?{pressId:raw.pressId}:{}),
     rush:f.read?.rush,shell:f.read?.shell});
 }
 export function candidate(m,f,id,bid,pressedAt) {
@@ -63,20 +82,28 @@ export function settleDecisions(m) {
   const log=traces.get(m);
   if(!log)return;
   for(const f of m.players) {
-    const result=f.inputFeedback;
-    if(result?.tick===m.tick) {
-      const row=log.findLast(r=>r.seat===f.slot && r.tick===result.pressedAt);
-      if(row)Object.assign(row,{status:result.status,reason:result.reason,move:result.move,
-        resolved:m.tick,recovery:f.duration-f.age});
+    // Several queued presses can settle together. Read their individual
+    // receipts so the debug trace cannot erase a cancellation or a start.
+    const results=m.version>=31?(f.inputReceipts??[]):[f.inputFeedback];
+    for(const result of results)if(result?.tick===m.tick) {
+      const row=log.findLast(r=>r.seat===f.slot &&
+        (m.version>=31 && r.pressId!=null?r.pressId===result.pressId:r.tick===result.pressedAt));
+      // A pursuit is an accepted amendment to its original strike. Keep that
+      // distinction in the trace while its press receipt remains terminal.
+      if(row)Object.assign(row,{status:result.status==="started" && result.reason==="pursuit"?
+          "committed":result.status,reason:result.reason,move:result.move,
+        resolved:m.tick,recovery:f.duration-f.age,
+        ...(m.version>=31?{pressId:result.pressId,actionInstance:result.actionInstance}:{}),
+      });
     }
     for(const row of log) {
       if(row.seat!==f.slot)continue;
       if(!row.status && row.tick===m.tick && f.breakout?.last===m.tick)
         Object.assign(row,{status:"credited",resolved:m.tick});
-      const pending=(m.version>=30 && f.tieQueue?.some(e=>e.pressedAt===row.tick)) ||
-        f.pendingPresses?.some(e=>e.at===row.tick) ||
-        [f.buffer,f.commit,f.groundPress,f.inside?.next,f.turnStart?.release,f.afterThrow,f.tieFinish].some(e=>e?.pressedAt===row.tick);
-      if(m.version>=30 && !row.status && pending)row.status="queued";
+      const pending=f.pendingPresses?.some(e=>e.at===row.tick) ||
+        f.rideInputs?.some(e=>e.pressedAt===row.tick) ||
+        [f.buffer,f.commit,f.groundPress,f.inside?.next,f.turnStart?.release,f.afterThrow,f.tieFinish,f.wire?.reply].some(e=>e?.pressedAt===row.tick);
+      if(m.version>=31 && !row.status && pending)row.status="queued";
       if(!row.status && row.tick===m.tick && !pending) {
         const event=m.events.findLast(e=>e.t===m.tick && e.slot===f.slot);
         const started=f.mode!==row.mode || event;
@@ -85,7 +112,9 @@ export function settleDecisions(m) {
       }
       if(row.status==="queued" && !pending && row.tick<m.tick)
         Object.assign(row,{status:"cancelled",resolved:m.tick,reason:"superseded-or-interrupted"});
-      if(row.status==="started" && row.move && row.done==null && f.action!==row.move && (m.version<30 || f.inside?.id!==row.move))row.done=m.tick;
+      if(row.status==="started" && row.move && row.done==null &&
+          (m.version>=31 && row.actionInstance!=null?row.actionInstance!==f.actionInstance:
+            f.action!==row.move && (m.version<31 || f.inside?.id!==row.move)))row.done=m.tick;
     }
     const contact=m.events.findLast(e=>e.t===m.tick && e.attacker===f.slot && e.outcome);
     if(contact) {
@@ -93,53 +122,4 @@ export function settleDecisions(m) {
       if(row)Object.assign(row,{impact:m.tick,outcome:contact.outcome});
     }
   }
-}
-
-// Sample only the opponent's visible motion and confirmed state from the
-// previous tick. Mixing back toward the prior lets a change of pace matter.
-const posterior=(old,likelihood)=>{
-  const prior=.8*old+.2*.25;
-  return prior*likelihood/(1-prior+prior*likelihood);
-};
-export function observeRival(m,f,p) {
-  if(!p || f.outside!==p.outside || f.eliminated || p.eliminated) {
-    delete f.rival;
-    return;
-  }
-  const r=f.rival?.slot===p.slot?f.rival:
-    (f.rival={slot:p.slot,rush:.25,retreat:.25,shell:.25,pace:.25,last:-100});
-  const d=Math.max(.001,Math.hypot(p.x-f.x,p.z-f.z));
-  const closing=((f.x-p.x)*p.vx+(f.z-p.z)*p.vz)/d;
-  if(closing<-1.6)r.back=m.tick;
-  const attack=p.mode==="attack" && p.actionStart!=null && p.actionStart!==r.last;
-  const rapid=attack && p.actionStart-r.last<35;
-  if(attack)r.last=p.actionStart;
-  r.rush=posterior(r.rush,closing>2.2?(m.tick-r.back<72?4:2.25):closing<0?.38:.81);
-  r.retreat=posterior(r.retreat,closing<-1.2?2.8:closing>1?.36:.79);
-  r.shell=posterior(r.shell,p.guard?3.25:p.mode==="attack"?.42:.8);
-  r.pace=posterior(r.pace,rapid?4.6:attack?1.42:m.tick-r.last<32?1:.75);
-}
-
-// An intentional direction may claim another nearby legal opponent. Never
-// steer a committed strike, save, throw or bottom position onto a third body.
-export function focusRival(m,f,cmd,nearest) {
-  if(!nearest || f.mode!=="ready" || m.players.length<3 || cmd.guard || cmd.run ||
-      !["punch","kick","grapple"].includes(cmd.act))return nearest;
-  const length=Math.hypot(cmd.x,cmd.z);
-  let pick=nearest,best=Infinity;
-  for(const p of m.players) {
-    if(p===f || p.eliminated || p.outside!==f.outside ||
-       (m.options.mode==="tag" && p.slot%2===f.slot%2) ||
-       !["ready","attack","taunt","stun"].includes(p.mode))continue;
-    const dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz);
-    if(d>(cmd.act==="grapple"?1.4:1.85) || d<.001)continue;
-    const steer=length>=.48?(cmd.x*dx+cmd.z*dz)/(d*length):0;
-    const recent=f.focus?.slot===p.slot && m.tick-f.focus.tick<46;
-    const score=d-.66*steer-(recent?.14:0);
-    if(score<best){best=score;pick=p;}
-  }
-  if(best===Infinity || (!["ready","attack","taunt","stun"].includes(nearest.mode) && length<.48))
-    return nearest;
-  f.focus={slot:pick.slot,tick:m.tick};
-  return pick;
 }

@@ -5,7 +5,7 @@ import {smooth} from "./motion.js";
 
 // Match-clock gestures. A spectator follows a nearby fall before reacting
 // to the rest of the stand. The same seek always reaches the same pose.
-export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out={}) {
+export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out={},cue) {
   const tribe=Math.floor(phase*5.17)%7;
   const side=Math.sin(phase)>.1?1:-1;
   const clock=reduced?0:t;
@@ -40,6 +40,40 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
   out.lean=lean+.13*count+.11*rhythm-.34*flinch-.10*lift;
   out.crouch=.035+.022*Math.sin(phase)+.065*count+.078*flinch-.025*lift;
   out.rock=sway+side*.043*call;
+  if(cue && !reduced) {
+    const amount=cue.strength,anticipation=cue.anticipation;
+    out.lean+=anticipation*.09;
+    out.crouch+=anticipation*.025;
+    if(cue.kind==="gear" || cue.kind==="impact") {
+      const recoil=amount*(.18+.82*cue.near);
+      out.lean-=recoil*.23;
+      out.crouch+=recoil*.07;
+      out.leftForward+=recoil*.75;out.rightForward+=recoil*.68;
+      out.leftElbow+=recoil*.45;out.rightElbow+=recoil*.42;
+    } else if(cue.kind==="nearfall" || cue.kind==="miss") {
+      // Disbelief brings hands toward the face; it is visibly distinct from
+      // a successful slam or an automatic arm raise on every contact.
+      out.leftForward+=amount*1.1;out.rightForward+=amount*1.07;
+      out.leftElbow+=amount*.65;out.rightElbow+=amount*.62;
+      out.leftYaw+=amount*.14;out.rightYaw-=amount*.14;
+      out.lean-=amount*.15;out.rock+=side*amount*.05;
+    } else if(cue.kind==="count") {
+      out.rightForward+=amount*1.15;out.rightElbow+=amount*.36;
+      out.lean+=amount*.12;out.crouch+=amount*.035;
+    } else if(cue.kind==="rally") {
+      const applause=amount*(.5+.5*Math.sin(t*15+phase)**2);
+      out.leftForward+=amount*.65;out.rightForward+=amount*.65;
+      out.leftYaw+=applause*.4;out.rightYaw-=applause*.4;
+      out.leftElbow+=amount*.28;out.rightElbow+=amount*.28;
+    } else if(cue.kind==="flight") {
+      out.lean-=amount*.08;out.rightForward+=amount*.42;
+    }
+    out.leftForward=Math.max(0,Math.min(2.6,out.leftForward));
+    out.rightForward=Math.max(0,Math.min(2.6,out.rightForward));
+    out.leftElbow=Math.min(1.85,out.leftElbow);out.rightElbow=Math.min(1.85,out.rightElbow);
+    out.leftYaw=Math.min(1.05,out.leftYaw);out.rightYaw=Math.max(-1.05,out.rightYaw);
+    out.lean=Math.max(-.42,Math.min(.4,out.lean));
+  }
   return out;
 }
 

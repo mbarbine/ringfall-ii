@@ -1,13 +1,17 @@
 // src/command-queue.js
 // Keep a press and its modifiers together while movement continues to update.
+import {directActions} from "./roughhouse.js";
+import {moveAt} from "./league.js";
+import {amendActionInstance} from "./action-state.js";
 export const pressLimit=4;
+export const intentCaptureLimit=10;
+export const continuationLimit=9;
 export function enqueuePress(queue,command,at,limit=pressLimit) {
   if(queue.length>=limit)return false;
   queue.push({command:{...command},at});
   return true;
 }
 
-import {directActions} from "./roughhouse.js";
 const strike=command=>["punch","kick","grapple"].includes(command.act);
 const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
   f.inputFeedback={tick,pressedAt,act,status,...(reason?{reason}:{})};
@@ -15,10 +19,11 @@ const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
 
 // Rules 21 puts the startup queue in the authority. Local play, recorded
 // commands and room packets therefore share the same acceptance window.
-export function commandFor(f,input,tick) {
+export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null) {
+  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare);
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const controls={...input,act:null};
-  const direct=input.act?{...input,pressedAt:input.pressedAt??tick}:input;
+  const direct=input.act?{...input,pressedAt:tick}:input;
   if(input.guard || (input.act && !strike(input))) {
     queue.length=0;
     return direct;
@@ -50,30 +55,21 @@ export function commandFor(f,input,tick) {
   return {...next.command,pressedAt:next.at};
 }
 
-// Rules 25–30 keep the four-beat tail. Rules 31 accepts a longer burst.
-// One burst of ten physical edges, including a stalled paint. Nine can
-// wait behind the current attack. Never replay that tail against a new foe.
-export const captureLimit=10;
-const strikeLimit=m=>m.version>=31?captureLimit-1:4;
-export const strikeQueue=m=>m.version>=25 && (m.options.mode!=="training" ||
-  m.version>=31 && ["ten","hardline","timing","combo","alternate"].includes(m.options.drill));
+// Rules 25. The device queue absorbs a stalled frame. The simulation owns
+// a separate four-beat tail so a blocked or missed hand can come back.
+export const captureLimit=6;
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
 const glyph={punch:"P",kick:"K",grapple:"L",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M",fly:"U"};
-export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.act]??"·").join("");
+export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.requestedAct??e.command.act]??"·").join("");
 export function sequence(m,f,p,input) {
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const tick=m.tick;
-  const special=m.version>=31 && input.act==="headbutt" || m.version>=32 && directActions.includes(input.act);
-  const grab=m.version>=35 && input.act==="grapple" && !input.run && !input.guard;
-  const tap=taps.has(input.act) || special || grab;
-  const direct=input.act?{...input,pressedAt:input.pressedAt??tick}:input;
-  // Keep the follow-up edges behind a leap. The feet must return to the
-  // floor before the next strike starts. Never inherit a clinch or a dive.
-  const flying=m.version>=34 && f.flight && !f.flight.finish;
-  const playing=f.mode==="attack" && f.strikeKey && (!f.flight || flying) && !f.airFrom;
+  const tap=taps.has(input.act);
+  const direct=input.act?{...input,pressedAt:tick}:input;
+  const playing=f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom;
   const away=p && input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35;
-  const interrupted=(input.guard && !(m.version>=37 && tap)) || away || (input.act && !tap);
+  const interrupted=input.guard || away || (input.act && !tap);
   const abandon=reason=>{
     if(queue.length) {
       const first=queue[0];
@@ -87,7 +83,7 @@ export function sequence(m,f,p,input) {
     return commandFor(f,input,tick);
   }
   if(!p || f.target!==p.slot || p.outside!==f.outside || !upright.has(p.mode)) {
-    abandon(m.version>=31 && p?.mode==="down"?"knockdown":"target-changed");
+    abandon("target-changed");
     // A new deliberate mat input can still be made during late recovery.
     return direct;
   }
@@ -97,12 +93,8 @@ export function sequence(m,f,p,input) {
     const old=queue.shift();
     feedback(f,tick,old.command.act,"rejected","expired",old.at);
   }
-  // Changing to a deliberate special cancels a long homogeneous tail.
-  // Keep a single booked link and mixed strings (including J, K, Grab).
-  if(m.version>=35 && special && queue.length>1 && taps.has(queue[0].command.act) &&
-     queue.every(e=>e.command.act===queue[0].command.act))abandon("changed-move");
   if(tap) {
-    const accepted=enqueuePress(queue,input,tick,strikeLimit(m));
+    const accepted=enqueuePress(queue,input,tick,4);
     if(accepted) {
       const next=queue.at(-1);
       next.target=p.slot;
@@ -124,90 +116,181 @@ export function takeBeat(m,f,p,move,link) {
   const next=queue[0];
   if(!p || p.slot!==next.target || !upright.has(p.mode) || f.outside!==p.outside) {
     queue.length=0;
-    feedback(f,m.tick,next.command.act,"rejected",m.version>=31 && p?.mode==="down"?"knockdown":"target-changed",next.at);
+    feedback(f,m.tick,next.command.act,"rejected","target-changed",next.at);
     return;
   }
-  const recover=m.version>=32 && f.hit?(move.category==="quick"?1:3):move.category==="quick"?4:7;
-  const release=Math.min(f.duration,Math.ceil(link*60-(m.version>=31?1e-8:0))+(f.confirmed?0:recover));
-  // A confirmed compact strike can be chained once the fighting limb has
-  // begun to come home. Unresolved swings still owe the full contact window.
-  const direct=m.version>=32 && f.hit && ["quick","heavy"].includes(move.category) &&
-    !/jump|running|spear|spinning|tornado|diving|flying/.test(move.id);
-  const earliest=Math.ceil(move.anticipationDuration*60)+(move.animationKey==="kick"?5:4)+
-    (f.confirmed?0:2)+(move.damage>=14?2:0);
-  if(m.version>=34 && f.flight && f.age<f.duration-(f.confirmed?3:0))return;
-  if(f.age<(direct?Math.min(release,earliest):release))return;
+  const recover=move.category==="quick"?4:7;
+  const release=Math.min(f.duration,Math.ceil(link*60)+(f.confirmed?0:recover));
+  if(f.age<release)return;
   queue.shift();
   return {...next.command,pressedAt:next.at};
 }
 
-// A tap during the final recovery window owns its place in the same
-// queue as subsequent standing strikes. Never revive a pre-stun string.
-export function recoveryBeat(m,f,p,input) {
-  const queue=f.pendingPresses??(f.pendingPresses=[]);
-  const remaining=f.duration-f.age;
-  if(f.mode!=="stun" || remaining>(m.version>=32?16:11) || !p || !upright.has(p.mode) ||
-     input.guard || (input.act && !taps.has(input.act) && !(m.version>=32 && (input.act==="headbutt" || directActions.includes(input.act)))) || p.outside!==f.outside ||
-     (input.run && (p.x-f.x)*input.x+(p.z-f.z)*input.z<-.35))return;
-  if(queue.length && (!queue[0].recovery || queue[0].target!==p.slot))queue.length=0;
-  if(!input.act && !queue.length)return;
-  f.buffer=null;
-  if(input.act) {
-    const ok=enqueuePress(queue,input,m.tick,strikeLimit(m)+1);
-    if(ok)Object.assign(queue.at(-1),{target:p.slot,recovery:true,
-      until:m.tick+remaining+queue.length*48});
-    feedback(f,m.tick,input.act,ok?"queued":"rejected",ok?"recovery":"queue-full");
-  }
-  if(remaining<=1 && queue.length) {
-    const head=queue.shift();
-    for(const entry of queue)delete entry.recovery;
-    return {...head.command,pressedAt:head.at};
-  }
-  return {...input,act:null};
+const offense=act=>["punch","kick","grapple","headbutt","throw",...directActions].includes(act);
+const ownsPress=(f,id)=>(f.pendingPresses??[]).some(e=>e.command.pressId===id) ||
+  [f.buffer,f.commit,f.inside?.next,f.turnStart?.release,f.rack?.press,
+    f.mode==="mat"?f.matPlay?.press:null,f.groundPress,...(f.groundPress?.ride??[]),
+    ...(f.rideInputs??[]),f.afterThrow?.cmd,f.tieFinish,f.wirePress,f.surge?.origin,f.surge?.leap].some(p=>p?.pressId===id);
+
+// Inside strikes need settled hands; a release retains the full grip contest.
+export const gripActionAt=(f,act)=>act==="drag"?f.claspAt??0:["punch","kick"].includes(act)?
+  f.claspAt==null?0:f.claspAt+10:f.gripReadyAt??0;
+
+function continuationAt(f) {
+  if(f.rules>=39 && f.flight && !f.flight.finish)return f.duration-(f.confirmed?3:0);
+  const move=moveAt(f.action,f.rules);
+  const recover=f.rules>=39 && f.hit?(move?.category==="quick"?1:3):f.continueRecovery??0;
+  const release=Math.min(f.duration,(f.continueAt??f.duration)+(f.confirmed?0:recover));
+  if(f.rules<39 || !f.hit || !["quick","heavy"].includes(move?.category) ||
+     /jump|running|spear|spinning|tornado|diving|flying/.test(move.id))return release;
+  const earliest=Math.ceil(move.anticipationDuration*60)+(move.animationKey==="kick"?5:4)+
+    (f.confirmed?0:2)+(move.damage>=14?2:0);
+  return Math.min(release,earliest);
 }
 
-// Preserve a single booked throw. A second neutral tap before the clasp
-// settles converts both deliberate presses to inside work. Guard + strike
-// starts immediately. Every subsequent beat is interruptible.
-export function tieBeat(m,f,input,ready) {
-  if(m.version>=33) {
-    if(input.act==="slam" && (f.tieQueue?.length || f.inside) && f.inside?.outcome!=="block") {
-      f.tieFinish=input;
-      feedback(f,m.tick,"slam","queued","grip");
-      input={...input,act:null};
-    } else if((input.act && !taps.has(input.act)) || (input.guard && !input.act))delete f.tieFinish;
-    if(ready && f.tieFinish && !f.tieQueue?.length && !input.act) {
-      const finish=f.tieFinish;
-      delete f.tieFinish;
-      return finish;
+// A receipt belongs to a physical press. Later queue decisions cannot erase it.
+export function inputReceipt(f,tick,command,status,reason,details={}) {
+  if(command.cpu)return null;
+  const terminal=["started","rejected","canceled","expired"];
+  const closed=command.pressId!=null && f.inputReceipts?.findLast(r=>
+    r.pressId===command.pressId && terminal.includes(r.status));
+  if(closed && terminal.includes(status))return closed;
+  const receipt={seq:(f.inputReceiptSeq??0)+1,tick,pressedAt:command.pressedAt??tick,
+    pressId:command.pressId??null,act:command.requestedAct??command.act,status,
+    ...(reason?{reason}:{}),...details};
+  f.inputReceiptSeq=receipt.seq;
+  f.inputReceipts=[...(f.inputReceipts??[]).slice(-15),receipt];
+  f.inputFeedback=receipt;
+  return receipt;
+}
+
+export function cancelPresses(f,tick,reason="interrupted") {
+  for(const press of [f.surge?.origin,f.surge?.leap])
+    if(press)inputReceipt(f,tick,press,"canceled",reason);
+  if(f.surge)delete f.surge;
+  for(const entry of f.pendingPresses??[])inputReceipt(f,tick,entry.command,"canceled",reason);
+  if(f.pendingPresses)f.pendingPresses.length=0;else f.pendingPresses=[];
+  if(f.buffer?.pressId!=null)inputReceipt(f,tick,f.buffer,"canceled",reason);
+  f.buffer=null;
+  if(f.commit?.pressId!=null)inputReceipt(f,tick,f.commit,"canceled",reason);
+  if(f.commit)delete f.commit;
+  if(f.turnStart?.release?.pressId!=null)inputReceipt(f,tick,f.turnStart.release,"canceled",reason);
+  if(f.turnStart?.release)delete f.turnStart.release;
+  if(f.inside?.next?.pressId!=null)inputReceipt(f,tick,f.inside.next,"canceled",reason);
+  if(f.inside?.next)f.inside={...f.inside,next:null};
+  if(f.rack?.press) {
+    inputReceipt(f,tick,f.rack.press,"canceled",reason);
+    f.rack={};
+  }
+  if(f.mode==="mat" && f.matPlay?.press) {
+    inputReceipt(f,tick,f.matPlay.press,"canceled",reason);
+    f.matPlay={...f.matPlay,press:null,queued:null};
+  }
+  for(const press of [f.weaveReply,f.tieQueue,f.groundPress,...(f.groundPress?.ride??[]),...(f.rideInputs??[])])
+    if(press)inputReceipt(f,tick,press,"canceled",reason);
+  for(const press of [f.afterThrow?.cmd,f.tieFinish,f.wirePress])
+    if(press)inputReceipt(f,tick,press,"canceled",reason);
+  if(f.weaveReply)f.weaveReply=null;
+  if(f.tieQueue)delete f.tieQueue;
+  if(f.groundPress)delete f.groundPress;
+  if(f.rideInputs)delete f.rideInputs;
+  if(f.afterThrow)delete f.afterThrow;
+  if(f.tieFinish)delete f.tieFinish;
+  if(f.wirePress)delete f.wirePress;
+  if(f.wire?.reply) {
+    f.wire={...f.wire};delete f.wire.reply;amendActionInstance(f);
+  }
+  if(f.releaseMove?.pending){delete f.releaseMove;amendActionInstance(f);}
+  if(f.haul){delete f.haul;amendActionInstance(f);}
+}
+
+function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
+  if(input.neutral) {
+    cancelPresses(f,tick,"ownership");f.inputGuard=false;
+    return {x:0,z:0,guard:false,run:false,act:null,neutral:true};
+  }
+  const risingGuard=input.guard && !f.inputGuard;
+  f.inputGuard=!!input.guard;
+  // Guard on its own cancels offense. With a simultaneous attack it is a
+  // move modifier, so repeated Guard+Punch taps retain their booked beats.
+  const assistJump=f.surge && input.act==="jump" && !input.guard;
+  if((risingGuard && !input.act) || (input.act && !offense(input.act) && !assistJump))cancelPresses(f,tick,"defense");
+  const queue=f.pendingPresses??(f.pendingPresses=[]);
+  let direct=input;
+  if(input.act) {
+    const supplied=Number.isSafeInteger(input.pressId) && input.pressId>=0;
+    if(supplied && (input.pressId<=(f.lastInputPressId??-1) ||
+      f.inputReceipts?.some(r=>r.pressId===input.pressId &&
+        ["started","rejected","canceled","expired"].includes(r.status)))) {
+      if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
+      return {...input,act:null};
+    }
+    if(input.cpu)direct={...input,pressedAt:tick};
+    else {
+      const id=supplied?input.pressId:(f.pressSerial??0)+1;
+      f.pressSerial=Math.max(f.pressSerial??0,id);
+      if(supplied)f.lastInputPressId=id;
+      direct={...input,pressId:id,pressedAt:tick};
     }
   }
-  if(m.version>=37 && input.guard && !input.act) {
-    delete f.tieQueue;
-    if(f.inside?.next)f.inside={...f.inside,next:null};
-    return input;
+  if(prepare)direct=prepare(direct);
+  if(direct.surgeRelease) {
+    const {surgeRelease,...command}=direct;
+    return command;
   }
-  const tap=taps.has(input.act) && !input.run;
-  const queued=f.tieQueue;
-  const neutral=tap && !input.guard && Math.hypot(input.x,input.z)<.48;
-  const double=neutral && !f.inside && !f.gripSpent && f.commit && !f.commit.run && !f.commit.guard &&
-    taps.has(f.commit.act) && Math.hypot(f.commit.x,f.commit.z)<.48;
-  if(!queued && !double && !(tap && input.guard && (m.version>=37 || !f.gripSpent && !f.inside)))return input;
-  if(input.act && (!tap || (!input.guard && !neutral) ||
-      (neutral && !queued?.length && f.gripLink==="inside"))) {
-    delete f.tieQueue;
-    return input;
+  if(f.surge && ["approach","landing"].includes(f.surge.phase))return {...direct,act:null};
+  // A rope reply and a visible Sling/Drive choice own this physical edge;
+  // neither is a standing recovery strike waiting behind the normal FIFO.
+  if(f.wire || releaseChoice && f.mode==="grip" && f.commit?.act==="slam" &&
+     !f.rear && !f.inside && !f.haul && !direct.guard && taps.has(direct.act))return direct;
+  const recovering=f.mode==="stun" && f.duration-f.age<=(f.rules>=39?16:12);
+  const striking=f.mode==="attack" && f.strikeKey && (!f.flight || !f.flight.finish) && !f.airFrom;
+  const tying=f.mode==="grip";
+  const canContinue=f.mode==="ready" || recovering || striking || tying;
+  if(!canContinue) {
+    if(queue.length)cancelPresses(f,tick,"interrupted");
+    return direct;
   }
-  const queue=f.tieQueue??(f.tieQueue=[]);
-  if(double) {
-    queue.push({...f.commit,guard:true,burst:true});
-    delete f.commit;
+  const controls={...direct,act:null};
+  if(queue.length && target && (queue[0].target!==target.slot || target.eliminated ||
+      target.outside!==f.outside || !upright.has(target.mode) && !tying))
+    cancelPresses(f,tick,target.mode==="down"?"knockdown":"target-changed");
+  // A new edge may reserve the falling opponent's landing. An older strike
+  // tail was cancelled above and can never become an automatic ground move.
+  if(target?.mode==="down" && ["punch","kick","grapple","fly"].includes(direct.act))return direct;
+  const releaseAge=continuationAt(f);
+  const gripAt=gripActionAt(f,queue[0]?.command.act??direct.act);
+  const released=!f.commit && (f.mode==="ready" || striking && f.age+1>=releaseAge ||
+    tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
+      (!f.inside || tick>=(f.inside.readyAt??Infinity)));
+  if(direct.act && offense(direct.act)) {
+    const special=(direct.requestedAct??direct.act)==="headbutt" || directActions.includes(direct.requestedAct??direct.act);
+    if(special && queue.length>1 && taps.has(queue[0].command.act) &&
+       queue.every(entry=>entry.command.act===queue[0].command.act)) {
+      for(const entry of queue)inputReceipt(f,tick,entry.command,"canceled","changed-move");
+      queue.length=0;
+    }
+    // Recovery may reserve ten attempts; an active attack leaves nine slots.
+    const active=striking || f.inside;
+    const limit=continuationLimit+(active?released?1:0:1);
+    if(queue.length>=limit)inputReceipt(f,tick,direct,"rejected","queue-full");
+    else {
+      // This is a bounded safety deadline for an interrupted scheduler, not
+      // an expiry while ordinary authored recovery consumes its own budget.
+      const ahead=queue.reduce((total,e)=>total+e.budget,0);
+      const remaining=striking?Math.max(0,releaseAge-f.age):
+        recovering?f.duration-f.age:tying?Math.max(0,(f.inside?.readyAt??gripAt)-tick):0;
+      const budget=["grapple","throw","slam","drag"].includes(direct.act)?65:48;
+      queue.push({command:direct,at:tick,budget,target:target?.slot??f.target,
+        deadline:tick+remaining+ahead+budget+12});
+      if(!released || queue.length>1)inputReceipt(f,tick,direct,"queued",striking?"continuation":tying?"grip":"recovery");
+    }
+    direct=controls;
+  }else if(direct.act)return direct;
+  while(queue.length && tick>queue[0].deadline) {
+    inputReceipt(f,tick,queue.shift().command,"expired","interrupted");
   }
-  if(tap) {
-    const count=(f.inside?.chain??f.insideLink?.chain??0)+queue.length;
-    if(count<5)queue.push({...input,guard:true,burst:true,pressedAt:input.pressedAt??m.tick});
-    feedback(f,m.tick,input.act,count<5?"queued":"rejected",count<5?"inside":"queue-full");
-  }
-  if(ready && queue.length)return queue.shift();
-  return {...input,act:null};
+  if(!released || !queue.length)return controls;
+  const next=queue.shift();
+  return {...next.command,continuation:striking};
 }

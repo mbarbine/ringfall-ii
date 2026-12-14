@@ -26,6 +26,11 @@ jobs:
         if: always()
         with:
           name: ringfall-production
-          path: live-evidence/
+          # Deployment receipts may be shared; gameplay captures stay local.
+          path: |
+            live-evidence/**/*.txt
+            live-evidence/**/*.log
+            live-evidence/**/*.json
+            live-evidence/**/*.md
           if-no-files-found: ignore
           retention-days: 14

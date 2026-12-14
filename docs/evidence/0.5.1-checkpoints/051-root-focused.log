@@ -1,0 +1,35 @@
+✔ twenty distinct rush attacks take off, charge once and connect at their authored tick (240.669339ms)
+✔ a crawl moves the boots, spends stamina and leaves the recovery deadline intact (16.501704ms)
+✔ the sling call and successful reply appear only on their ticks, with no private lane in a queue (7.860594ms)
+✔ a completed slam slows locally through contact and transfers only existing blood (15.440625ms)
+✔ repeated hits build on the struck side and do not rewrite earlier pictures (18.046582ms)
+✔ only the Rush opening seeds both specials and reproduces their cost (22.389545ms)
+✔ the Change Levels CPU takes one beat to react and a human can still guard at the bell (83.491972ms)
+✔ five real taps survive recovery, misses, guard and a contested front tie in either seat (663.488245ms)
+✔ a paid reversal after an inside block cancels every pending inside attack (19.897275ms)
+✔ equal mutual hooks trade and equal mutual grabs reset without a seat advantage (10.943884ms)
+✔ an old parry cannot give a seat priority in a later mutual grab (0.759345ms)
+✔ compact frames switch on the start tick even if the strike repeats (2.145315ms)
+✔ all advertised routes finish with the requested button from confirmed hits (87.849827ms)
+✔ authority reports the actual ten-point grab threshold (0.406012ms)
+✔ obsolete alarms retire by immutable object ID even with a rewritten rules field (0.339803ms)
+✔ actual bytes bound chunked room and ladder requests (5.936292ms)
+✔ visible approach changes the read, queued inputs do not, and classic stays available (3.849566ms)
+✔ a directed standing move selects the opponent on that side, never a teammate (0.808018ms)
+✔ portable props remain interruptible during gathering and flight meets the first obstruction (26.559522ms)
+✔ royal, custom and challenge openings round trip into identical playable starts (50.025108ms)
+✔ a booking cannot import roles, controls, locked fighters or an invalid design (0.80937ms)
+✔ new starts are bounded and identical bookings move to the front (1.303416ms)
+✔ the sixth consecutive activation opens the panel and resets the count (0.874699ms)
+✔ local settings cannot move a room clock or corrupt a wardrobe (0.779536ms)
+✔ the royal performers use a real saved design and existing signed moves (41.957021ms)
+✔ nine reels preserve contact, damage order, release timing and one-tick resolution (170.578041ms)
+✔ crowd members keep their traits and clear an outside fall from either end of the aisle (0.792334ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3159.178013

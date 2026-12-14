@@ -1,6 +1,6 @@
 # Breakneck · 0.39.0 · rules 38
 
-[Start with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Play Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) · [Verification](evidence/0.39.0-validation.md)
+[Start with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Play Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) · [Verification](evidence/0.39.0-breakneck-316e4aa3-validation.md)
 
 ## Get moving
 

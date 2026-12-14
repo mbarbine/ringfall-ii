@@ -108,6 +108,7 @@ export function loosePiece(m, f, radius = 1.25) {
   for (const o of m.objects ?? []) {
     if (
       !equipment[o.kind].portable ||
+      o.pickup ||
       o.flight ||
       o.brokenAt != null ||
       o.owner != null ||
@@ -132,10 +133,10 @@ export function releasePiece(m, f) {
   if (!piece) return;
   updatePiece(m, piece.kind, {
     owner: null,
-    ...(m.version>=30?{flight:null,settled:m.tick,pickupAt:null}:{}),
     x: f.x + 0.4 * Math.sin(f.angle),
     z: f.z + 0.4 * Math.cos(f.angle),
     outside: f.outside,
+    ...(m.version>=31?{pickup:null,windup:null,releasedAt:m.tick,releasedFrom:f.slot,releasedFlight:null}:{}),
   });
 }
 // Test the settled back, shoulders and hips as well as the heel marker.

@@ -5,8 +5,13 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {createServer} from "vite";
 import {chromium} from "@playwright/test";
 import assert from "node:assert/strict";
+import {currentRules} from "../src/league.js";
 
-const dest="test-results/first-bell";
+const selected=process.argv.find(arg=>arg.startsWith("--rules="));
+const rules=selected?Number(selected.slice(8)):currentRules;
+assert.ok([31,32,currentRules].includes(rules),"First Bell capture requires published rules31/32 or current rules");
+const dest="test-results/first-bell/rules-"+rules;
+console.log("Controlled 30 Hz pose fixture; no trusted UI or real-time performance qualification.",{rules,dest});
 await mkdir(dest,{recursive:true});
 const server=await createServer({server:{host:"127.0.0.1",port:0},logLevel:"error"});
 let browser;
@@ -24,14 +29,15 @@ try {
     contentType:"text/html",body:'<!doctype html><body style="margin:0"><canvas style="display:block;width:100vw;height:100vh"></canvas></body>'
   }));
   await page.goto(server.resolvedUrls.local[0]+"first-bell.capture.html");
-  await page.evaluate(async()=>{
-    const {Arena}=await import("/src/arena.js");
+  await page.evaluate(async({rules})=>{
+    const {loadArena}=await import("/src/arena-runtime.js");
+    const Arena=await loadArena(rules);
     const {createMatch,step}=await import("/src/simulation.js");
     const arena=new Arena(document.querySelector("canvas"));
     arena.configure("performance",false);
     const {disciplines}=await import("/src/spotbook.js");
     const {moves}=await import("/src/league.js");
-    const m=createMatch({closeStart:true});
+    const m=createMatch({rules,closeStart:true});
     await arena.setCard(m.options.ids,m.options.venue);
     const tap={act:"punch"};
     const commands={0:{act:"jump"},4:{act:"grapple"},73:{...tap,guard:true},74:tap,75:{act:"kick"},76:tap};
@@ -50,7 +56,7 @@ try {
     window.roll=(index,t)=>{
       const [title,buttons,end,inputs,discipline]=takes[index];
       if(!t) {
-        cut=createMatch({closeStart:true,discipline});
+        cut=createMatch({rules,closeStart:true,discipline});
         arena.snap=true;
       }
       for(let n=0;n<2;n++)step(cut,[inputs[cut.tick]??{},{guard:index===1}]);
@@ -66,7 +72,7 @@ try {
       const p=cut.players[0], hint=last?.label??moves[p.action]?.displayName??"";
       ctx.fillText(hint,936,575);
       ctx.font="bold 14px monospace";ctx.fillStyle="#e1e3e5";
-      const result=index===1?"BLOCKS  "+cut.players[1].blocks+" / 10":"FRWF  /  RINGFALL II   +   0.32.0";
+      const result=index===1?"BLOCKS  "+cut.players[1].blocks+" / 10":"FRWF  /  RINGFALL II   +   RULES "+cut.version;
       ctx.fillText(result,936,601);
       return {image:sheet.toDataURL("image/jpeg",.94).split(",")[1],end:t+2===end,
         last:index===takes.length-1,title,hint,count:cut.players[1].blocks};
@@ -76,7 +82,7 @@ try {
       arena.draw(m,1/60);
       return m.events.map(e=>[e.t,e.label]);
     };
-  });
+  },{rules});
   if(process.argv.includes("--reel")) {
     let frame=0;
     for(let i=0;;i++){

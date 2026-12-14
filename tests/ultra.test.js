@@ -91,7 +91,7 @@ test("frame links round-trip just the built-in shot, clamp bounds and exclude ma
   assert.ok(bad.playing && bad.angle===0);
   assert.equal(startShot(clip,"surge",new URLSearchParams("frame=9999")).tick,shot.end);
 });
-test("nine reels preserve contact, damage order, release timing and one-tick resolution",()=>{
+test("eleven reels preserve contact, damage order, release timing and one-tick resolution",()=>{
   for(const scene of scenes){
     const {film}=makeReel(scene);
     const {event,frames}=film.best;

@@ -1,0 +1,68 @@
+# Contact Repair 0.5.1 · controls
+
+**Rules 39. Physical device testing remains open.** This guide follows the current input map and authority contract. The [validation record](evidence/0.5.1-validation.md) separates tested scenarios from remaining work. Published replays and old invitations retain their own rules; the [Ultra](ultra.md), [Breakneck](breakneck.md) and older release guides describe their original releases.
+
+## Six primary controls
+
+| Intent | Default keyboard | Standard controller | Phone/tablet |
+| --- | --- | --- | --- |
+| Move / Run | WASD or arrows / hold Shift | Left stick / hold L3 | Drag the stick; its rim requests Run |
+| Punch | J | A | Punch |
+| Kick | K | B | Kick |
+| Grab | L | X | Grab |
+| Guard | Hold I | Hold RB | Hold Guard; use a second touch or slide to the attack |
+| Action | E | Y | Action, named for the available context |
+| Jump / Pin | Space | RT | Jump / Pin, named for the available context |
+
+When a rival beats the wind-up, **Kick interrupted** or **Punch interrupted** appears during hit stun. The feed still names the hit you took. A simultaneous exchange and a blocked strike have their own outcomes.
+
+A distinct press requests a distinct attempt. A held attack is one edge. A queued attempt can be interrupted, canceled, rejected or expire; it is not a guaranteed hit. The input direction and modifiers belong to the moment of the press. The authority owns starts, cost, reach, defense and impact. The picture must show a separate extension and recovery for each started attack, including successive uses of the same move. Missing a contact and losing a press are different failures.
+
+The intended ordinary exchange is: approach, tap Punch five times, see each accepted hand attack or its explicit terminal outcome, then recover or defend. Repeat against a guard, a retreat, inside a tie, during recovery and from both seats. The headless tests cover selected cases; physical phone/tablet/controller timing and the complete normal-input browser matrix remain pending.
+
+## Additional calls
+
+| Intent | Default keyboard | Controller / touch access |
+| --- | --- | --- |
+| Headbutt | H | D-pad Up; Headbutt in the extra controls |
+| Fly | U | Start; Fly in the extra controls |
+| Explicit Throw | Y | Action or named Throw in a grip; Throw in More |
+| Kung kick / Smack | V / B | RB + D-pad Up / Left; named extra controls |
+| Slam / Drag | N / M | RB + D-pad Down / Right; named extra controls |
+| Dodge / Corner | Q / R | LB / LT; More |
+| Lift or set down gear / Taunt | F / T | R3 / View; More |
+| Named calls | 1–4 | D-pad Left, Down and Right select the first three; tap the move strip |
+
+Existing deliberate key bindings retain their actions. Extra commands use an unbound fallback key; they do not overwrite a custom primary binding. **U is Fly and Y is explicit Throw in a fresh profile.** Guard modifies a move while also providing defense in eligible states. A menu button and an attack button must not share one physical press after focus changes.
+
+## What the same buttons mean in context
+
+| Situation | Required behavior |
+| --- | --- |
+| Standing in reach | Punch selects a hand strike; Kick a leg strike. Headbutt is explicit. Direction can call a deliberate variant; neutral assistance uses range, motion, fatigue, history and affordable choices. |
+| Running at a standing rival | Punch, Kick and Grab select eligible running entries. Named Smack, Kung, Headbutt and Fly retain the twenty Breakneck running/air routes. Their committed flight line can miss; assistance does not guarantee contact. |
+| Ordinary front or rear tie | Punch/Kick remain inside hand/knee work. Action, Throw or Slam owns an explicit release. Grab releases your own ordinary tie. A context label must explain an unavailable choice. |
+| Committed eligible Slam | The separate Sling/Drive window accepts Punch/Kick as an explicit release choice. The defender sees the called lane only when it becomes public and can answer within its window. This named window is distinct from an ordinary clinch. |
+| Airborne | An early Punch/Kick changes the attack; Grab can request an eligible catch. Stamina, timing, spacing and counterplay still apply. |
+| Opponent falling or down | A fresh legal input may request an elbow, leg drop, mount, drag, lift or cover. A spent standing string must not become an unrelated ground attack. |
+| Under a cover or held down | The UI exposes the legal escape, roll, kick-off, guard or bridge context. A closed window must not pretend a blow started. |
+| Near ropes or a post | Action can exit, re-enter, climb or step down when eligible. Corner/Grab commands use the intended post or rope direction; they must not teleport through scenery. |
+| Beside a portable object | Action/gear handling acquires an eligible object with a visible interruptible gather. Held gear, set-down and release use their own stages. Contact and damage follow actual authority events. |
+
+At a crowded boundary, deliberate direction and action category take priority over a surprising flourish. Context assistance should choose a useful legal variant from the player's intent and visible state; it must not read hidden enemy inputs or turn a Punch into a throw without the explicit release context. The Bayesian reads are bounded authored filters, not a guarantee that every chaotic input has been correctly inferred.
+
+## Retained local presentation and rematch tools
+
+**Run + Action assist:** in eligible local singles, hold Run and use Action from its runway distance. Steering, Jump and a later attack choice select among the retained Surge routes. Guard or pulling away can cancel the run. The assist remains optional in tuning and is separate from room, replay and training input. Its commands are recorded as ordinary actions.
+
+**Film room** has eleven scenes. Try [recovery](https://frwf2.ja1.io/?film=recovery&frame=129&angle=side) or [the exchange](https://frwf2.ja1.io/?film=trade&frame=9&angle=reverse). Press **Impact** to return to the recorded event without changing angles. Select a shot, pause, step one simulation tick, scrub, switch Side/Reverse/High/Tight, or play at a chosen speed. Check the actual approach, contact, load, release, fall and return to control. Clean overlays and a still-frame seek help review geometry; they do not replace normal-speed play.
+
+**Local tuning:** six consecutive Fire/Ice activations open the local panel. Camera, exposure, detail, hair, crowd, blood and playback preferences do not grant server privileges. Existing local hand-speed and impact settings can alter perceived pace; record them in a bug report. Online authority and training timing keep their own clocks. Blood-off, reduced motion and performance settings must take priority over optional effects.
+
+**Saved matchups:** replay an opening with its seed and designs, or choose a new seed. A shared link exposes the names and designs in its fragment to its recipient. Reusing a seed repeats the opening, not the player's later choices or a guaranteed winner.
+
+## Report a broken exchange
+
+Record the package/rules identity, matchup, venue, seed/opening, seat, input order, direction/modifiers, device/browser and relevant tuning. For replay defects include the shot, camera and tick. Distinguish input captured, attempt started, hit/blocked/missed and visual motion. Keep failed cases; do not count every button highlight as a moving attack.
+
+Current qualification must cover keyboard, mouse activation, multi-touch, orientation change, controller edges, remapping, focus loss, browser switching, reconnect, room stalls and release/cancel boundaries. A passed headless case or Chromium emulation is narrower than a physical phone/tablet result. No voiceover work is part of this control pass.

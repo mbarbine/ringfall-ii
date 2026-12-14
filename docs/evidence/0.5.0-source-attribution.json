@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "description": "Historical source reports preserved without transferring their acceptance to candidate 0.5.1; one corrected relative evidence link.",
+  "files": [
+    {
+      "sourceHead": "05cb6b72ca224acf25be5a36b9a68ca2b68337c7",
+      "sourcePath": "docs/ultra.md",
+      "destination": "docs/ultra.md",
+      "gitBlob": "a39cd7e7f9ed90105d26bd5a8d23ab5762d71dd5",
+      "sourceSHA256": "dbd176469c24a7ab4896e101ebb8bbebf0e9572b31b5115eda024ce88355f27e",
+      "retainedSHA256": "dbd176469c24a7ab4896e101ebb8bbebf0e9572b31b5115eda024ce88355f27e",
+      "relocation": false
+    },
+    {
+      "sourceHead": "05cb6b72ca224acf25be5a36b9a68ca2b68337c7",
+      "sourcePath": "docs/breakneck.md",
+      "destination": "docs/breakneck.md",
+      "gitBlob": "334eb4095dc7b9ef952cb351681519d47fb54a94",
+      "sourceSHA256": "c53cbae7f4c7e98493631811e8bcb0e42003b0044e128188084866bc8ff1b959",
+      "retainedSHA256": "e7c81660f36de67c8d072a0e2208253a795d0bb00e02a72d534a722379f6cd1b",
+      "relocation": true,
+      "sameAs316Snapshot": true
+    },
+    {
+      "sourceHead": "05cb6b72ca224acf25be5a36b9a68ca2b68337c7",
+      "sourcePath": "docs/evidence/0.5.0-validation.md",
+      "destination": "docs/evidence/0.5.0-validation.md",
+      "gitBlob": "8cb9ef2171d7a0c6a22bd661ed737d7c4fe1422d",
+      "sourceSHA256": "b58a2e80a365cc94dab2c884ae106119bd2f4eec47925c87409e8acca292a88a",
+      "retainedSHA256": "b58a2e80a365cc94dab2c884ae106119bd2f4eec47925c87409e8acca292a88a",
+      "relocation": false
+    },
+    {
+      "sourceHead": "05cb6b72ca224acf25be5a36b9a68ca2b68337c7",
+      "sourcePath": "docs/evidence/0.39.0-validation.md",
+      "destination": "docs/evidence/0.39.0-breakneck-316e4aa3-validation.md",
+      "gitBlob": "8c690dd38e525b5c907d52f8724d1d5983359dbd",
+      "sourceSHA256": "646d9d09c224122780ded236be356b3d95da971556b75071668e053619fae6eb",
+      "retainedSHA256": "646d9d09c224122780ded236be356b3d95da971556b75071668e053619fae6eb",
+      "relocation": false,
+      "sameAs316Snapshot": true
+    }
+  ]
+}

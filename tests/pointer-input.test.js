@@ -1,0 +1,48 @@
+// tests/pointer-input.test.js
+// A lost capture must not erase a tap or turn its compatibility click into a second attack.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Input} from "../src/input.js";
+import {currentRules} from "../src/simulation.js";
+
+test("pointer capture failure retains one press, while keyboard activation remains independently playable",()=>{
+  const previous=new Map(["window","document","navigator"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const nodes=new Map();
+  function node(key) {
+    if(nodes.has(key))return nodes.get(key);
+    const listeners=new Map(),classes=new Set();
+    const element={hidden:true,dataset:{},style:{setProperty(){},removeProperty(){}},
+      classList:{add:token=>classes.add(token),remove:token=>classes.delete(token),
+        contains:token=>classes.has(token),toggle:token=>classes.has(token)?classes.delete(token):classes.add(token)},
+      setAttribute(){},addEventListener:(type,fn)=>listeners.set(type,fn),
+      setPointerCapture(){throw new Error("Pointer already ended");},
+      fire:(type,event={})=>listeners.get(type)?.({type,timeStamp:performance.now(),preventDefault(){},...event})};
+    nodes.set(key,element);return element;
+  }
+  const button=node("punch");button.dataset.control="punch";
+  let active=true;
+  try {
+    Object.defineProperties(globalThis,{
+      window:{configurable:true,value:{addEventListener(){}}},
+      navigator:{configurable:true,value:{getGamepads:()=>[]}},
+      document:{configurable:true,value:{getElementById:node,querySelector:node,
+        querySelectorAll:selector=>selector==="[data-control]"?[button]:[]}},
+    });
+    const input=new Input(()=>active,undefined,undefined,()=>currentRules);
+    button.fire("pointerdown",{pointerId:7});
+    button.fire("pointerup",{pointerId:7});
+    button.fire("click",{detail:1,pointerType:"mouse"});
+    assert.deepEqual(input.edges.map(edge=>[edge.command.act,edge.command.pressId]),[["punch",1]]);
+    assert.equal(input.sample(null,currentRules).act,"punch");
+    assert.equal(input.sample(null,currentRules).act,null);
+    assert.equal(input.touches.size,0);
+    button.fire("click",{detail:0});
+    assert.equal(input.sample(null,currentRules).pressId,2);
+    assert.equal(input.sample(null,currentRules).act,null);
+    active=false;button.fire("click",{detail:0});button.fire("pointerdown",{pointerId:8});
+    assert.equal(input.edges.length,0,"a menu must not queue a future attack");
+  } finally {
+    for(const [key,descriptor] of previous)
+      if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+  }
+});

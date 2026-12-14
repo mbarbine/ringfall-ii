@@ -1,0 +1,136 @@
+// src/closeup.js
+import { Color, Vector2 } from "three";
+import { fighterVisual } from "./heritage/fighterVisuals.js";
+
+// All archive body maps use the same face island, rotated a quarter turn.
+// Work in texel units, without baking over tattoos, facial hair or skin tone.
+export const faceLayer = `
+  float wetEye = 0.;
+  #ifdef USE_MAP
+    if (frMask.x > .65 && vMapUv.x > .758) {
+      vec2 face = vec2((1.-vMapUv.y)*1024.-528.7, vMapUv.x*1024.-857.6);
+      float side = sign(face.x);
+      vec2 e = vec2(abs(face.x)-36.3, face.y);
+      float wear = side < 0. ? frWear.x : frWear.y;
+      float fresh = side < 0. ? frFresh.x : frFresh.y;
+      float pixel = max(.53, length(fwidth(face))*.40);
+      float pores = fract(sin(dot(floor(face*1.9), vec2(24.3,71.5)))*438.32);
+      float broken = sin(face.x*.53 + sin(face.y*.57))*sin(face.y*.77+face.x*.18);
+      float rim = length((e-vec2(3.,6.))/vec2(21.,13.));
+      float bruise = (1.-smoothstep(.25,1.35,rim+.094*broken)) * smoothstep(.09,.76,wear);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.78,.39,.48),bruise);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.08,.028,.04),
+        bruise*.33*(.96+.04*broken));
+      float rel = side < 0. ? frBrow.x : frBrow.y;
+      float arch = length((e-vec2(0.,-10.))/vec2(18.,3.9));
+      float brow = (1.-smoothstep(.67,1.28,arch+.105*broken+.07*pores));
+      diffuseColor.rgb *= 1.-.35*brow;
+      vec2 cutAt = e-vec2(10.+7.*rel,-12.+4.*rel);
+      float jag = sin(e.x*1.2)*.26 + sin(e.x*.45)*.49;
+      float line = abs(cutAt.y+(.1+.34*rel)*cutAt.x+jag);
+      float cut = (1.-smoothstep(.32,1.25+pixel,line)) *
+        (1.-smoothstep(5.,10.,abs(cutAt.x))) * smoothstep(.46,.60,wear);
+      float trail = abs(cutAt.x - 2. - (2.+rel)*sin(.092*cutAt.y) - (.10+.10*rel)*cutAt.y - broken*.44);
+      float run = (1.-smoothstep(.34,1.42+pixel,trail)) * smoothstep(-.9,1.,cutAt.y)
+        * (1.-smoothstep(0.,1.,cutAt.y-82.*max(0.,wear-.5))) * smoothstep(.5,.68,wear);
+      float split=abs(cutAt.x+3.+1.48*sin(cutAt.y*.18)-.17*cutAt.y+broken*.64);
+      float rivulet=(1.-smoothstep(.42,1.85+pixel,split))*smoothstep(1.,7.,cutAt.y)
+        *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,wear-.62)))*smoothstep(.61,.84,wear);
+      float cheekMark=abs(e.y-15.+.39*e.x+.47*jag);
+      float scrape=(1.-smoothstep(.49,1.73+pixel,cheekMark))*
+        (1.-smoothstep(4.,13.,abs(e.x-11.)))*smoothstep(.58,.88,wear);
+      float rimLight=(1.-smoothstep(.12,1.2+pixel,abs(line-2.4)))*
+        (1.-smoothstep(3.,11.,abs(cutAt.x)))*smoothstep(.31,.68,wear);
+      diffuseColor.rgb+=vec3(.088,.033,.022)*rimLight*(.64+.36*fresh);
+      float stain = max(max(cut,run),max(rivulet,.77*scrape));
+      stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
+        *smoothstep(.51,.91,wear));
+      float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.88,.34,.29),bloom);
+      float cheek = length((e-vec2(8.,20.))/vec2(26.,16.));
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.93,.65,.66),
+        smoothstep(.18,.9,wear)*(1.-smoothstep(.1,1.2,cheek+.085*broken)));
+      vec3 bloodTone=mix(vec3(.087,.005,.010),vec3(.305,.004,.006),fresh);
+      diffuseColor.rgb = mix(diffuseColor.rgb,bloodTone*(.94+.12*pores),stain);
+      // A wet lower lid catches the key light before a tear runs down
+      // the cheek. The darker trail follows the cut on the outside.
+      float salt=abs(e.x+7.5+2.75*sin(e.y*.084+rel)+.33*broken);
+      float track=(1.-smoothstep(.28,1.18+pixel,salt))*smoothstep(1.6,5.,e.y)
+        *(1.-smoothstep(9.,18.+27.*frWet,e.y))*smoothstep(.16,.54,wear);
+      float lens=length((e-vec2(-6.,13.+frWet*16.))*vec2(1.,.61));
+      float tear=max(track,(1.-smoothstep(.58,1.93,lens))*smoothstep(.23,.63,wear));
+      diffuseColor.rgb+=vec3(.19,.21,.25)*tear*(.48+.52*pores);
+      wetEye = max((.16+.71*fresh)*stain,tear);
+    }
+    if (frMask.x > 1.5) {
+      vec2 eye = vec2(frLocal.x-sign(frLocal.x)*frEyeCenter.x,frLocal.y-frEyeCenter.y) * 1000.;
+      vec2 q = eye - vec2(frLook.x*1.35,-.75);
+      float r = length(q);
+      float aa = clamp(fwidth(r),.32,2.);
+      float radial = .85+.15*sin(29.*atan(q.y,q.x)+1.2*r);
+      vec3 iris = frIris * (.79+.79*smoothstep(-3.,3.,-q.y)) * radial;
+      iris *= 1.-.82*smoothstep(4.1,5.7,r);
+      iris = mix(vec3(.003,.004,.006),iris,smoothstep(2.24,2.52+aa,r));
+      vec3 globe = mix(iris,vec3(.49,.45,.395),smoothstep(5.4-aa*.4,5.7+aa*.4,r));
+      globe *= 1.-.47*smoothstep(1.,5.,eye.y);
+      vec2 glint = q-vec2(1.5,1.6);
+      globe += vec3(1.2)*exp(-1.21*dot(glint,glint));
+      float closed = smoothstep(.13,.53,frLook.y + clamp(eye.y*.052,-.4,.4)) * smoothstep(0.,.3,frLook.y);
+      vec3 lid = texture2D(map,vec2(.855,.485)).rgb * .82;
+      diffuseColor.rgb = mix(globe,lid,closed);
+      wetEye = 1.-closed;
+    }
+  #endif
+`;
+
+export function faceUniforms(id = "chad") {
+  const visual = fighterVisual(id);
+  const iris = new Color(visual.eyeColor);
+  // Keep the fighter palette, including coloured contacts, under the
+  // same exposure as the surrounding skin.
+  const peak = Math.max(iris.r,iris.g,iris.b);
+  if (peak > .42) iris.multiplyScalar(.42 / peak);
+  let seed = 17;
+  for (const letter of id) seed = (Math.imul(seed,31) + letter.charCodeAt(0)) >>> 0;
+  const brow = new Vector2((seed%97)/49-1, ((seed>>>8)%89)/45-1);
+  return { iris: {value:iris}, look:{value:new Vector2()}, brow:{value:brow} };
+}
+export function expression(surface, f, tick, partner) {
+  const t = (tick + 37*f.slot + f.id.length*11) % 221;
+  const blink = Math.exp(-((t - 60)**2)/6);
+  const since = f.reaction?.zone === "head" ? tick - f.reaction.t : Infinity;
+  const wince = since>=0 && since<20 ? Math.sin(Math.PI * (since/20)**.58)**2 : 0;
+  const pain=tick-(f.reaction?.t??-100);
+  const strain=pain>=0 && pain<29?Math.sin(Math.PI*Math.sqrt(pain/29))**2*(f.reaction?.impulse??0):0;
+  const fatigue = f.mode==="out" ? 1 : ["down","covered","grounded"].includes(f.mode) ? .53 : 0;
+  const angle = partner ? Math.atan2(partner.x-f.x,partner.z-f.z)-f.angle : 0;
+  const look = Math.sin(angle)*.88+.19*Math.sin(tick*.039+f.slot);
+  surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain));
+  const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
+  surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
+}
+
+export function groom(mesh, id) {
+  const visual = fighterVisual(id);
+  mesh.material.color.set(visual.hairColor).lerp(new Color(0xa69c91), .65);
+  mesh.material.roughness = .61;
+  const sway = { value: new Vector2() };
+  mesh.geometry.computeBoundingBox();
+  const {max,min} = mesh.geometry.boundingBox;
+  mesh.material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { frSway:sway, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
+    shader.vertexShader = "uniform vec2 frSway; uniform float frCrown, frLength;\n" +
+      shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        float freeEnd = smoothstep(.16,.56,frCrown-position.y);
+        transformed.xz += frSway * freeEnd * min(1.,frLength*2.);
+      `);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      #ifdef USE_MAP
+        float comb = vMapUv.x*1050.+2.2*sin(vMapUv.y*28.+vMapUv.x*31.);
+        float strand = sin(comb)*.11+sin(comb*2.21)*.08;
+        diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
+      #endif`);
+  };
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-2";
+  return sway;
+}
