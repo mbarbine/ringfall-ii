@@ -319,7 +319,7 @@ export class Arena {
       );
       this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back).userData.sightline=true;
       for (const side of [-1, 1])
-        this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back).userData.sightline=true;
+        this.box(side * (x + (v.ring?8.05:5.7)), 2.4, -2, 0.23, 6.5, 27, back).userData.sightline=true;
     }
     if (v.ring) {
       const ink=federationPrint(v,this.quality==="performance" || this.touchDisplay.matches);
@@ -390,6 +390,22 @@ export class Arena {
       if (id === "turkey_dome")
         for (const side of [-1, 1])
           this.bar([side * 9, 3.55, rear], [0, 6.6, rear], 0.18, wood);
+    }
+    if(v.ring){
+      const end=z+8.16;
+      this.box(0,2.6,end,35,7.3,.21,ink).userData.sightline=true;
+      for(const side of [-1,1]){
+        const panel=this.mesh(new T.PlaneGeometry(6.9,.88),
+          this.placard(side<0?"FRONT ROYAL":"SHENANDOAH","VIRGINIA    /    FRWF"),
+          side*4.4,3.16,end-.125);
+        panel.rotation.y=Math.PI;
+        panel.userData.sightline=true;
+      }
+      const line=this.mesh(new T.PlaneGeometry(2.47,2.92),
+        new T.MeshBasicMaterial({map:this.texture("/archive/season-one.png"),color:0xd2cbbf}),
+        0,2.18,end-.145);
+      line.rotation.y=Math.PI;
+      line.userData.sightline=true;
     }
     this.night=hangRig(this,v,id);
     // Merge untouched stage pieces sharing a material. Animated ropes stay separate.
@@ -805,6 +821,13 @@ export class Arena {
     const hud=m.version>=28 && this.viewHeight && !this.spectator && !replayEvent &&
       !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
     const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
+    const short=this.viewHeight && this.viewHeight<=670 && !this.spectator && !tabletop;
+    if(short && !m.result && !m.showground && m.showcase==null && !fixed){
+      // Balance HUD and bottom controls on short windows. Keeping the aim
+      // below the fighters raises their feet in the projected image.
+      const offset=replayEvent?.046:phone?.014:.061;
+      this.toward.y-=this.camPos.distanceTo(this.toward)*offset;
+    }
     if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
     if(!fixed && !replayEvent && !tabletop && !m.result && live.some(f=>f.outside)){
       const grounded=live.some(f=>f.outside && ["down","grounded","covered"].includes(f.mode));

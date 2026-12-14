@@ -158,6 +158,8 @@ crowd.volume = 0.31;
 function audio(on) {
   sound = on;
   storage.set("sound", on);
+  $("film-audio").textContent=on?"Sound on":"Sound off";
+  $("film-audio").setAttribute("aria-pressed",String(on));
   $("audio").textContent = on ? "Sound on" : "Sound off";
   $("audio").setAttribute("aria-pressed", String(on));
   if (on) {
@@ -165,7 +167,7 @@ function audio(on) {
       audioCtx ??= new AudioContext();
       audioCtx.resume().catch(() => {});
     } catch {}
-    if (screen === "game") music.play().catch(() => {});
+    if (screen === "game" && !showing) music.play().catch(() => {});
   } else {
     music.pause();
     muteEffects(audioCtx);
@@ -412,9 +414,9 @@ function updateCard() {
     const el = $("portrait-" + s);
     const role=royalRole(selectedDesign(field));
     el.dataset.royal=role??"";
-    el.style.backgroundImage =
-      'url("' + (f.portrait?.url ?? "/archive/tournament-opening.png") + '")';
-    el.style.backgroundPosition = f.portrait?.position ?? "center";
+    const url=role?"/portraits/royal-"+role+".webp":f.portrait?.url??"/archive/tournament-opening.png";
+    el.style.backgroundImage='url("'+url+'")';
+    el.style.backgroundPosition=role?"center 53%":f.portrait?.position??"center";
     $("bio-" + s).textContent =
       (role==="king"?"Royal powerhouse":role==="queen"?"Royal high flyer":motion[selectedDesign(field)?.motion ?? f.id].name) + " · " + f.signature;
   }
@@ -669,7 +671,7 @@ async function openReel(scene){
     const a=await getArena();
     if(token!==epoch)return;
     const {game,film}=makeReel(scene);
-    await a.setCard(game.options.ids,game.options.venue);
+    await a.setCard(game.options.ids,game.options.venue,game.options.designs);
     if(token!==epoch)return;
     match=game;highlights=film;restoreOverlay=leave;
     $("hud").hidden=true;
@@ -683,7 +685,10 @@ function openImpact(scene) {
   if (!clip || !restoreOverlay) return;
   paused = true;
   input.clear();
+  $("game").classList.remove("clean-feed");
   showing = filmTools.start(clip,scene);
+  music.pause();
+  if(sound)audio(true);
   arena.snap = true;
   arena.poseTick = null;
   $("overlay").hidden = true;
@@ -694,6 +699,7 @@ function openImpact(scene) {
 }
 function closeImpact() {
   if (!showing) return;
+  if(sound)muteEffects(audioCtx);
   if(showing.scene){leave();return;}
   showing = null;
   $("replay-strip").hidden = true;
@@ -793,6 +799,7 @@ function overlay(kicker, title, description, actions = []) {
 function switchPage(page) {
   screen = page;
   if (page !== "game") {
+    $("game").classList.remove("clean-feed");
     showing = null;
     $("replay-strip").hidden = true;
   }
@@ -816,6 +823,8 @@ function leave() {
   replay = null;
   input.clear();
   music.pause();
+  crowd.pause();
+  if(sound)muteEffects(audioCtx);
   paused = false;
   credit = 0;
   switchPage("desk");
@@ -2043,10 +2052,17 @@ function frame() {
   if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
   if (screen === "game" && showing) {
     const clip = highlights.best;
+    const prior=showing.tick;
     if(filmTools.frame(showing,clip,$("studio").open?0:dt,settings.reduced)){
       const event={...clip.event,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
-      if(showing.playing || arena.poseTick!==showing.tick)
-        arena.draw(highlights.at(showing.tick),dt,event);
+      if(showing.playing || arena.poseTick!==showing.tick) {
+        const frame=highlights.at(showing.tick);
+        arena.draw(frame,dt,event);
+        if(sound && audioCtx && showing.playing && showing.tick>prior){
+          const hits=frame.events.filter(e=>e.t>prior && e.t<=showing.tick);
+          if(hits.length)soundEvents(audioCtx,hits);
+        }
+      }
     }else closeImpact();
   }
   if (screen === "game" && !paused) {
@@ -2227,7 +2243,9 @@ $("home").onclick = (e) => {
   e.preventDefault();
   leave();
 };
-$("audio").onclick = () => audio(!sound);
+$("film-audio").textContent=sound?"Sound on":"Sound off";
+$("film-audio").setAttribute("aria-pressed",String(sound));
+$("film-audio").onclick=$("audio").onclick=()=>audio(!sound);
 $("last-replay").onclick = () => {
   if (lastReplay) play(lastReplay.options, lastReplay);
 };
@@ -2328,6 +2346,11 @@ $("close-help").onclick = () => $("help").close();
 let codeBuffer = "";
 window.addEventListener("keydown", (e) => {
   if ($("studio").open) return;
+  if(e.code==="F2" && !e.repeat && screen==="game" && !$("help").open){
+    e.preventDefault();
+    $("game").classList.toggle("clean-feed");
+    return;
+  }
   if (e.key === "Escape" && !$("help").open) {
     if (screen === "game") pause();
     return;

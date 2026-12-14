@@ -99,21 +99,28 @@ export const faceLayer = `
     }
     if (frMask.x > 1.5) {
       vec2 eye = vec2(frLocal.x-sign(frLocal.x)*frEyeCenter.x,frLocal.y-frEyeCenter.y) * 1000.;
-      vec2 q = eye - vec2(frLook.x*1.35,-.75);
+      eye*=1.72/max(1.15,frEyeCenter.y);
+      vec2 q = eye - vec2(frLook.x*1.85,.15);
       float r = length(q);
       float aa = clamp(fwidth(r),.32,2.);
       float radial = .85+.15*sin(29.*atan(q.y,q.x)+1.2*r);
-      vec3 iris = frIris * (.79+.79*smoothstep(-3.,3.,-q.y)) * radial;
+      vec3 iris = frIris * (.49+.57*smoothstep(-3.,3.,-q.y)) * radial;
       iris *= 1.-.82*smoothstep(4.1,5.7,r);
       iris = mix(vec3(.003,.004,.006),iris,smoothstep(2.24,2.52+aa,r));
-      vec3 globe = mix(iris,vec3(.49,.45,.395),smoothstep(5.4-aa*.4,5.7+aa*.4,r));
+      vec3 globe = mix(iris,vec3(.35,.32,.29),smoothstep(5.4-aa*.4,5.7+aa*.4,r));
       globe *= 1.-.47*smoothstep(1.,5.,eye.y);
       vec2 glint = q-vec2(1.5,1.6);
-      globe += vec3(1.2)*exp(-1.21*dot(glint,glint));
+      globe += vec3(.81)*exp(-1.67*dot(glint,glint));
       float closed = smoothstep(.13,.53,frLook.y + clamp(eye.y*.052,-.4,.4)) * smoothstep(0.,.3,frLook.y);
       vec3 lid = texture2D(map,vec2(.855,.485)).rgb * .82;
-      diffuseColor.rgb = mix(globe,lid,closed);
-      wetEye = 1.-closed;
+      float arch=1.-clamp(eye.x*eye.x/240.,0.,1.);
+      float lidLine=(3.45*arch-.26+.045*eye.x*sign(frLocal.x))*(1.-closed)-4.*closed;
+      float top=smoothstep(lidLine-.6,lidLine+.35,eye.y);
+      float bottom=1.-smoothstep(-4.25*arch-.92,-3.72*arch-.21,eye.y);
+      float lash=1.-smoothstep(.2,1.05,abs(eye.y-lidLine));
+      float skinCover=max(closed,max(top,bottom));
+      diffuseColor.rgb=mix(globe,lid,skinCover)*(1.-lash*.58);
+      wetEye = 1.-skinCover;
     }
   #endif
 `;
@@ -124,7 +131,7 @@ export function faceUniforms(id = "chad") {
   // Keep the fighter palette, including coloured contacts, under the
   // same exposure as the surrounding skin.
   const peak = Math.max(iris.r,iris.g,iris.b);
-  if (peak > .42) iris.multiplyScalar(.42 / peak);
+  if (peak > .24) iris.multiplyScalar(.24 / peak);
   let seed = 17;
   for (const letter of id) seed = (Math.imul(seed,31) + letter.charCodeAt(0)) >>> 0;
   const brow = new Vector2((seed%97)/49-1, ((seed>>>8)%89)/45-1);
@@ -156,6 +163,23 @@ export function expression(surface, f, tick, partner) {
 
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
+  // Smooth lighting across UV seams without collapsing texture coordinates
+  // or losing the original bone weights at coincident strand vertices.
+  const {position,normal}=mesh.geometry.attributes;
+  if(normal){
+    const groups=new Map(),links=[];
+    for(let i=0;i<position.count;i++){
+      const key=[position.getX(i),position.getY(i),position.getZ(i)].map(n=>Math.round(n*1e4)).join("/");
+      if(!groups.has(key))groups.set(key,[0,0,0]);
+      const sum=groups.get(key);
+      sum[0]+=normal.getX(i);sum[1]+=normal.getY(i);sum[2]+=normal.getZ(i);links.push(sum);
+    }
+    for(const [i,v] of links.entries()){
+      const r=Math.hypot(...v);
+      if(r>.1)normal.setXYZ(i,v[0]/r,v[1]/r,v[2]/r);
+    }
+    normal.needsUpdate=true;
+  }
   mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
   mesh.material.roughness = .64;
   mesh.material.alphaTest=.29;

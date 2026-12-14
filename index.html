@@ -201,7 +201,8 @@
           <select id="film-rate" aria-label="Playback speed"><option value="0">Auto</option><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".5">½×</option><option value="1">1×</option></select>
           <button id="film-angle">Auto</button><button id="film-loop">Loop</button>
           <button data-theme-switch aria-label="Theme">◑ Fire</button>
-          <select id="film-scene" aria-label="Film room scene" hidden><option value="dale">Dale</option><option value="mondo">Mondo</option><option value="drag">Hair drag</option><option value="punch">Punch</option><option value="wear">Blood flow</option></select>
+          <button id="film-audio" aria-pressed="false">Sound off</button>
+          <select id="film-scene" aria-label="Film room scene" hidden><option value="dale">Dale</option><option value="mondo">Mondo</option><option value="drag">Hair drag</option><option value="punch">Punch</option><option value="wear">Blood flow</option><option value="kick">Kick</option><option value="surge">Air surge</option><option value="king">King</option><option value="queen">Queen</option></select>
         </div>
       </div>
       <div id="race" hidden>
@@ -500,6 +501,7 @@
       <label class="effect-choice"
         ><input type="checkbox" id="impact-blood" checked /> Blood and facial marks</label
       >
+      <p>Press F2 to hide the broadcast graphics and controls for a clean shot. Press it again to bring them back.</p>
       <label>Graphics<select id="graphics"><option value="auto">Adaptive</option><option value="performance">Performance</option><option value="cinema">High detail</option></select></label>
       <label class="effect-choice"><input type="checkbox" id="paced-escape" /> Paced escapes · one deliberate tap can recover two steps</label>
       <label class="effect-choice"><input type="checkbox" id="motion-reduced" /> Reduce motion and disable flashes</label>

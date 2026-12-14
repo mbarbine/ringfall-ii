@@ -45,7 +45,7 @@ test("the royal performers use a real saved design and existing signed moves",()
     assert.ok(m.events.some(e=>e.type==="signature" && e.slot===slot));
   }
 });
-test("five reels preserve contact, damage order, release timing and one-tick resolution",()=>{
+test("nine reels preserve contact, damage order, release timing and one-tick resolution",()=>{
   for(const scene of scenes){
     const {film}=makeReel(scene);
     const {event,frames}=film.best;
@@ -62,9 +62,15 @@ test("five reels preserve contact, damage order, release timing and one-tick res
       assert.ok(on.players[1].damageMap.head.some(n=>n>0));
       assert.equal(film.at(0).spots?.length??0,0);
     }
-    if(scene==="dale" || scene==="mondo"){
+    if(scene==="surge" || scene==="kick"){
+      assert.equal(event.type,"kick");
+      assert.equal(event.outcome,"hit");
+      assert.equal(on.players[0].hits,1);
+    }
+    if(scene==="queen")assert.equal(event.slot,1);
+    if(["dale","mondo","king","queen"].includes(scene)){
       assert.ok(event.slamPower);
-      assert.equal(prior.players[0].mode,"throw");
+      assert.equal(prior.players[event.slot].mode,"throw");
     }
   }
 });

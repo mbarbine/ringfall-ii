@@ -4,6 +4,8 @@
 
 Confirm [production](https://frwf2.ja1.io/api/release) reports 0.5.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.
 
+For the current card, play an [Air surge](https://frwf2.ja1.io/?film=surge), watch the [reverse angle](https://frwf2.ja1.io/?film=queen) using the camera control, toggle sound, seek without triggering impacts and restore the overlays with F2. Reload after pinning a card and compare the visible seed before starting it again. Recheck both orientation changes on the Kick control.
+
 ## Breakneck deployment checks
 
 Verify `/api/release` returns 0.39.0, rules 38 and the Cloudflare build's Worker ID. Check `/api/show` and `/api/fight-lab` after warm-up. Open [Rush](https://frwf2.ja1.io/?quick=rush&cam=live) and [Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) in fresh tabs. Verify new invitations and a rematch with both seats. Old unstarted rooms return 410 after a rules change. A slow local emulator can set `FRWF_SPRINT_TIMEOUT_MS=200000` to allow more wall time. The game must still ring the sprint bell at tick 3600.

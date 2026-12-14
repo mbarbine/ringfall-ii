@@ -6,7 +6,7 @@
 
 [Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear)
 
-Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Choose **Classic** to put Chad in wrestling trunks.
+Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Use F2 for a clean shot. See the [Kick](https://frwf2.ja1.io/?film=kick), [Air surge](https://frwf2.ja1.io/?film=surge) and both royal finishes in the nine-scene Film room. Choose **Classic** to put Chad in wrestling trunks.
 
 Hold Run and tap Action from several steps away for **Surge**. Pick a strike on the way in. Choose the follow-up on a knockdown. **Saved matchups** remembers the most recent eight singles starts, including the seed. Pin six favourites or send a friend the opening. [Controls and timing](docs/ultra.md#play-surge).
 

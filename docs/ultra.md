@@ -2,7 +2,7 @@
 
 ## Try a sequence
 
-Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse, High and Tight change the camera. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match.
+Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse, High and Tight change the camera. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match. Turn on Sound to hear contact during playback. Seeking a still frame stays silent. Press **F2** to hide the overlays and again to restore them.
 
 | Shot | Look for |
 | --- | --- |
@@ -11,8 +11,12 @@ Open **Film room** at the match desk. Select a shot, press Pause and use −1 or
 | [Hair drag](https://frwf2.ja1.io/?film=drag) | Roots follow the skull. Selected locks gather toward each hand then fall free. |
 | [Punch](https://frwf2.ja1.io/?film=punch) | Pause where the guard opens. Compare the moment the receiver's head turns with contact. |
 | [Blood flow](https://frwf2.ja1.io/?film=wear) | Repeated hits on one side, damp shirt, cast-off and delayed mat absorption |
+| [Kick](https://frwf2.ja1.io/?film=kick) | The lead boot reaches the opponent at tick 23. |
+| [Air surge](https://frwf2.ja1.io/?film=surge) | The King jumps out of a run into Switchback at tick 46. |
+| [Crown Breaker](https://frwf2.ja1.io/?film=king) | The King plants and lands at tick 128. |
+| [Whiplash Reversal](https://frwf2.ja1.io/?film=queen) | The Queen initiates from the opposite corner and lands at tick 113. |
 
-These are short, local demonstrations recorded from the engine. Drag starts on the ground. The two finishers start with full hype. No wins, unlocks, network seats or saved careers are created.
+These are short, local demonstrations recorded from the engine. Drag starts on the ground. The finishers start with full hype. No wins, unlocks, network seats or saved careers are created.
 
 ## Tune the presentation
 
@@ -87,3 +91,6 @@ Open **Saved matchups** below the daily card. The desk remembers eight recent si
 The royal card opens at the spring below the Blue Ridge. Its light follows the wrestlers onto the apron as they grow into their new builds. Skip entrance for immediate play. Reduced motion bypasses the transformation. Turn Sound on at the desk for weighted landings, directional crowd responses and different mat, floor and rope sounds. The final camera checks seven pose landmarks per fighter and cuts away obstructing bystanders and scenery. Active props and a referee counting a fall stay visible.
 
 The eight band shirts are original local designs. The crowd mixes individual reactions and different preferences with the FRWF recording. Costume and audience draws reuse the match seed. Lights and cutaways never decide contact or spend stamina.
+
+
+The desk portraits are stills of the two game rigs, rendered with the same clothes, eyes and hair materials. Run `node tools/royal-portraits.mjs` with Playwright Chromium installed to regenerate them after a model change. The painted cloth and crown trim use separate profiles measured on each head. The home end now has a stand on either side of an open aisle and a Season One archive poster behind the ring.

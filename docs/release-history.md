@@ -4,7 +4,7 @@
 
 The release name follows the requested 0.5.0 numbering after 0.39.0. The default royal match uses original characters, gold-trimmed ring gear and established finishers. The new crowd, HDR lighting and depth-aware camera retain the direct rendering fallback.
 
-[Film room and local tuning](ultra.md) add five review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
+[Film room and local tuning](ultra.md) add nine review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
 
 The spring entrance introduces two larger builds. Surge makes twenty run and jump branches accessible through Run + Action. On a knockdown, choose among five follow-ups. Eight recent openings and six pinned favourites keep their seed. Camera cutaways, revised grips, varied band shirts, venue wear and a new sound mix complete this pass.
 

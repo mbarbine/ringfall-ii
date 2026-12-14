@@ -59,6 +59,19 @@ export function buildGallery(group,scene,v,id) {
     slab(x,-.43,z,2.66,.52,.93,base);
     for(let j=-1;j<=1;j++)seats.push({x:x+j*.78,z,level:-.17,yaw:-side*.47,row:0});
   }
+  // Reverse shots look into the home end. Keep the centre aisle and
+  // two side aisles open, even when a wrestler leaves the ring.
+  if(v.ring)for(let row=0;row<3;row++){
+    const level=-.35+.43*row,z=v.z+5.54+row*.88;
+    for(const side of [-1,1]){
+      slab(side*4.41,(level-.69)/2,z,6.78,level+.69,.88,base);
+      slab(side*4.41,level-.09,z-.44,6.78,.05,.035,trim);
+      for(let j=0;j<8;j++){
+        const x=side*(1.45+j*.835+(row%2)*.19);
+        seats.push({x,z,level,row,yaw:Math.PI+Math.atan2(x,z)*.70});
+      }
+    }
+  }
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
   const merch=tourShirts();

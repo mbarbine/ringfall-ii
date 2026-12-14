@@ -52,10 +52,6 @@
   #film-tools{justify-content:space-between}
 }
 #block-party{margin:6px 0 0 6px;min-height:45px;cursor:pointer;border-radius:5px;padding:10px 14px;border:1px solid #d7b26d;color:#f6da99;background:#37212b;font:700 13px Arial}
-:is(#portrait-a,#portrait-b)[data-royal="king"]{background-image:radial-gradient(ellipse at 60% 40%,#852944,#220e19)!important}
-:is(#portrait-a,#portrait-b)[data-royal="queen"]{background-image:radial-gradient(ellipse at 60% 40%,#156269,#031925)!important}
-:is(#portrait-a,#portrait-b)[data-royal="king"]::before,:is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♚';display:grid;place-items:center;color:#f2c265;font:68px/1 Georgia;height:100%;text-shadow:0 4px 12px #0007}
-:is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♛';color:#f4e4b1}
 #game #film-tools select{width:auto;flex:0 0 auto}
 [data-theme-switch]{white-space:nowrap;min-width:68px}
 #arrival-tale{display:none}
@@ -71,4 +67,27 @@
   #intro.arrival button{font-size:12px;width:64px}
   #intro.arrival strong{font-size:16px}
   #intro.arrival small{letter-spacing:0}
+}
+#game #film-tools{flex-wrap:wrap}
+#game #film-tools :is(button,select){padding-inline:8px}
+#game #film-audio{min-width:76px;white-space:nowrap}
+#game.clean-feed:not(:has(#overlay:not([hidden])))>:not(canvas,#overlay,#intro){visibility:hidden!important}
+#game.clean-feed:not(:has(#overlay:not([hidden]))) .touch button{visibility:hidden!important}
+#game:has(#replay-strip:not([hidden])) .pause{visibility:hidden}
+@media(pointer:fine) and (min-width:751px) and (max-height:670px){
+  #game:not(.expanded) #calls{display:none}
+  #game:not(.expanded) #guard-cue{display:none}
+  #game:not(.expanded) #director{right:calc(var(--edge) + 50px)}
+  #game #rough{bottom:calc(var(--bottom) + 38px)}
+  #game:not(.expanded) #coach{padding:5px;height:32px;display:grid;place-content:center;line-height:1.14}
+  #game #calls{bottom:calc(var(--bottom) + 86px)}
+  #game:not(.expanded) #director button{padding:0 6px}
+  #game #replay-strip{bottom:5px;gap:3px 9px;padding:5px 9px}
+  #game #exit-highlight{min-height:30px;padding:4px 7px}
+}
+@media(max-width:750px){
+  #game #film-tools :is(button,select){padding-inline:4px;min-width:0}
+  #game #film-tools #film-audio{min-width:66px}
+  #game #film-tools #film-scrub{flex:1 0 70%;order:2}
+  #game #film-tools output{order:3}
 }

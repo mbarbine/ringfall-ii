@@ -179,6 +179,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const grooming={value:new Vector4(creation?0:({dale:1,mondo:.68,chad:.31,dale_young:.59})[id]??0,1,0,+chad)};
   const photo=(chad || id==="dale") && !!reference;
   const regalia=royalRole(creation);
+  if(regalia==="king"){grooming.value.x=.53;iris.value.set(0x573424);}
+  if(regalia==="queen")iris.value.set(0x345044);
   let print;
   mesh.material.addEventListener("dispose",()=>print?.dispose());
   mesh.material.onBeforeCompile = (shader) => {

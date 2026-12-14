@@ -11,19 +11,21 @@ test("the desk defaults to the touring pair and settings survive reload",async({
   await expect(page.locator("#studio")).toBeVisible();
   await page.locator("#dial-hands").press("Home");
   await page.locator("#kit-choice").selectOption("classic");
+  await page.locator("#surge-choice").uncheck();
   await page.locator("#studio-done").click();
   await page.reload();
   await expect(page.locator("#dial-hands")).toHaveValue("0.65");
   await expect(page.locator("#kit-choice")).toHaveValue("classic");
+  await expect(page.locator("#surge-choice")).not.toBeChecked();
 });
-test("the film room renders the five shots with working frame controls",async({page},info)=>{
+test("the film room renders all nine shots with working frame controls",async({page},info)=>{
   const errors=[];
   page.on("pageerror",err=>{errors.push(err.message);console.log(err.message)});
   page.on("console",ev=>{if(ev.type()==="error" && /shader|webgl|uncaught/i.test(ev.text())){
     errors.push(ev.text());console.log(ev.text().slice(0,900));
   }});
   await page.goto("/?film=dale");
-  for(const [scene,tick] of [["dale",87],["mondo",105],["drag",37],["punch",21],["wear",64]]){
+  for(const [scene,tick] of [["dale",87],["mondo",105],["drag",37],["punch",21],["wear",64],["kick",23],["surge",46],["king",128],["queen",113]]){
     if(scene!=="dale")await page.locator("#film-scene").selectOption(scene);
     await expect(page.locator("#film-play")).toBeVisible({timeout:45000});
     await page.locator("#film-scrub").fill(String(tick));
@@ -34,7 +36,16 @@ test("the film room renders the five shots with working frame controls",async({p
     await expect(page.locator("#film-frame")).toHaveText("F "+tick);
     await page.locator("#film-angle").click();
     await expect(page.locator("#film-angle")).toHaveText("Side");
+    await page.keyboard.press("F2");
+    await expect(page.locator("#film-tools")).toBeHidden();
     await page.screenshot({path:info.outputPath(scene+".png")});
+    await page.keyboard.press("F2");
+    if(scene==="kick"){
+      await page.locator("#film-audio").click();
+      await expect(page.locator("#film-audio")).toHaveText("Sound on");
+      await page.locator("#film-angle").click();
+      await expect(page.locator("#film-angle")).toHaveText("Reverse");
+    }
     expect(errors).toEqual([]);
   }
   await page.locator("#exit-highlight").click();
@@ -51,5 +62,13 @@ test("a royal quick card reaches the opening bell with both wrestlers",async({pa
   await expect(page.locator("#intro")).toBeHidden({timeout:45000});
   await expect(page.locator("#seed-book summary span")).toContainText("1 recent");
   await page.screenshot({path:info.outputPath("royal.png")});
+  await page.keyboard.down("Shift");
+  await page.keyboard.press("e");
+  await page.keyboard.up("Shift");
+  await expect(page.locator("#clock")).not.toHaveText("0:00",{timeout:30000});
+  await page.goto("/");
+  await page.locator("#seed-book summary").click();
+  await page.locator('[data-book="pin"]').click();
+  await expect(page.locator("#seed-book summary span")).toContainText("1 pinned");
   expect(errors).toEqual([]);
 });

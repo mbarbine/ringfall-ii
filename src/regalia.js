@@ -15,31 +15,60 @@ export function fitCirclet(root,head,surface,gear,design){
     gem.scale(rx,ry,rz).translate(x,y,z);
     parts.push(gem);
   };
-  const rim=(h,r)=>new T.TorusGeometry(1,r,7,64).rotateX(Math.PI/2).scale(.095,.116,.116).translate(0,h,.041);
-  cloth.push(rim(.049,.088));
-  for(const h of [.038,.061])gold.push(rim(h,.032));
-  for(let i=-5;i<=5;i++){
-    const a=i*.26,x=Math.sin(a)*.095,z=Math.cos(a)*.118+.041;
-    const rise=(1-Math.abs(i)/6)*(queen?.031:.022);
-    for(let k=0;k<=4;k++)bead(gold,x,.061+rise*k/4,z,.009-.0011*k,.006,.0055);
-    bead(cloth,x,.067+rise,z,.005,.005,.005);
-    if(i%2===0)bead(gold,x*1.092,.049,z+.009,.004,.006,.005);
-  }
-  if(queen){
-    for(let i=0;i<24;i++){
-      const a=i*Math.PI/12;
-      bead(gold,Math.sin(a)*.097,.033,.041+Math.cos(a)*.118,.0032,.004,.0032);
+  // Measurements in each bind mesh, from front hairline to occiput.
+  // Use the hair envelope for the Queen and a close taper on the King's skull.
+  const [rx,rz,z0,lo,hi]=queen?[.083,.101,.042,.030,.044]:[.086,.12,.059,.042,.060];
+  const at=(a,h,r=0)=>{
+    const taper=Math.max(0,h-hi)*(queen?.33:.28);
+    return [Math.sin(a)*(rx+r-taper),h,z0+Math.cos(a)*(rz+r-taper)];
+  };
+  const band=(parts,low,high,r)=>{
+    const columns=128,verts=[],index=[];
+    for(let k=0;k<=columns;k++){
+      const a=(k/columns-.5)*Math.PI*2,peak=Math.max(0,1-Math.abs(a)/1.65);
+      const petals=(.5+.5*Math.cos(a*18))**1.5;
+      const tip=(queen?.031:.019)*peak*(.46+.54*petals);
+      const y=f=>lo+(hi-lo)*f+tip*Math.max(0,f);
+      verts.push(...at(a,y(low),r),...at(a,y(high),r));
+      if(k){
+        const v=k*2;
+        index.push(v-2,v,v-1,v-1,v,v+1);
+      }
     }
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(verts,3));
+    g.setIndex(index);g.computeVertexNormals();
+    parts.push(g);
+  };
+  band(cloth,0,1,0);
+  band(gold,-.13,.11,.0008);
+  band(gold,.81,1,.001);
+  band(gold,.22,.26,.001);
+  for(let i=-5;i<=5;i++){
+    const a=i*Math.PI/9;
+    const h=lo+.54*(hi-lo+(queen?.031:.019)*Math.max(0,1-Math.abs(a)/1.65));
+    const size=i===0?1.36:1;
+    const cut=new T.OctahedronGeometry(1);
+    cut.scale(.0058*size,.008*size,.0035).rotateY(a).translate(...at(a,h,.002));
+    gold.push(cut);
+    bead(cloth,...at(a,h,.004),.0032*size,.0052*size,.003);
+    for(const dir of [-1,1])bead(gold,...at(a+dir*.094,lo+.008,.001),.0018,.0018,.0018);
   }
   for(const [parts,trim] of [[cloth,false],[gold,true]]){
     const material=new T.MeshStandardMaterial({color:trim?design.trim:design.color,
       metalness:trim?.42:0,roughness:trim?.31:.63});
-    const mesh=new T.Mesh(mergeGeometries(parts),material);
+    const mesh=new T.Mesh(mergeGeometries(parts.map(g=>{
+      g.deleteAttribute("uv");
+      if(g.index)return g;
+      g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
+      return g;
+    })),material);
+    material.side=T.DoubleSide;
     for(const part of parts)part.dispose();
     mesh.name=role+(trim?" · embroidered crown":" · velvet circlet");
     mesh.receiveShadow=mesh.castShadow=true;
     mesh.position.copy(surface.mesh.localToWorld(new T.Vector3(0,eye.y,0)));
-    mesh.scale.copy(surface.mesh.getWorldScale(new T.Vector3())).multiplyScalar(eye.y/1.72);
+    mesh.scale.copy(surface.mesh.getWorldScale(new T.Vector3()));
     root.add(mesh);
     head.attach(mesh);
     gear.push(mesh);

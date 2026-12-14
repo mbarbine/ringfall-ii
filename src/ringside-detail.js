@@ -136,9 +136,9 @@ export const complexion = `
     float fold=(1.-smoothstep(.0004,.0046,smile))*smoothstep(.032,.047,faceXY.y)
       *(1.-smoothstep(.059,.087,faceXY.y));
     float warmTone=(.31*fleck+faceGate*(cheek+.44*nose))*(.76+.24*frWet);
-    diffuseColor.rgb*=1.+dermis*(vec3(.054,-.052,-.063)*warmTone-.09*pit
+    diffuseColor.rgb*=1.+dermis*(vec3(.054,-.052,-.063)*warmTone-.051*pit
       -faceGate*(.164*socket+.091*fold));
-    reliefGain+=dermis*(.000052*fleck-.000088*pit-.00037*faceGate*fold);
+    reliefGain+=dermis*(.000052*fleck-.000037*pit-.00037*faceGate*fold);
     frOil=dermis*(.033*fleck-.031*(grain-.5)*detail-.059*pit+
       faceGate*(.079*nose+.034*cheek+.046*(1.-smoothstep(-.031,-.015,faceXY.y))));
   }

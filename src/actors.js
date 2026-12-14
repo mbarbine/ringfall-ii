@@ -744,10 +744,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     // off its anchor before the leg has finished supporting the stride.
     const hips=v.copy(a.hipBind).applyQuaternion(pivot.quaternion).add(pivot.position);
     pivot.position.z+=travel*(.048*forward-hips.z);
-    pivot.position.x+=Math.abs(lateral)*(.024*lateral-hips.x);
+    const sidestep=Math.min(1,Math.abs(lateral));
+    pivot.position.x+=sidestep*(.02*lateral-hips.x);
     // Close the trailing stance on a side step so wide builds can reach
     // the next plant without pulling the supporting ankle across the mat.
-    style.width*=1-.65*Math.abs(lateral);
+    style.width*=1-.74*sidestep;
   }
   if (f.mode==="ready" && f.legHit) {
     const limp=legLoad(f,tick);
