@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bindStick } from "../src/thumbstick.js";
+
+function fixture({captureFails=false}={}) {
+  const host = new EventTarget(), doc = new EventTarget();
+  const previousWindow=globalThis.window, previousDocument=globalThis.document;
+  globalThis.window=host;
+  globalThis.document=doc;
+  const pad = new EventTarget(), vars = new Map(), cls = new Set();
+  const inside = {}, other = {};
+  let captured, aims=0;
+  Object.assign(pad,{
+    style:{setProperty:(k,v)=>vars.set(k,v),removeProperty:k=>vars.delete(k)},
+    classList:{add:k=>cls.add(k),remove:(...keys)=>keys.forEach(k=>cls.delete(k)),toggle:(k,on)=>on?cls.add(k):cls.delete(k)},
+    getBoundingClientRect:()=>({top:0,left:0,width:100,height:100}),
+    setPointerCapture(id){if(captureFails) throw Error("capture unavailable");captured=id;},
+    hasPointerCapture:id=>captured===id,
+    releasePointerCapture(){captured=undefined;},
+    contains:target=>target===inside||target===pad,
+  });
+  const send=(target,type,data={})=>target.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),data));
+  const control=bindStick(pad,()=>true,()=>aims++);
+  return {host,doc,pad,inside,other,send,vars,cls,...control,aims:()=>aims,
+    restore(){globalThis.window=previousWindow;globalThis.document=previousDocument;}};
+}
+const neutral={x:0,z:0,run:false};
+const start=(f, pointerType="touch")=>f.send(f.pad,"pointerdown",{pointerId:1,pointerType,button:0,buttons:1,clientX:100,clientY:50});
+const cleared=f=>{
+  assert.deepEqual(f.stick,neutral);
+  assert.equal(f.vars.size,0);
+  assert.equal(f.cls.size,0);
+};
+for(const event of ["pointerup","pointercancel"]) {
+  test(`clears running on ${event} outside the pad when capture fails`,()=>{
+    const f=fixture({captureFails:true});
+    try {
+      start(f);
+      assert.equal(f.stick.run,true);
+      f.send(f.host,event,{pointerId:2});
+      assert.equal(f.stick.run,true);
+      f.send(f.host,event,{pointerId:1});
+      cleared(f);
+      start(f);
+      assert.equal(f.stick.run,true);
+    } finally { f.restore(); }
+  });
+}
+test("Safari touch fallback keeps steering when the action thumb releases",()=>{
+  const f=fixture();
+  try {
+    start(f);
+    f.send(f.host,"touchend",{touches:[{target:f.inside}]});
+    assert.equal(f.stick.run,true);
+    f.send(f.host,"touchend",{touches:[{target:f.other}]});
+    cleared(f);
+    assert.equal(f.aims(),2);
+  } finally { f.restore(); }
+});
+for (const event of ["blur","pagehide","resize","visibilitychange","lostpointercapture","touchcancel"]) {
+  test(`clears thumbstick and visual state on ${event}`,()=>{
+    const f=fixture();
+    try {
+      start(f);
+      if(event==="visibilitychange"){
+        f.doc.visibilityState="visible";
+        f.send(f.doc,event);
+        assert.equal(f.stick.run,true);
+        f.doc.visibilityState="hidden";
+        f.send(f.doc,event);
+      } else f.send(event==="lostpointercapture"?f.pad:f.host,event,{pointerId:1,touches:[]});
+      cleared(f);
+    } finally { f.restore(); }
+  });
+}
+test("mouse movement with no button stops a stuck mouse drag",()=>{
+  const f=fixture();
+  try {
+    start(f,"mouse");
+    f.send(f.pad,"pointermove",{pointerId:1,pointerType:"mouse",buttons:0});
+    cleared(f);
+  } finally { f.restore(); }
+});
