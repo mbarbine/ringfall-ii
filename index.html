@@ -18,6 +18,7 @@
     />
     <link rel="stylesheet" href="/src/game.css" />
     <link rel="stylesheet" href="/src/scoreboard.css" />
+    <link rel="stylesheet" href="/src/ultra.css" />
   </head>
   <body>
     <header class="mast">
@@ -29,6 +30,7 @@
         ><button data-page="archive">Archive</button
         ><button id="controls">Controls</button>
       </nav>
+      <button id="theme" data-theme-switch aria-label="Theme">◑ Fire</button>
       <button id="audio" aria-pressed="false">Sound off</button>
     </header>
     <main id="desk">
@@ -42,6 +44,7 @@
           </button>
           <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
           <button id="gym">Open Gym</button>
+          <button id="review-desk">Film room</button>
         </div>
         <div class="photo-credit">
           FRWF ARCHIVE <em>/</em> BACKYARD AT NIGHT
@@ -187,6 +190,17 @@
       <div id="replay-strip" hidden>
         <span>IMPACT REPLAY</span><strong id="replay-name"></strong
         ><button id="exit-highlight">Back to match</button>
+        <div id="film-tools" role="group" aria-label="Replay controls">
+          <button id="film-play">Pause</button>
+          <button id="film-back" aria-label="Previous frame">−1</button>
+          <button id="film-next" aria-label="Next frame">+1</button>
+          <input type="range" id="film-scrub" step="1" aria-label="Replay position">
+          <output id="film-frame"></output>
+          <select id="film-rate" aria-label="Playback speed"><option value="0">Auto</option><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".5">½×</option><option value="1">1×</option></select>
+          <button id="film-angle">Auto</button><button id="film-loop">Loop</button>
+          <button data-theme-switch aria-label="Theme">◑ Fire</button>
+          <select id="film-scene" aria-label="Film room scene" hidden><option value="dale">Dale</option><option value="mondo">Mondo</option><option value="drag">Hair drag</option><option value="punch">Punch</option><option value="wear">Blood flow</option></select>
+        </div>
       </div>
       <div id="race" hidden>
         <b id="home-points"></b><span id="race-call"></span><b id="away-points"></b>
@@ -267,6 +281,16 @@
         </article>
       </div>
     </section>
+    <dialog id="studio" aria-labelledby="studio-title">
+      <header><div><small>FRWF / ULTRA</small><h2 id="studio-title">Admin mode</h2></div><button id="studio-done">Done</button></header>
+      <p>Saved on this device. Speed changes affect local matches. Rooms keep server timing. Reduced motion takes priority.</p>
+      <div id="dials"></div>
+      <div class="wear-row">
+        <label>Ring gear <select id="kit-choice"><option value="shuffle">Shuffle each match</option><option value="archive">Original</option><option value="classic">Classic trunks · Chad</option><option value="midnight">Midnight</option><option value="heritage">Heritage</option></select></label>
+        <label><input type="checkbox" id="ink-choice"> Optional ring tattoos</label>
+      </div>
+      <footer><button id="studio-film">Cinema preset</button><button id="studio-reset">Reset tuning</button></footer>
+    </dialog>
     <dialog id="creator">
       <h2>Wrestler studio</h2>
       <form id="designer">
@@ -479,6 +503,7 @@
       <label class="effect-choice"><input type="checkbox" id="entrances" /> Wrestler entrances</label>
       <label class="effect-choice"><input type="checkbox" id="frame-stats" /> Show frame time, input queue and press to pose</label>
       <details><summary>Remap action keys</summary><p>Choose an action, then a letter, number or Space. Assigned actions swap. Movement, Shift and I stay fixed. The guide shows defaults.</p><div id="bindings"></div><button id="reset-keys">Restore defaults</button></details>
+      <button data-theme-switch aria-label="Theme">◑ Fire</button>
       <button class="primary" id="close-help">Back</button>
     </dialog>
     <script type="module" src="/src/main.js"></script>

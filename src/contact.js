@@ -503,7 +503,7 @@ export function lockHands(actor, f, partner) {
   const seat = lifting && (jungle(f.action) || ["bomb", "drive"].includes(choreography(f.action)));
   const weight =
     lifting || receiving
-      ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : jungle(f.action) && lifting ? .81 : seat ? 0.88 : receiving ? 0.52 : 0.78) - u) / 0.23)
+      ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : jungle(f.action) && lifting ? .85 : seat ? 0.89 : receiving ? 0.52 : 0.81) - u) / (lifting && !low && !f.rear ? .19 : .23))
       : actor.tie ? actor.tie.release : clamp((f.age + 1) / 6, 0, 1);
   if (!weight) return;
   for (const [i, contact] of actor.contacts.entries()) {

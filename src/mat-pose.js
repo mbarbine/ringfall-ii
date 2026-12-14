@@ -164,7 +164,15 @@ export function matLimbs(actor,f,partner) {
       aim(leg,s*.25,.115+.12*step,.15*s*Math.cos(t*.23)*pose.locomotion,s*.23,0,1);
       const target=pull ? partner.contacts[s>0?0:1].leg.tip : partner.bones.head;
       target.getWorldPosition(markTarget);
-      aim(arm,pull?0:s*.087,pull?.025:.081,pull?0:-.015,s,-.66,-.42,weight,markTarget);
+      if(drag && partner.headBind){
+        partner.bones.head.getWorldQuaternion(headAngle).multiply(partner.headBind);
+        const side=s*actor.root.getWorldDirection(v).dot(mark.set(0,0,1).applyQuaternion(headAngle));
+        // Assign sides by lateral axis even while the opponent is horizontal.
+        const facing=v.set(1,0,0).applyQuaternion(q).dot(mark.set(1,0,0).applyQuaternion(headAngle));
+        const dir=(Math.abs(facing)>.05?s*facing:side)<0?-1:1;
+        markTarget.add(v.set(dir*.081,.094,-.016).applyQuaternion(headAngle));
+        aim(arm,0,.032,0,s,-.66,-.42,weight,markTarget);
+      }else aim(arm,pull?0:s*.087,pull?.025:.081,pull?0:-.015,s,-.66,-.42,weight,markTarget);
     } else {
       if(id==="senton") {
         const curl=pulse(t-21,14),extend=smooth((t-24)/12);
@@ -207,4 +215,4 @@ export function matLimbs(actor,f,partner) {
     }
   }
 }
-const markTarget=new Vector3();
+const markTarget=new Vector3(),headAngle=new Quaternion();

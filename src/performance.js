@@ -15,6 +15,11 @@ export function signaturePhase(action,u){
   const cue=cues[action?.slice(10)];
   if(!cue||!action.startsWith("signature_"))return u;
   const peak=cue[2];
+  if(action==="signature_dale" || action==="signature_dale_young"){
+    // Both rigs settle into the plant before Dale drives through the release.
+    if(u<peak)return .51*(1-(1-u/peak)**1.19);
+    return .51+.49*((u-peak)/(1-peak))**1.34;
+  }
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }
 // Sample the pose, hip support and hand release on the same performance clock.

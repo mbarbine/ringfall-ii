@@ -1,3 +1,4 @@
+import {studio,wardrobe} from "./ultra.js";
 import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
 import {launches} from "./breakaway.js";
@@ -480,12 +481,22 @@ export class Arena {
             f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
         }
       }
+      for(const [i,actor] of this.actors.entries()){
+        const f=m.players[i];
+        const kit=actor.creation?0:wardrobe(m.options.seed,actor.id,i);
+        for(const skin of actor.surfaces){
+          skin.finish.value.set(studio.definition,studio.veins,kit,
+            studio.ink && !actor.creation && kit && actor.id!=="holly_claw"?1:0);
+        }
+        actor.fibres?.(actor,this.actors[f?.target],poseTick,this.quality==="performance",this.minimizeMotion.matches);
+      }
       shadeContact(this.actors,m);
       this.deflection=q;
     }
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
     this.showLight(this,m,venues[this.venueId],tabletop);
+    this.renderer.toneMappingExposure*=studio.light;
     if(this.venueId==="underground" && !this.minimizeMotion.matches){
       const rail=m.events.findLast(e=>e.type==="surface" && m.tick-e.t<36);
       if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
@@ -620,7 +631,8 @@ export class Arena {
         const orbit = this.minimizeMotion.matches
           ? 0
           : 0.15 * Math.max(-1, Math.min(1, (m.tick - replayEvent.t) / 55));
-        const axis=(replayEvent.axis??a.angle)+(facial?flank*1.4:1.22)+orbit;
+        const view=replayEvent.reviewAngle;
+        const axis=(replayEvent.axis??a.angle)+(view ? (view===2?-1.57:1.57) : (facial?flank*1.4:1.22)+orbit);
         pair = [this.actors[a.slot], this.actors[b.slot]];
         const full = isThrow || [a, b].some(p =>
           ["down", "covered", "cover", "kickout", "peel", "carrier", "carried", "out"].includes(p.mode));
@@ -632,6 +644,23 @@ export class Arena {
           this.camPos.set(centerX + Math.sin(axis) * dist, focusY + 0.19, centerZ + Math.cos(axis) * dist);
           pair = null;
         }
+        if(view===3){
+          const r=this.camPos.distanceTo(this.toward);
+          this.camPos.copy(this.toward);
+          this.camPos.x+=Math.sin(axis)*r*.64;
+          this.camPos.z+=Math.cos(axis)*r*.64;
+          this.camPos.y+=r*.86;
+        }else if(view===4){
+          const receiver=this.actors[b.slot],sender=this.actors[a.slot];
+          const joint=facial || replayEvent.scene==="drag" ? "head":"pelvis";
+          receiver.bones[joint].getWorldPosition(this.toward);
+          sender.bones.chest.getWorldPosition(this.targetPoint);
+          this.toward.lerp(this.targetPoint,facial?.32:.38);
+          const r=(facial?1.68:2.31)*Math.max(1,1.19/this.camera.aspect);
+          this.camPos.set(this.toward.x+Math.sin(axis)*r,this.toward.y+.23*r,this.toward.z+Math.cos(axis)*r);
+          pair=null;
+        }
+        this.camPos.lerp(this.toward,1-1/studio.lens);
       }
     }
     const fixed = this.angle && this.angle !== "Auto" && !m.showground &&
@@ -762,7 +791,7 @@ export class Arena {
       !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
     const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
     if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
-    const smooth = this.snap ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
+    const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;
     this.target.lerp(this.toward, smooth);
@@ -807,7 +836,7 @@ export class Arena {
       const age = (m.tick - landing.t) / 60;
       if (age >= 0 && age < 0.46) {
         const amount =
-          landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1;
+          studio.shock*(landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1);
         this.camera.position.y -=
           amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
         this.camera.position.z -= amount * 0.12 * Math.exp(-age * 8);
@@ -817,7 +846,7 @@ export class Arena {
       const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
       if (hit) {
         const age=m.tick-hit.t;
-        const pulse=Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
+        const pulse=studio.shock*Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
         this.camera.position.lerp(this.target,.028*pulse);
         const axis=hit.axis??m.players[hit.attacker]?.angle??0;
         const roll=(hit.side??1)*(hit.zone==="head"?.037:.014)*pulse;
@@ -839,7 +868,7 @@ export class Arena {
       const hit=m.events.findLast(e=>e.slamPower && e.t<=m.tick && m.tick-e.t<=29);
       if(hit) {
         const t=(m.tick-hit.t)/60;
-        const shock=hit.slamPower*Math.exp(-8.9*t);
+        const shock=studio.shock*hit.slamPower*Math.exp(-8.9*t);
         this.camera.translateY(-.064*shock*Math.cos(49*t));
         this.camera.translateX(.053*shock*Math.sin(57*t));
         this.camera.rotateZ(.022*shock*Math.sin(33*t));

@@ -1,0 +1,135 @@
+// src/filaments.js
+// One draw per groom. Sample the fitted hair at the crown, then attach the
+// strip roots and whiskers in bind coordinates to the animated skull.
+import {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,DoubleSide,Vector3,Color,Quaternion} from "three";
+import {studio} from "./ultra.js";
+
+export function fitFibres(root,head,hair,surface,gear,id){
+  if(!hair || !head || !surface)return;
+  const {eyeCenter:eye,mesh}=surface;
+  const strand=hair.geometry.attributes.position;
+  const box=hair.geometry.boundingBox;
+  const long=box.max.y-box.min.y>.37;
+  const colour=new Color(hair.material.color).multiplyScalar(.41);
+  const verts=[],tones=[],factors=[],indices=[];
+  let rng=1729+id.length*1553;
+  const rand=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
+  const emit=(x,y,z,width,theta,t,phase,kind,brightness,first)=>{
+    const v=verts.length/3;
+    for(const side of [-1,1]){
+      verts.push(x+Math.cos(theta)*width*side,y,z+Math.sin(theta)*width*side);
+      tones.push(colour.r*brightness,colour.g*brightness,colour.b*brightness);
+      factors.push(t,phase,kind);
+    }
+    if(!first)indices.push(v-2,v-1,v,v-1,v+1,v);
+  };
+  const scale=eye.y/1.72;
+  // Root points are from this wrestler's mesh. Leave the mask and brow clear.
+  const roots=[];
+  for(let i=0;i<strand.count;i++){
+    const x=strand.getX(i),y=strand.getY(i),z=strand.getZ(i);
+    if(y<eye.y+.012 || y>eye.y+.089 || z>.067)continue;
+    if(Math.hypot(x,z-.044)>.079*scale)roots.push(i);
+  }
+  if(roots.length)for(let i=0;i<(long?410:230);i++){
+    const k=roots[Math.floor(rand()*roots.length)];
+    const x=strand.getX(k),y=strand.getY(k),z=strand.getZ(k);
+    const theta=Math.atan2(x,.044-z);
+    const phase=rand()*6.283;
+    const width=.00046+.00063*rand();
+    const len=long?(.39+.23*rand())*scale:Math.min(y-box.min.y-.009,.062+.09*rand());
+    const shine=.51+1.9*rand()**2;
+    const locks=long?13:5;
+    for(let j=0;j<=locks;j++){
+      const u=j/locks,arc=Math.sin(u*3.14159);
+      const spread=long?u*.021+.023*arc:.006*arc-.025*u*u;
+      const theta2=theta*(1-.33*u);
+      const curl=(.004+.005*arc)*Math.sin(u*10+phase)*u;
+      const out=spread+curl;
+      emit(x+Math.sin(theta2)*out, y-len*u, z-Math.cos(theta2)*out-(long?.116*u:0),
+        width*(1-.94*u*u),theta2,u,phase,long?1:0,shine*(.78+.22*arc),!j);
+    }
+  }
+  // Start every whisker on an actual beard-area vertex, not a rigid jaw shell.
+  const beard=surface.grooming.value.x;
+  if(beard){
+    const p=mesh.geometry.attributes.position;
+    const mask=mesh.geometry.attributes.athleteSurface;
+    colour.set(0x3b2419);
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),below=(eye.y-y)/scale;
+      if(mask.getX(i)<.79 || mask.getX(i)>1.4 || below>.135 || z<.061 || below<.041 ||
+         below+Math.abs(x)*.5<.097 || rand()>.95*beard)continue;
+      for(let h=0;h<3;h++){
+        const a=Math.atan2(x,z-.055);
+        const len=.002+(.004+.021*rand())*beard**2;
+        const bend=.003*(rand()-.5),tone=.38+rand()*.98;
+        emit(x,y,z,.00078,a,0,0,-1,tone,true);
+        emit(x+.002*Math.sin(a)+bend,y-len*.53,z+.003,.00064,a,.5,0,-1,tone,false);
+        emit(x+bend*2,y-len,z+.001,.00008,a,1,0,-1,tone*.78,false);
+      }
+    }
+  }
+  if(!verts.length)return;
+  const g=new BufferGeometry();
+  g.setAttribute("position",new Float32BufferAttribute(verts,3));
+  g.setAttribute("color",new Float32BufferAttribute(tones,3));
+  g.setAttribute("fibre",new Float32BufferAttribute(factors,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  const uniforms={flowTime:{value:0},motionGain:{value:1},liftLeft:{value:new Vector3()},
+    liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion};
+  const material=new MeshStandardMaterial({vertexColors:true,roughness:.44,side:DoubleSide});
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms);
+    shader.vertexShader=`attribute vec3 fibre;
+      uniform float flowTime,motionGain,tension;
+      uniform vec2 sway; uniform vec3 gravity,liftLeft,liftRight;\n`+
+      shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+        if(fibre.z>=0.){
+          float u=fibre.x;
+          float phase=fibre.y+position.x*32.;
+          float w=u*u*(3.-2.*u);
+          float pulse=sin(flowTime*4.7+phase-u*4.);
+          transformed.xz += w*motionGain*(.003+.008*fibre.z)*vec2(pulse,cos(phase-u*5.+flowTime*3.));
+          transformed.xz += sway*w*(.11+.85*fibre.z)*(.82+.16*sin(phase));
+          transformed+=(gravity+vec3(0.,1.,0.))*w*(.01+.265*fibre.z);
+          // Gather a bundle into each palm. Pin the roots, trail the tips.
+          vec3 wrist=position.x<0.?liftLeft:liftRight;
+          float bunch=smoothstep(.0,.35,u)*(1.-smoothstep(.36,1.,u));
+          transformed=mix(transformed,wrist+vec3(.009*cos(phase),.01*sin(phase),.008*pulse),
+            tension*bunch*(.65+.34*smoothstep(-1.,.3,cos(phase))));
+        }`);
+  };
+  material.customProgramCacheKey=()=>"frwf-hair-filaments-1";
+  const locks=new Mesh(g,material);
+  locks.name="Side light · fibres";
+  locks.frustumCulled=false;
+  locks.receiveShadow=true;
+  locks.position.copy(mesh.localToWorld(new Vector3()));
+  locks.quaternion.copy(mesh.getWorldQuaternion(locks.quaternion));
+  locks.scale.copy(mesh.getWorldScale(locks.scale));
+  root.add(locks);
+  head.attach(locks);
+  gear.push(locks);
+  const a=new Vector3(),b=new Vector3();
+  return (actor,partner,tick,performanceMode,reduced)=>{
+    locks.visible=!performanceMode;
+    uniforms.flowTime.value=tick/60;
+    uniforms.motionGain.value=reduced?0:studio.locks;
+    if(!locks.visible)return;
+    locks.updateWorldMatrix(true,false);
+    const down=uniforms.gravity.value;
+    locks.getWorldQuaternion(inverse).invert();
+    down.set(0,-1,0).applyQuaternion(inverse);
+    const tug=partner && actor.matBeat?.receiver ? actor.matBeat.tug:0;
+    uniforms.tension.value=tug||0;
+    if(tug){
+      locks.worldToLocal(partner.contacts[0].arm.tip.getWorldPosition(a));
+      locks.worldToLocal(partner.contacts[1].arm.tip.getWorldPosition(b));
+      uniforms.liftLeft.value.copy(a.x<b.x?a:b);
+      uniforms.liftRight.value.copy(a.x<b.x?b:a);
+    }
+  };
+}
+const inverse=new Quaternion();

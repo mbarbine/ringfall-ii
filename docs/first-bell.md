@@ -1,5 +1,7 @@
 # Ringfall II · First Bell
 
+Open [Film room](ultra.md) at the desk. Click the theme six times to tune local timing and appearance.
+
 ## Current controls
 
 [Breakneck](breakneck.md) adds a running move set, an airborne set and charged specials. After a clean hand combination, Grab from the tie requests the wrestler's chain throw. A front Kick starts a knee. In Change Levels the neutral standing kick seeks the missing zone. Direct calls still override assistance. For repeatable input checks see [validation](evidence/0.39.0-validation.md).

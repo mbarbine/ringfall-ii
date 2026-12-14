@@ -1,10 +1,11 @@
 // src/canvas-marks.js
+import {studio} from "./ultra.js";
 import * as T from "three";
 import { deckHeight } from "./deck.js";
 
 // Each tile has a different centre of mass, edge, spray cone and absorption
 // pattern. The whole card shares a single canvas texture and draw call.
-const capacity=32,tiles=12, stride=224;
+const capacity=96,tiles=12, stride=224;
 function makeAtlas() {
   const c=document.createElement("canvas");
   c.width=stride*4;c.height=stride*3;
@@ -41,6 +42,12 @@ function makeAtlas() {
       if(j%4===0)dot(x,y,r*2.6,r*.44,a,"#730811a8");
       if(j%2===0)dot(112+(x-112)*2.7,origin+(y-origin)*2,r*.59,r*.32,a,"#940713cf");
     }
+    // Small droplets wick into the weave beyond the central pool.
+    for(let j=0;j<80;j++){
+      const a=draw()*6.283,r=11+draw()*83;
+      const x=112+Math.cos(a)*r,y=origin+Math.sin(a)*r-31;
+      dot(x,y,.52+draw()*1.5,.71+draw()*2.1,a,j%2?"#87091abb":"#ab0515e0");
+    }
     // Fibres break up the pool even when the lens is almost on the deck.
     g.globalCompositeOperation="destination-out";
     for(let j=0;j<410;j++)
@@ -70,21 +77,29 @@ export function canvasMarks(group) {
   return {
     draw(m,enabled,v,q) {
       let n=0;
-      if(enabled)for(const spot of m.spots??[]) {
+      if(enabled && studio.stains>0 && studio.bleed>0)for(const spot of m.spots??[]) {
         if(n>=capacity)break;
         const age=m.tick-spot.t-(spot.delay??29);
         if(age<0)continue;
         const seed=Math.abs(Math.sin(spot.t*19.387+spot.angle*31.6));
-        const tile=Math.min(tiles-1,Math.floor(tiles*seed));
+        // The wet core lands first, then satellite flecks and a smaller
+        // transfer smear. Rebuild from ticks so reverse seeking erases them.
+        const volume=studio.bleed*spot.load;
+        const layers=volume>1.2?3:volume>.65?2:1;
+        for(let layer=0;layer<layers && n<capacity;layer++){
+        if(age<layer*4)continue;
+        const tile=(Math.min(tiles-1,Math.floor(tiles*seed))+layer*5)%tiles;
         const mounted=spot.delay===12;
-        const size=(mounted?.66:1)*(.44+(m.version>=38?.98:.69)*spot.load)*(.42+.58*(1-Math.exp(-(age+1)/3.7)));
-        const angle=spot.angle+.22*Math.cos(spot.t);
+        const pool=1+.18*(1-Math.exp(-age/49))*Math.min(1,volume);
+        const size=studio.stains*(layer?.37:.94)*pool*(mounted?.66:1)*
+          (.44+(m.version>=38?.98:.69)*Math.min(1.28,spot.load))*(.42+.58*(1-Math.exp(-(age-layer*4+1)/3.7)));
+        const angle=spot.angle+.22*Math.cos(spot.t)+(layer===1?.94:layer===2?-1.27:0);
         const sx=Math.sin(angle),sz=Math.cos(angle);
         tint.set(0xffffff).lerp(dry,1-Math.exp(-age/520));
         for(let i=0;i<4;i++) {
           const u=i%2,w=i>>1,k=4*n+i;
           const across=(.5-u)*size*(.63+.31*Math.sin(spot.t));
-          const along=(w-.34)*size;
+          const along=(w-.34+(layer?.66:0))*size;
           let x=spot.x+along*sx+across*sz,z=spot.z+along*sz-across*sx;
           if(v?.ring && !spot.outside) {
             x=Math.min(v.x,Math.max(-v.x,x));z=Math.min(v.z,Math.max(-v.z,z));
@@ -95,6 +110,7 @@ export function canvasMarks(group) {
           color.setXYZ(k,tint.r,tint.g,tint.b);
         }
         n++;
+        }
       }
       mesh.visible=n>0;
       geo.setDrawRange(0,n*6);

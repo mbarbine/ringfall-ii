@@ -1,5 +1,11 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Ultra · 0.40.0 · rules 38
+
+[Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear)
+
+Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Choose **Classic** to put Chad in wrestling trunks.
+
 ## Breakneck · 0.39.0 · rules 38
 
 [Play Rush with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Find all twenty moves](docs/breakneck.md) · [Release checks](docs/evidence/0.39.0-validation.md)

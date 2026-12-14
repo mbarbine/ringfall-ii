@@ -1,3 +1,5 @@
+import {fitFibres} from "./filaments.js";
+import {studio} from "./ultra.js";
 import {fitMondoWrap} from "./reference-kit.js";
 // Drive the original skinned meshes from match state, including the receiver of each throw.
 import {releasePose as breakfallPose} from "./breakfall.js";
@@ -102,7 +104,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     if (o.isBone) bones[o.name] = o;
   });
   body.updateMatrixWorld(true);
-  let hairMotion;
+  let hairMotion,hairMesh;
   const originals = new Map();
   const owned = [],
     surfaces = [];
@@ -121,7 +123,10 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     if (!o.isSkinnedMesh) return;
     const surface = bindAthlete(o, f.physics, creation?.build, originals.get(o), id, creation, reference);
     if (surface) surfaces.push(surface);
-    if (o.material.name === "hair") hairMotion = groom(o, id);
+    if (o.material.name === "hair") {
+      hairMesh=o;
+      hairMotion=o.motion=groom(o,id);
+    }
   });
   const fingers = bindFingerPoses(body);
   const removePads = fitPads(body, f.palette, creation);
@@ -169,6 +174,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     }
   }
   const gear = [];
+  const fibres=typeof document==="undefined"?null:fitFibres(root,bones.head,hairMesh,surfaces[0],gear,id);
   if(id==="mondo" && !creation && surfaces[0])fitMondoWrap(root,bones.head,surfaces[0],gear);
   if(id==="holly_claw" && !creation)fitClawGear(root,body,bones.head,gear);
   if (creation) {
@@ -215,7 +221,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     creation,
     fingers,
     surfaces,
-    hairMotion,
+    hairMotion,fibres,
     crown: fitCrown(body,bones.head),
     headBind: bones.head.getWorldQuaternion(new T.Quaternion()).invert(),
     hipBind: bones.pelvis.getWorldPosition(new T.Vector3()),
@@ -425,6 +431,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       }
       if(f.mode==="thrown")a.hairMotion.value.x+=.098*Math.sin(flightTime*Math.PI*2);
     }
+  }
+  if(a.hairMotion){
+    a.hairMotion.clock.value=tick/60;
+    a.hairMotion.amplitude.value=a.lightRig?0:studio.locks;
+    a.hairMotion.value.multiplyScalar(a.lightRig?0:studio.locks);
   }
   for (const surface of a.surfaces) {
     expression(surface,f,tick,partner);

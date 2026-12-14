@@ -65,6 +65,8 @@ import {
 import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
+import {studio,installStudio,localRate} from "./ultra.js";
+import {makeReel,scenes,transport} from "./film-room.js";
 import {slamRate} from "./wear.js";
 import {rushLabels} from "./breakneck.js";
 import { Input,extraKeys } from "./input.js";
@@ -645,22 +647,44 @@ function openCorner(report = { lesson: "combos", line: "" }) {
   $("corner-panel").showModal();
   readCorner();
 }
-function openImpact() {
+function resetShot(){
+  if(arena){arena.snap=true;arena.poseTick=null;arena.lastShot=null;}
+}
+const filmTools=transport(()=>showing,resetShot,openReel);
+installStudio(storage,resetShot);
+async function openReel(scene){
+  if(!scenes.includes(scene))return;
+  const token=beginView();
+  try{
+    const a=await getArena();
+    if(token!==epoch)return;
+    const {game,film}=makeReel(scene);
+    await a.setCard(game.options.ids,game.options.venue);
+    if(token!==epoch)return;
+    match=game;highlights=film;restoreOverlay=leave;
+    $("hud").hidden=true;
+    openImpact(scene);
+  }catch(e){problem(e,token);}
+}
+$("review-desk").onclick=()=>openReel("dale");
+function openImpact(scene) {
+  if(!scenes.includes(scene))scene=null;
   const clip = highlights.best;
   if (!clip || !restoreOverlay) return;
   paused = true;
   input.clear();
-  showing = { tick: clip.frames[0].tick, hold: 0 };
+  showing = filmTools.start(clip,scene);
   arena.snap = true;
   arena.poseTick = null;
   $("overlay").hidden = true;
   $("replay-name").textContent = clip.event.label;
   $("exit-highlight").textContent =
-    match.phase === "result" ? "Back to result" : "Back to pause";
+    scene?"Match desk":match.phase === "result" ? "Back to result" : "Back to pause";
   $("replay-strip").hidden = false;
 }
 function closeImpact() {
   if (!showing) return;
+  if(showing.scene){leave();return;}
   showing = null;
   $("replay-strip").hidden = true;
   arena.snap = true;
@@ -1811,7 +1835,7 @@ function advancePlay(now, singleStep = false) {
     const rate = gym ? gym.rate : learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
-      pace*Math.min(1-.45*focus*focus,replay?1:slamRate(match,settings.reduced));
+      localRate(match,pace,replay?1:slamRate(match,settings.reduced),1-.45*focus*focus);
     credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
     while (credit >= DT && !paused) {
       credit -= DT;
@@ -1944,7 +1968,7 @@ function advancePlay(now, singleStep = false) {
                 (impact.pressure===3 ? 32 : impact.riposte ? 22 : impact.outcome==="block" ? 0 :
                  ["punch","kick"].includes(impact.type) ? 0 : 34) :
                 impact.pressure===3 ? 65 : impact.riposte ? 53 : impact.outcome === "block" ? 16 : (impact.impulse ?? .6) >= .84 ? 48 : 28;
-              updateAt = Math.max(updateAt, now + hold);
+              updateAt = Math.max(updateAt, now + hold*studio.hold);
             }
             pendingImpact = { game:match, tick:match.tick, at:now };
             localPrevious = null;
@@ -1993,11 +2017,11 @@ function frame() {
   if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
   if (screen === "game" && showing) {
     const clip = highlights.best;
-    const end = clip.frames.at(-1).tick,
-      distance = Math.abs(showing.tick - clip.event.t);
-    showing.tick = Math.min(end, showing.tick + dt * (distance < 10 ? 17 : 39));
-    arena.draw(highlights.at(showing.tick),dt,clip.event);
-    if (showing.tick >= end && (showing.hold += dt) > 0.55) closeImpact();
+    if(filmTools.frame(showing,clip,$("studio").open?0:dt,settings.reduced)){
+      const event={...clip.event,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
+      if(showing.playing || arena.poseTick!==showing.tick)
+        arena.draw(highlights.at(showing.tick),dt,event);
+    }else closeImpact();
   }
   if (screen === "game" && !paused) {
     advancePlay(now);
@@ -2276,6 +2300,7 @@ $("controls").onclick = () => $("help").showModal();
 $("close-help").onclick = () => $("help").close();
 let codeBuffer = "";
 window.addEventListener("keydown", (e) => {
+  if ($("studio").open) return;
   if (e.key === "Escape" && !$("help").open) {
     if (screen === "game") pause();
     return;
@@ -2375,6 +2400,7 @@ const requestedGym=sequences.find(l=>l.id===new URLSearchParams(location.search)
 const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
+else if(scenes.includes(new URLSearchParams(location.search).get("film")))openReel(new URLSearchParams(location.search).get("film"));
 else if(requestedQuick==="rush")
   play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
     format:"brawl",closeStart:true,opening:"rush"});

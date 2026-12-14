@@ -1,4 +1,8 @@
-# Ringfall II release notes through 0.39.0
+# Ringfall II release notes through 0.40.0
+
+## 0.40.0 · Ultra
+
+[Film room and local tuning](ultra.md) add five review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
 
 ## 0.39.0 · Breakneck
 
@@ -16,7 +20,7 @@
 | 0.33 Roughhouse | 32 | Faster strikes, clinches, direct controls and Open Gym |
 | 0.32 Ringside | 31 | Ten-tap storage, aerial catches and mounted sequences |
 
-[Current controls and play guide](../README.md) · [Release evidence](evidence/0.39.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
+[Current controls and play guide](../README.md) · [Breakneck evidence](evidence/0.39.0-validation.md) · [Deployment procedure](operations.md) · [Roadmap](../ROADMAP.md)
 
 ## 0.31.0 · Contact Repair
 

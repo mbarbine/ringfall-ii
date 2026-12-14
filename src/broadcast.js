@@ -335,7 +335,7 @@ export class Highlight {
   record(m) {
     if (
       !m ||
-      (m.tick % 3 &&
+      (m.version<38 && m.tick % 3 &&
         m.phase !== "result" &&
         this.seen === (m.events.at(-1)?.n ?? 0))
     )
@@ -350,7 +350,12 @@ export class Highlight {
       spots: m.spots,
       players: m.players.map((f) => {
         const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
-        for (const k of fields) p[k] = f[k];
+        for (const k of transmitted(m)) p[k] = f[k];
+        if(m.version>=38){
+          // Do not carry future damage or release decisions back through a seek.
+          for(const k of ["releaseMove","crawl","wire","wear","guardContact","inside","reaction"])
+            if(f[k] && typeof f[k]==="object")p[k]=Array.isArray(f[k])?[...f[k]]:{...f[k]};
+        }
         return p;
       }),
       table: { ...m.table },

@@ -1,5 +1,9 @@
 # Ringfall II · implementation and acceptance review
 
+## Ultra acceptance
+
+Use [all five scenes](ultra.md). Scrub forward and back through the same hit. Inspect grip release, the hair bundle and shirt wear from both sides. Repeat at ⅛×, with reduced motion and with blood disabled. Confirm speed remains independent of shared room timing.
+
 ## Breakneck acceptance
 
 [Use the current move guide](breakneck.md) and [check the results](evidence/0.39.0-validation.md). In Rush, compare a straight run, cross run, running jump and cross jump with the same attack. A spent star must clear immediately. Under a mount, compare a free push, a guarded bridge and an attempted escape during danger. Switch reduced motion on, then repeat a slam. Spectator and network play must retain the server clock.

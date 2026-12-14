@@ -1,3 +1,5 @@
+import {studio} from "./ultra.js";
+import {tailoring,beard} from "./ringside-detail.js";
 import {chadKit,chadFace,mondoKit,maskLayer} from "./reference-kit.js";
 // src/athlete.js
 import {printKit,embroidery} from "./fight-kit.js";
@@ -58,6 +60,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     point = new Vector3(),
     radial = new Vector3(),
     offset = new Vector3();
+  const limb = new Float32Array(positions.count*4);
   const kit = new Float32Array(positions.count);
   const skin = new Float32Array(positions.count * 3);
   const flex = new Float32Array(positions.count * 3);
@@ -77,6 +80,9 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       if (w <= 0) continue;
       const index = joints.getComponent(i, j),
         name = bones[index].name;
+      const group=/UpperArm/.test(name)?0:/Forearm/.test(name)?1:/Thigh/.test(name)?2:
+        ["chest","abdomen","pelvis"].includes(name)?3:-1;
+      if(group>=0)limb[i*4+group]+=w;
       if (/Thigh|Shin|UpperArm/.test(name) || ["chest","abdomen","pelvis"].includes(name))kit[i]+=w;
       if (name === "head") {
         skin[i * 3] += w;
@@ -142,6 +148,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     skin[i * 3 + 2] = Math.sign(x) * cheek * clamp((z - 0.4) * 4) * skin[i * 3];
   }
   positions.needsUpdate = true;
+  g.setAttribute("limbWeight",new Float32BufferAttribute(limb,4));
   g.setAttribute("kitWeight",new Float32BufferAttribute(kit,1));
   g.setAttribute("athleteSurface", new Float32BufferAttribute(skin, 3));
   const canFlex = !g.morphAttributes.position?.length;
@@ -165,12 +172,16 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const number=Math.max(0,Object.keys(fighters).indexOf(id));
   const mondo=id==="mondo" && !creation;
   const chad=id==="chad" && !creation;
+  const finish={value:new Vector4(1,.85,0,0)};
+  const grooming={value:new Vector4(creation?0:({dale:1,mondo:.68,chad:.31,dale_young:.59})[id]??0,1,0,+chad)};
   const photo=chad && !!reference;
   let print;
   mesh.material.addEventListener("dispose",()=>print?.dispose());
   mesh.material.onBeforeCompile = (shader) => {
     print??=printKit(id,creation,fighters[id]??fighters.chad,number);
     if(photo)shader.uniforms.frReference={value:reference};
+    shader.uniforms.frFinish=finish;
+    shader.uniforms.frGroom=grooming;
     shader.uniforms.frPrint={value:print};
     shader.uniforms.frLayout={value:number};
     const palette=fighters[id]?.palette??fighters.chad.palette;
@@ -193,12 +204,12 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform vec2 frWear; varying float frShade; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform vec2 frWear; varying float frShade; attribute vec4 limbWeight; varying vec4 frLimb; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        frKit=kitWeight; frMask=athleteSurface; frLocal=position;
+        frLimb=limbWeight; frKit=kitWeight; frMask=athleteSurface; frLocal=position;
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
         transformed.y -= .015 * lowerFace * frJaw;
@@ -224,7 +235,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -241,6 +252,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         ${sportswear}
         ${embroidery}
         ${mondo?mondoKit:chad?chadKit:""}
+        ${tailoring}
         ${textile}
         ${perspiration}
         ${id==="holly_claw"?clawInk:""}
@@ -249,6 +261,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
         ${photo?chadFace:""}
+        ${beard}
         ${faceLayer}
         ${mondo?maskLayer:""}
         diffuseColor.rgb *= 1.-frShade*vec3(.90,.98,1.);
@@ -272,21 +285,23 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
         vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
         float clothDet=dot(clothDx,clothR1);
-        float surfaceRelief=clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011;
+        float surfaceRelief=reliefGain+clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011;
         if(abs(clothDet)>.0000000001)
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
             (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-11-"+(mondo?"mondo":photo?"chad-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-12-"+(mondo?"mondo":photo?"chad-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  return { mesh, finish, grooming, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
   surface.time.value=tick/60;
-  surface.wet.value = exertion(f);
-  surface.fabric.value = clamp(f.fabric??0);
+  surface.wet.value = clamp(exertion(f)*studio.damp);
+  surface.grooming.value.y=blood?studio.bleed:0;
+  surface.grooming.value.z=clamp(tension);
+  surface.fabric.value = clamp((f.fabric??0)*studio.distress);
   const d=f.damageMap;
   surface.bruises.value.set(d?.body?.[0]??0,d?.body?.[1]??0,d?.leg?.[0]??0,d?.leg?.[1]??0);
   surface.wear.value.set(
@@ -297,7 +312,7 @@ export function updateAthlete(surface, f, tension, blood, tick=0) {
   const recent=blood && reaction?.zone==="head" && age>=0?Math.exp(-age/330):0;
   if(blood && d?.fresh)surface.fresh.value.set(...d.fresh.map(t=>Math.exp(-Math.max(0,tick-t)/330)));
   else surface.fresh.value.set(reaction?.side<0?recent:0,reaction?.side>=0?recent:0);
-  if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension);
+  if (surface.canFlex) surface.mesh.morphTargetInfluences[0] = clamp(tension*studio.definition);
 }
 
 // Keep one set of joint uniforms per material. With four fighters, prefer

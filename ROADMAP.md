@@ -1,5 +1,9 @@
 # Ringfall II production roadmap
 
+**13 December 2026 · Ultra 0.40.0 · rules 38**
+
+[Review a replay](docs/ultra.md). This pass adds a local tuning panel, frame transport, revised grips, gear, simulated hair and wear. Remaining character work includes scanned likenesses, hair collision and manual review of every fighter pairing.
+
 **13 December 2026 · Breakneck 0.39.0 · rules 38**
 
 [Play the new opening](https://frwf2.ja1.io/?quick=rush&cam=live) · [Moves and limits](docs/breakneck.md) · [Checks](docs/evidence/0.39.0-validation.md)

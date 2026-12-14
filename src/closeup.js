@@ -13,6 +13,7 @@ export const faceLayer = `
       float side = sign(face.x);
       vec2 e = vec2(abs(face.x)-36.3, face.y);
       float wear = side < 0. ? frWear.x : frWear.y;
+      float flow=min(1.29,wear*frGroom.y);
       float fresh = side < 0. ? frFresh.x : frFresh.y;
       float pixel = max(.53, length(fwidth(face))*.40);
       float pores = fract(sin(dot(floor(face*1.9), vec2(24.3,71.5)))*438.32);
@@ -30,28 +31,28 @@ export const faceLayer = `
       float jag = sin(e.x*1.2)*.26 + sin(e.x*.45)*.49;
       float line = abs(cutAt.y+(.1+.34*rel)*cutAt.x+jag);
       float cut = (1.-smoothstep(.32,1.25+pixel,line)) *
-        (1.-smoothstep(5.,10.,abs(cutAt.x))) * smoothstep(.46,.60,wear);
+        (1.-smoothstep(5.,10.,abs(cutAt.x))) * smoothstep(.46,.60,flow);
       float trail = abs(cutAt.x - 2. - (2.+rel)*sin(.092*cutAt.y) - (.10+.10*rel)*cutAt.y - broken*.44);
       float run = (1.-smoothstep(.34,2.21+pixel,trail)) * smoothstep(-.9,1.,cutAt.y)
-        * (1.-smoothstep(0.,1.,cutAt.y-82.*max(0.,wear-.5))) * smoothstep(.5,.68,wear);
+        * (1.-smoothstep(0.,1.,cutAt.y-82.*max(0.,flow-.5))) * smoothstep(.5,.68,flow);
       float split=abs(cutAt.x+3.+1.48*sin(cutAt.y*.18)-.17*cutAt.y+broken*.64);
       float rivulet=(1.-smoothstep(.42,2.38+pixel,split))*smoothstep(1.,7.,cutAt.y)
-        *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,wear-.62)))*smoothstep(.61,.84,wear);
+        *(1.-smoothstep(0.,5.,cutAt.y-90.*max(0.,flow-.62)))*smoothstep(.61,.84,flow);
       float cheekMark=abs(e.y-15.+.39*e.x+.47*jag);
       float scrape=(1.-smoothstep(.49,1.73+pixel,cheekMark))*
-        (1.-smoothstep(4.,13.,abs(e.x-11.)))*smoothstep(.58,.88,wear);
+        (1.-smoothstep(4.,13.,abs(e.x-11.)))*smoothstep(.58,.88,flow);
       float rimLight=(1.-smoothstep(.12,1.2+pixel,abs(line-2.4)))*
-        (1.-smoothstep(3.,11.,abs(cutAt.x)))*smoothstep(.31,.68,wear);
+        (1.-smoothstep(3.,11.,abs(cutAt.x)))*smoothstep(.31,.68,flow);
       diffuseColor.rgb+=vec3(.088,.033,.022)*rimLight*(.64+.36*fresh);
       // Split the running cut into small beads. The leading drop advances
       // on the match clock and gradually darkens as the cut dries.
       float progress=clamp((1.-fresh)*4.,0.,1.);
-      float endY=(13.+34.*progress)*smoothstep(.44,.83,wear);
+      float endY=(13.+34.*progress)*smoothstep(.44,.83,flow);
       float dropAt=length(vec2(trail,(cutAt.y-endY)*.66));
-      float beadEnd=(1.-smoothstep(.84,2.08+pixel,dropAt))*smoothstep(.51,.78,wear)*fresh;
+      float beadEnd=(1.-smoothstep(.84,2.08+pixel,dropAt))*smoothstep(.51,.78,flow)*fresh;
       float fleckCell=floor((e.x+e.y)*.56);
       float fleckNoise=fract(sin(fleckCell*392.05)*2189.32);
-      float spray=smoothstep(.86,.99,fleckNoise)*smoothstep(.59,.92,wear)
+      float spray=smoothstep(.86,.99,fleckNoise)*smoothstep(.59,.92,flow)
         *(1.-smoothstep(1.5,6.,trail))*smoothstep(2.,12.,cutAt.y)
         *(1.-smoothstep(19.,42.,cutAt.y))*(1.-smoothstep(1.,3.,pixel));
       run*=1.-smoothstep(endY,endY+2.,cutAt.y);
@@ -61,17 +62,25 @@ export const faceLayer = `
       // trail from the mouth corner follows only the struck side.
       vec2 lip=vec2(e.x+16.-3.*rel,e.y-58.);
       float splitLip=length(vec2(lip.x*.74,lip.y+.27*lip.x+.73*broken));
-      float lipWear=smoothstep(.53,.91,wear);
+      float lipWear=smoothstep(.53,.91,flow);
       float lipRun=abs(lip.x-1.3*sin(.25*lip.y)-.21*lip.y-.64*broken);
       float drip=(1.-smoothstep(.37,1.6+pixel,lipRun))*smoothstep(.2,2.,lip.y)
         *(1.-smoothstep(7.,11.+16.*progress,lip.y));
       stain=max(stain,lipWear*max(.84*drip,1.-smoothstep(.62,3.5+pixel,splitLip)));
       float graze=length((e-vec2(9.-rel*3.,21.))/vec2(14.,6.));
-      stain=max(stain,.62*smoothstep(.29,.76,wear)*smoothstep(.41,.86,pores)
+      stain=max(stain,.62*smoothstep(.29,.76,flow)*smoothstep(.41,.86,pores)
         *(1.-smoothstep(.38,1.04,graze+broken*.26)));
       stain=max(stain,(1.-smoothstep(.38,1.,length((cutAt-vec2(1.,1.))/vec2(9.,3.))+broken*.18))
-        *smoothstep(.51,.91,wear));
-      float bloom = smoothstep(.42,.94,wear)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
+        *smoothstep(.51,.91,flow));
+      float stream=abs(cutAt.x-1.9*sin(.14*cutAt.y)-.09*cutAt.y+.65*broken);
+      float reach=clamp((flow-.54)*1.53,0.,1.);
+      float runoff=(1.-smoothstep(.84,3.4+pixel,stream))*smoothstep(.2,1.8,cutAt.y)*
+        (1.-smoothstep(2.,7.,cutAt.y-82.*reach*(.6+.4*progress)))*reach;
+      float wick=(1.-smoothstep(.5,7.5+pixel,trail+pores*1.3))*reach*smoothstep(-2.,5.,cutAt.y)
+        *(1.-smoothstep(11.,48.,cutAt.y));
+      stain=max(stain,max(.58*wick,runoff));
+      reliefGain+=stain*(.00015+.00051*fresh);
+      float bloom = smoothstep(.42,.94,flow)*(1.-smoothstep(0.,6.,line))*(1.-smoothstep(6.,13.,abs(cutAt.x)));
       diffuseColor.rgb *= mix(vec3(1.),vec3(.88,.34,.29),bloom);
       float cheek = length((e-vec2(8.,20.))/vec2(26.,16.));
       diffuseColor.rgb *= mix(vec3(1.),vec3(.93,.65,.66),
@@ -148,19 +157,24 @@ export function expression(surface, f, tick, partner) {
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
   mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
-  mesh.material.roughness = .77;
+  mesh.material.roughness = .56;
+  mesh.material.alphaTest=.29;
+  mesh.material.alphaToCoverage=true;
   if(id==="mondo")mesh.material.color.set(0x61442b);
-  const sway = { value: new Vector2() };
+  const sway = { value: new Vector2(),clock:{value:0},amplitude:{value:1} };
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;
   mesh.material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { frSway:sway, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
-    shader.vertexShader = "uniform vec2 frSway; uniform float frCrown, frLength;\n" +
+    Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
+    shader.vertexShader = "uniform vec2 frSway; uniform float frCrown, frLength,frClock,frAmplitude;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
         float locks = sin(position.x*82.+position.z*29.+position.y*6.);
         float tips = freeEnd * min(1.,frLength*2.);
-        transformed.xz += frSway * tips * (1.+.23*locks);
+        float lag=(frCrown-position.y)*8.;
+        float shift=sin(frClock*4.2+locks*1.6+position.x*31.-lag);
+        transformed.xz += frSway * tips * (.88+.21*locks+.19*shift);
+        transformed.xz += frAmplitude*tips*vec2(.013*shift,.009*cos(lag-frClock*4.+locks));
         transformed.x += tips * (.011*locks+.005*sin(position.x*148.-position.y*12.));
         transformed.y += tips * .012*sin(position.x*58.+position.z*12.);
       `).replace("#include <skinning_vertex>",`#include <skinning_vertex>
@@ -179,12 +193,14 @@ export function groom(mesh, id) {
       #ifdef USE_MAP
         float ridge = sin(vMapUv.x*184.+sin(vMapUv.y*19.)*.78);
         float ribbon = smoothstep(.50,1.,ridge)*.082;
-        diffuseColor.rgb *= .94+ribbon+.052*ridge;
+        diffuseColor.rgb *= 1.04+1.8*ribbon+.087*ridge;
+        float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.8);
+        diffuseColor.rgb+=vec3(.043,.037,.030)*sheen*(.75+.24*ridge);
         float comb = vMapUv.x*1050.+2.2*sin(vMapUv.y*28.+vMapUv.x*31.);
         float strand = sin(comb)*.11+sin(comb*2.21)*.08;
         diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
       #endif`);
   };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-4";
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-5";
   return sway;
 }

@@ -1,3 +1,4 @@
+import {studio} from "./ultra.js";
 import * as T from "three";
 import { clearDebris } from "./canvas-marks.js";
 import { contactZone } from "./impact.js";
@@ -68,12 +69,12 @@ export function lightVenue(arena, id, venue) {
   }
 }
 const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
-const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0xb90e16);
+const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0xaa0614),fineRed=new T.Color(0xcb1321),darkRed=new T.Color(0x710710);
 const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
-    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,448);
+    this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,768);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.light = new ContactLight(scene);
@@ -136,15 +137,17 @@ export class ImpactFX {
         this.origin.copy(origin);
         this.light.draw(origin,hit,age,!mat);
       }
-      const marked=blood && !guard && hit.mark;
+      const marked=blood && studio.bleed>0 && !guard && hit.mark;
       const heavy=hit.flurry || hit.wire || !!hit.flight || hit.move?.endsWith("headbutt") || hit.mountFinish || hit.riposte;
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      const count=marked && hit.bleed?Math.round(53+59*hit.bleed):mat?72:guard?10:marked?(burst?72:57):Math.round((burst?31:18)*strength);
+      const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66)) : 0;
+      const count=marked?Math.min(192,Math.round(26+88*volume)):
+        mat?72:guard?10:Math.round((burst?31:18)*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
-        const red=marked && (mat?i%3===0:i%7!==0);
+        const red=marked && (mat?i%3!==1:i%8!==0);
         const mist=!mat && !guard && i%4===0;
         const seed=i*13.71+(hit.n??0);
         // A short tangential fan separates from the heavier falling drops.
@@ -179,10 +182,10 @@ export class ImpactFX {
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(red && hit.bleed?.93+.71*hit.bleed:1)*(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        const size=(red?.78+.24*volume:1)*(red && hit.bleed?.93+.71*hit.bleed:1)*(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
         dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
-        this.drops.setColorAt(n,red?bloodColor:mat?dustColor:guard?blockColor:sweatColor);
+        this.drops.setColorAt(n,red?(mist?fineRed:i%3?bloodColor:darkRed):mat?dustColor:guard?blockColor:sweatColor);
         dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
       }
     }

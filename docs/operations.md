@@ -1,12 +1,16 @@
 # Running, verifying and releasing Ringfall II
 
+## Ultra deployment checks
+
+Confirm [production](https://frwf2.ja1.io/api/release) reports 0.40.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.
+
 ## Breakneck deployment checks
 
 Verify `/api/release` returns 0.39.0, rules 38 and the Cloudflare build's Worker ID. Check `/api/show` and `/api/fight-lab` after warm-up. Open [Rush](https://frwf2.ja1.io/?quick=rush&cam=live) and [Change Levels](https://frwf2.ja1.io/?wild=levels&cam=live) in fresh tabs. Verify new invitations and a rematch with both seats. Old unstarted rooms return 410 after a rules change. A slow local emulator can set `FRWF_SPRINT_TIMEOUT_MS=200000` to allow more wall time. The game must still ring the sprint bell at tick 3600.
 
 Use the connected main branch path for production. To roll back, redeploy the previous verified Worker with its matching assets. The preceding Full Contact receipt was `c8995a64-0eca-4d1e-9d45-88dc05b3f329` for `8c8a608`.
 
-[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Current evidence](evidence/0.39.0-validation.md) · [Branch review](branch-review.md)
+[Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Breakneck evidence](evidence/0.39.0-validation.md) · [Branch review](branch-review.md)
 
 ## First Bell checks
 
