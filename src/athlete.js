@@ -307,8 +307,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         float returnLight=max(0.,dot(normal,mat3(viewMatrix)*vec3(0.,-1.,0.)));
         float edgeGlow=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         vec3 bounce=diffuseColor.rgb*vec3(.175,.113,.083)*returnLight;
-        vec3 sheen=vec3(.047,.062,.078)*edgeGlow*(.32+frWet*.68);
-        outgoingLight+=(bounce+sheen)*skin*(1.-frShade);
+        vec3 frCoolEdge=vec3(.047,.062,.078)*edgeGlow*(.32+frWet*.68);
+        outgoingLight+=(bounce+frCoolEdge)*skin*(1.-frShade);
         #include <opaque_fragment>`
       );
   };
