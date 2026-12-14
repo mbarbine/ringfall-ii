@@ -6,6 +6,11 @@ import { join } from "node:path";
 const pad=(page,key)=>page.locator('.buttons [data-control="'+key+'"]');
 async function training(page,drill) {
   await page.goto("/?mode=training&drill="+drill);
+  if(drill==="throw" && process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
+    await page.locator("#controls").click();
+    await page.locator("#graphics").selectOption("performance");
+    await page.locator("#close-help").click();
+  }
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#range")).toContainText("m");

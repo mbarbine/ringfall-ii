@@ -2,6 +2,11 @@ import { test, expect } from "@playwright/test";
 async function training(page, drill) {
   await page.goto("/");
   await page.locator("[data-mode=training]").click();
+  if(drill==="throw" && process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
+    await page.locator("#controls").click();
+    await page.locator("#graphics").selectOption("performance");
+    await page.locator("#close-help").click();
+  }
   await page.locator("#drill").selectOption(drill);
   if(drill==="throw")await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
@@ -30,10 +35,11 @@ test("grapple training, cover, recorded replay and rematch through the match des
   await training(page, "throw");
   await approach(page);
   await page.keyboard.press("l");
-  await expect(page.locator("#coach")).toContainText("Clinch to cover");
+  await expect(page.locator("#drill option:checked")).toHaveText("Clinch to cover");
   await expect(page.locator("#coach")).toContainText("Tie-up secured", {
     timeout: 10000,
   });
+  await expect(page.locator("#coach")).toContainText("Throw or Action");
   await page.keyboard.press("y");
   // Distinguish a missed command from a slow SwiftShader landing.
   await expect(page.locator("#feed")).toContainText("Gorilla Press Slam", {timeout:15000});

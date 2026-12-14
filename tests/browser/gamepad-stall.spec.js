@@ -17,6 +17,11 @@ test("a 60 ms controller pulse starts once during a paint stall and finishes aft
   try {
     await page.goto("/");
     await page.locator("[data-mode=training]").click();
+    if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
+      await page.locator("#controls").click();
+      await page.locator("#graphics").selectOption("performance");
+      await page.locator("#close-help").click();
+    }
     await expect(page.locator("#player")).toHaveValue("king");
     await page.locator("#drill").selectOption("throw");
     await page.locator("#start").click();
