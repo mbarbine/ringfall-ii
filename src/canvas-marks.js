@@ -6,6 +6,7 @@ import { deckHeight } from "./deck.js";
 // Each tile has a different centre of mass, edge, spray cone and absorption
 // pattern. The whole card shares a single canvas texture and draw call.
 const capacity=96,tiles=12, stride=224;
+const centres=new Float32Array(tiles);
 function makeAtlas() {
   const c=document.createElement("canvas");
   c.width=stride*4;c.height=stride*3;
@@ -21,7 +22,17 @@ function makeAtlas() {
     g.translate((i%4)*stride,Math.floor(i/4)*stride);
     g.beginPath();g.rect(4,4,stride-8,stride-8);g.clip();
     const width=11+draw()*24, origin=135+draw()*27;
+    centres[i]=(.978-origin/stride)/.956;
     const bend=draw()*.64-.32, cone=.18+.56*draw();
+    // Capillary bleed extends a few threads beyond the saturated edge.
+    // Keep that low-opacity boundary separate from the dense wet centre.
+    for(let j=0;j<166;j++){
+      const theta=j*2.4, radius=.9+.23*draw()+.13*Math.cos(5*theta+i);
+      const x=112+Math.cos(theta)*radius*width;
+      const y=origin+Math.sin(theta)*radius*24;
+      dot(x,y,1.9+draw()*3.7,.6+draw()*1.8,.05,"#6313194a");
+      dot(x,y,.64,draw()*3.6+.42,.12,"#84141c54");
+    }
     // Separate broken lines of cast-off from the heavier central splash.
     for(let line=0;line<8+i%5;line++) {
       const angle=bend+(draw()-.5)*2*cone;
@@ -67,13 +78,25 @@ export function canvasMarks(group) {
   for(let n=0;n<capacity*4;n+=4)index.push(n,n+1,n+2,n+2,n+1,n+3);
   geo.setIndex(index);
   geo.setAttribute("position",position);geo.setAttribute("color",color);geo.setAttribute("uv",uv);
-  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({
-    map,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({
+    map,roughness:.68,metalness:0,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,
     side:T.FrontSide,polygonOffsetFactor:-2
   }));
+  // Red-channel vertex tint records oxidation. Restrict moving highlights
+  // to the wet centre so the transparent part of the quad cannot glow.
+  mesh.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",
+      `#include <roughnessmap_fragment>
+      float saturated=smoothstep(.78,.995,diffuseColor.a);
+      float freshPool=smoothstep(.23,1.,vColor.r);
+      roughnessFactor=mix(.93,.34,freshPool*saturated);
+      `);
+  };
+  mesh.material.customProgramCacheKey=()=>"frwf-wet-canvas-1";
+  mesh.receiveShadow=true;
   mesh.frustumCulled=false;mesh.visible=false;
   group.add(mesh);
-  const tint=new T.Color(),dry=new T.Color(0x786262);
+  const tint=new T.Color(),dry=new T.Color(0x876869);
   return {
     draw(m,enabled,v,q) {
       let n=0;
@@ -81,35 +104,41 @@ export function canvasMarks(group) {
         if(n>=capacity)break;
         const age=m.tick-spot.t-(spot.delay??29);
         if(age<0)continue;
-        const seed=Math.abs(Math.sin(spot.t*19.387+spot.angle*31.6));
+        const seed=Math.abs(Math.sin(spot.t*19.387+spot.angle*31.6+((m.options?.seed??0)%4096)*.041));
         // The wet core lands first, then satellite flecks and a smaller
         // transfer smear. Rebuild from ticks so reverse seeking erases them.
-        const volume=studio.bleed*spot.load;
+        const volume=studio.bleed*(spot.load??.48);
         const layers=volume>1.2?3:volume>.65?2:1;
         for(let layer=0;layer<layers && n<capacity;layer++){
-        if(age<layer*4)continue;
-        const tile=(Math.min(tiles-1,Math.floor(tiles*seed))+layer*5)%tiles;
-        const mounted=spot.delay===12;
-        const pool=1+.18*(1-Math.exp(-age/49))*Math.min(1,volume);
-        const size=studio.stains*(layer?.37:.94)*pool*(mounted?.66:1)*
-          (.44+(m.version>=38?.98:.69)*Math.min(1.28,spot.load))*(.42+.58*(1-Math.exp(-(age-layer*4+1)/3.7)));
-        const angle=spot.angle+.22*Math.cos(spot.t)+(layer===1?.94:layer===2?-1.27:0);
-        const sx=Math.sin(angle),sz=Math.cos(angle);
-        tint.set(0xffffff).lerp(dry,1-Math.exp(-age/520));
-        for(let i=0;i<4;i++) {
-          const u=i%2,w=i>>1,k=4*n+i;
-          const across=(.5-u)*size*(.63+.31*Math.sin(spot.t));
-          const along=(w-.34+(layer?.66:0))*size;
-          let x=spot.x+along*sx+across*sz,z=spot.z+along*sz-across*sx;
-          if(v?.ring && !spot.outside) {
-            x=Math.min(v.x,Math.max(-v.x,x));z=Math.min(v.z,Math.max(-v.z,z));
+          const elapsed=age-layer*4;
+          if(elapsed<0)continue;
+          const tile=(Math.min(tiles-1,Math.floor(tiles*seed))+layer*5)%tiles;
+          const mounted=spot.delay===12;
+          const pool=1+.18*(1-Math.exp(-elapsed/49))*Math.min(1,volume);
+          const size=studio.stains*pool*(mounted?.66:1)*
+            (.44+(m.version>=38?.98:.69)*Math.min(1.28,spot.load??.48));
+          const side=seed<.5?-1:1;
+          const angle=spot.angle+.14*Math.cos(spot.t)+side*(layer===1?.58:layer===2?-.69:0);
+          const sx=Math.sin(angle),sz=Math.cos(angle);
+          const spread=size*(layer===1?.29:layer===2?.47:.94)*(.32+.68*(1-Math.exp(-(elapsed+1)/2.8)));
+          const width=layer===2?.16+.13*seed:.66+.21*Math.sin(spot.t);
+          // Pin secondary splashes to fixed landing sites as they spread.
+          const distance=layer===1?.24+.09*seed:layer===2?.11+.07*seed:0;
+          tint.set(0xffffff).lerp(dry,1-Math.exp(-elapsed/(layer?214:520)));
+          for(let i=0;i<4;i++) {
+            const u=i%2,w=i>>1,k=4*n+i;
+            const across=(.5-u)*spread*width;
+            const along=(w-centres[tile])*spread+distance*size;
+            let x=spot.x+along*sx+across*sz,z=spot.z+along*sz-across*sx;
+            if(v?.ring && !spot.outside) {
+              x=Math.min(v.x,Math.max(-v.x,x));z=Math.min(v.z,Math.max(-v.z,z));
+            }
+            const y=spot.outside?-.67:q?deckHeight(v,q,x,z):0;
+            position.setXYZ(k,x,y+.008,z);
+            uv.setXY(k,(tile%4+.022+u*.956)/4,1-(Math.floor(tile/4)+.978-w*.956)/3);
+            color.setXYZ(k,tint.r,tint.g,tint.b);
           }
-          const y=spot.outside?-.67:q?deckHeight(v,q,x,z):0;
-          position.setXYZ(k,x,y+.008,z);
-          uv.setXY(k,(tile%4+.022+u*.956)/4,1-(Math.floor(tile/4)+.978-w*.956)/3);
-          color.setXYZ(k,tint.r,tint.g,tint.b);
-        }
-        n++;
+          n++;
         }
       }
       mesh.visible=n>0;

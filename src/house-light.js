@@ -15,12 +15,23 @@ export function houseLight(scene){
       transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       uniforms:{tint:{value:new T.Color()},glow:{value:.08}},
       vertexShader:`varying vec2 v;
-        void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader:`varying vec2 v; uniform vec3 tint; uniform float glow;
+        varying vec3 viewNormal,eye;
         void main(){
+          v=uv;
+          vec4 p=modelViewMatrix*vec4(position,1.);
+          eye=-p.xyz;
+          viewNormal=normalMatrix*normal;
+          gl_Position=projectionMatrix*p;
+        }`,
+      fragmentShader:`varying vec2 v; varying vec3 viewNormal,eye;
+        uniform vec3 tint; uniform float glow;
+        void main(){
+          // Scattered light falls off with the chord through the haze.
+          // Feather tangent views so the beam has no hard silhouette.
+          float chord=max(0.,dot(normalize(viewNormal),normalize(eye)));
           float fade=smoothstep(.0,.8,v.y)*(.25+.75*v.y);
           float ray=.86+.09*sin(v.x*87.9646)+.05*sin(v.x*144.513);
-          gl_FragColor=vec4(tint,glow*fade*ray);
+          gl_FragColor=vec4(tint,glow*fade*ray*chord*chord);
         }`
     });
     const cone=new T.Mesh(shape,material);
@@ -56,7 +67,7 @@ export function houseLight(scene){
       bank.intensity=11+5*Math.sin(time*.77+side)+heat*8+lift*6;
     }
     for(const {cone,side} of cones){
-      cone.position.set(side*4,4.05,-venue.z-5.5);
+      cone.position.set(side*3.96,4.05,-venue.z-5.92);
       delta.set(side*(1.7+1.14*Math.sin(time*.31+side)),.15,-.8+Math.cos(time*.27)).sub(cone.position);
       cone.scale.y=delta.length();
       cone.quaternion.setFromUnitVectors(down,delta.normalize());

@@ -68,12 +68,15 @@ export async function stageVenue(id, v) {
     group.add(g);
     return g;
   };
+  const backdrop = (...args) => {
+    place(...args).userData.sightline = true;
+  };
   const rear = -v.z - (v.ring?6.75:4.5);
   const gallery=buildGallery(group,audience.scene,v,id);
   if(id==="backstage")for(let j=-3;j<=3;j++)
-    place(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
+    backdrop(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
   if(id==="underground")for(const side of [-1,1])
-    place(fit(feature.scene.clone(),4.86,"x"),side*(v.x+.53),-.06,-1.27,-side*Math.PI/2);
+    backdrop(fit(feature.scene.clone(),4.86,"x"),side*(v.x+.53),-.06,-1.27,-side*Math.PI/2);
   const fixtures = {},
     placements = setPieces(id);
   for (const side of [-1, 1]) {
@@ -96,7 +99,7 @@ export async function stageVenue(id, v) {
     );
     if (id !== "yard")
       for (const offset of [1.58, 4.75])
-        place(
+        backdrop(
           fit(stand.scene.clone(), 3.1, "x"),
           side * offset,
           -0.68,
@@ -105,7 +108,7 @@ export async function stageVenue(id, v) {
   }
   if (id === "backstage" || id === "underground")
     for (let i = -1; i <= 1; i++)
-      place(fit(wall.scene.clone(), 6.4, "x"), i * 6.25, -0.68, rear - 1);
+      backdrop(fit(wall.scene.clone(), 6.4, "x"), i * 6.25, -0.68, rear - 1);
   if (v.ring)
     fixtures.steps = place(
       fit(venueProp.scene.clone(), 0.68),
@@ -115,7 +118,7 @@ export async function stageVenue(id, v) {
       Math.PI / 2,
     );
   if (id === "yard")
-    place(fit(venueProp.scene.clone(), 4.3, "x"), -4.1, -0.68, rear - 0.7);
+    backdrop(fit(venueProp.scene.clone(), 4.3, "x"), -4.1, -0.68, rear - 0.7);
   const tableMesh = place(
     fit(table.scene.clone(), tableSize.width, "x"),
     v.ring ? v.x + 1.4 : 0,

@@ -1,12 +1,13 @@
 // src/gallery.js
+import {tourShirts} from "./band-shirts.js";
 import {spectator,blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
-import {dressStand,seatShadows,terracePose} from "./terrace.js";
+import {dressStand,seatShadows,terracePose,showInstance} from "./terrace.js";
 import {attachCrowdDeformation} from "./heritage/fan-gestures.js";
 
-const dummy=new T.Object3D(), gesture={},hidden=new T.Matrix4().makeScale(0,0,0);
+const dummy=new T.Object3D(), gesture={};
 const colors=[0x303b57,0xa43d2e,0xf0c058,0x4c7983,0xddd3bf,0x702b4e,0x265440,0x36313d,0x9b7042,0x455a94,0xb94d51,0x834631].map(c=>new T.Color(c));
 function elbow({shoulder,elbow,hand}) {
   const upper=new T.Vector3(...shoulder),joint=new T.Vector3(...elbow);
@@ -23,6 +24,7 @@ export function buildGallery(group,scene,v,id) {
   const trim=new T.MeshBasicMaterial({color:v.color});
   function slab(x,y,z,w,h,d,material) {
     const mesh=new T.Mesh(platform,material);
+    mesh.userData.sightline=true;
     mesh.scale.set(w,h,d);mesh.position.set(x,y,z);
     group.add(mesh);
   }
@@ -59,7 +61,8 @@ export function buildGallery(group,scene,v,id) {
   }
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
-  const cleanShadows=seatShadows(group,seats);
+  const merch=tourShirts();
+  const shadows=seatShadows(group,seats);
   const variants=[];
   scene.traverse(c=>{if(c.isMesh && Object.hasOwn(anchors.variants,c.name))variants.push(c);});
   if(!variants.length)throw Error("Missing crowd anchors");
@@ -83,19 +86,21 @@ export function buildGallery(group,scene,v,id) {
     geometry.setAttribute("fanBody",body);geometry.setAttribute("fanKit",kit);
     geometry.setAttribute("fanAngles",angles);geometry.setAttribute("fanForward",forward);
     attachCrowdDeformation(material,{left:elbow(data.left),right:elbow(data.right)});
-    dressStand(geometry,material,data.head);
+    dressStand(geometry,material,data.head,merch);
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
     batches.push({members,angles,forward,body,mesh,kit,i,scale,y:min.y});
   }
   return {
-    clear(eye,players){
+    clear(eye,targets){
       for(const {members,mesh} of batches){
-        for(let n=0;n<mesh.count;n++){
-          if(blocksView(members[n],eye,players))mesh.setMatrixAt(n,hidden);
+        for(let n=0;n<members.length;n++){
+          const seat=members[n];
+          const cut=n>=mesh.count || blocksView(seat,eye,targets);
+          if(n<mesh.count)showInstance(mesh,n,seat.renderY,!cut);
+          showInstance(shadows.pool,seat.index,seat.level+.004,!cut);
         }
-        mesh.instanceMatrix.needsUpdate=true;
       }
     },
     draw(m,heat,reduced,event,compact) {
@@ -105,7 +110,9 @@ export function buildGallery(group,scene,v,id) {
           members.forEach((s,n)=>{
             const fan=s.fan=spectator(lastSeed,s.index,lastCount);
             const dye=colors[Math.floor(fan.tint*colors.length)];
-            kit.setXYZW(n,dye.r,dye.g,dye.b,fan.outfit);
+            // Old tour shirts vary from charcoal to washed burgundy.
+            const wash=fan.outfit<.67?.13+.29*fan.look:1;
+            kit.setXYZW(n,.018+dye.r*wash,.017+dye.g*wash,.023+dye.b*wash,fan.outfit);
           });
           kit.needsUpdate=true;
         }
@@ -137,6 +144,29 @@ export function buildGallery(group,scene,v,id) {
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
             cheer*cheerFor,settle?0:count,settle,gesture);
           if(!settle){
+            // Anticipation is personal. The different timing offsets keep
+            // adjacent rows from accidentally forming a synchronized wave.
+            const idle=Math.max(0,Math.sin(t*fan.habitSpeed+phase))**8*(1-reaction)*(1-heat*.72);
+            const habit=idle*energy;
+            if(fan.habit===0){
+              gesture.leftElbow+=.59*habit;
+              gesture.rightElbow+=.63*habit;
+              gesture.leftYaw+=.33*habit;
+              gesture.rightYaw-=.31*habit;
+            }else if(fan.habit===1){
+              gesture.lean+=.22*habit;
+              gesture.crouch+=.068*habit;
+            }else if(fan.habit===2){
+              gesture.rightElbow+=.75*habit;
+              gesture.rightForward+=.74*habit;
+            }else if(fan.habit===3){
+              gesture.rock+=.092*habit;
+              gesture.leftForward-=.27*habit;
+            }else{
+              gesture.leftElbow+=.39*habit;
+              gesture.rightElbow+=.37*habit;
+              gesture.lean-=.09*habit;
+            }
             const startle=Math.min(1,reaction*(near*1.65+(support?0:.41))*energy);
             gesture.lean-=.35*startle;
             gesture.leftForward+=.41*startle;
@@ -172,7 +202,11 @@ export function buildGallery(group,scene,v,id) {
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
           body.setXYZW(n,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
-          dummy.position.set(s.x,s.level-y*height,s.z);
+          const retreat=settle?0:.27*near*Math.max(reaction,watchLift?.64:0);
+          const stepX=-Math.sin(s.yaw)*retreat;
+          const stepZ=-Math.cos(s.yaw)*retreat;
+          s.renderY=s.level-y*height;
+          dummy.position.set(s.x+stepX,s.renderY,s.z+stepZ);
           dummy.rotation.set(0,yaw,0,"YXZ");
           const width=scale*fan.width;
           dummy.scale.set(width,height,width);dummy.updateMatrix();
@@ -183,7 +217,7 @@ export function buildGallery(group,scene,v,id) {
       }
     },
     release(){
-      cleanShadows();platform.dispose();base.dispose();trim.dispose();
+      merch?.dispose();shadows.release();platform.dispose();base.dispose();trim.dispose();
       for(const {mesh} of batches){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
     }
   };

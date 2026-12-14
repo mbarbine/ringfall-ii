@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/src/game.css" />
     <link rel="stylesheet" href="/src/scoreboard.css" />
     <link rel="stylesheet" href="/src/ultra.css" />
+    <link rel="stylesheet" href="/src/seed-book.css" />
   </head>
   <body>
     <header class="mast">
@@ -38,7 +39,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span></span> FRONT ROYAL WRESTLING FEDERATION</p>
           <h1>RINGFALL <i>II</i></h1>
-          <p class="subhead">Run the ropes. Take flight. Hit the canvas.</p>
+          <p class="subhead">A glowing spring beneath Front Royal gave two visiting royals their youth back. Tonight they find out who got the strength.</p>
           <button class="primary" id="quick">
             Quick match <b aria-hidden="true">→</b>
           </button>
@@ -228,7 +229,7 @@
         <div class="window"><i id="needle"></i></div>
         <div id="pin-note"></div>
       </div>
-      <div id="intro" hidden><small id="billing"></small><strong id="billing-name"></strong><button id="skip-intro">Skip entrance</button></div>
+      <div id="intro" hidden><small id="billing"></small><strong id="billing-name"></strong><span id="arrival-tale">One plunge into the spring. Twenty-five again. Stronger than ever.</span><button id="skip-intro">Skip entrance</button></div>
       <div id="director" role="group" aria-label="Camera and speed">
         <span id="guard-cue">I / RB Guard</span>
         <button id="view-angle" title="Cycle camera · C">Cam · Auto</button>
@@ -289,6 +290,7 @@
       <div class="wear-row">
         <label>Ring gear <select id="kit-choice"><option value="shuffle">Shuffle each match</option><option value="archive">Original</option><option value="classic">Classic trunks · Chad</option><option value="midnight">Midnight</option><option value="heritage">Heritage</option></select></label>
         <label><input type="checkbox" id="ink-choice"> Optional ring tattoos</label>
+        <label><input type="checkbox" id="surge-choice"> Run + Action assist</label>
       </div>
       <footer><button id="studio-film">Cinema preset</button><button id="studio-reset">Reset tuning</button></footer>
     </dialog>
@@ -489,7 +491,8 @@
       <p>At 75 hype, release the stick and tap Action to start your signature. Tap Action again while <b>Pursue</b> is lit to spend four stamina on one more step. The direction stays fixed. Guard or dodge to deny it. Try <b>Follow through</b> in Training camp.</p>
       <p>Beside a downed opponent, Punch drops an elbow and Kick drops a leg. Guard + Kick starts a head plunge. Guard + Punch mounts them. Choose Punch for the head or Kick for a body hook on each beat.
         In matches, queue three taps during the pounce. Punch, Kick, Punch finishes with Thunder Roll.
-        Kick, Punch, Kick finishes with Rib Rattler. A block stops the sequence. Dodge cancels uncommitted taps. After blocking a mounted hit, hold Guard and tap Grab to bridge out. Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Grab near their head to drag. In singles, add Guard to bring them up into rear control, then Guard + Action to lock the clutch if available. In four-way play, get close and use Action or Grab to break up a ground exchange. In tag, save your teammate. From ringside, Grab beside their boots pulls them under the ropes. Defend with an early Dodge, hold Guard against the impact, or Grab between mounted strikes to escape. Try <b>Mount rush</b>, <b>On the mat</b> and <b>Under the ropes</b> in Training camp.</p>
+        Hold Run and tap Action from a few steps out to start a Surge. Steer across the ring, tap Jump for an aerial attack or choose Punch, Kick, Grab or Fly on the way in. On a knockdown, quickly call Punch, Kick, Grab, Jump or Fly for a follow-up. Guard or pull back to cancel the approach. Available in local singles.</p>
+      <p>Kick, Punch, Kick finishes with Rib Rattler. A block stops the sequence. Dodge cancels uncommitted taps. After blocking a mounted hit, hold Guard and tap Grab to bridge out. Jump / Pin covers when a pin is legal; otherwise Jump can mount from the same ground position. Grab near their head to drag. In singles, add Guard to bring them up into rear control, then Guard + Action to lock the clutch if available. In four-way play, get close and use Action or Grab to break up a ground exchange. In tag, save your teammate. From ringside, Grab beside their boots pulls them under the ropes. Defend with an early Dodge, hold Guard against the impact, or Grab between mounted strikes to escape. Try <b>Mount rush</b>, <b>On the mat</b> and <b>Under the ropes</b> in Training camp.</p>
       <label class="effect-choice"
         ><input type="checkbox" id="auto-replay" /> Auto replay decisive hits in
         local matches</label

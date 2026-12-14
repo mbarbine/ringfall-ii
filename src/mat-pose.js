@@ -5,6 +5,7 @@ import {Vector3,Quaternion} from "three";
 import {actions,blows} from "./mat-exchange.js";
 import {smooth} from "./motion.js";
 import {solveChain} from "./contact.js";
+import {cupHand} from "./grip-fit.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
 const pulse=(x,w)=>Math.abs(x)<w ? .5+.5*Math.cos(Math.PI*x/w) : 0;
@@ -166,12 +167,14 @@ export function matLimbs(actor,f,partner) {
       target.getWorldPosition(markTarget);
       if(drag && partner.headBind){
         partner.bones.head.getWorldQuaternion(headAngle).multiply(partner.headBind);
-        const side=s*actor.root.getWorldDirection(v).dot(mark.set(0,0,1).applyQuaternion(headAngle));
-        // Assign sides by lateral axis even while the opponent is horizontal.
-        const facing=v.set(1,0,0).applyQuaternion(q).dot(mark.set(1,0,0).applyQuaternion(headAngle));
-        const dir=(Math.abs(facing)>.05?s*facing:side)<0?-1:1;
-        markTarget.add(v.set(dir*.081,.094,-.016).applyQuaternion(headAngle));
-        aim(arm,0,.032,0,s,-.66,-.42,weight,markTarget);
+        // Carry the crown through the roll. Project the crown offset onto
+        // the carrier's centre plane so neither hand flips sides mid-pull.
+        const lateral=v.set(s,0,0).applyQuaternion(q);
+        const crown=mark.set(0,.081,-.014).applyQuaternion(headAngle);
+        crown.addScaledVector(lateral,-crown.dot(lateral));
+        markTarget.add(crown).addScaledVector(lateral,.075);
+        aim(arm,0,.013,0,s,-.66,-.42,weight,markTarget);
+        cupHand(actor,s>0?1:0,weight,target.getWorldPosition(mark));
       }else aim(arm,pull?0:s*.087,pull?.025:.081,pull?0:-.015,s,-.66,-.42,weight,markTarget);
     } else {
       if(id==="senton") {

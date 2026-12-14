@@ -56,3 +56,19 @@
 :is(#portrait-a,#portrait-b)[data-royal="queen"]{background-image:radial-gradient(ellipse at 60% 40%,#156269,#031925)!important}
 :is(#portrait-a,#portrait-b)[data-royal="king"]::before,:is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♚';display:grid;place-items:center;color:#f2c265;font:68px/1 Georgia;height:100%;text-shadow:0 4px 12px #0007}
 :is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♛';color:#f4e4b1}
+#game #film-tools select{width:auto;flex:0 0 auto}
+[data-theme-switch]{white-space:nowrap;min-width:68px}
+#arrival-tale{display:none}
+#game:has(#intro:not([hidden])) :is(.touch,#director,#coach,#feed,#hud,#race,#match-meter,#crowd-call,#pause){visibility:hidden}
+#game #intro.arrival{border-color:#72efcf;background:linear-gradient(105deg,#091d20ee,#0a1019ea);bottom:3%;padding:14px 20px;display:grid;grid-template-columns:1fr auto;gap:7px 12px}
+#intro.arrival small{color:#94efd3;font:700 clamp(10px,1vw,15px)/1.3 monospace;letter-spacing:.11em}
+#intro.arrival strong{font-size:clamp(18px,2.6vw,40px)}
+#intro.arrival button{grid-area:1/2/4;align-self:center;min-height:44px}
+#intro.arrival #arrival-tale{display:block;color:#e4dec9;font:500 clamp(12px,1.25vw,18px)/1.3 Arial}
+#game #intro[hidden]{display:none}
+@media(max-width:580px),(max-height:460px){
+  #game #intro.arrival{left:2%;right:2%;padding:8px 10px;gap:4px}
+  #intro.arrival button{font-size:12px;width:64px}
+  #intro.arrival strong{font-size:16px}
+  #intro.arrival small{letter-spacing:0}
+}

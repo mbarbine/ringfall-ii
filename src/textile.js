@@ -24,28 +24,42 @@ export const textile = `
   if(shirt+legging>.009) {
     float frontPanel=step(.01,suit.z);
     float thread=sin(suit.x*832.)*sin(suit.y*610.);
+    // The side seam puckers under tension. Fade out single stitches below
+    // pixel scale to keep a distant moving shirt from sparkling.
+    float ribLine=abs(abs(suit.x)-(.095+.014*sin(18.*suit.y+.3)));
+    float pixelSeam=max(.00024,fwidth(ribLine));
+    float doubleRow=1.-smoothstep(.00036,.0012+pixelSeam,abs(ribLine-.0018));
+    float stitchAA=1.-smoothstep(.001,.0029,fwidth(suit.y));
+    float sewing=.5+.5*sin(suit.y*1730.);
+    float stitching=shirt*doubleRow*(.32+.68*stitchAA*sewing);
+    diffuseColor.rgb*=1.-.17*stitching;
+    clothRelief+=.00052*stitching;
     float damp=frWet*(.13+.26*smoothstep(.038,.107,abs(suit.x))+.075*grain);
     diffuseColor.rgb *= 1.-shirt*damp;
     if (frFabric>.075) {
-      float seam=0.,fray=0.;
+      float seam=0.,fray=0.,pucker=0.;
       vec2 cloth=suit.xy;
       for(int ri=0;ri<4;ri++) {
         float i=float(ri);
-        float phase=clamp((frFabric-.075-i*.161)*3.7,0.,1.);
         float s=mod(i+frontPanel,2.)<.5?-1.:1.;
+        float localLoad=ri==2?(s<0.?frBruises.z:frBruises.w):(s<0.?frBruises.x:frBruises.y);
+        float phase=clamp((frFabric-.075-i*.161)*3.7+.41*localLoad,0.,1.);
         float centre=ri==2?.41:.621+.038*i;
         vec2 d=cloth-vec2(s*(.066+.011*frBrow.x),centre+.012*frBrow.y);
         float end=1.-smoothstep(.017*phase,.027*phase+.001,abs(d.x));
         float jag=.00065*sin(439.*d.x+i)+.00024*sin(1261.*d.x);
-        float width=(.0017+.0026*max(thigh,ribs))*phase*end;
-        float gap=abs(d.y+s*d.x*(.28+.12*i)+jag);
+        float width=(.00093+.0024*localLoad)*phase*end*(.82+.18*cos(176.*d.x));
+        float gap=abs(d.y+s*d.x*(.28+.12*i)+jag+.0017*sin(126.*d.x+i));
         float edge=max(.0006,.5*fwidth(gap));
         float amount=phase*end*(ri==2?legging:shirt)*(.47+.53*max(ri==2?thigh:ribs,frFabric));
-        seam=max(seam,(1.-smoothstep(width,width+edge,gap))*amount);
-        fray=max(fray,(1.-smoothstep(.00025,.0008+edge,abs(gap-width)))*amount);
+        float bridge=stitchAA*smoothstep(.81,1.,sin(d.x*1120.+i+thread));
+        seam=max(seam,(1.-smoothstep(width,width+edge,gap))*amount*(1.-.52*bridge));
+        fray=max(fray,(1.-smoothstep(.00025,.00094+edge,abs(gap-width)))*amount);
+        pucker=max(pucker,(1.-smoothstep(.0004,.0042+edge,abs(gap-width-.0019)))*amount);
       }
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.011,.009,.008)+.16*diffuseColor.rgb,seam);
-      clothRelief+=fray*.0014-.0024*seam;
+      diffuseColor.rgb*=1.-.18*pucker;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.011,.009)+.20*diffuseColor.rgb,seam);
+      clothRelief+=fray*.00086-.00145*seam+.00061*pucker;
       vec3 looseThread=diffuseColor.rgb*.78+vec3(.16,.14,.102);
       diffuseColor.rgb=mix(diffuseColor.rgb,looseThread,fray*(.51+.29*thread));
     }
@@ -65,13 +79,26 @@ export const textile = `
         float neckRun=abs(q.x+.013*sin(33.*q.y+float(si))+.041*q.y+.0015*thread);
         float trail=(1.-smoothstep(.001,.006+.008*soak,neckRun))
           *smoothstep(.773-.194*soak,.812,suit.y);
-        float fleck=fract(sin(dot(floor(suit.xy*307.),vec2(17.19,73.172)))*31875.);
-        float spatter=smoothstep(.83,.99,fleck)*soak*(1.-smoothstep(.02,.13,length(q*vec2(1.,.65))));
+        // Round, irregular satellite droplets. Their footprint follows
+        // the original weave, including when the torso is upside down.
+        vec2 grid=(q+vec2(.11*frBrow.x,.1*frBrow.y))*vec2(125.,93.);
+        vec2 cellId=floor(grid);
+        vec2 seedSpot=fract(sin(vec2(dot(cellId,vec2(17.19,73.172)),dot(cellId,vec2(12.44,41.41))))*31875.);
+        float fleck=fract(7.318*seedSpot.x+13.85*seedSpot.y);
+        vec2 fleckOffset=fract(grid)-.5-(seedSpot-.5)*.49;
+        float fleckDistance=length(fleckOffset*vec2(1.,.86));
+        float fleckAA=min(.21,.55*length(fwidth(grid)));
+        float fleckRadius=.068+.132*seedSpot.x*seedSpot.x;
+        float satellite=1.-smoothstep(fleckRadius*.57,fleckRadius+fleckAA,fleckDistance);
+        float spatter=smoothstep(.56,.85,fleck)*satellite*soak*(1.-smoothstep(.024,.143,length(q*vec2(1.,.65))));
         float stain=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(max(spill,streak),max(wick,max(trail,spatter)));
-        float halo=frontPanel*shirt*soak*(1.-smoothstep(.45,1.08,edge));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.012,.009),halo*.61);
+        float capillary=1.-smoothstep(.002,.009+.009*soak,neckRun+.0013*thread);
+        capillary*=smoothstep(.765-.198*soak,.806,suit.y);
+        float halo=frontPanel*shirt*soak*max(capillary,1.-smoothstep(.45,1.08,edge));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.012,.009),halo*(.51+.096*grain));
         float fresh=si==0?frFresh.x:frFresh.y;
         stainWet=max(stainWet,stain*(.15+.85*fresh));
+        clothRelief+=.00021*stain*fresh;
         vec3 bloodTone=mix(vec3(.078,.006,.010),vec3(.235,.006,.009),fresh);
         diffuseColor.rgb=mix(diffuseColor.rgb,bloodTone,stain*.93);
       }

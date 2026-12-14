@@ -1,7 +1,7 @@
 // src/filaments.js
 // One draw per groom. Sample the fitted hair at the crown, then attach the
 // strip roots and whiskers in bind coordinates to the animated skull.
-import {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,DoubleSide,Vector3,Color,Quaternion} from "three";
+import {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,DoubleSide,Vector3,Color,Quaternion,MathUtils} from "three";
 import {studio} from "./ultra.js";
 
 export function fitFibres(root,head,hair,surface,gear,id){
@@ -37,7 +37,7 @@ export function fitFibres(root,head,hair,surface,gear,id){
     const theta=Math.atan2(x,.044-z);
     const phase=rand()*6.283;
     const width=.00046+.00063*rand();
-    const len=long?(.39+.23*rand())*scale:Math.min(y-box.min.y-.009,.062+.09*rand());
+    const len=long?Math.min(y-box.min.y+.012,(.421+.318*rand())*scale):Math.min(y-box.min.y-.009,.062+.09*rand());
     const shine=.51+1.9*rand()**2;
     const locks=long?13:5;
     for(let j=0;j<=locks;j++){
@@ -50,23 +50,37 @@ export function fitFibres(root,head,hair,surface,gear,id){
         width*(1-.94*u*u),theta2,u,phase,long?1:0,shine*(.78+.22*arc),!j);
     }
   }
-  // Start every whisker on an actual beard-area vertex, not a rigid jaw shell.
+  // Uniformly scatter follicles over the actual triangle area. A dense patch
+  // of vertices around the mouth shouldn't create a clump of identical roots.
   const beard=surface.grooming.value.x;
   if(beard){
     const p=mesh.geometry.attributes.position;
     const mask=mesh.geometry.attributes.athleteSurface;
     colour.set(0x3b2419);
-    for(let i=0;i<p.count;i++){
-      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),below=(eye.y-y)/scale;
-      if(mask.getX(i)<.79 || mask.getX(i)>1.4 || below>.135 || z<.061 || below<.041 ||
-         below+Math.abs(x)*.5<.097 || rand()>.95*beard)continue;
-      for(let h=0;h<3;h++){
+    const index=mesh.geometry.index?.array;
+    const origin=new Vector3(),edge1=new Vector3(),edge2=new Vector3(),sample=new Vector3();
+    for(let i=0;i<(index?.length??p.count);i+=3){
+      const k=index?.[i]??i;
+      if(mask.getX(k)<.79 || mask.getX(k)>1.4 || p.getY(k)<eye.y-.175 || p.getY(k)>eye.y)continue;
+      origin.fromBufferAttribute(p,k);
+      edge1.fromBufferAttribute(p,index?.[i+1]??i+1).sub(origin);
+      edge2.fromBufferAttribute(p,index?.[i+2]??i+2).sub(origin);
+      const area=.5*sample.crossVectors(edge1,edge2).length();
+      const count=Math.min(56,Math.floor(area*102000*beard/(scale*scale)+rand()));
+      for(let h=0;h<count;h++){
+        const u=Math.sqrt(rand()),v=rand();
+        const {x,y,z}=sample.copy(origin).addScaledVector(edge1,u*(1-v)).addScaledVector(edge2,u*v);
+        const below=(eye.y-y)/scale,side=Math.abs(x)/scale;
+        if(below>.138 || z<.052*scale || below<.029 ||
+          below+side*.55<.088+.012*rand() || (side<.029 && below<.086))continue;
         const a=Math.atan2(x,z-.055);
-        const len=.002+(.004+.021*rand())*beard**2;
-        const bend=.003*(rand()-.5),tone=.38+rand()*.98;
-        emit(x,y,z,.00078,a,0,0,-1,tone,true);
-        emit(x+.002*Math.sin(a)+bend,y-len*.53,z+.003,.00064,a,.5,0,-1,tone,false);
-        emit(x+bend*2,y-len,z+.001,.00008,a,1,0,-1,tone*.78,false);
+        const len=.0017+(.005+.018*rand())*beard**2*(1-.54*side/.095);
+        const bend=.004*(rand()-.5)*beard,tone=.29+rand()**2*1.31;
+        const jaw=MathUtils.smoothstep(eye.y-y,.045,.09)*MathUtils.smoothstep(z-eye.z,-.067,-.011);
+        const out=.0013+.003*beard;
+        emit(x,y,z,.00061,-a,0,jaw,-1,tone,true);
+        emit(x+out*Math.sin(a)+bend,y-len*.47,z+out*Math.cos(a),.00049,-a,.5,jaw,-1,tone,false);
+        emit(x+.64*out*Math.sin(a)+bend*2,y-len,z+.73*out*Math.cos(a),.00006,-a,1,jaw,-1,tone*.74,false);
       }
     }
   }
@@ -77,16 +91,18 @@ export function fitFibres(root,head,hair,surface,gear,id){
   g.setAttribute("fibre",new Float32BufferAttribute(factors,3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  const uniforms={flowTime:{value:0},motionGain:{value:1},liftLeft:{value:new Vector3()},
+  const uniforms={jawOpen:surface.jaw,flowTime:{value:0},motionGain:{value:1},liftLeft:{value:new Vector3()},
     liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion};
   const material=new MeshStandardMaterial({vertexColors:true,roughness:.44,side:DoubleSide});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=`attribute vec3 fibre;
-      uniform float flowTime,motionGain,tension;
+      uniform float flowTime,motionGain,tension,jawOpen;
       uniform vec2 sway; uniform vec3 gravity,liftLeft,liftRight;\n`+
       shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-        if(fibre.z>=0.){
+        if(fibre.z<0.){
+          transformed.yz-=vec2(.015,.005)*fibre.y*jawOpen;
+        }else{
           float u=fibre.x;
           float phase=fibre.y+position.x*32.;
           float w=u*u*(3.-2.*u);
@@ -101,7 +117,7 @@ export function fitFibres(root,head,hair,surface,gear,id){
             tension*bunch*(.65+.34*smoothstep(-1.,.3,cos(phase))));
         }`);
   };
-  material.customProgramCacheKey=()=>"frwf-hair-filaments-1";
+  material.customProgramCacheKey=()=>"frwf-hair-filaments-2";
   const locks=new Mesh(g,material);
   locks.name="Side light · fibres";
   locks.frustumCulled=false;

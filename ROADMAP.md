@@ -6,6 +6,8 @@ The goal is superhuman wrestling in a believable Front Royal. The block-party ca
 
 [Review a replay](docs/ultra.md). This pass adds a local tuning panel, frame transport, revised grips, gear, simulated hair and wear. Remaining character work includes scanned likenesses, hair collision and manual review of every fighter pairing.
 
+The second Ultra pass adds an interruptible entrance, assisted rush branches, saved openings, camera cutaways, surface-dependent sound and improved landing poses. Preserve seed compatibility and check that an input used to enter the fight survives the entrance. Revisit grip fit at the two new heights and spectator occlusion on physical phones.
+
 **13 December 2026 · Breakneck 0.39.0 · rules 38**
 
 [Play the new opening](https://frwf2.ja1.io/?quick=rush&cam=live) · [Moves and limits](docs/breakneck.md) · [Checks](docs/evidence/0.39.0-validation.md)

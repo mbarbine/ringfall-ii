@@ -1,5 +1,6 @@
 // src/terrace.js
 import * as T from "three";
+import {tourPrint} from "./band-shirts.js";
 import {smooth} from "./motion.js";
 
 // Match-clock gestures. A spectator follows a nearby fall before reacting
@@ -44,42 +45,53 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
 
 // Extend the original two-arm shader with a bend about the pelvis and an
 // independent neck turn. All transforms below leave the soles in place.
-export function dressStand(geometry,material,head) {
+export function dressStand(geometry,material,head,merch=null) {
   const {min,max}=geometry.boundingBox, height=max.y-min.y;
-  const pos=geometry.attributes.position;
-  for(let i=0;i<pos.count;i++) {
-    const y=(pos.getY(i)-min.y)/height,x=pos.getX(i);
-    const shoe=1-smooth((y-.056)/.04);
-    const ankle=Math.sign(x)*.098*height;
-    const calf=1-smooth((y-.14)/.16);
-    pos.setX(i,ankle+(x-ankle)*(1+.20*calf-.5*shoe));
-    pos.setZ(i,pos.getZ(i)*(1-.27*shoe));
+  const pos=geometry.attributes.position,colour=geometry.attributes.color;
+  // Eye whites are an independent island on every body. Use them to fit
+  // brows and the moving neck on short and tall bodies individually.
+  let eyeY=0,eyeX=0,n=0,top=0;
+  for(let i=0;i<pos.count;i++){
+    if(pos.getY(i)>pos.getY(top))top=i;
+    if(pos.getY(i)<.82*height || !colour || colour.getY(i)<.69)continue;
+    eyeX+=Math.abs(pos.getX(i));eyeY+=pos.getY(i);n++;
   }
-  pos.needsUpdate=true;
+  eyeY=n?eyeY/n:head[1]-.019*height;
+  eyeX=n?eyeX/n:.017*height;
+  const capped=pos.getY(top)-eyeY>.135 && colour;
   const original=material.onBeforeCompile;
   material.roughness=.83;
-  // Keep an attached hairline and an unbroken ankle where the low-detail
-  // source has separate cap and shoe islands.
-  const neckTop=head[1];
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-    if(y>neckTop+.027*height)pos.setY(i,y-.014*height);
-    const ankle=1-smooth((y-min.y)/height/.095);
-    pos.setY(i,pos.getY(i)+.014*height*ankle);
-    if(y>neckTop-.069*height && Math.abs(x)<.073*height){
-      const depth=Math.hypot(x,z-head[2]);
-      if(depth>0){
-        const r=.048*height;
-        const k=1+.18*(r/depth-1)*smooth((depth-r*.52)/(.38*r));
-        pos.setX(i,x*k);pos.setZ(i,head[2]+(z-head[2])*k);
-      }
+    const h=(y-min.y)/height;
+    // Squeeze the oversized shoes toward the ankle while keeping the
+    // leg's lower section broad enough to meet the tongue. Soles stay put.
+    const shoeWeight=1-smooth((h-.055)/.045);
+    const ankle=Math.sign(x)*.096*height;
+    const calf=1-smooth((h-.14)/.16);
+    pos.setX(i,ankle+(x-ankle)*(1+.28*calf-.61*shoeWeight));
+    pos.setZ(i,z*(1.-.25*shoeWeight));
+    if(h<.12)pos.setY(i,y-(y-min.y)*.11*shoeWeight);
+    if(y<eyeY-.11 || Math.abs(x)>.077*height)continue;
+    // Pull the detached hair cap down to the temples. The source colours
+    // distinguish hair from skin, even where the two surfaces intersect.
+    const cap=capped && Math.abs(colour.getX(i)-colour.getX(top))<.017 &&
+      Math.abs(colour.getY(i)-colour.getY(top))<.017 && y>eyeY+.015;
+    if(cap){
+      pos.setY(i,y-.043);
+      pos.setX(i,x*1.05);
+      pos.setZ(i,head[2]+(z-head[2])*1.06);
     }
   }
+  pos.needsUpdate=true;
   geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
   material.onBeforeCompile=(shader,renderer)=>{
     original.call(material,shader,renderer);
     shader.uniforms.fanHeight={value:height};
-    shader.uniforms.fanNeck={value:new T.Vector3(head[0],head[1]-.07*height,head[2])};
+    shader.uniforms.fanNeck={value:new T.Vector3(head[0],eyeY-.105,head[2])};
+    shader.uniforms.fanEye={value:new T.Vector2(eyeX/height,.105/height)};
+    shader.uniforms.fanMerch={value:merch};
     shader.vertexShader=`attribute vec4 fanBody;
       attribute vec4 fanKit; varying vec4 fanStyle;
       uniform float fanHeight;
@@ -90,19 +102,22 @@ export function dressStand(geometry,material,head) {
       fanShade=fanKit.rgb; fanStyle=vec4((position-fanNeck)/fanHeight,fanKit.w);
       float h=fanCloth.y;
       float hips=smoothstep(.25,.53,h);
-      float neck=smoothstep(.83,.922,h)*(1.-min(1.,uv.x+uv.y));
+      float neck=smoothstep(-.036,.009,fanStyle.y)*(1.-min(1.,uv.x+uv.y));
       vec3 pivot=vec3(0.,fanHeight*.51,0.);
       transformed=mix(transformed,fanNeck+fanYaw(fanBody.z)*(transformed-fanNeck),neck);
       transformed=mix(transformed,pivot+fanTurn(fanBody.y)*fanCurl(fanBody.x)*(transformed-pivot),hips);
       transformed.y-=fanBody.w*smoothstep(.08,.53,h);
       transformed.z+=fanBody.w*(1.12*smoothstep(.08,.24,h)-1.68*smoothstep(.24,.51,h));
       #include <project_vertex>`);
-    shader.fragmentShader="varying vec4 fanStyle; varying vec3 fanCloth,fanShade;\n"+shader.fragmentShader.replace(
+    shader.fragmentShader="uniform sampler2D fanMerch; uniform vec2 fanEye; varying vec4 fanStyle; varying vec3 fanCloth,fanShade;\n"+shader.fragmentShader.replace(
       "#include <color_fragment>",`#include <color_fragment>
       float h=fanCloth.y;
       float w=abs(fanCloth.x);
+      float variant=fanStyle.w;
       float cuff=mix(.525,.679,smoothstep(.068,.109,w));
-      float yoke=.844-.031*(1.-smoothstep(.013,.068,w));
+      float yoke=min(.844-.031*(1.-smoothstep(.013,.068,w)),h-fanStyle.y-.013);
+      float sleeveEnd=.04*smoothstep(.12,.17,w);
+      cuff+=sleeveEnd;
       if(h>cuff && h<yoke && (w<.109 || h<.8)) {
         float trim=1.-smoothstep(.004,.009,min(h-cuff,yoke-h));
         float band=step(.58,fanStyle.w)*(1.-smoothstep(.007,.011,abs(h-.696)));
@@ -114,35 +129,65 @@ export function dressStand(geometry,material,head) {
         float printMark=step(fanStyle.w,.32)*smoothstep(.041,.054,fanCloth.z)*
           (1.-smoothstep(.006,.011,abs(length(vec2(w,h-.696))-.036)));
         vec3 tee=fanShade*(.63+fold+.022*rib+.12*collar-.16*stripe);
-        diffuseColor.rgb=mix(tee,vec3(.66,.56,.44),max(printMark,max(crest*.5,max(.37*band,.26*trim))));
+        diffuseColor.rgb=mix(tee,vec3(.66,.56,.44),max(variant>.67?max(printMark,max(.5*crest,.37*band)):0.,.26*trim));
+        ${merch?tourPrint:""}
       } else if(h<.51) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.021,.036,.064),.38);
-        if(h<.07 && h>.052)diffuseColor.rgb+=.06;
+        vec3 denim=mix(vec3(.011,.018,.027),vec3(.071,.101,.155),fract(variant*12.39));
+        float fade=.16*sin(83.*h+12.*w)+.12*sin(123.*w);
+        float knee=exp(-pow(abs(h-.28)*16.,2.));
+        float grain=sin(h*315.+w*95.)*sin(w*210.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,denim*(.84+fade+knee*(.22+.14*grain)),.57);
+        if(h<.09){
+          float sole=1.-smoothstep(.01,.018,h);
+          float sock=smoothstep(.044,.056,h)*(1.-smoothstep(.064,.074,h));
+          float lace=smoothstep(.009,.026,fanCloth.z)*smoothstep(.73,.91,sin(h*689.+w*28.));
+          diffuseColor.rgb=mix(vec3(.017,.021,.03),vec3(.28,.27,.22),max(.44*sole,sock*(.27+.46*lace)));
+        }
       } else if(h>.85 && diffuseColor.r<.14) {
         diffuseColor.rgb+=vec3(.033,.015,.009);
       }
       // Head-relative sockets, brows, lips and temples on each variant.
       vec3 face=fanStyle.xyz;
-      float variant=fanStyle.w;
-      if(h>.83 && w<.079 && face.z>.01){
-        vec2 d=vec2(abs(face.x),face.y);
+      if(face.y>-.01 && w<.073){
+        vec2 d=vec2(abs(face.x),face.y-fanEye.y);
         float front=smoothstep(.016,.039,face.z);
-        float orbit=length((d-vec2(.018,.071))/vec2(.014,.008));
-        float brow=length((d-vec2(.019,.078-.22*d.x))/vec2(.014,.0028));
-        float eye=length((d-vec2(.018,.071))/vec2(.006,.0024));
-        float lips=length((d-vec2(0.,.036))/vec2(.013,.003));
-        float stubble=smoothstep(.57,.63,variant)*(1.-smoothstep(.018,.042,face.y-.32*d.x));
-        vec3 tone=mix(diffuseColor.rgb,vec3(.38,.192,.102),.13);
-        tone*=1.-.25*(1.-smoothstep(.51,1.27,orbit))-.4*stubble;
-        tone=mix(tone,vec3(.032,.015,.011),.66*(1.-smoothstep(.64,1.4,min(brow,eye))));
-        tone=mix(tone,vec3(.087,.016,.012),.67*(1.-smoothstep(.41,1.18,lips)));
+        float orbit=length((d-vec2(fanEye.x,0.))/vec2(.014,.009));
+        float brow=length((d-vec2(fanEye.x,.009-.19*d.x))/vec2(.013,.0026));
+        float eye=length((d-vec2(fanEye.x,0.))/vec2(.006,.0022));
+        float lips=length(vec2(d.x,d.y+1.96*fanEye.x-.08*d.x)/vec2(.012,.0029));
+        float stubble=smoothstep(.55,.61,fract(variant*6.7))*(1.-smoothstep(-.044,-.021,d.y-.28*d.x));
+        vec3 tone=mix(diffuseColor.rgb,vec3(.38,.192,.102),.10);
+        tone*=1.-.25*(1.-smoothstep(.5,1.27,orbit))-.42*stubble;
+        tone=mix(tone,vec3(.023,.012,.009),.74*(1.-smoothstep(.64,1.4,min(brow,eye))));
+        tone=mix(tone,vec3(.087,.016,.012),.68*(1.-smoothstep(.41,1.18,lips)));
         diffuseColor.rgb=mix(diffuseColor.rgb,tone,front);
+        float crop=fract(variant*4.38);
+        float roots=.015+crop*.013+.0023*sin(face.x*188.+variant*12.);
+        float hairline=mix(-.021,roots,smoothstep(-.021,.049,face.z));
+        float sideburn=smoothstep(.032,.047,d.x)*(1.-smoothstep(.028,.048,face.z));
+        float hairMask=smoothstep(hairline-.002,hairline+.002,d.y+.024*sideburn);
+        vec3 hair=mix(vec3(.018,.011,.009),vec3(.167,.087,.034),fract(variant*7.13));
+        hair*=.83+.12*sin(378.*face.x+sin(131.*face.y))+.04*sin(639.*face.z);
+        diffuseColor.rgb=mix(diffuseColor.rgb,hair,hairMask*.91);
       }
       // The bank of seats is lit by reflected arena light and cool spill.
       diffuseColor.rgb*=vec3(.57,.61,.73)*(1.-.19*variant);
       `);
   };
-  material.customProgramCacheKey=()=>"ringfall-terrace-26";
+  material.customProgramCacheKey=()=>"ringfall-terrace-27-"+Number(!!merch);
+}
+
+// A cutaway moves only the instance's vertical translation beyond the far
+// plane. Reversing the camera restores the exact pose and matching shadow
+// without a singular normal matrix, extra materials or alpha sorting.
+export function showInstance(mesh,instance,y,visible){
+  const matrix=mesh.instanceMatrix;
+  const index=instance*matrix.itemSize+13;
+  const level=visible?Math.fround(y):-200;
+  if(matrix.array[index]===level)return;
+  matrix.array[index]=level;
+  matrix.needsUpdate=true;
 }
 
 export function seatShadows(group,seats) {
@@ -157,5 +202,8 @@ export function seatShadows(group,seats) {
     place.updateMatrix();pool.setMatrixAt(i,place.matrix);
   });
   group.add(pool);
-  return ()=>{geo.dispose();mat.dispose();pool.dispose();};
+  return {
+    pool,
+    release(){geo.dispose();mat.dispose();pool.dispose();}
+  };
 }

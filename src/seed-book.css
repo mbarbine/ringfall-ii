@@ -1,0 +1,18 @@
+/* src/seed-book.css */
+#seed-book{margin:0 0 16px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink),white 4%);color:var(--paper)}
+#seed-book summary{cursor:pointer;min-height:44px;padding:12px 16px;font:700 15px/1.3 Arial,sans-serif}
+#seed-book summary::marker{color:var(--red)}
+#seed-book summary span{float:right;margin-top:2px;color:var(--gold);font:700 12px/1.35 monospace}
+#seed-book section{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:2px 16px 16px}
+#seed-book p{margin:0;grid-column:1/-1;color:var(--mute);font:14px/1.4 Arial,sans-serif}
+#seed-book .seed-status{font:12px/1.5 monospace;color:var(--gold)}
+#seed-book :is(input,select,button){font-size:14px;color:var(--paper);background:var(--ink);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:8px 12px}
+#seed-book select,#seed-book input{min-width:0;width:100%;text-overflow:ellipsis}
+#seed-book input{grid-column:1/-1}
+#seed-book .seed-actions{display:flex;gap:6px;flex-wrap:wrap}
+#seed-book button{font-weight:700}
+#seed-book button:hover{border-color:var(--gold)}
+#seed-book [data-book=play]{color:var(--ink);background:var(--red)}
+#seed-book :disabled{opacity:.55;cursor:default}
+@media(max-width:900px){#seed-book section{grid-template-columns:minmax(0,1fr)}#seed-book button{flex:auto}}
+@media(max-width:500px){#seed-book summary span{display:block;float:none}#seed-book button{flex:1 0 40%}}

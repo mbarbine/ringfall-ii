@@ -71,6 +71,18 @@ export function lightVenue(arena, id, venue) {
 const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
 const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0x80091a),fineRed=new T.Color(0xa51322),darkRed=new T.Color(0x5e0710);
 const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
+// Legacy packets have a single cut flag. Their two overlapping sprays
+// must fit the old 192-drop budget. Measured bleeding scales up to 192
+// per impact, with at most four active contacts in the same draw.
+function sprayCount(hit,volume,mat,guard,burst,strength) {
+  if(!volume)return mat?72:guard?10:Math.round((burst?31:18)*strength);
+  if(!Number.isFinite(hit.bleed))return Math.min(96,Math.round(32+42*volume));
+  return Math.min(192,Math.round(26+88*volume));
+}
+// Preserve the same atomization and cast-off in a saved replay. Keep the
+// independent directions, velocities and sizes out of the gameplay RNG.
+const fraction=x=>x-Math.floor(x);
+const randomDrop=(seed)=>fraction(Math.sin(seed*127.1+311.7)*43758.5453);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.51,metalness:0});
@@ -80,21 +92,28 @@ export class ImpactFX {
     this.light = new ContactLight(scene);
     this.origin = new T.Vector3();
     this.bursts=[];
+    this.impacts=new WeakMap();
     scene.add(this.drops);
   }
   draw(m,actors,enabled,blood) {
     this.light.sprite.visible=this.drops.visible=false;
+    if(this.actors!==actors)this.impacts=new WeakMap();
     if(!enabled || this.tick>m.tick || this.actors!==actors)this.bursts.length=0;
     this.tick=m.tick;this.actors=actors;
     if(!enabled)return;
     this.bursts=this.bursts.filter(b=>m.tick-b.t<53);
     for(let j=m.events.length-1;j>=0;j--) {
       const hit=m.events[j];
-      if(m.tick-hit.t>6)break;
+      if(m.tick-hit.t>=53)break;
       if(hit.t>m.tick || !(hit.outcome==="block" ||
         ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type)))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
+      // Backward frame stepping must not respawn an old spray at the
+      // moving receiver's new position. Reuse the sampled contact point.
+      const recorded=this.impacts.get(hit);
+      if(recorded){this.bursts.push(recorded);continue;}
+      if(m.tick-hit.t>6)continue;
       const guard=hit.outcome==="block";
       const mat=hit.type==="throw" || hit.type==="dive-hit" ||
         (hit.type==="signature" && hit.rear!=null);
@@ -124,8 +143,16 @@ export class ImpactFX {
         }
       }
       const floor=m.players[hit.defender??hit.target].outside?-.67:0;
-      const spot=hit.mark && m.spots?.findLast(s=>s.t===hit.t);
-      this.bursts.push({t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot});
+      let spot=null,best=Infinity;
+      if(hit.mark)for(const s of m.spots??[]){
+        if(s.t!==hit.t)continue;
+        const gap=(s.x-point.x)**2+(s.z-point.z)**2;
+        if(gap<best){best=gap;spot=s;}
+      }
+      const sampled={t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot,
+        key:((m.options?.seed??0)>>>0)%65521+hit.t*3.1+(hit.n??0)*13.71};
+      this.impacts.set(hit,sampled);
+      this.bursts.push(sampled);
     }
     this.bursts.sort((a,b)=>b.t-a.t||b.hit.n-a.hit.n);
     this.bursts.length=Math.min(this.bursts.length,4);
@@ -143,22 +170,25 @@ export class ImpactFX {
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
       const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66)) : 0;
-      const count=marked?Math.min(192,Math.round(26+88*volume)):
-        mat?72:guard?10:Math.round((burst?31:18)*strength);
+      const count=sprayCount(hit,volume,mat,guard,burst,strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       for(let i=0;i<count;i++) {
         const red=marked && (mat?i%3!==1:i%8!==0);
-        const mist=!mat && !guard && i%4===0;
-        const seed=i*13.71+(hit.n??0);
+        const seed=b.key+i*13.71;
+        const radius=randomDrop(seed);
+        const mist=!mat && !guard && (red?radius<.37:i%4===0);
+        const angleNoise=2*randomDrop(seed+1)-1;
+        const speed=randomDrop(seed+2);
+        const rise=randomDrop(seed+3);
         // A short tangential fan separates from the heavier falling drops.
-        const a=axis+(mat?i*2.4:turn?shear*1.52+Math.sin(seed)*.47:
-          hit.move?.endsWith("headbutt")?Math.sin(seed)*.74:shear+Math.sin(seed)*(mist?.53:1.17));
-        const v=(.68+((i*7)%19)*.11)*strength*(mat?1.35:1);
+        const a=axis+(mat?i*2.4:turn?shear*1.52+angleNoise*.47:
+          hit.move?.endsWith("headbutt")?angleNoise*.74:shear+angleNoise*(mist?.53:1.17));
+        const v=(.68+speed*1.99)*strength*(mat?1.35:1);
         const t=age+.007;
-        const life=guard?.18:mat?.39:red?.85:.34;
+        const life=guard?.18:red?(mist?.18+.21*speed:.85):mat?.39:.34;
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
-        let vy=mat?1.09+.91*Math.sin(seed):.41+((i*11)%17)*.106;
+        let vy=mat?1.09+.91*angleNoise:.41+rise*1.71;
         if(mat && hit.branch==="sling") {
           vx+=Math.sin(axis)*1.45;vz+=Math.cos(axis)*1.45;
           vy*=.77;
@@ -173,22 +203,29 @@ export class ImpactFX {
         if(red && spot && !mist) {
           // Solve the arc to the stored print, including the lower apron
           // and the much shorter path from a mounted strike.
-          const land=((spot.delay??29)+(i%9))/60;
-          const length=(hit.mat?.28:.68)*(i%15)/15;
-          const bias=spot.angle+Math.sin(seed)*.81;
-          vx=(spot.x-origin.x+length*Math.sin(bias)+.063*Math.sin(seed))/land;
-          vz=(spot.z-origin.z+length*Math.cos(bias)+.063*Math.cos(seed))/land;
+          const land=((spot.delay??29)+speed*8)/60;
+          const length=(hit.mat?.28:.68)*rise*rise;
+          const bias=spot.angle+angleNoise*.81;
+          vx=(spot.x-origin.x+length*Math.sin(bias)+.063*angleNoise)/land;
+          vz=(spot.z-origin.z+length*Math.cos(bias)+.063*(radius-.68)*3)/land;
           vy=(floor-origin.y+4.905*land*land)/land;
         }
-        dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
+        // The smallest droplets shed forward speed quickly. Integrate
+        // linear drag analytically for repeatable pause and slow motion.
+        const drag=mist?3.2+3*radius:0;
+        const travel=mist?-Math.expm1(-drag*t)/drag:t;
+        const drop=mist?9.81*(t-travel)/drag:4.905*t*t;
+        dummy.position.set(origin.x+travel*vx,origin.y+travel*vy-drop,origin.z+travel*vz);
         if(dummy.position.y<floor+.005)continue;
         // Fine cast-off dominates. Vary radius and breakup independently of
         // volume so a heavy hit never produces a cluster of bright beads.
-        const fraction=.5+.5*Math.sin(seed*27.305+.12*i);
-        const size=red ? (.0013+.0042*fraction**2)*(mist?.54:1)*(.84+.16*volume)*
-          (1-(t/life)**2) : (mat?.004:mist?.0016:.0024)*(1+fraction)*(1-(t/life)**2);
-        dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
-        dummy.scale.set(size,size*.76,size*(1.05+Math.min(3.2,.56*Math.hypot(vx,vy-9.81*t,vz))));
+        const size=red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
+          (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
+        const vertical=vy*(1-drag*travel)-9.81*travel;
+        const horizontal=Math.hypot(vx,vz)*(1-drag*travel);
+        dummy.rotation.set(-Math.atan2(vertical,horizontal),Math.atan2(vx,vz),0,"YXZ");
+        const stretch=Math.min(3.5,.49*Math.hypot(horizontal,vertical));
+        dummy.scale.set(size,size*.82,size*(1+stretch));
         this.drops.setColorAt(n,red?(mist?fineRed:i%3?bloodColor:darkRed):mat?dustColor:guard?blockColor:sweatColor);
         dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
       }

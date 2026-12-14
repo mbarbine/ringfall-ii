@@ -43,13 +43,14 @@ export function gripPoint(palm,actor,other,f,i,u) {
   a.getWorldPosition(point).lerp(b.getWorldPosition(next),blend);
   offset.set(c.side*width,y,depth).applyQuaternion(actor.root.quaternion);
   const gain=smooth(u/.25)*(1-smooth((u-.55)/.25));
-  palm.lerp(point.add(offset),gain);
+  // Retain the link centre so cupHand can point the palm through the padded contact.
+  palm.lerp(offset.add(point),gain);
   return gain;
 }
 
 // Aim the palm normal from the skinned knuckle landmarks. Limit the wrist
 // deviation from the posed forearm and fade out before release.
-export function cupHand(actor,i,gain) {
+export function cupHand(actor,i,gain,target=point) {
   if(gain<=0)return;
   const hand=actor.contacts[i].arm.tip,side=i?"right":"left";
   const finger=hand.getObjectByName(side+"Middle1");
@@ -58,11 +59,11 @@ export function cupHand(actor,i,gain) {
   hand.getWorldPosition(center);
   direction.subVectors(index.getWorldPosition(next),little.getWorldPosition(offset));
   direction.cross(finger.getWorldPosition(next).sub(center)).normalize().multiplyScalar(i?-1:1);
-  inside.subVectors(point,center);
+  inside.subVectors(target,center);
   if(inside.lengthSq()<.0001 || direction.lengthSq()<.1)return;
   hand.getWorldQuaternion(from);
   turn.setFromUnitVectors(direction,inside.normalize());
   goal.copy(from).premultiply(turn);
-  from.rotateTowards(goal,.74*gain);
+  from.rotateTowards(goal,.33*gain);
   hand.quaternion.copy(hand.parent.getWorldQuaternion(parent).invert()).multiply(from);
 }

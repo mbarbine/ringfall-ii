@@ -1,151 +1,217 @@
 // src/sound.js
-// Schedule the same transients in local, online and spectator views.
-export function toneAt(audioCtx, freq, len = .1, now = audioCtx.currentTime) {
-  const o = audioCtx.createOscillator(),
-    g = audioCtx.createGain();
-  o.frequency.setValueAtTime(freq, now);
-  o.frequency.exponentialRampToValueAtTime(
-    Math.max(35, freq * 0.35),
-    now + len,
-  );
-  g.gain.setValueAtTime(0.09, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + len);
-  o.connect(g).connect(audioCtx.destination);
-  o.start(now);
-  o.stop(now + len);
-}
-const sources = new WeakMap();
-export function impactAt(audioCtx, throughTable, strike = null, hit = null, now = audioCtx.currentTime) {
-  let impactNoise = sources.get(audioCtx);
-  if (!impactNoise) {
-    impactNoise = audioCtx.createBuffer(
-      1,
-      Math.ceil(audioCtx.sampleRate * 0.42),
-      audioCtx.sampleRate,
-    );
-    sources.set(audioCtx,impactNoise);
-    const samples = impactNoise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+// All clients use the same cue clock. No timers or looping sources survive a mute.
+const mixes = new WeakMap();
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const crowdFile = "/audio/frwf-crowd.ef8d497c5c43.mp3";
+
+function mix(ctx) {
+  let bus = mixes.get(ctx);
+  if (bus) return bus;
+  // Soft-limit overlapping hits without compressor lookahead. Reserve headroom
+  // for the separate music and house crowd tracks on both clients.
+  const output = ctx.createWaveShaper?.() ?? ctx.createGain();
+  if (ctx.createWaveShaper) {
+    output.curve = Float32Array.from({length:1025}, (_, i) =>
+      .72 * Math.tanh((i / 512 - 1) * 1.55));
   }
-  const noise = audioCtx.createBufferSource(),
-    filter = audioCtx.createBiquadFilter();
-  const gain = audioCtx.createGain();
-  noise.buffer = impactNoise;
-  filter.type = "lowpass";
-  const color =
-    strike === "block"
-      ? 880
-      : strike === "punch"
-        ? 3150
-        : strike === "kick"
-          ? 2050
-          : throughTable
-            ? 4400
-            : 1700;
-  const length =
-    strike === "punch"
-      ? 0.105
-      : strike === "block"
-        ? 0.08
-        : strike === "kick"
-          ? 0.17
-          : 0.38;
-  const force = Math.max(0.55, Math.min(1.18, hit?.impulse ?? 1));
-  const pitch = hit?.zone === "body" ? 0.74 : hit?.zone === "head" ? 1.16 : 1;
-  const timber = ["table", "pallet"].includes(hit?.prop),
-    steel = hit?.prop && !timber;
-  filter.frequency.setValueAtTime(
-    (timber ? 2600 : steel ? 3600 : color) * pitch,
-    now,
-  );
-  if (steel) {
-    const clang = audioCtx.createOscillator(),
-      ring = audioCtx.createGain();
-    clang.type = "triangle";
-    clang.frequency.setValueAtTime(hit.prop === "bin" ? 226 : 365, now);
-    clang.frequency.exponentialRampToValueAtTime(158, now + 0.16);
-    ring.gain.setValueAtTime(0.07, now);
-    ring.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    clang.connect(ring).connect(audioCtx.destination);
-    clang.start(now);
-    clang.stop(now + 0.26);
+  output.connect(ctx.destination);
+  bus = {output, lastReaction:-Infinity, lastCheer:-Infinity};
+  mixes.set(ctx, bus);
+  // Decode the existing house recording once for short, off-centre sections.
+  // Never queue an old reaction if the download finishes after its cue.
+  if (ctx.decodeAudioData && typeof fetch === "function") {
+    fetch(crowdFile).then(async response => {
+      if (response.ok) bus.crowd = await ctx.decodeAudioData(await response.arrayBuffer());
+    }).catch(() => {}); // The house track still works if Web Audio cannot decode MP3.
   }
-  filter.frequency.exponentialRampToValueAtTime(180, now + 0.27);
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(
-    force *
-      (strike === "block"
-        ? 0.13
-        : strike === "punch"
-          ? 0.23
-          : throughTable
-            ? 0.56
-            : 0.32),
-    now + 0.003,
-  );
-  gain.gain.exponentialRampToValueAtTime(0.001, now + length);
-  noise.connect(filter).connect(gain).connect(audioCtx.destination);
-  noise.start(now, ((hit?.n ?? 0) % 13) * 0.0018);
-  noise.stop(now + length + 0.01);
-  if (strike) {
-    const body = audioCtx.createBufferSource(),
-      thud = audioCtx.createBiquadFilter(),
-      level = audioCtx.createGain();
-    body.buffer = impactNoise;
-    thud.type = "bandpass";
-    thud.frequency.value =
-      (strike === "block" ? 295 : hit?.zone === "body" ? 118 : 174) * pitch;
-    thud.Q.value = 1.5;
-    level.gain.setValueAtTime(0.001, now);
-    level.gain.exponentialRampToValueAtTime(0.68 * force, now + 0.008);
-    level.gain.exponentialRampToValueAtTime(0.001, now + length);
-    body.connect(thud).connect(level).connect(audioCtx.destination);
-    body.start(now);
-    body.stop(now + length);
-    // A fast downward pitch transient separates solid contact from the
-    // shorter brush against a raised guard, even on small phone speakers.
-    if (strike === "kick" || strike === "punch") {
-      const snap = audioCtx.createOscillator(), pressure = audioCtx.createGain();
-      const kick = strike === "kick";
-      const tail = kick ? .126 : .082;
-      snap.type = "triangle";
-      snap.frequency.setValueAtTime((kick ? 205 : 327)*pitch,now);
-      snap.frequency.exponentialRampToValueAtTime(kick ? 55 : 88, now + tail*.46);
-      pressure.gain.setValueAtTime(.001,now);
-      pressure.gain.exponentialRampToValueAtTime(force*(kick ? .21 : .154),now+.004);
-      pressure.gain.exponentialRampToValueAtTime(.001,now+tail);
-      snap.connect(pressure).connect(audioCtx.destination);
-      snap.start(now);
-      snap.stop(now+tail);
-    }
-  } else toneAt(audioCtx, throughTable ? 113 : 91, .27, now);
+  return bus;
 }
 
-// A missed swing has a short airy tail, with no impact transient or bass.
-function airAt(ctx, now) {
-  const noise = ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
-  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.13),ctx.sampleRate);
-  const data=buffer.getChannelData(0);
-  for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-  noise.buffer=buffer;
-  filter.type="bandpass";
-  filter.frequency.setValueAtTime(1800,now);
-  filter.frequency.exponentialRampToValueAtTime(390,now+.115);
-  gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(.108,now+.026);
-  gain.gain.exponentialRampToValueAtTime(.001,now+.126);
-  noise.connect(filter).connect(gain).connect(ctx.destination);
-  noise.start(now);
+export function muteEffects(ctx) {
+  const bus = mixes.get(ctx);
+  if (!bus) return;
+  bus.output.disconnect();
+  mixes.delete(ctx);
+}
+
+function position(ctx, pan) {
+  const out = mix(ctx).output;
+  if (!ctx.createStereoPanner) return out;
+  const panner = ctx.createStereoPanner();
+  panner.pan.value = clamp(pan, -.82, .82);
+  panner.connect(out);
+  return panner;
+}
+
+function locationPan(hit) {
+  const x = hit?.x ?? hit?.edge?.[0] ?? hit?.deck?.[0];
+  return Number.isFinite(x) ? clamp(x * .14, -.58, .58) : Math.sin(hit?.axis ?? 0) * .13;
+}
+
+function envelope(ctx, out, at, level, length, attack) {
+  const gain = ctx.createGain();
+  const param = gain.gain;
+  param.setValueAtTime(.0001, at);
+  param.exponentialRampToValueAtTime(level, at + attack);
+  param.exponentialRampToValueAtTime(level * .32, at + attack + (length - attack) * .32);
+  param.exponentialRampToValueAtTime(.0001, at + length);
+  gain.connect(out);
+  return gain;
+}
+
+function resonance(ctx, out, at, start, end, level, length, shape = "sine") {
+  const voice = ctx.createOscillator();
+  voice.type = shape;
+  voice.frequency.setValueAtTime(start, at);
+  voice.frequency.exponentialRampToValueAtTime(end, at + length * .36);
+  voice.connect(envelope(ctx, out, at, level, length, .0025));
+  voice.start(at);
+  voice.stop(at + length);
+}
+
+export function toneAt(ctx, freq, len = .1, now = ctx.currentTime) {
+  resonance(ctx, mix(ctx).output, now, freq, Math.max(35, freq * .35), .09, len);
+}
+
+function noiseBuffer(ctx) {
+  const bus = mix(ctx);
+  if (bus.noise) return bus.noise;
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .85), ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  // Vary the slice by event serial so rewinding reproduces the same contact.
+  let seed = 32841;
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    samples[i] = seed / 2147483648 - 1;
+  }
+  bus.noise = buffer;
+  return buffer;
+}
+
+function burst(ctx, out, at, start, end, level, length, seed, attack = .002, band = false) {
+  const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+  noise.buffer = noiseBuffer(ctx);
+  filter.type = band ? "bandpass" : "lowpass";
+  filter.frequency.setValueAtTime(start, at);
+  filter.frequency.exponentialRampToValueAtTime(end, at + length * .72);
+  noise.connect(filter).connect(envelope(ctx, out, at, level, length, attack));
+  noise.start(at, (Math.abs(seed * 19) % 79) * .004);
+  noise.stop(at + length);
+}
+
+function hardware(ctx, out, at, prop, broken, seed) {
+  const wood = prop === "table" || prop === "pallet";
+  const base = prop === "bin" ? 222 : prop === "steps" ? 281 : 375;
+  burst(ctx, out, at, wood ? 3400 : 5800, 660, broken ? .46 : .24, .138, seed);
+  if (wood) {
+    resonance(ctx, out, at + .009, 249, 151, .158, .138, "triangle");
+  } else {
+    // The inharmonic partial decays first, leaving the shell ringing.
+    resonance(ctx, out, at, base, base * .945, .095, .39);
+    resonance(ctx, out, at + .002, base * 2.71, base * 2.6, .05, .157);
+  }
+  if (!broken) return;
+  for (const [i, delay] of [.039, .101, .173].entries()) {
+    burst(ctx, out, at + delay, wood ? 2480 : 4320, 510, .31 / (i + 1), .082, seed + i + 1);
+    resonance(ctx, out, at + delay, wood ? 161 : base, wood ? 93 : .79 * base, .083 / (i + 1), .116);
+  }
+}
+
+export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime) {
+  const pan = locationPan(hit), out = position(ctx, pan);
+  const seed = hit?.n ?? 0;
+  const force = clamp(hit?.impulse ?? 1, .29, 1.6);
+  const pitch = (hit?.zone === "body" ? .81 : hit?.zone === "head" ? 1.12 : 1)
+    * (.965 + seed % 8 * .01);
+  if (throughTable || hit?.prop) hardware(ctx, out, now, hit?.prop ?? "table", throughTable, seed);
+  // Fracture and final weight transfer are separate simulation events. The
+  // board can give way several ticks before the actual landing.
+  if (hit?.type === "break" || hit?.type === "gear-break") return;
+  if (strike === "block") {
+    burst(ctx, out, now, 1600, 410, .22 * force, .092, seed);
+    resonance(ctx, out, now, 275, 154, .13 * force, .082, "triangle");
+    return;
+  }
+  if (strike) {
+    const kick = strike === "kick", palm = hit?.move?.endsWith("_slap");
+    const power = (.32 + .68 * force) * (kick ? 1.16 : 1);
+    const body = hit?.zone === "body";
+    burst(ctx, out, now, (palm ? 5300 : kick ? 2640 : 3360) * pitch, 520,
+      (palm ? .55 : .37) * power, kick ? .127 : .088, seed);
+    burst(ctx, out, now + .004, 370 * pitch, 139, .84 * power, body ? .186 : .123, seed + 4, .005, true);
+    resonance(ctx, out, now + .001, (kick ? 211 : 305) * pitch,
+      body ? 65 : kick ? 81 : 99, (palm ? .157 : .245) * power, kick || body ? .163 : .102, "triangle");
+    if (hit?.zone === "leg") burst(ctx, out, now + .023, 1120, 390, .23, .115, seed + 8, .008, true);
+    return;
+  }
+  const drive = hit?.branch === "drive";
+  const weight = clamp(hit?.slamPower ?? hit?.deck?.[2] ?? force, .45, 1.75);
+  const power = .42 + weight * .48;
+  // Canvas crack and torso transients carry the hit on small speakers. The
+  // deck and frame settle later and lower as landing weight increases.
+  burst(ctx, out, now, 3180, 340, .53 * power, .165, seed);
+  resonance(ctx, out, now, 242, 118, .227 * power, .166, "triangle");
+  burst(ctx, out, now + .006, 590, 129, .99 * power, .32, seed + 3, .006, true);
+  resonance(ctx, out, now + .007, drive ? 115 : 137, 78 - 17 * weight,
+    .392 * power, .245 + .103 * weight);
+  if (hit?.deck || drive) {
+    resonance(ctx, out, now + .049, 101, 71, .156 * power, .318, "triangle");
+    burst(ctx, out, now + .091, 1340, 311, .239 * power, .138, seed + 9);
+  }
+  // A quieter far-side reflection widens the tail without delaying contact.
+  burst(ctx, position(ctx, pan > 0 ? -.57 : .57), now + .048, 1560, 251, .23 * power, .345, seed + 13, .015);
+}
+
+// A missed swing has an airy tail, with no impact transient or bass.
+function airAt(ctx, now, event) {
+  burst(ctx, position(ctx, locationPan(event)), now, 1800, 390, .137, .126, event?.n ?? 0, .026, true);
+}
+
+function sectionReaction(ctx, event, at, intensity) {
+  const bus = mix(ctx);
+  if (!bus.crowd || (at >= bus.lastReaction && at - bus.lastReaction < .27)) return;
+  bus.lastReaction = at;
+  const seed = event.n ?? 0;
+  const clip = ctx.createBufferSource();
+  clip.buffer = bus.crowd;
+  clip.playbackRate.value = .92 + (seed % 6) * .03;
+  const cue = at + .087 + (seed % 5) * .014;
+  const length = .39 + .69 * intensity;
+  const out = position(ctx, seed % 2 ? -.65 : .65);
+  clip.connect(envelope(ctx, out, cue, .57 * intensity, length, .102));
+  clip.start(cue, .17 + (seed * 7 % 13) * .084);
+  clip.stop(cue + length);
+}
+
+function ropeAt(ctx, event, at) {
+  const out = position(ctx, locationPan(event));
+  burst(ctx, out, at, 1430, 440, .23, .113, event.n ?? 0);
+  resonance(ctx, out, at + .006, event.type === "whip" ? 92 : 138, 86, .093, .29, "triangle");
+  resonance(ctx, out, at + .027, 256, 224, .046, .182);
 }
 
 export function soundEvents(context, fresh, at = context.currentTime) {
   let cheer = false;
+  let reaction, intensity = 0;
   for (const event of fresh) {
     const { type } = event;
+    // Prevent an aerial's paired hit from doubling its landing. Other pairs
+    // can still connect on the same tick in a tag or four-way match.
+    if (event.move && event.outcome === "hit" && fresh.some(e =>
+      e !== event && e.type === "dive-hit" && e.t === event.t &&
+      e.slot === event.slot && e.target === event.target)) continue;
+    const response = ["signature", "dive-hit", "near-fall", "submission", "team-finish"].includes(type)
+      ? 1 : type === "throw" || type === "break" ? .84 : event.riposte || event.flurry ||
+        type === "reversal" || type === "rope-save" ? .68 : type === "count" ? .38 :
+          event.outcome === "hit" ? clamp((event.impulse ?? .6) * .52, .17, .63) : 0;
+    if (response > intensity) {
+      reaction = event;
+      intensity = response;
+    }
     if(type==="release" || type==="slip") {
-      airAt(context,at);
+      airAt(context,at,event);
       if(type==="release") {
-        if(event.branch==="sling")airAt(context,at+.115);
+        if(event.branch==="sling")airAt(context,at+.115,event);
         else toneAt(context,103,.095,at+.023);
       }
     } else if(event.breakfall) {
@@ -153,23 +219,23 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       impactAt(context,false,"block",{impulse:.29},at+.071);
       cheer=true;
     } else if(type==="clash" || type==="gear-stop") {
-      impactAt(context,false,"block",{impulse:.62},at);
-      if(type==="gear-stop")toneAt(context,event.prop==="bin"?273:402,.14,at+.027);
-    } else if(type==="takeoff" && event.arc) {
-      airAt(context,at);
-      if(event.arc==="turn")airAt(context,at+.126);
+      impactAt(context,false,"block",{...event,impulse:.62},at);
+    } else if(type==="takeoff") {
+      airAt(context,at,event);
+      if(event.arc==="turn")airAt(context,at+.126,event);
     } else if(type==="gear-throw") {
-      airAt(context,at);
+      airAt(context,at,event);
     } else if(type==="lift" && (event.pursued || event.aerialCatch)) {
       // Save the heavy impact and cheer until the lift survives a reversal.
       toneAt(context,96,.087,at);
-      airAt(context,at+.018);
+      airAt(context,at+.018,event);
     } else if(type==="surface"){
-      const pitch=event.surface==="yard"?121:event.surface==="underground"?237:84;
-      toneAt(context,pitch,.124,at);
-      toneAt(context,pitch*.78,.169,at+.053);
+      if (event.surface === "yard" || event.surface === "underground") {
+        const out = position(context, locationPan(event));
+        hardware(context, out, at, event.surface === "yard" ? "pallet" : "rail", false, event.n ?? 0);
+      } else ropeAt(context, event, at);
     }
-    else if (event.type==="miss" || (event.mat && type==="takeoff")) airAt(context,at);
+    else if (type==="miss") airAt(context,at,event);
     else if (event.mat && event.outcome==="hit") {
       impactAt(context,false,type==="punch"?"punch":null,event,at);
       if(event.mountFinish) {
@@ -178,37 +244,15 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       }
       cheer=true;
     }
-    else if (event.move && event.outcome==="hit" && fresh.some(e=>e!==event && e.type==="dive-hit" && e.t===event.t)) continue;
-    else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
-      impactAt(context, type === "break", null, event, at);
-      if(event.slamPower) {
-        toneAt(context,64,.34,at);
-        toneAt(context,43,.42,at+.046);
-        toneAt(context,191,.075,at+.087);
-      }
-      if(type==="throw") {
-        // Canvas drop, then the frame resonating below the mat.
-        if(event.branch==="drive") {
-          toneAt(context,43,.31,at+.011);
-          impactAt(context,false,"punch",{impulse:.58},at+.045);
-        } else if(event.branch==="sling") {
-          airAt(context,at+.039);
-          toneAt(context,128,.12,at+.098);
-        }
-        toneAt(context,77,.19,at+.012);
-        toneAt(context,51,.24,at+.094);
-        toneAt(context,172,.065,at+.133);
-      }
-      if(event.prop && type==="break") {
-        // The body lands first. Loose hardware and boards chatter after it.
-        const wood=event.prop==="table" || event.prop==="pallet";
-        toneAt(context,wood?87:316,.09,at+.073);
-        toneAt(context,wood?54:172,.13,at+.146);
-      }
+    else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit","dive-miss"].includes(type)) {
+      const breaking = type === "break" || type === "gear-break";
+      impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
+        {...event, prop:"chair"} : event, at);
+      if (event.branch === "sling") airAt(context, at + .039, event);
       cheer = true;
     } else if (type==="parry") {
       impactAt(context,false,"block",event,at);
-      airAt(context,at+.025);
+      airAt(context,at+.025,event);
       impactAt(context,false,"block",{impulse:.31},at+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context, false, type, event, at);
@@ -216,22 +260,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
         toneAt(context,event.flight==="trip"?91:event.flight==="crash"?61:109,.143,at+.018);
         if(event.move==="split_boot_kick")impactAt(context,false,"kick",{impulse:.54},at+.046);
         cheer=true;
-      } else if(event.outcome==="hit" && event.move?.endsWith("_slap")) {
-        const clip=context.createBufferSource(), band=context.createBiquadFilter(), env=context.createGain();
-        clip.buffer=sources.get(context);
-        band.type="bandpass";
-        band.frequency.setValueAtTime(4100,at);
-        band.frequency.exponentialRampToValueAtTime(1280,at+.044);
-        env.gain.setValueAtTime(.33,at);
-        env.gain.exponentialRampToValueAtTime(.001,at+.071);
-        clip.connect(band).connect(env).connect(context.destination);
-        clip.start(at);clip.stop(at+.08);
       } else if(event.outcome==="hit" && event.move?.endsWith("headbutt")) {
         toneAt(context,162,.089,at+.009);
         toneAt(context,83,.19,at+.042);
         cheer=true;
       } else if(event.outcome==="hit" && /heel_drop|wheel_kick|spinning|jumping_knee/.test(event.move)) {
-        airAt(context,at+.013);
+        airAt(context,at+.013,event);
         toneAt(context,event.zone==="head"?124:76,.148,at+.037);
       }
       if(event.flurry) {
@@ -247,19 +281,27 @@ export function soundEvents(context, fresh, at = context.currentTime) {
         cheer=true;
       }
     } else if (type === "round") {
-      toneAt(context, 780, .45, at);
-      toneAt(context, 1040, .25, at + .14);
+      const out = mix(context).output;
+      resonance(context, out, at, 780, 775, .128, .69, "triangle");
+      resonance(context, out, at + .14, 1040, 1032, .084, .45);
       cheer = true;
     } else if (type === "count") {
-      impactAt(context, false, "block", { impulse:.68 }, at);
-      toneAt(context, 188, .085, at);
+      const out = position(context, locationPan(event));
+      burst(context, out, at, 3950, 710, .44, .081, event.n ?? 0);
+      resonance(context, out, at + .002, 202, 94, .143, .124, "triangle");
     } else if(type==="rally") {
-      airAt(context,at);
+      airAt(context,at,event);
       toneAt(context,147,.12,at+.027);
     } else if (type === "rope" || type === "whip") {
-      toneAt(context, type === "rope" ? 132 : 79, .2, at);
-      toneAt(context, 239, .11, at + .03);
-    } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission"].includes(type)) cheer = true;
+      ropeAt(context, event, at);
+    } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission","rope-save","pin-save"].includes(type)) cheer = true;
   }
-  return cheer;
+  if (reaction) sectionReaction(context, reaction, at, intensity);
+  // A pair of contacts can arrive in consecutive updates. Let the house
+  // recording breathe instead of seeking back to its fade-in on every hit.
+  if (!cheer) return false;
+  const bus = mix(context);
+  if (at >= bus.lastCheer && at - bus.lastCheer < .62) return false;
+  bus.lastCheer = at;
+  return true;
 }

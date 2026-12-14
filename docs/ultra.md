@@ -61,3 +61,29 @@ These two fictional FRWF wrestlers use the existing design format and original r
 Cinema graphics uses a WebGL2 floating-point colour buffer when supported, reads depth to soften distant seats and rolls the highlights off after the lighting pass. Auto can drop the lens pass as the frame budget shrinks. Performance uses direct rendering. Film contrast, Background blur, Crowd energy and Backlight are independent controls. Dale's existing poster supplies luminance over the lower face and camouflage chest graphic. The live eye rig remains visible.
 
 The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.
+
+## Play Surge
+
+From 2.2 to 5.4 metres out in a local singles match, hold **Run** and press **Action**. Use **Shift + E** on the keyboard or push the touch stick to its rim while tapping Action. Steer across the other wrestler for a different line. Tap **Jump** before contact to take the aerial route. Choose Punch, Kick, Grab or Fly to change the attack. Without a choice, the assist uses the opponent’s posture, the opening seed and your last run. Guard or pull away to cancel the run.
+
+After a clean knockdown, press one of these within 28 ticks. The follow-up still requires stamina, position and a prone opponent.
+
+| Input | Follow-up |
+| --- | --- |
+| Punch | Elbow drop |
+| Kick | Leg drop |
+| Grab | Hair drag |
+| Jump | Mount |
+| Fly | Senton |
+
+Surge selects among twenty running attacks and records the resulting ordinary commands for playback. It cools down for two seconds. Turn **Run + Action assist** off in Admin mode to use only manual combinations. Rooms, replays, the gym and training continue to use their own inputs.
+
+## Save an opening
+
+Open **Saved matchups** below the daily card. The desk remembers eight recent singles openings and up to six pinned favourites on this device. Play again keeps that seed and starting setup. New seed changes the draw. Copy link includes the names and designs of any created wrestlers in the URL fragment. Anyone you give the link to can see them. The recipient can review the shared card before starting. Unlocks, progress and commands stay local. A different series of moves can produce a different ending on the same seed.
+
+## Front Royal after dark
+
+The royal card opens at the spring below the Blue Ridge. Its light follows the wrestlers onto the apron as they grow into their new builds. Skip entrance for immediate play. Reduced motion bypasses the transformation. Turn Sound on at the desk for weighted landings, directional crowd responses and different mat, floor and rope sounds. The final camera checks seven pose landmarks per fighter and cuts away obstructing bystanders and scenery. Active props and a referee counting a fall stay visible.
+
+The eight band shirts are original local designs. The crowd mixes individual reactions and different preferences with the FRWF recording. Costume and audience draws reuse the match seed. Lights and cutaways never decide contact or spend stamina.

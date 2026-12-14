@@ -1,14 +1,23 @@
 import { Matrix4, SkinnedMesh, Vector3 } from "three";
 import { appearanceBodyVolume } from "./bodyVolume.js";
 import { fitArmSection } from "./armAnatomy.js";
-export function fitBodyVolume(mesh, fighterId) {
+export function fitBodyVolume(mesh, fighterId, role=null) {
+  // Widen each weighted cross section around its own bone. Limb lengths
+  // stay bound to the original rig, including the finger and boot contacts.
+  function profile(name){
+    const pair=appearanceBodyVolume(fighterId,name);
+    if(!role)return pair;
+    const amount=/UpperArm|Thigh/.test(name)?.099:name==="chest"?.076:
+      /Forearm|Shin/.test(name)?.054:name==="abdomen"?.025:0;
+    return [pair[0]*(1+amount),pair[1]*(1+.8*amount)];
+  }
   const position = mesh.geometry.getAttribute("position");
   const indices = mesh.geometry.getAttribute("skinIndex");
   const weights = mesh.geometry.getAttribute("skinWeight");
   if (!position || !indices || !weights) return;
   const inverseMesh = new Matrix4().copy(mesh.matrixWorld).invert();
   const transforms = mesh.skeleton.bones.map((bone) => {
-    const [width, depth] = appearanceBodyVolume(fighterId, bone.name);
+    const [width, depth] = profile(bone.name);
     const boneToMesh = new Matrix4().multiplyMatrices(
       inverseMesh,
       bone.matrixWorld,
@@ -36,7 +45,7 @@ export function fitBodyVolume(mesh, fighterId) {
       inverse: frame.clone().invert(),
       frame,
       length,
-      volume: appearanceBodyVolume(fighterId, bone.name),
+      volume: profile(bone.name),
       name: bone.name,
     };
   });

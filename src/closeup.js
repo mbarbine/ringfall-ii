@@ -157,7 +157,7 @@ export function expression(surface, f, tick, partner) {
 export function groom(mesh, id) {
   const visual = fighterVisual(id);
   mesh.material.color.set(visual.hairColor).lerp(new Color(0x90847b), .30);
-  mesh.material.roughness = .56;
+  mesh.material.roughness = .64;
   mesh.material.alphaTest=.29;
   mesh.material.alphaToCoverage=true;
   if(id==="mondo")mesh.material.color.set(0x61442b);
@@ -166,7 +166,8 @@ export function groom(mesh, id) {
   const {max,min} = mesh.geometry.boundingBox;
   mesh.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
-    shader.vertexShader = "uniform vec2 frSway; uniform float frCrown, frLength,frClock,frAmplitude;\n" +
+    const hairFields="varying vec3 frStrandView; varying vec2 frLock;\n";
+    shader.vertexShader = hairFields+"uniform vec2 frSway; uniform float frCrown, frLength,frClock,frAmplitude;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
         float locks = sin(position.x*82.+position.z*29.+position.y*6.);
@@ -176,11 +177,21 @@ export function groom(mesh, id) {
         transformed.xz += frSway * tips * (.88+.21*locks+.19*shift);
         transformed.xz += frAmplitude*tips*vec2(.013*shift,.009*cos(lag-frClock*4.+locks));
         transformed.x += tips * (.011*locks+.005*sin(position.x*148.-position.y*12.));
-        transformed.y += tips * .012*sin(position.x*58.+position.z*12.);
+        // Use rest-space coordinates for the cut. The hem follows the
+        // animated head even during a fully inverted throw.
+        float depthAlong=(frCrown-position.y)/max(.001,frLength);
+        float parting=position.x+.28*position.z+.005*sin(15.*position.y+locks);
+        frLock=vec2(parting,depthAlong*step(.4,frLength));
+        float feather=smoothstep(.67,.98,frLock.y);
+        transformed.y += tips*.012*sin(position.x*58.+position.z*12.)
+          +feather*(.026+.023*sin(parting*82.)+.016*sin(parting*264.)+.24*abs(position.x));
+        transformed.x+=feather*(.015*sin(parting*61.+shift)+.012*locks);
+        vec3 frGrowth=vec3(.09*locks,-1.,-.13+.15*shift*tips);
       `).replace("#include <skinning_vertex>",`#include <skinning_vertex>
         #ifdef USE_SKINNING
           // Long ends lag behind the skull during a turnover. Keep roots
           // pinned and ease towards world gravity as the head tilts.
+          frGrowth=mat3(skinMatrix)*frGrowth;
           vec3 hanging=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));
           vec3 strandDown=mat3(skinMatrix)*vec3(0.,-1.,0.);
           float fall=clamp(frCrown-position.y-.17,0.,.45);
@@ -188,8 +199,14 @@ export function groom(mesh, id) {
           transformed+=(hanging-strandDown)*fall*freeEnd*(.31+.19*pitch);
           transformed+=mat3(skinMatrix)*vec3(.021*sign(position.x),0.,-.025)*freeEnd*pitch;
         #endif
+        frStrandView=normalize(mat3(modelViewMatrix)*frGrowth);
       `);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    shader.fragmentShader = hairFields+shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      float lockWave=sin(frLock.x*319.+1.1*sin(92.*frLock.x));
+      float wisp=sin(frLock.x*1103.+1.4*lockWave)*(1.-smoothstep(.001,.004,fwidth(frLock.x)));
+      float hem=.943+.035*lockWave+.024*wisp;
+      diffuseColor.a*=1.-smoothstep(hem-.024,hem+.014,frLock.y);
+      diffuseColor.rgb*=.86+.27*smoothstep(.08,.77,frLock.y)+.057*lockWave+.041*wisp;
       #ifdef USE_MAP
         float ridge = sin(vMapUv.x*184.+sin(vMapUv.y*19.)*.78);
         float ribbon = smoothstep(.50,1.,ridge)*.082;
@@ -199,8 +216,22 @@ export function groom(mesh, id) {
         float comb = vMapUv.x*1050.+2.2*sin(vMapUv.y*28.+vMapUv.x*31.);
         float strand = sin(comb)*.11+sin(comb*2.21)*.08;
         diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
-      #endif`);
+      #endif`).replace("#include <opaque_fragment>",`
+      // Two offset specular lobes follow the grain of the locks instead of
+      // reflecting like a smooth helmet. The first directional key drives both.
+      #if NUM_DIR_LIGHTS > 0
+        vec3 hairLight=directionalLights[0].direction;
+        vec3 hairHalf=normalize(normalize(vViewPosition)+hairLight);
+        vec3 hairAxis=normalize(frStrandView);
+        float primaryDot=dot(normalize(hairAxis+.09*normal),hairHalf);
+        float secondDot=dot(normalize(hairAxis-.19*normal),hairHalf);
+        float primaryLobe=pow(max(0.,1.-primaryDot*primaryDot),58.);
+        float secondLobe=pow(max(0.,1.-secondDot*secondDot),24.);
+        outgoingLight+=directionalLights[0].color*max(0.,dot(normal,hairLight))
+          *(.86+.12*lockWave+.08*wisp)*(.024*primaryLobe+vec3(.013,.008,.005)*secondLobe);
+      #endif
+      #include <opaque_fragment>`);
   };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-5";
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-6";
   return sway;
 }

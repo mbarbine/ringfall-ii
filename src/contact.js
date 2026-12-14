@@ -7,7 +7,7 @@ import { lowThrow } from "./chain.js";
 import { fighters, moves, moveAt } from "./league.js";
 import { launches } from "./breakaway.js";
 import { reachLimit } from "./exchange.js";
-import { traceKick } from "./footwork.js";
+import { kickLane, traceKick } from "./footwork.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { freeSwing } from "./swing.js";
@@ -450,6 +450,7 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1) {
 
 const palm = new Vector3(),
   shoulder = new Vector3(),
+  cradle = new Vector3(),
   wrist = new Vector3();
 export function lockHands(actor, f, partner) {
   if(partner && f.rack && (f.mode==="carrier" || f.mode==="throw")) {
@@ -532,6 +533,7 @@ export function lockHands(actor, f, partner) {
         palm.lerp(shoulder, .16 * reach);
       }
     }
+    let support = 0;
     if (low && lifting) {
       const drag = f.action === "arm_drag";
       const lead = contact.side === f.dragSide;
@@ -557,7 +559,12 @@ export function lockHands(actor, f, partner) {
       const thigh = partner.contacts[1 - i].leg;
       if (seat && thigh) {
         thigh.upper.getWorldPosition(shoulder);
-        shoulder.lerp(thigh.lower.getWorldPosition(wrist), jungle(f.action) ? .22 : .33);
+        // The grip closes under the thigh and slides toward the hip as
+        // the carrier stands up. The palm turns in over the same interval.
+        support = ease((u-.06)/.30);
+        const handle = jungle(f.action) ? .22 : .33;
+        shoulder.lerp(thigh.lower.getWorldPosition(wrist), handle + .065*(1-support));
+        cradle.copy(shoulder);
         shoulder.addScaledVector(pole.set(contact.side, -0.5, 0)
           .applyQuaternion(actor.root.getWorldQuaternion(rootQ)), 0.078);
       }
@@ -572,6 +579,7 @@ export function lockHands(actor, f, partner) {
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
     if(curl)cupHand(actor,i,curl*weight);
+    else if (support) cupHand(actor,i,support*weight,cradle);
   }
 }
 
@@ -970,12 +978,19 @@ function aimStrike(actor, f, partner, opponent) {
     palm.z-=z*stop;
   }
   palm.lerp(wrist, 1 - weight);
-  pole
-    .set(
-      contact.side * (actor.kickingSide ? 0.42 : 1),
-      actor.kickingSide ? .56 : line ? .19 : f.action==="diving_forearm"?-.12:-0.62,
-      actor.kickingSide ? 1 : -0.3,
-    )
+  // The elbow opens out on a hook but stays under the fist on the
+  // rising blows. Lead a round kick with the knee, then snap the shin
+  // through to the fitted ankle target without changing its range.
+  const uppercut = !kick && f.action.endsWith("uppercut");
+  const curling = !kick && f.action.endsWith("hook");
+  const straight = !kick && /^(jab|combo|heavy)$|_(punch|cross)$/.test(f.action);
+  const lane = kick && !actor.turning && actor.planted ? kickLane(f.action) : null;
+  const chamber = Math.sin(Math.PI*approach);
+  const opening = lane==="round" || lane==="wheel" ? .36 : lane==="snap" ? -.15 : 0;
+  const lateral = kick ? .42+opening*chamber : uppercut ? .48 : straight ? .72 : 1;
+  const rise = kick ? .56 : line ? .19 : f.action==="diving_forearm" ? -.12 :
+    curling ? -.62+.76*weight : uppercut ? -.98 : -.62;
+  pole.set(contact.side*lateral,rise,kick ? 1 : -.3)
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
   if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)) {
     // Both soles arrive in the same body plane, a boot width apart.
@@ -999,6 +1014,21 @@ function aimStrike(actor, f, partner, opponent) {
     }
   }
   solveChain(chain, palm, pole);
+  if (straight || uppercut || curling) {
+    // Rotate around the actual forearm axis after IK. The fist turns over
+    // in the final extension while the wrist stays at the recorded contact.
+    direction.subVectors(chain.tip.getWorldPosition(end),chain.lower.getWorldPosition(joint)).normalize();
+    const roll = uppercut ? -.20 : curling ? .14 : .34;
+    rotation.setFromAxisAngle(direction,contact.side*roll*approach*weight);
+    chain.tip.getWorldQuaternion(world).premultiply(rotation);
+    chain.tip.quaternion.copy(chain.tip.parent.getWorldQuaternion(inverse).invert()).multiply(world);
+  } else if ((lane==="drive" || lane==="snap") && !kneeDrive && zone!=="leg" && contact.footRest) {
+    // Present the sole on a driving boot. Limit flexion relative to the
+    // authored ankle so a high target cannot fold it through the shin.
+    sole.setFromAxisAngle(acrossAxis,-1.27).premultiply(rootQ).multiply(contact.footRest);
+    rotation.copy(chain.tip.parent.getWorldQuaternion(inverse).invert()).multiply(sole);
+    chain.tip.quaternion.rotateTowards(rotation,weight*.32);
+  }
   // A retreating guard meets a short hook part way. Use the actual wrist
   // separation and the blocker's own bend plane, leaving room for gloves.
   if(actor.rules>=38 && guarded && hook && f.hit && !deflected && since<=.025) {

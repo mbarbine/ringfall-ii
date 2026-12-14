@@ -67,17 +67,28 @@ export const tailoring = `
     float contourLine=abs(x-.113-.089*t-.008*sin(5.*t));
     float triceps=exp(-pow(contourLine*153.,2.))*biceps;
     float flex=frFinish.x*(.52+.48*frGroom.z);
-    float relief=(.062*biceps+.046*quad+.058*forearm-.125*furrow-.096*triceps)*flex;
+    // The pectoral shelf turns up into the anterior deltoid. Use a broad
+    // ramp under fabric so the print stays continuous over the body.
+    float pecMask=frLimb.w*smoothstep(.007,.043,panel.z)*(1.-smoothstep(.087,.129,x));
+    float pecY=y-.702-.025*smoothstep(.039,.109,x)-.009*(1.-smoothstep(.0,.031,x));
+    float pec=(smoothstep(-.012,.018,pecY)*(1.-smoothstep(.041,.089,pecY))
+      -.75*(1.-smoothstep(.0,.017,abs(pecY))))*pecMask;
+    float sternum=(1.-smoothstep(.001,.013,x))*pecMask*smoothstep(.69,.74,y)*(1.-smoothstep(.77,.82,y));
+    float deltoid=frLimb.x*(1.-smoothstep(.012,.052,length(vec2(x-.129,y-.793))));
+    float relief=(.084*biceps+.074*quad+.067*forearm-.148*furrow-.112*triceps+
+      .085*pec-.087*sternum+.104*deltoid)*flex;
     diffuseColor.rgb*=1.+relief;
-    reliefGain+=.014*relief;
+    reliefGain+=.019*relief;
     float vessel=panel.z-.018-.137*fore+.006*sin(fore*7.3)+.002*sin(x*320.);
     float fade=forearm*skin*frFinish.y;
     float branch=abs(vessel+.033*(fore-.46)+.002*cos(x*205.));
     float line=min(abs(vessel),branch+.00065);
     float tube=(1.-smoothstep(.00023,.0019+aa,line))*fade;
     float soft=(1.-smoothstep(.0002,.0034+aa,line))*fade;
-    diffuseColor.rgb*=vec3(1.)-vec3(.20,.036,.031)*soft;
-    reliefGain+=.0011*tube;
+    float upperLine=abs(x-.139-t*.077+.004*sin(10.*t)+.0011*sin(39.*t));
+    float cephalic=biceps*skin*frFinish.y*smoothstep(-.006,.022,panel.z);
+    diffuseColor.rgb*=vec3(1.)-vec3(.20,.046,.028)*(soft+.67*cephalic*(1.-smoothstep(.0003,.0038+aa,upperLine)));
+    reliefGain+=.0011*tube+.00087*cephalic*(1.-smoothstep(.0002,.0021+aa,upperLine));
     if(frFinish.w>.5 && frLimb.y>.25 && frLocal.x<0.){
       // Faded compass rose on the inner forearm. Coverage follows the sleeve.
       vec2 p=vec2(fore-.49,vessel*8.2);
@@ -89,10 +100,47 @@ export const tailoring = `
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.042,.045),inkMark*skin*frLimb.y*(.54+.15*grain));
     }
     // Folds gather at the belt and underarm and flatten over the chest.
-    float fold=sin(317.*y+sin(52.*x)*1.6+sign(panel.z)*x*29.);
-    float crease=pow(.5+.5*fold,4.)*jerseyArea*(1.-skin)*(.27+.73*smoothstep(.03,.12,x));
-    reliefGain-=crease*.0014;
-    diffuseColor.rgb*=1.-crease*.14;
+    float warp=y+.004*sin(panel.x*62.+panel.z*35.)+.075*panel.x;
+    vec3 folds=vec3(warp-.555-.15*x,warp-.613+.231*x,warp-.656-.51*x);
+    vec3 tension=vec3(1.-smoothstep(.04,.09,abs(panel.x+.016)),
+      smoothstep(.018,.086,x),smoothstep(.051,.114,x));
+    vec3 width=vec3(.005,.007,.011)+aa;
+    vec3 valleys=1.-smoothstep(vec3(0.),width,abs(folds));
+    vec3 ridges=1.-smoothstep(vec3(0.),1.8*width,abs(folds-width));
+    float crease=dot(tension,valleys-.48*ridges)*jerseyArea*(1.-skin);
+    reliefGain-=crease*.0018;
+    diffuseColor.rgb*=1.-crease*.128;
+  }
+`;
+
+// Skin oil, mottling and pore relief share a stable, filtered bind-space
+// field. Keep the cornea, costume, ink and blood on their own finishes.
+export const complexion = `
+  float frOil=0.;
+  {
+    float dermis=skin*(1.-smoothstep(1.25,1.56,frMask.x));
+    vec2 patchUV=frLocal.xy+vec2(.53,-.32)*frLocal.z;
+    float fleck=sin(153.*patchUV.x+sin(191.*patchUV.y))*sin(97.*patchUV.y-52.*patchUV.x);
+    vec2 tiny=patchUV*624.;
+    float nearSkin=1.-smoothstep(.51,1.35,length(fwidth(tiny)));
+    vec2 jitter=fract(floor(tiny)*vec2(.431,.319)+floor(tiny.yx)*vec2(.578,.462));
+    vec2 porePoint=fract(tiny)-.28-.44*jitter;
+    float pit=(1.-smoothstep(.001,.083,dot(porePoint,porePoint)))*nearSkin;
+    vec2 faceXY=vec2(abs(frLocal.x),frEyeCenter.y-frLocal.y)*(1.72/max(.1,frEyeCenter.y));
+    float faceGate=smoothstep(-.054,-.026,frLocal.z-frEyeCenter.z)*smoothstep(-.10,-.03,faceXY.y)
+      *(1.-smoothstep(.105,.144,faceXY.y))*frMask.x;
+    float socket=(1.-smoothstep(.48,1.29,length((faceXY-vec2(.032,.002))*vec2(38.,55.))));
+    float cheek=(1.-smoothstep(.24,1.04,length((faceXY-vec2(.049,.027))*vec2(33.,42.))));
+    float nose=1.-smoothstep(.006,.028,faceXY.x);
+    float smile=abs(faceXY.x-.017-.018*smoothstep(.032,.088,faceXY.y));
+    float fold=(1.-smoothstep(.0004,.0046,smile))*smoothstep(.032,.047,faceXY.y)
+      *(1.-smoothstep(.059,.087,faceXY.y));
+    float warmTone=(.31*fleck+faceGate*(cheek+.44*nose))*(.76+.24*frWet);
+    diffuseColor.rgb*=1.+dermis*(vec3(.054,-.052,-.063)*warmTone-.09*pit
+      -faceGate*(.164*socket+.091*fold));
+    reliefGain+=dermis*(.000052*fleck-.000088*pit-.00037*faceGate*fold);
+    frOil=dermis*(.033*fleck-.031*(grain-.5)*detail-.059*pit+
+      faceGate*(.079*nose+.034*cheek+.046*(1.-smoothstep(-.031,-.015,faceXY.y))));
   }
 `;
 
@@ -100,13 +148,16 @@ export const beard = `
   if(frGroom.x>.0 && frMask.x>.6 && frMask.x<1.4){
     vec3 p=vec3(abs(frLocal.x),frEyeCenter.y-frLocal.y,frLocal.z);
     float sideburn=smoothstep(.052,.079,p.x)*smoothstep(.008,.039,p.y);
-    float jawline=smoothstep(.093,.105,p.y+p.x*.48+.003*grain);
+    p.xy*=1.72/max(.1,frEyeCenter.y);
+    float jawline=smoothstep(.083,.102,p.y+p.x*.56+.004*grain);
     float whisker=length(vec2(p.x/.044,(p.y-.058-.34*p.x)/.009));
-    float grow=max(sideburn,max(jawline,1.-smoothstep(.69,1.19,whisker)));
+    float lips=1.-smoothstep(.77,1.14,length(vec2(p.x/.030,(p.y-.074)/.012)));
+    float grow=max(sideburn,max(jawline,1.-smoothstep(.69,1.19,whisker)))*(1.-lips);
     grow*=smoothstep(.029,.095,p.z)*(1.-smoothstep(.119,.153,p.y))*frGroom.x;
     float comb=sin(frLocal.x*1850.+sin(90.*p.y)+p.y*344.*sign(frLocal.x));
     float clump=sin(p.x*412.+p.y*97.+sin(p.y*127.));
-    float fibre=clamp(.62+.17*clump+.21*comb*detail+.09*grain,.1,1.);
+    float fibre=clamp(.79+.10*clump+.17*comb*detail+.12*grain,.1,1.);
+    frOil-=.17*grow;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.014,.009),grow*fibre);
     reliefGain+=grow*fibre*.00054;
   }

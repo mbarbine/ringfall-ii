@@ -8,6 +8,8 @@
 
 Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Choose **Classic** to put Chad in wrestling trunks.
 
+Hold Run and tap Action from several steps away for **Surge**. Pick a strike on the way in. Choose the follow-up on a knockdown. **Saved matchups** remembers the most recent eight singles starts, including the seed. Pin six favourites or send a friend the opening. [Controls and timing](docs/ultra.md#play-surge).
+
 ## Breakneck · 0.39.0 · rules 38
 
 [Play Rush with both specials ready](https://frwf2.ja1.io/?quick=rush&cam=live) · [Find all twenty moves](docs/breakneck.md) · [Release checks](docs/evidence/0.39.0-validation.md)

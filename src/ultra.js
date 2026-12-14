@@ -31,6 +31,7 @@ export function normalizeTuning(raw={}) {
   }
   v.kit=kits.includes(raw?.kit)?raw.kit:"shuffle";
   v.ink=raw?.ink!==false;
+  v.surge=raw?.surge!==false;
   return v;
 }
 export const studio=normalizeTuning();
@@ -91,15 +92,18 @@ export function installStudio(storage,changed) {
     }
     el("kit-choice").value=studio.kit;
     el("ink-choice").checked=studio.ink;
+    el("surge-choice").checked=studio.surge;
     if(write){storage.set("studio-v1",studio);changed();}
   }
   el("kit-choice").onchange=e=>{studio.kit=e.target.value;refresh();};
+  el("surge-choice").onchange=e=>{studio.surge=e.target.checked;refresh();};
   el("ink-choice").onchange=e=>{studio.ink=e.target.checked;refresh();};
   el("studio-reset").onclick=()=>{Object.assign(studio,normalizeTuning());refresh();};
   el("studio-film").onclick=()=>{
     Object.assign(studio,normalizeTuning({speed:.9,hands:.8,slam:1.1,shock:.65,hold:1.15,replay:.55,light:.94,lens:1.04}));
     refresh();
   };
+  refresh(false);
   panel.addEventListener("keydown",e=>e.stopPropagation());
   el("studio-done").onclick=()=>panel.close();
   for(const button of document.querySelectorAll("[data-theme-switch]")){

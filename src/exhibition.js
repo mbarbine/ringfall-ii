@@ -10,7 +10,7 @@ import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
-import { soundEvents, toneAt } from "./sound.js";
+import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
 
@@ -458,7 +458,7 @@ $("audio").onclick = async () => {
       await audio.resume();
       toneAt(audio,780,.24);
     } catch { $("audio").textContent = "Audio unavailable"; return; }
-  } else cheers.pause();
+  } else {muteEffects(audio);cheers.pause();}
   sound = !sound;
   $("audio").textContent = sound ? "Sound on" : "Sound off";
   $("audio").setAttribute("aria-pressed", String(sound));

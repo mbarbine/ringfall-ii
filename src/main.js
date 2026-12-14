@@ -13,7 +13,7 @@ import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvic
 import { contextualChoice } from "./context-command.js";
 import { inputCaption } from "./input-feedback.js";
 import { angles, rates, cycle } from "./director.js";
-import { toneAt, soundEvents } from "./sound.js";
+import { toneAt, soundEvents, muteEffects } from "./sound.js";
 import {
   roster,
   fighters,
@@ -65,6 +65,8 @@ import {
 import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
+import {surgeInput,surgeHint} from "./surge.js";
+import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole} from "./royal-card.js";
 import {studio,installStudio,localRate} from "./ultra.js";
 import {makeReel,scenes,transport} from "./film-room.js";
@@ -121,7 +123,7 @@ let autoReplay = storage.get(
   !matchMedia("(prefers-reduced-motion: reduce)").matches,
 );
 const seasons=storage.get("seasons",{});
-let intro=null,celebration=null;
+let intro=null,celebration=null,openingPress=null;
 const visits = storage.get("showground", {});
 let excursion = null;
 let campaign = null,
@@ -166,6 +168,7 @@ function audio(on) {
     if (screen === "game") music.play().catch(() => {});
   } else {
     music.pause();
+    muteEffects(audioCtx);
     crowd.pause();
   }
 }
@@ -246,14 +249,16 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
   };
 }
 function stopPresentation(){
-  intro=celebration=null;frames=[];captionEvent=0;
+  intro=celebration=openingPress=null;frames=[];captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
-function showEntrance(){
-  paused=true;intro={time:0};input.clear();
+function showEntrance(royal=false){
+  paused=true;intro={time:0,royal};input.clear();
+  $("intro").classList.toggle("arrival",royal);
   $("billing").textContent=venues[match.options.venue].name+" · "+(campaign?.season?"Rivalry season":"Tonight’s card");
   $("billing-name").textContent=match.players.slice(0,2).map(displayName).join(" vs ");
+  if(royal)$("billing").textContent="Front Royal, VA    /    The spring under the Blue Ridge";
   $("intro").hidden=false;
 }
 function skipEntrance(){
@@ -656,6 +661,7 @@ function resetShot(){
 }
 const filmTools=transport(()=>showing,resetShot,openReel);
 installStudio(storage,resetShot);
+const rememberBooking=installSeedBook(storage,play);
 async function openReel(scene){
   if(!scenes.includes(scene))return;
   const token=beginView();
@@ -1337,6 +1343,8 @@ function paintHud(m = match) {
     if(p.wire)label(coach,p.wire.reply?"Return set · Guard to brace":"On the ropes · Punch or Kick to spring back · Guard to brace");
     else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
   }
+  const route=!replay && !ws && !training && surgeHint(m,studio.surge);
+  if(route)label(coach,!m.tick && m.options.opening==="rush"?route+" · Both specials ready":!m.tick?"Step in · Punch or Kick to leap into range · "+route:route);
   const lift=!replay && releaseHint(m,p);
   const keyName=act=>Object.keys(input.keys).find(k=>input.keys[k]===act)?.replace(/^(Key|Digit)/,"");
   const cue=lift && (lift.pick || lift.call);
@@ -1505,6 +1513,8 @@ async function play(
       } else if(!options.gymId && !saved && !titleRun && !outing && game.options.mode==="singles" &&
                 game.options.format==="standard")chances=new TurningPoints();
       match = game;
+      if(!saved && !branch && !options.gymId && !titleRun && !outing && game.options.mode==="singles")
+        rememberBooking(game.options);
       if(options.gymId) {
         gym={lesson:sequences.find(l=>l.id===options.gymId),practice:false,rate:1,next:0};
         showGym();
@@ -1533,7 +1543,9 @@ async function play(
     $("overlay").hidden = true;
     frameAt = updateAt = performance.now();
     if(sound)audio(true);
-    if(!gym&&match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season))showEntrance();
+    const royal=match?.options.opening==="rush" && match.options.mode==="singles" &&
+      match.players.every(p=>royalRole(p.design));
+    if(!gym&&match&&!saved&&options.mode!=="training"&&!settings.reduced&&(settings.entrances||campaign?.season||royal))showEntrance(royal);
     else tone(780,.4);
   } catch (e) {
     problem(e, token);
@@ -1920,7 +1932,9 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          cmd = cleanInput({...input.sample(match.version >= 9 ? match.players[0] : undefined,match.version),paced:settings.paced});
+          cmd = cleanInput({...(openingPress??input.sample(match.version >= 9 ? match.players[0] : undefined,match.version)),paced:settings.paced});
+          openingPress=null;
+          if(!gym)cmd=surgeInput(match,cmd,studio.surge);
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if ((mobile.matches || match.options.closeStart) && !match.tick && match.options.mode!=="training" &&
@@ -2011,8 +2025,16 @@ function frame() {
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
   frameAt=now;
   if(screen==="game"&&intro){
-    intro.time+=dt;arena.draw(stageMoment(match,intro.time,false),dt);
-    if(intro.time>=2.25||input.sample().act)skipEntrance();
+    intro.time+=dt;
+    const length=intro.royal?3.25:2.25;
+    const stage=stageMoment(match,intro.time*2.25/length,false);
+    if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
+    arena.draw(stage,dt);
+    const first=input.sample();
+    if(intro.time>=length||first.act||first.x||first.z||first.run){
+      skipEntrance();
+      if(first.act && match.options.closeStart)openingPress=first;
+    }
   }
   if(screen==="game"&&celebration&&!showing){
     celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);

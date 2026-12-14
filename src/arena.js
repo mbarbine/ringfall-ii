@@ -1,10 +1,11 @@
 import {cinemaLens} from "./cinema.js";
-import {blocksView} from "./audience.js";
+import {clearSightlines} from "./sightlines.js";
+import {royalArrival} from "./royal-arrival.js";
 import {studio,wardrobe} from "./ultra.js";
 import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
 import {launches} from "./breakaway.js";
-import {dressCorners,apronLights,cameras} from "./arena-dress.js";
+import {dressCorners,apronLights,cameras,ropeWrap} from "./arena-dress.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
@@ -247,8 +248,9 @@ export class Arena {
       this.box(0, -0.48, 0, 2 * x, 0.55, 2 * z, ink);
       dressCorners(this,v,steel,leather);
       this.apron=apronLights(this,v);
+      const wrap=ropeWrap(this);
       for (const h of [0.48, 0.9, 1.33]) {
-        const rope = mat(h === 0.9 ? 0xddd4c2 : v.color, 0.43);
+        const rope=wrap(h===0.9?0xddd4c2:v.color);
         for (const side of [-1, 1]) {
           this.ringRope(2 * x, true, 0, h, side * z, rope);
           this.ringRope(2 * z, false, side * x, h, 0, rope);
@@ -315,9 +317,9 @@ export class Arena {
         id === "turkey_dome" ? art.surfaces.timber : art.surfaces.concrete,
         7,
       );
-      this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back);
+      this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back).userData.sightline=true;
       for (const side of [-1, 1])
-        this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back);
+        this.box(side * (x + 5.7), 2.4, -2, 0.23, 6.5, 27, back).userData.sightline=true;
     }
     if (v.ring) {
       const ink=federationPrint(v,this.quality==="performance" || this.touchDisplay.matches);
@@ -383,7 +385,7 @@ export class Arena {
     }
     if (id === "turkey_dome" || id === "yard") {
       for (let i = -5; i <= 5; i++) {
-        this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood);
+        this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood).userData.sightline=true;
       }
       if (id === "turkey_dome")
         for (const side of [-1, 1])
@@ -394,7 +396,7 @@ export class Arena {
     const batches = new Map();
     for (const mesh of this.venue.children) {
       if (
-        mesh.userData.ring ||
+        mesh.userData.ring || mesh.userData.sightline ||
         !mesh.isMesh ||
         mesh.material.transparent ||
         mesh.morphTargetInfluences ||
@@ -468,6 +470,8 @@ export class Arena {
       m.showcase==null && !replayEvent && !tabletop && !this.minimizeMotion.matches;
     this.bellTime=atBell?(this.bellTime??0)+dt*60:0;
     const poseTick=atBell?this.bellTime:m.tick;
+    if(m.royalArrival!=null)this.arrival??=royalArrival(this.scene);
+    this.arrival?.(this.actors,m.players,m.royalArrival,this.minimizeMotion.matches);
     if (this.poseTick !== poseTick) {
       this.poseTick = poseTick;
       for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
@@ -530,7 +534,6 @@ export class Arena {
       distance = phone ? 4.18 + 1.18*(spread-1) : (4.6 + 1.6 * spread) * portrait;
     const ref=this.decoration?.ref, count=countView(m);
     if(ref)followOfficial(ref,m,cx,cz,dt,this.snap,this.minimizeMotion.matches,count);
-    this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     this.toward.set(cx, 1.05, cz);
     this.camPos.set(cx + distance * 0.18, 2.0 + distance * 0.25, cz + distance);
     if (live.length === 2 && !m.showground && !this.minimizeMotion.matches && !replayEvent) {
@@ -589,6 +592,12 @@ export class Arena {
       const deck=lead.outside?-.67:0;
       this.toward.set(lead.x+(m.result&&this.camera.aspect>1.4?1.07:0),1.2+deck,lead.z);
       this.camPos.set(lead.x+1.5*Math.sin(m.tick*.012),1.28+deck,lead.z+4.65*Math.max(1,.9/this.camera.aspect));
+    }
+    if(m.royalArrival!=null && !this.minimizeMotion.matches){
+      const u=m.royalArrival,span=Math.abs(live[0].x-live[1].x)+1.45;
+      const stand=Math.max(4.95,span*1.86/this.camera.aspect);
+      this.toward.set(cx,1.02,cz);
+      this.camPos.set(cx+Math.sin((u-.5)*1.5)*1.3,1.12+.79*(1-u),cz+stand);
     }
     if (m.showground) {
       const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
@@ -888,13 +897,8 @@ export class Arena {
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
-    if(!tabletop && this.decoration){
-      this.decoration.gallery?.clear(this.camera.position,live);
-      for(const f of this.decoration.fans??[]){
-        const p=f.group.position;
-        f.group.visible=!blocksView({x:p.x,z:p.z,level:p.y},this.camera.position,live);
-      }
-    }
+    if(this.decoration)clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop);
+    this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     if (tabletop) tabletop.present(this);
     else if (this.spectator && this.actors[this.inspect]) {
       this.portrait ??= new Portrait();

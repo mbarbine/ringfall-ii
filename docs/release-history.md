@@ -6,6 +6,8 @@ The release name follows the requested 0.5.0 numbering after 0.39.0. The default
 
 [Film room and local tuning](ultra.md) add five review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
 
+The spring entrance introduces two larger builds. Surge makes twenty run and jump branches accessible through Run + Action. On a knockdown, choose among five follow-ups. Eight recent openings and six pinned favourites keep their seed. Camera cutaways, revised grips, varied band shirts, venue wear and a new sound mix complete this pass.
+
 ## 0.39.0 · Breakneck
 
 [Twenty new attacks](breakneck.md), floor movement, mount escapes and paired release cues arrive in rules 38. Local slams gain a time ramp, camera response and layered ring sound. Damage accumulates on each side of the body and affects clothing, swelling, cuts and transfer to the mat.

@@ -11,14 +11,20 @@ const cues={
   chelsea:[.15,.59,.47,.19,1],brick:[.2,.38,.49,.08,-1],britt:[.28,-.33,.55,.18,1],
   beer_bandit_bill:[.17,.45,.58,.16,1],beer_bandit_ted:[.21,-.35,.59,.11,-1]
 };
+// Lift and drop exponents for the planted drivers and the faster aerial
+// finish. Use the same apex and final contact frame for both wrestlers.
+const acceleration={
+  signature_dale:[1.19,1.34],signature_dale_young:[1.19,1.34],
+  signature_atlas:[1.24,1.20],signature_chelsea:[1.10,1.14]
+};
 export function signaturePhase(action,u){
   const cue=cues[action?.slice(10)];
   if(!cue||!action.startsWith("signature_"))return u;
   const peak=cue[2];
-  if(action==="signature_dale" || action==="signature_dale_young"){
-    // Both rigs settle into the plant before Dale drives through the release.
-    if(u<peak)return .51*(1-(1-u/peak)**1.19);
-    return .51+.49*((u-peak)/(1-peak))**1.34;
+  const curve=acceleration[action];
+  if(curve){
+    if(u<peak)return .51*(1-(1-u/peak)**curve[0]);
+    return .51+.49*((u-peak)/(1-peak))**curve[1];
   }
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }

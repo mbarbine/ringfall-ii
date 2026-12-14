@@ -1,3 +1,4 @@
+import {royalRole} from "./royal-card.js";
 import {fitCirclet} from "./regalia.js";
 import {fitFibres} from "./filaments.js";
 import {studio} from "./ultra.js";
@@ -41,6 +42,8 @@ import { throwStage, finishPose } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moveAt } from "./league.js";
+const heightOf=(role,base)=>role==="king"?2.14:role==="queen"?2.01:base;
+const ringHeight=f=>heightOf(royalRole(f.design),fighters[f.id].physics.standingHeightM);
 import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
 import { fitBodyVolume } from "./heritage/fitBodyVolume.js";
 import { fitWrestlingBootLast } from "./heritage/bootLast.js";
@@ -106,6 +109,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
   });
   body.updateMatrixWorld(true);
   let hairMotion,hairMesh;
+  const role=royalRole(creation);
   const originals = new Map();
   const owned = [],
     surfaces = [];
@@ -114,7 +118,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
       originals.set(o, o.geometry.attributes.position);
       o.geometry = o.geometry.clone();
       owned.push(o.geometry);
-      fitBodyVolume(o, id);
+      fitBodyVolume(o, id, role);
     }
   });
   fitWrestlingBootLast(body, id);
@@ -132,7 +136,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
   const fingers = bindFingerPoses(body);
   const removePads = fitPads(body, f.palette, creation);
   const box = new T.Box3().setFromObject(body, true),
-    scale = f.physics.standingHeightM / (box.max.y - box.min.y);
+    scale = heightOf(role,f.physics.standingHeightM) / (box.max.y - box.min.y);
   body.scale.multiplyScalar(scale);
   body.position.y = -box.min.y * scale;
   // The source rigs use independent world-space bodies. Parent a cloned rig at
@@ -369,6 +373,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     stride = moving ? style.swing * (1 - sore * 0.24) : 0;
   const mat = a.mat = matPhase(f,style);
   const rise = mat?.rise ?? 0;
+  // A previous throw's soreness can survive the next knockdown. Only the
+  // landing that started this fall determines which side takes the weight.
+  const slam = a.rules>=38 && f.mode==="down" && f.landed && !f.matPlay && !f.wake &&
+    f.sell && Math.abs(tick-f.sell.t-f.age)<=1 ? f.sell : null;
+  const hurtSide = slam?.side ?? f.reaction?.side ?? style.lead;
   let elbow = 0, extension, splash;
   const recovery = recoveryPose(style.recovery, rise, style.lead);
   const neutral =
@@ -385,7 +394,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
   const drive = hook ? smooth(phase / wind) * (1 - smooth((phase - wind - 0.025) / 0.19)) : 0;
   const range = partner ? Math.hypot(partner.x - f.x, partner.z - f.z) : Infinity;
   const heightDelta = partner
-    ? fighters[partner.id].physics.standingHeightM - fighters[f.id].physics.standingHeightM
+    ? ringHeight(partner) - ringHeight(f)
     : 0;
   // A taller wrestler drops into a closer stance against a smaller opponent.
   // This depends on distance and facing, never on the opponent's next command.
@@ -480,6 +489,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pressBody(pivot, f, partner, press, style);
   } else if (mat) {
     matBody(a,f,mat,style);
+    // Keep the back on the deck while the wrists and heels rebound
+    // independently in fallMotion. Preserve the recovery and crawl height.
+    if(slam) pivot.position.y-=a.hipBind.y*mat.recoil*(.055+.04*slam.weight);
   } else if (f.mode === "snare") {
     reachBody(a, f);
   } else if (flat) {
@@ -690,6 +702,30 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.z+=.048*load*travel-.115*lateral;
     pivot.rotation.x+=.064*forward;
     pivot.rotation.y+=.087*stride*forward;
+    if(a.rules>=38 && !f.salute && !f.exploring && !response) {
+      // Accentuate the swing foot and the weight transfer over the support
+      // boot without shifting either planted ankle or the shared gait clock.
+      const step=travel*(1-.68*sprint)*(1-.52*sore);
+      const gait=style.gait;
+      if(gait==="march" || gait==="stomp") {
+        style.lift+=step*(gait==="march"?.059:.036);
+        pivot.position.y-=step*(gait==="stomp"?.044:.023)*load*load;
+        pivot.rotation.z+=.042*step*load;
+      } else if(gait==="skip" || gait==="shuffle") {
+        const lead=style.lead*load;
+        style.lift+=step*(gait==="skip"?.046:-.019)*(1+.38*lead);
+        pivot.position.y-=step*.034*Math.max(0,lead);
+        pivot.rotation.y+=style.lead*.095*step*stride;
+      } else if(gait==="rock" || gait==="glide") {
+        style.lift-=.023*step;
+        pivot.position.x-=step*load*(gait==="rock"?.064:.041);
+        pivot.rotation.y+=.105*step*load;
+      } else if(gait==="stalk" || gait==="drive") {
+        pivot.position.y-=.033*step;
+        pivot.rotation.x+=(gait==="drive"?.075:.036)*forward*step;
+        pivot.rotation.y+=.08*stride*step;
+      }
+    }
     if(a.rules>=35) {
       const push=Math.sin(4*Math.PI*((f.gaitPhase??0)-.10));
       pivot.position.y+=sprint*(.026-.031*push);
@@ -702,6 +738,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     pivot.rotation.x += .095 * sprint;
     pivot.position.z -= .085 * sprint;
     pivot.rotation.y += .13 * sprint * stride;
+  }
+  if(a.rules>=38 && travel && !response && !f.salute && !f.exploring) {
+    // Lean from the pelvis. Tilting about the toes pulls the rear boot
+    // off its anchor before the leg has finished supporting the stride.
+    const hips=v.copy(a.hipBind).applyQuaternion(pivot.quaternion).add(pivot.position);
+    pivot.position.z+=travel*(.048*forward-hips.z);
+    pivot.position.x+=Math.abs(lateral)*(.024*lateral-hips.x);
+    // Close the trailing stance on a side step so wide builds can reach
+    // the next plant without pulling the supporting ankle across the mat.
+    style.width*=1-.65*Math.abs(lateral);
   }
   if (f.mode==="ready" && f.legHit) {
     const limp=legLoad(f,tick);
@@ -834,11 +880,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     chest?.rotateZ(press.side*(press.owner?-.088:.094)*effort);
   }
   if(mat?.protect && a.rules>=31) {
-    const side=f.reaction?.side??style.lead;
-    head?.rotateY(.305*side*mat.protect);
+    head?.rotateY(.305*hurtSide*mat.protect);
     head?.rotateX(.173*mat.protect);
     chest?.rotateX(.098*mat.protect);
-    chest?.rotateY(-.091*side*mat.protect);
+    chest?.rotateY(-.091*hurtSide*mat.protect);
+    if(slam) {
+      const wince=mat.protect*(.55+slam.weight)*(.72+.28*style.breath);
+      chest?.rotateX(.115*wince);
+      head?.rotateZ(-hurtSide*.14*wince);
+    }
   }
   if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
   if (press) {
@@ -1195,8 +1245,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
       y = j.parent==="UpperArm" ? -.9+.28*opening : -.91+1.72*recover;
       z = .06+.39*opening+.18*mat.recoil+recover*(j.parent==="UpperArm"?.5:.38);
     }
-    if (arm && a.rules>=31 && mat?.protect && s===(f.reaction?.side??style.lead)) {
-      const upper=j.parent==="UpperArm", face=f.reaction?.zone==="head";
+    if (arm && a.rules>=31 && mat?.protect && s===hurtSide) {
+      const upper=j.parent==="UpperArm", face=!slam && f.reaction?.zone==="head";
       const amount=mat.protect;
       x+=((upper?.21:-.73)*s-x)*amount;
       y+=((upper?(face?-.23:-.89):(face?.96:.38))-y)*amount;

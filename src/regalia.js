@@ -15,11 +15,11 @@ export function fitCirclet(root,head,surface,gear,design){
     gem.scale(rx,ry,rz).translate(x,y,z);
     parts.push(gem);
   };
-  const rim=(h,r)=>new T.TorusGeometry(1,r,7,64).rotateX(Math.PI/2).scale(.109,.118,.13).translate(0,h,.041);
+  const rim=(h,r)=>new T.TorusGeometry(1,r,7,64).rotateX(Math.PI/2).scale(.095,.116,.116).translate(0,h,.041);
   cloth.push(rim(.049,.088));
   for(const h of [.038,.061])gold.push(rim(h,.032));
   for(let i=-5;i<=5;i++){
-    const a=i*.26,x=Math.sin(a)*.109,z=Math.cos(a)*.132+.041;
+    const a=i*.26,x=Math.sin(a)*.095,z=Math.cos(a)*.118+.041;
     const rise=(1-Math.abs(i)/6)*(queen?.031:.022);
     for(let k=0;k<=4;k++)bead(gold,x,.061+rise*k/4,z,.009-.0011*k,.006,.0055);
     bead(cloth,x,.067+rise,z,.005,.005,.005);
@@ -28,7 +28,7 @@ export function fitCirclet(root,head,surface,gear,design){
   if(queen){
     for(let i=0;i<24;i++){
       const a=i*Math.PI/12;
-      bead(gold,Math.sin(a)*.111,.033,.041+Math.cos(a)*.132,.0032,.004,.0032);
+      bead(gold,Math.sin(a)*.097,.033,.041+Math.cos(a)*.118,.0032,.004,.0032);
     }
   }
   for(const [parts,trim] of [[cloth,false],[gold,true]]){

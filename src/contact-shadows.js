@@ -64,7 +64,7 @@ export function contactShadows(scene) {
       pool(position.x,position.z,base,1.22+elevation*.41,1.48+elevation*.51,.25/(1+elevation*.65));
     }
     for(const o of m.objects??[]) {
-      if(o.owner!=null || o.flight || o.brokenAt!=null)continue;
+      if(o.owner!=null || o.flight || o.brokenAt!=null || stage?.equipment?.models?.[o.kind]?.visible===false)continue;
       const y=o.outside?-.67:0;
       if(o.kind==="bin")pool(o.x,o.z,y,1.18,1.18,.68);
       else if(o.kind==="chair")pool(o.x,o.z,y,1.04,1.21,.39);

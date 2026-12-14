@@ -7,3 +7,5 @@ The direction is superhuman wrestling in a believable Front Royal, Virginia. Kee
 - Give spectators stable individual characteristics and varied responses. A replay should reproduce the same booking. Check that the audience never obscures a landing.
 - Keep custom characters, the touring King and Queen and the original roster playable. Use original character designs or supplied material. Record the provenance and limits of visual assets.
 - Keep deployment, controls, release notes and the roadmap in sync. Distinguish verified production behavior, simulation results and visual judgment. Respect the owner's requested release and testing order.
+- Keep saved openings bounded and validate shared designs against the receiving roster. Verify a rerun from its starting seed and ordinary input recording. When changing crowd or gear, separate cosmetic draws from gameplay randomness.
+- Check the first playable Kick on touch and keyboard, the landing mix with sound on and mute while a sound is scheduled. Include camera obstructions, reverse angles and the counting referee in ringside checks.

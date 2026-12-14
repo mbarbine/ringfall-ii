@@ -2,7 +2,7 @@ import {royalRole} from "./royal-card.js";
 import {royalKit} from "./regalia.js";
 import {dalePortrait} from "./reference-kit.js";
 import {studio} from "./ultra.js";
-import {tailoring,beard} from "./ringside-detail.js";
+import {tailoring,complexion,beard} from "./ringside-detail.js";
 import {chadKit,chadFace,mondoKit,maskLayer} from "./reference-kit.js";
 // src/athlete.js
 import {printKit,embroidery} from "./fight-kit.js";
@@ -268,6 +268,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
         ${photo && chad?chadFace:""}
+        ${complexion}
         ${beard}
         ${faceLayer}
         ${mondo?maskLayer:""}
@@ -280,7 +281,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
-        roughnessFactor=mix(roughnessFactor,clamp(.69-frWet*(.24+.19*bead),.28,.72),skin);
+        roughnessFactor=mix(roughnessFactor,clamp(.68-frOil-frWet*(.21+.22*bead),.27,.86),skin);
         roughnessFactor=mix(roughnessFactor,.18,max(film,max(wetEye,.69*stainWet)));
       `,
       )
@@ -299,7 +300,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-12-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-13-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
