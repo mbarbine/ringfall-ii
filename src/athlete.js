@@ -10,6 +10,7 @@ import { clawInk } from "./claw-gear.js";
 import {sportswear,perspiration} from "./sportswear.js";
 import { textile } from "./textile.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
+import {fitHairContacts} from "./filaments.js";
 import { contour } from "./anatomy.js";
 import { fighters,balance } from "./league.js";
 import { Color,Box3, Float32BufferAttribute, Matrix4, Vector2, Vector3, Vector4 } from "three";
@@ -349,6 +350,7 @@ export function shadeContact(actors,m) {
       partner=actors[p.slot];
       if(p.slot===f.target)break;
     }
+    fitHairContacts(actor,partner);
     for(const surface of actor.surfaces) {
       surface.overlap.value=!!partner;
       if(!partner)continue;

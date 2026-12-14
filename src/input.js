@@ -186,7 +186,9 @@ export class Input {
     this.held.clear();
     this.touches.clear();
     this.edges = [];
-    this.padButtons = Array.from(currentPad()?.buttons ?? [], b=>b.pressed);
+    const buttons=currentPad()?.buttons??[];
+    this.padButtons = Array.from(buttons, b=>b.pressed);
+    if(!buttons[5]?.pressed)this.chordHeld=false;
     this.queueMs = null;
     this.lastEdgeAt = null;
     document
@@ -223,8 +225,9 @@ export class Input {
   // without spending a gameplay tick or consuming a queued command.
   pollGamepad() {
     const pad = currentPad();
-    const controls = this.controls(pad);
     const buttons = pad?.buttons ?? [];
+    // A chord can end while the pause menu or a different tab has focus.
+    if(!buttons[5]?.pressed)this.chordHeld=false;
     if (this.active && !this.active()) {
       // Observe the buttons over menus, but require a new edge on return.
       this.padButtons = Array.from(buttons, b=>b.pressed);
@@ -233,7 +236,7 @@ export class Input {
       return {x:0,z:0,guard:false,run:false,act:null};
     }
     if (!pad) this.padButtons.length = 0;
-    if(!buttons[5]?.pressed)this.chordHeld=false;
+    const controls = this.controls(pad);
     if(buttons[5]?.pressed && !this.padButtons[5])
       this.guardTap=Math.max(this.guardTap||0,1);
     buttons.forEach((button, i) => {

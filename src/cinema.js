@@ -11,7 +11,7 @@ export function cinemaLens(renderer){
   if(!hdr)return null;
   const counts=gpu.getInternalformatParameter(gpu.RENDERBUFFER,gpu.RGBA16F,gpu.SAMPLES);
   const samples=Array.from(counts??[]).filter(n=>n<=4)[0]??0;
-  let film=null;
+  let film=null,disposed=false;
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
   const grade={value:1},blur={value:1},px={value:new T.Vector2()};
@@ -63,12 +63,16 @@ export function cinemaLens(renderer){
   plane.frustumCulled=false;
   scene.add(plane);
   const at=new T.Vector3();
-  return function expose(arena,review){
+  function releaseFilm(){
+    film?.dispose();film=null;colour.value=depth.value=null;
+  }
+  function expose(arena,review){
+    if(disposed)return;
     const {camera,actors}=arena;
     const enabled=arena.quality!=="performance" && !arena.spectator &&
       (arena.quality==="cinema" || review || renderer.shadowMap.enabled && !arena.touchDisplay.matches);
     if(!enabled || (!studio.focus && !studio.grade)){
-      if(film){film.dispose();film=null;colour.value=depth.value=null;}
+      releaseFilm();
       renderer.render(arena.scene,camera);
       return;
     }
@@ -100,5 +104,17 @@ export function cinemaLens(renderer){
     try{renderer.render(arena.scene,camera);}
     finally{renderer.setRenderTarget(old);}
     renderer.render(scene,ortho);
+  }
+  // This pass lives outside the arena scene graph. Its owner must release
+  // the framebuffer and fullscreen resources before retiring the renderer.
+  expose.releaseTarget=releaseFilm;
+  expose.dispose=()=>{
+    if(disposed)return;
+    disposed=true;
+    releaseFilm();
+    plane.geometry.dispose();
+    material.dispose();
+    scene.clear();
   };
+  return expose;
 }

@@ -4,12 +4,45 @@
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,DoubleSide,Vector3,Color,Quaternion,MathUtils} from "three";
 import {studio} from "./ultra.js";
 
-// Both the skinned groom and the head-local ribbons touch the same deck.
-// Project along world vertical, then spread sideways in the contact plane.
+// Use the same two world-space capsules for the skinned groom and the
+// separate head-local ribbons. Their local axes diverge during a release.
+export function hairContacts(){
+  return {
+    frOwnHip:{value:new Vector3()},frOwnChest:{value:new Vector3()},
+    frOtherHip:{value:new Vector3()},frOtherHead:{value:new Vector3()},
+    frRadii:{value:new Vector3()}
+  };
+}
+export function fitHairContacts(actor,partner){
+  if(!actor.hairMotion?.long)return;
+  const c=actor.hairMotion.contacts;
+  actor.bones.pelvis.getWorldPosition(c.frOwnHip.value);
+  actor.bones.chest.getWorldPosition(c.frOwnChest.value);
+  if(partner){
+    partner.bones.pelvis.getWorldPosition(c.frOtherHip.value);
+    partner.bones.head.getWorldPosition(c.frOtherHead.value);
+  }
+  c.frRadii.value.set(actor.creation?.build==="powerhouse" ? .223 : .194, partner ? .185 : 0, actor.root.position.y);
+}
+export const strandFields=`
+  uniform vec3 frOwnHip,frOwnChest,frOtherHip,frOtherHead,frRadii;
+  vec3 frComb(vec3 p,vec3 a,vec3 b,float radius){
+    vec3 span=b-a;
+    float u=clamp(dot(p-a,span)/max(.00001,dot(span,span)),0.,1.);
+    vec3 radial=p-a-u*span;
+    float dist=length(radial);
+    return p+radial*(clamp(radius-dist,0.,.14)/max(.001,dist));
+  }
+`;
+// Lift at the deck last, so the shoulder correction cannot bury the tips.
 export const strandContact=`
   vec3 upRow=vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y);
-  float sink=max(0.,frFloor+.007-dot(upRow,transformed)-modelMatrix[3].y);
   float norm2=max(1.e-6,dot(upRow,upRow));
+  vec3 worldHair=(modelMatrix*vec4(transformed,1.)).xyz;
+  vec3 clearedHair=frComb(worldHair,frOwnHip,frOwnChest,frRadii.x);
+  if(frRadii.y>0.)clearedHair=frComb(clearedHair,frOtherHip,frOtherHead,frRadii.y);
+  transformed+=transpose(mat3(modelMatrix))*(clearedHair-worldHair)*(bend/norm2);
+  float sink=max(0.,frRadii.z+.007-dot(upRow,transformed)-modelMatrix[3].y);
   vec3 tangentX=vec3(1.,0.,0.)-upRow*upRow.x/norm2;
   transformed+=upRow*(sink/norm2)+tangentX*min(.105,sink*.43)*
     inversesqrt(norm2)*tanh(position.x*37.);
@@ -103,12 +136,12 @@ export function fitFibres(root,head,hair,surface,gear,id){
   g.setIndex(indices);
   g.computeVertexNormals();
   const uniforms={jawOpen:surface.jaw,flowTime:{value:0},motionGain:{value:1},liftLeft:{value:new Vector3()},
-    liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion,frFloor:hair.motion.floor};
+    liftRight:{value:new Vector3()},tension:{value:0},gravity:{value:new Vector3()},sway:hair.motion,...hair.motion.contacts};
   const material=new MeshStandardMaterial({vertexColors:true,roughness:.44,side:DoubleSide});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
-    shader.vertexShader=`attribute vec3 fibre;
-      uniform float flowTime,motionGain,tension,jawOpen,frFloor;
+    shader.vertexShader=strandFields+`attribute vec3 fibre;
+      uniform float flowTime,motionGain,tension,jawOpen;
       uniform vec2 sway; uniform vec3 gravity,liftLeft,liftRight;\n`+
       shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         if(fibre.z<0.){
@@ -126,10 +159,13 @@ export function fitFibres(root,head,hair,surface,gear,id){
           float bunch=smoothstep(.0,.35,u)*(1.-smoothstep(.36,1.,u));
           transformed=mix(transformed,wrist+vec3(.009*cos(phase),.01*sin(phase),.008*pulse),
             tension*bunch*(.65+.34*smoothstep(-1.,.3,cos(phase))));
-          if(fibre.z>.5 && u>.1){${strandContact}}
+          if(fibre.z>.5 && u>.1){
+            float bend=smoothstep(.1,.7,u)*(1.-bunch*tension);
+            ${strandContact}
+          }
         }`);
   };
-  material.customProgramCacheKey=()=>"frwf-hair-filaments-3";
+  material.customProgramCacheKey=()=>"frwf-hair-filaments-4";
   const locks=new Mesh(g,material);
   locks.name="Side light · fibres";
   locks.frustumCulled=false;

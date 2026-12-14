@@ -287,7 +287,7 @@ function skipEntrance(first){
   if(!intro)return;
   // The first sample has already left the queue. Hand it to the exact
   // first simulation tick, retaining held modifiers and any later taps.
-  openingPress=first??null;
+  openingPress=first?{command:first,at:input.lastEdgeAt}:null;
   intro=null;paused=false;credit=0;frameAt=updateAt=performance.now();
   $("intro").hidden=true;tone(780,.4);
 }
@@ -842,6 +842,7 @@ function switchPage(page) {
 function leave() {
   closeGym();
   epoch++;stopPresentation();
+  arena?.retireCard();
   if (ws) {
     ws.close();
     ws = null;
@@ -1433,6 +1434,7 @@ function paintHud(m = match) {
 async function getArena() {
   if (!arena) {
     const { Arena } = await import("./arena.js");
+    if(arena)return arena;
     arena = new Arena($("arena"));
     const angle = new URLSearchParams(location.search).get("cam")==="live"?"Auto":storage.get("angle","Auto");
     arena.angle = angles.includes(angle) ? angle : "Auto";
@@ -1518,14 +1520,16 @@ async function play(
     if (token !== epoch) return;
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
+      if(token!==epoch)return;
       const visit = await openGround(
         a,
         options.ids[0],
         options.designs?.[0],
         visits[$("player").value],
+        ()=>token===epoch,
       );
       if (token !== epoch) {
-        visit.close();
+        visit?.close();
         return;
       }
       ground = visit;
@@ -1970,7 +1974,7 @@ function advancePlay(now, singleStep = false) {
           }
           break;
         }
-        let cmd;
+        let cmd,capturedAt;
         if (replay) {
           while (
             replayIndex < replay.changes.length &&
@@ -1979,7 +1983,9 @@ function advancePlay(now, singleStep = false) {
             replayInput = replay.changes[replayIndex++][1];
           cmd = replayInput;
         } else {
-          cmd = cleanInput({...(openingPress??input.sample(match.version >= 9 ? match.players[0] : undefined,match.version)),paced:settings.paced});
+          const first=openingPress;
+          cmd = cleanInput({...(first?.command??input.sample(match.version >= 9 ? match.players[0] : undefined,match.version)),paced:settings.paced});
+          capturedAt=first?first.at:input.lastEdgeAt;
           openingPress=null;
           if(!gym)cmd=surgeInput(match,cmd,studio.surge);
           // Keep the opponent at the bell until both the renderer and player
@@ -2007,9 +2013,9 @@ function advancePlay(now, singleStep = false) {
         step(match, { 0: cmd });
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
-          if(settings.stats && cmd.act && input.lastEdgeAt!=null &&
+          if(settings.stats && cmd.act && capturedAt!=null &&
              match.players[0].inputFeedback?.pressedAt===match.tick) {
-            strokeTimes.set(match.tick,input.lastEdgeAt);
+            strokeTimes.set(match.tick,capturedAt);
             if(strokeTimes.size>8)strokeTimes.delete(strokeTimes.keys().next().value);
           }
         }
@@ -2049,13 +2055,10 @@ function advancePlay(now, singleStep = false) {
 }
 
 function serviceInput() {
-  if(!input.active()) {
-    input.pollGamepad();
-    return;
-  }
-  if (screen !== "game" || !match || paused || document.hidden) return;
-  const now = performance.now();
+  // Capture short pad presses between frames, including the entrance.
   input.pollGamepad();
+  if(!input.active() || !match || paused)return;
+  const now = performance.now();
   if (now - updateAt < (input.pendingAction?DT*1000:40)) return;
   // While presentation is stalled, spend at most one tick on a queued
   // command. Do not let a hidden CPU exchange or a replay run ahead.
@@ -2207,6 +2210,7 @@ async function online(existing,pass){
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
         const a=await getArena();
+        if(token!==epoch||generation!==loading)return;
         await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
         if(token!==epoch||generation!==loading)return;
         match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
@@ -2409,10 +2413,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 // Browsers can cache a departing document and defer transport teardown.
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", e => {
   ws?.close(true);
+  if(!e.persisted)arena?.expose?.dispose();
 });
 function relinquishInput() {
+  openingPress=null;
   input.clear();
   if(ws?.readyState===1 && match && !match.result) {
     ws.send(JSON.stringify({seq:++netSeq,neutral:true}));

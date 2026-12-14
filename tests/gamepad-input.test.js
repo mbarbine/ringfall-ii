@@ -66,3 +66,35 @@ test("a menu consumes controller edges and never replays a held attack",()=>{
     assert.equal(input.sample().act,"punch");
   });
 });
+
+test("a bumper chord released over a menu cannot swallow the next Guard",()=>{
+  controller((input,pad)=>{
+    let active=true;
+    input.active=()=>active;
+    pad.buttons[5].pressed=true;
+    pad.buttons[12]={pressed:true};
+    assert.equal(input.sample().act,"kung");
+    active=false;
+    pad.buttons[5].pressed=pad.buttons[12].pressed=false;
+    input.pollGamepad();
+    pad.buttons[5].pressed=true;
+    input.pollGamepad();
+    active=true;
+    const held=input.sample();
+    assert.equal(held.guard,true);
+    assert.equal(held.act,null);
+  });
+});
+
+test("a slam produces a longer rumble than a block and scales with the landing",()=>{
+  controller((input,pad)=>{
+    const calls=[];
+    input.padUsed=performance.now();
+    pad.vibrationActuator={playEffect:(_,parameters)=>calls.push(parameters)};
+    input.rumble({outcome:"block"});
+    input.rumble({type:"dive-hit",slamPower:.81});
+    input.rumble({type:"signature",slamPower:1.62});
+    for(const key of ["duration","strongMagnitude","weakMagnitude"])
+      assert.ok(calls[0][key]<calls[1][key] && calls[1][key]<calls[2][key]);
+  });
+});

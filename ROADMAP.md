@@ -1,6 +1,6 @@
 # Ringfall II production roadmap
 
-**Main after Ultra 0.5.0** · Reproduce contact issues with [frame links](docs/ultra.md#try-a-sequence). Check the neutral opening strike with assist on and off. Compare deck contact for long hair across ringside drops, sloped poses and the hair drag. The current floor constraint uses the actor's support height. Per-strand body and prop collision and hardware checks on physical phones remain open.
+**Main after Ultra 0.5.0** · Reproduce contact issues with [frame links](docs/ultra.md#try-a-sequence). Check the neutral opening strike with assist on and off. Both layers of long hair now respond to the floor and two approximate body shapes. Compare ringside drops, inverted holds and the hair drag from both sides. Hands, props, individual strand collisions and hardware checks on physical phones remain open.
 
 **13 December 2026 · Ultra 0.5.0 · rules 38** · [Release checks](docs/evidence/0.5.0-validation.md)
 

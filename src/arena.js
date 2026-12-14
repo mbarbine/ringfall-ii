@@ -442,18 +442,32 @@ export class Arena {
       this.mesh(combined, material);
     }
   }
+  retireCard() {
+    ++this.tokens;
+    for(const actor of this.actors) {
+      this.scene.remove(actor.root);
+      actor.release();
+    }
+    this.actors=[];
+    this.expose?.releaseTarget();
+  }
   async setCard(ids, venue, designs = []) {
     const token = ++this.tokens;
     this.build(venue);
-    const [actors, decor] = await Promise.all([
-      Promise.all(ids.map((id, i) => loadActor(id, designs?.[i]))),
-      this.decoration || stageVenue(venue, venues[venue]),
+    // A failed or superseded load must retire the resources that finished
+    // after it. Keep the cached venue alive while the next card uses it.
+    const loaded=await Promise.allSettled([
+      ...ids.map((id,i)=>loadActor(id,designs?.[i])),
+      this.decoration || stageVenue(venue,venues[venue]),
     ]);
-    if (token !== this.tokens) {
-      actors.forEach((a) => a.release());
-      if (decor !== this.decoration) decor.release();
+    const failure=loaded.find(entry=>entry.status==="rejected");
+    if (failure || token !== this.tokens) {
+      for(const entry of loaded)
+        if(entry.status==="fulfilled" && entry.value!==this.decoration)entry.value.release();
+      if(failure && token===this.tokens)throw failure.reason;
       return;
     }
+    const decor=loaded.pop().value,actors=loaded.map(entry=>entry.value);
     this.decoration = decor;
     this.venue.add(decor.group);
     this.actors.forEach((a) => {
@@ -522,7 +536,6 @@ export class Arena {
           skin.finish.value.set(studio.definition,studio.veins,kit,
             studio.ink && !actor.creation && kit && actor.id!=="holly_claw"?1:0);
         }
-        if(actor.hairMotion)actor.hairMotion.floor.value=actor.root.position.y;
         actor.fibres?.(actor,this.actors[f?.target],poseTick,this.quality==="performance",this.minimizeMotion.matches);
       }
       shadeContact(this.actors,m);

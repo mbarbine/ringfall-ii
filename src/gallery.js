@@ -4,7 +4,7 @@ import {spectator,blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
-import {dressStand,seatShadows,terracePose,showInstance} from "./terrace.js";
+import {dressStand,seatShadows,terracePose,showInstance,reactToPlay} from "./terrace.js";
 import {attachCrowdDeformation} from "./heritage/fan-gestures.js";
 
 const dummy=new T.Object3D(), gesture={};
@@ -198,15 +198,11 @@ export function buildGallery(group,scene,v,id) {
           if(m.version>=30 && !settle) {
             const lead=watchLift?Math.min(1,Math.max(0,(watchLift.age-s.row*4-n%7)/15)):0;
             const lift=lead*(.65+.35*Math.cos(phase));
-            const upset=event?.type==="near-fall" || event?.type==="reversal";
             const flinch=event?.type==="clash" || event?.type==="gear-stop";
             gesture.lean+=.16*lift-.21*reaction*Number(flinch);
             gesture.crouch+=.035*lift;
-            if(upset && n%3!==0) {
-              gesture.left-=.64*reaction;
-              gesture.right+=.64*reaction;
-              gesture.lean-=.18*reaction;
-            }
+            reactToPlay(gesture,event?.type,Math.min(1,reaction*energy*enthusiasm),
+              near,support,t*fan.tempo+phase);
           }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);

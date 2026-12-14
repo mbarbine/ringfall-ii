@@ -43,6 +43,43 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
   return out;
 }
 
+// The wrestler who got out of a pin owns the near-fall event. Their section
+// applauds the escape while fans of the pinning wrestler hold their heads.
+export function reactToPlay(out,type,amount,near,support,phase){
+  if(amount>0){
+    if(type==="near-fall" || type==="reversal" || type==="rope-save"){
+      const inward=support ? .25+.2*Math.sin(phase*14) : .16;
+      out.leftYaw+=inward*amount;
+      out.rightYaw-=inward*amount;
+      out.leftElbow+=(support ? .28 : .75)*amount;
+      out.rightElbow+=(support ? .31 : .72)*amount;
+      out.leftForward+=(support ? .58 : 1.08)*amount;
+      out.rightForward+=(support ? .65 : 1.1)*amount;
+      out.lean+=(support ? .08 : -.15)*amount;
+    }else if(type==="count"){
+      out.rightForward+=(support ? 1.18 : .37)*amount;
+      out.rightElbow+=.36*amount;
+      out.lean+=.13*amount;
+    }else if(type==="surface" || type==="break" || type==="dive-hit" || type==="throw"){
+      const recoil=amount*(.19+.81*near);
+      out.crouch+=.064*recoil;
+      out.leftElbow+=.48*recoil;
+      out.rightElbow+=.46*recoil;
+      out.rock+=Math.cos(phase)*.09*recoil;
+    }
+  }
+  // Idle habits, crowd gain and impact can all peak at the same instant.
+  out.left=Math.max(-1.45,out.left);
+  out.right=Math.min(1.45,out.right);
+  out.leftForward=Math.min(2.94,out.leftForward);
+  out.rightForward=Math.min(2.94,out.rightForward);
+  out.leftElbow=Math.min(2.13,out.leftElbow);
+  out.rightElbow=Math.min(2.13,out.rightElbow);
+  out.lean=Math.max(-.51,Math.min(.49,out.lean));
+  out.crouch=Math.min(.25,out.crouch);
+  return out;
+}
+
 // Extend the original two-arm shader with a bend about the pelvis and an
 // independent neck turn. All transforms below leave the soles in place.
 export function dressStand(geometry,material,head,merch=null,washLight={value:new T.Vector3()}) {

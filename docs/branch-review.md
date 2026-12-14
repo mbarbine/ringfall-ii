@@ -2,6 +2,8 @@
 
 ## Ultra integration
 
+The post-release pass adapted the parallel Contact Repair work on GPU resource ownership, hair clearance, spectator reactions and controller focus. Local reference points were `a1b5837`, `31f7942` and `d9b9a70`. Main extends that work to interrupted card loads, the return to the desk, moving hair ribbons and the first touch during entrances. The 0.5.0 tag remains fixed. This pass retains rules 38 and leaves the 0.5.1 simulation, room protocol and Worker changes in their separate integration.
+
 The presentation changes build directly on [Breakneck](https://github.com/mbarbine/plathorm-FRWF-2/commit/316e4aa34096ea84a584797c0cbc6200548fd65c). See [Ultra](ultra.md) for the renderer, controls and replay changes.
 
 During the 0.5.0 release review, all 26 non-main branches were zero commits ahead. The open pull request list was empty. The release commits went directly to main. No branch history was rewritten or removed. The last contact pass follows [44819cc](https://github.com/mbarbine/plathorm-FRWF-2/commit/44819ccd5fa19f6a4c59fdc8fc74ebc9fdb0f618).

@@ -2,6 +2,8 @@
 
 ## Ultra deployment checks
 
+For a local client-only check use `FRWF_STATIC_PREVIEW=1 npm run test:browser -- ultra.spec.js first-bell.spec.js gamepad-stall.spec.js`. Leave the variable unset for Worker, room and API coverage. On memory-constrained machines run the rig suite and Chromium in sequence. Check for shader errors on all nine shots and inspect both long and short hair after changing scenes.
+
 For the polish on main, compare the production Worker version with the build for the exact GitHub revision. Check the [paused reverse shot](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse), step one tick and copy its link. In a fresh royal match, try K during the intro and a single touch Kick after the bell in separate runs. Check the opponent's HP, mute, resume and reload. The tag predates these changes.
 
 Confirm [production](https://frwf2.ja1.io/api/release) reports 0.5.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.

@@ -13,7 +13,7 @@ export const stops = [
   { id: "backstage", x: -10, z: 8, poster: "claw-vs-trevor" },
   { id: "underground", x: 9, z: 11, poster: "tournament-opening" },
 ];
-export async function openGround(arena, id, design = null, visit = {}) {
+export async function openGround(arena, id, design = null, visit = {}, isCurrent=()=>true) {
   const cup = { id: "cup", x: 3.3, z: 7.3, poster: "tournament-opening" };
   const gates = [...stops, cup];
   const qualified = cupQualified(visit);
@@ -24,10 +24,19 @@ export async function openGround(arena, id, design = null, visit = {}) {
       s.id === "cup" ? !visit.cups : !visit.spots?.includes(s.id),
     ) ??
     selectable[0];
-  const [fair] = await Promise.all([
+  const [site,card] = await Promise.allSettled([
     stageFairground(gates),
     arena.setCard([id], "yard", [design]),
   ]);
+  // A late fairground must never swap out a newer match's venue or map.
+  const current=isCurrent();
+  if(!current || site.status==="rejected" || card.status==="rejected"){
+    if(site.status==="fulfilled")site.value.close();
+    if(!current)return null;
+    if(card.status==="fulfilled")arena.retireCard();
+    throw site.status==="rejected" ? site.reason : card.reason;
+  }
+  const fair=site.value;
   const old = arena.venue;
   old.visible = false;
   const ground = new T.Group();

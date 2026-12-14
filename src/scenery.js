@@ -1,3 +1,4 @@
+// src/scenery.js
 // Stage the preserved show equipment and audience at the scale of each venue.
 import {buildGallery} from "./gallery.js";
 import { createOfficial } from "./official.js";
@@ -39,10 +40,19 @@ function fit(object, extent, axis = "y") {
   g.add(object);
   return g;
 }
+function movingPerson(source, skeletons) {
+  const person = clone(source);
+  person.traverse(node => {
+    if (node.isSkinnedMesh) skeletons.add(node.skeleton);
+  });
+  return person;
+}
 export async function stageVenue(id, v) {
   const group = new T.Group(),
     mixers = [],
-    fans = [];
+    fans = [],
+    skeletons = new Set();
+  let released = false;
   const [audience,feature,ref,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
     await Promise.all([get("/characters/crowd.611818cc7545.glb"),
       id==="backstage"?get("/venue/completion/backstage-locker.fbcd81bc00ed.glb"):
@@ -129,7 +139,7 @@ export async function stageVenue(id, v) {
     // Retain the animated sign bearers and drinkers in the front row.
     if(i%2 && ![1,9,17].includes(i))continue;
     const item = crowd[i % crowd.length],
-      person = clone(item.scene),
+      person = movingPerson(item.scene, skeletons),
       row = i % 2;
     const g = fit(person, 1.38 + ((i * 7) % 5) * 0.085);
     place(
@@ -172,7 +182,7 @@ export async function stageVenue(id, v) {
   const stands=equipStands(group,fans);
   let guest;
   if(v.ring) {
-    const person=clone(crowd[0].scene),body=fit(person,1.72);
+    const person=movingPerson(crowd[0].scene,skeletons),body=fit(person,1.72);
     body.visible=false;
     group.add(body);
     const fan=person.getObjectByName("crowdHuman");
@@ -193,6 +203,13 @@ export async function stageVenue(id, v) {
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
   return { group, mixers, fans, gallery, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
     release() {
+      if(released)return;
+      released=true;
+      for(const mixer of [...mixers,...fans.map(f=>f.signMixer).filter(Boolean)])
+        mixer.uncacheRoot(mixer.getRoot());
+      // Crowd clones borrow source meshes and maps, but own the bone
+      // textures allocated when those independent poses are rendered.
+      for(const skeleton of skeletons)skeleton.dispose();
       gallery.release();equipment.dispose();ref.release();stands.release();guest?.release();
       debris.geometry.dispose();debris.material.dispose();debris.dispose();
     }
@@ -203,7 +220,9 @@ export async function stageVenue(id, v) {
 export async function stageFairground(stops) {
   const group = new T.Group(),
     mixers = [],
-    hosts = [];
+    hosts = [],
+    skeletons = new Set();
+  let closed = false;
   const props = {
     yard: [
       ["event-canopy", 4.8, 0, 0, -2.8],
@@ -277,7 +296,7 @@ export async function stageFairground(stops) {
       entrance.add(model);
     }
     const source = people[i % people.length],
-      person = clone(source.scene);
+      person = movingPerson(source.scene, skeletons);
     const host = fit(person, 1.57 + (i % 3) * 0.08);
     host.position.set(stop.x + (i % 2 ? -1.55 : 1.55), 0, stop.z - 0.53);
     entrance.add(host);
@@ -311,7 +330,10 @@ export async function stageFairground(stops) {
       }
     },
     close() {
+      if(closed)return;
+      closed=true;
       for (const m of mixers) m.uncacheRoot(m.getRoot());
+      for (const skeleton of skeletons) skeleton.dispose();
       for (const grove of stands) grove.dispose();
       group.removeFromParent();
     },

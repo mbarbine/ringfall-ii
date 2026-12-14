@@ -67,11 +67,13 @@ These two fictional FRWF wrestlers use the existing design format and original r
 
 Cinema graphics uses a WebGL2 floating-point colour buffer when supported, reads depth to soften distant seats and rolls the highlights off after the lighting pass. Auto can drop the lens pass as the frame budget shrinks. Performance uses direct rendering. Film contrast, Background blur, Crowd energy and Backlight are independent controls. Dale's existing poster supplies luminance over the lower face and camouflage chest graphic. The live eye rig remains visible.
 
-The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.
+The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. On a close escape, one section applauds and the other raises hands toward faces. A nearby crash makes the front row flinch. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.
+
+Long hair and its separate ribbons bend around approximate shapes fitted to the wrestler and the nearest opponent or active partner. Loose ends spread at the deck. This can still miss contact with limbs and props.
 
 ## Play Surge
 
-At the wide **Rush** or **Royal** bell in local singles, tap Punch, Kick, Smack or Kung kick with the stick centred. With assist on, this runs into the chosen strike. A key pressed during the entrance carries through to the bell. Steering, Guard and explicit Run keep manual control. The opening shortcut ends as soon as the match clock starts.
+At the wide **Rush** or **Royal** bell in local singles, tap Punch, Kick, Smack or Kung kick with the stick centred. With assist on, this runs into the chosen strike. Touch Punch or Kick during the entrance to skip straight to that move. A keyboard or gamepad press also carries through to the bell. Steering, Guard and explicit Run keep manual control. The opening shortcut ends as soon as the match clock starts. The opponent can still block or clash.
 
 From 2.2 to 5.4 metres out in a local singles match, hold **Run** and press **Action**. Use **Shift + E** on the keyboard or push the touch stick to its rim while tapping Action. Steer across the other wrestler for a different line. Tap **Jump** before contact to take the aerial route. Choose Punch, Kick, Grab or Fly to change the attack. Without a choice, the assist uses the opponent’s posture, the opening seed and your last run. Guard or pull away to cancel the run.
 

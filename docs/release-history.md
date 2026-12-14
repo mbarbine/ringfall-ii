@@ -2,6 +2,8 @@
 
 ## Main after 0.5.0 · First strike and replay polish
 
+Punch and Kick are available during the entrance. Releasing a controller chord off-screen clears it on return. Replacing cards releases cloned skeletons, returning to the desk frees the cinema buffer and a cancelled fairground visit cannot replace a newer match. The skin shader now uses a distinct highlight name. Long locks bend around both wrestlers, and supporters react differently to a narrow escape.
+
 The bell preserves the first input and held modifiers. Wide assisted starts can run into a single strike. Live audio, impact volume and weighted controller feedback cover both ordinary exchanges and big landings. Reverse shots recoil along the lens. Long hair spreads at deck height, the house moves before the bell and ringside spectators react to surface impacts. [Film room](ultra.md) adds exact frame links. The original tag and rules 38 are unchanged.
 
 ## 0.5.0 · Ultra

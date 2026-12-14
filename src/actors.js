@@ -91,11 +91,14 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
   const root = new T.Group(),
     pivot = new T.Group(),
     body = clone(source),
-    bones = {};
+    bones = {},
+    skeletons = new Set();
+  let released = false;
   root.add(pivot);
   pivot.add(body);
   body.traverse((o) => {
     if (o.isSkinnedMesh) {
+      skeletons.add(o.skeleton);
       o.material = o.material.clone();
       o.material.map = o.material.name === "hair" ? hair : skin;
       o.material.roughness = 0.77;
@@ -244,6 +247,8 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     },
     travel: new T.Vector3(),
     release() {
+      if (released) return;
+      released = true;
       for (const m of gear) {
         m.removeFromParent();
         m.geometry.dispose();
@@ -255,6 +260,9 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
       body.traverse((o) => {
         if (o.isSkinnedMesh) o.material.dispose();
       });
+      // SkeletonUtils clones own their bone textures. Pads and boots share
+      // those clones; source meshes and cached portrait/kit maps stay alive.
+      for (const skeleton of skeletons) skeleton.dispose();
     },
   };
 }

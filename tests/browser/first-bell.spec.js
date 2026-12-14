@@ -14,6 +14,17 @@ test("Quick match waits in reach and a real first key can score",async({page})=>
   await page.locator("#close-help").click();
   await page.locator("#player").selectOption("chad");
   await page.locator("#opponent").selectOption("dale");
+  // Fix only the next booking draw. The live normal CPU can legitimately
+  // meet this opener with a clash (seed 2). Seed 1 tests scored contact.
+  await page.evaluate(()=>{
+    const random=crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues=values=>{
+      if(!(values instanceof Uint32Array) || values.length!==1)return random(values);
+      delete crypto.getRandomValues;
+      values[0]=1;
+      return values;
+    };
+  });
   await page.locator("#quick").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#coach")).toHaveText(/In reach|Step in · Punch or Kick to leap into range/);

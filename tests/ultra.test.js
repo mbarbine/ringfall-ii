@@ -8,6 +8,40 @@ import {royalRole,blockParty} from "../src/royal-card.js";
 import {createMatch,step} from "../src/simulation.js";
 import {displayName} from "../src/creations.js";
 import {packFrame,readFrame} from "../src/broadcast.js";
+import {reactToPlay,terracePose} from "../src/terrace.js";
+import {fitHairContacts,hairContacts} from "../src/filaments.js";
+import {Group} from "three";
+
+test("a saved near fall separates the two sections and a nearby landing has more weight",()=>{
+  const seat=()=>terracePose(2,.6,.4,0,0,0,0,false);
+  const react=(type,support,near=0)=>reactToPlay(seat(),type,.8,near,support,2);
+  const relieved=react("near-fall",true),stunned=react("near-fall",false);
+  assert.deepEqual(relieved,react("near-fall",true));
+  assert.ok(stunned.leftElbow>relieved.leftElbow && stunned.lean<relieved.lean);
+  assert.ok(react("count",true).rightForward>react("count",false).rightForward);
+  assert.ok(react("throw",false,1).crouch>react("throw",false,0).crouch);
+  assert.deepEqual(reactToPlay(seat(),"throw",0,1,true,3),seat());
+});
+
+test("long hair tracks the other body in world space and releases it across floor changes",()=>{
+  const root=new Group(),other=new Group(),contacts=hairContacts();
+  const actor={root,bones:{pelvis:new Group(),chest:new Group()},hairMotion:{long:true,contacts}};
+  const partner={bones:{pelvis:new Group(),head:new Group()}};
+  root.add(...Object.values(actor.bones));
+  other.add(...Object.values(partner.bones));
+  root.position.set(1,-.67,2);
+  other.position.set(.6,-.67,2);
+  partner.bones.head.position.set(.1,1.8,0);
+  fitHairContacts(actor,partner);
+  assert.deepEqual(contacts.frOwnHip.value.toArray(),[1,-.67,2]);
+  assert.deepEqual(contacts.frOtherHead.value.toArray(),[.6+.1,1.8-.67,2]);
+  assert.ok(contacts.frRadii.value.y>0);
+  assert.equal(contacts.frRadii.value.z,-.67);
+  root.position.y=0;
+  fitHairContacts(actor);
+  assert.equal(contacts.frRadii.value.y,0);
+  assert.equal(contacts.frRadii.value.z,0);
+});
 
 test("the sixth consecutive activation opens the panel and resets the count",()=>{
   const click=toggleStreak();

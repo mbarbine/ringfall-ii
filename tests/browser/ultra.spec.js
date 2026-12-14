@@ -85,15 +85,19 @@ test("a royal entrance kick starts the match and the live sound switch persists"
   await page.goto("/");
   await expect(page.locator("#audio")).toHaveText("Sound on");
 });
-test("one tap on the phone Kick button reaches the rival at the royal bell",async({browser,baseURL})=>{
+for(const during of [true,false])test("phone Kick scores "+(during?"during the royal intro":"after the royal bell"),async({browser,baseURL})=>{
   const context=await browser.newContext({baseURL,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
   try{
     const page=await context.newPage();
     await page.goto("/?quick=royal");
     const kick=page.locator('[data-control="kick"]');
+    await expect(page.locator("#intro")).toBeVisible({timeout:60000});
+    if(!during)await expect(page.locator("#intro")).toBeHidden({timeout:60000});
     await expect(kick).toBeVisible({timeout:60000});
     await expect(page.locator(".fighter-stats").nth(1)).toContainText("100 HP");
+    if(during)await expect(page.locator("#intro")).toBeVisible();
     await kick.tap();
+    await expect(page.locator("#intro")).toBeHidden({timeout:15000});
     await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:45000});
   }finally{await context.close();}
 });

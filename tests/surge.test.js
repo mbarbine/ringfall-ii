@@ -8,6 +8,15 @@ import {blockParty} from "../src/royal-card.js";
 
 const pair=(seed=123)=>createMatch({ids:["chad","mondo"],seed,venue:"dome",opening:"rush",closeStart:true});
 const start={run:true,act:"action"};
+test("at the close rail the same punch can land or clash with the rival's own attack",()=>{
+  for(const [seed,type] of [[1,"punch"],[2,"clash"]]){
+    const m=createMatch({ids:["chad","dale"],seed,venue:"dome",format:"standard",mode:"singles",
+      opening:"rail",closeStart:true,difficulty:"normal"});
+    for(let t=0;t<10;t++)step(m,{0:surgeInput(m,cleanInput(t?{}:{act:"punch"}),true)});
+    assert.ok(m.events.some(e=>e.slot===0 && e.type===type && e.t===9));
+    assert.equal(m.players[1].hp<100,type==="punch");
+  }
+});
 test("a single neutral bell strike reaches the royal opponent and respects manual overrides",()=>{
   for(const act of ["kick","punch","kung","smack"]){
     for(let seed=0;seed<48;seed++){
