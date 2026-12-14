@@ -8,6 +8,8 @@ The release name follows the requested 0.5.0 numbering after 0.39.0. The default
 
 The spring entrance introduces two larger builds. Surge makes twenty run and jump branches accessible through Run + Action. On a knockdown, choose among five follow-ups. Eight recent openings and six pinned favourites keep their seed. Camera cutaways, revised grips, varied band shirts, venue wear and a new sound mix complete this pass.
 
+The final contact pass corrects a folded shin on tight airborne kicks. Pausing an automatically scaled replay restores detail and resizing the paused window redraws the current tick. [Verification and limits](evidence/0.5.0-validation.md)
+
 ## 0.39.0 · Breakneck
 
 [Twenty new attacks](breakneck.md), floor movement, mount escapes and paired release cues arrive in rules 38. Local slams gain a time ramp, camera response and layered ring sound. Damage accumulates on each side of the body and affects clothing, swelling, cuts and transfer to the mat.

@@ -113,8 +113,13 @@ export class Arena {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.pixelCap));
+    // A stopped replay can spend one frame on detail even after automatic
+    // scaling kicked in. Keep the saved budget for the next live frame.
+    const still=this.reviewStill && this.quality!=="performance";
+    const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):0;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,Math.max(floor,this.pixelCap)));
     this.renderer.setSize(w, h, false);
+    if(this.reviewStill)this.poseTick=null;
     this.viewHeight=h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -467,7 +472,12 @@ export class Arena {
     if(m.version>=25 && m.result?.winner!=null && m.options.mode!=="training" &&
         m.showcase==null && !replayEvent && !tabletop && (m.options.mode==="online" || this.minimizeMotion.matches))
       m=stageMoment(m,2.35,true);
-    if ((!this.quality || this.quality === "auto") && !tabletop &&
+    const still=!!replayEvent?.freeze;
+    if(still!==!!this.reviewStill){
+      this.reviewStill=still;
+      this.resize();
+    }
+    if (!still && (!this.quality || this.quality === "auto") && !tabletop &&
         adapt(this.budget, dt, this.touchDisplay.matches)) {
       const before = Math.min(devicePixelRatio, this.pixelCap);
       this.pixelCap = this.budget.cap;

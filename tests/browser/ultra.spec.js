@@ -36,6 +36,17 @@ test("the film room renders all nine shots with working frame controls",async({p
     await expect(page.locator("#film-frame")).toHaveText("F "+tick);
     await page.locator("#film-angle").click();
     await expect(page.locator("#film-angle")).toHaveText("Side");
+    if(scene==="surge"){
+      // A stopped shot must recover its detail even on a slow compositor.
+      const pixels=()=>page.locator("#arena").evaluate(c=>c.width/c.clientWidth);
+      await expect.poll(pixels).toBeGreaterThanOrEqual(.99);
+      const size=page.viewportSize();
+      await page.setViewportSize({width:size.width-30,height:size.height});
+      await expect.poll(()=>page.locator("#arena").evaluate(c=>c.width)).toBe(size.width-30);
+      await expect(page.locator("#film-frame")).toHaveText("F 46");
+      await page.setViewportSize(size);
+      await expect.poll(pixels).toBeGreaterThanOrEqual(.99);
+    }
     await page.keyboard.press("F2");
     await expect(page.locator("#film-tools")).toBeHidden();
     await page.screenshot({path:info.outputPath(scene+".png")});
@@ -70,5 +81,9 @@ test("a royal quick card reaches the opening bell with both wrestlers",async({pa
   await page.locator("#seed-book summary").click();
   await page.locator('[data-book="pin"]').click();
   await expect(page.locator("#seed-book summary span")).toContainText("1 pinned");
+  const card=await page.locator("#seed-book select").inputValue();
+  await page.reload();
+  await expect(page.locator("#seed-book summary span")).toContainText("1 pinned");
+  await expect(page.locator("#seed-book select")).toHaveValue(card);
   expect(errors).toEqual([]);
 });

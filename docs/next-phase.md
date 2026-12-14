@@ -2,7 +2,9 @@
 
 ## Ultra acceptance
 
-Use [all five scenes](ultra.md). Scrub forward and back through the same hit. Inspect grip release, the hair bundle and shirt wear from both sides. Repeat at ⅛×, with reduced motion and with blood disabled. Confirm speed remains independent of shared room timing.
+Use [all nine scenes](ultra.md). Scrub forward and back through the same hit. Inspect grip release, the hair bundle and shirt wear from both sides. Repeat at ⅛×, with reduced motion and with blood disabled. Confirm speed remains independent of shared room timing.
+
+Compare Air surge at F 46 from Side and Reverse. The sole should lead the knee into the opponent. Resize the paused view, step back once and advance again. For the two royal finishes inspect the last five ticks before F 128 or F 113 and the first seven after. Save the matchup link, view, frame, device and input sequence when reporting a mismatch. [Release evidence](evidence/0.5.0-validation.md)
 
 ## Breakneck acceptance
 

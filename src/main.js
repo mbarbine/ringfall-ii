@@ -2055,7 +2055,7 @@ function frame() {
     const prior=showing.tick;
     if(filmTools.frame(showing,clip,$("studio").open?0:dt,settings.reduced)){
       const event={...clip.event,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
-      if(showing.playing || arena.poseTick!==showing.tick) {
+      if(showing.playing || !arena.reviewStill || arena.poseTick!==showing.tick) {
         const frame=highlights.at(showing.tick);
         arena.draw(frame,dt,event);
         if(sound && audioCtx && showing.playing && showing.tick>prior){

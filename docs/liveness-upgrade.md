@@ -4,6 +4,8 @@
 
 The [film room](ultra.md) records one snapshot per available simulation tick for rules 38, retaining the recent 116 ticks plus the best highlight. The renderer can change the playback cadence independently. No new server command, protocol field or room role is involved.
 
+Compare the nine shots with the same camera and replay rate. Press **F2** for an unobstructed view. When you pause, automatic graphics spends one frame restoring detail. Play resumes with the previous live budget. For local singles, **Shift + E** starts Surge within range. Saved matchups keep the opening seed, while a replay retains the actions that led to contact.
+
 ## Rules 38 runtime
 
 [Breakneck](breakneck.md) uses ordinary commands for the CPU and player. The CPU selects a running lane at commitment, filters recently attempted moves and can crawl while hurt. A local presentation ramp operates after the throw answer window. Authoritative rooms and the continuous show keep their normal clocks. Samples carry the public release choice and time, the boolean answer, rope reaction, crawl and regional damage. A rules change invalidates unstarted invitations from older versions. See [release procedure](operations.md).

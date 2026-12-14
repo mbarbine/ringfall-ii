@@ -4,7 +4,7 @@
 
 [Play the Front Royal block party](https://frwf2.ja1.io/?quick=royal). The desk opens with the King and Queen of England, two original FRWF characters. Book the full roster from either corner.
 
-[Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear)
+[Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear) · [Release checks](docs/evidence/0.5.0-validation.md)
 
 Click **Fire / Ice** six times in a row for **Admin mode**. Tune punch speed, slam timing, camera, outfits, hair and damage locally. Step through a replay with −1 and +1. Use F2 for a clean shot. See the [Kick](https://frwf2.ja1.io/?film=kick), [Air surge](https://frwf2.ja1.io/?film=surge) and both royal finishes in the nine-scene Film room. Choose **Classic** to put Chad in wrestling trunks.
 

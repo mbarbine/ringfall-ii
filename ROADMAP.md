@@ -1,6 +1,6 @@
 # Ringfall II production roadmap
 
-**13 December 2026 · Ultra 0.5.0 · rules 38**
+**13 December 2026 · Ultra 0.5.0 · rules 38** · [Release checks](docs/evidence/0.5.0-validation.md)
 
 The goal is superhuman wrestling in a believable Front Royal. The block-party card opens with an original royal duo. Seats have distinct reactions, allegiances and response times. The camera protects the view of ringside action. The lighting pass separates spectators and athletes by depth. Next priorities are a higher-detail crowd mesh, calibrated face scans with permission, multi-angle contact review and performance profiling on physical phones.
 

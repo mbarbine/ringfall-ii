@@ -592,6 +592,19 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
   transfer.subVectors(target, hip);
   const length = transfer.length();
   let shortfall = length - chain.first - (knee ? 0 : chain.second);
+  // In a short airborne charge the hips can overtake the boot, folding the
+  // shin under the knee at the hit. Keep a small bend in the striking leg
+  // and let the body trail the ankle without moving a grounded support foot.
+  if(actor.rules>=38 && !actor.planted && chain===contact.leg && shortfall<0 &&
+      /^(stampede|switchback|blue_ridge|cascade|faultline)_kick$/.test(actor.transition.action)){
+    actor.root.getWorldQuaternion(rootQ);
+    transfer.applyQuaternion(inverse.copy(rootQ).invert());
+    const span=.974*(chain.first+chain.second);
+    const line=Math.sqrt(Math.max(0,span*span-transfer.y**2-transfer.x**2));
+    const give=clamp(line-transfer.z,0,.34);
+    moveBase(actor,transfer.set(0,0,-give*weight));
+    return;
+  }
   // In tight quarters an elbow can pass the target before it unfolds.
   // Draw the shoulder back along local forward until the upper arm fits.
   if(actor.rules>=38 && actor.transition.action==="comet_high_elbow" && shortfall<0) {

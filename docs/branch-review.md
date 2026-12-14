@@ -4,6 +4,8 @@
 
 The presentation changes build directly on [Breakneck](https://github.com/mbarbine/plathorm-FRWF-2/commit/316e4aa34096ea84a584797c0cbc6200548fd65c). See [Ultra](ultra.md) for the renderer, controls and replay changes.
 
+During the 0.5.0 release review, all 26 non-main branches were zero commits ahead. The open pull request list was empty. The release commits went directly to main. No branch history was rewritten or removed. The last contact pass follows [44819cc](https://github.com/mbarbine/plathorm-FRWF-2/commit/44819ccd5fa19f6a4c59fdc8fc74ebc9fdb0f618).
+
 ## Breakneck reconciliation
 
 [PR 19](https://github.com/mbarbine/plathorm-FRWF-2/pull/19) brought in the Contact Repair integration document. [Full Contact](https://github.com/mbarbine/plathorm-FRWF-2/commit/8c8a608d0cba067fedf053777ce4ca9648055940) then updated the game. Before Breakneck, all 26 non-main heads compared at zero commits ahead of that revision and the open pull request list was empty. No branch needed a second merge. See [current release](breakneck.md).

@@ -6,6 +6,10 @@ Open [Film room](ultra.md) at the desk. Click the theme six times to tune local 
 
 [Royal block party](https://frwf2.ja1.io/?quick=royal) opens the new pair. Rotate the two selections to play as the Queen. Both are available from the desk.
 
+For a running jump kick, hold **Shift** and press **E** a few steps away. Tap **Space**, then **K**. On touch, push the stick to the edge and tap **Action**, **Jump**, then **Kick**. [Surge](ultra.md#play-surge) also accepts a follow-up during the first 28 ticks of a clean knockdown. Steer to crawl while down. Use Action to get up when the prompt appears.
+
+Use **Saved matchups** on the desk to pin the opening, roll a new seed or copy the setup. Use **Impact replay** to review the actual hit. **F2** hides the overlay. [Nine example shots](ultra.md#try-a-sequence) cover kicks, slams, grip, punches and wear.
+
 [Breakneck](breakneck.md) adds a running move set, an airborne set and charged specials. After a clean hand combination, Grab from the tie requests the wrestler's chain throw. A front Kick starts a knee. In Change Levels the neutral standing kick seeks the missing zone. Direct calls still override assistance. For repeatable input checks see [validation](evidence/0.39.0-validation.md).
 
 **Combat review and implementation plan · 13 December 2026**
