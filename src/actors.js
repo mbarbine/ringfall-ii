@@ -259,6 +259,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
       owned.forEach((g) => g.dispose());
       body.traverse((o) => {
         if (o.isSkinnedMesh) o.material.dispose();
+        if (o===hairMesh) o.customDepthMaterial?.dispose();
       });
       // SkeletonUtils clones own their bone textures. Pads and boots share
       // those clones; source meshes and cached portrait/kit maps stay alive.

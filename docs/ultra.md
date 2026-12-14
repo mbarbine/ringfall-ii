@@ -4,7 +4,9 @@
 
 On current main, **Copy frame link** pauses a built-in scene on a whole tick. The link opens on that tick and camera, as in [Air surge, reverse, F 46](https://frwf2.ja1.io/?film=surge&frame=46&angle=reverse). If the browser blocks clipboard access, copy the selected URL. Local graphics and tuning still apply. Personal match replays stay local.
 
-Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse, High and Tight change the camera. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match. Turn on Sound to hear contact during playback. Seeking a still frame stays silent. Press **F2** to hide the overlays and again to restore them.
+Try [Blood flow at F 74](https://frwf2.ja1.io/?film=wear&frame=74&angle=side) with blood and motion enabled. This frame is 13 ticks after the last strike. The renderer uses the contact poses at 35 and 61 to place the overlapping sprays. Stepping back and returning restores the drops and the spectators’ gestures without replaying any impact sounds. Long hair casts a shadow from the same bent shape as the visible hair.
+
+Open **Film room** at the match desk. Select a shot, press Pause and use −1 or +1 to move by one simulation tick. Drag the playhead to rewind. Auto, Side, Reverse and High keep both heads in frame on standing facial strikes. Tight prioritizes the point of contact. Loop keeps a shot running. Auto speed eases through impact. Set ⅛×, ¼×, ½× or 1× for a constant speed. The same transport works on the best impact from a match. Turn on Sound to hear contact during playback. Seeking a still frame stays silent. Press **F2** to hide the overlays and again to restore them.
 
 | Shot | Look for |
 | --- | --- |

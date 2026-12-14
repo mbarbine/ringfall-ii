@@ -6,6 +6,26 @@ import { equipment } from "./environment.js";
 const bounds = new Box3(), position = new Vector3(), direction = new Vector3();
 const landmarks = ["head", "pelvis", "leftFoot", "rightFoot", "leftHand", "rightHand"];
 
+// Fit both heads after recoil and roll. Correct a short frame with a small
+// pan first. Pull back only when the two padded heads cannot fit together.
+export function frameFaces(camera,actors){
+  camera.updateMatrixWorld(true);
+  const yLimit=Math.tan(camera.fov*Math.PI/360)*.88,xLimit=yLimit*camera.aspect;
+  let xMin=-Infinity,xMax=Infinity,yMin=-Infinity,yMax=Infinity;
+  for(const actor of actors){
+    actor.bones.head.getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
+    const {x,y,z}=position;
+    xMin=Math.max(xMin,x+.17+z*xLimit);
+    xMax=Math.min(xMax,x-.17-z*xLimit);
+    yMin=Math.max(yMin,y+.21+z*yLimit);
+    yMax=Math.min(yMax,y-.17-z*yLimit);
+  }
+  const dolly=Math.max(0,(xMin-xMax)/(2*xLimit),(yMin-yMax)/(2*yLimit));
+  camera.translateX(Math.max(xMin-dolly*xLimit,Math.min(0,xMax+dolly*xLimit)));
+  camera.translateY(Math.max(yMin-dolly*yLimit,Math.min(0,yMax+dolly*yLimit)));
+  camera.translateZ(dolly);
+}
+
 // Root coordinates are at the heels. A grounded fighter's head can be nearly
 // two metres away. Frame the actual skeletons, including when scrubbing.
 export function replayFrame(actors, target, eye, aspect, axis, floor) {

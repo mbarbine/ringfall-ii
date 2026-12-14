@@ -2093,7 +2093,7 @@ function frame() {
     const clip = highlights.best;
     const prior=showing.tick;
     if(filmTools.frame(showing,clip,$("studio").open?0:dt,settings.reduced)){
-      const event={...clip.event,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
+      const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
       if(showing.playing || !arena.reviewStill || arena.poseTick!==showing.tick) {
         const frame=highlights.at(showing.tick);
         arena.draw(frame,dt,event);

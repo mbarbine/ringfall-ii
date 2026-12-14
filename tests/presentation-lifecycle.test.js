@@ -9,6 +9,10 @@ import {buildActor} from "../src/actors.js";
 import {cinemaLens} from "../src/cinema.js";
 import {stageVenue,stageFairground} from "../src/scenery.js";
 import {openGround} from "../src/showground.js";
+import {makeReel} from "../src/film-room.js";
+import {ImpactFX,crowdReaction} from "../src/ringside.js";
+import {poseCard} from "../src/ensemble.js";
+import {frameFaces} from "../src/framing.js";
 import {venues} from "../src/league.js";
 import art from "../src/data/visuals.json" with {type:"json"};
 
@@ -23,10 +27,97 @@ function actorResources(root){
   root.traverse(node=>{
     if(node.geometry)geometry.add(node.geometry);
     if(node.material)for(const material of [].concat(node.material))materials.add(material);
+    if(node.customDepthMaterial)materials.add(node.customDepthMaterial);
     if(node.skeleton)skeletons.add(node.skeleton);
   });
   return {geometry,materials,skeletons};
 }
+
+test("a cold frame link and a rewind land every droplet at its continuous playback position",async()=>{
+  const {film}=makeReel("wear");
+  const frames=film.best.frames;
+  const actors=await Promise.all(frames[0].players.map(async({id})=>{
+    const file=await readFile(new URL("../public"+art.fighters[id].model,import.meta.url));
+    const {scene}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),"");
+    return buildActor(id,scene);
+  }));
+  const forward=new ImpactFX(new Scene()),linked=new ImpactFX(new Scene());
+  const pose=frame=>poseCard(actors,frame);
+  const particles=fx=>fx.drops.instanceMatrix.array.slice(0,fx.drops.count*16);
+  try{
+    const tick=film.best.event.t+13;
+    const paused=film.at(tick);
+    for(const frame of frames){
+      if(frame.tick>tick)break;
+      pose(frame);
+      forward.draw(frame,actors,true,true);
+    }
+    assert.ok(forward.drops.count>0);
+    const seen=[];
+    linked.primeReplay(paused,actors,frames,f=>{seen.push(f.tick);pose(f)});
+    assert.deepEqual(seen.filter(t=>t===35 || t===61),[35,61]);
+    assert.ok(seen.length<=70);
+    pose(paused);
+    linked.draw(paused,actors,true,true);
+    assert.deepEqual(particles(linked),particles(forward));
+    // Opening on the exact strike must warm the transition into contact.
+    linked.bind(null);
+    const strike=film.at(film.best.event.t);
+    linked.primeReplay(strike,actors,frames,pose);
+    pose(strike);
+    linked.draw(strike,actors,true,true);
+    assert.deepEqual(linked.bursts[0].origin,forward.bursts[0].origin);
+    linked.draw(film.at(0),actors,true,true);
+    assert.equal(linked.drops.count,0);
+    linked.primeReplay(paused,actors,frames,f=>{
+      assert.ok(f.tick>=paused.tick-18,"known contacts should be reused");
+      pose(f);
+    });
+    pose(paused);
+    linked.draw(paused,actors,true,true);
+    assert.deepEqual(particles(linked),particles(forward));
+    const hair=actorResources(actors[0].root).materials;
+    const depth=[...hair].find(m=>m.isMeshDepthMaterial);
+    assert.ok(depth);
+    const retired=observe(depth);
+    actors[0].release();
+    assert.equal(retired(),1);
+  }finally{
+    for(const actor of actors)actor.release();
+    for(const fx of [forward,linked]){fx.drops.geometry.dispose();fx.drops.material.dispose();fx.drops.dispose();}
+  }
+});
+
+test("facial replays protect both crowns after roll and recoil on short and portrait screens",()=>{
+  const actors=[-.88,.95].map((x,i)=>{
+    const head=new Group();
+    head.position.set(x,i ? 1.82 : 1.19,i ? .31 : -.25);
+    return {bones:{head}};
+  });
+  for(const aspect of [390/844,16/9,844/390])for(const side of [-1,1]){
+    const cam=new PerspectiveCamera(37,aspect,.05,80);
+    cam.position.set(0,1.02,side*2.3);
+    cam.lookAt(0,.91,0);cam.rotateZ(.074);
+    frameFaces(cam,actors);
+    cam.updateMatrixWorld(true);
+    for(const {bones:{head}} of actors)for(const x of [-.17,.17])for(const y of [-.17,.21]){
+      const p=head.position.clone().applyMatrix4(cam.matrixWorldInverse);
+      p.x+=x;p.y+=y;p.applyMatrix4(cam.projectionMatrix);
+      assert.ok(Math.abs(p.x)<=.881 && Math.abs(p.y)<=.881);
+    }
+  }
+});
+
+test("a fan's clip follows a replay seek, freezes for reduced motion and ignores render time",()=>{
+  const times=[];
+  const idle={getMixer:()=>({setTime:t=>times.push(t)})};
+  const set={fans:[{group:new Group(),base:0,angle:0,idle}]};
+  for(const tick of [3,72,3,50,78])
+    crowdReaction(set,{tick,events:[],players:[]},tick===50 || tick===78);
+  assert.notEqual(times[0],times[1]);
+  assert.equal(times[0],times[2]);
+  assert.deepEqual(times.slice(-2),[0,0]);
+});
 
 test("repeated actor replacement releases cloned bones and fitted resources without retiring shared assets",async()=>{
   const bytes=await readFile(new URL("../public"+art.fighters.chad.model,import.meta.url));

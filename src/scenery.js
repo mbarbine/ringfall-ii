@@ -174,7 +174,6 @@ export async function stageVenue(id, v) {
         ) ?? item.animations[0],
       );
       fan.cheer.play().setEffectiveWeight(0);
-      mixer.setTime(i * 0.41);
       mixers.push(mixer);
     }
   }

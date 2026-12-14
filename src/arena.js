@@ -15,7 +15,7 @@ import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
 import {bowRope} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
-import { clearance, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
+import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -449,6 +449,7 @@ export class Arena {
       actor.release();
     }
     this.actors=[];
+    this.impactFX.bind(null);
     this.expose?.releaseTarget();
   }
   async setCard(ids, venue, designs = []) {
@@ -481,6 +482,21 @@ export class Arena {
     this.snap = true;
     this.poseTick = null;
   }
+  poseOnDeck(m,house=m) {
+    poseCard(this.actors,house,this.blood);
+    const v = venues[this.venueId];
+    const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
+    if (q) {
+      for (const [i, actor] of this.actors.entries()) {
+        const f = m.players[i];
+        if (f.outside || f.mode === "thrown") continue;
+        const onBack = f.mode === "grounded" || f.mode === "down" || f.mode === "covered";
+        actor.root.position.y += deckHeight(v, q,
+          f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
+      }
+    }
+    return q;
+  }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
     if(m.version>=25 && m.result?.winner!=null && m.options.mode!=="training" &&
@@ -489,6 +505,10 @@ export class Arena {
     const still=!!replayEvent?.freeze;
     if(still!==!!this.reviewStill){
       this.reviewStill=still;
+      // Restore the desktop key for a single still without resetting the
+      // live budget or overriding the player's performance setting.
+      this.renderer.shadowMap.enabled=this.quality!=="performance" &&
+        (this.quality==="cinema" || this.budget.shadows || (still && !this.touchDisplay.matches));
       this.resize();
     }
     if (!still && (!this.quality || this.quality === "auto") && !tabletop &&
@@ -503,7 +523,6 @@ export class Arena {
     this.night?.(m,this.minimizeMotion.matches);
     this.apron?.(m,this.minimizeMotion.matches);
     this.glints?.(m,this.minimizeMotion.matches || this.quality==="performance" || !!tabletop);
-    this.decoration?.mixers.forEach((mixer) => mixer.update(dt));
     // Let the wrestlers breathe before the first input. The menu clock
     // cannot advance the opponent, drain stamina or write replay commands.
     const atBell=m.version>=35 && m.tick===0 && m.options.closeStart && !m.showground &&
@@ -516,19 +535,10 @@ export class Arena {
     if (this.poseTick !== poseTick) {
       this.poseTick = poseTick;
       for(const actor of this.actors)actor.lightRig=this.quality==="performance" || this.minimizeMotion.matches;
-      poseCard(this.actors,house,this.blood);
-      const v = venues[this.venueId];
-      const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
-      if (q) {
-        for (const layer of this.deck) layer.morphTargetInfluences = q;
-        for (const [i, actor] of this.actors.entries()) {
-          const f = m.players[i];
-          if (f.outside || f.mode === "thrown") continue;
-          const onBack = f.mode === "grounded" || f.mode === "down" || f.mode === "covered";
-          actor.root.position.y += deckHeight(v, q,
-            f.x - (onBack ? Math.sin(f.angle) : 0), f.z - (onBack ? Math.cos(f.angle) : 0));
-        }
-      }
+      if(replayEvent?.frames && !this.minimizeMotion.matches)
+        this.impactFX.primeReplay(m,this.actors,replayEvent.frames,frame=>this.poseOnDeck(frame));
+      const q=this.poseOnDeck(m,house);
+      if(q)for(const layer of this.deck)layer.morphTargetInfluences=q;
       for(const [i,actor] of this.actors.entries()){
         const f=m.players[i];
         const kit=actor.creation?0:wardrobe(m.options.seed,actor.id,i);
@@ -654,7 +664,7 @@ export class Arena {
       this.camPos.y -= 0.26 * progress;
       this.camPos.x += Math.sign(target.x) * 0.37 * progress;
     }
-    let pair;
+    let pair,faces;
     if (replayEvent && !count?.path) {
       const a = m.players[replayEvent.slot],
         b = m.players[replayEvent.target];
@@ -698,6 +708,7 @@ export class Arena {
           const dist = 2.45 * Math.max(1, 1.54 / this.camera.aspect);
           this.toward.set(centerX, focusY, centerZ);
           this.camPos.set(centerX + Math.sin(axis) * dist, focusY + 0.19, centerZ + Math.cos(axis) * dist);
+          if(view!==4)faces=pair;
           pair = null;
         }
         if(view===3){
@@ -943,6 +954,7 @@ export class Arena {
         this.camera.rotateZ(.022*shock*Math.sin(33*t));
       }
     }
+    if(faces)frameFaces(this.camera,faces);
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
     // Resolve occlusion from the final camera, including reverse replays,

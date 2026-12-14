@@ -64,6 +64,25 @@ test("the film room renders all nine shots with working frame controls",async({p
   await page.locator("#exit-highlight").click();
   await expect(page.locator("#desk")).toBeVisible();
 });
+test("a cold link restores blood flow after contact and stays paused during camera changes",async({page},info)=>{
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",e=>{if(e.type()==="error" && /shader|webgl/i.test(e.text()))errors.push(e.text())});
+  await page.goto("/?film=wear&frame=74&angle=side");
+  await expect(page.locator("#film-play")).toHaveText("Play",{timeout:45000});
+  await expect(page.locator("#film-frame")).toHaveText("F 74");
+  await page.keyboard.press("F2");
+  await expect(page.locator("#film-tools")).toBeHidden();
+  await page.screenshot({path:info.outputPath("flow.png")});
+  await page.keyboard.press("F2");
+  await page.locator("#film-angle").click();
+  await expect(page.locator("#film-angle")).toHaveText("Reverse");
+  await expect(page.locator("#film-frame")).toHaveText("F 74");
+  await page.keyboard.press("F2");
+  await expect(page.locator("#film-tools")).toBeHidden();
+  await page.screenshot({path:info.outputPath("reverse.png")});
+  expect(errors).toEqual([]);
+});
 test("a link opens paused on the requested frame and camera and steps exactly once",async({page})=>{
   await page.goto("/?film=surge&frame=46&angle=reverse");
   await expect(page.locator("#film-play")).toHaveText("Play",{timeout:45000});

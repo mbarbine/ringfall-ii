@@ -83,6 +83,8 @@ function sprayCount(hit,volume,mat,guard,burst,strength) {
 // independent directions, velocities and sizes out of the gameplay RNG.
 const fraction=x=>x-Math.floor(x);
 const randomDrop=(seed)=>fraction(Math.sin(seed*127.1+311.7)*43758.5453);
+const impactSource=hit=>hit.outcome==="block" ||
+  ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type);
 export class ImpactFX {
   constructor(scene) {
     const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.51,metalness:0});
@@ -95,18 +97,97 @@ export class ImpactFX {
     this.impacts=new WeakMap();
     scene.add(this.drops);
   }
+  bind(actors) {
+    if(this.actors===actors)return;
+    this.actors=actors;
+    this.tick=undefined;
+    this.bursts.length=0;
+    this.impacts=new WeakMap();
+  }
+  // A link may start midway through a burst. Pose only unseen, still-active
+  // contacts at their recorded tick, then let the caller pose the requested
+  // frame. No sound, match steps or extra GPU draws during reconstruction.
+  primeReplay(m,actors,frames,poseAt) {
+    this.bind(actors);
+    let remaining=4,pending;
+    for(let j=m.events.length-1;j>=0 && remaining;j--){
+      const hit=m.events[j];
+      if(m.tick-hit.t>=53)break;
+      if(hit.t>m.tick || !impactSource(hit))continue;
+      const victim=actors[hit.defender??hit.target];
+      if(!victim)continue;
+      remaining--;
+      if(this.impacts.has(hit) || !frames.some(f=>f.tick===hit.t))continue;
+      if(hit.t===m.tick && this.tick===hit.t-1)continue;
+      (pending??=[]).push(hit);
+    }
+    // A backwards step can reuse the spray but still needs the poses
+    // before the requested tick to recover the attacking arm's follow-through.
+    if(!pending && this.tick!=null && m.tick>=this.tick && m.tick-this.tick<=6)return;
+    // A reaction starts from the preceding pose. Warm the longest blend
+    // (17 ticks) before contact, then walk forward, never backwards from
+    // a later hit. This work is paid once for each missed origin.
+    const first=(pending?.at(-1).t??m.tick)-18;
+    for(const frame of frames){
+      if(frame.tick<first)continue;
+      if(frame.tick>=m.tick)break;
+      poseAt(frame);
+      if(pending)for(const hit of pending)if(hit.t===frame.tick)
+        this.capture(frame,actors,hit,actors[hit.defender??hit.target]);
+    }
+  }
+  capture(m,actors,hit,victim){
+    const guard=hit.outcome==="block";
+    const mat=hit.type==="throw" || hit.type==="dive-hit" ||
+      (hit.type==="signature" && hit.rear!=null);
+    const source=actors[hit.attacker??hit.slot];
+    const axis=hit.landingAxis??hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
+    const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
+    const side = inside || hit.mat ? hit.side : source?.strikeSide;
+    const limb = source?.contacts[side>0?1:0];
+    const shield = (side>0 ? "left" : "right") +
+      (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
+    const bone = mat ? "pelvis" : guard ? shield :
+      hit.zone==="leg"?(hit.legSide>0?"rightShin":"leftShin"):hit.zone==="body"?"chest":"head";
+    (victim.bones[bone]??victim.root).getWorldPosition(point);
+    if (mat) point.y = victim.root.position.y+.055;
+    else {
+      // Start the spray at the surface between the two posed rigs.
+      const tip = hit.move==="comet_high_elbow"?limb?.arm?.lower:/knee|wizard/.test(hit.move) ? limb?.leg?.lower :
+        hit.move==="spear" ? limb?.arm?.upper :
+        hit.move?.endsWith("headbutt")?source?.bones.head:
+        (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
+      if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
+      else if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
+        point.lerp(contactPoint,.62);
+      else {
+        point.x-=Math.sin(axis)*.11;
+        point.z-=Math.cos(axis)*.11;
+      }
+    }
+    const floor=m.players[hit.defender??hit.target].outside?-.67:0;
+    let spot=null,best=Infinity;
+    if(hit.mark)for(const s of m.spots??[]){
+      if(s.t!==hit.t)continue;
+      const gap=(s.x-point.x)**2+(s.z-point.z)**2;
+      if(gap<best){best=gap;spot=s;}
+    }
+    const sampled={t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot,
+      key:((m.options?.seed??0)>>>0)%65521+hit.t*3.1+(hit.n??0)*13.71};
+    this.impacts.set(hit,sampled);
+    return sampled;
+  }
   draw(m,actors,enabled,blood) {
     this.light.sprite.visible=this.drops.visible=false;
-    if(this.actors!==actors)this.impacts=new WeakMap();
-    if(!enabled || this.tick>m.tick || this.actors!==actors)this.bursts.length=0;
-    this.tick=m.tick;this.actors=actors;
+    this.bind(actors);
+    if(!enabled || this.tick>m.tick)this.bursts.length=0;
+    this.tick=m.tick;
     if(!enabled)return;
     this.bursts=this.bursts.filter(b=>m.tick-b.t<53);
     for(let j=m.events.length-1;j>=0;j--) {
       const hit=m.events[j];
       if(m.tick-hit.t>=53)break;
-      if(hit.t>m.tick || !(hit.outcome==="block" ||
-        ["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"].includes(hit.type)))continue;
+      if(hit.t>m.tick || !impactSource(hit))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
       // Backward frame stepping must not respawn an old spray at the
@@ -114,45 +195,7 @@ export class ImpactFX {
       const recorded=this.impacts.get(hit);
       if(recorded){this.bursts.push(recorded);continue;}
       if(m.tick-hit.t>6)continue;
-      const guard=hit.outcome==="block";
-      const mat=hit.type==="throw" || hit.type==="dive-hit" ||
-        (hit.type==="signature" && hit.rear!=null);
-      const source=actors[hit.attacker??hit.slot];
-      const axis=hit.landingAxis??hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
-      const inside = (m.version>=30 && !!hit.inside) || hit.move==="tie_knee" || hit.move==="short_hook";
-      const side = inside || hit.mat ? hit.side : source?.strikeSide;
-      const limb = source?.contacts[side>0?1:0];
-      const shield = (side>0 ? "left" : "right") +
-        (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
-      const bone = mat ? "pelvis" : guard ? shield :
-        hit.zone==="leg"?(hit.legSide>0?"rightShin":"leftShin"):hit.zone==="body"?"chest":"head";
-      (victim.bones[bone]??victim.root).getWorldPosition(point);
-      if (mat) point.y = victim.root.position.y+.055;
-      else {
-        // Start the spray at the surface between the two posed rigs.
-        const tip = hit.move==="comet_high_elbow"?limb?.arm?.lower:/knee|wizard/.test(hit.move) ? limb?.leg?.lower :
-          hit.move==="spear" ? limb?.arm?.upper :
-          hit.move?.endsWith("headbutt")?source?.bones.head:
-          (source?.kickingSide ? limb?.leg : limb?.arm)?.tip;
-        if (hit.move==='tie_knee' && tip) tip.getWorldPosition(point);
-        else if (tip && tip.getWorldPosition(contactPoint).distanceTo(point)<.42)
-          point.lerp(contactPoint,.62);
-        else {
-          point.x-=Math.sin(axis)*.11;
-          point.z-=Math.cos(axis)*.11;
-        }
-      }
-      const floor=m.players[hit.defender??hit.target].outside?-.67:0;
-      let spot=null,best=Infinity;
-      if(hit.mark)for(const s of m.spots??[]){
-        if(s.t!==hit.t)continue;
-        const gap=(s.x-point.x)**2+(s.z-point.z)**2;
-        if(gap<best){best=gap;spot=s;}
-      }
-      const sampled={t:hit.t,hit,guard,mat,axis,origin:point.clone(),floor,spot,
-        key:((m.options?.seed??0)>>>0)%65521+hit.t*3.1+(hit.n??0)*13.71};
-      this.impacts.set(hit,sampled);
-      this.bursts.push(sampled);
+      this.bursts.push(this.capture(m,actors,hit,victim));
     }
     this.bursts.sort((a,b)=>b.t-a.t||b.hit.n-a.hit.n);
     this.bursts.length=Math.min(this.bursts.length,4);
@@ -325,6 +368,9 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
       idle.setEffectiveWeight(1 - weight);
       cheer.setEffectiveWeight(weight);
     }
+    // Apply both clips after their weights are set. A scrub, pause or camera
+    // change must see the same audience as continuous playback at this tick.
+    if(idle)idle.getMixer().setTime(.41*i+(reduced ? 0 : m.tick/60*(.89+.051*(i%5))));
     const slow = m.tick * (0.014 + (i % 3) * 0.001) + i * 1.73;
     group.rotation.x = reduced
       ? 0

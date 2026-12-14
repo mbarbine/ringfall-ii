@@ -1,7 +1,7 @@
 // src/closeup.js
 import {arcs} from "./infighting.js";
 import {hairContacts,strandFields,strandContact} from "./filaments.js";
-import { Color, Vector2 } from "three";
+import { Color, Vector2, MeshDepthMaterial } from "three";
 import { fighterVisual } from "./heritage/fighterVisuals.js";
 
 // All archive body maps use the same face island, rotated a quarter turn.
@@ -189,9 +189,18 @@ export function groom(mesh, id) {
   mesh.geometry.computeBoundingBox();
   const {max,min} = mesh.geometry.boundingBox;
   const sway = {value:new Vector2(),clock:{value:0},amplitude:{value:1},long:max.y-min.y>.37,contacts:hairContacts()};
-  mesh.material.onBeforeCompile = shader => {
+  // Feed the directional light the same fitted vertices as the camera.
+  // Otherwise a raised lock leaves its shadow behind on the shirt or mat.
+  function fitGroom(shader,depth){
     Object.assign(shader.uniforms, { frSway:sway, frClock:sway.clock, frAmplitude:sway.amplitude, ...sway.contacts, frCrown:{value:max.y}, frLength:{value:max.y-min.y} });
     const hairFields="varying vec3 frStrandView; varying vec2 frLock;\n";
+    if(depth)shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>",`
+      #ifndef USE_DISPLACEMENTMAP
+        #include <beginnormal_vertex>
+        #include <morphnormal_vertex>
+        #include <skinnormal_vertex>
+      #endif
+      #include <begin_vertex>`);
     shader.vertexShader = hairFields+strandFields+"uniform vec2 frSway; uniform float frCrown,frLength,frClock,frAmplitude;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         float freeEnd = smoothstep(.16,.56,frCrown-position.y);
@@ -230,18 +239,23 @@ export function groom(mesh, id) {
         }
         frStrandView=normalize(mat3(modelViewMatrix)*frGrowth);
       `);
-    shader.fragmentShader = hairFields+shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    const fringe=`#include <map_fragment>
       float lockWave=sin(frLock.x*319.+1.1*sin(92.*frLock.x));
       float wisp=sin(frLock.x*1103.+1.4*lockWave)*(1.-smoothstep(.001,.004,fwidth(frLock.x)));
       float hem=.943+.035*lockWave+.024*wisp;
-      diffuseColor.a*=1.-smoothstep(hem-.024,hem+.014,frLock.y);
+      diffuseColor.a*=1.-smoothstep(hem-.024,hem+.014,frLock.y);`;
+    if(depth){
+      shader.fragmentShader=hairFields+shader.fragmentShader.replace("#include <map_fragment>",fringe);
+      return;
+    }
+    shader.fragmentShader = hairFields+shader.fragmentShader.replace("#include <map_fragment>", fringe+`
       diffuseColor.rgb*=.86+.27*smoothstep(.08,.77,frLock.y)+.057*lockWave+.041*wisp;
       #ifdef USE_MAP
         float ridge = sin(vMapUv.x*184.+sin(vMapUv.y*19.)*.78);
         float ribbon = smoothstep(.50,1.,ridge)*.082;
         diffuseColor.rgb *= 1.04+1.8*ribbon+.087*ridge;
-        float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),2.8);
-        diffuseColor.rgb+=vec3(.043,.037,.030)*sheen*(.75+.24*ridge);
+        float frHairEdge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),2.8);
+        diffuseColor.rgb+=vec3(.043,.037,.030)*frHairEdge*(.75+.24*ridge);
         float comb = vMapUv.x*1050.+2.2*sin(vMapUv.y*28.+vMapUv.x*31.);
         float strand = sin(comb)*.11+sin(comb*2.21)*.08;
         diffuseColor.rgb *= 1.+strand*(1.-smoothstep(.7,3.,fwidth(comb)));
@@ -260,7 +274,13 @@ export function groom(mesh, id) {
           *(.86+.12*lockWave+.08*wisp)*(.024*primaryLobe+vec3(.013,.008,.005)*secondLobe);
       #endif
       #include <opaque_fragment>`);
-  };
-  mesh.material.customProgramCacheKey=()=>"frwf-strands-8";
+  }
+  mesh.material.onBeforeCompile=shader=>fitGroom(shader,false);
+  mesh.material.customProgramCacheKey=()=>"frwf-strands-9";
+  if(sway.long){
+    mesh.customDepthMaterial=new MeshDepthMaterial();
+    mesh.customDepthMaterial.onBeforeCompile=shader=>fitGroom(shader,true);
+    mesh.customDepthMaterial.customProgramCacheKey=()=>"frwf-strands-depth-1";
+  }
   return sway;
 }
