@@ -9,10 +9,14 @@ export function stickVector(x,z,running=false) {
 }
 
 export function bindStick(el, active, onAim) {
-  let pointer, bounds;
+  let pointer, pointerType, bounds;
   const stick = {x:0,z:0,run:false};
   function move(e) {
     if (e.pointerId !== pointer) return;
+    if (!active() || (e.pointerType === "mouse" && e.buttons === 0)) {
+      reset();
+      return;
+    }
     const x = (e.clientX-bounds.left)*2/bounds.width-1;
     const z = (e.clientY-bounds.top)*2/bounds.height-1;
     Object.assign(stick,stickVector(x,z,stick.run));
@@ -22,26 +26,49 @@ export function bindStick(el, active, onAim) {
     onAim?.();
   }
   function reset() {
-    const wasTracking = pointer != null;
+    const previous = pointer;
     pointer = undefined;
+    pointerType = undefined;
+    bounds = undefined;
+    if (previous != null) {
+      try {
+        if (el.hasPointerCapture(previous)) el.releasePointerCapture(previous);
+      } catch { /* The browser may already have ended this pointer. */ }
+    }
     Object.assign(stick,{x:0,z:0,run:false});
     el.style.removeProperty("--tx");
     el.style.removeProperty("--ty");
     el.classList.remove("running","tracking");
-    if (wasTracking) onAim?.();
+    if (previous != null) onAim?.();
   }
   el.addEventListener("pointerdown", e=>{
-    if (!active() || pointer!=null) return;
+    if (!active() || pointer!=null || e.button !== 0) return;
     e.preventDefault();
     bounds = el.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     pointer = e.pointerId;
-    el.setPointerCapture(pointer);
+    pointerType = e.pointerType;
+    try { el.setPointerCapture(pointer); } catch { /* Global release still applies. */ }
     el.classList.add("tracking");
     move(e);
   });
   el.addEventListener("pointermove",move);
-  for (const event of ["pointercancel","pointerup","lostpointercapture"])
-    el.addEventListener(event,e=>{if(e.pointerId===pointer) reset()});
-  window.addEventListener("resize", reset);
+  const release = e => { if (e.pointerId === pointer) reset(); };
+  // Capture is best-effort. Releases outside the pad must still clear intent.
+  for (const event of ["pointercancel","pointerup"])
+    window.addEventListener(event, release, true);
+  el.addEventListener("lostpointercapture", release);
+  // Safari may end a touch without delivering the expected pointer release.
+  // Do not clear steering when the other thumb lets go of an action button.
+  const endTouch = e => {
+    if (pointerType === "touch" && !Array.from(e.touches).some(touch => el.contains(touch.target))) reset();
+  };
+  for (const event of ["touchend","touchcancel"])
+    window.addEventListener(event, endTouch, {capture:true,passive:true});
+  for (const event of ["resize","blur","pagehide"])
+    window.addEventListener(event, reset);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") reset();
+  });
   return {stick,reset};
 }
