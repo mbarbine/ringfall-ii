@@ -69,11 +69,11 @@ export function lightVenue(arena, id, venue) {
   }
 }
 const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
-const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0xaa0614),fineRed=new T.Color(0xcb1321),darkRed=new T.Color(0x710710);
+const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0x80091a),fineRed=new T.Color(0xa51322),darkRed=new T.Color(0x5e0710);
 const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 export class ImpactFX {
   constructor(scene) {
-    const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.19,metalness:.08});
+    const material = new T.MeshStandardMaterial({color:0xffffff,roughness:.51,metalness:0});
     this.drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material,768);
     this.drops.frustumCulled = false;
     this.drops.visible = false;
@@ -174,17 +174,21 @@ export class ImpactFX {
           // Solve the arc to the stored print, including the lower apron
           // and the much shorter path from a mounted strike.
           const land=((spot.delay??29)+(i%9))/60;
-          const length=(hit.mat?.22:.51)*(i%15)/15;
-          const bias=spot.angle+Math.sin(seed)*.49;
+          const length=(hit.mat?.28:.68)*(i%15)/15;
+          const bias=spot.angle+Math.sin(seed)*.81;
           vx=(spot.x-origin.x+length*Math.sin(bias)+.063*Math.sin(seed))/land;
           vz=(spot.z-origin.z+length*Math.cos(bias)+.063*Math.cos(seed))/land;
           vy=(floor-origin.y+4.905*land*land)/land;
         }
         dummy.position.set(origin.x+t*vx,origin.y+t*(vy-4.905*t),origin.z+t*vz);
         if(dummy.position.y<floor+.005)continue;
-        const size=(red?.78+.24*volume:1)*(red && hit.bleed?.93+.71*hit.bleed:1)*(mat?1.14:mist?.51:red?(i%3?.82:1.34):.71)*(.006+(i%5)*.0023)*(1-(t/life)**2);
+        // Fine cast-off dominates. Vary radius and breakup independently of
+        // volume so a heavy hit never produces a cluster of bright beads.
+        const fraction=.5+.5*Math.sin(seed*27.305+.12*i);
+        const size=red ? (.0013+.0042*fraction**2)*(mist?.54:1)*(.84+.16*volume)*
+          (1-(t/life)**2) : (mat?.004:mist?.0016:.0024)*(1+fraction)*(1-(t/life)**2);
         dummy.rotation.set(-Math.atan2(vy-9.81*t,Math.hypot(vx,vz)),Math.atan2(vx,vz),0,"YXZ");
-        dummy.scale.set(size,size*.84,size*(1.1+Math.min(2.8,.48*Math.hypot(vx,vy-9.81*t,vz))));
+        dummy.scale.set(size,size*.76,size*(1.05+Math.min(3.2,.56*Math.hypot(vx,vy-9.81*t,vz))));
         this.drops.setColorAt(n,red?(mist?fineRed:i%3?bloodColor:darkRed):mat?dustColor:guard?blockColor:sweatColor);
         dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
       }

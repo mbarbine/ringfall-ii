@@ -1,6 +1,8 @@
-# Ringfall II release notes through 0.40.0
+# Ringfall II release notes through 0.5.0
 
-## 0.40.0 · Ultra
+## 0.5.0 · Ultra
+
+The release name follows the requested 0.5.0 numbering after 0.39.0. The default royal match uses original characters, gold-trimmed ring gear and established finishers. The new crowd, HDR lighting and depth-aware camera retain the direct rendering fallback.
 
 [Film room and local tuning](ultra.md) add five review scenes, frame stepping, multiple camera angles and slower punches. Dale's slam, hair grips, seeded outfits, skin, facial hair, shirt distress, blood flow and mat stains change on the presentation side. Rules remain at 38.
 

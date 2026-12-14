@@ -1,3 +1,5 @@
+import {cinemaLens} from "./cinema.js";
+import {blocksView} from "./audience.js";
 import {studio,wardrobe} from "./ultra.js";
 import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
@@ -47,6 +49,7 @@ export class Arena {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.expose=spectator?null:cinemaLens(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -496,7 +499,10 @@ export class Arena {
     drawEquipment(this.decoration?.equipment, m, this.actors);
     liveVenue(this, m);
     this.showLight(this,m,venues[this.venueId],tabletop);
-    this.renderer.toneMappingExposure*=studio.light;
+    if(!tabletop){
+      this.renderer.toneMappingExposure*=studio.light;
+      this.rim.intensity*=studio.rim;
+    }
     if(this.venueId==="underground" && !this.minimizeMotion.matches){
       const rail=m.events.findLast(e=>e.type==="surface" && m.tick-e.t<36);
       if(rail)this.rim.intensity+=.95*Math.sin(Math.PI*(m.tick-rail.t)/36);
@@ -791,6 +797,10 @@ export class Arena {
       !fixed && !tabletop && !m.showground && m.showcase==null && !m.result && pair!==null;
     const upper=hud?hudLimit(this.viewHeight,phone,live.length>2):.83;
     if(hud)this.toward.y+=Math.min(.34,(.83-upper)*.152*this.camPos.distanceTo(this.toward));
+    if(!fixed && !replayEvent && !tabletop && !m.result && live.some(f=>f.outside)){
+      const grounded=live.some(f=>f.outside && ["down","grounded","covered"].includes(f.mode));
+      if(grounded)this.toward.y-=.25;
+    }
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;
@@ -876,10 +886,20 @@ export class Arena {
     }
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
+    // Resolve occlusion from the final camera, including reverse replays,
+    // static broadcasts, recoil, dolly and corner clearance.
+    if(!tabletop && this.decoration){
+      this.decoration.gallery?.clear(this.camera.position,live);
+      for(const f of this.decoration.fans??[]){
+        const p=f.group.position;
+        f.group.visible=!blocksView({x:p.x,z:p.z,level:p.y},this.camera.position,live);
+      }
+    }
     if (tabletop) tabletop.present(this);
     else if (this.spectator && this.actors[this.inspect]) {
       this.portrait ??= new Portrait();
       this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
-    } else this.renderer.render(this.scene, this.camera);
+    } else if(this.expose)this.expose(this,!!replayEvent);
+    else this.renderer.render(this.scene, this.camera);
   }
 }

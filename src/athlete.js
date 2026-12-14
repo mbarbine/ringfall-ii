@@ -1,3 +1,6 @@
+import {royalRole} from "./royal-card.js";
+import {royalKit} from "./regalia.js";
+import {dalePortrait} from "./reference-kit.js";
 import {studio} from "./ultra.js";
 import {tailoring,beard} from "./ringside-detail.js";
 import {chadKit,chadFace,mondoKit,maskLayer} from "./reference-kit.js";
@@ -174,12 +177,14 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const chad=id==="chad" && !creation;
   const finish={value:new Vector4(1,.85,0,0)};
   const grooming={value:new Vector4(creation?0:({dale:1,mondo:.68,chad:.31,dale_young:.59})[id]??0,1,0,+chad)};
-  const photo=chad && !!reference;
+  const photo=(chad || id==="dale") && !!reference;
+  const regalia=royalRole(creation);
   let print;
   mesh.material.addEventListener("dispose",()=>print?.dispose());
   mesh.material.onBeforeCompile = (shader) => {
     print??=printKit(id,creation,fighters[id]??fighters.chad,number);
     if(photo)shader.uniforms.frReference={value:reference};
+    shader.uniforms.frRegalia={value:regalia==="king"?1:regalia==="queen"?2:0};
     shader.uniforms.frFinish=finish;
     shader.uniforms.frGroom=grooming;
     shader.uniforms.frPrint={value:print};
@@ -235,7 +240,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -252,6 +257,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         ${sportswear}
         ${embroidery}
         ${mondo?mondoKit:chad?chadKit:""}
+        ${photo && !chad?dalePortrait:""}
+        ${royalKit}
         ${tailoring}
         ${textile}
         ${perspiration}
@@ -260,7 +267,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         float sheen=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
         diffuseColor.rgb += skin*sheen*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
-        ${photo?chadFace:""}
+        ${photo && chad?chadFace:""}
         ${beard}
         ${faceLayer}
         ${mondo?maskLayer:""}
@@ -292,7 +299,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         `,
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-12-"+(mondo?"mondo":photo?"chad-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-12-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

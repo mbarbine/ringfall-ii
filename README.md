@@ -1,6 +1,8 @@
 # Front Royal Wrestling Federation · Ringfall II
 
-## Ultra · 0.40.0 · rules 38
+## Ultra · 0.5.0 · rules 38
+
+[Play the Front Royal block party](https://frwf2.ja1.io/?quick=royal). The desk opens with the King and Queen of England, two original FRWF characters. Book the full roster from either corner.
 
 [Open the film room](https://frwf2.ja1.io/?film=dale) · [Tuning and frame guide](docs/ultra.md) · [Inspect blood flow](https://frwf2.ja1.io/?film=wear)
 

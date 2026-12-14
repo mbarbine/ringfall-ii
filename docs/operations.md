@@ -2,7 +2,7 @@
 
 ## Ultra deployment checks
 
-Confirm [production](https://frwf2.ja1.io/api/release) reports 0.40.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.
+Confirm [production](https://frwf2.ja1.io/api/release) reports 0.5.0 and rules 38. Walk through the [film controls](ultra.md) and load Rush on a fresh profile. Check a live kick and an impact replay. Make sure blood-off persists after reload. The prior Breakneck Worker was `ba4fc63f-4a20-4afb-a860-9f77d20b3fd2` at `316e4aa`. Keep its matching client assets together for rollback.
 
 ## Breakneck deployment checks
 

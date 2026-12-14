@@ -1,0 +1,104 @@
+// src/cinema.js
+import * as T from "three";
+import {studio} from "./ultra.js";
+
+// Resolve scene-linear highlights once, after depth-aware diffusion. The
+// sharp interval spans both bodies, including the far end of a long throw.
+export function cinemaLens(renderer){
+  const resolution=new T.Vector2();
+  const gpu=renderer.getContext();
+  const hdr=renderer.extensions.has("EXT_color_buffer_float");
+  if(!hdr)return null;
+  const counts=gpu.getInternalformatParameter(gpu.RENDERBUFFER,gpu.RGBA16F,gpu.SAMPLES);
+  const samples=Array.from(counts??[]).filter(n=>n<=4)[0]??0;
+  let film=null;
+  const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
+  const grade={value:1},blur={value:1},px={value:new T.Vector2()};
+  const colour={value:null},depth={value:null};
+  const material=new T.ShaderMaterial({
+    uniforms:{nearFar,zone,grade,blur,px,colour,depth},
+    depthWrite:false,depthTest:false,
+    vertexShader:`varying vec2 v;
+      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform sampler2D colour,depth;
+      uniform vec2 nearFar,zone,px;
+      uniform float grade,blur;
+      float rangeAt(vec2 uv){
+        float f=nearFar.y,n=nearFar.x;
+        return n*f/(f-texture2D(depth,uv).x*(f-n));
+      }
+      void main(){
+        float z=rangeAt(v);
+        float coc=smoothstep(zone.y+.36,zone.y+5.8,z)*blur;
+        vec3 c=texture2D(colour,v).rgb;
+        if(coc>.035){
+          vec2 stepUV=px*min(8.,coc*4.8);
+          float sum=1.;
+          vec2 a=vec2(.41,.0);
+          for(int i=0;i<12;i++){
+            a=mat2(-.73737,.67549,-.67549,-.73737)*a;
+            vec2 uv=v+a*stepUV*(1.+.152*float(i));
+            float w=smoothstep(zone.y,zone.y+.45,rangeAt(uv));
+            c+=texture2D(colour,uv).rgb*w;
+            sum+=w;
+          }
+          c/=sum;
+        }
+        // Warm highlights roll into cooler shadows. Keep the mat neutral.
+        float luma=dot(c,vec3(.2126,.7152,.0722));
+        vec3 shoulder=mix(vec3(.91,.977,1.075),vec3(1.074,1.006,.944),smoothstep(.045,.72,luma));
+        vec2 uv=v-.5;
+        float edge=smoothstep(.066,.49,dot(uv,uv));
+        vec3 mapped=max(vec3(0.),c*shoulder*(1.-.23*edge));
+        mapped*=mix(.91,1.035,smoothstep(.035,.35,luma));
+        gl_FragColor=vec4(max(vec3(0.),mix(c,mapped,grade)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const plane=new T.Mesh(new T.PlaneGeometry(2,2),material);
+  plane.frustumCulled=false;
+  scene.add(plane);
+  const at=new T.Vector3();
+  return function expose(arena,review){
+    const {camera,actors}=arena;
+    const enabled=arena.quality!=="performance" && !arena.spectator &&
+      (arena.quality==="cinema" || review || renderer.shadowMap.enabled && !arena.touchDisplay.matches);
+    if(!enabled || (!studio.focus && !studio.grade)){
+      if(film){film.dispose();film=null;colour.value=depth.value=null;}
+      renderer.render(arena.scene,camera);
+      return;
+    }
+    renderer.getDrawingBufferSize(resolution);
+    const cap=arena.quality==="cinema"?4150000:2360000;
+    const k=Math.min(1,Math.sqrt(cap/(resolution.x*resolution.y)));
+    const w=Math.max(1,Math.round(resolution.x*k)),h=Math.max(1,Math.round(resolution.y*k));
+    if(!film || film.width!==w || film.height!==h){
+      film?.dispose();
+      film=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples,
+        depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
+      colour.value=film.texture;depth.value=film.depthTexture;
+    }
+    camera.updateMatrixWorld(true);
+    let low=Infinity,high=0;
+    for(const actor of actors){
+      for(const name of ["head","pelvis","rightFoot","leftFoot"]){
+        const z=-actor.bones[name].getWorldPosition(at).applyMatrix4(camera.matrixWorldInverse).z;
+        low=Math.min(low,z);high=Math.max(high,z);
+      }
+    }
+    nearFar.value.set(camera.near,camera.far);
+    zone.value.set(low,high);
+    blur.value=studio.focus*(review?1.22:.91);
+    grade.value=studio.grade;
+    px.value.set(1/w,1/h);
+    const old=renderer.getRenderTarget();
+    renderer.setRenderTarget(film);
+    try{renderer.render(arena.scene,camera);}
+    finally{renderer.setRenderTarget(old);}
+    renderer.render(scene,ortho);
+  };
+}

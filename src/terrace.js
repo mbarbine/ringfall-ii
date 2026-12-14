@@ -58,18 +58,36 @@ export function dressStand(geometry,material,head) {
   pos.needsUpdate=true;
   const original=material.onBeforeCompile;
   material.roughness=.83;
+  // Keep an attached hairline and an unbroken ankle where the low-detail
+  // source has separate cap and shoe islands.
+  const neckTop=head[1];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    if(y>neckTop+.027*height)pos.setY(i,y-.014*height);
+    const ankle=1-smooth((y-min.y)/height/.095);
+    pos.setY(i,pos.getY(i)+.014*height*ankle);
+    if(y>neckTop-.069*height && Math.abs(x)<.073*height){
+      const depth=Math.hypot(x,z-head[2]);
+      if(depth>0){
+        const r=.048*height;
+        const k=1+.18*(r/depth-1)*smooth((depth-r*.52)/(.38*r));
+        pos.setX(i,x*k);pos.setZ(i,head[2]+(z-head[2])*k);
+      }
+    }
+  }
+  geometry.computeVertexNormals();
   material.onBeforeCompile=(shader,renderer)=>{
     original.call(material,shader,renderer);
     shader.uniforms.fanHeight={value:height};
     shader.uniforms.fanNeck={value:new T.Vector3(head[0],head[1]-.07*height,head[2])};
     shader.vertexShader=`attribute vec4 fanBody;
-      attribute vec3 fanKit;
+      attribute vec4 fanKit; varying vec4 fanStyle;
       uniform float fanHeight;
       uniform vec3 fanNeck;
       varying vec3 fanCloth,fanShade;
     `+shader.vertexShader.replace("#include <project_vertex>",`
       fanCloth=position/fanHeight;
-      fanShade=fanKit;
+      fanShade=fanKit.rgb; fanStyle=vec4((position-fanNeck)/fanHeight,fanKit.w);
       float h=fanCloth.y;
       float hips=smoothstep(.25,.53,h);
       float neck=smoothstep(.83,.922,h)*(1.-min(1.,uv.x+uv.y));
@@ -79,7 +97,7 @@ export function dressStand(geometry,material,head) {
       transformed.y-=fanBody.w*smoothstep(.08,.53,h);
       transformed.z+=fanBody.w*(1.12*smoothstep(.08,.24,h)-1.68*smoothstep(.24,.51,h));
       #include <project_vertex>`);
-    shader.fragmentShader="varying vec3 fanCloth,fanShade;\n"+shader.fragmentShader.replace(
+    shader.fragmentShader="varying vec4 fanStyle; varying vec3 fanCloth,fanShade;\n"+shader.fragmentShader.replace(
       "#include <color_fragment>",`#include <color_fragment>
       float h=fanCloth.y;
       float w=abs(fanCloth.x);
@@ -87,18 +105,44 @@ export function dressStand(geometry,material,head) {
       float yoke=.844-.031*(1.-smoothstep(.013,.068,w));
       if(h>cuff && h<yoke && (w<.109 || h<.8)) {
         float trim=1.-smoothstep(.004,.009,min(h-cuff,yoke-h));
-        float band=step(.29,fanShade.r)*(1.-smoothstep(.007,.011,abs(h-.696)));
+        float band=step(.58,fanStyle.w)*(1.-smoothstep(.007,.011,abs(h-.696)));
         float crest=(1.-smoothstep(.012,.016,length(fanCloth.xy-vec2(.041,.743))))*step(.04,fanCloth.z);
         float fold=.043*sin(h*173.+sin(fanCloth.x*54.)*1.65);
-        diffuseColor.rgb=mix(fanShade*(.93+fold),vec3(.82,.73,.57),max(crest,max(.48*band,.3*trim)));
+        float rib=sin(h*527.+w*34.);
+        float collar=smoothstep(.738,.812,h)*smoothstep(.021,.044,w);
+        float stripe=step(.79,fanStyle.w)*smoothstep(.2,.65,sin(203.*w+fold));
+        float printMark=step(fanStyle.w,.32)*smoothstep(.041,.054,fanCloth.z)*
+          (1.-smoothstep(.006,.011,abs(length(vec2(w,h-.696))-.036)));
+        vec3 tee=fanShade*(.63+fold+.022*rib+.12*collar-.16*stripe);
+        diffuseColor.rgb=mix(tee,vec3(.66,.56,.44),max(printMark,max(crest*.5,max(.37*band,.26*trim))));
       } else if(h<.51) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.021,.036,.064),.38);
         if(h<.07 && h>.052)diffuseColor.rgb+=.06;
       } else if(h>.85 && diffuseColor.r<.14) {
         diffuseColor.rgb+=vec3(.033,.015,.009);
-      }`);
+      }
+      // Head-relative sockets, brows, lips and temples on each variant.
+      vec3 face=fanStyle.xyz;
+      float variant=fanStyle.w;
+      if(h>.83 && w<.079 && face.z>.01){
+        vec2 d=vec2(abs(face.x),face.y);
+        float front=smoothstep(.016,.039,face.z);
+        float orbit=length((d-vec2(.018,.071))/vec2(.014,.008));
+        float brow=length((d-vec2(.019,.078-.22*d.x))/vec2(.014,.0028));
+        float eye=length((d-vec2(.018,.071))/vec2(.006,.0024));
+        float lips=length((d-vec2(0.,.036))/vec2(.013,.003));
+        float stubble=smoothstep(.57,.63,variant)*(1.-smoothstep(.018,.042,face.y-.32*d.x));
+        vec3 tone=mix(diffuseColor.rgb,vec3(.38,.192,.102),.13);
+        tone*=1.-.25*(1.-smoothstep(.51,1.27,orbit))-.4*stubble;
+        tone=mix(tone,vec3(.032,.015,.011),.66*(1.-smoothstep(.64,1.4,min(brow,eye))));
+        tone=mix(tone,vec3(.087,.016,.012),.67*(1.-smoothstep(.41,1.18,lips)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,tone,front);
+      }
+      // The bank of seats is lit by reflected arena light and cool spill.
+      diffuseColor.rgb*=vec3(.57,.61,.73)*(1.-.19*variant);
+      `);
   };
-  material.customProgramCacheKey=()=>"ringfall-terrace-25";
+  material.customProgramCacheKey=()=>"ringfall-terrace-26";
 }
 
 export function seatShadows(group,seats) {

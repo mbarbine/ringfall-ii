@@ -51,3 +51,8 @@
   #film-tools output{order:3}
   #film-tools{justify-content:space-between}
 }
+#block-party{margin:6px 0 0 6px;min-height:45px;cursor:pointer;border-radius:5px;padding:10px 14px;border:1px solid #d7b26d;color:#f6da99;background:#37212b;font:700 13px Arial}
+:is(#portrait-a,#portrait-b)[data-royal="king"]{background-image:radial-gradient(ellipse at 60% 40%,#852944,#220e19)!important}
+:is(#portrait-a,#portrait-b)[data-royal="queen"]{background-image:radial-gradient(ellipse at 60% 40%,#156269,#031925)!important}
+:is(#portrait-a,#portrait-b)[data-royal="king"]::before,:is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♚';display:grid;place-items:center;color:#f2c265;font:68px/1 Georgia;height:100%;text-shadow:0 4px 12px #0007}
+:is(#portrait-a,#portrait-b)[data-royal="queen"]::before{content:'♛';color:#f4e4b1}

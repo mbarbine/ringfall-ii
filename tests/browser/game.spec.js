@@ -106,7 +106,7 @@ test("mobile match desk, archive, and both heritage unlock codes", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.locator("#player option")).toHaveCount(19);
+  await expect(page.locator("#player option")).toHaveCount(21);
   for (const key of "abacabb") await page.keyboard.press(key);
   for (const key of [
     "ArrowUp",
@@ -121,7 +121,7 @@ test("mobile match desk, archive, and both heritage unlock codes", async ({
     "a",
   ])
     await page.keyboard.press(key);
-  await expect(page.locator("#player option")).toHaveCount(23);
+  await expect(page.locator("#player option")).toHaveCount(25);
   await page.locator("[data-page=archive]").click();
   await expect(page.locator("#gallery figure")).toHaveCount(14);
   expect(

@@ -1,3 +1,4 @@
+import {fitCirclet} from "./regalia.js";
 import {fitFibres} from "./filaments.js";
 import {studio} from "./ultra.js";
 import {fitMondoWrap} from "./reference-kit.js";
@@ -76,7 +77,7 @@ export async function loadActor(id, creation = null) {
     cached(sources, spec.model, (url) => loader.loadAsync(url)),
     tex(spec.skin,true),
     tex(spec.hair,spec.hair===spec.skin),
-    id==="chad" && !creation?tex("/portraits/chad.png").catch(()=>null):null,
+    ["chad","dale"].includes(id) && !creation?tex("/portraits/"+id+".png").catch(()=>null):null,
   ]);
   return buildActor(id, gltf.scene, { skin, hair, creation, reference });
 }
@@ -174,6 +175,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     }
   }
   const gear = [];
+  fitCirclet(root,bones.head,surfaces[0],gear,creation);
   const fibres=typeof document==="undefined"?null:fitFibres(root,bones.head,hairMesh,surfaces[0],gear,id);
   if(id==="mondo" && !creation && surfaces[0])fitMondoWrap(root,bones.head,surfaces[0],gear);
   if(id==="holly_claw" && !creation)fitClawGear(root,body,bones.head,gear);

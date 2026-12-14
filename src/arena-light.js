@@ -35,7 +35,7 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   aim.x=Math.round(aim.x*.38/step)*step;
   aim.z=Math.round(aim.z*.38/step)*step;
   key.target.position.copy(aim);
-  key.position.copy(aim).add(offset.set(-side*5.5,9,4.2));
+  key.position.copy(aim).add(offset.set(-side*6.8,7.8,4.7));
   const cam=key.shadow.camera;
   if(cam.right!==half) {
     Object.assign(cam,{left:-half,right:half,top:half,bottom:-half,near:.35,far:32});
@@ -52,13 +52,13 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   key.color.set(warm);rim.color.set(cool);
   if(m.race)rim.color.lerp(tint.set(targets[m.options.contract].color),.48);
   key.intensity=2.64+.81*left+.19*heat;
-  rim.position.set(side*3.4,3.9,-6.6);
-  rim.intensity=2.02+1.25*right+.48*heat+.59*beat;
-  arena.ambient.intensity=performance?1.17:1.02;
+  rim.position.set(side*4.6+aim.x*.54,3.2,-6.8+aim.z*.55);
+  rim.intensity=2.25+1.31*right+.54*heat+.86*beat;
+  arena.ambient.intensity=performance?1.04:.78;
   renderer.toneMappingExposure=exposure;
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
-  fill.position.set(aim.x*1.9+side*1.35,3.1,aim.z*1.9+1.8);
-  fill.intensity=8+heat*3.2+beat*3.6;
+  fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);
+  fill.intensity=6.8+heat*2.55+beat*3.5;
   if(m.version>=31 && !performance && !arena.minimizeMotion.matches) {
     const hit=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<37 && e.outcome==="hit" &&
       (e.flight || e.flurry || e.wire || e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));

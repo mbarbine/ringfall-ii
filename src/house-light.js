@@ -37,6 +37,10 @@ export function houseLight(scene){
   group.add(haze);scene.add(group);
   const fill=new T.PointLight(0xffdbb2,0,8,2);
   group.add(fill);
+  // A pair of moving practicals washes the terraces independently of
+  // the neutral ring key. No additional shadow maps or strobing.
+  const banks=[new T.PointLight(0x358ccc,0,8),new T.PointLight(0xff663a,0,8)];
+  group.add(...banks);
   return (arena,m,venue,tabletop)=>{
     group.visible=!tabletop && arena.quality!=="performance" && arena.renderer.shadowMap.enabled;
 
@@ -46,6 +50,11 @@ export function houseLight(scene){
     const lift=beat && time?Math.exp(-Math.max(0,m.tick-beat.t)/25):0;
     if(!tabletop)directLights(arena,m,venue,fill,heat,lift);
     if(!group.visible)return;
+    for(const [i,bank] of banks.entries()){
+      const side=i?1:-1;
+      bank.position.set(side*(venue.x+3.65),3.4,4.6*Math.sin(time*.39+side));
+      bank.intensity=11+5*Math.sin(time*.77+side)+heat*8+lift*6;
+    }
     for(const {cone,side} of cones){
       cone.position.set(side*4,4.05,-venue.z-5.5);
       delta.set(side*(1.7+1.14*Math.sin(time*.31+side)),.15,-.8+Math.cos(time*.27)).sub(cone.position);

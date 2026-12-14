@@ -1,4 +1,4 @@
-# Ringfall II 0.40.0 · Ultra
+# Ringfall II 0.5.0 · Ultra
 
 ## Try a sequence
 
@@ -44,3 +44,20 @@ Seven reference crops from December 13 show dark, uniform hair, flat shirt split
 | 7:36:46 | 1040–1210, 433–522 | Shirt, 0.96% strong horizontal steps |
 
 [Move list](breakneck.md) · [Deployment](operations.md) · [Release history](release-history.md)
+
+## Front Royal block party
+
+[Play the royal card](https://frwf2.ja1.io/?quick=royal). King of England starts on the left with the Queen on the right. The same two touring characters are the default selections on the desk. Choose a different wrestler in either corner to book a different pairing.
+
+| Wrestler | Build and finish | Start here |
+| --- | --- | --- |
+| King of England | Powerhouse, Atlas base, Dale motion, Crown Breaker | Close the gap, build hype and use Action at close range. |
+| Queen of England | Flyer, Chelsea base, Vex motion, Whiplash Reversal | Choose her in the left corner to play her. Run and jump, then press Kick or Fly. |
+
+These two fictional FRWF wrestlers use the existing design format and original ring gear. Their finishes use the underlying roster moves. The civic event that inspired the billing was [Front Royal's April 30 block party](https://www.washingtonpost.com/dc-md-va/2026/04/30/charles-camilla-front-royal-visit/).
+
+## Camera, lighting and the crowd
+
+Cinema graphics uses a WebGL2 floating-point colour buffer when supported, reads depth to soften distant seats and rolls the highlights off after the lighting pass. Auto can drop the lens pass as the frame budget shrinks. Performance uses direct rendering. Film contrast, Background blur, Crowd energy and Backlight are independent controls. Dale's existing poster supplies luminance over the lower face and camouflage chest graphic. The live eye rig remains visible.
+
+The gallery moves beyond the landing area. A spectator has a seeded body scale, shirt, favourite, tempo, reaction delay and level of enthusiasm. Seats in front of a fighter are culled from the final camera. The reduced motion option keeps the dynamic response subdued. The crowd still uses instanced models and simplified faces.

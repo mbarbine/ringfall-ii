@@ -1,10 +1,12 @@
 // src/gallery.js
+import {spectator,blocksView} from "./audience.js";
+import {studio} from "./ultra.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
 import {dressStand,seatShadows,terracePose} from "./terrace.js";
 import {attachCrowdDeformation} from "./heritage/fan-gestures.js";
 
-const dummy=new T.Object3D(), gesture={};
+const dummy=new T.Object3D(), gesture={},hidden=new T.Matrix4().makeScale(0,0,0);
 const colors=[0x303b57,0xa43d2e,0xf0c058,0x4c7983,0xddd3bf,0x702b4e,0x265440,0x36313d,0x9b7042,0x455a94,0xb94d51,0x834631].map(c=>new T.Color(c));
 function elbow({shoulder,elbow,hand}) {
   const upper=new T.Vector3(...shoulder),joint=new T.Vector3(...elbow);
@@ -26,7 +28,7 @@ export function buildGallery(group,scene,v,id) {
   }
   const rows=v.ring?3:id==="yard"?1:2;
   for(let row=0;row<rows;row++)for(const sign of [-1,1]) {
-    const x=sign*(v.x+3.22+row*.79),level=-.36+.41*row;
+    const x=sign*(v.x+(v.ring?5.52:3.42)+row*.86),level=-.36+.41*row;
     const depth=v.z*2+3;
     slab(x,(level-.69)/2,0,.84,.69+level,depth,base);
     slab(x-sign*.42,level-.09,0,.045,.053,depth,trim);
@@ -36,7 +38,7 @@ export function buildGallery(group,scene,v,id) {
   }
   // Close the rear riser and fill its openings. The LED skirt masks
   // the undersides of the bleachers at eye height and lights the aisle.
-  const rear=-v.z-4.5;
+  const rear=-v.z-(v.ring?6.75:4.5);
   slab(0,-.213,rear+1.78,13.16,.96,.14,base);
   slab(0,.25,rear+1.85,13.2,.055,.044,trim);
   for(let i=0;i<9;i++) {
@@ -51,10 +53,12 @@ export function buildGallery(group,scene,v,id) {
   }
   // Fill the open rear wings while keeping an aisle by the entrance.
   for(const side of [-1,1]) {
-    const x=side*7.69,z=-v.z-3.98;
+    const x=side*7.69,z=rear+.52;
     slab(x,-.43,z,2.66,.52,.93,base);
     for(let j=-1;j<=1;j++)seats.push({x:x+j*.78,z,level:-.17,yaw:-side*.47,row:0});
   }
+  seats.forEach((seat,index)=>seat.index=index);
+  let lastSeed,lastCount;
   const cleanShadows=seatShadows(group,seats);
   const variants=[];
   scene.traverse(c=>{if(c.isMesh && Object.hasOwn(anchors.variants,c.name))variants.push(c);});
@@ -71,7 +75,7 @@ export function buildGallery(group,scene,v,id) {
     const angles=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     const forward=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     const body=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
-    const kit=new T.InstancedBufferAttribute(new Float32Array(members.length*3),3);
+    const kit=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     members.forEach((s,n)=>{
       const c=colors[(i*5+n*7+s.row*3)%colors.length];
       kit.setXYZ(n,c.r,c.g,c.b);
@@ -83,10 +87,29 @@ export function buildGallery(group,scene,v,id) {
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
-    batches.push({members,angles,forward,body,mesh,i,scale,y:min.y});
+    batches.push({members,angles,forward,body,mesh,kit,i,scale,y:min.y});
   }
   return {
+    clear(eye,players){
+      for(const {members,mesh} of batches){
+        for(let n=0;n<mesh.count;n++){
+          if(blocksView(members[n],eye,players))mesh.setMatrixAt(n,hidden);
+        }
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+    },
     draw(m,heat,reduced,event,compact) {
+      if(lastSeed!==m.options.seed || lastCount!==m.players.length){
+        lastSeed=m.options.seed;lastCount=m.players.length;
+        for(const {members,kit} of batches){
+          members.forEach((s,n)=>{
+            const fan=s.fan=spectator(lastSeed,s.index,lastCount);
+            const dye=colors[Math.floor(fan.tint*colors.length)];
+            kit.setXYZW(n,dye.r,dye.g,dye.b,fan.outfit);
+          });
+          kit.needsUpdate=true;
+        }
+      }
       const who=event && (m.players[event.target]??m.players[event.slot]);
       const t=m.tick/60;
       const flight=m.version>=26 && !reduced && m.players.find(p=>p.mode==="perched" || p.airFrom || p.flight);
@@ -99,14 +122,34 @@ export function buildGallery(group,scene,v,id) {
         let n=0;
         for(const s of members) {
           if(compact && s.row>0)break;
-          const phase=1.76*i+n*2.37+.001*(m.options.seed%6283);
+          const fan=s.fan,phase=fan.phase;
+          const support=event && (event.attacker??event.slot)===fan.favorite;
+          const energy=fan.energy*studio.crowd;
           const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
-          const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row:-1;
+          const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row-fan.delay:-1;
           const reaction=dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
           const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
           const wave=event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
-          terracePose(t,phase,Math.min(1,heat+ahead*.34),Math.max(reaction,wave),near,cheer*(n%4===1?.28:1),reduced?0:count,reduced,gesture);
-          if(m.version>=30 && !reduced) {
+          const cheerFor=m.result?.winner===fan.favorite?1:.12;
+          const enthusiasm=fan.quiet?.52:1;
+          const settle=reduced || studio.crowd===0;
+          terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
+            Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
+            cheer*cheerFor,settle?0:count,settle,gesture);
+          if(!settle){
+            const startle=Math.min(1,reaction*(near*1.65+(support?0:.41))*energy);
+            gesture.lean-=.35*startle;
+            gesture.leftForward+=.41*startle;
+            gesture.rightForward+=.53*startle;
+            gesture.crouch+=.094*startle;
+            if(support && !fan.quiet){
+              gesture.right+=Math.min(1.24,reaction*energy);
+              gesture.left-=Math.min(.94,reaction*energy*fan.look);
+            }
+            // Listen to a neighbour, then turn back to the ring.
+            gesture.rock+=.052*Math.sin(phase+t*fan.tempo)*energy;
+          }
+          if(m.version>=30 && !settle) {
             const lead=watchLift?Math.min(1,Math.max(0,(watchLift.age-s.row*4-n%7)/15)):0;
             const lift=lead*(.65+.35*Math.cos(phase));
             const upset=event?.type==="near-fall" || event?.type==="reversal";
@@ -121,15 +164,17 @@ export function buildGallery(group,scene,v,id) {
           }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
-          const height=scale*(.95+.073*Math.cos(phase));
+          const height=scale*fan.stature;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
             m.players[attention.target]:null)??attention;
-          const look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
+          let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
+          if(!settle && !watchLift && !flight)
+            look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
           body.setXYZW(n,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
           dummy.position.set(s.x,s.level-y*height,s.z);
           dummy.rotation.set(0,yaw,0,"YXZ");
-          const width=scale*(1.04+.088*Math.sin(phase));
+          const width=scale*fan.width;
           dummy.scale.set(width,height,width);dummy.updateMatrix();
           mesh.setMatrixAt(n++,dummy.matrix);
         }

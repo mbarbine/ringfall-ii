@@ -100,3 +100,29 @@ export const chadFace=`
     diffuseColor.rgb=mix(diffuseColor.rgb,tone,.77*fade);
   }
 `;
+
+// Dale's publicity still has dark glasses and a tilted head. Keep the
+// sockets on the live rig. Project only luminance around the nose and jaw.
+export const dalePortrait=`
+  {
+    if(frMask.x>.75 && frMask.x<1.4 && frLocal.z>.066){
+      float d=frEyeCenter.y-frLocal.y;
+      vec2 source=vec2(447.+frLocal.x*796.+d*158.,104.+d*748.-frLocal.x*171.);
+      float tone=texture2D(frReference,vec2(source.x*.001,1.-source.y/614.)).r;
+      float beardZone=smoothstep(.029,.052,d)*(1.-smoothstep(.115,.136,d))*
+        (1.-smoothstep(.056,.080,abs(frLocal.x)))*smoothstep(.066,.127,frLocal.z);
+      diffuseColor.rgb*=mix(1.,.25+1.04*sqrt(tone),.81*beardZone);
+    }
+    float reg=frKit*smoothstep(.532,.565,panel.y)*(1.-smoothstep(.788,.82,panel.y));
+    float camo=sin(panel.y*63.+sin(panel.x*83.)*2.)+.47*sin(134.*panel.x+panel.y*121.);
+    vec3 pattern=mix(vec3(.038,.043,.031),vec3(.126,.138,.094),smoothstep(.18,.26,camo));
+    pattern=mix(pattern,vec3(.014,.018,.015),1.-smoothstep(-.74,-.69,camo));
+    vec2 printPoint=vec2(.484+panel.x*.93,1.-(.545+(.684-panel.y)*1.19));
+    float printY=texture2D(frReference,clamp(printPoint,vec2(0.),vec2(1.))).r;
+    float stamp=(1.-smoothstep(.042,.053,abs(panel.x)))*(1.-smoothstep(.071,.083,abs(panel.y-.684)))*
+      smoothstep(.019,.059,panel.z);
+    pattern=mix(pattern,vec3(.91,.85,.72)*(.02+sqrt(printY)),stamp);
+    diffuseColor.rgb=mix(diffuseColor.rgb,pattern,reg*.91);
+    skin*=1.-reg;
+  }
+`;

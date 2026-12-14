@@ -16,6 +16,10 @@ export const dials=[
   ["distress","Fabric wear",0,1.5,.05,.88],
   ["bleed","Blood flow",0,2.5,.05,1.65],
   ["stains","Mat stains",0,2,.05,1.35],
+  ["crowd","Crowd energy",0,1.5,.05,1.12],
+  ["focus","Background blur",0,1.8,.05,1],
+  ["grade","Film contrast",0,1.5,.05,1],
+  ["rim","Backlight",.3,1.7,.05,1.12],
   ["lens","Replay framing",.78,1.16,.02,1]
 ];
 export const kits=["shuffle","archive","classic","midnight","heritage"];

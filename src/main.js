@@ -65,6 +65,7 @@ import {
 import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
+import {royals,blockParty,royalRole} from "./royal-card.js";
 import {studio,installStudio,localRate} from "./ultra.js";
 import {makeReel,scenes,transport} from "./film-room.js";
 import {slamRate} from "./wear.js";
@@ -349,18 +350,19 @@ function option(select, val, label) {
   select.add(new Option(label, val));
 }
 const customs = new Map();
-const selectedDesign = (key) => customs.get($(key).value) ?? null;
+const selectedDesign = (key) => Object.hasOwn(royals,$(key).value)?royals[$(key).value]:customs.get($(key).value) ?? null;
 const selectedBase = (key) => selectedDesign(key)?.base ?? $(key).value;
 function fillRoster() {
   for (const [id, fallback] of [
-    ["player", "chad"],
-    ["opponent", "dale"],
+    ["player", "king"],
+    ["opponent", "queen"],
     ["partner", "sonny"],
     ["rival-partner", "mondo"],
   ]) {
     const select = $(id),
       value = select.value || fallback;
     select.replaceChildren();
+    for(const [key,d] of Object.entries(royals))option(select,key,d.name);
     roster
       .filter((f) => unlocked(f, flags))
       .forEach((f) => option(select, f.id, f.name));
@@ -403,11 +405,13 @@ function updateCard() {
     const f = fighters[selectedBase(field)];
     if (!f) continue;
     const el = $("portrait-" + s);
+    const role=royalRole(selectedDesign(field));
+    el.dataset.royal=role??"";
     el.style.backgroundImage =
       'url("' + (f.portrait?.url ?? "/archive/tournament-opening.png") + '")';
     el.style.backgroundPosition = f.portrait?.position ?? "center";
     $("bio-" + s).textContent =
-      motion[selectedDesign(field)?.motion ?? f.id].name + " · " + f.signature;
+      (role==="king"?"Royal powerhouse":role==="queen"?"Royal high flyer":motion[selectedDesign(field)?.motion ?? f.id].name) + " · " + f.signature;
   }
   if (mode==="singles" || mode==="online")
     $("setup-message").textContent = $("format").value==="standard" ?
@@ -2227,6 +2231,7 @@ function quickMatch(force) {
   play({...options,opening,closeStart:true});
 }
 $("quick").onclick=()=>quickMatch();
+$("block-party").onclick=()=>play(blockParty(card("singles")));
 
 // A featured booking supplies only normal singles options. Player one
 // takes the left corner and every input from the bell is theirs.
@@ -2401,6 +2406,7 @@ const invite = new URLSearchParams(location.search).get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));
 else if(scenes.includes(new URLSearchParams(location.search).get("film")))openReel(new URLSearchParams(location.search).get("film"));
+else if(requestedQuick==="royal")play(blockParty(card("singles")));
 else if(requestedQuick==="rush")
   play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
     format:"brawl",closeStart:true,opening:"rush"});

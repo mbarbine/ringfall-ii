@@ -68,7 +68,7 @@ export async function stageVenue(id, v) {
     group.add(g);
     return g;
   };
-  const rear = -v.z - 4.5;
+  const rear = -v.z - (v.ring?6.75:4.5);
   const gallery=buildGallery(group,audience.scene,v,id);
   if(id==="backstage")for(let j=-3;j<=3;j++)
     place(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
