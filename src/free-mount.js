@@ -8,6 +8,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   const p=m.players[seat],g=p?.matPlay;
   if(defending) {
     if(p?.mode!=="grounded" || g?.id!=="mount")return "Defend the mount · Hold Guard or Dodge the approach";
+    if(g.bridge)return "Reversal landed · Getting back up";
     if(p.stamina<4)return "Low stamina · Watch the contact";
     if(p.stamina<6)return "Hold Guard · Too tired to escape";
     if(freeMountReversalOpen(p,g,p.age+1))return "Reversal opening · Guard + Grab";
@@ -16,6 +17,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
     return "Escape opening · Grab or Dodge";
   }
   if(p?.mode!=="mat" || g?.id!=="mount")return "Hold Guard + Punch to mount beside your downed partner";
+  if(g.bridge)return "Mount reversed · Recovering";
   if(!g.freestyle)return "Mounting · Wait for contact";
   if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
   if(g.freeStrike)return "Strike committed · Time the next tap";

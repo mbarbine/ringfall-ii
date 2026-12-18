@@ -106,7 +106,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       poseInside(actors[f.slot],actors[f.target],f.inside,m.tick);
   }
   for(const mode of ["grounded","mat"])for(const f of m.players)
-    if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target]);
+    if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target],m.players[f.target]);
   if(m.version>=39 && !reduced)for(const f of m.players)
     if(f.mode==="mat" && f.action==="leg_drop")fitLegDrop(actors[f.slot],f,actors[f.target],m.players[f.target],m);
   redirectVisitor(actors,m);
