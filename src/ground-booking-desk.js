@@ -1,12 +1,16 @@
 import { cupQualified, houseSpots } from "./house.js";
 
-// A foyer noticeboard: route advice only, never a booking or save location.
+// A foyer noticeboard and waypoint: never a booking or save location.
 export const bookingDesk = Object.freeze({ x: -4.4, z: 2.2 });
 export const nearBookingDesk = (x, z) =>
   Math.hypot(x - bookingDesk.x, z - bookingDesk.z) < 1.18;
 export const obstructsBookingDesk = (x, z) =>
   Math.abs(x - bookingDesk.x) < 1.34 &&
   Math.abs(z - (bookingDesk.z - 1.06)) < .24;
+
+export function nextTrainingMat(visit, stations) {
+  return stations.find(({ id }) => !visit?.drills?.includes(id));
+}
 
 export function bookingDeskBrief(visit, drills) {
   const houses = Object.keys(houseSpots);

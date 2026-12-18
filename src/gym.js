@@ -1,7 +1,11 @@
 // Three walk-in practice mats on the federation concourse.
 import * as T from "three";
 export const gym={id:"gym",x:9,z:-10};
-export const stations=["switch","pressure","iron"].map((skill,i)=>({id:"gym/"+skill,x:gym.x+(i-1)*2.55,z:gym.z}));
+export const stations=[
+  ["switch", "Switch Mat"],
+  ["pressure", "Clutch Mat"],
+  ["iron", "Escape Mat"],
+].map(([skill,name],i)=>({id:"gym/"+skill,name,x:gym.x+(i-1)*2.55,z:gym.z}));
 export function obstructsGym(x,z){
   const dx=Math.abs(x-gym.x),dz=z-gym.z;
   return dx<4.52&&((dz< -1.95&&dz> -3.2)||(dx>3.83&&dz<2.15&&dz> -3.2));
@@ -21,12 +25,11 @@ export function buildGym(arena,{metal,timber,concrete,amber},visit){
     }
     arena.box(x+side*3.84,2.42,z-2.37,.1,2.15,.1,amber);
   }
-  const labels=["SWITCH","CLUTCH","ESCAPE"];
   const rings=stations.map((station,i)=>{
     const done=visit.drills?.includes(station.id);
     const color=done?0x66ffad:[0xff9e55,0x84e2ca,0xe4b7ff][i];
     const lamp=new T.MeshBasicMaterial({color}),sx=station.x;
-    arena.mesh(new T.PlaneGeometry(2.26,.61),arena.placard(labels[i],done?"CLEARED":"MAT 0"+(i+1)),sx,1.66,z-2.37);
+    arena.mesh(new T.PlaneGeometry(2.26,.61),arena.placard(station.name.replace(/ Mat$/, "").toUpperCase(),done?"CLEARED":"MAT 0"+(i+1)),sx,1.66,z-2.37);
     arena.box(sx,.04,z,2.5,.035,3.35,rubber);
     arena.box(sx,.95,z-2.28,2.21,.035,.12,lamp);
     for(const h of [.31,.67])arena.box(sx,h,z-2.1,2.18,.33,.31,timber);

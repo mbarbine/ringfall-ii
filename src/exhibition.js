@@ -14,6 +14,7 @@ import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, ex
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
+import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel } from "./replay-controls.js";
 
 const $ = id => document.getElementById(id);
 const lines=[0,1].map(i=>attachScore($("hp"+i).parentElement));
@@ -40,6 +41,8 @@ let tape, m, prior, clock, debt, audio, sound = false, paused = false;
 let highlightDesk, shownHighlightRevision, highlightClip, highlightAngle;
 const highlightOptions = new WeakMap();
 let loading = true, requesting = false, available = false, speed = 1;
+let replayFX=readReplayFX({getItem:key=>localStorage.getItem(key)});
+const WIDE_REPLAY=Object.freeze({});
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let continuous=url.searchParams.get("live")==="1" || (url.searchParams.get("live")!=="0" && !url.searchParams.has("seed"));
@@ -398,9 +401,8 @@ function draw(now, frame) {
   if (!frame && (requesting || table.session)) return;
   const dt = clock == null ? 0 : Math.max(0, Math.min(.15, (now - clock) / 1000));
   clock = now;
-  const cinematic = !frame && !arena.minimizeMotion?.matches &&
-    arena.inspect == null && (!arena.angle || arena.angle==="Auto");
-  const retime=cinematic && speed===1;
+  const {cinematic,retime,wide}=replayPresentation({clip:highlightClip,enabled:replayFX,
+    reduced:arena.minimizeMotion?.matches,angle:arena.angle,inspect:arena.inspect,ar:!!frame,speed});
   // Live keeps its one-tick clock. Recorded clips bill each individual
   // tick's elapsed time so contact pacing is independent of frame batching.
   let cost=highlightTickCost(highlightClip,m.tick,retime);
@@ -427,7 +429,7 @@ function draw(now, frame) {
   const angle = shot?.reviewAngle ?? null;
   if (angle!==highlightAngle && highlightClip)arena.snap=true;
   highlightAngle=angle;
-  arena.draw(view, paused ? 0 : dt*speed*rate, shot, frame ? table : null);
+  arena.draw(view, paused ? 0 : dt*speed*rate, shot ?? (wide ? WIDE_REPLAY : null), frame ? table : null);
   update();
   if(continuous && !paused && m.result && !table.session && !requesting){
     if(!changeAt)queueChange();
@@ -509,6 +511,18 @@ $("camera").onclick = () => {
   arena.inspect = arena.inspect == null ? 0 : arena.inspect === 0 ? 1 : undefined;
   $("camera").textContent = ["Other corner","Ringside"][arena.inspect] ?? "Close-up";
   update();
+};
+function syncReplayFX() {
+  const button=$("replay-fx");
+  button.textContent=replayFXLabel(replayFX);
+  button.setAttribute("aria-pressed",String(replayFX));
+}
+syncReplayFX();
+$("replay-fx").onclick = () => {
+  replayFX=!replayFX;
+  writeReplayFX({setItem:(key,value)=>localStorage.setItem(key,value)},replayFX);
+  // No rewind, pause, clock reset or live-feed switch for a display setting.
+  syncReplayFX();
 };
 $("speed").onclick = () => {
   localView();

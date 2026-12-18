@@ -84,11 +84,16 @@ export async function qualifyRollout({site,workerVersion,version,rules,manifest,
     if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
     return response;
   }
-  const releaseResponse = await get("/api/release");
-  if (!/(?:^|,)\s*no-store\b/i.test(releaseResponse.headers.get("cache-control")??""))
-    throw Error("Release metadata is not marked no-store");
-  const release = await releaseResponse.json();
-  if (release.workerVersion!==workerVersion || release.version!==version || release.rules!==rules)
+  async function readMetadata() {
+    const response = await get("/api/release");
+    if (!/(?:^|,)\s*no-store\b/i.test(response.headers.get("cache-control")??""))
+      throw Error("Release metadata is not marked no-store");
+    return response.json();
+  }
+  const isExpected = (release) =>
+    release?.workerVersion===workerVersion && release.version===version && release.rules===rules;
+  const initial = await readMetadata();
+  if (!isExpected(initial))
     throw Error("Worker, package or rules version is not the requested release");
   for (const [page,expected] of Object.entries(manifest.pages)) {
     const actual = entryAssets(await (await get(page)).text(),page);
@@ -106,5 +111,17 @@ export async function qualifyRollout({site,workerVersion,version,rules,manifest,
     await hashBody(response,expected,path);
     verified.push({path,...expected});
   }
-  return {workerVersion,version,rules,entries:Object.keys(manifest.pages),assets:verified};
+  // Static assets outlive their Worker deployment. Recheck the authoritative
+  // version after the last byte so a rollout/rollback during the probe cannot
+  // qualify based on old, still-cached asset URLs and one stale metadata read.
+  const final = await readMetadata();
+  if (!isExpected(final) || final.builtAt!==initial.builtAt)
+    throw Error("Release metadata changed during asset verification");
+  const entries = Object.keys(manifest.pages);
+  // Only the entry manifest and verified bodies are covered. Lazy imports,
+  // raw art, runtime behavior and regional consistency are separate checks.
+  const inventory = entries.slice().sort().map(page=>[page,manifest.pages[page]]);
+  const assets = verified.slice().sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  const entryAssetDigest = sha256(JSON.stringify({inventory,assets}));
+  return {workerVersion,version,rules,entries,assets,origin,builtAt:final.builtAt??null,entryAssetDigest};
 }
