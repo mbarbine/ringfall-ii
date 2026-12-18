@@ -13,6 +13,7 @@ import { Recorder } from "./recorder.js";
 import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "./highlight-desk.js";
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
+import {filmEditList} from "./film-edit-list.js";
 import { sampleFrame } from "./broadcast.js";
 import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel, replayChapters, replayChapterAt } from "./replay-controls.js";
 
@@ -383,6 +384,7 @@ function update() {
     shownHighlightRevision = highlightDesk.revision;
   }
   picker.disabled = picker.length===1;
+  $("export-reel").disabled=loading||!!table.session||!highlightDesk.rows.length;
   for (const f of m.players) {
     $("hp"+f.slot).value=f.hp;
     lines[f.slot](f);
@@ -603,6 +605,15 @@ $("share").onclick=async()=>{
   }
   clearTimeout(restoreLink);
   restoreLink=setTimeout(()=>{button.textContent="Link";},2000);
+};
+$("export-reel").onclick=()=>{
+  if(loading||!tape||!highlightDesk||table.session)return;
+  const report=filmEditList({marks:highlightDesk.rows,recordedThrough:tape.length,href:url.href,
+    card:m.options,cinematic:replayFX&&!arena.minimizeMotion?.matches});
+  const blob=new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"});
+  const objectURL=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=objectURL;a.download="frwf2-reel-"+m.options.seed+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(objectURL),1000);
 };
 supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; placement(); });
 $("tabletop").onclick = async () => {

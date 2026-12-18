@@ -2,6 +2,7 @@
 import {tourShirts} from "./band-shirts.js";
 import {spectator,blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
+import {crowdAttention,fanResponse} from "./crowd.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
 import {dressStand,seatShadows,terracePose,showInstance,reactToPlay} from "./terrace.js";
@@ -74,6 +75,7 @@ export function buildGallery(group,scene,v,id) {
   }
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
+  const attentionFrame={},fanCue={};
   const merch=tourShirts();
   const washLight={value:new T.Vector3()};
   const shadows=seatShadows(group,seats);
@@ -132,6 +134,9 @@ export function buildGallery(group,scene,v,id) {
         }
       }
       const who=event && (m.players[event.target]??m.players[event.slot]);
+      // Sample the shared observed-event timeline once for this gallery.
+      const directed=m.version>=39&&!reduced&&!compact&&studio.crowd>0;
+      if(directed)crowdAttention(m,attentionFrame);
       const t=m.tick/60;
       const pulse=event?.slamPower?event.slamPower*Math.exp(-Math.max(0,m.tick-event.t)/24):0;
       washLight.value.set(reduced?0:t,reduced?0:heat,reduced?0:pulse);
@@ -156,9 +161,10 @@ export function buildGallery(group,scene,v,id) {
           const cheerFor=m.result?.winner===fan.favorite?1:.12;
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
+          const cue=directed?fanResponse(attentionFrame,s,phase,fanCue):undefined;
           terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
-            cheer*cheerFor,settle?0:count,settle,gesture);
+            cheer*cheerFor,settle?0:count,settle,gesture,cue);
           if(!settle){
             // Anticipation is personal. The different timing offsets keep
             // adjacent rows from accidentally forming a synchronized wave.
@@ -201,7 +207,8 @@ export function buildGallery(group,scene,v,id) {
             const flinch=event?.type==="clash" || event?.type==="gear-stop";
             gesture.lean+=.16*lift-.21*reaction*Number(flinch);
             gesture.crouch+=.035*lift;
-            reactToPlay(gesture,event?.type,Math.min(1,reaction*energy*enthusiasm),
+            // The event-specific terrace envelope already owns the modern reaction.
+            if(!directed)reactToPlay(gesture,event?.type,Math.min(1,reaction*energy*enthusiasm),
               near,support,t*fan.tempo+phase);
           }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
