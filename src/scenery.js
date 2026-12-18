@@ -8,6 +8,7 @@ import { setPieces } from "./environment.js";
 import { stageEquipment } from "./environment-render.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import {assetScheduler} from "./asset-scheduler.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 const loader = new GLTFLoader(),
   sources = new Map();
@@ -22,7 +23,7 @@ function get(url) {
   if (!sources.has(url))
     sources.set(
       url,
-      loader.loadAsync(url).catch((e) => {
+      assetScheduler.run(()=>loader.loadAsync(url),url.startsWith("/characters/")?2:1).catch((e) => {
         sources.delete(url);
         throw e;
       }),

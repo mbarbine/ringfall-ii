@@ -10,6 +10,7 @@ import {configureJoints} from "./joint-constraints.js";
 import {objectBody,objectHands} from "./object-pose.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import {assetScheduler} from "./asset-scheduler.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { turningKick, runningLine, risingKnee, flyingPunch } from "./drive-pose.js";
@@ -68,7 +69,7 @@ function cached(map, key, load) {
 }
 const tex = (url, body=false) =>
   cached(textures, (body?"body:":"hair:")+url, async () => {
-    const t = await images.loadAsync(url);
+    const t = await assetScheduler.run(()=>images.loadAsync(url),body?10:6);
     t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;
     return body?prepareGarment(t):t;
@@ -80,7 +81,7 @@ const v = new T.Vector3(),
 export async function loadActor(id, creation = null) {
   const spec = art.fighters[id];
   const [gltf, skin, hair, reference] = await Promise.all([
-    cached(sources, spec.model, (url) => loader.loadAsync(url)),
+    cached(sources, spec.model, (url) => assetScheduler.run(()=>loader.loadAsync(url),12)),
     tex(spec.skin,true),
     tex(spec.hair,spec.hair===spec.skin),
     ["chad","dale"].includes(id) && !creation?tex("/portraits/"+id+".png").catch(()=>null):null,

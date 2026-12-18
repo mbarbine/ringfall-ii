@@ -1,4 +1,5 @@
 import {debrisCount,debrisPose} from "./debris-pose.js";
+import {settlePresentation,gripYaw,supportHeight} from "./prop-presentation.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
@@ -6,7 +7,7 @@ import {objectArc, objectProfiles} from "./object-combat.js";
 const debris={};
 const dummy = new T.Object3D(),
   point = new T.Vector3(),
-  grip = new T.Vector3();
+  grip = new T.Vector3(), leftWrist=new T.Vector3(), rightWrist=new T.Vector3();
 function floorPrint(canvas) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -62,6 +63,8 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
           material.roughness=.72;
           steel.push(material);
         });
+        // The fitted group is centred horizontally with its origin at the sole.
+        if(s.portable)model.userData.supportBounds=new T.Box3().setFromObject(model,true);
         model.visible = false;
         group.add(model);
         return [kind, model];
@@ -132,6 +135,11 @@ export function drawEquipment(set, m, actors, reduced=false) {
     model.rotation.set(0, model.userData.baseAngle ?? 0, 0,"XYZ");
     model.position.set(obj.x, ground, obj.z);
     if(m.version>=31 && obj.owner==null && !obj.flight && obj.brokenAt==null && obj.restTilt!=null) {
+      if(m.version>=39 && model.userData.supportBounds){
+        const pose=settlePresentation(obj,m.tick,ground,reduced);
+        model.rotation.set(pose.rx,pose.ry,pose.rz,"YXZ");
+        model.position.y+=supportHeight(model.userData.supportBounds,pose.rx,pose.ry,pose.rz)+pose.lift;
+      } else {
       model.rotation.order="YXZ";
       model.rotation.y=obj.restAngle??0;
       model.rotation.x=obj.restTilt;
@@ -143,6 +151,7 @@ export function drawEquipment(set, m, actors, reduced=false) {
         model.position.y+=Math.max(0,(s.y-ground)*remaining*remaining)+bounce;
         model.rotation.y+=s.spin*Math.min(.65,age);
         model.rotation.z=.13*Math.sin(18*age)*remaining;
+      }
       }
     }
     if(obj.struck!=null && !broken) {
@@ -226,9 +235,11 @@ export function drawEquipment(set, m, actors, reduced=false) {
         hand = actor?.bones.rightHand;
       if (!hand) continue;
       hand.getWorldPosition(point);
-      if(m.version>=31 && p.objectMove?.style!=="pickup" && actor.bones.leftHand) {
-        actor.bones.leftHand.getWorldPosition(grip);
-        point.lerp(grip,.5);
+      const paired=m.version>=31 && (p.objectMove?.style!=="pickup" || m.version>=39) && actor.bones.leftHand;
+      if(paired) {
+        rightWrist.copy(point);
+        actor.bones.leftHand.getWorldPosition(leftWrist);
+        point.lerp(leftWrist,.5);
       }
       const u =
         p.mode === "attack" && p.action === "prop" ? p.age / p.duration : 0;
@@ -245,6 +256,12 @@ export function drawEquipment(set, m, actors, reduced=false) {
         model.rotation.set(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave,
           p.angle+(style==="chair_sweep"?side*(.7-1.4*wind)*(1-follow):.08),
           style==="chair_sweep"?side*.22:0,"YXZ");
+      }
+      if(m.version>=39 && paired) {
+        // Rotate around the lateral handle axis. Both hands remain on that line.
+        // The existing action-specific pitch still gives the prop its swing.
+        model.rotation.y=gripYaw(leftWrist,rightWrist,p.angle);
+        model.rotation.z=0;
       }
       grip
         .set(0, m.version>=31?objectProfiles[obj.kind].grip:obj.kind === "chair" ? 0.76 : 0.7, 0)

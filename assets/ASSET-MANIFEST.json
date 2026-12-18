@@ -1,0 +1,117 @@
+{
+ "generated_by": "tools/cinema-assets/generate.py",
+ "seed": 20261218,
+ "note": "Staged binaries: copy into the target paths in a full checkout and commit with git. Do not push through the API (1 MB ceiling).",
+ "assets": [
+  {
+   "name": "venue-yard-dusk.png",
+   "staged": "plates/venue-yard-dusk.png",
+   "target": "public/cinema/plates/venue-yard-dusk.png",
+   "purpose": "Venue lighting plate \u2014 backyard yard at dusk; warm horizon under indigo. Backdrop/grade reference for the yard venue.",
+   "bytes": 199693,
+   "budget_bytes": 200000,
+   "within_budget": true,
+   "sha256": "bcac885aa6b1d38831934ec9626a582353c852e8939dca67760773abc6f797a1",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "venue-underground-sodium.png",
+   "staged": "plates/venue-underground-sodium.png",
+   "target": "public/cinema/plates/venue-underground-sodium.png",
+   "purpose": "Venue lighting plate \u2014 underground warehouse under sodium lamps; teal-brown gloom, hot centre glow.",
+   "bytes": 153156,
+   "budget_bytes": 200000,
+   "within_budget": true,
+   "sha256": "66bcda9dd886b22d04fe0bafc886b99aed6861e7659c274d2a9cebf924127870",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "venue-dome-neutral.png",
+   "staged": "plates/venue-dome-neutral.png",
+   "target": "public/cinema/plates/venue-dome-neutral.png",
+   "purpose": "Venue lighting plate \u2014 dome broadcast neutral; cool grey-blue reference for hard-cam grading.",
+   "bytes": 166811,
+   "budget_bytes": 200000,
+   "within_budget": true,
+   "sha256": "72b8980a6c94f3c119864fb88235138367972740a3a84e4ea06daf6d9b931b6d",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "portrait-vignette.png",
+   "staged": "plates/portrait-vignette.png",
+   "target": "public/cinema/plates/portrait-vignette.png",
+   "purpose": "RGBA vignette plate for portrait/close-up framing and highlight cards; transparent centre, grungy dark falloff.",
+   "bytes": 40556,
+   "budget_bytes": 120000,
+   "within_budget": true,
+   "sha256": "5b738b13a88d89be418a04d31950a76b5bfa48b2ab8ca3b8d1d30e915eab2427",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "crowd-dust-sheet.png",
+   "staged": "sprites/crowd-dust-sheet.png",
+   "target": "public/cinema/sprites/crowd-dust-sheet.png",
+   "purpose": "4x4 soft-particle sprite sheet (dust motes / crowd atmosphere) for instanced atmosphere in venue air.",
+   "bytes": 53278,
+   "budget_bytes": 160000,
+   "within_budget": true,
+   "sha256": "bebc1030494a0c65b2a0cc3e1ff9d6092f89029efa2c552370bf3d06545da355",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "mat-grime.png",
+   "staged": "textures/mat-grime.png",
+   "target": "public/cinema/textures/mat-grime.png",
+   "purpose": "Tiling value-noise grime/scuff texture (greyscale, use as roughness/overlay) \u2014 backyard mat wear, sweat-darkened canvas.",
+   "bytes": 213351,
+   "budget_bytes": 300000,
+   "within_budget": true,
+   "sha256": "a0d4ac46c7e82b01705de8956ae2a36d1326d3080e41b511ea1e0e0dfc9f5d80",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "sting-impact-thump.wav",
+   "staged": "audio/sting-impact-thump.wav",
+   "target": "public/cinema/audio/sting-impact-thump.wav",
+   "purpose": "Impact stinger \u2014 low thump (55 Hz body + noise click) for heavy slams; layer under existing impact audio.",
+   "bytes": 15478,
+   "budget_bytes": 60000,
+   "within_budget": true,
+   "sha256": "2eea512978dfb01da0007204f96ac3e749d98f3db8c47086cef6c86c7fb09e52",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "sting-impact-slap.wav",
+   "staged": "audio/sting-impact-slap.wav",
+   "target": "public/cinema/audio/sting-impact-slap.wav",
+   "purpose": "Impact stinger \u2014 sharp slap transient for clean strikes.",
+   "bytes": 7982,
+   "budget_bytes": 40000,
+   "within_budget": true,
+   "sha256": "272a16be1eee79fe149c9a9541decca76f2c3264a86ce503a91ece07c34b9241",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "sting-crowd-swell.wav",
+   "staged": "audio/sting-crowd-swell.wav",
+   "target": "public/cinema/audio/sting-crowd-swell.wav",
+   "purpose": "Crowd swell bed (1.8 s filtered-noise arc) for finishes and near-falls; loop/crossfade under crowd track.",
+   "bytes": 79424,
+   "budget_bytes": 120000,
+   "within_budget": true,
+   "sha256": "c518a262e3c875b45b38b914e7f3d84e1302123130660f35ec1c3e4273591114",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  },
+  {
+   "name": "sting-rope-twang.wav",
+   "staged": "audio/sting-rope-twang.wav",
+   "target": "public/cinema/audio/sting-rope-twang.wav",
+   "purpose": "Rope twang (decaying 196 Hz harmonic stack with pitch wobble) for rope rebounds and Irish-whip returns.",
+   "bytes": 22094,
+   "budget_bytes": 60000,
+   "within_budget": true,
+   "sha256": "be44e4156103c9475a96bf80e3f69b983aa3d63348386b1ad035d8f2ac078744",
+   "recipe": "tools/cinema-assets/generate.py (seeded, deterministic)"
+  }
+ ]
+}

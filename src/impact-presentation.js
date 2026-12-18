@@ -35,3 +35,13 @@ export function selectImpactWash(events, tick, players) {
   }
   return wash;
 }
+
+// Camera recoil weight for a recorded landing, derived from the same event
+// fields the slam-shock response already trusts (slamPower first, then the
+// raw impulse). Presentation only: it scales how hard the ringside camera
+// dips and recoils — never the match, the tape or any outcome.
+export function landingWeight(event) {
+  if (Number.isFinite(event?.slamPower)) return clamp(event.slamPower, .45, 1.6);
+  if (Number.isFinite(event?.impulse)) return clamp(.35 + .65 * event.impulse, .45, 1.6);
+  return 1;
+}

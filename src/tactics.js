@@ -67,7 +67,7 @@ function selectStrike(m,f,act,range,plan,probe) {
       (same===0?1.1:.26)+(m.options.strategy==="variety"?.58:0):0;
     const targetHabit=m.options.strategy==="variety" ?
       .48*last.filter(id=>contactZone(id)===zone).length/Math.max(1,last.length):0;
-    const score=sample(m,f,m.tick,1350+i*109)-novelty-targetHabit-(probe?.penalty(act,zone)??0) - (same<0?0:same===0?1.4:.54)
+    const score=sample(m,f,m.tick,1350+i*109)-novelty-targetHabit-(probe?.penalty?.(act,zone)??0)+(probe?.score?.(act,zone,id)??0) - (same<0?0:same===0?1.4:.54)
       + (zones && !zones.has(zone) ? .21 : 0)
       + (zone==="leg" && plan==="cut" ? .19 : 0)
       + (m.version>=15 && act==="kick" && zone==="head" && range<=1.35 && previous!=="head" ?
@@ -117,11 +117,11 @@ export function tactics(m,f,p,range,dx,dz) {
     return sampleNow(1107)<.46 ? {act:"grapple"} : {act:"kick",z:1,x:side};
   const choice=sampleNow(3229);
   if(range<=1.38 && !["attack","jump","dodge"].includes(p.mode) &&
-    choice < grab+(blend?(blend[2]-5)*.028:0)+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
+    choice < grab+(probe?.grabBias??0)+(blend?(blend[2]-5)*.028:0)+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
   if(p.mode==="attack" && !p.hit && p.age>5 && range<1.32 && sampleNow(8211)<.24)
     return {guard:true};
   const leg=sampleNow(2017)<kick+(probe?.kickBias??0)+(range>1.24?.22:0)+(blend?(blend[1]-blend[3])*.029:0);
-  if(blend && f.stamina>=14 && sampleNow(2077)<.57)
+  if(blend && f.stamina>=14 && !probe?.score && sampleNow(2077)<.57)
     return {act:leg?"kick":"punch",x:.23*dx-.18*dz*side,z:.23*dz+.18*dx*side};
   return selectStrike(m,f,leg?"kick":"punch",range,plan,probe)
     ??selectStrike(m,f,"punch",range,plan,probe);
@@ -130,6 +130,7 @@ export function tactics(m,f,p,range,dx,dz) {
 function releaseLevel(m,f,p) {
   if(!p)return {};
   const prev=recent(m,f);
+  const probe=cadenceProbe(m,f);
   const seen=new Set(m.events.filter(e=>e.type==="throw"||e.type==="signature")
     .map(e=>choreography(e.move)));
   const options=lanes.slice(0,5);
@@ -144,7 +145,7 @@ function releaseLevel(m,f,p) {
     const id=gripThrow(m,f,p,cmd),move=moves[id];
     if(!move || move.staminaCost>f.stamina || ids.has(id))continue;
     ids.add(id);
-    const score=sample(m,f,m.tick,3001+41*(3*i+2))
+    const score=sample(m,f,m.tick,3001+41*(3*i+2))+(probe?.releaseScore?.(id)??0)
       -(prev.includes(id)?1:0)-(seen.has(choreography(id))?
         (m.options.strategy==="variety"?1.15:.8):0);
     if(score>high){high=score;best=cmd;}

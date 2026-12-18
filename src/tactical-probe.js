@@ -2,9 +2,10 @@
 // createMatch options, replay packets, ranking, Worker cards and policy promotion.
 import {currentRules} from "./league.js";
 import {contactZone} from "./impact.js";
+import {adaptiveProfile} from "./adaptive-personality.js";
 
 const active=new WeakMap();
-const variants=new Set(["cadence","cadence-local"]);
+const variants=new Set(["cadence","cadence-local","personality"]);
 const freshness=[.82,.45,.22,.10,.05];
 
 export function activateCadenceProbe(match,variant="cadence") {
@@ -19,6 +20,12 @@ export function activateCadenceProbe(match,variant="cadence") {
 export function cadenceProbe(match,fighter) {
   const variant=active.get(match);
   if(!variant)return null;
+  if(variant==="personality"){
+    const rival=match.players.find(p=>p.slot!==fighter.slot&&!p.eliminated);
+    const read=fighter.intentMemory?.find(row=>row.slot===rival?.slot);
+    return adaptiveProfile({id:fighter.id,slot:fighter.slot,tick:match.tick,stamina:fighter.stamina,
+      events:match.events,read,zoneOf:contactZone});
+  }
   if(variant==="cadence-local") {
     // The authority already alternates attacks after tactics selects one.
     // Let it own attack-kind changes; this probe only reshuffles qualified

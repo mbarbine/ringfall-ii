@@ -2,6 +2,7 @@
 import {tourShirts} from "./band-shirts.js";
 import {spectator,blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
+import {crowdAttention,fanResponse} from "./crowd.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
 import {dressStand,seatShadows,terracePose,showInstance,reactToPlay} from "./terrace.js";
@@ -74,6 +75,7 @@ export function buildGallery(group,scene,v,id) {
   }
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
+  const attentionFrame={},fanCue={};
   const merch=tourShirts();
   const washLight={value:new T.Vector3()};
   const shadows=seatShadows(group,seats);
@@ -132,6 +134,9 @@ export function buildGallery(group,scene,v,id) {
         }
       }
       const who=event && (m.players[event.target]??m.players[event.slot]);
+      // Sample the shared observed-event timeline once for this gallery.
+      const directed=m.version>=39&&!reduced&&!compact&&studio.crowd>0;
+      if(directed)crowdAttention(m,attentionFrame);
       const t=m.tick/60;
       const pulse=event?.slamPower?event.slamPower*Math.exp(-Math.max(0,m.tick-event.t)/24):0;
       washLight.value.set(reduced?0:t,reduced?0:heat,reduced?0:pulse);
@@ -146,19 +151,23 @@ export function buildGallery(group,scene,v,id) {
         for(const s of members) {
           if(compact && s.row>0)break;
           const fan=s.fan,phase=fan.phase;
-          const support=event && (event.attacker??event.slot)===fan.favorite;
+          const read=directed ? fanResponse(attentionFrame,s,phase,fanCue) : undefined;
+          const cue=read ? read.cue : event;
+          const support=cue && (cue.attacker??cue.slot)===fan.favorite && cue.kind!=="miss";
           const energy=fan.energy*studio.crowd;
           const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
           const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row-fan.delay:-1;
-          const reaction=dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
+          const reaction=read ? Math.min(1,read.strength*1.65) : dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
           const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
-          const wave=event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
+          const wave=!read && event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
           const cheerFor=m.result?.winner===fan.favorite?1:.12;
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
+          // Keep the selected cue, allegiance and reaction from main; scale only the added terrace envelope.
+          if(read){const gain=Math.min(1,Math.max(0,energy*enthusiasm));read.strength*=gain;read.anticipation*=gain;}
           terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
-            cheer*cheerFor,settle?0:count,settle,gesture);
+            cheer*cheerFor,settle?0:count,settle,gesture,read);
           if(!settle){
             // Anticipation is personal. The different timing offsets keep
             // adjacent rows from accidentally forming a synchronized wave.
@@ -198,17 +207,29 @@ export function buildGallery(group,scene,v,id) {
           if(m.version>=30 && !settle) {
             const lead=watchLift?Math.min(1,Math.max(0,(watchLift.age-s.row*4-n%7)/15)):0;
             const lift=lead*(.65+.35*Math.cos(phase));
-            const flinch=event?.type==="clash" || event?.type==="gear-stop";
+            const flinch=cue?.type==="clash" || cue?.type==="gear-stop";
             gesture.lean+=.16*lift-.21*reaction*Number(flinch);
             gesture.crouch+=.035*lift;
-            reactToPlay(gesture,event?.type,Math.min(1,reaction*energy*enthusiasm),
+            // The event-specific terrace envelope already owns the modern reaction.
+            if(read){
+              // A favourite taking a hit draws hands to the face.
+              if(cue?.target===fan.favorite && ["strike","impact","gear"].includes(cue.kind)){
+                const worry=reaction*energy*(fan.quiet?.85:.63);
+                gesture.leftElbow+=worry;
+                gesture.rightElbow+=worry*(.7+.3*fan.look);
+                gesture.leftForward+=.62*worry;
+                gesture.rightForward+=.68*worry;
+                gesture.lean-=.17*worry;
+              }
+            }
+            else reactToPlay(gesture,cue?.type,Math.min(1,reaction*energy*enthusiasm),
               near,support,t*fan.tempo+phase);
           }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*fan.stature;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
-            m.players[attention.target]:null)??attention;
+            m.players[attention.target]:null)??(directed && !flight && !watchLift ? attentionFrame : attention);
           let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           if(!settle && !watchLift && !flight)
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
