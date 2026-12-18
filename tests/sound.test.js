@@ -174,3 +174,42 @@ test("a venue crowd cue is bounded and mute cancels its pending source", async t
   assert.equal(hall.sources.length,2);
   assert.equal(fetch.mock.callCount(),2,"one decode per context even across mute");
 });
+
+test("blocked swings stay on the guard mix, not the clean hit or flurry accent",()=>{
+  const event={type:"kick",t:8,n:17,zone:"body",flurry:true,impulse:1};
+  const blocked=audioContext(),guard=audioContext(),clean=audioContext();
+  assert.equal(soundEvents(blocked,[{...event,outcome:"block"}],20,"dome"),false);
+  assert.equal(soundEvents(guard,[{...event,type:"block",outcome:"block",flurry:false}],20,"dome"),false);
+  assert.equal(soundEvents(clean,[{...event,outcome:"hit"}],20,"dome"),true);
+  assert.deepEqual(blocked.sources.map(x=>[x.time,x.end]),guard.sources.map(x=>[x.time,x.end]));
+  assert.ok(clean.sources.length>blocked.sources.length);
+  assert.ok(Math.max(...clean.levels)>Math.max(...blocked.levels));
+});
+
+test("buffered fracture and landing keep a bounded gap; mute still cancels pending tails",()=>{
+  const fracture={type:"break",t:100,n:9,prop:"pallet"},fall={type:"throw",t:104,n:10,branch:"drive",slamPower:1.5},
+    sameTick={...fall,t:100},late={...fall,t:108};
+  const first=audioContext();
+  soundEvents(first,[fracture],10,"dome");
+  const firstLandingOnset=twin=>{
+    const second=audioContext();
+    soundEvents(second,[fracture,twin],10,"dome");
+    const sample=second.sources[first.sources.length].time;
+    muteEffects(second);
+    assert.ok(second.sources.every(src=>src.end===10));
+    return sample;
+  };
+  assert.equal(firstLandingOnset(sameTick),10);
+  assert.equal(firstLandingOnset(fall),10.032);
+  assert.equal(firstLandingOnset(late),10.034);
+});
+
+test("power, aerial and signature accents carry distinct time signatures",()=>{
+  const profiles=[{type:"throw",branch:"drive"},{type:"dive-hit"},{type:"signature"}];
+  const signatures=profiles.map(profile=>{
+    const ctx=audioContext();
+    soundEvents(ctx,[{...profile,t:1,n:1,slamPower:1.4,deck:[0,0,1.4]}],10,"dome");
+    return JSON.stringify(ctx.sources.map(node=>[node.time,node.end]));
+  });
+  assert.equal(new Set(signatures).size,3);
+});
