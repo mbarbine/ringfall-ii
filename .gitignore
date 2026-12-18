@@ -7,3 +7,5 @@ test-results/
 .dev.vars
 .dev.vars.*
 .DS_Store
+edge/media-manifest.generated.json
+wrangler.r2.generated.jsonc
