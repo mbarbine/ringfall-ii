@@ -57,6 +57,11 @@ export function directLights(arena,m,venue,fill,heat,beat,wash) {
   else rim.position.set(side*3.4,3.9,-6.6);
   rim.intensity=firstBell?2.25+1.31*right+.54*heat+.86*beat:1.65+1.25*right+.48*heat+.59*beat;
   arena.ambient.intensity=firstBell?(performance?1.04:.78):(performance?1.56:1.21);
+  if(m.version>=39 && !performance) {
+    // Trade flat ambient light for a cooler edge from the working rear rig.
+    arena.ambient.intensity*=.86;
+    rim.intensity+=.65*right;
+  }
   renderer.toneMappingExposure=exposure;
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
   fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);

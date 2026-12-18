@@ -17,9 +17,11 @@ export function cinemaLens(renderer){
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
   const grade={value:1},blur={value:1},glare={value:0},px={value:new T.Vector2()};
+  const pool={value:new T.Vector4()},worldFromClip={value:new T.Matrix4()};
+  const bounds=new T.Box3(),center=new T.Vector3();
   const colour={value:null},depth={value:null};
   const material=new T.ShaderMaterial({
-    uniforms:{nearFar,zone,grade,blur,glare,px,colour,depth},
+    uniforms:{pool,worldFromClip,nearFar,zone,grade,blur,glare,px,colour,depth},
     depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -27,6 +29,8 @@ export function cinemaLens(renderer){
       varying vec2 v;
       uniform sampler2D colour,depth;
       uniform vec2 nearFar,zone,px;
+      uniform vec4 pool;
+      uniform mat4 worldFromClip;
       uniform float grade,blur,glare;
       float rangeAt(vec2 uv){
         float f=nearFar.y,n=nearFar.x;
@@ -79,6 +83,13 @@ export function cinemaLens(renderer){
         float edge=smoothstep(.066,.49,dot(uv,uv));
         vec3 mapped=max(vec3(0.),c*shoulder*(1.-.23*edge));
         mapped*=mix(.91,1.035,smoothstep(.035,.35,luma));
+        // Anchor the overhead wash in ring space, even on reverse shots.
+        if(pool.w>0.){
+          vec4 world=worldFromClip*vec4(v*2.-1.,texture2D(depth,v).r*2.-1.,1.);
+          float radius=length(world.xz/world.w-pool.xy);
+          float falloff=smoothstep(pool.z,pool.z+3.5,radius);
+          mapped*=mix(vec3(1.),vec3(.52,.59,.71),falloff*pool.w);
+        }
         gl_FragColor=vec4(max(vec3(0.),mix(c,mapped,grade)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -116,6 +127,8 @@ export function cinemaLens(renderer){
       colour.value=film.texture;depth.value=film.depthTexture;
     }
     blur.value=0;
+    pool.value.w=0;
+    bounds.makeEmpty();
     if(studio.focus){
       camera.updateMatrixWorld(true);
       let low=Infinity,high=0;
@@ -124,11 +137,19 @@ export function cinemaLens(renderer){
         for(const name of focusBones){
           const bone=actor.bones[name];
           if(!bone)continue;
-          const z=-bone.getWorldPosition(at).applyMatrix4(camera.matrixWorldInverse).z;
+          bone.getWorldPosition(at);
+          bounds.expandByPoint(at);
+          const z=-at.applyMatrix4(camera.matrixWorldInverse).z;
           low=Math.min(low,z);high=Math.max(high,z);
         }
       }
       if(high>0){
+        if(arena.immersiveLook && studio.grade>0){
+          bounds.getCenter(center);
+          const radius=Math.hypot(bounds.max.x-center.x,bounds.max.z-center.z);
+          pool.value.set(center.x,center.z,Math.max(1.15,radius+.25),Math.min(1,studio.focus));
+          worldFromClip.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
+        }
         nearFar.value.set(camera.near,camera.far);
         zone.value.set(low,high);
         // Keep distant seats soft at higher resolution while protecting
