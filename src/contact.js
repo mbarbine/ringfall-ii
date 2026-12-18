@@ -11,7 +11,7 @@ import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
-import { athleticStep } from "./athletic-motion.js";
+import { athleticStep, ordinaryGait } from "./athletic-motion.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { freeSwing } from "./swing.js";
@@ -300,8 +300,7 @@ export function plantFeet(actor, f, tick) {
       foot.anchor.copy(foot.placed);
     } else if (actor.planted) {
       strikeStep(actor,foot,f,wind,newStep);
-    } else if (moving && actor.rules>=39 && continuousGait && f.mode==="ready" && !f.exploring &&
-        !f.launch && !f.reaction && !f.salute) {
+    } else if (moving && actor.rules>=39 && ordinaryGait(f,tick)) {
       // Sample the gait directly from authoritative distance, velocity and phase.
       // The support and swing targets do not depend on prior rendered frames.
       const step=athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,

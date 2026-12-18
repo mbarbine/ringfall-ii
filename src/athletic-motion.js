@@ -36,3 +36,10 @@ export function facialEffort(f,tick,reserve){
   const eyes=clamp(.16*breath+.33*exertion+.08*travel);
   return {jaw,eyes};
 }
+
+// A recorded reaction may persist after its active pose window.
+export function ordinaryGait(f,tick){
+  if(f.mode!=="ready"||!(f.speed>.1)||!Number.isFinite(f.gaitPhase)||f.exploring||f.launch||f.salute)return false;
+  const reaction=f.reaction;
+  return !reaction||tick-reaction.t>(reaction.duration??0)+(reaction.settle??12);
+}

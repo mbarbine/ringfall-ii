@@ -1,7 +1,7 @@
 // tests/athletic-motion.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import {athleticStep,facialEffort} from "../src/athletic-motion.js";
+import {athleticStep,facialEffort,ordinaryGait} from "../src/athletic-motion.js";
 const step=(phase,extra={})=>athleticStep({phase,duty:.54,stride:1.8,lift:.12,speed:3,vx:0,vz:3,angle:0,side:1,...extra});
 test("support foot cancels constant root translation and swing wraps continuously",()=>{
   assert.ok(Math.abs(step(.1).z-step(.3).z-.36)<1e-9);
@@ -25,4 +25,11 @@ test("facial effort follows reserve, movement and committed motion",()=>{
   assert.ok(facialEffort({...f,mode:"throw",age:15,duration:30},10,1).jaw>.6);
   assert.deepEqual(facialEffort(f,10,.4),facialEffort(f,10,.4));
   assert.deepEqual(f,{mode:"ready",speed:0,slot:0});
+});
+
+test("completed reactions do not permanently disable the ordinary gait",()=>{
+  const f={mode:"ready",speed:3,gaitPhase:.4,reaction:{t:10,duration:12,settle:12}};
+  assert.equal(ordinaryGait(f,22),false);
+  assert.equal(ordinaryGait(f,35),true);
+  assert.equal(ordinaryGait({...f,launch:{}},35),false);
 });
