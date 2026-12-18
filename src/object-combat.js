@@ -309,6 +309,18 @@ export function sampleObjectFrames(previous,next,tick,k) {
         return {...obj,owner:null,flight:obj.releasedFlight,settle:null,brokenAt:null};
       return obj;
     }
+    // A settling record persists over many room packets. Its original tick
+    // is not a new transition; interpolate the authority positions instead.
+    // A new bounce, apron crossing, acquisition or fracture stays discrete.
+    if(old.owner==null && obj.owner==null && !old.flight && !obj.flight &&
+       !old.pickup && !obj.pickup && !old.windup && !obj.windup &&
+       old.brokenAt==null && obj.brokenAt==null && old.outside===obj.outside &&
+       old.releasedAt===obj.releasedAt && old.settle &&
+       (old.settle.t===obj.settle?.t || !obj.settle)) {
+      const finished=!obj.settle && tick>=old.settle.t+40;
+      const fraction=clamp(k,0,1);
+      return {...(finished?obj:old),x:old.x+(obj.x-old.x)*fraction,z:old.z+(obj.z-old.z)*fraction};
+    }
     const boundary=obj.brokenAt??obj.settle?.t??obj.flight?.t??obj.windup?.t??
       (old.pickup && obj.owner===old.pickup.slot?old.pickup.at:obj.pickup?.t);
     if(Number.isFinite(boundary))return tick>=boundary?obj:old;
