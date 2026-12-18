@@ -1,4 +1,5 @@
 import {preservedAuthority} from "./preserved.js";
+import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
@@ -158,6 +159,7 @@ function makeFighter(id, slot, total, creation = null) {
     falls: 0,
   };
 }
+const freshExhibitionCandidates=new WeakSet(), openRulesExhibitions=new WeakSet();
 export function createMatch(options = {}) {
   const legacy=preservedAuthority(options.rules);
   if(legacy)return legacy.createMatch(options);
@@ -337,6 +339,7 @@ export function createMatch(options = {}) {
     }
   }
   initializeActions(match);
+  if(rules===39 && mode==="singles")freshExhibitionCandidates.add(match);
   return match;
 }
 function random(m) {
@@ -3875,19 +3878,34 @@ export function stepMountPractice(m,commands={}) {
       m.players.length!==2 || !m.players.every(p=>Object.hasOwn(commands,p.slot)))return step(m,commands);
   return tickMatch(m,commands,true);
 }
+// Only a newly created local exhibition may use this stepper. Registration
+// is process-local identity, never read from match options, tapes or packets.
+export function enableOpenRulesExhibition(m) {
+  if(currentRules!==39 || !freshExhibitionCandidates.has(m) || m.version!==39 ||
+      m.options.mode!=="singles" || m.players.length!==2 || m.tick!==0 || m.serial!==0)
+    throw new TypeError("Open Rules requires a fresh current-rules local singles match");
+  freshExhibitionCandidates.delete(m);
+  openRulesExhibitions.add(m);
+  return m;
+}
+export function stepOpenRulesExhibition(m,commands={}) {
+  if(!openRulesExhibitions.has(m) || m.version!==39 || m.options.mode!=="singles" ||
+      m.players.length!==2)throw new TypeError("Open Rules match was not created locally");
+  return tickMatch(m,commands,true,true);
+}
 export function step(m,commands={}) { return tickMatch(m,commands,false); }
-function tickMatch(m,commands,freeMount) {
+function tickMatch(m,commands,freeMount,openRules=false) {
   const legacy=preservedAuthority(m.version);
   if(legacy)return legacy.step(m, commands);
   if(m.version<31)return advanceMatch(m,commands);
   const serial=m.serial;
   try {
-    const result=advanceMatch(m,commands,freeMount);
+    const result=advanceMatch(m,commands,freeMount,openRules);
     if(m.version>=38)recordDamage(m,serial);
     return result;
   } finally {clearExchange(m);finishActions(m);}
 }
-function advanceMatch(m, commands = {}, freeMount = false) {
+function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   if (m.phase !== "live") return;
   m.tick++;
   beginActions(m);
@@ -3900,7 +3918,7 @@ function advanceMatch(m, commands = {}, freeMount = false) {
   observeVisible(m);
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);
-    const raw=cleanInput(human?commands[f.slot]:bot(m,f));
+    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f):undefined)??bot(m,f));
     if(m.version>=31) {
       const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
       if(!human) {

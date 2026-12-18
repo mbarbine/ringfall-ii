@@ -34,7 +34,8 @@ import {
   federationCup,
   finishBooking,
 } from "./house.js";
-import { createMatch, currentRules, step, stepMountPractice, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
+import { createMatch, enableOpenRulesExhibition, currentRules, step, stepMountPractice,
+  stepOpenRulesExhibition, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
 import { equipment, landingAt, heldPiece, loosePiece } from "./environment.js";
 import { canWriggle, apronWindow, partnerSpot } from "./simulation.js";
 import {
@@ -1465,6 +1466,8 @@ function paintHud(m = match) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
     if(gym.lesson===freeMountLesson)label(coach,freeMountCue(m,seat));
+    else if(gym.lesson===openRulesLesson && p.matPlay?.id==="mount")
+      label(coach,freeMountCue(m,seat,p.mode==="grounded"));
     else if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
@@ -1587,7 +1590,9 @@ async function play(
     } else {
       focusUntil = 0;
       const {localMat,...gameOptions}=selected;
+      const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       const game = createMatch(gameOptions);
+      if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(
         game.options.ids,
         game.options.venue,
@@ -1609,8 +1614,8 @@ async function play(
         const isOpenMat=lesson===freeMountLesson;
         const matMode=isOpenMat?localMat?.mode??"passive":"passive";
         const matCast=isOpenMat?normalizeOpenMatCast(...game.options.ids):null;
-        gym={lesson,practice:!!guide||isOpenMat,guide,rate:isOpenMat?localMat?.rate??1:1,
-          next:0,matMode,matCast,matDraft:matCast};
+        gym={lesson,practice:!!guide||isOpenMat||openRules,guide,rate:isOpenMat?localMat?.rate??1:1,
+          next:0,matMode,matCast,matDraft:matCast,openRulesCard:openRules?gameOptions:null};
         if(isOpenMat)seat=openMatSeat(matMode);
         showGym();
       }
@@ -1988,6 +1993,22 @@ function advancePlay(now, singleStep = false) {
         }
       } else if (match) {
         if(gym) {
+          if(gym.openRulesCard) {
+            const cmd=sampleControls(match.players[0],match.version);
+            stepOpenRulesExhibition(match,{0:cmd});
+            input.observeAuthority(match.players[0]);
+            if(match.result){
+              paused=true;
+              credit=0;
+              input.clear();
+              const winner=match.players[match.result.winner];
+              overlay("Open Rules Exhibition",winner?displayName(winner)+" wins":"Exhibition complete",
+                match.result.method+" · No win record or replay saved",
+                [["Rematch",()=>resetGym(true)],["Match desk",leave]]);
+              break;
+            }
+            continue;
+          }
           if(!gym.practice && input.pendingAction) {
             resetGym(true,true);
             break;
@@ -2514,13 +2535,20 @@ document.addEventListener("visibilitychange", () => {
 });
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
-const gymLessons=[firstExchangeLesson,counterClinicLesson,freeMountLesson,...sequences];
+const openRulesLesson=Object.freeze({
+  id:"open-rules",title:"Open Rules Exhibition",
+  line:"Offline singles · Guard + Punch to mount · No records or replay",
+  hint:"Fight the CPU. Mount a downed opponent with Guard + Punch.",
+  script:Object.freeze({})
+});
+const gymLessons=[firstExchangeLesson,counterClinicLesson,freeMountLesson,openRulesLesson,...sequences];
 const makeGymGuide=(lesson,m)=>lesson===counterClinicLesson?createCounterClinic(m):
   lesson===firstExchangeLesson?createFirstExchange(m):null;
 const gymGuideCue=g=>g.lesson===counterClinicLesson?counterClinicCue(g.guide):firstExchangeCue(g.guide);
 const gymGuidePartner=(g,m)=>g.lesson===counterClinicLesson?counterClinicPartner(g.guide,m):firstExchangePartner(g.guide,m);
 const observeGymGuide=(g,m,cmd)=>g.lesson===counterClinicLesson?observeCounterClinic(g.guide,m):observeFirstExchange(g.guide,m,cmd);
 const gymOptions=(lesson,localMat={})=>{
+  if(lesson===openRulesLesson)return {...card("singles"),mode:"singles",format:"standard",gymId:lesson.id};
   const options={ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,opening:lesson.opening,
     mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id};
   if(lesson===freeMountLesson){
@@ -2554,7 +2582,7 @@ function showGym() {
   label($("gym-try"),gym.practice?"Reset":"Your turn");
   label($("gym-speed"),gym.rate+"×");
   const cue=gym.guide&&gymGuideCue(gym);
-  $("gym-watch").hidden=!!cue||gym.lesson===freeMountLesson;
+  $("gym-watch").hidden=!!cue||gym.lesson===freeMountLesson||gym.lesson===openRulesLesson;
   $("gym-quick").hidden=!cue?.complete;
   label($("gym-line"),cue?gym.lesson.title+"   /   "+cue.label:
     (gym.practice?"Your turn   /   ":"Watch   /   ")+
@@ -2568,7 +2596,8 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
-  match=createMatch(gameOptions);
+  match=createMatch(gym.openRulesCard??gameOptions);
+  if(gym.openRulesCard)enableOpenRulesExhibition(match);
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
@@ -2591,6 +2620,7 @@ $("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("open-mat-practice").onclick=()=>play(gymOptions(freeMountLesson));
+$("open-rules-exhibition").onclick=()=>play(gymOptions(openRulesLesson));
 for(const id of ["open-mat-top","open-mat-bottom"]){
   const selector=$(id);
   for(const {id,name} of openMatRoster)option(selector,id,name);
@@ -2611,7 +2641,7 @@ $("gym-choice").onchange=()=>{
   if(!lesson || previous===lesson)return;
   // Crossing the Open Mat boundary can change both rigs. Use the normal
   // awaited setCard lifecycle instead of a simulation-only reset.
-  if(lesson===freeMountLesson || previous===freeMountLesson){
+  if([freeMountLesson,openRulesLesson].includes(lesson) || [freeMountLesson,openRulesLesson].includes(previous)){
     play(gymOptions(lesson));
     return;
   }
