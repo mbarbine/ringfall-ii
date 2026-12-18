@@ -3918,7 +3918,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   observeVisible(m);
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);
-    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f):undefined)??bot(m,f));
+    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m):undefined)??bot(m,f));
     if(m.version>=31) {
       const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
       if(!human) {

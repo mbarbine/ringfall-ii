@@ -163,6 +163,8 @@ export function buildGallery(group,scene,v,id) {
           const cheerFor=m.result?.winner===fan.favorite?1:.12;
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
+          // Keep the selected cue, allegiance and reaction from main; scale only the added terrace envelope.
+          if(read){const gain=Math.min(1,Math.max(0,energy*enthusiasm));read.strength*=gain;read.anticipation*=gain;}
           terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
             cheer*cheerFor,settle?0:count,settle,gesture,read);
