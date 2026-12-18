@@ -335,6 +335,12 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
       impactAt(context,false,"block",event,cueAt);
       airAt(context,cueAt+.025,event);
       impactAt(context,false,"block",{impulse:.31},cueAt+.068);
+    } else if (type==="reversal") {
+      // A control change gets a short cloth/grip cue, not a fake impact.
+      const out=position(context,locationPan(event));
+      burst(context,out,cueAt,2420,740,.19,.108,event.n??0,.006,true);
+      resonance(context,out,cueAt+.012,136,183,.084,.109,"triangle");
+      burst(context,out,cueAt+.039,1280,530,.086,.074,(event.n??0)+3,.007,true);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
       impactAt(context,false,event.outcome==="block"?"block":type,event,cueAt,venue);
       if(event.outcome==="hit" && event.flight) {

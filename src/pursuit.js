@@ -5,6 +5,7 @@ import { moves } from "./league.js";
 import { easeInOut } from "./rhythm.js";
 import { tableOnFloor, cutsTable } from "./table.js";
 import { sample } from "./initiative.js";
+import { runnerRead } from "./runner-read.js";
 
 export const chaseCost=4;
 export const chaseLesson=m=>m.version>=29 && m.options.mode==="training" && m.options.drill==="pursuit";
@@ -90,4 +91,8 @@ export function chaseCue(m,f,p) {
     if(remaining>0 && m.tick>=t)return {cue:"They stepped in · Guard or dodge",defend:true,
       fill:remaining/(remaining+m.tick-t)};
   }
+}
+
+export function runnerReadCue(m,f,p) {
+  return runnerRead(m,f,p,point=>tableOnFloor(m,f) && cutsTable(m.table,f,point,.18));
 }
