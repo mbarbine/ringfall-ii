@@ -2,6 +2,12 @@
 
 **Rules 39. Physical device testing remains open.** This guide follows the current input map and authority contract. The [validation record](evidence/0.5.1-validation.md) separates tested scenarios from remaining work. Published replays and old invitations retain their own rules; the [Ultra](ultra.md), [Breakneck](breakneck.md) and older release guides describe their original releases.
 
+## Reviewing a combination
+
+In Controls, enable **Show frame time, input queue and press to pose**. In a local match, tap Punch five times. **Last taps** shows up to five presses from the last five seconds in order. A move name means that move started. A guard or miss can still prevent damage. Stopped presses include a reason when available. Room inputs stay unconfirmed without a local decision.
+
+**Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement.
+
 ## Six primary controls
 
 | Intent | Default keyboard | Standard controller | Phone/tablet |

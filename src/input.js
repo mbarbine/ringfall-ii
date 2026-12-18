@@ -68,6 +68,9 @@ function captureReceipt(input,edge,status,reason,queueMs) {
   if(index>=0)log[index]=entry;
   else {log.push(entry);if(log.length>inputCaptureHistoryLimit)log.shift();}
 }
+function authoritySnapshot({status,reason,tick,move}) {
+  return {status,reason,tick,...(status==="started" && move ? {move} : {})};
+}
 function discardCaptures(input,reason) {
   for(const edge of input.edges)captureReceipt(input,edge,"canceled",reason);
   input.edges.length=0;
@@ -276,8 +279,18 @@ export class Input {
     for(const row of rows) {
       if(!["started","rejected","canceled","expired"].includes(row.status) || row.pressId==null)continue;
       const entry=log.find(press=>press.pressId===row.pressId && press.status==="dispatched");
-      if(entry && !entry.authority)entry.authority={status:row.status,reason:row.reason,tick:row.tick};
+      if(entry && !entry.authority)entry.authority=authoritySnapshot(row);
     }
+  }
+  // A buffered strike may start many ticks after its button was released.
+  strikeCaptureTime(fighter,tick) {
+    if(fighter.mode!=="attack" || fighter.actionStart!==tick)return;
+    const start=fighter.inputReceipts?.findLast(row=>row.tick===tick &&
+      row.status==="started" && row.pressId!=null && row.move===fighter.action);
+    if(!start)return;
+    return this.captureHistory?.find(entry=>entry.pressId===start.pressId &&
+      entry.status==="dispatched" && entry.authority?.tick===tick &&
+      entry.authority.status==="started")?.at;
   }
   recentCaptures(fighter) {
     this.observeAuthority(fighter);
@@ -285,8 +298,7 @@ export class Input {
     return (this.captureHistory??[]).map(entry=>{
       const decision=entry.status==="dispatched"?(entry.authority??decisions.get(entry.pressId)):null;
       if(!decision)return {...entry};
-      const {status,reason,tick}=decision;
-      return {...entry,authority:{status,reason,tick}};
+      return {...entry,authority:authoritySnapshot(decision)};
     });
   }
   clear() {
