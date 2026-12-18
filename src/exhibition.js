@@ -10,6 +10,7 @@ import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
+import { HighlightDesk, makeHighlightClip, highlightFrame } from "./highlight-desk.js";
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
@@ -36,6 +37,8 @@ const options = {
 };
 const cheers = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 let tape, m, prior, clock, debt, audio, sound = false, paused = false;
+let highlightDesk, shownHighlightRevision, highlightClip, highlightAngle;
+const highlightOptions = new WeakMap();
 let loading = true, requesting = false, available = false, speed = 1;
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -238,6 +241,7 @@ function pause(value) {
 function restart() {
   clearChange();
   opening=[];pattern=[];lastMove=undefined;
+  clearHighlight();
   tape = new Recorder(options);
   m = tape.match;
   clock = prior = null;
@@ -246,7 +250,10 @@ function restart() {
   arena.poseTick = null;
   pause(false);
   $("pause").disabled = false;
+  highlightDesk = new HighlightDesk();
+  shownHighlightRevision = -1;
   $("moments").length = 1;
+  $("moments").value = "";
   $("call").textContent = "";
   cheers.pause();
 }
@@ -337,23 +344,44 @@ function update() {
   $("prev").disabled = !m.tick;
   $("step").disabled = !!m.result;
   $("pause").disabled = false;
-  for (let i = $("moments").length - 1; i < tape.moments.length; i++) {
-    const event = tape.moments[i];
-    $("moments").add(new Option(time(event.tick) + " · " + event.label, event.tick));
+  const picker=$("moments");
+  // Don't move a keyboard or touch user's active selection mid-bout.
+  if (shownHighlightRevision !== highlightDesk.revision && document.activeElement !== picker) {
+    picker.length = 1;
+    for (const mark of highlightDesk.rows) {
+      const option = new Option(time(mark.tick) + " · " + mark.kind + ": " + mark.label, mark.tick);
+      highlightOptions.set(option,mark);
+      picker.add(option);
+    }
+    shownHighlightRevision = highlightDesk.revision;
   }
-  $("moments").disabled = tape.moments.length === 0;
+  picker.disabled = picker.length===1;
   for (const f of m.players) {
     $("hp"+f.slot).value=f.hp;
     lines[f.slot](f);
   }
   const last = m.events.at(-1);
   const subject = m.players[arena.inspect];
-  if (subject && !table.session) {
+  const phase=highlightFrame(highlightClip,m.tick,false)?.phase;
+  const call=$("call");
+  if (phase) {
+    call.dataset.highlightPhase=phase;
+    const message = phase==="end" ? "Highlight complete · Resume for the match" :
+      "Replay · "+highlightClip.kind+": "+highlightClip.label;
+    if(call.textContent!==message)call.textContent=message;
+  } else if (subject && !table.session) {
     $("call").textContent = fighters[subject.id].name + (paused ? " · Paused" : "");
   } else if (m.result) {
     $("call").textContent = m.result.winner == null ? "Draw" :
       fighters[options.ids[m.result.winner]].name + " · " + m.result.method;
   } else $("call").textContent = paused ? "Paused" : last && m.tick - last.t < 52 ? exchangeLabel(last) : "";
+}
+function clearHighlight(){
+  if(!highlightClip)return;
+  highlightClip=null;
+  highlightAngle=null;
+  if(arena)arena.snap=true;
+  delete $("call").dataset.highlightPhase;
 }
 function draw(now, frame) {
   if (loading) {
@@ -364,8 +392,11 @@ function draw(now, frame) {
   if (!frame && (requesting || table.session)) return;
   const dt = clock == null ? 0 : Math.max(0, Math.min(.15, (now - clock) / 1000));
   clock = now;
-  if (!paused && !m.result) debt += dt * HZ * speed;
-  while (!paused && !m.result && debt >= 1) {
+  const cinematic = !frame && !arena.minimizeMotion?.matches &&
+    arena.inspect == null && (!arena.angle || arena.angle==="Auto");
+  const rate = highlightFrame(highlightClip,m.tick,cinematic && speed===1)?.rate ?? 1;
+  if (!paused && !m.result) debt += dt * HZ * speed * rate;
+  while (!paused && !m.result && debt >= 1 && (!highlightClip || m.tick<highlightClip.end)) {
     prior = { ...m, pin: m.pin && { ...m.pin }, players: m.players.map(f => ({ ...f })) };
     const events = advance();
     if (sound && events.length && soundEvents(audio,events)) {
@@ -376,8 +407,15 @@ function draw(now, frame) {
     if (sound && m.result) toneAt(audio,780,.6);
     debt--;
   }
+  if (highlightClip && !paused && (m.tick>=highlightClip.end || m.result)) pause(true);
   const view = paused || m.result || !prior ? m : sampleFrame(prior, m, prior.tick + debt);
-  arena.draw(view, paused ? 0 : dt*speed, null, frame ? table : null);
+  const plannedShot = highlightFrame(highlightClip,view.tick,cinematic)?.shot;
+  const shot = plannedShot && [plannedShot.slot,plannedShot.target].every(
+    slot=>view.players[slot] && !view.players[slot].eliminated) ? plannedShot : null;
+  const angle = shot?.reviewAngle ?? null;
+  if (angle!==highlightAngle && highlightClip)arena.snap=true;
+  highlightAngle=angle;
+  arena.draw(view, paused ? 0 : dt*speed*rate, shot, frame ? table : null);
   update();
   if(continuous && !paused && m.result && !table.session && !requesting){
     if(!changeAt)queueChange();
@@ -395,6 +433,7 @@ function draw(now, frame) {
 function advance(){
   const fresh=m.tick===tape.length;
   const events=tape.advance()??[];
+  if(fresh)highlightDesk.observe(m.tick,events,m.result);
   if(fresh)for(const event of events){
     recordPattern(pattern,event);
     if(event.outcome!=="hit" || !event.move)continue;
@@ -426,6 +465,7 @@ function warmPose(tick){
 }
 function seek(tick) {
   if (loading || table.session) return;
+  clearHighlight();
   localView();
   pause(true);
   if (tick > tape.length && !m.result) advance();
@@ -435,10 +475,14 @@ $("seek").oninput = e => seek(e.target.valueAsNumber);
 $("prev").onclick = () => seek(m.tick - 1);
 $("step").onclick = () => seek(m.tick + 1);
 $("moments").onchange = e => {
-  if (!e.target.value) return;
-  seek(Math.max(0,Number(e.target.value) - 70));
+  if (loading || table.session) return;
+  const clip=makeHighlightClip(highlightOptions.get(e.target.selectedOptions[0]),tape.length);
+  if(!clip)return;
+  seek(clip.start);
+  highlightClip=clip;
   e.target.value = "";
   pause(false);
+  update();
 };
 $("next").onclick=()=>nextCard(true);
 $("view-angle").onclick = () => {
@@ -459,7 +503,12 @@ $("speed").onclick = () => {
   speed = speed === 1 ? .5 : speed === .5 ? .25 : 1;
   $("speed").textContent = speed+"×";
 };
-$("pause").onclick = () => { localView();pause(!paused); update(); };
+$("pause").onclick = () => {
+  localView();
+  if (paused && highlightClip && (m.tick>=highlightClip.end || m.result))clearHighlight();
+  pause(!paused);
+  update();
+};
 $("audio").onclick = async () => {
   if (!sound) {
     try {

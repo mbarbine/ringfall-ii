@@ -25,7 +25,7 @@ test("pointer capture failure retains one press, while keyboard activation remai
     Object.defineProperties(globalThis,{
       window:{configurable:true,value:{addEventListener(){}}},
       navigator:{configurable:true,value:{getGamepads:()=>[]}},
-      document:{configurable:true,value:{getElementById:node,querySelector:node,
+      document:{configurable:true,value:{getElementById:node,querySelector:node,addEventListener(){},
         querySelectorAll:selector=>selector==="[data-control]"?[button]:[]}},
     });
     const input=new Input(()=>active,undefined,undefined,()=>currentRules);

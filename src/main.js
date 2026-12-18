@@ -12,6 +12,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
+import { inputOverflowCaption, recentInputSummary, PoseLatencySamples } from "./input-readout.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
@@ -118,6 +119,7 @@ import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
 import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
+import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
@@ -303,13 +305,13 @@ $("skip-intro").onclick=()=>skipEntrance();
 // A local sample ends when the first moving pose has been submitted.
 // The display, compositor and physical device are outside this measurement.
 const strokeTimes=new Map();
-let poseDelay=null;
+const poseLatencies=new PoseLatencySamples();
 function measureStrike(visual) {
   const f=visual.players[0];
   if(f.mode!=="attack" || !f.strikeKey || f.age<1)return;
   const mark=strokeTimes.get(f.actionStart);
   if(mark==null)return;
-  poseDelay=Math.max(0,Math.round(performance.now()-mark));
+  poseLatencies.observe(mark,performance.now());
   strokeTimes.delete(f.actionStart);
 }
 function measureFrame(dt){
@@ -319,10 +321,16 @@ function measureFrame(dt){
   const sorted=frames.slice().sort((a,b)=>a-b);
   const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
   $("frame-readout").hidden=false;
-  const queue = input.queueMs == null ? "" : " · Input queue " + input.queueMs + " ms";
+  const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
+  const inputSummary=replay?"":recentInputSummary(
+    input.recentCaptures(ws ? undefined : match?.players[0]), performance.now()
+  );
+  const pose=replay?null:poseLatencies.summary();
+  const poseNote=pose?" · Press to pose "+pose.last+" ms"+
+    (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
-    " ms" + queue + (poseDelay==null?"":" · Press to pose "+poseDelay+" ms");
+    " ms" + queue + poseNote + inputSummary;
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -1083,8 +1091,8 @@ function paintHud(m = match) {
     d = (m.version === 30 ? rules30Drills : m.version === 31 ? rules31Drills : m.version === 32 ? rules32Drills : drills)[m.options.drill];
   const decision=inputCaption(p,m.tick,event?.t??-1);
   if(decision && !replay)label(feed,decision);
-  if(!replay && input.rejected && performance.now()-input.rejected.at<650)
-    label(feed,"Finish the current combination");
+  const overflow=!replay&&inputOverflowCaption(input.rejected,performance.now());
+  if(overflow)label(feed,overflow);
   const range = Math.min(
     ...m.players
       .filter((o) => o !== p && !o.eliminated)
@@ -1444,7 +1452,8 @@ function paintHud(m = match) {
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
-    if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
+    if(gym.guide)label(coach,firstExchangeCue(gym.guide).label);
+    else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
 }
 async function getArena(rules = currentRules) {
@@ -1494,7 +1503,7 @@ function beginView() {
   takeover=chances=null;
   recording = [];
   strokeTimes.clear();
-  poseDelay=null;
+  poseLatencies.reset();
   lastInput = "";
   replay = null;
   credit = 0;
@@ -1581,7 +1590,9 @@ async function play(
       if(!saved && !branch && !options.gymId && !titleRun && !outing && game.options.mode==="singles")
         rememberBooking(game.options);
       if(options.gymId) {
-        gym={lesson:sequences.find(l=>l.id===options.gymId),practice:false,rate:1,next:0};
+        const lesson=gymLessons.find(l=>l.id===options.gymId);
+        const guided=lesson===firstExchangeLesson;
+        gym={lesson,practice:guided,guide:guided?createFirstExchange(game):null,rate:1,next:0};
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -1972,7 +1983,10 @@ function advancePlay(now, singleStep = false) {
             credit=0;
             break;
           }
-          step(match,{0:cmd,1:gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard}});
+          const partner=gym.guide?firstExchangePartner(gym.guide,match):
+            gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
+          step(match,{0:cmd,1:partner});
+          if(gym.guide&&observeFirstExchange(gym.guide,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
             break;
@@ -2102,11 +2116,12 @@ function serviceInput() {
   input.pollGamepad();
   if(!input.active() || !match || paused)return;
   const now = performance.now();
-  if (now - updateAt < (input.pendingAction?DT*1000:40)) return;
+  const pending=input.pendingAction||input.pendingMovement;
+  if (now - updateAt < (pending?DT*1000:40)) return;
   // While presentation is stalled, spend at most one tick on a queued
-  // command. Do not let a hidden CPU exchange or a replay run ahead.
+  // action or steering tap; a hidden CPU exchange or replay must not run ahead.
   const stalled = !ws && now - frameAt > 140;
-  if (stalled && (replay || ground || !input.pendingAction)) return;
+  if (stalled && (replay || ground || !pending)) return;
   advancePlay(now, stalled);
   if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
 }
@@ -2475,6 +2490,7 @@ document.addEventListener("visibilitychange", () => {
 });
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
+const gymLessons=[firstExchangeLesson,...sequences];
 const gymOptions=lesson=>({ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,
   opening:lesson.opening,mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
 function closeGym() {
@@ -2488,14 +2504,21 @@ function showGym() {
   $("gym-try").setAttribute("aria-pressed",String(gym.practice));
   label($("gym-try"),gym.practice?"Reset":"Your turn");
   label($("gym-speed"),gym.rate+"×");
-  label($("gym-line"),(gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
+  const cue=gym.guide&&firstExchangeCue(gym.guide);
+  $("gym-watch").hidden=!!cue;
+  $("gym-quick").hidden=!cue?.complete;
+  label($("gym-line"),cue?"First exchange   /   "+cue.label:
+    (gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
 }
 function resetGym(practice,keepPress=false) {
   if(!gym || !arena)return;
   if(!keepPress)input.clear();
   gym.practice=practice;
   gym.next=0;
+  strokeTimes.clear();
+  poseLatencies.reset();
   match=createMatch(gymOptions(gym.lesson));
+  gym.guide=gym.lesson===firstExchangeLesson?createFirstExchange(match):null;
   eventsSeen=captionEvent=credit=focusUntil=0;
   localPrevious=pendingImpact=null;
   arena.snap=true;
@@ -2510,13 +2533,15 @@ function resetGym(practice,keepPress=false) {
   hud(match);
   paintHud();
 }
-for(const lesson of sequences)$("gym-choice").add(new Option(lesson.title,lesson.id));
+for(const lesson of gymLessons)$("gym-choice").add(new Option(lesson.title,lesson.id));
+$("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
+$("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("gym-choice").onchange=()=>{
   if(!gym)return;
-  gym.lesson=sequences.find(l=>l.id===$("gym-choice").value);
+  gym.lesson=gymLessons.find(l=>l.id===$("gym-choice").value);
   $("gym-choice").blur();
-  resetGym(false);
+  resetGym(gym.lesson===firstExchangeLesson);
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});
@@ -2528,7 +2553,7 @@ $("gym-speed").onclick=()=>{
 $("gym-exit").onclick=leave;
 const request=new URLSearchParams(location.search);
 const requestedQuick=request.get("quick");
-const requestedGym=sequences.find(l=>l.id===request.get("gym"));
+const requestedGym=gymLessons.find(l=>l.id===request.get("gym"));
 const invite = request.get("room");
 if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
 else if(requestedGym)play(gymOptions(requestedGym));

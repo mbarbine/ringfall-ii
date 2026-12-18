@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { HighlightDesk, makeHighlightClip, highlightFrame } from "../src/highlight-desk.js";
+
+test("a nearby setup is replaced by the contact, then a finish takes priority", () => {
+  const d=new HighlightDesk();
+  const setup=Object.freeze({type:"rope",t:90,n:1,label:"Off the ropes"});
+  d.observe(90,Object.freeze([setup]));
+  const captured=d.rows;
+  d.observe(124,[{type:"throw",t:123,n:2,label:"Corner throw",loss:24,outcome:"hit"}]);
+  assert.deepEqual(d.rows.map(({tick,start,kind})=>({tick,start,kind})),[{tick:123,start:33,kind:"Throw"}]);
+  assert.equal(captured[0].label,"Off the ropes");
+  d.observe(140,[{type:"cover",t:140,n:3,label:"Cover"}]);
+  assert.equal(d.revision,2,"weaker event should not redraw the picker");
+  d.observe(164,[],Object.freeze({method:"Pinfall"}));
+  assert.deepEqual(d.rows.map(({tick,kind,label,start})=>({tick,kind,label,start})),
+    [{tick:164,kind:"Finish",label:"Pinfall",start:44}]);
+});
+
+test("rundown is bounded and ordered, retaining an earlier high-priority beat", () => {
+  const d=new HighlightDesk();
+  d.observe(0,[{type:"signature",t:0,n:1,label:"Opening signature"}]);
+  for (let i=1;i<150;i++) d.observe(i*100,[{type:"rope",t:i*100,n:i+1,label:"Ropes"}]);
+  const marks=d.rows.map(row=>row.tick);
+  assert.equal(marks.length,18);
+  assert.equal(marks[0],0);
+  assert.equal(marks.at(-1),14900);
+  assert.deepEqual(marks,[...marks].sort((a,b)=>a-b));
+  assert.ok(Object.isFrozen(d.rows));
+  assert.ok(Object.isFrozen(d.rows[0]));
+});
+
+test("older replay events without serial, outcome, or event time still produce usable highlights", () => {
+  const d=new HighlightDesk();
+  d.observe(11,[{type:"parry",label:"Turned aside"}]);
+  d.observe(12,[{type:"signature",t:99,label:"Not happened yet"},{type:"signature",t:-9,label:"Invalid"}]);
+  d.observe(185,[{type:"toString",t:185,label:"Not a real cue"},{type:"signature",t:185,label:"  "}]);
+  assert.deepEqual(d.rows.map(({start,kind})=>({start,kind})),[{start:0,kind:"Counter"}]);
+});
+
+test("observed events are never modified and identical replay data gives identical edits", () => {
+  const cues=Object.freeze([
+    Object.freeze({type:"near-fall",t:40,n:1,label:"Two and a half"}),
+    Object.freeze({type:"punch",t:155,n:2,label:"Counter right",outcome:"hit",riposte:true,loss:14}),
+    Object.freeze({type:"dive-hit",t:300,n:3,label:"Top rope",outcome:"hit",loss:18}),
+  ]);
+  const options=()=>{const d=new HighlightDesk(); for(let e of cues)d.observe(e.t,[e]); return d.rows;};
+  assert.deepEqual(options(),options());
+  assert.deepEqual(options().map(row=>row.kind),["Near fall","Counter","Flight"]);
+  assert.equal(cues[1].loss,14);
+  assert.equal(cues[1].score,undefined);
+});
+
+test("cuts an observed throw from wide setup into high replay, then stops within recorded footage", () => {
+  const desk = new HighlightDesk();
+  desk.observe(120,[{type:"throw",t:120,n:2,label:"Throw",slot:0,target:1,axis:.4}]);
+  const [mark] = desk.rows;
+  const clip = makeHighlightClip(mark,140);
+  assert.equal(clip.start,30);
+  assert.equal(clip.end,140);
+  assert.equal(makeHighlightClip(mark,119),null);
+  assert.equal(makeHighlightClip(mark,999).end,174);
+  assert.deepEqual(highlightFrame(clip,90,true),{phase:"setup",rate:1,shot:null});
+  const contact = highlightFrame(clip,120,true);
+  assert.equal(contact.phase,"contact");
+  assert.ok(contact.rate>.53 && contact.rate<.55);
+  assert.deepEqual(contact.shot,{type:"throw",slot:0,target:1,axis:.4,t:120,reviewAngle:3});
+  assert.equal(highlightFrame(clip,140,true).phase,"end");
+  assert.deepEqual(highlightFrame(clip,120,false),{phase:"contact",rate:1,shot:null});
+  assert.equal(highlightFrame(null,120,true),null);
+});
+
+test("replay does not invent a camera subject for missing or identical fighter slots", () => {
+  const desk = new HighlightDesk();
+  desk.observe(120,[{type:"parry",t:120,label:"No target",slot:1}]);
+  desk.observe(260,[{type:"near-fall",t:260,label:"Same slots",attacker:1,defender:1}]);
+  for (const mark of desk.rows) assert.equal(highlightFrame(makeHighlightClip(mark,300),mark.tick,true).shot,null);
+});

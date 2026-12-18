@@ -1,0 +1,37 @@
+// Presentation-only response to authoritative match events. No audio clock,
+// random state, replay schema or simulation mutation is involved.
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-crash", "chain-slam"]);
+const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
+const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
+
+export function selectImpactWash(events, tick, players) {
+  let wash = null;
+  // Overlapping recent contacts must not add flashes or reset the decay.
+  for (let i = events.length - 1; i >= Math.max(0, events.length - 64); i--) {
+    const event = events[i];
+    const age = tick - event.t;
+    if (age >= 32) break;
+    if (!Number.isFinite(age) || age < 0 || (event.outcome != null && event.outcome !== "hit")) continue;
+    const slam = slamTypes.has(event.type);
+    const prop = event.type === "break" || event.type === "scenery-hit";
+    const impulse = clamp(finite(event.slamPower, finite(event.impulse, finite(event.deck?.[2], .75))), 0, 1.75);
+    const strike = event.outcome === "hit" && (impulse >= .85 || event.flight || event.flurry ||
+      event.wire || event.mountFinish || event.riposte || event.pressure === 3);
+    if (!slam && !prop && !strike) continue;
+    const u = age / 32, rise = Math.min(1, (age + 1) / 5);
+    const strength = clamp((slam || prop ? .2 : .1) + impulse * .46, .26, 1);
+    const amount = strength * rise * (1 - u) ** 2;
+    if (wash && amount <= wash.amount) continue;
+    const receiver = players[event.defender ?? event.target];
+    let x = event.x, z = event.z;
+    if (!coord(x, z)) {
+      if (coord(event.deck?.[0], event.deck?.[1])) [x, z] = event.deck;
+      else { x = receiver?.x; z = receiver?.z; }
+    }
+    if (!coord(x, z)) continue;
+    const height = slam || prop ? 1.15 : event.zone === "leg" ? 1.32 : receiver?.outside ? 1.68 : 2.12;
+    wash = {x, z, height, amount, surface: slam || prop};
+  }
+  return wash;
+}

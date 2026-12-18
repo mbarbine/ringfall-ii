@@ -13,7 +13,7 @@ export function cinemaLens(renderer){
   if(!hdr)return null;
   const counts=gpu.getInternalformatParameter(gpu.RENDERBUFFER,gpu.RGBA16F,gpu.SAMPLES);
   const samples=Math.max(0,...Array.from(counts??[]).filter(n=>n<=4));
-  let film=null,disposed=false;
+  let film=null,filmDepth=false,disposed=false;
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
   const grade={value:1},blur={value:1},px={value:new T.Vector2()};
@@ -33,18 +33,32 @@ export function cinemaLens(renderer){
         return n*f/(f-texture2D(depth,uv).x*(f-n));
       }
       void main(){
-        float coc=blur>0. ? smoothstep(zone.y+.36,zone.y+5.8,rangeAt(v))*blur : 0.;
+        float centerDepth=zone.y, coc=0.;
+        if(blur>0.){
+          centerDepth=rangeAt(v);
+          coc=smoothstep(zone.y+.36,zone.y+5.8,centerDepth)*blur;
+        }
         vec3 c=texture2D(colour,v).rgb;
-        if(coc>.035){
+        if(coc>.12){
+          // A subpixel halo does not need the same tap count as a large,
+          // out-of-focus stand. All tiers use the same aperture spiral.
+          const mat2 spiral=mat2(-.73737,.67549,-.67549,-.73737);
+          int taps=coc<.85?4:coc<2.35?8:12;
           vec2 stepUV=px*min(8.,coc);
           float sum=1.;
-          vec2 a=vec2(.41,.0);
+          vec2 a=vec2(1.,.0);
           for(int i=0;i<12;i++){
-            a=mat2(-.73737,.67549,-.67549,-.73737)*a;
-            vec2 uv=v+a*stepUV*(1.+.152*float(i));
-            float w=smoothstep(zone.y,zone.y+.45,rangeAt(uv));
-            c+=texture2D(colour,uv).rgb*w;
-            sum+=w;
+            if(i>=taps) break;
+            a=spiral*a;
+            float radius=1.12*sqrt((float(i)+.5)/float(taps));
+            vec2 uv=v+a*stepUV*radius;
+            float sampleDepth=rangeAt(uv);
+            // Keep nearby rails and fighter silhouettes out of a farther blur plane.
+            float gap=max(0.,centerDepth-sampleDepth);
+            float tolerance=max(.36,centerDepth*.11);
+            float w=smoothstep(zone.y+.12,zone.y+.62,sampleDepth)*
+              (1.-smoothstep(tolerance,2.3*tolerance,gap));
+            if(w>.002){ c+=texture2D(colour,uv).rgb*w; sum+=w; }
           }
           c/=sum;
         }
@@ -65,7 +79,7 @@ export function cinemaLens(renderer){
   scene.add(plane);
   const at=new T.Vector3();
   function releaseFilm(){
-    film?.dispose();film=null;colour.value=depth.value=null;
+    film?.dispose();film=null;filmDepth=false;colour.value=depth.value=null;
   }
   function expose(arena,review){
     if(disposed)return;
@@ -81,10 +95,14 @@ export function cinemaLens(renderer){
     const cap=arena.quality==="cinema"?4150000:2360000;
     const k=Math.min(1,Math.sqrt(cap/(resolution.x*resolution.y)));
     const w=Math.max(1,Math.round(resolution.x*k)),h=Math.max(1,Math.round(resolution.y*k));
-    if(!film || film.width!==w || film.height!==h){
+    // Colour grading still needs z-testing in the scene, not sampled depth.
+    const withDepth=!!studio.focus;
+    if(!film || film.width!==w || film.height!==h || filmDepth!==withDepth){
       releaseFilm();
       film=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples,
-        depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
+        resolveDepthBuffer:withDepth,
+        depthTexture:withDepth?new T.DepthTexture(w,h,T.UnsignedIntType):null});
+      filmDepth=withDepth;
       colour.value=film.texture;depth.value=film.depthTexture;
     }
     blur.value=0;

@@ -2,6 +2,7 @@
 import {directLights} from "./arena-light.js";
 import * as T from "three";
 import {crowdHeat} from "./crowd.js";
+import {selectImpactWash} from "./impact-presentation.js";
 
 // Two tapered haze volumes and a single shared field of moving dust.
 // Both use the match clock, so pausing and scrubbing preserve the lighting.
@@ -57,9 +58,12 @@ export function houseLight(scene){
 
     const time=arena.minimizeMotion.matches?0:m.tick/60;
     const heat=arena.minimizeMotion.matches?0:crowdHeat(m.events,m.tick)/100;
-    const beat=m.events.findLast(e=>e.t<=m.tick && (e.deck || e.type==="break" || e.type==="throw" || e.type==="dive-hit"));
-    const lift=beat && time?Math.exp(-Math.max(0,m.tick-beat.t)/25):0;
-    if(!tabletop)directLights(arena,m,venue,fill,heat,lift);
+    const wash=m.version>=39 && group.visible && arena.quality!=="performance" && !arena.minimizeMotion.matches
+      ?selectImpactWash(m.events,m.tick,m.players):null;
+    const beat=m.version<39 && time>0
+      ?m.events.findLast(e=>e.t<=m.tick && (e.deck || e.type==="break" || e.type==="throw" || e.type==="dive-hit")):null;
+    const lift=wash?.surface?wash.amount*.67:beat?Math.exp(-Math.max(0,m.tick-beat.t)/25):0;
+    if(!tabletop)directLights(arena,m,venue,fill,heat,lift,wash);
     if(!group.visible)return;
     for(const [i,bank] of banks.entries()){
       const side=i?1:-1;

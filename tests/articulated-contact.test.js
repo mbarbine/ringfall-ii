@@ -12,7 +12,7 @@ import {throwTicks} from "../src/movebook.js";
 import {throwStage} from "../src/performance.js";
 import {supportGrip} from "../src/grip-fit.js";
 import {segmentGap} from "../src/joint-constraints.js";
-import {integrateLimb} from "../src/articulated-response.js";
+import {integrateLimb,projectLimbCapsule} from "../src/articulated-response.js";
 import {insideTiming} from "../src/inside.js";
 import {moves} from "../src/league.js";
 import art from "../src/data/visuals.json" with {type:"json"};
@@ -278,4 +278,33 @@ test("five same-ID action instances retain five visible jab extension and recove
     } finally {actors.forEach(a=>a.release());}
   }
   console.log("Repeated jab render cycles",JSON.stringify(metrics));
+});
+
+test("a centered forearm resolves to its own side instead of sitting inside the torso",()=>{
+  for(const heading of [0,.6,1.2,Math.PI/2]) {
+    const flank=new Vector3(Math.cos(heading),0,-Math.sin(heading));
+    const a=new Vector3(0,.18,0),b=new Vector3(Math.sin(heading)*.42,.18,Math.cos(heading)*.42);
+    const center=a.clone().lerp(b,.5),left=center.clone(),right=center.clone();
+    projectLimbCapsule(left,a,b,.18,.18,flank.clone().negate());
+    projectLimbCapsule(right,a,b,.18,.18,flank);
+    assert.ok(left.clone().sub(center).dot(flank)<-.17 && right.clone().sub(center).dot(flank)>.17);
+    for(const point of [left,right]) {
+      assert.ok(Math.abs(segmentGap(point,a,b)-.18)<1e-9);
+      assert.equal(point.y,center.y);
+    }
+  }
+});
+
+test("settled wrist clears the body in the support plane without a bounce",()=>{
+  const low=.052,a=new Vector3(-.20,.12,-.11),b=new Vector3(.22,.12,.14);
+  const hand=a.clone().lerp(b,.55);hand.y=low;
+  const copy=hand.clone(),preferred=new Vector3(-.25,0,.42);
+  projectLimbCapsule(hand,a,b,.18,low,preferred);
+  projectLimbCapsule(copy,a,b,.18,low,preferred);
+  assert.equal(hand.y,low);
+  assert.ok(Math.abs(segmentGap(hand,a,b)-.18)<1e-9);
+  assert.deepEqual(hand,copy,"seek and normal playback must choose the same arm side");
+  const clear=hand.clone();
+  projectLimbCapsule(hand,a,b,.18,low,preferred);
+  assert.ok(hand.distanceTo(clear)<1e-9,"repeated contact correction may not accumulate drift");
 });

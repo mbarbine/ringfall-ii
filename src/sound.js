@@ -178,6 +178,14 @@ function airAt(ctx, now, event) {
   burst(ctx, position(ctx, locationPan(event)), now, 1800, 390, .137, .126, event?.n ?? 0, .026, true);
 }
 
+// An unaided miss has a solo canvas thud, not a completed slam or cheer.
+function missedLandingAt(ctx, event, at) {
+  airAt(ctx, at, event);
+  const out = position(ctx, locationPan(event), true);
+  burst(ctx, out, at + .012, 1230, 290, .19, .13, event.n ?? 0);
+  resonance(ctx, out, at + .014, 142, 62, .18, .19, "triangle");
+}
+
 function sectionReaction(ctx, event, at, intensity) {
   const bus = mix(ctx);
   if (!bus.crowd || (at >= bus.lastReaction && at - bus.lastReaction < .27)) return;
@@ -247,6 +255,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       } else ropeAt(context, event, at);
     }
     else if (type==="miss") airAt(context,at,event);
+    else if (type==="dive-miss") missedLandingAt(context,event,at);
     else if(type==="gear-clang" || type==="gear-set" || type==="gear-drop") {
       impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},at);
     }
@@ -258,7 +267,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       }
       cheer=true;
     }
-    else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit","dive-miss"].includes(type)) {
+    else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       const breaking = type === "break" || type === "gear-break";
       impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
         {...event, prop:"chair"} : event, at);

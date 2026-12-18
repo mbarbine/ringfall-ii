@@ -22,6 +22,7 @@
     "check:edge": "npm run build && wrangler deploy --dry-run",
     "test:rooms": "npm run build && node tests/rooms.integration.mjs",
     "test:show": "node tools/show-lab.mjs",
+    "test:fight-lab": "node tools/fight-lab-quality.mjs",
     "test:contact": "node tools/guard-fit.mjs && node tools/cover-fit.mjs",
     "test:legacy": "node tools/check-legacy.mjs"
   },

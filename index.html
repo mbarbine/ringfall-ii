@@ -44,6 +44,7 @@
             Quick match <b aria-hidden="true">→</b>
           </button>
           <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
+          <button id="first-exchange">Learn your first exchange</button>
           <button id="gym">Open Gym</button>
           <button id="block-party">Royal block party</button>
           <button id="review-desk">Film room</button>
@@ -218,9 +219,10 @@
           <button id="gym-watch">Watch</button>
           <button id="gym-try">Your turn</button>
           <button id="gym-speed" aria-label="Change gym speed">1×</button>
+          <button id="gym-quick" class="primary" hidden>Quick match</button>
           <button id="gym-exit" aria-label="Back to match desk">×</button>
         </div>
-        <strong id="gym-line"></strong>
+        <strong id="gym-line" aria-live="polite"></strong>
       </div>
       <div id="feed" aria-live="polite"></div>
       <div id="crowd-call" aria-label="Audience reaction"></div>
