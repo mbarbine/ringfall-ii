@@ -133,3 +133,17 @@ test("fixed-tick highlight budgeting is consistent across redraw rates and stops
   assert.equal(consume(Array(35).fill(6)).tick,clip.end);
   assert.equal(highlightTickCost(clip,clip.end,true),1);
 });
+
+test("anticipation holds full speed, then plunges into the beat",()=>{
+  const clip={start:10,tick:80,end:130,kind:"Throw",subject:{type:"throw",slot:0,target:1}};
+  // Halfway through the 26-tick lead the old smoothstep already spent
+  // half the slowdown; the cubic anticipation has spent only an eighth.
+  assert.ok(Math.abs(highlightFrame(clip,67,true).rate-.93)<1e-9);
+  assert.ok(highlightFrame(clip,67,true).rate>highlightFrame(clip,73,true).rate);
+  assert.ok(highlightFrame(clip,73,true).rate>highlightFrame(clip,79,true).rate);
+  assert.ok(highlightFrame(clip,79,true).rate>highlightFrame(clip,80,true).rate);
+  // Contact still bottoms out at the profile minimum, and the release
+  // still breathes out over the full tail.
+  assert.ok(Math.abs(highlightFrame(clip,80,true).rate-.44)<1e-9);
+  assert.ok(highlightFrame(clip,88,true).rate<highlightFrame(clip,102,true).rate);
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {selectImpactWash} from "../src/impact-presentation.js";
+import {selectImpactWash, landingWeight} from "../src/impact-presentation.js";
 
 const players = [{x:1,z:2}, {x:-2,z:3}];
 const slam = {t:20,type:"throw",target:1,deck:[-3,4,1.4]};
@@ -33,4 +33,15 @@ test("simultaneous contacts keep a single strongest wash; outside props use thei
   assert.equal(result.surface,true);
   const strike=selectImpactWash([hit],24,players);
   assert.deepEqual([strike.x,strike.z,strike.height],[-2,3,1.32]);
+});
+
+test("landing weight follows the recorded slam power, then the raw impulse", () => {
+  assert.equal(landingWeight({}), 1);
+  assert.equal(landingWeight({slamPower:1.75}), 1.6);
+  assert.equal(landingWeight({slamPower:.97}), .97);
+  assert.equal(landingWeight({impulse:.8}), .87);
+  assert.equal(landingWeight({impulse:0}), .45);
+  assert.equal(landingWeight({impulse:2}), 1.6);
+  assert.equal(landingWeight({slamPower:NaN, impulse:.8}), .87);
+  assert.equal(landingWeight(null), 1);
 });

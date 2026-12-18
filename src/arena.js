@@ -1,5 +1,4 @@
 import {cinemaLens} from "./cinema.js";
-import {contactAccent} from "./combat-expression.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
 import {clearSightlines} from "./sightlines.js";
@@ -13,6 +12,7 @@ import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
 import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
+import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
@@ -934,7 +934,8 @@ export class Arena {
       const age = (m.tick - landing.t) / 60;
       if (age >= 0 && age < 0.46) {
         const amount =
-          studio.shock*(landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1);
+          studio.shock*(landing.type === "break" ? 1.4 : landing.type === "rope" ? 0.35 : 1) *
+          (m.version>=39 ? landingWeight(landing) : 1);
         this.camera.position.y -=
           amount * 0.13 * Math.exp(-age * 10) * Math.cos(age * 37);
         // Recoil along the lens axis, including when the camera reverses.
@@ -943,12 +944,10 @@ export class Arena {
       }
     }
     if (!fixed && !tabletop && !this.minimizeMotion.matches) {
-      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && (m.version<39 || e.t<=m.tick) && m.tick-e.t<=13);
+      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
       if (hit) {
         const age=m.tick-hit.t;
-        const pulse=studio.shock*(m.version>=39
-          ? Math.min(.72,.55*contactAccent(hit,age).camera)
-          : Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8));
+        const pulse=studio.shock*Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
         this.camera.position.lerp(this.target,.028*pulse);
         if(m.version>=31) {
           const axis=hit.axis??m.players[hit.attacker]?.angle??0;

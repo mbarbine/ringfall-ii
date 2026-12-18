@@ -43,10 +43,17 @@ function cameraProfile(clip) {
   if (ESTABLISH.has(type) || ["Setup","Ropes"].includes(clip.kind))return IMPACT.wide;
   return IMPACT.strike;
 }
+// Anticipation deepens late: hold full speed through the setup, then
+// plunge into the beat. The release keeps the smoothstep, so a clip
+// breathes out slowly after contact instead of snapping back to speed.
+const anticipate = x => {
+  x=Math.max(0,Math.min(1,x));
+  return x*x*x;
+};
 function impactRate(delta,profile) {
   const [lead,hold,tail,min]=profile;
   if(min===1)return 1;
-  const power=delta<0 ? ease(1+delta/lead) :
+  const power=delta<0 ? anticipate(1+delta/lead) :
     delta<=hold ? 1 : 1-ease((delta-hold)/tail);
   return 1-(1-min)*power;
 }

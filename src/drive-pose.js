@@ -17,7 +17,7 @@ const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 
 // Fraction of one turn at impact depends on the surface of the boot
 // that leads the arc. The support boot pivots underneath the rotating hip.
-export function turnPose(id,side,phase,out,range) {
+export function turnPose(id,side,phase,out,range,rules=0) {
   const at=turns[id];
   const high=contactZone(id)==="head";
   const drive=smooth((phase-.35)/.65)*(1-smooth((out-.04)/.27));
@@ -25,9 +25,15 @@ export function turnPose(id,side,phase,out,range) {
   const finish=smooth((out-(at===.5?.05:.006))/(at===.5?.403:.31));
   const arc=at*smooth(phase)+(1-at)*finish;
   const yaw=side*Math.PI*2*arc;
+  // Rules 39 follow-through: the turning body swells past the arc and
+  // settles back. The bump is exactly zero at both ends of the finish,
+  // so the contact pose and the rest pose are unchanged; only the
+  // travel between them gains weight. Older rules keep the released pose.
+  const bump=finish<=0||finish>=1?0:Math.sin(Math.PI*finish);
+  const sway=side*(rules>=39 ? bump : 0);
   const shoulder=side*(.39*chamber-.21*drive+.18*Math.sin(Math.PI*finish));
   return {
-    yaw, shoulder, sight:side*(.78*chamber-.40*drive+.58*Math.sin(Math.PI*finish)),
+    yaw:yaw+sway*.07, shoulder, sight:side*(.78*chamber-.40*drive+.58*Math.sin(Math.PI*finish))+sway*.05,
     pitch:-(high?.43:.29)*drive-.093*chamber,
     roll:side*(.085*chamber+(high?.25:.15)*drive),
     across:-side*(.058*drive+.058*chamber),

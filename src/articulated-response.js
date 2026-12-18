@@ -14,6 +14,12 @@ import {impactSurface,coupledRecoil,landingContact} from "./material-impact.js";
 const defaultSurface=impactSurface("canvas");
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+
+// Rules 39 crash weighting: a longer flight lands harder, and a heavy
+// landing keeps the body down a beat longer. Pure functions of recorded
+// fighter state; every other version keeps the released maths exactly.
+export const crashScale=(version,duration)=>version>=39?clamp(1+(duration-40)/110,1,1.4):1;
+export const settleTicks=(version,down,force)=>version>=39&&down&&force>=1.1?18:0;
 const difference=new Vector3(),nearest=new Vector3(),axis=new Vector3();
 
 function lengthConstraint(a,b,length,aWeight,bWeight) {
@@ -123,7 +129,10 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const stage=airborne?throwStage(f):0;
   if(airborne && stage<.65)return;
   const age=airborne?Math.max(0,(stage-.65)*f.duration):f.age-(f.landed?0:24);
-  if(age<0 || age>72)return;
+  // The window extends to 90 only so a rules 39 heavy landing can settle;
+  // past 72 the fade below is already zero at every other version, so
+  // entering the longer window changes nothing there.
+  if(age<0 || age>90)return;
   const event=landingContact(m.events,f.slot,m.tick,f.age);
   const venue=venues[m.options.venue];
   const material=impactSurface(venue?.floor,venue?.ring,f.outside);
@@ -131,7 +140,9 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const force=clamp((hit?.impulse??(airborne?.72:.56))*Math.sqrt(105/actor.mass),.15,1.7);
   const side=hit?.side??actor.motion.lead;
   const angle=hit?.landingAxis??hit?.axis??hit?.angle??f.reaction?.angle??actor.root.rotation.y;
-  const fade=(1-smooth((age-41)/31))*(1-smooth((actor.mat?.rise??0)/.14));
+  const settle=settleTicks(m.version,down,force);
+  const crash=airborne?crashScale(m.version,f.duration??0):1;
+  const fade=(1-smooth((age-41-settle)/31))*(1-smooth((actor.mat?.rise??0)/.14));
   const weight=(airborne?smooth((stage-.65)/.16):smooth(age/3))*fade;
   if(!weight)return;
   const time=Math.min(age/60,.9);
@@ -172,7 +183,7 @@ export function articulatedFall(actor,f,m,reduced=false) {
     chain.upper.getWorldPosition(origin);chain.lower.getWorldPosition(knee);chain.tip.getWorldPosition(tip);
     const near=c.side===side;
     const branch=hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1;
-    const scale=(near?.86:1.13)*(arm?1:.76)*force*branch;
+    const scale=(near?.86:1.13)*(arm?1:.76)*force*branch*crash;
     impulse.set(Math.sin(angle)*.40+c.side*.25,airborne?.12:1.08*(reduced?1:material.vertical),Math.cos(angle)*.37).multiplyScalar(scale);
     if(down&&!arm&&!reduced)impulse.y*=powerbombReceiverScale(event,c.side);
     const facing=actor.root.rotation.y;
