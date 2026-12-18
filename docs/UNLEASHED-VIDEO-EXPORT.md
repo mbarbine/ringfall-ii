@@ -1,0 +1,5 @@
+# Unleashed — local cinematic video export
+
+Exhibition highlights now support an explicit browser-local Video clip action. Select an existing recorded highlight, then press Video clip. The viewer switches from shared live to local replay, rewinds to the selected source interval, records the game canvas at a requested 30 fps, and downloads the browser-supported MP4 or WebM. No audio, microphone, DOM overlays, account upload or unobserved simulation. Existing speed, camera and reduced-motion choices apply. Cancel, hidden-tab and page-change paths discard the recording; duration is limited to 45 seconds and encoded data to 64 MiB.
+
+Run `node --test tests/clip-video.test.js`, browser and historical tests, then verify playback, actual resolution/frame pacing, encoder support, cancellation, asset origin cleanliness and resource release on Chrome, Firefox and Safari. Only isolated format/filename assertions executed in this session. MediaRecorder integration and native device output remain unverified.
