@@ -1,0 +1,70 @@
+// src/material-impact.js
+// Sample recorded landings without mutating authority or using render history.
+const profiles={
+  "canvas": {
+    "damping": 5.8,
+    "jointFriction": 0.82,
+    "tipFriction": 0.76,
+    "restitution": 0.18,
+    "maxBounce": 0.44,
+    "vertical": 1,
+    "coupling": 1
+  },
+  "concrete": {
+    "damping": 7.2,
+    "jointFriction": 0.69,
+    "tipFriction": 0.63,
+    "restitution": 0.08,
+    "maxBounce": 0.23,
+    "vertical": 0.84,
+    "coupling": 1.22
+  },
+  "rubber": {
+    "damping": 6.5,
+    "jointFriction": 0.72,
+    "tipFriction": 0.68,
+    "restitution": 0.13,
+    "maxBounce": 0.32,
+    "vertical": 0.91,
+    "coupling": 1.08
+  },
+  "yardTurf": {
+    "damping": 7.7,
+    "jointFriction": 0.66,
+    "tipFriction": 0.6,
+    "restitution": 0.07,
+    "maxBounce": 0.18,
+    "vertical": 0.79,
+    "coupling": 0.87
+  }
+};
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+export function impactSurface(floor,ring=false,outside=false){
+  const key=ring&&outside?"concrete":floor;
+  return Object.freeze({... (Object.hasOwn(profiles,key)?profiles[key]:profiles.canvas)});
+}
+export function coupledRecoil(time,force,material,side=1){
+  if(!Number.isFinite(time)||!Number.isFinite(force)||time<=0||time>=.85||force<=0)return {torso:0,neck:0,roll:0};
+  const duration=Math.min(time,.85),dt=1/120;
+  const strength=clamp(force,0,1.7)*material.coupling;
+  let trunk=0,head=0,tv=1.15*strength,hv=0;
+  for(let t=0;t<duration;t+=dt){
+    const h=Math.min(dt,duration-t);
+    const link=37*(head-trunk)+4.1*(hv-tv);
+    tv+=h*(-105*trunk-12*tv+link);
+    hv+=h*(-128*head-13*hv-link*1.4);
+    trunk+=h*tv;head+=h*hv;
+  }
+  const f=clamp((.85-time)/.20,0,1),fade=f*f*(3-2*f);
+  return {torso:clamp(trunk,-.12,.12)*fade,neck:clamp(head,-.10,.10)*fade,roll:clamp(side,-1,1)*clamp(trunk-head,-.11,.11)*fade};
+}
+export function landingContact(events,slot,tick,age){
+  if(!Number.isFinite(tick)||!Number.isFinite(age))return undefined;
+  for(let i=events.length-1;i>=Math.max(0,events.length-96);i--){
+    const e=events[i];
+    if(e.t<tick-age-3)break;
+    if(e.t>tick||!Number.isFinite(e.t)||!Number.isFinite(e.impulse)||e.impulse<=0)continue;
+    if(e.outcome!=null&&e.outcome!=="hit")continue;
+    if((e.defender??e.target)===slot)return e;
+  }
+}

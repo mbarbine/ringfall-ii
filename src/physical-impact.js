@@ -1,35 +1,11 @@
 // src/physical-impact.js
 // Bounded presentation coefficients; authoritative collisions and outcomes are unchanged.
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-const floors=Object.freeze({
-  "canvas": {
-    "friction": 0.76,
-    "restitution": 0.18,
-    "maxBounce": 0.44,
-    "damping": 5.8
-  },
-  "rubber": {
-    "friction": 0.7,
-    "restitution": 0.13,
-    "maxBounce": 0.34,
-    "damping": 6.2
-  },
-  "yardTurf": {
-    "friction": 0.66,
-    "restitution": 0.09,
-    "maxBounce": 0.26,
-    "damping": 6.5
-  },
-  "concrete": {
-    "friction": 0.86,
-    "restitution": 0.22,
-    "maxBounce": 0.52,
-    "damping": 5.8
-  }
-});
+import {impactSurface} from "./material-impact.js";
+// Compatibility view of the single canonical material table.
 export function surfaceResponse(floor,outside=false,ring=false){
- const id=ring&&outside?"concrete":floor;
- return {...(Object.hasOwn(floors,id)?floors[id]:floors.canvas)};
+  const p=impactSurface(floor,ring,outside);
+  return {friction:p.tipFriction,restitution:p.restitution,maxBounce:p.maxBounce,damping:p.damping};
 }
 export function collisionVelocity(v,falling,profile){
  return {x:v.x*profile.friction,z:v.z*profile.friction,y:falling<0?Math.min(profile.maxBounce,-falling*profile.restitution):v.y};
