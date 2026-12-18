@@ -48,6 +48,11 @@ test("receipts pin every referenced asset, fetching shared modules only once",as
   assert.deepEqual(receipt.entries,["/","/exhibition.html"]);
   assert.equal(receipt.assets.length,4);
   assert.equal(paths.filter(path=>path===shared).length,1);
+  assert.deepEqual(paths.filter(path=>path==="/api/release"),["/api/release","/api/release"]);
+  assert.equal(paths[0],"/api/release");
+  assert.equal(paths.at(-1),"/api/release");
+  assert.equal(receipt.origin,site);
+  assert.match(receipt.entryAssetDigest,/^[a-f0-9]{64}$/);
   assert.match(receipt.assets.find(a=>a.path===shared)?.sha256,/^[a-f0-9]{64}$/);
 });
 
@@ -102,4 +107,35 @@ test("accepts the known Cloudflare HTML canonicalization, but never follows a cr
   assert.equal((await qualifyRollout(options)).assets.length,4);
   destination="https://example.com/exhibition";
   await assert.rejects(qualifyRollout(options),/Unexpected exhibition redirect/);
+});
+
+test("rejects a worker rollout or rollback while old assets remain available",async(t)=>{
+  const {options}=await fixture(t);
+  const fetchImpl=options.fetchImpl;
+  let reads=0;
+  options.fetchImpl=(url,opt)=>url.pathname==="/api/release" && ++reads===2
+    ? Response.json({workerVersion:"a different release",version,rules},{headers:{"cache-control":"no-store"}})
+    : fetchImpl(url,opt);
+  await assert.rejects(qualifyRollout(options),/Release metadata changed/);
+  assert.equal(reads,2);
+});
+
+test("rejects changing build timestamps and produces a stable digest for the same entry assets",async(t)=>{
+  const {options}=await fixture(t);
+  const fetchImpl=options.fetchImpl;
+  let builtAt="2026-12-18T21:00:00Z";
+  options.fetchImpl=(url,opt)=>url.pathname==="/api/release"
+    ? Response.json({workerVersion,version,rules,builtAt},{headers:{"cache-control":"no-store"}})
+    : fetchImpl(url,opt);
+  const first=await qualifyRollout(options);
+  assert.equal(first.builtAt,builtAt);
+  const reversed=new Map([...options.manifest.assets].reverse());
+  const second=await qualifyRollout({...options,manifest:{...options.manifest,assets:reversed}});
+  assert.equal(first.entryAssetDigest,second.entryAssetDigest);
+  const stableFetch=options.fetchImpl;
+  options.fetchImpl=(url,opt)=>{
+    if (url.pathname===main) builtAt="2026-12-18T21:30:00Z";
+    return stableFetch(url,opt);
+  };
+  await assert.rejects(qualifyRollout(options),/Release metadata changed/);
 });

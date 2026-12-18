@@ -229,7 +229,7 @@ export class ImpactFX {
       const standing=standingContactCue(m.version,hit,mat);
       if(b===this.bursts[0]) {
         this.origin.copy(origin);
-        this.light.draw(origin,hit,age,!mat,standing);
+        this.light.draw(origin,hit,age,!mat,standing,cinematicSpray(m.version));
       }
       const marked=blood && studio.bleed>0 && (!firstBell || !guard) && hit.mark;
       const t=age+.007;

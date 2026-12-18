@@ -34,6 +34,10 @@ function scatter(guard) {
   return map;
 }
 
+// The pose sampler is at the contact surface between rigs. A shallow
+// view-space lift covers skin/cloth while still letting foreground geometry
+// occlude the flash. Keep its screen position rather than moving sideways.
+const maxDepthBias = .15;
 export class ContactLight {
   constructor(scene) {
     this.deflect = scatter(true);
@@ -42,17 +46,34 @@ export class ContactLight {
       map:this.strike, transparent:true, toneMapped:false, depthWrite:false,
       depthTest:false, fog:false, blending:T.AdditiveBlending,
     }));
+    this.anchor = new T.Vector3();
+    const eye = new T.Vector3();
+    const lift = new T.Vector3();
+    this.sprite.onBeforeRender = (_renderer,_scene,camera) => {
+      if (!this.sprite.material.depthTest) return;
+      // Repeat from the captured world anchor for each eye/pass or replay.
+      camera.getWorldPosition(eye);
+      const distance = lift.subVectors(eye,this.anchor).length();
+      if (camera.isOrthographicCamera) camera.getWorldDirection(lift).negate();
+      else lift.divideScalar(distance || 1);
+      // Do not move a cue into the near plane in especially tight views.
+      const bias = Math.min(maxDepthBias,Math.max(0,(distance-(camera.near??.05))*.25));
+      this.sprite.position.copy(this.anchor).addScaledVector(lift,bias);
+      this.sprite.updateWorldMatrix(false,false);
+    };
     this.sprite.visible = false;
     this.sprite.renderOrder = 4;
     scene.add(this.sprite);
   }
-  draw(origin, event, age, enabled, shape=null) {
+  draw(origin, event, age, enabled, shape=null, occlude=false) {
     const sprite = this.sprite;
     const guard = event?.outcome === "block";
     const u = age / (guard ? .158 : shape?.duration ?? .126);
     sprite.visible = !!(enabled && (guard || event?.outcome === "hit") && u>=0 && u<1);
     if (!sprite.visible) return;
+    this.anchor.copy(origin);
     sprite.position.copy(origin);
+    sprite.material.depthTest=occlude;
     const power = Math.min(1.35, .78+.43*(event.impulse ?? .6));
     const size = (guard ? .29+.34*u : .34+.27*u)*power;
     const parry=event.type==="parry";
