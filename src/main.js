@@ -124,6 +124,7 @@ import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
 import {freeMountLesson,freeMountCue} from "./free-mount.js";
 import {openMatSeat,openMatPartner} from "./open-mat-drill.js";
+import {openMatRoster,normalizeOpenMatCast} from "./open-mat-roster.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 let gym=null;
@@ -1585,7 +1586,8 @@ async function play(
       $("hud").hidden = true;
     } else {
       focusUntil = 0;
-      const game = createMatch(selected);
+      const {localMat,...gameOptions}=selected;
+      const game = createMatch(gameOptions);
       await a.setCard(
         game.options.ids,
         game.options.venue,
@@ -1604,7 +1606,12 @@ async function play(
       if(options.gymId) {
         const lesson=gymLessons.find(l=>l.id===options.gymId);
         const guide=makeGymGuide(lesson,game);
-        gym={lesson,practice:!!guide||lesson===freeMountLesson,guide,rate:1,next:0,matMode:"passive"};
+        const isOpenMat=lesson===freeMountLesson;
+        const matMode=isOpenMat?localMat?.mode??"passive":"passive";
+        const matCast=isOpenMat?normalizeOpenMatCast(...game.options.ids):null;
+        gym={lesson,practice:!!guide||isOpenMat,guide,rate:isOpenMat?localMat?.rate??1:1,
+          next:0,matMode,matCast,matDraft:matCast};
+        if(isOpenMat)seat=openMatSeat(matMode);
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -2513,8 +2520,24 @@ const makeGymGuide=(lesson,m)=>lesson===counterClinicLesson?createCounterClinic(
 const gymGuideCue=g=>g.lesson===counterClinicLesson?counterClinicCue(g.guide):firstExchangeCue(g.guide);
 const gymGuidePartner=(g,m)=>g.lesson===counterClinicLesson?counterClinicPartner(g.guide,m):firstExchangePartner(g.guide,m);
 const observeGymGuide=(g,m,cmd)=>g.lesson===counterClinicLesson?observeCounterClinic(g.guide,m):observeFirstExchange(g.guide,m,cmd);
-const gymOptions=lesson=>({ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,
-  opening:lesson.opening,mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
+const gymOptions=(lesson,localMat={})=>{
+  const options={ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,opening:lesson.opening,
+    mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id};
+  if(lesson===freeMountLesson){
+    options.ids=normalizeOpenMatCast(...(localMat.cast??[]));
+    options.localMat={mode:localMat.mode??"passive",rate:localMat.rate??1};
+  }
+  return options;
+};
+function showOpenMatCast() {
+  const inMat=gym.lesson===freeMountLesson;
+  $("open-mat-cast").hidden=!inMat;
+  if(!inMat)return;
+  const [top,bottom]=gym.matDraft;
+  $("open-mat-top").value=top;
+  $("open-mat-bottom").value=bottom;
+  $("open-mat-load").disabled=top===gym.matCast[0]&&bottom===gym.matCast[1];
+}
 function closeGym() {
   gym=null;
   $("gym-bar").hidden=true;
@@ -2525,6 +2548,7 @@ function showGym() {
   const matMode=$("open-mat-role");
   matMode.hidden=gym.lesson!==freeMountLesson;
   matMode.value=gym.matMode??"passive";
+  showOpenMatCast();
   $("gym-watch").setAttribute("aria-pressed",String(!gym.practice));
   $("gym-try").setAttribute("aria-pressed",String(gym.practice));
   label($("gym-try"),gym.practice?"Reset":"Your turn");
@@ -2543,7 +2567,8 @@ function resetGym(practice,keepPress=false) {
   gym.next=0;
   strokeTimes.clear();
   poseLatencies.reset();
-  match=createMatch(gymOptions(gym.lesson));
+  const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
+  match=createMatch(gameOptions);
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
@@ -2565,11 +2590,33 @@ $("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
 $("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
+$("open-mat-practice").onclick=()=>play(gymOptions(freeMountLesson));
+for(const id of ["open-mat-top","open-mat-bottom"]){
+  const selector=$(id);
+  for(const {id,name} of openMatRoster)option(selector,id,name);
+  selector.onchange=()=>{
+    if(gym?.lesson!==freeMountLesson)return;
+    gym.matDraft=normalizeOpenMatCast($("open-mat-top").value,$("open-mat-bottom").value);
+    showOpenMatCast();
+  };
+}
+$("open-mat-load").onclick=()=>{
+  if(gym?.lesson!==freeMountLesson || $("open-mat-load").disabled)return;
+  play(gymOptions(freeMountLesson,{cast:gym.matDraft,mode:gym.matMode,rate:gym.rate}));
+};
 $("gym-choice").onchange=()=>{
   if(!gym)return;
-  gym.lesson=gymLessons.find(l=>l.id===$("gym-choice").value);
+  const previous=gym.lesson,lesson=gymLessons.find(l=>l.id===$("gym-choice").value);
   $("gym-choice").blur();
-  resetGym(gym.lesson===firstExchangeLesson || gym.lesson===counterClinicLesson || gym.lesson===freeMountLesson);
+  if(!lesson || previous===lesson)return;
+  // Crossing the Open Mat boundary can change both rigs. Use the normal
+  // awaited setCard lifecycle instead of a simulation-only reset.
+  if(lesson===freeMountLesson || previous===freeMountLesson){
+    play(gymOptions(lesson));
+    return;
+  }
+  gym.lesson=lesson;
+  resetGym(lesson===firstExchangeLesson || lesson===counterClinicLesson);
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});

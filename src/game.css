@@ -1327,8 +1327,11 @@ dialog p {
 #gym-bar button[aria-pressed=true] {background:#f57442;color:#211813;border-color:#ffb86a}
 #gym-bar select {flex:1;min-width:0}
 #gym-bar #open-mat-role {flex:1.35}
+#gym-bar #open-mat-cast {margin-top:4px}
+#gym-bar #open-mat-cast[hidden] {display:none}
 #gym-bar strong {display:block;padding:6px 3px 3px;color:#ffda96;font:800 14px/1.1 Arial,sans-serif}
 #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top,10px) + 182px)}
+#game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top,10px) + 226px)}
 #game:has(#gym-bar:not([hidden])) :is(#broadcast-call,#crowd-call,#guard-cue) {display:none}
 @media (pointer:coarse),(max-width:750px) {
   #gym-bar {top:calc(var(--top) + 48px)}
@@ -1336,6 +1339,7 @@ dialog p {
   #gym-bar button {min-width:38px}
   #game.expanded #gym-bar {display:none}
   #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top) + 130px)}
+  #game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top) + 178px)}
 }
 @media(max-height:520px) {
   #gym-bar {width:min(455px,90vw);top:calc(var(--top) + 44px)}
