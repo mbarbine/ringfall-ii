@@ -10,7 +10,8 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
       const {soundEvents,muteEffects}=await import(url);
       async function render(kind,venue,muted=false){
         const ctx=new OfflineAudioContext(2,48000,48000);
-        const event={type:kind,n:9,deck:[3,0,1.3],outcome:kind==="dive-miss"?"miss":"hit"};
+        const strike=kind==="guard"||kind==="clean";
+        const event={type:strike?"kick":kind,n:9,deck:[3,0,1.3],impulse:1,zone:"body",outcome:kind==="dive-miss"?"miss":kind==="guard"?"block":"hit"};
         soundEvents(ctx,[event],.15,venue);
         if(muted)muteEffects(ctx);
         const b=await ctx.startRendering();
@@ -27,11 +28,13 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
       return {
         dome:await render("dive-hit","dome"),yard:await render("dive-hit","yard"),
         hit:await render("dive-hit","backstage"),miss:await render("dive-miss","backstage"),
+        guard:await render("guard","dome"),clean:await render("clean","dome"),
         mute:await render("dive-hit","backstage",true),
       };
     }finally{URL.revokeObjectURL(url);}
   },source);
   expect(result.dome.tail).toBeGreaterThan(result.yard.tail);
   expect(result.hit.peak).toBeGreaterThan(result.miss.peak);
+  expect(result.clean.peak).toBeGreaterThan(result.guard.peak);
   expect(result.mute).toEqual({peak:0,tail:0});
 });

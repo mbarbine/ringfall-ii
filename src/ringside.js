@@ -5,6 +5,7 @@ import { contactZone } from "./impact.js";
 import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
+import { cinematicSpray, compactSprayStride, sprayAccent } from "./impact-spray.js";
 
 const palettes = {
   dome: [0x151b2b, 0xffc699, 0x719adc],
@@ -70,6 +71,7 @@ export function lightVenue(arena, id, venue) {
 }
 const point = new T.Vector3(), contactPoint = new T.Vector3(), dummy = new T.Object3D();
 const sweatColor = new T.Color(0xd5edf7), bloodColor = new T.Color(0x80091a),fineRed=new T.Color(0xa51322),darkRed=new T.Color(0x5e0710);
+const glintRed = new T.Color(0xae202d);
 const blockColor = new T.Color(0x97d7df), dustColor = new T.Color(0xc6b5a6);
 // Legacy packets have a single cut flag. Their two overlapping sprays
 // must fit the old 192-drop budget. Measured bleeding scales up to 192
@@ -85,7 +87,8 @@ function sprayCount(hit,volume,mat,guard,burst,strength) {
 const fraction=x=>x-Math.floor(x);
 const randomDrop=(seed)=>fraction(Math.sin(seed*127.1+311.7)*43758.5453);
 const impactTypes=new Set(["kick","punch","signature","throw","dive-hit","corner-hit","gear-hit","scenery-hit"]);
-const impactSource=hit=>hit.outcome==="block" || impactTypes.has(hit.type);
+const impactSource=(hit,version)=> (!cinematicSpray(version) || hit.outcome!=="miss") &&
+  (hit.outcome==="block" || impactTypes.has(hit.type));
 const crowdCues=new Set([
   ...impactTypes,"clash","grip-contest","gear-stop","surface","fan-in","fan-out","fan-ko","fan-aid",
   "lift","release","slip","combo","rope","reversal","break","count","cover","charge","buckles",
@@ -130,7 +133,7 @@ export class ImpactFX {
     for(let j=m.events.length-1;j>=0 && remaining;j--){
       const hit=m.events[j];
       if(m.tick-hit.t>=burstTicks)break;
-      if(hit.t>m.tick || !impactSource(hit))continue;
+      if(hit.t>m.tick || !impactSource(hit,m.version))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim)continue;
       remaining--;
@@ -195,7 +198,7 @@ export class ImpactFX {
     this.impacts.set(hit,sampled);
     return sampled;
   }
-  draw(m,actors,enabled,blood) {
+  draw(m,actors,enabled,blood,compact=false) {
     this.light.sprite.visible=this.drops.visible=false;
     this.bind(actors);
     if(!enabled || this.tick>m.tick)this.bursts.length=0;
@@ -207,7 +210,7 @@ export class ImpactFX {
     for(let j=m.events.length-1;j>=0;j--) {
       const hit=m.events[j];
       if(m.tick-hit.t>=burstTicks)break;
-      if(hit.t>m.tick || !impactSource(hit))continue;
+      if(hit.t>m.tick || !impactSource(hit,m.version))continue;
       const victim=actors[hit.defender??hit.target];
       if(!victim || this.bursts.some(b=>b.hit.n===hit.n && b.t===hit.t))continue;
       // Backward frame stepping must not respawn an old spray at the
@@ -237,7 +240,8 @@ export class ImpactFX {
       const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66)) : 0;
       const count=firstBell?sprayCount(hit,volume,mat,guard,burst,strength):mat?39:guard?10:marked?48:Math.round(18*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
-      for(let i=0;i<count;i++) {
+      const stride=compactSprayStride(m.version,compact,count);
+      for(let i=0;i<count;i+=stride) {
         const red=marked && (firstBell?(mat?i%3!==1:i%8!==0):i%4!==0);
         const seed=firstBell?b.key+i*13.71:i*13.71+(hit.n??0);
         const radius=randomDrop(seed);
@@ -290,12 +294,14 @@ export class ImpactFX {
         // volume so a heavy hit never produces a cluster of bright beads.
         const size=!firstBell?(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2):red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
           (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
+        const accent=sprayAccent(m.version,red,mist,guard,i,age);
+        const visibleSize=size*(1+1.55*accent)+.0026*accent;
         const vertical=vy*(1-drag*travel)-9.81*travel;
         const horizontal=Math.hypot(vx,vz)*(1-drag*travel);
         dummy.rotation.set(-Math.atan2(vertical,horizontal),Math.atan2(vx,vz),0,"YXZ");
         const stretch=Math.min(3.5,.49*Math.hypot(horizontal,vertical));
-        dummy.scale.set(size,size*.82,size*(1+stretch));
-        this.drops.setColorAt(n,red?(mist?fineRed:i%3?bloodColor:darkRed):mat?dustColor:guard?blockColor:sweatColor);
+        dummy.scale.set(visibleSize,visibleSize*.82,visibleSize*(1+stretch+.64*accent));
+        this.drops.setColorAt(n,red?(accent>.25?glintRed:mist?fineRed:i%3?bloodColor:darkRed):mat?dustColor:guard?blockColor:sweatColor);
         dummy.updateMatrix();this.drops.setMatrixAt(n++,dummy.matrix);
       }
     }

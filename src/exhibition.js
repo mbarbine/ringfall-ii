@@ -10,7 +10,7 @@ import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
-import { HighlightDesk, makeHighlightClip, highlightFrame, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "./highlight-desk.js";
+import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "./highlight-desk.js";
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
@@ -400,9 +400,12 @@ function draw(now, frame) {
   clock = now;
   const cinematic = !frame && !arena.minimizeMotion?.matches &&
     arena.inspect == null && (!arena.angle || arena.angle==="Auto");
-  const rate = highlightFrame(highlightClip,m.tick,cinematic && speed===1)?.rate ?? 1;
-  if (!paused && !m.result) debt += dt * HZ * speed * rate;
-  while (!paused && !m.result && debt >= 1 && (!highlightClip || m.tick<highlightClip.end)) {
+  const retime=cinematic && speed===1;
+  // Live keeps its one-tick clock. Recorded clips bill each individual
+  // tick's elapsed time so contact pacing is independent of frame batching.
+  let cost=highlightTickCost(highlightClip,m.tick,retime);
+  if (!paused && !m.result) debt += dt * HZ * speed;
+  while (!paused && !m.result && debt >= cost && (!highlightClip || m.tick<highlightClip.end)) {
     prior = { ...m, pin: m.pin && { ...m.pin }, players: m.players.map(f => ({ ...f })) };
     const events = advance();
     if (sound && events.length && soundEvents(audio,events,audio.currentTime,m.options.venue)) {
@@ -411,11 +414,14 @@ function draw(now, frame) {
       cheers.play().catch(()=>{});
     }
     if (sound && m.result) toneAt(audio,780,.6);
-    debt--;
+    debt-=cost;
+    cost=highlightTickCost(highlightClip,m.tick,retime);
   }
   if (highlightClip && !paused && (m.tick>=highlightClip.end || m.result)) pause(true);
-  const view = paused || m.result || !prior ? m : sampleFrame(prior, m, prior.tick + debt);
+  const fraction=highlightClip ? Math.min(1,debt/cost) : debt;
+  const view = paused || m.result || !prior ? m : sampleFrame(prior, m, prior.tick + fraction);
   const plannedShot = highlightFrame(highlightClip,view.tick,cinematic)?.shot;
+  const rate = highlightFrame(highlightClip,view.tick,retime)?.rate ?? 1;
   const shot = plannedShot && [plannedShot.slot,plannedShot.target].every(
     slot=>view.players[slot] && !view.players[slot].eliminated) ? plannedShot : null;
   const angle = shot?.reviewAngle ?? null;

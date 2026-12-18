@@ -185,13 +185,24 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
   const power = .42 + weight * .48;
   const profile = profileFor(venue);
   const [attack, body, fundamental] = profile.floor;
+  // Make the landing recognizable even without the camera. Pitch stays in
+  // the effects mix: no retiming the match or playing slowed crowd samples.
+  const signature = hit?.type==="signature" || hit?.type==="team-finish";
+  const aerial = hit?.type==="dive-hit" || hit?.type==="corner-hit";
+  const weightColor = drive ? .88 : aerial ? 1.13 : signature ? .94 : 1;
   // Surface crack and torso transients carry the hit on small speakers. The
   // deck and frame settle later and lower as landing weight increases.
-  burst(ctx, out, now, attack, 340, .53 * power, .165, seed);
+  burst(ctx, out, now, attack*weightColor, 340, .53 * power, .165, seed);
   resonance(ctx, out, now, 242, 118, .227 * power, .166, "triangle");
-  burst(ctx, out, now + .006, body, 129, .99 * power, .32, seed + 3, .006, true);
+  burst(ctx, out, now + .006, body*weightColor, 129, .99 * power, .32, seed + 3, .006, true);
   resonance(ctx, out, now + .007, drive ? fundamental * (115 / 137) : fundamental, 78 - 17 * weight,
     .392 * power, .245 + .103 * weight);
+  // A single additional accent at most. A drive settles into the deck;
+  // aerials have a short cloth slap; a signature gets a second body weight.
+  // These are quieter than the primary contact and keep the volume bus.
+  if(drive)resonance(ctx,out,now+.033,fundamental*.68,48,.15*power,.22);
+  else if(aerial)burst(ctx,out,now+.018,attack*1.22,520,.15*power,.077,seed+15);
+  else if(signature)resonance(ctx,out,now+.039,fundamental*.84,57,.12*power,.18,"triangle");
   if ((hit?.deck || drive) && profile.floor[2] === 137) {
     resonance(ctx, out, now + .049, 101, 71, .156 * power, .318, "triangle");
     burst(ctx, out, now + .091, 1340, 311, .239 * power, .138, seed + 9);
@@ -248,11 +259,16 @@ function ropeAt(ctx, event, at) {
 
 export function soundEvents(context, fresh, at = context.currentTime, venue) {
   let cheer = false;
-  let reaction, intensity = 0;
+  let reaction, reactionAt=at, intensity = 0;
+  let firstTick=Infinity;
+  for(const event of fresh)if(Number.isSafeInteger(event.t))firstTick=Math.min(firstTick,event.t);
   for (const event of fresh) {
     const { type } = event;
+    // When a frame catches up, don't collapse a prop fracture, release and
+    // landing into one sound. Cap the spacing to avoid a queued audio lag.
+    const cueAt=Number.isSafeInteger(event.t)?at+Math.min(.034,(event.t-firstTick)*.008):at;
     if (event.outcome === "miss" && type !== "dive-miss" && type !== "miss") {
-      airAt(context, at, event);
+      airAt(context, cueAt, event);
       continue;
     }
     // Prevent an aerial's paired hit from doubling its landing. Other pairs
@@ -260,107 +276,108 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     if (event.move && event.outcome === "hit" && fresh.some(e =>
       e !== event && e.type === "dive-hit" && e.t === event.t &&
       e.slot === event.slot && e.target === event.target)) continue;
-    const response = ["signature", "dive-hit", "near-fall", "submission", "team-finish"].includes(type)
+    const response = event.outcome==="block" && type!=="parry" ? 0 : ["signature", "dive-hit", "near-fall", "submission", "team-finish"].includes(type)
       ? 1 : type === "throw" || type === "break" ? .84 : event.riposte || event.flurry ||
         type === "reversal" || type === "rope-save" ? .68 : type === "count" ? .38 :
           event.outcome === "hit" ? clamp((event.impulse ?? .6) * .52, .17, .63) : 0;
     if (response > intensity) {
       reaction = event;
+      reactionAt=cueAt;
       intensity = response;
     }
     if(type==="release" || type==="slip") {
-      airAt(context,at,event);
+      airAt(context,cueAt,event);
       if(type==="release") {
-        if(event.branch==="sling")airAt(context,at+.115,event);
-        else toneAt(context,103,.095,at+.023);
+        if(event.branch==="sling")airAt(context,cueAt+.115,event);
+        else toneAt(context,103,.095,cueAt+.023);
       }
     } else if(event.breakfall) {
-      impactAt(context,false,"block",{impulse:.48},at);
-      impactAt(context,false,"block",{impulse:.29},at+.071);
+      impactAt(context,false,"block",{impulse:.48},cueAt);
+      impactAt(context,false,"block",{impulse:.29},cueAt+.071);
       cheer=true;
     } else if(type==="clash" || type==="grip-contest" || type==="gear-stop") {
-      impactAt(context,false,"block",{...event,impulse:.62},at);
+      impactAt(context,false,"block",{...event,impulse:.62},cueAt);
     } else if(type==="takeoff") {
-      airAt(context,at,event);
-      if(event.arc==="turn")airAt(context,at+.126,event);
+      airAt(context,cueAt,event);
+      if(event.arc==="turn")airAt(context,cueAt+.126,event);
     } else if(type==="gear-throw") {
-      airAt(context,at,event);
+      airAt(context,cueAt,event);
     } else if(type==="lift" && (event.pursued || event.aerialCatch)) {
       // Save the heavy impact and cheer until the lift survives a reversal.
-      toneAt(context,96,.087,at);
-      airAt(context,at+.018,event);
+      toneAt(context,96,.087,cueAt);
+      airAt(context,cueAt+.018,event);
     } else if(type==="surface"){
       if (event.surface === "yard" || event.surface === "underground") {
         const out = position(context, locationPan(event));
-        hardware(context, out, at, event.surface === "yard" ? "pallet" : "rail", false, event.n ?? 0);
-      } else ropeAt(context, event, at);
+        hardware(context, out, cueAt, event.surface === "yard" ? "pallet" : "rail", false, event.n ?? 0);
+      } else ropeAt(context, event, cueAt);
     }
-    else if (type==="miss") airAt(context,at,event);
-    else if (type==="dive-miss") missedLandingAt(context,event,at,venue);
+    else if (type==="miss") airAt(context,cueAt,event);
+    else if (type==="dive-miss") missedLandingAt(context,event,cueAt,venue);
     else if(type==="gear-clang" || type==="gear-set" || type==="gear-drop") {
-      impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},at);
+      impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},cueAt);
     }
     else if (event.mat && event.outcome==="hit") {
-      impactAt(context,false,type==="punch"?"punch":null,event,at,venue);
+      impactAt(context,false,type==="punch"?"punch":null,event,cueAt,venue);
       if(event.mountFinish) {
-        toneAt(context,event.zone==="head"?92:65,.13,at+.018);
-        toneAt(context,49,.17,at+.076);
+        toneAt(context,event.zone==="head"?92:65,.13,cueAt+.018);
+        toneAt(context,49,.17,cueAt+.076);
       }
       cheer=true;
     }
     else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       const breaking = type === "break" || type === "gear-break";
       impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
-        {...event, prop:"chair"} : event, at, venue);
-      if (event.branch === "sling") airAt(context, at + .039, event);
+        {...event, prop:"chair"} : event, cueAt, venue);
+      if (event.branch === "sling") airAt(context, cueAt + .039, event);
       cheer = true;
     } else if (type==="parry") {
-      impactAt(context,false,"block",event,at);
-      airAt(context,at+.025,event);
-      impactAt(context,false,"block",{impulse:.31},at+.068);
+      impactAt(context,false,"block",event,cueAt);
+      airAt(context,cueAt+.025,event);
+      impactAt(context,false,"block",{impulse:.31},cueAt+.068);
     } else if (["punch","kick","block","gear-hit"].includes(type)) {
-      impactAt(context, false, type, event, at);
+      impactAt(context,false,event.outcome==="block"?"block":type,event,cueAt,venue);
       if(event.outcome==="hit" && event.flight) {
-        toneAt(context,event.flight==="trip"?91:event.flight==="crash"?61:109,.143,at+.018);
-        if(event.move==="split_boot_kick")impactAt(context,false,"kick",{impulse:.54},at+.046);
+        toneAt(context,event.flight==="trip"?91:event.flight==="crash"?61:109,.143,cueAt+.018);
+        if(event.move==="split_boot_kick")impactAt(context,false,"kick",{impulse:.54},cueAt+.046);
         cheer=true;
       } else if(event.outcome==="hit" && event.move?.endsWith("headbutt")) {
-        toneAt(context,162,.089,at+.009);
-        toneAt(context,83,.19,at+.042);
+        toneAt(context,162,.089,cueAt+.009);
+        toneAt(context,83,.19,cueAt+.042);
         cheer=true;
       } else if(event.outcome==="hit" && /heel_drop|wheel_kick|spinning|jumping_knee/.test(event.move)) {
-        airAt(context,at+.013,event);
-        toneAt(context,event.zone==="head"?124:76,.148,at+.037);
+        airAt(context,cueAt+.013,event);
+        toneAt(context,event.zone==="head"?124:76,.148,cueAt+.037);
       }
-      if(event.flurry) {
-        toneAt(context,event.zone==="head"?131:71,.14,at+.006);
-        toneAt(context,47,.186,at+.041);
+      if(event.flurry && event.outcome==="hit") {
+        toneAt(context,event.zone==="head"?131:71,.14,cueAt+.006);
+        toneAt(context,47,.186,cueAt+.041);
         cheer=true;
       }
       if(event.riposte) {
-        toneAt(context,event.zone==="head"?185:98,.082,at+.018);
+        toneAt(context,event.zone==="head"?185:98,.082,cueAt+.018);
         cheer=true;
       } else if(event.pressure===3) {
-        toneAt(context,62,.13,at+.022);
+        toneAt(context,62,.13,cueAt+.022);
         cheer=true;
       }
     } else if (type === "round") {
       const out = mix(context).output;
-      resonance(context, out, at, 780, 775, .128, .69, "triangle");
-      resonance(context, out, at + .14, 1040, 1032, .084, .45);
+      resonance(context, out, cueAt, 780, 775, .128, .69, "triangle");
+      resonance(context, out, cueAt + .14, 1040, 1032, .084, .45);
       cheer = true;
     } else if (type === "count") {
       const out = position(context, locationPan(event));
-      burst(context, out, at, 3950, 710, .44, .081, event.n ?? 0);
-      resonance(context, out, at + .002, 202, 94, .143, .124, "triangle");
+      burst(context, out, cueAt, 3950, 710, .44, .081, event.n ?? 0);
+      resonance(context, out, cueAt + .002, 202, 94, .143, .124, "triangle");
     } else if(type==="rally") {
-      airAt(context,at,event);
-      toneAt(context,147,.12,at+.027);
+      airAt(context,cueAt,event);
+      toneAt(context,147,.12,cueAt+.027);
     } else if (type === "rope" || type === "whip") {
-      ropeAt(context, event, at);
+      ropeAt(context, event, cueAt);
     } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission","rope-save","pin-save"].includes(type)) cheer = true;
   }
-  if (reaction) sectionReaction(context, reaction, at, intensity, venue);
+  if (reaction) sectionReaction(context, reaction, reactionAt, intensity, venue);
   // A pair of contacts can arrive in consecutive updates. Let the house
   // recording breathe instead of seeking back to its fade-in on every hit.
   if (!cheer) return false;

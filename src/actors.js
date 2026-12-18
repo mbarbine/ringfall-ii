@@ -279,7 +279,7 @@ function aim(actor, j, x, y, z) {
     .multiply(actor.rest.get(b));
   b.updateWorldMatrix(false, false);
 }
-export function pose(a, f, tick, partner, blood = true, gear = null) {
+export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil = 0) {
   configureJoints(a,a.rules);
   // Start every sample from the hand and boot bind rotations. Limiting a
   // fast tip on the previous frame must never change the next local pose.
@@ -1331,6 +1331,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null) {
     a.root.updateMatrixWorld(true);
   }
   if(a.rules>=26)variationPose(a,f);
+  if(a.rules>=39 && chest && slamRecoil) {
+    chest.rotateX(.17*slamRecoil);
+    a.pivot.position.y-=.064*slamRecoil;
+    a.root.updateMatrixWorld(true);
+  }
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));

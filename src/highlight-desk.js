@@ -15,7 +15,42 @@ const COUNTER = [74,"Counter",78];
 const CLUTCH = [87,"Clutch",94];
 const MAX_ROWS = 18;
 const DEFAULT_TAIL = 54;
-const HIGH_ANGLE = new Set(["throw","dive-hit","corner-hit","pad-crash","break","near-fall","submission"]);
+// [anticipation ticks, hold ticks, release ticks, minimum rate, angle, cut lead]
+// Throw landings need room for the whole arc; counters favor a side view.
+// A count uses the arena's referee/pin framing rather than forcing a cut.
+const IMPACT = Object.freeze({
+  throw: [26,5,31,.44,3,13],
+  aerial: [30,5,34,.46,3,15],
+  counter: [12,2,16,.64,1,7],
+  count: [9,4,15,.74,null,0],
+  strike: [16,3,22,.55,1,9],
+  wide: [0,0,0,1,null,0],
+});
+const THROW = new Set(["throw","chain-slam","corner-hit","pad-crash","break","gear-break"]);
+const COUNTER_BEAT = new Set(["parry","reversal","escape"]);
+const COUNT = new Set(["near-fall","submission","cover"]);
+const ESTABLISH = new Set(["rope","feint","fan-in","fan-aid"]);
+const ease = x => {
+  x=Math.max(0,Math.min(1,x));
+  return x*x*(3-2*x);
+};
+function cameraProfile(clip) {
+  const type=clip.subject?.type;
+  if (COUNT.has(type) || ["Near fall","Cover","Submission"].includes(clip.kind))return IMPACT.count;
+  if (type==="dive-hit" || clip.kind==="Flight")return IMPACT.aerial;
+  if (THROW.has(type) || ["Throw","Chain","Collision","Corner","Break"].includes(clip.kind))return IMPACT.throw;
+  if (COUNTER_BEAT.has(type) || clip.kind==="Counter")return IMPACT.counter;
+  if (ESTABLISH.has(type) || ["Setup","Ropes"].includes(clip.kind))return IMPACT.wide;
+  return IMPACT.strike;
+}
+function impactRate(delta,profile) {
+  const [lead,hold,tail,min]=profile;
+  if(min===1)return 1;
+  const power=delta<0 ? ease(1+delta/lead) :
+    delta<=hold ? 1 : 1-ease((delta-hold)/tail);
+  return 1-(1-min)*power;
+}
+
 const validSlot = n => Number.isInteger(n) && n >= 0 && n < 4;
 function replaySubject(event) {
   const slot = event.attacker ?? event.slot, target = event.defender ?? event.target;
@@ -80,16 +115,18 @@ export function makeHighlightClip(mark, recordedThrough) {
 /** No simulation controls here: a replay-only timing multiplier and camera hint. */
 export function highlightFrame(clip,tick,cinematic) {
   if (!clip) return null;
-  const delta = tick-clip.tick;
-  const phase = tick>=clip.end?"end":delta < -12?"setup":delta<=18?"contact":"aftermath";
-  const close = cinematic && phase!=="setup" && !!clip.subject;
-  // Match the established film-room angles. High is useful for full-body
-  // throws; side keeps exchanges legible. No cut across the action axis.
-  const reviewAngle = close ? (HIGH_ANGLE.has(clip.subject.type)?3:1) : null;
-  // Ease back to normal speed; no hit-stop or artificial state changes.
-  const proximity = cinematic ? Math.max(0,1-Math.abs(delta)/18) : 0;
-  const rate = 1-.46*proximity*proximity*(3-2*proximity);
+  const delta = tick-clip.tick, profile=cameraProfile(clip);
+  const [,hold,,min,angle,cutLead]=profile;
+  const phase = tick>=clip.end?"end":delta < -cutLead?"setup":delta<=Math.max(hold,12)?"contact":"aftermath";
+  // Keep one contact angle through the release/hold; never switch sides.
+  const reviewAngle = cinematic && phase!=="setup" && clip.subject ? angle : null;
+  const rate = cinematic && phase!=="end" && min<1 ? impactRate(delta,profile) : 1;
   return {phase,rate,shot:reviewAngle==null?null:{...clip.subject,t:clip.tick,reviewAngle}};
+}
+
+/** Real elapsed time (in nominal frame units) owed for one recorded tick. */
+export function highlightTickCost(clip,tick,cinematic) {
+  return clip && cinematic && tick<clip.end ? 1/impactRate(tick+.5-clip.tick,cameraProfile(clip)) : 1;
 }
 
 const PUBLIC_CARD_FIELDS=["a","b","format","venue","seed","rules","strategy"];

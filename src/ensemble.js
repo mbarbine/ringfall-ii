@@ -18,6 +18,7 @@ import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
 import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
+import {powerbombRecoil} from "./powerbomb-recoil.js";
 import {conditionBreath} from "./condition-presentation.js";
 import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
@@ -44,7 +45,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.rules=m.version;
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
-    pose(actor,f,m.tick,partner,blood,gear);
+    pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
     if(m.version>=39&&!reduced&&!gear)conditionBreath(actor,f,m.tick);
     if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
   }
@@ -113,7 +114,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     // previous sample's velocity limit a second time makes a rewind diverge.
     const settling=f.mode==="down" && f.age<(f.landed?5:24);
     if(m.version<39 || actor.lightRig && (settling || f.mode==="thrown"))followThrough(actor,m.tick);
-    if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m);
+    if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
     else if(m.version>=22)fallMotion(actor,f,m);
     if(m.version>=39)finishContacts(actor,m.tick);
     fitGroom(actor,actors[f?.target]);

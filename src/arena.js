@@ -576,6 +576,7 @@ export class Arena {
       this.actors,
       !this.minimizeMotion.matches,
       this.blood,
+      this.quality==="performance" || (!still && !this.renderer.shadowMap.enabled),
     );
     const live = m.players.filter((f) => !f.eliminated);
     const cx = live.reduce((n, f) => n + f.x, 0) / Math.max(1, live.length),

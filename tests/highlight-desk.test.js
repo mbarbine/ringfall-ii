@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HighlightDesk, makeHighlightClip, highlightFrame, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "../src/highlight-desk.js";
+import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "../src/highlight-desk.js";
 
 test("a nearby setup is replaced by the contact, then a finish takes priority", () => {
   const d=new HighlightDesk();
@@ -63,7 +63,7 @@ test("cuts an observed throw from wide setup into high replay, then stops within
   assert.deepEqual(highlightFrame(clip,90,true),{phase:"setup",rate:1,shot:null});
   const contact = highlightFrame(clip,120,true);
   assert.equal(contact.phase,"contact");
-  assert.ok(contact.rate>.53 && contact.rate<.55);
+  assert.ok(contact.rate>.43 && contact.rate<.45);
   assert.deepEqual(contact.shot,{type:"throw",slot:0,target:1,axis:.4,t:120,reviewAngle:3});
   assert.equal(highlightFrame(clip,140,true).phase,"end");
   assert.deepEqual(highlightFrame(clip,120,false),{phase:"contact",rate:1,shot:null});
@@ -97,4 +97,39 @@ test("reopen bounds are effort-capped and must match a scorekeeper's observed so
   assert.equal(resolveSharedHighlight({...cue,start:30},desk.rows,164),null);
   assert.equal(resolveSharedHighlight({...cue,end:201},desk.rows,201),null);
   assert.equal(resolveSharedHighlight(cue,desk.rows,164).subject.target,1);
+});
+
+test("impact curves anticipate and release at different rates without retiming manual playback",()=>{
+  const clip=(type,kind)=>({start:10,tick:80,end:130,kind,subject:{type,slot:0,target:1}});
+  const throwClip=clip("throw","Throw"), counter=clip("parry","Counter"), pin=clip("near-fall","Near fall");
+  assert.ok(highlightFrame(throwClip,60,true).rate<1);
+  assert.equal(highlightFrame(counter,60,true).rate,1);
+  assert.ok(highlightFrame(throwClip,80,true).rate<highlightFrame(counter,80,true).rate);
+  assert.ok(highlightFrame(throwClip,88,true).rate<highlightFrame(throwClip,102,true).rate);
+  assert.equal(highlightFrame(throwClip,130,true).rate,1);
+  assert.equal(highlightFrame(pin,80,true).shot,null);
+  assert.equal(highlightFrame(clip("feint","Setup"),80,true).rate,1);
+  assert.equal(highlightTickCost(throwClip,80,false),1);
+  assert.equal(highlightTickCost(null,80,true),1);
+});
+
+test("fixed-tick highlight budgeting is consistent across redraw rates and stops at exact trim",()=>{
+  const clip={start:23,tick:81,end:128,kind:"Flight",subject:{type:"dive-hit",slot:0,target:1}};
+  function consume(packets) {
+    let tick=clip.start,budget=0;
+    for (const delta of packets) {
+      budget+=delta;
+      while(tick<clip.end && budget>=highlightTickCost(clip,tick,true)) {
+        budget-=highlightTickCost(clip,tick,true);
+        tick++;
+      }
+    }
+    return {tick,budget};
+  }
+  const fast=consume(Array(180).fill(.5));
+  const slow=consume(Array(15).fill(6));
+  assert.equal(fast.tick,slow.tick);
+  assert.ok(Math.abs(fast.budget-slow.budget)<1e-8);
+  assert.equal(consume(Array(35).fill(6)).tick,clip.end);
+  assert.equal(highlightTickCost(clip,clip.end,true),1);
 });

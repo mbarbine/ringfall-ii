@@ -1,3 +1,4 @@
+import {powerbombReceiverScale} from "./powerbomb-recoil.js";
 // src/articulated-response.js
 // A bounded articulated secondary layer: fixed-step joint particles, motors,
 // segment constraints and surface contacts. The authored torso/root remains
@@ -110,7 +111,7 @@ export function angularImpulse(time,velocity,stiffness=92,damping=13,limit=.27) 
 
 const origin=new Vector3(),knee=new Vector3(),tip=new Vector3(),impulse=new Vector3();
 const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3(),outward=new Vector3();
-export function articulatedFall(actor,f,m) {
+export function articulatedFall(actor,f,m,reduced=false) {
   const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;
   const down=f.mode==="down" && actor.mat && !f.matPlay && !actor.mat.catchFall;
   if(!airborne && !down)return;
@@ -160,6 +161,7 @@ export function articulatedFall(actor,f,m) {
     const branch=hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1;
     const scale=(near?.86:1.13)*(arm?1:.76)*force*branch;
     impulse.set(Math.sin(angle)*.40+c.side*.25,airborne?.12:1.08,Math.cos(angle)*.37).multiplyScalar(scale);
+    if(down&&!arm&&!reduced)impulse.y*=powerbombReceiverScale(event,c.side);
     const facing=actor.root.rotation.y;
     outward.set(c.side*Math.cos(facing),0,-c.side*Math.sin(facing));
     const solved=integrateLimb(origin,knee,tip,{time,impulse,floor:actor.root.position.y,
