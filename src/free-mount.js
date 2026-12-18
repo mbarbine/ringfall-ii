@@ -1,0 +1,99 @@
+// Opt-in local practice only. Never select this from a saved match, room or replay.
+export const freeMountLesson=Object.freeze({
+  id:"free-mount",title:"Open mat practice",drill:"mat",
+  line:"Mount on Jump · Punch or Smack · Grab for hold · Dodge to dismount",
+  script:Object.freeze({})
+});
+export function freeMountCue(m) {
+  const p=m.players[0],g=p?.matPlay;
+  if(p?.mode!=="mat" || g?.id!=="mount")return "Jump / Pin beside your downed partner to mount";
+  if(!g.freestyle)return "Mounting · Wait for contact";
+  if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
+  if(g.freeStrike)return "Strike committed · Time the next tap";
+  return "Punch or Smack · Grab to hold · Dodge to dismount";
+}
+const cadence=13, staminaPerStrike=4, holdCost=9;
+export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
+  const {release,terminal,damage,emit,receipt}=life;
+  const t=f.age;
+  const note=(actor,command,status,reason,move)=>receipt(actor,command,status,reason,{move,actionInstance:actor.actionInstance});
+  const leave=(defended=false)=>release(defended);
+  g.freestyle=true;
+  if(cmd.act==="dodge"){
+    if(g.freeStrike)note(f,g.freeStrike.press,"canceled","dismounted",g.freeStrike.move);
+    note(f,cmd,"started",undefined,"mount-dismount");
+    emit(m,"release",f,p,"Dismounted").mat=true;
+    leave();
+    return;
+  }
+  // Pressure buys a response window; a defender who conserves some stamina
+  // can always choose an escape between attacks, even while the hold is set.
+  const active=g.freeStrike,held=g.freeHold,until=active?.at??Infinity;
+  const escape=["dodge","grapple","action"].includes(defense.act);
+  if(escape && p.stamina>=6 && (held || until-t>4)) {
+    p.stamina-=6;
+    note(p,defense,"started",undefined,held?"mount-hold-escape":"mount-escape");
+    if(active)note(f,active.press,"canceled","escaped",active.move);
+    leave(true);
+    return;
+  }
+  if(held && t>held.at && (t-held.at)%18===0) {
+    const pressure=(held.pressure??0)+(defense.guard?1:2);
+    p.stamina=Math.max(0,p.stamina-(defense.guard?1:2));
+    g.freeHold={...held,pressure:Math.min(16,pressure)};
+  }
+  if(t%45===0)f.stamina=Math.max(0,f.stamina-(held?3:1));
+  if(f.stamina<=0){
+    if(active)note(f,active.press,"canceled","stamina",active.move);
+    emit(m,"release",f,p,"Out of stamina · Dismounted").mat=true;
+    leave();
+    return;
+  }
+  if(cmd.act==="grapple"){
+    if(!held && (active || t<(g.freeReady??0) || f.stamina<holdCost))
+      note(f,cmd,"rejected",f.stamina<holdCost?"stamina":"busy","mount-hold");
+    else{
+      if(!held)f.stamina-=holdCost;
+      g.freeHold=held?null:{at:t};
+      note(f,cmd,"started",undefined,held?"mount-release-hold":"mount-hold");
+      Object.assign(emit(m,held?"release":"grip",f,p,held?"Hold released":"Mat hold"),{mat:true});
+    }
+  }
+  if(["punch","smack","kick"].includes(cmd.act)){
+    const body=cmd.act==="kick",smack=(cmd.requestedAct??cmd.act)==="smack",cost=staminaPerStrike+(body||smack?1:0);
+    const side=(g.freeCount??0)%2?-g.side:g.side;
+    const move=body?"mat_body_hook":smack?"mat_smack":side<0?"mat_left":"mat_right";
+    if(held || active || t<(g.freeReady??0) || f.stamina<cost)
+      note(f,cmd,"rejected",f.stamina<cost?"stamina":held?"hold-active":"busy",move);
+    else{
+      f.stamina-=cost;
+      g.freeReady=t+cadence;
+      g.freeStrike={at:t+6,press:cmd,move,body,side,smack};
+      note(f,cmd,"queued","mount",move);
+    }
+  }
+  if(active && t>=active.at){
+    const guard=defense.guard && p.stamina>=4;
+    const before=p.hp,zone=active.body?"body":"head";
+    if(guard){p.stamina-=4;p.blocks++;}
+    else {
+      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:active.body?7:active.smack?5:6},"ground"));
+      p.poise=Math.max(0,p.poise-(active.body?8:5));
+      f.hits++;
+      f.hype=Math.min(100,f.hype+3);
+    }
+    const impact={mat:true,outcome:guard?"block":"hit",move:active.move,
+      attacker:f.slot,defender:p.slot,side:active.side,zone,
+      loss:Math.round((before-p.hp)*100)/100,impulse:guard?.36:.67};
+    Object.assign(emit(m,guard?"block":"punch",f,p,active.body?"Mounted body shot":active.smack?"Mounted smack":"Mounted punch"),impact);
+    note(f,active.press,"started",undefined,active.move);
+    g.impact=t;g.block=guard;g.freeCount=(g.freeCount??0)+1;
+    g.impacts=[...(g.impacts??[]).slice(-7),{t,side:active.side,body:active.body,smack:active.smack,block:guard}];
+    g.freeStrike=null;
+    if(p.hp<=0){leave();terminal(m,f,p);return;}
+  }
+  // Remove the scripted endpoint only in this explicit local practice path.
+  // Keep a finite pose horizon so the same skeleton can begin its normal reset.
+  f.duration=p.duration=Math.max(f.duration,t+32);
+  f.matPlay=p.matPlay=g;
+}

@@ -49,6 +49,10 @@ test("real grounded Kick settles through fitted contact, only for hits and guard
         assert.ok(Math.abs(pos(lower).distanceTo(pos(tip))-second)<1e-6);
         assert.ok(pos(tip).y>=c.ankle.y-1e-6);
       }
+      assert.equal(legDropContact(f,p,{...m,tick:event.t-1}),null);
+      const atContact=legDropContact(f,p,{...m,tick:event.t});
+      if(outcome==="hit")assert.ok(atContact.weight>0 && atContact.weight<.2);
+      else assert.equal(atContact,null);
       assert.equal(legDropContact(f,p,{...m,tick:event.t+16}),null);
       assert.equal(legDropContact(f,p,{...m,version:38}),null);
     }else {

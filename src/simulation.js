@@ -3821,7 +3821,7 @@ function initialGripContests(m,inputs,commands) {
   }
 }
 
-function pairedMat(m,inputs) {
+function pairedMat(m,inputs,freeMount) {
   if(m.version<31)return advanceMat(m,inputs,matAPI);
   const before=m.players.map(f=>({mode:f.mode,mat:f.matPlay,serial:m.serial}));
   for(const f of m.players) {
@@ -3831,7 +3831,7 @@ function pairedMat(m,inputs) {
     if(m.version<32 && f.matPlay?.press)
       f.matPlay={...f.matPlay,press:null};
   }
-  const paired=advanceMat(m,inputs,matAPI);
+  const paired=advanceMat(m,inputs,matAPI,freeMount);
   for(const f of m.players) {
     f.activePressId=null;
     if(!(paired&(1<<f.slot)))continue;
@@ -3869,18 +3869,25 @@ function pairedMat(m,inputs) {
 
 const matAPI={nearest,emit,state,ready,terminal,damage:strikeDamage,qualify};
 const objectAPI={state,ready,startMove,emit,terminal,damage:strikeDamage,observeHit,knockdown};
-export function step(m,commands={}) {
+// Local training is an explicit entry, never inferred from a tape or room.
+export function stepMountPractice(m,commands={}) {
+  if(m.version!==39 || m.options.mode!=="training" || m.options.drill!=="mat" ||
+      m.players.length!==2 || !m.players.every(p=>Object.hasOwn(commands,p.slot)))return step(m,commands);
+  return tickMatch(m,commands,true);
+}
+export function step(m,commands={}) { return tickMatch(m,commands,false); }
+function tickMatch(m,commands,freeMount) {
   const legacy=preservedAuthority(m.version);
   if(legacy)return legacy.step(m, commands);
   if(m.version<31)return advanceMatch(m,commands);
   const serial=m.serial;
   try {
-    const result=advanceMatch(m,commands);
+    const result=advanceMatch(m,commands,freeMount);
     if(m.version>=38)recordDamage(m,serial);
     return result;
   } finally {clearExchange(m);finishActions(m);}
 }
-function advanceMatch(m, commands = {}) {
+function advanceMatch(m, commands = {}, freeMount = false) {
   if (m.phase !== "live") return;
   m.tick++;
   beginActions(m);
@@ -4066,7 +4073,7 @@ function advanceMatch(m, commands = {}) {
     emit(m,"reversal",f,owner,"Fought out of the grip");
   }
   initialGripContests(m,inputs,commands);
-  const matPair=m.version>=20 ? pairedMat(m,inputs) : 0;
+  const matPair=m.version>=20 ? pairedMat(m,inputs,freeMount) : 0;
   const paired=matPair | (m.version>=17 && (!matPair || m.players.length>2) &&
     !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0);
   beginExchange(m);

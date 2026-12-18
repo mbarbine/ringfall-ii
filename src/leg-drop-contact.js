@@ -5,6 +5,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const thigh=new Vector3(),knee=new Vector3(),surface=new Vector3(),helper=new Vector3();
 const shift=new Vector3(),pole=new Vector3(),inverse=new Quaternion();
+const ankle=new Vector3(),axis=new Vector3(),reach=new Vector3();
 const feet=[new Vector3(),new Vector3()],poles=[new Vector3(),new Vector3()];
 
 export function legDropContact(f,p,m) {
@@ -15,7 +16,7 @@ export function legDropContact(f,p,m) {
     (e.outcome==="hit" || e.outcome==="block"));
   if(!event)return null;
   const age=m.tick-event.t;
-  const weight=ease(age/3)*(1-ease((age-5)/11));
+  const weight=ease((age+(event.outcome==="hit" ? .6 : 0))/3)*(1-ease((age-5)/11));
   if(!weight)return null;
   return {weight,blocked:event.outcome==="block",side:event.side,age};
 }
@@ -39,6 +40,15 @@ export function fitLegDrop(actor,f,receiver,p,m) {
         surface.y=Math.max(surface.y,Math.min(helper.y+.12,ceiling));
     }
   }
+  if(!contact.blocked) {
+    // The calf meets the chest in this pose, not the middle of the thigh.
+    // Stay away from either joint so we never aim the boot at the receiver.
+    leg.tip.getWorldPosition(ankle);
+    axis.subVectors(ankle,knee);
+    const u=Math.max(.22,Math.min(.78,helper.subVectors(surface,knee).dot(axis)/Math.max(1e-6,axis.lengthSq())));
+    thigh.copy(knee).addScaledVector(axis,u);
+    reach.subVectors(surface,thigh).setY(0).clampLength(0,.09).multiplyScalar(contact.weight);
+  }
   shift.subVectors(surface,thigh);
   shift.y=Math.max(-.11,Math.min(.15,shift.y));
   shift.clampLength(0,.185).multiplyScalar(contact.weight);
@@ -47,6 +57,7 @@ export function fitLegDrop(actor,f,receiver,p,m) {
   for(const [i,c] of actor.contacts.entries()){
     if(!c.leg||!feet[i])continue;
     c.leg.tip.getWorldPosition(feet[i]);
+    if(!contact.blocked && c.leg===leg)feet[i].add(reach);
     c.leg.lower.getWorldPosition(poles[i]);
     poles[i].sub(c.leg.upper.getWorldPosition(helper));
   }

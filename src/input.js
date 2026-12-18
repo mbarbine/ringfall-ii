@@ -25,6 +25,8 @@ const movementKeys=new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight"
 // Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
 export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"fly"};
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
+// View/Share with RB calls an ordinary throw rather than signature Action.
+const padThrow={button:8,since:39};
 function currentPad() {
   const pads = navigator.getGamepads?.();
   if (!pads) return;
@@ -360,13 +362,14 @@ export class Input {
       if (!enabled || !rising) continue;
       this.padUsed = performance.now();
       if (!padActions[i]) continue;
-      const chord = buttons[5]?.pressed && padChord[i] && (this.rules?.() ?? currentRules) >= 32;
+      const rules=this.rules?.() ?? currentRules;
+      const chord=buttons[5]?.pressed && (i===padThrow.button && rules>=padThrow.since ? "throw" : rules>=32 ? padChord[i] : null);
       if (chord) {
         this.chordHeld = true;
         this.guardTap = 0;
         controls.guard = false;
       }
-      this.push(chord ? padChord[i] : padActions[i], this.padUsed, controls);
+      this.push(chord || padActions[i], this.padUsed, controls);
     }
     return controls;
   }
