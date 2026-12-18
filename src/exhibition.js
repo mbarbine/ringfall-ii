@@ -14,6 +14,7 @@ import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, ex
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import {filmEditList} from "./film-edit-list.js";
+import {recordCanvas,videoFilename,chooseVideoType} from "./clip-video.js";
 import { sampleFrame } from "./broadcast.js";
 import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel, replayChapters, replayChapterAt } from "./replay-controls.js";
 
@@ -42,6 +43,8 @@ const options = {
 const cheers = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 let tape, m, prior, clock, debt, audio, sound = false, paused = false;
 let highlightDesk, shownHighlightRevision, highlightClip, highlightAngle;
+let videoCapture=null;
+const videoSupported=()=>typeof MediaRecorder==="function"&&typeof $("view").captureStream==="function"&&!!chooseVideoType(type=>MediaRecorder.isTypeSupported(type));
 const highlightOptions = new WeakMap();
 let loading = true, requesting = false, available = false, speed = 1;
 let replayFX=readReplayFX({getItem:key=>localStorage.getItem(key)});
@@ -270,6 +273,7 @@ function placement() {
     : venues[options.venue].name + " · "+options.format.toUpperCase()+" · CPU vs CPU · Hard";
 }
 async function book(openTick = 0, cue = null) {
+  videoCapture?.handle.cancel("Match changed");
   const id=++bookId;
   clearChange();
   loading = true;failedAt=0;
@@ -385,6 +389,7 @@ function update() {
   }
   picker.disabled = picker.length===1;
   $("export-reel").disabled=loading||!!table.session||!highlightDesk.rows.length;
+  $("export-video").disabled=!videoCapture&&(loading||!!table.session||!highlightClip||!videoSupported());
   for (const f of m.players) {
     $("hp"+f.slot).value=f.hp;
     lines[f.slot](f);
@@ -404,6 +409,10 @@ function update() {
     $("call").textContent = m.result.winner == null ? "Draw" :
       fighters[options.ids[m.result.winner]].name + " · " + m.result.method;
   } else $("call").textContent = paused ? "Paused" : last && m.tick - last.t < 52 ? exchangeLabel(last) : "";
+  if(videoCapture){
+    for(const node of videoCapture.controls.keys())node.disabled=true;
+    $("export-video").disabled=false;
+  }
 }
 function clearHighlight(){
   if(!highlightClip)return;
@@ -451,6 +460,9 @@ function draw(now, frame) {
   if (angle!==highlightAngle && highlightClip)arena.snap=true;
   highlightAngle=angle;
   arena.draw(view, paused ? 0 : dt*speed*rate, shot ?? (wide ? WIDE_REPLAY : null), frame ? table : null);
+  if(videoCapture&&m.tick>=videoCapture.clip.end&&!videoCapture.finished){
+    videoCapture.finished=true;videoCapture.handle.finish();
+  }
   update();
   if(continuous && !paused && m.result && !table.session && !requesting){
     if(!changeAt)queueChange();
@@ -617,6 +629,41 @@ $("export-reel").onclick=()=>{
   a.href=objectURL;a.download="frwf2-reel-"+m.options.seed+".json";a.click();
   setTimeout(()=>URL.revokeObjectURL(objectURL),1000);
 };
+$("export-video").onclick=()=>{
+  if(videoCapture){videoCapture.handle.cancel();return;}
+  if(!highlightClip||loading||table.session||requesting||advancing||!videoSupported())return;
+  const clip=highlightClip,seed=m.options.seed;
+  // A video export explicitly switches to local replay and restarts this clip.
+  localView();pause(true);warmPose(clip.start);
+  const controls=new Map([...document.querySelectorAll("button,input,select")].filter(n=>n!==$("export-video")).map(n=>[n,n.disabled]));
+  const state={clip,controls,handle:null,timer:null,finished:false};
+  const done=(error,blob)=>{
+    if(videoCapture!==state)return;
+    clearTimeout(state.timer);videoCapture=null;pause(true);
+    for(const [node,disabled] of controls)node.disabled=disabled;
+    $("export-video").textContent="Video clip";
+    if(error){$("video-status").textContent=error.message;update();return;}
+    if(blob){
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download=videoFilename(seed,clip.tick,blob.type);
+      link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      $("video-status").textContent="Video clip exported (silent canvas recording).";
+    }
+    update();
+  };
+  try{
+    state.handle=recordCanvas($("view"),{onDone:done});
+    videoCapture=state;
+    state.timer=setTimeout(()=>state.handle.cancel("Recording time limit reached"),45000);
+    $("export-video").textContent="Cancel video";
+    $("video-status").textContent="Recording selected highlight locally, without sound…";
+    pause(false);update();
+  }catch(error){
+    for(const [node,disabled] of controls)node.disabled=disabled;
+    $("video-status").textContent=String(error.message??error);
+    update();
+  }
+};
 supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; placement(); });
 $("tabletop").onclick = async () => {
   if (requesting || table.session || loading) return;
@@ -648,13 +695,13 @@ async function start(){
 document.addEventListener("visibilitychange",()=>{
   clock=null;
   debt=0;
-  if(document.hidden){cheers.pause();return;}
+  if(document.hidden){videoCapture?.handle.cancel("Tab hidden");cheers.pause();return;}
   if(shared && !loading && !advancing){
     if(serverNow()>=broadcast.end)nextCard(false);
     else nextSync=0;
   }
 });
-window.addEventListener("pagehide",()=>{clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
+window.addEventListener("pagehide",()=>{videoCapture?.handle.cancel("Page closed");clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
 window.addEventListener("pageshow",event=>{
   if(event.persisted && continuous){if(!shared)scout();queueChange();}
 });
