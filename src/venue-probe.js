@@ -1,0 +1,51 @@
+// src/venue-probe.js
+// Own the PMREM target independently from the venue and actor meshes.
+import * as T from "three";
+import {venueRadiance} from "./venue-radiance.js";
+
+export function venueProbe(renderer,scene) {
+  let target=null,venue=null,intensity=0,failed=false,disposed=false;
+  let previousEnvironment=null,previousIntensity=1,attached=false;
+  function detach(){
+    if(!attached)return;
+    if(scene.environment===target?.texture){
+      scene.environment=previousEnvironment;
+      scene.environmentIntensity=previousIntensity;
+    }
+    attached=false;previousEnvironment=null;
+  }
+  function release(){
+    detach();target?.dispose();target=null;venue=null;
+  }
+  function update(id,enabled){
+    if(disposed)return;
+    if(!enabled){detach();return;}
+    if(failed||!renderer.extensions.has("EXT_color_buffer_float"))return;
+    if(scene.environment && scene.environment!==target?.texture)return;
+    if(id!==venue){
+      release();
+      let source,generator;
+      try{
+        const radiance=venueRadiance(id);
+        source=new T.DataTexture(radiance.data,radiance.width,radiance.height,T.RGBAFormat,T.FloatType);
+        source.mapping=T.EquirectangularReflectionMapping;
+        source.colorSpace=T.LinearSRGBColorSpace;
+        source.minFilter=source.magFilter=T.NearestFilter;
+        source.needsUpdate=true;
+        generator=new T.PMREMGenerator(renderer);
+        target=generator.fromEquirectangular(source);
+        venue=id;intensity=radiance.intensity;
+      }catch{
+        release();failed=true;return;
+      }finally{source?.dispose();generator?.dispose();}
+    }
+    if(!attached){
+      previousEnvironment=scene.environment;previousIntensity=scene.environmentIntensity;
+      scene.environment=target.texture;
+      attached=true;
+    }
+    scene.environmentIntensity=intensity;
+  }
+  update.dispose=()=>{if(!disposed){release();disposed=true;}};
+  return update;
+}

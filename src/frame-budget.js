@@ -6,7 +6,9 @@ export function frameBudget(phone = false) {
 }
 
 export function adapt(budget, dt, phone) {
-  if (!(dt > 0 && dt <= .12)) return false;
+  // Sustained severe stalls must count; ignore background-tab suspension gaps.
+  if (!Number.isFinite(dt) || dt<=0 || dt>1) {budget.slow=0;return false;}
+  dt=Math.min(dt,.12);
   const {cap, shadows} = budget;
   budget.average += .09 * (dt - budget.average);
   budget.samples++;

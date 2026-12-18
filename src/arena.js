@@ -1,4 +1,6 @@
 import {cinemaLens} from "./cinema.js";
+import {venueProbe} from "./venue-probe.js";
+import {immersivePixelRatio} from "./venue-radiance.js";
 import {clearSightlines} from "./sightlines.js";
 import {royalArrival} from "./royal-arrival.js";
 import {studio,wardrobe} from "./ultra.js";
@@ -56,6 +58,8 @@ export class Arena {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.03;
     this.scene = new T.Scene();
+    this.venueProbe=venueProbe(this.renderer,this.scene);
+    this.immersiveLook=false;
     this.showLight=houseLight(this.scene);
     this.drawShadows = contactShadows(this.scene);
     this.impactFX = new ImpactFX(this.scene);
@@ -117,7 +121,10 @@ export class Arena {
     // scaling kicked in. Keep the saved budget for the next live frame.
     const still=this.reviewStill && this.quality!=="performance";
     const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):0;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,Math.max(floor,this.pixelCap)));
+    const cap=Math.max(floor,this.pixelCap);
+    this.renderer.setPixelRatio(this.immersiveLook
+      ? immersivePixelRatio(w,h,devicePixelRatio,cap,this.quality,this.touchDisplay.matches)
+      : Math.min(devicePixelRatio,cap));
     this.renderer.setSize(w, h, false);
     if(this.reviewStill)this.poseTick=null;
     this.viewHeight=h;
@@ -499,6 +506,8 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
+    const immersive=m.version>=39;
+    if(immersive!==this.immersiveLook){this.immersiveLook=immersive;this.resize();}
     // A current arena can also play older cards. Keep their original haze
     // when the same canvas changes rules without changing its venue.
     if(m.version>=31 && this.scene.fog?.isFogExp2)
@@ -560,6 +569,9 @@ export class Arena {
     drawEquipment(this.decoration?.equipment,m,this.actors,this.minimizeMotion.matches);
     liveVenue(this, m);
     this.showLight(this,house,venues[this.venueId],tabletop);
+    // Reflections remain presentation-only and leave historical replays unchanged.
+    this.venueProbe(this.venueId,immersive && !tabletop && this.quality!=="performance" &&
+      (this.quality==="cinema" || (!this.touchDisplay.matches && this.renderer.shadowMap.enabled)));
     if(!tabletop){
       this.renderer.toneMappingExposure*=studio.light;
       this.rim.intensity*=studio.rim;

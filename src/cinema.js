@@ -16,10 +16,10 @@ export function cinemaLens(renderer){
   let film=null,filmDepth=false,disposed=false;
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
-  const grade={value:1},blur={value:1},px={value:new T.Vector2()};
+  const grade={value:1},blur={value:1},glare={value:0},px={value:new T.Vector2()};
   const colour={value:null},depth={value:null};
   const material=new T.ShaderMaterial({
-    uniforms:{nearFar,zone,grade,blur,px,colour,depth},
+    uniforms:{nearFar,zone,grade,blur,glare,px,colour,depth},
     depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -27,7 +27,7 @@ export function cinemaLens(renderer){
       varying vec2 v;
       uniform sampler2D colour,depth;
       uniform vec2 nearFar,zone,px;
-      uniform float grade,blur;
+      uniform float grade,blur,glare;
       float rangeAt(vec2 uv){
         float f=nearFar.y,n=nearFar.x;
         return n*f/(f-texture2D(depth,uv).x*(f-n));
@@ -61,6 +61,16 @@ export function cinemaLens(renderer){
             if(w>.002){ c+=texture2D(colour,uv).rgb*w; sum+=w; }
           }
           c/=sum;
+        }
+        // Restrained optical halation from scene-linear HDR highlights, not a flash.
+        if(glare>0.){
+          vec2 d=px*clamp(4.*min(1./px.x,1./px.y)/720.,3.,8.);
+          vec3 halo=vec3(0.);
+          halo+=max(texture2D(colour,v+vec2(d.x,0.)).rgb-vec3(1.3),vec3(0.));
+          halo+=max(texture2D(colour,v-vec2(d.x,0.)).rgb-vec3(1.3),vec3(0.));
+          halo+=max(texture2D(colour,v+vec2(0.,d.y)).rgb-vec3(1.3),vec3(0.));
+          halo+=max(texture2D(colour,v-vec2(0.,d.y)).rgb-vec3(1.3),vec3(0.));
+          c+=min(halo*.25,vec3(2.))*glare*vec3(1.,.83,.73);
         }
         // Warm highlights roll into cooler shadows. Keep the mat neutral.
         float luma=dot(c,vec3(.2126,.7152,.0722));
@@ -128,6 +138,7 @@ export function cinemaLens(renderer){
       }
     }
     grade.value=studio.grade;
+    glare.value=arena.immersiveLook && arena.quality==="cinema" ? .12*Math.min(1,studio.grade) : 0;
     px.value.set(1/w,1/h);
     const old=renderer.getRenderTarget();
     const face=renderer.getActiveCubeFace?.(),level=renderer.getActiveMipmapLevel?.();

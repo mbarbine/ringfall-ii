@@ -33,6 +33,7 @@ export function disposeArena(arena) {
   arena.decoration?.group.removeFromParent();
   arena.decoration?.release();
   arena.decoration = null;
+  arena.venueProbe?.dispose();
   const resources = new Set(arena.textures.values());
   const texture = value => { if (value?.isTexture) resources.add(value); };
   arena.scene.traverse(object => {
