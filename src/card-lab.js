@@ -16,9 +16,9 @@ const momentum=new Set(["reversal","escape","dive-hit","break","rope","corner-hi
 const round=n=>Math.round(n*100)/100;
 const matMoves=new Set(["senton","elbow_drop","leg_drop","head_plunge","mount","hair_drag","pull_out","mat_left","mat_right","mat_body_hook"]);
 
-export function measureBout(options,{experimentalCadence=false}={}) {
+export function measureBout(options,{experimentalCadence=false,cadenceVariant="cadence"}={}) {
   const m=createMatch(options);
-  if(experimentalCadence)activateCadenceProbe(m);
+  if(experimentalCadence)activateCadenceProbe(m,cadenceVariant);
   const chances=new TurningPoints();
   const ledger={starts:0,misses:0,grips:0,escapes:0,turns:0,repeatFamily:0,longest:0};
   const previousFamily=[],runs=[0,0],pattern=[];
@@ -101,7 +101,7 @@ export function measureBout(options,{experimentalCadence=false}={}) {
   return {ids,venue,seed,rules,difficulty,seconds,firstSeconds,carries,ledger,pattern:pattern.join("-"),distinct,families:families.size,
     highKicks,throwKinds:[...families].filter(k=>k.startsWith("lift-")).length,
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
-    ticks:m.tick,format:m.options.format,strategy:experimentalCadence?"cadence":m.options.strategy??"classic",matHits,
+    ticks:m.tick,format:m.options.format,strategy:experimentalCadence?cadenceVariant:m.options.strategy??"classic",matHits,
     lastMove:moves.at(-1)??null,winner:ids[m.result.winner]??null,
     finish:m.result.method,issues:mistakes};
 }

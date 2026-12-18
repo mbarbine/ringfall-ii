@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HighlightDesk, makeHighlightClip, highlightFrame } from "../src/highlight-desk.js";
+import { HighlightDesk, makeHighlightClip, highlightFrame, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "../src/highlight-desk.js";
 
 test("a nearby setup is replaced by the contact, then a finish takes priority", () => {
   const d=new HighlightDesk();
@@ -75,4 +75,26 @@ test("replay does not invent a camera subject for missing or identical fighter s
   desk.observe(120,[{type:"parry",t:120,label:"No target",slot:1}]);
   desk.observe(260,[{type:"near-fall",t:260,label:"Same slots",attacker:1,defender:1}]);
   for (const mark of desk.rows) assert.equal(highlightFrame(makeHighlightClip(mark,300),mark.tick,true).shot,null);
+});
+
+test("shared highlights include public seeded identity and exact trim, never arbitrary query data", () => {
+  const source="https://frwf.example/exhibition.html?seed=87&a=chad&b=dale&rules=19&live=1&broadcast=1&secret=x&strategy=counter#hidden";
+  const link=exhibitionLink(source,90,{start:44,tick:134,end:188});
+  assert.equal(link.href,"https://frwf.example/exhibition.html?live=0&a=chad&b=dale&seed=87&rules=19&strategy=counter&highlight=44-134-188");
+  assert.deepEqual(readSharedHighlight(link.searchParams),{start:44,tick:134,end:188});
+  assert.equal(exhibitionLink(source,90,null).searchParams.get("tick"),"90");
+});
+
+test("reopen bounds are effort-capped and must match a scorekeeper's observed source mark", () => {
+  for (const raw of ["0-100-21700","0-121-175","0-2-58","1-0-2","0-1-1&highlight=1-2-2","1-1-1","00-2-3","1e1-20-21"]) {
+    assert.equal(readSharedHighlight(new URLSearchParams("live=0&highlight="+raw)),null,raw);
+  }
+  assert.equal(readSharedHighlight(new URLSearchParams("live=1&highlight=0-30-50")),null);
+  const desk=new HighlightDesk();
+  desk.observe(121,[{type:"throw",t:121,label:"Clean throw",slot:0,target:1}]);
+  const cue={start:31,tick:121,end:164};
+  assert.equal(resolveSharedHighlight(cue,desk.rows,163),null);
+  assert.equal(resolveSharedHighlight({...cue,start:30},desk.rows,164),null);
+  assert.equal(resolveSharedHighlight({...cue,end:201},desk.rows,201),null);
+  assert.equal(resolveSharedHighlight(cue,desk.rows,164).subject.target,1);
 });

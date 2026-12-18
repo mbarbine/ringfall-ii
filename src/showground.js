@@ -7,6 +7,7 @@ import art from "./data/visuals.json" with { type: "json" };
 import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 import { groundBounds, groundPlan, groundRouteDistance } from "./ground-route.js";
+import { bookingDesk, bookingDeskBrief, nearBookingDesk, obstructsBookingDesk } from "./ground-booking-desk.js";
 export const stops = [
   { id: "dome", x: 0, z: -9, poster: "helltown-throwdown" },
   { id: "turkey_dome", x: -12, z: -4, poster: "turkey-barn" },
@@ -16,12 +17,17 @@ export const stops = [
 ];
 const cup={id:"cup",x:3.3,z:7.3,poster:"tournament-opening"};
 const gates=[...stops,cup];
-export const obstructsGround=(x,z)=>obstructsGym(x,z)||gates.some(
+export const obstructsGround=(x,z)=>obstructsGym(x,z)||obstructsBookingDesk(x,z)||gates.some(
   s=>Math.abs(x-s.x)<3.06&&Math.abs(z-s.z+2.8)<1.75);
 export async function openGround(arena, id, design = null, visit = {}, isCurrent=()=>true) {
   const {minX,maxX,minZ,maxZ}=groundBounds;
   const qualified = cupQualified(visit);
   const selectable=[...(qualified?gates:stops),gym];
+  const brief = bookingDeskBrief(visit, stations.map(({ id }) => id));
+  const suggestedGate = selectable.find(({ id }) => id === brief.target) ?? selectable[0];
+  const suggestedName = suggestedGate === gym ? "Training Hall"
+    : suggestedGate === cup ? "Federation Cup" : venues[suggestedGate.id].name;
+  let atDesk = false, deskRouted = false;
   let route =
     selectable.find((s) => s.id === visit.track) ??
     selectable.find((s) =>
@@ -63,7 +69,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   map.height = 190;
   map.setAttribute(
     "aria-label",
-    "Booking map. Tap a venue to track its entrance, or use Grab to cycle destinations.",
+    "Booking map. Tap a venue to track its entrance, or use Grab to cycle destinations. Walk to the Desk marker for a recommended booking.",
   );
   document.getElementById("game").append(map);
   const pen = map.getContext("2d");
@@ -138,6 +144,9 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
         pen.strokeRect(mx(s.x) - 6, mz(s.z) - 6, 12, 12);
       }
     }
+    pen.fillStyle = atDesk ? "#aaf1e0" : "#91becc";
+    pen.fillRect(mx(bookingDesk.x) - 3, mz(bookingDesk.z) - 3, 6, 6);
+    pen.fillText("DESK", mx(bookingDesk.x), mz(bookingDesk.z) + 13);
     pen.save();
     pen.translate(mx(f.x), mz(f.z));
     pen.rotate(-f.angle);
@@ -374,6 +383,16 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
     arena.box(cup.x + side * 1.95, 1.32, cup.z - 1.7, 0.11, 2.64, 0.11, metal);
   register(cup, cupStart);
   const animateGym=buildGym(arena,{metal,timber,concrete,amber},visit);
+  const { x: deskX, z: deskZ } = bookingDesk;
+  arena.box(deskX, 1.17, deskZ - 1.06, 2.6, .18, .43, timber);
+  for (const side of [-1, 1])
+    arena.box(deskX + side * 1.14, .55, deskZ - 1.06, .14, 1.1, .28, metal);
+  arena.mesh(new T.PlaneGeometry(2.65, .70), arena.placard(
+    "BOOKING DESK", brief.houseTally.toUpperCase(),
+  ), deskX, 1.85, deskZ - .99);
+  const deskLight = new T.MeshBasicMaterial({ color: 0x91becc });
+  const deskRing = arena.mesh(new T.RingGeometry(.77, .82, 32), deskLight, deskX, .062, deskZ);
+  deskRing.rotation.x = -Math.PI / 2;
   const ray = new T.Ray(),
     hit = new T.Vector3(),
     cameraEnd = new T.Vector3();
@@ -413,6 +432,10 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       return route.id;
     },
     get direction() {
+      if (atDesk) {
+        return "Booking Desk · " + brief.houseTally + " · " + brief.trainingTally + " · " +
+          brief.crownTally + " · " + (deskRouted ? "Tracking " : "Action: track ") + suggestedName;
+      }
       if(route===gym)return "Training Hall · "+distanceLabel()+" · Walk onto a practice mat · "+(visit.drills?.length??0)+"/3 cleared";
       const title = route === cup ? "Federation Cup" : venues[route.id].name;
       return (
@@ -446,7 +469,16 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
           0.21,
         );
       }
-      if (m.tick % 4 === 0 || plannedGate!==route) {
+      const wasAtDesk = atDesk;
+      atDesk = nearBookingDesk(f.x, f.z);
+      if (!atDesk || route !== suggestedGate) deskRouted = false;
+      const deskAction = atDesk && c.act === "action";
+      if (deskAction) {
+        route = suggestedGate;
+        deskRouted = true;
+      }
+      deskRing.scale.setScalar(atDesk ? 1.15 : 1);
+      if (m.tick % 4 === 0 || plannedGate!==route || wasAtDesk!==atDesk) {
         updateRoute(f);
         drawMap(f);
       }
@@ -462,7 +494,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       pointer.visible = !!nextMark && Math.hypot(route.x - f.x,route.z - f.z)>2.75;
       animateGym(f);
       this.near=stations.find(s=>Math.hypot(s.x-f.x,s.z-f.z)<1.24)??gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
-      return this.near && (this.near !== cup || qualified) && c.act === "action"
+      return !deskAction && this.near && (this.near !== cup || qualified) && c.act === "action"
         ? this.near.id
         : null;
     },

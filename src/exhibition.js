@@ -10,7 +10,7 @@ import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
-import { HighlightDesk, makeHighlightClip, highlightFrame } from "./highlight-desk.js";
+import { HighlightDesk, makeHighlightClip, highlightFrame, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "./highlight-desk.js";
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
@@ -263,7 +263,7 @@ function placement() {
     ? "Aim at a level surface and tap the orange ring to start a 0.8 m match."
     : venues[options.venue].name + " · "+options.format.toUpperCase()+" · CPU vs CPU · Hard";
 }
-async function book(openTick = 0) {
+async function book(openTick = 0, cue = null) {
   const id=++bookId;
   clearChange();
   loading = true;failedAt=0;
@@ -304,7 +304,8 @@ async function book(openTick = 0) {
     url.searchParams.set("rules", m.version);
     if(options.strategy)url.searchParams.set("strategy",options.strategy);
     else url.searchParams.delete("strategy");
-    if(openTick>0) url.searchParams.set("tick",openTick);
+    url.searchParams.delete("highlight");
+    if(openTick>0 && !cue) url.searchParams.set("tick",openTick);
     else url.searchParams.delete("tick");
     history.replaceState(null, "", url);
     for (const button of document.querySelectorAll("button, input, select")) button.disabled = false;
@@ -314,7 +315,12 @@ async function book(openTick = 0) {
       // Run from the bell to reproduce the same CPU decisions, then warm
       // the final pose history as for a manual seek. Never trust URL state.
       while (m.tick < Math.min(openTick,m.limit) && !m.result) advance();
-      warmPose(m.tick);
+      highlightClip=resolveSharedHighlight(cue,highlightDesk.rows,tape.length);
+      warmPose(highlightClip?.start ?? m.tick);
+      if (highlightClip){
+        url.searchParams.set("highlight",[highlightClip.start,highlightClip.tick,highlightClip.end].join("-"));
+        history.replaceState(null,"",url);
+      }
       pause(false);
     }
     queueChange();
@@ -523,6 +529,7 @@ $("audio").onclick = async () => {
 };
 $("replay").onclick = ()=>{
   localView();
+  url.searchParams.delete("highlight");
   url.searchParams.delete("tick");
   history.replaceState(null,"",url);
   restart();
@@ -532,10 +539,7 @@ $("replay").onclick = ()=>{
 let restoreLink;
 $("share").onclick=async()=>{
   const button=$("share");
-  const at=new URL(url);
-  at.searchParams.set("live","0");
-  at.searchParams.delete("broadcast");
-  at.searchParams.set("tick",m.tick);
+  const at=exhibitionLink(url,m.tick,highlightClip);
   try {
     await navigator.clipboard.writeText(at.href);
     button.textContent="Copied";
@@ -563,13 +567,15 @@ $("tabletop").onclick = async () => {
   } finally { requesting = false; }
 };
 const openTick=Number(url.searchParams.get("tick"));
+const sharedHighlight=readSharedHighlight(url.searchParams);
 async function start(){
   if(shared){
     broadcast=await broadcastCard();
     if(broadcast)setCard(broadcast);
     else shared=false;
   }
-  await book(Number.isSafeInteger(openTick) && openTick>0 && openTick<=360*HZ ? openTick : 0);
+  const at=Number.isSafeInteger(openTick) && openTick>0 && openTick<=360*HZ ? openTick : 0;
+  await book(sharedHighlight?.end ?? at,sharedHighlight);
 }
 document.addEventListener("visibilitychange",()=>{
   clock=null;

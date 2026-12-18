@@ -3,19 +3,31 @@
 import {currentRules} from "./league.js";
 import {contactZone} from "./impact.js";
 
-const active=new WeakSet();
+const active=new WeakMap();
+const variants=new Set(["cadence","cadence-local"]);
 const freshness=[.82,.45,.22,.10,.05];
 
-export function activateCadenceProbe(match) {
+export function activateCadenceProbe(match,variant="cadence") {
   if(match.version!==currentRules||match.tick!==0||match.options.mode!=="singles"||
      match.players.length!==2||match.options.strategy) {
     throw Error("Cadence needs a fresh, two-seat current-rules neutral-policy match");
   }
-  active.add(match);
+  if(!variants.has(variant))throw Error("Unknown offline Cadence variant");
+  active.set(match,variant);
 }
 
 export function cadenceProbe(match,fighter) {
-  if(!active.has(match))return null;
+  const variant=active.get(match);
+  if(!variant)return null;
+  if(variant==="cadence-local") {
+    // The authority already alternates attacks after tactics selects one.
+    // Let it own attack-kind changes; this probe only reshuffles qualified
+    // same-kind, same-zone attempts after our own latest landed contact.
+    const last=match.events.findLast(e=>e.attacker===fighter.slot&&e.outcome==="hit"&&e.move);
+    if(!last || match.tick-last.t>360 || !["punch","kick"].includes(last.type))return null;
+    const zone=contactZone(last.move);
+    return {kickBias:0,closeGap:false,penalty:(act,target)=>act===last.type&&target===zone ? .92 : 0};
+  }
   const recent=[];
   let lastBeat;
   for(let i=match.events.length-1;i>=0;i--) {

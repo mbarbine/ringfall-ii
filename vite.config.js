@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     rolldownOptions: {
-      input: ["index.html", "exhibition.html"],
+      input: ["index.html", "exhibition.html", "render-lab.html"],
       output: {
         // Keep Three's shared math and asset readers cacheable across
         // updates to the ring, wardrobe and combat animation code.
