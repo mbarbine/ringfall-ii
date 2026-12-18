@@ -246,3 +246,14 @@ test("observed fixture crashes use separate bounded silhouettes, never a generic
   muteEffects(lamp);
   assert.ok(lamp.sources.every(s=>s.end===lamp.currentTime),"mute cancels all pending fixture voices");
 });
+
+test("confirmed mounted strikes couple briefly to the floor without becoming a slam",()=>{
+  const mat=audioContext(),standing=audioContext(),slam=audioContext();
+  const event={type:"punch",move:"mat_right",outcome:"hit",t:8,n:17,zone:"body",impulse:.8};
+  soundEvents(mat,[{...event,mat:true}],20,"dome");
+  soundEvents(standing,[event],20,"dome");
+  soundEvents(slam,[{...event,type:"dive-hit",mat:true,slamPower:1.4}],20,"dome");
+  assert.equal(mat.sources.length,standing.sources.length+2);
+  assert.ok(Math.max(...mat.sources.map(x=>x.end))<Math.max(...slam.sources.map(x=>x.end)));
+  muteEffects(mat);assert.ok(mat.sources.every(x=>x.end===mat.currentTime));
+});

@@ -9,6 +9,8 @@ import {throwStage} from "./performance.js";
 import {smooth} from "./motion.js";
 import {lowThrow} from "./chain.js";
 import {supportTip} from "./secondary-motion.js";
+import {venues} from "./league.js";
+import {surfaceResponse,collisionVelocity} from "./physical-impact.js";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const difference=new Vector3(),nearest=new Vector3(),axis=new Vector3();
@@ -53,7 +55,7 @@ export function projectLimbCapsule(point,a,b,radius,minY,outward=defaultOutward)
 // Integration starts from the sampled authored pose, never a previous paint.
 // That makes pause/seek, skipped frames and two room clients deterministic.
 export function integrateLimb(anchor,bend,tip,options) {
-  const {time,impulse=new Vector3(),floor=0,first,second,arm=true,body=null,outward=defaultOutward}=options;
+  const {time,impulse=new Vector3(),floor=0,first,second,arm=true,body=null,outward=defaultOutward,surface=surfaceResponse("canvas")}=options;
   const joint=bend.clone(),end=tip.clone(),homeJoint=bend.clone(),homeEnd=tip.clone();
   const jointVelocity=impulse.clone().multiplyScalar(.63),endVelocity=impulse.clone();
   const oldJoint=new Vector3(),oldEnd=new Vector3();
@@ -65,7 +67,7 @@ export function integrateLimb(anchor,bend,tip,options) {
   for(let step=0;step<steps;step++) {
     const h=Math.min(dt,time-step*dt);if(h<=0)break;
     oldJoint.copy(joint);oldEnd.copy(end);
-    const damping=Math.exp(-5.8*h),motor=arm?53:71;
+    const damping=Math.exp(-surface.damping*h),motor=arm?53:71;
     jointVelocity.addScaledVector(difference.subVectors(homeJoint,joint),motor*1.8*h);
     endVelocity.addScaledVector(difference.subVectors(homeEnd,end),motor*h);
     jointVelocity.y-=9.81*h;endVelocity.y-=9.81*h;
@@ -91,9 +93,10 @@ export function integrateLimb(anchor,bend,tip,options) {
     endVelocity.subVectors(end,oldEnd).multiplyScalar(1/h);
     if(touch) {
       contacts++;
-      jointVelocity.x*=.82;jointVelocity.z*=.82;
-      endVelocity.x*=.76;endVelocity.z*=.76;
-      if(end.y<=floor+radius+.0005 && falling<0)endVelocity.y=Math.min(.44,-falling*.18);
+      const friction=Math.min(1,surface.friction+.06);
+      jointVelocity.x*=friction;jointVelocity.z*=friction;
+      const v=collisionVelocity(endVelocity,end.y<=floor+radius+.0005?falling:0,surface);
+      endVelocity.set(v.x,v.y,v.z);
     }
   }
   return {joint,end,contacts};
@@ -130,6 +133,8 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const weight=(airborne?smooth((stage-.65)/.16):smooth(age/3))*fade;
   if(!weight)return;
   const time=Math.min(age/60,.9);
+  const venue=venues[m.options.venue];
+  const surface=surfaceResponse(venue?.floor,f.outside,venue?.ring);
   if(down) {
     const bend=angularImpulse(time,force*1.6),neck=angularImpulse(Math.max(0,time-.022),force*2.1,125,15,.24);
     actor.bones.chest.rotateX(bend*.52*fade);
@@ -165,7 +170,7 @@ export function articulatedFall(actor,f,m,reduced=false) {
     const facing=actor.root.rotation.y;
     outward.set(c.side*Math.cos(facing),0,-c.side*Math.sin(facing));
     const solved=integrateLimb(origin,knee,tip,{time,impulse,floor:actor.root.position.y,
-      first:chain.first,second:chain.second,arm,body,outward});
+      first:chain.first,second:chain.second,arm,body,outward,surface});
     const target=solved.end.lerp(tip,1-weight);
     target.y=Math.max(actor.root.position.y+(arm?.052:c.ankle.y),target.y);
     // Preserve the released baseline's rail/table/solid-object projection.
