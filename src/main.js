@@ -2177,11 +2177,13 @@ function releaseRoomInput() {
 
 function serviceInput() {
   // Capture short pad presses between frames, including the entrance.
-  input.pollGamepad();
+  input.pollGamepad(true);
   if(!input.active() || !match || paused)return;
   const now = performance.now();
   const pending=input.pendingAction||input.pendingMovement;
-  if (now - updateAt < (pending?DT*1000:40)) return;
+  // Let advancePlay account for fractional credit and the actual lesson
+  // speed. A pending press can use the next due tick, never an early tick.
+  if (now<=updateAt || (!pending && now-updateAt<40)) return;
   // While presentation is stalled, spend at most one tick on a queued
   // action or steering tap; a hidden CPU exchange or replay must not run ahead.
   const stalled = !ws && now - frameAt > 140;

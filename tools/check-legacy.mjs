@@ -37,13 +37,15 @@ const historicalCases=[
 ];
 for(const {options,limit,input} of historicalCases){
   const live=createMatch(options),reference=archivedMatch(options);
+  const label=JSON.stringify(options);
+  assert.deepStrictEqual(live,reference,label+" diverged at setup");
   for(let tick=0;tick<limit && !live.result;tick++){
     const commands=input?.(tick);
     step(live,structuredClone(commands));
     archivedStep(reference,commands);
-    if(tick%60===0 || live.result || tick===limit-1){
-      assert.deepStrictEqual(live,reference,JSON.stringify(options)+" diverged at tick "+live.tick);
-    }
+    assert.deepStrictEqual(live,reference,label+" diverged at tick "+live.tick);
   }
+  // Snapshot pins also depend on property insertion order.
+  assert.equal(JSON.stringify(live),JSON.stringify(reference),label+" serialized differently");
 }
 console.log("Ten historical snapshot scenarios also agree with the rules 38 archive.");
