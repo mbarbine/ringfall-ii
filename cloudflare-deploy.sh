@@ -6,19 +6,25 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 usage() {
   cat <<'HELP'
-Usage: ./cloudflare-deploy.sh [--skip-tests] [--dry-run]
+Usage: ./cloudflare-deploy.sh [--fast | --skip-tests] [--dry-run]
 Build Ringfall II and publish the Worker with all static assets to frwf2.ja1.io.
 Authentication uses Wrangler's stored login (run `wrangler login` once); this
 script carries no API token and requires none in the environment.
+  --fast         Run focused gameplay, replay and edge checks only.
   --skip-tests   Skip acceptance checks. Installation and build still run.
   --dry-run      Bundle the production Worker and assets without publishing.
 HELP
 }
-skip=false
+checks=full
 dry=false
 for arg in "$@"; do
   case "$arg" in
-    --skip-tests) skip=true ;;
+    --fast|--skip-tests)
+      if [[ "$checks" != full && "$checks" != "${arg#--}" ]]; then
+        echo "Choose either --fast or --skip-tests." >&2
+        exit 2
+      fi
+      checks=${arg#--} ;;
     --dry-run) dry=true ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
@@ -43,13 +49,20 @@ node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(maj
 (
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
   npm ci --include=dev --no-audit --no-fund
-  if ! "$skip"; then
+  echo "Acceptance checks: $checks"
+  if [[ "$checks" == full ]]; then
     npm run verify:art
     npm run verify:archive
     npm test
-    npm run test:rooms
+  elif [[ "$checks" == fast ]]; then
+    node --test tests/edge-limits.test.js tests/first-bell-receipts.test.js \
+      tests/pointer-input.test.js tests/film-timing.test.js tests/frame-budget.test.js
   fi
   npm run build
+  if [[ "$checks" == full ]]; then
+    # test:rooms includes its own build when run standalone.
+    node tests/rooms.integration.mjs
+  fi
   for asset in dist/index.html dist/exhibition.html dist/assets dist/characters dist/kit dist/audio; do
     [[ -s "$asset" ]] || { echo "Missing build output $asset" >&2; exit 1; }
   done

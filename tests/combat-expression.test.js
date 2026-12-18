@@ -17,7 +17,7 @@ test("confirmed strike families differentiate and remain seekable",()=>{
  for(const outcome of ["miss","block"])assert.equal(contactAccent({outcome},5).camera,0);
  assert.equal(contactAccent({},-1).camera,0);
  const h={zone:"head",side:1,duration:15,impulse:1.2,direct:"palm"};
- assert.notDeepEqual(contactPose(h,6,39),contactPose(h,6,38));
+ assert.notDeepEqual(contactPose(h,6,39),contactPose({...h,direct:"brow"},6,39));
 });
 test("full-match audit pairs identical fixtures and rejects seat mismatch",()=>{
  const f=fullMatchFixtures(["atlas","nova","dale"],300,6);

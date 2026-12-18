@@ -198,16 +198,25 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
     return;
   }
   if (strike) {
-    const kick = strike === "kick", palm = hit?.move?.endsWith("_slap");
+    const kick = strike === "kick", palm = /slap|smack|palm/.test(hit?.move??"");
     const power = (.32 + .68 * force) * (kick ? 1.16 : 1);
     const body = hit?.zone === "body";
+    const grounded=hit?.mat===true;
     const timbre=impactProfile(hit??{});
-    burst(ctx, out, now, (palm ? 5300 : kick ? 2640 : 3360) * pitch*timbre.crack, 520,
+    // The family profile subsumes the earlier palm multiplier.
+    const palmColor=palm && timbre.crack===1?1.13:1;
+    burst(ctx, out, now, (palm ? 5300 : kick ? 2640 : 3360) * pitch*palmColor*timbre.crack, grounded?430:520,
       (palm ? .55 : .37) * power, (kick ? .127 : .088)*timbre.tail, seed);
     burst(ctx, out, now + .004, 370 * pitch, 139, .84 * power*timbre.low, (body ? .186 : .123)*timbre.tail, seed + 4, .005, true);
     resonance(ctx, out, now + .001, (kick ? 211 : 305) * pitch,
       body ? 65 : kick ? 81 : 99, (palm ? .157 : .245) * power, kick || body ? .163 : .102, "triangle");
     if (hit?.zone === "leg") burst(ctx, out, now + .023, 1120, 390, .23, .115, seed + 8, .008, true);
+    // A grounded strike transfers a short, quiet response into the receiving surface.
+    if(grounded){
+      const [attack,,fundamental]=profileFor(venue).floor;
+      resonance(ctx,out,now+.014,fundamental,Math.max(42,fundamental*.57),.082*power,.105,"triangle");
+      burst(ctx,out,now+.019,attack*.56,370,.078*power,.069,seed+11,.008,true);
+    }
     return;
   }
   const drive = hit?.branch === "drive";
@@ -348,7 +357,7 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
       impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},cueAt);
     }
     else if (event.mat && event.outcome==="hit") {
-      impactAt(context,false,type==="punch"?"punch":null,event,cueAt,venue);
+      impactAt(context,false,["punch","kick"].includes(type)?type:null,event,cueAt,venue);
       if(event.mountFinish) {
         toneAt(context,event.zone==="head"?92:65,.13,cueAt+.018);
         toneAt(context,49,.17,cueAt+.076);

@@ -96,7 +96,7 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 export function impactPhrase(hit={}){
  const move=typeof hit.move==="string"?hit.move:"";
  if(hit.direct==="brow"||/headbutt/.test(move))return "brow";
- if(hit.direct==="palm"||/slap|palm/.test(move))return "palm";
+ if(hit.direct==="palm"||/slap|smack|palm/.test(move))return "palm";
  if(hit.accent==="trip"||hit.flight==="trip"||/sweep|reap|shin_|calf/.test(move))return "sweep";
  if(["push","crash","lift"].includes(hit.flight)||["push","crash","lift"].includes(hit.accent)||/spear|lariat|running_|diving_/.test(move))return "drive";
  if(/uppercut|shovel/.test(move))return "upper";

@@ -1,6 +1,9 @@
 // Exercise the public HTTP and WebSocket entry points of an isolated local Worker.
 import { currentRules } from "../src/simulation.js";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
@@ -8,6 +11,8 @@ import { fileURLToPath } from "node:url";
 const { WebSocket } = await import("ws");
 const port = Number(process.env.FRWF_EDGE_PORT || 8791),
   origin = "http://127.0.0.1:" + port;
+// Catalog quotas, room leases and ratings belong to this run alone.
+const persistence = await mkdtemp(join(tmpdir(), "frwf-rooms-"));
 const child = spawn(
   process.execPath,
   [
@@ -18,7 +23,7 @@ const child = spawn(
     "--env",
     "local",
     "--local",
-    "--persist-to", ".wrangler/test-rooms-"+port,
+    "--persist-to", persistence,
     "--ip",
     "127.0.0.1",
     "--port",
@@ -363,5 +368,10 @@ try {
 } finally {
   for(const timer of heartbeats)clearInterval(timer);
   for (const s of rooms) s.terminate();
-  child.kill("SIGTERM");
+  if (child.exitCode === null && child.signalCode === null) {
+    const closed = once(child, "close");
+    child.kill("SIGTERM");
+    await closed;
+  }
+  await rm(persistence, {recursive:true, force:true, maxRetries:3});
 }
