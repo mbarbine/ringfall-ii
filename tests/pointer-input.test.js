@@ -59,9 +59,21 @@ test("pointer capture failure retains one press, while keyboard activation remai
     guard.fire("pointerdown",{pointerId:11});
     outside.fire("pointerup",{pointerId:11});
     guard.fire("lostpointercapture",{pointerId:11});
-    assert.equal(input.sample(null,currentRules).act,"punch","a deliberate slide still works exactly once");
+    const slide=input.sample(null,currentRules);
+    assert.equal(slide.act,"punch");
+    assert.equal(slide.guard,true,"a slide carries the same Guard modifier as a second finger");
+    assert.equal(input.sample(null,currentRules).guard,false,"a slide does not leave Guard latched");
     assert.equal(input.sample(null,currentRules).act,null);
     assert.equal(guard.classList.contains("held"),false);
+
+    hit=null;
+    button.fire("pointerdown",{pointerId:12});
+    outside.fire("pointerup",{pointerId:12});
+    guard.fire("pointerdown",{pointerId:13});
+    outside.fire("pointerup",{pointerId:13});
+    assert.equal(input.sample(null,currentRules).guard,false,"earlier punch stays unguarded");
+    for(let tick=0;tick<10;tick++)assert.equal(input.sample(null,currentRules).guard,true);
+    assert.equal(input.sample(null,currentRules).guard,false);
 
     active=false;button.fire("click",{detail:0});button.fire("pointerdown",{pointerId:8});
     assert.equal(input.edges.length,0,"a menu must not queue a future attack");

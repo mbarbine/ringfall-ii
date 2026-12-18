@@ -10,7 +10,7 @@
 | Punch | J | A | Punch |
 | Kick | K | B | Kick |
 | Grab | L | X | Grab |
-| Guard | Hold I | Hold RB | Hold Guard; use a second touch or slide to the attack |
+| Guard | Hold I | Hold RB | Hold Guard and tap an attack with a second finger, or slide from Guard and release on the attack for one guarded move |
 | Action | E | Y | Action, named for the available context |
 | Jump / Pin | Space | RT | Jump / Pin, named for the available context |
 

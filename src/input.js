@@ -136,16 +136,19 @@ export class Input {
       const touch = this.touches.get(e.pointerId);
       if (!touch) return;
       const {control:k,element:el} = touch;
-      this.touches.delete(e.pointerId);
-      const remaining = [...this.touches.values()];
-      if (k==="guard" && e.type!=="pointerup" && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
       if (e.type==="pointerup" && k==="guard" && active()) {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
-        if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act)))
+        if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act))) {
+          // Match a second-finger attack while Guard is still physically held.
+          this.guardTap=0;
           this.push(act,e.timeStamp);
+        }
       }
+      this.touches.delete(e.pointerId);
+      const remaining = [...this.touches.values()];
+      if (k==="guard" && e.type!=="pointerup" && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
       if (!remaining.some(t=>t.element===el)) el.classList.remove("held");
       if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
     };
@@ -162,7 +165,7 @@ export class Input {
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
-        this.guardAfter = 0;
+        this.guardAfter = this.pressSerial ?? 0;
         if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
         if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
