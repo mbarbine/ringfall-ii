@@ -529,10 +529,12 @@ export class Arena {
     }
     if (!still && (!this.quality || this.quality === "auto") && !tabletop &&
         adapt(this.budget, dt, this.touchDisplay.matches)) {
-      const before = Math.min(devicePixelRatio, this.pixelCap);
+      const before = this.renderer.getPixelRatio();
       this.pixelCap = this.budget.cap;
       this.renderer.shadowMap.enabled = this.budget.shadows;
-      if (Math.min(devicePixelRatio, this.pixelCap) !== before) this.resize();
+      const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
+      const next=this.immersiveLook?immersivePixelRatio(w,h,devicePixelRatio,this.pixelCap,this.quality,this.touchDisplay.matches):Math.min(devicePixelRatio,this.pixelCap);
+      if (Math.abs(next-before)>.0001) this.resize();
     }
     if (this.decoration?.table)
       this.decoration.table.visible = !m.table?.broken;
