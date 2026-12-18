@@ -608,8 +608,10 @@ $("share").onclick=async()=>{
 };
 $("export-reel").onclick=()=>{
   if(loading||!tape||!highlightDesk||table.session)return;
-  const report=filmEditList({marks:highlightDesk.rows,recordedThrough:tape.length,href:url.href,
+  const exportThrough=Math.min(tape.length,21600);
+  const report=filmEditList({marks:highlightDesk.rows,recordedThrough:exportThrough,href:url.href,
     card:m.options,cinematic:replayFX&&!arena.minimizeMotion?.matches});
+  if(exportThrough<tape.length)report.truncatedAtPublicReplayLimit=true;
   const blob=new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"});
   const objectURL=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=objectURL;a.download="frwf2-reel-"+m.options.seed+".json";a.click();

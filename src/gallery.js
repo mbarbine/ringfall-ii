@@ -162,6 +162,10 @@ export function buildGallery(group,scene,v,id) {
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
           const cue=directed?fanResponse(attentionFrame,s,phase,fanCue):undefined;
+          if(cue){
+            const gain=Math.min(1,Math.max(0,energy*enthusiasm));
+            cue.strength*=gain;cue.anticipation*=gain;
+          }
           terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
             cheer*cheerFor,settle?0:count,settle,gesture,cue);
