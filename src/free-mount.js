@@ -4,9 +4,9 @@ export const freeMountLesson=Object.freeze({
   line:"Guard + Punch to mount · Punch, Body Hook or Smack · Grab for hold · Dodge to dismount",
   script:Object.freeze({})
 });
-export function freeMountCue(m,seat=0) {
+export function freeMountCue(m,seat=0,defending=seat===1) {
   const p=m.players[seat],g=p?.matPlay;
-  if(seat===1) {
+  if(defending) {
     if(p?.mode!=="grounded" || g?.id!=="mount")return "Defend the mount · Hold Guard or Dodge the approach";
     if(p.stamina<4)return "Low stamina · Watch the contact";
     if(p.stamina<6)return "Hold Guard · Too tired to escape";
