@@ -14,8 +14,9 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 <body>
 <main>
 <h1>Renderer comparison lab</h1>
-<p>Runs the same scene at three selectable resolutions with Ringfall’s ring canvas print, bending deck and arena lighting. It does not change the game renderer, device settings or save data.</p>
+<p>Runs the same scene at three selectable resolutions with Ringfall’s ring canvas print, bending deck and arena lighting. The wrestler fixture adds two original skinned rigs animated by the current match simulation, with stock materials on both backends. Custom skin, hair and crowd shaders are not qualified by this test. It does not change the game renderer, device settings or save data.</p>
 <p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. The timing budget uses a small tolerance; matching geometry counts is not visual parity or a full-match test.</p>
+<label>Scene <select id="fixture"><option value="deck">Ring deck</option><option value="fighters">Animated wrestlers · stock materials</option></select></label>
 <label>Resolution <select id="profile">
 <option value="handheld">640 × 360</option><option value="standard" selected>960 × 540</option><option value="desktop">1920 × 1080</option>
 </select></label>

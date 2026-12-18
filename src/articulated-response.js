@@ -11,6 +11,7 @@ import {lowThrow} from "./chain.js";
 import {supportTip} from "./secondary-motion.js";
 import {venues} from "./league.js";
 import {impactSurface,coupledRecoil,landingContact} from "./material-impact.js";
+import {bodyRecoil} from "./linked-body-recoil.js";
 const defaultSurface=impactSurface("canvas");
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -155,7 +156,12 @@ export function articulatedFall(actor,f,m,reduced=false) {
     if(!reduced){
       // A small coupled angular response transfers load from trunk to neck.
       // The existing head clearance and limb IK remain responsible for contacts.
-      const recoil=coupledRecoil(time,force,material,side);
+      const recoil=m.version>=39?bodyRecoil(time,force,material,side):coupledRecoil(time,force,material,side);
+      // Small proximal motion feeds the existing distal limb solver; no root translation.
+      if(m.version>=39){
+        actor.bones.pelvis.rotateX(.45*recoil.pelvis*weight);
+        actor.bones.abdomen?.rotateX(.58*recoil.abdomen*weight);
+      }
       actor.bones.chest.rotateX(.48*recoil.torso*weight);
       actor.bones.chest.rotateZ(.55*recoil.roll*weight);
       actor.bones.head.rotateX(-.68*recoil.neck*weight);

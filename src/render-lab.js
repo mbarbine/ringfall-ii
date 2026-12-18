@@ -2,6 +2,7 @@ import * as T from "three";
 import {deckGeometry, deckResponse} from "./deck.js";
 import {federationPrint} from "./canvas-print.js";
 import {venues} from "./league.js";
+import {addFightFixture} from "./render-lab-fighters.js";
 import {qualifyWebGPU,runRenderSample,renderLabProfiles,compareRenderResults} from "./render-lab-benchmark.js";
 const preview = document.querySelector("#preview");
 const output = document.querySelector("#results");
@@ -10,6 +11,7 @@ const stop = document.querySelector("#stop");
 const reverse = document.querySelector("#reverse");
 const profileSelect=document.querySelector("#profile");
 const targetSelect=document.querySelector("#target");
+const fixtureSelect=document.querySelector("#fixture");
 const download=document.querySelector("#download");
 let lastReport;
 const venue = venues.dome;
@@ -75,18 +77,20 @@ function fixture(width,height) {
   };
 }
 
-async function measure(renderer,controller,width,height,targetHz) {
+async function measure(renderer,controller,width,height,targetHz,kind) {
   preview.append(renderer.domElement);
   renderer.setPixelRatio(1);
   renderer.setSize(width,height,false);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.03;
   const {scene,camera,advance,close}=fixture(width,height);
+  let fight;
   try {
-    advance(0);
+    if(kind==="fighters")fight=await addFightFixture(scene);
+    advance(0);fight?.advance(0);
     await renderer.compileAsync(scene,camera);
     const timing=await runRenderSample({
-      render:frame=>{advance(frame); renderer.render(scene,camera);},
+      render:frame=>{advance(frame);fight?.advance(frame); renderer.render(scene,camera);},
       nextFrame:()=>new Promise(r=>requestAnimationFrame(r)),now:()=>performance.now(),
       targetHz,interrupted:()=>controller.signal.aborted || document.hidden,
     });
@@ -95,7 +99,7 @@ async function measure(renderer,controller,width,height,targetHz) {
     if (!(drawCalls > 0 && triangles > 0)) throw new Error("The fixture did not report any submitted geometry");
     return {...timing,drawCalls,triangles};
   } finally {
-    close();
+    fight?.close();close();
   }
 }
 
@@ -109,7 +113,7 @@ download.addEventListener("click",()=>{
 });
 
 start.addEventListener("click",async()=>{
-  start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=download.disabled=true;
+  start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=fixtureSelect.disabled=download.disabled=true;
   stop.disabled=false;
   const controller=new AbortController();
   const cancel=()=>controller.abort();
@@ -119,7 +123,9 @@ start.addEventListener("click",async()=>{
   const profile=profileSelect.value;
   const [width,height]=renderLabProfiles[profile]??renderLabProfiles.standard;
   const targetHz=Number(targetSelect.value);
-  const report={schema:1,fixture:"dome-deck-v1",profile,viewport:[width,height],pixelRatio:1,targetHz,
+  const kind=fixtureSelect.value==="fighters"?"fighters":"deck";
+  const report={schema:1,fixture:kind==="fighters"?"dome-fighters-stock-v1":"dome-deck-v1",
+    productionShaderParity:false,profile,viewport:[width,height],pixelRatio:1,targetHz,
     order:reverse.checked?["WebGPU","WebGL"]:["WebGL","WebGPU"]};
   try {
     for(const backend of report.order) {
@@ -141,7 +147,7 @@ start.addEventListener("click",async()=>{
           if(attempt.status!=="ready"){report[backend]=attempt;continue;}
           renderer=attempt.renderer;
         }
-        const result=await measure(renderer,controller,width,height,targetHz);
+        const result=await measure(renderer,controller,width,height,targetHz,kind);
         report[backend]={status:"measured",...result};
       } catch(error) {
         report[backend]={status:controller.signal.aborted?"cancelled":"failed",
@@ -160,7 +166,7 @@ start.addEventListener("click",async()=>{
     output.textContent=JSON.stringify(report,null,2);
     stop.removeEventListener("click",cancel);
     document.removeEventListener("visibilitychange",visibility);
-    start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=download.disabled=false;
+    start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=fixtureSelect.disabled=download.disabled=false;
     stop.disabled=true;
   }
 });
