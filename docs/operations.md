@@ -53,7 +53,7 @@ npm run test:browser
 npm run check:edge
 ```
 
-- `npm test` runs the Node suite and a 252-bout card. `npm run test:card` repeats only the card. `npm run test:rooms` builds and starts a local Worker for integration. The [browser configuration](../playwright.config.js) starts its own local Worker on port 4187. `FRWF_CHROMIUM` can specify an installed executable. Software-rendered browser results cannot establish physical GPU performance.
+- `npm test` runs the Node suite and a 252-bout card. `npm run test:card` repeats only the card. `npm run test:rooms` builds and starts a local Worker with a fresh temporary data directory for each run so admission quotas and catalog state do not carry over. The [browser configuration](../playwright.config.js) starts its own local Worker on port 4187. `FRWF_CHROMIUM` can specify an installed executable. Software-rendered browser results cannot establish physical GPU performance.
 - For policy or animation changes add `npm run test:show`, `npm run test:rematches -- --venues` and `FRWF_FULL_CARD=1 node --test tests/exchange.test.js`. The rematch command compares 506 ordered non-mirror pairings across five venues under rules 17 and the current rules. For current-versus-candidate comparisons run the same fixture on both pinned builds.
 - `node tools/roster-sweep.mjs > bouts.csv` exports a broader report. Keep generated reports out of runtime assets. Capture representative failure seeds, both seat orders and examples at full speed before stepping through contacts.
 - Check [Game acceptance](../.github/workflows/verify.yml) and [Live federation](../.github/workflows/production.yml) for runs on the intended revision. Record local checks, CI results and Cloudflare deployment receipts separately. [Earlier workflow observations](branch-review.md) describe their own dates and revisions.
@@ -94,10 +94,11 @@ Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce
 ./cloudflare-deploy.sh
 ```
 
-The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art and archive, runs the engine, seeded card and room checks, rebuilds, checks expected output and deploys the production configuration with the local Wrangler binary. Credentials are removed from the install and build subshell. The script leaves browser and show qualification to separate commands.
+The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art and archive, runs the engine and seeded card, builds once, runs room checks against that build, checks expected output and deploys the production configuration with the local Wrangler binary. Credentials are removed from the install and build subshell. The script leaves browser and show qualification to separate commands.
 
 | Option | Effect |
 | --- | --- |
+| `--fast` | Runs focused edge limits, first bell, pointer, replay timing and frame budget tests. Skips art, archive, full engine, card and room suites. Mutually exclusive with `--skip-tests`. |
 | `--skip-tests` | Skips art, archive, engine, card and rooms. Keeps install, both HTML entry files, required asset checks, upload and live confirmation |
 | `--dry-run` | Removes deployment credentials and bundles locally. Skips upload and live confirmation |
 | `--dry-run --skip-tests` | Shortest wrapper check. Still installs dependencies, rebuilds, checks required output and bundles |
