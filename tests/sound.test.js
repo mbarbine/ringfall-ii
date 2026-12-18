@@ -127,3 +127,50 @@ test("a missed dive has a smaller solo canvas cue and no completion cheer", () =
   assert.ok(Math.max(...miss.levels) < Math.max(...connect.levels));
   assert.ok(miss.sources.every(s => s.time >= 20 && s.end < 20.3));
 });
+
+test("ground landings use each venue's acoustics while explicit misses stay airy", () => {
+  const cue = {type:"dive-hit", n:17, deck:[2, 0, 1.4]};
+  const captures = ["dome","turkey_dome","yard","backstage","underground"].map(venue=>{
+    const ctx=audioContext();
+    assert.equal(soundEvents(ctx,[cue],20,venue),true);
+    const landing = ctx.sources.map(x=>[x.time,x.end]);
+    const miss = audioContext();
+    assert.equal(soundEvents(miss,[{...cue,type:"kick",outcome:"miss"}],20,venue),false);
+    assert.equal(miss.sources.length,1);
+    assert.ok(miss.sources[0].end < 20.2);
+    return landing;
+  });
+  assert.equal(new Set(captures.map(JSON.stringify)).size,5);
+  assert.ok(captures[2].length < captures[0].length,"outdoors has no opposite-side reflection or ring frame");
+  const stale = audioContext(), current = audioContext();
+  soundEvents(stale,[cue],20,"toString");
+  soundEvents(current,[cue],20,"dome");
+  assert.deepEqual(stale.sources.map(x=>[x.time,x.end]),current.sources.map(x=>[x.time,x.end]));
+});
+
+test("a venue crowd cue is bounded and mute cancels its pending source", async t => {
+  const sample = {duration:2.6};
+  const fetch = t.mock.method(globalThis,"fetch",async()=>({
+    ok:true,arrayBuffer:async()=>new ArrayBuffer(1),
+  }));
+  const hall = audioContext(), yard = audioContext();
+  for (const ctx of [hall,yard]) {
+    ctx.decodeAudioData=async()=>sample;
+    soundEvents(ctx,[{type:"near-fall",n:2}],9);
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+  soundEvents(hall,[{type:"near-fall",n:2}],10,"backstage");
+  soundEvents(yard,[{type:"near-fall",n:2}],10,"yard");
+  assert.ok(yard.sources[0].time<hall.sources[0].time);
+  assert.ok(hall.levels[0]<yard.levels[0]);
+  muteEffects(hall);
+  assert.equal(hall.sources[0].end,10,"future crowd starts have stop scheduled before onset");
+  assert.ok(hall.outputs[0].muted);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(hall.sources.length,1,"decode never enqueues a reaction after mute");
+  soundEvents(hall,[{type:"near-fall",n:3}],11,"backstage");
+  await new Promise(resolve=>setImmediate(resolve));
+  soundEvents(hall,[{type:"near-fall",n:4}],12,"backstage");
+  assert.equal(hall.sources.length,2);
+  assert.equal(fetch.mock.callCount(),2,"one decode per context even across mute");
+});

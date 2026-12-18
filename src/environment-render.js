@@ -1,7 +1,9 @@
+import {debrisCount,debrisPose} from "./debris-pose.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
 import {objectArc, objectProfiles} from "./object-combat.js";
+const debris={};
 const dummy = new T.Object3D(),
   point = new T.Vector3(),
   grip = new T.Vector3();
@@ -108,7 +110,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
 }
 const wood = new T.Color(0x936439),
   metal = new T.Color(0x787e83);
-export function drawEquipment(set, m, actors) {
+export function drawEquipment(set, m, actors, reduced=false) {
   if (!set) return;
   const { models, scars, fragments } = set;
   let k = 0;
@@ -124,6 +126,7 @@ export function drawEquipment(set, m, actors) {
     const model = models[obj.kind];
     if (!model) continue;
     const ground = obj.outside ? -0.67 : 0;
+    const broken=obj.brokenAt!=null&&(m.version<39||m.tick>=obj.brokenAt);
     model.visible = true;
     model.scale.set(1, 1, 1);
     model.rotation.set(0, model.userData.baseAngle ?? 0, 0,"XYZ");
@@ -142,14 +145,14 @@ export function drawEquipment(set, m, actors) {
         model.rotation.z=.13*Math.sin(18*age)*remaining;
       }
     }
-    if(obj.struck!=null && obj.brokenAt==null) {
+    if(obj.struck!=null && !broken) {
       const t=(m.tick-obj.struck)/60;
       const bend=t>=0?.24*Math.sin(21*t)*Math.exp(-t*6.8):0;
       model.rotation.x=bend*Math.cos(obj.bend);
       model.rotation.z=-bend*Math.sin(obj.bend);
     }
-    if (obj.brokenAt != null) {
-      const u = Math.min(1, Math.max(0, (m.tick - obj.brokenAt) / 27)),
+    if (broken) {
+      const u = reduced&&m.version>=39?1:Math.min(1,Math.max(0,(m.tick-obj.brokenAt)/27)),
         pallet = obj.kind === "pallet";
       model.visible = !pallet;
       if (obj.kind==="bin") {
@@ -191,7 +194,18 @@ export function drawEquipment(set, m, actors) {
                 : 0.48) * u;
         model.position.y += 0.09 * u;
       }
-      for (let i = 0; i < (pallet ? 6 : 3); i++) {
+      if(m.version>=39) {
+        for(let i=0;i<debrisCount(obj.kind) && k<fragments.instanceMatrix.count;i++) {
+          if(!debrisPose(debris,obj,i,m.tick,ground,reduced))continue;
+          dummy.position.set(debris.x,debris.y,debris.z);
+          clearDebris(dummy.position,actors,m.players,pallet?.59:.42);
+          dummy.rotation.set(debris.rx,debris.ry,debris.rz);
+          dummy.scale.set(debris.sx,debris.sy,debris.sz);
+          dummy.updateMatrix();
+          fragments.setMatrixAt(k,dummy.matrix);
+          fragments.setColorAt(k++,debris.wood?wood:metal);
+        }
+      } else for (let i = 0; i < (pallet ? 6 : 3); i++) {
         const a = i * 2.399 + obj.x,
           d = (0.26 + (i % 4) * 0.18) * u;
         dummy.position.set(

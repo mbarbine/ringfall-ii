@@ -6,6 +6,7 @@ import { cupQualified, houseSpots } from "./house.js";
 import art from "./data/visuals.json" with { type: "json" };
 import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
+import { groundBounds, groundPlan, groundRouteDistance } from "./ground-route.js";
 export const stops = [
   { id: "dome", x: 0, z: -9, poster: "helltown-throwdown" },
   { id: "turkey_dome", x: -12, z: -4, poster: "turkey-barn" },
@@ -13,9 +14,12 @@ export const stops = [
   { id: "backstage", x: -10, z: 8, poster: "claw-vs-trevor" },
   { id: "underground", x: 9, z: 11, poster: "tournament-opening" },
 ];
+const cup={id:"cup",x:3.3,z:7.3,poster:"tournament-opening"};
+const gates=[...stops,cup];
+export const obstructsGround=(x,z)=>obstructsGym(x,z)||gates.some(
+  s=>Math.abs(x-s.x)<3.06&&Math.abs(z-s.z+2.8)<1.75);
 export async function openGround(arena, id, design = null, visit = {}, isCurrent=()=>true) {
-  const cup = { id: "cup", x: 3.3, z: 7.3, poster: "tournament-opening" };
-  const gates = [...stops, cup];
+  const {minX,maxX,minZ,maxZ}=groundBounds;
   const qualified = cupQualified(visit);
   const selectable=[...(qualified?gates:stops),gym];
   let route =
@@ -24,6 +28,16 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       s.id === "cup" ? !visit.cups : !visit.spots?.includes(s.id),
     ) ??
     selectable[0];
+  let planner=null,plannedGate=null,path=null,meters=null,nextMark=null,routeX,routeZ;
+  function updateRoute(f) {
+    if(plannedGate!==route){planner=groundPlan(route,obstructsGround);plannedGate=route;}
+    else if(routeX===f.x&&routeZ===f.z)return;
+    routeX=f.x;routeZ=f.z;
+    path=planner(f);
+    meters=groundRouteDistance(f,path);
+    nextMark=path?.find(p=>Math.hypot(p.x-f.x,p.z-f.z)>.32)??null;
+  }
+  const distanceLabel=()=>meters==null?"route unavailable":Math.ceil(meters)+" m on foot";
   const [site,card] = await Promise.allSettled([
     stageFairground(gates),
     arena.setCard([id], "yard", [design]),
@@ -65,7 +79,9 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
         ? a
         : b,
     );
-    if (Math.hypot(x - mx(nearest.x), z - mz(nearest.z)) < 28) route = nearest;
+    if (Math.hypot(x - mx(nearest.x), z - mz(nearest.z)) < 28) {
+      route=nearest; updateRoute(f); drawMap(f);
+    }
   });
   function drawMap(f) {
     pen.fillStyle = "#171a18";
@@ -84,13 +100,17 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       pen.lineTo(222, i);
       pen.stroke();
     }
+    pen.fillStyle="#4a4339";
+    for(const gate of gates)pen.fillRect(mx(gate.x-3.06),mz(gate.z-4.55),6.12*5,3.5*4.7);
+    pen.strokeStyle="#65594a";
+    pen.strokeRect(mx(gym.x-4.52),mz(gym.z-3.2),9.04*5,1.25*4.7);
     pen.font = "bold 9px monospace";
     pen.textAlign = "center";
     pen.strokeStyle = "#83c3bd";
     pen.setLineDash([3, 4]);
     pen.beginPath();
     pen.moveTo(mx(f.x), mz(f.z));
-    pen.lineTo(mx(route.x), mz(route.z));
+    for(const p of path??[])pen.lineTo(mx(p.x),mz(p.z));
     pen.stroke();
     pen.setLineDash([]);
     const names = {
@@ -384,6 +404,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   f.exploring = true;
   f.angle = Math.PI;
   clearSightline(f);
+  updateRoute(f);
   drawMap(f);
   return {
     m,
@@ -392,13 +413,13 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       return route.id;
     },
     get direction() {
-      if(route===gym)return "Training Hall · "+Math.ceil(Math.hypot(f.x-gym.x,f.z-gym.z))+" m · Walk onto a practice mat · "+(visit.drills?.length??0)+"/3 cleared";
+      if(route===gym)return "Training Hall · "+distanceLabel()+" · Walk onto a practice mat · "+(visit.drills?.length??0)+"/3 cleared";
       const title = route === cup ? "Federation Cup" : venues[route.id].name;
       return (
         title +
         " · " +
-        Math.ceil(Math.hypot(f.x - route.x, f.z - route.z)) +
-        " m · " +
+        distanceLabel() +
+        " · " +
         (route === cup ? "Two out of three falls" : houseSpots[route.id].goal) +
         " · Grab or tap map to track another gate"
       );
@@ -411,13 +432,9 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       f.speed = mag ? (c.run ? 5.7 : 3) : 0;
       if (mag) {
         const d = f.speed * DT;
-        const nx = clamp(f.x + (c.x / mag) * d, -17, 17),
-          nz = clamp(f.z + (c.z / mag) * d, -15, 15);
-        if (
-          !obstructsGym(nx,nz)&&!gates.some(
-            (s) => Math.abs(nx - s.x) < 3.06 && Math.abs(nz - s.z + 2.8) < 1.75,
-          )
-        ) {
+        const nx = clamp(f.x + (c.x / mag) * d,minX,maxX),
+          nz = clamp(f.z + (c.z / mag) * d,minZ,maxZ);
+        if (!obstructsGround(nx,nz)) {
           f.x = nx;
           f.z = nz;
           f.distance += d;
@@ -429,17 +446,20 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
           0.21,
         );
       }
-      if (m.tick % 4 === 0) drawMap(f);
+      if (m.tick % 4 === 0 || plannedGate!==route) {
+        updateRoute(f);
+        drawMap(f);
+      }
       clearSightline(f);
       fair.update(f, DT, arena.minimizeMotion.matches);
-      const angle = Math.atan2(route.x - f.x, route.z - f.z);
+      const angle=nextMark?Math.atan2(nextMark.x-f.x,nextMark.z-f.z):0;
       pointer.position.set(
         f.x + Math.sin(angle) * 0.88,
         0.085,
         f.z + Math.cos(angle) * 0.88,
       );
       pointer.rotation.y = angle;
-      pointer.visible = Math.hypot(route.x - f.x, route.z - f.z) > 2.75;
+      pointer.visible = !!nextMark && Math.hypot(route.x - f.x,route.z - f.z)>2.75;
       animateGym(f);
       this.near=stations.find(s=>Math.hypot(s.x-f.x,s.z-f.z)<1.24)??gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
       return this.near && (this.near !== cup || qualified) && c.act === "action"

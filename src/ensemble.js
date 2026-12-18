@@ -18,6 +18,7 @@ import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
 import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
+import {conditionBreath} from "./condition-presentation.js";
 import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
 import { bracePress,fitGroundContact } from "./press-pose.js";
@@ -26,7 +27,7 @@ import { heldPiece } from "./environment.js";
 
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
-export function poseCard(actors, m, blood = true) {
+export function poseCard(actors, m, blood = true, reduced = false) {
   if (m.version === 30) return poseRules30(actors, m, blood);
   if (m.version === 31) return poseRules31(actors, m, blood);
   if (m.version === 32) return poseRules32(actors, m, blood);
@@ -42,7 +43,9 @@ export function poseCard(actors, m, blood = true) {
     const partner = f.target == null ? nearest(m, f) : m.players[f.target];
     actor.rules=m.version;
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
-    pose(actor, f, m.tick, partner, blood, heldPiece(m, f.slot));
+    const gear=heldPiece(m,f.slot);
+    pose(actor,f,m.tick,partner,blood,gear);
+    if(m.version>=39&&!reduced&&!gear)conditionBreath(actor,f,m.tick);
     if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
   }
   if(m.version>=23)for(const f of m.players)

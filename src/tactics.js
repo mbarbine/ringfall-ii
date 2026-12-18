@@ -7,6 +7,7 @@ import { calledStrike, throwChoice, choreography, standingStrike } from "./moveb
 import { moves } from "./league.js";
 import { contactZone } from "./impact.js";
 import { gripThrow } from "./grip-intent.js";
+import { cadenceProbe } from "./tactical-probe.js";
 
 // Select among the same commands a player can send. Separate random streams
 // mean an extra decision never advances the pin or damage sequence.
@@ -44,7 +45,7 @@ function recent(m,f) {
   return history;
 }
 
-function selectStrike(m,f,act,range,plan) {
+function selectStrike(m,f,act,range,plan,probe) {
   const last=recent(m,f);
   const zones=m.version>=14 ? new Set(last.slice(0,4).filter(k=>act==="kick" ?
     moves[k]?.animationKey==="kick" : ["jab","heavyStrike"].includes(moves[k]?.animationKey)).map(contactZone)) : null;
@@ -66,7 +67,7 @@ function selectStrike(m,f,act,range,plan) {
       (same===0?1.1:.26)+(m.options.strategy==="variety"?.58:0):0;
     const targetHabit=m.options.strategy==="variety" ?
       .48*last.filter(id=>contactZone(id)===zone).length/Math.max(1,last.length):0;
-    const score=sample(m,f,m.tick,1350+i*109)-novelty-targetHabit - (same<0?0:same===0?1.4:.54)
+    const score=sample(m,f,m.tick,1350+i*109)-novelty-targetHabit-(probe?.penalty(act,zone)??0) - (same<0?0:same===0?1.4:.54)
       + (zones && !zones.has(zone) ? .21 : 0)
       + (zone==="leg" && plan==="cut" ? .19 : 0)
       + (m.version>=15 && act==="kick" && zone==="head" && range<=1.35 && previous!=="head" ?
@@ -85,6 +86,7 @@ export function tactics(m,f,p,range,dx,dz) {
   const opening=openingStep(m,f,p,range,dx,dz);
   if(opening)return opening;
   const plan=styleAt(m,f,p);
+  const probe=cadenceProbe(m,f);
   const [grab,kick,angle]=profiles[plan];
   const sampleNow=salt=>sample(m,f,m.tick,salt);
   const side=signs(m,f);
@@ -94,7 +96,7 @@ export function tactics(m,f,p,range,dx,dz) {
   if(range>1.38) {
     if(range>5.5)return;
     const run=plan==="press"||range>3.8||f.runTicks>14;
-    const drift=angle*side*(run?.38:1);
+    const drift=angle*side*(probe?.closeGap ? .16:(run?.38:1));
     return {x:dx-dz*drift,z:dz+dx*drift,run};
   }
   if(f.runTicks>18 || f.rebound>0) {
@@ -103,7 +105,7 @@ export function tactics(m,f,p,range,dx,dz) {
   }
   // A short exit buys room to change the next approach. Never back
   // away through the ropes or let a defensive rhythm repeat indefinitely.
-  if(plan==="draw" && p.mode==="ready" && range<1.2 && sampleNow(2287)<.31 &&
+  if(!probe?.closeGap && plan==="draw" && p.mode==="ready" && range<1.2 && sampleNow(2287)<.31 &&
      m.tick-(f.lastExit??-100)>100) {
     f.lastExit=m.tick;
     return {x:-.47*dx+.75*dz*side,z:-.47*dz-.75*dx*side};
@@ -118,11 +120,11 @@ export function tactics(m,f,p,range,dx,dz) {
     choice < grab+(blend?(blend[2]-5)*.028:0)+(p.guard?.32:0)-(f.scout.grip>.5?.09:0))return {act:"grapple"};
   if(p.mode==="attack" && !p.hit && p.age>5 && range<1.32 && sampleNow(8211)<.24)
     return {guard:true};
-  const leg=sampleNow(2017)<kick+(range>1.24?.22:0)+(blend?(blend[1]-blend[3])*.029:0);
+  const leg=sampleNow(2017)<kick+(probe?.kickBias??0)+(range>1.24?.22:0)+(blend?(blend[1]-blend[3])*.029:0);
   if(blend && f.stamina>=14 && sampleNow(2077)<.57)
     return {act:leg?"kick":"punch",x:.23*dx-.18*dz*side,z:.23*dz+.18*dx*side};
-  return selectStrike(m,f,leg?"kick":"punch",range,plan)
-    ??selectStrike(m,f,"punch",range,plan);
+  return selectStrike(m,f,leg?"kick":"punch",range,plan,probe)
+    ??selectStrike(m,f,"punch",range,plan,probe);
 }
 
 function releaseLevel(m,f,p) {
