@@ -1,0 +1,32 @@
+// src/film-edit-list.js
+// A portable edit decision list for recorded exhibition highlights, not a video file.
+import {makeHighlightClip,highlightFrame,highlightTickCost,exhibitionLink} from "./highlight-desk.js";
+const round=n=>Math.round(n*1000)/1000;
+export function filmEditList({marks,recordedThrough,href,card,cinematic=true}){
+  if(!Number.isSafeInteger(recordedThrough)||recordedThrough<0||recordedThrough>21600||
+     !Array.isArray(marks)||!card||!Array.isArray(card.ids)||card.ids.length!==2)
+    throw new TypeError("Invalid recorded exhibition");
+  const clips=[];
+  let cursor=0;
+  for(const mark of [...marks].sort((a,b)=>a.tick-b.tick||b.score-a.score).slice(0,18)){
+    const clip=makeHighlightClip(mark,recordedThrough);
+    if(!clip)continue;
+    const start=Math.max(clip.start,clips.at(-1)?.sourceOut??0);
+    if(start>clip.tick||start>=clip.end)continue;
+    const shots=[];
+    let elapsed=0,previous;
+    for(let tick=start;tick<clip.end;tick++){
+      const frame=highlightFrame(clip,tick,cinematic),angle=frame.shot?.reviewAngle??null;
+      const key=frame.phase+":"+angle;
+      if(key!==previous){shots.push({tick,phase:frame.phase,angle,editSeconds:round(cursor+elapsed)});previous=key;}
+      elapsed+=highlightTickCost(clip,tick,cinematic)/60;
+    }
+    clips.push({label:clip.label,kind:clip.kind,sourceIn:start,contact:clip.tick,sourceOut:clip.end,
+      editInSeconds:round(cursor),editOutSeconds:round(cursor+elapsed),shots,
+      replay:exhibitionLink(href,clip.tick,clip).href});
+    cursor+=elapsed;
+  }
+  return {schema:1,type:"frwf2-exhibition-edit-list",timebase:60,recordedThrough,cinematic,
+    card:{ids:[...card.ids],rules:card.rules,seed:card.seed,venue:card.venue,format:card.format,
+      strategy:card.strategy??"classic"},durationSeconds:round(cursor),clips};
+}
