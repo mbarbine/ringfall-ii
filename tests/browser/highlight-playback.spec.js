@@ -15,7 +15,9 @@ test("recorded exhibition highlight rewinds, plays, pauses, and hands back the c
   await picker.selectOption(String(early));
   const call=page.locator("#call");
   await expect(call).toHaveText(/^Replay · /);
-  await expect(call).toHaveAttribute("data-highlight-phase","end",{timeout:15000});
+  // Software rendering can deliver fewer paints than a physical GPU.
+  // Qualification is the exact tick, not wall time on the CI renderer.
+  await expect(call).toHaveAttribute("data-highlight-phase","end",{timeout:60000});
   await expect(page.locator("#pause")).toHaveText("Resume");
   await expect(timeline).toHaveValue(String(early+54));
   await expect(timeline).toHaveAttribute("max",String(recorded));

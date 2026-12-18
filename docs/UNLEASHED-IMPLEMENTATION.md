@@ -6,6 +6,10 @@ This is the first combat-first candidate for the **Impact** milestone, not a 1.0
 
 ## In this candidate
 
+- **Local latency baseline:** Frame stats expose the latest capture-to-first-pose time and a rolling p95 once at least five local strikes were measured. The sample stops at render submission, not the physical screen.
+- **Floor-safe physical response:** A falling wrist driven inward now slides outside the torso capsule along the support plane. A centered forearm chooses its own side rather than cutting through the body. Only the rules-39 presentation solver changes.
+- **Cleaner cinema depth:** Blur samples reject nearer rails and wrestler silhouettes from farther audience planes. Small blur uses four taps, medium blur eight, and larger blur twelve. Grading alone keeps normal depth testing but does not allocate sampled depth. Performance mode still bypasses the cinema pass.
+
 - **First exchange:** The match desk starts a private Chad–Dale lesson in the Dome. Move, land a real strike, guard a partner reply, then make a real tie-up. The sequence advances only on movement or resolved match events, never on button taps alone. It can be reset and cannot affect records or online play.
 - **Steering:** A released keyboard direction can be consumed for one tick if it falls between samples. Live steering, Guard and explicit attacks win; pressing opposing controls, losing focus or exceeding the short tap window cannot produce a stuck run.
 - **Landing mechanics:** The rules-39 Diving Forearm blends its takeoff and touchdown and brings the head back over the pelvis after contact. The actual guide test uses the shipped Chad and Dale rigs, checks the contact tick, and verifies that both feet plant. Other moves and older rules keep their previous poses.
@@ -21,7 +25,7 @@ This is the first combat-first candidate for the **Impact** milestone, not a 1.0
 
 | Plan scope | Candidate or next concrete gate |
 | --- | --- |
-| 0. Baseline | Branch ancestry checked. Pin a production Worker ID and capture exact desktop, touch and controller baselines before release. |
+| 0. Baseline | Branch ancestry checked. Cloudflare serving Worker 28bbac06 (100%, main 4921f43 on Dec. 18); the public release JSON was not reachable from the verification browser. Record exact desktop, touch and controller baselines before release. |
 | 1. Responsiveness | Receipts, quick steering and a guided first exchange. Next compare fixed-seed five-tap, running, aerial and ground inputs at normal speed. Count each outcome, not just queued commands. |
 | 2–3. Animation and physics | Diving Forearm recentering is measured with actual rigs; keep existing authority. Author and qualify one paired lift/fall and one grounded recovery from approach through release, including fit, clipping and both viewpoints, before generalizing. |
 | 4. Graphics | Local lighting improvement only. Qualify two original/cleared hero assets and one arena, with a physical GPU baseline. Compare WebGL quality tiers against a separate WebGPU prototype before switching renderers. |

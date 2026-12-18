@@ -20,19 +20,39 @@ function lengthConstraint(a,b,length,aWeight,bWeight) {
   a.addScaledVector(difference,aWeight);b.addScaledVector(difference,-bWeight);
 }
 
-function exclude(point,a,b,radius) {
+// Project a settled limb out of its torso capsule without pushing it through
+// the supporting surface. An exact-center contact takes the limb's own side.
+const normal=new Vector3(),defaultOutward=new Vector3(1,0,0);
+export function projectLimbCapsule(point,a,b,radius,minY,outward=defaultOutward) {
   axis.subVectors(b,a);
   const t=clamp(nearest.subVectors(point,a).dot(axis)/Math.max(1e-8,axis.lengthSq()),0,1);
   nearest.copy(a).addScaledVector(axis,t);
   difference.subVectors(point,nearest);
   const distance=difference.length();
-  if(distance<radius && distance>1e-6)point.addScaledVector(difference,radius/distance-1);
+  if(distance>=radius)return;
+  if(distance>1e-6) {
+    const scale=radius/distance-1;
+    if(point.y+difference.y*scale>=minY) {
+      point.addScaledVector(difference,scale);
+      return;
+    }
+  }
+  // Stay in the support plane, perpendicular to the capsule axis, so the
+  // closest point remains fixed even at either endcap.
+  normal.set(-axis.z,0,axis.x);
+  if(normal.lengthSq()<=1e-12)normal.set(outward.x,0,outward.z);
+  if(normal.lengthSq()<=1e-12)normal.copy(defaultOutward);
+  normal.normalize();
+  const offset=difference.dot(normal);
+  const sign=Math.abs(offset)>1e-6?Math.sign(offset):(outward.dot(normal)<0?-1:1);
+  const shift=Math.sqrt(Math.max(0,radius*radius-distance*distance+offset*offset))-sign*offset;
+  point.addScaledVector(normal,sign*shift);
 }
 
 // Integration starts from the sampled authored pose, never a previous paint.
 // That makes pause/seek, skipped frames and two room clients deterministic.
 export function integrateLimb(anchor,bend,tip,options) {
-  const {time,impulse=new Vector3(),floor=0,first,second,arm=true,body=null}=options;
+  const {time,impulse=new Vector3(),floor=0,first,second,arm=true,body=null,outward=defaultOutward}=options;
   const joint=bend.clone(),end=tip.clone(),homeJoint=bend.clone(),homeEnd=tip.clone();
   const jointVelocity=impulse.clone().multiplyScalar(.63),endVelocity=impulse.clone();
   const oldJoint=new Vector3(),oldEnd=new Vector3();
@@ -58,12 +78,13 @@ export function integrateLimb(anchor,bend,tip,options) {
       difference.subVectors(end,anchor);
       const length=difference.length(),reach=clamp(length,shortest,longest);
       if(length>1e-8)end.copy(anchor).addScaledVector(difference,reach/length);
+      const minY=floor+radius;
+      if(joint.y<minY){joint.y=minY;touch=true;}
+      if(end.y<minY){end.y=minY;touch=true;}
       if(body && arm) {
-        exclude(joint,body[0],body[1],body[2]+radius);
-        exclude(end,body[0],body[1],body[2]+radius*.65);
+        projectLimbCapsule(joint,body[0],body[1],body[2]+radius,minY,outward);
+        projectLimbCapsule(end,body[0],body[1],body[2]+radius*.65,minY,outward);
       }
-      if(joint.y<floor+radius){joint.y=floor+radius;touch=true;}
-      if(end.y<floor+radius){end.y=floor+radius;touch=true;}
     }
     jointVelocity.subVectors(joint,oldJoint).multiplyScalar(1/h);
     endVelocity.subVectors(end,oldEnd).multiplyScalar(1/h);
@@ -88,7 +109,7 @@ export function angularImpulse(time,velocity,stiffness=92,damping=13,limit=.27) 
 }
 
 const origin=new Vector3(),knee=new Vector3(),tip=new Vector3(),impulse=new Vector3();
-const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3();
+const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3(),outward=new Vector3();
 export function articulatedFall(actor,f,m) {
   const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;
   const down=f.mode==="down" && actor.mat && !f.matPlay && !actor.mat.catchFall;
@@ -139,8 +160,10 @@ export function articulatedFall(actor,f,m) {
     const branch=hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1;
     const scale=(near?.86:1.13)*(arm?1:.76)*force*branch;
     impulse.set(Math.sin(angle)*.40+c.side*.25,airborne?.12:1.08,Math.cos(angle)*.37).multiplyScalar(scale);
+    const facing=actor.root.rotation.y;
+    outward.set(c.side*Math.cos(facing),0,-c.side*Math.sin(facing));
     const solved=integrateLimb(origin,knee,tip,{time,impulse,floor:actor.root.position.y,
-      first:chain.first,second:chain.second,arm,body});
+      first:chain.first,second:chain.second,arm,body,outward});
     const target=solved.end.lerp(tip,1-weight);
     target.y=Math.max(actor.root.position.y+(arm?.052:c.ankle.y),target.y);
     // Preserve the released baseline's rail/table/solid-object projection.

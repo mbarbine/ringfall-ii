@@ -30,3 +30,22 @@ export function recentInputSummary(receipts, now, duration=5000) {
   ].filter(([count])=>count).map(([count,label])=>count+" "+label).join(", ");
   return summary?" · Input (5s): "+summary:"";
 }
+
+export class PoseLatencySamples {
+  #times=[];
+  observe(capturedAt, submittedAt) {
+    const delay=submittedAt-capturedAt;
+    if(!Number.isFinite(capturedAt)||!Number.isFinite(delay)||delay<0)return;
+    this.#times.push(delay);
+    if(this.#times.length>60)this.#times.shift();
+  }
+  reset(){this.#times.length=0;}
+  summary() {
+    const count=this.#times.length;
+    if(!count)return null;
+    const last=Math.round(this.#times.at(-1));
+    if(count<5)return {last,count,p95:null};
+    const ordered=this.#times.slice().sort((a,b)=>a-b);
+    return {last,count,p95:Math.ceil(ordered[Math.ceil(count*.95)-1])};
+  }
+}

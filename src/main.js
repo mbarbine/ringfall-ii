@@ -12,7 +12,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
-import { inputOverflowCaption, recentInputSummary } from "./input-readout.js";
+import { inputOverflowCaption, recentInputSummary, PoseLatencySamples } from "./input-readout.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
@@ -305,13 +305,13 @@ $("skip-intro").onclick=()=>skipEntrance();
 // A local sample ends when the first moving pose has been submitted.
 // The display, compositor and physical device are outside this measurement.
 const strokeTimes=new Map();
-let poseDelay=null;
+const poseLatencies=new PoseLatencySamples();
 function measureStrike(visual) {
   const f=visual.players[0];
   if(f.mode!=="attack" || !f.strikeKey || f.age<1)return;
   const mark=strokeTimes.get(f.actionStart);
   if(mark==null)return;
-  poseDelay=Math.max(0,Math.round(performance.now()-mark));
+  poseLatencies.observe(mark,performance.now());
   strokeTimes.delete(f.actionStart);
 }
 function measureFrame(dt){
@@ -325,9 +325,12 @@ function measureFrame(dt){
   const inputSummary=replay?"":recentInputSummary(
     input.recentCaptures(ws ? undefined : match?.players[0]), performance.now()
   );
+  const pose=replay?null:poseLatencies.summary();
+  const poseNote=pose?" · Press to pose "+pose.last+" ms"+
+    (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
-    " ms" + queue + (poseDelay==null||replay?"":" · Press to pose "+poseDelay+" ms") + inputSummary;
+    " ms" + queue + poseNote + inputSummary;
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -1500,7 +1503,7 @@ function beginView() {
   takeover=chances=null;
   recording = [];
   strokeTimes.clear();
-  poseDelay=null;
+  poseLatencies.reset();
   lastInput = "";
   replay = null;
   credit = 0;
@@ -2512,6 +2515,8 @@ function resetGym(practice,keepPress=false) {
   if(!keepPress)input.clear();
   gym.practice=practice;
   gym.next=0;
+  strokeTimes.clear();
+  poseLatencies.reset();
   match=createMatch(gymOptions(gym.lesson));
   gym.guide=gym.lesson===firstExchangeLesson?createFirstExchange(match):null;
   eventsSeen=captionEvent=credit=focusUntil=0;
