@@ -1,0 +1,157 @@
+// src/venue-radiance.js
+// Original, analytic, linear-light venue probes. No external HDR asset or simulation RNG.
+const profiles={
+  "dome": {
+    "sky": [
+      0.24,
+      0.27,
+      0.34
+    ],
+    "floor": [
+      0.085,
+      0.065,
+      0.055
+    ],
+    "warm": [
+      5.2,
+      3.85,
+      2.75
+    ],
+    "cool": [
+      2.45,
+      3.65,
+      5.5
+    ],
+    "side": 1,
+    "intensity": 0.34
+  },
+  "turkey_dome": {
+    "sky": [
+      0.27,
+      0.22,
+      0.2
+    ],
+    "floor": [
+      0.1,
+      0.065,
+      0.045
+    ],
+    "warm": [
+      5.5,
+      3.55,
+      2.1
+    ],
+    "cool": [
+      2.1,
+      3.9,
+      4.9
+    ],
+    "side": -1,
+    "intensity": 0.31
+  },
+  "yard": {
+    "sky": [
+      0.2,
+      0.29,
+      0.46
+    ],
+    "floor": [
+      0.055,
+      0.075,
+      0.075
+    ],
+    "warm": [
+      4.4,
+      3.2,
+      1.8
+    ],
+    "cool": [
+      2.2,
+      3.5,
+      5.3
+    ],
+    "side": -1,
+    "intensity": 0.31
+  },
+  "backstage": {
+    "sky": [
+      0.21,
+      0.3,
+      0.3
+    ],
+    "floor": [
+      0.06,
+      0.08,
+      0.08
+    ],
+    "warm": [
+      4.8,
+      4.25,
+      3.4
+    ],
+    "cool": [
+      2.1,
+      4.1,
+      4.4
+    ],
+    "side": -1,
+    "intensity": 0.32
+  },
+  "underground": {
+    "sky": [
+      0.19,
+      0.17,
+      0.28
+    ],
+    "floor": [
+      0.075,
+      0.05,
+      0.085
+    ],
+    "warm": [
+      4.9,
+      3.1,
+      2.55
+    ],
+    "cool": [
+      3.2,
+      2.5,
+      5.5
+    ],
+    "side": 1,
+    "intensity": 0.36
+  }
+};
+function radianceProfile(venue){return Object.hasOwn(profiles,venue)?profiles[venue]:profiles.dome;}
+export function venueRadiance(venue,width=256,height=128){
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<4||height<2||width>1024||height>512)throw new RangeError("Invalid radiance dimensions");
+  const p=radianceProfile(venue),data=new Float32Array(width*height*4);
+  const unit=(x,y,z)=>{const n=Math.hypot(x,y,z);return [x/n,y/n,z/n];};
+  const lamps=[
+    {dir:unit(-p.side*6.8,7.8,4.7),colour:p.warm,sharp:31},
+    {dir:unit(p.side*4.6,3.2,-6.8),colour:p.cool,sharp:24},
+    {dir:unit(0,8,-.8),colour:[1.9,1.8,1.65],sharp:13},
+    {dir:unit(-p.side*2.7,1.4,-4.2),colour:p.cool.map(v=>v*.18),sharp:11}
+  ];
+  for(let y=0;y<height;y++){
+    const phi=Math.PI*(y+.5)/height,dy=-Math.cos(phi),r=Math.sin(phi);
+    const top=Math.max(0,dy),bottom=Math.max(0,-dy);
+    for(let x=0;x<width;x++){
+      const theta=2*Math.PI*((x+.5)/width-.5),dx=r*Math.cos(theta),dz=r*Math.sin(theta);
+      const at=(y*width+x)*4;
+      for(let k=0;k<3;k++)data[at+k]=p.sky[k]*(.47+.53*top)+p.floor[k]*bottom;
+      for(const l of lamps){
+        const dot=dx*l.dir[0]+dy*l.dir[1]+dz*l.dir[2];
+        const amount=Math.exp(l.sharp*(Math.min(1,dot)-1));
+        for(let k=0;k<3;k++)data[at+k]+=l.colour[k]*amount;
+      }
+      data[at+3]=1;
+    }
+  }
+  return {data,width,height,intensity:p.intensity};
+}
+export function immersivePixelRatio(w,h,dpr,cap,quality,phone){
+  if(![w,h,dpr,cap].every(Number.isFinite)||w<=0||h<=0||dpr<=0||cap<=0)return 1;
+  const pixels=quality==="cinema"?8294400:quality==="performance"?1500000:phone?1600000:3500000;
+  return Math.min(dpr,cap,Math.sqrt(pixels/(w*h)));
+}
