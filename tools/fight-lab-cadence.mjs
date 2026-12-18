@@ -51,36 +51,37 @@ export function fairnessResult(classic,trial) {
   return {baseline,candidate,extraHitShareSkew,extraWinnerShareSkew,gates,passed:Object.values(gates).every(Boolean)};
 }
 
-export function qualifyCadence(measure,rules,cases=qualityCases()) {
+export function qualifyCadence(measure,rules,cases=qualityCases(),policy="cadence") {
+  if(!["cadence","personality"].includes(policy))throw Error("Unknown offline policy");
   const splits=cadenceSplits(cases);
-  const reciprocal={classic:[],cadence:[]};
+  const reciprocal={classic:[],[policy]:[]};
   const reports=Object.fromEntries(Object.entries(splits).map(([name,fixtures])=>{
     const audited=options=>{
       const result=measure(options);
       if(name!=="development")reciprocal[options.strategy].push(result);
       return result;
     };
-    return [name,evaluateQuality(audited,rules,["cadence"],fixtures,["cadence"]).reports.cadence];
+    return [name,evaluateQuality(audited,rules,[policy],fixtures,[policy]).reports[policy]];
   }));
-  const fairness=fairnessResult(reciprocal.classic,reciprocal.cadence);
+  const fairness=fairnessResult(reciprocal.classic,reciprocal[policy]);
   const improves=r=>r.delta.familyRepeat<=-cadenceThresholds.minFamilyImprovement&&
     r.delta.worstLull<=cadenceThresholds.maxWorstLullIncrease;
   const gates={quality:Object.values(reports).every(row=>row.passed),
     improvement:improves(reports.development)&&improves(reports.holdout)&&improves(reports.mirrored),
     fairness:fairness.passed};
-  return {schema:2,rules,policy:"cadence",scope:"offline-only",canPublish:false,standardReplay:false,
+  return {schema:2,rules,policy,scope:"offline-only",canPublish:false,standardReplay:false,
     thresholds:cadenceThresholds,scenariosPerSplit:cases.length,simulatedBouts:cases.length*6,
     ...reports,fairness,gates,passed:Object.values(gates).every(Boolean)};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{gate:{type:"boolean"},"verify-determinism":{type:"boolean"}},strict:true});
+  const {values}=parseArgs({options:{gate:{type:"boolean"},"verify-determinism":{type:"boolean"},policy:{type:"string",default:"cadence"}},strict:true});
   const [{measureBout},{currentRules}]=await Promise.all([
     import("../src/card-lab.js"),import("../src/simulation.js")
   ]);
-  const measure=({strategy,...options})=>measureBout(options,{experimentalCadence:strategy==="cadence"});
-  const report=qualifyCadence(measure,currentRules);
-  if(values["verify-determinism"]&&JSON.stringify(report)!==JSON.stringify(qualifyCadence(measure,currentRules)))
+  const measure=({strategy,...options})=>measureBout(options,{experimentalCadence:strategy!=="classic",cadenceVariant:strategy});
+  const report=qualifyCadence(measure,currentRules,qualityCases(),values.policy);
+  if(values["verify-determinism"]&&JSON.stringify(report)!==JSON.stringify(qualifyCadence(measure,currentRules,qualityCases(),values.policy)))
     throw Error("Cadence receipts are not deterministic");
   console.log(JSON.stringify({...report,determinism:values["verify-determinism"]?"identical":"not-run"},null,2));
   if(values.gate&&!report.passed)process.exitCode=1;
