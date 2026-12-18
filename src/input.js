@@ -27,6 +27,7 @@ export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"f
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 // View/Share with RB calls an ordinary throw rather than signature Action.
 const padThrow={button:8,since:39};
+const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 function currentPad() {
   const pads = navigator.getGamepads?.();
   if (!pads) return;
@@ -224,8 +225,10 @@ export class Input {
     return this.edges.length > 0 || this.guardTap>0;
   }
   recentMovement() {
-    if(!this.moveCapture)return this.touchFlick;
-    return this.touchFlick && this.touchFlick.at>this.moveCapture.at?this.touchFlick:this.moveCapture;
+    let latest=this.moveCapture;
+    if(this.touchFlick && (!latest || this.touchFlick.at>latest.at))latest=this.touchFlick;
+    if(this.padFlick && (!latest || this.padFlick.at>latest.at))latest=this.padFlick;
+    return latest;
   }
   get pendingMovement() {
     const capture=this.recentMovement();
@@ -242,7 +245,7 @@ export class Input {
   // Consume once even when live steering, a deliberate action or Guard wins.
   takeMovement(controls,edge,rules,now) {
     const capture=this.recentMovement();
-    this.moveCapture=this.touchFlick=null;
+    this.moveCapture=this.touchFlick=this.padFlick=null;
     if(rules<39 || !capture || now<capture.at || now-capture.at>movementTapWindowMs ||
        edge || controls.guard || controls.x || controls.z)return;
     Object.assign(controls,{x:capture.x,z:capture.z,run:controls.run||capture.run});
@@ -310,7 +313,7 @@ export class Input {
     this.guardTap = 0;
     this.guardAfter = 0;
     this.axes = undefined;
-    this.moveCapture = this.touchFlick = null;
+    this.moveCapture = this.touchFlick = this.padFlick = null;
     this.resetStick();
     this.openTray(false);
     this.held.clear();
@@ -338,7 +341,7 @@ export class Input {
     const has = (...k) => k.some((v) => h.has(v) || t?.has(v));
     const buttons = p?.buttons ?? [];
     const axis = (n, d) =>
-      Math.max(-1, Math.min(1, n + (Math.abs(d ?? 0) > 0.18 ? d : 0)));
+      Math.max(-1, Math.min(1, n + stickAxis(d)));
     return {
       x: axis(
         +has("KeyD", "ArrowRight", "right") - +has("KeyA", "ArrowLeft", "left") + (this.stick?.x ?? 0),
@@ -355,18 +358,35 @@ export class Input {
   }
   // Timers can capture a controller edge while the renderer is stalled,
   // without spending a gameplay tick or consuming a queued command.
-  pollGamepad() {
+  pollGamepad(timerOnly=false) {
     const pad = currentPad();
     const buttons = pad?.buttons ?? [];
     const enabled = !this.active || this.active();
     // A chord can end while the pause menu or a different tab has focus.
     if (!buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
-      this.moveCapture=this.touchFlick=null;
+      this.moveCapture=this.touchFlick=this.padFlick=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;
     }
+    // A timer poll only needs button edges and unsampled stick motion.
+    // Avoid constructing keyboard/touch controls 125 times/s without a pad.
+    if(!pad){
+      this.padFlick=null;
+      this.padDeflected=false;
+      this.padButtons.length=0;
+      if(timerOnly)return;
+    }
     const controls = enabled ? this.controls(pad) : {x:0,z:0,guard:false,run:false,act:null};
+    // Only arm on a fresh deflection. Repeated polls of a held stick must
+    // never synthesize another step after the player returns to neutral.
+    const x=stickAxis(pad?.axes?.[0]),z=stickAxis(pad?.axes?.[1]);
+    const deflected=!!(x||z);
+    if(deflected && !this.padDeflected && enabled && (this.rules?.()??currentRules)>=39){
+      this.padFlick=!controls.guard && (controls.x||controls.z)
+        ? {x,z,run:controls.run,at:performance.now()} : null;
+    }
+    this.padDeflected=deflected;
     if (enabled && buttons[5]?.pressed && !this.padButtons[5]) this.captureGuard();
     // Observe releases over menus without dispatching or assigning press IDs.
     this.padButtons.length = buttons.length;
@@ -411,7 +431,7 @@ export class Input {
     }
     const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls,(entry,reason)=>captureReceipt(this,entry,"canceled",reason));
     this.markStickSampled?.();
-    if(this.moveCapture||this.touchFlick)this.takeMovement(controls,edge,rules,performance.now());
+    if(this.moveCapture||this.touchFlick||this.padFlick)this.takeMovement(controls,edge,rules,performance.now());
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.lastEdgeAt=edge.at;

@@ -6,7 +6,7 @@
 
 ## Impact candidate · input feedback
 
-The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. Physical devices, room play and the wider context matrix remain open.
+The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. The [timing follow-up](docs/evidence/responsive-controls.md) covers quick analog steering and pending commands between frames. Physical devices, room play and the wider context matrix remain open.
 
 ## 0.5.1 integration and follow-up
 

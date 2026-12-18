@@ -248,3 +248,54 @@ test("a slam produces a longer rumble than a block and scales with the landing",
       assert.ok(calls[0][key]<calls[1][key] && calls[1][key]<calls[2][key]);
   });
 });
+
+test("a stick flick between timer polls retains L3 for one tick only",()=>{
+  controller((input,pad)=>{
+    pad.axes=[.7,-.4];pad.buttons[10].pressed=true;input.pollGamepad(true);
+    pad.axes=[0,0];pad.buttons[10].pressed=false;input.pollGamepad(true);
+    assert.equal(input.pendingMovement,true);
+    assert.deepEqual(input.sample(null,39),{x:.7,z:-.4,run:true,guard:false,act:null});
+    assert.equal(input.pendingMovement,false);
+    assert.equal(input.sample(null,39).x,0);
+    pad.axes=[1,0];assert.equal(input.sample(null,39).x,1);
+    input.pollGamepad(true);pad.axes=[0,0];
+    assert.equal(input.sample(null,39).x,0);
+  });
+});
+
+test("stick flicks respect live steering, actions, Guard, expiry and focus",()=>{
+  for(const cause of ["steer","attack","guard","expired","pause","legacy","reset","drift"])
+    controller((input,pad)=>{
+      pad.axes=[cause==="drift"?.18:.8,0];input.pollGamepad(true);pad.axes=[0,0];
+      if(cause==="steer")pad.axes=[0,-1];
+      if(cause==="attack")pad.buttons[0].pressed=true;
+      if(cause==="guard")pad.buttons[5].pressed=true;
+      if(cause==="expired")input.padFlick.at-=200;
+      if(cause==="pause"){input.active=()=>false;input.pollGamepad(true);input.active=()=>true;}
+      if(cause==="reset")input.clear();
+      const cmd=input.sample(null,cause==="legacy"?38:39);
+      assert.equal(cmd.x,0,cause);
+      if(cause==="steer")assert.equal(cmd.z,-1);
+      if(cause==="attack")assert.equal(cmd.act,"punch");
+      if(cause==="guard")assert.equal(cmd.guard,true);
+      assert.equal(input.pendingMovement,false);
+    });
+});
+
+test("unplugging cancels stick intent and idle timer polls skip control sampling",()=>{
+  controller((input,pad)=>{
+    pad.axes[0]=1;
+    input.pollGamepad(true);
+    assert.equal(input.pendingMovement,true);
+    navigator.getGamepads=()=>[];
+    const read=input.controls.bind(input);
+    let reads=0;
+    input.controls=pad=>{reads++;return read(pad);};
+    for(let i=0;i<125;i++)input.pollGamepad(true);
+    assert.equal(reads,0);
+    assert.equal(input.pendingMovement,false);
+    input.held.add("KeyA");
+    assert.equal(input.sample(null,39).x,-1);
+    assert.equal(reads,1);
+  });
+});
