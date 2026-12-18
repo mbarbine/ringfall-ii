@@ -32,6 +32,13 @@ export function matMotion(a,f) {
   const body=free?g.freeStrike?.body??last?.body:beat===g.queued?g.body:last?.body;
   const smack=free&&(g.freeStrike?.smack??last?.smack);
   const bridge=g.bridge?(t-g.bridge.t)/27:0;
+  // These presentation beats are derived from authority age; they never
+  // advance the match or depend on render cadence.
+  const bridgeAge=free && g.bridge ? t-g.bridge.t : -1;
+  const bridgeLift=bridgeAge>=0?smooth((bridgeAge-2)/7)*(1-smooth((bridgeAge-11)/9)):0;
+  const bridgeCatch=bridgeAge>=0?smooth((bridgeAge-8)/6)*(1-smooth((bridgeAge-18)/8)):0;
+  const guardImpact=free && !g.bridge && last?.block && last.t===g.impact &&
+    t>=last.t && t-last.t<8 ? pulse(t-last.t,8) : 0;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
   const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,9):0;
   const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
@@ -58,6 +65,11 @@ export function matMotion(a,f) {
     if(arch) {
       a.pivot.position.y+=.176*arch;
       a.pivot.rotation.z+=.14*g.bridge.side*arch;
+      if(bridgeAge>=0) {
+        a.pivot.position.y+=.065*bridgeLift;
+        a.pivot.rotation.z+=.16*g.bridge.side*bridgeCatch;
+        a.pivot.rotation.y+=.18*g.bridge.side*bridgeCatch;
+      }
     }
     const stand=g.bridge?smooth((bridge-.15)/.85):g.rise?smooth((t-45)/(f.duration-45)):0;
     if(stand){
@@ -67,7 +79,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock:response,tug,turn,dip,side:mountContact?responseSide:side,stand,arch,body:g.impacts?.at(-1)?.body};
+    return {receiver:true,shock:response,tug,turn,dip,side:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -137,16 +149,20 @@ export function matMotion(a,f) {
         height+=.21*arch;
         pitch-=.36*arch;
         roll-=g.bridge.side*.38*arch;
+        height+=.055*bridgeLift-.19*bridgeCatch;
+        pitch+=.29*bridgeCatch;
+        roll-=g.bridge.side*.24*bridgeCatch;
+        yaw-=g.bridge.side*.22*bridgeCatch;
       }
     }
   }
   const holdLean=held?smooth((t-g.freeHold.at)/9):0;
   if(holdLean)anchor(a,height-.035*holdLean,z,pitch+.11*holdLean,roll,yaw);
   else anchor(a,height,z,pitch,roll,yaw);
-  return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,holdLean};
+  return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,holdLean,bridgeLift,bridgeCatch,guardImpact};
 }
 
-export function matLimbs(actor,f,partner) {
+export function matLimbs(actor,f,partner,other) {
   const pose=actor.matBeat;
   if(!pose||!partner)return;
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
@@ -171,6 +187,16 @@ export function matLimbs(actor,f,partner) {
       const up=pose.stand??0;
       aim(arm,s*(.46-.31*brace-.16*up),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13,
         -1.07-.4*brace+1.28*up,s,.28,.35);
+      if(pose.guardImpact) {
+        const screen=s===-side?1:.54;
+        aim(arm,s*(pose.body?.28:.22),pose.body?.40:.48,
+          pose.body?-1.18:-1.38,s,.38,.37,screen*pose.guardImpact);
+      }
+      if(pose.bridgeLift || pose.bridgeCatch) {
+        const catchSide=s===(f.matPlay.bridge?.side??1);
+        aim(arm,s*(catchSide?.52:.29),.12+.28*pose.bridgeLift,
+          catchSide?-.69:-.98,s,.34,.45,Math.max(pose.bridgeLift*.68,pose.bridgeCatch));
+      }
       if(up)aim(leg,s*.20,.111,s*.17,s*.18,.18,1,up);
       continue;
     }
@@ -224,13 +250,31 @@ export function matLimbs(actor,f,partner) {
         partner.bones.chest.getWorldPosition(markTarget);
         aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
       } else if(mount&&lead&&punch) {
-        if(pose.body) {
+        const active=f.matPlay.freestyle && f.matPlay.freeStrike;
+        const covering=active && other?.guard && other.stamina>=4 &&
+          t<active.at ? smooth((t-active.at+6)/6) : pose.guardImpact;
+        const screen=covering && partner.contacts.find(c=>c.side===-side)?.arm;
+        if(screen) {
+          // The receiver's limbs are already solved. Meet the exposed
+          // forearm, not the head hidden behind it.
+          screen.tip.getWorldPosition(markTarget);
+          markTarget.lerp(screen.lower.getWorldPosition(guardElbow),.36);
+          guardCenter.copy(markTarget).add(v.set(0,.06,0).applyQuaternion(q));
+          if(pose.body)partner.bones.chest.getWorldPosition(markTarget);
+          else partner.bones.head.getWorldPosition(markTarget);
+          markTarget.add(v.set(pose.body?.115*s:(pose.smack?.16:.045)*s,
+            pose.body?.11:.12,pose.body?-.055:pose.smack?.055:0).applyQuaternion(q));
+          markTarget.lerp(guardCenter,covering);
+          aim(arm,0,0,0,s,.4,-.3,punch,markTarget);
+        } else if(pose.body) {
           partner.bones.chest.getWorldPosition(markTarget);
           aim(arm,.115*s,.11,-.055,s,.24,-.61,punch,markTarget);
         } else {
           partner.bones.head.getWorldPosition(markTarget);
           aim(arm,(pose.smack?.16:.045)*s,.12,pose.smack?.055:0,s,.4,-.3,punch,markTarget);
         }
+      } else if(mount && pose.bridgeCatch) {
+        aim(arm,s*(.43+.25*pose.bridgeCatch),.13,.16+s*.12,s,.48,-.33,pose.bridgeCatch);
       } else if(mount) {
         aim(arm,s*(.33+.27*pose.arch),(lead?.78:.21)+.25*pose.arch,lead?.1:.44,s,.5,-.45,k);
       } else if(back && actor.rules>=23) {
@@ -243,6 +287,6 @@ export function matLimbs(actor,f,partner) {
     }
   }
 }
-const markTarget=new Vector3(),headAngle=new Quaternion();
+const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(),headAngle=new Quaternion();
 
 
