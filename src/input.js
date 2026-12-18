@@ -1,6 +1,7 @@
-import { bindStick } from "./thumbstick.js";
+import { bindStick, movementTapWindowMs } from "./thumbstick.js";
 import { enqueuePress, captureLimit, intentCaptureLimit } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
+export { movementTapWindowMs };
 // All devices produce the same per-tick command. Held buttons cannot repeat edge actions.
 const keys = {
   KeyJ: "punch",
@@ -18,7 +19,7 @@ const keys = {
 };
 // Keep a brief steering flick that falls entirely between simulation samples.
 const movementKeys=new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
-export const movementTapWindowMs=95;
+
 
 // Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
 export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"fly"};
@@ -79,7 +80,11 @@ export class Input {
     this.lastEdgeAt = null;
     this.active = active;
     this.rules = rules;
-    const {stick,reset} = bindStick(document.getElementById("stick"),active,onAim);
+    const {stick,reset,markSampled} = bindStick(document.getElementById("stick"),active,onAim,flick=>{
+      this.touchFlick=flick && this.rules()>=39 ? {...flick,at:performance.now()} : null;
+      if(this.touchFlick && this.onPress)queueMicrotask(this.onPress);
+    });
+    this.markStickSampled=markSampled;
     this.stick = stick;
     this.resetStick = reset;
     const tray = document.getElementById("moves-tray");
@@ -209,9 +214,14 @@ export class Input {
   get pendingAction() {
     return this.edges.length > 0 || this.guardTap>0;
   }
+  recentMovement() {
+    if(!this.moveCapture)return this.touchFlick;
+    return this.touchFlick && this.touchFlick.at>this.moveCapture.at?this.touchFlick:this.moveCapture;
+  }
   get pendingMovement() {
-    if(!this.moveCapture)return false;
-    const age=performance.now()-this.moveCapture.at;
+    const capture=this.recentMovement();
+    if(!capture)return false;
+    const age=performance.now()-capture.at;
     return age>=0 && age<=movementTapWindowMs;
   }
   captureMovement(at) {
@@ -222,8 +232,8 @@ export class Input {
   }
   // Consume once even when live steering, a deliberate action or Guard wins.
   takeMovement(controls,edge,rules,now) {
-    const capture=this.moveCapture;
-    this.moveCapture=null;
+    const capture=this.recentMovement();
+    this.moveCapture=this.touchFlick=null;
     if(rules<39 || !capture || now<capture.at || now-capture.at>movementTapWindowMs ||
        edge || controls.guard || controls.x || controls.z)return;
     Object.assign(controls,{x:capture.x,z:capture.z,run:controls.run||capture.run});
@@ -270,7 +280,7 @@ export class Input {
     this.guardTap = 0;
     this.guardAfter = 0;
     this.axes = undefined;
-    this.moveCapture = null;
+    this.moveCapture = this.touchFlick = null;
     this.resetStick();
     this.openTray(false);
     this.held.clear();
@@ -322,7 +332,7 @@ export class Input {
     // A chord can end while the pause menu or a different tab has focus.
     if (!buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
-      this.moveCapture=null;
+      this.moveCapture=this.touchFlick=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;
     }
@@ -375,7 +385,8 @@ export class Input {
       }
     }
     const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls,(entry,reason)=>captureReceipt(this,entry,"canceled",reason));
-    if(this.moveCapture)this.takeMovement(controls,edge,rules,performance.now());
+    this.markStickSampled?.();
+    if(this.moveCapture||this.touchFlick)this.takeMovement(controls,edge,rules,performance.now());
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.lastEdgeAt=edge.at;
