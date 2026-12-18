@@ -122,15 +122,35 @@ export class Input {
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
     window.addEventListener("blur", () => this.clear());
+    // A capture request can fail, so an up/cancel anywhere in the page must
+    // release the original button. Lost capture uses the same one-shot path.
+    const release = (e) => {
+      const touch = this.touches.get(e.pointerId);
+      if (!touch) return;
+      const {control:k,element:el} = touch;
+      this.touches.delete(e.pointerId);
+      const remaining = [...this.touches.values()];
+      if (k==="guard" && e.type!=="pointerup" && !remaining.some(t=>t.control==="guard")) this.guardTap=0;
+      if (e.type==="pointerup" && k==="guard" && active()) {
+        // A deliberate Guard release can slide to a move. Cancellation cannot.
+        const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
+        const act=target?.dataset.command || target?.dataset.control;
+        if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act)))
+          this.push(act,e.timeStamp);
+      }
+      if (!remaining.some(t=>t.element===el)) el.classList.remove("held");
+      if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
+    };
+    for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
-        if (!active()) return;
+        if (!active() || this.touches.has(e.pointerId) || (e.button ?? 0)!==0) return;
         e.preventDefault();
         // Capture can fail if the pointer ended while WebGL was drawing.
         // The press still belongs to the fighter.
         try { el.setPointerCapture(e.pointerId); } catch {}
         const k = el.dataset.command || el.dataset.control;
-        this.touches.set(e.pointerId, k);
+        this.touches.set(e.pointerId,{control:k,element:el});
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
         this.guardTap = k==="guard" ? 10 : 0;
@@ -147,24 +167,7 @@ export class Input {
         if(Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call"))
           this.push(k,e.timeStamp);
       });
-      const release = (e) => {
-        const k = this.touches.get(e.pointerId);
-        if (!k) return;
-        if(k==="guard" && e.type!=="pointerup")this.guardTap=0;
-        if (e.type==="pointerup" && k==="guard" && active()) {
-          // One thumb can hold a modifier, slide to a move, then release.
-          const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
-          const act=target?.dataset.command || target?.dataset.control;
-          if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act)))
-            this.push(act,e.timeStamp);
-        }
-        this.touches.delete(e.pointerId);
-        if (![...this.touches.values()].includes(k)) el.classList.remove("held");
-        if (!tray.hidden && k!=="run" && !k.startsWith("call")) this.openTray(false);
-      };
-      el.addEventListener("pointerup", release);
       el.addEventListener("lostpointercapture", release);
-      el.addEventListener("pointercancel", release);
     }
   }
   bind(panel,reset,storage){
@@ -291,7 +294,7 @@ export class Input {
   }
   controls(p) {
     const h = this.held,
-      t = this.touches.size ? new Set(this.touches.values()) : null;
+      t = this.touches.size ? new Set(Array.from(this.touches.values(),touch=>touch.control)) : null;
     const has = (...k) => k.some((v) => h.has(v) || t?.has(v));
     const buttons = p?.buttons ?? [];
     const axis = (n, d) =>
