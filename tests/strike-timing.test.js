@@ -48,7 +48,7 @@ for (const rules of [7,8]) test("buffered punch timing includes recovery under r
 test("queued touches and simultaneous pad presses retain independent control snapshots", () => {
   const input = Object.create(Input.prototype);
   Object.assign(input, {
-    held: new Set(), touches: new Map([[1, "left"], [2, "guard"]]),
+    held: new Set(), touches: new Map([[1, {control:"left"}], [2, {control:"guard"}]]),
     edges: [], padButtons: [],
   });
   const pad = { buttons: Array.from({ length: 12 }, () => ({ pressed: false })), axes: [0, 0] };

@@ -20,17 +20,21 @@ test("pointer capture failure retains one press, while keyboard activation remai
     nodes.set(key,element);return element;
   }
   const button=node("punch");button.dataset.control="punch";
-  let active=true;
+  const guard=node("guard");guard.dataset.control="guard";
+  const run=node("run");run.dataset.control="run";
+  const outside=node("window");
+  let active=true,hit;
+  button.closest=()=>button;
   try {
     Object.defineProperties(globalThis,{
-      window:{configurable:true,value:{addEventListener(){}}},
+      window:{configurable:true,value:outside},
       navigator:{configurable:true,value:{getGamepads:()=>[]}},
       document:{configurable:true,value:{getElementById:node,querySelector:node,addEventListener(){},
-        querySelectorAll:selector=>selector==="[data-control]"?[button]:[]}},
+        elementFromPoint:()=>hit,querySelectorAll:selector=>selector==="[data-control]"?[button,guard,run]:[]}},
     });
     const input=new Input(()=>active,undefined,undefined,()=>currentRules);
     button.fire("pointerdown",{pointerId:7});
-    button.fire("pointerup",{pointerId:7});
+    outside.fire("pointerup",{pointerId:7});
     button.fire("click",{detail:1,pointerType:"mouse"});
     assert.deepEqual(input.edges.map(edge=>[edge.command.act,edge.command.pressId]),[["punch",1]]);
     assert.equal(input.sample(null,currentRules).act,"punch");
@@ -39,6 +43,26 @@ test("pointer capture failure retains one press, while keyboard activation remai
     button.fire("click",{detail:0});
     assert.equal(input.sample(null,currentRules).pressId,2);
     assert.equal(input.sample(null,currentRules).act,null);
+    for(const pointerId of [8,9])run.fire("pointerdown",{pointerId});
+    outside.fire("pointerup",{pointerId:8});
+    assert.equal(input.aim.run,true,"the second touch still holds Run");
+    assert.equal(run.classList.contains("held"),true);
+    outside.fire("pointercancel",{pointerId:9});
+    assert.equal(input.aim.run,false);
+    assert.equal(run.classList.contains("held"),false);
+
+    hit=button;
+    guard.fire("pointerdown",{pointerId:10});
+    outside.fire("pointercancel",{pointerId:10});
+    assert.equal(input.aim.guard,false);
+    assert.equal(input.sample(null,currentRules).act,null,"cancel can't turn Guard into Punch");
+    guard.fire("pointerdown",{pointerId:11});
+    outside.fire("pointerup",{pointerId:11});
+    guard.fire("lostpointercapture",{pointerId:11});
+    assert.equal(input.sample(null,currentRules).act,"punch","a deliberate slide still works exactly once");
+    assert.equal(input.sample(null,currentRules).act,null);
+    assert.equal(guard.classList.contains("held"),false);
+
     active=false;button.fire("click",{detail:0});button.fire("pointerdown",{pointerId:8});
     assert.equal(input.edges.length,0,"a menu must not queue a future attack");
   } finally {
