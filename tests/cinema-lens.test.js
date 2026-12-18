@@ -88,3 +88,29 @@ test("the cinema lens holds the actual GLB rig's head and limbs inside the focus
   assert.equal(zone.value.y, Math.max(...z));
   assert.ok(zone.value.y>zone.value.x);
 });
+
+test("the ring wash covers extended limbs and stays in place across reverse shots",t=>{
+  const previous={focus:studio.focus,grade:studio.grade};
+  t.after(()=>Object.assign(studio,previous));
+  Object.assign(studio,{focus:1,grade:1});
+  const r=fakeRenderer(),a=plainArena(),lens=cinemaLens(r);
+  t.after(lens.dispose);
+  a.immersiveLook=true;
+  const points=[new Vector3(-3,.2,1),new Vector3(1,2,3)];
+  a.actors=points.map(point=>({bones:{head:{getWorldPosition:v=>v.copy(point)}}}));
+  for(const side of [1,-1]){
+    a.camera.position.set(0,3,8*side);
+    a.camera.lookAt(-1,1,2);
+    lens(a,true);
+    const {pool,worldFromClip}=r.renders.at(-1).scene.children[0].material.uniforms;
+    const {x,y,z,w}=pool.value;
+    assert.deepEqual([x,y,w],[-1,2,1]);
+    for(const p of points){
+      assert.ok(Math.hypot(p.x-x,p.z-y)<z);
+      assert.ok(p.clone().project(a.camera).applyMatrix4(worldFromClip.value).distanceTo(p)<1e-9);
+    }
+  }
+  studio.focus=0;
+  lens(a,false);
+  assert.equal(r.renders.at(-1).scene.children[0].material.uniforms.pool.value.w,0);
+});
