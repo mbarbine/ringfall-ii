@@ -48,7 +48,7 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
     if (actor.runningStrike && phase<1)
       range-=(f.stepIn?.travel??0)*(1-smooth(f.age/Math.ceil(60*wind)));
     const pose=actor.turning ? turnPose(id,side,phase,out,range) :
-      runPose(id,side,phase,out,range,height,f.hit);
+      runPose(id,side,phase,out,range,height,f.hit,actor.rules);
     pivot.rotation.x+=pose.pitch;
     pivot.rotation.z+=pose.roll;
     pivot.rotation.y+=pose.yaw;

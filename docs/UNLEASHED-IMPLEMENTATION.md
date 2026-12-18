@@ -1,13 +1,19 @@
 # Ringfall: Unleashed implementation
 
+See the adopted [program charter](ringfall-unleashed-plan.md) for the full scope.
+
 This is the first combat-first candidate for the **Impact** milestone, not a 1.0 release. Keep the existing rule-39 match authority, old authorities, recorder and deployed Worker intact. Validate a complete Chad/Dale card in the Dome before increasing the number of fighters and venues being changed at once.
 
 ## In this candidate
 
+- **First exchange:** The match desk starts a private Chad–Dale lesson in the Dome. Move, land a real strike, guard a partner reply, then make a real tie-up. The sequence advances only on movement or resolved match events, never on button taps alone. It can be reset and cannot affect records or online play.
+- **Steering:** A released keyboard direction can be consumed for one tick if it falls between samples. Live steering, Guard and explicit attacks win; pressing opposing controls, losing focus or exceeding the short tap window cannot produce a stuck run.
+- **Landing mechanics:** The rules-39 Diving Forearm blends its takeoff and touchdown and brings the head back over the pelvis after contact. The actual guide test uses the shipped Chad and Dale rigs, checks the contact tick, and verifies that both feet plant. Other moves and older rules keep their previous poses.
+
 - **Input, not inference:** Every action admitted by the browser capture path has a bounded local receipt. With frame statistics enabled, the match HUD distinguishes waiting, sent-but-unconfirmed, started, and stopped inputs. Unknown or stale rejections do not become unrelated HUD messages. No additional input is sent to the Worker; the diagnostic does not manufacture a strike.
 - **Readable impact:** Strong, confirmed contact feeds a short localized light cue rather than changing the whole exposure. Performance and reduced-motion paths suppress it. A missed aerial gets a smaller solo landing cue without the crowd reaction of a completed move. Camera and match clocks do not slow on behalf of these cues.
-- **Spectator replay:** The selection is a ranked, bounded rundown of events observed in the current bout. Choosing a moment resumes from its lead-in, not after impact. A viewer can still use the existing timeline; no replay file or authority changes.
-- **Fight Lab:** Run `npm run test:fight-lab` for matched-seed comparisons against classic CPU behavior. Use e.g. `npm run test:fight-lab -- --policy variety --gate` to evaluate a candidate; a passing guardrail does not imply a policy should ship. No runtime policy is promoted by this tool.
+- **Spectator replay:** The selection is a ranked, bounded rundown of events observed in the current bout. Selecting one rewinds into a bounded, already-recorded clip, frames the contact, and pauses at the exit. Manual camera and reduced-motion preferences take priority. The usual timeline can take control at any time; no replay file or authority changes.
+- **Fight Lab:** Run `npm run test:fight-lab` for matched-seed comparisons against classic CPU behavior. Use e.g. `npm run test:fight-lab -- --policy variety --gate` to evaluate a candidate; a passing guardrail does not imply a policy should ship. No runtime policy is promoted by this tool. A separate experimental policy trial is deferred until Phase 6.
 - **Release receipts:** Confirm Worker and rules identity, then verify the SHA-256 of the actual built and served entry assets for play and exhibition. A matching URL, 200 response, or version label alone is insufficient.
 - **Repository consolidation:** The Phase 0 branch comparison found no unique commits in the 27 pre-existing non-main branch tips; none were blindly merged or closed. The concurrent main update was only macOS metadata. Remove that metadata and ignore future copies without rewriting history.
 
@@ -16,11 +22,11 @@ This is the first combat-first candidate for the **Impact** milestone, not a 1.0
 | Plan scope | Candidate or next concrete gate |
 | --- | --- |
 | 0. Baseline | Branch ancestry checked. Pin a production Worker ID and capture exact desktop, touch and controller baselines before release. |
-| 1. Responsiveness | Browser receipts and calibrated wording; next compare fixed-seed five-tap, defense, running, aerial and ground inputs at normal speed. Count each outcome, not just queued commands. |
-| 2–3. Animation and physics | Keep existing rig and authority. Author and qualify one paired lift/fall and one grounded recovery from approach through release, including fit, clipping and both viewpoints, before generalizing. |
+| 1. Responsiveness | Receipts, quick steering and a guided first exchange. Next compare fixed-seed five-tap, running, aerial and ground inputs at normal speed. Count each outcome, not just queued commands. |
+| 2–3. Animation and physics | Diving Forearm recentering is measured with actual rigs; keep existing authority. Author and qualify one paired lift/fall and one grounded recovery from approach through release, including fit, clipping and both viewpoints, before generalizing. |
 | 4. Graphics | Local lighting improvement only. Qualify two original/cleared hero assets and one arena, with a physical GPU baseline. Compare WebGL quality tiers against a separate WebGPU prototype before switching renderers. |
 | 5. Broadcast | Observed highlights are playable now in the candidate. Check intrusive cuts, obstruction and replay approach/contact/recovery in exhibition; preserve player control during live matches. |
-| 6. Intelligence | Offline, paired Fight Lab measurement. Improve a policy only when diversity is measurably better with no inactivity or one-sided losses. Explicit commands keep priority. |
+| 6. Intelligence | Offline paired Fight Lab; experimental policy development is deferred until Phase 6. Improve a live policy only when diversity is measurably better with no inactivity or one-sided losses, and preserve old seed playback. Explicit commands keep priority. |
 | 7–8. Fatigue, objects and environment | Keep current match state and object authority. Qualify end-to-end recovery and one persistent breakable interaction with two fighters before expanding the object catalog. |
 | 9. Arena and sound | Differentiate clean contact from a solo miss and respect mute, motion, and performance settings. Normal-speed listening and visual checks still required. |
 | 10–11. World, modes and progression | After core combat qualifies, prototype one playable district and then grow the match formats. Persist only versioned state, keep old saves readable. |

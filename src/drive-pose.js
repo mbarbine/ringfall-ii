@@ -37,9 +37,26 @@ export function turnPose(id,side,phase,out,range) {
   };
 }
 
+// Match the existing arc and its slope at both arc joins, so the feet
+// leave and replant without the velocity jump of a clipped parabola.
+function forearmFlight(out,flight) {
+  if(out<=-.16 || out>=.285)return 0;
+  if(out>=-.115 && out<=.155)return flight;
+  const takeoff=out<-.115;
+  const seam=takeoff?-.115:.155;
+  const duration=takeoff ? .045 : .13;
+  const t=clamp((out-(takeoff?-.16:seam))/duration,0,1);
+  const q=(seam+.16)/.43;
+  const value=4*q*(1-q);
+  const slope=4*(1-2*q)/.43*duration;
+  const h=smooth(t);
+  return takeoff ? value*h+slope*(t-1)*t*t
+    : value*(1-h)+slope*t*(1-t)**2;
+}
+
 // The last running step is already in the simulation. These are offsets
 // relative to the belt, in metres, through takeoff, braking and recovery.
-export function runPose(id,side,phase,out,range,height,hit) {
+export function runPose(id,side,phase,out,range,height,hit,rules=0) {
   const load=Math.sin(Math.PI*smooth(phase/.86));
   const release=smooth((out-.035)/.32);
   const follow=Math.sin(Math.PI*smooth(out/.34));
@@ -59,6 +76,18 @@ export function runPose(id,side,phase,out,range,height,hit) {
     lift=(upper?.28:.33)*flight-.065*load-.09*land;
     across=-side*.07*send;
     forward=clamp((range-.82)*.35,-.07,upper?.17:.06)*send;
+    if (!upper && rules>=39) {
+      // Stage the torso over the stride: load upright, commit into contact,
+      // then bring the belt back over the boots instead of pitching twice.
+      const recenter=smooth((out-.07)/.18);
+      const catchWeight=Math.sin(Math.PI*smooth((out-.285)/.15));
+      const approach=smooth((phase-.18)/.68);
+      flight=forearmFlight(out,flight);
+      pitch=.54*send*approach*(1-.84*recenter)+.07*load-.045*catchWeight;
+      lift=.33*flight-.065*load-.06*catchWeight;
+      forward*=1-.85*recenter;
+      roll*=1-.60*recenter;
+    }
   } else if (risingKnee(id)) {
     // A short airborne phase peaking at contact, then absorb the landing.
     const t=clamp((out+.192)/.405,0,1);

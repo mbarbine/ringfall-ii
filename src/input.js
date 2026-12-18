@@ -16,6 +16,10 @@ const keys = {
   KeyU: "fly",
   KeyY: "throw",
 };
+// Keep a brief steering flick that falls entirely between simulation samples.
+const movementKeys=new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
+export const movementTapWindowMs=95;
+
 // Preserve existing custom bindings. Direct moves are fallbacks on unbound keys.
 export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"fly"};
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
@@ -113,6 +117,8 @@ export class Input {
       else if(!e.repeat && extraKeys[e.code])this.push(extraKeys[e.code],e.timeStamp);
       else if(!e.repeat && /^Digit[1-4]$/.test(e.code))this.push("call"+e.code.at(-1),e.timeStamp);
       this.held.add(e.code);
+      if(!e.repeat && movementKeys.has(e.code) && this.captureMovement(performance.now()) && this.onPress)
+        queueMicrotask(this.onPress);
     });
     window.addEventListener("keyup", (e) => this.held.delete(e.code));
     window.addEventListener("blur", () => this.clear());
@@ -200,6 +206,25 @@ export class Input {
   get pendingAction() {
     return this.edges.length > 0 || this.guardTap>0;
   }
+  get pendingMovement() {
+    if(!this.moveCapture)return false;
+    const age=performance.now()-this.moveCapture.at;
+    return age>=0 && age<=movementTapWindowMs;
+  }
+  captureMovement(at) {
+    if((this.rules?.()??currentRules)<39)return false;
+    const {x,z,run}=this.controls(currentPad());
+    this.moveCapture=x||z?{x,z,run,at}:null;
+    return !!this.moveCapture;
+  }
+  // Consume once even when live steering, a deliberate action or Guard wins.
+  takeMovement(controls,edge,rules,now) {
+    const capture=this.moveCapture;
+    this.moveCapture=null;
+    if(rules<39 || !capture || now<capture.at || now-capture.at>movementTapWindowMs ||
+       edge || controls.guard || controls.x || controls.z)return;
+    Object.assign(controls,{x:capture.x,z:capture.z,run:controls.run||capture.run});
+  }
   captureGuard() {
     this.guardTap = Math.max(this.guardTap || 0, 1);
     this.guardAfter = this.pressSerial ?? 0;
@@ -242,6 +267,7 @@ export class Input {
     this.guardTap = 0;
     this.guardAfter = 0;
     this.axes = undefined;
+    this.moveCapture = null;
     this.resetStick();
     this.openTray(false);
     this.held.clear();
@@ -293,6 +319,7 @@ export class Input {
     // A chord can end while the pause menu or a different tab has focus.
     if (!buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
+      this.moveCapture=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;
     }
@@ -345,6 +372,7 @@ export class Input {
       }
     }
     const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls,(entry,reason)=>captureReceipt(this,entry,"canceled",reason));
+    if(this.moveCapture)this.takeMovement(controls,edge,rules,performance.now());
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.lastEdgeAt=edge.at;
