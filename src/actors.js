@@ -498,7 +498,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       : 1;
   const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
-  a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
+  if(a.rules>=39 && f.mode==="ready" && f.speed>.1 && Number.isFinite(f.gaitPhase) &&
+     !f.exploring && !f.reaction && !f.launch && !f.salute) a.root.rotation.y=f.angle;
+  else a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
   a.matBeat=f.matPlay?matMotion(a,f):null;
