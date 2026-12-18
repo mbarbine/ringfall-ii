@@ -1,12 +1,20 @@
 // Opt-in local practice only. Never select this from a saved match, room or replay.
 export const freeMountLesson=Object.freeze({
   id:"free-mount",title:"Open mat practice",drill:"mat",
-  line:"Mount on Jump · Punch or Smack · Grab for hold · Dodge to dismount",
+  line:"Guard + Punch to mount · Punch, Body Hook or Smack · Grab for hold · Dodge to dismount",
   script:Object.freeze({})
 });
-export function freeMountCue(m) {
-  const p=m.players[0],g=p?.matPlay;
-  if(p?.mode!=="mat" || g?.id!=="mount")return "Jump / Pin beside your downed partner to mount";
+export function freeMountCue(m,seat=0) {
+  const p=m.players[seat],g=p?.matPlay;
+  if(seat===1) {
+    if(p?.mode!=="grounded" || g?.id!=="mount")return "Defend the mount · Hold Guard or Dodge the approach";
+    if(p.stamina<4)return "Low stamina · Watch the contact";
+    if(p.stamina<6)return "Hold Guard · Too tired to escape";
+    if(g.freeHold)return "Mat hold · Grab or Dodge to escape";
+    if(g.freeStrike)return "Strike coming · Hold Guard";
+    return "Escape opening · Grab or Dodge";
+  }
+  if(p?.mode!=="mat" || g?.id!=="mount")return "Hold Guard + Punch to mount beside your downed partner";
   if(!g.freestyle)return "Mounting · Wait for contact";
   if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
   if(g.freeStrike)return "Strike committed · Time the next tap";

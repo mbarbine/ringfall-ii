@@ -123,6 +123,7 @@ import {deal,targets,rivalNames} from "./wild-card.js";
 import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
 import {freeMountLesson,freeMountCue} from "./free-mount.js";
+import {openMatSeat,openMatPartner} from "./open-mat-drill.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 let gym=null;
@@ -1462,7 +1463,7 @@ function paintHud(m = match) {
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
-    if(gym.lesson===freeMountLesson)label(coach,freeMountCue(m));
+    if(gym.lesson===freeMountLesson)label(coach,freeMountCue(m,seat));
     else if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
@@ -1603,7 +1604,7 @@ async function play(
       if(options.gymId) {
         const lesson=gymLessons.find(l=>l.id===options.gymId);
         const guide=makeGymGuide(lesson,game);
-        gym={lesson,practice:!!guide||lesson===freeMountLesson,guide,rate:1,next:0};
+        gym={lesson,practice:!!guide||lesson===freeMountLesson,guide,rate:1,next:0,matMode:"passive"};
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -1989,16 +1990,18 @@ function advancePlay(now, singleStep = false) {
             else credit=0;
             break;
           }
-          const cmd=gym.practice?input.sample(match.players[0],match.version):gym.lesson.script[match.tick]??{};
-          if(gym.practice && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
+          const openMat=gym.practice&&gym.lesson===freeMountLesson;
+          const activeSeat=openMat?openMatSeat(gym.matMode):0;
+          const cmd=gym.practice?input.sample(match.players[activeSeat],match.version):gym.lesson.script[match.tick]??{};
+          if(gym.practice && activeSeat===0 && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
             break;
           }
-          const partner=gym.guide?gymGuidePartner(gym,match):
+          const partner=openMat?openMatPartner(match,gym.matMode):gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
-          const gymStep=gym.practice&&gym.lesson===freeMountLesson?stepMountPractice:step;
-          gymStep(match,{0:cmd,1:partner});
-          if(gym.practice && match.version>=39)input.observeAuthority(match.players[0]);
+          const gymStep=openMat?stepMountPractice:step;
+          gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner});
+          if(gym.practice && match.version>=39)input.observeAuthority(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
@@ -2519,6 +2522,9 @@ function closeGym() {
 function showGym() {
   $("gym-bar").hidden=false;
   $("gym-choice").value=gym.lesson.id;
+  const matMode=$("open-mat-role");
+  matMode.hidden=gym.lesson!==freeMountLesson;
+  matMode.value=gym.matMode??"passive";
   $("gym-watch").setAttribute("aria-pressed",String(!gym.practice));
   $("gym-try").setAttribute("aria-pressed",String(gym.practice));
   label($("gym-try"),gym.practice?"Reset":"Your turn");
@@ -2527,7 +2533,8 @@ function showGym() {
   $("gym-watch").hidden=!!cue||gym.lesson===freeMountLesson;
   $("gym-quick").hidden=!cue?.complete;
   label($("gym-line"),cue?gym.lesson.title+"   /   "+cue.label:
-    (gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
+    (gym.practice?"Your turn   /   ":"Watch   /   ")+
+    (gym.lesson===freeMountLesson&&seat===1?"Hold Guard · Grab or Dodge when you see an opening":gym.lesson.line));
 }
 function resetGym(practice,keepPress=false) {
   if(!gym || !arena)return;
@@ -2537,6 +2544,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   match=createMatch(gymOptions(gym.lesson));
+  seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
   localPrevious=pendingImpact=null;
@@ -2565,6 +2573,12 @@ $("gym-choice").onchange=()=>{
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});
+$("open-mat-role").onchange=event=>{
+  if(!gym || gym.lesson!==freeMountLesson)return;
+  gym.matMode=event.currentTarget.value;
+  event.currentTarget.blur();
+  resetGym(true);
+};
 $("gym-watch").onclick=()=>resetGym(false);
 $("gym-try").onclick=()=>resetGym(true);
 $("gym-speed").onclick=()=>{
