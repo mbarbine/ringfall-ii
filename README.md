@@ -1,5 +1,7 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+**Unleashed development:** [current changes, gates and remaining work](docs/UNLEASHED-IMPLEMENTATION.md).
+
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Screenshot repair and execution plan](docs/combat-repair-plan.md) · [Check the live build](https://frwf2.ja1.io/api/release)
 
 ## Contact Repair · 0.5.1 · rules 39

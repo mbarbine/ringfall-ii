@@ -49,6 +49,21 @@ export function migrateBindings(saved) {
   }
   return map;
 }
+// Local-only capture receipts complement simulation receipts without changing the wire or replay.
+export const inputCaptureHistoryLimit=32;
+function captureReceipt(input,edge,status,reason,queueMs) {
+  const {pressId,act}=edge.command;
+  if(pressId==null)return;
+  const log=input.captureHistory??(input.captureHistory=[]);
+  const entry={pressId,act,at:edge.at,status,...(reason?{reason}:{}),...(queueMs==null?{}:{queueMs})};
+  const index=log.findIndex(receipt=>receipt.pressId===pressId);
+  if(index>=0)log[index]=entry;
+  else {log.push(entry);if(log.length>inputCaptureHistoryLimit)log.shift();}
+}
+function discardCaptures(input,reason) {
+  for(const edge of input.edges)captureReceipt(input,edge,"canceled",reason);
+  input.edges.length=0;
+}
 export class Input {
   constructor(active, onPress, onAim, rules = () => currentRules) {
     this.onPress = onPress;
@@ -193,17 +208,34 @@ export class Input {
   push(act, at, controls) {
     if(this.active && !this.active())return;
     const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
-    if(!command)return;
+    if(!command){
+      // Use a local-only ID so an unavailable special never renumbers accepted presses.
+      const pressId=this.unavailableCaptureId=(this.unavailableCaptureId??0)-1;
+      captureReceipt(this,{command:{act,pressId},at},"rejected","call-unavailable");
+      return;
+    }
     const pressId=this.pressSerial=(this.pressSerial??0)+1;
     const limit=(this.rules?.() ?? currentRules) <= 30 ? captureLimit : intentCaptureLimit;
-    if (!enqueuePress(this.edges,{...command,pressId},at,limit)) {
+    const edge={command:{...command,pressId},at};
+    if (!enqueuePress(this.edges,edge.command,at,limit)) {
+      captureReceipt(this,edge,"rejected","queue-full");
       this.rejected={act,reason:"queue-full",at};
       return;
     }
+    captureReceipt(this,edge,"captured");
     this.onCapture?.(act);
     // Run after the keyboard/pointer handler has updated held state. Polling
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
+  }
+  recentCaptures(fighter) {
+    const decisions=new Map((fighter?.inputReceipts??[]).map(receipt=>[receipt.pressId,receipt]));
+    return (this.captureHistory??[]).map(entry=>{
+      const decision=entry.status==="dispatched"?decisions.get(entry.pressId):null;
+      if(!decision)return {...entry};
+      const {status,reason,tick}=decision;
+      return {...entry,authority:{status,reason,tick}};
+    });
   }
   clear() {
     this.rejected = null;
@@ -214,7 +246,7 @@ export class Input {
     this.openTray(false);
     this.held.clear();
     this.touches.clear();
-    this.edges = [];
+    discardCaptures(this,"input-reset");
     // Keep physical button history across pauses, focus changes and entrances.
     // A held attack needs a release and a new press.
     const buttons = currentPad()?.buttons ?? [];
@@ -261,7 +293,7 @@ export class Input {
     // A chord can end while the pause menu or a different tab has focus.
     if (!buttons[5]?.pressed) this.chordHeld = false;
     if (!enabled) {
-      this.edges.length = 0;
+      discardCaptures(this,"input-inactive");
       this.guardTap = 0;
     }
     const controls = enabled ? this.controls(pad) : {x:0,z:0,guard:false,run:false,act:null};
@@ -312,11 +344,12 @@ export class Input {
         controls.guard = true;
       }
     }
-    const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls);
+    const edge = rules>=21 ? this.edges.shift() : readPress(this.edges, fighter, controls,(entry,reason)=>captureReceipt(this,entry,"canceled",reason));
     if (!edge) return controls;
     // Only browser queue time is observable. Do not transmit it to the Worker.
     this.lastEdgeAt=edge.at;
     this.queueMs = Math.max(0, Math.round(performance.now() - edge.at));
+    captureReceipt(this,edge,"dispatched",null,this.queueMs);
     if(rules<39) {
       const {pressId,...legacy}=edge.command;
       return legacy;
@@ -329,12 +362,12 @@ export class Input {
 // startup ticks. Allow one more intentional press behind a confirmed link.
 // Never manufacture a command while a button is held. Record the resulting
 // command on the tick it enters the simulation so saved bouts stay exact.
-export function readPress(edges, fighter, controls) {
+export function readPress(edges, fighter, controls, discard=()=>{}) {
   const first = edges[0];
   if (!fighter || !first) return edges.shift();
   const tap = e => ["punch", "kick", "grapple"].includes(e.command.act);
   if (first.waiting && (fighter.mode !== "attack" || controls.guard)) {
-    edges.shift();
+    discard(edges.shift(),"legacy-interruption");
     return edges.shift();
   }
   if (fighter.mode !== "attack" || !fighter.strikeKey || !tap(first) ||
@@ -343,10 +376,16 @@ export function readPress(edges, fighter, controls) {
     first.waiting = (first.waiting ?? 0) + 1;
     // One spare tap maximum. Keep defensive and contextual inputs immediate.
     const interrupt = edges.findIndex(e => !tap(e) || e.command.guard);
-    if (interrupt > 0) return edges.splice(0,interrupt+1).at(-1);
-    if (fighter.buffer && edges.length > 1) edges.splice(1);
+    if (interrupt > 0) {
+      const cut=edges.splice(0,interrupt+1);
+      const accepted=cut.pop();
+      for(const entry of cut)discard(entry,"legacy-interruption");
+      return accepted;
+    }
+    if (fighter.buffer && edges.length > 1)
+      for(const entry of edges.splice(1))discard(entry,"legacy-buffer-full");
     if (first.waiting > 32 || (fighter.hit && !fighter.confirmed && fighter.buffer))
-      edges.shift();
+      discard(edges.shift(),first.waiting>32?"legacy-expired":"legacy-unconfirmed");
     return;
   }
   return edges.shift();

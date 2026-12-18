@@ -10,6 +10,7 @@ import { fighters, venues } from "./league.js";
 import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
+import { HighlightDesk } from "./highlight-desk.js";
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
@@ -36,6 +37,7 @@ const options = {
 };
 const cheers = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 let tape, m, prior, clock, debt, audio, sound = false, paused = false;
+let highlightDesk, shownHighlightRevision;
 let loading = true, requesting = false, available = false, speed = 1;
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -246,7 +248,10 @@ function restart() {
   arena.poseTick = null;
   pause(false);
   $("pause").disabled = false;
+  highlightDesk = new HighlightDesk();
+  shownHighlightRevision = -1;
   $("moments").length = 1;
+  $("moments").value = "";
   $("call").textContent = "";
   cheers.pause();
 }
@@ -337,11 +342,18 @@ function update() {
   $("prev").disabled = !m.tick;
   $("step").disabled = !!m.result;
   $("pause").disabled = false;
-  for (let i = $("moments").length - 1; i < tape.moments.length; i++) {
-    const event = tape.moments[i];
-    $("moments").add(new Option(time(event.tick) + " · " + event.label, event.tick));
+  const picker=$("moments");
+  // Don't move a keyboard or touch user's active selection mid-bout.
+  if (shownHighlightRevision !== highlightDesk.revision && document.activeElement !== picker) {
+    picker.length = 1;
+    for (const mark of highlightDesk.rows) {
+      const option = new Option(time(mark.tick) + " · " + mark.kind + ": " + mark.label, mark.tick);
+      option.dataset.start = String(mark.start);
+      picker.add(option);
+    }
+    shownHighlightRevision = highlightDesk.revision;
   }
-  $("moments").disabled = tape.moments.length === 0;
+  picker.disabled = picker.length===1;
   for (const f of m.players) {
     $("hp"+f.slot).value=f.hp;
     lines[f.slot](f);
@@ -395,6 +407,7 @@ function draw(now, frame) {
 function advance(){
   const fresh=m.tick===tape.length;
   const events=tape.advance()??[];
+  if(fresh)highlightDesk.observe(m.tick,events,m.result);
   if(fresh)for(const event of events){
     recordPattern(pattern,event);
     if(event.outcome!=="hit" || !event.move)continue;
@@ -435,8 +448,9 @@ $("seek").oninput = e => seek(e.target.valueAsNumber);
 $("prev").onclick = () => seek(m.tick - 1);
 $("step").onclick = () => seek(m.tick + 1);
 $("moments").onchange = e => {
-  if (!e.target.value) return;
-  seek(Math.max(0,Number(e.target.value) - 70));
+  const start = e.target.selectedOptions[0]?.dataset.start;
+  if (start == null || loading || table.session) return;
+  seek(Number(start));
   e.target.value = "";
   pause(false);
 };

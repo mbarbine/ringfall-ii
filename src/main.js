@@ -12,6 +12,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
+import { inputOverflowCaption, recentInputSummary } from "./input-readout.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
@@ -319,10 +320,13 @@ function measureFrame(dt){
   const sorted=frames.slice().sort((a,b)=>a-b);
   const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
   $("frame-readout").hidden=false;
-  const queue = input.queueMs == null ? "" : " · Input queue " + input.queueMs + " ms";
+  const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
+  const inputSummary=replay?"":recentInputSummary(
+    input.recentCaptures(ws ? undefined : match?.players[0]), performance.now()
+  );
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
-    " ms" + queue + (poseDelay==null?"":" · Press to pose "+poseDelay+" ms");
+    " ms" + queue + (poseDelay==null||replay?"":" · Press to pose "+poseDelay+" ms") + inputSummary;
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -1083,8 +1087,8 @@ function paintHud(m = match) {
     d = (m.version === 30 ? rules30Drills : m.version === 31 ? rules31Drills : m.version === 32 ? rules32Drills : drills)[m.options.drill];
   const decision=inputCaption(p,m.tick,event?.t??-1);
   if(decision && !replay)label(feed,decision);
-  if(!replay && input.rejected && performance.now()-input.rejected.at<650)
-    label(feed,"Finish the current combination");
+  const overflow=!replay&&inputOverflowCaption(input.rejected,performance.now());
+  if(overflow)label(feed,overflow);
   const range = Math.min(
     ...m.players
       .filter((o) => o !== p && !o.eliminated)

@@ -12,7 +12,7 @@ const rigs={
   yard:        [0xffe1b3,0x96c6ff,0xfec483,1.12,-1],
 };
 const aim=new Vector3(), offset=new Vector3(), tint=new Color();
-export function directLights(arena,m,venue,fill,heat,beat) {
+export function directLights(arena,m,venue,fill,heat,beat,wash) {
   const [warm,cool,bounce,exposure,side]=rigs[arena.venueId]??rigs.dome;
   const {key,rim,renderer}=arena;
   const performance=arena.quality==="performance" || !renderer.shadowMap.enabled;
@@ -61,7 +61,14 @@ export function directLights(arena,m,venue,fill,heat,beat) {
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
   fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);
   fill.intensity=6.8+heat*2.55+beat*3.5;
-  if(m.version>=31 && !performance && !arena.minimizeMotion.matches) {
+  if(m.version>=39 && wash && !performance && !arena.minimizeMotion.matches) {
+    // Keep the key and exposure steady; only the localized fill and rim react.
+    const {x,z,height,amount,surface}=wash;
+    fill.position.lerp(offset.set(x+side*1.1,height,z+1.2),amount*.88);
+    rim.intensity+=(surface ? .81 : .66)*amount;
+    fill.intensity+=(surface ? 3.35 : 2.75)*amount;
+  }
+  if(m.version>=31 && m.version<39 && !performance && !arena.minimizeMotion.matches) {
     const hit=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<37 && e.outcome==="hit" &&
       (e.flight || e.flurry || e.wire || e.mountFinish || e.riposte || e.move==="headbutt" || e.pressure===3));
     if(hit) {

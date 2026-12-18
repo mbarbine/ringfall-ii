@@ -117,3 +117,13 @@ test("sections answer on the audio clock without playing a late cue after decode
     assert.ok(clip.offset + (clip.end - clip.time) * clip.playbackRate.value < sample.duration);
   }
 });
+
+test("a missed dive has a smaller solo canvas cue and no completion cheer", () => {
+  const miss = audioContext(), connect = audioContext();
+  const event = {slot:0, target:1, t:8, n:17};
+  assert.equal(soundEvents(miss, [{...event, type:"dive-miss", outcome:"miss"}], 20), false);
+  assert.equal(soundEvents(connect, [{...event, type:"dive-hit", deck:[3, 0, 1.2]}], 20), true);
+  assert.ok(miss.sources.length >= 2 && miss.sources.length < connect.sources.length);
+  assert.ok(Math.max(...miss.levels) < Math.max(...connect.levels));
+  assert.ok(miss.sources.every(s => s.time >= 20 && s.end < 20.3));
+});
