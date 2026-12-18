@@ -12,7 +12,7 @@ import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
-import { inputOverflowCaption, recentInputSummary, PoseLatencySamples } from "./input-readout.js";
+import { inputOverflowCaption, recentInputSummary, recentInputSequence, PoseLatencySamples } from "./input-readout.js";
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
@@ -121,6 +121,7 @@ import {deal,targets,rivalNames} from "./wild-card.js";
 import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
+import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
@@ -323,9 +324,9 @@ function measureFrame(dt){
   const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
   $("frame-readout").hidden=false;
   const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
-  const inputSummary=replay?"":recentInputSummary(
-    input.recentCaptures(ws ? undefined : match?.players[0]), performance.now()
-  );
+  const time=performance.now();
+  const receipts=replay?[]:input.recentCaptures(ws ? undefined : match?.players[0]);
+  const inputSummary=recentInputSummary(receipts,time)+recentInputSequence(receipts,time);
   const pose=replay?null:poseLatencies.summary();
   const poseNote=pose?" · Press to pose "+pose.last+" ms"+
     (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
@@ -1455,7 +1456,7 @@ function paintHud(m = match) {
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
-    if(gym.guide)label(coach,firstExchangeCue(gym.guide).label);
+    if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
 }
@@ -1594,8 +1595,8 @@ async function play(
         rememberBooking(game.options);
       if(options.gymId) {
         const lesson=gymLessons.find(l=>l.id===options.gymId);
-        const guided=lesson===firstExchangeLesson;
-        gym={lesson,practice:guided,guide:guided?createFirstExchange(game):null,rate:1,next:0};
+        const guide=makeGymGuide(lesson,game);
+        gym={lesson,practice:!!guide,guide,rate:1,next:0};
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -1986,10 +1987,11 @@ function advancePlay(now, singleStep = false) {
             credit=0;
             break;
           }
-          const partner=gym.guide?firstExchangePartner(gym.guide,match):
+          const partner=gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
           step(match,{0:cmd,1:partner});
-          if(gym.guide&&observeFirstExchange(gym.guide,match,cmd))showGym();
+          if(gym.practice && match.version>=39)input.observeAuthority(match.players[0]);
+          if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
             break;
@@ -2049,6 +2051,7 @@ function advancePlay(now, singleStep = false) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
+        if(!replay && match.version>=39)input.observeAuthority(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
           if(settings.stats && cmd.act && capturedAt!=null &&
@@ -2493,7 +2496,12 @@ document.addEventListener("visibilitychange", () => {
 });
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
-const gymLessons=[firstExchangeLesson,...sequences];
+const gymLessons=[firstExchangeLesson,counterClinicLesson,...sequences];
+const makeGymGuide=(lesson,m)=>lesson===counterClinicLesson?createCounterClinic(m):
+  lesson===firstExchangeLesson?createFirstExchange(m):null;
+const gymGuideCue=g=>g.lesson===counterClinicLesson?counterClinicCue(g.guide):firstExchangeCue(g.guide);
+const gymGuidePartner=(g,m)=>g.lesson===counterClinicLesson?counterClinicPartner(g.guide,m):firstExchangePartner(g.guide,m);
+const observeGymGuide=(g,m,cmd)=>g.lesson===counterClinicLesson?observeCounterClinic(g.guide,m):observeFirstExchange(g.guide,m,cmd);
 const gymOptions=lesson=>({ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,
   opening:lesson.opening,mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id});
 function closeGym() {
@@ -2507,10 +2515,10 @@ function showGym() {
   $("gym-try").setAttribute("aria-pressed",String(gym.practice));
   label($("gym-try"),gym.practice?"Reset":"Your turn");
   label($("gym-speed"),gym.rate+"×");
-  const cue=gym.guide&&firstExchangeCue(gym.guide);
+  const cue=gym.guide&&gymGuideCue(gym);
   $("gym-watch").hidden=!!cue;
   $("gym-quick").hidden=!cue?.complete;
-  label($("gym-line"),cue?"First exchange   /   "+cue.label:
+  label($("gym-line"),cue?gym.lesson.title+"   /   "+cue.label:
     (gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
 }
 function resetGym(practice,keepPress=false) {
@@ -2521,7 +2529,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   match=createMatch(gymOptions(gym.lesson));
-  gym.guide=gym.lesson===firstExchangeLesson?createFirstExchange(match):null;
+  gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
   localPrevious=pendingImpact=null;
   arena.snap=true;
@@ -2538,13 +2546,14 @@ function resetGym(practice,keepPress=false) {
 }
 for(const lesson of gymLessons)$("gym-choice").add(new Option(lesson.title,lesson.id));
 $("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
+$("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("gym-choice").onchange=()=>{
   if(!gym)return;
   gym.lesson=gymLessons.find(l=>l.id===$("gym-choice").value);
   $("gym-choice").blur();
-  resetGym(gym.lesson===firstExchangeLesson);
+  resetGym(gym.lesson===firstExchangeLesson || gym.lesson===counterClinicLesson);
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});

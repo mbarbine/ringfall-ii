@@ -1,0 +1,352 @@
+{
+  "schema": 1,
+  "scope": "Unleashed charter phases 0–10",
+  "gates": [
+    {
+      "id": "P0.inventory",
+      "phase": 0,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Review every branch and runtime module; account for all 54 defects and 11 screenshot contracts."
+    },
+    {
+      "id": "P0.provenance",
+      "phase": 0,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Inventory current and historic assets with rights, origin and optimization notes; verify pinned assets, archive trees and branch hygiene."
+    },
+    {
+      "id": "P0.baseline",
+      "phase": 0,
+      "requires": [
+        "automated",
+        "device"
+      ],
+      "criterion": "Record desktop and phone CPU, GPU, memory, input and network baselines tied to exact source."
+    },
+    {
+      "id": "P0.visual-reference",
+      "phase": 0,
+      "requires": [
+        "review"
+      ],
+      "criterion": "Record every fighter, venue and major combat family from both sides, including crowded and ringside viewpoints."
+    },
+    {
+      "id": "P0.replay-release",
+      "phase": 0,
+      "requires": [
+        "automated",
+        "production"
+      ],
+      "criterion": "Test standard and historical replay authority; prove active Worker, source, package/rules and served asset identities."
+    },
+    {
+      "id": "P1.command-pipeline",
+      "phase": 1,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Verify capture through recover receipts for explicit choices and interruptions; five fast real punches each get an accountable terminal decision."
+    },
+    {
+      "id": "P1.context-matrix",
+      "phase": 1,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Exercise the charter input-by-context matrix for standing, sprint, air, front/rear ties, ground, mount, ropes and held objects, on both seats."
+    },
+    {
+      "id": "P1.repertoire",
+      "phase": 1,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Count at least 660 distinct approved moves across the charter's required families; prove distinct execution or tactical value, not cosmetic variants."
+    },
+    {
+      "id": "P1.feedback",
+      "phase": 1,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Validate clean, glancing, blocked, missed and interrupted cues, buffer/cancel windows, defensive escapes, stamina, weight and configurable impact feedback."
+    },
+    {
+      "id": "P2.engine",
+      "phase": 2,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Review skeletal blends, motion matching/warping, retargeting, hands/feet/object IK, root offsets, expressions and active physical reaction."
+    },
+    {
+      "id": "P2.locomotion",
+      "phase": 2,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Qualify acceleration, stopping, pivot, strafe, reverse, sprint, stumble, limp, crawl, climb, ropes and recovery across archetypes."
+    },
+    {
+      "id": "P2.pairs",
+      "phase": 2,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Inspect approach, both grips, load, resistance, interruption, release, fall and recovery for paired lift, throw and grounded cases on real rigs."
+    },
+    {
+      "id": "P2.clip-catalog",
+      "phase": 2,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Inventory and approve at least 1000 usable authored clips or useful variations with provenance and pose/contact checks."
+    },
+    {
+      "id": "P3.authority",
+      "phase": 3,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify hybrid body and grip collision, balance and ragdoll fallback, plus parity between render tiers and replay or room authority."
+    },
+    {
+      "id": "P3.secondaries",
+      "phase": 3,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Inspect hair, garment, ropes and localized canvas response at load, collision and recovery; benchmark any candidate physics backend without promoting it implicitly."
+    },
+    {
+      "id": "P3.materials",
+      "phase": 3,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Verify accumulated environmental damage, object momentum and stable outcomes across chairs, tables, rails and furniture; render-only debris never decides a result."
+    },
+    {
+      "id": "P4.renderer",
+      "phase": 4,
+      "requires": [
+        "automated",
+        "device"
+      ],
+      "criterion": "Benchmark equivalent WebGL2 and WebGPU/TSL scenes for correctness, frame time, memory and fallback on real GPUs and browsers."
+    },
+    {
+      "id": "P4.lighting",
+      "phase": 4,
+      "requires": [
+        "automated",
+        "device",
+        "review"
+      ],
+      "criterion": "Qualify shadows, GI approximation, reflections, AO, skin, fog, film grade, depth and motion through tier and power profiles."
+    },
+    {
+      "id": "P4.heroes",
+      "phase": 4,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Approve two original or cleared hero assets with continuous geometry, face/hands/hair, wear, textures, joints and four LODs before extending the roster."
+    },
+    {
+      "id": "P4.surfaces",
+      "phase": 4,
+      "requires": [
+        "automated",
+        "device",
+        "review"
+      ],
+      "criterion": "Qualify canvas, boot and metal details and LOD stability on Fast, Balanced, Ultra and Cinema profiles at supported resolutions."
+    },
+    {
+      "id": "P5.director",
+      "phase": 5,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Qualify candidate shots against actual fighters, ref, ropes, obstacles and continuity; replay intensity never changes competitive controls."
+    },
+    {
+      "id": "P5.timeline",
+      "phase": 5,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Verify exact archived setup, commitment, contact and aftermath; test share, timeline, free inspection, reduced motion and handoff back to manual controls."
+    },
+    {
+      "id": "P5.export",
+      "phase": 5,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Export and verify a shareable cinematic moment, plus a curated automatic reel, against the same recorded seed and input window."
+    },
+    {
+      "id": "P6.observability",
+      "phase": 6,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify legal reach-first move choices consume only observed history; clear hierarchy for intent, reactions, strategy and offline work."
+    },
+    {
+      "id": "P6.personalities",
+      "phase": 6,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Qualify eight meaningfully differentiated styles with fatigue, patience, risk, preferred range and bounded opponent adaptation."
+    },
+    {
+      "id": "P6.fairness",
+      "phase": 6,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Pass preregistered fresh and reciprocal cohorts for variety, opening, stalls, seat skew and one-sided games; preserve unchanged historic outcomes and explicit-input priority."
+    },
+    {
+      "id": "P7.condition",
+      "phase": 7,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Prove per-region head, torso, arm and leg wear, stamina and composure affect movement, grip, recovery and defense predictably in both seats."
+    },
+    {
+      "id": "P7.feedback",
+      "phase": 7,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Qualify believable injured pose, face, breath and accumulated wear without disturbing contact; optional blood and reduced motion work."
+    },
+    {
+      "id": "P7.results",
+      "phase": 7,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Prove pins, balance and recovery emerge from condition, momentum and opportunity rather than arbitrary health depletion; old rules stay exact."
+    },
+    {
+      "id": "P8.interaction",
+      "phase": 8,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Exercise coherent carry, place, swing, throw, unfold, topple, brace, climb, break and enter actions on the charter's object families."
+    },
+    {
+      "id": "P8.physical-state",
+      "phase": 8,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify object ownership, dimensions, mass, material, contact and grip points, collision and persistent damage across live, room and replay."
+    },
+    {
+      "id": "P8.object-ai",
+      "phase": 8,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Verify legal AI object use, hazard avoidance and interruption recovery without reading pending commands."
+    },
+    {
+      "id": "P9.venues",
+      "phase": 9,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Qualify acoustics, original visual identity, backstage circulation, interaction layout and lighting at each charter venue."
+    },
+    {
+      "id": "P9.crowd",
+      "phase": 9,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Prove individual crowd reactions, section propagation, signs and rivalry voices remain bounded, replayable and never hide contact."
+    },
+    {
+      "id": "P9.audio",
+      "phase": 9,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Qualify directional room audio, distinct hits and misses, material collisions, steps, ropes, cloth, effort, music, crowd, haptics and instant mute on device."
+    },
+    {
+      "id": "P10.core-gate",
+      "phase": 10,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Keep expanded districts unpublished until the core responsive combat, performance and presentation requirements qualify."
+    },
+    {
+      "id": "P10.district",
+      "phase": 10,
+      "requires": [
+        "automated",
+        "playtest",
+        "review"
+      ],
+      "criterion": "Walk a compact Front Royal-inspired district from streets and parking through venues, gym, locker rooms and storefronts; clear obstacles and use real entry gates."
+    },
+    {
+      "id": "P10.persistence",
+      "phase": 10,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Prove relationships, bookings, encounter variation, reputation, training and environmental changes survive correct save migrations and never corrupt replay."
+    }
+  ]
+}

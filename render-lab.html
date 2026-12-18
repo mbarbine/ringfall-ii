@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ringfall II renderer lab</title>
+<style>
+body{max-width:62rem;margin:2rem auto;padding:0 1rem;background:#17171d;color:#f7f3e9;font:1rem/1.5 system-ui,sans-serif}
+button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width:100%;height:auto}
+#preview{aspect-ratio:16/9;background:#262630;margin-top:1rem} pre{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Renderer comparison lab</h1>
+<p>Runs a fixed 960 × 540 slice with Ringfall’s ring canvas print, bending deck and arena lighting. It does not change the game renderer, device settings or save data.</p>
+<p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. Visual parity and full match performance are not tested here.</p>
+<button id="start">Run benchmark</button>
+<button id="stop" disabled>Cancel</button>
+<label><input type="checkbox" id="reverse"> Run WebGPU first</label>
+<div id="preview" aria-hidden="true"></div>
+<pre id="results" aria-live="polite">Not run.</pre>
+</main>
+<script type="module" src="/src/render-lab.js"></script>
+</body>
+</html>

@@ -266,10 +266,21 @@ export class Input {
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
   }
+  observeAuthority(fighter) {
+    const rows=fighter?.inputReceipts,log=this.captureHistory;
+    if(!rows?.length || !log?.length || rows===this.lastReceiptPage)return;
+    this.lastReceiptPage=rows;
+    for(const row of rows) {
+      if(!["started","rejected","canceled","expired"].includes(row.status) || row.pressId==null)continue;
+      const entry=log.find(press=>press.pressId===row.pressId && press.status==="dispatched");
+      if(entry && !entry.authority)entry.authority={status:row.status,reason:row.reason,tick:row.tick};
+    }
+  }
   recentCaptures(fighter) {
+    this.observeAuthority(fighter);
     const decisions=new Map((fighter?.inputReceipts??[]).map(receipt=>[receipt.pressId,receipt]));
     return (this.captureHistory??[]).map(entry=>{
-      const decision=entry.status==="dispatched"?decisions.get(entry.pressId):null;
+      const decision=entry.status==="dispatched"?(entry.authority??decisions.get(entry.pressId)):null;
       if(!decision)return {...entry};
       const {status,reason,tick}=decision;
       return {...entry,authority:{status,reason,tick}};
@@ -277,6 +288,7 @@ export class Input {
   }
   clear() {
     this.rejected = null;
+    this.lastReceiptPage=null;
     this.guardTap = 0;
     this.guardAfter = 0;
     this.axes = undefined;

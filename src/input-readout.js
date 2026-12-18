@@ -49,3 +49,13 @@ export class PoseLatencySamples {
     return {last,count,p95:Math.ceil(ordered[Math.ceil(count*.95)-1])};
   }
 }
+
+// A started transition says nothing about whether the attack made contact.
+const traceActions={punch:"Punch",kick:"Kick",grapple:"Grab",guard:"Guard",dodge:"Dodge",headbutt:"Headbutt",
+  throw:"Throw",jump:"Jump",action:"Action",prop:"Gear",corner:"Climb",fly:"Fly",kung:"Kung kick",smack:"Smack",slam:"Slam",drag:"Drag",taunt:"Taunt"};
+const traceStatuses={captured:"waiting",queued:"queued",dispatched:"sent",started:"started",rejected:"rejected",canceled:"canceled",expired:"expired"};
+export function recentInputSequence(receipts,now,duration=5000) {
+  const latest=receipts.filter(entry=>{const age=now-entry.at;return Number.isFinite(age)&&age>=0&&age<duration;}).slice(-5);
+  const labels=latest.map(entry=>{const status=traceStatuses[entry.authority?.status??entry.status];return status?(traceActions[entry.act]??"Move")+" "+status:"";}).filter(Boolean);
+  return labels.length?" · Last taps: "+labels.join(" / "):"";
+}

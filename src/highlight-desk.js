@@ -91,3 +91,39 @@ export function highlightFrame(clip,tick,cinematic) {
   const rate = 1-.46*proximity*proximity*(3-2*proximity);
   return {phase,rate,shot:reviewAngle==null?null:{...clip.subject,t:clip.tick,reviewAngle}};
 }
+
+const PUBLIC_CARD_FIELDS=["a","b","format","venue","seed","rules","strategy"];
+const REPLAY_LIMIT=360*60;
+
+/** Strip unrelated query data and fragments; links only identify public bouts. */
+export function exhibitionLink(href,tick,clip) {
+  const url=new URL(href), original=url.searchParams;
+  const fields=PUBLIC_CARD_FIELDS.flatMap(key=>original.has(key)?[[key,original.get(key)]]:[]);
+  url.search=new URLSearchParams([["live","0"],...fields]);
+  url.hash="";
+  url.username="";
+  url.password="";
+  if(clip && clip.end<=REPLAY_LIMIT) {
+    url.searchParams.set("highlight",[clip.start,clip.tick,clip.end].join("-"));
+  } else if(Number.isSafeInteger(tick) && tick>=0 && tick<=REPLAY_LIMIT) {
+    url.searchParams.set("tick",String(tick));
+  }
+  return url;
+}
+
+export function readSharedHighlight(params) {
+  if(params.get("live")!=="0" || params.getAll("highlight").length!==1) return null;
+  const str=params.get("highlight");
+  if(!/^(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})-(0|[1-9]\d{0,4})$/.test(str))return null;
+  const [start,tick,end]=str.split("-").map(Number);
+  if(start>tick || tick>end || start>=end || end>REPLAY_LIMIT || tick-start>120 || end-tick>DEFAULT_TAIL) return null;
+  return {start,tick,end};
+}
+
+/** Verify the link against a recorded mark before staging its camera subject. */
+export function resolveSharedHighlight(cue,rows,recordedThrough) {
+  if(!cue || cue.end>recordedThrough)return null;
+  const mark=rows.find(row=>row.start===cue.start && row.tick===cue.tick);
+  const clip=makeHighlightClip(mark,cue.end);
+  return clip?.end===cue.end ? clip : null;
+}
