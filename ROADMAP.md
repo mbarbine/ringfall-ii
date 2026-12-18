@@ -4,6 +4,10 @@
 
 [Complete screenshot repair and upgrade plan](docs/combat-repair-plan.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.5.1-validation.md) · [Operations](docs/operations.md)
 
+## Impact candidate · input feedback
+
+The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. Physical devices, room play and the wider context matrix remain open.
+
 ## 0.5.1 integration and follow-up
 
 The [source review](docs/branch-review.md) combines main through `75a5a692` with Contact Repair `d9b9a70` and the separate room edits. Preserve the archived rules 30–38 paths, including the rules 38 source at Block Party `05cb6b72`. Track results for this revision in the [validation record](docs/evidence/0.5.1-validation.md).

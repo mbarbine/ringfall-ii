@@ -1,3 +1,5 @@
+import {moves} from "./league.js";
+
 // Presentation-only; physical capture is not an authoritative move outcome.
 export function inputOverflowCaption(rejection, now, duration=650) {
   if (!rejection || !Number.isFinite(rejection.at) || !Number.isFinite(now)) return "";
@@ -56,6 +58,16 @@ const traceActions={punch:"Punch",kick:"Kick",grapple:"Grab",guard:"Guard",dodge
 const traceStatuses={captured:"waiting",queued:"queued",dispatched:"sent",started:"started",rejected:"rejected",canceled:"canceled",expired:"expired"};
 export function recentInputSequence(receipts,now,duration=5000) {
   const latest=receipts.filter(entry=>{const age=now-entry.at;return Number.isFinite(age)&&age>=0&&age<duration;}).slice(-5);
-  const labels=latest.map(entry=>{const status=traceStatuses[entry.authority?.status??entry.status];return status?(traceActions[entry.act]??"Move")+" "+status:"";}).filter(Boolean);
+  const labels=latest.map(entry=>{
+    const decision=entry.authority??entry;
+    const status=traceStatuses[decision.status];
+    if(!status)return "";
+    const action=traceActions[entry.act]??"Move";
+    const name=decision.status==="started" && moves[decision.move]?.displayName;
+    if(name)return action+" → "+name+" started";
+    const stopped=["expired","rejected","canceled"].includes(decision.status);
+    const detail=stopped && decision.reason ? " ("+decision.reason.replaceAll("-"," ")+")" : "";
+    return action+" "+status+detail;
+  }).filter(Boolean);
   return labels.length?" · Last taps: "+labels.join(" / "):"";
 }

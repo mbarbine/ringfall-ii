@@ -47,3 +47,12 @@ This is the first combat-first candidate for the **Impact** milestone, not a 1.0
 5. Capture release SHA, Worker version, entry-asset digests, replay cases and performance evidence before promoting; if anything regresses, return to the known-good Worker version rather than hot-editing assets or authority.
 
 The proposed 660 moves, 1,000 authored clips, physical performance targets, photorealistic roster, 100,000-bout qualification, 24-hour hosted soak and open-world district are **not** delivered by this candidate.
+
+## Impact input follow-up on 9220a43
+
+The local frame readout keeps the move attached to each start and explains stopped inputs. Buffered strike timing follows the original press through recovery, including practice on the second side. Timing ends at render submission. Neither a start nor a timing sample proves damage.
+
+- The five-press test runs Punch and Kick separately with keyboard events, pointer events and polled gamepad buttons in both seats. It checks five distinct press IDs, move variation, five blocks, original timestamps, retained move labels and exact simulation replay. The device interfaces are simulated.
+- The Chromium first-exchange test enables frame statistics and requires a measured strike during the playable lesson. It uses the built client and software graphics. Physical device latency and online qualification remain open.
+- The unchanged baseline reproduces the snapshot failures in intent26, second-wind and pursuit. Checking every rules24-authority-baseline fixture independently exposes seed 17 mismatches for rules 15 through 20. The first failing assertion previously hid the remainder.
+- Run `npm run test:legacy` to compare against the checked-in rules 38 implementation. In addition to both existing sample paths, it now compares the six seed 17 cases, both rules 25 tapes and both rules 28 finishes at 60-tick intervals and at the end. These comparisons passed locally. The older pinned assertions still fail and remain a release blocker. No pin, frozen implementation, simulation rule or replay format changed.

@@ -314,8 +314,20 @@ $("skip-intro").onclick=()=>skipEntrance();
 // The display, compositor and physical device are outside this measurement.
 const strokeTimes=new Map();
 const poseLatencies=new PoseLatencySamples();
+function controlledSeat(){
+  return gym?.practice && gym.lesson===freeMountLesson ? openMatSeat(gym.matMode) : 0;
+}
+function observeLocalInput(fighter){
+  input.observeAuthority(fighter);
+  if(settings.stats)rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
+}
+function rememberStroke(tick,at){
+  if(at==null)return;
+  strokeTimes.set(tick,at);
+  if(strokeTimes.size>8)strokeTimes.delete(strokeTimes.keys().next().value);
+}
 function measureStrike(visual) {
-  const f=visual.players[0];
+  const f=visual.players[controlledSeat()];
   if(f.mode!=="attack" || !f.strikeKey || f.age<1)return;
   const mark=strokeTimes.get(f.actionStart);
   if(mark==null)return;
@@ -331,7 +343,8 @@ function measureFrame(dt){
   $("frame-readout").hidden=false;
   const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
   const time=performance.now();
-  const receipts=replay?[]:input.recentCaptures(ws ? undefined : match?.players[0]);
+  const seat=controlledSeat();
+  const receipts=replay?[]:input.recentCaptures(ws ? undefined : match?.players[seat]);
   const inputSummary=recentInputSummary(receipts,time)+recentInputSequence(receipts,time);
   const pose=replay?null:poseLatencies.summary();
   const poseNote=pose?" · Press to pose "+pose.last+" ms"+
@@ -1996,7 +2009,7 @@ function advancePlay(now, singleStep = false) {
           if(gym.openRulesCard) {
             const cmd=sampleControls(match.players[0],match.version);
             stepOpenRulesExhibition(match,{0:cmd});
-            input.observeAuthority(match.players[0]);
+            observeLocalInput(match.players[0]);
             if(match.result){
               paused=true;
               credit=0;
@@ -2029,7 +2042,7 @@ function advancePlay(now, singleStep = false) {
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
           const gymStep=openMat?stepMountPractice:step;
           gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner});
-          if(gym.practice && match.version>=39)input.observeAuthority(match.players[activeSeat]);
+          if(gym.practice && match.version>=39)observeLocalInput(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
             gym.next=now+(gym.practice?1400:680);
@@ -2090,13 +2103,12 @@ function advancePlay(now, singleStep = false) {
             table: { ...match.table },
           };
         step(match, { 0: cmd });
-        if(!replay && match.version>=39)input.observeAuthority(match.players[0]);
+        if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
-          if(settings.stats && cmd.act && capturedAt!=null &&
+          if(match.version<39 && settings.stats && cmd.act && capturedAt!=null &&
              match.players[0].inputFeedback?.pressedAt===match.tick) {
-            strokeTimes.set(match.tick,capturedAt);
-            if(strokeTimes.size>8)strokeTimes.delete(strokeTimes.keys().next().value);
+            rememberStroke(match.tick,capturedAt);
           }
         }
         chances?.observe(match);
