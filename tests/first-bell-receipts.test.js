@@ -118,3 +118,16 @@ test("ownership cancellation closes every queued ground press and leaves a fresh
   for(let t=0;t<140;t++)watch.step([{},{}]);
   assert.equal(m.events.filter(e=>e.outcome==="hit").length,1);
 });
+
+test("the interrupted opening Kick has a moving frame before a nine-tick catch-up ends",()=>{
+  const match=createMatch({rules:39,seed:2,closeStart:true});
+  const frames=[];
+  for(let tick=1;tick<=9;tick++){
+    step(match,{0:tick===1?{act:"kick",pressId:1}:{}});
+    const {mode,age,strikeKey,actionStart}=match.players[0];
+    frames.push({mode,age,strikeKey,actionStart});
+  }
+  assert.deepEqual(frames[1],{mode:"attack",age:1,strikeKey:"K",actionStart:1});
+  assert.equal(frames[8].mode,"stun");
+  assert.equal(frames[8].strikeKey,null);
+});

@@ -2126,6 +2126,13 @@ function advancePlay(now, singleStep = false) {
             credit = Math.min(credit, DT * .95);
           }
         }
+        // A slow first paint can skip from the bell straight to a CPU counter.
+        // Submit the first moving strike frame once, retaining catch-up credit.
+        if (!replay && match.tick === 2 && match.players[0].mode === "attack" &&
+            match.players[0].strikeKey && match.players[0].age === 1) {
+          localPrevious = null;
+          pendingImpact = { game:match, tick:match.tick, at:now };
+        }
         timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
