@@ -483,7 +483,7 @@ export class Arena {
     this.poseTick = null;
   }
   poseOnDeck(m,house=m) {
-    poseCard(this.actors,house,this.blood);
+    poseCard(this.actors,house,this.blood,this.minimizeMotion.matches);
     const v = venues[this.venueId];
     const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
     if (q) {
@@ -557,7 +557,7 @@ export class Arena {
       shadeContact(this.actors,m);
       this.deflection=q;
     }
-    drawEquipment(this.decoration?.equipment, m, this.actors);
+    drawEquipment(this.decoration?.equipment,m,this.actors,this.minimizeMotion.matches);
     liveVenue(this, m);
     this.showLight(this,house,venues[this.venueId],tabletop);
     if(!tabletop){

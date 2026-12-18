@@ -13,6 +13,7 @@ import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvic
 import { contextualChoice } from "./context-command.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, PoseLatencySamples } from "./input-readout.js";
+import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
 import {
@@ -1033,15 +1034,17 @@ function paintHud(m = match) {
       ")";
     // An opening hit often spends less than one point of health.
     const hp=m.version>=31 && p.hp>99 && p.hp<100?p.hp.toFixed(1):Math.ceil(p.hp);
+    const condition=m.version>=39&&!p.eliminated?fighterCondition(p).caption:"";
+    const note=condition?" · "+condition:"";
     el.querySelector(".fighter-stats").textContent = p.eliminated
       ? "Eliminated"
-      : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"
+      : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"+note
       : hp +
         " HP   ·   " +
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS WON" : "");
+        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS WON" : "") + note;
   });
   const sec =
     m.options.format === "brawl"
@@ -1065,7 +1068,7 @@ function paintHud(m = match) {
       const contact=contacts.findLast(e=>e.slamPower>0)??contacts.at(-1);
       if(contact)input.rumble(contact);
     }
-    if (sound && audioCtx && soundEvents(audioCtx, fresh)) {
+    if (sound && audioCtx && soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
       crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
       crowd.currentTime = 0;
       crowd.play().catch(() => {});
@@ -2157,7 +2160,7 @@ function frame() {
         arena.draw(frame,dt,event);
         if(sound && audioCtx && showing.playing && showing.tick>prior){
           const hits=frame.events.filter(e=>e.t>prior && e.t<=showing.tick);
-          if(hits.length)soundEvents(audioCtx,hits);
+          if(hits.length)soundEvents(audioCtx,hits,audioCtx.currentTime,frame.options?.venue ?? match.options.venue);
         }
       }
     }else closeImpact();

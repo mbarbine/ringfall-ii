@@ -93,10 +93,10 @@ function checkedBout(measure,scenario,strategy) {
   return result;
 }
 
-export function evaluateQuality(measure,rules,selected=policies,cases=qualityCases()) {
+export function evaluateQuality(measure,rules,selected=policies,cases=qualityCases(),allowed=policies) {
   if(typeof measure!=="function"||!Number.isSafeInteger(rules)||rules<1||
      !Array.isArray(selected)||!selected.length||new Set(selected).size!==selected.length||
-     selected.some(policy=>!policies.includes(policy))||!Array.isArray(cases)||!cases.length||cases.length>100||
+     selected.some(policy=>!allowed.includes(policy))||!Array.isArray(cases)||!cases.length||cases.length>100||
      new Set(cases.map(row=>row.seed)).size!==cases.length) throw Error("Invalid Fight Lab matrix");
   const baseline=cases.map(row=>{
     const scenario={...row,rules};

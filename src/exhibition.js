@@ -399,7 +399,7 @@ function draw(now, frame) {
   while (!paused && !m.result && debt >= 1 && (!highlightClip || m.tick<highlightClip.end)) {
     prior = { ...m, pin: m.pin && { ...m.pin }, players: m.players.map(f => ({ ...f })) };
     const events = advance();
-    if (sound && events.length && soundEvents(audio,events)) {
+    if (sound && events.length && soundEvents(audio,events,audio.currentTime,m.options.venue)) {
       cheers.volume = .19 + crowdHeat(m.events,m.tick)*.004;
       cheers.currentTime = 0;
       cheers.play().catch(()=>{});

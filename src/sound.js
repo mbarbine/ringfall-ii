@@ -6,6 +6,16 @@ export function setImpactVolume(ctx,level) {
   if(ctx && Number.isFinite(level))impactLevels.set(ctx,clamp(level,0,1.6));
 }
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+// Deliberately small, authored reflections; no convolution, external IRs or timers.
+const acoustics = {
+  dome:        { floor:[3180, 590, 137], tail:[.048, 1560, .23, .345], crowd:[.087, .69, 1, 2400] },
+  turkey_dome: { floor:[3180, 590, 137], tail:[.034, 1840, .19, .24],  crowd:[.070, .52, .88, 2800] },
+  yard:        { floor:[1200, 280, 94],  tail:null,                    crowd:[.045, .27, .68, 3400] },
+  backstage:   { floor:[3950, 820, 171], tail:[.023, 2400, .29, .26],  crowd:[.130, .32, .52, 1050] },
+  underground: { floor:[1700, 460, 118], tail:[.031, 1170, .16, .21],  crowd:[.067, .45, .75, 1780] },
+};
+const profileFor = venue => Object.hasOwn(acoustics, venue) ? acoustics[venue] : acoustics.dome;
+const crowdSamples = new WeakMap();
 const crowdFile = "/audio/frwf-crowd.ef8d497c5c43.mp3";
 
 function mix(ctx) {
@@ -19,14 +29,19 @@ function mix(ctx) {
       .72 * Math.tanh((i / 512 - 1) * 1.55));
   }
   output.connect(ctx.destination);
-  bus = {output, lastReaction:-Infinity, lastCheer:-Infinity};
+  bus = {output, lastReaction:-Infinity, lastCheer:-Infinity, active:new Set()};
   mixes.set(ctx, bus);
   // Decode the existing house recording once for short, off-centre sections.
   // Never queue an old reaction if the download finishes after its cue.
   if (ctx.decodeAudioData && typeof fetch === "function") {
-    fetch(crowdFile).then(async response => {
-      if (response.ok) bus.crowd = await ctx.decodeAudioData(await response.arrayBuffer());
-    }).catch(() => {}); // The house track still works if Web Audio cannot decode MP3.
+    let sample = crowdSamples.get(ctx);
+    if (!sample) {
+      sample = fetch(crowdFile).then(async response =>
+        response.ok ? ctx.decodeAudioData(await response.arrayBuffer()) : undefined
+      ).catch(() => undefined);
+      crowdSamples.set(ctx, sample);
+    }
+    sample.then(crowd => { if (mixes.get(ctx) === bus) bus.crowd = crowd; });
   }
   return bus;
 }
@@ -36,6 +51,8 @@ export function muteEffects(ctx) {
   if (!bus) return;
   bus.output.disconnect();
   mixes.delete(ctx);
+  for (const voice of bus.active) voice.stop(ctx.currentTime);
+  bus.active.clear();
 }
 
 function position(ctx, pan, impact=false) {
@@ -70,14 +87,23 @@ function envelope(ctx, out, at, level, length, attack) {
   return gain;
 }
 
+// Disconnecting the bus silences the current graph; stopping its scheduled
+// sources also cancels not-yet-started reflections/reactions on mute or seek.
+function playSource(ctx, voice, at, end, offset) {
+  const active = mix(ctx).active;
+  voice.addEventListener?.("ended", () => active.delete(voice), {once:true});
+  voice.start(at, offset);
+  voice.stop(end);
+  active.add(voice);
+}
+
 function resonance(ctx, out, at, start, end, level, length, shape = "sine") {
   const voice = ctx.createOscillator();
   voice.type = shape;
   voice.frequency.setValueAtTime(start, at);
   voice.frequency.exponentialRampToValueAtTime(end, at + length * .36);
   voice.connect(envelope(ctx, out, at, level, length, .0025));
-  voice.start(at);
-  voice.stop(at + length);
+  playSource(ctx, voice, at, at + length);
 }
 
 export function toneAt(ctx, freq, len = .1, now = ctx.currentTime) {
@@ -106,8 +132,7 @@ function burst(ctx, out, at, start, end, level, length, seed, attack = .002, ban
   filter.frequency.setValueAtTime(start, at);
   filter.frequency.exponentialRampToValueAtTime(end, at + length * .72);
   noise.connect(filter).connect(envelope(ctx, out, at, level, length, attack));
-  noise.start(at, (Math.abs(seed * 19) % 79) * .004);
-  noise.stop(at + length);
+  playSource(ctx, noise, at, at + length, (Math.abs(seed * 19) % 79) * .004);
 }
 
 function hardware(ctx, out, at, prop, broken, seed) {
@@ -128,7 +153,7 @@ function hardware(ctx, out, at, prop, broken, seed) {
   }
 }
 
-export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime) {
+export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime, venue) {
   const pan = locationPan(hit), out = position(ctx, pan,true);
   const seed = hit?.n ?? 0;
   const force = clamp(hit?.impulse ?? 1, .29, 1.6);
@@ -158,19 +183,25 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
   const drive = hit?.branch === "drive";
   const weight = clamp(hit?.slamPower ?? hit?.deck?.[2] ?? force, .45, 1.75);
   const power = .42 + weight * .48;
-  // Canvas crack and torso transients carry the hit on small speakers. The
+  const profile = profileFor(venue);
+  const [attack, body, fundamental] = profile.floor;
+  // Surface crack and torso transients carry the hit on small speakers. The
   // deck and frame settle later and lower as landing weight increases.
-  burst(ctx, out, now, 3180, 340, .53 * power, .165, seed);
+  burst(ctx, out, now, attack, 340, .53 * power, .165, seed);
   resonance(ctx, out, now, 242, 118, .227 * power, .166, "triangle");
-  burst(ctx, out, now + .006, 590, 129, .99 * power, .32, seed + 3, .006, true);
-  resonance(ctx, out, now + .007, drive ? 115 : 137, 78 - 17 * weight,
+  burst(ctx, out, now + .006, body, 129, .99 * power, .32, seed + 3, .006, true);
+  resonance(ctx, out, now + .007, drive ? fundamental * (115 / 137) : fundamental, 78 - 17 * weight,
     .392 * power, .245 + .103 * weight);
-  if (hit?.deck || drive) {
+  if ((hit?.deck || drive) && profile.floor[2] === 137) {
     resonance(ctx, out, now + .049, 101, 71, .156 * power, .318, "triangle");
     burst(ctx, out, now + .091, 1340, 311, .239 * power, .138, seed + 9);
   }
   // A quieter far-side reflection widens the tail without delaying contact.
-  burst(ctx, position(ctx, pan > 0 ? -.57 : .57,true), now + .048, 1560, 251, .23 * power, .345, seed + 13, .015);
+  if (profile.tail) {
+    const [delay, cutoff, level, duration] = profile.tail;
+    burst(ctx, position(ctx, pan > 0 ? -.57 : .57, true), now + delay,
+      cutoff, 251, level * power, duration, seed + 13, .015);
+  }
 }
 
 // A missed swing has an airy tail, with no impact transient or bass.
@@ -179,27 +210,33 @@ function airAt(ctx, now, event) {
 }
 
 // An unaided miss has a solo canvas thud, not a completed slam or cheer.
-function missedLandingAt(ctx, event, at) {
+function missedLandingAt(ctx, event, at, venue) {
   airAt(ctx, at, event);
   const out = position(ctx, locationPan(event), true);
-  burst(ctx, out, at + .012, 1230, 290, .19, .13, event.n ?? 0);
-  resonance(ctx, out, at + .014, 142, 62, .18, .19, "triangle");
+  const [attack, , fundamental] = profileFor(venue).floor;
+  burst(ctx, out, at + .012, attack * (1230 / 3180), 290, .19, .13, event.n ?? 0);
+  resonance(ctx, out, at + .014, fundamental * (142 / 137), 62, .18, .19, "triangle");
 }
 
-function sectionReaction(ctx, event, at, intensity) {
+function sectionReaction(ctx, event, at, intensity, venue) {
   const bus = mix(ctx);
   if (!bus.crowd || (at >= bus.lastReaction && at - bus.lastReaction < .27)) return;
-  bus.lastReaction = at;
   const seed = event.n ?? 0;
+  const [delay, sustain, gain, cutoff] = profileFor(venue).crowd;
   const clip = ctx.createBufferSource();
   clip.buffer = bus.crowd;
   clip.playbackRate.value = .92 + (seed % 6) * .03;
-  const cue = at + .087 + (seed % 5) * .014;
-  const length = .39 + .69 * intensity;
+  const cue = at + delay + (seed % 5) * .014;
+  const offset = .17 + (seed * 7 % 13) * .084;
+  const length = Math.min(.39 + sustain * intensity, (bus.crowd.duration - offset) / clip.playbackRate.value);
+  if (!(length > .13)) return;
+  bus.lastReaction = at;
   const out = position(ctx, seed % 2 ? -.65 : .65);
-  clip.connect(envelope(ctx, out, cue, .57 * intensity, length, .102));
-  clip.start(cue, .17 + (seed * 7 % 13) * .084);
-  clip.stop(cue + length);
+  const room = ctx.createBiquadFilter();
+  room.type = "lowpass";
+  room.frequency.setValueAtTime(cutoff, cue);
+  clip.connect(room).connect(envelope(ctx, out, cue, .57 * gain * intensity, length, .102));
+  playSource(ctx, clip, cue, cue + length, offset);
 }
 
 function ropeAt(ctx, event, at) {
@@ -209,11 +246,15 @@ function ropeAt(ctx, event, at) {
   resonance(ctx, out, at + .027, 256, 224, .046, .182);
 }
 
-export function soundEvents(context, fresh, at = context.currentTime) {
+export function soundEvents(context, fresh, at = context.currentTime, venue) {
   let cheer = false;
   let reaction, intensity = 0;
   for (const event of fresh) {
     const { type } = event;
+    if (event.outcome === "miss" && type !== "dive-miss" && type !== "miss") {
+      airAt(context, at, event);
+      continue;
+    }
     // Prevent an aerial's paired hit from doubling its landing. Other pairs
     // can still connect on the same tick in a tag or four-way match.
     if (event.move && event.outcome === "hit" && fresh.some(e =>
@@ -255,12 +296,12 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       } else ropeAt(context, event, at);
     }
     else if (type==="miss") airAt(context,at,event);
-    else if (type==="dive-miss") missedLandingAt(context,event,at);
+    else if (type==="dive-miss") missedLandingAt(context,event,at,venue);
     else if(type==="gear-clang" || type==="gear-set" || type==="gear-drop") {
       impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},at);
     }
     else if (event.mat && event.outcome==="hit") {
-      impactAt(context,false,type==="punch"?"punch":null,event,at);
+      impactAt(context,false,type==="punch"?"punch":null,event,at,venue);
       if(event.mountFinish) {
         toneAt(context,event.zone==="head"?92:65,.13,at+.018);
         toneAt(context,49,.17,at+.076);
@@ -270,7 +311,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
     else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       const breaking = type === "break" || type === "gear-break";
       impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
-        {...event, prop:"chair"} : event, at);
+        {...event, prop:"chair"} : event, at, venue);
       if (event.branch === "sling") airAt(context, at + .039, event);
       cheer = true;
     } else if (type==="parry") {
@@ -319,7 +360,7 @@ export function soundEvents(context, fresh, at = context.currentTime) {
       ropeAt(context, event, at);
     } else if (["fan-in","fan-aid","near-fall","elimination","escape","reversal","submission","rope-save","pin-save"].includes(type)) cheer = true;
   }
-  if (reaction) sectionReaction(context, reaction, at, intensity);
+  if (reaction) sectionReaction(context, reaction, at, intensity, venue);
   // A pair of contacts can arrive in consecutive updates. Let the house
   // recording breathe instead of seeking back to its fade-in on every hit.
   if (!cheer) return false;
