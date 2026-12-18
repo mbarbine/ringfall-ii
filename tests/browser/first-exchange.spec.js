@@ -6,6 +6,7 @@ test("the match desk teaches one playable exchange and offers a real match on co
   await page.goto("/");
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
+  await page.locator("#frame-stats").check();
   await page.locator("#close-help").click();
   await page.getByRole("button",{name:"Learn your first exchange"}).click();
   const cue=page.locator("#gym-line");
@@ -28,5 +29,6 @@ test("the match desk teaches one playable exchange and offers a real match on co
   },{timeout:18000,intervals:[350,500,850]}).toBe(true);
   await expect(cue).toContainText("First exchange complete");
   await expect(quick).toBeEnabled();
+  await expect(page.locator("#frame-readout")).toContainText(/Press to pose \d+ ms/,{timeout:20000});
   expect(errors).toEqual([]);
 });

@@ -19,3 +19,31 @@ for(let rules=1;rules<=37;rules++){
  assert.equal(digest.digest("hex"),baseline.digest("hex"),"Divergence in rules "+rules);
 }
 console.log("Both sample paths match the public rules 38 archive under rules 1 through 37.");
+
+// The general sample misses the three historical snapshot failures. Compare
+// those exact paths too. Archive agreement cannot replace the independent pins.
+const historicalCases=[
+  ...Array.from({length:6},(_,i)=>({
+    options:{rules:15+i,seed:17,ids:["chad","dale"],mode:"singles"},limit:540,
+    input(tick){
+      if(tick>=360)return {};
+      const cycle=tick%90;
+      const act=({0:"punch",6:"kick",24:"grapple",40:"action",78:"jump"})[cycle]??null;
+      return [{x:tick<60?1:0,z:0,guard:cycle>=60&&cycle<70,run:tick<30,act},{}];
+    }
+  })),
+  ...[[3831,"dome"],[9002,"yard"]].map(([seed,venue])=>({options:{rules:25,seed,venue},limit:18000})),
+  ...["standard","brawl"].map(format=>({options:{rules:28,seed:98312,format,venue:"yard",difficulty:"hard"},limit:54000}))
+];
+for(const {options,limit,input} of historicalCases){
+  const live=createMatch(options),reference=archivedMatch(options);
+  for(let tick=0;tick<limit && !live.result;tick++){
+    const commands=input?.(tick);
+    step(live,structuredClone(commands));
+    archivedStep(reference,commands);
+    if(tick%60===0 || live.result || tick===limit-1){
+      assert.deepStrictEqual(live,reference,JSON.stringify(options)+" diverged at tick "+live.tick);
+    }
+  }
+}
+console.log("Ten historical snapshot scenarios also agree with the rules 38 archive.");

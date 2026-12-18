@@ -182,7 +182,7 @@ Choose **Your fighting style** for a local singles, brawl, tag or battle royal. 
 | Mount rush | I + J, release I | RB + A, release RB | Tap Punch, Kick, Punch for Thunder Roll or Kick, Punch, Kick for Rib Rattler. A block clears future taps. |
 | Escape on the mat | I + L after blocking | RB + X after blocking | Bridge out. An early Dodge can also spoil the pounce. |
 
-Try **Flying catch** and **Mount rush** in Training camp. Turn on frame stats to see the time from a direct local strike press to submission of its first moving pose. This omits controller polling before capture, GPU completion and display scanout. The default pace is now 1×. Existing saved speeds are respected.
+Try **Flying catch** and **Mount rush** in Training camp. Turn on frame stats to see the time from a direct or buffered local strike press to submission of its first moving pose. This omits controller polling before capture, GPU completion and display scanout. The default pace is now 1×. Existing saved speeds are respected.
 
 [Combat review and production plan](docs/first-bell.md) · [Measured results and limitations](docs/evidence/0.32.0-validation.md)
 
