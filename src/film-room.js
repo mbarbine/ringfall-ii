@@ -126,7 +126,7 @@ export function transport(get,seek,change){
   $("play").onclick=()=>{const s=get();if(!s)return;
     if(s.playing)return scrub(s.tick);
     clearLink();
-    if(s.tick>=s.end){s.tick=s.start;seek();}
+    if(s.tick>=s.end){s.tick=s.start;s.hold=0;seek();}
     s.playing=!s.playing;s.manual=true;paint(s);
   };
   $("impact").onclick=()=>scrub(get().impact);
@@ -159,20 +159,23 @@ export function transport(get,seek,change){
       $("rate").value="0";paint(s);return s;
     },
     frame(s,clip,dt,reduced){
-      const distance=Math.abs(s.tick-clip.event.t);
+      const previous=Math.round(s.tick);
       if(s.playing){
         // Ramp the replay clock into and out of a hit. A constant-rate
         // review and the reduced-motion setting retain their exact speed.
+        const distance=Math.abs(s.tick-clip.event.t);
         const x=Math.max(0,Math.min(1,(distance-4)/14));
         const speed=s.rate||studio.replay*(reduced?.81:.32+.49*x*x*(3-2*x));
-        s.tick=Math.min(s.end,s.tick+dt*60*speed);
-        if(s.tick>=s.end && (s.hold+=dt)>.6){
+        // Only time after presenting the last frame counts toward its hold.
+        if(s.tick<s.end)s.tick=Math.min(s.end,s.tick+dt*60*speed);
+        else if((s.hold+=dt)>=.6){
           if(s.loop){s.tick=s.start;s.hold=0;seek();}
           else if(s.manual)s.playing=false;
           else return false;
         }
+        if(!s.playing || previous!==Math.round(s.tick))paint(s);
       }else s.manual=true;
-      paint(s);return true;
+      return true;
     }
   };
 }

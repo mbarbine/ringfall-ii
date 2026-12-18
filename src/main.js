@@ -2187,12 +2187,14 @@ function frame() {
   if(screen==="game"&&intro){
     intro.time+=dt;
     const length=intro.royal?3.25:2.25;
-    const stage=stageMoment(match,intro.time*2.25/length,false);
-    if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
-    arena.draw(stage,dt);
     const first=input.sample(undefined,match.version);
     if(first.act||first.x||first.z||first.guard||first.run)skipEntrance(first);
     else if(intro.time>=length)skipEntrance();
+    else {
+      const stage=stageMoment(match,intro.time*2.25/length,false);
+      if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
+      arena.draw(stage,dt);
+    }
   }
   if(screen==="game"&&celebration&&!showing){
     celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
@@ -2203,8 +2205,8 @@ function frame() {
     const clip = highlights.best;
     const prior=showing.tick;
     if(filmTools.frame(showing,clip,$("studio").open?0:dt,settings.reduced)){
-      const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
       if(showing.playing || !arena.reviewStill || arena.poseTick!==showing.tick) {
+        const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
         const frame=highlights.at(showing.tick);
         arena.draw(frame,dt,event);
         if(sound && audioCtx && showing.playing && showing.tick>prior){
