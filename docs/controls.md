@@ -8,6 +8,10 @@ In Controls, enable **Show frame time, input queue and press to pose**. In a loc
 
 **Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement.
 
+## Quick steering
+
+Under rules 39, a quick left-stick flick observed between simulation ticks can still move the fighter for one tick. Hold L3 during the flick to request a run. The flick expires after 95 ms. A held direction, Guard or a queued attack takes priority. Releasing a stick that already moved the fighter adds no extra step.
+
 ## Six primary controls
 
 | Intent | Default keyboard | Standard controller | Phone/tablet |
