@@ -10,7 +10,8 @@ import { launches } from "./breakaway.js";
 import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
-import { kickLane, traceKick } from "./footwork.js";
+import { kickLane, traceKick, legLoad } from "./footwork.js";
+import { athleticStep, ordinaryGait } from "./athletic-motion.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { freeSwing } from "./swing.js";
@@ -299,6 +300,16 @@ export function plantFeet(actor, f, tick) {
       foot.anchor.copy(foot.placed);
     } else if (actor.planted) {
       strikeStep(actor,foot,f,wind,newStep);
+    } else if (moving && actor.rules>=39 && ordinaryGait(f,tick)) {
+      // Sample the gait directly from authoritative distance, velocity and phase.
+      // The support and swing targets do not depend on prior rendered frames.
+      const step=athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,
+        speed:f.speed,vx:f.vx??0,vz:f.vz??0,angle:f.angle,side:foot.side,
+        legLoad:f.legHit?.side===foot.side?legLoad(f,tick):0});
+      foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
+      foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
+      foot.roll=step.roll;foot.yaw=step.yaw;
+      foot.heading.set(f.vx??0,0,f.vz??0).normalize();
     } else if (moving) {
       if (phase < stance) {
         // Sample the instant of touchdown even when the last frame was mid-swing.

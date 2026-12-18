@@ -35,6 +35,7 @@ import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
+import {ordinaryGait} from "./athletic-motion.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -498,7 +499,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       : 1;
   const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
-  a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
+  if(a.rules>=39 && ordinaryGait(f,tick)) a.root.rotation.y=f.angle;
+  else a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
   a.matBeat=f.matPlay?matMotion(a,f):null;

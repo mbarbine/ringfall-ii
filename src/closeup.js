@@ -1,5 +1,7 @@
 // src/closeup.js
 import {arcs} from "./infighting.js";
+import {facialEffort} from "./athletic-motion.js";
+import {fighterCondition} from "./condition-presentation.js";
 import {hairContacts,strandFields,strandContact} from "./filaments.js";
 import { Color, Vector2, MeshDepthMaterial } from "three";
 import { fighterVisual } from "./heritage/fighterVisuals.js";
@@ -170,6 +172,11 @@ export function expression(surface, f, tick, partner, rules=0) {
   surface.look.value.set(look,Math.max(blink,wince,fatigue,.57*strain,.93*gasp,.68*brace,tied));
   const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
   surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp,.84*tied) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
+  if(rules>=39 && !f.exploring){
+    const effort=facialEffort(f,tick,fighterCondition(f).reserve);
+    surface.look.value.y=Math.max(surface.look.value.y,effort.eyes);
+    surface.jaw.value=Math.min(1,Math.max(surface.jaw.value,effort.jaw));
+  }
 }
 
 export function groom(mesh, id) {
