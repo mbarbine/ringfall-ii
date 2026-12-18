@@ -70,6 +70,7 @@ export const crowdCall = (heat) =>
 
 const clamp=value=>Math.max(0,Math.min(1,value));
 const recoilKinds=new Set(["throw","signature","dive-hit","chain-slam","team-finish","corner-hit","spill","elimination"]);
+const extraCues={surface:17,clash:9,release:12,slip:6};
 const gearKinds=new Set(["gear-hit","gear-break","gear-clang","gear-stop","scenery-hit","break","pad-crash"]);
 const rallyKinds=new Set(["reversal","escape","rope-save","pin-save","fan-out"]);
 const setupKinds=new Set(["lift","hoist","grip","cover","charge","team-lift"]);
@@ -91,7 +92,7 @@ export function crowdAttention(m,out={}) {
   }
   if(m.pin)out.anticipation=Math.max(out.anticipation,.45+.4*clamp(m.pin.age/180));
   for(let i=events.length-1;i>=Math.max(0,events.length-64) && count<crowdCueLimit;i--) {
-    const event=events[i],age=m.tick-event.t,weight=weights[event.type]??0;
+    const event=events[i],age=m.tick-event.t,weight=weights[event.type]??extraCues[event.type]??0;
     if(age<0 || age>240 || !weight)continue;
     const who=players[event.target]??players[event.slot];
     if(!who)continue;
@@ -102,7 +103,7 @@ export function crowdAttention(m,out={}) {
     const cue=cues[count]??(cues[count]={});
     const x=event.x??event.deck?.[0]??event.edge?.[0];
     const z=event.z??event.deck?.[1]??event.edge?.[1];
-    Object.assign(cue,{t:event.t,n:event.n??i,kind,slot:event.slot,
+    Object.assign(cue,{t:event.t,n:event.n??i,kind,type:event.type,slot:event.attacker??event.slot,target:event.target,
       power:clamp(.18+weight/38),x:Number.isFinite(x)?x:who.x,
       z:Number.isFinite(z)?z:who.z});
     count++;
@@ -121,7 +122,7 @@ export function crowdAttention(m,out={}) {
 // Individual sight-line delay and a short refractory period prevent every
 // punch from synchronizing the entire audience. A larger event can interrupt.
 export function fanResponse(frame,seat,phase,out={}) {
-  out.kind="watch";out.strength=0;out.near=0;out.event=null;
+  out.kind="watch";out.strength=0;out.near=0;out.event=null;out.cue=null;
   const habit=(Math.sin(phase*2.71)+1)*.5;
   const cooldown=25+17*habit;
   let lastAt=-Infinity,lastPower=0;
@@ -135,7 +136,7 @@ export function fanResponse(frame,seat,phase,out={}) {
     const envelope=Math.min(1,age*8)*Math.exp(-Math.max(0,age-.3)*2.3);
     const response=event.power*envelope*(.72+.28*habit);
     if(response<=out.strength)continue;
-    out.kind=event.kind;out.strength=response;out.event=event.n;
+    out.kind=event.kind;out.strength=response;out.event=event.n;out.cue=event;
     out.near=clamp(1-distance/6.5);
   }
   out.anticipation=Math.max(frame.anticipation*(.55+.45*habit),out.kind==="setup"?out.strength*.7:0);

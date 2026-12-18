@@ -1,4 +1,5 @@
 // src/gallery.js
+import {crowdAttention,fanResponse} from "./crowd.js";
 import {tourShirts} from "./band-shirts.js";
 import {spectator,blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
@@ -133,6 +134,8 @@ export function buildGallery(group,scene,v,id) {
           kit.needsUpdate=true;
         }
       }
+      const frame=m.version>=39 && !reduced && studio.crowd>0 ? crowdAttention(m) : null;
+      const response={};
       const who=event && (m.players[event.target]??m.players[event.slot]);
       // Sample the shared observed-event timeline once for this gallery.
       const directed=m.version>=39&&!reduced&&!compact&&studio.crowd>0;
@@ -151,13 +154,15 @@ export function buildGallery(group,scene,v,id) {
         for(const s of members) {
           if(compact && s.row>0)break;
           const fan=s.fan,phase=fan.phase;
-          const support=event && (event.attacker??event.slot)===fan.favorite;
+          const read=frame && fanResponse(frame,s,phase,response);
+          const cue=read ? read.cue : event;
+          const support=cue && (cue.attacker??cue.slot)===fan.favorite && cue.kind!=="miss";
           const energy=fan.energy*studio.crowd;
           const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
           const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row-fan.delay:-1;
-          const reaction=dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
+          const reaction=read ? Math.min(1,read.strength*1.65) : dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
           const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
-          const wave=event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
+          const wave=!read && event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
           const cheerFor=m.result?.winner===fan.favorite?1:.12;
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
@@ -204,18 +209,30 @@ export function buildGallery(group,scene,v,id) {
           if(m.version>=30 && !settle) {
             const lead=watchLift?Math.min(1,Math.max(0,(watchLift.age-s.row*4-n%7)/15)):0;
             const lift=lead*(.65+.35*Math.cos(phase));
-            const flinch=event?.type==="clash" || event?.type==="gear-stop";
+            const flinch=cue?.type==="clash" || cue?.type==="gear-stop";
             gesture.lean+=.16*lift-.21*reaction*Number(flinch);
             gesture.crouch+=.035*lift;
             // The event-specific terrace envelope already owns the modern reaction.
-            if(!directed)reactToPlay(gesture,event?.type,Math.min(1,reaction*energy*enthusiasm),
+            if(!directed)if(read){
+              gesture.lean+=.12*read.anticipation*(1-reaction)*energy;
+              // A favourite taking a hit draws hands to the face.
+              if(cue?.target===fan.favorite && ["strike","impact","gear"].includes(cue.kind)){
+                const worry=reaction*energy*(fan.quiet?.85:.63);
+                gesture.leftElbow+=worry;
+                gesture.rightElbow+=worry*(.7+.3*fan.look);
+                gesture.leftForward+=.62*worry;
+                gesture.rightForward+=.68*worry;
+                gesture.lean-=.17*worry;
+              }
+            }
+            reactToPlay(gesture,cue?.type,Math.min(1,reaction*energy*enthusiasm),
               near,support,t*fan.tempo+phase);
           }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*fan.stature;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
-            m.players[attention.target]:null)??attention;
+            m.players[attention.target]:null)??(frame && !flight && !watchLift ? frame : attention);
           let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           if(!settle && !watchLift && !flight)
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
