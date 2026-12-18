@@ -215,3 +215,22 @@ test("real lock steps advance projectiles and one contact releases both partners
   assert.equal(contact.m.events.filter(e=>e.type==="gear-hit").length,1);
   assert.equal(contact.m.objects[0].flight,null);
 });
+
+
+test("persistent settle packets interpolate positions without snapping or exposing early state",()=>{
+  const old={kind:"chair",x:1,z:2,outside:false,owner:null,brokenAt:null,restTilt:Math.PI/2,
+    settle:{t:10,x:1,z:2,y:.3,vx:1,vz:0,vy:0,angle:0,spin:1}};
+  const next={...old,x:1.6,z:2.2,settle:{...old.settle}};
+  const before=structuredClone(old);
+  const sample=sampleObjectFrames([old],[next],25,.5)[0];
+  assert.ok(Math.abs(sample.x-1.3)<1e-9);
+  assert.ok(Math.abs(sample.z-2.1)<1e-9);
+  assert.equal(sample.settle.t,10);
+  assert.deepEqual(old,before);
+  const finished={...next,settle:null,restAngle:.65};
+  assert.equal(sampleObjectFrames([old],[finished],49.9,.5)[0].settle.t,10);
+  assert.equal(sampleObjectFrames([old],[finished],50,.5)[0].settle,null);
+  const bounce={...next,settle:{...next.settle,t:27}};
+  assert.equal(sampleObjectFrames([old],[bounce],26,.5)[0],old);
+  assert.equal(sampleObjectFrames([old],[bounce],27,.5)[0],bounce);
+});
