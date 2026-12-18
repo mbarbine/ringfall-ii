@@ -2,17 +2,19 @@ import * as T from "three";
 import {deckGeometry, deckResponse} from "./deck.js";
 import {federationPrint} from "./canvas-print.js";
 import {venues} from "./league.js";
-import {qualifyWebGPU,runRenderSample} from "./render-lab-benchmark.js";
-
-const width = 960, height = 540;
+import {qualifyWebGPU,runRenderSample,renderLabProfiles,compareRenderResults} from "./render-lab-benchmark.js";
 const preview = document.querySelector("#preview");
 const output = document.querySelector("#results");
 const start = document.querySelector("#start");
 const stop = document.querySelector("#stop");
 const reverse = document.querySelector("#reverse");
+const profileSelect=document.querySelector("#profile");
+const targetSelect=document.querySelector("#target");
+const download=document.querySelector("#download");
+let lastReport;
 const venue = venues.dome;
 
-function fixture() {
+function fixture(width,height) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x191922);
   scene.add(new T.HemisphereLight(0xfff0e1,0x42495c,1.32));
@@ -73,20 +75,20 @@ function fixture() {
   };
 }
 
-async function measure(renderer,controller) {
+async function measure(renderer,controller,width,height,targetHz) {
   preview.append(renderer.domElement);
   renderer.setPixelRatio(1);
   renderer.setSize(width,height,false);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.03;
-  const {scene,camera,advance,close}=fixture();
+  const {scene,camera,advance,close}=fixture(width,height);
   try {
     advance(0);
     await renderer.compileAsync(scene,camera);
     const timing=await runRenderSample({
       render:frame=>{advance(frame); renderer.render(scene,camera);},
       nextFrame:()=>new Promise(r=>requestAnimationFrame(r)),now:()=>performance.now(),
-      interrupted:()=>controller.signal.aborted || document.hidden,
+      targetHz,interrupted:()=>controller.signal.aborted || document.hidden,
     });
     const drawCalls = renderer.info.render.drawCalls ?? renderer.info.render.calls;
     const triangles = renderer.info.render.triangles;
@@ -97,14 +99,28 @@ async function measure(renderer,controller) {
   }
 }
 
+download.addEventListener("click",()=>{
+  if(!lastReport)return;
+  const file=new Blob([JSON.stringify(lastReport,null,2)+"\n"],{type:"application/json"});
+  const link=document.createElement("a"),url=URL.createObjectURL(file);
+  link.href=url;link.download="ringfall-render-"+lastReport.profile+".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+
 start.addEventListener("click",async()=>{
-  start.disabled=true; reverse.disabled=true; stop.disabled=false;
+  start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=download.disabled=true;
+  stop.disabled=false;
   const controller=new AbortController();
   const cancel=()=>controller.abort();
   const visibility=()=>{if(document.hidden)cancel();};
   stop.addEventListener("click",cancel);
   document.addEventListener("visibilitychange",visibility);
-  const report={viewport:[width,height],pixelRatio:1, order:reverse.checked?["WebGPU","WebGL"]:["WebGL","WebGPU"]};
+  const profile=profileSelect.value;
+  const [width,height]=renderLabProfiles[profile]??renderLabProfiles.standard;
+  const targetHz=Number(targetSelect.value);
+  const report={schema:1,fixture:"dome-deck-v1",profile,viewport:[width,height],pixelRatio:1,targetHz,
+    order:reverse.checked?["WebGPU","WebGL"]:["WebGL","WebGPU"]};
   try {
     for(const backend of report.order) {
       if(controller.signal.aborted || document.hidden)break;
@@ -125,7 +141,7 @@ start.addEventListener("click",async()=>{
           if(attempt.status!=="ready"){report[backend]=attempt;continue;}
           renderer=attempt.renderer;
         }
-        const result=await measure(renderer,controller);
+        const result=await measure(renderer,controller,width,height,targetHz);
         report[backend]={status:"measured",...result};
       } catch(error) {
         report[backend]={status:controller.signal.aborted?"cancelled":"failed",
@@ -138,10 +154,13 @@ start.addEventListener("click",async()=>{
       }
     }
     if(controller.signal.aborted) report.partial=true;
+    report.comparison=compareRenderResults(report.WebGL,report.WebGPU);
   } finally {
+    lastReport=report;
     output.textContent=JSON.stringify(report,null,2);
     stop.removeEventListener("click",cancel);
     document.removeEventListener("visibilitychange",visibility);
-    start.disabled=false; reverse.disabled=false; stop.disabled=true;
+    start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=download.disabled=false;
+    stop.disabled=true;
   }
 });

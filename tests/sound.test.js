@@ -224,3 +224,25 @@ test("an ordinary reversal gives a short grip cue, not a hard strike rumble or l
   assert.ok(Math.max(...control.sources.map(s=>s.end))<20.14);
   assert.ok(Math.max(...land.sources.map(s=>s.end))>20.25);
 });
+
+test("observed fixture crashes use separate bounded silhouettes, never a generic canvas fall",()=>{
+  function voice(prop,type="scenery-hit",extra={}) {
+    const ctx=audioContext();
+    const event=Object.freeze({type,prop,x:-3,t:5,n:11,impulse:1,...extra});
+    soundEvents(ctx,[event],20,"dome");
+    return ctx;
+  }
+  const rail=voice("rail"),steps=voice("steps"),lamp=voice("lampLeft","break"),
+    cabinet=voice("speakerRight"),unknown=voice("unrecorded-prop");
+  assert.equal(rail.sources.length,3);
+  assert.equal(steps.sources.length,3);
+  assert.equal(cabinet.sources.length,3);
+  assert.equal(lamp.sources.length,5);
+  assert.equal(rail.pans[0].value<0,true);
+  assert.equal(steps.sources[1].end>rail.sources[1].end,true);
+  assert.equal(cabinet.sources[1].end<rail.sources[1].end,true);
+  assert.ok(unknown.sources.length>steps.sources.length,"unknown historical payloads keep the old cue");
+  assert.equal(voice("rail","scenery-hit",{outcome:"miss"}).sources.length,1,"miss stays airy");
+  muteEffects(lamp);
+  assert.ok(lamp.sources.every(s=>s.end===lamp.currentTime),"mute cancels all pending fixture voices");
+});

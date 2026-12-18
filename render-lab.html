@@ -14,10 +14,17 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 <body>
 <main>
 <h1>Renderer comparison lab</h1>
-<p>Runs a fixed 960 × 540 slice with Ringfall’s ring canvas print, bending deck and arena lighting. It does not change the game renderer, device settings or save data.</p>
-<p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. Visual parity and full match performance are not tested here.</p>
+<p>Runs the same scene at three selectable resolutions with Ringfall’s ring canvas print, bending deck and arena lighting. It does not change the game renderer, device settings or save data.</p>
+<p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. The timing budget uses a small tolerance; matching geometry counts is not visual parity or a full-match test.</p>
+<label>Resolution <select id="profile">
+<option value="handheld">640 × 360</option><option value="standard" selected>960 × 540</option><option value="desktop">1920 × 1080</option>
+</select></label>
+<label>Frame target <select id="target">
+<option value="30">30 fps</option><option value="60" selected>60 fps</option><option value="120">120 fps</option>
+</select></label>
 <button id="start">Run benchmark</button>
 <button id="stop" disabled>Cancel</button>
+<button id="download" disabled>Download JSON</button>
 <label><input type="checkbox" id="reverse"> Run WebGPU first</label>
 <div id="preview" aria-hidden="true"></div>
 <pre id="results" aria-live="polite">Not run.</pre>

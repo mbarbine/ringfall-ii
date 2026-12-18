@@ -8,8 +8,32 @@ export function summarizeFrames(samples) {
   return {count:sorted.length, p50:rank(.5), p95:rank(.95), max:sorted.at(-1)};
 }
 
+export const renderLabProfiles=Object.freeze({
+  handheld:Object.freeze([640,360]),
+  standard:Object.freeze([960,540]),
+  desktop:Object.freeze([1920,1080]),
+});
+export function frameBudget(samples,targetHz) {
+  summarizeFrames(samples); // Validate real nonnegative frame intervals.
+  if(![30,60,120].includes(targetHz))throw new RangeError("Unsupported frame target");
+  const budgetMs=1000/targetHz;
+  const late=samples.filter(value=>value>budgetMs*1.08).length;
+  return {targetHz,budgetMs,late,total:samples.length,tolerancePercent:8};
+}
+export function compareRenderResults(a,b) {
+  if(a?.status!=="measured" || b?.status!=="measured")return {status:"incomplete"};
+  if(a.triangles!==b.triangles || a.drawCalls!==b.drawCalls ||
+     !a.frameIntervalMs?.count || a.frameIntervalMs.count!==b.frameIntervalMs?.count)
+    return {status:"different-workload"};
+  if(![a.frameIntervalMs.p95,b.frameIntervalMs.p95,a.renderCpuMs?.p95,b.renderCpuMs?.p95].every(Number.isFinite))
+    return {status:"incomplete"};
+  return {status:"matched-submission",
+    webGpuMinusWebGlFrameP95Ms:b.frameIntervalMs.p95-a.frameIntervalMs.p95,
+    webGpuMinusWebGlCpuP95Ms:b.renderCpuMs.p95-a.renderCpuMs.p95};
+}
+
 export async function runRenderSample({
-  render, nextFrame, now, warmup = 30, count = 120, interrupted = () => false
+  render, nextFrame, now, warmup = 30, count = 120, targetHz, interrupted = () => false
 }) {
   if (!Number.isInteger(warmup) || warmup < 1 || !Number.isInteger(count) || count < 1) {
     throw new RangeError("Expected positive benchmark sample counts");
@@ -29,7 +53,8 @@ export async function runRenderSample({
     }
     previous = timestamp;
   }
-  return {frameIntervalMs:summarizeFrames(frameIntervals), renderCpuMs:summarizeFrames(renderCpu)};
+  return {frameIntervalMs:summarizeFrames(frameIntervals),renderCpuMs:summarizeFrames(renderCpu),
+    ...(targetHz===undefined?{}:{frameBudget:frameBudget(frameIntervals,targetHz)})};
 }
 
 export async function qualifyWebGPU({supported, create, initialize, native, dispose}) {

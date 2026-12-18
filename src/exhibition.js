@@ -14,9 +14,11 @@ import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, ex
 import { soundEvents, toneAt, muteEffects } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import { sampleFrame } from "./broadcast.js";
-import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel } from "./replay-controls.js";
+import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel, replayChapters, replayChapterAt } from "./replay-controls.js";
 
 const $ = id => document.getElementById(id);
+const chapterBar = $("replay-chapters");
+const chapterButtons = [...chapterBar.querySelectorAll("[data-replay-chapter]")];
 const lines=[0,1].map(i=>attachScore($("hp"+i).parentElement));
 const url = new URL(location.href);
 const arenaRuntime = new ArenaRuntime($("view"), true);
@@ -345,13 +347,29 @@ function time(t) {
   const sec = Math.floor(t / HZ);
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2,"0");
 }
+function currentChapters() {
+  return loading || table.session ? null : replayChapters(highlightClip,tape?.length);
+}
+function updateReplayChapters() {
+  const chapters=currentChapters(), current=replayChapterAt(chapters,m?.tick);
+  chapterBar.hidden=!chapters;
+  for(const button of chapterButtons) {
+    const key=button.dataset.replayChapter;
+    button.disabled=chapters?.[key]==null;
+    if(key===current) {
+      if(button.getAttribute("aria-current")!=="step")button.setAttribute("aria-current","step");
+    } else if(button.hasAttribute("aria-current"))button.removeAttribute("aria-current");
+  }
+  return chapters;
+}
 function update() {
   $("time").textContent = time(m.tick);
   $("frame").textContent = m.tick + " · 60 Hz";
   $("seek").max = tape.length;
   $("seek").value = m.tick;
-  $("prev").disabled = !m.tick;
-  $("step").disabled = !!m.result;
+  const chapters=updateReplayChapters();
+  $("prev").disabled = m.tick <= (chapters ? highlightClip.start : 0);
+  $("step").disabled = !!m.result || !!chapters && m.tick>=highlightClip.end;
   $("pause").disabled = false;
   const picker=$("moments");
   // Don't move a keyboard or touch user's active selection mid-bout.
@@ -391,6 +409,7 @@ function clearHighlight(){
   highlightAngle=null;
   if(arena)arena.snap=true;
   delete $("call").dataset.highlightPhase;
+  chapterBar.hidden=true;
 }
 function draw(now, frame) {
   if (loading) {
@@ -486,8 +505,23 @@ function seek(tick) {
   warmPose(tick);
 }
 $("seek").oninput = e => seek(e.target.valueAsNumber);
-$("prev").onclick = () => seek(m.tick - 1);
-$("step").onclick = () => seek(m.tick + 1);
+function seekChapterTick(tick) {
+  if(!currentChapters() || !Number.isSafeInteger(tick) ||
+     tick<highlightClip.start || tick>highlightClip.end) return;
+  pause(true);
+  warmPose(tick);
+}
+function stepBy(direction) {
+  if(loading || table.session) return;
+  if(currentChapters())seekChapterTick(m.tick+direction);
+  else seek(m.tick+direction);
+}
+$("prev").onclick = () => stepBy(-1);
+$("step").onclick = () => stepBy(1);
+for(const button of chapterButtons)button.onclick=()=>{
+  const tick=currentChapters()?.[button.dataset.replayChapter];
+  seekChapterTick(tick);
+};
 $("moments").onchange = e => {
   if (loading || table.session) return;
   const clip=makeHighlightClip(highlightOptions.get(e.target.selectedOptions[0]),tape.length);
@@ -574,6 +608,7 @@ supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; pl
 $("tabletop").onclick = async () => {
   if (requesting || table.session || loading) return;
   requesting = true;
+  chapterBar.hidden=true;
   localView();
   $("tabletop").disabled = true;
   try {

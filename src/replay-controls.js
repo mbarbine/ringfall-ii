@@ -19,3 +19,23 @@ export function replayPresentation({clip,enabled,reduced,angle,inspect,ar,speed}
 export function replayFXLabel(enabled) {
   return enabled ? "Replay FX · On" : "Replay FX · Off";
 }
+
+const AFTERMATH_LEAD = 13;
+
+/** Tick targets exist only in the original, immutable recorded clip. */
+export function replayChapters(clip, recordedThrough) {
+  if (!clip || ![clip.start, clip.tick, clip.end, recordedThrough].every(Number.isSafeInteger) ||
+      clip.start < 0 || clip.start > clip.tick || clip.tick > clip.end ||
+      clip.start >= clip.end || clip.end > recordedThrough) return null;
+  return {
+    setup: clip.start < clip.tick ? clip.start : null,
+    contact: clip.tick,
+    aftermath: clip.tick < clip.end ? Math.min(clip.tick + AFTERMATH_LEAD, clip.end) : null,
+  };
+}
+
+export function replayChapterAt(chapters, tick) {
+  if (!chapters) return null;
+  if (chapters.aftermath != null && tick >= chapters.aftermath) return "aftermath";
+  return tick >= chapters.contact ? "contact" : chapters.setup == null ? null : "setup";
+}
