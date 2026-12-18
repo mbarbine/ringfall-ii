@@ -12,6 +12,7 @@ import { kickWindow } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
+import { groundedDefenseCue } from "./grounded-defense-cue.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, PoseLatencySamples } from "./input-readout.js";
 import { fighterCondition } from "./condition-presentation.js";
@@ -1293,7 +1294,9 @@ function paintHud(m = match) {
     if(button.dataset.key!==key)button.dataset.key=key;
   }
   padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
-  label($("guard-cue"),tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense);
+  const groundDefense=!replay && !ws ? groundedDefenseCue(m,p,input.aim.guard||p.guard):null;
+  if(groundDefense && groundDefense.kind!=="roll" && tip.kick==="Roll")label(padLabels.kick,"Kick");
+  label($("guard-cue"),groundDefense?.label??(tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense));
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
