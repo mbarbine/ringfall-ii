@@ -43,9 +43,17 @@ export function matMotion(a,f) {
     if(pull)a.root.position.y=-.67*slide;
     const dip=Math.sin(Math.PI*slide);
     const bob=.025*Math.sin(t*.37)*tug;
-    anchor(a,.152+.105*shock+.078*Math.abs(turn)+.05*tug+bob+.12*dip,
-      -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*shock,
-      .12*g.side*shock+.15*tug,turn*1.32);
+    const mountContact=free && id==="mount" && g.freeCount && last?.t===g.impact ? last : null;
+    // Guard absorbs the strike in the arms; a clean head or body contact
+    // keeps a separate receiver recoil, sampled by recorded contact age.
+    const response=mountContact?.block ? .38*shock : shock;
+    const responseSide=mountContact?.side??g.side;
+    const across=mountContact && !mountContact.block && !mountContact.body ?
+      responseSide*response*(mountContact.smack ? .37 : .26) : 0;
+    const torso=mountContact && !mountContact.block && mountContact.body ? response : 0;
+    anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
+      -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
+      .12*responseSide*response+.15*tug+across,turn*1.32+.44*across);
     if(arch) {
       a.pivot.position.y+=.176*arch;
       a.pivot.rotation.z+=.14*g.bridge.side*arch;
@@ -58,7 +66,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock,tug,turn,dip,side,stand,arch,body:g.impacts?.at(-1)?.body};
+    return {receiver:true,shock:response,tug,turn,dip,side:mountContact?responseSide:side,stand,arch,body:g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -227,3 +235,4 @@ export function matLimbs(actor,f,partner) {
   }
 }
 const markTarget=new Vector3(),headAngle=new Quaternion();
+

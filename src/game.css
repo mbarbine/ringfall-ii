@@ -1326,6 +1326,7 @@ dialog p {
   font:700 13px/1.1 Arial,sans-serif;border-radius:6px;min-height:41px;padding:4px 10px}
 #gym-bar button[aria-pressed=true] {background:#f57442;color:#211813;border-color:#ffb86a}
 #gym-bar select {flex:1;min-width:0}
+#gym-bar #open-mat-role {flex:1.35}
 #gym-bar strong {display:block;padding:6px 3px 3px;color:#ffda96;font:800 14px/1.1 Arial,sans-serif}
 #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top,10px) + 182px)}
 #game:has(#gym-bar:not([hidden])) :is(#broadcast-call,#crowd-call,#guard-cue) {display:none}

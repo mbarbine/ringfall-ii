@@ -41,3 +41,44 @@ test("Open mat practice accepts repeated deliberate contacts, hold and dismount 
   await expect(coach).toContainText("to mount");
   expect(errors).toEqual([]);
 });
+
+test("Open mat practice exposes all partner choices and lets the defender block and escape",async({page})=>{
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("/?gym=free-mount");
+  const mode=page.getByRole("combobox",{name:"Open Mat Practice mode"});
+  const speed=page.getByRole("button",{name:"Change gym speed"});
+  const coach=page.locator("#coach"),feed=page.locator("#feed");
+  await expect(page.locator("#gym-choice")).toHaveValue("free-mount",{timeout:60_000});
+  await expect(page.locator("#overlay")).toBeHidden({timeout:60_000});
+  await expect(mode).toBeVisible();
+  await expect(mode).toHaveValue("passive");
+  expect(await mode.locator("option").evaluateAll(options=>options.map(option=>option.value)))
+    .toEqual(["passive","guard","escape","defend"]);
+
+  // Quarter speed leaves enough real time for the actual brief coach cues to
+  // render even on a slow runner. This still uses normal browser controls.
+  await speed.click();
+  await speed.click();
+  await expect(speed).toHaveText("0.25×");
+  await mode.selectOption("defend");
+  await expect(page.locator("#gym-line")).toContainText("Hold Guard");
+  const fighters=page.locator("#fighters-hud .fighter-stats");
+  const health=async()=>Number((await fighters.nth(1).textContent()).match(/([\d.]+)\s*HP/)?.[1]);
+  const hp=await health();
+  expect(Number.isFinite(hp)).toBe(true);
+  await page.keyboard.down("i");
+  try {
+    await expect(coach).toContainText("Strike coming",{timeout:12_000});
+    await expect(feed).toHaveAttribute("data-outcome","block");
+    expect(await health()).toBe(hp);
+  } finally {
+    await page.keyboard.up("i");
+  }
+
+  await expect(coach).toContainText("Escape opening");
+  await page.keyboard.press("l");
+  await expect(feed).toContainText("Slipped free");
+  await expect(coach).toContainText("Defend the mount");
+  expect(errors).toEqual([]);
+});
