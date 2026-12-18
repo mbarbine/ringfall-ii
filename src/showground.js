@@ -8,6 +8,7 @@ import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 import { groundBounds, groundPlan, groundRouteDistance } from "./ground-route.js";
 import { bookingDesk, bookingDeskBrief, nextTrainingMat, nearBookingDesk, obstructsBookingDesk } from "./ground-booking-desk.js";
+import { gateRange, scoutRange, nearScoutingPost, obstructsScoutingPost, scoutingBrief, scoutingPost } from "./ground-scouting.js";
 export const stops = [
   { id: "dome", x: 0, z: -9, poster: "helltown-throwdown" },
   { id: "turkey_dome", x: -12, z: -4, poster: "turkey-barn" },
@@ -18,7 +19,9 @@ export const stops = [
 const cup={id:"cup",x:3.3,z:7.3,poster:"tournament-opening"};
 const gates=[...stops,cup];
 const desk = { ...bookingDesk, id: "desk" };
-export const obstructsGround=(x,z)=>obstructsGym(x,z)||obstructsBookingDesk(x,z)||gates.some(
+export const scoutingPosts = gates.map(scoutingPost);
+export const obstructsGround=(x,z)=>obstructsGym(x,z)||obstructsBookingDesk(x,z)||
+  scoutingPosts.some(post=>obstructsScoutingPost(post,x,z))||gates.some(
   s=>Math.abs(x-s.x)<3.06&&Math.abs(z-s.z+2.8)<1.75);
 export async function openGround(arena, id, design = null, visit = {}, isCurrent=()=>true) {
   const {minX,maxX,minZ,maxZ}=groundBounds;
@@ -30,18 +33,19 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   const suggestedGate = selectable.find(({ id }) => id === brief.target) ?? selectable[0];
   const suggestedName = suggestedGate === gym ? trainingMat?.name ?? "Training Hall"
     : suggestedGate === cup ? "Federation Cup" : venues[suggestedGate.id].name;
-  let atDesk = false, deskRouted = false;
+  const scouts = new Map(scoutingPosts.map(post => [post, scoutingBrief(id, post.gate, visit)]));
+  let atDesk = false, deskRouted = false, atPost = null;
   let route =
     selectable.find((s) => s.id === visit.track) ??
     selectable.find((s) =>
       s.id === "cup" ? !visit.cups : !visit.spots?.includes(s.id),
     ) ??
     selectable[0];
-  // Desk is a waypoint only. The v1 save caller still sees the last trackable gate.
+  // The Desk and scouting boards are waypoints, not v1 trackable gates.
   let trackable = route;
   function selectRoute(next) {
     route = next;
-    if (next !== desk) trackable = next;
+    if (selectable.includes(next)) trackable = next;
     if (next !== suggestedGate) deskRouted = false;
   }
   const arrival = () => route === gym && trainingMat ? trainingMat : route;
@@ -80,7 +84,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   map.height = 190;
   map.setAttribute(
     "aria-label",
-    "Booking map. Tap a marker or use Grab to track an entrance or the Booking Desk. At the Desk, use Action for a recommendation.",
+    "Booking map. Tap a marker or use Grab to track an entrance or the Booking Desk. Tap an info dot to track a scouting post. At the Desk, use Action for a recommendation.",
   );
   document.getElementById("game").append(map);
   const pen = map.getContext("2d");
@@ -90,6 +94,11 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
     const rect = map.getBoundingClientRect(),
       x = ((e.clientX - rect.left) / rect.width) * map.width,
       z = ((e.clientY - rect.top) / rect.height) * map.height;
+    const post = scoutingPosts.find(p => Math.hypot(x - mx(p.x), z - mz(p.z)) < 7);
+    if (post) {
+      selectRoute(post); updateRoute(f); drawMap(f);
+      return;
+    }
     const nearest = waypoints.reduce((a, b) =>
       Math.hypot(x - mx(a.x), z - mz(a.z)) <
       Math.hypot(x - mx(b.x), z - mz(b.z))
@@ -159,6 +168,10 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       pen.strokeStyle = "#aaf1e0";
       pen.lineWidth = 2;
       pen.strokeRect(mx(trainingMat.x) - 5, mz(trainingMat.z) - 5, 10, 10);
+    }
+    for (const post of scoutingPosts) {
+      pen.fillStyle = route === post || atPost === post ? "#aaf1e0" : "#b4a4d5";
+      pen.fillText("i", mx(post.x), mz(post.z) + 3);
     }
     pen.fillStyle = atDesk || route === desk ? "#aaf1e0" : "#91becc";
     pen.fillRect(mx(bookingDesk.x) - 3, mz(bookingDesk.z) - 3, 6, 6);
@@ -409,6 +422,15 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   const deskLight = new T.MeshBasicMaterial({ color: 0x91becc });
   const deskRing = arena.mesh(new T.RingGeometry(.77, .82, 32), deskLight, deskX, .062, deskZ);
   deskRing.rotation.x = -Math.PI / 2;
+  const scoutRings = scoutingPosts.map(({ x, z }) => {
+    arena.box(x, .65, z - 1.05, .09, 1.30, .13, metal);
+    arena.mesh(new T.PlaneGeometry(1.38, .55),
+      arena.placard("BOUT SCOUT", "WALK UP FOR CARD"), x, 1.53, z - 1.01);
+    const marker = arena.mesh(new T.RingGeometry(.57, .62, 32),
+      new T.MeshBasicMaterial({ color: 0xb4a4d5 }), x, .065, z);
+    marker.rotation.x = -Math.PI / 2;
+    return marker;
+  });
   const ray = new T.Ray(),
     hit = new T.Vector3(),
     cameraEnd = new T.Vector3();
@@ -448,6 +470,13 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       return trackable.id;
     },
     get direction() {
+      if (atPost) {
+        const report = scouts.get(atPost);
+        return report.title + " scouting · " + report.line +
+          (report.ready ? route === atPost.gate ? " · Gate tracked" : " · Action: track gate" : "");
+      }
+      if (route.gate)
+        return scouts.get(route).title + " scouting post · " + distanceLabel();
       if (atDesk) {
         return "Booking Desk · " + brief.houseTally + " · " + brief.trainingTally + " · " +
           brief.crownTally + " · " + (deskRouted ? "Tracking " : "Action: track ") + suggestedName;
@@ -487,6 +516,12 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
           0.21,
         );
       }
+      const prevPost = atPost;
+      atPost = scoutingPosts.find(post => nearScoutingPost(post, f.x, f.z)) ?? null;
+      const scoutAction = atPost && c.act === "action";
+      if (scoutAction && scouts.get(atPost).ready) selectRoute(atPost.gate);
+      for (const [i, post] of scoutingPosts.entries())
+        scoutRings[i].scale.setScalar(post === atPost ? 1.15 : 1);
       const wasAtDesk = atDesk;
       atDesk = nearBookingDesk(f.x, f.z);
       if (!atDesk || route !== suggestedGate) deskRouted = false;
@@ -496,7 +531,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
         deskRouted = true;
       }
       deskRing.scale.setScalar(atDesk ? 1.15 : 1);
-      if (m.tick % 4 === 0 || plannedGate!==route || wasAtDesk!==atDesk) {
+      if (m.tick % 4 === 0 || plannedGate!==route || wasAtDesk!==atDesk || prevPost !== atPost) {
         updateRoute(f);
         drawMap(f);
       }
@@ -510,11 +545,11 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
       );
       pointer.rotation.y = angle;
       const target = arrival();
-      const markerRadius = route === desk ? 1.18 : route === gym ? 1.24 : 2.75;
+      const markerRadius = route === desk ? 1.18 : route === gym ? 1.24 : route.gate ? scoutRange : 2.75;
       pointer.visible = !!nextMark && Math.hypot(target.x - f.x, target.z - f.z) > markerRadius;
       animateGym(f);
-      this.near=stations.find(s=>Math.hypot(s.x-f.x,s.z-f.z)<1.24)??gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < 2.8);
-      return !deskAction && this.near && (this.near !== cup || qualified) && c.act === "action"
+      this.near=stations.find(s=>Math.hypot(s.x-f.x,s.z-f.z)<1.24)??gates.find((s) => Math.hypot(f.x - s.x, f.z - s.z) < gateRange);
+      return !scoutAction && !deskAction && this.near && (this.near !== cup || qualified) && c.act === "action"
         ? this.near.id
         : null;
     },

@@ -8,6 +8,7 @@ import {solveChain} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
+const mountFloor={tip:0,bend:0};
 const pulse=(x,w)=>Math.abs(x)<w ? .5+.5*Math.cos(Math.PI*x/w) : 0;
 
 function anchor(a,height,z,tilt,bank,turn=0) {
@@ -151,13 +152,13 @@ export function matLimbs(actor,f,partner) {
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
   const t=f.age,id=f.action, pull=id==="pull_out",drag=id==="hair_drag";
   actor.root.getWorldQuaternion(q);
-  const aim=(chain,x,y,z,px,py,pz,mix=1,target=null)=>{
+  const aim=(chain,x,y,z,px,py,pz,mix=1,target=null,surface=null)=>{
     v.set(x,y,z);
     if(target) v.applyQuaternion(q).add(target);
     else actor.root.localToWorld(v);
     v.lerp(chain.tip.getWorldPosition(mark),1-mix);
     pole.set(px,py,pz).applyQuaternion(q);
-    solveChain(chain,v,pole);
+    solveChain(chain,v,pole,surface);
   };
   for(const c of actor.contacts) {
     const s=c.side,leg=c.leg,arm=c.arm,lead=s===side;
@@ -209,8 +210,16 @@ export function matLimbs(actor,f,partner) {
       const back=id==="head_plunge";
       const z=legDrop?(lead?.99:.55):back?-.83:mount?-.42:-.33;
       const width=mount?.39:legDrop?lead?.03:.55:lead?.27:.46;
+      // The free mount can hold this kneeling pose indefinitely. Use the
+      // existing length-preserving knee swivel only once the mount lands.
+      const constrained=mount && actor.rules>=39 && f.matPlay.freestyle && f.matPlay.landed;
+      if(constrained){
+        mountFloor.tip=actor.root.position.y+c.ankle.y;
+        // Leave room for the skinned knee shell, not just its joint center.
+        mountFloor.bend=actor.root.position.y+.125;
+      }
       aim(leg,s*width,c.ankle.y+arc*(lead?.89:.62)+(legDrop&&lead?.21:.02)*plant,
-        z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1);
+        z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1,1,null,constrained?mountFloor:null);
       if(mount&&pose.holdLean) {
         partner.bones.chest.getWorldPosition(markTarget);
         aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
@@ -235,4 +244,5 @@ export function matLimbs(actor,f,partner) {
   }
 }
 const markTarget=new Vector3(),headAngle=new Quaternion();
+
 

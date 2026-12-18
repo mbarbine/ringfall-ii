@@ -8,7 +8,7 @@ import { sample } from "./initiative.js";
 import { easeInOut as ease } from "./rhythm.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
-import { advanceFreeMount } from "./free-mount.js";
+import { advanceFreeMount, freeMountReversalOpen } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
 
 export const actions = {
@@ -382,14 +382,21 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       Object.assign(emit(m,"escape",p,f,"Slipped free"),{mat:true,move:id});
     }
   };
-  if(freeMount && mount && g.landed && !g.evade) {
+  const reversal=freeMount && mount && defense.guard && defense.act==="grapple" &&
+    freeMountReversalOpen(p,g,t);
+  if(freeMount && mount && g.landed && !g.evade && !g.bridge && !reversal) {
     advanceFreeMount(m,f,p,g,cmd,defense,{release,terminal,damage,emit,
       receipt:(actor,command,status,reason,details)=>matReceipt(m,actor,command,status,reason,details)});
     return mask;
   }
-  if(mount && (g.bridge || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
+  if(mount && (g.bridge || reversal || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
     if(!g.bridge) {
       cancelRide(m,f,g,"escaped");
+      if(reversal) {
+        if(g.freeStrike)matReceipt(m,f,g.freeStrike.press,"canceled","reversed",{move:g.freeStrike.move});
+        g.freeStrike=g.freeHold=null;
+        matReceipt(m,p,defense,"started",undefined,{move:"bridge_escape",actionInstance:p.actionInstance});
+      }
       g.bridge=bridgePath(m,f,p,g,t);
       g.queued=null;
       p.stamina-=9;

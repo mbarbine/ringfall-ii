@@ -10,6 +10,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
     if(p?.mode!=="grounded" || g?.id!=="mount")return "Defend the mount · Hold Guard or Dodge the approach";
     if(p.stamina<4)return "Low stamina · Watch the contact";
     if(p.stamina<6)return "Hold Guard · Too tired to escape";
+    if(freeMountReversalOpen(p,g,p.age+1))return "Reversal opening · Guard + Grab";
     if(g.freeHold)return "Mat hold · Grab or Dodge to escape";
     if(g.freeStrike)return "Strike coming · Hold Guard";
     return "Escape opening · Grab or Dodge";
@@ -21,6 +22,11 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   return "Punch or Smack · Grab to hold · Dodge to dismount";
 }
 const cadence=13, staminaPerStrike=4, holdCost=9;
+export function freeMountReversalOpen(p,g,next) {
+  const after=next-g.impact;
+  return p.mode==="grounded" && g.freestyle && g.landed && !g.bridge && !g.evade &&
+    (g.freeCount??0)>0 && g.block && p.stamina>=9 && after>=3 && after<=10;
+}
 export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
   const {release,terminal,damage,emit,receipt}=life;
   const t=f.age;
@@ -37,7 +43,9 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
   // Pressure buys a response window; a defender who conserves some stamina
   // can always choose an escape between attacks, even while the hold is set.
   const active=g.freeStrike,held=g.freeHold,until=active?.at??Infinity;
-  const escape=["dodge","grapple","action"].includes(defense.act);
+  const reversal=defense.act==="grapple" && defense.guard;
+  if(reversal)note(p,defense,"rejected",p.stamina<9?"stamina":"timing","bridge_escape");
+  const escape=!reversal && ["dodge","grapple","action"].includes(defense.act);
   if(escape && p.stamina>=6 && (held || until-t>4)) {
     p.stamina-=6;
     note(p,defense,"started",undefined,held?"mount-hold-escape":"mount-escape");

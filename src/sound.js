@@ -153,6 +153,34 @@ function hardware(ctx, out, at, prop, broken, seed) {
   }
 }
 
+// Fixture contacts are identified by authoritative events, not guessed from
+// the fighters' poses. Keep them off the canvas sound used for a real fall.
+const fixtureMaterials = Object.freeze({
+  rail: {crack:4680, cutoff:930, base:359, partial:2.53, tail:.225, scatter:3950},
+  steps: {crack:3930, cutoff:620, base:159, partial:2.74, tail:.35, scatter:2510},
+  cabinet: {crack:2190, cutoff:390, base:131, partial:1.49, tail:.124, scatter:1590},
+  lamp: {crack:6830, cutoff:1920, base:627, partial:2.31, tail:.164, scatter:5830},
+});
+function observedFixtureCrash(ctx, event, at) {
+  const name=event.prop;
+  const material=typeof name!=="string"?null:
+    /^lamp(?:Left|Right)$/.test(name)?fixtureMaterials.lamp:
+    /^speaker(?:Left|Right)$/.test(name)?fixtureMaterials.cabinet:
+    (name==="rail"||name==="steps")?fixtureMaterials[name]:null;
+  if(!material)return false;
+  const out=position(ctx,locationPan(event),true);
+  const {crack,cutoff,base,partial,tail,scatter}=material;
+  const seed=event.n??0, power=clamp(event.impulse??1,.45,1.4) * (event.type==="break"?1:.75);
+  burst(ctx,out,at,crack,cutoff,.32*power,.095,seed);
+  resonance(ctx,out,at+.004,base,base*.86,.132*power,tail);
+  resonance(ctx,out,at+.008,base*partial,base*partial*.95,.058*power,tail*.59);
+  if(event.type==="break") {
+    burst(ctx,out,at+.037,scatter,cutoff,.147*power,.109,seed+1);
+    burst(ctx,out,at+.091,scatter*.82,cutoff*.82,.08*power,.079,seed+2);
+  }
+  return true;
+}
+
 export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime, venue) {
   const pan = locationPan(hit), out = position(ctx, pan,true);
   const seed = hit?.n ?? 0;
@@ -327,7 +355,8 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     }
     else if (["fan-ko","fan-out","break","scenery-hit","gear-break","throw","signature","corner-hit","pad-crash","dive-hit"].includes(type)) {
       const breaking = type === "break" || type === "gear-break";
-      impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
+      const fixture = (type==="scenery-hit" || type==="break") && observedFixtureCrash(context,event,cueAt);
+      if(!fixture)impactAt(context, breaking, null, type === "gear-break" && !event.prop ?
         {...event, prop:"chair"} : event, cueAt, venue);
       if (event.branch === "sling") airAt(context, cueAt + .039, event);
       cheer = true;

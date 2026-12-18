@@ -41,3 +41,46 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
   expect(result.reversal.peak).toBeLessThan(result.hit.peak);
   expect(result.mute).toEqual({peak:0,tail:0});
 });
+
+test("native audio renders cabinet, rail, lamp and ring steps as spatially distinct prop contacts",async({page})=>{
+  await page.goto("about:blank");
+  const source=await readFile(new URL("../../src/sound.js",import.meta.url),"utf8");
+  const result=await page.evaluate(async code=>{
+    const url=URL.createObjectURL(new Blob([code],{type:"application/javascript"}));
+    try {
+      const {soundEvents,muteEffects}=await import(url);
+      async function crash(prop,{muted=false,x=-3,type="scenery-hit"}={}) {
+        const ctx=new OfflineAudioContext(2,24000,48000);
+        const event=Object.freeze({type,prop,x,t:20,n:11,impulse:1});
+        soundEvents(ctx,[event],.02,"dome");
+        if(muted)muteEffects(ctx);
+        const buffer=await ctx.startRendering();
+        let energy=0,tail=0,left=0,right=0,peak=0;
+        for(let channel=0;channel<2;channel++){
+          const data=buffer.getChannelData(channel);
+          for(let i=0;i<data.length;i++){
+            const power=data[i]**2;
+            energy+=power;
+            peak=Math.max(peak,Math.abs(data[i]));
+            if(i>=9600)tail+=power;
+            if(channel===0)left+=power;
+            else right+=power;
+          }
+        }
+        return {energy,tail,left,right,peak};
+      }
+      return {
+        cabinet:await crash("speakerRight"),rail:await crash("rail"),
+        steps:await crash("steps"),lamp:await crash("lampLeft",{type:"break",x:3}),
+        muted:await crash("lampLeft",{type:"break",muted:true}),
+      };
+    }finally{URL.revokeObjectURL(url);}
+  },source);
+  expect(result.cabinet.energy).toBeGreaterThan(0);
+  expect(result.cabinet.tail).toBe(0);
+  expect(result.steps.tail).toBeGreaterThan(result.rail.tail);
+  expect(result.steps.left).toBeGreaterThan(result.steps.right);
+  expect(result.lamp.right).toBeGreaterThan(result.lamp.left);
+  expect(result.muted.energy).toBe(0);
+  expect(Math.max(...Object.values(result).map(x=>x.peak))).toBeLessThan(.73);
+});

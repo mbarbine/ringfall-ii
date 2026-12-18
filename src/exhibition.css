@@ -101,3 +101,17 @@ button[aria-pressed=true] { border-color: #ff693f; }
 @media (max-width: 650px) {
   #tools #replay-fx { min-width: 0; }
 }
+
+#replay-chapters { display: flex; gap: 5px; }
+#replay-chapters[hidden] { display: none; }
+#replay-chapters button {
+  min-height: 36px; padding: 4px 8px; font-size: 12px;
+}
+#replay-chapters button[aria-current="step"] {
+  border-color: #ff693f; box-shadow: inset 0 -2px #ff693f;
+}
+#replay-chapters button:focus-visible { outline: 2px solid #f4efe6; outline-offset: 2px; }
+@media (max-width: 650px) {
+  #replay-chapters { width: 100%; justify-content: center; }
+  #replay-chapters button { min-height: 40px; min-width: 70px; }
+}
