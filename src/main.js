@@ -34,7 +34,7 @@ import {
   federationCup,
   finishBooking,
 } from "./house.js";
-import { createMatch, currentRules, step, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
+import { createMatch, currentRules, step, stepMountPractice, DT, cleanInput, canSlip, canCover, nearest } from "./simulation.js";
 import { equipment, landingAt, heldPiece, loosePiece } from "./environment.js";
 import { canWriggle, apronWindow, partnerSpot } from "./simulation.js";
 import {
@@ -122,6 +122,7 @@ import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
 import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
+import {freeMountLesson,freeMountCue} from "./free-mount.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 let gym=null;
@@ -1461,7 +1462,8 @@ function paintHud(m = match) {
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
-    if(gym.guide)label(coach,gymGuideCue(gym).label);
+    if(gym.lesson===freeMountLesson)label(coach,freeMountCue(m));
+    else if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
 }
@@ -1601,7 +1603,7 @@ async function play(
       if(options.gymId) {
         const lesson=gymLessons.find(l=>l.id===options.gymId);
         const guide=makeGymGuide(lesson,game);
-        gym={lesson,practice:!!guide,guide,rate:1,next:0};
+        gym={lesson,practice:!!guide||lesson===freeMountLesson,guide,rate:1,next:0};
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -1994,7 +1996,8 @@ function advancePlay(now, singleStep = false) {
           }
           const partner=gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
-          step(match,{0:cmd,1:partner});
+          const gymStep=gym.practice&&gym.lesson===freeMountLesson?stepMountPractice:step;
+          gymStep(match,{0:cmd,1:partner});
           if(gym.practice && match.version>=39)input.observeAuthority(match.players[0]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
@@ -2501,7 +2504,7 @@ document.addEventListener("visibilitychange", () => {
 });
 // Gym matches are local, use both input seats, and never call finish(),
 // update records, load a recorded tape or save a result to the desk.
-const gymLessons=[firstExchangeLesson,counterClinicLesson,...sequences];
+const gymLessons=[firstExchangeLesson,counterClinicLesson,freeMountLesson,...sequences];
 const makeGymGuide=(lesson,m)=>lesson===counterClinicLesson?createCounterClinic(m):
   lesson===firstExchangeLesson?createFirstExchange(m):null;
 const gymGuideCue=g=>g.lesson===counterClinicLesson?counterClinicCue(g.guide):firstExchangeCue(g.guide);
@@ -2521,7 +2524,7 @@ function showGym() {
   label($("gym-try"),gym.practice?"Reset":"Your turn");
   label($("gym-speed"),gym.rate+"×");
   const cue=gym.guide&&gymGuideCue(gym);
-  $("gym-watch").hidden=!!cue;
+  $("gym-watch").hidden=!!cue||gym.lesson===freeMountLesson;
   $("gym-quick").hidden=!cue?.complete;
   label($("gym-line"),cue?gym.lesson.title+"   /   "+cue.label:
     (gym.practice?"Your turn   /   ":"Watch   /   ")+gym.lesson.line);
@@ -2558,7 +2561,7 @@ $("gym-choice").onchange=()=>{
   if(!gym)return;
   gym.lesson=gymLessons.find(l=>l.id===$("gym-choice").value);
   $("gym-choice").blur();
-  resetGym(gym.lesson===firstExchangeLesson || gym.lesson===counterClinicLesson);
+  resetGym(gym.lesson===firstExchangeLesson || gym.lesson===counterClinicLesson || gym.lesson===freeMountLesson);
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});

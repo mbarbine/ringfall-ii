@@ -25,12 +25,15 @@ export function matMotion(a,f) {
   const weight=active*(1-(hold?smooth((t-f.duration+9)/9):rest));
   // Keep the last follow-through visible if the next button was tapped
   // immediately. Only switch arms when the new wind-up actually starts.
-  const beat=a.rules>=28 && g.queued && t<g.queued-9?g.impact:g.queued??g.impact;
-  const body=beat===g.queued?g.body:g.impacts?.at(-1)?.body;
+  const free=g.freestyle,held=!!g.freeHold,last=g.impacts?.at(-1);
+  const beat=free?g.freeStrike?.at??g.impact:
+    a.rules>=28 && g.queued && t<g.queued-9?g.impact:g.queued??g.impact;
+  const body=free?g.freeStrike?.body??last?.body:beat===g.queued?g.body:last?.body;
+  const smack=free&&(g.freeStrike?.smack??last?.smack);
   const bridge=g.bridge?(t-g.bridge.t)/27:0;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
-  const punch=id==="mount" && blows.includes(beat) ? pulse(t-beat,9) : 0;
-  const side=beat===66?-g.side:g.side;
+  const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,9):0;
+  const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
   const accent=g.finale && t>=g.finale?1.42:1;
   const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
   const turn=g.evade ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
@@ -128,8 +131,10 @@ export function matMotion(a,f) {
       }
     }
   }
-  anchor(a,height,z,pitch,roll,yaw);
-  return {plant,arc,weight,hold,side,punch,locomotion,body,arch};
+  const holdLean=held?smooth((t-g.freeHold.at)/9):0;
+  if(holdLean)anchor(a,height-.035*holdLean,z,pitch+.11*holdLean,roll,yaw);
+  else anchor(a,height,z,pitch,roll,yaw);
+  return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,holdLean};
 }
 
 export function matLimbs(actor,f,partner) {
@@ -198,13 +203,16 @@ export function matLimbs(actor,f,partner) {
       const width=mount?.39:legDrop?lead?.03:.55:lead?.27:.46;
       aim(leg,s*width,c.ankle.y+arc*(lead?.89:.62)+(legDrop&&lead?.21:.02)*plant,
         z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1);
-      if(mount&&lead&&punch) {
+      if(mount&&pose.holdLean) {
+        partner.bones.chest.getWorldPosition(markTarget);
+        aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
+      } else if(mount&&lead&&punch) {
         if(pose.body) {
           partner.bones.chest.getWorldPosition(markTarget);
           aim(arm,.115*s,.11,-.055,s,.24,-.61,punch,markTarget);
         } else {
           partner.bones.head.getWorldPosition(markTarget);
-          aim(arm,.045*s,.12,0,s,.4,-.3,punch,markTarget);
+          aim(arm,(pose.smack?.16:.045)*s,.12,pose.smack?.055:0,s,.4,-.3,punch,markTarget);
         }
       } else if(mount) {
         aim(arm,s*(.33+.27*pose.arch),(lead?.78:.21)+.25*pose.arch,lead?.1:.44,s,.5,-.45,k);

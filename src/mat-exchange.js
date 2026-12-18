@@ -8,6 +8,7 @@ import { sample } from "./initiative.js";
 import { easeInOut as ease } from "./rhythm.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
+import { advanceFreeMount } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
 
 export const actions = {
@@ -335,7 +336,7 @@ function onTheWayDown(m,f,p,input,api) {
 
 // Both seats advance in one pass, before the ordinary input loop. Return a
 // bit mask including released seats so the same press cannot be spent twice.
-export function advanceMat(m,inputs,api) {
+export function advanceMat(m,inputs,api,freeMount=false) {
   if((m.version<26 && m.players.length!==2) || m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
   const {emit,state,ready,terminal,damage}=api;
   const f=m.players.find(a=>a.mode==="mat");
@@ -381,6 +382,11 @@ export function advanceMat(m,inputs,api) {
       Object.assign(emit(m,"escape",p,f,"Slipped free"),{mat:true,move:id});
     }
   };
+  if(freeMount && mount && g.landed && !g.evade) {
+    advanceFreeMount(m,f,p,g,cmd,defense,{release,terminal,damage,emit,
+      receipt:(actor,command,status,reason,details)=>matReceipt(m,actor,command,status,reason,details)});
+    return mask;
+  }
   if(mount && (g.bridge || defense.guard && defense.act==="grapple" && bridgeOpen(m,p,t))) {
     if(!g.bridge) {
       cancelRide(m,f,g,"escaped");

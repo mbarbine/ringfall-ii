@@ -118,22 +118,33 @@ export function guidance(m, f, keys) {
     const mount=play?.id==="mount" && f.age>=actions.mount.contact;
     const next=mount && blows.find(n=>n>f.age);
     const open=!!next && next-f.age<=11;
+    const mountedAttacker=m.version>=39 && !defend && play?.id==="mount" && !play.bridge && !play.evade;
+    const mountBeat=mountedAttacker && blows.some(n=>n>f.age);
+    const canBufferMount=m.options.mode!=="training" || m.options.drill==="thunder";
+    const mountChoices=mountBeat && (play.landed || canBufferMount);
+    const pending=mountChoices ? [
+      ...(play.queued>f.age?[play.body]:[]),
+      ...(f.rideInputs??[]).map(input=>input.body),
+    ] : [];
+    const choiceCue=pending.length?pending.map(body=>body?"Body":"Head").join(" › ")+" queued"+(canBufferMount?" · Dodge clears uncommitted taps":""):
+      "Punch: Head strike · Kick: Body hook · Choose either";
     const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
       m.version>=31 && play.queued>f.age && f.rideInputs?.length ?
         [play.body,...f.rideInputs.map(p=>p.body)].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
       play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
         (m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder")?"Punch head · Kick body · Alternate all three":open?"Punch now":"Punch to queue") : "Finishing the mount";
     const escape=defend && matKick(m,f);
-    const cue=escape && escape!=="Bridge"?"Kick · "+escape+" now":defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?"Grab to escape":"Mount ending") :
+    const lowEscapeStamina=m.version>=39 && defend && mount && next && !open && f.stamina<6;
+    const cue=escape && escape!=="Bridge"?"Kick · "+escape+" now":defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?(lowEscapeStamina?(f.stamina>1?"Hold Guard · Escape needs stamina":"Escape needs stamina"):"Grab to escape"):"Mount ending") :
       play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
-      mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
+      mountChoices ? choiceCue : mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
       opt.axis?"Grab feet to pull out · Action to return":
       opt.drag && canTurnUp(m,f,other) && f.guard?"Grab to stand behind · Punch to mount · Kick to plunge":
       "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
     return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
       grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",
-      punch:opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
-      kick:defend && m.version>=38 ? escape || (open?"Guard now":"Wait") : mount && !defend && next && !play.bridge && m.version>=28?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
+      punch:mountChoices?"Head strike":opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
+      kick:defend && m.version>=38 ? escape || (open?"Guard now":"Wait") : (mountChoices || m.version<39 && mount && !defend && next && !play.bridge && m.version>=28)?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
       guard:"Guard",defense:cue,open};
   }
   if(m.version>=39 && (f.mode==="grip" || f.mode==="held")) {
