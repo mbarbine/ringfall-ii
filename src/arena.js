@@ -1,4 +1,5 @@
 import {cinemaLens} from "./cinema.js";
+import {contactAccent} from "./combat-expression.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
 import {clearSightlines} from "./sightlines.js";
@@ -942,10 +943,12 @@ export class Arena {
       }
     }
     if (!fixed && !tabletop && !this.minimizeMotion.matches) {
-      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && m.tick-e.t<=13);
+      const hit=m.events.findLast(e=>e.outcome==="hit" && e.zone && (m.version<39 || e.t<=m.tick) && m.tick-e.t<=13);
       if (hit) {
         const age=m.tick-hit.t;
-        const pulse=studio.shock*Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8);
+        const pulse=studio.shock*(m.version>=39
+          ? Math.min(.72,.55*contactAccent(hit,age).camera)
+          : Math.sin(age*.39)*Math.exp(-age*.22)*(hit.impulse ?? .8));
         this.camera.position.lerp(this.target,.028*pulse);
         if(m.version>=31) {
           const axis=hit.axis??m.players[hit.attacker]?.angle??0;

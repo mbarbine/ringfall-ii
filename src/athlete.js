@@ -286,6 +286,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         `#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
         roughnessFactor=mix(roughnessFactor,clamp(.68-frOil-frWet*(.21+.22*bead),.27,.86),skin);
+        // Filter skin microfacet breakup by the existing screen-space detail mask.
+        roughnessFactor=clamp(roughnessFactor+frModern*skin*detail*(grain-.5)*.055,.12,1.);
         roughnessFactor=mix(roughnessFactor,.18,max(film,max(wetEye,.69*stainWet)));
       `,
       )
@@ -323,7 +325,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-15-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-16-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
