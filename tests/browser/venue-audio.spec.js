@@ -29,6 +29,7 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
         dome:await render("dive-hit","dome"),yard:await render("dive-hit","yard"),
         hit:await render("dive-hit","backstage"),miss:await render("dive-miss","backstage"),
         guard:await render("guard","dome"),clean:await render("clean","dome"),
+        reversal:await render("reversal","dome"),
         mute:await render("dive-hit","backstage",true),
       };
     }finally{URL.revokeObjectURL(url);}
@@ -36,5 +37,7 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
   expect(result.dome.tail).toBeGreaterThan(result.yard.tail);
   expect(result.hit.peak).toBeGreaterThan(result.miss.peak);
   expect(result.clean.peak).toBeGreaterThan(result.guard.peak);
+  expect(result.reversal.peak).toBeGreaterThan(0);
+  expect(result.reversal.peak).toBeLessThan(result.hit.peak);
   expect(result.mute).toEqual({peak:0,tail:0});
 });

@@ -213,3 +213,14 @@ test("power, aerial and signature accents carry distinct time signatures",()=>{
   });
   assert.equal(new Set(signatures).size,3);
 });
+
+test("an ordinary reversal gives a short grip cue, not a hard strike rumble or long slam tail",()=>{
+  const control=audioContext(),land=audioContext(),block=audioContext();
+  soundEvents(control,[{type:"reversal",t:8,n:17,slot:0,target:1}],20,"dome");
+  soundEvents(land,[{type:"throw",t:8,n:17,slot:0,target:1,slamPower:1.4}],20,"dome");
+  soundEvents(block,[{type:"block",outcome:"block",t:8,n:17,slot:0,target:1}],20,"dome");
+  assert.equal(control.sources.length,3);
+  assert.notDeepEqual(control.sources.map(s=>s.time),block.sources.map(s=>s.time));
+  assert.ok(Math.max(...control.sources.map(s=>s.end))<20.14);
+  assert.ok(Math.max(...land.sources.map(s=>s.end))>20.25);
+});

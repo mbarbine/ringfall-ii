@@ -14,6 +14,7 @@ import {articulatedFall} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
+import {fitLegDrop} from "./leg-drop-contact.js";
 import { gripAnkle } from "./matwork.js";
 import { fitAerialElbow } from "./aerial-contact.js";
 import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
@@ -106,6 +107,8 @@ export function poseCard(actors, m, blood = true, reduced = false) {
   }
   for(const mode of ["grounded","mat"])for(const f of m.players)
     if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target]);
+  if(m.version>=39 && !reduced)for(const f of m.players)
+    if(f.mode==="mat" && f.action==="leg_drop")fitLegDrop(actors[f.slot],f,actors[f.target],m.players[f.target],m);
   redirectVisitor(actors,m);
   for (const [i,actor] of actors.entries()) {
     followKick(actor, m.tick);

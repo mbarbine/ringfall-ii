@@ -1,3 +1,4 @@
+import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
 import {attachCalls,nextCombo} from "./call-pad.js";
 import {variation} from "./variations.js";
@@ -59,7 +60,7 @@ import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
 import { recipesFor } from "./impact.js";
-import {chaseCue,chaseLesson,winding} from "./pursuit.js";
+import {chaseCue,chaseLesson,winding,runnerReadCue} from "./pursuit.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
 import { directions, throwChoice, standingStrike } from "./movebook.js";
@@ -1063,10 +1064,7 @@ function paintHud(m = match) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     if((!gym || gym.practice) && !replay && !settings.reduced && !document.hidden) {
-      const contacts=fresh.filter(e=>m.tick-e.t<=6 && (e.outcome==="hit" || e.outcome==="block" ||
-        e.type==="throw" || e.type==="signature" || e.type==="dive-hit" || e.slamPower>0) &&
-        ((e.attacker??e.slot)===seat || (e.defender??e.target)===seat));
-      const contact=contacts.findLast(e=>e.slamPower>0)??contacts.at(-1);
+      const contact=chooseImpactHaptic(fresh,seat,m.tick);
       if(contact)input.rumble(contact);
     }
     if (sound && audioCtx && soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
@@ -1375,6 +1373,10 @@ function paintHud(m = match) {
   padLabels.punch.classList.toggle("chain-next",comboRoute?.next==="P");
   padLabels.kick.classList.toggle("chain-next",comboRoute?.next==="K");
   if(comboRoute)label(coach,comboRoute.cue);
+  if(!ws && !replay && !response && !gear && !chase && !exchange && !comboRoute && !input.aim.guard) {
+    const runner=runnerReadCue(m,p,nearest(m,p));
+    if(runner)label(coach,runner.cue);
+  }
   if(m.version>=32 && !replay && !training && !m.tick && m.options.closeStart)
     label(coach,mobile.matches?"Tap any move to open · Drag then Slam":"V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
   if(p.haul)label(coach,"Steer the drag · Slam to finish · Dodge to switch behind");

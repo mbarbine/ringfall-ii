@@ -46,19 +46,21 @@ export class ContactLight {
     this.sprite.renderOrder = 4;
     scene.add(this.sprite);
   }
-  draw(origin, event, age, enabled) {
+  draw(origin, event, age, enabled, shape=null) {
     const sprite = this.sprite;
     const guard = event?.outcome === "block";
-    const u = age / (guard ? .158 : .126);
+    const u = age / (guard ? .158 : shape?.duration ?? .126);
     sprite.visible = !!(enabled && (guard || event?.outcome === "hit") && u>=0 && u<1);
     if (!sprite.visible) return;
     sprite.position.copy(origin);
     const power = Math.min(1.35, .78+.43*(event.impulse ?? .6));
     const size = (guard ? .29+.34*u : .34+.27*u)*power;
     const parry=event.type==="parry";
-    sprite.scale.set(size*(parry?1+u:1),size*(parry?.56:guard?1:.86),1);
+    const sweep=shape?.sweep ?? 0;
+    sprite.scale.set(size*(parry?1+u:1+sweep*(.72+.28*u)),size*(parry?.56:guard?1:shape?.height??.86),1);
     sprite.material.map = guard ? this.deflect : this.strike;
-    sprite.material.rotation = parry ? event.side*(.21+.64*u) : guard ? .32*u : .28*Math.sin(event.n*3.7);
-    sprite.material.opacity = (guard ? .67 : .29)*Math.pow(1-u,guard ? 1 : 1.4);
+    const roll = shape ? (event.side===-1?-1:1)*shape.roll : 0;
+    sprite.material.rotation = parry ? event.side*(.21+.64*u) : guard ? .32*u : roll+.28*Math.sin((event.n??0)*3.7);
+    sprite.material.opacity = (guard ? .67 : shape?.opacity??.29)*Math.pow(1-u,guard ? 1 : shape?.fade??1.4);
   }
 }

@@ -5,7 +5,7 @@ import { contactZone } from "./impact.js";
 import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
-import { cinematicSpray, compactSprayStride, sprayAccent } from "./impact-spray.js";
+import { cinematicSpray, compactSprayStride, sprayAccent, standingContactCue, standingMarkedScale } from "./impact-spray.js";
 
 const palettes = {
   dome: [0x151b2b, 0xffc699, 0x719adc],
@@ -226,9 +226,10 @@ export class ImpactFX {
     for(const b of this.bursts) {
       const {hit,guard,mat,axis,origin,floor,spot}=b;
       const age=(m.tick-b.t)/60;
+      const standing=standingContactCue(m.version,hit,mat);
       if(b===this.bursts[0]) {
         this.origin.copy(origin);
-        this.light.draw(origin,hit,age,!mat);
+        this.light.draw(origin,hit,age,!mat,standing);
       }
       const marked=blood && studio.bleed>0 && (!firstBell || !guard) && hit.mark;
       const t=age+.007;
@@ -251,12 +252,15 @@ export class ImpactFX {
         const rise=randomDrop(seed+3);
         // A short tangential fan separates from the heavier falling drops.
         const a=axis+(mat?i*2.4:!firstBell?Math.sin(seed)*1.32:turn?shear*1.52+angleNoise*.47:
-          hit.move?.endsWith("headbutt")?angleNoise*.74:shear+angleNoise*(mist?.53:1.17));
+          hit.move?.endsWith("headbutt")?angleNoise*.74:shear+angleNoise*(mist?.53:1.17)*(!red && standing ? standing.spread : 1));
         const v=(.68+(firstBell?speed*1.99:((i*7)%19)*.11))*strength*(rough && mat?1.35:1);
         const life=guard?.18:red?(mist?.18+.21*speed:.85):mat?.39:.34;
         if(t>=life)continue;
         let vx=Math.sin(a)*v,vz=Math.cos(a)*v;
         let vy=firstBell?(mat?1.09+.91*angleNoise:.41+rise*1.71):mat?.89+.76*Math.sin(seed):.41+((i*11)%17)*.106;
+        if(!red && standing) {
+          vx*=standing.pace;vz*=standing.pace;vy*=standing.lift;
+        }
         if(mat && hit.branch==="sling") {
           vx+=Math.sin(axis)*1.45;vz+=Math.cos(axis)*1.45;
           vy*=.77;
@@ -295,7 +299,7 @@ export class ImpactFX {
         const size=!firstBell?(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2):red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
           (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
         const accent=sprayAccent(m.version,red,mist,guard,i,age);
-        const visibleSize=size*(1+1.55*accent)+.0026*accent;
+        const visibleSize=(size*(1+1.55*accent)+.0026*accent)*standingMarkedScale(standing,red,hit.impulse,accent);
         const vertical=vy*(1-drag*travel)-9.81*travel;
         const horizontal=Math.hypot(vx,vz)*(1-drag*travel);
         dummy.rotation.set(-Math.atan2(vertical,horizontal),Math.atan2(vx,vz),0,"YXZ");

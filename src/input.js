@@ -1,3 +1,4 @@
+import {impactPulse} from "./impact-haptics.js";
 import { bindStick, movementTapWindowMs } from "./thumbstick.js";
 import { enqueuePress, captureLimit, intentCaptureLimit } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
@@ -373,16 +374,10 @@ export class Input {
     if(!this.padUsed || performance.now()-this.padUsed>6000)return;
     const motor=currentPad()?.vibrationActuator;
     if(!motor?.playEffect)return;
-    const block=hit.outcome==="block", slam=hit.slamPower>0 || hit.type==="throw" ||
-      hit.type==="signature" || hit.type==="dive-hit" || hit.mountFinish;
-    const load=Math.min(1,Math.max(.35,(hit.slamPower??hit.deck?.[2]??1.3)/1.6));
-    const weight=Math.min(1,hit.impulse??.78);
+    const pulse=impactPulse(hit);
+    if(!pulse)return;
     try {
-      motor.playEffect("dual-rumble",{
-        startDelay:0,duration:block?31:slam?Math.round(85+94*load):hit.zone==="body"?88:61,
-        strongMagnitude:block?.06:slam?.51+.48*load:(hit.zone==="head"?.28:.66)*weight,
-        weakMagnitude:block?.28:slam?.49+.38*load:hit.zone==="head"?.86:.38
-      })?.catch?.(()=>{});
+      motor.playEffect("dual-rumble",pulse.parameters)?.catch?.(()=>{});
     } catch { /* Some pads expose an actuator without dual rumble. */ }
   }
   sample(fighter,rules=currentRules) {
