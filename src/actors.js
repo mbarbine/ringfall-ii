@@ -39,7 +39,7 @@ import { contactPose } from "./response.js";
 import {recoveryStep} from "./contact-recovery.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
-import {ordinaryGait} from "./athletic-motion.js";
+import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -314,6 +314,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   a.motion = style;
   const previous = a.transition;
+  if(a.rules>=39&&!previous.completeJoints){
+    // The original limb array only contains the proximal links. Include
+    // the distal contacts and spine that are moved by the paired solver.
+    const saved=new Set(previous.joints.map(([bone])=>bone));
+    for(const name of ["pelvis","abdomen","leftHand","rightHand","leftFoot","rightFoot"]){
+      const bone=a.bones[name];
+      if(bone&&!saved.has(bone)){previous.joints.push([bone,bone.quaternion.clone()]);saved.add(bone);}
+    }
+    previous.completeJoints=true;
+  }
   if (tick < previous.tick || tick - previous.tick > 15) {
     previous.mode = null;
     a.tipTick = a.kickTick = undefined;
@@ -529,7 +539,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       : 1;
   const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
-  if(a.rules>=39 && ordinaryGait(f,tick)) a.root.rotation.y=f.angle;
+  if(a.rules>=39 && ordinaryGait(f,tick))
+    a.root.rotation.y=gaitTurn(a.root.rotation.y,f.angle,elapsed,continuous);
   else a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
   pivot.position.set(0, 0, 0);
@@ -753,7 +764,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   const cable=f.wire?Math.sin(Math.PI*smooth((tick-f.wire.t)/17)):0;
   const bounce=a.rules>=35 && f.mode==="ready" && !f.guard && !f.salute && !f.exploring && !response?
-    (1-style.travel)*Math.sin(.139*tick+f.slot*2.75+style.lead*1.15):0;
+    (1-style.travel)*Math.sin((a.rules>=39?.092:.139)*tick+f.slot*2.75+style.lead*1.15)*(a.rules>=39?.62:1):0;
   if(bounce) {
     pivot.rotation.y+=style.lead*.094*bounce;
     pivot.position.y+=.018*bounce;
@@ -820,7 +831,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     // the next plant without pulling the supporting ankle across the mat.
     style.width*=1-.74*sidestep;
   }
-  if (f.mode==="ready" && f.legHit) {
+  if(a.rules>=39 && f.mode==="ready" && !f.salute && !f.exploring && !f.launch && !response){
+    const left=regionalLegLoad(f,-1,f.legHit?.side===-1?legLoad(f,tick):0)*(.54-.46*stride);
+    const right=regionalLegLoad(f,1,f.legHit?.side===1?legLoad(f,tick):0)*(.54+.46*stride);
+    const imbalance=right-left;
+    pivot.rotation.z+=.10*imbalance;
+    pivot.position.y-=.068*Math.max(left,right);
+    pivot.position.x-=.048*imbalance;
+  } else if (a.rules<39 && f.mode==="ready" && f.legHit) {
     const limp=legLoad(f,tick);
     const weight=limp*(.54+.46*f.legHit.side*stride);
     pivot.rotation.z+=f.legHit.side*.10*weight;
@@ -1295,12 +1313,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       const rope=ropeTravel(u,f.mode==="ring-in",style.lead);
       const near=s===style.lead,upper=j.parent==="UpperArm",thigh=j.parent==="Thigh";
       if(arm){
-        const blend=Math.max(rope.glide,rope.reach*.8);
+        const post=near?rope.leadHand:rope.trailHand;
+        const blend=Math.max(rope.glide*.70,post*.92);
         x+=(s*(near?.28:.38)-x)*blend;
         y+=((upper?.12:.76)-y)*blend;
         z+=((upper?.95:.60)-z)*blend;
       }else{
-        const tuck=rope.step*(near?1:.42)+rope.reach*(near?.46:.22);
+        const tuck=Math.max(near?rope.leadLeg:rope.trailLeg,rope.step*.30);
         y+=tuck*(thigh?.40:.17);
         z+=rope.glide*(.05-z)+tuck*(thigh?.83:-.62);
       }

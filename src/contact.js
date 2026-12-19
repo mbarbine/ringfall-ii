@@ -11,7 +11,7 @@ import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
-import { athleticStep, ordinaryGait } from "./athletic-motion.js";
+import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
@@ -312,7 +312,7 @@ export function plantFeet(actor, f, tick) {
       // The support and swing targets do not depend on prior rendered frames.
       const step=athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,
         speed:f.speed,vx:f.vx??0,vz:f.vz??0,angle:f.angle,side:foot.side,
-        legLoad:f.legHit?.side===foot.side?legLoad(f,tick):0});
+        legLoad:regionalLegLoad(f,foot.side,f.legHit?.side===foot.side?legLoad(f,tick):0)});
       foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
       foot.roll=step.roll;foot.yaw=step.yaw;

@@ -17,11 +17,15 @@ export function recoilAccent(hit,age){
  const tail=clamp((duration-age)/8,0,1);
  const spring=(delay,frequency,damping)=>{
   const t=(age-delay)/60;
-  return t<=0?0:Math.sin(t*frequency)*Math.exp(-t*damping)*tail*strength;
+  if(t<=0)return 0;
+  // One heavy yield and a damped return, rather than several rapid
+  // alternating twitches. Smoothly suppress the late reverse lobe.
+  const oscillation=Math.sin(t*frequency);
+  return oscillation*Math.exp(-t*damping)*tail*strength*(oscillation<0?.38:1);
  };
  const head=hit.zone==="head",leg=hit.zone==="leg",side=hit.side===-1?-1:1;
- return {neck:(head?.13:leg?.025:.055)*spring(1,27,11),
- trunk:(head?.07:leg?.065:.15)*spring(3,19,8),
- hips:(leg?.065:head?.016:.036)*spring(5,17,8),
- twist:side*(head?.11:leg?.065:.085)*spring(2,24,10)};
+ return {neck:(head?.17:leg?.025:.055)*spring(1,23,12),
+ trunk:(head?.07:leg?.085:.19)*spring(3,17,9),
+ hips:(leg?.085:head?.016:.045)*spring(5,15,9),
+ twist:side*(head?.14:leg?.065:.10)*spring(2,20,11)};
 }

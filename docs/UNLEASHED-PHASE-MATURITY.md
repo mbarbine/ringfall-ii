@@ -22,3 +22,7 @@ Reproduce: npm run audit:unleashed; npm run test:fight-lab:reciprocal -- --polic
 ### Follow-up: motion and injury presentation
 
 See [motion/injury pass](UNLEASHED-MOTION-INJURY-PASS.md). Current-rules transitions, stationary recovery and blood readability changed; mobile HUD overflow addressed. Full rig/browser/device and production evidence still outstanding.
+
+### Follow-up: grounded locomotion and sustained injury
+
+See [locomotion and impact](UNLEASHED-LOCOMOTION-IMPACT.md). Current rules retain complete solved transition joints, smooth neutral facing, collapse low-speed stride offsets, and display persistent regional damage without changing authority. Exact rig, shader, phone and production acceptance remains open.
