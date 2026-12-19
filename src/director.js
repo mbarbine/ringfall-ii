@@ -45,6 +45,12 @@ export function impactAngle(m, live) {
   if (flight) return {name:"Flight",slot:flight.slot};
   const landing=m.events.findLast(e=>["dive-hit","dive-miss","signature"].includes(e.type) && m.tick-e.t<=17);
   if (landing) return {hold:true,slot:landing.slot};
+  // Follow a committed ring crossing from the open apron side; preserve the
+  // existing no-cut constraints and do not take control of a live player.
+  if(m.version>=39&&m.options.mode==="exhibition"){
+    const crossing=live.find(f=>["ring-in","ring-out"].includes(f.mode)&&f.age>=5&&f.age<f.duration-5);
+    if(crossing)return {name:"Apron",slot:crossing.slot};
+  }
   const owner=live.find(f=>f.mode==="throw" && (f.releaseMove?.lane || power.has(f.action)?f.age>6:f.age>13 && f.duration>=43));
   if (owner) {
     const id=owner.action;

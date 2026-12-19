@@ -12,6 +12,7 @@ import {supportTip} from "./secondary-motion.js";
 import {venues} from "./league.js";
 import {impactSurface,coupledRecoil,landingContact} from "./material-impact.js";
 import {bodyRecoil} from "./linked-body-recoil.js";
+import {landmarkLift} from "./fall-clearance.js";
 const defaultSurface=impactSurface("canvas");
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -178,7 +179,14 @@ export function articulatedFall(actor,f,m,reduced=false) {
     }
     actor.root.updateMatrixWorld(true);
     actor.bones.head.getWorldPosition(origin);
-    actor.pivot.position.y+=Math.max(0,actor.root.position.y+.125-origin.y)*smooth(age/4)*fade;
+    const headLift=Math.max(0,actor.root.position.y+.125-origin.y)*smooth(age/4)*fade;
+    // The linked torso solver may lower the chest or pelvis even if the head clears.
+    // Correct these proximal landmarks before solving the hands and boots.
+    if(m.version>=39&&!reduced){
+      actor.bones.pelvis.getWorldPosition(pelvis);actor.bones.chest.getWorldPosition(chest);
+      const torsoLift=landmarkLift([{y:pelvis.y,radius:.115},{y:chest.y,radius:.135}],actor.root.position.y,weight);
+      actor.pivot.position.y+=Math.max(headLift,torsoLift);
+    }else actor.pivot.position.y+=headLift;
     actor.pivot.updateWorldMatrix(true,true);
   }
   actor.bones.pelvis.getWorldPosition(pelvis);actor.bones.chest.getWorldPosition(chest);
