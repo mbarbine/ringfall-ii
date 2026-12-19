@@ -1,6 +1,7 @@
 import { arcs } from "./infighting.js";
 import { expand } from "./spotbook.js";
 import { flightMoves } from "./breakaway.js";
+import { environmentMoves } from "./environment-moves.js";
 export const currentRules = 39;
 // Original stable fighter and move IDs are the contract for simulation and replay.
 import data from "./data/catalog.json" with { type: "json" };
@@ -15,6 +16,7 @@ export const moves = {
   ...data.moves,
   ...expand(data.moves),
   ...flightMoves(data.moves),
+  ...environmentMoves(data.moves),
   ...Object.fromEntries(Object.entries(arcs).filter(([,a])=>a.name).map(([id,a])=>[id,{
     ...link(a.knee?"jumping_knee":"high_punch",id,a.name,a.damage,a.contact/60,a.cost),
     category:"clinch",activeDuration:2/60,recoveryDuration:(a.release-a.contact-2)/60,
@@ -59,6 +61,9 @@ for(const [id,m] of Object.entries(moves)) {
     recoveryDuration:Math.min(m.recoveryDuration,(kick?14:11)/60)};
 }
 export function moveAt(action, version) {
+  // Environmental moves enter the repertoire at rules 39. Older tapes
+  // never recorded one, and must never resolve one.
+  if(typeof action==="string" && action.startsWith("env_") && version<39)return undefined;
   if(version>=32 && responsive[action])return responsive[action];
   if (version>=20 && action==="rebound") return clothesline;
   if (version>=20 && action==="spear") return spear;

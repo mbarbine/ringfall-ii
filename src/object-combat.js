@@ -2,7 +2,8 @@
 // The authority owns acquisition, release, swept contact and the resting prop.
 // Presentation samples these trajectories; it never manufactures a hit.
 import {equipment, heldPiece, loosePiece, updatePiece, releasePiece} from "./environment.js";
-import {moves, venues} from "./league.js";
+import {moves, moveAt, venues} from "./league.js";
+import {envSwingMove, envThrowMove} from "./environment-moves.js";
 import {bodyOnTable, tableOnFloor, cutsTable, tableSize} from "./table.js";
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -60,8 +61,12 @@ export function objectAction(m,f,p,input,hooks) {
   }
   if(!held || !p)return false;
   if(key==="punch") {
-    if(!hooks.startMove(f,"prop",p,m.version))return false;
-    f.objectMove={kind:held.kind,style:objectStyle(held.kind,input.guard),
+    // At rules >= 39 a held-piece swing resolves as its named
+    // environmental move (chair sweep / overhead, bin sweep / overhead);
+    // older versions keep the generic prop move, byte for byte.
+    const swingId=m.version>=39?envSwingMove(held.kind,!!input.guard):null;
+    if(!hooks.startMove(f,swingId??"prop",p,m.version))return false;
+    f.objectMove={kind:held.kind,style:objectStyle(held.kind,input.guard),moveId:swingId??"prop",
       side:held.uses%2?1:-1,t:m.tick};
     const event=hooks.emit(m,"gear-swing",f,p,
       equipment[held.kind].name+(input.guard?" · close pressure":" · sweeping strike"));
@@ -75,7 +80,7 @@ export function objectAction(m,f,p,input,hooks) {
     // A deliberate direction wins. A neutral throw aims along the acquired
     // opponent line, then stays committed instead of homing in flight.
     const angle=stick>.55?Math.atan2(input.x,input.z):f.angle;
-    f.objectMove={kind:held.kind,style:"throw",side:1,t:m.tick,releaseAt:profile.release,angle};
+    f.objectMove={kind:held.kind,style:"throw",moveId:m.version>=39?envThrowMove(held.kind):null,side:1,t:m.tick,releaseAt:profile.release,angle};
     updatePiece(m,held.kind,{windup:{slot:f.slot,t:m.tick,at:m.tick+profile.release,angle},settle:null});
     return true;
   }
@@ -133,14 +138,18 @@ function impact(m,obj,air,point,target,hooks) {
   const guard=target.guard && Math.cos(target.angle-toward)>.15;
   const before=target.hp;
   const prone=["down","covered","grounded"].includes(target.mode);
-  const move=moves.prop_throw;
+  // The projectile impact resolves with the named environmental throw at
+  // rules >= 39 (identical damage data to prop_throw by construction);
+  // the event carries the env move id either way it is recorded below.
+  const envThrow=m.version>=39?envThrowMove(obj.kind):null;
+  const move=(envThrow && moveAt(envThrow,m.version)) || moves.prop_throw;
   if(guard) {
     target.stamina=Math.max(0,target.stamina-12);
     target.blocks++;
     target.guardContact={t:m.tick,side:air.side??1,force:.9};
     const e=hooks.emit(m,"block",target,source,"Blocked "+equipment[obj.kind].name);
     Object.assign(e,{attacker:source.slot,defender:target.slot,move:"prop_throw",outcome:"block",
-      zone:"guard",side:air.side??1,axis:air.angle,impulse:.84,prop:obj.kind,damage:0});
+      zone:"guard",side:air.side??1,axis:air.angle,impulse:.84,prop:obj.kind,damage:0,moveId:move.id});
     if(target.stamina===0 && !prone)hooks.state(target,"stun",24);
   } else {
     const partner=m.players[target.target];
@@ -151,7 +160,7 @@ function impact(m,obj,air,point,target,hooks) {
     }
     releasePiece(m,target);
     const e=hooks.observeHit(m,source,target,move,"gear-hit");
-    Object.assign(e,{attacker:source.slot,defender:target.slot,move:"prop_throw",outcome:"hit",
+    Object.assign(e,{attacker:source.slot,defender:target.slot,move:"prop_throw",outcome:"hit",moveId:move.id,
       zone:point.y>(target.outside?-.67:0)+1.34?"head":"body",
       side:air.side??1,axis:air.angle,impulse:.96,prop:obj.kind,damage:before-target.hp,
       label:equipment[obj.kind].name+" · Air Mail"});
