@@ -37,6 +37,7 @@ import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
 import {contactZone,comboPrefix,recipesFor,hitBalance,recoverBalance} from "./impact.js";
+import {chooseComboFinish,isComboFinish} from "./modern-combo-catalog.js";
 import { throwChoice, throwTicks, standingStrike, calledStrike } from "./movebook.js";
 import { currentRules, fighters, moves, moveAt, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
@@ -163,7 +164,12 @@ function makeFighter(id, slot, total, creation = null) {
     falls: 0,
   };
 }
-const freshExhibitionCandidates=new WeakSet(), openRulesExhibitions=new WeakSet();
+const freshExhibitionCandidates=new WeakSet(), openRulesExhibitions=new WeakSet(),activeOpenRules=new WeakSet();
+function comboFinisher(m,f,p,input,code){
+ const base=recipesFor(m.version)[code];
+ if(!activeOpenRules.has(m))return base?.move;
+ return chooseComboFinish({code,base,f,p,input,moveFor:id=>moveAt(id,m.version),matchesButton,reachLimit,zoneFor:contactZone});
+}
 export function createMatch(options = {}) {
   const legacy=historicalMatchAuthority(options.rules);
   if(legacy)return legacy.createMatch(options);
@@ -1000,10 +1006,12 @@ function contact(m,f,p,prepared=null) {
       const code = comboPrefix(f, p.slot, m.tick,m.version) + f.strikeKey;
       f.combo = { code, target: p.slot, until: m.tick + 96 };
       if(m.version>=22 && code.length===1)f.combo.opener=f.action;
-      if (recipesFor(m.version)[code] && (m.version<10 || recipesFor(m.version)[code].move===f.action)) {
-        f.hype = Math.min(100, f.hype + 4);
-        emit(m, "combo", f, p, recipesFor(m.version)[code].name);
-        if (code === "PPK") qualify(m, f, "one-two");
+      const recipe=recipesFor(m.version)[code],modern=activeOpenRules.has(m);
+      if(recipe&&isComboFinish(code,recipe,f.action,modern)){
+        f.hype=Math.min(100,f.hype+4);
+        const event=emit(m,"combo",f,p,recipe.name);
+        if(modern)Object.assign(event,{move:f.action,comboCode:code});
+        if(code==="PPK")qualify(m,f,"one-two");
       }
     }
     const { fall, duration } = hitBalance(f, p, a, m.tick, m.version);
@@ -2242,7 +2250,7 @@ function performAction(m, f, p, input, human=false) {
     else if (input.z > 0.5) id = "head_bop";
     if (m.version >= 2) {
       const prefix=comboPrefix(f,p.slot,m.tick,m.version);
-      const recipe=recipesFor(m.version)[prefix+"P"]?.move;
+      const recipe=comboFinisher(m,f,choiceTarget,input,prefix+"P");
       // An explicit direction still wins. A sprint takes priority over
       // an old combo only on new cards.
       id = (m.version===21 && human && running && !input.guard && m.options.drill!=="runway" ? runningPunch(m,f,choiceTarget) : undefined) ??
@@ -2269,7 +2277,7 @@ function performAction(m, f, p, input, human=false) {
   } else if (key === "kick") {
     const prefix=comboPrefix(f,p.slot,m.tick,m.version);
     const running=inStride(f);
-    const recipe=recipesFor(m.version)[prefix+"K"]?.move;
+    const recipe=comboFinisher(m,f,choiceTarget,input,prefix+"K");
     let id =
       m.version >= 2
         ? ((m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
@@ -3865,7 +3873,9 @@ export function enableOpenRulesExhibition(m) {
 export function stepOpenRulesExhibition(m,commands={}) {
   if(!openRulesExhibitions.has(m) || m.version!==39 || m.options.mode!=="singles" ||
       m.players.length!==2)throw new TypeError("Open Rules match was not created locally");
-  return tickMatch(m,commands,true,true);
+  activeOpenRules.add(m);
+  try{return tickMatch(m,commands,true,true);}
+  finally{activeOpenRules.delete(m);}
 }
 export function step(m,commands={}) { return tickMatch(m,commands,false); }
 function tickMatch(m,commands,freeMount,openRules=false) {

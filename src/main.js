@@ -702,7 +702,9 @@ function showMovebook() {
     .join("   /   ");
   const links = document.createElement("p");
   links.textContent = "Leave the stick centered after a hit. PP · Railroad Cross / PK · Step-in Boot / KP · Riverside Shovel Hook / KK · Ridgeline Round Kick. A miss or block breaks the string. At the top rope, press Grab for a Skyline Frog Splash.";
-  book.append(links,combos);
+  const variants=document.createElement("p");
+  variants.textContent="Local Open Rules: confirmed strings can finish with a fitting alternate strike. Center the stick to use adaptive endings; direction, Guard and Run retain deliberate calls.";
+  book.append(links,combos,variants);
   $("move-list").showModal();
 }
 let cornerRequest = 0;

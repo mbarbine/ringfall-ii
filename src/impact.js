@@ -1,12 +1,4 @@
-import {recipesFor as recipes30} from "./legacy/rules30/src/impact.js";
-import {recipesFor as recipes31} from "./legacy/rules31/src/impact.js";
-import {recipesFor as recipes32} from "./legacy/rules32/src/impact.js";
-import {recipesFor as recipes33} from "./legacy/rules33/src/impact.js";
-import {recipesFor as recipes34} from "./legacy/rules34/src/impact.js";
-import {recipesFor as recipes35} from "./legacy/rules35/src/impact.js";
-import {recipesFor as recipes36} from "./legacy/rules36/src/impact.js";
-import {recipesFor as recipes37} from "./legacy/rules37/src/impact.js";
-import {recipesFor as recipes38} from "./legacy/rules38/src/impact.js";
+import {archivedRecipes} from "./archive/recipes.js";
 import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
@@ -81,7 +73,7 @@ const modernRecipes={
   KPPP:{name:"PRISM DRIVE",move:"right_hook"},
   KKKP:{name:"HALO UPPERCUT",move:"uppercut"},
 };
-export const recipesFor=rules=>rules===30?recipes30(rules):rules===31?recipes31(rules):rules===32?recipes32(rules):rules===33?recipes33(rules):rules===34?recipes34(rules):rules===35?recipes35(rules):rules===36?recipes36(rules):rules===37?recipes37(rules):rules===38?recipes38(rules):rules>=39?modernRecipes:recipes;
+export const recipesFor=rules=>archivedRecipes(rules)??(rules>=39?modernRecipes:recipes);
 export function comboPrefix(f, target, tick, rules=25) {
   const c = f.combo;
   return c &&

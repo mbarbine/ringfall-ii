@@ -5,7 +5,7 @@ import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 const current=[
  "src/simulation.js","src/context-command.js","src/controls.js","src/call-pad.js",
- "src/main.js","src/arena-runtime.js","src/preserved.js","edge/worker.js"
+ "src/main.js","src/arena-runtime.js","src/preserved.js","edge/worker.js","src/impact.js"
 ];
 for(const file of current){
  const source=await readFile(new URL("../"+file,import.meta.url),"utf8");
