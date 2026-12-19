@@ -231,6 +231,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     pivot,
     bones,
     rest,
+    bindPositions:new Map(Object.values(bones).map(b=>[b,b.position.clone()])),
     limb,
     body,
     id,
@@ -329,6 +330,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
   }
   const continuous = previous.mode != null;
+  const freshSample=!continuous;
   // A splash can land on someone already partway through a get-up.
   const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
   const instance=a.rules>=39 && Number.isFinite(f.actionInstance) &&
@@ -363,6 +365,24 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
     previous.mode = f.mode;
+  }
+  // Capture the outgoing solved pose above, then restore every bone before
+  // sampling the next one. Proximal recoil used to accumulate indefinitely
+  // on pelvis and abdomen because only chest, head and limbs were reset.
+  if(a.rules>=39){
+    for(const [bone,rotation] of a.rest){
+      bone.quaternion.copy(rotation);
+      const position=a.bindPositions?.get(bone);
+      if(position)bone.position.copy(position);
+    }
+    if(instance||freshSample){
+      a.lastGround=null;a.kickTarget=undefined;a.fittedStrike=null;
+      for(const c of a.contacts){
+        c.phase=null;c.lastThigh=c.lastShin=null;
+        for(const chain of [c.arm,c.leg])if(chain)chain.middleFixed=undefined;
+      }
+    }
+    a.root.updateMatrixWorld(true);
   }
   previous.rear = f.rear;
   previous.action = f.action;

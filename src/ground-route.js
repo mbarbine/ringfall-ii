@@ -12,8 +12,9 @@ const point=i=>({x:i%width+minX,z:Math.floor(i/width)+minZ});
 export function groundPlan(goal,blocked) {
   if(!isPoint(goal)||!inside(goal)||blocked(goal.x,goal.z)) return ()=>null;
   // Conservative routing clearance on top of existing movement collisions.
-  const clear=(x,z)=>!blocked(x,z)&&!blocked(x-.16,z)&&!blocked(x+.16,z)&&
-    !blocked(x,z-.16)&&!blocked(x,z+.16);
+  const clear=(x,z)=>inside({x,z})&&!blocked(x,z)&&!blocked(x-.16,z)&&!blocked(x+.16,z)&&
+    !blocked(x,z-.16)&&!blocked(x,z+.16)&&!blocked(x-.113,z-.113)&&!blocked(x+.113,z-.113)&&
+    !blocked(x-.113,z+.113)&&!blocked(x+.113,z+.113);
   function segment(a,b,test=clear) {
     const samples=Math.max(1,Math.ceil(distance(a,b)/.18));
     for(let j=0;j<=samples;j++){

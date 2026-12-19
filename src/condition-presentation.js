@@ -8,18 +8,20 @@ export function fighterCondition(f) {
   const reserve=clamp((Number.isFinite(f.stamina)?f.stamina:cap)/Math.max(1,cap));
   const breath=clamp(1-reserve/.50);
   let injury=null,load=.58;
+  const regions={};
   for(const zone of zones) {
     const values=f.damageMap?.[zone];
     if(!Array.isArray(values))continue;
     let wear=0;
     for(const value of values)if(Number.isFinite(value))wear=Math.max(wear,value);
+    regions[zone]=clamp(wear);
     if(wear<=load)continue;
     load=wear;
     injury={zone,side:(values[1]??0)>(values[0]??0)?"right":"left",wear:clamp(wear)};
   }
   const call=reserve<=.18?"Gassed":reserve<=.34?"Low reserve":"";
   const wounded=injury?(injury.zone==="head"?"Head hurt":injury.zone==="body"?"Body hurt":injury.side==="left"?"Left leg hurt":"Right leg hurt"):"";
-  return {reserve,breath,injury,caption:call&&wounded?call+" · "+wounded:call||wounded};
+  return {reserve,breath,injury,regions,caption:call&&wounded?call+" · "+wounded:call||wounded};
 }
 
 // Only stationary, unguarded recovery poses; grip/contact transforms win.

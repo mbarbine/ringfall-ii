@@ -1,5 +1,6 @@
 // src/arena-light.js
 import {targets} from "./wild-card.js";
+import {shadowCoverage} from "./presentation-detail.js";
 import { Color, Vector3 } from "three";
 
 // Venue lighting is hung above the set. The follow spot pans, the kicker
@@ -17,23 +18,15 @@ export function directLights(arena,m,venue,fill,heat,beat,wash) {
   const {key,rim,renderer}=arena;
   const performance=arena.quality==="performance" || !renderer.shadowMap.enabled;
   const mobile=arena.touchDisplay.matches;
-  const resolution=arena.quality==="cinema" || (!mobile && !performance) ? 2048 : 1024;
+  const coverage=shadowCoverage(m.players,venue,arena.quality,mobile,performance,
+    m.version>=39&&!m.showground&&m.showcase==null&&!m.result&&!arena.minimizeMotion.matches);
+  const {resolution,half}=coverage;
   if(!performance && key.shadow.mapSize.x!==resolution) {
     key.shadow.mapSize.set(resolution,resolution);
     key.shadow.map?.dispose();
     key.shadow.map=null;
   }
-  let n=0;
-  aim.set(0,0,0);
-  for(const p of m.players)if(!p.eliminated) {
-    aim.x+=p.x;aim.z+=p.z;n++;
-  }
-  aim.multiplyScalar(1/Math.max(1,n));
-  // Stabilize directional shadow coordinates in texel increments.
-  const half=venue.ring?10:11;
-  const step=2*half/resolution;
-  aim.x=Math.round(aim.x*.38/step)*step;
-  aim.z=Math.round(aim.z*.38/step)*step;
+  aim.set(coverage.x,0,coverage.z);
   key.target.position.copy(aim);
   key.position.copy(aim).add(offset.set(-side*6.8,7.8,4.7));
   const cam=key.shadow.camera;

@@ -22,6 +22,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
    const candidate={...input,act:input.act==="kick"?"kung":"smack"};
    if(earlyRoute(m,f,p,candidate))return candidate;
  }
+ if(f.mode==="perched"&&input.act==="corner"&&!input.run)return {...input,act:"action",x:0,z:0};
  if(f.mode!=="ready")return input;
  if(v?.ring&&!f.outside&&["action","corner"].includes(input.act)&&!input.run&&
     Math.abs(f.x)>v.x-.65&&Math.abs(f.z)>v.z-.65&&
@@ -36,7 +37,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  const stride=f.runTicks>=9||f.rebound>0||f.coast>0;
  // Guard-return timing owns ordinary strikes, even when the player held Run.
  const counter=f.guardContact&&m.tick-f.guardContact.t>=0&&m.tick-f.guardContact.t<=16;
- if(input.run&&stride&&!counter&&gap>=.85&&gap<=2.1&&forward&&
+ const coastAttack=!input.run&&(f.coast>0||f.rebound>0)&&f.speed>1.5;
+ if((input.run||coastAttack)&&stride&&!counter&&gap>=.85&&gap<=2.1&&forward&&
     ["punch","kick"].includes(input.act)){
    const act=input.act==="kick"?"kung":"smack";
    const candidate={...input,act};

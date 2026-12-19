@@ -11,8 +11,8 @@ export function selectImpactWash(events, tick, players) {
   for (let i = events.length - 1; i >= Math.max(0, events.length - 64); i--) {
     const event = events[i];
     const age = tick - event.t;
-    if (age >= 32) break;
-    if (!Number.isFinite(age) || age < 0 || (event.outcome != null && event.outcome !== "hit")) continue;
+    if (age >= 32) continue;
+    if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
     const slam = slamTypes.has(event.type);
     const prop = event.type === "break" || event.type === "scenery-hit";
     const impulse = clamp(finite(event.slamPower, finite(event.impulse, finite(event.deck?.[2], .75))), 0, 1.75);

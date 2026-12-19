@@ -310,6 +310,8 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
   for(const event of fresh)if(Number.isSafeInteger(event.t))firstTick=Math.min(firstTick,event.t);
   for (const event of fresh) {
     const { type } = event;
+    // An ownership repair is administrative, not a wrestling move.
+    if(event.pairRecovery)continue;
     // When a frame catches up, don't collapse a prop fracture, release and
     // landing into one sound. Cap the spacing to avoid a queued audio lag.
     const cueAt=Number.isSafeInteger(event.t)?at+Math.min(.034,(event.t-firstTick)*.008):at;

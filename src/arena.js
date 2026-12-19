@@ -110,7 +110,7 @@ export class Arena {
     this.budget = frameBudget(this.touchDisplay.matches);
     this.pixelCap = quality === "performance" ? 1 : quality === "cinema" ? 2 : this.budget.cap;
     this.renderer.shadowMap.enabled = quality !== "performance";
-    const shadowSize=quality==="cinema"&&!this.touchDisplay.matches?2048:1024;
+    const shadowSize=quality!=="performance"&&!this.touchDisplay.matches?2048:1024;
     if(this.key.shadow.mapSize.x!==shadowSize){
       this.key.shadow.mapSize.set(shadowSize,shadowSize);
       this.key.shadow.map?.dispose();this.key.shadow.map=null;this.key.shadow.needsUpdate=true;
