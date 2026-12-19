@@ -78,7 +78,7 @@ import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import {surgeInput,surgeHint} from "./surge.js";
-import {simpleCombatInput,simpleCombatControlAdvice} from "./simple-combat-input.js";
+import {localCombatCommand,localCombatAdvice} from "./local-combat-context.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
 import {matChoice as localMatChoice,actions as localMatActions,matOption as localMatOption} from "./mat-exchange.js";
@@ -1312,8 +1312,8 @@ function paintHud(m = match) {
   label(padLabels.action,carry?.action ?? actionWord ?? aim?.word ?? tip.action);
   padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
-  const localControls=!ws&&!replay&&!gym&&!training&&!m.result&&!m.standCount&&(p.mode!=="throw"||callsVisible)
-    ? simpleCombatControlAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton)
+  const localControls=!training&&!m.standCount&&(p.mode!=="throw"||callsVisible||gym?.openRulesCard)
+    ? localCombatAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton,{network:ws,replay,gym})
     : null;
   label(padLabels.jump,localControls?.jump ?? jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
   padLabels.jump.dataset.command="jump";
@@ -2076,7 +2076,10 @@ function advancePlay(now, singleStep = false) {
       } else if (match) {
         if(gym) {
           if(gym.openRulesCard) {
-            const cmd=sampleControls(match.players[0],match.version);
+            const player=match.players[0];
+            const physical=sampleControls(player,match.version);
+            const cmd=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
+            input.noteTranslation(physical,cmd);
             stepOpenRulesExhibition(match,{0:cmd});
             observeLocalInput(match.players[0]);
             if(match.result){
@@ -2152,7 +2155,7 @@ function advancePlay(now, singleStep = false) {
             const player=match.players[0];
             const physical=cmd,target=nearest(match,player);
             cmd=releaseRopeFollowup(match,player,target,cmd);
-            cmd=simpleCombatInput(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton);
+            cmd=localCombatCommand(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
             input.noteTranslation(physical,cmd);
             cmd=releaseLocalLandingCall(match,player,target,cmd);
             cmd=surgeInput(match,cmd,studio.surge);
