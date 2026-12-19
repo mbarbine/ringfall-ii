@@ -1,0 +1,7 @@
+# Unleashed — playable native GPU qualification arena
+
+This adds /gpu-arena.html as an opt-in, unranked local match using current original skinned rigs, actual match simulation and shared pose solver. The benchmark fixture is extracted without changing its default comparison workload. The arena uses the same cross-backend stock material setup as the existing lab, not the production custom skin/crowd shaders.
+
+Features: explicit native WebGPU and WebGL selection, Auto fallback on adapter/compile failure; 60 Hz fixed simulation clock independent of display refresh; bounded catchup; keyboard, pointer/touch and gamepad edges; local contextual combat assist; stamina and HP HUD; deterministic seed and roster selection; synthesized combat audio; pause on hidden tab; export of recent physical press receipts, observed events, input changes and frame intervals. The simplified ring omits full production scenery, prop presentation, cloth/crowd shaders and production camera/effect parity. Do not treat a successful match as proof of full native production renderer readiness. Diagnostics are bounded and are not a canonical replay format.
+
+Qualification: `node --test tests/gpu-arena-clock.test.js tests/render-lab-benchmark.test.js`, `npm run build`, `npm run test:browser`, then play full matches on actual WebGPU hardware, verify real kick/throw/contact outcomes, check WebGL fallback and resource cleanup, compare actual rendered pose and shader parity, and test all device inputs. No account/deployment configuration changes.

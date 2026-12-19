@@ -6,14 +6,16 @@ import {loadActor} from "./actors.js";
 import {createMatch,step,currentRules} from "./simulation.js";
 import {poseCard} from "./ensemble.js";
 
-export async function addFightFixture(scene){
- const ids=["chad","dale"],loaded=await Promise.allSettled(ids.map(id=>loadActor(id)));
+export async function addFightFixture(scene,{ids=["chad","dale"],seed=418001,difficulty="hard",blood=false,reduced=true}={}){
+ const loaded=await Promise.allSettled(ids.map(id=>loadActor(id)));
  if(loaded.some(x=>x.status==="rejected")){
   for(const x of loaded)if(x.status==="fulfilled")x.value.release();
   throw loaded.find(x=>x.status==="rejected").reason;
  }
  const actors=loaded.map(x=>x.value),owned=new Set(),restore=[];
+ let closed=false;
  const close=()=>{
+  if(closed)return;closed=true;
   for(const [mesh,material] of restore)mesh.material=material;
   for(const material of owned)material.dispose();
   for(const actor of actors){actor.root.removeFromParent();actor.release();}
@@ -34,12 +36,13 @@ export async function addFightFixture(scene){
    });
    scene.add(actor.root);
   }
-  const match=createMatch({ids,seed:418001,venue:"dome",rules:currentRules,closeStart:true,difficulty:"hard"});
+  const match=createMatch({ids,seed,venue:"dome",rules:currentRules,closeStart:true,difficulty});
   let current=-1;
-  return {advance(frame){
+  return {match,actors,advance(frame){
     if(frame<current)throw Error("Fixture requires monotonic frames");
     while(current<frame){if(current>=0&&!match.result)step(match);current++;}
-    poseCard(actors,match,false,true);
-  },close};
+    poseCard(actors,match,blood,reduced);
+  },tick(command){if(!match.result)step(match,{0:command});},
+  draw(){poseCard(actors,match,blood,reduced);},close};
  }catch(error){close();throw error;}
 }
