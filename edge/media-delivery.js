@@ -4,7 +4,7 @@ const immutable="public, max-age=31536000, immutable";
 const validEntry=e=>e&&/^[a-f0-9]{64}$/.test(e.sha256)&&Number.isSafeInteger(e.size)&&e.size>0&&
   e.key==="media/v1/"+e.sha256&&typeof e.type==="string"&&/^(?:image|audio|video|model)\/[a-z0-9.+-]+$/.test(e.type);
 export function objectMatches(object,entry){
- if(!objectMatches(object,entry))return false;
+ if(!object||object.size!==entry.size)return false;
  const digest=object.checksums?.sha256;
  if(digest==null)return true;
  if(!(digest instanceof ArrayBuffer)||digest.byteLength!==32)return false;
@@ -34,7 +34,7 @@ export async function deliverMedia(request,env,ctx,manifest,cache){
   const notModified=matchETag(request.headers.get("if-none-match"),etag);
   const metaOnly=request.method==="HEAD"||notModified;
   const object=metaOnly?await env.MEDIA.head(entry.key):await env.MEDIA.get(entry.key,range?{range}:undefined);
-  if(!object||object.size!==entry.size){await object?.body?.cancel?.();return fallback();}
+  if(!objectMatches(object,entry)){await object?.body?.cancel?.();return fallback();}
   if(notModified)return new Response(null,{status:304,headers});
   if(metaOnly){headers.set("Content-Length",String(entry.size));return new Response(null,{headers});}
   if(!object.body)return fallback();
