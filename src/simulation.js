@@ -1060,6 +1060,7 @@ function contact(m,f,p,prepared=null) {
       const plan=p.reaction?.collapse;
       if(plan?.fall)p.angle=plan.groundFacing;
       knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
+      if(plan?.fall)plan.downDuration=p.duration;
     } else {
       const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
       state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
