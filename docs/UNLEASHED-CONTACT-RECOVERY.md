@@ -1,0 +1,7 @@
+# Unleashed — standing contact recovery
+
+Base `48c12a18f7320506ba62b6cce857efac3e680388`, including merged #63. Production rules39 and the GPU arena share the same wrestler pose layer. Standing non-guarded hit reactions now sample the recorded contact direction, affected region, side, severity and actual stun duration to stage a two-foot recovery. Checks remain compact; heavier stagger/reel reactions transfer weight to a second step. Leg strikes withdraw the impacted boot first. The new support targets return to the authored stance before the stun ends and no longer depend on the previous rendered boot position within that reaction window.
+
+The existing hit pose remains in control of upper-body shock. A small bounded stance correction and fitted protective arm positions follow the reaction, with head, body and leg-specific targets. No new damage, lockout, input suppression, root translation or authority rules. Rope recoil, active guard, grounded falls and historical renderer graphs remain on their existing paths. The fitted limb solver still sets reachable final joints; this is not full-body active ragdoll or a mesh collision solution.
+
+Run `node --test tests/contact-recovery.test.js` plus the existing actual-rig contact, strike and browser suites. Pure recovery/target assertions were executed while authoring. Verify continuous and skipped-frame renders of all severities, both sides, counterattack transitions, rope contact and floor clearance on actual rigs. Full integration and deployment remain unverified.

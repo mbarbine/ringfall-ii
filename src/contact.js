@@ -12,6 +12,7 @@ import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { athleticStep, ordinaryGait } from "./athletic-motion.js";
+import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { freeSwing } from "./swing.js";
@@ -242,7 +243,13 @@ export function plantFeet(actor, f, tick) {
       foot.placed.lerpVectors(foot.takeoff,ideal,land);
       foot.placed.y+=.115*Math.sin(Math.PI*land)+.073*Math.sin(Math.PI*push);
       foot.anchor.copy(foot.placed);
-    } else if (f.mode === "stun" && f.reaction && !f.guard &&
+    } else if(actor.rules>=39 && f.mode==="stun" && f.reaction && !f.guard &&
+        tick>=f.reaction.t && tick-f.reaction.t<=f.duration){
+      const step=recoveryStep(f.reaction,tick-f.reaction.t,foot.side,style.lead,f.angle,f.duration);
+      foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
+      foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
+      foot.roll=step.roll;foot.yaw=step.yaw;
+    } else if (actor.rules<39 && f.mode === "stun" && f.reaction && !f.guard &&
         tick >= f.reaction.t && tick - f.reaction.t <= 15) {
       // One foot catches the displaced centre of mass. Keep the other
       // planted until weight transfers back under the hips.
@@ -1297,6 +1304,23 @@ export function throwPose(pivot, family, u, receiver) {
 // Keep the guard inside the wrestler's own sight line. Pole directions keep
 // the elbows down and out while the wrists track the head through a slip.
 export function shapeGuard(actor, f, weight) {
+  if(actor.rules>=39 && f.mode==="stun" && !f.guard && !f.wire && !f.eliminated && !actor.planted && f.reaction && weight>0){
+    const age=actor.transition.tick-f.reaction.t;
+    actor.root.getWorldQuaternion(rootQ);
+    for(const {side,arm} of actor.contacts){
+      if(!arm)continue;
+      const step=recoveryStep(f.reaction,age,side,actor.motion.lead,f.angle,f.duration);
+      const target=protectiveTarget(f.reaction,side,step.protect*weight);
+      if(!target||!actor.bones[target.bone])continue;
+      actor.bones[target.bone].getWorldPosition(palm);actor.root.worldToLocal(palm);
+      palm.x+=target.x;palm.y+=target.y;palm.z+=target.z;
+      actor.root.localToWorld(palm);arm.tip.getWorldPosition(wrist);
+      palm.lerp(wrist,1-target.weight);
+      pole.set(side*.42,-.85,-.24).applyQuaternion(rootQ);
+      solveChain(arm,palm,pole);
+    }
+    return;
+  }
   if ((!f.guard && !["ready", "attack", "taunt"].includes(f.mode)) ||
       f.salute || f.exploring || !actor.bones.head || weight <= 0) return;
   const style = actor.motion;
