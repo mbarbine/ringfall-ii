@@ -78,6 +78,8 @@ import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import {surgeInput,surgeHint} from "./surge.js";
+import {simpleCombatInput} from "./simple-combat-input.js";
+import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole} from "./royal-card.js";
 import {studio,installStudio,localRate} from "./ultra.js";
@@ -1283,7 +1285,8 @@ function paintHud(m = match) {
   label(padLabels.jump,jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
   padLabels.jump.dataset.command="jump";
   padLabels.jump.classList.toggle("urgent",!!jump?.urgent);
-  label(padLabels.grapple,carry?.grab??(reply?"Drag":tip.grab));
+  const simpleTie=!replay&&!ws&&!training&&m.version>=39&&m.options.mode==="singles"&&p.mode==="grip"&&!input.aim.guard&&!input.aim.run;
+  label(padLabels.grapple,simpleTie?"Throw":carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
   padLabels.headbutt.hidden=m.version<31 || !!replay;
   $("rough").hidden=m.version<32 || !!replay;
@@ -2079,7 +2082,11 @@ function advancePlay(now, singleStep = false) {
             capturedAt=openingPress.at;
             openingPress=null;
           }
-          if(!gym)cmd=surgeInput(match,cmd,studio.surge);
+          if(!gym){
+            const player=match.players[0];
+            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute);
+            cmd=surgeInput(match,cmd,studio.surge);
+          }
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
           if ((mobile.matches || match.options.closeStart) && !match.tick && match.options.mode!=="training" &&
