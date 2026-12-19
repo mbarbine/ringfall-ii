@@ -24,6 +24,7 @@ import { lowThrow } from "./chain.js";
 import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
+import {ropeTravel} from "./rope-travel-pose.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -551,6 +552,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   } else if (f.mode === "assist") {
     pivot.position.y = -0.11 * arc;
     pivot.rotation.x = 0.17 + 0.25 * arc;
+  } else if (crossing(f) && a.rules>=39) {
+    const rope=ropeTravel(u,f.mode==="ring-in",style.lead);
+    pivot.rotation.set(rope.pitch,rope.yaw,rope.roll);
+    pivot.position.set(0,rope.y,rope.z);
   } else if (crossing(f)) {
     const dive = smooth(u / .35) * (1 - smooth((u - .61) / .39));
     pivot.rotation.set(1.53*dive, 0, style.lead*.18*dive);
@@ -603,6 +608,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
     pivot.position.y = 1.12 * climb;
     pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
+    if(a.rules>=39){
+      const load=Math.sin(Math.PI*climb);
+      pivot.rotation.z=style.lead*.11*load;
+      pivot.position.z=-.07*load;
+    }
   } else if (attack && f.action === "frog_splash") {
     splash = splashBody(a,f,wind);
   } else if (attack && f.action === "aerial_elbow") {
@@ -1192,6 +1202,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       z = 0.48;
       y = j.parent === "UpperArm" ? 0.59 : 0.81;
     }
+    if(f.mode==="perched"&&a.rules>=39&&arm){
+      const reach=Math.sin(Math.PI*smooth(f.age/20));
+      x+=(s*.43-x)*reach;y+=((j.parent==="UpperArm"?.48:.81)-y)*reach;z+=(.58-z)*reach;
+    }
     if (f.mode === "perched" && j.parent === "Thigh") {
       z += s === style.lead ? 0.95 : 0.46;
       y += 0.3;
@@ -1229,7 +1243,20 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       y += spread * 0.65;
       z += spread * 0.53;
     }
-    if (crossing(f)) {
+    if (crossing(f) && a.rules>=39) {
+      const rope=ropeTravel(u,f.mode==="ring-in",style.lead);
+      const near=s===style.lead,upper=j.parent==="UpperArm",thigh=j.parent==="Thigh";
+      if(arm){
+        const blend=Math.max(rope.glide,rope.reach*.8);
+        x+=(s*(near?.28:.38)-x)*blend;
+        y+=((upper?.12:.76)-y)*blend;
+        z+=((upper?.95:.60)-z)*blend;
+      }else{
+        const tuck=rope.step*(near?1:.42)+rope.reach*(near?.46:.22);
+        y+=tuck*(thigh?.40:.17);
+        z+=rope.glide*(.05-z)+tuck*(thigh?.83:-.62);
+      }
+    } else if (crossing(f)) {
       const glide = smooth(u / .34) * (1 - smooth((u-.63)/.37));
       if (arm) {
         x = s*.27;

@@ -221,7 +221,7 @@ export function guidance(m, f, keys) {
   else if(up && m.version>=38 && !f.wake && !m.standCount && !m.pin && m.options.mode!=="training")
     cue=(f.crawl?.weight?"Crawling":"Steer to crawl")+" · "+action+" / Y Get Up"+(spring?" · Kick to sweep":"");
   else if(spring)cue="Punch to spring up · Kick to sweep · Action to roll";
-  else if(m.version>=24 && f.mode==="perched")cue="Punch, Kick, Jump or Grab · Add Guard to flip or steer across to spin";
+  else if(m.version>=24 && f.mode==="perched")cue="Punch: elbow · Kick: flying kick · Jump: dive · Action: climb down";
   else if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
     action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
   else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
@@ -304,7 +304,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
     if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
     if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
-    if (tip.action==="Climb") return {word:"Climb",cue:"Climb the corner · Push out to exit"};
+    if (tip.action==="Climb") return {word:"Climb",cue:"Move into the corner · Release stick · Tap Climb"};
     if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
     if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};
     if (gear) return {word:"Drop",command:"prop",cue:"Punch to swing · Kick to throw"};

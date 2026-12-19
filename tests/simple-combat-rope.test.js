@@ -1,0 +1,31 @@
+// tests/simple-combat-rope.test.js
+import test from "node:test";
+import assert from "node:assert/strict";
+import {simpleCombatInput} from "../src/simple-combat-input.js";
+import {ropeTravel} from "../src/rope-travel-pose.js";
+const m={version:39,options:{mode:"singles"},objects:[]},f={mode:"ready",slot:0,x:0,z:0,runTicks:0},p={mode:"ready",slot:1,x:1.3,z:0},v={ring:true,x:5.75,z:4.25};
+const route=()=>true;
+const input=(cmd,a=f,b=p,match=m)=>simpleCombatInput(match,a,b,cmd,v,route);
+test("local assist preserves physical identity, guard and existing legal commands",()=>{
+ const kick={act:"kick",x:1,z:0,pressId:12};
+ assert.deepEqual(input(kick),{...kick,x:0});
+ assert.equal(input({...kick,guard:true}).x,1);
+ assert.equal(input(kick,f,p,{...m,version:38}),kick);
+ assert.equal(input(kick,f,p,{...m,options:{mode:"training"}}),kick);
+ assert.equal(input({...kick,run:true},{...f,runTicks:11}).act,"kung");
+ assert.equal(input({...kick,run:true},{...f,runTicks:20}).act,"kick");
+ assert.equal(input({act:"grapple",pressId:13},{...f,mode:"grip",target:1},{...p,mode:"held",target:0}).act,"throw");
+ assert.equal(input({act:"grapple",run:true},{...f,mode:"grip",target:1},{...p,mode:"held",target:0}).act,"grapple");
+ assert.deepEqual(input({act:"action"},{...f,x:5.4,z:4}),{act:"action",x:-1,z:-1});
+ assert.equal(input({act:"action"},{...f,x:5.4,z:4},{...p,mode:"down"}).x,undefined);
+});
+test("ring crossing envelopes are bounded, distinct and continuous at endpoints",()=>{
+ for(const enter of [true,false])for(let i=0;i<=1000;i++){
+  const a=ropeTravel(i/1000,enter,1),b=ropeTravel(i/1000,enter,-1);
+  assert.ok(Object.values(a).every(Number.isFinite));assert.ok(Math.abs(a.pitch)<1.7&&Math.abs(a.z)<.75);
+  assert.ok(a.roll===-b.roll);assert.deepEqual(a,ropeTravel(i/1000,enter,1));
+ }
+ assert.ok(Object.values(ropeTravel(0,true,1)).every(v=>v===0));
+ assert.ok(Object.values(ropeTravel(1,false,-1)).every(v=>v===0));
+ assert.notDeepEqual(ropeTravel(.3,true,1),ropeTravel(.3,false,1));
+});
