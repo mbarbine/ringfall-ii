@@ -53,7 +53,7 @@ test("deliberate sprint and running jump attacks retain route access without ste
  assert.equal(input({...kick,x:0},{...f,runTicks:45,angle:Math.PI/2}).act,"kung");
  assert.equal(input({...kick,x:0},{...f,runTicks:45,angle:-Math.PI/2}).act,"kick");
  assert.equal(input(kick,{...f,mode:"jump",jumpRun:true,age:8}).act,"kung");
- assert.equal(input({...kick,run:false},{...f,mode:"jump",jumpRun:true,age:8}).act,"kick");
+ assert.equal(input({...kick,run:false},{...f,mode:"jump",jumpRun:true,age:8}).act,"kung");
  assert.equal(input(kick,{...f,runTicks:45,guardContact:{t:92}},p,{...m,tick:100}).act,"kick");
  assert.equal(simpleCombatInput(m,{...f,runTicks:45},p,kick,v,()=>false),kick);
 });

@@ -28,7 +28,7 @@
     "test:legacy": "node tools/check-legacy.mjs",
     "audit:unleashed": "node tools/unleashed-inventory.mjs",
     "test:fight-lab:reciprocal": "node tools/fight-lab-reciprocal.mjs",
-    "test:controls": "node --test tests/slam-control-regression.test.js tests/local-combat-journey.test.js tests/simple-combat-rope.test.js tests/local-air-rush.test.js tests/local-air-rush-journey.test.js tests/local-combat-context.test.js tests/optional-feedback.test.js tests/startup-contact-regression.test.js tests/kick-performance.test.js tests/strike-handoff.test.js tests/visual-action-audit.test.js tests/exchange-cinema.test.js",
+    "test:controls": "node --test tests/slam-control-regression.test.js tests/local-combat-journey.test.js tests/simple-combat-rope.test.js tests/local-air-rush.test.js tests/local-air-rush-journey.test.js tests/local-combat-context.test.js tests/optional-feedback.test.js tests/startup-contact-regression.test.js tests/kick-performance.test.js tests/strike-handoff.test.js tests/visual-action-audit.test.js tests/exchange-cinema.test.js tests/contextual-motion-input.test.js tests/contextual-motion-journey.test.js",
     "check:modern": "node tools/check-modern-boundary.mjs"
   },
   "dependencies": {

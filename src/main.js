@@ -1339,7 +1339,7 @@ function paintHud(m = match) {
   const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
   const stompTarget=localGround&&!gear&&p.mode==="ready"?nearest(m,p):null;
   const stompAvailable=stompTarget&&groundChoice(m,p,stompTarget,{...input.aim,act:"slam"},localMatOption(m,p,stompTarget),localGround);
-  label(padLabels.headbutt,rush.headbutt??row[4]);
+  label(padLabels.headbutt,localControls?.headbutt??rush.headbutt??row[4]);
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
@@ -1350,7 +1350,7 @@ function paintHud(m = match) {
         p.mode==="attack" && nearest(m,p)?.mode==="down");
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
       const localStomp=act==="slam"&&stompAvailable;
-      label(padLabels[act],localStomp?groundMoves[stompAvailable].label:rush[act]??baseName);
+      label(padLabels[act],localStomp?groundMoves[stompAvailable].label:localControls?.[act]??rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1534,10 +1534,10 @@ function paintHud(m = match) {
   }
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
-  if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,localControls.kick);
-  if(!lift && !reply && localControls?.punch)label(padLabels.punch,localControls.punch);
+  if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,rush.kung??localControls.kick);
+  if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
-    label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
+    label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {
     const interrupted=interruptedStrike(m,p);
     if(interrupted)label(coach,interrupted);
