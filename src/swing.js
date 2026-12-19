@@ -2,7 +2,8 @@
 // The unassisted path is the same for a whiff and a hit. Contact IK adds
 // the final adjustment only while the limb is in reach of the opponent.
 import {strikes} from "./spotbook.js";
-import {traceKick} from "./footwork.js";
+import {traceKick,kickLane} from "./footwork.js";
+import {kickChoreography} from "./kick-choreography.js";
 import {Vector3} from "three";
 import {contactZone} from "./impact.js";
 
@@ -78,12 +79,20 @@ export function freeSwing(actor,f,move,solve) {
     local.y+=reach*(-.95+.70*tuck);
     local.lerp(end,through);
     traceKick(local,f.action,side,phase);
+    // Current-rules standing kicks use family-specific chamber and recoil.
+    // Flight and spinning paths keep their own authored takeoff.
+    const detail=actor.rules>=39 && !actor.turning && !actor.runningStrike && !f.flight && !f.airFrom
+      ?kickChoreography(kickLane(f.action),zone,phase,out,side,reach):null;
+    if(detail){
+      local.x+=detail.x;local.y+=detail.y+detail.recover;
+      local.z+=detail.z-detail.recover*.62;
+    }
     const gain=rise*(1-ease((out-.22)/.16));
     if (gain > .5 && !f.hit) actor.kickTarget = actor.transition.tick;
     actor.root.localToWorld(local);
     // Keep the early part of a spin independent from the trunk's full turn.
     hand.lerp(local,gain*(f.hit ? retract : 1));
-    pole.set(side*(arc?.58:.18),.63,1);
+    pole.set(side*(arc?.58:.18)+(detail?.poleX??0),.63+(detail?.poleY??0),1+(detail?.poleZ??0));
   } else {
     const hook=/hook|heavy|slap/.test(f.action);
     const rising=f.action.endsWith("uppercut") || f.action==="shovel_hook";
