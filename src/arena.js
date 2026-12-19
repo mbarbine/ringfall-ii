@@ -764,7 +764,7 @@ export class Arena {
           this.previousView.subVectors(this.cameraBase,this.target)) < 0) this.snap=true;
     this.closePin=closePin;
     const shot = !fixed && !replayEvent && !tabletop && !this.minimizeMotion.matches &&
-      !(m.visitor?.outcome==="fan-out" && m.tick-m.visitor.end<72) && impactAngle(m,live);
+      !(m.visitor?.outcome==="fan-out" && m.tick-m.visitor.end<72) && impactAngle(m,live,this.spectator);
     if (shot && (!shot.hold || this.lastShot?.slot===shot.slot)) {
       const name = shot.hold ? this.lastShot.name : shot.name;
       if (!this.lastShot || this.lastShot.name!==name || this.lastShot.slot!==shot.slot)

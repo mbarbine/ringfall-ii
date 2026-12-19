@@ -271,6 +271,13 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         float frSkinEdge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),3.);
         diffuseColor.rgb += skin*frSkinEdge*(.011+.031*frWet)*vec3(1.,.72,.53);
         diffuseColor.rgb *= 1.+skin*(grain-.5)*.049*detail;
+        // Fine and broad skin variation with independent frequency filtering.
+        // Local coordinates keep it attached to the deforming mesh.
+        float dermisFade=1.-smoothstep(.38,1.35,length(fwidth(frLocal))*86.);
+        vec3 dermisCell=floor(frLocal*86.);
+        float dermisGrain=fract(dot(fract(dermisCell*.1217),fract(dermisCell.zxy*.0913)+11.73));
+        float dermisMix=frModern*skin*dermisFade*(dermisGrain-.5);
+        diffuseColor.rgb*=1.+dermisMix*vec3(.062,.041,.033);
         ${photo && chad?chadFace:""}
         ${complexion}
         ${beard}
@@ -287,7 +294,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
         roughnessFactor=mix(roughnessFactor,clamp(.68-frOil-frWet*(.21+.22*bead),.27,.86),skin);
         // Filter skin microfacet breakup by the existing screen-space detail mask.
-        roughnessFactor=clamp(roughnessFactor+frModern*skin*detail*(grain-.5)*.055,.12,1.);
+        roughnessFactor=clamp(roughnessFactor+frModern*skin*detail*(grain-.5)*.055+dermisMix*.038,.12,1.);
         roughnessFactor=mix(roughnessFactor,.18,max(film,max(wetEye,.69*stainWet)));
       `,
       )
@@ -325,7 +332,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-16-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-17-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

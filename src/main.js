@@ -94,6 +94,7 @@ import {joinRoom,ladder} from "./rooms.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
 import {stageMoment} from "./performance.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
+import {checkpointChanged} from "./world-checkpoint.js";
 const $ = (id) => document.getElementById(id);
 const storage = {
   get(k, f) {
@@ -145,6 +146,15 @@ let autoReplay = storage.get(
 const seasons=storage.get("seasons",{});
 let intro=null,celebration=null,openingPress=null;
 const visits = storage.get("showground", {});
+let groundOwner=null;
+function saveGroundPosition(){
+  if(!ground||groundOwner==null)return;
+  const snapshot=ground.checkpoint();
+  if(!snapshot.position)return;
+  const previous=visits[groundOwner]??{};
+  if(previous.track===snapshot.track&&!checkpointChanged(previous.position,snapshot.position))return;
+  visits[groundOwner]={...previous,...snapshot};storage.set("showground",visits);
+}
 let excursion = null;
 let campaign = null,
   runs = storage.get("circuit", {}),
@@ -881,8 +891,8 @@ function leave() {
     ws.close();
     ws = null;
   }
-  ground?.close();
-  ground = null;
+  saveGroundPosition();ground?.close();
+  ground = null;groundOwner=null;
   match = null;
   replay = null;
   input.clear();
@@ -1516,8 +1526,8 @@ function beginView() {
     ws.close();
     ws = null;
   }
-  ground?.close();
-  ground = null;
+  saveGroundPosition();ground?.close();
+  ground = null;groundOwner=null;
   match = null;
   showing = null;
   highlights = new Highlight();
@@ -1583,18 +1593,19 @@ async function play(
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
       if(token!==epoch)return;
+      const owner=$("player").value;
       const visit = await openGround(
         a,
         options.ids[0],
         options.designs?.[0],
-        visits[$("player").value],
+        visits[owner],
         ()=>token===epoch,
       );
       if (token !== epoch) {
         visit?.close();
         return;
       }
-      ground = visit;
+      ground = visit;groundOwner=owner;
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
       $("rough").hidden=true;
@@ -1976,11 +1987,13 @@ function advancePlay(now, singleStep = false) {
       credit -= DT;
       if (ground) {
         const venue = ground.move(input.sample());
+        if(ground.m.tick%180===0)saveGroundPosition();
         $("coach").textContent = ground.near
           ? groundPrompt(ground.near.id)
           : ground.direction;
         if (venue) {
-          const key = $("player").value,
+          saveGroundPosition();
+          const key = groundOwner??$("player").value,
             prior = visits[key] ?? {};
           if(venue.startsWith("gym/")){
             visits[key]={...prior,last:venue,track:"gym"};storage.set("showground",visits);
@@ -2549,7 +2562,7 @@ window.addEventListener("keydown", (e) => {
 });
 // Browsers can cache a departing document and defer transport teardown.
 window.addEventListener("pagehide", e => {
-  releaseRoomInput();
+  saveGroundPosition();releaseRoomInput();
   ws?.close(true);
   if(!e.persisted)arena?.expose?.dispose?.();
 });
@@ -2559,7 +2572,7 @@ window.addEventListener("blur", () => {
 });
 window.addEventListener("focus", () => { input.clear();inputFocused=true; });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) releaseRoomInput();
+  if (document.hidden) {saveGroundPosition();releaseRoomInput();}
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();
 });

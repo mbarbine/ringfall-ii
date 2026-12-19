@@ -7,6 +7,7 @@ import art from "./data/visuals.json" with { type: "json" };
 import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 import { groundBounds, groundPlan, groundRouteDistance } from "./ground-route.js";
+import {worldCheckpoint} from "./world-checkpoint.js";
 import { bookingDesk, bookingDeskBrief, nextTrainingMat, nearBookingDesk, obstructsBookingDesk } from "./ground-booking-desk.js";
 import { gateRange, scoutRange, nearScoutingPost, obstructsScoutingPost, scoutingBrief, scoutingPost } from "./ground-scouting.js";
 export const stops = [
@@ -460,6 +461,8 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   f.z=stop?stop.z+(stations.includes(stop)?.5:1.5):0;
   f.exploring = true;
   f.angle = Math.PI;
+  const restored=worldCheckpoint(visit.position,obstructsGround);
+  if(restored)Object.assign(f,restored);
   clearSightline(f);
   updateRoute(f);
   drawMap(f);
@@ -469,6 +472,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
     get route() {
       return trackable.id;
     },
+    checkpoint(){return {position:worldCheckpoint(f,obstructsGround),track:trackable.id};},
     get direction() {
       if (atPost) {
         const report = scouts.get(atPost);
