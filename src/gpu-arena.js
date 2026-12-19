@@ -1,0 +1,168 @@
+// src/gpu-arena.js
+import * as T from "three";
+import {fixture} from "./render-lab-scene.js";
+import {addFightFixture} from "./render-lab-fighters.js";
+import {qualifyWebGPU,summarizeFrames} from "./render-lab-benchmark.js";
+import {roster,venues} from "./league.js";
+import {canCover,nearest,cleanInput} from "./simulation.js";
+import {rushRoute} from "./breakneck.js";
+import {simpleCombatInput} from "./simple-combat-input.js";
+import {FixedClock} from "./gpu-arena-clock.js";
+import {arenaControls} from "./gpu-arena-controls.js";
+import {soundEvents,muteEffects} from "./sound.js";
+const $=id=>document.getElementById(id);
+for(const id of ["player","rival"])for(const fighter of roster){
+ const option=document.createElement("option");option.value=fighter.id;option.textContent=fighter.name;$(id).append(option);
+}
+$("player").value="chad";$("rival").value="dale";
+const clock=new FixedClock();
+let running=null,loading=false,paused=true,epoch=0,frameHandle=0,lastReport=null;
+const controls=arenaControls($("controls"),()=>!!running&&!paused&&!loading);
+const media=matchMedia("(prefers-reduced-motion: reduce)");
+function report(state){
+ const m=state.fight.match;
+ return {schema:1,experimental:true,productionShaderParity:false,requested:state.requested,backend:state.backend,
+  fallback:state.fallback??null,card:m.options,tick:m.tick,result:m.result??null,events:state.events,
+  receipts:state.receipts,inputChanges:state.inputs,droppedInput:controls.dropped-state.droppedAtStart,
+  droppedWallMs:state.droppedMs+clock.dropped,frameIntervals:state.frames.length?summarizeFrames(state.frames):null,
+  viewport:[state.renderer.domElement.width,state.renderer.domElement.height]};
+}
+function close(){
+ const state=running;running=null;cancelAnimationFrame(frameHandle);controls.reset();paused=true;
+ if(!state)return;
+ lastReport=report(state);
+ state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
+ state.renderer.domElement.remove();state.renderer.dispose();
+ if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
+}
+async function rendererFor(requested){
+ let fallback;
+ if(requested!=="webgl"){
+  const probe=await qualifyWebGPU({supported:!!navigator.gpu,create:async()=>{
+   const {WebGPURenderer}=await import("three/webgpu");return new WebGPURenderer({antialias:true});
+  },initialize:r=>r.init(),native:r=>r.backend?.isWebGPUBackend===true,dispose:r=>r.dispose()});
+  if(probe.status==="ready")return {renderer:probe.renderer,backend:"WebGPU"};
+  if(requested==="webgpu")throw Error(probe.reason);
+  fallback=probe.reason;
+ }
+ return {renderer:new T.WebGLRenderer({antialias:true}),backend:"WebGL",fallback};
+}
+function resize(state){
+ const width=Math.max(320,Math.min(1280,$("view").clientWidth)),height=Math.round(width*9/16);
+ state.renderer.setPixelRatio(1);state.renderer.setSize(width,height,false);
+ state.scene.camera.aspect=width/height;state.scene.camera.updateProjectionMatrix();
+}
+function camera(state){
+ const m=state.fight.match,[a,b]=m.players;
+ const x=(a.x+b.x)/2,z=(a.z+b.z)/2,d=Math.hypot(a.x-b.x,a.z-b.z);
+ const low=a.mode==="down"||b.mode==="down",floor=a.outside&&b.outside?-.67:0;
+ const target=new T.Vector3(x,floor+(low?.65:1),z);
+ const eye=new T.Vector3(x,floor+3.8+Math.min(2,d*.28),z+Math.max(6.8,4.9+d*.9));
+ const cam=state.scene.camera;
+ if(state.first||media.matches){cam.position.copy(eye);state.look.copy(target);state.first=false;}
+ else{cam.position.lerp(eye,.12);state.look.lerp(target,.12);}
+ cam.lookAt(state.look);
+}
+async function stage(requested,card,reduce){
+ let backend,scene,fight,ground;
+ try{
+  backend=await rendererFor(requested);
+  scene=fixture(960,540);
+  ground=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x242831,roughness:.94}));
+  ground.rotation.x=-Math.PI/2;ground.position.y=-.67;scene.scene.add(ground);
+  fight=await addFightFixture(scene.scene,{...card,reduced:reduce});
+  const state={...backend,requested,scene,fight,ground,events:[],receipts:[],inputs:[],frames:[],
+   lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0,
+   look:new T.Vector3(),first:true,audio:null};
+  backend.renderer.toneMapping=T.ACESFilmicToneMapping;backend.renderer.toneMappingExposure=1.03;
+  resize(state);scene.advance(0);fight.draw();camera(state);
+  await backend.renderer.compileAsync(scene.scene,scene.camera);
+  backend.renderer.render(scene.scene,scene.camera);
+  return state;
+ }catch(error){
+  fight?.close();scene?.close();ground?.geometry.dispose();ground?.material.dispose();backend?.renderer.dispose();
+  throw error;
+ }
+}
+function hud(state){
+ const m=state.fight.match,[a,b]=m.players;
+ $("p-hp").value=a.hp;$("r-hp").value=b.hp;
+ $("p-energy").textContent="Stamina "+Math.round(a.stamina)+" · "+a.mode;
+ $("r-energy").textContent="Stamina "+Math.round(b.stamina)+" · "+b.mode;
+ const last=state.events.at(-1);
+ if(last)$("contact").textContent=(last.label??last.move??last.type)+" · "+(last.outcome??last.type);
+ if(m.result)$("status").textContent="Bout complete · "+m.result.method+" · "+(m.result.winner==null?"Draw":m.result.winner===0?"Player wins":"Opponent wins");
+}
+function updateTick(state){
+ const m=state.fight.match,[f]=m.players,p=nearest(m,f);
+ const raw=cleanInput(controls.sample(),m.version);
+ const command=simpleCombatInput(m,f,p,raw,venues[m.options.venue],rushRoute,canCover);
+ const encoded=JSON.stringify(command);
+ if(encoded!==state.lastInput){state.inputs.push([m.tick,command]);state.lastInput=encoded;}
+ state.fight.tick(command);
+ const events=m.events.filter(e=>e.n>state.lastEvent);
+ for(const event of events){state.lastEvent=Math.max(state.lastEvent,event.n);state.events.push({...event});}
+ for(const r of f.inputReceipts??[])if(r.seq>state.lastReceipt){state.receipts.push({...r});state.lastReceipt=r.seq;}
+ if(state.audio&&events.length)soundEvents(state.audio,events,state.audio.currentTime,m.options.venue);
+ // Diagnostics are capped, not the combat simulation.
+ if(state.events.length>4000)state.events.splice(0,state.events.length-4000);
+ if(state.receipts.length>4000)state.receipts.splice(0,state.receipts.length-4000);
+ if(state.inputs.length>20000)state.inputs.splice(0,state.inputs.length-20000);
+}
+function frame(now){
+ const state=running;if(!state||paused||document.hidden)return;
+ try{
+  if(state.lastFrame!==null){state.frames.push(now-state.lastFrame);if(state.frames.length>360)state.frames.shift();}
+  state.lastFrame=now;
+  clock.frame(now,()=>{if(!state.fight.match.result)updateTick(state);});
+  state.scene.advance(state.fight.match.tick);state.fight.draw();camera(state);
+  state.renderer.render(state.scene.scene,state.scene.camera);hud(state);
+  if(state.fight.match.tick%30<5)$("diagnostics").textContent=JSON.stringify({
+   backend:state.backend,tick:state.fight.match.tick,frames:state.frames.length?summarizeFrames(state.frames):null,
+   lastReceipt:state.receipts.at(-1),lastEvent:state.events.at(-1),drawCalls:state.renderer.info.render.drawCalls??state.renderer.info.render.calls
+  },null,2);
+  if(state.fight.match.result){setPause(true);return;}
+  frameHandle=requestAnimationFrame(frame);
+ }catch(error){
+  setPause(true);$("status").textContent=state.backend+" rendering stopped: "+String(error.message??error)+". Choose WebGL and restart.";
+ }
+}
+function setPause(value){
+ if(!running)return;
+ paused=value;controls.reset();cancelAnimationFrame(frameHandle);running.droppedMs+=clock.dropped;clock.reset();running.lastFrame=null;
+ if(value){if(running.audio)muteEffects(running.audio);}
+ else frameHandle=requestAnimationFrame(frame);
+ $("pause").textContent=value?"Resume":"Pause";
+ $("pause").disabled=!!running.fight.match.result;
+}
+$("start").onclick=async()=>{
+ if(loading)return;loading=true;const token=++epoch;close();
+ $("start").disabled=true;$("pause").disabled=true;$("status").textContent="Loading original wrestler rigs…";
+ let audio;
+ try{
+  try{audio=new AudioContext();await audio.resume();}catch{audio?.close().catch(()=>{});audio=null;}
+  const requested=$("backend").value,card={ids:[$("player").value,$("rival").value],
+   difficulty:$("difficulty").value,blood:$("blood").checked,seed:418001};
+  let state;
+  try{state=await stage(requested,card,media.matches);}
+  catch(error){if(requested!=="auto")throw error;state=await stage("webgl",card,media.matches);state.requested="auto";state.fallback=String(error.message??error);}
+  running=state;state.audio=audio;audio=null;clock.reset();lastReport=null;
+  if(token!==epoch||document.hidden){close();return;}
+  $("view").replaceChildren(state.renderer.domElement);
+  $("p-name").textContent=$("player").selectedOptions[0].textContent;
+  $("r-name").textContent=$("rival").selectedOptions[0].textContent;
+  $("status").textContent=state.backend+" · "+(state.fallback?"Fallback: "+state.fallback:"Experimental stock-material arena");
+  $("contact").textContent="No contact yet.";hud(state);
+  $("export").disabled=false;setPause(false);
+ }catch(error){close();$("status").textContent="Could not start: "+String(error.message??error);}
+ finally{audio?.close().catch(()=>{});loading=false;$("start").disabled=false;}
+};
+$("pause").onclick=()=>setPause(!paused);
+$("export").onclick=()=>{
+ const data=running?report(running):lastReport;if(!data)return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");
+ a.href=url;a.download="frwf2-gpu-arena-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+window.addEventListener("resize",()=>{if(running){resize(running);running.renderer.render(running.scene.scene,running.scene.camera);}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){epoch++;setPause(true);}});
+window.addEventListener("pagehide",()=>{epoch++;close();controls.dispose();});
