@@ -273,6 +273,8 @@ export function createMatch(options = {}) {
   if(mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
+  // Recorded on new local cards; absent on historical rules-39 tapes.
+  if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
   match.lock=null;
@@ -427,6 +429,11 @@ function state(f, mode, duration = 0, action = null, target = null) {
       cancelPresses(f,f.clock,"interrupted");
   }
   if(f.crawl)delete f.crawl;
+  if(f.downStrikeFall)delete f.downStrikeFall;
+  if(f.reaction?.strikeFall){
+    const {strikeFall:_,...reaction}=f.reaction;
+    f.reaction=reaction;
+  }
   if(f.wire)delete f.wire;
   if(f.releaseMove)delete f.releaseMove;
   if(f.missedLift)delete f.missedLift;
@@ -528,6 +535,7 @@ function awardFall(m, winner, method) {
     if(m.version>=6)Object.assign(p,{bait:null,feint:false,pressSide:null});
     if(m.version>=5)Object.assign(p,{rear:false,switches:0,turnStart:null,sell:null,guardContact:null});
     if (p.coast) p.coast=0;
+    if(p.downStrikeFall)delete p.downStrikeFall;
     Object.assign(p, next, {
       scout: p.scout,
       hits: p.hits,
@@ -1026,7 +1034,10 @@ function contact(m,f,p,prepared=null) {
         if(code==="PPK")qualify(m,f,"one-two");
       }
     }
-    const { fall, duration } = hitBalance(f, p, a, m.tick, m.version);
+    const venue=venues[m.options.venue];
+    const directional=m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
+      !f.flight && !f.airFrom && f.action!=="spear" && ["quick","heavy"].includes(a.category);
+    const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional);
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
@@ -1052,11 +1063,32 @@ function contact(m,f,p,prepared=null) {
     if (m.version>=8 && f.action==="spear") {
       knockdown(m,p,1.86);
       emit(m,"drive",f,p,"Circuit Breaker Spear");
-    } else if (fall) knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
-    else {
-      const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
+    } else if (fall) {
+      knockdown(m,p,1.05+(100-p.hp)*.011);
+      if(plan) {
+        const x=Math.sin(plan.axis),z=Math.cos(plan.axis);
+        // The established mat position is boot-based. Keep the new mat
+        // trajectory off ropes/props when the whole body cannot fit.
+        const extent=Math.max(1.95,1.77+p.reaction.travel);
+        const clear=Math.abs(p.x+extent*x)<venue.x-.12 && Math.abs(p.z+extent*z)<venue.z-.12 &&
+          !bodyOnTable(m,{...p,angle:plan.groundFacing});
+        if(clear) {
+          p.angle=plan.groundFacing;
+          p.reaction.angle=plan.axis;
+          p.downStrikeFall={...plan,source:f.slot};
+          hit.fallDirection=plan.direction;
+        }
+      }
+    } else {
+      const wire=loadRope(m,f,p,venue,hit,a);
       state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
       if(wire)p.wire=wire;
+      else if(plan) {
+        p.reaction.strikeFall=plan;
+        p.reaction.angle=plan.axis;
+        if(plan.zone==="leg")p.reaction.travel*=plan.kind==="knee"||plan.kind==="knees"?.36:.58;
+        hit.balance=plan.kind;
+      }
     }
     terminal(m, f, p);
     return;
@@ -2559,7 +2591,15 @@ function advance(m, f, p, input, human=false) {
       return;
     }
   }
-  if (f.mode==="down" && !f.landed && f.age===13 && bodyOnTable(m,f)) {
+  if(f.mode==="down" && f.downStrikeFall && f.age===24) {
+    const plan=f.downStrikeFall, source=m.players[plan.source]??f;
+    const force=clamp(f.reaction?.impulse??.67,.4,1.17);
+    const x=f.x+.83*Math.sin(plan.axis),z=f.z+.83*Math.cos(plan.axis);
+    // Presentation cue only: do not double-charge a strike as prop damage.
+    Object.assign(emit(m,"fall-land",source,f,"Mat landing"),{x,z,deck:[x,z,force*.72],
+      impulse:force,fallDirection:plan.direction});
+  }
+  if (f.mode==="down" && !f.downStrikeFall && !f.landed && f.age===13 && bodyOnTable(m,f)) {
     const last=m.events.findLast(e=>e.target===f.slot && e.outcome==="hit");
     const source=m.players[last?.slot] ?? p;
     if (source) {

@@ -1,3 +1,4 @@
+import {strikeFall} from "./strike-fall.js";
 import {archivedRecipes} from "./archive/recipes.js";
 import {expandedComboBook,confirmedComboPrefix} from "./modern-combo-catalog.js";
 import {variation} from "./variations.js";
@@ -94,7 +95,7 @@ export function contactZone(action) {
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }
-export function hitBalance(f, p, move, tick, rules = 2) {
+export function hitBalance(f, p, move, tick, rules = 2, directional = false) {
   const physics = fighters[p.id]?.physics,
     source = fighters[f.id]?.physics;
   const load =
@@ -114,19 +115,20 @@ export function hitBalance(f, p, move, tick, rules = 2) {
     (1 + fatigue * 0.22) *
     running *
     load;
-  p.poise = Math.max(0, reserve - cost);
-  const fall =
-    move.category === "finisher" ||
-    (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35));
-  const mode = fall
+  const zone = contactZone(f.action);
+  const plan=directional?strikeFall(f,p,move,zone,cost,tick):null;
+  p.poise = plan?.poise ?? Math.max(0, reserve - cost);
+  const fall = plan?.fall ??
+    (move.category === "finisher" ||
+    (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35)));
+  const mode = plan?.mode ?? (fall
     ? "fall"
     : p.poise < 36
       ? "reel"
       : p.poise < 65
         ? "stagger"
-        : "check";
-  const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode]+(f.flight?Math.round(7*move.knockdownStrength):0);
-  const zone = contactZone(f.action);
+        : "check");
+  const duration = (plan?.duration ?? { fall: 25, reel: 21, stagger: 14, check: 8 }[mode])+(f.flight?Math.round(7*move.knockdownStrength):0);
   const motion=rules>=26 && variation(f);
   const contactSpeed=rules>=26?Math.min(1.24,1+(f.stepIn?.travel??0)*.18+Math.min(4,p.speed??0)*.014):1;
   p.reaction = {
@@ -158,7 +160,7 @@ export function hitBalance(f, p, move, tick, rules = 2) {
       11 + (1 - (physics?.balanceRecovery ?? 0.7)) * 12 + fatigue * 5,
     );
   }
-  return { fall, duration };
+  return { fall, duration, ...(plan?{plan}:{}) };
 }
 export function recoverBalance(f, tick, rules = 2) {
   const hit = f.reaction;

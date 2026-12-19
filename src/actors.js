@@ -37,6 +37,8 @@ import {variationPose} from "./variation-pose.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import {recoveryStep} from "./contact-recovery.js";
+import {supportCollapse} from "./strike-fall.js";
+const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
@@ -344,6 +346,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
   }
   const continuous = previous.mode != null;
+  const directedDown=a.rules>=39 && f.mode==="down" && !f.landed && f.downStrikeFall?.kind==="fall";
+  if(directedDown)a.articulatedLift=0;
   const freshSample=!continuous;
   // A splash can land on someone already partway through a get-up.
   const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
@@ -372,6 +376,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
     previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    if(a.rules>=39 && f.mode==="stun" && f.reaction?.strikeFall)
+      previous.duration=/^knees?$/.test(f.reaction.strikeFall.kind)?6:4;
     if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
       previous.duration = strikes[f.action]?.since===31 ? 2.5 : 3.5;
     if(a.rules>=32 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom) {
@@ -400,6 +406,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       previous.duration=Math.max(previous.duration,f.guard?5:10);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
+    if(directedDown){
+      // Keep the outgoing world pose when the root adopts the recorded mat axis.
+      const rotate=fallYaw.setFromAxisAngle(fallYawAxis,a.root.rotation.y-f.angle);
+      previous.position.applyQuaternion(rotate);
+      previous.rotation.premultiply(rotate);
+    }
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
     previous.mode = f.mode;
   }
@@ -509,6 +521,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     !flat && ["stun", "ready", "attack"].includes(f.mode)
       ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0), a.rules)
       : null;
+  const collapse=a.rules>=39 && f.mode==="stun" && !f.wire && !f.guard && f.reaction?.strikeFall
+    ? supportCollapse(f.reaction.strikeFall,tick-f.reaction.t,f.duration) : null;
   const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
   const guardYield =
     f.guard && guardAge >= 0 && guardAge < 13
@@ -570,7 +584,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       : 1;
   const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
-  if(a.rules>=39 && ordinaryGait(f,tick))
+  if(directedDown)a.root.rotation.y=f.angle;
+  else if(a.rules>=39 && ordinaryGait(f,tick))
     a.root.rotation.y=gaitTurn(a.root.rotation.y,f.angle,elapsed,continuous);
   else a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
@@ -738,7 +753,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.x += response.pitch;
       pivot.rotation.z += response.roll;
       pivot.position.y -= response.sink;
-      if(a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard){
+      if(collapse){
+        // Swap the generic knockback for a load-bearing knee fold; do not
+        // add two full sink/rotation envelopes on top of each other.
+        pivot.rotation.x+=collapse.pitch-.74*response.pitch*collapse.w;
+        pivot.rotation.z+=collapse.roll-.74*response.roll*collapse.w;
+        pivot.position.y+=.82*response.sink*collapse.w-collapse.drop;
+      }else if(a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard){
         const settle=recoveryStep(f.reaction,tick-f.reaction.t,style.lead,style.lead,f.angle,f.duration);
         const side=f.reaction?.side===-1?-1:1,leg=f.reaction?.zone==="leg";
         // Transfer weight under the protecting shoulder rather than adding a

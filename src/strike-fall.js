@@ -35,8 +35,8 @@ export function strikeFall(f,p,move,zone,cost,tick){
 }
 export function supportCollapse(plan,age,duration){
   if(!plan||plan.kind==='fall'||!Number.isFinite(age)||!(duration>0)||age<=0||age>=duration)return null;
-  const u=age/duration,w=smooth(u/.32)*(1-smooth((u-.46)/.54));
   const knee=plan.kind==='knee'||plan.kind==='knees',both=plan.kind==='knees';
+  const u=age/duration,w=smooth(u/(knee?.49:.32))*(1-smooth((u-.49)/.51));
   const strength={check:.25,stagger:.52,reel:.75,knee:.9,knees:1}[plan.kind]??0;
   const pitch=(plan.direction==='backward'?-.16:plan.direction==='forward'?.24:.07)*strength*w;
   const roll=plan.direction==='side'?-Math.sin(plan.axis-plan.facing)*.26*strength*w:knee?plan.side*.10*w:0;

@@ -364,6 +364,7 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
     }
     else if (type==="miss") airAt(context,cueAt,event);
     else if (type==="dive-miss") missedLandingAt(context,event,cueAt,venue);
+    else if(type==="fall-land") impactAt(context,false,null,event,cueAt,venue);
     else if(type==="gear-clang" || type==="gear-set" || type==="gear-drop") {
       impactAt(context,false,"block",{...event,impulse:type==="gear-clang"?.67:.27},cueAt);
     }
