@@ -35,8 +35,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  const facing=gap?(Math.sin(f.angle??0)*dx+Math.cos(f.angle??0)*dz)/gap:0;
  const forward=motion>=.48?toward>.75:motion<.3&&facing>.85;
  // A running jump already owns its flight line. A centered stick may
- // request a rush when facing the rival, just as during grounded running.
- if(f.mode==="jump"&&f.jumpRun&&input.run&&forward&&same&&
+ // request a rush when facing the rival, even after releasing Run.
+ if(f.mode==="jump"&&f.jumpRun&&forward&&same&&
     ["ready","stun","attack","taunt"].includes(p.mode)&&
     ["punch","kick"].includes(input.act)&&gap>=.70&&gap<=2.1){
    const candidate={...input,act:input.act==="kick"?"kung":"smack"};
@@ -73,9 +73,13 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 
 // The HUD predicts the same local translation used for the next physical edge.
 // It does not consume an input, arm a queue, or promise an eventual contact.
-export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal){
- const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,()=>false,coverLegal,groundLegal).act;
+export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false){
+ const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal).act;
  if(f?.mode==="grip" && resolve("grapple")==="throw")return {grab:"Throw"};
  if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"||f.mode==="attack"||p.age<24};
+ const kick=resolve("kick")==="kung",punch=resolve("punch")==="smack";
+ if((f?.mode==="ready"||f?.mode==="jump")&&(kick||punch))return {
+   ...(kick?{kick:f.mode==="jump"?"Flying kick":"Running kick"}:{}),
+   ...(punch?{punch:f.mode==="jump"?"Flying punch":"Running punch"}:{})};
  return null;
 }
