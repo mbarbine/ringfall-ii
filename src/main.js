@@ -84,7 +84,8 @@ import {surgeInput,surgeHint} from "./surge.js";
 import {simpleCombatInput,simpleCombatControlAdvice} from "./simple-combat-input.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
-import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
+import {matChoice as localMatChoice,actions as localMatActions,matOption as localMatOption} from "./mat-exchange.js";
+import {localStompChoice} from "./local-ground-stomp.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole} from "./royal-card.js";
@@ -1321,6 +1322,8 @@ function paintHud(m = match) {
   $("rough").hidden=m.version<32 || !!replay;
   const row=m.version>=33?moveRow(p,nearest(m,p)):["Kung kick","Smack","Slam","Drag","Headbutt"];
   const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
+  const stompTarget=localGround&&!gear&&p.mode==="ready"?nearest(m,p):null;
+  const stompAvailable=stompTarget&&localStompChoice(m,p,stompTarget,{...input.aim,act:"slam"},localMatOption(m,p,stompTarget),localGround);
   label(padLabels.headbutt,rush.headbutt??row[4]);
   if(!$("rough").hidden) {
     let i=0;
@@ -1331,7 +1334,7 @@ function paintHud(m = match) {
       const diving=act==="fly" && (row[0]==="Leg drop" ||
         p.mode==="attack" && nearest(m,p)?.mode==="down");
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
-      const localStomp=localGround&&act==="slam"&&p.mode==="ready"&&nearest(m,p)?.mode==="down"&&tip.mat&&!input.aim.guard;
+      const localStomp=act==="slam"&&stompAvailable;
       label(padLabels[act],localStomp?"Stomp":rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }

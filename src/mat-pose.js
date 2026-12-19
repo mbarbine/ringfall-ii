@@ -221,7 +221,7 @@ export function matLimbs(actor,f,partner,other) {
       const ankle=c.ankle.y,floor=actor.root.position.y;
       if(lead){
         const fitWeight=f.matPlay.evade?0:fit;
-        aim(leg,s*.17,ankle+lift,.08+.56*reach,s*.25,.20,1);
+        aim(leg,s*.17,ankle+lift,.08+.56*reach,s*.25,.20,1,1,null,{tip:floor+ankle,bend:floor+.12});
         if(fitWeight){
           partner.bones.chest.getWorldPosition(markTarget);
           markTarget.y=Math.max(floor+ankle,markTarget.y+.13);
