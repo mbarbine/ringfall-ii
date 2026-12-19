@@ -720,6 +720,21 @@ function observeHit(m, f, p, a, kind) {
     if (f.fromCarry) event.carry=true;
     if (f.mode==="throw") event.impulse = Math.min(1.4,.65+a.damage*.022);
   }
+  // Rules 39 tape fields (proposals 1+2): when this hit lands a thrown
+  // receiver, record the hang time and the landing force on the event
+  // itself, so presentation reads committed record data instead of
+  // re-deriving them. airTicks is the receiver's age in the thrown state
+  // (state() zeroes age on entry, so age at the landing hit is the tick
+  // count airborne); landingForce is the impulse scaled by the receiver's
+  // mass exactly as the articulated layer computes it. Additive record
+  // data only: no outcome, damage or state transition reads these fields,
+  // and older rules write neither.
+  if (m.version>=39 && p.mode==="thrown" && Number.isFinite(event.impulse) &&
+      Number.isFinite(p.age)) {
+    event.airTicks = p.age;
+    event.landingForce = clamp(
+      event.impulse * Math.sqrt(105 / fighters[p.id].physics.massKg), .15, 1.7);
+  }
   if(m.version>=5 && f.mode==="throw"){event.axis=f.angle;event.rear=!!f.rear;}
   if (f.returning) {
     event.counter=true;
@@ -2820,6 +2835,10 @@ function advance(m, f, p, input, human=false) {
           landed.label+=(r.lane==="drive"?" · Drive":" · Sling");
           landed.impulse=r.lane==="drive"?1.54:1.35;
           if(landed.deck)landed.deck[2]=landed.impulse;
+          // The lane override replaces the impulse, so the recorded
+          // landing force follows it (same mass scaling as observeHit).
+          if(landed.landingForce!=null)landed.landingForce=clamp(
+            landed.impulse*Math.sqrt(105/fighters[victim.id].physics.massKg),.15,1.7);
           f.hype=Math.min(100,f.hype+(r.lane==="drive"?4:9));
         }
         if(f.pursued) {
