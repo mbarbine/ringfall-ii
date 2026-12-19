@@ -112,6 +112,7 @@ test("a season remembers habits, grants a title shot and awards a defense once",
     season=finishSeason(season,card,m);
     assert.equal(finishSeason(season,card,m),season);
     season=readSeason(JSON.parse(JSON.stringify(season)));
+    if(n===0)assert.equal(season.rivals[card.ids[1]].memory.grip,.52);
     if(n===1)assert.equal(season.points,6);
     if(n===2)assert.equal(season.champion,true);
   }
@@ -119,7 +120,8 @@ test("a season remembers habits, grants a title shot and awards a defense once",
   assert.equal(season.titles,1);
   const next=bookings("chad",season)[0];
   assert.equal(next.format,"best-of-three");
-  assert.equal(createMatch(next).players[1].scout.grip,.52);
+  assert.ok(next.scouting.grip>.65);
+  assert.equal(createMatch(next).players[1].scout.grip,.65);
 });
 test("each performance has a distinct salute and signature clock without mutating the match",()=>{
   const profiles=new Set();

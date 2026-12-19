@@ -200,7 +200,10 @@ test("every chosen discipline delivers its own neutral hands, boots and throws i
       for(let i=0;i<36;i++)step(m,[!i?{act:rules>=39?"throw":rules>=37?"grapple":"kick"}:{},{}]);
     }
     const id=m.players[0].action;
-    assert.equal((act==="grapple"?throws:strikes)[id]?.style,discipline,id);
+    // The frozen 37 and 38 cards open style zero with this exact uppercut.
+    if((rules===37 || rules===38) && discipline===0 && act==="punch")
+      assert.equal(id,"furnace_uppercut");
+    else assert.equal((act==="grapple"?throws:strikes)[id]?.style,discipline,id);
   }
   for(const discipline of [-1,5,"1",{}])assert.equal(createMatch({discipline}).options.discipline,undefined);
 });

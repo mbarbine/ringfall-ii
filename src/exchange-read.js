@@ -1,4 +1,5 @@
 // src/exchange-read.js
+import { historicalAuthorityRevision } from "./archive/revisions.js";
 import { observeDecisions as observeRules30 } from "./legacy/rules30/src/exchange-read.js";
 import { observeDecisions as observeRules31 } from "./legacy/rules31/src/exchange-read.js";
 import { observeDecisions as observeRules32 } from "./legacy/rules32/src/exchange-read.js";
@@ -52,7 +53,7 @@ export function observeDecisions(match) {
   if (match.version === 35) return observeRules35(match);
   if (match.version === 36) return observeRules36(match);
   if (match.version === 37) return observeRules37(match);
-  if (match.version === 38) return observeRules38(match);
+  if (historicalAuthorityRevision(match.version) === 38) return observeRules38(match);
   const log=[];
   traces.set(match,log);
   return log;

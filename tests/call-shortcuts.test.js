@@ -1,3 +1,4 @@
+import {callPanel} from "./call-pad-fixture.js";
 // tests/call-shortcuts.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,9 +24,7 @@ function pair(rules=39,seat=0,rear=false) {
 }
 
 function pad(rules,keys={}) {
-  const buttons=Array.from({length:4},()=>({hidden:false,textContent:"",dataset:{},
-    setAttribute(){},removeAttribute(){}}));
-  const root={hidden:true,querySelectorAll:()=>buttons};
+  const root=callPanel(true),{buttons}=root;
   const input=Object.create(Input.prototype);
   Object.assign(input,{active:()=>true,rules:()=>rules,held:new Set(),touches:new Map(),
     edges:[],padButtons:[],guardTap:0,pressSerial:10,keys});
@@ -37,6 +36,7 @@ test("each front/rear throw shortcut becomes one actual release in either seat",
   for(const seat of [0,1])for(const rear of [false,true])for(const index of rear?[0,1,3]:[3]) {
     const {m,f,p}=pair(39,seat,rear),ui=pad(39);
     ui.paint(m,f,p,{tie:true},null,false);
+    assert.equal(ui.root.hasAttribute("data-landing"),false);
     const label=ui.buttons[index].textContent;
     ui.input.push("call"+(index+1),performance.now(),{});
     const command=ui.input.sample(f,39);

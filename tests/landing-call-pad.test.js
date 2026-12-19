@@ -1,3 +1,4 @@
+import {callPanel} from "./call-pad-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {attachCalls,callChoices} from "../src/call-pad.js";
@@ -24,15 +25,8 @@ function fixture(seat,wide=false) {
  }
  return {m,f,p,tick,until};
 }
-function element(){
- const attrs=new Map();
- return {hidden:false,disabled:false,textContent:"",dataset:{},
-   setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),
-   hasAttribute:k=>attrs.has(k),toggleAttribute:(k,yes)=>yes?attrs.set(k,""):attrs.delete(k)};
-}
 function pad(){
- const buttons=labels.map(element);
- const root={...element(),querySelectorAll:()=>buttons},input={aim:{},keys:{}};
+ const root=callPanel(),{buttons}=root,input={aim:{},keys:{}};
  const render=attachCalls(root,input);
  return {buttons,root,input,paint:(m,f,p)=>render(m,f,p,{},false,false,true)};
 }

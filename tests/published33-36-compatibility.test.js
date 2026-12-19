@@ -1,3 +1,4 @@
+import {callPanel} from "./call-pad-fixture.js";
 // tests/published33-36-compatibility.test.js
 // Published inputs, outcomes and packets must replay through their original authority graph.
 import test from "node:test";
@@ -105,20 +106,15 @@ test("the authority registry selects published30–38 without claiming current o
 });
 
 test("historical named-control widgets rebind exact commands across replay and current graph switches",async()=>{
-  const panel=()=>{
-    const buttons=Array.from({length:4},()=>({hidden:false,textContent:"",dataset:{},
-      setAttribute(){},removeAttribute(){}}));
-    return {hidden:false,buttons,querySelectorAll:()=>buttons};
-  };
   const input=()=>({keys:{},aim:{guard:false}});
-  const actualPanel=panel(),actualInput=input(),paint=attachCalls(actualPanel,actualInput);
+  const actualPanel=callPanel(),actualInput=input(),paint=attachCalls(actualPanel,actualInput);
   const read=(root,controls)=>({hidden:root.hidden,buttons:root.buttons.map(b=>({hidden:b.hidden,text:b.textContent})),
     commands:[1,2,3,4].map(n=>controls.resolveCall("call"+n))});
   for(const rules of [31,32,33,34,35,36,37,38,39,31]) {
     const match=createMatch({rules,ids:["chad","dale"],seed:17,closeStart:true});
     if(rules===39) {paint(match,...match.players,{tie:true},null,false);continue;}
     const publishedCalls=await import(`../src/legacy/rules${rules}/src/call-pad.js`);
-    const otherPanel=panel(),otherInput=input(),historic=publishedCalls.attachCalls(otherPanel,otherInput);
+    const otherPanel=callPanel(),otherInput=input(),historic=publishedCalls.attachCalls(otherPanel,otherInput);
     for(let t=0;t<24;t++) {
       step(match,{0:t===0?{act:"grapple"}:{},1:{}});
       actualInput.aim.guard=otherInput.aim.guard=t>=12;

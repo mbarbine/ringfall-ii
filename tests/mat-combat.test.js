@@ -25,7 +25,7 @@ function setup(id="elbow_drop",slot=0,options={}) {
 const room=m=>readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
 
 test("seven ground moves commit both seats, charge stamina, land once, and restore control",()=>{
-  for(const slot of [0,1])for(const id of Object.keys(actions)) {
+  for(const slot of [0,1])for(const id of Object.keys(commands)) {
     const {m,a,b,play}=setup(id,slot),start=copy(b),def=actions[id];
     assert.equal(matChoice(m,a,b,commands[id]),id);
     play(commands[id]);

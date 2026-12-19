@@ -67,7 +67,7 @@ export function supportGrip(out,actor,other,f,i) {
   const c=actor.contacts[i],leg=other.contacts[1-i].leg;
   const lead=c.side===(cast?.side??actor.motion.lead);
   if(grip==="seat" || grip==="rack"&&!lead) {
-    leg.upper.getWorldPosition(out).lerp(leg.lower.getWorldPosition(next),grip==="seat"?.21:.25);
+    leg.upper.getWorldPosition(out).lerp(leg.lower.getWorldPosition(next),grip==="seat"?.21:0);
     c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(.132);
     offset.addScaledVector(next.set(c.side,0,0).applyQuaternion(actor.root.quaternion),.026);
   } else {

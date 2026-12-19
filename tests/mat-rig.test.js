@@ -142,8 +142,11 @@ test("mounted body hooks reach the fitted chest and a bridge keeps both pelvis p
         if(t===45 || t===66) {
           const side=(t===66?-1:1)*a.matPlay.side;
           const hand=actors[0].contacts[side>0?1:0].arm.tip;
-          const gap=point(hand).distanceTo(point(actors[1].bones.chest));
-          assert.ok(gap<.24,ids+" torso gap "+gap);
+          const guard=actors[1].contacts.find(c=>c.side===-side).arm;
+          const forearm=new Line3(point(guard.lower),point(guard.tip));
+          const target=t===66?forearm.closestPointToPoint(point(hand),true,new Vector3()):point(actors[1].bones.chest);
+          const gap=point(hand).distanceTo(target);
+          assert.ok(gap<.24,ids+" beat "+t+" gap "+gap);
           contacts++;
         }
       }

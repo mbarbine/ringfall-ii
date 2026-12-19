@@ -658,6 +658,12 @@ test("the same press swings through air, stops on guard, or moves the defender",
         f.x = -(p.x = result === "short" ? 1.2 : .55);
         const mark = victim.bones[guard && target !== "leftShin"
           ? index ? "leftHand" : "rightHand" : target];
+        // A checked calf kick meets the raised shin between knee and ankle.
+        const distanceToMark=point=>{
+          if(!guard || target!=="leftShin")return point.distanceTo(position(mark));
+          const shin=new Line3(position(mark),position(victim.bones.leftFoot));
+          return point.distanceTo(shin.closestPointToPoint(point,true,new Vector3()));
+        };
         let start, at, head, gap, recoil = 0, forward = 0, highest = 0, separation = 0;
         const context = name + " " + result;
         for (let i=0; i<65; i++) {
@@ -672,7 +678,7 @@ test("the same press swings through air, stops on guard, or moves the defender",
           highest = Math.max(highest,point.y);
           if (f.hit && !at) {
             at = m.tick;
-            gap = point.distanceTo(position(mark));
+            gap = distanceToMark(point);
             head = position(victim.bones.head);
             assert.ok(gap < (guard ? .12 : .22),context + " gap " + gap);
             assert.ok(effects.light.sprite.visible,context);
@@ -683,7 +689,7 @@ test("the same press swings through air, stops on guard, or moves the defender",
           }
           if (!at) assert.equal(effects.light.sprite.visible,false);
           if (at && m.tick-at <= 9) recoil=Math.max(recoil,position(victim.bones.head).distanceTo(head));
-          if (at && m.tick-at === 12) separation = point.distanceTo(position(mark));
+          if (at && m.tick-at === 12) separation = distanceToMark(point);
         }
         assert.ok(forward>.45,context+" extension "+forward);
         if (name === "high_kick") assert.ok(highest>1.52,context);

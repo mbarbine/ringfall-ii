@@ -22,10 +22,10 @@ test("the lead wrist checks distance and returns without stealing a strike or a 
 
 test("the new films show a manual stand and simultaneous hits through normal inputs",()=>{
   const {film}=makeReel("recovery");
-  assert.equal(film.at(128).players[1].crawl.weight,1);
-  assert.equal(film.at(129).players[1].wake.plant.weight,1);
-  assert.equal(film.at(189).players[1].mode,"ready");
-  assert.equal(startShot(film.best,"recovery").impact,82);
+  assert.equal(film.at(133).players[1].crawl.weight,1);
+  assert.equal(film.at(134).players[1].wake.plant.weight,1);
+  assert.equal(film.at(194).players[1].mode,"ready");
+  assert.equal(startShot(film.best,"recovery").impact,87);
   const {film:trade}=makeReel("trade");
   assert.equal(trade.best.event.t,9);
   assert.equal(trade.at(9).events.filter(e=>e.type==="punch" && e.t===9).length,2);
