@@ -1,4 +1,4 @@
-import {preservedAuthority} from "./preserved.js";
+import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
@@ -163,7 +163,7 @@ function makeFighter(id, slot, total, creation = null) {
 }
 const freshExhibitionCandidates=new WeakSet(), openRulesExhibitions=new WeakSet();
 export function createMatch(options = {}) {
-  const legacy=preservedAuthority(options.rules);
+  const legacy=historicalMatchAuthority(options.rules);
   if(legacy)return legacy.createMatch(options);
   const mode = [
     "singles",
@@ -349,7 +349,7 @@ function random(m) {
   return m.rng / 4294967296;
 }
 export function nearest(m, f) {
-  const legacy=preservedAuthority(m.version);
+  const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.nearest(m, f);
   if(m.version>=31 && m.options.intentPolicy!=="classic") {
     const selected=m.players[["attack","grip","held","throw","thrown","carrier","carried"].includes(f.mode)?f.target:f.intentTarget];
@@ -1058,7 +1058,7 @@ export function canSlip(rusher, drill) {
   return remaining >= 3 && remaining <= (drill === "slip" ? 37 : 22);
 }
 export function partnerSpot(m, f) {
-  const legacy=preservedAuthority(m.version);
+  const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.partnerSpot(m, f);
   if (m.options.mode !== "tag" || f.mode !== "ready") return null;
   const mate = m.players[(f.slot + 2) % 4];
@@ -1489,7 +1489,7 @@ function resolveLock(m,inputs){
 }
 // The apron and a pin share Action. Only offer the cover once recovery ends.
 export function canCover(m, f, p) {
-  const legacy=preservedAuthority(m.version);
+  const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.canCover(m, f, p);
   return canContextCover(m,f,p);
 }
@@ -3131,7 +3131,7 @@ function resumeGrip(m,f) {
   return {act:"grapple",x:dx,z:dz};
 }
 export function bot(m,f) {
-  const legacy=preservedAuthority(m.version);
+  const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.bot(m, f);
   // At the pocket bell the CPU used to commit on the very first tick.
   // Allow one 150 ms reaction beat. Blocks and clashes still resolve normally.
@@ -3942,7 +3942,7 @@ export function stepOpenRulesExhibition(m,commands={}) {
 }
 export function step(m,commands={}) { return tickMatch(m,commands,false); }
 function tickMatch(m,commands,freeMount,openRules=false) {
-  const legacy=preservedAuthority(m.version);
+  const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.step(m, commands);
   if(m.version<31)return advanceMatch(m,commands);
   const serial=m.serial;

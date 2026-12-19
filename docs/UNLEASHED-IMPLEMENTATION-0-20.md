@@ -50,3 +50,6 @@ Read current main + PRs + latest docs and releases, pin SHA, separate code owner
 See [ground contact and grip continuity](UNLEASHED-GROUND-CONTACT-AND-GRIP.md) for the phase 15–16 presentation candidate; new authority attack families remain open.
 
 See [local standing stomp](UNLEASHED-LOCAL-STOMP.md) for opt-in Phase 16 attack expansion and outstanding integration gates.
+
+## Modern runtime decision
+See [modern runtime / archive separation](UNLEASHED-MODERN-RUNTIME.md). Frozen historical sources are read-only; new gameplay work targets the modern runtime. Historical integrity and release evidence remain required; do not silently reinterpret stored replay IDs.

@@ -1,12 +1,5 @@
 // src/call-pad.js
-import * as calls31 from "./legacy/rules31/src/call-pad.js";
-import * as calls32 from "./legacy/rules32/src/call-pad.js";
-import * as calls33 from "./legacy/rules33/src/call-pad.js";
-import * as calls34 from "./legacy/rules34/src/call-pad.js";
-import * as calls35 from "./legacy/rules35/src/call-pad.js";
-import * as calls36 from "./legacy/rules36/src/call-pad.js";
-import * as calls37 from "./legacy/rules37/src/call-pad.js";
-import * as calls38 from "./legacy/rules38/src/call-pad.js";
+import {archivedCalls} from "./archive/calls.js";
 import { inStride,canDrive } from "./running.js";
 import { runLabel,runningPunch } from "./run-choice.js";
 import { bodyOnTable } from "./table.js";
@@ -131,10 +124,9 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
 }
 
 export function attachCalls(root,input) {
-  const published={31:calls31,32:calls32,33:calls33,34:calls34,35:calls35,36:calls36,37:calls37,38:calls38};
   let revision,paint;
   return (...args)=>{
-    const selected=published[args[0].version]??null;
+    const selected=archivedCalls(args[0].version);
     if(revision!==selected) {
       revision=selected;
       paint=selected?selected.attachCalls(root,input):attachCurrentCalls(root,input);
@@ -182,13 +174,7 @@ function attachCurrentCalls(root,input) {
 // Show affordable continuations after a confirmed hit. A player can still
 // choose a different finish or cancel at any point.
 export function nextCombo(m,f,p,recipes) {
-  if(m.version===31)return calls31.nextCombo(m,f,p,recipes);
-  if(m.version===32)return calls32.nextCombo(m,f,p,recipes);
-  if(m.version===33)return calls33.nextCombo(m,f,p,recipes);
-  if(m.version===34)return calls34.nextCombo(m,f,p,recipes);
-  if(m.version===35)return calls35.nextCombo(m,f,p,recipes);
-  if(m.version===36)return calls36.nextCombo(m,f,p,recipes);
-  if(m.version===37)return calls37.nextCombo(m,f,p,recipes);
-  if(m.version===38)return calls38.nextCombo(m,f,p,recipes);
+  const archived=archivedCalls(m.version);
+  if(archived)return archived.nextCombo(m,f,p,recipes);
   return playableComboRoutes(m,f,p,recipes,moves,inStride);
 }

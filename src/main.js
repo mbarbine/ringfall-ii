@@ -49,12 +49,7 @@ import {
 } from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
 import { ArenaRuntime } from "./arena-runtime.js";
-import { drills as rules30Drills } from "./legacy/rules30/src/league.js";
-import { drills as rules31Drills } from "./legacy/rules31/src/league.js";
-import { drills as rules32Drills } from "./legacy/rules32/src/league.js";
-import { holdAdvice as rules30HoldAdvice } from "./legacy/rules30/src/chain.js";
-import { holdAdvice as rules31HoldAdvice } from "./legacy/rules31/src/chain.js";
-import { holdAdvice as rules32HoldAdvice } from "./legacy/rules32/src/chain.js";
+import {archivedTraining} from "./archive/training.js";
 import { setVenuePlate } from "./venue-images.js";
 import { lessons, review } from "./corner.js";
 import { crowdHeat, crowdCall } from "./crowd.js";
@@ -1136,7 +1131,7 @@ function paintHud(m = match) {
     contact ? exchangeLabel(event.type==="combo" && event.slot===contact.attacker ? {...contact,label:event.label} : contact,seat) :
     event.type==="lift" ? "Lift · "+event.label : event.label));
   const p = m.players[seat] ?? m.players[0],
-    d = (m.version === 30 ? rules30Drills : m.version === 31 ? rules31Drills : m.version === 32 ? rules32Drills : drills)[m.options.drill];
+    d = (archivedTraining(m.version)?.drills??drills)[m.options.drill];
   const decision=inputCaption(p,m.tick,event?.t??-1);
   if(decision && !replay)label(feed,decision);
   const overflow=!replay&&inputOverflowCaption(input.rejected,performance.now());
@@ -1275,7 +1270,7 @@ function paintHud(m = match) {
     const next = m.lastStrike && m.progress < d.goal ? (m.lastStrike==="punch" ? "Kick next" : "Punch next") : d.title;
     label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
   }
-  const holdCue=(m.version===30?rules30HoldAdvice:m.version===31?rules31HoldAdvice:m.version===32?rules32HoldAdvice:holdAdvice)(m,p);
+  const holdCue=(archivedTraining(m.version)?.holdAdvice??holdAdvice)(m,p);
   $("coach").textContent=holdCue||$("coach").textContent;
   if (timing && m.runway && !m.lock && !m.pin) {
     const advice=runwayAdvice(m,p,input.keys,mobile.matches);

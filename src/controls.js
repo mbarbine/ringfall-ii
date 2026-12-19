@@ -1,13 +1,5 @@
 // src/controls.js
-import * as rules30 from "./legacy/rules30/src/controls.js";
-import * as rules31 from "./legacy/rules31/src/controls.js";
-import * as rules32 from "./legacy/rules32/src/controls.js";
-import * as rules33 from "./legacy/rules33/src/controls.js";
-import * as rules34 from "./legacy/rules34/src/controls.js";
-import * as rules35 from "./legacy/rules35/src/controls.js";
-import * as rules36 from "./legacy/rules36/src/controls.js";
-import * as rules37 from "./legacy/rules37/src/controls.js";
-import * as rules38 from "./legacy/rules38/src/controls.js";
+import {archivedGuidance} from "./archive/guidance.js";
 import {canFlyGrab,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
 import { counterWindow } from "./infighting.js";
@@ -25,15 +17,8 @@ import { canCover, nearest } from "./simulation.js";
 
 // The advice follows the simulation clock through slow motion and pauses.
 export function parryAdvice(m,f,keys,mobile,axes) {
-  if(m.version===30)return rules30.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===31)return rules31.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===32)return rules32.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===33)return rules33.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===34)return rules34.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===35)return rules35.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===36)return rules36.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===37)return rules37.parryAdvice(m,f,keys,mobile,axes);
-  if(m.version===38)return rules38.parryAdvice(m,f,keys,mobile,axes);
+  const archived=archivedGuidance(m.version);
+  if(archived)return archived.parryAdvice(m,f,keys,mobile,axes);
   if(m.version<14)return;
   const rival=nearest(m,f);
   const guard=mobile?"Guard":"Guard (I / RB)";
@@ -64,15 +49,8 @@ export function parryAdvice(m,f,keys,mobile,axes) {
 }
 
 export function runwayAdvice(m,p,keys,mobile) {
-  if(m.version===30)return rules30.runwayAdvice(m,p,keys,mobile);
-  if(m.version===31)return rules31.runwayAdvice(m,p,keys,mobile);
-  if(m.version===32)return rules32.runwayAdvice(m,p,keys,mobile);
-  if(m.version===33)return rules33.runwayAdvice(m,p,keys,mobile);
-  if(m.version===34)return rules34.runwayAdvice(m,p,keys,mobile);
-  if(m.version===35)return rules35.runwayAdvice(m,p,keys,mobile);
-  if(m.version===36)return rules36.runwayAdvice(m,p,keys,mobile);
-  if(m.version===37)return rules37.runwayAdvice(m,p,keys,mobile);
-  if(m.version===38)return rules38.runwayAdvice(m,p,keys,mobile);
+  const archived=archivedGuidance(m.version);
+  if(archived)return archived.runwayAdvice(m,p,keys,mobile);
   const other=m.players[1];
   const gap=Math.hypot(p.x-other.x,p.z-other.z);
   if ((other.x-p.x)*p.vx+(other.z-p.z)*p.vz<-.45)
@@ -96,15 +74,8 @@ export function runwayAdvice(m,p,keys,mobile) {
 // Use the same eligibility checks for the prompt and the resulting action.
 import {matKick} from "./mat-exchange.js";
 export function guidance(m, f, keys) {
-  if(m.version===30)return rules30.guidance(m, f, keys);
-  if(m.version===31)return rules31.guidance(m, f, keys);
-  if(m.version===32)return rules32.guidance(m, f, keys);
-  if(m.version===33)return rules33.guidance(m, f, keys);
-  if(m.version===34)return rules34.guidance(m, f, keys);
-  if(m.version===35)return rules35.guidance(m, f, keys);
-  if(m.version===36)return rules36.guidance(m, f, keys);
-  if(m.version===37)return rules37.guidance(m, f, keys);
-  if(m.version===38)return rules38.guidance(m, f, keys);
+  const archived=archivedGuidance(m.version);
+  if(archived)return archived.guidance(m, f, keys);
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
   const other = nearest(m,f);

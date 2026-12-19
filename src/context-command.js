@@ -1,13 +1,5 @@
 // src/context-command.js
-import * as rules30 from "./legacy/rules30/src/context-command.js";
-import * as rules31 from "./legacy/rules31/src/context-command.js";
-import * as rules32 from "./legacy/rules32/src/context-command.js";
-import * as rules33 from "./legacy/rules33/src/context-command.js";
-import * as rules34 from "./legacy/rules34/src/context-command.js";
-import * as rules35 from "./legacy/rules35/src/context-command.js";
-import * as rules36 from "./legacy/rules36/src/context-command.js";
-import * as rules37 from "./legacy/rules37/src/context-command.js";
-import * as rules38 from "./legacy/rules38/src/context-command.js";
+import {archivedCommands} from "./archive/commands.js";
 import {rushRoute} from "./breakneck.js";
 import {positionalInput} from "./continuations.js";
 import { heldPiece, loosePiece } from "./environment.js";
@@ -24,15 +16,8 @@ const clearTarget = (m,f,p) => p &&
 // Shared with the authority's cover entry. A prompt cannot bypass a table,
 // an unfinished landing, ring boundaries, or the match's pin rules.
 export function canContextCover(m,f,p) {
-  if(m.version===30)return rules30.canContextCover(m,f,p);
-  if(m.version===31)return rules31.canContextCover(m,f,p);
-  if(m.version===32)return rules32.canContextCover(m,f,p);
-  if(m.version===33)return rules33.canContextCover(m,f,p);
-  if(m.version===34)return rules34.canContextCover(m,f,p);
-  if(m.version===35)return rules35.canContextCover(m,f,p);
-  if(m.version===36)return rules36.canContextCover(m,f,p);
-  if(m.version===37)return rules37.canContextCover(m,f,p);
-  if(m.version===38)return rules38.canContextCover(m,f,p);
+  const archived=archivedCommands(m.version);
+  if(archived)return archived.canContextCover(m,f,p);
   return f.mode==="ready" && p?.mode==="down" && !m.pin &&
     m.options.format!=="brawl" && !f.outside && !p.outside &&
     gap(f,p)<1.85 && !!clearTarget(m,f,p);
@@ -50,15 +35,8 @@ function partnerAction(m,f) {
 // Every device asks the same question on the simulation tick. The UI uses
 // this choice for its caption but always sends the original primary command.
 export function contextualChoice(m,f,p,input) {
-  if(m.version===30)return rules30.contextualChoice(m,f,p,input);
-  if(m.version===31)return rules31.contextualChoice(m,f,p,input);
-  if(m.version===32)return rules32.contextualChoice(m,f,p,input);
-  if(m.version===33)return rules33.contextualChoice(m,f,p,input);
-  if(m.version===34)return rules34.contextualChoice(m,f,p,input);
-  if(m.version===35)return rules35.contextualChoice(m,f,p,input);
-  if(m.version===36)return rules36.contextualChoice(m,f,p,input);
-  if(m.version===37)return rules37.contextualChoice(m,f,p,input);
-  if(m.version===38)return rules38.contextualChoice(m,f,p,input);
+  const archived=archivedCommands(m.version);
+  if(archived)return archived.contextualChoice(m,f,p,input);
   const key=input?.act;
   const choice=(command,word,urgent=false)=>({command,word,urgent});
   if(key!=="jump" && key!=="action")return choice(key,null);
@@ -108,15 +86,8 @@ export function contextualChoice(m,f,p,input) {
 }
 
 export function contextualCommand(m,f,p,input) {
-  if(m.version===30)return rules30.contextualCommand(m,f,p,input);
-  if(m.version===31)return rules31.contextualCommand(m,f,p,input);
-  if(m.version===32)return rules32.contextualCommand(m,f,p,input);
-  if(m.version===33)return rules33.contextualCommand(m,f,p,input);
-  if(m.version===34)return rules34.contextualCommand(m,f,p,input);
-  if(m.version===35)return rules35.contextualCommand(m,f,p,input);
-  if(m.version===36)return rules36.contextualCommand(m,f,p,input);
-  if(m.version===37)return rules37.contextualCommand(m,f,p,input);
-  if(m.version===38)return rules38.contextualCommand(m,f,p,input);
+  const archived=archivedCommands(m.version);
+  if(archived)return archived.contextualCommand(m,f,p,input);
   if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {
     if(rushRoute(m,f,p,input) && !heldPiece(m,f.slot))return input;
     const named=positionalInput(f,p,input);

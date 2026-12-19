@@ -18,8 +18,7 @@ import { captureLimit, intentCaptureLimit, enqueuePress, inputReceipt, cancelPre
 import {smallJSON,smallText} from "./request.js";
 import {admission,requestSource,admissionLimits} from "./admission.js";
 import {roomRules} from "./room.js";
-import {directActions as public32Actions} from "../src/legacy/rules32/src/roughhouse.js";
-import {directActions as public34Actions} from "../src/legacy/rules34/src/roughhouse.js";
+import {historicalDirectActions} from "../src/archive/room-input.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 import {lab} from "./fight-lab.js";
@@ -278,8 +277,7 @@ export class RingRoom {
       }
       if(this.match.version>=21) {
         const version=this.match.version;
-        const direct=version>=34 && version<=38?public34Actions:
-          version>=32 && version<=33?public32Actions:[];
+        const direct=historicalDirectActions(version);
         const striking=clean.act==="punch" || clean.act==="kick" || (version>=31 && clean.act==="headbutt") || direct.includes(clean.act);
         const limit=version>=39?intentCaptureLimit:
           striking && version>=25?(version>=31?10:captureLimit):undefined;

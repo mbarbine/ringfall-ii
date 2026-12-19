@@ -1,20 +1,10 @@
 // src/arena-runtime.js
-// Published rules30–38 keep their complete rendering graphs, including rigs.
-// Older rules retain the established compatibility branches in the live graph.
-const historicalRevisions = new Set([30, 31, 32, 33, 34, 35, 36, 37, 38]);
-export const arenaRevision = rules => historicalRevisions.has(rules) ? rules : "current";
-
-export async function loadArena(rules) {
-  return (await (rules === 30 ? import("./legacy/rules30/src/arena.js") :
-    rules === 31 ? import("./legacy/rules31/src/arena.js") :
-    rules === 32 ? import("./legacy/rules32/src/arena.js") :
-    rules === 33 ? import("./legacy/rules33/src/arena.js") :
-    rules === 34 ? import("./legacy/rules34/src/arena.js") :
-    rules === 35 ? import("./legacy/rules35/src/arena.js") :
-    rules === 36 ? import("./legacy/rules36/src/arena.js") :
-    rules === 37 ? import("./legacy/rules37/src/arena.js") :
-    rules === 38 ? import("./legacy/rules38/src/arena.js") :
-    import("./arena.js"))).Arena;
+// Current rendering lifecycle; historical loaders live in the archive boundary.
+import {archiveRendererRevision,archivedArenaLoader} from "./archive/renderers.js";
+export const arenaRevision=rules=>archiveRendererRevision(rules)??"current";
+export async function loadArena(rules){
+ const load=archivedArenaLoader(rules)??(()=>import("./arena.js"));
+ return (await load()).Arena;
 }
 
 // Actors and decoration borrow cached source assets. Release their owned
