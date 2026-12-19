@@ -1,3 +1,4 @@
+import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
 import {attachCalls,nextCombo} from "./call-pad.js";
@@ -145,7 +146,7 @@ let autoReplay = storage.get(
 );
 const seasons=storage.get("seasons",{});
 let intro=null,celebration=null,openingPress=null;
-const visits = storage.get("showground", {});
+const visits = readVisits(storage.get("showground", {}));
 let groundOwner=null;
 function saveGroundPosition(){
   if(!ground||groundOwner==null)return;

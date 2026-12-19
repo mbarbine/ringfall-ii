@@ -13,6 +13,8 @@ import {soundEvents,muteEffects} from "./sound.js";
 import {gpuImpactFX} from "./gpu-impact-fx.js";
 import {stageGpuEquipment} from "./gpu-arena-equipment.js";
 import {pressTrace,traceSummary} from "./gpu-impact-samples.js";
+import {renderDimensions,resolutionDecision} from "./phase-maturity.js";
+import {fighterCondition} from "./condition-presentation.js";
 const $=id=>document.getElementById(id);
 for(const id of ["player","rival"])for(const fighter of roster){
  const option=document.createElement("option");option.value=fighter.id;option.textContent=fighter.name;$(id).append(option);
@@ -28,7 +30,7 @@ function report(state){
   fallback:state.fallback??null,card:m.options,tick:m.tick,result:m.result??null,events:state.events,
   receipts:state.receipts,physicalInput:traceSummary(state.presses,state.receipts),inputChanges:state.inputs,droppedInput:controls.dropped-state.droppedAtStart,
   droppedWallMs:state.droppedMs+clock.dropped,frameIntervals:state.frames.length?summarizeFrames(state.frames):null,
-  viewport:[state.renderer.domElement.width,state.renderer.domElement.height]};
+  resolutionScale:state.scale,resolutionChanges:state.resolutionChanges,viewport:[state.renderer.domElement.width,state.renderer.domElement.height]};
 }
 function close(){
  const state=running;running=null;cancelAnimationFrame(frameHandle);controls.reset();paused=true;
@@ -51,7 +53,7 @@ async function rendererFor(requested){
  return {renderer:new T.WebGLRenderer({antialias:true}),backend:"WebGL",fallback};
 }
 function resize(state){
- const width=Math.max(320,Math.min(1280,$("view").clientWidth)),height=Math.round(width*9/16);
+ const [width,height]=renderDimensions($("view").clientWidth,state.scale);
  state.renderer.setPixelRatio(1);state.renderer.setSize(width,height,false);
  state.scene.camera.aspect=width/height;state.scene.camera.updateProjectionMatrix();
 }
@@ -78,7 +80,7 @@ async function stage(requested,card,reduce){
   fx=gpuImpactFX(scene.scene);
   const state={...backend,requested,scene,fight,ground,fx,props,blood:card.blood,reduced:reduce,events:[],receipts:[],presses:[],inputs:[],frames:[],
    lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0,
-   look:new T.Vector3(),first:true,audio:null};
+   look:new T.Vector3(),first:true,audio:null,scale:1,windowFrames:[],resolutionChanges:[]};
   backend.renderer.toneMapping=T.ACESFilmicToneMapping;backend.renderer.toneMappingExposure=1.03;
   resize(state);scene.advance(0,false,fight.match.events,reduce);fight.draw();props.draw(fight.match,fight.actors,reduce);camera(state);
   await backend.renderer.compileAsync(scene.scene,scene.camera);
@@ -92,8 +94,8 @@ async function stage(requested,card,reduce){
 function hud(state){
  const m=state.fight.match,[a,b]=m.players;
  $("p-hp").value=a.hp;$("r-hp").value=b.hp;
- $("p-energy").textContent="Stamina "+Math.round(a.stamina)+" · "+a.mode;
- $("r-energy").textContent="Stamina "+Math.round(b.stamina)+" · "+b.mode;
+ const condition=f=>{const c=fighterCondition(f);return ["Reserve "+Math.round(c.reserve*100)+"%",f.mode,c.caption,Number.isFinite(f.poise)?"Balance "+Math.round(f.poise):""].filter(Boolean).join(" · ");};
+ $("p-energy").textContent=condition(a);$("r-energy").textContent=condition(b);
  const last=state.events.findLast(e=>e.outcome);
  if(last)$("contact").textContent=(last.label??last.move??last.type)+" · "+(last.outcome??last.type);
  if(m.result)$("status").textContent="Bout complete · "+m.result.method+" · "+(m.result.winner==null?"Draw":m.result.winner===0?"Player wins":"Opponent wins");
@@ -120,13 +122,18 @@ function updateTick(state){
 function frame(now){
  const state=running;if(!state||paused||document.hidden)return;
  try{
-  if(state.lastFrame!==null){state.frames.push(Math.max(0,now-state.lastFrame));if(state.frames.length>360)state.frames.shift();}
+  if(state.lastFrame!==null){const interval=Math.max(0,now-state.lastFrame);state.frames.push(interval);state.windowFrames.push(interval);if(state.frames.length>360)state.frames.shift();}
   state.lastFrame=now;
   clock.frame(now,()=>{if(!state.fight.match.result)updateTick(state);});
-  const match=state.fight.match;
-  state.scene.advance(match.tick,false,match.events,state.reduced);state.fight.draw();
-  state.props.draw(match,state.fight.actors,state.reduced||media.matches);
-  state.fx.draw(match,state.fight.actors,state.blood&&$("blood").checked,state.reduced||media.matches);camera(state);
+  const match=state.fight.match,reduce=media.matches,blood=$("blood").checked;
+  if(state.windowFrames.length>=120){
+   const next=$("adaptive").checked?resolutionDecision(state.scale,state.windowFrames):1;
+   state.windowFrames.length=0;
+   if(next!==state.scale){state.scale=next;resize(state);state.resolutionChanges.push({tick:match.tick,scale:next});if(state.resolutionChanges.length>128)state.resolutionChanges.shift();}
+  }
+  state.scene.advance(match.tick,false,match.events,reduce);state.fight.draw({blood,reduced:reduce});
+  state.props.draw(match,state.fight.actors,reduce);
+  state.fx.draw(match,state.fight.actors,blood,reduce);camera(state);
   state.renderer.render(state.scene.scene,state.scene.camera);hud(state);
   if(state.fight.match.tick%30<5)$("diagnostics").textContent=JSON.stringify({
    backend:state.backend,tick:state.fight.match.tick,frames:state.frames.length?summarizeFrames(state.frames):null,
@@ -140,7 +147,7 @@ function frame(now){
 }
 function setPause(value){
  if(!running)return;
- paused=value;controls.reset();cancelAnimationFrame(frameHandle);running.droppedMs+=clock.dropped;clock.reset();running.lastFrame=null;
+ paused=value;controls.reset();cancelAnimationFrame(frameHandle);running.droppedMs+=clock.dropped;clock.reset();running.lastFrame=null;running.windowFrames.length=0;
  if(value){if(running.audio)muteEffects(running.audio);}
  else {$("view").focus({preventScroll:true});frameHandle=requestAnimationFrame(frame);}
  $("pause").textContent=value?"Resume":"Pause";

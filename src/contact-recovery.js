@@ -6,7 +6,7 @@ const zero=()=>({x:0,y:0,z:0,roll:0,yaw:0,protect:0,brace:0});
 export function recoveryStep(hit,age,side,lead,facing,duration=hit?.duration){
  if(!hit||!Number.isFinite(age)||!Number.isFinite(duration)||duration<=0||age<=0||age>=duration||
     !Number.isFinite(facing)||!Number.isFinite(hit.angle)||hit.mode==="fall")return zero();
- const u=clamp(age/duration),strength=clamp(hit.impulse??.6,.25,1.6);
+ const u=clamp(age/duration),strength=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,.25,1.6);
  const leg=hit.zone==="leg",body=hit.zone==="body";
  const struck=hit.side===-1?-1:1,catchSide=leg?struck:lead===-1?1:-1;
  const active=side===catchSide;

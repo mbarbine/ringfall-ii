@@ -43,7 +43,7 @@ export function impactAngle(m, live, spectator=false) {
   const flight = live.find(f=>f.mode==="attack" && f.airFrom && f.action &&
     (f.action.startsWith("aerial") || f.action==="frog_splash") && f.age < 44);
   if (flight) return {name:"Flight",slot:flight.slot};
-  const landing=m.events.findLast(e=>["dive-hit","dive-miss","signature"].includes(e.type) && m.tick-e.t<=17);
+  const landing=m.events.findLast(e=>["dive-hit","dive-miss","signature"].includes(e.type) && e.t<=m.tick && m.tick-e.t<=17);
   if (landing) return {hold:true,slot:landing.slot};
   // Follow a committed ring crossing from the open apron side; preserve the
   // existing no-cut constraints and do not take control of a live player.
@@ -67,7 +67,7 @@ export function impactAngle(m, live, spectator=false) {
     return /suplex|driver|bomb|signature_|breaker|buster|hammer|slam/.test(id) ?
       {name:/suplex|hammer/.test(id)?"Corner":"Apron",slot:owner.slot} : undefined;
   }
-  const event=m.events.findLast(e=>e.type==="throw" && m.tick-e.t<=14);
+  const event=m.events.findLast(e=>e.type==="throw" && e.t<=m.tick && m.tick-e.t<=14);
   if(event?.branch)return {name:"Apron",slot:event.slot,hold:true};
   if(event && power.has(event.move))return {name:landingAngle(event.move),slot:event.slot,hold:true};
   if (event && catches.has(event.move))return {name:"Apron",slot:event.slot,hold:true};

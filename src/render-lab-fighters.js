@@ -43,6 +43,6 @@ export async function addFightFixture(scene,{ids=["chad","dale"],seed=418001,dif
     while(current<frame){if(current>=0&&!match.result)step(match);current++;}
     poseCard(actors,match,blood,reduced);
   },tick(command){if(!match.result)step(match,{0:command});},
-  draw(){poseCard(actors,match,blood,reduced);},close};
+  draw(options={}){poseCard(actors,match,options.blood??blood,options.reduced??reduced);},close};
  }catch(error){close();throw error;}
 }

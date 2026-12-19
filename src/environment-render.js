@@ -64,7 +64,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
           steel.push(material);
         });
         // The fitted group is centred horizontally with its origin at the sole.
-        if(s.portable)model.userData.supportBounds=new T.Box3().setFromObject(model,true);
+        model.userData.supportBounds=new T.Box3().setFromObject(model,true);
         model.visible = false;
         group.add(model);
         return [kind, model];
@@ -92,6 +92,15 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
   group.add(scars, fragments);
   const stains=canvasMarks(group);
   for (const model of Object.values(fixtures)) {
+    model.updateMatrixWorld(true);
+    const local=new T.Box3(),part=new T.Box3(),inverse=model.matrixWorld.clone().invert(),transform=new T.Matrix4();
+    model.traverse(node=>{
+      if(!node.isMesh||!node.geometry)return;
+      node.geometry.computeBoundingBox();
+      if(!node.geometry.boundingBox)return;
+      part.copy(node.geometry.boundingBox).applyMatrix4(transform.multiplyMatrices(inverse,node.matrixWorld));local.union(part);
+    });
+    if(!local.isEmpty())model.userData.supportBounds=local;
     model.userData.home = model.position.clone();
     model.userData.baseAngle = model.rotation.y;
   }
@@ -202,6 +211,13 @@ export function drawEquipment(set, m, actors, reduced=false) {
                 ? 0.88
                 : 0.48) * u;
         model.position.y += 0.09 * u;
+      }
+      if(m.version>=39&&model.visible&&model.userData.supportBounds){
+        const bounds=model.userData.supportBounds;
+        // Project the fitted local box through the actual rotation and scale.
+        // Never raise a prop more than its support deficit; the recorded hop wins.
+        const transformed=bounds.clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(),model.quaternion,model.scale));
+        model.position.y=Math.max(model.position.y,ground-transformed.min.y);
       }
       if(m.version>=39) {
         for(let i=0;i<debrisCount(obj.kind) && k<fragments.instanceMatrix.count;i++) {

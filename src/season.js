@@ -23,9 +23,10 @@ export function readSeason(record){
   rivals,venueHistory,last:known(fighters,record?.last)?record.last:null};
 }
 export function bookings(id,s){
+  s=readSeason(s);
   const field=pool.filter(f=>f.id!==id);
   const title=s.champion||s.points>=6;
-  const rival=Object.keys(s.rivals).filter(k=>k!==id&&Object.hasOwn(fighters,k)).sort((a,b)=>
+  const rival=Object.keys(s.rivals).filter(k=>field.some(f=>f.id===k)).sort((a,b)=>
     s.rivals[b].heat-s.rivals[a].heat||a.localeCompare(b))[0];
   const headliner=title?(rival??field[0].id):field[(s.bouts*3+1)%field.length].id;
   const alternative=field.filter(f=>f.id!==headliner);

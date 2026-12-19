@@ -6,6 +6,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  const x=input.x??0,z=input.z??0,dx=p.x-f.x,dz=p.z-f.z,gap=Math.hypot(dx,dz);
  const motion=Math.hypot(x,z),toward=gap&&motion?(x*dx+z*dz)/(gap*motion):0;
  const same=f.outside===p.outside;
+ if(![x,z,dx,dz].every(Number.isFinite)||f.eliminated||p.eliminated)return input;
  if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run)
    return {...input,act:"throw"};
  if(f.mode==="throw"&&p.mode==="thrown"&&f.target===p.slot&&p.target===f.slot&&same&&
@@ -16,6 +17,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  // A running jump already owns its flight line. Keep ordinary air attacks
  // available unless an explicit forward Run chord qualifies a rush route.
  if(f.mode==="jump"&&f.jumpRun&&input.run&&toward>.75&&motion>=.48&&same&&
+    ["ready","stun","attack","taunt"].includes(p.mode)&&
     ["punch","kick"].includes(input.act)&&gap>=.70&&gap<=2.1){
    const candidate={...input,act:input.act==="kick"?"kung":"smack"};
    if(earlyRoute(m,f,p,candidate))return candidate;

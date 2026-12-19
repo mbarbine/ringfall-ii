@@ -24,7 +24,9 @@
     "test:show": "node tools/show-lab.mjs",
     "test:fight-lab": "node tools/fight-lab-quality.mjs",
     "test:contact": "node tools/guard-fit.mjs && node tools/cover-fit.mjs",
-    "test:legacy": "node tools/check-legacy.mjs"
+    "test:legacy": "node tools/check-legacy.mjs",
+    "audit:unleashed": "node tools/unleashed-inventory.mjs",
+    "test:fight-lab:reciprocal": "node tools/fight-lab-reciprocal.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

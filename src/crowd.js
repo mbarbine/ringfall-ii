@@ -1,3 +1,4 @@
+import {cueArrival,cueOutcome} from "./phase-maturity.js";
 // Both clients read the same recent event stream, including when a replay winds back.
 const weights = {
   "grip-contest":6, "gear-clang":7, "gear-stop":7,
@@ -80,7 +81,7 @@ export const crowdCueLimit=24;
 // random draw enters presentation; replay seeks rebuild the same response.
 export function crowdAttention(m,out={}) {
   const players=m.players,events=m.events??[],cues=out.cues??(out.cues=[]);
-  out.tick=m.tick;out.anticipation=0;out.celebrate=m.result?.winner!=null ? .85 : 0;
+  out.tick=m.tick;out.rules=m.version;out.anticipation=0;out.celebrate=m.result?.winner!=null ? .85 : 0;
   let focus=players[m.result?.winner]??players[m.pin?.defender];
   let score=focus?2:0,count=0;
   for(const f of players) {
@@ -96,15 +97,16 @@ export function crowdAttention(m,out={}) {
     if(age<0 || age>240 || !weight)continue;
     const who=players[event.target]??players[event.slot];
     if(!who)continue;
-    const kind=event.outcome==="miss" || event.type==="dive-miss"?"miss":
+    const outcome=m.version>=39?cueOutcome(event):null;
+    const kind=outcome??(event.outcome==="miss" || event.type==="dive-miss"?"miss":
       event.type==="near-fall"?"nearfall":event.type==="count"?"count":
       gearKinds.has(event.type)?"gear":recoilKinds.has(event.type)?"impact":
-      rallyKinds.has(event.type)?"rally":event.type==="takeoff"?"flight":setupKinds.has(event.type)?"setup":"strike";
+      rallyKinds.has(event.type)?"rally":event.type==="takeoff"?"flight":setupKinds.has(event.type)?"setup":"strike");
     const cue=cues[count]??(cues[count]={});
     const x=event.x??event.deck?.[0]??event.edge?.[0];
     const z=event.z??event.deck?.[1]??event.edge?.[1];
     Object.assign(cue,{t:event.t,n:event.n??i,kind,type:event.type,slot:event.attacker??event.slot,target:event.target,
-      power:clamp(.18+weight/38),x:Number.isFinite(x)?x:who.x,
+      power:clamp((.18+weight/38)*(m.version>=39?(kind==="miss"?.42:kind==="block"?.65:1):1)),x:Number.isFinite(x)?x:who.x,
       z:Number.isFinite(z)?z:who.z});
     count++;
     const interest=cue.power*Math.max(0,1-age/105);
@@ -126,9 +128,12 @@ export function fanResponse(frame,seat,phase,out={}) {
   const habit=(Math.sin(phase*2.71)+1)*.5;
   const cooldown=25+17*habit;
   let lastAt=-Infinity,lastPower=0;
+  // A distant early event can arrive after a closer later event. Resolve
+  // refractory periods in perceived order, not raw match-event order.
+  const ordered=frame.rules>=39?[...frame.cues].sort((a,b)=>cueArrival(a,seat,habit)-cueArrival(b,seat,habit)||a.n-b.n):null;
   for(let i=frame.cues.length-1;i>=0;i--) {
-    const event=frame.cues[i],distance=Math.hypot(seat.x-event.x,seat.z-event.z);
-    const arrival=event.t+distance*1.8+(seat.row??0)*4.3+habit*8;
+    const event=ordered?ordered[frame.cues.length-1-i]:frame.cues[i],distance=Math.hypot(seat.x-event.x,seat.z-event.z);
+    const arrival=cueArrival(event,seat,habit);
     if(frame.tick<arrival)continue;
     if(arrival-lastAt<cooldown && event.power<=lastPower*1.35)continue;
     lastAt=arrival;lastPower=event.power;
