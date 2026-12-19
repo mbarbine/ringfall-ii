@@ -1411,11 +1411,15 @@ function paintHud(m = match) {
     const count=p.pendingPresses?.length??0;
     label(coach,"Kicks blocked "+m.progress+"/10 · "+(count?count+" queued · Guard cancels":"Tap Kick once per strike"));
   }
+  const comboAim=input.aim;
+  const manualComboOverride=m.version>=39 && (comboAim.run || Math.hypot(comboAim.x,comboAim.z)>=.48 ||
+    (m.race && m.options.contract==="levels"));
   const comboRoute=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
-    !m.standCount && !m.result && !m.intermission && !input.aim.guard && ["ready","attack"].includes(p.mode) &&
+    !m.standCount && !m.result && !m.intermission && !comboAim.guard && !manualComboOverride && ["ready","attack"].includes(p.mode) &&
     nextCombo(m,p,nearest(m,p),recipesFor(m.version));
-  padLabels.punch.classList.toggle("chain-next",comboRoute?.next==="P");
-  padLabels.kick.classList.toggle("chain-next",comboRoute?.next==="K");
+  const chainButtons=comboRoute?.choices?.map(choice=>choice.next)??[comboRoute?.next];
+  padLabels.punch.classList.toggle("chain-next",chainButtons.includes("P"));
+  padLabels.kick.classList.toggle("chain-next",chainButtons.includes("K"));
   if(comboRoute)label(coach,comboRoute.cue);
   if(!ws && !replay && !response && !gear && !chase && !exchange && !comboRoute && !input.aim.guard) {
     const runner=runnerReadCue(m,p,nearest(m,p));

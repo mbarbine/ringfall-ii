@@ -14,6 +14,7 @@ import { returnOpen,returnOptions } from "./parry.js";
 import { canFlyGrab,sprintKick } from "./breakaway.js";
 import { bridgeOpen } from "./mat-exchange.js";
 import { venues,moves } from "./league.js";
+import { playableComboRoutes } from "./combo-routes.js";
 import { gripThrow } from "./grip-intent.js";
 
 // One button edge issues one existing command. Neither the room nor the
@@ -145,7 +146,7 @@ function attachCurrentCalls(root,input) {
   };
 }
 
-// Show one reachable route after a confirmed hit. A player can still
+// Show affordable continuations after a confirmed hit. A player can still
 // choose a different finish or cancel at any point.
 export function nextCombo(m,f,p,recipes) {
   if(m.version===31)return calls31.nextCombo(m,f,p,recipes);
@@ -156,16 +157,5 @@ export function nextCombo(m,f,p,recipes) {
   if(m.version===36)return calls36.nextCombo(m,f,p,recipes);
   if(m.version===37)return calls37.nextCombo(m,f,p,recipes);
   if(m.version===38)return calls38.nextCombo(m,f,p,recipes);
-  const prefix=f.combo?.code;
-  if(!p || !prefix || recipes[prefix] || m.tick>f.combo.until || p?.slot!==f.combo.target ||
-    !["stun","ready","taunt","attack"].includes(p.mode) || f.pendingPresses?.length ||
-    f.buffer || f.guard || f.flight || f.airFrom || inStride(f) || f.groundPress ||
-    f.mode==="attack" && !f.confirmed)return;
-  const route=Object.keys(recipes).filter(code=>code.startsWith(prefix))
-    .sort((a,b)=>a.length-b.length)[0];
-  if(!route)return;
-  const next=route.slice(prefix.length);
-  if(!next || (moves[recipes[route].move]?.staminaCost??0)>f.stamina)return;
-  return {next:next[0],cue:next.split("").map(letter=>letter==="P"?"Punch":"Kick").join(" › ")+
-    "   ·   "+recipes[route].name};
+  return playableComboRoutes(m,f,p,recipes,moves,inStride);
 }

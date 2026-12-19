@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import {headbuttOffset} from "./headbutt-contact.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
@@ -918,6 +919,11 @@ function meetHead(actor,partner,f,opponent,move) {
   actor.bones.head.getWorldPosition(crown);
   partner.bones.head.getWorldPosition(transfer);
   transfer.sub(crown).applyQuaternion(inverse.copy(actor.root.getWorldQuaternion(rootQ)).invert());
+  if(actor.rules>=39) {
+    const contact=(f.hit || phase<1) && Math.hypot(f.x-opponent.x,f.z-opponent.z)<.97;
+    moveBase(actor,headbuttOffset(transfer,phase,contact,opponent.guard));
+    return;
+  }
   const forward=transfer.z;
   const reset=ease((phase-1)/.57);
   const clearance=opponent.guard ? .31 : (actor.rules>=38?.207:.222)+.065*reset;
