@@ -1459,3 +1459,25 @@ dialog p {
   .hero-actions .primary {flex-basis:100%; min-height:48px;}
   .hero-actions a {flex:1; justify-content:center; padding-inline:8px;}
 }
+
+/* First screen: one obvious play action, with the full desk below it. */
+#desk .hero {min-height:max(340px,calc(100svh - 70px));}
+#desk .hero:after {background:linear-gradient(90deg,#101113f5 0%,#101113eb 26%,#101113a8 58%,#10111326 100%),linear-gradient(0deg,#101113c9,transparent 25%);}
+#desk .hero-copy {box-sizing:border-box;width:min(100%,740px);padding:clamp(24px,5vw,72px);}
+#desk .hero h1 {font-size:clamp(48px,8vw,120px);letter-spacing:-.075em;line-height:1;}
+#desk .hero .subhead {font-size:clamp(20px,2.4vw,32px);font-weight:650;margin:16px 0 32px;}
+#desk .hero-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,440px);gap:10px;}
+#desk .hero-actions #quick {grid-column:1/-1;justify-content:space-between;min-height:60px;font-size:19px;border-radius:8px;padding:16px 22px;}
+#desk .hero-actions a {justify-content:center;text-align:center;border-color:#ffffff32;background:#141516a8;border-radius:8px;font-size:14px;}
+#desk .hero-actions a:hover {background:#ffffff1d;}
+#desk .quick-description {margin-top:16px;color:#b9b7b1;}
+#desk .photo-credit {opacity:.55;}
+@media(max-width:550px){
+  #desk .hero {min-height:max(340px,calc(100svh - 94px));}
+  #desk .hero:after {background:linear-gradient(90deg,#101113f5,#101113a0),linear-gradient(0deg,#101113,transparent 45%);}
+  #desk .hero-copy {padding:24px 5vw 48px;}
+  #desk .hero .eyebrow {font-size:10px;letter-spacing:.07em;}
+  #desk .hero h1 {font-size:clamp(44px,12vw,68px);}
+  #desk .hero-actions {width:100%;}
+  #desk .photo-credit {display:none;}
+}

@@ -813,7 +813,6 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
   actor.root.getWorldQuaternion(rootQ);
   transfer.setLength(step).applyQuaternion(inverse.copy(rootQ).invert());
   transfer.y = clamp(transfer.y, -.11, kick ? .26 : .06);
-  if(time===0)console.log("SP",side,actor.rules,transfer.toArray(),actor.weightShift?.delta.toArray(),f.hit);
   moveBase(actor,transfer);
 }
 
@@ -916,7 +915,6 @@ function meetShoulder(actor,f,partner,p) {
   body.upper.getWorldPosition(shoulder);
   transfer.subVectors(rib,shoulder).applyQuaternion(inverse.copy(actor.root.quaternion).invert());
   transfer.clampLength(0,actor.rules>=38?.235:.22).multiplyScalar(weight*weight);
-  if(time===0)console.log("SP",side,actor.rules,transfer.toArray(),actor.weightShift?.delta.toArray(),f.hit);
   moveBase(actor,transfer);
   for(const c of actor.contacts) {
     if(!c.arm)continue;
@@ -953,7 +951,6 @@ function meetHead(actor,partner,f,opponent,move) {
   transfer.y=contact ? clamp(transfer.y,-.13,actor.rules>=21?.15:.12)*drive : 0;
   transfer.z=forward<clearance ? Math.max(actor.rules>=38?-.48:-.31,forward-clearance) :
     contact ? Math.min(.085,forward-clearance)*drive*(1-reset) : 0;
-  if(time===0)console.log("SP",side,actor.rules,transfer.toArray(),actor.weightShift?.delta.toArray(),f.hit);
   moveBase(actor,transfer);
 }
 

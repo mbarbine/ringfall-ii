@@ -1,4 +1,6 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
+import {createOptionalFeedback} from "./optional-feedback.js";
+const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
 import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
