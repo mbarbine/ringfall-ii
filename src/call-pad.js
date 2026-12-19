@@ -47,7 +47,7 @@ const grip=[
 const finish=[call("Finish A","punch"),call("Finish B","kick"),grip[2],grip[3]];
 const rear=[call("German","punch"),call("Nelson slam","kick"),call("Lift","prop"),call("Olympic","grapple")];
 const ride=[call("Head shot","punch"),call("Body hook","kick"),call("Cancel taps","dodge")];
-const openRide=[call("Head shot","punch"),call("Body hook","kick"),call("Elbow","slam"),call("Dismount","dodge")];
+const openRide=[call("Head shot","punch"),call("Body hook","kick"),call("Elbow","slam"),call("Headbutt","headbutt")];
 const turn=[call("Reverse","grapple",0,0,true),call("Escape","grapple")];
 const whips=[call("Arm drag","action",1,0,true),call("Takedown","action",0,0,true),
   call("Irish whip","grapple",0,0,false,true),call("Corner","corner")];

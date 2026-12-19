@@ -34,6 +34,7 @@ export function matMotion(a,f) {
   const body=free?g.freeStrike?.body??last?.body:beat===g.queued?g.body:last?.body;
   const smack=free&&(g.freeStrike?.smack??last?.smack);
   const elbow=free&&(g.freeStrike?!!g.freeStrike.elbow:!!last?.elbow);
+  const brow=free&&(g.freeStrike?!!g.freeStrike.brow:!!last?.brow);
   const bridge=g.bridge?(t-g.bridge.t)/27:0;
   // These presentation beats are derived from authority age; they never
   // advance the match or depend on render cadence.
@@ -47,7 +48,7 @@ export function matMotion(a,f) {
   const guardImpact=a.rules>=39 && !g.bridge
     ?Math.max(legacyGuard,contact?.screen??0):legacyGuard;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
-  const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,elbow?12:9):0;
+  const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,brow?14:elbow?12:9):0;
   const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
   const accent=g.finale && t>=g.finale?1.42:1;
   const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
@@ -145,6 +146,7 @@ export function matMotion(a,f) {
       yaw=-(body?.65:.42)*punch*side;
       if(body)roll+=side*.15*punch;
       if(elbow){height+=.065*punch;pitch+=.13*punch;yaw-=side*.18*punch;roll+=side*.11*punch;}
+      if(brow){height-=.16*punch;pitch+=.34*punch;yaw+=side*.14*punch;roll-=side*.07*punch;}
       // A clean change of level comes over the top on the third beat.
       if(a.rules>=31 && beat===87 && g.impacts?.length>=3 &&
           !g.impacts[1].block && !g.impacts[2].block &&
@@ -168,7 +170,7 @@ export function matMotion(a,f) {
   const holdLean=held?smooth((t-g.freeHold.at)/9):0;
   if(holdLean)anchor(a,height-.035*holdLean,z,pitch+.11*holdLean,roll,yaw);
   else anchor(a,height,z,pitch,roll,yaw);
-  return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,elbow,holdLean,bridgeLift,bridgeCatch,guardImpact};
+  return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,elbow,brow,holdLean,bridgeLift,bridgeCatch,guardImpact};
 }
 
 export function matLimbs(actor,f,partner,other) {
@@ -265,6 +267,11 @@ export function matLimbs(actor,f,partner,other) {
       if(mount&&pose.holdLean) {
         partner.bones.chest.getWorldPosition(markTarget);
         aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
+      } else if(mount&&punch&&pose.brow) {
+        // Both hands brace the mat while the upper body performs the beat.
+        // Do not reuse the punching-arm trajectory or change the match clock.
+        const floor=actor.root.position.y;
+        aim(arm,s*.43,.09,.31,s,.46,-.36,punch,null,{tip:floor+.075,bend:floor+.105});
       } else if(mount&&lead&&punch&&pose.elbow) {
         // Fold the forearm instead of driving a fist toward the chest.
         const active=f.matPlay.freeStrike;
