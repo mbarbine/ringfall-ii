@@ -21,7 +21,7 @@ test("each drop has a distinct bounded response and blocks absorb weight",()=>{
    hits.push(a.shock);blocks.push(b.screen);
   }
   assert.equal(hits[0],0);assert.equal(hits.at(-1),0);
-  assert.ok(Math.max(...blocks)>0);
+  assert.equal(blocks[0],1);assert.equal(blocks.at(-1),0);
   signatures.add(JSON.stringify(hits));
  }
  assert.equal(signatures.size,ids.length);

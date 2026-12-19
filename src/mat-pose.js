@@ -43,7 +43,7 @@ export function matMotion(a,f) {
   const legacyGuard=free && !g.bridge && last?.block && last.t===g.impact &&
     t>=last.t && t-last.t<8 ? pulse(t-last.t,8) : 0;
   // Keep the attacking hand fit continuous at its actual blocked contact.
-  const guardImpact=a.rules>=39 && f.mode==="grounded" && !g.bridge
+  const guardImpact=a.rules>=39 && !g.bridge
     ?Math.max(legacyGuard,contact?.screen??0):legacyGuard;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
   const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,9):0;

@@ -26,7 +26,8 @@ export function groundContactResponse(g,t,contactTick){
   const blocked=!!last.block;
   const finish=g.finale===last.t?1.22:1;
   const shock=strength*envelope*(blocked?.30:finish);
-  const screen=blocked?smooth(age/2)*(1-smooth((age-2)/8)):0;
+  // The recorded guard must be in place at the contact tick, not two ticks later.
+  const screen=blocked?1-smooth(age/9):0;
   return {shock,side:side===-1?-1:1,across:blocked?0:shock*twist,
     torso:blocked?0:shock*fold,screen,body:!follow||!!last.body};
 }
