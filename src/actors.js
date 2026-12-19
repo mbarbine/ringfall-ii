@@ -1022,6 +1022,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateY(response.twist);
     if(a.rules>=22){head?.rotateZ(response.whip);chest?.rotateZ(response.tilt);}
   }
+  if(a.rules>=39&&a.matBeat?.brow&&!a.matBeat.receiver){
+    head?.rotateX(.26*a.matBeat.punch);
+    chest?.rotateX(.14*a.matBeat.punch);
+  }
   if(a.matBeat?.receiver) {
     const {shock,tug,side,body,arch}=a.matBeat;
     head?.rotateY((body?.11:.48)*shock*side);

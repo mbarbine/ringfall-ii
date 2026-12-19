@@ -9,6 +9,7 @@ const profiles=Object.freeze({
   mount:[.79,4,16,.12,.54],
   pull_out:[.81,4,18,.18,.52],
   elbow:[.94,3,18,.26,.82],
+  brow:[1.02,3,19,.68,.38],
   body:[.74,3,14,.10,.76],
   head:[.65,2,12,.59,.16],
   smack:[.60,2,11,.76,.12]
@@ -19,7 +20,7 @@ export function groundContactResponse(g,t,contactTick){
   const last=g.impacts?.at(-1);
   if(!last||last.t!==g.impact||!Number.isFinite(last.t)||t<last.t)return null;
   const follow=g.id==="mount"&&(!!g.freeCount||last.t>contactTick);
-  const kind=follow?(last.elbow?"elbow":last.body?"body":last.smack?"smack":"head"):g.id;
+  const kind=follow?(last.brow?"brow":last.elbow?"elbow":last.body?"body":last.smack?"smack":"head"):g.id;
   if(!Object.hasOwn(profiles,kind))return null;
   const [strength,rise,end,twist,fold]=profiles[kind],age=t-last.t;
   const envelope=smooth(age/rise)*(1-smooth((age-rise)/(end-rise)));

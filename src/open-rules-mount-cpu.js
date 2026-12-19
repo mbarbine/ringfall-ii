@@ -12,6 +12,11 @@ export function mountDecision(f,roll=.5){
  // A defended exchange keeps its reliable alternating sequence.
  if(!count||g.block)return {act:count%2===0?"punch":"kick"};
  const previous=g.impacts?.at(-1),technique=f.stats?.technique??70;
+ // Heavy routes are local-only and never replace the first or blocked beat.
+ if(count===1&&f.stamina>=20&&(f.stats?.power??0)>=80){
+   if(roll<.20&&!previous?.brow)return {act:"headbutt"};
+   if(roll<.45&&!previous?.elbow)return {act:"slam"};
+ }
  if(count===2&&technique>=85&&f.stamina>=22&&roll<.35)return {act:"grapple"};
  if(count===2&&!previous?.smack&&f.stamina>=10&&roll<.72)return {act:"smack"};
  return {act:previous?.body?"punch":"kick"};
