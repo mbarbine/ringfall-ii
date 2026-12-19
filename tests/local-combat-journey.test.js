@@ -74,3 +74,36 @@ for(const seat of [0,1])test("shown Throw and Senton go through real match comma
    step(mat,{[seat]:quiet,[1-seat]:quiet});
  assert.ok(mat.events.some(e=>e.move==="senton"&&e.outcome==="hit"&&e.attacker===seat));
 });
+
+for(const seat of [0,1])for(const cancel of [false,true])test(
+ "Run + Jump after a confirmed knockdown "+(cancel?"cancels with Guard":"queues and lands once")+" in seat "+seat,()=>{
+  const m=make(),f=m.players[seat],p=m.players[1-seat],v=venues.dome;
+  Object.assign(f,{x:-.50,z:0,angle:Math.PI/2,stamina:100});
+  Object.assign(p,{x:.50,z:0,angle:-Math.PI/2,stamina:45,poise:1,hp:60});
+  const advance=(cmd={})=>step(m,{[seat]:cmd,[1-seat]:quiet});
+  const legal=(m,f,p,cmd)=>matChoice(m,f,p,cmd)==="senton"&&f.stamina>=matActions.senton.cost;
+  advance({act:"kick",pressId:1});
+  for(let i=0;i<30&&p.mode!=="down";i++)advance();
+  assert.equal(f.mode,"attack");
+  assert.equal(p.age,0);
+  assert.equal(p.mode,"down");
+  const edge={act:"jump",run:true,pressId:2};
+  const advise=(input=edge,actor=f,target=p)=>simpleCombatControlAdvice(m,actor,target,input,v,canCover,legal);
+  assert.deepEqual(advise(),{jump:"Senton",queued:true});
+  assert.equal(advise({...edge,guard:true}),null);
+  assert.equal(advise({...edge,x:1}),null);
+  assert.equal(advise(edge,{...f,stamina:5}),null);
+  assert.equal(advise(edge,{...f,target:seat}),null);
+  assert.equal(advise(edge,f,{...p,outside:!f.outside}),null);
+  assert.equal(advise(edge,f,{...p,x:6,z:3}),null);
+  const cmd=simpleCombatInput(m,f,p,edge,v,rushRoute,canCover,legal);
+  advance(cmd);
+  assert.equal(f.groundPress?.target,1-seat);
+  assert.ok(f.inputReceipts.some(r=>r.pressId===2&&r.status==="queued"&&r.move==="senton"));
+  if(cancel)advance({guard:true});
+  for(let n=0;n<100;n++)advance();
+  const matching=f.inputReceipts.filter(r=>r.pressId===2);
+  assert.equal(matching.filter(r=>r.status==="started").length,cancel?0:1);
+  assert.equal(matching.some(r=>r.status==="canceled"),cancel);
+  assert.equal(m.events.filter(e=>e.move==="senton"&&e.outcome==="hit"&&e.attacker===seat).length,cancel?0:1);
+ });

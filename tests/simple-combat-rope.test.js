@@ -124,3 +124,19 @@ test("the Senton label follows exactly the legal Jump chord and distinguishes a 
   assert.equal(JSON.stringify([m,actor,target,aim]),matchBefore);
  }
 });
+
+test("a settling opponent can be booked without taking directional Jump or using stale recovery",()=>{
+ const edge={act:"jump",run:true,pressId:43};
+ const down={...p,mode:"down",age:5,duration:102};
+ const legal=(_m,actor,target)=>actor.mode==="ready"&&target.age>=24;
+ const dispatch=(actor,target=down,cmd=edge)=>simpleCombatInput(m,actor,target,cmd,v,route,()=>false,legal);
+ assert.deepEqual(dispatch(f),{...edge,act:"fly",run:false,x:0,z:0});
+ assert.deepEqual(simpleCombatControlAdvice(m,f,down,edge,v,()=>false,legal),{jump:"Senton",queued:true});
+ const actor={...f,mode:"attack",hit:true,target:1,age:30,duration:53};
+ assert.equal(dispatch(actor).act,"fly");
+ assert.equal(dispatch({...actor,duration:54}),edge);
+ assert.equal(dispatch({...actor,hit:false}),edge);
+ assert.equal(dispatch({...actor,target:2}),edge);
+ const direction={...edge,x:1};
+ assert.equal(dispatch(f,down,direction),direction);
+});

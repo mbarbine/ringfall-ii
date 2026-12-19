@@ -1397,7 +1397,8 @@ function paintHud(m = match) {
   }
   if(!replay && p.groundPress) {
     const beats=p.groundPress.ride?.map(body=>body?"K":"P").join(" › ");
-    label(coach,"Queued · "+p.groundPress.id.replaceAll("_"," ")+(beats?" · "+beats:"")+" · Dodge cancels");
+    label(coach,"Queued · "+p.groundPress.id.replaceAll("_"," ")+(beats?" · "+beats:"")+" · "+
+      (m.version>=39&&p.groundPress.id==="senton"?"Guard or Dodge cancels":"Dodge cancels"));
   }
   const beats=p.inputFeedback?.beats;
   if(m.version>=25 && !training && !replay && p.mode==="attack" && p.strikeKey && beats &&
@@ -1440,8 +1441,9 @@ function paintHud(m = match) {
         ? (mobile.matches?"Tap Senton to queue it · Guard cancels":"Jump to queue Senton · Guard cancels") :
         mobile.matches?"Book the landing · Leg drop · Mount · Plunge · Drag · Senton":
         "Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
-    else if(localControls?.jump)label(coach,mobile.matches
-      ?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump");
+    else if(localControls?.jump&&!p.groundPress)label(coach,localControls.queued
+      ? (mobile.matches?"Tap Senton to queue it for the landing":"Run + Jump to queue Senton for the landing")
+      : (mobile.matches?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump"));
     if(p.mode==="carrier" && p.rack?.id)label(coach,moves[p.rack.id]?.displayName+" · Steer the carry · Dodge cancels release");
     if(p.mode==="grip" && p.tieFinish)label(coach,"Slam queued after inside strikes · Dodge to cancel");
   }

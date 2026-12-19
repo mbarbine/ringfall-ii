@@ -20,9 +20,17 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  }
  // Distinguish the optional aerial ground follow-up from ordinary Jump
  // (which may cover) and from a directional running leap.
- if(f.mode==="ready"&&p.mode==="down"&&same&&input.act==="jump"&&input.run&&motion<.3){
+ if(p.mode==="down"&&same&&input.act==="jump"&&input.run&&motion<.3){
    const candidate={...input,act:"fly",run:false,x:0,z:0};
-   if(groundLegal(m,f,p,candidate))return candidate;
+   if(f.mode==="ready"&&groundLegal(m,f,p,candidate))return candidate;
+   // Reserve an explicit post-knockdown edge through the existing ground
+   // queue. The engine still owns landing, target, range, and cost checks.
+   const ownsRecovery=f.mode==="attack"&&f.target===p.slot&&f.hit&&
+     f.duration-f.age-1>=0&&f.duration-f.age-1<=22;
+   if((f.mode==="ready"&&p.age<24)||ownsRecovery){
+     const landed={...p,age:Math.max(24,p.age)};
+     if(groundLegal(m,{...f,mode:"ready"},landed,candidate))return candidate;
+   }
  }
  // A running jump already owns its flight line. Keep ordinary air attacks
  // available unless an explicit forward Run chord qualifies a rush route.
@@ -68,6 +76,6 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal){
  const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,()=>false,coverLegal,groundLegal).act;
  if(f?.mode==="grip" && resolve("grapple")==="throw")return {grab:"Throw"};
- if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"};
+ if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"||f.mode==="attack"||p.age<24};
  return null;
 }

@@ -1,4 +1,5 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
+import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
@@ -1174,6 +1175,12 @@ function aimStrike(actor, f, partner, opponent) {
     if(actor.rules>=39)chain.middleFixed=actor.transition.tick;
     if(actor.planted || actor.rules>=39)actor.kickTarget=actor.transition.tick;
     return;
+  }
+  if(actor.rules>=39 && f.confirmed && !deflected && actor.impactMark &&
+      risingReleaseMove(f.action)) {
+    // The hips still fit against the planted point above. Only the hand
+    // takes the rising release arc, after it has left the contact surface.
+    risingUppercutRelease(palm,since,f.angle,contact.side,f.action);
   }
   chain.tip.getWorldPosition(wrist);
   if (actor.kickingSide) actor.kickTarget = actor.transition.tick;
