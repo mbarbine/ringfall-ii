@@ -1,7 +1,7 @@
 // tests/strike-fall.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {strikeFall,supportCollapse,supportBoot,directionalFall} from '../src/strike-fall.js';
+import {strikeFall,supportCollapse,supportBoot,directionalFall,directionalFallForPose} from '../src/strike-fall.js';
 const f=(x=0,z=1)=>({x,z,angle:Math.atan2(-x,-z)});
 const p=(poise=100,extra={})=>({x:0,z:0,angle:0,poise,stamina:100,hp:100,speed:0,...extra});
 const move=(id='low_kick',strength=.36)=>({id,knockdownStrength:strength,category:'quick'});
@@ -58,4 +58,22 @@ test('large deterministic balance matrix never turns a healthy ordinary cut into
   if(poise>=65&&zone==='leg')assert.equal(r.fall,false);n++;
  }
  assert.equal(n,7776);
+});
+
+test('queued get-up keeps the directional fall through contact and the authored roll',()=>{
+ for(const lane of [0,Math.PI/2,-Math.PI/2]) {
+  const plan=strikeFall(f(-Math.sin(lane),-Math.cos(lane)),p(1),move('high_kick',.8),'head',50,100);
+  assert.equal(plan.fall,true);
+  for(let age=0;age<36;age+=.25){
+   const state={mode:'down',age,landed:false,downStrikeFall:plan};
+   const expected=directionalFallForPose(state,39);
+   assert.ok(expected);
+   assert.deepEqual(directionalFallForPose({...state,wake:{start:24,x:0,z:0}},39),expected);
+   assert.equal(directionalFallForPose(state,38),null);
+   assert.equal(directionalFallForPose({...state,landed:true},39),null);
+   assert.equal(directionalFallForPose({...state,matPlay:{}},39),null);
+   assert.equal(directionalFallForPose({...state,mode:'ready'},39),null);
+  }
+  assert.equal(directionalFallForPose({mode:'down',age:36,downStrikeFall:plan,wake:{start:24}},39),null);
+ }
 });
