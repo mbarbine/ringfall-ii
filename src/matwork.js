@@ -2,11 +2,14 @@
 import { Quaternion, Vector3 } from "three";
 import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
+import {directionalFall} from "./strike-fall.js";
 
 const point = new Vector3(), pole = new Vector3(), current = new Vector3();
 const wrist = new Vector3(), elbow = new Vector3(), shoulder = new Vector3();
 const surface = {tip:0,bend:0};
 const rest = new Quaternion(), world = new Quaternion();
+const fallTwist=new Quaternion(),fallBank=new Quaternion();
+const up=new Vector3(0,1,0),forwardAxis=new Vector3(0,0,1);
 const mix = (a,b,t) => a + (b-a)*t;
 
 // Rotate around the pelvis instead of letting the heels describe a large arc.
@@ -37,8 +40,13 @@ export function matPhase(f, style) {
   const effort=f.crawl?.weight??(plant?plant.weight*(1-smooth((f.age-f.wake.start)/16)):0);
   const phase=f.crawl?.phase??plant?.phase??0;
   const crawl=effort*(1-sit);
+  const hit=f.reaction;
+  const strikePlan=f.rules>=39&&!catchFall&&!f.landed&&!f.matPlay&&!f.cornerLanding&&
+    f.actionStartedAt===hit?.t&&hit?.collapse?.fall?hit.collapse:null;
+  const directionalEnd=Math.max(24,Math.min(36,f.duration-ticks));
+  const directional=directionalFall(strikePlan,f.age,directionalEnd);
   return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect:protect*(1-effort),crawl,
-    phase,stroke:crawl?Math.sin(phase):0};
+    phase,stroke:crawl?Math.sin(phase):0,...(strikePlan?{strikePlan,directionalEnd,directional}:{})};
 }
 
 export function matBody(actor,f,k,style) {
@@ -48,6 +56,16 @@ export function matBody(actor,f,k,style) {
   const pull = catchFall ? smooth(f.age/22)*(1-fall) : 0;
   const roll = style.recovery === "roll" ? .44 : .24;
   const lean = .52*style.lean;
+  if(k.directional){
+    const d=k.directional,pivot=actor.pivot,h=actor.hipBind.y;
+    pivot.rotation.set(d.pitch+lean*(1-d.u),d.yaw,0,"YXZ");
+    pivot.quaternion.multiply(fallTwist.setFromAxisAngle(up,d.twist*k.strikePlan.side));
+    pivot.quaternion.multiply(fallBank.setFromAxisAngle(forwardAxis,side*(.065*recoil+.12*d.prone)));
+    point.copy(actor.hipBind).applyQuaternion(pivot.quaternion);
+    pivot.position.set(-point.x,h*(d.hip+(stance-1)*(1-d.u)+.105*recoil)-point.y,h*d.z-point.z);
+    pivot.rotation.reorder("XYZ");
+    return;
+  }
   const height = mix(stance,.132,fall) + .07*sit + .235*kneel + (stance-.437)*drive;
   const z = -.998*fall + .246*sit + .53*kneel + .222*drive;
   const pitch = mix(lean,-Math.PI/2,fall) + 1.32*sit + .93*kneel + (lean-.68)*drive;
@@ -127,9 +145,12 @@ export function matSupport(actor,f,blend) {
     actor.root.localToWorld(point);
     point.lerp(leg.tip.getWorldPosition(current),1-blend);
     const open=actor.rules>=31 ? sit*(1-drive)*(lead?.43:.16)+.27*pull : 0;
-    pole.set(c.side*(.14+open+(lead?.08:.82)*tuck), .98*(fall-kneel), 1-.95*(fall-sit)).applyQuaternion(world);
-    if(recovery)surface.tip=actor.root.position.y+c.ankle.y;
-    solveChain(leg,point,pole,recovery?surface:null);
+    const prone=k.directional?.prone??0;
+    pole.set(c.side*(.14+open+(lead?.08:.82)*tuck), .98*(fall-kneel), mix(1-.95*(fall-sit),-1,prone)).applyQuaternion(world);
+    if(recovery||k.directional){
+      surface.tip=actor.root.position.y+c.ankle.y;surface.bend=actor.root.position.y+.091;
+    }
+    solveChain(leg,point,pole,recovery||k.directional?surface:null);
     bindBoot(c,blend*(1-.95*(fall-sit)));
     if (settled>0) {
       leg.tip.rotateZ(c.side*(lead?.23:.41)*settled*blend);
@@ -146,7 +167,12 @@ export function matSupport(actor,f,blend) {
       point.lerp(actor.root.localToWorld(wrist),k.crawl);
     }
     point.y = Math.max(actor.root.position.y+.062,point.y);
-    if (post || k.crawl || point.y>current.y) {
+    const catchWeight=(k.directional?.brace??0)*blend;
+    if(catchWeight){
+      wrist.set(c.side*.36*h,.075,-h*(.35+1.05*fall));
+      point.lerp(actor.root.localToWorld(wrist),catchWeight);
+    }
+    if (post || k.crawl || catchWeight || point.y>current.y) {
       pole.set(c.side,.12,-.6).applyQuaternion(world);
       if(recovery) {
         // Release the elbow plane along with the wrist, avoiding a swivel
@@ -154,7 +180,7 @@ export function matSupport(actor,f,blend) {
         c.arm.lower.getWorldPosition(elbow).sub(c.arm.upper.getWorldPosition(shoulder));
         pole.lerp(elbow.normalize(),(1-post)*(1-k.crawl));
       }
-      solveChain(c.arm,point,pole);
+      solveChain(c.arm,point,pole,catchWeight?{tip:actor.root.position.y+.065,bend:actor.root.position.y+.06}:null);
     }
   }
 }
