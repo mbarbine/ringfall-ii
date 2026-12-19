@@ -97,3 +97,37 @@ export function fitAerialElbow(actor,f,receiver,p) {
     solveChain(c.arm,point,pole);
   }
 }
+
+// A committed frog splash uses the two rendered trunk landmarks, not an
+// attacker-height cushion. The receiver can recover without pulling the diver.
+export function fitFrogSplash(actor,f,receiver,p) {
+  if(!actor || actor.rules<39 || !receiver || !p || f.mode!=="attack" ||
+      f.action!=="frog_splash" || !f.airFrom?.connected || f.airFrom.miss ||
+      p.mode!=="down" || f.outside!==p.outside ||
+      !actor.bones.chest || !actor.bones.pelvis || !receiver.bones.chest || !receiver.bones.pelvis)return;
+  const age=f.age-Math.ceil(moves.frog_splash.anticipationDuration*60);
+  if(age<0 || age>=24)return;
+  const receiverRise=receiver.mat?.rise??0;
+  const weight=smooth((age+1)/4)*(1-smooth((age-8)/16))*(1-smooth(receiverRise/.22));
+  if(!weight)return;
+  receiver.bones.chest.getWorldPosition(target);
+  receiver.bones.pelvis.getWorldPosition(hips);
+  target.lerp(hips,.28);
+  target.y+=.30;
+  actor.bones.chest.getWorldPosition(point);
+  actor.bones.pelvis.getWorldPosition(hips);
+  point.lerp(hips,.28);
+  offset.subVectors(target,point);
+  const lateral=Math.hypot(offset.x,offset.z);
+  const overlap=1-smooth((lateral-.52)/.26);
+  if(!overlap)return;
+  const slide=Math.min(1,.16/Math.max(.001,lateral));
+  offset.x*=slide;offset.z*=slide;
+  const floor=actor.root.position.y+.12;
+  offset.y=Math.max(-.22,Math.min(.16,offset.y));
+  if(actor.bones.head)offset.y=Math.max(offset.y,Math.min(0,floor-actor.bones.head.getWorldPosition(hips).y));
+  offset.multiplyScalar(weight*overlap);
+  actor.root.getWorldQuaternion(inverse).invert();
+  actor.pivot.position.add(offset.applyQuaternion(inverse));
+  actor.pivot.updateWorldMatrix(false,true);
+}

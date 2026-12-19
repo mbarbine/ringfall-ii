@@ -135,6 +135,7 @@ import {openMatSeat,openMatPartner} from "./open-mat-drill.js";
 import {openMatRoster,normalizeOpenMatCast} from "./open-mat-roster.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
+import {throwClinicLesson,createThrowClinic,throwClinicCue,throwClinicPartner,observeThrowClinic} from "./throw-clinic.js";
 let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
@@ -2624,12 +2625,16 @@ const openRulesLesson=Object.freeze({
   hint:"Fight the CPU. Mount a downed opponent with Guard + Punch.",
   script:Object.freeze({})
 });
-const gymLessons=[firstExchangeLesson,counterClinicLesson,freeMountLesson,openRulesLesson,...sequences];
-const makeGymGuide=(lesson,m)=>lesson===counterClinicLesson?createCounterClinic(m):
-  lesson===firstExchangeLesson?createFirstExchange(m):null;
-const gymGuideCue=g=>g.lesson===counterClinicLesson?counterClinicCue(g.guide):firstExchangeCue(g.guide);
-const gymGuidePartner=(g,m)=>g.lesson===counterClinicLesson?counterClinicPartner(g.guide,m):firstExchangePartner(g.guide,m);
-const observeGymGuide=(g,m,cmd)=>g.lesson===counterClinicLesson?observeCounterClinic(g.guide,m):observeFirstExchange(g.guide,m,cmd);
+const gymLessons=[firstExchangeLesson,counterClinicLesson,throwClinicLesson,freeMountLesson,openRulesLesson,...sequences];
+const guideByLesson=new Map([
+  [firstExchangeLesson,{create:createFirstExchange,cue:firstExchangeCue,partner:firstExchangePartner,observe:observeFirstExchange}],
+  [counterClinicLesson,{create:createCounterClinic,cue:counterClinicCue,partner:counterClinicPartner,observe:observeCounterClinic}],
+  [throwClinicLesson,{create:createThrowClinic,cue:throwClinicCue,partner:throwClinicPartner,observe:observeThrowClinic}],
+]);
+const makeGymGuide=(lesson,m)=>guideByLesson.get(lesson)?.create(m)??null;
+const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide);
+const gymGuidePartner=(g,m)=>guideByLesson.get(g.lesson).partner(g.guide,m);
+const observeGymGuide=(g,m,cmd)=>guideByLesson.get(g.lesson).observe(g.guide,m,cmd);
 const gymOptions=(lesson,localMat={})=>{
   if(lesson===openRulesLesson)return {...card("singles"),mode:"singles",format:"standard",gymId:lesson.id};
   const options={ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,opening:lesson.opening,
@@ -2700,6 +2705,7 @@ function resetGym(practice,keepPress=false) {
 for(const lesson of gymLessons)$("gym-choice").add(new Option(lesson.title,lesson.id));
 $("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
 $("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
+$("throw-clinic").onclick=()=>play(gymOptions(throwClinicLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("open-mat-practice").onclick=()=>play(gymOptions(freeMountLesson));
@@ -2729,7 +2735,7 @@ $("gym-choice").onchange=()=>{
     return;
   }
   gym.lesson=lesson;
-  resetGym(lesson===firstExchangeLesson || lesson===counterClinicLesson);
+  resetGym(guideByLesson.has(lesson));
 };
 $("gym-bar").addEventListener("keydown",e=>e.stopPropagation());
 $("gym-bar").addEventListener("click",e=>{if(e.target.tagName==="BUTTON")e.target.blur();});

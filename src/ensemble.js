@@ -16,7 +16,7 @@ import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInsid
 import {matLimbs} from "./mat-pose.js";
 import {fitLegDrop} from "./leg-drop-contact.js";
 import { gripAnkle } from "./matwork.js";
-import { fitAerialElbow } from "./aerial-contact.js";
+import { fitAerialElbow,fitFrogSplash } from "./aerial-contact.js";
 import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
 import {powerbombRecoil} from "./powerbomb-recoil.js";
@@ -78,7 +78,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if (actor.press && !actor.press.owner) bracePress(actor, actors[f.target]);
   }
   if(m.version>=21)for(const f of m.players)
-    if(f.target!=null)fitAerialElbow(actors[f.slot],f,actors[f.target],m.players[f.target]);
+    if(f.target!=null){
+      fitAerialElbow(actors[f.slot],f,actors[f.target],m.players[f.target]);
+      if(m.version>=39)fitFrogSplash(actors[f.slot],f,actors[f.target],m.players[f.target]);
+    }
   if(m.version>=39)for(const f of m.players)
     if(f.mode==="throw" && f.target!=null)
       fitLiftSupport(actors[f.slot],actors[f.target],f,m.players[f.target]);
