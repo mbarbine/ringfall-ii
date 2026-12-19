@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test --test-concurrency=1 tests/*.test.js && npm run test:card",
+    "qualify": "node tools/qualify-release.mjs",
     "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",
     "test:timing": "node tools/hand-speed.mjs",

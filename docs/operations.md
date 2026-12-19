@@ -36,6 +36,10 @@ The [Aftershock comparison](evidence/0.28.0-validation.md) remains pinned to rul
 
 Run the integrated check after the work is assembled. Save the exact revision, Node version, command results and any omissions. Use one isolated checkout so stale files or shared dependencies cannot mask a missing asset.
 
+### Release qualification pipeline
+
+The integrated check has one entry point: `node tools/qualify-release.mjs` (or `npm run qualify -- --revision <full-sha>`). On a full checkout it runs, in order, the §3A suite (`npm test`), legacy compatibility, room integration, the browser specs, and the Unleashed gate accounting for the exact candidate revision, then assembles the release-evidence asset manifest from the built `dist`. It stops at the first failing stage and writes a failure record naming that stage; a clean run writes the milestone receipt set. Both are committed at `docs/evidence/qualification-<short-sha>.json`. The longhand command list below remains the reference for what each stage runs and for running a single stage on its own.
+
 ```sh
 # Repository root
 git rev-parse HEAD
@@ -105,6 +109,15 @@ The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art
 | `--help` | Prints usage |
 
 The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It requires the live ID, package version, rules, both HTML entry references and JavaScript response types. If it exits after upload, inspect production before repeating the command.
+
+### Settle and pin
+
+One build settles before anything is verified against it. After a deploy:
+
+1. **Settle.** Do not start the next deploy, and do not verify against a version that is still being superseded. A deploy day that produces a stream of per-minute versions has no stable target to qualify — wait until the intended build is the live one and no further deploy is in flight.
+2. **Pin.** Read [the release record](https://frwf2.ja1.io/api/release) and write its identity into the release record for this release: the Worker version ID, package version, rules, build time, and the exact Git commit the build was made from. The pinned record is the one thing later verification refers to; "production" is not an identity.
+3. **Verify against the pin.** Run the release-evidence verifier (`tools/confirm-cloudflare.mjs` for the deploy just made, `npm run test:live -- --rollout` for endpoint checks) against that settled, pinned version — its Worker ID, package version and rules must match the pin, and its asset bytes must match the built manifest. A mismatch means the settled build is not the intended one: stop and identify what is actually live before deploying anything else.
+4. Only then does the next deploy begin. One pinned release record per intended release is the acceptance unit; this is what closes the production source-identity item in the §9A register.
 
 ## Verify or restore
 
