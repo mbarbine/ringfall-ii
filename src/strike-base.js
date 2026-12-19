@@ -4,6 +4,7 @@ import { turningKick, runningLine, risingKnee, flyingPunch, runPose, turnPose } 
 import { Vector3 } from "three";
 import { smooth } from "./motion.js";
 import { kickLane } from "./footwork.js";
+import { kickRecovery } from "./kick-performance.js";
 import { contactZone } from "./impact.js";
 
 const pivotPoint=new Vector3();
@@ -87,6 +88,12 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
     }
     if(id==="pendulum_high_kick")across+=side*.078*load;
     actor.supportYaw=-side*(wide?.86:lane==="drive"?.7:cut?.43:.55)*send;
+    // Let the planted trunk follow the refolding boot, not the rival.
+    if(actor.rules>=39 && !f.flight && !f.airFrom && !/knee|wizard/.test(id)) {
+      const recovery=kickRecovery(lane,zone,f.age,f.duration,wind,side,.9);
+      pitch+=recovery.pitch;
+      roll+=recovery.roll*.45;
+    }
   } else {
     const stretch=smooth((range-.82)/.4);
     const windBack=fast?.018:rising?.067:hook?.056:.032;

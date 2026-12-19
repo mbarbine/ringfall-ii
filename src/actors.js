@@ -41,6 +41,7 @@ import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import {comboTransitionTicks} from "./combo-transition.js";
+import {keepStrikeSupport} from "./strike-handoff.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -349,7 +350,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const instance=a.rules>=39 && Number.isFinite(f.actionInstance) &&
     previous.actionInstance!==f.actionInstance;
   const restart = instance || refall || (f.mode === "attack" && (previous.action !== f.action || f.age < previous.age));
-  if(instance){a.impactMark=a.weightShift=null;a.kickTick=a.tipTick=undefined;}
+  const standingStrike=a.rules>=39 && f.mode==="attack" && ["P","K"].includes(f.strikeKey) &&
+    !press && !f.flight && !f.airFrom && !f.launch && !f.rack && !f.stepIn?.drive &&
+    groundedStrike(moveAt(f.action,a.rules)) && !turningKick(f.action) && !runningLine(f.action) &&
+    !risingKnee(f.action) && !flyingPunch(f.action) && f.action!=="spear";
+  const keepSupport=instance && keepStrikeSupport(previous,f,tick,standingStrike);
+  if(instance){
+    a.impactMark=a.weightShift=null;
+    if(!keepSupport)a.kickTick=a.tipTick=undefined;
+  }
   const pivotGrip = (f.mode === "grip" || f.mode === "held") && previous.rear !== f.rear;
   if (previous.mode !== f.mode || restart || previous.guard !== f.guard || pivotGrip) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
@@ -403,9 +412,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       if(position)bone.position.copy(position);
     }
     if(instance||freshSample){
-      a.lastGround=null;a.kickTarget=undefined;a.fittedStrike=null;
+      // Clear ownership of the previous attack, but keep its actual support
+      // boot and final leg pose for a nearby standing combo continuation.
+      a.kickTarget=undefined;a.fittedStrike=null;
+      if(!keepSupport)a.lastGround=null;
       for(const c of a.contacts){
-        c.phase=null;c.lastThigh=c.lastShin=null;
+        if(!keepSupport){c.phase=null;c.lastThigh=c.lastShin=null;}
         for(const chain of [c.arm,c.leg])if(chain)chain.middleFixed=undefined;
       }
     }
@@ -415,6 +427,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   previous.action = f.action;
   previous.target = f.target;
   previous.actionInstance=f.actionInstance;
+  previous.standingStrike=standingStrike;
+  previous.outside=f.outside;
   previous.age = f.age;
   previous.guard = f.guard;
   const elapsed = tick - previous.tick;
