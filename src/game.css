@@ -1438,3 +1438,24 @@ dialog p {
   #game .touch #hardline {width:58px;font-size:11px;overflow-wrap:anywhere}
   #game #rough button {overflow-wrap:anywhere}
 }
+
+/* Release 0.5.1: keep the first decision simple; advanced choices follow. */
+#desk .hero {min-height:clamp(300px,36vw,440px);}
+#desk .hero-copy {max-width:100%;}
+.hero-actions {display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
+.hero-actions a {display:inline-flex; align-items:center; min-height:44px; padding:10px 16px; border:1px solid #a09b8e; color:#f5f0e5; text-decoration:none; font-weight:750; background:#191917b8;}
+.hero-actions a:hover {background:#39342d;}
+.hero-actions :is(a,button):focus-visible {outline:3px solid var(--gold); outline-offset:3px;}
+.quick-description {color:#e3dfd5; font-size:13px; margin:14px 0 0;}
+#custom-match,#practice {scroll-margin-top:16px;}
+.desk-secondary {padding-top:18px; padding-bottom:28px; border-top:1px solid var(--line);}
+.desk-secondary h2 {font-size:clamp(23px,2.4vw,34px); margin:0 0 12px;}
+.desk-secondary p {color:var(--mute); margin:0 0 14px;}
+.desk-actions {display:flex; flex-wrap:wrap; gap:10px;}
+.desk-actions button {min-height:44px; padding:10px 14px;}
+@media (max-width:550px) {
+  #desk .hero h1 {font-size:clamp(44px,12vw,70px);}
+  #desk .hero-copy {padding:28px 5vw 38px;}
+  .hero-actions .primary {flex-basis:100%; min-height:48px;}
+  .hero-actions a {flex:1; justify-content:center; padding-inline:8px;}
+}

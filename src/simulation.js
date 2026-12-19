@@ -14,6 +14,7 @@ import {
   recordLanding,
   breakOnDescent,
 } from "./environment.js";
+import {isEnvMove} from "./environment-moves.js";
 import {variation} from "./variations.js";
 import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
@@ -873,7 +874,7 @@ function contact(m,f,p,prepared=null) {
     return;
   }
   f.hit = true;
-  const heldGear = f.action === "prop" && heldPiece(m, f.slot);
+  const heldGear = (f.action === "prop" || (m.version>=39 && isEnvMove(f.action))) && heldPiece(m, f.slot);
   if (heldGear) spendPiece(m, f, heldGear.kind);
   if (guarding && parry) {
     catchStrike(m,p,f);

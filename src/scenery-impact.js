@@ -1,6 +1,7 @@
 // src/scenery-impact.js
 import {equipment,updatePiece} from "./environment.js";
 import {damageFactor} from "./endurance.js";
+import {envImpactMove} from "./environment-moves.js";
 import {stressKit} from "./wear.js";
 
 // Sweep the receiver, not the attacker's reach. A grapple release, carry
@@ -36,7 +37,7 @@ export function sceneryImpact(m,victim,emit) {
       impulse:force,side:dx*x>dz*z?1:-1,mode:"reel",zone:"body",settle:14,scenery:true};
     const e=emit(m,breaks?"break":"scenery-hit",source,victim,
       spec.name+(breaks?" gives way":" impact"));
-    Object.assign(e,{prop:o.kind,x:o.x,z:o.z,axis:yaw,zone:"body",impulse:force});
+    Object.assign(e,{prop:o.kind,x:o.x,z:o.z,axis:yaw,zone:"body",impulse:force,...(m.version>=39?{moveId:envImpactMove(o.kind,breaks)}:{})});
     return source;
   }
 }

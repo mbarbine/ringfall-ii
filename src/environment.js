@@ -3,6 +3,7 @@ import { stressKit } from "./wear.js";
 import { damageFactor } from "./endurance.js";
 // The authority owns object positions, ownership, breakage and the bounded set of floor marks.
 import { venues } from "./league.js";
+import { envImpactMove } from "./environment-moves.js";
 const speaker = {
     name: "Speaker stack",
     height: 1.65,
@@ -173,7 +174,7 @@ export function breakOnDescent(m,f,victim,emit) {
   const {x,z,slot}=victim;
   m.table={...m.table,broken:true,brokeAt:m.tick,
     landingTick:m.tick+f.duration-f.age,landingSlot:slot};
-  Object.assign(emit(m,"break",f,victim,"Through the table"),{prop:"table",x,z});
+  Object.assign(emit(m,"break",f,victim,"Through the table"),{prop:"table",x,z,...(m.version>=39?{moveId:envImpactMove("table",true)}:{})});
 }
 export function recordLanding(m, f, victim, force, emit) {
   const { x, z, outside } = victim;
@@ -222,7 +223,7 @@ export function recordLanding(m, f, victim, force, emit) {
             steps: "Steps collapse",
           }[kind] ?? equipment[kind].name + " comes down"),
     );
-    Object.assign(evt, { prop: kind, x, z });
+    Object.assign(evt, { prop: kind, x, z, ...(m.version>=39?{moveId:envImpactMove(kind,true)}:{}) });
   }
   return kind;
 }
