@@ -198,11 +198,11 @@ export function createMatch(options = {}) {
         ? "dome"
         : selectedVenue;
   const seed = (options.seed ?? 17) >>> 0;
-  const rules = Number.isInteger(options.rules) && options.rules >= 1 && options.rules <= currentRules ? options.rules : currentRules;
+  const rules = currentRules;
   const format =
     ["online", "singles", "gauntlet"].includes(mode) &&
     (["best-of-three", "sprint", "brawl","ironman"].includes(options.format) ||
-      (options.format === "ironman-5" && rules >= 8 && mode !== "gauntlet"))
+      (options.format === "ironman-5" && mode !== "gauntlet"))
       ? options.format
       : "standard";
   const designs = ids.map((id, i) => {
@@ -219,8 +219,7 @@ export function createMatch(options = {}) {
       designs,
       format,
       seed,
-      drill: Object.hasOwn(drills, options.drill) &&
-        (rules>=31 || !["skycatch","thunder","ten","hardline"].includes(options.drill)) ? options.drill : "timing",
+      drill: Object.hasOwn(drills, options.drill) ? options.drill : "timing",
       difficulty: ["rookie", "normal", "hard"].includes(options.difficulty)
         ? options.difficulty
         : "normal",
@@ -243,41 +242,38 @@ export function createMatch(options = {}) {
     },
     limit: HZ * timeLimit(format, mode, rules),
   };
-  if(rules>=34 && mode==="singles" && options.closeStart===true && options.intent!=="classic") {
+  if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
     match.players[1].cornerStyle=Math.floor(sample(match,match.players[1],0,2409)*4);
   }
-  if(rules>=31 && mode==="singles" && options.closeStart===true) {
+  if(mode==="singles" && options.closeStart===true) {
     match.options.closeStart=true;
     match.players[0].x=-.55;
     match.players[1].x=.55;
   }
   placeOpening(match,venues[venue],options.opening);
-  if(rules>=31 && ["singles","tag","royale"].includes(mode) &&
+  if(["singles","tag","royale"].includes(mode) &&
      Number.isInteger(options.discipline) && options.discipline>=0 && options.discipline<4)
     match.options.discipline=options.discipline;
-  if(rules>=26 && mode==="singles" && ["angle","press","circle"].includes(options.reply))
+  if(mode==="singles" && ["angle","press","circle"].includes(options.reply))
     match.options.reply=options.reply;
-  if(rules>=20 && mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
+  if(mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
-  if(rules>=39)match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
-  if(rules>=20 && mode==="training" && (["mat","apron"].includes(match.options.drill) ||
-     rules>=31 && match.options.drill==="thunder"))
+  match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
+  if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
-  if(rules>=5){
-    match.lock=null;
-    if(mode==="singles" && options.scouting){
-      const scout=match.players[1].scout;
-      for(const k of ["guard","grip","strike"])scout[k]=clamp(Number(options.scouting[k])||0,0,.65);
-      match.options.scouting={...scout};
-    }
-    if(mode==="training" && ["switch","pressure","iron","inside","clutch"].includes(match.options.drill)){
-      const [a,b]=match.players;
-      a.x=-.45;b.x=.45;
-      if(["iron","clutch"].includes(match.options.drill))applyLock(match,b,a);
-    }
+  match.lock=null;
+  if(mode==="singles" && options.scouting){
+    const scout=match.players[1].scout;
+    for(const k of ["guard","grip","strike"])scout[k]=clamp(Number(options.scouting[k])||0,0,.65);
+    match.options.scouting={...scout};
   }
-  if (rules>=20 && mode==="training" && match.options.drill==="runway") {
+  if(mode==="training" && ["switch","pressure","iron","inside","clutch"].includes(match.options.drill)){
+    const [a,b]=match.players;
+    a.x=-.45;b.x=.45;
+    if(["iron","clutch"].includes(match.options.drill))applyLock(match,b,a);
+  }
+  if (mode==="training" && match.options.drill==="runway") {
     match.players[0].x=-2.45;
     match.players[1].x=.75;
     match.runway=[];
@@ -286,15 +282,13 @@ export function createMatch(options = {}) {
     match.players[0].x=-.54;
     match.players[1].x=.54;
   }
-  if (rules>=14 && rehearsing(match)) {
+  if (rehearsing(match)) {
     match.players[0].x=-.52;
     match.players[1].x=.52;
   }
-  if (rules >= 4) {
-    match.objects = setPieces(venue);
-    match.marks = [];
-  }
-  if(rules>=17 && mode==="training" && options.drill==="escape") {
+  match.objects = setPieces(venue);
+  match.marks = [];
+  if(mode==="training" && options.drill==="escape") {
     match.players[0].x=-.48;
     match.players[1].x=.48;
   }
@@ -326,12 +320,12 @@ export function createMatch(options = {}) {
       lastBeat: -1,
     };
   }
-  if(rules>=24 && mode==="training") {
+  if(mode==="training") {
     const [f,p]=match.players;
     if(chaseLesson(match)) {
       f.x=-.56;p.x=.56;f.hype=100;
     }
-    if(match.options.drill==="airborne" || rules>=31 && ["ten","hardline","skycatch"].includes(match.options.drill)) {
+    if(["airborne","ten","hardline","skycatch"].includes(match.options.drill)) {
       f.x=-.56;p.x=.56;
     }
     if(match.options.drill==="breakout") {
@@ -341,7 +335,7 @@ export function createMatch(options = {}) {
     }
   }
   initializeActions(match);
-  if(rules===39 && mode==="singles")freshExhibitionCandidates.add(match);
+  if(mode==="singles")freshExhibitionCandidates.add(match);
   return match;
 }
 function random(m) {
@@ -351,7 +345,7 @@ function random(m) {
 export function nearest(m, f) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.nearest(m, f);
-  if(m.version>=31 && m.options.intentPolicy!=="classic") {
+  if(m.options.intentPolicy!=="classic") {
     const selected=m.players[["attack","grip","held","throw","thrown","carrier","carried"].includes(f.mode)?f.target:f.intentTarget];
     if(selected && selected!==f && !selected.eliminated && !onRopes(selected) &&
       !(m.options.mode==="tag" && selected.slot%2===f.slot%2) && selected.outside===f.outside)return selected;
@@ -3944,11 +3938,11 @@ export function step(m,commands={}) { return tickMatch(m,commands,false); }
 function tickMatch(m,commands,freeMount,openRules=false) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.step(m, commands);
-  if(m.version<31)return advanceMatch(m,commands);
+  if(m.version!==currentRules)throw new RangeError("Unsupported live match rules: "+m.version);
   const serial=m.serial;
   try {
     const result=advanceMatch(m,commands,freeMount,openRules);
-    if(m.version>=38)recordDamage(m,serial);
+    recordDamage(m,serial);
     return result;
   } finally {clearExchange(m);finishActions(m);}
 }
@@ -3967,44 +3961,28 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);
     const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m):undefined)??bot(m,f));
-    if(m.version>=31) {
-      const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
-      if(!human) {
-        raw.cpu=true;
-        // The release now pays its authored cost. Rest before buying a tie
-        // that cannot afford its contextually selected release.
-        if(f.mode==="ready" && raw.act==="grapple" && !raw.guard && !raw.run && p) {
-          const budget=10+releaseReserve(m,f,p);
-          if(f.stamina<budget) {
-            reserveGrip(f,p,budget);
-            const d=dist(f,p)||1;
-            Object.assign(raw,{act:null,x:(f.x-p.x)/d*.48,z:(f.z-p.z)/d*.48});
-          }
+    const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
+    if(!human) {
+      raw.cpu=true;
+      // Reserve the complete release cost before acquiring a CPU tie.
+      if(f.mode==="ready" && raw.act==="grapple" && !raw.guard && !raw.run && p) {
+        const budget=10+releaseReserve(m,f,p);
+        if(f.stamina<budget) {
+          reserveGrip(f,p,budget);
+          const d=dist(f,p)||1;
+          Object.assign(raw,{act:null,x:(f.x-p.x)/d*.48,z:(f.z-p.z)/d*.48});
         }
       }
-      if(m.options.mode!=="training")readApproach(m,f,p,raw);
-      const input=contextualCommand(m,f,p,raw);
-      if(human)recordDecision(m,f,p,raw,input);
-      const assist=m.version>=39 && human;
-      const scheduled=commandFor(f,assist?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
-        assist?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null);
-      const landing=landingInput(m,f,p,scheduled);
-      return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
     }
-    if(m.version>=25 && m.options.mode!=="training") {
-      const p=nearest(m,f);
-      readApproach(m,f,p,raw);
-      if(human) {
-        const command=m.version>=33?landingInput(m,f,p,raw):raw;
-        const input=contextualCommand(m,f,p,command);
-        recordDecision(m,f,p,raw,input);
-        return m.version>=31?commandFor(f,input,m.tick,m.version,p):sequence(m,f,p,input);
-      }
-    }
-    const input=m.version>=21 && human?contextualCommand(m,f,nearest(m,f),raw):raw;
-    return m.version>=21 && human?commandFor(f,input,m.tick,m.version,nearest(m,f)):input;
+    if(m.options.mode!=="training")readApproach(m,f,p,raw);
+    const input=contextualCommand(m,f,p,raw);
+    if(human)recordDecision(m,f,p,raw,input);
+    const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
+      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null);
+    const landing=landingInput(m,f,p,scheduled);
+    return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });
-  if(m.version>=36)releaseChoice(m,inputs,commands,emit);
+  releaseChoice(m,inputs,commands,emit);
   if (m.standCount) {
     if(m.version>=31)objectTick(m,objectAPI,{damage:false});
     const c = m.standCount,
@@ -4139,8 +4117,8 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     emit(m,"reversal",f,owner,"Fought out of the grip");
   }
   initialGripContests(m,inputs,commands);
-  const matPair=m.version>=20 ? pairedMat(m,inputs,freeMount) : 0;
-  const paired=matPair | (m.version>=17 && (!matPair || m.players.length>2) &&
+  const matPair=pairedMat(m,inputs,freeMount);
+  const paired=matPair | ((!matPair || m.players.length>2) &&
     !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0);
   beginExchange(m);
   for (const f of m.players) {
@@ -4148,13 +4126,13 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     if (m.phase !== "live" || m.intermission) break;
     advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
-  if(m.version>=31)settleExchange(m,contactFrame,contact,terminal,(match,fatal)=>{
+  settleExchange(m,contactFrame,contact,terminal,(match,fatal)=>{
     if(reserveTicks(match) || match.options.mode==="training" || match.options.mode==="royale")return false;
     if(fatal.length!==match.players.filter(p=>!p.eliminated).length)return false;
     for(const {p} of fatal)if(p.mode!=="down")knockdown(match,p,2.2);
     end(match,null,"Double knockout");return true;
   });
-  if(m.version>=25)settleDecisions(m);
+  settleDecisions(m);
   if(m.phase==="live" && chaseLesson(m)) {
     const [a,b]=m.players;
     if(a.mode==="ready" && b.mode==="ready") {

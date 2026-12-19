@@ -26,6 +26,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { readReleaseAssets } from "./release-evidence.mjs";
 
 export const QUALIFY_STAGES = Object.freeze([
+  { id: "modern-boundary", label: "modern runtime source boundary", command: ["npm", "run", "check:modern"] },
   { id: "suite", label: "§3A full suite", command: ["npm", "test"] },
   { id: "legacy", label: "legacy rules compatibility", command: ["npm", "run", "test:legacy"] },
   { id: "rooms", label: "room integration", command: ["npm", "run", "test:rooms"] },
