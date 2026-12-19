@@ -32,9 +32,11 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
      if(groundLegal(m,{...f,mode:"ready"},landed,candidate))return candidate;
    }
  }
- // A running jump already owns its flight line. Keep ordinary air attacks
- // available unless an explicit forward Run chord qualifies a rush route.
- if(f.mode==="jump"&&f.jumpRun&&input.run&&toward>.75&&motion>=.48&&same&&
+ const facing=gap?(Math.sin(f.angle??0)*dx+Math.cos(f.angle??0)*dz)/gap:0;
+ const forward=motion>=.48?toward>.75:motion<.3&&facing>.85;
+ // A running jump already owns its flight line. A centered stick may
+ // request a rush when facing the rival, just as during grounded running.
+ if(f.mode==="jump"&&f.jumpRun&&input.run&&forward&&same&&
     ["ready","stun","attack","taunt"].includes(p.mode)&&
     ["punch","kick"].includes(input.act)&&gap>=.70&&gap<=2.1){
    const candidate={...input,act:input.act==="kick"?"kung":"smack"};
@@ -50,8 +52,6 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  const attackable=["ready","stun","attack","taunt"].includes(p.mode)&&same&&!p.eliminated;
  if(!attackable||m.objects?.some(o=>o.owner===f.slot&&o.brokenAt==null))return input;
  // Preserve manual sprint, retreat, lateral steering, guard chords and explicit direct attacks.
- const facing=gap?(Math.sin(f.angle??0)*dx+Math.cos(f.angle??0)*dz)/gap:0;
- const forward=motion>=.48?toward>.75:motion<.3&&facing>.85;
  const stride=f.runTicks>=9||f.rebound>0||f.coast>0;
  // Guard-return timing owns ordinary strikes, even when the player held Run.
  const counter=f.guardContact&&m.tick-f.guardContact.t>=0&&m.tick-f.guardContact.t<=16;
