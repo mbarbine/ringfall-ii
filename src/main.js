@@ -2099,7 +2099,9 @@ function advancePlay(now, singleStep = false) {
           }
           if(!gym){
             const player=match.players[0];
+            const physical=cmd;
             cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover);
+            input.noteTranslation(physical,cmd);
             cmd=surgeInput(match,cmd,studio.surge);
           }
           // Keep the opponent at the bell until both the renderer and player
