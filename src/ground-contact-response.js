@@ -3,6 +3,7 @@
 // the receiver as though struck. Nonnegative recoil avoids a reverse dip.
 const profiles=Object.freeze({
   senton:[1.10,5,22,.25,.70],
+  standing_stomp:[.89,3,16,.15,.79],
   elbow_drop:[.88,3,15,.44,.48],
   leg_drop:[.99,4,19,.20,.65],
   head_plunge:[1.02,3,18,.32,.62],

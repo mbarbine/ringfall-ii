@@ -10,8 +10,10 @@ import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { advanceFreeMount, freeMountReversalOpen } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
+import {standingStomp,localStompChoice} from "./local-ground-stomp.js";
 
 export const actions = {
+  standing_stomp:standingStomp,
   senton:{name:"Blue Ridge Senton",cost:18,contact:36,end:79,damage:19,reach:-.17},
   elbow_drop: {name:"Jumping elbow drop", cost:13, contact:28, end:65, damage:14, reach:.35},
   leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
@@ -240,6 +242,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
     plan.finish={...opt.end,[opt.axis]:opt.end[opt.axis]+opt.sign*.18};
   } else {
     if(!inside(m,f,arrival))return false;
+    if(id==="standing_stomp"&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
     if(drag) {
       const mag=Math.hypot(cmd.x,cmd.z);
       const x=mag>.32?cmd.x/mag:-Math.sin(angle), z=mag>.32?cmd.z/mag:-Math.cos(angle);
@@ -274,7 +277,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   state(p,"grounded",def.end,id,f.slot);
   if(m.version>=39)f.activePressId=active;
   f.matPlay=p.matPlay=plan;
-  Object.assign(emit(m,pull||drag?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  Object.assign(emit(m,pull||drag||id==="standing_stomp"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
   if(m.version>=39)matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
@@ -344,7 +347,9 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     for(const a of m.players) {
       const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
       if(onTheWayDown(m,a,p,cmd,api))return (1<<a.slot)|(1<<p.slot);
-      const id=matChoice(m,a,p,cmd);
+      // Local-only opt-in; ordinary match authority never selects this ID.
+      const stomp=freeMount&&cmd.act==="slam"&&localStompChoice(m,a,p,cmd,matOption(m,a,p),freeMount);
+      const id=stomp||matChoice(m,a,p,cmd);
       if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
     }
     return 0;
@@ -538,10 +543,10 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       stressKit(p,follow?.04:.11);
     }
     const side=follow && t===66?-g.side:g.side;
-    const type=miss?"miss":guard?"block":follow?"punch":"dive-hit";
+    const type=miss?"miss":guard?"block":follow?"punch":id==="standing_stomp"?"kick":"dive-hit";
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
-      zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:1.12});
+      zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:id==="standing_stomp"?.88:1.12});
     if(m.version>=39 && follow && g.press) {
       matReceipt(m,f,g.press,"started",undefined,{move:event.move,actionInstance:f.actionInstance});
       g.press=null;

@@ -1282,7 +1282,8 @@ function paintHud(m = match) {
   }
   const tip = guidance(m,p,input.keys);
   const localLandingCalls=!ws&&!gym&&!training&&!replay&&!m.result&&m.version>=39&&m.options.mode==="singles";
-  const callsVisible=showCalls(m,p,nearest(m,p),tip,gear,!!replay,localLandingCalls);
+  const localGround=!ws&&!replay&&!m.result&&m.version===39&&!!(gym?.openRulesCard||gym?.lesson===freeMountLesson);
+  const callsVisible=showCalls(m,p,nearest(m,p),tip,gear,!!replay,localLandingCalls,localGround);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
@@ -1330,7 +1331,8 @@ function paintHud(m = match) {
       const diving=act==="fly" && (row[0]==="Leg drop" ||
         p.mode==="attack" && nearest(m,p)?.mode==="down");
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
-      label(padLabels[act],rush[act]??baseName);
+      const localStomp=localGround&&act==="slam"&&p.mode==="ready"&&nearest(m,p)?.mode==="down"&&tip.mat&&!input.aim.guard;
+      label(padLabels[act],localStomp?"Stomp":rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");

@@ -7,6 +7,7 @@ import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js"
 import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
+import {stompPose} from "./local-ground-stomp.js";
 import {groundContactResponse} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
@@ -97,6 +98,12 @@ export function matMotion(a,f) {
   const lift=g.landed===false?0:1;
   const locomotion=hold?Math.sin(Math.PI*smooth((t-impact)/(f.duration-impact-9))):0;
   let height=1-.24*gather, pitch=.12+.22*gather, roll=0, yaw=0, z=0;
+  if(id==="standing_stomp"){
+    const step=stompPose(t,impact,f.duration);
+    // Keep the pelvis over the planted support boot, not a flying drop.
+    anchor(a,1-.09*step.load,-.035*step.load,.10+.15*step.load,-side*.10*step.load,side*.06*step.load);
+    return {stomp:step,side};
+  }
   if(hold) {
     const lower=pull?smooth((t-30)/20):0;
     height=1-weight*(pull?.30+.16*lower+.08*locomotion:.4+.09*locomotion);
@@ -207,6 +214,25 @@ export function matLimbs(actor,f,partner,other) {
           catchSide?-.69:-.98,s,.34,.45,Math.max(pose.bridgeLift*.68,pose.bridgeCatch));
       }
       if(up)aim(leg,s*.20,.111,s*.17,s*.18,.18,1,up);
+      continue;
+    }
+    if(pose.stomp){
+      const {lift,reach,load,fit}=pose.stomp;
+      const ankle=c.ankle.y,floor=actor.root.position.y;
+      if(lead){
+        const fitWeight=f.matPlay.evade?0:fit;
+        aim(leg,s*.17,ankle+lift,.08+.56*reach,s*.25,.20,1);
+        if(fitWeight){
+          partner.bones.chest.getWorldPosition(markTarget);
+          markTarget.y=Math.max(floor+ankle,markTarget.y+.13);
+          leg.tip.getWorldPosition(stompTarget).lerp(markTarget,fitWeight);
+          pole.set(s*.22,.24,1).applyQuaternion(q);
+          solveChain(leg,stompTarget,pole,{tip:floor+ankle,bend:floor+.12});
+        }
+      }else{
+        aim(leg,s*.23,ankle,-.16*load,s*.24,.22,1,1,null,{tip:floor+ankle,bend:floor+.12});
+      }
+      aim(arm,s*(.32+.15*load),1.02+.20*load,.28-.12*load,s,.5,-.35);
       continue;
     }
     if(hold) {
@@ -325,6 +351,6 @@ export function matLimbs(actor,f,partner,other) {
     }
   }
 }
-const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(),headAngle=new Quaternion(),elbowPoint=new Vector3(),elbowHand=new Vector3();
+const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(),headAngle=new Quaternion(),elbowPoint=new Vector3(),elbowHand=new Vector3(),stompTarget=new Vector3();
 
 
