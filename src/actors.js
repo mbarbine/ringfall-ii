@@ -36,6 +36,7 @@ import { landingSoreness } from "./house.js";
 import {variationPose} from "./variation-pose.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
+import {recoveryStep} from "./contact-recovery.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait} from "./athletic-motion.js";
@@ -669,6 +670,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.x += response.pitch;
       pivot.rotation.z += response.roll;
       pivot.position.y -= response.sink;
+      if(a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard){
+        const settle=recoveryStep(f.reaction,tick-f.reaction.t,style.lead,style.lead,f.angle,f.duration);
+        const side=f.reaction?.side===-1?-1:1,leg=f.reaction?.zone==="leg";
+        // Transfer weight under the protecting shoulder rather than adding a
+        // second full hit reaction. Bound this correction to a small stance shift.
+        pivot.position.x-=side*(leg?.065:.032)*settle.brace;
+        pivot.position.y-=(leg?.045:.023)*settle.brace;
+        pivot.rotation.z-=side*(leg?.075:.035)*settle.brace;
+      }
     }
     pivot.rotation.x -= guardYield * .188;
     pivot.position.z -= guardYield * .096;
