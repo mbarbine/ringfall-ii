@@ -3,6 +3,13 @@ import {byteRange,mediaPath,matchETag} from "./media-policy.js";
 const immutable="public, max-age=31536000, immutable";
 const validEntry=e=>e&&/^[a-f0-9]{64}$/.test(e.sha256)&&Number.isSafeInteger(e.size)&&e.size>0&&
   e.key==="media/v1/"+e.sha256&&typeof e.type==="string"&&/^(?:image|audio|video|model)\/[a-z0-9.+-]+$/.test(e.type);
+export function objectMatches(object,entry){
+ if(!object||object.size!==entry.size)return false;
+ const digest=object.checksums?.sha256;
+ if(digest==null)return true;
+ if(!(digest instanceof ArrayBuffer)||digest.byteLength!==32)return false;
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")===entry.sha256;
+}
 function responseHeaders(entry){
  return new Headers({"Content-Type":entry.type,"Cache-Control":immutable,"ETag":'"sha256-'+entry.sha256+'"',
    "Accept-Ranges":"bytes","X-Content-Type-Options":"nosniff","X-FRWF-Media":"r2"});
@@ -23,11 +30,11 @@ export async function deliverMedia(request,env,ctx,manifest,cache){
  const cacheable=request.method==="GET"&&!rangeHeader&&!conditional;
  const key=new Request(url.origin+"/__frwf_media_cache/v1/"+entry.sha256+"?type="+encodeURIComponent(entry.type));
  try{
-  if(cacheable&&cache){const cached=await cache.match(key).catch(()=>null);if(cached)return withSource(cached,"r2-cache");}
+  if(cacheable&&cache){const cached=await cache.match(key).catch(()=>null);if(cached&&cached.status===200&&cached.headers.get("etag")===etag&&cached.headers.get("content-length")===String(entry.size))return withSource(cached,"r2-cache");}
   const notModified=matchETag(request.headers.get("if-none-match"),etag);
   const metaOnly=request.method==="HEAD"||notModified;
   const object=metaOnly?await env.MEDIA.head(entry.key):await env.MEDIA.get(entry.key,range?{range}:undefined);
-  if(!object||object.size!==entry.size){await object?.body?.cancel?.();return fallback();}
+  if(!objectMatches(object,entry)){await object?.body?.cancel?.();return fallback();}
   if(notModified)return new Response(null,{status:304,headers});
   if(metaOnly){headers.set("Content-Length",String(entry.size));return new Response(null,{headers});}
   if(!object.body)return fallback();

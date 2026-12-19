@@ -69,6 +69,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const config=r2Config(await readFile(join(root,"wrangler.jsonc"),"utf8"),values.bucket);
   if(values.upload||values.verify)console.log("Verified remote objects: "+await sync(manifest,values.bucket,!!values.upload));
   if(values.prepare){
+   // A failed refresh must not leave a previous deployable overlay behind.
+   await rm(join(root,"wrangler.r2.generated.jsonc"),{force:true});
+   await rm(join(root,"edge/media-manifest.generated.json"),{force:true});
    // Verify all bytes before creating a deployable overlay.
    console.log("Verified remote objects: "+await sync(manifest,values.bucket,false));
    await writeFile(join(root,"edge/media-manifest.generated.json"),JSON.stringify(manifest,null,2)+"\n");

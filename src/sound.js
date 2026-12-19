@@ -3,6 +3,13 @@ import {impactProfile} from "./combat-expression.js";
 // All clients use the same cue clock. No timers or looping sources survive a mute.
 const mixes = new WeakMap();
 const impactLevels = new WeakMap();
+const destinations = new WeakMap();
+// A dedicated export context never routes to speakers or the microphone.
+export function captureSoundDestination(ctx,destination){
+  if(mixes.has(ctx))throw Error("Audio mix already started");
+  if(!destination||destination.context!==ctx)throw Error("Invalid capture destination");
+  destinations.set(ctx,destination);
+}
 export function setImpactVolume(ctx,level) {
   if(ctx && Number.isFinite(level))impactLevels.set(ctx,clamp(level,0,1.6));
 }
@@ -29,7 +36,7 @@ function mix(ctx) {
     output.curve = Float32Array.from({length:1025}, (_, i) =>
       .72 * Math.tanh((i / 512 - 1) * 1.55));
   }
-  output.connect(ctx.destination);
+  output.connect(destinations.get(ctx)??ctx.destination);
   bus = {output, lastReaction:-Infinity, lastCheer:-Infinity, active:new Set()};
   mixes.set(ctx, bus);
   // Decode the existing house recording once for short, off-centre sections.
