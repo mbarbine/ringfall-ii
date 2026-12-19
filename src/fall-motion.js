@@ -34,7 +34,9 @@ export function fallMotion(actor,f,m) {
   const side=hit?.side || actor.motion.lead;
   const mass=fighters[f.id].physics.massKg;
   const gain=Math.min(1.48,(hit?.impulse??(.84+(hit?.weight??.15)*.8))*
-    Math.sqrt(105/mass))*(1-smooth((age-29)/17))*(1-smooth(actor.mat.rise/.12));
+    Math.sqrt(105/mass))*(1-smooth((age-29)/17))*(1-smooth(actor.mat.rise/.12))*
+    (actor.mat.strikePlan&&actor.mat.strikePlan.direction!=="backward"?smooth((f.age-actor.mat.directionalEnd)/6):1);
+  if(actor.mat.strikePlan&&!gain)return;
   const t=age/60;
   const shake=spring(t,21,6.5)*gain;
   const neck=spring(t-.035,26,7.1)*gain;
