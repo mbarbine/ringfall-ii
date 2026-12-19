@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createVisualActionAudit} from '../src/visual-action-audit.js';
-const rig=()=>({bones:Object.fromEntries(['pelvis','leftHand','rightHand','leftFoot','rightFoot','head','chest'].map(n=>[n,{matrixWorld:{elements:Array(16).fill(0)}}]))});
-const receipt=(id,status='started',act='punch')=>({seq:id,pressId:id,act,status,move:'jab',actionInstance:id});
+const rig=()=>({bones:Object.fromEntries(['pelvis','leftHand','rightHand','leftFoot','rightFoot','head','chest'].map(n=>[n,{matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}}]))});
+const receipt=(id,status='started',act='punch',move='jab')=>({seq:id,pressId:id,act,status,move,actionInstance:id});
 test('ten distinct punch starts require ten distinct presented limb motions',()=>{
  const a=createVisualActionAudit(),actor=rig();
  for(let id=1;id<=10;id++){
@@ -36,4 +36,49 @@ test('invalid rig samples and long frame gaps are visible, storage is bounded an
  assert.deepEqual(a.report().rows.map(r=>r.pressId),[2,3]);
  assert.equal(a.report().invalid,2);assert.equal(a.report().maxGapMs,500);
  a.reset();assert.deepEqual(a.report(),{frames:0,invalid:0,maxGapMs:0,rows:[]});
+});
+test('rigid turning, translation and scale do not count as attack motion',()=>{
+ const a=createVisualActionAudit(),actor=rig();
+ a.receipts({inputReceipts:[receipt(1)]});
+ const f={actionInstance:1,action:'jab',strikeKey:'P'};
+ for(let n=0;n<8;n++){
+  const c=Math.cos(n*.4),s=Math.sin(n*.4),scale=1+n*.1;
+  actor.bones.pelvis.matrixWorld.elements=[c*scale,0,-s*scale,0,0,scale,0,0,s*scale,0,c*scale,0,n,2,-n,1];
+  for(const [i,b] of Object.entries(actor.bones).filter(([name])=>name!=='pelvis').entries()){
+   const x=i*.2,z=.4;
+   b[1].matrixWorld.elements.splice(12,3,n+scale*(c*x+s*z),2+scale*.5,-n+scale*(-s*x+c*z));
+  }
+  a.frame(f,actor,n*16);
+ }
+ assert.equal(a.report().invalid,0);assert.ok(a.report().rows[0].motion<1e-10);
+});
+test('resolved headbutt uses head motion, not hand motion or original command',()=>{
+ for(const move of ['headbutt','tie_headbutt','mat_headbutt','head_bop']){
+  const a=createVisualActionAudit(),actor=rig();
+  a.receipts({inputReceipts:[receipt(1,'started','punch',move)]});
+  const f={actionInstance:1,action:move,strikeKey:'P'};
+  a.frame(f,actor,0);
+  actor.bones.leftHand.matrixWorld.elements[12]=.5;a.frame(f,actor,16);
+  assert.equal(a.report().rows[0].motion,0);
+  actor.bones.head.matrixWorld.elements[14]=.25;a.frame(f,actor,32);
+  assert.equal(a.report().rows[0].motion,.25);assert.equal(a.report().rows[0].kind,'P');
+ }
+});
+test('kick motion excludes hands and head',()=>{
+ const a=createVisualActionAudit(),actor=rig();
+ a.receipts({inputReceipts:[receipt(1,'started','kick','high_kick')]});
+ const f={actionInstance:1,action:'high_kick',strikeKey:'K'};
+ a.frame(f,actor,0);actor.bones.head.matrixWorld.elements[12]=.8;actor.bones.rightHand.matrixWorld.elements[12]=.9;a.frame(f,actor,16);
+ assert.equal(a.report().rows[0].motion,0);
+ actor.bones.rightFoot.matrixWorld.elements[13]=.3;a.frame(f,actor,32);
+ assert.equal(a.report().rows[0].motion,.3);
+});
+test('singular root matrices reject samples and do not bridge missing poses',()=>{
+ const a=createVisualActionAudit(),actor=rig();
+ a.receipts({inputReceipts:[receipt(1)]});const f={actionInstance:1,action:'jab',strikeKey:'P'};
+ a.frame(f,actor,0);actor.bones.pelvis.matrixWorld.elements[0]=0;a.frame(f,actor,16);
+ actor.bones.pelvis.matrixWorld.elements[0]=1;actor.bones.leftHand.matrixWorld.elements[12]=5;a.frame(f,actor,32);
+ assert.equal(a.report().invalid,1);assert.equal(a.report().rows[0].motion,0);
+ actor.bones.leftHand.matrixWorld.elements[12]=5.25;a.frame(f,actor,48);
+ assert.equal(a.report().rows[0].motion,.25);
 });
