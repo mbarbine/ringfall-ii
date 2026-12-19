@@ -62,7 +62,9 @@ export function recentInputSequence(receipts,now,duration=5000) {
     const decision=entry.authority??entry;
     const status=traceStatuses[decision.status];
     if(!status)return "";
-    const action=traceActions[entry.act]??"Move";
+    const original=traceActions[entry.act]??"Move";
+    const sent=traceActions[entry.sentAct];
+    const action=sent&&entry.sentAct!==entry.act?original+" → "+sent:original;
     const name=decision.status==="started" && moves[decision.move]?.displayName;
     if(name)return action+" → "+name+" started";
     const stopped=["expired","rejected","canceled"].includes(decision.status);

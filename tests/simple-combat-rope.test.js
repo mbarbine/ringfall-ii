@@ -13,7 +13,7 @@ test("local assist preserves physical identity, guard and existing legal command
  assert.equal(input(kick,f,p,{...m,version:38}),kick);
  assert.equal(input(kick,f,p,{...m,options:{mode:"training"}}),kick);
  assert.equal(input({...kick,run:true},{...f,runTicks:11}).act,"kung");
- assert.equal(input({...kick,run:true},{...f,runTicks:20}).act,"kick");
+ assert.equal(input({...kick,run:true},{...f,runTicks:20}).act,"kung");
  assert.equal(input({act:"grapple",pressId:13},{...f,mode:"grip",target:1},{...p,mode:"held",target:0}).act,"throw");
  assert.equal(input({act:"grapple",run:true},{...f,mode:"grip",target:1},{...p,mode:"held",target:0}).act,"grapple");
  assert.deepEqual(input({act:"action"},{...f,x:5.4,z:4}),{act:"action",x:-1,z:-1});
@@ -44,4 +44,16 @@ test("a remote downed opponent cannot block climbing; an eligible cover still wi
  assert.deepEqual(assist({act:"action"},false),{act:"action",x:-1,z:-1});
  assert.deepEqual(assist({act:"action"},true),{act:"action"});
  assert.deepEqual(assist({act:"corner",pressId:7},true),{act:"action",pressId:7,x:-1,z:-1});
+});
+
+test("deliberate sprint and running jump attacks retain route access without stealing retreat or counters",()=>{
+ const kick={act:"kick",run:true,x:1,z:0,pressId:27};
+ assert.equal(input(kick,{...f,runTicks:45}).act,"kung");
+ assert.equal(input({...kick,x:-1},{...f,runTicks:45}).act,"kick");
+ assert.equal(input({...kick,x:0},{...f,runTicks:45,angle:Math.PI/2}).act,"kung");
+ assert.equal(input({...kick,x:0},{...f,runTicks:45,angle:-Math.PI/2}).act,"kick");
+ assert.equal(input(kick,{...f,mode:"jump",jumpRun:true,age:8}).act,"kung");
+ assert.equal(input({...kick,run:false},{...f,mode:"jump",jumpRun:true,age:8}).act,"kick");
+ assert.equal(input(kick,{...f,runTicks:45,guardContact:{t:92}},p,{...m,tick:100}).act,"kick");
+ assert.equal(simpleCombatInput(m,{...f,runTicks:45},p,kick,v,()=>false),kick);
 });

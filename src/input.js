@@ -69,8 +69,8 @@ function captureReceipt(input,edge,status,reason,queueMs) {
   if(index>=0)log[index]=entry;
   else {log.push(entry);if(log.length>inputCaptureHistoryLimit)log.shift();}
 }
-function authoritySnapshot({status,reason,tick,move}) {
-  return {status,reason,tick,...(status==="started" && move ? {move} : {})};
+function authoritySnapshot({status,reason,tick,move,act}) {
+  return {status,reason,tick,...(act?{act}:{}),...(status==="started" && move ? {move} : {})};
 }
 function discardCaptures(input,reason) {
   for(const edge of input.edges)captureReceipt(input,edge,"canceled",reason);
@@ -277,6 +277,11 @@ export class Input {
     // Run after the keyboard/pointer handler has updated held state. Polling
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
+  }
+  noteTranslation(raw,command) {
+    if(raw?.pressId==null||!raw.act||raw.act===command.act)return;
+    const entry=this.captureHistory?.find(row=>row.pressId===raw.pressId&&row.status==="dispatched");
+    if(entry)entry.sentAct=command.act;
   }
   observeAuthority(fighter) {
     const rows=fighter?.inputReceipts,log=this.captureHistory;

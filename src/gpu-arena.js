@@ -10,6 +10,8 @@ import {simpleCombatInput} from "./simple-combat-input.js";
 import {FixedClock} from "./gpu-arena-clock.js";
 import {arenaControls} from "./gpu-arena-controls.js";
 import {soundEvents,muteEffects} from "./sound.js";
+import {gpuImpactFX} from "./gpu-impact-fx.js";
+import {pressTrace,traceSummary} from "./gpu-impact-samples.js";
 const $=id=>document.getElementById(id);
 for(const id of ["player","rival"])for(const fighter of roster){
  const option=document.createElement("option");option.value=fighter.id;option.textContent=fighter.name;$(id).append(option);
@@ -23,7 +25,7 @@ function report(state){
  const m=state.fight.match;
  return {schema:1,experimental:true,productionShaderParity:false,requested:state.requested,backend:state.backend,
   fallback:state.fallback??null,card:m.options,tick:m.tick,result:m.result??null,events:state.events,
-  receipts:state.receipts,inputChanges:state.inputs,droppedInput:controls.dropped-state.droppedAtStart,
+  receipts:state.receipts,physicalInput:traceSummary(state.presses,state.receipts),inputChanges:state.inputs,droppedInput:controls.dropped-state.droppedAtStart,
   droppedWallMs:state.droppedMs+clock.dropped,frameIntervals:state.frames.length?summarizeFrames(state.frames):null,
   viewport:[state.renderer.domElement.width,state.renderer.domElement.height]};
 }
@@ -31,7 +33,7 @@ function close(){
  const state=running;running=null;cancelAnimationFrame(frameHandle);controls.reset();paused=true;
  if(!state)return;
  lastReport=report(state);
- state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
+ state.fx.close();state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
  state.renderer.domElement.remove();state.renderer.dispose();
  if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
 }
@@ -64,23 +66,24 @@ function camera(state){
  cam.lookAt(state.look);
 }
 async function stage(requested,card,reduce){
- let backend,scene,fight,ground;
+ let backend,scene,fight,ground,fx;
  try{
   backend=await rendererFor(requested);
   scene=fixture(960,540);
   ground=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x242831,roughness:.94}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.67;scene.scene.add(ground);
   fight=await addFightFixture(scene.scene,{...card,reduced:reduce});
-  const state={...backend,requested,scene,fight,ground,events:[],receipts:[],inputs:[],frames:[],
+  fx=gpuImpactFX(scene.scene);
+  const state={...backend,requested,scene,fight,ground,fx,blood:card.blood,reduced:reduce,events:[],receipts:[],presses:[],inputs:[],frames:[],
    lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0,
    look:new T.Vector3(),first:true,audio:null};
   backend.renderer.toneMapping=T.ACESFilmicToneMapping;backend.renderer.toneMappingExposure=1.03;
-  resize(state);scene.advance(0,false);fight.draw();camera(state);
+  resize(state);scene.advance(0,false,fight.match.events,reduce);fight.draw();camera(state);
   await backend.renderer.compileAsync(scene.scene,scene.camera);
   backend.renderer.render(scene.scene,scene.camera);
   return state;
  }catch(error){
-  fight?.close();scene?.close();ground?.geometry.dispose();ground?.material.dispose();backend?.renderer.dispose();
+  fx?.close();fight?.close();scene?.close();ground?.geometry.dispose();ground?.material.dispose();backend?.renderer.dispose();
   throw error;
  }
 }
@@ -89,7 +92,7 @@ function hud(state){
  $("p-hp").value=a.hp;$("r-hp").value=b.hp;
  $("p-energy").textContent="Stamina "+Math.round(a.stamina)+" · "+a.mode;
  $("r-energy").textContent="Stamina "+Math.round(b.stamina)+" · "+b.mode;
- const last=state.events.at(-1);
+ const last=state.events.findLast(e=>e.outcome);
  if(last)$("contact").textContent=(last.label??last.move??last.type)+" · "+(last.outcome??last.type);
  if(m.result)$("status").textContent="Bout complete · "+m.result.method+" · "+(m.result.winner==null?"Draw":m.result.winner===0?"Player wins":"Opponent wins");
 }
@@ -97,6 +100,8 @@ function updateTick(state){
  const m=state.fight.match,[f]=m.players,p=nearest(m,f);
  const raw=cleanInput(controls.sample(),m.version);
  const command=simpleCombatInput(m,f,p,raw,venues[m.options.venue],rushRoute,canCover);
+ const physical=pressTrace(raw,command,m.tick);
+ if(physical)state.presses.push(physical);
  const encoded=JSON.stringify(command);
  if(encoded!==state.lastInput){state.inputs.push([m.tick,command]);state.lastInput=encoded;}
  state.fight.tick(command);
@@ -107,6 +112,7 @@ function updateTick(state){
  // Diagnostics are capped, not the combat simulation.
  if(state.events.length>4000)state.events.splice(0,state.events.length-4000);
  if(state.receipts.length>4000)state.receipts.splice(0,state.receipts.length-4000);
+ if(state.presses.length>2000)state.presses.splice(0,state.presses.length-2000);
  if(state.inputs.length>20000)state.inputs.splice(0,state.inputs.length-20000);
 }
 function frame(now){
@@ -115,11 +121,13 @@ function frame(now){
   if(state.lastFrame!==null){state.frames.push(Math.max(0,now-state.lastFrame));if(state.frames.length>360)state.frames.shift();}
   state.lastFrame=now;
   clock.frame(now,()=>{if(!state.fight.match.result)updateTick(state);});
-  state.scene.advance(state.fight.match.tick,false);state.fight.draw();camera(state);
+  const match=state.fight.match;
+  state.scene.advance(match.tick,false,match.events,state.reduced);state.fight.draw();
+  state.fx.draw(match,state.fight.actors,state.blood&&$("blood").checked,state.reduced||media.matches);camera(state);
   state.renderer.render(state.scene.scene,state.scene.camera);hud(state);
   if(state.fight.match.tick%30<5)$("diagnostics").textContent=JSON.stringify({
    backend:state.backend,tick:state.fight.match.tick,frames:state.frames.length?summarizeFrames(state.frames):null,
-   lastReceipt:state.receipts.at(-1),lastEvent:state.events.at(-1),drawCalls:state.renderer.info.render.drawCalls??state.renderer.info.render.calls
+   physicalInput:traceSummary(state.presses.slice(-12),state.receipts),lastReceipt:state.receipts.at(-1),lastEvent:state.events.at(-1),drawCalls:state.renderer.info.render.drawCalls??state.renderer.info.render.calls
   },null,2);
   if(state.fight.match.result){setPause(true);return;}
   frameHandle=requestAnimationFrame(frame);
