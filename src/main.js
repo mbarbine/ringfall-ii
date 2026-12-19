@@ -1,4 +1,8 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
+import {createVisualActionAudit} from "./visual-action-audit.js";
+// Opt-in local browser qualification only; expose no mutable match or rig.
+const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
+if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
@@ -341,6 +345,7 @@ function controlledSeat(){
 }
 function observeLocalInput(fighter){
   input.observeAuthority(fighter);
+  visualAudit?.receipts(fighter);
   if(settings.stats)rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
 }
 function rememberStroke(tick,at){
@@ -1321,7 +1326,7 @@ function paintHud(m = match) {
   padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
   const localControls=!training&&!m.standCount&&(p.mode!=="throw"||callsVisible||gym?.openRulesCard)
-    ? localCombatAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton,{network:ws,replay,gym})
+    ? localCombatAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton,{network:ws,replay,gym},earlyRunRoute)
     : null;
   label(padLabels.jump,localControls?.jump ?? jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
   padLabels.jump.dataset.command="jump";
@@ -1529,8 +1534,10 @@ function paintHud(m = match) {
   }
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
+  if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,localControls.kick);
+  if(!lift && !reply && localControls?.punch)label(padLabels.punch,localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
-    label(coach,(p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
+    label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {
     const interrupted=interruptedStrike(m,p);
     if(interrupted)label(coach,interrupted);
@@ -1572,6 +1579,7 @@ async function getArena(rules = currentRules) {
 }
 function beginView() {
   runtimeBoundary.clear();
+  visualAudit?.reset();
   optionalFeedback.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
@@ -2343,6 +2351,10 @@ function drawFrame() {
             )
           : match;
       arena.draw(visual, dt);
+      if(visualAudit && !ws && !replay && visual.phase==="live"){
+        const seat=controlledSeat();
+        visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now());
+      }
       if(!ws && !replay && settings.stats)measureStrike(visual);
       pendingImpact = null;
       // Match network sound and damage feedback to the displayed packet time.

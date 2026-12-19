@@ -1,0 +1,32 @@
+// src/exchange-cinema.js
+// Continuous framing from recorded action state; no input or time ownership.
+const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+const smooth=n=>{const t=clamp(n);return t*t*(3-2*t);};
+export function exchangeCinema(m,live,phone=false){
+  if(m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
+  const [a,b]=live,scale=phone?.55:1;
+  const range=Math.hypot(a.x-b.x,a.z-b.z);
+  if(!Number.isFinite(range))return null;
+  const latest=m.events.findLast(e=>e.t<=m.tick&&m.tick-e.t<30&&(typeof e.outcome==='string'||['reversal','switch','escape','throw'].includes(e.type)));
+  const age=latest?m.tick-latest.t:0;
+  const beat=latest?smooth(age/5)*(1-smooth((age-5)/25)):0;
+  const strike=live.find(f=>f.mode==='attack');
+  const grip=live.some(f=>['grip','held','trapped','carrier','carried'].includes(f.mode));
+  const lift=live.some(f=>['throw','thrown'].includes(f.mode));
+  const rapid=!!(latest?.flurry||live.some(f=>f.combo?.until>=m.tick&&f.mode==='attack'));
+  const cue={kind:'neutral',focusY:0,eyeY:0,dolly:0,trackX:0,trackZ:0,stable:rapid};
+  if(lift||latest?.type==='throw') {cue.kind='slam';cue.dolly=-.12;cue.focusY=.12;}
+  else if(['reversal','switch','escape'].includes(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
+  else if(grip){cue.kind='grapple';cue.dolly=.065*clamp((1.8-range)/1.1);}
+  else if(['miss','short','evade'].includes(latest?.outcome)){cue.kind='miss';cue.dolly=-.09*beat;}
+  else if(latest?.outcome==='hit'&&/uppercut/.test(latest.move??'')){cue.kind='uppercut';cue.focusY=.24*beat;cue.eyeY=.15*beat;}
+  else if(latest?.outcome==='hit'&&(latest.zone==='leg'||/sweep|reap/.test(latest.move??''))){cue.kind='sweep';cue.focusY=-.18*beat;cue.eyeY=-.20*beat;}
+  else if(strike&&(strike.flight||strike.runTicks>=9||strike.rebound>0)&&Number.isFinite(strike.angle)){
+    const arc=Math.sin(Math.PI*clamp(strike.age/Math.max(1,strike.duration)));
+    cue.kind='running';cue.trackX=Math.sin(strike.angle)*.22*arc;cue.trackZ=Math.cos(strike.angle)*.22*arc;
+  }else if(latest?.outcome==='hit'&&live.some(f=>f.hp<=15)){cue.kind='near-ko';cue.dolly=.055*beat;cue.focusY=.07*beat;}
+  else if(rapid){cue.kind='combination';cue.dolly=-.045;}
+  if(rapid)cue.dolly=Math.min(0,cue.dolly);
+  for(const k of ['focusY','eyeY','dolly','trackX','trackZ'])cue[k]*=scale;
+  return cue;
+}

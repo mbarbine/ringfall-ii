@@ -1,3 +1,4 @@
+import {exchangeCinema} from "./exchange-cinema.js";
 import {cinemaLens} from "./cinema.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
@@ -875,6 +876,19 @@ export class Arena {
         this.toward.y+=pressure*(high?1.55:.73);
         this.camPos.y-=pressure*.84;
         closeHands=focus;
+      }
+    }
+    // Add continuous action-aware framing on the existing camera side.
+    // Authored hoist, flight and pin cameras retain ownership of their shots.
+    if(!fixed && !shot && !closePin && !replayEvent && !tabletop && !m.showground &&
+       m.showcase==null && !this.minimizeMotion.matches){
+      const cue=exchangeCinema(m,live,phone);
+      if(cue){
+        this.toward.x+=cue.trackX;this.toward.z+=cue.trackZ;
+        this.camPos.x+=cue.trackX;this.camPos.z+=cue.trackZ;
+        this.toward.y+=cue.focusY;this.camPos.y+=cue.eyeY;
+        this.camPos.lerp(this.toward,cue.dolly);
+        if(cue.stable)closeHands=0;
       }
     }
     if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)

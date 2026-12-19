@@ -17,11 +17,14 @@ for(const [act,translated,route] of [['kick','kung','switchback_kick'],['punch',
  test(`directional running ${act} still works`,()=>{
    const edge={act,run:true,x:1,z:0,pressId:18};
    assert.equal(dispatch(edge).act,translated);
+   const released={...edge,run:false};
+   assert.equal(dispatch(released).act,translated);
+   assert.equal(dispatch(released).pressId,edge.pressId);
  });
  test(`ordinary ${act} survives unavailable or ambiguous rush contexts`,()=>{
    const edge={act,run:true,x:0,z:0,pressId:19};
    for(const [cmd,f,p,m] of [
-      [{...edge,run:false},fighter,rival,match],
+      [{...edge,run:false},{...fighter,jumpRun:false},rival,match],
       [{...edge,guard:true},fighter,rival,match],
       [{...edge,x:-1},fighter,rival,match],
       [{...edge,z:1},fighter,rival,match],

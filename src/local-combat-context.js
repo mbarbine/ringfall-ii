@@ -10,6 +10,6 @@ export function localCombatEnabled(m,{network=false,replay=false,gym=null}={}){
 export function localCombatCommand(m,f,p,edge,v,earlyRoute,coverLegal,groundLegal,context){
  return localCombatEnabled(m,context)?simpleCombatInput(m,f,p,edge,v,earlyRoute,coverLegal,groundLegal):edge;
 }
-export function localCombatAdvice(m,f,p,aim,v,coverLegal,groundLegal,context){
- return localCombatEnabled(m,context)?simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal):null;
+export function localCombatAdvice(m,f,p,aim,v,coverLegal,groundLegal,context,earlyRoute){
+ return localCombatEnabled(m,context)?simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute):null;
 }
