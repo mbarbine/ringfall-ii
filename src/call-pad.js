@@ -12,9 +12,10 @@ import { runLabel,runningPunch } from "./run-choice.js";
 import { bodyOnTable } from "./table.js";
 import { returnOpen,returnOptions } from "./parry.js";
 import { canFlyGrab,sprintKick } from "./breakaway.js";
-import { bridgeOpen } from "./mat-exchange.js";
+import { bridgeOpen,actions as matActions } from "./mat-exchange.js";
 import { venues,moves } from "./league.js";
 import { playableComboRoutes } from "./combo-routes.js";
+import { canOfferLandingCall } from "./landing-call-preview.js";
 import { gripThrow } from "./grip-intent.js";
 
 // One button edge issues one existing command. Neither the room nor the
@@ -31,6 +32,12 @@ const guarded=[
 const mat=[
   call("Elbow drop","punch"),call("Leg drop","kick"),
   call("Head plunge","kick",0,0,true),call("Mount","punch",0,0,true)
+];
+const landingCalls=[
+  ["leg_drop",call("Leg drop","kung")],
+  ["mount",call("Mount","smack")],
+  ["head_plunge",call("Plunge","headbutt")],
+  ["senton",call("Senton","fly")],
 ];
 const grip=[
   call("Inside hit","punch",0,0,true),call("Knee","kick",0,0,true),
@@ -63,8 +70,14 @@ function ownedGripCalls(m,f,p,guard) {
     release(call("","throw").command)];
 }
 
-export function callChoices(m,f,p,tip,guard,gear) {
+export function callChoices(m,f,p,tip,guard,gear,localLanding=false) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear)return [];
+  if(m.version>=39&&localLanding&&m.options.mode==="singles"&&f.mode==="throw") {
+    const left=f.duration-f.age;
+    if(guard||p.eliminated||p.hp<=0||p.mode!=="thrown"||f.target!==p.slot||p.target!==f.slot||
+       f.outside!==p.outside||left<=0||left>30||!canOfferLandingCall(m,f,p))return [];
+    return landingCalls.map(([id,option])=>f.stamina>=matActions[id].cost?{...option,enabled:left<=15}:null);
+  }
   if(canFlyGrab(m,f,p)) {
     const dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz)||1;
     return [call("Cutter","grapple"),call("Mill Wheel","grapple",dz/d,-dx/d),
@@ -125,17 +138,29 @@ export function attachCalls(root,input) {
 
 function attachCurrentCalls(root,input) {
   const buttons=Array.from(root.querySelectorAll("button"));
-  let shown=[];
-  input.resolveCall=id=>root.hidden?undefined:shown[Number(id.at(-1))-1]?.command;
-  return (match,fighter,target,tip,gear,watching)=>{
-    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear);
-    if(root.hidden!==!shown.length)root.hidden=!shown.length;
-    if(!shown.length)return;
+  let shown=[],landingPanel=false;
+  input.resolveCall=id=>{
+    const option=shown[Number(id.at(-1))-1];
+    if(root.hidden||(landingPanel&&input.aim.guard)||option?.enabled===false)return;
+    return option?.command;
+  };
+  return (match,fighter,target,tip,gear,watching,localLanding)=>{
+    landingPanel=match.version>=39&&localLanding&&fighter.mode==="throw";
+    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding);
+    const visible=shown.some(Boolean);
+    if(root.hidden===visible)root.hidden=!visible;
+    root.toggleAttribute("data-landing",landingPanel&&visible);
+    if(!visible)return false;
     buttons.forEach((el,i)=>{
       const option=shown[i],key=String(i+1);
       if(el.hidden!==!option)el.hidden=!option;
-      if(!option)return;
+      const disabled=option?.enabled===false;
+      if(el.disabled!==disabled)el.disabled=disabled;
+      if(!option){el.removeAttribute("aria-pressed");return;}
       if(el.textContent!==option.name)el.textContent=option.name;
+      const queued=fighter.afterThrow?.cmd?.act===option.command.act&&fighter.mode==="throw";
+      if(queued&&!el.hasAttribute("aria-pressed"))el.setAttribute("aria-pressed","true");
+      else if(!queued)el.removeAttribute("aria-pressed");
       const shortcut=input.keys["Digit"+key]?"":key;
       if(el.dataset.key!==shortcut) {
         el.dataset.key=shortcut;
@@ -143,6 +168,7 @@ function attachCurrentCalls(root,input) {
         else el.removeAttribute("aria-keyshortcuts");
       }
     });
+    return true;
   };
 }
 

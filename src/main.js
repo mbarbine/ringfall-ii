@@ -1275,7 +1275,8 @@ function paintHud(m = match) {
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
   }
   const tip = guidance(m,p,input.keys);
-  showCalls(m,p,nearest(m,p),tip,gear,!!replay);
+  const localLandingCalls=!ws&&!gym&&!training&&!replay&&!m.result&&m.version>=39&&m.options.mode==="singles";
+  const callsVisible=showCalls(m,p,nearest(m,p),tip,gear,!!replay,localLandingCalls);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
   const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
@@ -1301,7 +1302,7 @@ function paintHud(m = match) {
   label(padLabels.action,carry?.action ?? actionWord ?? aim?.word ?? tip.action);
   padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
-  const localControls=!ws&&!replay&&!gym&&!training&&!m.result&&!m.standCount
+  const localControls=!ws&&!replay&&!gym&&!training&&!m.result&&!m.standCount&&(p.mode!=="throw"||callsVisible)
     ? simpleCombatControlAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton)
     : null;
   label(padLabels.jump,localControls?.jump ?? jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
@@ -1439,8 +1440,10 @@ function paintHud(m = match) {
     if(p.mode==="throw" && p.duration-p.age<=15)
       label(coach,p.afterThrow?"Follow-up queued · Guard cancels":localControls?.queued
         ? (mobile.matches?"Tap Senton to queue it · Guard cancels":"Jump to queue Senton · Guard cancels") :
-        mobile.matches?"Book the landing · Leg drop · Mount · Plunge · Drag · Senton":
+        localLandingCalls&&!callsVisible?"No ground follow-up available · Reposition after landing":
+        mobile.matches?(callsVisible?"Book the landing · Tap a move to queue it":"Book the landing · Leg drop · Mount · Plunge · Senton"):
         "Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
+    else if(p.mode==="throw"&&callsVisible)label(coach,"Landing moves open as the throw finishes");
     else if(localControls?.jump&&!p.groundPress)label(coach,localControls.queued
       ? (mobile.matches?"Tap Senton to queue it for the landing":"Run + Jump to queue Senton for the landing")
       : (mobile.matches?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump"));

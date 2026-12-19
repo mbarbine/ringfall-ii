@@ -24,7 +24,7 @@ import { lowThrow } from "./chain.js";
 import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
-import {ropeTravel} from "./rope-travel-pose.js";
+import {ropeTravel,ropeArmVector} from "./rope-travel-pose.js";
 import {cornerClimb} from "./paired-motion.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
@@ -1313,11 +1313,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       const rope=ropeTravel(u,f.mode==="ring-in",style.lead);
       const near=s===style.lead,upper=j.parent==="UpperArm",thigh=j.parent==="Thigh";
       if(arm){
-        const post=near?rope.leadHand:rope.trailHand;
-        const blend=Math.max(rope.glide*.70,post*.92);
-        x+=(s*(near?.28:.38)-x)*blend;
-        y+=((upper?.12:.76)-y)*blend;
-        z+=((upper?.95:.60)-z)*blend;
+        [x,y,z]=ropeArmVector(rope,near,upper,s,x,y,z);
       }else{
         const tuck=Math.max(near?rope.leadLeg:rope.trailLeg,rope.step*.30);
         y+=tuck*(thigh?.40:.17);

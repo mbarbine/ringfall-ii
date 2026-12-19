@@ -1268,12 +1268,17 @@ dialog p {
 #game #calls button:is(:hover,:focus-visible) {border-color:#ffbd85}
 #game #calls button.pressed-edge {background:#ffba78;color:#231309;outline:2px solid white}
 #game #calls button.pressed-edge::before {color:#451b07}
+#game #calls[data-landing] button:disabled {opacity:.62}
+#game #calls[data-landing] button[aria-pressed=true] {
+  border-color:#a6e8fb;box-shadow:inset 0 -3px 0 #4396b8,0 0 10px #62d7ff87;
+}
 @media (pointer:coarse),(max-width:750px) {
-  #game:not(.expanded) #calls {display:none}
+  #game:not(.expanded) #calls:not([data-landing]) {display:none}
   #game #calls {top:calc(var(--top) + 99px);left:var(--edge);right:var(--edge);bottom:auto;justify-content:flex-start}
   #game #calls button {padding:3px;max-width:94px}
   #game #calls button::before {display:none}
-  #game.expanded:has(#calls:not([hidden])) #director {top:calc(var(--top) + 149px)}
+  #game.expanded:has(#calls:not([hidden])) #director,
+  #game:has(#calls[data-landing]:not([hidden])) #director {top:calc(var(--top) + 149px)}
 }
 #game .buttons button.chain-next:not(.held):not(.pressed-edge) {
   outline:2px solid #a6e8fb;outline-offset:1px;opacity:1;
