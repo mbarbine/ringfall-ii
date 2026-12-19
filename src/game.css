@@ -1481,3 +1481,16 @@ dialog p {
   #desk .hero-actions {width:100%;}
   #desk .photo-credit {display:none;}
 }
+
+#coach.grip-action-guide {
+  white-space: pre-line;
+  background: #10131beF;
+  border: 1px solid #e7a66c86;
+  border-radius: 8px;
+  color: #fff2dc;
+  line-height: 1.35;
+  text-shadow: none;
+  padding: 7px 10px;
+  pointer-events: none;
+}
+#coach.grip-action-guide::first-line {color: #ffc288; font-weight: 800;}

@@ -6,7 +6,7 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,localMovingStrike} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -68,6 +68,7 @@ import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
 import { recipesFor,recipesForMatch } from "./impact.js";
 import {confirmedGripAdvice} from "./confirmed-grip-advice.js";
+import {gripActionGuide} from "./grip-action-guide.js";
 import {tableOnFloor,cutsTable} from "./table.js";
 import {chaseCue,chaseLesson,winding,runnerReadCue} from "./pursuit.js";
 import { canFeint } from "./rhythm.js";
@@ -1553,6 +1554,10 @@ function paintHud(m = match) {
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
+  const gripGuide=!training&&!gym&&!replay&&!lift&&!response
+    ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
+  coach.classList.toggle("grip-action-guide",!!gripGuide);
+  if(gripGuide)label(coach,gripGuide);
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
@@ -1583,6 +1588,7 @@ function beginView() {
   optionalFeedback.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
+  $("coach").classList.remove("grip-action-guide");
   music.pause();
   crowd.pause();
   muteEffects(audioCtx);
@@ -2017,14 +2023,14 @@ function groundPrompt(venue) {
 // A missed paint must not strand a tap in the input queue or stall a room.
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
-function advancePlay(now, singleStep = false) {
+function advancePlay(now, singleStep = false, painting = false) {
     // A timer can get to contact ahead of rAF. Hand the exact tick to the
     // renderer once, without blocking a hidden page or a room authority.
     const realTime=responsiveCombat(match,replay,ws,studio);
     if(pendingImpact){
-      if(impactPaintGate(pendingImpact,match,ws,now,singleStep,realTime)==="wait"){
+      if(impactPaintGate(pendingImpact,match,ws,now,singleStep,realTime,painting)==="wait"){
         // A draw latch must not consume elapsed combat time in responsive play.
-        if(!realTime)updateAt=Math.max(updateAt,now);
+        if(!realTime&&!pendingImpact.strikePose)updateAt=Math.max(updateAt,now);
         return;
       }
       pendingImpact=null;
@@ -2246,6 +2252,12 @@ function advancePlay(now, singleStep = false) {
             match.players[0].strikeKey && match.players[0].age === 1) {
           localPrevious = null;
           pendingImpact = { game:match, tick:match.tick, at:now };
+        } else if (!pendingImpact && localMovingStrike(match,replay,ws)) {
+          // Timer-driven input and multi-tick catch-up can both skip the
+          // first moving pose. Keep one paint, without replaying the input.
+          localPrevious=null;
+          if(!painting || credit>=DT)
+            pendingImpact={game:match,tick:match.tick,at:now,strikePose:true};
         }
         timing?.observe(match, cmd);
         highlights.record(match);
@@ -2338,7 +2350,7 @@ function drawFrame() {
     }else closeImpact();
   }
   if (screen === "game" && !paused) {
-    advancePlay(now);
+    advancePlay(now,false,true);
     if (ground) arena.draw(ground.m, dt);
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
