@@ -2,6 +2,7 @@
 // Watch the local drill after each simulation step. No timing data enters a replay or room.
 import { moveAt } from "./league.js";
 import { HZ } from "./simulation.js";
+import {contactEnd} from "./exchange.js";
 
 export class StrikeTiming {
   pace = 1;
@@ -16,14 +17,15 @@ export class StrikeTiming {
     const p = match.players[0];
     const tick = match.tick;
     const active = this.active;
+    const modern=match.version>=39;
     if (active) {
       const event = match.events.findLast((e) =>
-        e.t === tick && (
-          (e.slot === 0 && e.target === active.target && (e.type === active.kind || e.type === "miss")) ||
-          (e.slot === active.target && e.target === 0 && e.type === "block")
-        )
+        e.t===tick && (modern&&e.outcome?
+          e.attacker===0&&e.defender===active.target&&e.move===active.id:
+          (e.slot===0&&e.target===active.target&&(e.type===active.kind||e.type==="miss"))||
+          (e.slot===active.target&&e.target===0&&e.type==="block"))
       );
-      if (event?.type === "miss") {
+      if (event?.type === "miss" || modern&&event?.outcome&&["short","miss","evade"].includes(event.outcome)) {
         this.misses++;
         const reason = event.outcome === "short" ? "Close the distance" :
           event.outcome === "evade" ? "Opponent evaded" : "Reset and try again";
@@ -31,11 +33,11 @@ export class StrikeTiming {
         this.active = null;
       } else if (event) {
         const delay = tick - active.start;
-        const blocked = event.type === "block";
+        const blocked = event.type==="block"||event.outcome==="block";
         if (!blocked) this.landed.push(delay);
         this.cue = active.name + (blocked ? " blocked" : " landed") + " in " + delay + " ticks";
         this.active = null;
-      } else if (p.mode !== "attack" || p.action !== active.id || p.age === 0) {
+      } else if (p.mode !== "attack" || p.action !== active.id || p.age === 0 || modern&&active.instance!==p.actionInstance) {
         this.cue = active.name + " interrupted";
         this.active = null;
       } else if (p.age > active.lastTick) {
@@ -50,10 +52,12 @@ export class StrikeTiming {
         (p.strikeKey === "P" || (mixed && p.strikeKey === "K"))) {
       const move = moveAt(p.action,match.version);
       const kind = p.strikeKey === "P" ? "punch" : "kick";
-      const start = !command.act && this.buffered?.input.act === kind ? this.buffered.start : tick - 1;
+      const receipt=modern&&p.inputReceipts?.findLast(row=>row.status==="started"&&row.move===p.action&&
+        row.actionInstance===p.actionInstance&&Number.isFinite(row.pressedAt));
+      const start=receipt?receipt.pressedAt-1:!command.act&&this.buffered?.input.act===kind?this.buffered.start:tick-1;
       this.active = {
-        kind, id: p.action, name: move.displayName, target: p.target, start,
-        lastTick: (move.anticipationDuration + move.activeDuration) * HZ,
+        kind,id:p.action,name:move.displayName,target:p.target,start,instance:p.actionInstance,
+        lastTick:modern?Math.floor(contactEnd(move)*HZ)+1:(move.anticipationDuration+move.activeDuration)*HZ,
       };
       this.cue = move.displayName + " · Wind-up";
     }

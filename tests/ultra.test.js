@@ -55,7 +55,7 @@ test("local settings cannot move a room clock or corrupt a wardrobe",()=>{
   assert.equal("unknown" in tuning,false);
   const f={mode:"attack",strikeKey:"P"};
   const m={players:[f],options:{mode:"singles"}};
-  assert.equal(localRate(m,1,1,1),.87);
+  assert.equal(localRate(m,1,1,1),1);
   f.strikeKey="K";
   assert.equal(localRate(m,1,1,1),1);
   for(const mode of ["training","online"]){

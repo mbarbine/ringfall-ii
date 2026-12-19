@@ -1,3 +1,4 @@
+import {createHistoryCache} from "./replay-history-cache.js";
 // All clocks below are simulation ticks. The server owns outcomes, clients only sample pictures.
 import * as rules30 from "./legacy/rules30/src/broadcast.js";
 import * as rules31 from "./legacy/rules31/src/broadcast.js";
@@ -554,6 +555,7 @@ export class Highlight {
     this.history = [];
     this.best = null;
     this.seen = 0;
+    this.snapshotHistory=createHistoryCache();
   }
   record(m) {
     if (m?.version === 30) return rules30.Highlight.prototype.record.call(this, m);
@@ -587,8 +589,10 @@ export class Highlight {
         if(m.version>=39) {
           // Preserve a seekable frame when later contacts amend nested pose state.
           for(const k of ["releaseMove","crawl","wire","wear","guardContact","inside","reaction",
-            "actionTransitions","inputReceipts","matPlay","rack","damageMap"])
+            "matPlay","rack","damageMap"])
             if(f[k] && typeof f[k]==="object")p[k]=structuredClone(f[k]);
+          for(const k of ["actionTransitions","inputReceipts"])
+            if(f[k]&&typeof f[k]==="object")p[k]=this.snapshotHistory(f[k]);
         }
         return p;
       }),
