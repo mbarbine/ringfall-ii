@@ -25,3 +25,8 @@ const actionPipeline=await readFile(new URL("../src/live-action-pipeline.js",imp
 assert.doesNotMatch(actionPipeline,/\b(?:m\.version|f\.rules)\s*(?:[<>]=?|===|!==)\s*\d/);
 assert.match(sim,/dispatchLiveAction\(m,f,p,input,human,liveActionAPI\)/);
 assert.match(sim,/resolveLiveMat\(m,inputs,freeMount,liveMatAPI\)/);
+
+const matAuthority=await readFile(new URL("../src/mat-exchange.js",import.meta.url),"utf8");
+const matMutation=matAuthority.slice(matAuthority.indexOf("function start(m,f,p,cmd,id,"));
+assert.doesNotMatch(matMutation,/\bm\.version\s*>=\s*\d/);
+assert.match(matMutation,/Historical mat authority must use its archive/);

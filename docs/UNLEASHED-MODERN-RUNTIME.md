@@ -11,3 +11,6 @@ Removed version-dependent setup branches from the live match constructor and rep
 
 ## Current action and paired-contact pipeline
 Extracted live action dispatch and ground-pair receipts into `src/live-action-pipeline.js`. Removed obsolete per-generation receipt fallbacks and current tick orchestration version branches; added finally-based cleanup for action ownership. No intentional new attack or timing behavior. 4 isolated test functions and 21 assertions passed (receipt ownership, queue/rejection, CPU behavior and exceptional cleanup); full match and browser qualification remain unrun.
+
+## Modern ground scheduler and physical-edge ownership
+The live paired ground mutation path no longer branches on pre-39 queue representations or legacy receipt types. Historical display helpers retain their read-side compatibility; archive match graphs own old authority. Mounted free-strike presses now participate in duplicate detection, and neutral ownership loss cancels a pending contact rather than leaving an orphaned attack. Ordinary guard/dodge remains with the paired solver, preserving its escape/dismount outcomes. 3 focused test functions / 12 assertions passed in isolated JS using injected dependencies; full repository and rendered contact tests remain outstanding.

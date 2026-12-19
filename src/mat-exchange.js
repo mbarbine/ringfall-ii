@@ -28,12 +28,10 @@ const mix=(a,b,t)=>a+(b-a)*t;
 export const blows=[45,66,87];
 const bodyPress=press=>typeof press==="boolean"?press:press.body;
 function matReceipt(m,f,press,status,reason,details={}) {
-  if(m.version>=39)return inputReceipt(f,m.tick,press,status,reason,details);
-  f.inputFeedback={tick:m.tick,pressedAt:press.pressedAt??m.tick,act:press.act,status,
-    ...(reason?{reason}:{}),...details};
+  return inputReceipt(f,m.tick,press,status,reason,details);
 }
 function cancelRide(m,f,g,reason) {
-  if(m.version>=39)for(const press of [g?.press,...(f.rideInputs??[])])
+  for(const press of [g?.press,...(f.rideInputs??[])])
     if(press)inputReceipt(f,m.tick,press,"canceled",reason);
   if(f.rideInputs)f.rideInputs.length=0;
   if(g?.press)g.press=null;
@@ -234,7 +232,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
     side:Math.sin(angle-p.angle)>=0?1:-1,
     facing:id==="mount"?p.angle+Math.PI:angle};
-  if(m.version>=26 && Math.hypot(cmd.x,cmd.z)>.54)plan.flank=true;
+  if(Math.hypot(cmd.x,cmd.z)>.54)plan.flank=true;
   if(pull) {
     plan.axis=opt.axis;
     plan.end=opt.end;
@@ -272,13 +270,13 @@ function start(m,f,p,cmd,id,{state,emit}) {
   f.buffer=p.buffer=f.combo=p.combo=null;
   f.runTicks=f.rebound=0;
   const active=f.activePressId;
-  if(m.version>=39)f.activePressId=cmd.pressId??null;
+  f.activePressId=cmd.pressId??null;
   state(f,"mat",def.end,id,p.slot);
   state(p,"grounded",def.end,id,f.slot);
-  if(m.version>=39)f.activePressId=active;
+  f.activePressId=active;
   f.matPlay=p.matPlay=plan;
   Object.assign(emit(m,pull||drag||id==="standing_stomp"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
-  if(m.version>=39)matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
+  matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
 
@@ -286,18 +284,17 @@ function start(m,f,p,cmd,id,{state,emit}) {
 // Recheck the target, landing space and cost before spending it. Never turn
 // a lost ground opportunity into a standing attack, or track a new target.
 function onTheWayDown(m,f,p,input,api) {
-  if(m.version<31 || m.players.length!==2 || m.options.mode==="training")return false;
+  if(m.players.length!==2 || m.options.mode==="training")return false;
   const prior=f.groundPress;
-  const fresh=(["punch","kick","grapple"].includes(input.act) ||
-    m.version>=34 && input.act==="fly") && (input.pressedAt===m.tick || m.version>=39 && input.landing===true);
+  const fresh=["punch","kick","grapple","fly"].includes(input.act) && (input.pressedAt===m.tick || input.landing===true);
   if(!prior && !fresh)return false;
   const active=p?.mode==="down" && !p.wake && !p.eliminated && !m.standCount &&
     !input.run && !f.eliminated && (f.mode==="ready" || f.mode==="attack" &&
-      f.target===p.slot && f.duration-(f.age+(m.version>=39?1:0))<=22 && f.hit);
+      f.target===p.slot && f.duration-(f.age+1)<=22 && f.hit);
   const cancel=reason=>{
     delete f.groundPress;
-    matReceipt(m,f,prior,m.version>=39?"canceled":"rejected",reason);
-    if(m.version>=39)for(const press of prior.ride??[])inputReceipt(f,m.tick,press,"canceled",reason);
+    matReceipt(m,f,prior,"canceled",reason);
+    for(const press of prior.ride??[])inputReceipt(f,m.tick,press,"canceled",reason);
   };
   const continuing=prior && active && p.slot===prior.target && m.tick<=prior.until && p.age>=prior.age;
   const follow=continuing && prior.id==="mount" && fresh && ["punch","kick"].includes(input.act);
@@ -307,7 +304,7 @@ function onTheWayDown(m,f,p,input,api) {
     const ride=prior.ride??(prior.ride=[]),body=input.act==="kick";
     const available=f.stamina-actions.mount.cost-ride.reduce((n,b)=>n+(bodyPress(b)?5:4),0);
     const reason=ride.length===blows.length?"queue-full":available<(body?5:4)?"stamina":"landing";
-    if(reason==="landing")ride.push(m.version>=39?{...input,body}:body);
+    if(reason==="landing")ride.push({...input,body});
     matReceipt(m,f,input,reason==="landing"?"queued":"rejected",reason,{depth:ride.length});
     input.act=null;
   } else if(prior && (!continuing || input.act || input.guard && !prior.guard))cancel("interrupted");
@@ -315,7 +312,7 @@ function onTheWayDown(m,f,p,input,api) {
   if(fresh && !follow && (p.age<24 || f.mode!=="ready")) {
     const id=matChoice(m,{...f,mode:"ready"},{...p,age:Math.max(24,p.age)},input);
     if(!id || f.stamina<actions[id].cost) {
-      if(m.version>=39 && input.landing) {
+      if(input.landing) {
         matReceipt(m,f,input,"rejected",id?"stamina":"landing-unavailable");input.act=null;
       }
       return false;
@@ -340,7 +337,8 @@ function onTheWayDown(m,f,p,input,api) {
 // Both seats advance in one pass, before the ordinary input loop. Return a
 // bit mask including released seats so the same press cannot be spent twice.
 export function advanceMat(m,inputs,api,freeMount=false) {
-  if((m.version<26 && m.players.length!==2) || m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
+  if(m.version<39)throw new RangeError("Historical mat authority must use its archive");
+  if(m.intermission || m.phase!=="live" || m.pin || m.lock)return 0;
   const {emit,state,ready,terminal,damage}=api;
   const f=m.players.find(a=>a.mode==="mat");
   if(!f) {
@@ -362,7 +360,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     return 1<<f.slot;
   }
   const cmd=inputs[f.slot],defense={...inputs[p.slot]};
-  if(m.version>=38 && defense.act==="kick") {
+  if(defense.act==="kick") {
     const move=matKick(m,p);
     if(move) {
       defense.act=move==="Roll"?"dodge":"grapple";
@@ -465,25 +463,25 @@ export function advanceMat(m,inputs,api,freeMount=false) {
   }
   // Store only intentional button edges, including taps during the pounce.
   // Only the committed beat is public. A defense wipes the remaining orders.
-  const burst=mount && m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder");
+  const burst=mount && (m.options.mode!=="training" || m.options.drill==="thunder");
   if(burst && !g.evade && t<=blows.at(-1)) {
     const tail=f.rideInputs??(f.rideInputs=[]);
     if(cmd.act==="dodge") {
-      if(m.version>=39)for(const press of tail)inputReceipt(f,m.tick,press,"canceled","defense");
+      for(const press of tail)inputReceipt(f,m.tick,press,"canceled","defense");
       tail.length=0;
       if(g.queued-t>10) {
-        if(m.version>=39 && g.press)inputReceipt(f,m.tick,g.press,"canceled","defense");
+        if(g.press)inputReceipt(f,m.tick,g.press,"canceled","defense");
         g.queued=null;g.press=null;
       }
-      if(m.version>=39)matReceipt(m,f,cmd,"started","defense",{move:"mount-cancel",actionInstance:f.actionInstance});
+      matReceipt(m,f,cmd,"started","defense",{move:"mount-cancel",actionInstance:f.actionInstance});
     }
     if(["punch","kick"].includes(cmd.act)) {
       const free=blows.filter(n=>n>=t && n!==g.queued).length-tail.length;
       const cost=(g.queued?(g.body?5:4):0)+tail.reduce((sum,b)=>sum+(bodyPress(b)?5:4),0);
       const body=cmd.act==="kick";
       const reason=free<=0?"queue-full":cost+(body?5:4)>f.stamina?"stamina":"mount";
-      if(reason==="mount")tail.push(m.version>=39?{...cmd,body}:body);
-      if(m.version>=39)matReceipt(m,f,cmd,reason==="mount"?"queued":"rejected",reason,
+      if(reason==="mount")tail.push({...cmd,body});
+      matReceipt(m,f,cmd,reason==="mount"?"queued":"rejected",reason,
         {move:body?"mat_body_hook":"mounted-strike",depth:tail.length});
     }
     if(g.landed && !g.queued && tail.length && f.stamina<(bodyPress(tail[0])?5:4))cancelRide(m,f,g,"stamina");
@@ -492,21 +490,19 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       g.queuedAt=t;
       const press=tail.shift();
       g.body=bodyPress(press);
-      if(m.version>=39)g.press=press;
+      g.press=press;
     }
   }
   if(mount && g.landed && t>def.contact) {
     const beat=blows.find(n=>n>=t), danger=beat && beat-t<=10;
     // Retain one deliberate press until the next beat. A cue painted near
     // the end of a beat must not eat a tap while the next frame catches up.
-    const body=m.version>=28 && cmd.act==="kick";
+    const body=cmd.act==="kick";
     if(!burst && beat && (cmd.act==="punch" || body) && f.stamina>=(body?5:4) && g.queued!==beat) {
       g.queued=beat;g.queuedAt=t;
-      if(m.version>=28)g.body=body;
-      if(m.version>=39) {
-        g.press={...cmd};
-        matReceipt(m,f,cmd,"queued","mount",{move:body?"mat_body_hook":"mounted-strike"});
-      }
+      g.body=body;
+      g.press={...cmd};
+      matReceipt(m,f,cmd,"queued","mount",{move:body?"mat_body_hook":"mounted-strike"});
     }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
         !danger && t<=blows.at(-1)) {
@@ -526,7 +522,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     if(burst && (guard || miss)) {
       // The current beat still receives its contact result; only later
       // physical presses are cancelled by the defender's successful answer.
-      if(m.version>=39)for(const press of f.rideInputs??[])inputReceipt(f,m.tick,press,"canceled",guard?"blocked":"escaped");
+      for(const press of f.rideInputs??[])inputReceipt(f,m.tick,press,"canceled",guard?"blocked":"escaped");
       if(f.rideInputs)f.rideInputs.length=0;
     }
     g.landed=!miss;
@@ -547,7 +543,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
       zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:id==="standing_stomp"?.88:1.12});
-    if(m.version>=39 && follow && g.press) {
+    if(follow && g.press) {
       matReceipt(m,f,g.press,"started",undefined,{move:event.move,actionInstance:f.actionInstance});
       g.press=null;
     }
@@ -563,7 +559,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       }
       g.impact=t;g.block=guard;
       const contact={t,block:guard,...(body?{body:true}:{})};
-      if(follow && m.version>=28)contact.queuedAt=g.queuedAt;
+      if(follow)contact.queuedAt=g.queuedAt;
       g.impacts=[...(g.impacts??[]),contact];
       p.reaction={t:m.tick,angle:f.angle,mode:"reel",zone,side,impulse:event.impulse,
         duration:16,travel:0,settle:12};

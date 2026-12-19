@@ -129,7 +129,7 @@ export function takeBeat(m,f,p,move,link) {
 const offense=act=>["punch","kick","grapple","headbutt","throw",...directActions].includes(act);
 const ownsPress=(f,id)=>(f.pendingPresses??[]).some(e=>e.command.pressId===id) ||
   [f.buffer,f.commit,f.inside?.next,f.turnStart?.release,f.rack?.press,
-    f.mode==="mat"?f.matPlay?.press:null,f.groundPress,...(f.groundPress?.ride??[]),
+    f.mode==="mat"?f.matPlay?.press:null,f.mode==="mat"?f.matPlay?.freeStrike?.press:null,f.groundPress,...(f.groundPress?.ride??[]),
     ...(f.rideInputs??[]),f.afterThrow?.cmd,f.tieFinish,f.wirePress,f.surge?.origin,f.surge?.leap].some(p=>p?.pressId===id);
 
 // Inside strikes need settled hands; a release retains the full grip contest.
@@ -185,6 +185,10 @@ export function cancelPresses(f,tick,reason="interrupted") {
   if(f.mode==="mat" && f.matPlay?.press) {
     inputReceipt(f,tick,f.matPlay.press,"canceled",reason);
     f.matPlay={...f.matPlay,press:null,queued:null};
+  }
+  if(f.mode==="mat" && f.matPlay?.freeStrike && reason!=="defense") {
+    inputReceipt(f,tick,f.matPlay.freeStrike.press,"canceled",reason);
+    f.matPlay={...f.matPlay,freeStrike:null};
   }
   for(const press of [f.weaveReply,f.tieQueue,f.groundPress,...(f.groundPress?.ride??[]),...(f.rideInputs??[])])
     if(press)inputReceipt(f,tick,press,"canceled",reason);
