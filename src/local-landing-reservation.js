@@ -1,0 +1,53 @@
+// A local input edge may arrive before the engine's sealed landing window.
+// Reserve it only for this match, wrestler, throw instance and recipient.
+// The recorder sees the normal command at dispatch, not this reservation.
+import {canOfferLandingCall} from "./landing-call-preview.js";
+import {actions} from "./mat-exchange.js";
+
+const moveByAct={kung:"leg_drop",smack:"mount",headbutt:"head_plunge",fly:"senton"};
+const reservations=new WeakMap();
+export const clearLocalLandingCall=m=>reservations.delete(m);
+
+export function pendingLandingCall(m,f){
+  const entry=reservations.get(m);
+  return entry?.owner===f.slot&&entry.instance===f.actionInstance&&f.mode==="throw"?entry.command:null;
+}
+
+function eligible(m,f,p){
+  return m.version>=39&&m.phase==="live"&&m.options.mode==="singles"&&!m.lock&&!m.pin&&!m.standCount&&!m.intermission&&!m.result&&
+    !f.eliminated&&f.mode==="throw"&&p?.mode==="thrown"&&!p.eliminated&&p.hp>0&&
+    f.target===p.slot&&p.target===f.slot&&f.outside===p.outside;
+}
+function defer(cmd){
+  const output={...cmd,act:null};
+  for(const key of ["pressId","pressedAt","requestedAct"])delete output[key];
+  return output;
+}
+
+export function releaseLocalLandingCall(m,f,p,cmd){
+  const entry=reservations.get(m);
+  if(cmd.guard||cmd.neutral||!eligible(m,f,p)){
+    if(entry)reservations.delete(m);
+    return cmd;
+  }
+  const left=f.duration-f.age;
+  if(cmd.act){
+    if(entry)reservations.delete(m); // a fresh action always wins over the saved one
+    const id=Object.hasOwn(moveByAct,cmd.act)?moveByAct[cmd.act]:null;
+    if(left>15&&left<=30&&Number.isSafeInteger(cmd.pressId)&&id&&
+       f.stamina>=actions[id].cost&&canOfferLandingCall(m,f,p)){
+      reservations.set(m,{owner:f.slot,target:p.slot,instance:f.actionInstance,targetInstance:p.actionInstance,command:{...cmd}});
+      return defer(cmd);
+    }
+    return cmd;
+  }
+  if(!entry)return cmd;
+  if(entry.owner!==f.slot||entry.target!==p.slot||entry.instance!==f.actionInstance||entry.targetInstance!==p.actionInstance||
+     left<=0||left>30||f.stamina<actions[moveByAct[entry.command.act]].cost||!canOfferLandingCall(m,f,p)){
+    reservations.delete(m);
+    return cmd;
+  }
+  if(left>15)return cmd;
+  reservations.delete(m);
+  return {...entry.command};
+}

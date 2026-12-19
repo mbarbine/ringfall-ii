@@ -80,6 +80,7 @@ import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import {surgeInput,surgeHint} from "./surge.js";
 import {simpleCombatInput,simpleCombatControlAdvice} from "./simple-combat-input.js";
+import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -1438,12 +1439,13 @@ function paintHud(m = match) {
       else if(!p.rear)label(coach,"Smack › Headbutt › Knee › Slam · Guard can stop the chain");
     }
     if(p.mode==="throw" && p.duration-p.age<=15)
-      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":localControls?.queued
+      label(coach,p.afterThrow||pendingLandingCall(m,p)?"Follow-up queued · Guard cancels":localControls?.queued
         ? (mobile.matches?"Tap Senton to queue it · Guard cancels":"Jump to queue Senton · Guard cancels") :
         localLandingCalls&&!callsVisible?"No ground follow-up available · Reposition after landing":
         mobile.matches?(callsVisible?"Book the landing · Tap a move to queue it":"Book the landing · Leg drop · Mount · Plunge · Senton"):
         "Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
-    else if(p.mode==="throw"&&callsVisible)label(coach,"Landing moves open as the throw finishes");
+    else if(p.mode==="throw"&&callsVisible)label(coach,pendingLandingCall(m,p)
+      ?"Follow-up reserved · Guard cancels":"Choose the follow-up before landing");
     else if(localControls?.jump&&!p.groundPress)label(coach,localControls.queued
       ? (mobile.matches?"Tap Senton to queue it for the landing":"Run + Jump to queue Senton for the landing")
       : (mobile.matches?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump"));
@@ -2126,9 +2128,10 @@ function advancePlay(now, singleStep = false) {
           }
           if(!gym){
             const player=match.players[0];
-            const physical=cmd;
-            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton);
+            const physical=cmd,target=nearest(match,player);
+            cmd=simpleCombatInput(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton);
             input.noteTranslation(physical,cmd);
+            cmd=releaseLocalLandingCall(match,player,target,cmd);
             cmd=surgeInput(match,cmd,studio.surge);
           }
           // Keep the opponent at the bell until both the renderer and player
@@ -2215,6 +2218,7 @@ function sampleControls(player,version) {
 }
 
 function releaseRoomInput() {
+  clearLocalLandingCall(match);
   openingPress=null;
   input.clear();
   pendingNeutral=true;

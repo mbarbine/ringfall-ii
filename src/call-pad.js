@@ -16,6 +16,7 @@ import { bridgeOpen,actions as matActions } from "./mat-exchange.js";
 import { venues,moves } from "./league.js";
 import { playableComboRoutes } from "./combo-routes.js";
 import { canOfferLandingCall } from "./landing-call-preview.js";
+import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
 
 // One button edge issues one existing command. Neither the room nor the
@@ -76,7 +77,7 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false) {
     const left=f.duration-f.age;
     if(guard||p.eliminated||p.hp<=0||p.mode!=="thrown"||f.target!==p.slot||p.target!==f.slot||
        f.outside!==p.outside||left<=0||left>30||!canOfferLandingCall(m,f,p))return [];
-    return landingCalls.map(([id,option])=>f.stamina>=matActions[id].cost?{...option,enabled:left<=15}:null);
+    return landingCalls.map(([id,option])=>f.stamina>=matActions[id].cost?{...option,enabled:true}:null);
   }
   if(canFlyGrab(m,f,p)) {
     const dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz)||1;
@@ -158,7 +159,7 @@ function attachCurrentCalls(root,input) {
       if(el.disabled!==disabled)el.disabled=disabled;
       if(!option){el.removeAttribute("aria-pressed");return;}
       if(el.textContent!==option.name)el.textContent=option.name;
-      const queued=fighter.afterThrow?.cmd?.act===option.command.act&&fighter.mode==="throw";
+      const queued=(pendingLandingCall(match,fighter)??fighter.afterThrow?.cmd)?.act===option.command.act&&fighter.mode==="throw";
       if(queued&&!el.hasAttribute("aria-pressed"))el.setAttribute("aria-pressed","true");
       else if(!queued)el.removeAttribute("aria-pressed");
       const shortcut=input.keys["Digit"+key]?"":key;

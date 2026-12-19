@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {attachCalls,callChoices} from "../src/call-pad.js";
 import {createMatch,step} from "../src/simulation.js";
+import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "../src/local-landing-reservation.js";
 
 const labels=["Leg drop","Mount","Plunge","Senton"];
 const moves=["leg_drop","mount","head_plunge","senton"];
@@ -35,22 +36,30 @@ function pad(){
  const render=attachCalls(root,input);
  return {buttons,root,input,paint:(m,f,p)=>render(m,f,p,{},false,false,true)};
 }
-test("the local pad previews before the input window, then resolves the real move and marks the queue",()=>{
+test("the local pad accepts an early reservation and marks both the reservation and engine queue",()=>{
  const {m,f,p,tick,until}=fixture(1),ui=pad();
  until(30);
  assert.equal(ui.paint(m,f,p),true);
  assert.equal(ui.root.hasAttribute("data-landing"),true);
  assert.deepEqual(ui.buttons.map(x=>x.textContent),labels);
- assert.ok(ui.buttons.every(x=>x.disabled));
- assert.equal(ui.input.resolveCall("call4"),undefined);
- until(15);
+ assert.ok(ui.buttons.every(x=>!x.disabled));
+ const send=(input={})=>tick(releaseLocalLandingCall(m,f,p,input));
+ send({...ui.input.resolveCall("call4"),pressId:3});
+ assert.equal(f.afterThrow,undefined);
+ assert.equal(pendingLandingCall(m,f)?.act,"fly");
+ ui.paint(m,f,p);
+ assert.equal(ui.buttons[3].hasAttribute("aria-pressed"),true);
+ while(f.duration-f.age>15)send();
+ assert.equal(f.afterThrow,undefined);
  assert.equal(ui.paint(m,f,p),true);
  assert.ok(ui.buttons.every(x=>!x.disabled));
  ui.input.aim.guard=true;
  assert.equal(ui.input.resolveCall("call4"),undefined,"guard wins even before the next paint");
  ui.input.aim.guard=false;
- tick({...ui.input.resolveCall("call4"),pressId:3});
+ send();
  assert.equal(f.afterThrow.cmd.act,"fly");
+ assert.equal(f.afterThrow.cmd.pressId,3);
+ assert.equal(pendingLandingCall(m,f),null);
  ui.paint(m,f,p);
  assert.equal(ui.buttons[3].hasAttribute("aria-pressed"),true);
  tick({guard:true});
@@ -77,4 +86,57 @@ for(const seat of [0,1])for(const [i,move] of moves.entries())test("queued "+mov
  for(let n=0;n<125&&!m.events.some(e=>e.mat&&e.move===move&&e.outcome==="hit");n++)tick();
  assert.equal(f.inputReceipts.filter(r=>r.pressId===3&&r.move===move&&r.status==="started").length,1);
  assert.ok(m.events.some(e=>e.mat&&e.move===move&&e.outcome==="hit"&&e.attacker===seat));
+});
+
+for(const seat of [0,1])for(const [i,move] of moves.entries())test("early "+move+" dispatches once and lands in seat "+seat,()=>{
+ const {m,f,p,tick,until}=fixture(seat);until(28);
+ const dispatches=[];
+ const send=(cmd={})=>{
+   const resolved=releaseLocalLandingCall(m,f,p,cmd);
+   if(resolved.act)dispatches.push([f.duration-f.age,resolved.pressId,resolved.act]);
+   tick(resolved);
+ };
+ const offer=displayed(m,f,p)[i];
+ assert.equal(offer?.enabled,true);
+ send({...offer.command,pressId:3});
+ assert.equal(f.afterThrow,undefined);
+ assert.equal(pendingLandingCall(m,f)?.pressId,3);
+ for(let n=0;n<130&&!m.events.some(e=>e.mat&&e.move===move&&e.outcome==="hit");n++)send();
+ assert.deepEqual(dispatches,[[15,3,offer.command.act]],"record only the existing action at the real window");
+ assert.equal(f.inputReceipts.filter(r=>r.pressId===3&&r.move===move&&r.status==="started").length,1);
+ assert.ok(m.events.some(e=>e.mat&&e.move===move&&e.outcome==="hit"&&e.attacker===seat));
+});
+
+test("guard, neutral input, pause, a new throw instance, or a new action cannot release an old reservation",()=>{
+ for(const reason of ["guard","neutral","pause","throw","action"]){
+  const {m,f,p,tick,until}=fixture(1);until(27);
+  const reserve={...displayed(m,f,p)[3].command,pressId:3};
+  tick(releaseLocalLandingCall(m,f,p,reserve));
+  assert.equal(pendingLandingCall(m,f)?.pressId,3);
+  if(reason==="throw")f.actionInstance++;
+  if(reason==="pause")clearLocalLandingCall(m);
+  const cancel=reason==="guard"?{guard:true}:reason==="neutral"?{neutral:true}:
+    reason==="action"?{act:"dodge",pressId:4}:{};
+  tick(releaseLocalLandingCall(m,f,p,cancel));
+  assert.equal(pendingLandingCall(m,f),null,reason);
+  for(let n=0;n<100;n++){
+   const resolved=releaseLocalLandingCall(m,f,p,{});
+   assert.notEqual(resolved.pressId,3,reason);
+   tick(resolved);
+  }
+  assert.ok(!f.inputReceipts.some(r=>r.pressId===3&&r.status==="started"),reason);
+ }
+});
+
+test("reserving locally yields the same authoritative frames as recording the command at the window",()=>{
+ const delayed=fixture(1),direct=fixture(1);
+ delayed.until(28);direct.until(28);
+ const cmd={...displayed(delayed.m,delayed.f,delayed.p)[3].command,pressId:7};
+ for(let n=0;n<120;n++){
+  const ready=delayed.f.mode==="throw"&&delayed.f.duration-delayed.f.age===15;
+  const resolved=releaseLocalLandingCall(delayed.m,delayed.f,delayed.p,n===0?cmd:{});
+  delayed.tick(resolved);
+  direct.tick(ready?cmd:{});
+  assert.deepEqual(delayed.m,direct.m,"the reservation cannot alter match state before or after dispatch");
+ }
 });

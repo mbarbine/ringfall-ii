@@ -3,6 +3,7 @@
 // Solve the wrists only after the receiving skeleton has reached its pose.
 import {Vector3,Quaternion} from "three";
 import {actions,blows} from "./mat-exchange.js";
+import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js";
 import {smooth} from "./motion.js";
 import {solveChain} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
@@ -226,10 +227,17 @@ export function matLimbs(actor,f,partner,other) {
         const legY=-.85+.67*curl,legZ=.18+.38*curl;
         const y=high+legY*Math.cos(theta)-legZ*Math.sin(theta);
         const z=legZ*Math.cos(theta)+legY*Math.sin(theta);
-        aim(leg,s*(.19+.11*curl),Math.max(.114,y*(1-extend)+(.42-.29*sit)*extend),
-          z*(1-extend)+.84*extend,s*.18,-Math.sin(theta),Math.cos(theta),1-end);
-        aim(arm,s*(.29+.31*extend),Math.max(.11,high+.51*Math.cos(theta)-.41*curl-.26*sit),
-          .24+.42*Math.sin(theta)-.73*extend,s,.23,-.61,Math.min(1,arc+plant));
+        const support=sentonRecoverySupport(actor.rules,f,lead);
+        const hand=support?.hand??0,boot=support?.boot??0;
+        const ankle=c.ankle.y,floor=actor.root.position.y;
+        const legY0=Math.max(.114,y*(1-extend)+(.42-.29*sit)*extend);
+        const armY0=Math.max(.11,high+.51*Math.cos(theta)-.41*curl-.26*sit);
+        aim(leg,s*(.19+.11*curl),supportHeight(legY0,ankle,boot),
+          z*(1-extend)+.84*extend,s*.18,-Math.sin(theta),Math.cos(theta),
+          Math.max(1-end,boot),null,boot?{tip:floor+ankle,bend:floor+.10}:null);
+        aim(arm,s*(.29+.31*extend),supportHeight(armY0,.076,hand),
+          .24+.42*Math.sin(theta)-.73*extend,s,.23,-.61,
+          Math.max(Math.min(1,arc+plant),hand),null,hand?{tip:floor+.076,bend:floor+.10}:null);
         continue;
       }
       const k=Math.min(1,arc+plant),mount=id==="mount",legDrop=id==="leg_drop";
