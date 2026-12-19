@@ -231,7 +231,8 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
   const weight = clamp(hit?.slamPower ?? hit?.deck?.[2] ?? force, .45, 1.75);
   const power = .42 + weight * .48;
   const profile = profileFor(venue);
-  const [attack, body, fundamental] = profile.floor;
+  const floor=hit?.type==="fall-land" && hit.surface==="concrete" ? acoustics.backstage.floor : profile.floor;
+  const [attack, body, fundamental] = floor;
   // Make the landing recognizable even without the camera. Pitch stays in
   // the effects mix: no retiming the match or playing slowed crowd samples.
   const signature = hit?.type==="signature" || hit?.type==="team-finish";
@@ -251,7 +252,7 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
   if(drive)resonance(ctx,out,now+.033,fundamental*.68,48,.15*power,.22);
   else if(aerial)burst(ctx,out,now+.018,attack*1.22,520,.15*power,.077,seed+15);
   else if(signature)resonance(ctx,out,now+.039,fundamental*.84,57,.12*power,.18,"triangle");
-  if ((hit?.deck || drive) && profile.floor[2] === 137) {
+  if ((hit?.deck || drive) && fundamental === 137) {
     resonance(ctx, out, now + .049, 101, 71, .156 * power, .318, "triangle");
     burst(ctx, out, now + .091, 1340, 311, .239 * power, .138, seed + 9);
   }

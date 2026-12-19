@@ -1,3 +1,4 @@
+import {strikeFallContactAge} from "./fall-surface.js";
 // src/strike-fall.js
 // Deterministic local strike response; no damage, random draw or render clock.
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -64,10 +65,10 @@ export function supportBoot(plan,age,duration,side,facing){
 export function directionalFall(plan,age,settleBy=36){
   settleBy=clamp(num(settleBy,36),24,36);
   if(!plan||plan.kind!=='fall'||!Number.isFinite(age)||age<0||age>=settleBy)return null;
-  const u=smooth(age/24),initial=wrap(plan.facing-plan.groundFacing);
+  const u=smooth(age/strikeFallContactAge),initial=wrap(plan.facing-plan.groundFacing);
   if(plan.direction==='backward')return {u,hip:1-.868*u,z:-.998*u,pitch:-Math.PI/2*u,yaw:initial*(1-u),twist:0,prone:0,brace:0};
   const yaw=initial+wrap(Math.PI-initial)*smooth(age/14);
-  const turnAt=Math.min(plan.direction==='side'?16:24,settleBy-6);
+  const turnAt=Math.min(plan.direction==='side'?16:strikeFallContactAge,settleBy-6);
   const turn=smooth((age-turnAt)/(settleBy-turnAt));
   const prone=u*(1-turn),brace=smooth((age-6)/13)*(1-turn);
   return {u,hip:1-.868*u+.055*Math.sin(Math.PI*turn),z:-.998*u,pitch:Math.PI/2*u,yaw,twist:Math.PI*turn,prone,brace};

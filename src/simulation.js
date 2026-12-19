@@ -3,7 +3,8 @@ import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.j
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
-import {usesSituationalStrikes,describeStrikeContact} from "./strike-context.js";
+import {usesSituationalStrikes,describeStrikeContact,floorStrikePolicy} from "./strike-context.js";
+import {clearStrikeFall,strikeSurface,strikeFallContactAge} from "./fall-surface.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -276,7 +277,7 @@ export function createMatch(options = {}) {
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
-  if(match.options.strikeFalls && options.strikeContact==="situational-v1")match.options.strikeContact=options.strikeContact;
+  if(match.options.strikeFalls && ["situational-v1",floorStrikePolicy].includes(options.strikeContact))match.options.strikeContact=options.strikeContact;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
   match.lock=null;
@@ -845,8 +846,8 @@ function contactFrame(m, f, p) {
   const envelope=m.version>=6?strikeEnvelope(a,age,fighters[f.id].physics,f.feint,p.guard):Infinity;
   if(range>envelope)return;
   const guarding=p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1;
-  const situational=!guarding && p.mode!=="dodge" && venues[m.options.venue].ring &&
-    usesSituationalStrikes(m,f,p,a) && !heldPiece(m,f.slot);
+  const situational=!guarding && p.mode!=="dodge" &&
+    usesSituationalStrikes(m,f,p,a,venues[m.options.venue]) && !heldPiece(m,f.slot);
   const profile=situational?describeStrikeContact(f,p,a,{dx,dz,range,lateral,
     reach:Math.min(limit,envelope)},contactZone(f.action),m.tick):null;
   return {a,age,elbow,down,dx,dz,range,profile,
@@ -1044,7 +1045,8 @@ function contact(m,f,p,prepared=null) {
       }
     }
     const venue=venues[m.options.venue];
-    const directional=m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
+    const floorContacts=m.options.strikeContact===floorStrikePolicy;
+    const directional=floorContacts ? !!profile : m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
       !f.flight && !f.airFrom && f.action!=="spear" && ["quick","heavy"].includes(a.category);
     const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional,profile);
     if (m.version >= 3) {
@@ -1079,12 +1081,18 @@ function contact(m,f,p,prepared=null) {
         // The established mat position is boot-based. Keep the new mat
         // trajectory off ropes/props when the whole body cannot fit.
         const extent=Math.max(1.95,1.77+p.reaction.travel);
-        const clear=Math.abs(p.x+extent*x)<venue.x-.12 && Math.abs(p.z+extent*z)<venue.z-.12 &&
+        const clear=floorContacts ? clearStrikeFall(m,venue,p,plan.axis,extent) :
+          Math.abs(p.x+extent*x)<venue.x-.12 && Math.abs(p.z+extent*z)<venue.z-.12 &&
           !bodyOnTable(m,{...p,angle:plan.groundFacing});
         if(clear) {
           p.angle=plan.groundFacing;
           p.reaction.angle=plan.axis;
           p.downStrikeFall={...plan,source:f.slot};
+          if(floorContacts) {
+            const surface=strikeSurface(venue,p.outside);
+            p.downStrikeFall.surface=surface;
+            hit.landing={surface,direction:plan.direction,at:m.tick+strikeFallContactAge};
+          }
           hit.fallDirection=plan.direction;
         }
       }
@@ -2600,13 +2608,16 @@ function advance(m, f, p, input, human=false) {
       return;
     }
   }
-  if(f.mode==="down" && f.downStrikeFall && f.age===24) {
+  if(f.mode==="down" && f.downStrikeFall && f.age===strikeFallContactAge) {
     const plan=f.downStrikeFall, source=m.players[plan.source]??f;
     const force=clamp(f.reaction?.impulse??.67,.4,1.17);
     const x=f.x+.83*Math.sin(plan.axis),z=f.z+.83*Math.cos(plan.axis);
     // Presentation cue only: do not double-charge a strike as prop damage.
-    Object.assign(emit(m,"fall-land",source,f,"Mat landing"),{x,z,deck:[x,z,force*.72],
+    const legacy=!plan.surface, canvas=legacy || plan.surface==="canvas";
+    const e=emit(m,"fall-land",source,f,canvas?"Mat landing":"Floor landing");
+    Object.assign(e,{x,z,...(canvas?{deck:[x,z,force*.72]}:{}),
       impulse:force,fallDirection:plan.direction});
+    if(!legacy)e.surface=plan.surface;
   }
   if (f.mode==="down" && !f.downStrikeFall && !f.landed && f.age===13 && bodyOnTable(m,f)) {
     const last=m.events.findLast(e=>e.target===f.slot && e.outcome==="hit");

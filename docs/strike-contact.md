@@ -1,8 +1,9 @@
 # Situational standing strikes
 
-New local singles cards record `strikeContact: "situational-v1"` alongside
-`strikeFalls: true`. A rules-39 recording without that contact policy keeps
-its previous behavior. Online and training cards do not enable it.
+New local singles cards record `strikeContact: "situational-v2"` alongside
+`strikeFalls: true`. The previous `situational-v1` is still ring-only;
+rules-39 cards without a contact policy keep their original behavior. Online
+and training cards do not enable the new policy.
 
 The authored move still owns startup, legal reach, block, sidestep and base
 damage. A legal, unblocked standing strike can clip, land cleanly or catch
@@ -15,11 +16,20 @@ A fresh wrestler ordinarily stays standing. The first-hit exception requires a
 clean, high-energy head strike into significant opposing motion, an unstable
 approach and enough balance loss. No random draw decides this. Ordinary low
 kicks first buckle the support leg; repeated damage can lead to knees or a
-full fall. When the body fits on the mat, the established forward, side or rear
-fall uses the recorded heading; no new contacts are added to grabs, aerials,
+full fall. On canvas, ringside concrete or a ringless floor, the forward, side or rear
+fall uses the recorded heading when there is clearance; no new contacts are added to grabs, aerials,
 held equipment or matched throw sequences.
 
+The fall path checks the whole footprint against the ring apron, floor
+bounds, table and equipment. If the directional pose does not fit, the
+existing boundary or prop handling remains in charge. A confirmed clear fall
+records the predicted landing tick and surface. Its single landing cue uses
+the animation contact beat, not mesh collision. Only canvas sends a deck
+impulse; landing audio follows the surface without applying damage again.
+
 Focused checks:
+
+- `node --test tests/fall-surface.test.js` (all five venues, both seats, including ringside)
 
 - `node --test tests/situational-strike.test.js tests/strike-fall-match.test.js tests/strike-fall-pose.test.js`
 - `node tools/strike-fall-rig.mjs --situational` (Chad and Dale, both seats, both rendering tiers)

@@ -4,9 +4,12 @@ const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
 const num=(x,fallback=0)=>Number.isFinite(x)?x:fallback;
 const smooth=(x)=>{x=clamp(x);return x*x*(3-2*x);};
 const postures=["ready","attack","stun","taunt"];
-export function usesSituationalStrikes(m,f,p,move) {
-  return m.options?.strikeContact==="situational-v1" && m.options.mode==="singles" &&
-    m.options.strikeFalls && !f.outside && !p.outside && !f.flight && !f.airFrom &&
+export const floorStrikePolicy="situational-v2";
+export function usesSituationalStrikes(m,f,p,move,venue) {
+  const policy=m.options?.strikeContact;
+  const surface=policy===floorStrikePolicy ? f.outside===p.outside : policy==="situational-v1" && venue.ring && !f.outside && !p.outside;
+  return surface && m.options.mode==="singles" &&
+    m.options.strikeFalls && !f.flight && !f.airFrom &&
     f.action!=="spear" && postures.includes(p.mode) && ["quick","heavy"].includes(move.category);
 }
 export function describeStrikeContact(f,p,move,{dx,dz,range,lateral,reach},zone,tick) {
