@@ -14,9 +14,11 @@ export function relativeMovement(f,p){
 
 // Only predict a stationary recovery when the complete contact window falls
 // before release. A late recovery, bait, or moving special state is unknown.
-function targetMotion(p,wind){
+function targetMotion(p,wind,context){
   if(!finite(p.vx,p.vz)||Math.hypot(p.vx,p.vz)>MAX_SPEED||p.wire||p.flight||p.airFrom||p.whip||p.launch||p.cross||p.spillLanding)return null;
   if(p.mode==='ready')return {vx:p.vx,vz:p.vz,recoveryTicks:0};
+  if(p.mode==='attack'&&context?.window?.kind==='whiff'&&
+     context.window.recoveryTicks>=wind+4+RECOVERY_MARGIN)return {vx:0,vz:0,recoveryTicks:context.window.recoveryTicks};
   if(!['stun','taunt'].includes(p.mode)||p.bait||p.wake||p.returning||p.guard||
      !finite(p.duration,p.age)||p.age<0||Math.hypot(p.vx,p.vz)>.05)return null;
   const recoveryTicks=p.duration-p.age;
@@ -24,13 +26,29 @@ function targetMotion(p,wind){
   return {vx:0,vz:0,recoveryTicks};
 }
 
-export function rushInterception(f,p,id,venue){
+// A measured acceleration is extrapolated for at most eight ticks, then
+// held at a capped terminal velocity. No prediction changes the flight path.
+function displacement(vx,vz,acceleration,tick){
+  const time=tick/HZ;
+  if(!acceleration||!finite(acceleration.ax,acceleration.az))return {x:vx*time,z:vz*time};
+  let {ax,az}=acceleration;
+  const mag=Math.hypot(ax,az);
+  if(mag>12){ax*=12/mag;az*=12/mag;}
+  const drive=Math.min(time,8/HZ),tail=time-drive;
+  const dx=ax*drive,dz=az*drive;
+  const speed=Math.hypot(vx+dx,vz+dz);
+  const scale=speed>MAX_SPEED?MAX_SPEED/speed:1;
+  const ex=(vx+dx)*scale,ez=(vz+dz)*scale;
+  return {x:(vx+ex)*.5*drive+ex*tail,z:(vz+ez)*.5*drive+ez*tail};
+}
+
+export function rushInterception(f,p,id,venue,context=null){
   if(!Object.hasOwn(rushBook,id)||!finite(f.x,f.z,p.x,p.z)||
      f.outside!==p.outside||p.eliminated)return null;
   const dx=p.x-f.x,dz=p.z-f.z,gap=Math.hypot(dx,dz);
   if(gap<.001)return null;
   const [, ,wind,,, ,close,travel]=rushBook[id];
-  const motion=targetMotion(p,wind);
+  const motion=targetMotion(p,wind,context);
   if(!motion)return null;
   const {vx,vz,recoveryTicks}=motion;
   const ux=dx/gap,uz=dz/gap;
@@ -42,7 +60,8 @@ export function rushInterception(f,p,id,venue){
   let firstContactTick=null,lastContactTick=null,contactTicks=0;
   const targetClosing=-(ux*vx+uz*vz);
   for(let tick=wind;tick<=wind+4;tick++){
-    const tx=p.x+vx*tick/HZ,tz=p.z+vz*tick/HZ;
+    const delta=displacement(vx,vz,recoveryTicks?null:context?.acceleration,tick);
+    const tx=p.x+delta.x,tz=p.z+delta.z;
     // An extrapolated rope/wall crossing may change velocity abruptly.
     if(venue?.ring&&!p.outside&&(Math.abs(tx)>venue.x||Math.abs(tz)>venue.z))return null;
     const rx=tx-f.x-ux*advance,rz=tz-f.z-uz*advance;
@@ -58,9 +77,9 @@ export function rushInterception(f,p,id,venue){
     targetClosing,bestGap,bestLateral,reach};
 }
 
-export function allowRushInterception(f,p,id,venue,gap,minGap){
+export function allowRushInterception(f,p,id,venue,gap,minGap,context=null){
   if(!Number.isFinite(gap)||gap<minGap||gap>2.6)return false;
-  const estimate=rushInterception(f,p,id,venue);
+  const estimate=rushInterception(f,p,id,venue,context);
   // Within the existing selection band, only a clearly poor forecast vetoes
   // an assisted route. A prediction never vetoes an explicit native command.
   if(gap<=2.1)return estimate?.status!=='unlikely';

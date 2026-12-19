@@ -1,8 +1,8 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
 import {motionSituation,perchedAttackInput} from "./contextual-motion-input.js";
-import {allowRushInterception} from "./interception.js";
-export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down",groundLegal=()=>false){
+import {selectAssistedRush} from "./predictive-combat.js";
+export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down",groundLegal=()=>false,acceleration=null){
  // This adapter only changes explicit local edges before the existing recorder.
  if(m.version<39||m.options.mode!=="singles"||m.pin||m.lock||m.standCount||m.intermission||!f||!p||input.neutral||input.guard||!input.act)return input;
  const situation=motionSituation(m,f,p,input,v);
@@ -38,9 +38,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  if(situation.airborneRush&&
     ["ready","stun","attack","taunt"].includes(p.mode)&&
     ["punch","kick"].includes(input.act)&&gap>=.70&&gap<=2.6){
-   const candidate={...input,act:input.act==="kick"?"kung":"smack"};
-   const route=earlyRoute(m,f,p,candidate);
-   if(route&&allowRushInterception(f,p,route,v,gap,.70))return candidate;
+   const candidate=selectAssistedRush(m,f,p,input,v,earlyRoute,gap,.70,acceleration);
+   if(candidate)return candidate;
  }
  if(f.mode==="perched"&&input.act==="corner"&&!input.run)return {...input,act:"action",x:0,z:0};
  if(f.mode==="perched"){
@@ -57,10 +56,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  // Use the actual approach rather than treating a stale sprint flag as momentum.
  if(situation.runningRush&&gap>=.85&&gap<=2.6&&
     ["punch","kick"].includes(input.act)){
-   const act=input.act==="kick"?"kung":"smack";
-   const candidate={...input,act};
-   const route=earlyRoute(m,f,p,candidate);
-   if(route&&allowRushInterception(f,p,route,v,gap,.85))return candidate;
+   const candidate=selectAssistedRush(m,f,p,input,v,earlyRoute,gap,.85,acceleration);
+   if(candidate)return candidate;
  }
  // A forward movement chord on a kick can suppress the existing real step-in.
  // In a narrow local assist window, treat it as an ordinary kick rather than
@@ -73,8 +70,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 
 // The HUD predicts the same local translation used for the next physical edge.
 // It does not consume an input, arm a queue, or promise an eventual contact.
-export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false){
- const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal).act;
+export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false,acceleration=null){
+ const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal,acceleration).act;
  if(f?.mode==="perched"){
    const labels={};
    for(const [act,alias,word] of [["headbutt","punch","Elbow dive"],["smack","punch","Elbow dive"],
