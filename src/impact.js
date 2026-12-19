@@ -4,6 +4,7 @@ import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
 import { fighters } from "./league.js";
+import {strikeFall} from "./strike-fall.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
@@ -94,7 +95,7 @@ export function contactZone(action) {
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }
-export function hitBalance(f, p, move, tick, rules = 2) {
+export function hitBalance(f, p, move, tick, rules = 2, localFall = false) {
   const physics = fighters[p.id]?.physics,
     source = fighters[f.id]?.physics;
   const load =
@@ -114,24 +115,26 @@ export function hitBalance(f, p, move, tick, rules = 2) {
     (1 + fatigue * 0.22) *
     running *
     load;
-  p.poise = Math.max(0, reserve - cost);
-  const fall =
+  const zone = contactZone(f.action);
+  const collapse=rules>=39&&localFall?strikeFall(f,p,move,zone,cost,tick):null;
+  p.poise = collapse?.poise ?? Math.max(0, reserve - cost);
+  const fall = collapse?.fall ?? (
     move.category === "finisher" ||
-    (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35));
-  const mode = fall
+    (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35)));
+  const mode = collapse?.mode ?? (fall
     ? "fall"
     : p.poise < 36
       ? "reel"
       : p.poise < 65
         ? "stagger"
-        : "check";
+        : "check");
   const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode]+(f.flight?Math.round(7*move.knockdownStrength):0);
-  const zone = contactZone(f.action);
   const motion=rules>=26 && variation(f);
   const contactSpeed=rules>=26?Math.min(1.24,1+(f.stepIn?.travel??0)*.18+Math.min(4,p.speed??0)*.014):1;
   p.reaction = {
     t: tick,
-    angle: f.angle,
+    angle: collapse ? (collapse.fall?collapse.axis:collapse.angle) : f.angle,
+    ...(collapse?{collapse}:{}),
     ...(f.flight?{flight:profiles[f.action].sell}:{}),
     ...(rules>=33 && (move.id.endsWith("_slap") || move.id==="headbutt")?
       {direct:move.id==="headbutt"?"brow":"palm"}:{}),
@@ -149,7 +152,7 @@ export function hitBalance(f, p, move, tick, rules = 2) {
     mode,
     duration,
     travel:
-      Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1) * load,
+      Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1) * load * (collapse?.zone==="leg"&&!collapse.fall?0.62:1),
   };
   if (rules >= 3) {
     const reaction = p.reaction;
