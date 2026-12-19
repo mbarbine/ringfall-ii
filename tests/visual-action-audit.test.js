@@ -82,3 +82,45 @@ test('singular root matrices reject samples and do not bridge missing poses',()=
  actor.bones.leftHand.matrixWorld.elements[12]=5.25;a.frame(f,actor,48);
  assert.equal(a.report().rows[0].motion,.25);
 });
+
+test('nonmatching action or an intervening action cannot bridge unrelated pose samples',()=>{
+ const a=createVisualActionAudit(),actor=rig();
+ a.receipts({inputReceipts:[receipt(1),receipt(2)]});
+ const f={actionInstance:1,action:'jab',strikeKey:'P'};
+ a.frame(f,actor,0);
+ a.frame({...f,action:'high_kick'},actor,16);
+ actor.bones.leftHand.matrixWorld.elements[12]=4;
+ a.frame(f,actor,32);
+ assert.equal(a.report().rows[0].motion,0);
+ a.frame({actionInstance:2,action:'jab',strikeKey:'P'},actor,48);
+ actor.bones.leftHand.matrixWorld.elements[12]=8;
+ a.frame(f,actor,64);
+ assert.equal(a.report().rows[0].motion,0);
+ actor.bones.leftHand.matrixWorld.elements[12]=8.25;
+ a.frame(f,actor,80);
+ assert.equal(a.report().rows[0].motion,.25);
+});
+test('invalid and reversed clocks cannot contribute fake motion or poison max gap',()=>{
+ const a=createVisualActionAudit(),actor=rig(),f={actionInstance:1,action:'jab',strikeKey:'P'};
+ a.receipts({inputReceipts:[receipt(1)]});a.frame(f,actor,10);
+ actor.bones.leftHand.matrixWorld.elements[12]=3;a.frame(f,actor,NaN);
+ a.frame(f,actor,20);
+ actor.bones.leftHand.matrixWorld.elements[12]=6;a.frame(f,actor,15);
+ a.frame(f,actor,40);
+ assert.equal(a.report().invalid,2);assert.equal(a.report().rows[0].motion,0);
+ assert.ok(Number.isFinite(a.report().maxGapMs));
+});
+test('receipt replacement cannot keep a detached action instance in the audit',()=>{
+ const a=createVisualActionAudit(1),actor=rig();
+ a.receipts({inputReceipts:[receipt(1)]});
+ a.receipts({inputReceipts:[{...receipt(1),seq:2,actionInstance:2}]});
+ const old={actionInstance:1,action:'jab',strikeKey:'P'};
+ a.frame(old,actor,0);
+ const current={...old,actionInstance:2};
+ a.frame(current,actor,16);
+ actor.bones.leftHand.matrixWorld.elements[12]=.25;a.frame(current,actor,32);
+ assert.equal(a.report().rows.length,1);assert.equal(a.report().rows[0].actionInstance,1);
+ assert.equal(a.report().rows[0].frames,1);
+ assert.equal(a.report().rows[0].motion,0);
+ assert.equal(a.report().invalid,1);
+});
