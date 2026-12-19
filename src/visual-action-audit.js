@@ -2,6 +2,20 @@
 // Read-only, bounded qualification of presented rig motion by action instance.
 const terminal=new Set(['started','rejected','canceled','expired']);
 const names=['leftHand','rightHand','leftFoot','rightFoot','head','chest'];
+// Invert the affine pelvis basis so locomotion and whole-rig turning cannot
+// masquerade as articulation. Reject degenerate or nonfinite samples.
+function pelvisLocal(m){
+  if(!m||m.length!==16||!Array.from(m).every(Number.isFinite)||m[3]!==0||m[7]!==0||m[11]!==0||m[15]!==1)return null;
+  const [a,b,c,,d,e,f,,g,h,i]=m;
+  const u=[e*i-f*h,f*g-d*i,d*h-e*g],v=[h*c-i*b,i*a-g*c,g*b-h*a],w=[b*f-c*e,c*d-a*f,a*e-b*d];
+  const det=a*u[0]+b*u[1]+c*u[2],scale=Math.hypot(a,b,c)*Math.hypot(d,e,f)*Math.hypot(g,h,i);
+  if(!Number.isFinite(det)||!Number.isFinite(scale)||scale===0||Math.abs(det)<=scale*1e-10)return null;
+  return p=>{
+    if(!p||p.length!==16)return null;
+    const x=p[12]-m[12],y=p[13]-m[13],z=p[14]-m[14];
+    return [u,v,w].map(r=>(r[0]*x+r[1]*y+r[2]*z)/det);
+  };
+}
 export function createVisualActionAudit(limit=512){
   const rows=new Map(),instances=new Map();
   let seq=0,frames=0,invalid=0,maxGapMs=0,lastAt=null;
@@ -22,16 +36,14 @@ export function createVisualActionAudit(limit=512){
     frames++;
     if(lastAt!=null)maxGapMs=Math.max(maxGapMs,at-lastAt);
     lastAt=at;
-    const pelvis=actor?.bones?.pelvis?.matrixWorld?.elements;
-    if(!pelvis){invalid++;return;}
-    const points=names.map(name=>{const a=actor.bones[name]?.matrixWorld?.elements;
-      return a?[a[12]-pelvis[12],a[13]-pelvis[13],a[14]-pelvis[14]]:null;});
-    if(points.some(p=>!p||!p.every(Number.isFinite))){invalid++;return;}
     const row=instances.get(f?.actionInstance);
+    const local=pelvisLocal(actor?.bones?.pelvis?.matrixWorld?.elements);
+    const points=local?names.map(name=>local(actor.bones[name]?.matrixWorld?.elements)):null;
+    if(!points||points.some(p=>!p||!p.every(Number.isFinite))){invalid++;if(row)delete row.last;return;}
     if(!row||f.action!==row.move)return;
     row.frames++;
     row.kind=f.strikeKey??null;
-    const indices=row.kind==='P'?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
+    const indices=/headbutt|head_bop/.test(row.move)?[4]:row.kind==='P'?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
     if(row.last){const d=Math.max(...indices.map(i=>Math.hypot(...points[i].map((x,j)=>x-row.last[i][j]))));
       row.motion+=d;row.peak=Math.max(row.peak,d);}
     row.last=points;
