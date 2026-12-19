@@ -11,6 +11,7 @@ import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
+import { kickChoreography } from "./kick-choreography.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import { risingKnee } from "./drive-pose.js";
@@ -1170,6 +1171,8 @@ function aimStrike(actor, f, partner, opponent) {
     return;
   }
   chain.tip.getWorldPosition(wrist);
+  const detail=actor.rules>=39 && kick && !actor.turning && !actor.runningStrike && !f.flight && !f.airFrom && time<0
+    ?kickChoreography(kickLane(f.action),zone,f.age/(60*move.anticipationDuration),time,contact.side,chain.first+chain.second):null;
   if (actor.kickingSide) actor.kickTarget = actor.transition.tick;
   if (actor.kickingSide && time<0 && !launches[f.action]) {
     // Draw the boot through a folded chamber in the initial facing plane.
@@ -1179,6 +1182,8 @@ function aimStrike(actor, f, partner, opponent) {
     const high = zone==="head";
     goal.set(contact.side*(.17+.23*bend),contact.ankle.y+(.33+(high?.19:0))*bend,
       .09+.21*bend);
+    // Same chamber offsets as the free path; no adjustment at contact.
+    if(detail){goal.x+=detail.x;goal.y+=detail.y;goal.z+=detail.z;}
     actor.root.localToWorld(goal);
     wrist.lerp(goal,ease(t/.38));
     // Apply the same curved approach at any range without displacing contact.
@@ -1214,7 +1219,7 @@ function aimStrike(actor, f, partner, opponent) {
   const lateral = kick ? .42+opening*chamber : uppercut ? .48 : straight ? .72 : 1;
   const rise = kick ? .56 : line ? .19 : f.action==="diving_forearm" ? -.12 :
     curling ? -.62+.76*weight : uppercut ? -.98 : -.62;
-  pole.set(contact.side*lateral,rise,kick ? 1 : -.3)
+  pole.set(contact.side*lateral+(detail?.poleX??0),rise+(detail?.poleY??0),(kick?1:-.3)+(detail?.poleZ??0))
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
   if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)) {
     // Both soles arrive in the same body plane, a boot width apart.
