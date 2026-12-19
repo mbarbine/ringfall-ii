@@ -40,6 +40,7 @@ import {recoveryStep} from "./contact-recovery.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
+import {comboTransitionTicks} from "./combo-transition.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -373,6 +374,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         previous.duration=5.2;
       }
     }
+    if(a.rules>=39 && restart && previous.mode==="attack" && f.mode==="attack" && f.strikeKey) {
+      const incoming=moveAt(f.action,a.rules);
+      previous.duration=comboTransitionTicks({
+        rules:a.rules,previousMode:previous.mode,previousTarget:previous.target,mode:f.mode,
+        target:f.target,kind:f.strikeKey,combo:f.combo,tick,windTicks:(incoming?.anticipationDuration??0)*60,
+        base:previous.duration,committed:instance||restart,
+        excluded:!!(press||f.flight||f.airFrom||turningKick(f.action)||runningLine(f.action)||
+          risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
+      });
+    }
     // Give uncommitted recovery and guard changes time to settle without
     // delaying the authored contact of a committed strike or paired move.
     if(a.rules>=39 && !press && f.mode==="ready" && !f.launch && !f.rack)
@@ -402,6 +413,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   previous.rear = f.rear;
   previous.action = f.action;
+  previous.target = f.target;
   previous.actionInstance=f.actionInstance;
   previous.age = f.age;
   previous.guard = f.guard;
