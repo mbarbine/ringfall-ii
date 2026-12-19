@@ -8,3 +8,6 @@ Evidence: 1 pure routing test / 211 assertions passed in an isolated JavaScript 
 
 ## Current runtime source rewrite
 Removed version-dependent setup branches from the live match constructor and replaced the multi-generation input scheduler with the current command/intent/receipt pipeline. The old match path is entered only through the archived authority before live creation or stepping. Unknown live-state versions fail explicitly instead of running a mismatched authority. The release qualification pipeline now includes `npm run check:modern` to prevent direct snapshot imports and reintroduction of legacy constructor/input routing. Current rules remains 39; no new timing/damage mechanics in this commit. Full checkout qualification remains outstanding.
+
+## Current action and paired-contact pipeline
+Extracted live action dispatch and ground-pair receipts into `src/live-action-pipeline.js`. Removed obsolete per-generation receipt fallbacks and current tick orchestration version branches; added finally-based cleanup for action ownership. No intentional new attack or timing behavior. 4 isolated test functions and 21 assertions passed (receipt ownership, queue/rejection, CPU behavior and exceptional cleanup); full match and browser qualification remain unrun.

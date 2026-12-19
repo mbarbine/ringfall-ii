@@ -20,3 +20,8 @@ assert.doesNotMatch(constructor,/\brules\s*[<>]=?\s*\d/);
 assert.doesNotMatch(scheduler,/m\.version\s*[<>]=?\s*\d/);
 assert.match(sim,/if\(m.version!==currentRules\)throw new RangeError/);
 console.log("Modern runtime boundary OK: "+current.length+" entrypoints, current-only constructor and input scheduler.");
+
+const actionPipeline=await readFile(new URL("../src/live-action-pipeline.js",import.meta.url),"utf8");
+assert.doesNotMatch(actionPipeline,/\b(?:m\.version|f\.rules)\s*(?:[<>]=?|===|!==)\s*\d/);
+assert.match(sim,/dispatchLiveAction\(m,f,p,input,human,liveActionAPI\)/);
+assert.match(sim,/resolveLiveMat\(m,inputs,freeMount,liveMatAPI\)/);
