@@ -1,7 +1,7 @@
 // Opt-in local practice only. Never select this from a saved match, room or replay.
 export const freeMountLesson=Object.freeze({
   id:"free-mount",title:"Open mat practice",drill:"mat",
-  line:"Guard + Punch to mount · Punch, Body Hook or Smack · Grab for hold · Dodge to dismount",
+  line:"Guard + Punch to mount · Punch, Body Hook, Smack or Elbow · Grab for hold · Dodge to dismount",
   script:Object.freeze({})
 });
 export function freeMountCue(m,seat=0,defending=seat===1) {
@@ -21,7 +21,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   if(!g.freestyle)return "Mounting · Wait for contact";
   if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
   if(g.freeStrike)return "Strike committed · Time the next tap";
-  return "Punch or Smack · Grab to hold · Dodge to dismount";
+  return "Punch · Kick: Body hook · Smack · Slam: Elbow · Grab or Dodge";
 }
 const cadence=13, staminaPerStrike=4, holdCost=9;
 export function freeMountReversalOpen(p,g,next) {
@@ -77,16 +77,17 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
       Object.assign(emit(m,held?"release":"grip",f,p,held?"Hold released":"Mat hold"),{mat:true});
     }
   }
-  if(["punch","smack","kick"].includes(cmd.act)){
-    const body=cmd.act==="kick",smack=(cmd.requestedAct??cmd.act)==="smack",cost=staminaPerStrike+(body||smack?1:0);
+  if(["punch","smack","kick","slam"].includes(cmd.act)){
+    const elbow=cmd.act==="slam",body=cmd.act==="kick"||elbow,smack=(cmd.requestedAct??cmd.act)==="smack";
+    const cost=elbow?8:staminaPerStrike+(body||smack?1:0);
     const side=(g.freeCount??0)%2?-g.side:g.side;
-    const move=body?"mat_body_hook":smack?"mat_smack":side<0?"mat_left":"mat_right";
+    const move=elbow?"mat_elbow":body?"mat_body_hook":smack?"mat_smack":side<0?"mat_left":"mat_right";
     if(held || active || t<(g.freeReady??0) || f.stamina<cost)
       note(f,cmd,"rejected",f.stamina<cost?"stamina":held?"hold-active":"busy",move);
     else{
       f.stamina-=cost;
-      g.freeReady=t+cadence;
-      g.freeStrike={at:t+6,press:cmd,move,body,side,smack};
+      g.freeReady=t+(elbow?21:cadence);
+      g.freeStrike={at:t+(elbow?10:6),press:cmd,move,body,side,smack,...(elbow?{elbow:true}:{})};
       note(f,cmd,"queued","mount",move);
     }
   }
@@ -95,18 +96,18 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
     const before=p.hp,zone=active.body?"body":"head";
     if(guard){p.stamina-=4;p.blocks++;}
     else {
-      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:active.body?7:active.smack?5:6},"ground"));
-      p.poise=Math.max(0,p.poise-(active.body?8:5));
+      p.hp=Math.max(0,p.hp-damage(m,f,p,{damage:active.elbow?10:active.body?7:active.smack?5:6},"ground"));
+      p.poise=Math.max(0,p.poise-(active.elbow?12:active.body?8:5));
       f.hits++;
       f.hype=Math.min(100,f.hype+3);
     }
     const impact={mat:true,outcome:guard?"block":"hit",move:active.move,
       attacker:f.slot,defender:p.slot,side:active.side,zone,
-      loss:Math.round((before-p.hp)*100)/100,impulse:guard?.36:.67};
-    Object.assign(emit(m,guard?"block":"punch",f,p,active.body?"Mounted body shot":active.smack?"Mounted smack":"Mounted punch"),impact);
+      loss:Math.round((before-p.hp)*100)/100,impulse:guard?.36:active.elbow?.95:.67};
+    Object.assign(emit(m,guard?"block":"punch",f,p,active.elbow?"Mounted elbow":active.body?"Mounted body shot":active.smack?"Mounted smack":"Mounted punch"),impact);
     note(f,active.press,"started",undefined,active.move);
     g.impact=t;g.block=guard;g.freeCount=(g.freeCount??0)+1;
-    g.impacts=[...(g.impacts??[]).slice(-7),{t,side:active.side,body:active.body,smack:active.smack,block:guard}];
+    g.impacts=[...(g.impacts??[]).slice(-7),{t,side:active.side,body:active.body,smack:active.smack,block:guard,...(active.elbow?{elbow:true}:{})}];
     g.freeStrike=null;
     if(p.hp<=0){leave();terminal(m,f,p);return;}
   }

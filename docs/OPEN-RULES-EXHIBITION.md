@@ -7,3 +7,8 @@ Mount a downed opponent with **Guard + Punch**. While on top, choose head and bo
 No wins, unlocks, bookings, or replay tapes are saved. Finish offers **Rematch** or **Match desk**. A fresh match object must explicitly opt in; saved or reconstructed snapshots cannot turn it on. The ordinary match entry, archives, and rules number remain unchanged.
 
 The browser test covers entry, two fighters, exit and unchanged desk records. A complete-asset rendered run and physical controllers are separate release checks.
+
+## Mounted elbow (local only)
+After the open mount settles, use the Elbow move card or existing Slam control. A distinct body attack (mat_elbow): eight stamina, ten-tick wind-up and 21-tick cadence. Guard absorbs the strike and defender escape/reversal windows remain. Folded-arm presentation and a distinct receiver recoil. Only opt-in practice and Open Rules runners execute it. Ordinary rooms and tapes do not activate it. Full match-step, actual rig and production qualification are outstanding.
+
+Focused validation: 2 test functions and 27 assertions passed in isolated JavaScript against the module and test bodies with an injected assertion harness. Full Node integration fixture `tests/open-mat-elbow.test.js` is authored but NOT RUN. No rendered rig test or deployment receipt.
