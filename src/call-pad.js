@@ -18,6 +18,8 @@ import { playableComboRoutes } from "./combo-routes.js";
 import { canOfferLandingCall } from "./landing-call-preview.js";
 import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
+import {localStompChoice} from "./local-ground-stomp.js";
+import {matOption} from "./mat-exchange.js";
 
 // One button edge issues one existing command. Neither the room nor the
 // recording needs a shortcut opcode or a client-side combat clock.
@@ -72,7 +74,7 @@ function ownedGripCalls(m,f,p,guard) {
     release(call("","throw").command)];
 }
 
-export function callChoices(m,f,p,tip,guard,gear,localLanding=false) {
+export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear)return [];
   if(m.version>=39&&localLanding&&m.options.mode==="singles"&&f.mode==="throw") {
     const left=f.duration-f.age;
@@ -112,6 +114,8 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false) {
     if(f.mode!=="ready")return [];
     if(tip.grab==="Pull out")return [call("Pull feet","grapple")];
     if(guard && tip.grab==="Drag")return [call("Hair drag","grapple"),call("Lift","prop"),mat[2],mat[3]];
+    if(localGround&&localStompChoice(m,f,p,{act:"slam",guard},matOption(m,f,p),localGround))
+      return [mat[0],mat[1],call("Stomp","slam"),mat[3]];
     return mat;
   }
   if(!["ready","attack"].includes(f.mode) || f.flight || f.airFrom ||
@@ -147,9 +151,9 @@ function attachCurrentCalls(root,input) {
     if(root.hidden||(landingPanel&&input.aim.guard)||option?.enabled===false)return;
     return option?.command;
   };
-  return (match,fighter,target,tip,gear,watching,localLanding)=>{
+  return (match,fighter,target,tip,gear,watching,localLanding,localGround=false)=>{
     landingPanel=match.version>=39&&localLanding&&fighter.mode==="throw";
-    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding);
+    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding,localGround);
     const visible=shown.some(Boolean);
     if(root.hidden===visible)root.hidden=!visible;
     root.toggleAttribute("data-landing",landingPanel&&visible);

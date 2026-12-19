@@ -48,3 +48,5 @@ Every row must capture revision, fixtures/seeds, command IDs, observed outcomes,
 Read current main + PRs + latest docs and releases, pin SHA, separate code ownership, fast-forward only. Documentation can land independently. Code candidates remain held until the binding qualification gates pass; use an authorized complete checkout/runner, never bypass disabled CI. Run `npm run test:controls`, targeted new fixtures, `npm test`, `npm run test:legacy`, `npm run verify:archive`, `npm run verify:art`, `npm run build`, `npm run test:browser`, contact/fight-lab/reciprocal and exact release evidence. Inspect actual render frames and hardware (iOS touch, keyboard, physical gamepad, native WebGPU + fallback), not only arithmetic. Deploy via authenticated Cloudflare workflow only after gates, verify served asset hashes and rollback. Do not change billing or expose credentials.
 
 See [ground contact and grip continuity](UNLEASHED-GROUND-CONTACT-AND-GRIP.md) for the phase 15–16 presentation candidate; new authority attack families remain open.
+
+See [local standing stomp](UNLEASHED-LOCAL-STOMP.md) for opt-in Phase 16 attack expansion and outstanding integration gates.
