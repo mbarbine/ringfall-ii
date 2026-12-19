@@ -1,12 +1,14 @@
 import {studio} from "./ultra.js";
 import * as T from "three";
 import { clearDebris } from "./canvas-marks.js";
+import {tableFragment} from "./table-fragments.js";
 import { contactZone } from "./impact.js";
 import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
 import { cinematicSpray, compactSprayStride, sprayAccent, standingContactCue, standingMarkedScale } from "./impact-spray.js";
 
+const fragmentSteel=new T.Color(0x87909a),fragmentWood=[0x99673b,0xc09158,0x76502c].map(c=>new T.Color(c));
 const palettes = {
   dome: [0x151b2b, 0xffc699, 0x719adc],
   turkey_dome: [0x241a16, 0xffbc75, 0x8abac0],
@@ -324,12 +326,24 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   const debris = decoration.debris;
   if (debris) {
     debris.visible = !!m.table.broken;
+    if(m.version>=39)debris.material.color.setHex(0xffffff);
     const age = Math.min(1.2, Math.max(0, (m.tick - (m.table.brokeAt ?? m.tick - 72)) / 60));
-    decoration.fold?.(debris.visible && m.version>=12,age);
+    decoration.fold?.(debris.visible && m.version>=12,reduced&&m.version>=39?1.2:age);
     if (debris.visible) {
       const t = age,
         ground = decoration.table.position.y;
       for (let i = 0; i < debris.count; i++) {
+        if(m.version>=39){
+          const piece=tableFragment({...m.table,brokeAt:m.table.brokeAt??m.tick-72},i,m.tick,ground,reduced);
+          if(!piece){dummy.scale.setScalar(0);dummy.updateMatrix();debris.setMatrixAt(i,dummy.matrix);continue;}
+          dummy.position.set(piece.x,piece.y,piece.z);
+          clearDebris(dummy.position,actors,m.players,.64);
+          dummy.rotation.set(piece.rx,piece.ry,piece.rz,"YXZ");
+          dummy.scale.set(piece.sx,piece.sy,piece.sz);
+          debris.setColorAt(i,piece.metal?fragmentSteel:fragmentWood[i%3]);
+          dummy.updateMatrix();debris.setMatrixAt(i,dummy.matrix);
+          continue;
+        }
         const angle = i * 2.399,
           v = m.version>=12 ? .48 + (i%5)*.245 : 0.38 + (i % 5) * 0.16;
         dummy.position.set(
@@ -350,6 +364,7 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
         debris.setMatrixAt(i, dummy.matrix);
       }
       debris.instanceMatrix.needsUpdate = true;
+      if(m.version>=39&&debris.instanceColor)debris.instanceColor.needsUpdate=true;
     }
   }
   const impact = m.events.findLast(e=>e.t<=m.tick && crowdCues.has(e.type));
