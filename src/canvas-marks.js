@@ -133,7 +133,7 @@ function layeredCanvasMarks(group) {
           const tile=(Math.min(tiles-1,Math.floor(tiles*seed))+layer*5)%tiles;
           const mounted=spot.delay===12;
           const pool=1+.18*(1-Math.exp(-elapsed/49))*Math.min(1,volume);
-          const size=studio.stains*pool*(mounted?.66:1)*
+          const size=studio.stains*pool*(m.version>=39?1.25:1)*(mounted?.66:1)*
             (.44+(m.version>=38?.98:.69)*Math.min(1.28,spot.load??.48));
           const side=seed<.5?-1:1;
           const angle=spot.angle+.14*Math.cos(spot.t)+side*(layer===1?.58:layer===2?-.69:0);

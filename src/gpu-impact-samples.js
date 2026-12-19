@@ -26,7 +26,7 @@ export function impactSamples(packet,tick,blood=true,reduced=false){
   const y=origin.y+vy*t-4.905*t*t;
   if(y<floor+.008)continue;
   const red=marked&&i%5!==0;
-  const size=(red?.010:.007)*(1+noise(key+3)*.65)*(1-(t/life)**2);
+  const size=(red?.014:.007)*(1+noise(key+3)*.65)*(1-(t/life)**2);
   rows.push({x:origin.x+Math.sin(a)*speed*t,y,z:origin.z+Math.cos(a)*speed*t,size,
    stretch:1+Math.min(2,speed*.6),angle:a,color:red?0x981b29:kind==="guard"?0x9ed2e8:kind==="mat"?0xc2aa86:0xe4eef5});
  }

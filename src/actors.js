@@ -289,7 +289,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   configureJoints(a,a.rules);
   // Start every sample from the hand and boot bind rotations. Limiting a
   // fast tip on the previous frame must never change the next local pose.
-  for (const {arm,leg} of a.contacts) {
+  // Current rules capture the complete outgoing solved pose before restoring
+  // bind transforms below. Resetting wrists/boots here caused transition snaps.
+  if(a.rules<39)for (const {arm,leg} of a.contacts) {
     if (arm) arm.tip.quaternion.copy(a.rest.get(arm.tip));
     if (leg) leg.tip.quaternion.copy(a.rest.get(leg.tip));
   }
@@ -361,6 +363,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         previous.duration=5.2;
       }
     }
+    // Give uncommitted recovery and guard changes time to settle without
+    // delaying the authored contact of a committed strike or paired move.
+    if(a.rules>=39 && !press && f.mode==="ready" && !f.launch && !f.rack)
+      previous.duration=Math.max(previous.duration,f.guard?5:10);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);

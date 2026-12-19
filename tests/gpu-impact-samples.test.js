@@ -12,6 +12,9 @@ test("actual contacts produce bounded seekable particles, blood opt-out and redu
   assert.deepEqual(impactSamples(packet,tick,true,true),[]);
  }
  assert.ok(impactSamples(packet,22).some(s=>s.color===0x981b29));
+ const red=impactSamples(packet,22).filter(s=>s.color===0x981b29);
+ const neutral=impactSamples(packet,22,false);
+ assert.ok(Math.max(...red.map(s=>s.size))>Math.max(...neutral.map(s=>s.size))*1.5);
  for(const outcome of ["miss","evade","short",undefined]){
   const p={...packet,event:{...packet.event,outcome}};
   assert.equal(impactKind(p.event),null);assert.deepEqual(impactSamples(p,22),[]);

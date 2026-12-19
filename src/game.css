@@ -944,12 +944,12 @@ dialog p {
   .fighter-ui h3 {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(11px,3.4vw,16px);line-height:1.15;letter-spacing:-.025em;margin:0 0 4px}
   .fighter-ui .meter {height:6px;border:0;background:#393b40}
   .fighter-ui .meter.stam {height:3px;margin-top:2px}
-  .fighter-ui .fighter-stats {display:block;margin-top:4px;font:700 9px/1.1 Arial,sans-serif;letter-spacing:.02em;white-space:nowrap}
+  .fighter-ui .fighter-stats {display:block;margin-top:4px;font:700 9px/1.2 Arial,sans-serif;letter-spacing:0;white-space:pre-line;overflow-wrap:break-word;max-width:100%;min-height:2.4em;overflow:hidden}
   .hud-tag,#venue-name,#crowd-call,#broadcast-call {display:none}
   .clock {top:var(--top);padding:0;background:none}
   .clock b {font-size:16px}
   #range {font-size:9px;letter-spacing:0}
-  #feed {top:calc(var(--top) + 54px);font-size:17px;pointer-events:none}
+  #feed {top:calc(var(--top) + 67px);font-size:17px;pointer-events:none}
   #game:has(.fighter-ui:nth-child(3)) #feed {top:calc(var(--top) + 93px)}
   #coach {bottom:calc(var(--deck) + 4px);left:var(--edge);right:var(--edge);max-width:none;padding:5px 8px;
     text-align:center;border:none;font:600 12px/1.28 Arial,sans-serif;background:transparent;

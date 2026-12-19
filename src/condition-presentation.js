@@ -28,11 +28,18 @@ export function fighterCondition(f) {
 export function conditionBreath(actor,f,tick) {
   if(actor.lightRig || f.mode!=="ready" || f.eliminated || f.guard ||
      f.exploring || f.salute || (f.reaction && tick-f.reaction.t<18) || (actor.motion?.travel??0)>.11)return;
-  const {breath}=fighterCondition(f);
-  if(!breath || !actor.bones.chest)return;
-  const weight=breath*breath;
-  const wave=.5+.5*Math.sin(tick*(.127+.035*breath)+(f.slot??0)*1.63);
-  actor.bones.chest.rotateX(weight*(.055+.062*wave));
-  actor.bones.head?.rotateX(-weight*(.020+.034*wave));
+  const {breath,injury}=fighterCondition(f);
+  if(!actor.bones.chest)return;
+  // Ease out as the wrestler starts moving. A changing reserve must not
+  // multiply the absolute match clock and shift the breathing phase.
+  const travel=clamp((actor.motion?.travel??0)/.11);
+  const still=1-travel*travel*(3-2*travel);
+  const weight=breath*breath*still;
+  const wave=.5+.5*Math.sin(tick*.098+(f.slot??0)*1.63);
+  const sore=injury?still*clamp((injury.wear-.58)/.42):0;
+  const side=injury?.side==="left"?-1:1;
+  actor.bones.chest.rotateX(weight*(.035+.042*wave)+(injury?.zone==="body"?.075*sore:0));
+  actor.bones.chest.rotateZ(injury?.zone==="body"?side*.035*sore:0);
+  actor.bones.head?.rotateX(-weight*(.012+.020*wave)+(injury?.zone==="head"?.045*sore:0));
   actor.bones.chest.updateWorldMatrix(false,true);
 }

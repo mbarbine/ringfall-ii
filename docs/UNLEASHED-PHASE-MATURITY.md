@@ -17,3 +17,8 @@ Reviewed base 66a8825e49cbb83a045db60af1d8e3d15ae58f14 (PR #65 merged; no open P
 | 10 World | Existing Showground route/checkpoint and career; validate stored progression lists, custom owners, location shape, rival pool eligibility. | Expanded district remains gated, relationships, persistence and human acceptance. |
 
 Reproduce: npm run audit:unleashed; npm run test:fight-lab:reciprocal -- --policy variety --gate; node --test tests/phase-maturity.test.js; npm test; npm run test:legacy; npm run build; npm run test:browser. The inventory counts definitions, not approved moves or clips. The reciprocal runner does not prove competitive fairness. No complete checkout, native device, cloud credential or production receipt was available in this session. GitHub acceptance workflows reported failures on earlier revisions. Do not promote from these changes without exact-revision gate evidence. See UNLEASHED-QUALIFICATION.md.
+
+
+### Follow-up: motion and injury presentation
+
+See [motion/injury pass](UNLEASHED-MOTION-INJURY-PASS.md). Current-rules transitions, stationary recovery and blood readability changed; mobile HUD overflow addressed. Full rig/browser/device and production evidence still outstanding.

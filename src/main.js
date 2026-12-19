@@ -1069,9 +1069,12 @@ function paintHud(m = match) {
     const hp=m.version>=31 && p.hp>99 && p.hp<100?p.hp.toFixed(1):Math.ceil(p.hp);
     const condition=m.version>=39&&!p.eliminated?fighterCondition(p).caption:"";
     const note=condition?" · "+condition:"";
-    el.querySelector(".fighter-stats").textContent = p.eliminated
+    const stats=el.querySelector(".fighter-stats");
+    stats.title=condition;
+    const compactCondition=condition.replace("Low reserve","Tired").replace("Left leg hurt","L leg hurt").replace("Right leg hurt","R leg hurt");
+    stats.textContent = p.eliminated
       ? "Eliminated"
-      : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"+note
+      : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"+(compactCondition?"\n"+compactCondition:"")
       : hp +
         " HP   ·   " +
         Math.floor(p.hype) +

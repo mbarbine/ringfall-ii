@@ -67,7 +67,7 @@ export const textile = `
     // must not teleport the old stain across the wrestler's shirt.
     for(int si=0;si<2;si++) {
       float bleed=min(1.22,(si==0?frWear.x:frWear.y)*frGroom.y);
-      if (bleed>.45 && shirt>.0) {
+      if (bleed>.38 && shirt>.0) {
         vec2 q=suit.xy-vec2(si==0?-.047:.047,.796);
         float edge=length(q*vec2(16.,9.))+.07*sin(q.y*266.)+.13*grain;
         float drip=1.-smoothstep(.002,.005+fwidth(q.x),abs(q.x+.008*sin(q.y*63.)));
@@ -91,11 +91,11 @@ export const textile = `
         float fleckRadius=.068+.132*seedSpot.x*seedSpot.x;
         float satellite=1.-smoothstep(fleckRadius*.57,fleckRadius+fleckAA,fleckDistance);
         float spatter=smoothstep(.56,.85,fleck)*satellite*soak*(1.-smoothstep(.024,.143,length(q*vec2(1.,.65))));
-        float stain=frontPanel*shirt*smoothstep(.45,.82,bleed)*max(max(spill,streak),max(wick,max(trail,spatter)));
+        float stain=frontPanel*shirt*smoothstep(.38,.76,bleed)*max(max(spill,streak),max(wick,max(trail,spatter)));
         float capillary=1.-smoothstep(.002,.009+.009*soak,neckRun+.0013*thread);
         capillary*=smoothstep(.765-.198*soak,.806,suit.y);
         float halo=frontPanel*shirt*soak*max(capillary,1.-smoothstep(.45,1.08,edge));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.012,.009),halo*(.51+.096*grain));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.012,.009),halo*(.69+.096*grain));
         float fresh=si==0?frFresh.x:frFresh.y;
         stainWet=max(stainWet,stain*(.15+.85*fresh));
         clothRelief+=.00021*stain*fresh;
