@@ -16,13 +16,17 @@ export const faceLayer = `
       float side = sign(face.x);
       vec2 e = vec2(abs(face.x)-36.3, face.y);
       float wear = side < 0. ? frWear.x : frWear.y;
+      float headDamage = side < 0. ? frHeadInjury.x : frHeadInjury.y;
       float flow=min(1.29,wear*frGroom.y);
       float fresh = side < 0. ? frFresh.x : frFresh.y;
       float pixel = max(.53, length(fwidth(face))*.40);
       float pores = fract(sin(dot(floor(face*1.9), vec2(24.3,71.5)))*438.32);
       float broken = sin(face.x*.53 + sin(face.y*.57))*sin(face.y*.77+face.x*.18);
       float rim = length((e-vec2(3.,6.))/vec2(21.,13.));
-      float bruise = (1.-smoothstep(.25,1.35,rim+.094*broken)) * smoothstep(.09,.76,wear);
+      float bruise = (1.-smoothstep(.25,1.35,rim+.094*broken)) * smoothstep(.09,.76,max(wear,frModern*headDamage));
+      float temple=length((e-vec2(16.,5.))/vec2(17.,22.));
+      float contusion=frModern*smoothstep(.32,.94,headDamage)*(1.-smoothstep(.24,1.13,temple+.08*broken));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.65,.30,.43),contusion*.76);
       diffuseColor.rgb *= mix(vec3(1.),vec3(.69,.27,.39),bruise);
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.08,.028,.04),
         bruise*.33*(.96+.04*broken));
@@ -173,8 +177,9 @@ export function expression(surface, f, tick, partner, rules=0) {
   const breath = (.5 + .5*Math.sin(tick*.123+f.slot))*(1 - f.hp/100);
   surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp,.84*tied) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
   if(rules>=39 && !f.exploring){
-    const effort=facialEffort(f,tick,fighterCondition(f).reserve);
-    surface.look.value.y=Math.max(surface.look.value.y,effort.eyes);
+    const condition=fighterCondition(f),effort=facialEffort(f,tick,condition.reserve);
+    const soreness=.23*Math.max(0,(condition.regions.head??0)-.28)/.72;
+    surface.look.value.y=Math.max(surface.look.value.y,effort.eyes,soreness);
     surface.jaw.value=Math.min(1,Math.max(surface.jaw.value,effort.jaw));
   }
 }

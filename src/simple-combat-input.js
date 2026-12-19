@@ -1,6 +1,6 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
-export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down"){
+export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down",groundLegal=()=>false){
  // This adapter only changes explicit local edges before the existing recorder.
  if(m.version<39||m.options.mode!=="singles"||m.pin||m.lock||m.standCount||m.intermission||!f||!p||input.neutral||input.guard||!input.act)return input;
  const x=input.x??0,z=input.z??0,dx=p.x-f.x,dz=p.z-f.z,gap=Math.hypot(dx,dz);
@@ -10,9 +10,19 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run)
    return {...input,act:"throw"};
  if(f.mode==="throw"&&p.mode==="thrown"&&f.target===p.slot&&p.target===f.slot&&same&&
-    f.duration-f.age>=0&&f.duration-f.age<=15&&!input.run&&motion<.48){
-   const follow={kick:"kung",punch:"smack"}[input.act];
+    f.duration-f.age>=0&&f.duration-f.age<=15&&motion<.48){
+   // Explicit Run + Jump books the existing senton after this release.
+   // The authoritative landing queue still rechecks the same target.
+   if(input.run&&input.act==="jump"&&motion<.3&&f.stamina>=18)
+     return {...input,act:"fly",run:false,x:0,z:0};
+   const follow=!input.run&&({kick:"kung",punch:"smack"}[input.act]);
    if(follow)return {...input,act:follow};
+ }
+ // Distinguish the optional aerial ground follow-up from ordinary Jump
+ // (which may cover) and from a directional running leap.
+ if(f.mode==="ready"&&p.mode==="down"&&same&&input.act==="jump"&&input.run&&motion<.3){
+   const candidate={...input,act:"fly",run:false,x:0,z:0};
+   if(groundLegal(m,f,p,candidate))return candidate;
  }
  // A running jump already owns its flight line. Keep ordinary air attacks
  // available unless an explicit forward Run chord qualifies a rush route.

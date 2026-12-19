@@ -19,10 +19,18 @@ const kickContact = Object.freeze({
   spread:1.10, pace:1.29, lift:.88,
 });
 
+const uppercutContact=Object.freeze({...punchContact,duration:.14,height:1.32,sweep:.13,opacity:.62,lift:1.48,pace:.82});
+const headbuttContact=Object.freeze({...punchContact,duration:.105,height:.83,sweep:.03,opacity:.66,spread:.48,lift:.80,pace:.70});
+const lowKickContact=Object.freeze({...kickContact,duration:.145,height:.46,sweep:.75,spread:1.18,lift:.64});
+
 // Presentation-only response for confirmed standing attacks. The same event
 // owns the contact origin and timing; guard and landing keep their own cues.
 export function standingContactCue(version, event, grounded) {
   if (!cinematicSpray(version) || grounded || event.mat || event.outcome!=="hit") return null;
+  const move=typeof event.move==="string"?event.move:"";
+  if(/headbutt/.test(move)||event.direct==="brow")return headbuttContact;
+  if(event.type==="punch"&&/uppercut/.test(move))return uppercutContact;
+  if(event.type==="kick"&&event.zone==="leg")return lowKickContact;
   return event.type==="kick" ? kickContact : event.type==="punch" ? punchContact : null;
 }
 

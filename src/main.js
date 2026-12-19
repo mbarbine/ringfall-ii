@@ -80,6 +80,7 @@ import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import {surgeInput,surgeHint} from "./surge.js";
 import {simpleCombatInput} from "./simple-combat-input.js";
+import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole} from "./royal-card.js";
@@ -2104,7 +2105,10 @@ function advancePlay(now, singleStep = false) {
           if(!gym){
             const player=match.players[0];
             const physical=cmd;
-            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover);
+            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover,(m,f,p,cmd)=>{
+                const id=localMatChoice(m,f,p,cmd);
+                return id==="senton"&&f.stamina>=localMatActions[id].cost;
+              });
             input.noteTranslation(physical,cmd);
             cmd=surgeInput(match,cmd,studio.surge);
           }

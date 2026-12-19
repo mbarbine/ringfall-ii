@@ -7,6 +7,7 @@ import {roster,venues} from "./league.js";
 import {canCover,nearest,cleanInput} from "./simulation.js";
 import {rushRoute} from "./breakneck.js";
 import {simpleCombatInput} from "./simple-combat-input.js";
+import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
 import {FixedClock} from "./gpu-arena-clock.js";
 import {arenaControls} from "./gpu-arena-controls.js";
 import {soundEvents,muteEffects} from "./sound.js";
@@ -103,7 +104,10 @@ function hud(state){
 function updateTick(state){
  const m=state.fight.match,[f]=m.players,p=nearest(m,f);
  const raw=cleanInput(controls.sample(),m.version);
- const command=simpleCombatInput(m,f,p,raw,venues[m.options.venue],rushRoute,canCover);
+ const command=simpleCombatInput(m,f,p,raw,venues[m.options.venue],rushRoute,canCover,(m,f,p,cmd)=>{
+                const id=localMatChoice(m,f,p,cmd);
+                return id==="senton"&&f.stamina>=localMatActions[id].cost;
+              });
  const physical=pressTrace(raw,command,m.tick);
  if(physical)state.presses.push(physical);
  const encoded=JSON.stringify(command);

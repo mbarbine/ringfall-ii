@@ -169,7 +169,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const time={value:0},modern={value:0},firstBell={value:0};
   const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
   const overlap={value:false};
-  const bruises={value:new Vector4()};
+  const bruises={value:new Vector4()},headInjury={value:new Vector2()};
   const wet = { value: 0 }, fabric={value:0},
     wear = { value: new Vector2() },fresh={value:new Vector2()};
   const number=Math.max(0,Object.keys(fighters).indexOf(id));
@@ -202,6 +202,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.uniforms.frWet = wet;
     shader.uniforms.frFabric = fabric;
     shader.uniforms.frBruises = bruises;
+    shader.uniforms.frHeadInjury = headInjury;
     shader.uniforms.frHeight = {value:g.boundingBox.max.y};
     shader.uniforms.frEyeCenter = { value: eyeCenter };
     shader.uniforms.frIris = iris;
@@ -244,7 +245,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime,frModern,frFirstBell; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh; varying vec3 frMask; varying vec3 frLocal;",
+        "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime,frModern,frFirstBell; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh,frHeadInjury; varying vec3 frMask; varying vec3 frLocal;",
       )
       .replace(
         "#include <map_fragment>",
@@ -337,8 +338,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-19-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-20-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
@@ -348,6 +349,9 @@ export function updateAthlete(surface, f, tension, blood, tick=0) {
   surface.grooming.value.z=clamp(tension);
   surface.fabric.value = clamp((f.fabric??0)*studio.distress);
   const d=f.damageMap;
+  // Head contusions are not bleeding. The blood toggle still zeroes every
+  // blood/wet-cut uniform, while accumulated non-blood injury stays visible.
+  surface.headInjury?.value.set(clamp(d?.head?.[0]??0),clamp(d?.head?.[1]??0));
   surface.bruises.value.set(d?.body?.[0]??0,d?.body?.[1]??0,d?.leg?.[0]??0,d?.leg?.[1]??0);
   surface.wear.value.set(
     blood ? (f.wear?.[0] ?? 0) : 0,

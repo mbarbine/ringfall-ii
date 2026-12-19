@@ -57,3 +57,27 @@ test("deliberate sprint and running jump attacks retain route access without ste
  assert.equal(input(kick,{...f,runTicks:45,guardContact:{t:92}},p,{...m,tick:100}).act,"kick");
  assert.equal(simpleCombatInput(m,{...f,runTicks:45},p,kick,v,()=>false),kick);
 });
+
+
+test("explicit Run + Jump uses the legal existing ground senton route without stealing Jump",()=>{
+ const down={...p,mode:"down"},raw={act:"jump",run:true,pressId:42};
+ const send=(cmd,a=f,b=down,legal=()=>true)=>simpleCombatInput(m,a,b,cmd,v,route,()=>true,legal);
+ assert.deepEqual(send(raw),{...raw,act:"fly",run:false,x:0,z:0});
+ assert.equal(send({...raw,run:false}).act,"jump");
+ assert.equal(send({...raw,x:1}).act,"jump");
+ assert.equal(send({...raw,guard:true}).act,"jump");
+ assert.equal(send(raw,f,down,()=>false),raw);
+ const thrower={...f,mode:"throw",age:43,duration:55,target:1,stamina:20};
+ const receiver={...p,mode:"thrown",target:0};
+ assert.equal(send(raw,thrower,receiver).act,"fly");
+ assert.equal(send(raw,{...thrower,stamina:10},receiver).act,"jump");
+ assert.equal(send(raw,thrower,{...receiver,target:2}).act,"jump");
+});
+test("ring traversal stages the lead hand and trailing leg at separate times",()=>{
+ for(const entering of [true,false]){
+  const early=ropeTravel(.2,entering,1),late=ropeTravel(.72,entering,1);
+  assert.ok(early.leadHand>early.trailHand);
+  assert.ok(late.trailLeg>0);
+  assert.notEqual(ropeTravel(.42,entering,1).leadLeg,ropeTravel(.42,entering,1).trailLeg);
+ }
+});
