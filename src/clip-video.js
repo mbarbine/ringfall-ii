@@ -1,15 +1,17 @@
 // src/clip-video.js
 // Browser-local canvas capture. No microphone, external storage or authority writes.
-export function chooseVideoType(supported){
- return ["video/mp4;codecs=avc1.42001E","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"].find(type=>supported(type))??null;
+export function chooseVideoType(supported,withAudio=false){
+ const types=withAudio?["video/mp4;codecs=avc1.42001E,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]:
+ ["video/mp4;codecs=avc1.42001E","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"];
+ return types.find(type=>supported(type))??null;
 }
 export function videoFilename(seed,tick,type){
  const n=Number.isSafeInteger(seed)&&seed>=0?seed:0,at=Number.isSafeInteger(tick)&&tick>=0?tick:0;
  return "frwf2-"+n+"-tick-"+at+(type.startsWith("video/mp4")?".mp4":".webm");
 }
-export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=64*1024*1024,onDone}={}){
+export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=64*1024*1024,audioTracks=[],onDone}={}){
  if(typeof Recorder!=="function"||typeof canvas?.captureStream!=="function")throw Error("Video capture unavailable");
- const mimeType=chooseVideoType(type=>Recorder.isTypeSupported(type));
+ const mimeType=chooseVideoType(type=>Recorder.isTypeSupported(type),audioTracks.length>0);
  if(!mimeType)throw Error("No supported video encoder");
  const stream=canvas.captureStream(30);
  let recorder,bytes=0,parts=[],outcome=null,closed=false;
@@ -19,14 +21,16 @@ export function recordCanvas(canvas,{Recorder=globalThis.MediaRecorder,maxBytes=
   closed=true;release();parts=[];onDone?.(error,blob);
  };
  const stop=(save,error)=>{
-  if(closed||outcome)return;
+  if(closed)return;
+  if(outcome){if(!save)outcome={save:false,error};return;}
   outcome={save,error};
   if(recorder?.state!=="inactive"){
    try{recorder.stop();}catch(e){settle(e);}
   }else settle(error??Error("Recording ended unexpectedly"));
  };
  try{
-  recorder=new Recorder(stream,{mimeType,videoBitsPerSecond:6000000});
+  for(const track of audioTracks)stream.addTrack(track.clone());
+  recorder=new Recorder(stream,{mimeType,videoBitsPerSecond:6000000,...(audioTracks.length?{audioBitsPerSecond:128000}:{})});
   recorder.addEventListener("dataavailable",event=>{
    if(closed||!event.data?.size)return;
    bytes+=event.data.size;

@@ -29,3 +29,13 @@ test("canvas capture saves only on explicit finish, releases tracks on cancel",(
  recordCanvas(canvas,{...config,maxBytes:2}).finish();
  assert.ok(results[2].err);assert.equal(results[2].blob,null);assert.equal(stopped,3);
 });
+
+test("audio format negotiation requests audio codecs and clones only export tracks",()=>{
+ assert.equal(chooseVideoType(t=>t==="video/webm;codecs=vp9,opus",true),"video/webm;codecs=vp9,opus");
+ let originalStops=0,cloneStops=0,videoStops=0,result;
+ const original={stop(){originalStops++;},clone(){return {stop(){cloneStops++;}}}};
+ const tracks=[{stop(){videoStops++;}}];
+ const canvas={captureStream:()=>({getTracks:()=>tracks,addTrack:t=>tracks.push(t)})};
+ recordCanvas(canvas,{Recorder:FakeRecorder,audioTracks:[original],onDone:(err,blob)=>result={err,blob}}).finish();
+ assert.equal(result.err,null);assert.equal(originalStops,0);assert.equal(cloneStops,1);assert.equal(videoStops,1);
+});

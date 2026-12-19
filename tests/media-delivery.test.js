@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {byteRange,mediaPath} from "../edge/media-policy.js";
-import {deliverMedia} from "../edge/media-delivery.js";
+import {deliverMedia,objectMatches} from "../edge/media-delivery.js";
 import {r2Config} from "../tools/r2-media.mjs";
 const path="/characters/hero.123456789abc.glb",url="https://frwf2.ja1.io"+path;
 const hash="a".repeat(64),entry={sha256:hash,key:"media/v1/"+hash,size:5,type:"model/gltf-binary"};
@@ -28,4 +28,13 @@ test("R2 config is explicit and does not mutate standard configuration",()=>{
  const prepared=JSON.parse(r2Config(config,"frwf2-media"));
  assert.equal(prepared.main,"edge/r2-worker.js");assert.equal(prepared.r2_buckets[0].binding,"MEDIA");
  assert.throws(()=>r2Config(config,""));assert.throws(()=>r2Config("{}", "frwf2-media"));
+});
+
+test("remote digest mismatch rejects even a same-size object",async()=>{
+ const good=new Uint8Array(32).fill(0xaa).buffer,bad=new Uint8Array(32).fill(0xbb).buffer;
+ assert.equal(objectMatches({size:5,checksums:{sha256:good}},entry),true);
+ assert.equal(objectMatches({size:5,checksums:{sha256:bad}},entry),false);
+ assert.equal(objectMatches({size:5},entry),true);
+ const r=await deliverMedia(new Request(url),{...env,MEDIA:{get:async()=>({size:5,checksums:{sha256:bad},body:new Uint8Array(5)})}},null,manifest);
+ assert.equal(r.headers.get("x-frwf-media"),"static-fallback");
 });

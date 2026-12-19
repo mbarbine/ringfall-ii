@@ -11,7 +11,7 @@ import { Tabletop, supportsAR } from "./tabletop.js";
 import { HZ, currentRules } from "./simulation.js";
 import { Recorder } from "./recorder.js";
 import { HighlightDesk, makeHighlightClip, highlightFrame, highlightTickCost, exhibitionLink, readSharedHighlight, resolveSharedHighlight } from "./highlight-desk.js";
-import { soundEvents, toneAt, muteEffects } from "./sound.js";
+import { soundEvents, toneAt, muteEffects, captureSoundDestination } from "./sound.js";
 import { crowdHeat } from "./crowd.js";
 import {filmEditList} from "./film-edit-list.js";
 import {recordCanvas,videoFilename,chooseVideoType} from "./clip-video.js";
@@ -43,7 +43,7 @@ const options = {
 const cheers = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
 let tape, m, prior, clock, debt, audio, sound = false, paused = false;
 let highlightDesk, shownHighlightRevision, highlightClip, highlightAngle;
-let videoCapture=null;
+let videoCapture=null,videoPreparing=false,videoRequest=0;
 const videoSupported=()=>typeof MediaRecorder==="function"&&typeof $("view").captureStream==="function"&&!!chooseVideoType(type=>MediaRecorder.isTypeSupported(type));
 const highlightOptions = new WeakMap();
 let loading = true, requesting = false, available = false, speed = 1;
@@ -273,7 +273,7 @@ function placement() {
     : venues[options.venue].name + " · "+options.format.toUpperCase()+" · CPU vs CPU · Hard";
 }
 async function book(openTick = 0, cue = null) {
-  videoCapture?.handle.cancel("Match changed");
+  videoRequest++;videoCapture?.handle.cancel("Match changed");
   const id=++bookId;
   clearChange();
   loading = true;failedAt=0;
@@ -445,7 +445,9 @@ function draw(now, frame) {
       cheers.currentTime = 0;
       cheers.play().catch(()=>{});
     }
+    if(videoCapture?.audio && events.length)soundEvents(videoCapture.audio,events,videoCapture.audio.currentTime,m.options.venue);
     if (sound && m.result) toneAt(audio,780,.6);
+    if(videoCapture?.audio && m.result)toneAt(videoCapture.audio,780,.6);
     debt-=cost;
     cost=highlightTickCost(highlightClip,m.tick,retime);
   }
@@ -460,7 +462,7 @@ function draw(now, frame) {
   if (angle!==highlightAngle && highlightClip)arena.snap=true;
   highlightAngle=angle;
   arena.draw(view, paused ? 0 : dt*speed*rate, shot ?? (wide ? WIDE_REPLAY : null), frame ? table : null);
-  if(videoCapture&&m.tick>=videoCapture.clip.end&&!videoCapture.finished){
+  if(videoCapture&&(m.tick>=videoCapture.clip.end||m.result)&&!videoCapture.finished){
     videoCapture.finished=true;videoCapture.handle.finish();
   }
   update();
@@ -629,17 +631,23 @@ $("export-reel").onclick=()=>{
   a.href=objectURL;a.download="frwf2-reel-"+m.options.seed+".json";a.click();
   setTimeout(()=>URL.revokeObjectURL(objectURL),1000);
 };
-$("export-video").onclick=()=>{
+$("export-video").onclick=async()=>{
   if(videoCapture){videoCapture.handle.cancel();return;}
-  if(!highlightClip||loading||table.session||requesting||advancing||!videoSupported())return;
+  if(videoPreparing||!highlightClip||loading||table.session||requesting||advancing||!videoSupported())return;
+  videoPreparing=true;const request=++videoRequest;
+  const includeAudio=$("video-audio").checked;
   const clip=highlightClip,seed=m.options.seed;
   // A video export explicitly switches to local replay and restarts this clip.
   localView();pause(true);warmPose(clip.start);
   const controls=new Map([...document.querySelectorAll("button,input,select")].filter(n=>n!==$("export-video")).map(n=>[n,n.disabled]));
-  const state={clip,controls,handle:null,timer:null,finished:false};
+  const state={clip,controls,handle:null,timer:null,finished:false,audio:null,destination:null};
+  const cleanup=()=>{
+    if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
+    for(const track of state.destination?.stream.getTracks()??[])track.stop();
+  };
   const done=(error,blob)=>{
     if(videoCapture!==state)return;
-    clearTimeout(state.timer);videoCapture=null;pause(true);
+    clearTimeout(state.timer);videoCapture=null;cleanup();pause(true);
     for(const [node,disabled] of controls)node.disabled=disabled;
     $("export-video").textContent="Video clip";
     if(error){$("video-status").textContent=error.message;update();return;}
@@ -647,22 +655,30 @@ $("export-video").onclick=()=>{
       const url=URL.createObjectURL(blob),link=document.createElement("a");
       link.href=url;link.download=videoFilename(seed,clip.tick,blob.type);
       link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      $("video-status").textContent="Video clip exported (silent canvas recording).";
+      $("video-status").textContent=includeAudio?"Video exported with game effects.":"Silent video exported.";
     }
     update();
   };
   try{
-    state.handle=recordCanvas($("view"),{onDone:done});
+    if(includeAudio){
+      state.audio=new AudioContext();
+      state.destination=state.audio.createMediaStreamDestination();
+      captureSoundDestination(state.audio,state.destination);
+      await state.audio.resume();
+      if(state.audio.state!=="running")throw Error("Game audio encoder unavailable");
+    }
+    if(request!==videoRequest||document.hidden||highlightClip!==clip||loading||table.session)throw Error("Recording canceled before start");
+    state.handle=recordCanvas($("view"),{onDone:done,audioTracks:state.destination?.stream.getAudioTracks()??[]});
     videoCapture=state;
     state.timer=setTimeout(()=>state.handle.cancel("Recording time limit reached"),45000);
     $("export-video").textContent="Cancel video";
-    $("video-status").textContent="Recording selected highlight locally, without sound…";
+    $("video-status").textContent=includeAudio?"Recording highlight with game effects…":"Recording silent highlight…";
     pause(false);update();
   }catch(error){
-    for(const [node,disabled] of controls)node.disabled=disabled;
-    $("video-status").textContent=String(error.message??error);
-    update();
-  }
+    cleanup();
+    if(request===videoRequest){for(const [node,disabled] of controls)node.disabled=disabled;
+      $("video-status").textContent=String(error.message??error);update();}
+  }finally{videoPreparing=false;}
 };
 supportsAR(navigator.xr, window.isSecureContext).then(ok => { available = ok; placement(); });
 $("tabletop").onclick = async () => {
@@ -695,13 +711,13 @@ async function start(){
 document.addEventListener("visibilitychange",()=>{
   clock=null;
   debt=0;
-  if(document.hidden){videoCapture?.handle.cancel("Tab hidden");cheers.pause();return;}
+  if(document.hidden){videoRequest++;videoCapture?.handle.cancel("Tab hidden");cheers.pause();return;}
   if(shared && !loading && !advancing){
     if(serverNow()>=broadcast.end)nextCard(false);
     else nextSync=0;
   }
 });
-window.addEventListener("pagehide",()=>{videoCapture?.handle.cancel("Page closed");clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
+window.addEventListener("pagehide",()=>{videoRequest++;videoCapture?.handle.cancel("Page closed");clearChange();stopScouting();sharedRequest?.abort();cheers.pause();});
 window.addEventListener("pageshow",event=>{
   if(event.persisted && continuous){if(!shared)scout();queueChange();}
 });
