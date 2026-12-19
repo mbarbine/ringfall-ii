@@ -25,6 +25,7 @@ import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import {ropeTravel} from "./rope-travel-pose.js";
+import {cornerClimb} from "./paired-motion.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -605,13 +606,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.y = -0.16 * arc;
     pivot.rotation.z = 0.52 * arc;
   } else if (f.mode === "perched") {
-    const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
-    pivot.position.y = 1.12 * climb;
-    pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
     if(a.rules>=39){
-      const load=Math.sin(Math.PI*climb);
-      pivot.rotation.z=style.lead*.11*load;
-      pivot.position.z=-.07*load;
+      const pose=cornerClimb(f.age,style.lead);
+      pivot.position.y=pose.height;pivot.position.z=pose.forward;
+      pivot.rotation.x=pose.pitch;pivot.rotation.z=pose.roll;
+    }else{
+      const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
+      pivot.position.y = 1.12 * climb;
+      pivot.rotation.x = 0.1 + 0.34 * Math.sin(Math.PI * climb);
     }
   } else if (attack && f.action === "frog_splash") {
     splash = splashBody(a,f,wind);
@@ -1202,11 +1204,21 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       z = 0.48;
       y = j.parent === "UpperArm" ? 0.59 : 0.81;
     }
-    if(f.mode==="perched"&&a.rules>=39&&arm){
-      const reach=Math.sin(Math.PI*smooth(f.age/20));
-      x+=(s*.43-x)*reach;y+=((j.parent==="UpperArm"?.48:.81)-y)*reach;z+=(.58-z)*reach;
-    }
-    if (f.mode === "perched" && j.parent === "Thigh") {
+    if(f.mode==="perched"&&a.rules>=39){
+      const pose=cornerClimb(f.age,style.lead),lead=s===style.lead;
+      const step=lead?pose.leadKnee:pose.trailKnee;
+      if(arm){
+        const upper=j.parent==="UpperArm";
+        x+=(s*(.40+.20*pose.spread)-x)*pose.reach;
+        y+=((upper?.48:.81)-y)*pose.reach;
+        z+=(.58-z)*pose.reach;
+        x+=s*.13*pose.spread*(1-pose.reach);
+      }else if(j.parent==="Thigh"){
+        z+=(lead?.95:.46)*step;y+=.30*step;
+      }else{
+        z-=.40*step*pose.reach;y+=.12*step*pose.reach;
+      }
+    }else if (f.mode === "perched" && j.parent === "Thigh") {
       z += s === style.lead ? 0.95 : 0.46;
       y += 0.3;
     }

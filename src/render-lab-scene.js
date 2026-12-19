@@ -51,10 +51,12 @@ export function fixture(width,height) {
   const cue = [{t:0,deck:[.7,-.6,1.3]}];
   return {
     scene,camera,
-    advance(frame) {
-      const yaw = frame*.012;
-      camera.position.set(Math.sin(yaw)*15,7.1,Math.cos(yaw)*15);
-      camera.lookAt(0,.45,0);
+    advance(frame,orbit=true) {
+      if(orbit){
+        const yaw = frame*.012;
+        camera.position.set(Math.sin(yaw)*15,7.1,Math.cos(yaw)*15);
+        camera.lookAt(0,.45,0);
+      }
       const response=deckResponse(venue,cue,frame%88,false);
       for(const plane of [mat,mark]) for(let i=0;i<response.length;i++)
         plane.morphTargetInfluences[i]=response[i];

@@ -10,10 +10,11 @@ export function arenaControls(root,active){
  const on=(target,event,fn,extra={})=>target.addEventListener(event,fn,{...opts,...extra});
  const has=(...codes)=>codes.some(c=>held.has(c)||[...touch.values()].includes(c));
  const aim=()=>{
+  const digital=has("KeyD","ArrowRight","KeyA","ArrowLeft","KeyS","ArrowDown","KeyW","ArrowUp");
   const x=Number(has("KeyD","ArrowRight"))-Number(has("KeyA","ArrowLeft"));
   const z=Number(has("KeyS","ArrowDown"))-Number(has("KeyW","ArrowUp"));
   const length=Math.hypot(x,z)||1;
-  return {x:x?x/length:analog.x,z:z?z/length:analog.z,
+  return {x:digital?x/length:analog.x,z:digital?z/length:analog.z,
    run:has("ShiftLeft","ShiftRight")||analog.run,guard:has("KeyI")||analog.guard};
  };
  const reset=()=>{held.clear();touch.clear();edges.clear();padHeld.clear();lastPad=null;analog={x:0,z:0,run:false,guard:false};};

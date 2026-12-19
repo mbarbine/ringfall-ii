@@ -8,16 +8,45 @@ import {lowThrow} from "./chain.js";
 import {clearLiftCrown,solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
 import {choreography} from "./movebook.js";
+import {supportAdjustment} from "./paired-motion.js";
 
 const target=new Vector3(),shoulder=new Vector3(),delta=new Vector3(),shift=new Vector3();
 const inverse=new Quaternion();
 export function fitLiftSupport(owner,receiver,f,p) {
-  if(!owner || !receiver || f.mode!=="throw" || p.mode!=="thrown" ||
+  if(!owner || !receiver || !p || f.mode!=="throw" || p.mode!=="thrown" ||
     f.rack || lowThrow(f.action) || f.rear)return;
   // Let the released body follow its flight path. Carrying a reach
   // correction past release makes it catch up abruptly in the last frames.
   const u=throwStage(f),weight=supportWeight(u)*(1-smooth((u-.48)/.15));
+  owner.supportResidual=0;
   if(!weight)return;
+  if(owner.rules>=39){
+    // Bound cumulative receiver correction, not only each solver iteration.
+    // Crown clearance is still resolved independently by the existing fit.
+    let budget=.34*weight,previous=Infinity;
+    const contacts=()=>{
+      const list=[];
+      for(let i=0;i<2;i++){
+        if(!supportGrip(target,owner,receiver,f,i))continue;
+        const arm=owner.contacts[i].arm;arm.upper.getWorldPosition(shoulder);
+        delta.subVectors(target,shoulder);
+        list.push({x:delta.x,y:delta.y,z:delta.z,reach:(arm.first+arm.second)*.97});
+      }
+      return list;
+    };
+    for(let iteration=0;iteration<6&&budget>1e-5;iteration++){
+      const correction=supportAdjustment(contacts(),weight,budget);
+      if(correction.residual<=1e-5||correction.residual>=previous-1e-5)break;
+      previous=correction.residual;shift.set(correction.x,correction.y,correction.z);
+      const distance=shift.length();if(distance<1e-6)break;budget-=distance;
+      receiver.root.getWorldQuaternion(inverse).invert();
+      receiver.pivot.position.add(shift.applyQuaternion(inverse));
+      receiver.pivot.updateWorldMatrix(true,true);
+      clearLiftCrown(receiver,owner,p,throwStage(p));
+    }
+    owner.supportResidual=supportAdjustment(contacts(),0,0).residual;
+    return;
+  }
   let error=0,previousError=Infinity;
   const iterations=owner.rules>=39?6:3;
   for(let iteration=0;iteration<iterations;iteration++) {
