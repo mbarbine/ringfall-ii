@@ -2,6 +2,8 @@
 import * as T from "three";
 import {displayName} from "./creations.js";
 import {fighters} from "./league.js";
+import {kickLane} from "./footwork.js";
+import {kickCameraCue} from "./kick-performance.js";
 
 // All four panels face inward and share the same live broadcast texture.
 // Steel rails, housings, lamp lenses and screen panels batch independently.
@@ -114,6 +116,16 @@ export function followExchange(m,live,eye,focus,phone) {
     if(target) {
       focus.x+=(target.x-focus.x)*beat*.19;
       focus.z+=(target.z-focus.z)*beat*.19;
+    }
+  }
+  // Only the latest resolved exchange may accent the existing camera.
+  // A subsequent punch or miss must not revive an older kick beat.
+  if(m.version>=39){
+    const resolved=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<28 && typeof e.outcome==="string" && !e.pairRecovery);
+    if(resolved && typeof resolved.move==="string" &&
+       (resolved.type==="kick" || /kick|roundhouse|heel_drop|crescent|sweep|dropkick|jumping_knee|flying_knee/.test(resolved.move))){
+      const cue=kickCameraCue(resolved,m.tick,kickLane(resolved.move),phone);
+      if(cue){eye.y+=cue.eyeY;focus.y+=cue.focusY;eye.lerp(focus,cue.dolly);}
     }
   }
   return big && !low && !air ? beat*.62:0;

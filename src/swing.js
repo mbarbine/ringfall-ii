@@ -4,6 +4,7 @@
 import {strikes} from "./spotbook.js";
 import {traceKick,kickLane} from "./footwork.js";
 import {kickChoreography} from "./kick-choreography.js";
+import {kickRecovery} from "./kick-performance.js";
 import {Vector3} from "three";
 import {contactZone} from "./impact.js";
 
@@ -83,16 +84,17 @@ export function freeSwing(actor,f,move,solve) {
     // Flight and spinning paths keep their own authored takeoff.
     const detail=actor.rules>=39 && !actor.turning && !actor.runningStrike && !f.flight && !f.airFrom
       ?kickChoreography(kickLane(f.action),zone,phase,out,side,reach):null;
+    const recovery=detail && kickRecovery(kickLane(f.action),zone,f.age,f.duration,wind,side,reach);
     if(detail){
-      local.x+=detail.x;local.y+=detail.y+detail.recover;
-      local.z+=detail.z-detail.recover*.62;
+      local.x+=detail.x+recovery.x;local.y+=detail.y+recovery.y;
+      local.z+=detail.z+recovery.z;
     }
     const gain=rise*(1-ease((out-.22)/.16));
     if (gain > .5 && !f.hit) actor.kickTarget = actor.transition.tick;
     actor.root.localToWorld(local);
     // Keep the early part of a spin independent from the trunk's full turn.
     hand.lerp(local,gain*(f.hit ? retract : 1));
-    pole.set(side*(arc?.58:.18)+(detail?.poleX??0),.63+(detail?.poleY??0),1+(detail?.poleZ??0));
+    pole.set(side*(arc?.58:.18)+(detail?.poleX??0)+(recovery?.poleX??0),.63+(detail?.poleY??0),1+(detail?.poleZ??0));
   } else {
     const hook=/hook|heavy|slap/.test(f.action);
     const rising=f.action.endsWith("uppercut") || f.action==="shovel_hook";
