@@ -1706,7 +1706,10 @@ async function play(
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       // Fresh local singles opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
-      if(!saved && !branch && gameOptions.mode==="singles")gameOptions.strikeFalls=true;
+      if(!saved && !branch && gameOptions.mode==="singles"){
+        gameOptions.strikeFalls=true;
+        gameOptions.strikeContact="situational-v1";
+      }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(

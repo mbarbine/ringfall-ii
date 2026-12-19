@@ -3,6 +3,7 @@ import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.j
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
+import {usesSituationalStrikes,describeStrikeContact} from "./strike-context.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -275,6 +276,7 @@ export function createMatch(options = {}) {
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
+  if(match.options.strikeFalls && options.strikeContact==="situational-v1")match.options.strikeContact=options.strikeContact;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
   match.lock=null;
@@ -718,9 +720,9 @@ function strikeDamage(m, f, p, a, kind) {
   return a.damage*balance.damageScale*(.77+strong*.003)*fresh*damageFactor(m,p,kind==="signature");
 }
 
-function observeHit(m, f, p, a, kind) {
+function observeHit(m, f, p, a, kind, profile=null) {
   const before = p.hp;
-  const dmg = strikeDamage(m, f, p, a, kind);
+  const dmg = strikeDamage(m, f, p, a, kind)*(profile?.damageScale??1);
   p.hp = Math.max(0, p.hp - dmg);
   f.hype = clamp(
     f.hype +
@@ -834,20 +836,22 @@ function contactFrame(m, f, p) {
     range = Math.hypot(dx, dz);
   const forward = dx * Math.sin(f.angle) + dz * Math.cos(f.angle);
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
-  if (
-    range > Math.min(a.maximumRange, elbow ? 1.02 : 2.65) ||
-    (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)) ||
-    (m.version>=9 && f.strikeKey && range > reachLimit(a)) ||
-    (m.version>=9 && a.category==="finisher" && range>1.13) ||
-    (m.version >= 8 && f.action === "rebound" && range > 1.13) ||
-    (m.version >= 6 && range > strikeEnvelope(a, age, fighters[f.id].physics, f.feint, p.guard)) ||
-    forward < (elbow ? -.21 : .12) ||
-    lateral > .62
-  )
-    return;
-  return {a,age,elbow,down,dx,dz,range,
+  const limit=Math.min(a.maximumRange,elbow?1.02:2.65,
+    m.version>=9 && f.strikeKey?reachLimit(a):Infinity);
+  if(range>limit || forward<(elbow?-.21:.12) || lateral>.62 ||
+     (m.version>=9 && a.category==="finisher" && range>1.13) ||
+     (m.version>=8 && f.action==="rebound" && range>1.13) ||
+     (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)))return;
+  const envelope=m.version>=6?strikeEnvelope(a,age,fighters[f.id].physics,f.feint,p.guard):Infinity;
+  if(range>envelope)return;
+  const guarding=p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1;
+  const situational=!guarding && p.mode!=="dodge" && venues[m.options.venue].ring &&
+    usesSituationalStrikes(m,f,p,a) && !heldPiece(m,f.slot);
+  const profile=situational?describeStrikeContact(f,p,a,{dx,dz,range,lateral,
+    reach:Math.min(limit,envelope)},contactZone(f.action),m.tick):null;
+  return {a,age,elbow,down,dx,dz,range,profile,
     ...(m.version>=31?{pressure:pressure(m,f,p),reply:opening(m,f,p)}:{}),
-    guarding:p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1,
+    guarding,
     parry:m.version>=14 && p.guardStart!=null && p.mode==="ready" &&
       !heldPiece(m,p.slot) && (deflectable(f) || m.version>=26 && p.guardStep?.low &&
         f.strikeKey==="K" && contactZone(f.action)==="leg"),dodge:p.mode==="dodge"};
@@ -995,7 +999,12 @@ function contact(m,f,p,prepared=null) {
     p.combo=p.buffer=null;
     if(m.version<31 && p.pendingPresses?.length)p.pendingPresses.length=0;
   }
-  const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind);
+  const profile=heldGear?null:frame.profile;
+  const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind,profile);
+  if(profile){
+    hit.contactQuality=profile.quality<.68?"glancing":profile.driven?"into-motion":"clean";
+    if(hit.contactQuality==="glancing")hit.label+=" · Glancing";
+  }
   if (heldGear) hit.label = equipment[heldGear.kind].name + " · Hardware Check";
   if (m.version >= 4 && a.category === "aerial") {
     if (elbow) f.airFrom = {...f.airFrom, connected:true,
@@ -1037,7 +1046,7 @@ function contact(m,f,p,prepared=null) {
     const venue=venues[m.options.venue];
     const directional=m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
       !f.flight && !f.airFrom && f.action!=="spear" && ["quick","heavy"].includes(a.category);
-    const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional);
+    const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional,profile);
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });

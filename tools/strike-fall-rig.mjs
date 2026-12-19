@@ -11,6 +11,7 @@ import {venues} from "../src/league.js";
 import art from "../src/data/visuals.json" with {type:"json"};
 
 const ids=["chad","dale"],rigs=[];
+const strikeContact=process.argv.includes("--situational")?"situational-v1":undefined;
 for(const id of ids){
   const data=await readFile(new URL("../public"+art.fighters[id].model,import.meta.url));
   const {scene}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"");
@@ -21,7 +22,7 @@ for(const slot of [0,1])for(const light of [false,true]){
     ["check",1,100,0,-Math.PI/2],["knee",1,48,.6,-Math.PI/2],["knees",1,25,.6,-Math.PI/2],
     ["forward",-1,20,0,Math.PI/2],["side",-1,20,0,0],["backward",-1,20,0,-Math.PI/2],
   ]){
-    const m=createMatch({rules:39,mode:"singles",strikeFalls:true,ids,venue:"dome",closeStart:true,seed:17});
+    const m=createMatch({rules:39,mode:"singles",strikeFalls:true,strikeContact,ids,venue:"dome",closeStart:true,seed:17});
     const f=m.players[slot],p=m.players[1-slot],rig=rigs[1-slot];
     Object.assign(f,{x:-.39,z:0,angle:Math.PI/2,stamina:100});
     Object.assign(p,{x:.39,z:0,angle,mode:"stun",duration:120,poise,legHit:wear?{t:0,side:-1,load:wear}:null});

@@ -95,7 +95,7 @@ export function contactZone(action) {
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }
-export function hitBalance(f, p, move, tick, rules = 2, directional = false) {
+export function hitBalance(f, p, move, tick, rules = 2, directional = false, contact = null) {
   const physics = fighters[p.id]?.physics,
     source = fighters[f.id]?.physics;
   const load =
@@ -116,7 +116,7 @@ export function hitBalance(f, p, move, tick, rules = 2, directional = false) {
     running *
     load;
   const zone = contactZone(f.action);
-  const plan=directional?strikeFall(f,p,move,zone,cost,tick):null;
+  const plan=directional?strikeFall(f,p,move,zone,cost,tick,contact):null;
   p.poise = plan?.poise ?? Math.max(0, reserve - cost);
   const fall = plan?.fall ??
     (move.category === "finisher" ||
@@ -155,7 +155,13 @@ export function hitBalance(f, p, move, tick, rules = 2, directional = false) {
   };
   if (rules >= 3) {
     const reaction = p.reaction;
-    reaction.impulse = limit(cost * contactSpeed / 27, 0.36, 1.26);
+    reaction.impulse = limit(cost * contactSpeed * (contact?.impactScale??1) / 27, 0.36, 1.26);
+    if(contact){
+      reaction.travel*=.76+.24*contact.quality+.11*contact.unstable;
+      if(!reaction.accent && contact.quality>=.68)
+        reaction.accent=zone==="body"?"fold":zone==="leg"?"trip":
+          plan?.direction==="side"?"turn":"snap";
+    }
     reaction.settle = Math.round(
       11 + (1 - (physics?.balanceRecovery ?? 0.7)) * 12 + fatigue * 5,
     );
