@@ -1,6 +1,7 @@
 // Individual silhouettes use the original style and an authored stance, cadence and way off the mat.
 import { fighters } from "./league.js";
 import { gaitProfile } from "./locomotion.js";
+import { locomotionProfile } from "./locomotion-profiles.js";
 
 function style(name, lead, guard, width, lean, gait, gesture, recovery, tempo) {
   return { name, lead, guard, width, lean, gait, gesture, recovery, tempo };
@@ -269,7 +270,13 @@ export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
     source = fighters[id].style;
   const [length, oldLift, oldBounce, sway] = gaits[p.gait];
   const gait=Number.isFinite(gaitPhase)?gaitProfile(id,speed):null;
-  const lift=gait?.lift??oldLift, bounce=gait?.bounce??oldBounce;
+  // Locomotion profiles own the visible lift, bounce and sway for the
+  // context this call is in (sprint at speed, the tired variant late in a
+  // match); gaitProfile keeps the phase clock, stride length and duty
+  // base it already owned, with the profile's duty shift applied.
+  const profile=locomotionProfile(speed>=3?"sprint":"gait",p.gait,(100-hp)/100>=.5);
+  const lift=profile?.lift??gait?.lift??oldLift, bounce=profile?.bounce??gait?.bounce??oldBounce;
+  const swayBase=profile?.sway??sway;
   const strideLength = gait?.strideLength??length * source.stride,
     swing = Math.sin((gait?gaitPhase:distance/strideLength)*2*Math.PI);
   const rhythm = (tick / 60) * p.tempo,
@@ -281,7 +288,7 @@ export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
   return {
     ...p,
     strideLength,
-    duty:gait?.duty,
+    duty:gait?.duty==null?undefined:Math.min(.95,Math.max(.05,gait.duty+(profile?.dutyShift??0))),
     lift,
     travel: drive,
     swing,
@@ -295,7 +302,7 @@ export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
       0.025 * tired +
       0.012 * breath * (1 - drive) +
       bounce * drive * (gait?Math.cos((gaitPhase+.09)*4*Math.PI)*.5:swing*swing-.38),
-    sway: sway * (drive * swing + 0.22 * pulse * (1 - drive)),
+    sway: swayBase * (drive * swing + 0.22 * pulse * (1 - drive)),
     twist:
       source.turn * 0.42 +
       p.lead * (0.13 + 0.1 * p.guard) +

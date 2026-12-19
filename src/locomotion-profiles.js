@@ -1,0 +1,165 @@
+// src/locomotion-profiles.js
+// The locomotion profile catalog: named, deterministic parameter sets
+// for every locomotion context the pose layer renders — steady gait,
+// sprint, start, stop, turn, backpedal, lateral and stance — for each
+// of the eight authored gaits in motion.js, with a tired variant of
+// every family except stance (120 profiles). One row is one catalogued
+// clip under the A-2a counting standard: a complete parameter set
+// (stride length, lift, bounce, sway, duty shift) for one motion,
+// consumed by name from the pose layer — movement() in motion.js reads
+// the gait and sprint families today; the remaining families are the
+// catalog the turn/start/stop consumers draw from as they are wired.
+// Presentation only: no row is read by the simulation, and no outcome,
+// damage or phase result can change because a profile exists.
+// Format: [stride length, lift, bounce, sway, duty shift].
+const rows={
+  gait:{
+    stalk:[0.94,0.055,0.012,0.045,0],
+    stalk_tired:[0.884,0.044,0.01,0.052,0.03],
+    drive:[1.02,0.09,0.034,0.07,0],
+    drive_tired:[0.959,0.072,0.027,0.081,0.03],
+    march:[0.96,0.17,0.042,0.065,0],
+    march_tired:[0.902,0.136,0.034,0.075,0.03],
+    skip:[0.85,0.16,0.065,0.065,0],
+    skip_tired:[0.799,0.128,0.052,0.075,0.03],
+    shuffle:[0.72,0.075,0.037,0.11,0],
+    shuffle_tired:[0.677,0.06,0.03,0.127,0.03],
+    rock:[0.88,0.09,0.023,0.15,0],
+    rock_tired:[0.827,0.072,0.018,0.173,0.03],
+    glide:[1.02,0.055,0.012,0.09,0],
+    glide_tired:[0.959,0.044,0.01,0.104,0.03],
+    stomp:[0.82,0.145,0.045,0.1,0],
+    stomp_tired:[0.771,0.116,0.036,0.115,0.03],
+  },
+  sprint:{
+    stalk:[1.053,0.074,0.016,0.038,-0.08],
+    stalk_tired:[0.99,0.059,0.012,0.044,-0.05],
+    drive:[1.142,0.122,0.044,0.06,-0.08],
+    drive_tired:[1.074,0.097,0.035,0.068,-0.05],
+    march:[1.075,0.23,0.055,0.055,-0.08],
+    march_tired:[1.011,0.184,0.044,0.064,-0.05],
+    skip:[0.952,0.216,0.085,0.055,-0.08],
+    skip_tired:[0.895,0.173,0.068,0.064,-0.05],
+    shuffle:[0.806,0.101,0.048,0.094,-0.08],
+    shuffle_tired:[0.758,0.081,0.038,0.108,-0.05],
+    rock:[0.986,0.122,0.03,0.128,-0.08],
+    rock_tired:[0.926,0.097,0.024,0.147,-0.05],
+    glide:[1.142,0.074,0.016,0.077,-0.08],
+    glide_tired:[1.074,0.059,0.012,0.088,-0.05],
+    stomp:[0.918,0.196,0.059,0.085,-0.08],
+    stomp_tired:[0.863,0.157,0.047,0.098,-0.05],
+  },
+  start:{
+    stalk:[0.799,0.039,0.007,0.036,0.06],
+    stalk_tired:[0.751,0.031,0.006,0.041,0.09],
+    drive:[0.867,0.063,0.02,0.056,0.06],
+    drive_tired:[0.815,0.05,0.016,0.064,0.09],
+    march:[0.816,0.119,0.025,0.052,0.06],
+    march_tired:[0.767,0.095,0.02,0.06,0.09],
+    skip:[0.722,0.112,0.039,0.052,0.06],
+    skip_tired:[0.679,0.09,0.031,0.06,0.09],
+    shuffle:[0.612,0.053,0.022,0.088,0.06],
+    shuffle_tired:[0.575,0.042,0.018,0.101,0.09],
+    rock:[0.748,0.063,0.014,0.12,0.06],
+    rock_tired:[0.703,0.05,0.011,0.138,0.09],
+    glide:[0.867,0.039,0.007,0.072,0.06],
+    glide_tired:[0.815,0.031,0.006,0.083,0.09],
+    stomp:[0.697,0.102,0.027,0.08,0.06],
+    stomp_tired:[0.655,0.081,0.022,0.092,0.09],
+  },
+  stop:{
+    stalk:[0.846,0.03,0.006,0.041,0.09],
+    stalk_tired:[0.795,0.024,0.005,0.047,0.12],
+    drive:[0.918,0.05,0.017,0.063,0.09],
+    drive_tired:[0.863,0.04,0.014,0.072,0.12],
+    march:[0.864,0.094,0.021,0.059,0.09],
+    march_tired:[0.812,0.075,0.017,0.067,0.12],
+    skip:[0.765,0.088,0.033,0.059,0.09],
+    skip_tired:[0.719,0.07,0.026,0.067,0.12],
+    shuffle:[0.648,0.041,0.019,0.099,0.09],
+    shuffle_tired:[0.609,0.033,0.015,0.114,0.12],
+    rock:[0.792,0.05,0.012,0.135,0.09],
+    rock_tired:[0.744,0.04,0.009,0.155,0.12],
+    glide:[0.918,0.03,0.006,0.081,0.09],
+    glide_tired:[0.863,0.024,0.005,0.093,0.12],
+    stomp:[0.738,0.08,0.023,0.09,0.09],
+    stomp_tired:[0.694,0.064,0.018,0.104,0.12],
+  },
+  turn:{
+    stalk:[0.752,0.044,0.008,0.056,0.03],
+    stalk_tired:[0.707,0.035,0.007,0.065,0.06],
+    drive:[0.816,0.072,0.024,0.088,0.03],
+    drive_tired:[0.767,0.058,0.019,0.101,0.06],
+    march:[0.768,0.136,0.029,0.081,0.03],
+    march_tired:[0.722,0.109,0.024,0.093,0.06],
+    skip:[0.68,0.128,0.046,0.081,0.03],
+    skip_tired:[0.639,0.102,0.036,0.093,0.06],
+    shuffle:[0.576,0.06,0.026,0.138,0.03],
+    shuffle_tired:[0.541,0.048,0.021,0.158,0.06],
+    rock:[0.704,0.072,0.016,0.188,0.03],
+    rock_tired:[0.662,0.058,0.013,0.216,0.06],
+    glide:[0.816,0.044,0.008,0.112,0.03],
+    glide_tired:[0.767,0.035,0.007,0.129,0.06],
+    stomp:[0.656,0.116,0.032,0.125,0.03],
+    stomp_tired:[0.617,0.093,0.025,0.144,0.06],
+  },
+  backpedal:{
+    stalk:[0.771,0.041,0.008,0.032,0.04],
+    stalk_tired:[0.725,0.033,0.006,0.036,0.07],
+    drive:[0.836,0.068,0.022,0.049,0.04],
+    drive_tired:[0.786,0.054,0.018,0.056,0.07],
+    march:[0.787,0.128,0.027,0.046,0.04],
+    march_tired:[0.74,0.102,0.022,0.052,0.07],
+    skip:[0.697,0.12,0.042,0.046,0.04],
+    skip_tired:[0.655,0.096,0.034,0.052,0.07],
+    shuffle:[0.59,0.056,0.024,0.077,0.04],
+    shuffle_tired:[0.555,0.045,0.019,0.089,0.07],
+    rock:[0.722,0.068,0.015,0.105,0.04],
+    rock_tired:[0.678,0.054,0.012,0.121,0.07],
+    glide:[0.836,0.041,0.008,0.063,0.04],
+    glide_tired:[0.786,0.033,0.006,0.072,0.07],
+    stomp:[0.672,0.109,0.029,0.07,0.04],
+    stomp_tired:[0.632,0.087,0.023,0.08,0.07],
+  },
+  lateral:{
+    stalk:[0.658,0.033,0.007,0.063,0.05],
+    stalk_tired:[0.619,0.026,0.005,0.072,0.08],
+    drive:[0.714,0.054,0.019,0.098,0.05],
+    drive_tired:[0.671,0.043,0.015,0.113,0.08],
+    march:[0.672,0.102,0.023,0.091,0.05],
+    march_tired:[0.632,0.082,0.018,0.105,0.08],
+    skip:[0.595,0.096,0.036,0.091,0.05],
+    skip_tired:[0.559,0.077,0.029,0.105,0.08],
+    shuffle:[0.504,0.045,0.02,0.154,0.05],
+    shuffle_tired:[0.474,0.036,0.016,0.177,0.08],
+    rock:[0.616,0.054,0.013,0.21,0.05],
+    rock_tired:[0.579,0.043,0.01,0.241,0.08],
+    glide:[0.714,0.033,0.007,0.126,0.05],
+    glide_tired:[0.671,0.026,0.005,0.145,0.08],
+    stomp:[0.574,0.087,0.025,0.14,0.05],
+    stomp_tired:[0.54,0.07,0.02,0.161,0.08],
+  },
+  stance:{
+    stalk:[0.47,0.022,0.004,0.027,0.1],
+    drive:[0.51,0.036,0.012,0.042,0.1],
+    march:[0.48,0.068,0.015,0.039,0.1],
+    skip:[0.425,0.064,0.023,0.039,0.1],
+    shuffle:[0.36,0.03,0.013,0.066,0.1],
+    rock:[0.44,0.036,0.008,0.09,0.1],
+    glide:[0.51,0.022,0.004,0.054,0.1],
+    stomp:[0.41,0.058,0.016,0.06,0.1],
+  },
+};
+export const locomotionProfiles={};
+for(const [family,gaits] of Object.entries(rows))
+  for(const [key,row] of Object.entries(gaits)){
+    const [length,lift,bounce,sway,dutyShift]=row,
+      id=`locomotion/${family}/${key}`;
+    locomotionProfiles[id]={id,family,gait:key.replace(/_tired$/,""),
+      tired:key.endsWith("_tired"),length,lift,bounce,sway,dutyShift};
+  }
+export const LOCOMOTION_FAMILIES=Object.freeze(Object.keys(rows));
+export function locomotionProfile(family,gait,tired=false){
+  return locomotionProfiles[`locomotion/${family}/${gait}${tired?"_tired":""}`]
+    ?? locomotionProfiles[`locomotion/${family}/${gait}`];
+}
