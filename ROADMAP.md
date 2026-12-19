@@ -1,5 +1,7 @@
 # Ringfall II production roadmap
 
+**Unleashed expanded execution:** [Phase 0–20 roadmap](docs/UNLEASHED-ROADMAP-0-20.md) · [Implementation specification and ledger](docs/UNLEASHED-IMPLEMENTATION-0-20.md). The adopted charter and qualification gates remain binding.
+
 **Contact Repair · 0.5.1 · rules 39**
 
 [Complete screenshot repair and upgrade plan](docs/combat-repair-plan.md) · [Player guide](README.md) · [Branch review](docs/branch-review.md) · [Release evidence](docs/evidence/0.5.1-validation.md) · [Operations](docs/operations.md)
