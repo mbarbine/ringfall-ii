@@ -63,6 +63,8 @@ import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
 import { recipesFor } from "./impact.js";
+import {confirmedGripAdvice} from "./confirmed-grip-advice.js";
+import {tableOnFloor,cutsTable} from "./table.js";
 import {chaseCue,chaseLesson,winding,runnerReadCue} from "./pursuit.js";
 import { canFeint } from "./rhythm.js";
 import { motion } from "./motion.js";
@@ -1426,8 +1428,13 @@ function paintHud(m = match) {
   const chainButtons=comboRoute?.choices?.map(choice=>choice.next)??[comboRoute?.next];
   padLabels.punch.classList.toggle("chain-next",chainButtons.includes("P"));
   padLabels.kick.classList.toggle("chain-next",chainButtons.includes("K"));
-  if(comboRoute)label(coach,comboRoute.cue);
-  if(!ws && !replay && !response && !gear && !chase && !exchange && !comboRoute && !input.aim.guard) {
+  const gripTarget=nearest(m,p);
+  const gripLink=!ws&&!training&&!gym&&!replay&&!response&&!chase&&!gear&&!exchange&&
+    !manualComboOverride&&!comboAim.guard&&gripTarget&&
+    confirmedGripAdvice(m,p,gripTarget,tableOnFloor(m,p)&&cutsTable(m.table,p,gripTarget));
+  padLabels.grapple.classList.toggle("chain-next",!!gripLink);
+  if(comboRoute||gripLink)label(coach,[comboRoute?.cue,gripLink?.cue].filter(Boolean).join(" / "));
+  if(!ws && !replay && !response && !gear && !chase && !exchange && !comboRoute && !gripLink && !input.aim.guard) {
     const runner=runnerReadCue(m,p,nearest(m,p));
     if(runner)label(coach,runner.cue);
   }
