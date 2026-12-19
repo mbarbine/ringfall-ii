@@ -154,10 +154,10 @@ export function bindContacts(bones) {
 
 const sole=new Quaternion(),acrossAxis=new Vector3(1,0,0);
 const pitchBoot=new Quaternion();
-function plantBoot(foot, turn, roll=0) {
+function plantBoot(foot, turn, roll=0,surface=null) {
   if (foot.yaw) turn=sole.setFromAxisAngle(UP,foot.yaw).premultiply(turn);
   pole.set(.09*foot.side,0,1).applyQuaternion(turn);
-  solveChain(foot.leg,foot.placed,pole);
+  solveChain(foot.leg,foot.placed,pole,surface);
   if(roll)turn=pitchBoot.setFromAxisAngle(acrossAxis,roll).premultiply(turn);
   foot.leg.tip.quaternion.copy(foot.leg.lower.getWorldQuaternion(inverse).invert())
     .multiply(turn).multiply(foot.footRest);
@@ -405,7 +405,8 @@ export function plantFeet(actor, f, tick) {
   if(actor.planted || actor.tie || actor.rules>=39 && ["throw","carrier","pickup"].includes(f.mode)) groundPelvis(actor);
   for (const foot of actor.contacts) {
     if (!foot.leg || foot.phase === null) continue;
-    plantBoot(foot,turn,foot.roll);
+    const knee=f.mode==="stun"&&!f.guard&&!f.wire&&["knee","knees"].includes(f.reaction?.collapse?.kind);
+    plantBoot(foot,turn,foot.roll,knee?{tip:actor.root.position.y+foot.ankle.y,bend:actor.root.position.y+.091}:null);
   }
   actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
 }
