@@ -11,6 +11,7 @@ import {FixedClock} from "./gpu-arena-clock.js";
 import {arenaControls} from "./gpu-arena-controls.js";
 import {soundEvents,muteEffects} from "./sound.js";
 import {gpuImpactFX} from "./gpu-impact-fx.js";
+import {stageGpuEquipment} from "./gpu-arena-equipment.js";
 import {pressTrace,traceSummary} from "./gpu-impact-samples.js";
 const $=id=>document.getElementById(id);
 for(const id of ["player","rival"])for(const fighter of roster){
@@ -33,7 +34,7 @@ function close(){
  const state=running;running=null;cancelAnimationFrame(frameHandle);controls.reset();paused=true;
  if(!state)return;
  lastReport=report(state);
- state.fx.close();state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
+ state.props.close();state.fx.close();state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
  state.renderer.domElement.remove();state.renderer.dispose();
  if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
 }
@@ -66,24 +67,25 @@ function camera(state){
  cam.lookAt(state.look);
 }
 async function stage(requested,card,reduce){
- let backend,scene,fight,ground,fx;
+ let backend,scene,fight,ground,fx,props;
  try{
   backend=await rendererFor(requested);
   scene=fixture(960,540);
   ground=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x242831,roughness:.94}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.67;scene.scene.add(ground);
   fight=await addFightFixture(scene.scene,{...card,reduced:reduce});
+  props=await stageGpuEquipment(scene.scene,"dome");
   fx=gpuImpactFX(scene.scene);
-  const state={...backend,requested,scene,fight,ground,fx,blood:card.blood,reduced:reduce,events:[],receipts:[],presses:[],inputs:[],frames:[],
+  const state={...backend,requested,scene,fight,ground,fx,props,blood:card.blood,reduced:reduce,events:[],receipts:[],presses:[],inputs:[],frames:[],
    lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0,
    look:new T.Vector3(),first:true,audio:null};
   backend.renderer.toneMapping=T.ACESFilmicToneMapping;backend.renderer.toneMappingExposure=1.03;
-  resize(state);scene.advance(0,false,fight.match.events,reduce);fight.draw();camera(state);
+  resize(state);scene.advance(0,false,fight.match.events,reduce);fight.draw();props.draw(fight.match,fight.actors,reduce);camera(state);
   await backend.renderer.compileAsync(scene.scene,scene.camera);
   backend.renderer.render(scene.scene,scene.camera);
   return state;
  }catch(error){
-  fx?.close();fight?.close();scene?.close();ground?.geometry.dispose();ground?.material.dispose();backend?.renderer.dispose();
+  props?.close();fx?.close();fight?.close();scene?.close();ground?.geometry.dispose();ground?.material.dispose();backend?.renderer.dispose();
   throw error;
  }
 }
@@ -123,6 +125,7 @@ function frame(now){
   clock.frame(now,()=>{if(!state.fight.match.result)updateTick(state);});
   const match=state.fight.match;
   state.scene.advance(match.tick,false,match.events,state.reduced);state.fight.draw();
+  state.props.draw(match,state.fight.actors,state.reduced||media.matches);
   state.fx.draw(match,state.fight.actors,state.blood&&$("blood").checked,state.reduced||media.matches);camera(state);
   state.renderer.render(state.scene.scene,state.scene.camera);hud(state);
   if(state.fight.match.tick%30<5)$("diagnostics").textContent=JSON.stringify({

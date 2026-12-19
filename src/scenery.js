@@ -339,3 +339,6 @@ export async function stageFairground(stops) {
     },
   };
 }
+
+// Share immutable source assets and fitted origins with the GPU qualification arena.
+export {get as loadVenueAsset,fit as fitVenueAsset};
