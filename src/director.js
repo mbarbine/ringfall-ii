@@ -38,7 +38,7 @@ export function frameAngle(name, eye, target, live, cx, cz, distance) {
 
 // A single cut for the release, then a short matched hold on the landing.
 // Never cut during the reversal window, switch the input axis or cover a count.
-export function impactAngle(m, live) {
+export function impactAngle(m, live, spectator=false) {
   if (m.pin || m.lock || m.showground || m.showcase!=null || live.length!==2) return;
   const flight = live.find(f=>f.mode==="attack" && f.airFrom && f.action &&
     (f.action.startsWith("aerial") || f.action==="frog_splash") && f.age < 44);
@@ -47,7 +47,7 @@ export function impactAngle(m, live) {
   if (landing) return {hold:true,slot:landing.slot};
   // Follow a committed ring crossing from the open apron side; preserve the
   // existing no-cut constraints and do not take control of a live player.
-  if(m.version>=39&&m.options.mode==="exhibition"){
+  if(m.version>=39&&spectator){
     const crossing=live.find(f=>["ring-in","ring-out"].includes(f.mode)&&f.age>=5&&f.age<f.duration-5);
     if(crossing)return {name:"Apron",slot:crossing.slot};
   }

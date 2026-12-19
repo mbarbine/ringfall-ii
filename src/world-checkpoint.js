@@ -10,6 +10,6 @@ export function worldCheckpoint(value,blocked){
  return {x,z,angle:Math.atan2(Math.sin(value.angle),Math.cos(value.angle))};
 }
 export function checkpointChanged(a,b){
- return !!b&&(!a||Math.hypot(a.x-b.x,a.z-b.z)>.25||
+ return !!b&&(!a||![a.x,a.z,a.angle].every(Number.isFinite)||Math.hypot(a.x-b.x,a.z-b.z)>.25||
   Math.abs(Math.atan2(Math.sin(a.angle-b.angle),Math.cos(a.angle-b.angle)))>.3);
 }
