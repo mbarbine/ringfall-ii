@@ -11,7 +11,7 @@ import { playableComboRoutes } from "./combo-routes.js";
 import { canOfferLandingCall } from "./landing-call-preview.js";
 import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
-import {localStompChoice} from "./local-ground-stomp.js";
+import {groundCalls} from "./ground-move-catalog.js";
 import {matOption} from "./mat-exchange.js";
 
 // One button edge issues one existing command. Neither the room nor the
@@ -107,8 +107,10 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
     if(f.mode!=="ready")return [];
     if(tip.grab==="Pull out")return [call("Pull feet","grapple")];
     if(guard && tip.grab==="Drag")return [call("Hair drag","grapple"),call("Lift","prop"),mat[2],mat[3]];
-    if(localGround&&localStompChoice(m,f,p,{act:"slam",guard},matOption(m,f,p),localGround))
-      return [mat[0],mat[1],call("Stomp","slam"),mat[3]];
+    if(localGround&&!guard){
+      const choices=groundCalls(m,f,p,matOption(m,f,p),localGround);
+      if(choices.some(o=>o.enabled))return choices;
+    }
     return mat;
   }
   if(!["ready","attack"].includes(f.mode) || f.flight || f.airFrom ||

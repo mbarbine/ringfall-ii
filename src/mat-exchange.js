@@ -10,10 +10,10 @@ import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { advanceFreeMount, freeMountReversalOpen } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
-import {standingStomp,localStompChoice} from "./local-ground-stomp.js";
+import {groundMoves,groundChoice} from "./ground-move-catalog.js";
 
 export const actions = {
-  standing_stomp:standingStomp,
+  ...groundMoves,
   senton:{name:"Blue Ridge Senton",cost:18,contact:36,end:79,damage:19,reach:-.17},
   elbow_drop: {name:"Jumping elbow drop", cost:13, contact:28, end:65, damage:14, reach:.35},
   leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
@@ -226,7 +226,9 @@ function start(m,f,p,cmd,id,{state,emit}) {
   const def=actions[id];
   if(f.stamina<def.cost)return false;
   const opt=matOption(m,f,p),pull=id==="pull_out",drag=id==="hair_drag";
+  if(!opt)return false;
   const spot=pull?p:drag?opt.head:opt.body;
+  if(!spot)return false;
   const angle=Math.atan2(spot.x-f.x,spot.z-f.z);
   const arrival=along({...spot,angle},-def.reach);
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
@@ -240,7 +242,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
     plan.finish={...opt.end,[opt.axis]:opt.end[opt.axis]+opt.sign*.18};
   } else {
     if(!inside(m,f,arrival))return false;
-    if(id==="standing_stomp"&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
+    if(Object.hasOwn(groundMoves,id)&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
     if(drag) {
       const mag=Math.hypot(cmd.x,cmd.z);
       const x=mag>.32?cmd.x/mag:-Math.sin(angle), z=mag>.32?cmd.z/mag:-Math.cos(angle);
@@ -275,7 +277,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   state(p,"grounded",def.end,id,f.slot);
   f.activePressId=active;
   f.matPlay=p.matPlay=plan;
-  Object.assign(emit(m,pull||drag||id==="standing_stomp"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  Object.assign(emit(m,pull||drag||def.event==="kick"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
   matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
@@ -346,15 +348,15 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
       if(onTheWayDown(m,a,p,cmd,api))return (1<<a.slot)|(1<<p.slot);
       // Local-only opt-in; ordinary match authority never selects this ID.
-      const stomp=freeMount&&cmd.act==="slam"&&localStompChoice(m,a,p,cmd,matOption(m,a,p),freeMount);
-      const id=stomp||matChoice(m,a,p,cmd);
+      const local=freeMount&&cmd.act==="slam"&&groundChoice(m,a,p,cmd,matOption(m,a,p),freeMount);
+      const id=local||matChoice(m,a,p,cmd);
       if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
     }
     return 0;
   }
   const p=m.players[f.target], def=actions[f.action];
   const mask=(1<<f.slot)|(p?1<<p.slot:0);
-  if(f.eliminated || p?.eliminated || !def || !f.matPlay || p?.mode!=="grounded" || p.target!==f.slot) {
+  if(f.eliminated || p?.eliminated || !def || !f.matPlay || p?.mode!=="grounded" || p.target!==f.slot || !freeMount&&Object.hasOwn(groundMoves,f.action)) {
     if(!f.eliminated)ready(f);
     if(!p?.eliminated && p?.mode==="grounded" && p.target===f.slot) {state(p,"down",43);p.landed=true;return mask;}
     return 1<<f.slot;
@@ -539,10 +541,10 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       stressKit(p,follow?.04:.11);
     }
     const side=follow && t===66?-g.side:g.side;
-    const type=miss?"miss":guard?"block":follow?"punch":id==="standing_stomp"?"kick":"dive-hit";
+    const type=miss?"miss":guard?"block":follow?"punch":def.event??"dive-hit";
     const event=resolveStrike(emit(m,type,f,p,name),f,p,result,before);
     Object.assign(event,{mat:true,move:body?"mat_body_hook":follow?(side>0?"mat_right":"mat_left"):id,
-      zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:id==="standing_stomp"?.88:1.12});
+      zone,side,impulse:miss?0:guard?.36:finale?1.28:body?.84:follow?.67:def.impulse??1.12});
     if(follow && g.press) {
       matReceipt(m,f,g.press,"started",undefined,{move:event.move,actionInstance:f.actionInstance});
       g.press=null;

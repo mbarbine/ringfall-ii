@@ -63,7 +63,8 @@ import { tactics, changeLevel } from "./tactics.js";
 import { returnTicks, weaveSide, guardEdge, deflectable, catchStrike, returnOpen, returnOptions, rehearsing, trainingPartner, defend } from "./parry.js";
 import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLanding } from "./carry.js";
 export { canWriggle };
-import {advanceMat,matBot} from "./mat-exchange.js";
+import {advanceMat,matBot,matOption} from "./mat-exchange.js";
+import {groundCPU} from "./ground-move-catalog.js";
 import {sequence,takeBeat,commandFor,beatLabels,inputReceipt,cancelPresses,gripActionAt} from "./command-queue.js";
 import {initializeActions,beginActions,finishActions,completeTransition,startActionInstance,amendActionInstance,resetActionHistory} from "./action-state.js";
 import {surgeCommand} from "./surge.js";
@@ -3892,7 +3893,10 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   observeVisible(m);
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);
-    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m):undefined)??bot(m,f));
+    const rival=!human&&openRules?nearest(m,f):null;
+    const ground=rival?.mode==="down"&&f.mode==="ready"?groundCPU(m,f,rival,matOption(m,f,rival),
+      sample(m,f,m.tick-rival.age,48031),sample(m,f,m.tick-rival.age,48032)):undefined;
+    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??bot(m,f));
     const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
     if(!human) {
       raw.cpu=true;

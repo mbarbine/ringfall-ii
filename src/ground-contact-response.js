@@ -1,9 +1,10 @@
 // src/ground-contact-response.js
 // Sample only an actual recorded mat contact. A missed drop cannot animate
 // the receiver as though struck. Nonnegative recoil avoids a reverse dip.
+import {groundMoves} from "./ground-move-catalog.js";
 const profiles=Object.freeze({
+  ...Object.fromEntries(Object.entries(groundMoves).map(([id,move])=>[id,move.receiver])),
   senton:[1.10,5,22,.25,.70],
-  standing_stomp:[.89,3,16,.15,.79],
   elbow_drop:[.88,3,15,.44,.48],
   leg_drop:[.99,4,19,.20,.65],
   head_plunge:[1.02,3,18,.32,.62],

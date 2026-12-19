@@ -7,7 +7,7 @@ import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js"
 import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
-import {stompPose} from "./local-ground-stomp.js";
+import {groundPose} from "./local-ground-stomp.js";
 import {groundContactResponse} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
@@ -99,11 +99,12 @@ export function matMotion(a,f) {
   const lift=g.landed===false?0:1;
   const locomotion=hold?Math.sin(Math.PI*smooth((t-impact)/(f.duration-impact-9))):0;
   let height=1-.24*gather, pitch=.12+.22*gather, roll=0, yaw=0, z=0;
-  if(id==="standing_stomp"){
-    const step=stompPose(t,impact,f.duration);
-    // Keep the pelvis over the planted support boot, not a flying drop.
-    anchor(a,1-.09*step.load,-.035*step.load,.10+.15*step.load,-side*.10*step.load,side*.06*step.load);
-    return {stomp:step,side};
+  const groundBeat=groundPose(id,t,impact,f.duration);
+  if(groundBeat){
+    const {kind,load,height,pitch,bank}=groundBeat;
+    if(kind==="stomp")anchor(a,1-.09*load,-.035*load,.10+.15*load,-side*.10*load,side*.06*load);
+    else anchor(a,height,(kind==="seat"?-.12:.08)*load,pitch,side*bank,side*.12*load);
+    return {groundBeat,side,guardImpact};
   }
   if(hold) {
     const lower=pull?smooth((t-30)/20):0;
@@ -218,23 +219,52 @@ export function matLimbs(actor,f,partner,other) {
       if(up)aim(leg,s*.20,.111,s*.17,s*.18,.18,1,up);
       continue;
     }
-    if(pose.stomp){
-      const {lift,reach,load,fit}=pose.stomp;
+    if(pose.groundBeat){
+      const {kind,lift,reach,load,fit}=pose.groundBeat;
       const ankle=c.ankle.y,floor=actor.root.position.y;
+      const footFloor={tip:floor+ankle,bend:floor+.12},handFloor={tip:floor+.075,bend:floor+.105};
+      const fitWeight=f.matPlay.evade?0:fit;
+      const targetBody=()=>{
+        partner.bones.chest.getWorldPosition(markTarget);
+        const shield=(pose.guardImpact||other?.guard&&other.stamina>=4)&&partner.contacts.find(c=>c.side===-side)?.arm;
+        if(shield){shield.lower.getWorldPosition(guardCenter);markTarget.lerp(guardCenter,.75);}
+        markTarget.y=Math.max(floor+.16,markTarget.y+.10);
+      };
+      if(kind==="roll"){
+        aim(leg,s*(.23+.18*load),ankle+lift,.14-.28*load,s*.30,.25,1,1,null,footFloor);
+        aim(arm,s*(.32+.12*load),1.02-.75*load,.24+.25*load,s,.42,-.40,1,null,handFloor);
+        if(lead&&fitWeight){
+          targetBody();arm.lower.getWorldPosition(elbowPoint).lerp(markTarget,fitWeight);
+          aimAt(arm.upper,arm.lower,elbowPoint);
+          arm.upper.getWorldPosition(elbowHand);arm.lower.getWorldPosition(elbowPoint);
+          elbowHand.sub(elbowPoint).normalize().multiplyScalar(arm.second*.85).add(elbowPoint);
+          elbowHand.y=Math.max(floor+.075,elbowHand.y+.10);
+          aimAt(arm.lower,arm.tip,elbowHand);
+        }
+        continue;
+      }
+      if(kind==="knee"){
+        aim(leg,s*(lead?.16:.26),ankle+lift*(lead?1:.45),lead?.14+.20*reach:-.28*load,s*.30,.14,1,1,null,footFloor);
+        if(lead&&fitWeight){
+          targetBody();leg.lower.getWorldPosition(stompTarget).lerp(markTarget,fitWeight);
+          aimAt(leg.upper,leg.lower,stompTarget);
+          leg.tip.getWorldPosition(stompTarget);stompTarget.y=Math.max(floor+ankle,stompTarget.y);
+          aimAt(leg.lower,leg.tip,stompTarget);
+        }
+        aim(arm,s*(.32+.17*load),1.02-.47*load,.26+.14*load,s,.42,-.35,1,null,handFloor);
+        continue;
+      }
       if(lead){
-        const fitWeight=f.matPlay.evade?0:fit;
-        aim(leg,s*.17,ankle+lift,.08+.56*reach,s*.25,.20,1,1,null,{tip:floor+ankle,bend:floor+.12});
+        aim(leg,s*.17,ankle+lift,.08+(kind==="seat"?.83:.56)*reach,s*.25,kind==="seat"?.65:.20,1,1,null,footFloor);
         if(fitWeight){
-          partner.bones.chest.getWorldPosition(markTarget);
-          markTarget.y=Math.max(floor+ankle,markTarget.y+.13);
+          targetBody();markTarget.y=Math.max(floor+ankle,markTarget.y);
           leg.tip.getWorldPosition(stompTarget).lerp(markTarget,fitWeight);
           pole.set(s*.22,.24,1).applyQuaternion(q);
-          solveChain(leg,stompTarget,pole,{tip:floor+ankle,bend:floor+.12});
+          solveChain(leg,stompTarget,pole,footFloor);
         }
-      }else{
-        aim(leg,s*.23,ankle,-.16*load,s*.24,.22,1,1,null,{tip:floor+ankle,bend:floor+.12});
-      }
-      aim(arm,s*(.32+.15*load),1.02+.20*load,.28-.12*load,s,.5,-.35);
+      }else aim(leg,s*.23,ankle,kind==="seat"?.35*load:-.16*load,s*.24,.22,1,1,null,footFloor);
+      if(kind==="seat")aim(arm,s*(.32+.18*load),1.02-.93*load,.28-.68*load,s,.5,-.35,1,null,handFloor);
+      else aim(arm,s*(.32+.15*load),1.02+.20*load,.28-.12*load,s,.5,-.35);
       continue;
     }
     if(hold) {
