@@ -16,6 +16,7 @@ import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
+import { rememberSolvedLeg } from "./strike-handoff.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import { risingKnee } from "./drive-pose.js";
@@ -201,7 +202,8 @@ export function plantFeet(actor, f, tick) {
   if (moving && (!old?.moving || discontinuity) && !continuousGait) actor.stepOrigin = f.distance;
   const turn = actor.root.getWorldQuaternion(rootQ);
   const wind = actor.planted ? Math.ceil(60 * moveAt(f.action,actor.rules).anticipationDuration) : 1;
-  const newStep = actor.planted && (discontinuity || f.action !== old.action || f.age < old.age);
+  const newStep = actor.planted && (discontinuity || f.action !== old.action || f.age < old.age ||
+    (actor.rules>=39 && f.actionInstance!==old.actionInstance));
   let sink = 0;
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
@@ -405,7 +407,7 @@ export function plantFeet(actor, f, tick) {
     if (!foot.leg || foot.phase === null) continue;
     plantBoot(foot,turn,foot.roll);
   }
-  actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
+  actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
 }
 
 const pelvis = new Vector3(),
@@ -1563,6 +1565,9 @@ export function finishContacts(actor,tick) {
     }
     chain.tip.getWorldPosition(chain.tipPosition??=new Vector3());
   }
+  // Recovery and the final anatomical fit run after followKick. Use the
+  // actual finished leg as the reference for the next presentation sample.
+  if(actor.rules>=39)for(const foot of actor.contacts)rememberSolvedLeg(foot);
   actor.tipTick=tick;
 }
 const turnTip = new Quaternion();
