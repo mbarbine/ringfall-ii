@@ -1,6 +1,7 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
 import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
+import {rearGermanWaist} from "./rear-german-waist.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
@@ -719,15 +720,28 @@ export function lockHands(actor, f, partner) {
       }
       palm.lerp(shoulder,f.rear?1:ease((u-.03)/.29));
     }
-    const curl=lifting?gripPoint(palm,actor,partner,f,i,u):0;
+    let fittedWeight=weight;
+    const german=actor.rules>=39 && lifting && f.rear && f.action==="german_suplex" && partner.bones.pelvis;
+    if(german) {
+      const waist=rearGermanWaist(u,contact.side,contact.side===actor.motion.lead);
+      partner.bones.pelvis.getWorldPosition(cradle);
+      partner.root.worldToLocal(cradle);
+      cradle.x+=waist.x;cradle.y+=waist.y;cradle.z+=waist.z;
+      partner.root.localToWorld(cradle);
+      palm.copy(cradle);
+      fittedWeight*=waist.weight;
+    }
+    if(german && fittedWeight<=0)continue;
+    const curl=lifting&&!german?gripPoint(palm,actor,partner,f,i,u):0;
     arm.tip.getWorldPosition(wrist);
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
-    palm.lerp(wrist, 1 - weight*catchUp);
+    palm.lerp(wrist, 1 - fittedWeight*catchUp);
     pole
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
-    if(curl)cupHand(actor,i,curl*weight);
+    if(german && fittedWeight)cupHand(actor,i,fittedWeight,cradle);
+    else if(curl)cupHand(actor,i,curl*weight);
     else if (support) cupHand(actor,i,support*weight,cradle);
   }
 }

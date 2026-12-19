@@ -81,6 +81,7 @@ import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./end
 import {surgeInput,surgeHint} from "./surge.js";
 import {simpleCombatInput,simpleCombatControlAdvice} from "./simple-combat-input.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
+import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
 import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -1519,6 +1520,8 @@ function paintHud(m = match) {
   if (!$("pace").hidden) label($("pace"),(timing?.pace ?? pace)+"×");
   updatePresentation(m,p,heat);
   if (m.intermission) label($("coach"), "Next fall · Get ready");
+  const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
+  if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
@@ -2129,6 +2132,7 @@ function advancePlay(now, singleStep = false) {
           if(!gym){
             const player=match.players[0];
             const physical=cmd,target=nearest(match,player);
+            cmd=releaseRopeFollowup(match,player,target,cmd);
             cmd=simpleCombatInput(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton);
             input.noteTranslation(physical,cmd);
             cmd=releaseLocalLandingCall(match,player,target,cmd);
@@ -2219,6 +2223,7 @@ function sampleControls(player,version) {
 
 function releaseRoomInput() {
   clearLocalLandingCall(match);
+  clearRopeFollowup(match);
   openingPress=null;
   input.clear();
   pendingNeutral=true;
