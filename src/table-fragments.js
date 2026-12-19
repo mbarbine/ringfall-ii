@@ -16,8 +16,9 @@ export function tableFragment(table,index,tick,ground=0,reduced=false){
  const spin=Math.min(age,land)+.55*(1-(1-settle)**2);
  const rx=rx0+Math.sin(a+.9)*spin*.85*(1-settle),rz=rz0+Math.cos(a-.4)*spin*.65*(1-settle);
  const ry=ry0+(index%2?1:-1)*spin*1.15;
- const cx=Math.cos(rx),ssx=Math.sin(rx),cy=Math.cos(ry),ssy=Math.sin(ry),cz=Math.cos(rz),ssz=Math.sin(rz);
- const support=.5*(Math.abs(cx*ssz+ssx*cz*ssy)*sx+Math.abs(cx*cz-ssx*ssz*ssy)*sy+Math.abs(ssx*cy)*sz);
+ // YXZ vertical row: yaw does not change a box corner's height.
+ const cx=Math.cos(rx),ssx=Math.sin(rx),cz=Math.cos(rz),ssz=Math.sin(rz);
+ const support=.5*(Math.abs(cx*ssz)*sx+Math.abs(cx*cz)*sy+Math.abs(ssx)*sz);
  const bounceV=(g*land-vy)*(metal?.17:.11);
  const bounce=Math.max(0,bounceV*elapsed-.5*g*elapsed*elapsed);
  const lift=age<land?Math.max(0,height+vy*age-.5*g*age*age):bounce;

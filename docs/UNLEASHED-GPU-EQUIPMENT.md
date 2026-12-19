@@ -1,0 +1,7 @@
+# Unleashed — GPU arena environmental parity
+
+Base `a95bb689e2c6a6138fffc88c7872270d54fb9c6e` includes merged #64. The playable GPU arena now stages the original table, chair, bin, pallet, rail, speaker stacks, work lights and entry steps. It borrows the production GLTF source cache and priority scheduler, fitted prop origins and shared drawEquipment logic for authoritative positions, paired-hand docking, flight, settlement, breakage, debris and scuff marks. The table uses the existing split-top presentation and ballistic fragments. Touch controls expose Gear and Drag. No change to object authority or available inventory, no new mesh art, and no assertion that every backend shader compiles.
+
+Fixed a support-height error in table-fragments.js: the actual YXZ transform uses a vertical row independent of yaw. The regression independently rotates all eight corners and checks the lowest vertex against the support surface. This corrects both the production and GPU table-fragment paths.
+
+Run `node --test tests/table-fragments.test.js tests/table.test.js`, the full game and browser suite. Verify native GPU and WebGL rendering, pickup/throw/docking, destruction, control accessibility, repeated stage cleanup, reduced motion and source asset delivery. 2,904 pure fragment poses were checked while authoring. Full hardware and production qualification remain unverified. The scene still lacks production venue/crowd/shader parity, and R2 activation remains separate.
