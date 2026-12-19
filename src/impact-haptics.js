@@ -1,5 +1,6 @@
 // Local presentation only. A physical control never reads the opponent's
 // intentions or invents a hit because a button went down.
+import {groundEventFeedback} from "./ground-move-catalog.js";
 const fit=(n,lower=0,upper=1)=>Math.min(upper,Math.max(lower,n));
 const num=(n,fallback)=>Number.isFinite(n)?n:fallback;
 const heavy=new Set(["throw","signature","dive-hit","team-finish"]);
@@ -12,6 +13,8 @@ function classify(e) {
   if(e.type==="parry")return ["parry",4,27,.13,.82];
   if(e.type==="reversal")return ["reversal",4.3,52,.23,.67];
   if(e.outcome==="block"||e.type==="block")return ["guard",2.4,31,.10,.39+.09*force];
+  const ground=groundEventFeedback(e);
+  if(ground){const [duration,strong,weak]=ground.haptic;return ["ground-"+e.move,4.5+force,duration,fit(strong*(.5+.5*force)),fit(weak*(.6+.4*force))];}
   if(heavy.has(e.type)||num(e.slamPower,0)>0)return ["landing",6+load,Math.round(77+91*load),.49+.48*load,.40+.37*load];
   if(e.outcome!=="hit")return null;
   if(e.mountFinish)return ["ground-finish",5,94,.62+.29*force,.40+.34*force];

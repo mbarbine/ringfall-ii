@@ -1,5 +1,6 @@
 // src/combat-expression.js
 // Shared presentation vocabulary. No simulation inputs or authority changes.
+import {groundEventFeedback} from "./ground-move-catalog.js";
 const profiles={
   "jab": {
     "snap": 1.3,
@@ -105,7 +106,10 @@ export function impactPhrase(hit={}){
  if(hit.type==="kick"||/kick|knee/.test(move)||hit.zone==="leg")return "kick";
  return "default";
 }
-export function impactProfile(hit){return profiles[impactPhrase(hit)];}
+export function impactProfile(hit){
+ const profile=profiles[impactPhrase(hit)],ground=groundEventFeedback(hit);
+ return ground?{...profile,crack:ground.crack,low:ground.low,tail:ground.tail}:profile;
+}
 export function contactAccent(hit,age){
  const zero={head:0,body:0,roll:0,brace:0,camera:0};
  if(!hit||!Number.isFinite(age)||age<0||hit.outcome&&hit.outcome!=="hit")return zero;

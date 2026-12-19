@@ -41,3 +41,19 @@ export function groundCPU(m,f,p,opt,roll,pick){
  if(!choices.length)return;
  return choices[Math.min(choices.length-1,Math.max(0,Math.floor(pick*choices.length)))].command;
 }
+
+// One presentation vocabulary for recorded local ground contacts. Keep the
+// effect budget bounded and independent of whether a renderer is available.
+const feedback=(crack,low,tail,particles,spread,lift,life,haptic)=>Object.freeze({
+ crack,low,tail,particles,spread,lift,life,haptic:Object.freeze(haptic)
+});
+const groundEffects=Object.freeze({
+ standing_stomp:feedback(.83,1.18,1.12,23,2.1,.78,.42,[54,.63,.40]),
+ knee_drop:feedback(.93,1.27,1.18,27,2.8,1.12,.46,[83,.81,.45]),
+ seated_kick:feedback(1.12,.94,.90,19,1.55,.65,.36,[47,.51,.45]),
+ rolling_elbow:feedback(1.19,1.22,1.23,30,3.4,1.28,.48,[101,.88,.53])
+});
+export function groundEventFeedback(event){
+ if(!event?.mat||event.outcome!=="hit"||!Object.hasOwn(groundEffects,event.move))return null;
+ return groundEffects[event.move];
+}

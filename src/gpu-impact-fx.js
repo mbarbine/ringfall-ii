@@ -2,6 +2,7 @@
 // Stock instanced materials for both WebGPU and WebGL. One bounded draw pool.
 import * as T from "three";
 import {impactKind,impactSamples} from "./gpu-impact-samples.js";
+import {groundEventFeedback} from "./ground-move-catalog.js";
 const CAP=144;
 export function gpuImpactFX(scene){
  const geometry=new T.SphereGeometry(1,5,4),material=new T.MeshBasicMaterial({color:0xffffff});
@@ -23,8 +24,9 @@ export function gpuImpactFX(scene){
    if(!victim||!fighter)continue;
    const floor=fighter.outside?-.67:0;
    const bone=event.zone==="leg"?(event.legSide>0?"rightShin":"leftShin"):event.zone==="body"?"chest":"head";
-   (victim.bones[kind==="mat"?"pelvis":bone]??victim.root).getWorldPosition(point);
-   if(kind==="mat")point.y=floor+.055;
+   const ground=groundEventFeedback(event);
+   (victim.bones[kind==="mat"&&!ground?"pelvis":bone]??victim.root).getWorldPosition(point);
+   if(kind==="mat")point.y=ground?Math.max(floor+.055,point.y):floor+.055;
    const axis=event.axis??0;
    if(Number.isFinite(axis)&&kind!=="mat"){point.x-=Math.sin(axis)*.11;point.z-=Math.cos(axis)*.11;}
    packets.set(event.n,{event,origin:{x:point.x,y:point.y,z:point.z},floor});

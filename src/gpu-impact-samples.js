@@ -1,5 +1,6 @@
 // src/gpu-impact-samples.js
 // Presentation only: sample observed hits and blocks, never fabricate damage.
+import {groundEventFeedback} from "./ground-move-catalog.js";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const noise=n=>{const x=Math.sin(n*12.9898+78.233)*43758.5453;return x-Math.floor(x);};
 export function impactKind(event){
@@ -12,17 +13,18 @@ export function impactKind(event){
 export function impactSamples(packet,tick,blood=true,reduced=false){
  const {event,origin,floor}=packet,kind=impactKind(event);
  if(!kind||!origin||![origin.x,origin.y,origin.z,floor,tick].every(Number.isFinite)||reduced)return [];
- const t=(tick-event.t)/60,life=kind==="guard"?.19:kind==="mat"?.46:.38;
+ const ground=groundEventFeedback(event);
+ const t=(tick-event.t)/60,life=ground?.life??(kind==="guard"?.19:kind==="mat"?.46:.38);
  if(t<0||t>=life)return [];
  const strength=clamp(Number.isFinite(event.impulse)?event.impulse:.8,.25,1.6);
  const marked=blood&&kind!=="guard"&&!!event.mark;
- const count=kind==="guard"?10:marked?36:kind==="mat"?22:16;
+ const count=kind==="guard"?10:marked?36:ground?.particles??(kind==="mat"?22:16);
  const axis=Number.isFinite(event.axis)?event.axis:0,rows=[];
  for(let i=0;i<count;i++){
   const key=event.n*43+i*7;
-  const a=axis+(noise(key)-.5)*(kind==="mat"?Math.PI*2:1.9);
+  const a=axis+(noise(key)-.5)*(ground?.spread??(kind==="mat"?Math.PI*2:1.9));
   const speed=(.5+noise(key+1)*1.65)*strength;
-  const vy=(.45+noise(key+2)*1.15)*strength;
+  const vy=(.45+noise(key+2)*1.15)*strength*(ground?.lift??1);
   const y=origin.y+vy*t-4.905*t*t;
   if(y<floor+.008)continue;
   const red=marked&&i%5!==0;

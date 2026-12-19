@@ -1,5 +1,6 @@
 // src/sound.js
 import {impactProfile} from "./combat-expression.js";
+import {groundEventFeedback} from "./ground-move-catalog.js";
 // All clients use the same cue clock. No timers or looping sources survive a mute.
 const mixes = new WeakMap();
 const impactLevels = new WeakMap();
@@ -236,11 +237,12 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
   const signature = hit?.type==="signature" || hit?.type==="team-finish";
   const aerial = hit?.type==="dive-hit" || hit?.type==="corner-hit";
   const weightColor = drive ? .88 : aerial ? 1.13 : signature ? .94 : 1;
+  const ground=groundEventFeedback(hit),crack=ground?.crack??1,low=ground?.low??1,tail=ground?.tail??1;
   // Surface crack and torso transients carry the hit on small speakers. The
   // deck and frame settle later and lower as landing weight increases.
-  burst(ctx, out, now, attack*weightColor, 340, .53 * power, .165, seed);
+  burst(ctx, out, now, attack*weightColor*crack, 340, .53 * power, .165*tail, seed);
   resonance(ctx, out, now, 242, 118, .227 * power, .166, "triangle");
-  burst(ctx, out, now + .006, body*weightColor, 129, .99 * power, .32, seed + 3, .006, true);
+  burst(ctx, out, now + .006, body*weightColor, 129, .99 * power*low, .32*tail, seed + 3, .006, true);
   resonance(ctx, out, now + .007, drive ? fundamental * (115 / 137) : fundamental, 78 - 17 * weight,
     .392 * power, .245 + .103 * weight);
   // A single additional accent at most. A drive settles into the deck;
