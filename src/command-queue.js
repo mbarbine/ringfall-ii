@@ -3,6 +3,7 @@
 import {directActions} from "./roughhouse.js";
 import {moveAt} from "./league.js";
 import {amendActionInstance} from "./action-state.js";
+import {replacesStrikeTail} from "./strike-chain-policy.js";
 export const pressLimit=4;
 export const intentCaptureLimit=10;
 export const continuationLimit=9;
@@ -269,7 +270,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
     tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
       (!f.inside || tick>=(f.inside.readyAt??Infinity)));
   if(direct.act && offense(direct.act)) {
-    const special=(direct.requestedAct??direct.act)==="headbutt" || directActions.includes(direct.requestedAct??direct.act);
+    const special=replacesStrikeTail(direct);
     if(special && queue.length>1 && taps.has(queue[0].command.act) &&
        queue.every(entry=>entry.command.act===queue[0].command.act)) {
       for(const entry of queue)inputReceipt(f,tick,entry.command,"canceled","changed-move");

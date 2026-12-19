@@ -21,6 +21,9 @@ import { lariatFall, lariatContact, reactToFall } from "./fall-pose.js";
 import { pose } from "./actors.js";
 import {powerbombRecoil} from "./powerbomb-recoil.js";
 import {conditionBreath} from "./condition-presentation.js";
+import {impactSettle} from "./impact-settle.js";
+import {contactEnd} from "./exchange.js";
+import {moveAt} from "./league.js";
 import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
 import { bracePress,fitGroundContact } from "./press-pose.js";
@@ -47,7 +50,23 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
-    if(m.version>=39&&!reduced&&!gear)conditionBreath(actor,f,m.tick);
+    if(m.version>=39&&!reduced&&!gear){
+      conditionBreath(actor,f,m.tick);
+      // Keep the existing fall/paired/contact solvers authoritative. The
+      // attacker's secondary recoil starts after its authored contact window.
+      const move=f.mode==="attack"?moveAt(f.action,m.version):null;
+      const after=move?f.actionStartedAt+Math.floor(contactEnd(move)*60)+1:null;
+      if(f.mode==="stun"||move&&Number.isFinite(after)){
+        const s=impactSettle(f,m.events,m.tick,after);
+        if(s.chestX||s.chestZ||s.headX||s.headY){
+          actor.bones.chest?.rotateX(s.chestX);
+          actor.bones.chest?.rotateZ(s.chestZ);
+          actor.bones.head?.rotateX(s.headX);
+          actor.bones.head?.rotateY(s.headY);
+          actor.root.updateMatrixWorld(true);
+        }
+      }
+    }
     if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
   }
   if(m.version>=23)for(const f of m.players)

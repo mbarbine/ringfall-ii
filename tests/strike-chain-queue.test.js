@@ -1,0 +1,50 @@
+// tests/strike-chain-queue.test.js
+// Exercise the actual queue; a synthetic actor supplies recovery timing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {commandFor,inputReceipt} from '../src/command-queue.js';
+const fighter=()=>({rules:39,mode:'attack',action:'jab',strikeKey:'P',age:0,duration:40,continueAt:40,hit:false,target:1,outside:false});
+const opponent=()=>({slot:1,mode:'ready',outside:false});
+const acts=['punch','kick','headbutt','kung','smack','fly'];
+function runChain(sequence,run){
+ const f=fighter(),p=opponent();
+ const sent=sequence.map((act,i)=>({act,pressId:i+1,x:i%2?.707:1,z:i%2?.707:0,run}));
+ for(let i=0;i<sent.length;i++)assert.equal(commandFor(f,sent[i],i+1,39,p).act,null);
+ assert.deepEqual(f.pendingPresses.map(e=>e.command.pressId),sent.map(e=>e.pressId));
+ f.age=39;
+ const dispatched=[];
+ for(let tick=sent.length+1;tick<sent.length+1+sent.length;tick++){
+  const c=commandFor(f,{x:1,z:0,run},tick,39,p);
+  assert.ok(c.act);
+  dispatched.push({act:c.act,pressId:c.pressId,x:c.x,z:c.z,run:c.run});
+  // The match authority would own the actual start; this fixture owns only
+  // the scheduler and its receipt identity.
+  inputReceipt(f,tick,c,'started',null);
+ }
+ assert.deepEqual(dispatched,sent);
+ assert.ok(!f.pendingPresses.length);
+ assert.ok(!f.inputReceipts.some(r=>r.status==='canceled'));
+}
+test('222 action-kick-action and longer deliberate strike sequences retain ordered physical presses',()=>{
+ const sequences=[['punch','punch','headbutt','kick'],['punch','punch','punch','kick','punch','kick'],['punch','kick','headbutt','kick']];
+ for(const a of acts)for(const b of acts)sequences.push([a,'kick',b],['punch','punch',a,'kick',b],['kick','kick',a,'kick',b]);
+ let count=0;
+ for(const sequence of sequences)for(const run of [false,true]){runChain(sequence,run);count++;}
+ assert.equal(count,222);
+});
+test('held run stays live while kick waits; guard and contextual lift overrides retain ownership',()=>{
+ const f=fighter(),p=opponent();
+ commandFor(f,{act:'kick',pressId:1,x:1,run:true},1,39,p);
+ const move=commandFor(f,{x:1,z:0,run:true},2,39,p);
+ assert.equal(move.x,1);assert.equal(move.run,true);assert.equal(move.act,null);
+ commandFor(f,{guard:true},3,39,p);
+ assert.equal(f.pendingPresses.length,0);
+ assert.ok(f.inputReceipts.some(r=>r.pressId===1&&r.status==='canceled'));
+ for(const act of ['slam','drag']){
+  const a=fighter();
+  for(let i=1;i<=2;i++)commandFor(a,{act:'punch',pressId:i},i,39,p);
+  commandFor(a,{act,pressId:3},3,39,p);
+  assert.deepEqual(a.pendingPresses.map(e=>e.command.pressId),[3]);
+  assert.deepEqual(a.inputReceipts.filter(r=>r.status==='canceled').map(r=>r.pressId),[1,2]);
+ }
+});

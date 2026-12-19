@@ -1,0 +1,38 @@
+// src/impact-settle.js
+// Bounded damped secondary rotations, sampled from the recorded contact clock.
+// No dynamic body, root translation, contact volume or action timing changes.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
+const zero=()=>({chestX:0,chestZ:0,headX:0,headY:0});
+function spring(age,delay,end,frequency){
+  if(!Number.isFinite(age)||!Number.isFinite(end)||age<=delay||age>=end)return 0;
+  const t=(age-delay)/60;
+  return Math.exp(-17*t)*Math.sin(frequency*t)*(1-smooth((age-end+5)/5));
+}
+export function impactSettle(f,events,tick,contactCompleteAt=null){
+  if(!Number.isFinite(tick)||f.eliminated||f.guard||f.wire||f.flight||f.airFrom||f.rack||f.matPlay||f.launch)return zero();
+  if(f.mode==='stun'){
+    const hit=f.reaction,age=tick-hit?.t;
+    if(!hit||hit.mode==='fall'||!['head','body','leg'].includes(hit.zone)||
+       !Number.isFinite(age)||!Number.isFinite(hit.duration)||hit.duration<=0)return zero();
+    const end=Math.min(18,hit.duration);
+    const force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6);
+    const side=hit.side===-1?-1:1;
+    const torso=spring(age,1,end,25)*force,neck=spring(age,3,end,31)*force;
+    if(!torso&&!neck)return zero();
+    const head=hit.zone==='head',body=hit.zone==='body';
+    return {chestX:(body?.105:head?-.045:.035)*torso||0,chestZ:side*(head?.055:body?.06:.09)*torso||0,
+      headX:(head?-.135:body?.045:.025)*neck||0,headY:side*(head?.10:.035)*neck||0};
+  }
+  // Attacker receives a small delayed recoil only after a recorded contact.
+  // Never borrow a hit from an earlier instance of the same named move.
+  if(f.mode!=='attack'||!['P','K'].includes(f.strikeKey)||!f.hit||!Number.isFinite(f.actionStartedAt)||!Number.isFinite(f.duration)||f.duration<=0)return zero();
+  const hit=events.findLast(e=>e.attacker===f.slot&&e.move===f.action&&['hit','block'].includes(e.outcome)&&e.t>=f.actionStartedAt&&e.t<=tick);
+  if(!hit)return zero();
+  const end=Math.min(16, f.actionStartedAt+f.duration-hit.t);
+  const age=tick-hit.t,force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6)*(hit.outcome==='block'?.55:1);
+  const delay=Number.isFinite(contactCompleteAt)?Math.max(4,contactCompleteAt-hit.t):4;
+  const wave=spring(age,delay,end,27)*force;
+  if(!wave)return zero();
+  return {chestX:-.048*wave,chestZ:0,headX:.025*wave,headY:0};
+}
