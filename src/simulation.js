@@ -34,7 +34,7 @@ import {opening,riposte} from "./crossfire.js";
 import { commitStep,assistedStrike,flurry,chooseStrike,chooseThrow,castShape,linkStrike } from "./fight-sense.js";
 import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
-import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
+import { reachLimit, strikeWindow, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
 import {contactZone,recipesForMatch,hitBalance,recoverBalance} from "./impact.js";
 import {chooseComboFinish,isComboFinish,comboMayContinue,confirmedComboPrefix} from "./modern-combo-catalog.js";
@@ -770,9 +770,9 @@ function tryStrike(m,f,p) {
     return;
   }
   if (f.hit || !p) return;
-  const last = Math.floor(contactEnd(move) * HZ);
-  if (f.age <= last && f.action !== "grapple_miss") contact(m,f,p);
-  if (f.hit || f.age !== last+1) return;
+  const window=strikeWindow(move,f.age,HZ);
+  if(window==="active"&&f.action!=="grapple_miss")contact(m,f,p);
+  if(f.hit||window!=="expire")return;
   const evaded = ["dodge","jump","sidestep"].includes(p.mode);
   const short = f.outside !== p.outside || dist(f,p) > (f.action==="grapple_miss" ? 1.4 :
     Math.min(reachLimit(move),strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,p.guard)));
@@ -842,7 +842,14 @@ function contactFrame(m, f, p) {
         f.strikeKey==="K" && contactZone(f.action)==="leg"),dodge:p.mode==="dodge"};
 }
 function contact(m,f,p,prepared=null) {
-  if(m.version>=31 && !prepared && deferContact(m,f,p))return;
+  if(!prepared){
+    // Reject impossible contacts before creating a reciprocal batch entry.
+    // Eligibility still runs after both seats advance.
+    const move=moveAt(f.action,m.version),age=f.age*DT;
+    if(!move||!p||f.hit||age<move.anticipationDuration||
+       age>move.anticipationDuration+move.activeDuration||f.action==="prop_throw")return;
+    if(m.version>=31&&deferContact(m,f,p))return;
+  }
   const frame=prepared??contactFrame(m,f,p);
   if(!frame)return;
   const {a,elbow,down,dx,dz,guarding,parry,dodge}=frame;

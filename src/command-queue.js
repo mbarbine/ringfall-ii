@@ -126,7 +126,8 @@ export function takeBeat(m,f,p,move,link) {
   return {...next.command,pressedAt:next.at};
 }
 
-const offense=act=>["punch","kick","grapple","headbutt","throw",...directActions].includes(act);
+const offensiveActions=new Set(["punch","kick","grapple","headbutt","throw",...directActions]);
+const offense=act=>offensiveActions.has(act);
 const ownsPress=(f,id)=>(f.pendingPresses??[]).some(e=>e.command.pressId===id) ||
   [f.buffer,f.commit,f.inside?.next,f.turnStart?.release,f.rack?.press,
     f.mode==="mat"?f.matPlay?.press:null,f.mode==="mat"?f.matPlay?.freeStrike?.press:null,f.groundPress,...(f.groundPress?.ride??[]),

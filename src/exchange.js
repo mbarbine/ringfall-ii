@@ -7,6 +7,14 @@ export function contactEnd(move) {
     Math.min(move.activeDuration, move.animationKey === "kick" ? .15 : .105);
 }
 
+// The contact solver uses seconds derived from integer ticks. Reuse its
+// exact comparison (not a rounded wind-up) to avoid scheduling pre-contact
+// work without changing any authored contact boundary.
+export function strikeWindow(move,age,hz=60){
+ const last=Math.floor(contactEnd(move)*hz);
+ if(age===last+1)return "expire";
+ return age<=last&&age*(1/hz)>=move.anticipationDuration?"active":"idle";
+}
 export function linkTime(move, version) {
   // Use the actual contact window. A second press can start on retraction,
   // with extra recovery still owed for a miss, an evade or a block.

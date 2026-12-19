@@ -1,4 +1,5 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -1562,6 +1563,7 @@ async function getArena(rules = currentRules) {
   return arena;
 }
 function beginView() {
+  runtimeBoundary.clear();
   $("game").classList.remove("clean-feed");
   music.pause();
   crowd.pause();
@@ -1995,20 +1997,21 @@ function groundPrompt(venue) {
 function advancePlay(now, singleStep = false) {
     // A timer can get to contact ahead of rAF. Hand the exact tick to the
     // renderer once, without blocking a hidden page or a room authority.
-    if (pendingImpact) {
-      if (!ws && match === pendingImpact.game && match.tick === pendingImpact.tick &&
-          (now - pendingImpact.at < 110 || !singleStep)) {
-        updateAt = Math.max(updateAt, now);
+    const realTime=responsiveCombat(match,replay,ws,studio);
+    if(pendingImpact){
+      if(impactPaintGate(pendingImpact,match,ws,now,singleStep,realTime)==="wait"){
+        // A draw latch must not consume elapsed combat time in responsive play.
+        if(!realTime)updateAt=Math.max(updateAt,now);
         return;
       }
-      pendingImpact = null;
+      pendingImpact=null;
     }
     const elapsed = Math.max(0, now - updateAt);
     const dt = Math.min(.12, elapsed / 1000);
     updateAt = Math.max(now, updateAt);
     // A short, continuous easing on emphatic local contacts. Input is still
     // sampled every simulation step. Remote clocks never change speed.
-    const focus = Math.max(0, Math.min(1,(focusUntil-now)/166));
+    const focus = realTime?0:Math.max(0, Math.min(1,(focusUntil-now)/166));
     // Slow the lesson around the catch. Never change a network or match clock.
     const lesson=!ws && !ground && match?.options.mode==="training" && ["parry","weave"].includes(match.options.drill);
     const partner=lesson && match.players[1];
@@ -2032,7 +2035,7 @@ function advancePlay(now, singleStep = false) {
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       localRate(match,pace,replay?1:slamRate(match,settings.reduced),1-.45*focus*focus);
-    credit = Math.min(credit + dt * rate, singleStep ? DT : 0.16);
+    credit = combatCredit(credit,dt*1000,rate,singleStep);
     while (credit >= DT && !paused) {
       credit -= DT;
       if (ground) {
@@ -2194,13 +2197,13 @@ function advancePlay(now, singleStep = false) {
           if(impact && match.version>=32 && (impact.outcome==="block" || ["punch","kick"].includes(impact.type))) {
             localPrevious=null;
           } else if (impact) {
-            if (!settings.reduced && match.options.mode !== "training" &&
+            if (!realTime && !settings.reduced && match.options.mode !== "training" &&
                 (match.version<31 || !impact.outcome || !["punch","kick"].includes(impact.type) || impact.pressure===3) &&
                 match.options.format === "standard" && impact.outcome === "hit" &&
                 (impact.impulse >= .84 || impact.type === "signature")) focusUntil = now + 166;
             // Hold only the picture on local contacts. Taps are still queued,
             // and neither the fixed-step clock nor any network tick is lost.
-            if (!settings.reduced && match.options.mode !== "training") {
+            if (!realTime && !settings.reduced && match.options.mode !== "training") {
               const hold = impact.slamPower?Math.round(39+21*impact.slamPower):match.version>=31 ?
                 (impact.pressure===3 ? 32 : impact.riposte ? 22 : impact.outcome==="block" ? 0 :
                  ["punch","kick"].includes(impact.type) ? 0 : 34) :
@@ -2209,7 +2212,7 @@ function advancePlay(now, singleStep = false) {
             }
             pendingImpact = { game:match, tick:match.tick, at:now };
             localPrevious = null;
-            credit = Math.min(credit, DT * .95);
+            credit = impactCredit(credit,realTime);
           }
         }
         // A slow first paint can skip from the bell straight to a CPU counter.

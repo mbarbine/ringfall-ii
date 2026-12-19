@@ -3,11 +3,11 @@
 // read a preference or accept a privileged command from this panel.
 export const dials=[
   ["speed","Match speed",.55,1.25,.05,1],
-  ["hands","Punch speed",.65,1.1,.01,.87],
-  ["slam","Slam slow motion",0,1.2,.05,1],
+  ["hands","Punch speed",.65,1.1,.01,1],
+  ["slam","Slam slow motion",0,1.2,.05,0],
   ["shock","Impact shake",0,1.5,.05,.85],
   ["hitMix","Impact volume",0,1.6,.05,1.1],
-  ["hold","Impact hold",0,1.5,.05,1],
+  ["hold","Impact hold",0,1.5,.05,0],
   ["replay","Replay speed",.2,1.5,.05,.8],
   ["light","Exposure",.72,1.22,.01,.97],
   ["locks","Hair movement",0,1.5,.05,1],
@@ -34,6 +34,14 @@ export function normalizeTuning(raw={}) {
   v.ink=raw?.ink!==false;
   v.surge=raw?.surge!==false;
   return v;
+}
+// Preserve intentional dial changes while migrating the old default
+// slowdown values. A stored film preset keeps its non-default settings.
+export function migrateCombatTuning(raw={}){
+ const v={...raw};
+ for(const [key,old] of [["hands",.87],["slam",1],["hold",1]])
+   if(v[key]===old)delete v[key];
+ return normalizeTuning(v);
 }
 export const studio=normalizeTuning();
 export function wardrobe(seed,id,slot,choice=studio.kit) {
@@ -62,7 +70,9 @@ export function toggleStreak(){
 export function installStudio(storage,changed) {
   const el=id=>document.getElementById(id), panel=el("studio");
   const sequence=toggleStreak();
-  Object.assign(studio,normalizeTuning(storage.get("studio-v1",{})));
+  const saved=storage.get("studio-v2",null);
+  Object.assign(studio,saved?normalizeTuning(saved):migrateCombatTuning(storage.get("studio-v1",{})));
+  if(!saved)storage.set("studio-v2",studio);
   let cool=storage.get("ice",false)===true;
   function palette(){
     document.documentElement.dataset.theme=cool?"ice":"fire";
@@ -94,7 +104,7 @@ export function installStudio(storage,changed) {
     el("kit-choice").value=studio.kit;
     el("ink-choice").checked=studio.ink;
     el("surge-choice").checked=studio.surge;
-    if(write){storage.set("studio-v1",studio);changed();}
+    if(write){storage.set("studio-v2",studio);changed();}
   }
   el("kit-choice").onchange=e=>{studio.kit=e.target.value;refresh();};
   el("surge-choice").onchange=e=>{studio.surge=e.target.checked;refresh();};
