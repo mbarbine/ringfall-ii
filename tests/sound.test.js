@@ -257,3 +257,12 @@ test("confirmed mounted strikes couple briefly to the floor without becoming a s
   assert.ok(Math.max(...mat.sources.map(x=>x.end))<Math.max(...slam.sources.map(x=>x.end)));
   muteEffects(mat);assert.ok(mat.sources.every(x=>x.end===mat.currentTime));
 });
+
+test("recorded landing position pans the cue and ringside concrete omits canvas resonance",()=>{
+ const base={type:"fall-land",t:12,n:1,x:-2,impulse:.9};
+ const mat=audioContext(),floor=audioContext();
+ impactAt(mat,false,null,{...base,deck:[-2,0,.9],surfaceImpact:{material:"canvas",x:2,z:0,force:.9}},20,"dome");
+ impactAt(floor,false,null,{...base,surfaceImpact:{material:"concrete",x:2,z:0,force:.9}},20,"dome");
+ assert.ok(mat.pans[0].value>0 && floor.pans[0].value>0);
+ assert.ok(mat.sources.length>floor.sources.length);
+});

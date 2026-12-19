@@ -24,7 +24,7 @@ export function selectImpactWash(events, tick, players) {
     const amount = strength * rise * (1 - u) ** 2;
     if (wash && amount <= wash.amount) continue;
     const receiver = players[event.defender ?? event.target];
-    let x = event.x, z = event.z;
+    let x = event.surfaceImpact?.x ?? event.x, z = event.surfaceImpact?.z ?? event.z;
     if (!coord(x, z)) {
       if (coord(event.deck?.[0], event.deck?.[1])) [x, z] = event.deck;
       else { x = receiver?.x; z = receiver?.z; }
@@ -41,6 +41,7 @@ export function selectImpactWash(events, tick, players) {
 // raw impulse). Presentation only: it scales how hard the ringside camera
 // dips and recoils — never the match, the tape or any outcome.
 export function landingWeight(event) {
+  if (Number.isFinite(event?.surfaceImpact?.force)) return clamp(.35 + .65 * event.surfaceImpact.force, .45, 1.6);
   if (Number.isFinite(event?.slamPower)) return clamp(event.slamPower, .45, 1.6);
   if (Number.isFinite(event?.impulse)) return clamp(.35 + .65 * event.impulse, .45, 1.6);
   return 1;

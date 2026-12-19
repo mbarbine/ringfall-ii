@@ -6,6 +6,7 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
+import {surfaceImpactPolicy} from "./surface-impact.js";
 import {floorStrikePolicy} from "./strike-context.js";
 import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
@@ -1710,6 +1711,7 @@ async function play(
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;
+        gameOptions.impactPolicy=surfaceImpactPolicy;
       }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);

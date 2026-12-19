@@ -119,14 +119,17 @@ test("rules20 preserves latest-press replacement and Guard cancellation",()=>{
 
 test("the top elbow follows the committed line, a late sidestep leaves a miss",()=>{
   for(const evade of [false,true]){
-    const m=pair(),[a,b]=m.players;
+    const m=pair({rules:39,impactPolicy:"floor-cues-v1"}),[a,b]=m.players;
     Object.assign(a,{x:-5.35,z:-3.95});
     Object.assign(b,{x:-2.65,z:-1.45});
     step(m,[{act:"action"},{}]); advance(m,33);
     step(m,[{act:"punch"},{}]);
     assert.equal(a.action,"aerial_elbow");
     for(let i=0;i<30;i++)step(m,[{},evade?{x:-1,z:1,run:true}:{}]);
-    assert.ok(m.events.some(e=>e.type===(evade?"dive-miss":"dive-hit")));
+    const landing=m.events.find(e=>e.type===(evade?"dive-miss":"dive-hit"));
+    assert.ok(landing);
+    assert.equal(landing.surfaceImpact?.kind,evade?undefined:"aerial");
+    if(!evade)assert.equal(landing.surfaceImpact.material,"canvas");
     assert.equal(b.hp===100,evade);
     advance(m,62);
     assert.equal(a.mode,"ready");

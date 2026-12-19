@@ -3,10 +3,6 @@ import {equipment} from "./environment.js";
 import {sweptObjectBox} from "./object-combat.js";
 import {cutsTable,tableOnFloor} from "./table.js";
 
-export function strikeSurface(venue,outside) {
-  return venue.ring && outside ? "concrete" : venue.floor;
-}
-
 export function clearStrikeFall(m,venue,f,axis,extent) {
   const edge=f.outside ? 2.6 : 0, margin=.24;
   const a={x:f.x,y:0,z:f.z};

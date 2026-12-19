@@ -27,6 +27,20 @@ records the predicted landing tick and surface. Its single landing cue uses
 the animation contact beat, not mesh collision. Only canvas sends a deck
 impulse; landing audio follows the surface without applying damage again.
 
+Fresh local cards also record `impactPolicy: "floor-cues-v1"`. Confirmed
+standing-fall, throw, aerial and grounded contacts use the same recorded
+surface, world position and force for presentation. Authored eligibility,
+timing and damage still belong to their move logic. Props keep their own
+response; a block, missed aerial, or escaped throw cannot claim a successful
+floor contact. Replays use the recorded cue policy.
+
+Device acceptance remains separate: on iPhone Safari and a desktop with a
+controller, play the same sequence in a ring and on a ringless floor. Include
+an intercepted kick, a knee buckle, a directional fall, a blocked ground
+follow-up and a landed throw. Check visible first strike pose, floor/audio
+alignment, replay seeking, and frame stalls. Repeat with reduced motion and
+muted audio. Simulation results do not count as this playtest.
+
 Focused checks:
 
 - `node --test tests/fall-surface.test.js` (all five venues, both seats, including ringside)

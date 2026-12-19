@@ -1,3 +1,4 @@
+import {stampSurfaceImpact} from "./surface-impact.js";
 // src/mat-exchange.js
 // A downed wrestler's simulation origin is at their boots. Project the
 // shoulders from that point and commit to a landing before the opponent rolls.
@@ -553,6 +554,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       event.flight="crash";
       if(event.deck)event.deck=[g.arrival.x,g.arrival.z,1.23];
     }
+    if(result==="hit")stampSurfaceImpact(m,event,p,follow?"ground-strike":"ground-landing");
     if(!miss) {
       if(finale && !guard) {
         event.pressure=3;

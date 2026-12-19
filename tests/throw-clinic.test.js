@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
 import {createThrowClinic,observeThrowClinic,throwClinicCue,throwClinicPartner} from "../src/throw-clinic.js";
 
-function exercise(){
- const m=createMatch({rules:39,ids:["chad","dale"],venue:"dome",seed:17,opening:"pocket",closeStart:true});
+function exercise(options={}){
+ const m=createMatch({rules:39,ids:["chad","dale"],venue:"dome",seed:17,opening:"pocket",closeStart:true,...options});
  const g=createThrowClinic(m),[f,p]=m.players;
  let press=0;
  const tick=(act,extra={})=>{
@@ -88,4 +88,18 @@ test("the coach explains a separated pair and resumes after re-entry",()=>{
  until(()=>f.mode==="ready"&&!f.outside);
  assert.match(throwClinicCue(g).label,/Grab/);
  assert.equal(m.events.filter(e=>e.type==="entry").length,1);
+});
+
+test("a completed throw records its actual floor impact without changing damage or timing",()=>{
+ const published=exercise({impactPolicy:"floor-cues-v1"});
+ const archived=exercise();
+ published.front();archived.front();
+ const newer=published.m.events.find(e=>e.type==="throw"&&e.outcome==="hit");
+ const older=archived.m.events.find(e=>e.type==="throw"&&e.outcome==="hit");
+ assert.equal(newer.surfaceImpact.kind,"throw");
+ assert.equal(newer.surfaceImpact.material,"canvas");
+ assert.deepEqual([newer.surfaceImpact.x,newer.surfaceImpact.z],newer.deck.slice(0,2));
+ const {surfaceImpact,...sameEvent}=newer;
+ assert.deepEqual(sameEvent,older);
+ assert.equal(archived.p.hp,published.p.hp);
 });

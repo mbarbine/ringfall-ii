@@ -355,3 +355,15 @@ test("Kick rolls before a drop, breaks a mount between beats and bridges a block
     if(at===45)assert.ok(b.matPlay.bridge);
   }
 });
+
+test("ground impact uses its real venue; blocks and older recordings get no receipt",()=>{
+ for(const [impactPolicy,guard,expected] of [["floor-cues-v1",false,"ground-landing"],["floor-cues-v1",true,undefined],[undefined,false,undefined]]) {
+   const {m,a,play}=setup("elbow_drop",0,{rules:39,venue:"yard",impactPolicy});
+   play(commands.elbow_drop);
+   while(a.mode==="mat" && a.age<actions.elbow_drop.contact)play({},guard?{guard:true}:{});
+   const hit=m.events.find(e=>e.mat&&e.outcome);
+   assert.ok(hit);
+   assert.equal(hit.surfaceImpact?.kind,expected);
+   assert.equal(hit.surfaceImpact?.material,expected?"yardTurf":undefined);
+ }
+});

@@ -1,3 +1,4 @@
+import {stampSurfaceImpact} from "./surface-impact.js";
 // Opt-in local practice only. Never select this from a saved match, room or replay.
 export const freeMountLesson=Object.freeze({
   id:"free-mount",title:"Open mat practice",drill:"mat",
@@ -105,7 +106,8 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
     const impact={mat:true,outcome:guard?"block":"hit",move:active.move,
       attacker:f.slot,defender:p.slot,side:active.side,zone,
       loss:Math.round((before-p.hp)*100)/100,impulse:guard?.36:active.brow?1.02:active.elbow?.95:.67};
-    Object.assign(emit(m,guard?"block":"punch",f,p,active.brow?"Mounted headbutt":active.elbow?"Mounted elbow":active.body?"Mounted body shot":active.smack?"Mounted smack":"Mounted punch"),impact);
+    const event=Object.assign(emit(m,guard?"block":"punch",f,p,active.brow?"Mounted headbutt":active.elbow?"Mounted elbow":active.body?"Mounted body shot":active.smack?"Mounted smack":"Mounted punch"),impact);
+    stampSurfaceImpact(m,event,p,"ground-strike");
     note(f,active.press,"started",undefined,active.move);
     g.impact=t;g.block=guard;g.freeCount=(g.freeCount??0)+1;
     g.impacts=[...(g.impacts??[]).slice(-7),{t,side:active.side,body:active.body,smack:active.smack,block:guard,...(active.elbow?{elbow:true}:{}),...(active.brow?{brow:true}:{})}];

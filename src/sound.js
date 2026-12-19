@@ -24,6 +24,12 @@ const acoustics = {
   underground: { floor:[1700, 460, 118], tail:[.031, 1170, .16, .21],  crowd:[.067, .45, .75, 1780] },
 };
 const profileFor = venue => Object.hasOwn(acoustics, venue) ? acoustics[venue] : acoustics.dome;
+const floorProfiles={canvas:acoustics.dome.floor,concrete:acoustics.backstage.floor,
+  yardTurf:acoustics.yard.floor,rubber:acoustics.underground.floor};
+const contactFloor=(hit,venue)=>{
+  const material=hit?.surfaceImpact?.material??hit?.surface;
+  return Object.hasOwn(floorProfiles,material)?floorProfiles[material]:profileFor(venue).floor;
+};
 const crowdSamples = new WeakMap();
 const crowdFile = "/audio/frwf-crowd.ef8d497c5c43.mp3";
 
@@ -81,7 +87,7 @@ function position(ctx, pan, impact=false) {
 }
 
 function locationPan(hit) {
-  const x = hit?.x ?? hit?.edge?.[0] ?? hit?.deck?.[0];
+  const x = hit?.surfaceImpact?.x ?? hit?.x ?? hit?.edge?.[0] ?? hit?.deck?.[0];
   return Number.isFinite(x) ? clamp(x * .14, -.58, .58) : Math.sin(hit?.axis ?? 0) * .13;
 }
 
@@ -193,7 +199,7 @@ function observedFixtureCrash(ctx, event, at) {
 export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx.currentTime, venue) {
   const pan = locationPan(hit), out = position(ctx, pan,true);
   const seed = hit?.n ?? 0;
-  const force = clamp(hit?.impulse ?? 1, .29, 1.6);
+  const force = clamp(hit?.surfaceImpact?.force ?? hit?.impulse ?? 1, .29, 1.6);
   const pitch = (hit?.zone === "body" ? .81 : hit?.zone === "head" ? 1.12 : 1)
     * (.965 + seed % 8 * .01);
   if (throughTable || hit?.prop) hardware(ctx, out, now, hit?.prop ?? "table", throughTable, seed);
@@ -221,18 +227,17 @@ export function impactAt(ctx, throughTable, strike = null, hit = null, now = ctx
     if (hit?.zone === "leg") burst(ctx, out, now + .023, 1120, 390, .23, .115, seed + 8, .008, true);
     // A grounded strike transfers a short, quiet response into the receiving surface.
     if(grounded){
-      const [attack,,fundamental]=profileFor(venue).floor;
+      const [attack,,fundamental]=contactFloor(hit,venue);
       resonance(ctx,out,now+.014,fundamental,Math.max(42,fundamental*.57),.082*power,.105,"triangle");
       burst(ctx,out,now+.019,attack*.56,370,.078*power,.069,seed+11,.008,true);
     }
     return;
   }
   const drive = hit?.branch === "drive";
-  const weight = clamp(hit?.slamPower ?? hit?.deck?.[2] ?? force, .45, 1.75);
+  const weight = clamp(hit?.surfaceImpact?.force ?? hit?.slamPower ?? hit?.deck?.[2] ?? force, .45, 1.75);
   const power = .42 + weight * .48;
   const profile = profileFor(venue);
-  const floor=hit?.type==="fall-land" && hit.surface==="concrete" ? acoustics.backstage.floor : profile.floor;
-  const [attack, body, fundamental] = floor;
+  const [attack, body, fundamental] = contactFloor(hit,venue);
   // Make the landing recognizable even without the camera. Pitch stays in
   // the effects mix: no retiming the match or playing slowed crowd samples.
   const signature = hit?.type==="signature" || hit?.type==="team-finish";

@@ -4,7 +4,8 @@ import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
 import {usesSituationalStrikes,describeStrikeContact,floorStrikePolicy} from "./strike-context.js";
-import {clearStrikeFall,strikeSurface,strikeFallContactAge} from "./fall-surface.js";
+import {clearStrikeFall,strikeFallContactAge} from "./fall-surface.js";
+import {surfaceImpactPolicy,stampSurfaceImpact,strikeSurface} from "./surface-impact.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -278,6 +279,7 @@ export function createMatch(options = {}) {
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
   if(match.options.strikeFalls && ["situational-v1",floorStrikePolicy].includes(options.strikeContact))match.options.strikeContact=options.strikeContact;
+  if(mode==="singles" && options.impactPolicy===surfaceImpactPolicy)match.options.impactPolicy=surfaceImpactPolicy;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
   match.lock=null;
@@ -1016,8 +1018,9 @@ function contact(m,f,p,prepared=null) {
     }
     knockdown(m, p, f.spring?2.42:2.15, m.version<8 || p.mode==="down");
     f.hype = Math.min(100, f.hype + 7);
-    emit(m, "dive-hit", f, p, a.displayName);
-    recordLanding(m, f, p, 1.3, emit);
+    const landing=emit(m, "dive-hit", f, p, a.displayName);
+    const prop=recordLanding(m, f, p, 1.3, emit);
+    stampSurfaceImpact(m,landing,p,"aerial",prop);
     terminal(m, f, p);
     return;
   }
@@ -2618,6 +2621,7 @@ function advance(m, f, p, input, human=false) {
     Object.assign(e,{x,z,...(canvas?{deck:[x,z,force*.72]}:{}),
       impulse:force,fallDirection:plan.direction});
     if(!legacy)e.surface=plan.surface;
+    stampSurfaceImpact(m,e,f,"fall");
   }
   if (f.mode==="down" && !f.downStrikeFall && !f.landed && f.age===13 && bodyOnTable(m,f)) {
     const last=m.events.findLast(e=>e.target===f.slot && e.outcome==="hit");
@@ -2930,12 +2934,9 @@ function advance(m, f, p, input, human=false) {
           victim.hp = Math.max(0, victim.hp - 10);
           emit(m, "break", f, victim, "Through the table");
         }
-        if (
-          m.version >= 4 &&
-          recordLanding(m, f, victim, 1 + move.damage * 0.018, emit) &&
-          m.options.mode === "training"
-        )
-          qualify(m, f, "wreckage");
+        const prop=m.version>=4 ? recordLanding(m,f,victim,1+move.damage*.018,emit) : null;
+        if(prop && m.options.mode==="training")qualify(m,f,"wreckage");
+        stampSurfaceImpact(m,landed,victim,"throw",prop);
         if(landed.branch && victim.sell?.t===m.tick)
           Object.assign(victim.sell,{branch:landed.branch,side:landed.side,impulse:landed.impulse});
         if (m.phase === "live") terminal(m, f, victim);

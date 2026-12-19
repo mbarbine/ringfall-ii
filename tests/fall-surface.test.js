@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
+import {Highlight} from "../src/broadcast.js";
 import {localCombatCommand} from "../src/local-combat-context.js";
 import {venues} from "../src/league.js";
 import {clearStrikeFall,strikeFallContactAge} from "../src/fall-surface.js";
 
 function bout(venue,outside,slot,policy="situational-v2",poise=15){
  const v=venues[venue],m=createMatch({rules:39,venue,ids:["chad","dale"],seed:17,
-   closeStart:true,strikeFalls:true,strikeContact:policy});
+   closeStart:true,strikeFalls:true,strikeContact:policy,impactPolicy:"floor-cues-v1"});
  const a=m.players[slot],d=m.players[1-slot],x=outside?v.x+2.12:0;
  Object.assign(a,{x,z:outside?4.23:-.39,angle:outside?Math.PI:0,outside});
  Object.assign(d,{x,z:outside?3.45:.39,mode:"stun",duration:140,
@@ -16,15 +17,16 @@ function bout(venue,outside,slot,policy="situational-v2",poise=15){
  const cmd=localCombatCommand(m,a,d,raw,v,()=>false);
  const start=structuredClone(m);
  const advance=(state,input)=>step(state,{[slot]:input,[1-slot]:{}});
- for(let i=0;i<66;i++)advance(m,i?{}:cmd);
- return {m,d,start,cmd,advance,hit:m.events.find(e=>e.outcome==="hit")};
+ const highlight=new Highlight();
+ for(let i=0;i<66;i++){advance(m,i?{}:cmd);highlight.record(m);}
+ return {m,d,start,cmd,advance,highlight,hit:m.events.find(e=>e.outcome==="hit")};
 }
 
 for(const [venue,outside,surface] of [["dome",false,"canvas"],["turkey_dome",false,"canvas"],["dome",true,"concrete"],
   ["yard",false,"yardTurf"],["backstage",false,"concrete"],["underground",false,"rubber"]])
  test("an authored fall keeps consistent damage, contact and replay on "+venue+(outside?" ringside":""),()=>{
   for(const slot of [0,1]){
-   const {m,d,start,cmd,advance,hit}=bout(venue,outside,slot);
+   const {m,d,start,cmd,advance,highlight,hit}=bout(venue,outside,slot);
    assert.ok(hit);
    assert.equal(d.falls,1);
    assert.equal(d.downStrikeFall.surface,surface);
@@ -34,6 +36,11 @@ for(const [venue,outside,surface] of [["dome",false,"canvas"],["turkey_dome",fal
    assert.deepEqual(hit.landing,{surface,direction:landing.fallDirection,at:hit.t+strikeFallContactAge});
    assert.equal(landing.t,hit.landing.at);
    assert.equal(landing.surface,surface);
+   assert.equal(landing.surfaceImpact.kind,"fall");
+   assert.equal(landing.surfaceImpact.material,surface);
+   const beforeCue=highlight.at(landing.t-1),onCue=highlight.at(landing.t);
+   assert.ok(!beforeCue.events.some(e=>e.n===landing.n));
+   assert.deepEqual(onCue.events.find(e=>e.n===landing.n).surfaceImpact,landing.surfaceImpact);
    assert.equal(Boolean(landing.deck),surface==="canvas");
    assert.equal(Number((100-d.hp).toFixed(2)),hit.loss);
    const replay=JSON.parse(JSON.stringify(start));
