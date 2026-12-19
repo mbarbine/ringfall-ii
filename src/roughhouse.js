@@ -2,6 +2,7 @@
 // Action names cross the room boundary. The choice and direction stay on the
 // match clock. Do not let rendering cadence or a different client pick a cast.
 import {launches} from "./breakaway.js";
+import {unleashedThrows} from "./unleashed-moves.js";
 export const directActions=["kung","smack","slam","drag","fly"];
 export const roughHands=[
   [
@@ -69,7 +70,8 @@ export function slamCall(m,f,input) {
     if(side && depth)return slams[z<0?x<0?3:7:x<0?5:0];
     return slams[side?x<0?2:4:z<0?1:6];
   }
-  return choose(slams,f.recentThrows,roll(m,f,f.throws));
+  const bank=m.version>=39?[...slams,...unleashedThrows.flat().map(row=>row[0])]:slams;
+  return choose(bank,f.recentThrows,roll(m,f,f.throws));
 }
 
 // Push off as soon as the stick changes sign. Brake harder than the initial

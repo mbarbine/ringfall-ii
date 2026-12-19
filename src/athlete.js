@@ -294,7 +294,9 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.87-.16*frWet,clothCover);
+        float seamDetail=1.-smoothstep(.4,1.55,length(fwidth(frLocal))*118.);
+        float clothGrain=sin(frLocal.x*118.)*sin(frLocal.y*122.+frLocal.z*36.);
+        roughnessFactor=mix(roughnessFactor,.87-.16*frWet+.045*frModern*seamDetail*clothGrain,clothCover);
         roughnessFactor=mix(roughnessFactor,clamp(.68-frOil-frWet*(.21+.22*bead),.27,.86),skin);
         // Filter skin microfacet breakup by the existing screen-space detail mask.
         roughnessFactor=clamp(roughnessFactor+frModern*skin*detail*(grain-.5)*.055+dermisMix*.038,.12,1.);
@@ -309,7 +311,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
         vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
         float clothDet=dot(clothDx,clothR1);
-        float surfaceRelief=reliefGain+clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011+dermisMix*.00018;
+        float surfaceRelief=reliefGain+clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011+dermisMix*.00018+frModern*clothCover*seamDetail*clothGrain*.00013;
         if(abs(clothDet)>.0000000001)
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
             (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
@@ -335,7 +337,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-18-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-19-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

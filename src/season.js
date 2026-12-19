@@ -52,7 +52,10 @@ export function finishSeason(s,booking,m){
   const opponent=m.players[1],key=opponent.id;
   const rivals={...s.rivals},previous=rivals[key]??{wins:0,losses:0,heat:0};
   const scouting=memory(opponent.scout);
-  for(const k of Object.keys(scouting))scouting[k]=Math.round(65*scouting[k])/100;
+  for(const k of Object.keys(scouting)){
+    const prior=previous.memory?.[k];
+    scouting[k]=Math.round(100*(Number.isFinite(prior)?prior*.44+scouting[k]*.56:scouting[k]*.65))/100;
+  }
   rivals[key]={wins:previous.wins+Number(win),losses:previous.losses+Number(loss),
     heat:previous.heat+(loss?4:2)+(Math.abs(m.players[0].hp-opponent.hp)<18?2:0),memory:scouting};
   const venueHistory={...s.venueHistory},record=venueHistory[booking.venue]??{wins:0,losses:0,draws:0};

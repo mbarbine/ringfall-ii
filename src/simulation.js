@@ -54,6 +54,7 @@ import {placeOpening,surge,loadRope,springReturn,reachIn} from "./live-wire.js";
 import {startCard,scoreCard,specialty} from "./wild-card.js";
 import { acceleration,directActions,handCall,slamCall,launchCall,roughThrows } from "./roughhouse.js";
 import {orphanedPairs} from "./pair-recovery.js";
+import {unleashedThrows} from "./unleashed-moves.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { counterWindow, insideBot, steerTie, arcs, pressureInside } from "./infighting.js";
 import { finishBeat, insideCommand, resolveInside } from "./inside.js";
@@ -1508,7 +1509,7 @@ function payableSlam(m,f,input,reserve=0) {
   const budget=f.stamina-reserve,selected=input.slamMove??slamCall(m,f,input);
   if(moves[selected]?.staminaCost<=budget)return selected;
   if(Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return null;
-  const candidates=roughThrows.flat().map(row=>row[0]).filter(id=>moves[id].staminaCost<=budget);
+  const candidates=[...roughThrows,...unleashedThrows].flat().map(row=>row[0]).filter(id=>moves[id].staminaCost<=budget);
   return candidates.find(id=>!f.recentThrows?.slice(-2).includes(id))??candidates[0]??null;
 }
 function repairPairs(m) {

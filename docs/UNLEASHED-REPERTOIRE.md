@@ -1,0 +1,5 @@
+# Unleashed expanded combat repertoire
+
+Base 1ed1815160361a696984b60b8865bf58977d83c6. Adds 24 standing strike and 12 paired throw profiles, across all four discipline families. Each is a separate source contact profile with timing, body curve, cost/damage (strike), sell or grip/release parameters; no claim of 36 independently motion-captured animations. Rules39 contextual selection may use them, neutral Slam can select the new casts, and directional Slam keeps its original eight calls. The neutral affordability fallback includes the new bank. Archived authorities remain separate. Existing rules39 tapes may select a different neutral move under the updated catalog; do not certify them without replay checks.
+
+Also refines the under-rope transfer pose and persistent rival scouting blend, and adds filtered fabric roughness/normal relief. Source profile validation verified unique IDs and base definitions for all 36 rows. No actual-rig approval or full game outcome suite was executed for the new repertoire. Full production 0–10 acceptance remains open.
