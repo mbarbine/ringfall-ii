@@ -1,5 +1,6 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
+import {approachIntent,perchedAttackInput} from "./contextual-motion-input.js";
 export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down",groundLegal=()=>false){
  // This adapter only changes explicit local edges before the existing recorder.
  if(m.version<39||m.options.mode!=="singles"||m.pin||m.lock||m.standCount||m.intermission||!f||!p||input.neutral||input.guard||!input.act)return input;
@@ -32,8 +33,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
      if(groundLegal(m,{...f,mode:"ready"},landed,candidate))return candidate;
    }
  }
- const facing=gap?(Math.sin(f.angle??0)*dx+Math.cos(f.angle??0)*dz)/gap:0;
- const forward=motion>=.48?toward>.75:motion<.3&&facing>.85;
+ const forward=approachIntent(x,z,dx,dz,f.angle??0);
  // A running jump already owns its flight line. A centered stick may
  // request a rush when facing the rival, even after releasing Run.
  if(f.mode==="jump"&&f.jumpRun&&forward&&same&&
@@ -43,6 +43,11 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
    if(earlyRoute(m,f,p,candidate))return candidate;
  }
  if(f.mode==="perched"&&input.act==="corner"&&!input.run)return {...input,act:"action",x:0,z:0};
+ if(f.mode==="perched"){
+   if(m.objects?.some(o=>o.owner===f.slot&&o.brokenAt==null)||
+      (input.act==="slam"&&p.flight&&f.guardContact?.parry))return input;
+   return perchedAttackInput(f,p,input,v,gap);
+ }
  if(f.mode!=="ready")return input;
  if(v?.ring&&!f.outside&&["action","corner"].includes(input.act)&&!input.run&&
     Math.abs(f.x)>v.x-.65&&Math.abs(f.z)>v.z-.65&&
@@ -75,6 +80,13 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 // It does not consume an input, arm a queue, or promise an eventual contact.
 export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false){
  const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal).act;
+ if(f?.mode==="perched"){
+   const labels={};
+   for(const [act,alias,word] of [["headbutt","punch","Elbow dive"],["smack","punch","Elbow dive"],
+     ["kung","kick","Diving kick"],["fly","jump","Dive"],["slam","grapple","Splash"],["throw","grapple","Splash"]])
+     if(resolve(act)===alias)labels[act]=word;
+   return Object.keys(labels).length?labels:null;
+ }
  if(f?.mode==="grip" && resolve("grapple")==="throw")return {grab:"Throw"};
  if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"||f.mode==="attack"||p.age<24};
  const kick=resolve("kick")==="kung",punch=resolve("punch")==="smack";
