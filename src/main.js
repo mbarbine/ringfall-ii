@@ -1,4 +1,5 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
+import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
 import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
@@ -151,6 +152,7 @@ let autoReplay = storage.get(
 );
 const seasons=storage.get("seasons",{});
 let intro=null,celebration=null,openingPress=null;
+let quickOpening=false;
 const visits = readVisits(storage.get("showground", {}));
 let groundOwner=null;
 function saveGroundPosition(){
@@ -1564,6 +1566,7 @@ async function getArena(rules = currentRules) {
 }
 function beginView() {
   runtimeBoundary.clear();
+  quickOpening=false;
   $("game").classList.remove("clean-feed");
   music.pause();
   crowd.pause();
@@ -1631,8 +1634,10 @@ async function play(
   titleRun = null,
   outing = null,
   branch = null,
+  presentation = {},
 ) {
   const token = beginView();
+  quickOpening=!!presentation.quick && !saved && !branch;
   campaign = titleRun;
   excursion = outing;
   try {
@@ -1705,6 +1710,9 @@ async function play(
       paintHud();
       replayIndex = 0;
       replayInput = {};
+      // Submit the initial pose while loading is still visible; start the
+      // local combat clock only once that frame is ready.
+      if(quickOpening)arena.draw(game,1/60);
       if(branch) {
         const [a,b]=game.players;
         arena.draw(game,1/60);
@@ -2162,8 +2170,7 @@ function advancePlay(now, singleStep = false) {
           }
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.
-          if ((mobile.matches || match.options.closeStart) && !match.tick && match.options.mode!=="training" &&
-              !cmd.act && !cmd.x && !cmd.z && !cmd.guard && (!cmd.run || match.options.opening==="rush")) {
+          if (waitForOpeningInput(match,cmd,{mobile:mobile.matches,quick:quickOpening})) {
             credit = 0;
             break;
           }
@@ -2531,6 +2538,7 @@ $("wild").onclick=wildCard;
 const layouts=["rail","back","pocket","space"];
 function quickMatch(force) {
   const options=card("singles");
+  if(!layouts.includes(force))return play(quickMatchOptions(options),null,null,null,null,{quick:true});
   if(force==="rail" || force==="back")options.venue="dome";
   const starts=venues[options.venue].ring?["rail","pocket","space"]:["pocket","space"];
   const previous=storage.get("lastOpening","");

@@ -39,28 +39,21 @@
         <div class="hero-copy">
           <p class="eyebrow"><span></span> FRONT ROYAL WRESTLING FEDERATION</p>
           <h1>RINGFALL <i>II</i></h1>
-          <p class="subhead">A glowing spring beneath Front Royal gave two visiting royals their youth back. Tonight they find out who got the strength.</p>
-          <button class="primary" id="quick">
-            Quick match <b aria-hidden="true">→</b>
-          </button>
-          <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
-          <button id="first-exchange">Learn your first exchange</button>
-          <button id="counter-clinic">Practice counters</button>
-          <button id="throw-clinic">Practice throws</button>
-          <button id="mat-defense-clinic">Practice mat defense</button>
-          <button id="gym">Open Gym</button>
-          <button id="open-mat-practice">Open Mat Practice</button>
-          <button id="open-rules-exhibition" title="Play an offline match with open mount controls. No wins or replay are saved.">Open Rules Exhibition</button>
-          <button id="block-party">Royal block party</button>
-          <button id="review-desk">Film room</button>
+          <p class="subhead">Two wrestlers. One ring. Fight your way.</p>
+          <div class="hero-actions">
+            <button class="primary" id="quick">Quick match <b aria-hidden="true">→</b></button>
+            <a href="#custom-match">Customize match</a>
+            <a href="#practice">Practice</a>
+          </div>
+          <p class="quick-description">One-on-one · Normal difficulty · Center-ring start</p>
         </div>
         <div class="photo-credit">
           FRWF ARCHIVE <em>/</em> BACKYARD AT NIGHT
         </div>
       </section>
-      <section class="desk-body">
+      <section class="desk-body" id="custom-match" aria-labelledby="custom-title">
         <div class="section-head">
-          <h2>Match desk</h2>
+          <h2 id="custom-title">Customize match</h2>
           <div>
             <a id="watch-card" href="/exhibition.html">Watch the continuous show ↗</a>
             <button id="open-creator">Create &amp; share a wrestler</button
@@ -169,6 +162,27 @@
           </div>
         </div>
         <p id="setup-message" role="status"></p>
+      </section>
+      <section class="desk-body desk-secondary" id="practice" aria-labelledby="practice-title">
+        <h2 id="practice-title">Practice</h2>
+        <p>Learn the controls or work on a specific technique.</p>
+        <div class="desk-actions">
+          <button id="first-exchange">Learn your first exchange</button>
+          <button id="counter-clinic">Practice counters</button>
+          <button id="throw-clinic">Practice throws</button>
+          <button id="mat-defense-clinic">Practice mat defense</button>
+          <button id="gym">Open Gym</button>
+          <button id="open-mat-practice">Open Mat Practice</button>
+        </div>
+      </section>
+      <section class="desk-body desk-secondary" aria-labelledby="more-title">
+        <h2 id="more-title">More ways to play</h2>
+        <div class="desk-actions">
+          <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
+          <button id="open-rules-exhibition" title="Play an offline match with open mount controls. No wins or replay are saved.">Open Rules Exhibition</button>
+          <button id="block-party">Royal block party</button>
+          <button id="review-desk">Film room</button>
+        </div>
       </section>
     </main>
     <section id="archive" class="desk-body" hidden>
