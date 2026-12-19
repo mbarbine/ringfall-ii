@@ -1268,6 +1268,8 @@ function paintHud(m = match) {
   const tip = guidance(m,p,input.keys);
   showCalls(m,p,nearest(m,p),tip,gear,!!replay);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
+  if(!ws&&!replay&&!training&&m.version>=39&&m.options.mode==="singles"&&p.mode==="grip"&&!input.aim.guard&&!input.aim.run&&!m.lock&&!m.pin)
+    label($("coach"),"Grab again or Slam to throw · Punch or Kick inside · Dodge to switch");
   const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
   const axes=p.guardContact?.parry || p.guardContact?.evaded ? cleanInput(input.aim) : undefined;
@@ -2097,7 +2099,7 @@ function advancePlay(now, singleStep = false) {
           }
           if(!gym){
             const player=match.players[0];
-            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute);
+            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover);
             cmd=surgeInput(match,cmd,studio.surge);
           }
           // Keep the opponent at the bell until both the renderer and player

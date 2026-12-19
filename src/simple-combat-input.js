@@ -1,16 +1,24 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
-export function simpleCombatInput(m,f,p,input,v,earlyRoute){
+export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down"){
+ // This adapter only changes explicit local edges before the existing recorder.
  if(m.version<39||m.options.mode!=="singles"||m.pin||m.lock||m.standCount||m.intermission||!f||!p||input.neutral||input.guard||!input.act)return input;
  const x=input.x??0,z=input.z??0,dx=p.x-f.x,dz=p.z-f.z,gap=Math.hypot(dx,dz);
  const motion=Math.hypot(x,z),toward=gap&&motion?(x*dx+z*dz)/(gap*motion):0;
  const same=f.outside===p.outside;
  if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run)
    return {...input,act:"throw"};
+ if(f.mode==="throw"&&p.mode==="thrown"&&f.target===p.slot&&p.target===f.slot&&same&&
+    f.duration-f.age>=0&&f.duration-f.age<=15&&!input.run&&motion<.48){
+   const follow={kick:"kung",punch:"smack"}[input.act];
+   if(follow)return {...input,act:follow};
+ }
  if(f.mode!=="ready")return input;
- if(v?.ring&&!f.outside&&input.act==="action"&&!input.run&&motion<.3&&
-    Math.abs(f.x)>v.x-.65&&Math.abs(f.z)>v.z-.65&&p.mode!=="down"&&!(f.hype>=75&&same&&gap<2.2))
-   return {...input,x:-Math.sign(f.x),z:-Math.sign(f.z)};
+ if(v?.ring&&!f.outside&&["action","corner"].includes(input.act)&&!input.run&&
+    Math.abs(f.x)>v.x-.65&&Math.abs(f.z)>v.z-.65&&
+    (input.act==="corner" || (motion<.3&&!coverLegal(m,f,p)&&!(f.hype>=75&&same&&gap<2.2)))){
+   return {...input,act:"action",x:-Math.sign(f.x),z:-Math.sign(f.z)};
+ }
  const attackable=["ready","stun","attack","taunt"].includes(p.mode)&&same&&!p.eliminated;
  if(!attackable||m.objects?.some(o=>o.owner===f.slot&&o.brokenAt==null))return input;
  // Preserve manual sprint, retreat, lateral steering, guard chords and explicit direct attacks.
@@ -24,7 +32,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute){
  // In a narrow local assist window, treat it as an ordinary kick rather than
  // requiring the player to release the stick in the same simulation tick.
  if(input.act==="kick"&&!input.run&&!(f.coast>0||f.rebound>0||f.runTicks>18)&&
-    gap>=.85&&gap<=1.5&&motion>=.48&&toward>.94)
+    gap>=.85&&gap<=1.65&&motion>=.48&&toward>.86)
    return {...input,x:0,z:0};
  return input;
 }
