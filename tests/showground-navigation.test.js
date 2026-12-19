@@ -90,8 +90,13 @@ test("Showground walker routes to Desk, preserves v1 track, and guides a champio
   tap(bookingDesk);
   assert.match(ground.direction, /^Booking Desk · \d+ m on foot/);
   assert.equal(ground.route, "backstage", "a Desk waypoint must not leak into v1 track");
+  for (const post of scoutingPosts) {
+    act("grapple");
+    assert.ok(ground.direction.startsWith(scoutingBrief("dale", post.gate, visit).title + " scouting post"));
+    assert.equal(ground.checkpoint().track, "backstage", "scouting stays transient");
+  }
   act("grapple");
-  assert.equal(ground.route, "dome", "Grab cycles back from the Desk to a real gate");
+  assert.equal(ground.route, "dome", "after scouting posts Grab cycles back to a real gate");
   for (let i = 0; i < 7; i++) act("grapple");
   assert.match(ground.direction, /^Booking Desk/);
   assert.equal(ground.route, "gym", "temporary Desk tracking retains the last real gate");
@@ -116,6 +121,9 @@ test("scouting the Cup leaves it locked, while scouting a venue leads to its sep
   });
   const { ground, act, walk, tap } = await walkableShowground(t, visit);
   const cup = scoutingPosts.find(({ gate }) => gate.id === "cup");
+  const originalDirection = ground.direction;
+  tap(cup.gate);
+  assert.equal(ground.direction, originalDirection, "tapping the locked gate cannot pick another marker");
   tap(cup);
   assert.match(ground.direction, /^Federation Cup scouting post · \d+ m on foot/);
   assert.equal(ground.route, "backstage", "a scouting post must not be persisted as a track");

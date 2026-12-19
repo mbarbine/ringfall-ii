@@ -1,7 +1,7 @@
 // tests/simple-combat-rope.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import {simpleCombatInput} from "../src/simple-combat-input.js";
+import {simpleCombatInput,simpleCombatControlAdvice} from "../src/simple-combat-input.js";
 import {ropeTravel} from "../src/rope-travel-pose.js";
 const m={version:39,options:{mode:"singles"},objects:[]},f={mode:"ready",slot:0,x:0,z:0,runTicks:0},p={mode:"ready",slot:1,x:1.3,z:0},v={ring:true,x:5.75,z:4.25};
 const route=()=>true;
@@ -79,5 +79,48 @@ test("ring traversal stages the lead hand and trailing leg at separate times",()
   assert.ok(early.leadHand>early.trailHand);
   assert.ok(late.trailLeg>0);
   assert.notEqual(ropeTravel(.42,entering,1).leadLeg,ropeTravel(.42,entering,1).trailLeg);
+ }
+});
+
+test("local Throw label follows the dispatcher's reciprocal grip, never a stale tie",()=>{
+ const a={...f,mode:"grip",target:1},b={...p,mode:"held",target:0};
+ for(const [match,actor,target,aim,word] of [
+  [m,a,b,{},"Throw"],
+  [m,{...a,rear:true},b,{},"Throw"],
+  [m,a,{...b,target:3},{},null],
+  [m,a,{...b,outside:true},{},null],
+  [m,a,b,{guard:true},null],
+  [m,a,b,{run:true},null],
+  [m,a,b,{neutral:true},null],
+  [{...m,lock:{active:true}},a,b,{},null],
+  [{...m,version:38},a,b,{},null],
+ ]){
+   assert.equal(simpleCombatControlAdvice(match,actor,target,aim,v)?.grab??null,word);
+   assert.equal(input({...aim,act:"grapple"},actor,target,match).act,word?"throw":"grapple");
+ }
+});
+
+test("the Senton label follows exactly the legal Jump chord and distinguishes a queued landing",()=>{
+ const down={...p,mode:"down"};
+ const thrower={...f,mode:"throw",age:43,duration:55,target:1,stamina:20};
+ const airborne={...p,mode:"thrown",target:0};
+ for(const [actor,target,aim,allowed,expected] of [
+  [f,down,{run:true},true,{jump:"Senton",queued:false}],
+  [f,down,{},true,null],
+  [f,down,{run:true,guard:true},true,null],
+  [f,down,{run:true,x:1},true,null],
+  [f,down,{run:true},false,null],
+  [f,p,{run:true},true,null],
+  [thrower,airborne,{run:true},true,{jump:"Senton",queued:true}],
+  [{...thrower,stamina:10},airborne,{run:true},true,null],
+  [thrower,{...airborne,target:2},{run:true},true,null],
+ ]){
+  const matchBefore=JSON.stringify([m,actor,target,aim]);
+  const ground=()=>allowed;
+  const advice=simpleCombatControlAdvice(m,actor,target,aim,v,()=>true,ground);
+  const dispatched=simpleCombatInput(m,actor,target,{...aim,act:"jump"},v,route,()=>true,ground);
+  assert.deepEqual(advice,expected);
+  assert.equal(dispatched.act,expected?"fly":"jump");
+  assert.equal(JSON.stringify([m,actor,target,aim]),matchBefore);
  }
 });

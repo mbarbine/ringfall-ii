@@ -7,6 +7,7 @@ import art from "./data/visuals.json" with { type: "json" };
 import { venueBooking } from "./circuit.js";
 import { createMatch, clamp, DT } from "./simulation.js";
 import { groundBounds, groundPlan, groundRouteDistance } from "./ground-route.js";
+import { nextGroundWaypoint, pickGroundWaypoint } from "./ground-map-picker.js";
 import {worldCheckpoint} from "./world-checkpoint.js";
 import { bookingDesk, bookingDeskBrief, nextTrainingMat, nearBookingDesk, obstructsBookingDesk } from "./ground-booking-desk.js";
 import { gateRange, scoutRange, nearScoutingPost, obstructsScoutingPost, scoutingBrief, scoutingPost } from "./ground-scouting.js";
@@ -28,7 +29,9 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   const {minX,maxX,minZ,maxZ}=groundBounds;
   const qualified = cupQualified(visit);
   const selectable=[...(qualified?gates:stops),gym];
-  const waypoints = [...selectable, desk];
+  const waypoints = [...selectable, desk, ...scoutingPosts];
+  const mapMarkers = [...gates, gym, desk, ...scoutingPosts];
+  const isAvailable = point => point !== cup || qualified;
   const trainingMat = nextTrainingMat(visit, stations);
   const brief = bookingDeskBrief(visit, stations.map(({ id }) => id));
   const suggestedGate = selectable.find(({ id }) => id === brief.target) ?? selectable[0];
@@ -85,29 +88,20 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
   map.height = 190;
   map.setAttribute(
     "aria-label",
-    "Booking map. Tap a marker or use Grab to track an entrance or the Booking Desk. Tap an info dot to track a scouting post. At the Desk, use Action for a recommendation.",
+    "Booking map. Tap a marker or use Grab to cycle gates, the Booking Desk, and scouting posts. At the Desk, use Action for a recommendation.",
   );
   document.getElementById("game").append(map);
   const pen = map.getContext("2d");
   const mx = (x) => 111 + x * 5,
     mz = (z) => 92 + z * 4.7;
   map.addEventListener("pointerdown", (e) => {
-    const rect = map.getBoundingClientRect(),
-      x = ((e.clientX - rect.left) / rect.width) * map.width,
-      z = ((e.clientY - rect.top) / rect.height) * map.height;
-    const post = scoutingPosts.find(p => Math.hypot(x - mx(p.x), z - mz(p.z)) < 7);
-    if (post) {
-      selectRoute(post); updateRoute(f); drawMap(f);
-      return;
-    }
-    const nearest = waypoints.reduce((a, b) =>
-      Math.hypot(x - mx(a.x), z - mz(a.z)) <
-      Math.hypot(x - mx(b.x), z - mz(b.z))
-        ? a
-        : b,
-    );
-    if (Math.hypot(x - mx(nearest.x), z - mz(nearest.z)) < 28) {
-      selectRoute(nearest); updateRoute(f); drawMap(f);
+    const rect = map.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = ((e.clientX - rect.left) / rect.width) * map.width;
+    const y = ((e.clientY - rect.top) / rect.height) * map.height;
+    const destination = pickGroundWaypoint(x, y, mapMarkers, mx, mz, isAvailable);
+    if (destination) {
+      selectRoute(destination); updateRoute(f); drawMap(f);
     }
   });
   function drawMap(f) {
@@ -501,7 +495,7 @@ export async function openGround(arena, id, design = null, visit = {}, isCurrent
     move(c) {
       m.tick++;
       if (c.act === "grapple")
-        selectRoute(waypoints[(waypoints.indexOf(route) + 1) % waypoints.length]);
+        selectRoute(nextGroundWaypoint(route, waypoints));
       const mag = Math.hypot(c.x, c.z);
       f.speed = mag ? (c.run ? 5.7 : 3) : 0;
       if (mag) {

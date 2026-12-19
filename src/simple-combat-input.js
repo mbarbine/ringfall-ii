@@ -62,3 +62,12 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
    return {...input,x:0,z:0};
  return input;
 }
+
+// The HUD predicts the same local translation used for the next physical edge.
+// It does not consume an input, arm a queue, or promise an eventual contact.
+export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal){
+ const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,()=>false,coverLegal,groundLegal).act;
+ if(f?.mode==="grip" && resolve("grapple")==="throw")return {grab:"Throw"};
+ if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"};
+ return null;
+}

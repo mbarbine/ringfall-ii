@@ -79,7 +79,7 @@ import {disciplines,strikes,throws} from "./spotbook.js";
 import { exchangeLabel } from "./exchange.js";
 import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./endurance.js";
 import {surgeInput,surgeHint} from "./surge.js";
-import {simpleCombatInput} from "./simple-combat-input.js";
+import {simpleCombatInput,simpleCombatControlAdvice} from "./simple-combat-input.js";
 import {matChoice as localMatChoice,actions as localMatActions} from "./mat-exchange.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -935,6 +935,10 @@ function card(value = mode) {
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
   };
 }
+function legalLocalSenton(m,f,p,cmd) {
+  const id=localMatChoice(m,f,p,cmd);
+  return id==="senton" && f.stamina>=localMatActions.senton.cost;
+}
 function hud(m) {
   lines.length=0;
   $("game").toggleAttribute("data-reduced",!!settings.reduced);
@@ -1273,8 +1277,6 @@ function paintHud(m = match) {
   const tip = guidance(m,p,input.keys);
   showCalls(m,p,nearest(m,p),tip,gear,!!replay);
   if (tip.cue && !m.lock && !m.pin && !m.standCount && !timing) label($("coach"),tip.cue);
-  if(!ws&&!replay&&!training&&m.version>=39&&m.options.mode==="singles"&&p.mode==="grip"&&!input.aim.guard&&!input.aim.run&&!m.lock&&!m.pin)
-    label($("coach"),"Grab again or Slam to throw · Punch or Kick inside · Dodge to switch");
   const aim = touchAdvice(m,p,tip,{gear,loose,spot,guard:input.aim.guard,coach:$("coach").textContent,
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
   const axes=p.guardContact?.parry || p.guardContact?.evaded ? cleanInput(input.aim) : undefined;
@@ -1299,11 +1301,13 @@ function paintHud(m = match) {
   label(padLabels.action,carry?.action ?? actionWord ?? aim?.word ?? tip.action);
   padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
   padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
-  label(padLabels.jump,jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
+  const localControls=!ws&&!replay&&!gym&&!training&&!m.result&&!m.standCount
+    ? simpleCombatControlAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton)
+    : null;
+  label(padLabels.jump,localControls?.jump ?? jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
   padLabels.jump.dataset.command="jump";
-  padLabels.jump.classList.toggle("urgent",!!jump?.urgent);
-  const simpleTie=!replay&&!ws&&!training&&m.version>=39&&m.options.mode==="singles"&&p.mode==="grip"&&!input.aim.guard&&!input.aim.run;
-  label(padLabels.grapple,simpleTie?"Throw":carry?.grab??(reply?"Drag":tip.grab));
+  padLabels.jump.classList.toggle("urgent",!!(localControls?.jump || jump?.urgent));
+  label(padLabels.grapple,localControls?.grab??carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
   padLabels.headbutt.hidden=m.version<31 || !!replay;
   $("rough").hidden=m.version<32 || !!replay;
@@ -1421,10 +1425,19 @@ function paintHud(m = match) {
     label(coach,mobile.matches?"Tap any move to open · Drag then Slam":"V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
   if(p.haul)label(coach,"Steer the drag · Slam to finish · Dodge to switch behind");
   if(m.version>=33 && !replay && !training) {
-    if(p.mode==="grip" && !p.rear && !p.commit && !p.inside && !p.haul)
-      label(coach,"Smack › Headbutt › Knee › Slam · Guard can stop the chain");
+    if(p.mode==="grip" && !p.commit && !p.inside && !p.haul) {
+      if(localControls?.grab)label(coach,mobile.matches
+        ? p.rear?"Tap Throw or Slam to release from behind":"Tap Throw or Slam · Punch or Kick inside · Dodge to switch"
+        : p.rear?"Grab again or Slam to throw from behind":"Grab again or Slam to throw · Punch or Kick inside · Dodge to switch");
+      else if(!p.rear)label(coach,"Smack › Headbutt › Knee › Slam · Guard can stop the chain");
+    }
     if(p.mode==="throw" && p.duration-p.age<=15)
-      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":"Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
+      label(coach,p.afterThrow?"Follow-up queued · Guard cancels":localControls?.queued
+        ? (mobile.matches?"Tap Senton to queue it · Guard cancels":"Jump to queue Senton · Guard cancels") :
+        mobile.matches?"Book the landing · Leg drop · Mount · Plunge · Drag · Senton":
+        "Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
+    else if(localControls?.jump)label(coach,mobile.matches
+      ?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump");
     if(p.mode==="carrier" && p.rack?.id)label(coach,moves[p.rack.id]?.displayName+" · Steer the carry · Dodge cancels release");
     if(p.mode==="grip" && p.tieFinish)label(coach,"Slam queued after inside strikes · Dodge to cancel");
   }
@@ -2105,10 +2118,7 @@ function advancePlay(now, singleStep = false) {
           if(!gym){
             const player=match.players[0];
             const physical=cmd;
-            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover,(m,f,p,cmd)=>{
-                const id=localMatChoice(m,f,p,cmd);
-                return id==="senton"&&f.stamina>=localMatActions[id].cost;
-              });
+            cmd=simpleCombatInput(match,player,nearest(match,player),cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton);
             input.noteTranslation(physical,cmd);
             cmd=surgeInput(match,cmd,studio.surge);
           }
