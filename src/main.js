@@ -1,4 +1,6 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
+import {createOptionalFeedback} from "./optional-feedback.js";
+const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
@@ -369,7 +371,7 @@ function measureFrame(dt){
     (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
-    " ms" + queue + poseNote + inputSummary;
+    " ms" + queue + poseNote + inputSummary + (Object.keys(optionalFeedback.summary()).length?" · Feedback disabled: "+Object.keys(optionalFeedback.summary()).join(", "):"");
   if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
@@ -1112,14 +1114,18 @@ function paintHud(m = match) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     if((!gym || gym.practice) && !replay && !settings.reduced && !document.hidden) {
-      const contact=chooseImpactHaptic(fresh,seat,m.tick);
-      if(contact)input.rumble(contact);
+      optionalFeedback.run("haptics",()=>{
+        const contact=chooseImpactHaptic(fresh,seat,m.tick);
+        if(contact)input.rumble(contact);
+      });
     }
-    if (sound && audioCtx && soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
-      crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
-      crowd.currentTime = 0;
-      crowd.play().catch(() => {});
-    }
+    if(sound && audioCtx)optionalFeedback.run("audio",()=>{
+      if(soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
+        crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
+        crowd.currentTime = 0;
+        crowd.play().catch(() => {});
+      }
+    });
   }
   const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
   const feed = $("feed");
@@ -1564,6 +1570,7 @@ async function getArena(rules = currentRules) {
 }
 function beginView() {
   runtimeBoundary.clear();
+  optionalFeedback.reset();
   $("game").classList.remove("clean-feed");
   music.pause();
   crowd.pause();
@@ -2438,6 +2445,7 @@ async function online(existing,pass){
       if(msg.type==="start"){
         const generation=++loading;
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        optionalFeedback.reset();
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
         const a=await getArena(msg.match.version);
@@ -2732,6 +2740,7 @@ function resetGym(practice,keepPress=false) {
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
+  optionalFeedback.reset();
   localPrevious=pendingImpact=null;
   arena.snap=true;
   arena.poseTick=null;
