@@ -4,4 +4,17 @@ Base 5856ae5344461cffed5f9758121863d0da65bdd2. Direct main integration requested
 
 Desktop Cinema shadows use 2048 square maps rather than 1024; body texture anisotropy increases to 8; the current skin shader adds filtered complexion variation and relief. No new authored mesh or photographic asset is claimed.
 
-Run npm run test:controls, npm test, npm run test:legacy, npm run build and npm run test:browser. New tests assert resolved hit events and HP change, not merely an animation or queued receipt, for direct standing, tie, carried and downed-opponent slams on both seats; also punches, kicks, corner climbing, and orphan recovery. The actual full dependency graph exceeded the connector call limit. These integration fixtures have not yet been executed in this session; isolated reciprocal pair checks passed. Browser/hardware and production qualification remain open.
+Run npm run test:controls, npm test, npm run test:legacy, npm run build and npm run test:browser. New tests assert resolved hit events and HP change, not merely an animation or queued receipt, for direct standing, tie, carried and downed-opponent slams on both seats; also punches, kicks, corner climbing, and orphan recovery. 
+
+## Executed authority checks
+
+Revision: `48eb890da7346ba171ffeeb28abed236404496cf`. The 72 current-rules source modules were retrieved in batches, loaded with a circular-import-aware JavaScript harness, and exercised against the real simulation stepper and local input adapter. Archived rules were not loaded. **32/32 scenarios passed**:
+
+| Scenario | Passed |
+|---|---:|
+| Standing, established grip, shoulder carry and downed-opponent Slam in both seats | 8/8 |
+| Punch and Kick confirmed hit plus input receipt in both seats | 4/4 |
+| Orphaned held, thrown, grip, throw, carrier and carried state in both seats | 12/12 |
+| All four turnbuckle climb and dismount paths in both seats | 8/8 |
+
+The Slam checks required a started receipt, a resolved throw hit event, reduced opponent HP and exit from the paired action. The grip acquisition and release path returned Freight Elevator and Falls Cutter; shoulder-carry and grounded entries returned Gorilla Press Slam and Dome Powerbomb. These are controlled match-engine scenarios, not live hardware input tests. The normal Node test command, archived replays, full production build, shader compilation, browser/controller playtest, and deployed revision remain unverified. No claim of production qualification is made.
