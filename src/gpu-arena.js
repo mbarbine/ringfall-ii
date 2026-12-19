@@ -75,7 +75,7 @@ async function stage(requested,card,reduce){
    lastInput:null,lastReceipt:0,lastEvent:0,lastFrame:null,droppedAtStart:controls.dropped,droppedMs:0,
    look:new T.Vector3(),first:true,audio:null};
   backend.renderer.toneMapping=T.ACESFilmicToneMapping;backend.renderer.toneMappingExposure=1.03;
-  resize(state);scene.advance(0);fight.draw();camera(state);
+  resize(state);scene.advance(0,false);fight.draw();camera(state);
   await backend.renderer.compileAsync(scene.scene,scene.camera);
   backend.renderer.render(scene.scene,scene.camera);
   return state;
@@ -112,10 +112,10 @@ function updateTick(state){
 function frame(now){
  const state=running;if(!state||paused||document.hidden)return;
  try{
-  if(state.lastFrame!==null){state.frames.push(now-state.lastFrame);if(state.frames.length>360)state.frames.shift();}
+  if(state.lastFrame!==null){state.frames.push(Math.max(0,now-state.lastFrame));if(state.frames.length>360)state.frames.shift();}
   state.lastFrame=now;
   clock.frame(now,()=>{if(!state.fight.match.result)updateTick(state);});
-  state.scene.advance(state.fight.match.tick);state.fight.draw();camera(state);
+  state.scene.advance(state.fight.match.tick,false);state.fight.draw();camera(state);
   state.renderer.render(state.scene.scene,state.scene.camera);hud(state);
   if(state.fight.match.tick%30<5)$("diagnostics").textContent=JSON.stringify({
    backend:state.backend,tick:state.fight.match.tick,frames:state.frames.length?summarizeFrames(state.frames):null,
@@ -131,7 +131,7 @@ function setPause(value){
  if(!running)return;
  paused=value;controls.reset();cancelAnimationFrame(frameHandle);running.droppedMs+=clock.dropped;clock.reset();running.lastFrame=null;
  if(value){if(running.audio)muteEffects(running.audio);}
- else frameHandle=requestAnimationFrame(frame);
+ else {$("view").focus({preventScroll:true});frameHandle=requestAnimationFrame(frame);}
  $("pause").textContent=value?"Resume":"Pause";
  $("pause").disabled=!!running.fight.match.result;
 }
@@ -148,7 +148,7 @@ $("start").onclick=async()=>{
   catch(error){if(requested!=="auto")throw error;state=await stage("webgl",card,media.matches);state.requested="auto";state.fallback=String(error.message??error);}
   running=state;state.audio=audio;audio=null;clock.reset();lastReport=null;
   if(token!==epoch||document.hidden){close();return;}
-  $("view").replaceChildren(state.renderer.domElement);
+  $("view").replaceChildren(state.renderer.domElement);$("view").focus({preventScroll:true});
   $("p-name").textContent=$("player").selectedOptions[0].textContent;
   $("r-name").textContent=$("rival").selectedOptions[0].textContent;
   $("status").textContent=state.backend+" · "+(state.fallback?"Fallback: "+state.fallback:"Experimental stock-material arena");
@@ -163,6 +163,6 @@ $("export").onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");
  a.href=url;a.download="frwf2-gpu-arena-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-window.addEventListener("resize",()=>{if(running){resize(running);running.renderer.render(running.scene.scene,running.scene.camera);}});
+window.addEventListener("resize",()=>{if(running){try{resize(running);if(paused)running.renderer.render(running.scene.scene,running.scene.camera);}catch(error){setPause(true);$("status").textContent="Resize failed: "+String(error.message??error);}}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){epoch++;setPause(true);}});
 window.addEventListener("pagehide",()=>{epoch++;close();controls.dispose();});
