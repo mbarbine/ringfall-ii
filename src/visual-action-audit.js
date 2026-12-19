@@ -18,13 +18,18 @@ function pelvisLocal(m){
 }
 export function createVisualActionAudit(limit=512){
   const rows=new Map(),instances=new Map();
-  let seq=0,frames=0,invalid=0,maxGapMs=0,lastAt=null;
-  function reset(){rows.clear();instances.clear();seq=frames=invalid=maxGapMs=0;lastAt=null;}
+  let seq=0,frames=0,invalid=0,maxGapMs=0,lastAt=null,lastRow=null;
+  function reset(){rows.clear();instances.clear();seq=frames=invalid=maxGapMs=0;lastAt=lastRow=null;}
   function receipts(f){
     for(const r of f?.inputReceipts??[]){
       if(r.seq<=seq)continue;
       seq=r.seq;
       if(r.pressId==null||!terminal.has(r.status))continue;
+      const existing=rows.get(r.pressId);
+      if(existing){
+        if(existing.status!==r.status||existing.actionInstance!==r.actionInstance||existing.move!==r.move)invalid++;
+        continue;
+      }
       const row={...r,frames:0,motion:0,peak:0};
       rows.set(r.pressId,row);
       if(r.status==='started'&&r.actionInstance!=null)instances.set(r.actionInstance,row);
@@ -34,13 +39,18 @@ export function createVisualActionAudit(limit=512){
   }
   function frame(f,actor,at){
     frames++;
+    const row=instances.get(f?.actionInstance);
+    if(lastRow&&lastRow!==row)delete lastRow.last;
+    lastRow=row??null;
+    if(!Number.isFinite(at)||(lastAt!=null&&at<lastAt)){
+      invalid++;if(row)delete row.last;return;
+    }
     if(lastAt!=null)maxGapMs=Math.max(maxGapMs,at-lastAt);
     lastAt=at;
-    const row=instances.get(f?.actionInstance);
     const local=pelvisLocal(actor?.bones?.pelvis?.matrixWorld?.elements);
     const points=local?names.map(name=>local(actor.bones[name]?.matrixWorld?.elements)):null;
     if(!points||points.some(p=>!p||!p.every(Number.isFinite))){invalid++;if(row)delete row.last;return;}
-    if(!row||f.action!==row.move)return;
+    if(!row||f.action!==row.move){if(row)delete row.last;return;}
     row.frames++;
     row.kind=f.strikeKey??null;
     const indices=/headbutt|head_bop/.test(row.move)?[4]:row.kind==='P'?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
