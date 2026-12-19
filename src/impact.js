@@ -1,4 +1,5 @@
 import {archivedRecipes} from "./archive/recipes.js";
+import {expandedComboBook,confirmedComboPrefix} from "./modern-combo-catalog.js";
 import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
@@ -74,15 +75,12 @@ const modernRecipes={
   KKKP:{name:"HALO UPPERCUT",move:"uppercut"},
 };
 export const recipesFor=rules=>archivedRecipes(rules)??(rules>=39?modernRecipes:recipes);
-export function comboPrefix(f, target, tick, rules=25) {
-  const c = f.combo;
-  return c &&
-    c.target === target &&
-    tick <= c.until &&
-    !recipesFor(rules)[c.code] &&
-    c.code.length < 6
-    ? c.code
-    : "";
+export function recipesForMatch(m,local=false){
+ const book=recipesFor(m.version);
+ return local&&m.version===39?expandedComboBook(book):book;
+}
+export function comboPrefix(f,target,tick,rules=25){
+ return confirmedComboPrefix(f,target,tick,recipesFor(rules));
 }
 export function strikeZone(action = "") {
   if (/calf|shin_|sweep|reap|low_kick/.test(action)) return "leg";

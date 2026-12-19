@@ -50,3 +50,50 @@ export function chooseComboFinish({code,base,f,p,input,moveFor,matchesButton,rea
 export function isComboFinish(code,base,id,modern){
  return modern?finishCandidates(code,base).includes(id):base?.move===id;
 }
+
+// Longer confirmed strings extend the existing catalog without replacing a
+// published recipe. Each additional route has a dedicated authored finisher.
+const recipe=(name,move)=>Object.freeze({name,move});
+export const extensionRecipes=Object.freeze({
+ PPKP:recipe("Cross the Bridge","rail_cross"),
+ PPKK:recipe("Double Piston","step_kick"),
+ PKPPK:recipe("Rib Rattle Return","switch_low_kick"),
+ PKPKP:recipe("Cyclone Cross","check_hook"),
+ PKKP:recipe("Piston Uppercut","corkscrew_uppercut"),
+ PKKK:recipe("Piston Sweep","return_sweep_kick"),
+ KPKP:recipe("Cyclone Reversal","shovel_hook"),
+ KPKK:recipe("Cyclone Heel","heel_drop_kick"),
+ KKPP:recipe("Chop and Hook","right_hook"),
+ KKPK:recipe("Chop and Crescent","wheel_kick"),
+ KPPKP:recipe("Switch Snap Cross","return_high_cross"),
+ KPPKK:recipe("Switch Snap Sweep","inside_reap_kick"),
+ KPPPK:recipe("Prism Piston","step_kick"),
+ KKKPK:recipe("Halo Return","pendulum_high_kick"),
+ KKKKP:recipe("Tornado Cross","rail_cross"),
+ KKKKK:recipe("Tornado Reap","inside_reap_kick")
+});
+const expanded=new WeakMap(),indexes=new WeakMap();
+export function expandedComboBook(base){
+ let book=expanded.get(base);
+ if(book)return book;
+ for(const key of Object.keys(extensionRecipes))if(Object.hasOwn(base,key))throw Error("Duplicate combo extension "+key);
+ book=Object.freeze({...base,...extensionRecipes});
+ const prefixes=new Set();
+ for(const code of Object.keys(extensionRecipes))for(let i=1;i<code.length;i++)prefixes.add(code.slice(0,i));
+ expanded.set(base,book);indexes.set(book,prefixes);return book;
+}
+export function comboMayContinue(book,code,next){
+ if(!Object.hasOwn(book,code))return true;
+ const prefixes=indexes.get(book);
+ if(!prefixes||code.length>=6)return false;
+ if(next==="P"||next==="K"){
+   const route=code+next;
+   return Object.hasOwn(extensionRecipes,route)||prefixes.has(route);
+ }
+ return prefixes.has(code);
+}
+export function confirmedComboPrefix(f,target,tick,book,next){
+ const c=f?.combo;
+ return c&&c.target===target&&tick<=c.until&&typeof c.code==="string"&&
+   c.code.length<6&&comboMayContinue(book,c.code,next)?c.code:"";
+}

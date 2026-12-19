@@ -36,8 +36,8 @@ import { throwStage } from "./performance.js";
 import { earnedSpot, landingSoreness } from "./house.js";
 import { reachLimit, contactEnd, linkTime, followUp, resolveStrike } from "./exchange.js";
 import { design, attributes } from "./creations.js";
-import {contactZone,comboPrefix,recipesFor,hitBalance,recoverBalance} from "./impact.js";
-import {chooseComboFinish,isComboFinish} from "./modern-combo-catalog.js";
+import {contactZone,recipesForMatch,hitBalance,recoverBalance} from "./impact.js";
+import {chooseComboFinish,isComboFinish,comboMayContinue,confirmedComboPrefix} from "./modern-combo-catalog.js";
 import { throwChoice, throwTicks, standingStrike, calledStrike } from "./movebook.js";
 import { currentRules, fighters, moves, moveAt, balance, venues, drills } from "./league.js";
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
@@ -165,8 +165,10 @@ function makeFighter(id, slot, total, creation = null) {
   };
 }
 const freshExhibitionCandidates=new WeakSet(), openRulesExhibitions=new WeakSet(),activeOpenRules=new WeakSet();
+const matchRecipes=m=>recipesForMatch(m,activeOpenRules.has(m));
+const matchPrefix=(m,f,p,next)=>confirmedComboPrefix(f,p.slot,m.tick,matchRecipes(m),next);
 function comboFinisher(m,f,p,input,code){
- const base=recipesFor(m.version)[code];
+ const base=matchRecipes(m)[code];
  if(!activeOpenRules.has(m))return base?.move;
  return chooseComboFinish({code,base,f,p,input,moveFor:id=>moveAt(id,m.version),matchesButton,reachLimit,zoneFor:contactZone});
 }
@@ -1003,10 +1005,10 @@ function contact(m,f,p,prepared=null) {
          f.flight.rise>0 && f.strikeKey===(m.progress===0?"P":"K"))qualify(m,f,"air-hit");
     }
     if (f.strikeKey && ["quick", "heavy"].includes(a.category)) {
-      const code = comboPrefix(f, p.slot, m.tick,m.version) + f.strikeKey;
+      const code=matchPrefix(m,f,p,f.strikeKey)+f.strikeKey;
       f.combo = { code, target: p.slot, until: m.tick + 96 };
       if(m.version>=22 && code.length===1)f.combo.opener=f.action;
-      const recipe=recipesFor(m.version)[code],modern=activeOpenRules.has(m);
+      const recipe=matchRecipes(m)[code],modern=activeOpenRules.has(m);
       if(recipe&&isComboFinish(code,recipe,f.action,modern)){
         f.hype=Math.min(100,f.hype+4);
         const event=emit(m,"combo",f,p,recipe.name);
@@ -1751,7 +1753,7 @@ function performAction(m, f, p, input, human=false) {
     f.mode === "attack" &&
     f.confirmed &&
     f.combo &&
-    !recipesFor(m.version)[f.combo.code] &&
+    comboMayContinue(matchRecipes(m),f.combo.code,key==="punch"?"P":key==="kick"?"K":undefined) &&
     ["punch", "kick", "grapple"].includes(key) &&
     (key !== "grapple" || f.combo.code.length >= 2 || (m.version>=23 && !input.guard && range<=1.4)) &&
     f.combo.target === p.slot &&
@@ -2249,7 +2251,7 @@ function performAction(m, f, p, input, human=false) {
     else if (input.z < -0.5) id = "uppercut";
     else if (input.z > 0.5) id = "head_bop";
     if (m.version >= 2) {
-      const prefix=comboPrefix(f,p.slot,m.tick,m.version);
+      const prefix=matchPrefix(m,f,p,"P");
       const recipe=comboFinisher(m,f,choiceTarget,input,prefix+"P");
       // An explicit direction still wins. A sprint takes priority over
       // an old combo only on new cards.
@@ -2275,14 +2277,14 @@ function performAction(m, f, p, input, human=false) {
       f.strikeKey = "P";
     }
   } else if (key === "kick") {
-    const prefix=comboPrefix(f,p.slot,m.tick,m.version);
+    const prefix=matchPrefix(m,f,p,"K");
     const running=inStride(f);
     const recipe=comboFinisher(m,f,choiceTarget,input,prefix+"K");
     let id =
       m.version >= 2
         ? ((m.version>=10 ? calledStrike(f,input,m.version) : undefined) ??
           (m.version>=21 && human && !matchesButton(recipe,key)?undefined:recipe) ??
-          followUp(comboPrefix(f,p.slot,m.tick,m.version),input,m.version) ??
+          followUp(prefix,input,m.version) ??
           (m.version>=21 && human?contextualStrike(f,choiceTarget,input):undefined) ??
           standingStrike(f.id, input, f.kicks))
         : fighters[f.id].kicks[f.kicks % fighters[f.id].kicks.length];
@@ -2338,7 +2340,7 @@ function advance(m, f, p, input, human=false) {
           f.action !== next.link) f.buffer = null;
       else {
         const a = moveAt(f.action,m.version);
-        const early = f.confirmed && f.combo && !recipesFor(m.version)[f.combo.code] &&
+        const early = f.confirmed && f.combo && comboMayContinue(matchRecipes(m),f.combo.code,next.act==="punch"?"P":next.act==="kick"?"K":undefined) &&
           (next.act !== "grapple" || f.combo.code.length >= 2 || (m.version>=23 && !next.guard && p && dist(f,p)<=1.4)) &&
           f.age / HZ >= linkTime(a,m.version);
         if (early || f.age >= f.duration) {

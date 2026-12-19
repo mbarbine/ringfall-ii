@@ -57,7 +57,7 @@ import { displayName } from "./creations.js";
 import { installCreator } from "./creator-ui.js";
 import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
-import { recipesFor } from "./impact.js";
+import { recipesFor,recipesForMatch } from "./impact.js";
 import {confirmedGripAdvice} from "./confirmed-grip-advice.js";
 import {tableOnFloor,cutsTable} from "./table.js";
 import {chaseCue,chaseLesson,winding,runnerReadCue} from "./pursuit.js";
@@ -704,7 +704,9 @@ function showMovebook() {
   links.textContent = "Leave the stick centered after a hit. PP · Railroad Cross / PK · Step-in Boot / KP · Riverside Shovel Hook / KK · Ridgeline Round Kick. A miss or block breaks the string. At the top rope, press Grab for a Skyline Frog Splash.";
   const variants=document.createElement("p");
   variants.textContent="Local Open Rules: confirmed strings can finish with a fitting alternate strike. Center the stick to use adaptive endings; direction, Guard and Run retain deliberate calls.";
-  book.append(links,combos,variants);
+  const localCombos=document.createElement("p");
+  localCombos.textContent="Open Rules extensions · "+Object.entries(recipesForMatch({version:currentRules},true)).filter(([code])=>!recipesFor(currentRules)[code]).map(([code,r])=>code+" · "+r.name).join("   /   ");
+  book.append(links,combos,variants,localCombos);
   $("move-list").showModal();
 }
 let cornerRequest = 0;
@@ -1426,7 +1428,7 @@ function paintHud(m = match) {
     (m.race && m.options.contract==="levels"));
   const comboRoute=m.version>=31 && !training && !replay && !response && !chase && !gear && !m.pin && !m.lock &&
     !m.standCount && !m.result && !m.intermission && !comboAim.guard && !manualComboOverride && ["ready","attack"].includes(p.mode) &&
-    nextCombo(m,p,nearest(m,p),recipesFor(m.version));
+    nextCombo(m,p,nearest(m,p),recipesForMatch(m,!!gym?.openRulesCard&&!ws&&!replay));
   const chainButtons=comboRoute?.choices?.map(choice=>choice.next)??[comboRoute?.next];
   padLabels.punch.classList.toggle("chain-next",chainButtons.includes("P"));
   padLabels.kick.classList.toggle("chain-next",chainButtons.includes("K"));
