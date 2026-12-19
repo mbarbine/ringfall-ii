@@ -40,7 +40,7 @@ import {recoveryStep} from "./contact-recovery.js";
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
-import {comboTransitionTicks} from "./combo-transition.js";
+import {comboTransitionTicks,explicitStrikeHandoff} from "./combo-transition.js";
 import {keepStrikeSupport} from "./strike-handoff.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
@@ -389,6 +389,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         rules:a.rules,previousMode:previous.mode,previousTarget:previous.target,mode:f.mode,
         target:f.target,kind:f.strikeKey,combo:f.combo,tick,windTicks:(incoming?.anticipationDuration??0)*60,
         base:previous.duration,committed:instance||restart,
+        explicitHandoff:explicitStrikeHandoff(previous,f,tick),
         excluded:!!(press||f.flight||f.airFrom||turningKick(f.action)||runningLine(f.action)||
           risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
       });
@@ -427,6 +428,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   previous.action = f.action;
   previous.target = f.target;
   previous.actionInstance=f.actionInstance;
+  previous.actionPressId=f.actionPressId;
+  previous.strikeKey=f.strikeKey;
+  previous.specialMotion=!!(press||gear||f.flight||f.airFrom||f.launch||f.rack||f.stepIn?.drive||
+    turningKick(f.action)||runningLine(f.action)||risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear");
   previous.standingStrike=standingStrike;
   previous.outside=f.outside;
   previous.age = f.age;
