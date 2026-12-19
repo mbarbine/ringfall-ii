@@ -59,3 +59,10 @@ test('large deterministic balance matrix never turns a healthy ordinary cut into
  }
  assert.equal(n,7776);
 });
+
+test('ordinary low kick at catalog strength can collapse an exhausted damaged support leg',()=>{
+ const m=move('low_kick',.24);
+ assert.equal(hit(f(),p(),m,'leg',35).fall,false);
+ assert.equal(hit(f(),p(5,{legHit:{side:-1,t:99,load:.98}}),m,'leg',35).fall,true);
+ assert.equal(hit(f(),p(5,{legHit:{side:1,t:99,load:.98}}),m,'leg',35).fall,false);
+});
