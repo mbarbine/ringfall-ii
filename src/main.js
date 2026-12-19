@@ -641,6 +641,9 @@ function showMovebook() {
           moves[standingStrike(f.id, { x, z, guard, act })].displayName;
   });
   book.append(strikes);
+  const aimedTip=document.createElement("p");
+  aimedTip.textContent="In local singles, hold Up (W or ↑) + Kick for a higher strike, or Down (S or ↓) + Kick for a low kick or sweep. Distance chooses the move; each tap keeps the direction you held when you pressed it. Running and jumping have their own kicks.";
+  book.append(aimedTip);
   const pressureTip=document.createElement("p");
   pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer. With 75 hype, tap Action to start a standing signature. Tap again during Pursue to step in for four stamina. A defender can guard or dodge.";
   book.append(pressureTip);
@@ -1536,6 +1539,12 @@ function paintHud(m = match) {
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
   if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,rush.kung??localControls.kick);
+  const aimed=localControls?.directedKick;
+  if(aimed && !lift && !reply && !targetKick){
+    const chord=(aimed.band==="upper"?"Up":"Down")+" + Kick";
+    label(coach,aimed.id ? chord+" · "+moves[aimed.id].displayName+(aimed.inReach?"":" · Step closer")
+      : chord+" · Not enough stamina");
+  }
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));

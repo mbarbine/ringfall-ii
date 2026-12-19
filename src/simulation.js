@@ -2,6 +2,7 @@ import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
+import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -112,6 +113,7 @@ export function cleanInput(raw = {}, rules = currentRules) {
     ...(Number.isSafeInteger(raw.pressId) && raw.pressId>=0?{pressId:raw.pressId}:{}),
     ...(raw.neutral===true?{neutral:true}:{}),
     ...(rules>=39 && raw.surge===true?{surge:true}:{}),
+    ...(rules>=39 && raw.act==="kick" && raw.aimKick===true?{aimKick:true}:{}),
   };
 }
 function makeFighter(id, slot, total, creation = null) {
@@ -2248,6 +2250,21 @@ function performAction(m, f, p, input, human=false) {
     return;
   }
   const choiceTarget=m.version>=31?decisionTarget(m,p):p;
+  const band=human && input.aimKick && aimedKickBand(m,f,p,input);
+  if(band && !heldPiece(m,f.slot)) {
+    const aimed=pickAimedKick(m,f,choiceTarget,band);
+    if(!aimed?.id){
+      f.actionRefusal={reason:"stamina",required:aimed?.required??0,available:f.stamina};
+      return;
+    }
+    if(startMove(f,aimed.id,p,m.version)){
+      // The vertical axis selected the target height; it isn't sprint intent.
+      commitStep(m,f,choiceTarget,{...input,x:0,z:0},false);
+      f.kicks++;
+      f.strikeKey="K";
+    }
+    return;
+  }
   if(human && !inStride(f) && !heldPiece(m,f.slot)) {
     const entry=reachIn(m,f,p,input,range);
     if(entry && launchStrike(m,f,p,input,entry))return;
