@@ -6,7 +6,7 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,localMovingStrike} from "./combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -1563,7 +1563,7 @@ function paintHud(m = match) {
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
-  const gripGuide=!training&&!gym&&!replay&&!lift&&!response
+  const gripGuide=!training&&(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
     ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
   coach.classList.toggle("grip-action-guide",!!gripGuide);
   if(gripGuide)label(coach,gripGuide);
@@ -2038,6 +2038,11 @@ function groundPrompt(venue) {
 // A missed paint must not strand a tap in the input queue or stall a room.
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
+function preserveMovingStrike(now,painting,seat=0) {
+  const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat);
+  if(pose?.resetInterpolation)localPrevious=null;
+  if(pose?.hold)pendingImpact=pose.hold;
+}
 function advancePlay(now, singleStep = false, painting = false) {
     // A timer can get to contact ahead of rAF. Hand the exact tick to the
     // renderer once, without blocking a hidden page or a room authority.
@@ -2126,6 +2131,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             input.noteTranslation(physical,cmd);
             stepOpenRulesExhibition(match,{0:cmd});
             observeLocalInput(match.players[0]);
+            preserveMovingStrike(now,painting,0);
             if(match.result){
               paused=true;
               credit=0;
@@ -2136,6 +2142,7 @@ function advancePlay(now, singleStep = false, painting = false) {
                 [["Rematch",()=>resetGym(true)],["Match desk",leave]]);
               break;
             }
+            if(pendingImpact)break;
             continue;
           }
           if(!gym.practice && input.pendingAction) {
@@ -2267,13 +2274,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             match.players[0].strikeKey && match.players[0].age === 1) {
           localPrevious = null;
           pendingImpact = { game:match, tick:match.tick, at:now };
-        } else if (!pendingImpact && localMovingStrike(match,replay,ws)) {
-          // Timer-driven input and multi-tick catch-up can both skip the
-          // first moving pose. Keep one paint, without replaying the input.
-          localPrevious=null;
-          if(!painting || credit>=DT)
-            pendingImpact={game:match,tick:match.tick,at:now,strikePose:true};
-        }
+        } else if (!pendingImpact) preserveMovingStrike(now,painting);
         timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();

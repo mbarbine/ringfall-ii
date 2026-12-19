@@ -31,3 +31,11 @@ export function localMovingStrike(match,replay,network,seat=0){
  const f=match.players?.[seat];
  return f?.mode==="attack" && f.age===1 && (f.strikeKey==="P" || f.strikeKey==="K");
 }
+
+// Standard and Open Rules use the same one-frame guarantee. When rAF is
+// already drawing the current tick and cannot advance again, no latch is due.
+export function movingStrikePaint(match,replay,network,now,painting,credit,dt,seat=0){
+ if(!localMovingStrike(match,replay,network,seat))return null;
+ return {resetInterpolation:true,hold:!painting||credit>=dt?
+   {game:match,tick:match.tick,at:now,strikePose:true}:null};
+}
