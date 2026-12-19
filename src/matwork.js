@@ -43,7 +43,10 @@ export function matPhase(f, style) {
   const hit=f.reaction;
   const strikePlan=f.rules>=39&&!catchFall&&!f.landed&&!f.matPlay&&!f.cornerLanding&&
     f.actionStartedAt===hit?.t&&hit?.collapse?.fall?hit.collapse:null;
-  const directionalEnd=Math.max(24,Math.min(36,f.duration-ticks));
+  // Manual wake can shorten a knockdown at age 24; never retime an active fall.
+  const initialDuration=Math.min(strikePlan?.downDuration??f.duration,84);
+  const initialRecovery=Math.max(1,Math.min(style.recoveryTicks+19,59,initialDuration-24));
+  const directionalEnd=Math.max(24,Math.min(36,initialDuration-initialRecovery));
   const directional=directionalFall(strikePlan,f.age,directionalEnd);
   return {rise,fall,sit,kneel,drive,lift,recoil,catchFall,protect:protect*(1-effort),crawl,
     phase,stroke:crawl?Math.sin(phase):0,...(strikePlan?{strikePlan,directionalEnd,directional}:{})};
