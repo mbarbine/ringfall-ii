@@ -29,3 +29,19 @@ test("ring crossing envelopes are bounded, distinct and continuous at endpoints"
  assert.ok(Object.values(ropeTravel(1,false,-1)).every(v=>v===0));
  assert.notDeepEqual(ropeTravel(.3,true,1),ropeTravel(.3,false,1));
 });
+
+test("explicit local follow-ups reserve the same paired landing, not a new target",()=>{
+ const thrower={...f,mode:"throw",age:43,duration:55,target:1},receiver={...p,mode:"thrown",target:0};
+ assert.equal(input({act:"kick",pressId:17},thrower,receiver).act,"kung");
+ assert.equal(input({act:"punch",pressId:18},thrower,receiver).act,"smack");
+ assert.equal(input({act:"kick",guard:true},thrower,receiver).act,"kick");
+ assert.equal(input({act:"kick"}, {...thrower,age:30},receiver).act,"kick");
+ assert.equal(input({act:"kick"},thrower,{...receiver,target:2}).act,"kick");
+});
+test("a remote downed opponent cannot block climbing; an eligible cover still wins",()=>{
+ const corner={...f,x:5.4,z:4},down={...p,mode:"down"};
+ const assist=(cmd,cover)=>simpleCombatInput(m,corner,down,cmd,v,route,()=>cover);
+ assert.deepEqual(assist({act:"action"},false),{act:"action",x:-1,z:-1});
+ assert.deepEqual(assist({act:"action"},true),{act:"action"});
+ assert.deepEqual(assist({act:"corner",pressId:7},true),{act:"action",pressId:7,x:-1,z:-1});
+});
