@@ -1,3 +1,4 @@
+import {createRuntimeBoundary} from "./runtime-fault.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -892,6 +893,7 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
+  runtimeBoundary.clear();
   closeGym();
   epoch++;stopPresentation();
   arena?.retireCard?.();
@@ -1903,6 +1905,7 @@ function finish() {
     openImpact();
 }
 function pause() {
+  if(runtimeBoundary.failure)return;
   releaseRoomInput();
   if(intro){skipEntrance();return;}
   if (showing) {
@@ -2248,7 +2251,10 @@ function releaseRoomInput() {
   pendingNeutral=false;
 }
 
-function serviceInput() {
+function serviceInput(){
+  runtimeBoundary.run("input / simulation",()=>match??ground?.m,serviceInputWork);
+}
+function serviceInputWork() {
   // Capture short pad presses between frames, including the entrance.
   input.pollGamepad(true);
   if(!input.active() || !match || paused)return;
@@ -2265,7 +2271,7 @@ function serviceInput() {
   if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
 }
 
-function frame() {
+function drawFrame() {
   // rAF's timestamp can predate the input microtask by a full GPU queue.
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
@@ -2327,7 +2333,25 @@ function frame() {
       }
     }
   }
+}
+const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
+  console.error("FRWF runtime fault",failure,error);
+  paused=true;credit=0;pendingImpact=null;localPrevious=null;
+  try{releaseRoomInput();}catch(e){console.warn("Release input failed",e);}
+  try{music.pause();crowd.pause();if(sound)muteEffects(audioCtx);}catch(e){console.warn("Mute failed",e);}
+  const details=JSON.stringify(failure,null,2);
+  const message="Tick "+(failure.tick??"unknown")+" · "+failure.stage+" · "+failure.message;
+  overlay("FRWF · Runtime recovery","Combat interrupted",message,[
+    ["Copy diagnostic",()=>{navigator.clipboard?.writeText(details).then(()=>{
+      $("overlay-text").textContent=message+" · Diagnostic copied";
+    }).catch(()=>{$("overlay-text").textContent=details;});if(!navigator.clipboard)$("overlay-text").textContent=details;}],
+    ["Match desk",leave]
+  ]);
+});
+function frame(){
+  // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
+  runtimeBoundary.run("frame / simulation / presentation",()=>match??ground?.m,drawFrame);
 }
 async function rankedMatch(){
   const token=beginView(),id=selectedBase("player");
