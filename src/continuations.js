@@ -5,6 +5,8 @@ import {inputReceipt} from "./command-queue.js";
 const inside={kung:"clinching_knee",smack:"collar_slap",headbutt:"tie_headbutt"};
 const buttons=["kung","smack","slam","drag","headbutt"];
 export function moveRow(f,p) {
+  if(f.rules>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle&&!f.matPlay.bridge)
+    return ["Body","Smack","Elbow","—","—"];
   if((f.mode==="mat" && f.action==="mount") || f.groundPress?.id==="mount")
     return ["Body","Head","—","—","—"];
   if(f.mode==="carrier")return ["Drive","Bomb","Press","Toss","Roll"];
