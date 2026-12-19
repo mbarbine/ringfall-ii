@@ -1,0 +1,5 @@
+# Unleashed phases 15–16 — grounded contact and confirmed grip continuity
+
+Base `ddd60c17b6432839d02fb9c839feba2282f0e275` (PR #68 merged). Current-rules presentation only. Distinct sampled ground receiver reactions for senton, elbow drop, leg drop, head plunge, mount and apron pull-out, plus subsequent mounted head, body and smack beats. Confirmed impact records own recoil; a miss cannot manufacture it. Blocks attenuate torso motion and raise a brief defensive screen; legacy presentation and actual hit resolution are unchanged. The local HUD can advertise Grab → Throw after two or more confirmed punches/kicks in the existing legal close-range grip context, with guard, queued input, target/floor, stamina and table exclusions. This is access to existing mechanics, not a new combo recipe or new ground move ID.
+
+New tests cover timing, bounded recoil, guard response, distinct families and legal grip advice. Full match-step, actual rig/floor contact and production qualification remain open. The rules-epoch/archive gate still applies to genuinely new authority moves.

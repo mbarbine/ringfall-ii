@@ -7,6 +7,7 @@ import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js"
 import {smooth} from "./motion.js";
 import {solveChain} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
+import {groundContactResponse} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
 const mountFloor={tip:0,bend:0};
@@ -38,8 +39,12 @@ export function matMotion(a,f) {
   const bridgeAge=free && g.bridge ? t-g.bridge.t : -1;
   const bridgeLift=bridgeAge>=0?smooth((bridgeAge-2)/7)*(1-smooth((bridgeAge-11)/9)):0;
   const bridgeCatch=bridgeAge>=0?smooth((bridgeAge-8)/6)*(1-smooth((bridgeAge-18)/8)):0;
-  const guardImpact=free && !g.bridge && last?.block && last.t===g.impact &&
+  const contact=a.rules>=39?groundContactResponse(g,t,impact):null;
+  const legacyGuard=free && !g.bridge && last?.block && last.t===g.impact &&
     t>=last.t && t-last.t<8 ? pulse(t-last.t,8) : 0;
+  // Keep the attacking hand fit continuous at its actual blocked contact.
+  const guardImpact=a.rules>=39 && f.mode==="grounded" && !g.bridge
+    ?Math.max(legacyGuard,contact?.screen??0):legacyGuard;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
   const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,9):0;
   const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
@@ -55,11 +60,12 @@ export function matMotion(a,f) {
     const mountContact=free && id==="mount" && g.freeCount && last?.t===g.impact ? last : null;
     // Guard absorbs the strike in the arms; a clean head or body contact
     // keeps a separate receiver recoil, sampled by recorded contact age.
-    const response=mountContact?.block ? .38*shock : shock;
-    const responseSide=mountContact?.side??g.side;
-    const across=mountContact && !mountContact.block && !mountContact.body ?
+    const modern=a.rules>=39;
+    const response=modern?(contact?.shock??0):mountContact?.block ? .38*shock : shock;
+    const responseSide=modern?(contact?.side??g.side):mountContact?.side??g.side;
+    const across=modern?responseSide*(contact?.across??0):mountContact && !mountContact.block && !mountContact.body ?
       responseSide*response*(mountContact.smack ? .37 : .26) : 0;
-    const torso=mountContact && !mountContact.block && mountContact.body ? response : 0;
+    const torso=modern?(contact?.torso??0):mountContact && !mountContact.block && mountContact.body ? response : 0;
     anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
       .12*responseSide*response+.15*tug+across,turn*1.32+.44*across);
@@ -80,7 +86,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock:response,tug,turn,dip,side:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:g.impacts?.at(-1)?.body};
+    return {receiver:true,shock:response,tug,turn,dip,side:modern?responseSide:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:modern?(contact?.body??false):g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
