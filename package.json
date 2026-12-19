@@ -26,7 +26,8 @@
     "test:contact": "node tools/guard-fit.mjs && node tools/cover-fit.mjs",
     "test:legacy": "node tools/check-legacy.mjs",
     "audit:unleashed": "node tools/unleashed-inventory.mjs",
-    "test:fight-lab:reciprocal": "node tools/fight-lab-reciprocal.mjs"
+    "test:fight-lab:reciprocal": "node tools/fight-lab-reciprocal.mjs",
+    "test:controls": "node --test tests/slam-control-regression.test.js tests/local-combat-journey.test.js tests/simple-combat-rope.test.js"
   },
   "dependencies": {
     "three": "0.187.0"

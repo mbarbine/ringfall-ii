@@ -52,7 +52,8 @@ import {landingInput} from "./continuations.js";
 import {releaseChoice,landingArc,canChooseRelease} from "./breakfall.js";
 import {placeOpening,surge,loadRope,springReturn,reachIn} from "./live-wire.js";
 import {startCard,scoreCard,specialty} from "./wild-card.js";
-import { acceleration,directActions,handCall,slamCall,launchCall } from "./roughhouse.js";
+import { acceleration,directActions,handCall,slamCall,launchCall,roughThrows } from "./roughhouse.js";
+import {orphanedPairs} from "./pair-recovery.js";
 import { legLoad, recordLeg } from "./footwork.js";
 import { counterWindow, insideBot, steerTie, arcs, pressureInside } from "./infighting.js";
 import { finishBeat, insideCommand, resolveInside } from "./inside.js";
@@ -1170,6 +1171,7 @@ function carryTick(m, f, input) {
     return true;
   }
   if (f.mode !== "carrier") return false;
+  if(m.version>=39&&input.act==="slam")input={...input,act:"punch",requestedAct:"slam"};
   const p = m.players[f.target];
   if (p?.mode !== "carried") {
     ready(f);
@@ -1501,6 +1503,23 @@ function answerParry(m,f,p,input) {
   f.returning=weave?"weave":true;
   return true;
 }
+// Reserve the actual authored release cost before buying a standing tie.
+function payableSlam(m,f,input,reserve=0) {
+  const budget=f.stamina-reserve,selected=input.slamMove??slamCall(m,f,input);
+  if(moves[selected]?.staminaCost<=budget)return selected;
+  if(Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return null;
+  const candidates=roughThrows.flat().map(row=>row[0]).filter(id=>moves[id].staminaCost<=budget);
+  return candidates.find(id=>!f.recentThrows?.slice(-2).includes(id))??candidates[0]??null;
+}
+function repairPairs(m) {
+  if(m.version<39||m.pin||m.lock||m.standCount||m.intermission)return;
+  for(const {fighter,partner} of orphanedPairs(m.players)){
+    ready(fighter);
+    fighter.vx=fighter.vz=fighter.speed=0;
+    fighter.rear=false;fighter.turnStart=null;
+    emit(m,"release",fighter,partner,"Broken hold · Reset stance").pairRecovery=true;
+  }
+}
 function performAction(m, f, p, input, human=false) {
   let key = input.act;
   if (!key || !p) return;
@@ -1576,6 +1595,11 @@ function performAction(m, f, p, input, human=false) {
       emit(m,"drag",f,p,"Drag · Steer the tie");
       return;
     }
+    if(m.version>=39 && slam && f.mode==="ready") {
+      const selected=payableSlam(m,f,input,10);
+      if(!selected){f.actionRefusal={reason:"stamina",required:10+moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
+      input={...input,slamMove:selected};
+    }
     key=slam && f.mode==="grip"?"throw":"grapple";
     input={...input,act:key};
   }
@@ -1620,7 +1644,7 @@ function performAction(m, f, p, input, human=false) {
         if(m.tick<(f.gripReadyAt??0) || f.rear && f.turnStart && f.age<19 ||
           f.inside && m.tick<(f.inside.readyAt??Infinity)) {
           if(f.commit?.pressId!=null)inputReceipt(f,m.tick,f.commit,"canceled","replaced");
-          f.commit={...input};return;
+          f.commit={...input,...(m.version>=39&&slam?{act:"slam"}:{})};return;
         }
         if(f.rear && key==="action" && input.guard) {
           if(m.players.length!==2 || m.options.format==="brawl" || f.outside) {
@@ -1630,7 +1654,9 @@ function performAction(m, f, p, input, human=false) {
           applyLock(m,f,receiver);return;
         }
         const called=f.rear && ["full_nelson_slam","german_suplex","olympic_slam"].includes(input.releaseCall)?input.releaseCall:null;
-        const id=called??(slam && !f.rear?slamCall(m,f,input):gripThrow(m,f,receiver,
+        const chosen=slam && !f.rear?(m.version>=39?payableSlam(m,f,input):slamCall(m,f,input)):null;
+        if(slam&&!f.rear&&!chosen){f.actionRefusal={reason:"stamina",required:moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
+        const id=called??(slam && !f.rear?chosen:gripThrow(m,f,receiver,
           slam?{...input,act:"throw",requestedAct:"throw"}:input)),cost=moves[id].staminaCost;
         if(f.stamina<cost){f.actionRefusal={reason:"stamina",required:cost,available:f.stamina};return;}
         const rear=f.rear,finish=!!f.gripLink && !f.rear && !input.guard,
@@ -2187,7 +2213,7 @@ function performAction(m, f, p, input, human=false) {
         if(canChooseRelease(m))f.releaseMove={pending:true,start:m.tick};
       }
       if(drag)f.haul={start:m.tick,x:input.x,z:input.z};
-      emit(m,"grip",f,p,slam?"Slam · "+moves[slamCall(m,f,input)].displayName:drag?"Drag · Steer the tie":"Tie-up");
+      emit(m,"grip",f,p,slam?"Slam · "+moves[input.slamMove??slamCall(m,f,input)].displayName:drag?"Drag · Steer the tie":"Tie-up");
     } else startMove(f, "grapple_miss", p);
     return;
   }
@@ -2350,6 +2376,7 @@ function advance(m, f, p, input, human=false) {
     m.tick>=(f.gripReadyAt??0) && (!f.inside || m.tick>=(f.inside.readyAt??Infinity)) &&
       (!f.rear || !f.turnStart || f.age>=19):m.tick-f.claspAt>=gripTicks(m))) {
     if(!input.act)input=f.commit;
+    else if(m.version>=39&&input.pressId!==f.commit.pressId)inputReceipt(f,m.tick,f.commit,"canceled","replaced");
     delete f.commit;
   }
   if(f.mode==="grip" && f.inside)input=finishBeat(m,f,input);
@@ -3915,6 +3942,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     betweenFalls(m);
     if (m.intermission) return;
   }
+  repairPairs(m);
   observeVisible(m);
   const inputs = m.players.map((f) => {
     const human=Object.hasOwn(commands,f.slot);

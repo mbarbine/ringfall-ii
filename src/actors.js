@@ -74,7 +74,7 @@ const tex = (url, body=false) =>
   cached(textures, (body?"body:":"hair:")+url, async () => {
     const t = await assetScheduler.run(()=>images.loadAsync(url),body?10:6);
     t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = body?8:4;
     return body?prepareGarment(t):t;
   });
 const v = new T.Vector3(),

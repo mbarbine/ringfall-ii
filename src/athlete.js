@@ -278,6 +278,9 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         float dermisGrain=fract(dot(fract(dermisCell*.1217),fract(dermisCell.zxy*.0913)+11.73));
         float dermisMix=frModern*skin*dermisFade*(dermisGrain-.5);
         diffuseColor.rgb*=1.+dermisMix*vec3(.062,.041,.033);
+        float toneFade=1.-smoothstep(.50,1.75,length(fwidth(frLocal))*24.);
+        float skinTone=sin(frLocal.x*24.+sin(frLocal.y*18.))*sin(frLocal.z*21.-frLocal.y*13.);
+        diffuseColor.rgb*=1.+frModern*skin*toneFade*skinTone*vec3(.035,.022,.018);
         ${photo && chad?chadFace:""}
         ${complexion}
         ${beard}
@@ -306,7 +309,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         vec3 clothDx=dFdx(-vViewPosition),clothDy=dFdy(-vViewPosition);
         vec3 clothR1=cross(clothDy,normal),clothR2=cross(normal,clothDx);
         float clothDet=dot(clothDx,clothR1);
-        float surfaceRelief=reliefGain+clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011;
+        float surfaceRelief=reliefGain+clothRelief+frInk*.00075+frTrimMask*.00051+film*.00045+skin*frWet*bead*.00011+dermisMix*.00018;
         if(abs(clothDet)>.0000000001)
           normal=normalize(abs(clothDet)*normal-sign(clothDet)*
             (dFdx(surfaceRelief)*clothR1+dFdy(surfaceRelief)*clothR2));
@@ -332,7 +335,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-17-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-18-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, iris, look, jaw, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

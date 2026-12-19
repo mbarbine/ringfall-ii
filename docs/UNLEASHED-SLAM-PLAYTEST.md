@@ -1,0 +1,7 @@
+# Playtest correction — Slam, stuck pairs and visual detail
+
+Base 5856ae5344461cffed5f9758121863d0da65bdd2. Direct main integration requested. Standing Slam reserves a payable release before spending the tie acquisition fee, preserves the Slam command when queued for settled hands, and retains the original selection. Slam during a shoulder carry now requests an existing powerbomb release. Superseded commits receive a cancellation receipt. Invalid reciprocal grip/throw/carry ownership is repaired on the current authority clock; valid pairs, including rope spills, are not interrupted. This can change current-rules replays that encounter a previously orphaned pair. Archived rules 30–38 are not modified. Current-rules replay and ranked regression qualification is required.
+
+Desktop Cinema shadows use 2048 square maps rather than 1024; body texture anisotropy increases to 8; the current skin shader adds filtered complexion variation and relief. No new authored mesh or photographic asset is claimed.
+
+Run npm run test:controls, npm test, npm run test:legacy, npm run build and npm run test:browser. New tests assert resolved hit events and HP change, not merely an animation or queued receipt, for direct standing, tie, carried and downed-opponent slams on both seats; also punches, kicks, corner climbing, and orphan recovery. The actual full dependency graph exceeded the connector call limit. These integration fixtures have not yet been executed in this session; isolated reciprocal pair checks passed. Browser/hardware and production qualification remain open.
