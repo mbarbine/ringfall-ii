@@ -136,6 +136,7 @@ import {openMatRoster,normalizeOpenMatCast} from "./open-mat-roster.js";
 import {firstExchangeLesson, createFirstExchange, firstExchangeCue, firstExchangePartner, observeFirstExchange} from "./first-exchange.js";
 import {counterClinicLesson,createCounterClinic,counterClinicCue,counterClinicPartner,observeCounterClinic} from "./counter-clinic.js";
 import {throwClinicLesson,createThrowClinic,throwClinicCue,throwClinicPartner,observeThrowClinic} from "./throw-clinic.js";
+import {matDefenseLesson,createMatDefense,matDefenseCue,matDefensePartner,observeMatDefense} from "./mat-defense-clinic.js";
 let gym=null;
 let takeover=null, chances=null;
 let highlights = new Highlight(),
@@ -1678,7 +1679,7 @@ async function play(
         const matCast=isOpenMat?normalizeOpenMatCast(...game.options.ids):null;
         gym={lesson,practice:!!guide||isOpenMat||openRules,guide,rate:isOpenMat?localMat?.rate??1:1,
           next:0,matMode,matCast,matDraft:matCast,openRulesCard:openRules?gameOptions:null};
-        if(isOpenMat)seat=openMatSeat(matMode);
+        seat=isOpenMat?openMatSeat(matMode):lesson.seat??0;
         showGym();
       }
       if(!gym && !branch && game.players.length===2 && game.options.mode!=="training")story=new BoutStory();
@@ -2083,7 +2084,7 @@ function advancePlay(now, singleStep = false) {
             break;
           }
           const openMat=gym.practice&&gym.lesson===freeMountLesson;
-          const activeSeat=openMat?openMatSeat(gym.matMode):0;
+          const activeSeat=openMat?openMatSeat(gym.matMode):gym.lesson.seat??0;
           const cmd=gym.practice?input.sample(match.players[activeSeat],match.version):gym.lesson.script[match.tick]??{};
           if(gym.practice && activeSeat===0 && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
@@ -2625,11 +2626,12 @@ const openRulesLesson=Object.freeze({
   hint:"Fight the CPU. Mount a downed opponent with Guard + Punch.",
   script:Object.freeze({})
 });
-const gymLessons=[firstExchangeLesson,counterClinicLesson,throwClinicLesson,freeMountLesson,openRulesLesson,...sequences];
+const gymLessons=[firstExchangeLesson,counterClinicLesson,throwClinicLesson,matDefenseLesson,freeMountLesson,openRulesLesson,...sequences];
 const guideByLesson=new Map([
   [firstExchangeLesson,{create:createFirstExchange,cue:firstExchangeCue,partner:firstExchangePartner,observe:observeFirstExchange}],
   [counterClinicLesson,{create:createCounterClinic,cue:counterClinicCue,partner:counterClinicPartner,observe:observeCounterClinic}],
   [throwClinicLesson,{create:createThrowClinic,cue:throwClinicCue,partner:throwClinicPartner,observe:observeThrowClinic}],
+  [matDefenseLesson,{create:createMatDefense,cue:matDefenseCue,partner:matDefensePartner,observe:observeMatDefense}],
 ]);
 const makeGymGuide=(lesson,m)=>guideByLesson.get(lesson)?.create(m)??null;
 const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide);
@@ -2686,7 +2688,7 @@ function resetGym(practice,keepPress=false) {
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
   match=createMatch(gym.openRulesCard??gameOptions);
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
-  seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):0;
+  seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
   localPrevious=pendingImpact=null;
@@ -2706,6 +2708,7 @@ for(const lesson of gymLessons)$("gym-choice").add(new Option(lesson.title,lesso
 $("first-exchange").onclick=()=>play(gymOptions(firstExchangeLesson));
 $("counter-clinic").onclick=()=>play(gymOptions(counterClinicLesson));
 $("throw-clinic").onclick=()=>play(gymOptions(throwClinicLesson));
+$("mat-defense-clinic").onclick=()=>play(gymOptions(matDefenseLesson));
 $("gym-quick").onclick=()=>quickMatch();
 $("gym").onclick=()=>play(gymOptions(sequences[0]));
 $("open-mat-practice").onclick=()=>play(gymOptions(freeMountLesson));

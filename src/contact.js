@@ -1,6 +1,7 @@
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
 import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
+import {checkedShinTarget} from "./checked-shin-target.js";
 import {rearGermanWaist} from "./rear-german-waist.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
@@ -1010,6 +1011,7 @@ function aimStrike(actor, f, partner, opponent) {
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
   // Block along the strike's own line. A low check lifts a shin while
   // a body guard drops the facing arm, leaving the other hand at the brow.
+  let raisedShin=null;
   if (guarded && zone !== "head") {
     const brace = partner.contacts[actor.strikeSide < 0 ? 1 : 0];
     const low = zone === "leg";
@@ -1024,6 +1026,7 @@ function aimStrike(actor, f, partner, opponent) {
       partner.root.localToWorld(wrist);
       pole.set(brace.side*.32,low?.04:-1,low?1:-.35).applyQuaternion(partner.root.quaternion);
       solveChain(shield,wrist,pole);
+      if(low)raisedShin=shield;
     }
   }
   const bone = guarded
@@ -1034,7 +1037,7 @@ function aimStrike(actor, f, partner, opponent) {
         ? (/^inside_/.test(f.action) ? partner.bones.rightShin : partner.bones.leftShin)
         : partner.bones.chest;
   if (!chain || !bone) return;
-  bone.getWorldPosition(palm);
+  if(!checkedShinTarget(palm,wrist,raisedShin,{rules:actor.rules,kick,guarded,zone}))bone.getWorldPosition(palm);
   const hook = f.action === "left_hook" || f.action === "right_hook";
   // The wrist, knee and ankle sit behind the contact surface. Leave
   // clearance for the closed hand, kneepad or heel and the rival's kit.
