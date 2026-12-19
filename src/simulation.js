@@ -1024,7 +1024,11 @@ function contact(m,f,p,prepared=null) {
         if(code==="PPK")qualify(m,f,"one-two");
       }
     }
-    const { fall, duration } = hitBalance(f, p, a, m.tick, m.version);
+    // New strike authority is isolated to the already opt-in local exhibition.
+    // Standard rules-39 rooms and recorded commands retain their original outcomes.
+    const localFall=activeOpenRules.has(m)&&!heldGear&&f.action!=="spear"&&p.hp>0&&
+      !p.flight&&!p.airFrom&&!p.wire&&["ready","attack","stun","taunt","rush","sidestep","dodge"].includes(p.mode);
+    const { fall, duration } = hitBalance(f, p, a, m.tick, m.version,localFall);
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
@@ -1050,11 +1054,20 @@ function contact(m,f,p,prepared=null) {
     if (m.version>=8 && f.action==="spear") {
       knockdown(m,p,1.86);
       emit(m,"drive",f,p,"Circuit Breaker Spear");
-    } else if (fall) knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
-    else {
+    } else if (fall) {
+      // Down geometry, bounds, pin and ground targeting share the canonical
+      // heel-to-head lane. Presentation retains the original facing in the plan.
+      const plan=p.reaction?.collapse;
+      if(plan?.fall)p.angle=plan.groundFacing;
+      knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
+    } else {
       const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
       state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
-      if(wire)p.wire=wire;
+      if(wire){p.wire=wire;if(p.reaction?.collapse)delete p.reaction.collapse;}
+    }
+    if(p.reaction?.collapse) {
+      const {kind,direction,axis}=p.reaction.collapse;
+      hit.collapse={kind,direction,axis};
     }
     terminal(m, f, p);
     return;
