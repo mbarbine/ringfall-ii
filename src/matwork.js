@@ -2,7 +2,7 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
-import {directionalFall} from "./strike-fall.js";
+import {directionalFallForPose} from "./strike-fall.js";
 
 const localYaw=new Vector3(0,1,0), across=new Vector3(1,0,0);
 const fallTurn=new Quaternion(),fallTwist=new Quaternion(),fallRecovery=new Quaternion();
@@ -65,8 +65,7 @@ export function matBody(actor,f,k,style) {
   const yaw=side*.44*lift+.15*k.stroke*pullUp, leanRoll=side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp;
   place(actor, height+.105*recoil-.085*pull+.044*post+.052*pullUp, z-.11*pull+.12*pullUp, pitch+.16*pull-.21*post+.66*pullUp,
     yaw,leanRoll);
-  const plan=actor.rules>=39 && !catchFall && !f.landed && !f.matPlay && !f.wake ? f.downStrikeFall : null;
-  const direction=plan && plan.direction!=="backward"?directionalFall(plan,f.age):null;
+  const direction=directionalFallForPose(f,actor.rules);
   if(!direction)return;
   // Roll around the local spine, not the deck normal. At the last sample
   // the head and boots meet the same supine pose as standard get-ups.
