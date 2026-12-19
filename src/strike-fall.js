@@ -18,7 +18,7 @@ export function strikeFall(f,p,move,zone,cost,tick){
   const risk=clamp((100-poise)/100*.72+wear*.24+fatigue*.12+speed*.09+strength*.14);
   let kind=poise<36?'reel':poise<65?'stagger':'check';
   if(leg){
-    if((sweep&&strength>=.45&&poise<=13&&risk>=.75)||(poise<=3&&wear>=.65&&strength>=.32))kind='fall';
+    if((sweep&&strength>=.45&&poise<=13&&risk>=.75)||(poise<=3&&wear>=.65&&strength>=.32)||(poise<=2&&wear>=.85&&strength>=.24))kind='fall';
     else if(poise<=17&&risk>=.73)kind='knees';
     else if(poise<=39&&risk>=.54)kind='knee';
   }else if(poise<=2&&(strength>=.24||num(p.hp,100)<35))kind='fall';
