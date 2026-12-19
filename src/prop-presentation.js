@@ -12,7 +12,12 @@ export function settlePresentation(obj,tick,ground,reduced=false){
  const ry=(s.angle??obj.restAngle??0)+(s.spin??0)*(reduced?.65:age);
  const rz=moving?.13*Math.sin(18*age)*(1-u)**2:0;
  const lift=moving?Math.max(0,(s.y-ground)*(1-smooth))+Math.max(0,(s.vy??0)*age-4.9*age*age)*(1-u):0;
- return {rx,ry,rz,lift};
+ // Canonicalize signed zero: at the settled tick the rz term is a negative
+ // value times (1-u)**2 === 0, which is -0 in IEEE 754, while the reduced
+ // path returns literal 0. Strict equality (and deepStrictEqual) tells
+ // them apart, so the module returns +0 for any zero it produces.
+ const z=v=>v===0?0:v;
+ return {rx:z(rx),ry:z(ry),rz:z(rz),lift:z(lift)};
 }
 export function gripYaw(left,right,facing){
  const x=right.x-left.x,z=right.z-left.z;

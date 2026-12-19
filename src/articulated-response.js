@@ -149,6 +149,26 @@ export function articulatedFall(actor,f,m,reduced=false) {
   if(!weight)return;
   const time=Math.min(age/60,.9);
   if(down) {
+    // Rules 39 landmark support is computed from the pose this call was
+    // handed, before any articulated rotation is applied, with the lift a
+    // previous call left in the pivot taken back out of the measurement.
+    // The correction is then a pure function of the recorded pose: a cold
+    // seek and a warm run enter with the same pose and receive the same
+    // lift, instead of the lift feeding on live world positions that
+    // already include this layer's own earlier output.
+    let lift39=0,prevLift39=0;
+    if(m.version>=39){
+      prevLift39=actor.articulatedLift??0;
+      actor.root.updateMatrixWorld(true);
+      actor.bones.head.getWorldPosition(origin);
+      actor.bones.pelvis.getWorldPosition(pelvis);
+      actor.bones.chest.getWorldPosition(chest);
+      const headLift39=Math.max(0,actor.root.position.y+.125-(origin.y-prevLift39))*smooth(age/4)*fade;
+      const torsoLift39=reduced?0:landmarkLift(
+        [{y:pelvis.y-prevLift39,radius:.115},{y:chest.y-prevLift39,radius:.135}],
+        actor.root.position.y,weight);
+      lift39=Math.max(headLift39,torsoLift39);
+    }
     const bend=angularImpulse(time,force*1.6),neck=angularImpulse(Math.max(0,time-.022),force*2.1,125,15,.24);
     actor.bones.chest.rotateX(bend*.52*fade);
     actor.bones.chest.rotateZ(side*bend*.76*fade);
@@ -158,10 +178,19 @@ export function articulatedFall(actor,f,m,reduced=false) {
       // A small coupled angular response transfers load from trunk to neck.
       // The existing head clearance and limb IK remain responsible for contacts.
       const recoil=m.version>=39?bodyRecoil(time,force,material,side):coupledRecoil(time,force,material,side);
+      // The v39 proximal recoil is applied from the pelvis/abdomen entry
+      // orientation, not composed onto whatever orientation the bone
+      // currently happens to hold: restore the entry quaternion first, so
+      // the term depends on the recorded pose alone. (Pelvis and abdomen
+      // are untouched earlier in this call, so these snapshots, taken
+      // here, are the entry orientations.)
+      const pelvisEntry=actor.bones.pelvis.quaternion.clone();
+      const abdomenEntry=actor.bones.abdomen?.quaternion.clone();
       // Small proximal motion feeds the existing distal limb solver; no root translation.
       if(m.version>=39){
-        actor.bones.pelvis.rotateX(.45*recoil.pelvis*weight);
-        actor.bones.abdomen?.rotateX(.58*recoil.abdomen*weight);
+        actor.bones.pelvis.quaternion.copy(pelvisEntry).rotateX(.45*recoil.pelvis*weight);
+        if(actor.bones.abdomen&&abdomenEntry)
+          actor.bones.abdomen.quaternion.copy(abdomenEntry).rotateX(.58*recoil.abdomen*weight);
       }
       actor.bones.chest.rotateX(.48*recoil.torso*weight);
       actor.bones.chest.rotateZ(.55*recoil.roll*weight);
@@ -178,15 +207,17 @@ export function articulatedFall(actor,f,m,reduced=false) {
       actor.bones.head.rotateY(side*neck*(sling?.26:.09)*fade);
     }
     actor.root.updateMatrixWorld(true);
-    actor.bones.head.getWorldPosition(origin);
-    const headLift=Math.max(0,actor.root.position.y+.125-origin.y)*smooth(age/4)*fade;
-    // The linked torso solver may lower the chest or pelvis even if the head clears.
-    // Correct these proximal landmarks before solving the hands and boots.
-    if(m.version>=39&&!reduced){
-      actor.bones.pelvis.getWorldPosition(pelvis);actor.bones.chest.getWorldPosition(chest);
-      const torsoLift=landmarkLift([{y:pelvis.y,radius:.115},{y:chest.y,radius:.135}],actor.root.position.y,weight);
-      actor.pivot.position.y+=Math.max(headLift,torsoLift);
-    }else actor.pivot.position.y+=headLift;
+    if(m.version>=39){
+      // Apply the entry-computed support as a delta against the lift
+      // already in the pivot, so repeating this call at the same recorded
+      // pose is idempotent and no history accumulates in the pivot.
+      actor.pivot.position.y+=lift39-prevLift39;
+      actor.articulatedLift=lift39;
+    }else{
+      actor.bones.head.getWorldPosition(origin);
+      const headLift=Math.max(0,actor.root.position.y+.125-origin.y)*smooth(age/4)*fade;
+      actor.pivot.position.y+=headLift;
+    }
     actor.pivot.updateWorldMatrix(true,true);
   }
   actor.bones.pelvis.getWorldPosition(pelvis);actor.bones.chest.getWorldPosition(chest);

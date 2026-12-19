@@ -240,8 +240,13 @@ export class ImpactFX {
       const turn=hit.flight==="turn" || /heel_drop|wheel_kick|roundhouse|spinning|hook|slap|crescent|switch_high/.test(hit.move);
       const burst=heavy || turn;
       const strength=Math.min(1.42,.64+.61*(hit.impulse??1));
-      // Increase readability of existing confirmed bleeding at normal camera distance.
-      const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66))*(m.version>=39?1.22:1) : 0;
+      // Increase readability of existing confirmed bleeding at normal camera
+      // distance. The v39 readability gain rides on droplet size (see
+      // sizeScale below), never on volume: volume sets the droplet count,
+      // and the spray contract is readability without adding particles, so
+      // the count stays identical across versions for the same marked hit.
+      const volume=marked ? studio.bleed*(.54+.46*(hit.bleed??.66)) : 0;
+      const sizeScale=marked && m.version>=39?1.22:1;
       const count=firstBell?sprayCount(hit,volume,mat,guard,burst,strength):mat?39:guard?10:marked?48:Math.round(18*strength);
       const shear=(hit.side??1)*(hit.zone==="head"?.74:hit.zone==="leg"?.37:.16);
       const stride=compactSprayStride(m.version,compact,count);
@@ -303,7 +308,7 @@ export class ImpactFX {
           (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
         const accent=sprayAccent(m.version,red,mist,guard,i,age);
         const readability=m.version>=39&&red&&!guard?1.62:1;
-        const visibleSize=(size*(1+1.55*accent)+.0026*accent)*standingMarkedScale(standing,red,hit.impulse,accent)*readability;
+        const visibleSize=(size*(1+1.55*accent)+.0026*accent)*standingMarkedScale(standing,red,hit.impulse,accent)*readability*sizeScale;
         const vertical=vy*(1-drag*travel)-9.81*travel;
         const horizontal=Math.hypot(vx,vz)*(1-drag*travel);
         dummy.rotation.set(-Math.atan2(vertical,horizontal),Math.atan2(vx,vz),0,"YXZ");
