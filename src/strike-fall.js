@@ -73,3 +73,11 @@ export function directionalFall(plan,age,settleBy=36){
   const prone=u*(1-turn),brace=smooth((age-6)/13)*(1-turn);
   return {u,hip:1-.868*u+.055*Math.sin(Math.PI*turn),z:-.998*u,pitch:Math.PI/2*u,yaw,twist:Math.PI*turn,prone,brace};
 }
+
+// A queued get-up is not a pose transition. Keep the recorded fall lane
+// until the directional sampler finishes; matBody blends the actual rise.
+export function directionalFallForPose(f,rules){
+  if(rules<39||f.mode!=="down"||f.landed||f.matPlay)return null;
+  const plan=f.downStrikeFall;
+  return plan&&plan.direction!=="backward"?directionalFall(plan,f.age):null;
+}
