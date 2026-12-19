@@ -6,7 +6,7 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "./combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -68,6 +68,7 @@ import {pressure} from "./pressure.js";
 import {opening} from "./crossfire.js";
 import { recipesFor,recipesForMatch } from "./impact.js";
 import {confirmedGripAdvice} from "./confirmed-grip-advice.js";
+import {gripActionGuide} from "./grip-action-guide.js";
 import {tableOnFloor,cutsTable} from "./table.js";
 import {chaseCue,chaseLesson,winding,runnerReadCue} from "./pursuit.js";
 import { canFeint } from "./rhythm.js";
@@ -640,6 +641,9 @@ function showMovebook() {
           moves[standingStrike(f.id, { x, z, guard, act })].displayName;
   });
   book.append(strikes);
+  const aimedTip=document.createElement("p");
+  aimedTip.textContent="In local singles, hold Up (W or ↑) + Kick for a higher strike, or Down (S or ↓) + Kick for a low kick or sweep. Distance chooses the move; each tap keeps the direction you held when you pressed it. Running and jumping have their own kicks.";
+  book.append(aimedTip);
   const pressureTip=document.createElement("p");
   pressureTip.textContent="In matches, tap Punch or Kick with a neutral stick for range assistance. Change levels twice in three clean hits for Aftershock. A miss or block breaks the run. Answer a plain block or miss with a fast hit for Riposte. Look for the gold timer. With 75 hype, tap Action to start a standing signature. Tap again during Pursue to step in for four stamina. A defender can guard or dodge.";
   book.append(pressureTip);
@@ -1535,6 +1539,12 @@ function paintHud(m = match) {
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
   if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,rush.kung??localControls.kick);
+  const aimed=localControls?.directedKick;
+  if(aimed && !lift && !reply && !targetKick){
+    const chord=(aimed.band==="upper"?"Up":"Down")+" + Kick";
+    label(coach,aimed.id ? chord+" · "+moves[aimed.id].displayName+(aimed.inReach?"":" · Step closer")
+      : chord+" · Not enough stamina");
+  }
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
@@ -1553,6 +1563,10 @@ function paintHud(m = match) {
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
+  const gripGuide=!training&&(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
+    ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
+  coach.classList.toggle("grip-action-guide",!!gripGuide);
+  if(gripGuide)label(coach,gripGuide);
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);
@@ -1583,6 +1597,7 @@ function beginView() {
   optionalFeedback.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
+  $("coach").classList.remove("grip-action-guide");
   music.pause();
   crowd.pause();
   muteEffects(audioCtx);
@@ -1689,6 +1704,12 @@ async function play(
       focusUntil = 0;
       const {localMat,...gameOptions}=selected;
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
+      // Fresh local singles opt in. Replays and branches use the setting
+      // saved on their own match card, not the current game's default.
+      if(!saved && !branch && gameOptions.mode==="singles"){
+        gameOptions.strikeFalls=true;
+        gameOptions.strikeContact="situational-v1";
+      }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(
@@ -2017,14 +2038,19 @@ function groundPrompt(venue) {
 // A missed paint must not strand a tap in the input queue or stall a room.
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
-function advancePlay(now, singleStep = false) {
+function preserveMovingStrike(now,painting,seat=0) {
+  const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat);
+  if(pose?.resetInterpolation)localPrevious=null;
+  if(pose?.hold)pendingImpact=pose.hold;
+}
+function advancePlay(now, singleStep = false, painting = false) {
     // A timer can get to contact ahead of rAF. Hand the exact tick to the
     // renderer once, without blocking a hidden page or a room authority.
     const realTime=responsiveCombat(match,replay,ws,studio);
     if(pendingImpact){
-      if(impactPaintGate(pendingImpact,match,ws,now,singleStep,realTime)==="wait"){
+      if(impactPaintGate(pendingImpact,match,ws,now,singleStep,realTime,painting)==="wait"){
         // A draw latch must not consume elapsed combat time in responsive play.
-        if(!realTime)updateAt=Math.max(updateAt,now);
+        if(!realTime&&!pendingImpact.strikePose)updateAt=Math.max(updateAt,now);
         return;
       }
       pendingImpact=null;
@@ -2105,6 +2131,7 @@ function advancePlay(now, singleStep = false) {
             input.noteTranslation(physical,cmd);
             stepOpenRulesExhibition(match,{0:cmd});
             observeLocalInput(match.players[0]);
+            preserveMovingStrike(now,painting,0);
             if(match.result){
               paused=true;
               credit=0;
@@ -2115,6 +2142,7 @@ function advancePlay(now, singleStep = false) {
                 [["Rematch",()=>resetGym(true)],["Match desk",leave]]);
               break;
             }
+            if(pendingImpact)break;
             continue;
           }
           if(!gym.practice && input.pendingAction) {
@@ -2246,7 +2274,7 @@ function advancePlay(now, singleStep = false) {
             match.players[0].strikeKey && match.players[0].age === 1) {
           localPrevious = null;
           pendingImpact = { game:match, tick:match.tick, at:now };
-        }
+        } else if (!pendingImpact) preserveMovingStrike(now,painting);
         timing?.observe(match, cmd);
         highlights.record(match);
         if (match.phase === "result") finish();
@@ -2338,7 +2366,7 @@ function drawFrame() {
     }else closeImpact();
   }
   if (screen === "game" && !paused) {
-    advancePlay(now);
+    advancePlay(now,false,true);
     if (ground) arena.draw(ground.m, dt);
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;

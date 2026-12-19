@@ -2,6 +2,8 @@ import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
+import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
+import {usesSituationalStrikes,describeStrikeContact} from "./strike-context.js";
 // A single fixed-step rules engine runs local bouts, replays and authoritative rooms.
 import {
   setPieces,
@@ -112,6 +114,7 @@ export function cleanInput(raw = {}, rules = currentRules) {
     ...(Number.isSafeInteger(raw.pressId) && raw.pressId>=0?{pressId:raw.pressId}:{}),
     ...(raw.neutral===true?{neutral:true}:{}),
     ...(rules>=39 && raw.surge===true?{surge:true}:{}),
+    ...(rules>=39 && raw.act==="kick" && raw.aimKick===true?{aimKick:true}:{}),
   };
 }
 function makeFighter(id, slot, total, creation = null) {
@@ -271,6 +274,9 @@ export function createMatch(options = {}) {
   if(mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
+  // Recorded on new local cards; absent on historical rules-39 tapes.
+  if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
+  if(match.options.strikeFalls && options.strikeContact==="situational-v1")match.options.strikeContact=options.strikeContact;
   if(mode==="training" && ["mat","apron","thunder"].includes(match.options.drill))
     resetMatDrill(match);
   match.lock=null;
@@ -425,6 +431,11 @@ function state(f, mode, duration = 0, action = null, target = null) {
       cancelPresses(f,f.clock,"interrupted");
   }
   if(f.crawl)delete f.crawl;
+  if(f.downStrikeFall)delete f.downStrikeFall;
+  if(f.reaction?.strikeFall){
+    const {strikeFall:_,...reaction}=f.reaction;
+    f.reaction=reaction;
+  }
   if(f.wire)delete f.wire;
   if(f.releaseMove)delete f.releaseMove;
   if(f.missedLift)delete f.missedLift;
@@ -526,6 +537,7 @@ function awardFall(m, winner, method) {
     if(m.version>=6)Object.assign(p,{bait:null,feint:false,pressSide:null});
     if(m.version>=5)Object.assign(p,{rear:false,switches:0,turnStart:null,sell:null,guardContact:null});
     if (p.coast) p.coast=0;
+    if(p.downStrikeFall)delete p.downStrikeFall;
     Object.assign(p, next, {
       scout: p.scout,
       hits: p.hits,
@@ -708,9 +720,9 @@ function strikeDamage(m, f, p, a, kind) {
   return a.damage*balance.damageScale*(.77+strong*.003)*fresh*damageFactor(m,p,kind==="signature");
 }
 
-function observeHit(m, f, p, a, kind) {
+function observeHit(m, f, p, a, kind, profile=null) {
   const before = p.hp;
-  const dmg = strikeDamage(m, f, p, a, kind);
+  const dmg = strikeDamage(m, f, p, a, kind)*(profile?.damageScale??1);
   p.hp = Math.max(0, p.hp - dmg);
   f.hype = clamp(
     f.hype +
@@ -824,20 +836,22 @@ function contactFrame(m, f, p) {
     range = Math.hypot(dx, dz);
   const forward = dx * Math.sin(f.angle) + dz * Math.cos(f.angle);
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
-  if (
-    range > Math.min(a.maximumRange, elbow ? 1.02 : 2.65) ||
-    (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)) ||
-    (m.version>=9 && f.strikeKey && range > reachLimit(a)) ||
-    (m.version>=9 && a.category==="finisher" && range>1.13) ||
-    (m.version >= 8 && f.action === "rebound" && range > 1.13) ||
-    (m.version >= 6 && range > strikeEnvelope(a, age, fighters[f.id].physics, f.feint, p.guard)) ||
-    forward < (elbow ? -.21 : .12) ||
-    lateral > .62
-  )
-    return;
-  return {a,age,elbow,down,dx,dz,range,
+  const limit=Math.min(a.maximumRange,elbow?1.02:2.65,
+    m.version>=9 && f.strikeKey?reachLimit(a):Infinity);
+  if(range>limit || forward<(elbow?-.21:.12) || lateral>.62 ||
+     (m.version>=9 && a.category==="finisher" && range>1.13) ||
+     (m.version>=8 && f.action==="rebound" && range>1.13) ||
+     (tableOnFloor(m,f) && !elbow && cutsTable(m.table,f,p)))return;
+  const envelope=m.version>=6?strikeEnvelope(a,age,fighters[f.id].physics,f.feint,p.guard):Infinity;
+  if(range>envelope)return;
+  const guarding=p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1;
+  const situational=!guarding && p.mode!=="dodge" && venues[m.options.venue].ring &&
+    usesSituationalStrikes(m,f,p,a) && !heldPiece(m,f.slot);
+  const profile=situational?describeStrikeContact(f,p,a,{dx,dz,range,lateral,
+    reach:Math.min(limit,envelope)},contactZone(f.action),m.tick):null;
+  return {a,age,elbow,down,dx,dz,range,profile,
     ...(m.version>=31?{pressure:pressure(m,f,p),reply:opening(m,f,p)}:{}),
-    guarding:p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1,
+    guarding,
     parry:m.version>=14 && p.guardStart!=null && p.mode==="ready" &&
       !heldPiece(m,p.slot) && (deflectable(f) || m.version>=26 && p.guardStep?.low &&
         f.strikeKey==="K" && contactZone(f.action)==="leg"),dodge:p.mode==="dodge"};
@@ -985,7 +999,12 @@ function contact(m,f,p,prepared=null) {
     p.combo=p.buffer=null;
     if(m.version<31 && p.pendingPresses?.length)p.pendingPresses.length=0;
   }
-  const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind);
+  const profile=heldGear?null:frame.profile;
+  const hit = observeHit(m, f, p, a, heldGear ? "gear-hit" : kind,profile);
+  if(profile){
+    hit.contactQuality=profile.quality<.68?"glancing":profile.driven?"into-motion":"clean";
+    if(hit.contactQuality==="glancing")hit.label+=" · Glancing";
+  }
   if (heldGear) hit.label = equipment[heldGear.kind].name + " · Hardware Check";
   if (m.version >= 4 && a.category === "aerial") {
     if (elbow) f.airFrom = {...f.airFrom, connected:true,
@@ -1024,11 +1043,10 @@ function contact(m,f,p,prepared=null) {
         if(code==="PPK")qualify(m,f,"one-two");
       }
     }
-    // New strike authority is isolated to the already opt-in local exhibition.
-    // Standard rules-39 rooms and recorded commands retain their original outcomes.
-    const localFall=activeOpenRules.has(m)&&!heldGear&&f.action!=="spear"&&p.hp>0&&
-      !p.flight&&!p.airFrom&&!p.wire&&["ready","attack","stun","taunt","rush","sidestep","dodge"].includes(p.mode);
-    const { fall, duration } = hitBalance(f, p, a, m.tick, m.version,localFall);
+    const venue=venues[m.options.venue];
+    const directional=m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
+      !f.flight && !f.airFrom && f.action!=="spear" && ["quick","heavy"].includes(a.category);
+    const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional,profile);
     if (m.version >= 3) {
       const { zone, side, impulse } = p.reaction;
       Object.assign(hit, { zone, side, impulse });
@@ -1069,6 +1087,31 @@ function contact(m,f,p,prepared=null) {
     if(p.reaction?.collapse) {
       const {kind,direction,axis}=p.reaction.collapse;
       hit.collapse={kind,direction,axis};
+      knockdown(m,p,1.05+(100-p.hp)*.011);
+      if(plan) {
+        const x=Math.sin(plan.axis),z=Math.cos(plan.axis);
+        // The established mat position is boot-based. Keep the new mat
+        // trajectory off ropes/props when the whole body cannot fit.
+        const extent=Math.max(1.95,1.77+p.reaction.travel);
+        const clear=Math.abs(p.x+extent*x)<venue.x-.12 && Math.abs(p.z+extent*z)<venue.z-.12 &&
+          !bodyOnTable(m,{...p,angle:plan.groundFacing});
+        if(clear) {
+          p.angle=plan.groundFacing;
+          p.reaction.angle=plan.axis;
+          p.downStrikeFall={...plan,source:f.slot};
+          hit.fallDirection=plan.direction;
+        }
+      }
+    } else {
+      const wire=loadRope(m,f,p,venue,hit,a);
+      state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
+      if(wire)p.wire=wire;
+      else if(plan) {
+        p.reaction.strikeFall=plan;
+        p.reaction.angle=plan.axis;
+        if(plan.zone==="leg")p.reaction.travel*=plan.kind==="knee"||plan.kind==="knees"?.36:.58;
+        hit.balance=plan.kind;
+      }
     }
     terminal(m, f, p);
     return;
@@ -2262,6 +2305,21 @@ function performAction(m, f, p, input, human=false) {
     return;
   }
   const choiceTarget=m.version>=31?decisionTarget(m,p):p;
+  const band=human && input.aimKick && aimedKickBand(m,f,p,input);
+  if(band && !heldPiece(m,f.slot)) {
+    const aimed=pickAimedKick(m,f,choiceTarget,band);
+    if(!aimed?.id){
+      f.actionRefusal={reason:"stamina",required:aimed?.required??0,available:f.stamina};
+      return;
+    }
+    if(startMove(f,aimed.id,p,m.version)){
+      // The vertical axis selected the target height; it isn't sprint intent.
+      commitStep(m,f,choiceTarget,{...input,x:0,z:0},false);
+      f.kicks++;
+      f.strikeKey="K";
+    }
+    return;
+  }
   if(human && !inStride(f) && !heldPiece(m,f.slot)) {
     const entry=reachIn(m,f,p,input,range);
     if(entry && launchStrike(m,f,p,input,entry))return;
@@ -2556,7 +2614,15 @@ function advance(m, f, p, input, human=false) {
       return;
     }
   }
-  if (f.mode==="down" && !f.landed && f.age===13 && bodyOnTable(m,f)) {
+  if(f.mode==="down" && f.downStrikeFall && f.age===24) {
+    const plan=f.downStrikeFall, source=m.players[plan.source]??f;
+    const force=clamp(f.reaction?.impulse??.67,.4,1.17);
+    const x=f.x+.83*Math.sin(plan.axis),z=f.z+.83*Math.cos(plan.axis);
+    // Presentation cue only: do not double-charge a strike as prop damage.
+    Object.assign(emit(m,"fall-land",source,f,"Mat landing"),{x,z,deck:[x,z,force*.72],
+      impulse:force,fallDirection:plan.direction});
+  }
+  if (f.mode==="down" && !f.downStrikeFall && !f.landed && f.age===13 && bodyOnTable(m,f)) {
     const last=m.events.findLast(e=>e.target===f.slot && e.outcome==="hit");
     const source=m.players[last?.slot] ?? p;
     if (source) {

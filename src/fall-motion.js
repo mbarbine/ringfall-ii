@@ -31,7 +31,8 @@ export function fallMotion(actor,f,m) {
   const {head,chest}=actor.bones, floor=actor.root.position.y;
   const mat=venues[m.options.venue].floor==="canvas" && !f.outside;
   const hit=f.landed?f.sell:f.reaction;
-  const side=hit?.side || actor.motion.lead;
+  const fall=!f.landed ? f.downStrikeFall : null;
+  const side=fall?.side || hit?.side || actor.motion.lead;
   const mass=fighters[f.id].physics.massKg;
   const gain=Math.min(1.48,(hit?.impulse??(.84+(hit?.weight??.15)*.8))*
     Math.sqrt(105/mass))*(1-smooth((age-29)/17))*(1-smooth(actor.mat.rise/.12))*
@@ -48,6 +49,12 @@ export function fallMotion(actor,f,m) {
     chest.rotateX((spin?.062:.21)*spring(t,24,7)*gain);
     actor.pivot.position.y+=rebound(t,spin?.83:1.31,mat?.31:.17)*gain;
     head.rotateY(side*(spin?.26:.09)*neck);
+  }
+  if(fall){
+    // On the inexpensive phone rig, sell the first contact without the
+    // full joint-integrator. The neck and tips still follow below.
+    actor.pivot.position.y+=rebound(t,fall.direction==="backward"?1.04:.83,mat?.26:.16)*gain;
+    chest.rotateZ(side*.15*shake);
   }
   chest.rotateY(side*.29*shake);
   chest.rotateX(.14*shake);

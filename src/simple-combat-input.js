@@ -2,12 +2,15 @@
 // Local capture translation; record the resulting existing command before stepping.
 import {motionSituation,perchedAttackInput} from "./contextual-motion-input.js";
 import {selectAssistedRush} from "./predictive-combat.js";
+import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
 export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=>p.mode==="down",groundLegal=()=>false,acceleration=null){
  // This adapter only changes explicit local edges before the existing recorder.
  if(m.version<39||m.options.mode!=="singles"||m.pin||m.lock||m.standCount||m.intermission||!f||!p||input.neutral||input.guard||!input.act)return input;
  const situation=motionSituation(m,f,p,input,v);
  const {gap,motion,toward,same}=situation;
  if(!situation.valid)return input;
+ if(!situation.owned && !situation.prop && !situation.counter &&
+    aimedKickBand(m,f,p,input))return {...input,aimKick:true};
  if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run)
    return {...input,act:"throw"};
  if(f.mode==="throw"&&p.mode==="thrown"&&f.target===p.slot&&p.target===f.slot&&same&&
@@ -72,6 +75,13 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 // It does not consume an input, arm a queue, or promise an eventual contact.
 export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false,acceleration=null){
  const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal,acceleration).act;
+ if(f?.mode==="ready" && aimedKickBand(m,f,p,{...aim,act:"kick"})){
+   const edge=simpleCombatInput(m,f,p,{...aim,act:"kick"},v,earlyRoute,coverLegal,groundLegal,acceleration);
+   if(edge.aimKick){
+     const directedKick=pickAimedKick(m,f,p,aimedKickBand(m,f,p,edge));
+     if(directedKick)return {kick:directedKick.band==="upper"?"High kick":"Low kick",directedKick};
+   }
+ }
  if(f?.mode==="perched"){
    const labels={};
    for(const [act,alias,word] of [["headbutt","punch","Elbow dive"],["smack","punch","Elbow dive"],

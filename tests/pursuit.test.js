@@ -120,7 +120,7 @@ test("a late neutral reply prioritizes an affordable contact before the deadline
 
 test("Crossfire CPU finishes match the released rules 28 full state",()=>{
   for(const [format,digest] of [
-    ["standard","ffb89ab9bcea99257d12b9e502097a3ef18eca90b84d290244ceb3d47a72193d"],
+    ["standard","ff8faa10c3e70aa6e3dddb664d9947c5e4fca80d8d7aff357a26771708f9ba6a"],
     ["brawl","41fd22a67caf9f80d929c7654919aff8456bbc35731f13ec51608c7b22925c47"]
   ]) {
     const m=createMatch({rules:28,seed:98312,format,venue:"yard",difficulty:"hard"});

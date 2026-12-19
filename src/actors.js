@@ -345,6 +345,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
   }
   const continuous = previous.mode != null;
+  const directedDown=a.rules>=39 && f.mode==="down" && !f.landed && f.downStrikeFall?.kind==="fall";
+  if(directedDown)a.articulatedLift=0;
   const freshSample=!continuous;
   // A splash can land on someone already partway through a get-up.
   const refall = f.mode === "down" && previous.mode === "down" && f.age < previous.age;
@@ -373,6 +375,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
     previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    if(a.rules>=39 && f.mode==="stun" && f.reaction?.strikeFall)
+      previous.duration=/^knees?$/.test(f.reaction.strikeFall.kind)?6:4;
     if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
       previous.duration = strikes[f.action]?.since===31 ? 2.5 : 3.5;
     if(a.rules>=32 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom) {
@@ -401,6 +405,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       previous.duration=Math.max(previous.duration,f.guard?5:10);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
+    if(directedDown){
+      // Keep the outgoing world pose when the root adopts the recorded mat axis.
+      const rotate=fallYaw.setFromAxisAngle(fallYawAxis,a.root.rotation.y-f.angle);
+      previous.position.applyQuaternion(rotate);
+      previous.rotation.premultiply(rotate);
+    }
     for (const [bone, rot] of previous.joints) rot.copy(bone.quaternion);
     previous.mode = f.mode;
   }
@@ -510,6 +520,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     !flat && ["stun", "ready", "attack"].includes(f.mode)
       ? contactPose(f.reaction, tick - (f.reaction?.t ?? 0), a.rules)
       : null;
+  const collapse=a.rules>=39 && f.mode==="stun" && !f.wire && !f.guard && f.reaction?.strikeFall
+    ? supportCollapse(f.reaction.strikeFall,tick-f.reaction.t,f.duration) : null;
   const guardAge = f.guardContact ? tick - f.guardContact.t : -1;
   const guardYield =
     f.guard && guardAge >= 0 && guardAge < 13

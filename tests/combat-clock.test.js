@@ -1,7 +1,7 @@
 // tests/combat-clock.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit} from "../src/combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint} from "../src/combat-clock.js";
 import {normalizeTuning,migrateCombatTuning,localRate} from "../src/ultra.js";
 const match={version:39,phase:"live",tick:301,options:{mode:"singles"},players:[{mode:"attack",strikeKey:"P"}]};
 test("default combat is full speed even during punches and slams",()=>{
@@ -29,4 +29,17 @@ test("an unpainted impact is bounded and responsive credit is not discarded",()=
  assert.equal(combatCredit(.09,1000,1),.16);
  assert.equal(combatCredit(.09,1000,1,true),1/60);
  assert.equal(combatCredit(NaN,NaN,1),0);
+});
+test("a new local strike survives catch-up without latching an already-visible frame",()=>{
+ const card={...match,players:[{mode:"attack",strikeKey:"K",age:1}]};
+ const dt=1/60;
+ for(const [painting,credit] of [[false,0],[true,2*dt]]) {
+   const pose=movingStrikePaint(card,false,false,1200,painting,credit,dt);
+   assert.equal(pose.resetInterpolation,true);
+   assert.equal(impactPaintGate(pose.hold,card,false,1220,false,true,true),"wait");
+   assert.equal(impactPaintGate(pose.hold,{...card},false,1220,false,true,true),"clear");
+ }
+ assert.deepEqual(movingStrikePaint(card,false,false,1200,true,0,dt),{resetInterpolation:true,hold:null});
+ assert.equal(movingStrikePaint(card,false,true,1200,false,dt,dt),null);
+ assert.equal(movingStrikePaint(card,true,false,1200,false,dt,dt),null);
 });

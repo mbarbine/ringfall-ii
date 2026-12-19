@@ -1,8 +1,13 @@
 // src/matwork.js
-import { Quaternion, Vector3 } from "three";
+import { Euler, Quaternion, Vector3 } from "three";
 import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
 import {directionalFall} from "./strike-fall.js";
+
+const localYaw=new Vector3(0,1,0), across=new Vector3(1,0,0);
+const fallTurn=new Quaternion(),fallTwist=new Quaternion(),fallRecovery=new Quaternion();
+const fallEuler=new Euler(0,0,0,"YXZ"), fallHip=new Vector3();
+const wristSurface={tip:0,bend:0};
 
 const point = new Vector3(), pole = new Vector3(), current = new Vector3();
 const wrist = new Vector3(), elbow = new Vector3(), shoulder = new Vector3();
@@ -77,8 +82,26 @@ export function matBody(actor,f,k,style) {
   const post=actor.rules>=31 ? sit*(1-drive) : 0;
   // A supine crawl alternates the planted heel and opposite elbow.
   const pullUp=k.crawl*(.95+.05*k.stroke*k.stroke);
+  const yaw=side*.44*lift+.15*k.stroke*pullUp, leanRoll=side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp;
   place(actor, height+.105*recoil-.085*pull+.044*post+.052*pullUp, z-.11*pull+.12*pullUp, pitch+.16*pull-.21*post+.66*pullUp,
-    side*.44*lift+.15*k.stroke*pullUp, side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp);
+    yaw,leanRoll);
+  const plan=actor.rules>=39 && !catchFall && !f.landed && !f.matPlay && !f.wake ? f.downStrikeFall : null;
+  const direction=plan && plan.direction!=="backward"?directionalFall(plan,f.age):null;
+  if(!direction)return;
+  // Roll around the local spine, not the deck normal. At the last sample
+  // the head and boots meet the same supine pose as standard get-ups.
+  const weight=1-smooth(k.rise/.3), pivot=actor.pivot;
+  k.directionalBrace=direction.brace*weight;
+  fallHip.copy(actor.hipBind).applyQuaternion(pivot.quaternion).add(pivot.position);
+  fallHip.y+=(direction.hip-mix(1,.132,fall))*actor.hipBind.y*weight;
+  fallHip.z+=(direction.z+.998*fall)*actor.hipBind.y*weight;
+  fallTurn.setFromEuler(fallEuler.set(lean*(1-fall)+direction.pitch,direction.yaw,0));
+  fallTurn.multiply(fallTwist.setFromAxisAngle(localYaw,direction.twist));
+  // Preserve the existing get-up and recoil relative to the falling pose.
+  fallRecovery.setFromAxisAngle(across,mix(lean,-Math.PI/2,fall)).invert().multiply(pivot.quaternion);
+  fallTurn.multiply(fallRecovery);
+  pivot.quaternion.slerp(fallTurn,weight);
+  pivot.position.copy(fallHip).sub(point.copy(actor.hipBind).applyQuaternion(pivot.quaternion));
 }
 
 export function reachBody(actor, f) {
@@ -169,6 +192,11 @@ export function matSupport(actor,f,blend) {
       wrist.set(c.side*h*(.33+.046*press),.066+.079*press,h*(-1.16-.29*press));
       point.lerp(actor.root.localToWorld(wrist),k.crawl);
     }
+    const fallBrace=(k.directionalBrace??0)*blend;
+    if(fallBrace){
+      wrist.set(c.side*.34*h,.062,-1.31*h);
+      point.lerp(actor.root.localToWorld(wrist),fallBrace);
+    }
     point.y = Math.max(actor.root.position.y+.062,point.y);
     const catchWeight=(k.directional?.brace??0)*blend;
     if(catchWeight){
@@ -183,7 +211,8 @@ export function matSupport(actor,f,blend) {
         c.arm.lower.getWorldPosition(elbow).sub(c.arm.upper.getWorldPosition(shoulder));
         pole.lerp(elbow.normalize(),(1-post)*(1-k.crawl));
       }
-      solveChain(c.arm,point,pole,catchWeight?{tip:actor.root.position.y+.065,bend:actor.root.position.y+.06}:null);
+      if(fallBrace){wristSurface.tip=actor.root.position.y+.062;wristSurface.bend=actor.root.position.y+.052;}
+      solveChain(c.arm,point,pole,fallBrace?wristSurface:null);
     }
   }
 }

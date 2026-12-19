@@ -515,6 +515,16 @@ export function sampleFrame(a, b, t) {
       const own=b.viewer===i;
       if(p.releaseMove)p.releaseMove=publicRelease(p.releaseMove,
         own && ["grip","throw"].includes(p.mode));
+      if(b.options?.strikeFalls) {
+        const fallStart=b.tick-next.age;
+        if(next.downStrikeFall && next.mode==="down") {
+          if(p.mode==="down" && t>=fallStart){
+            p.downStrikeFall=next.downStrikeFall;
+            p.angle=next.downStrikeFall.groundFacing;
+          }else if(!f.downStrikeFall && t<fallStart)p.angle=f.angle;
+        }
+        if(p.mode!=="down")delete p.downStrikeFall;
+      }
     }
     return p;
   });
@@ -534,6 +544,7 @@ export function sampleFrame(a, b, t) {
 const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
   "dive-hit": 6,
   "gear-hit": 3,
+  "fall-land": 3,
   "chain-slam": 4,
   "gear-break": 4,
   spill: 6,
@@ -586,6 +597,7 @@ export class Highlight {
       players: m.players.map((f) => {
         const p = { id: f.id, slot: f.slot, stats: f.stats, design: f.design };
         for (const k of fields) p[k] = f[k];
+        if(f.downStrikeFall)p.downStrikeFall={...f.downStrikeFall};
         if(m.version>=39) {
           // Preserve a seekable frame when later contacts amend nested pose state.
           for(const k of ["releaseMove","crawl","wire","wear","guardContact","inside","reaction",

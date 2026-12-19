@@ -1,3 +1,4 @@
+import {strikeFall} from "./strike-fall.js";
 import {archivedRecipes} from "./archive/recipes.js";
 import {expandedComboBook,confirmedComboPrefix} from "./modern-combo-catalog.js";
 import {variation} from "./variations.js";
@@ -95,7 +96,7 @@ export function contactZone(action) {
   if (action==="rail_cross" || action==="arc_kick" || action==="shining_wizard_kick") return "head";
   return strikeZone(action);
 }
-export function hitBalance(f, p, move, tick, rules = 2, localFall = false) {
+export function hitBalance(f, p, move, tick, rules = 2, directional = false, contact = null) {
   const physics = fighters[p.id]?.physics,
     source = fighters[f.id]?.physics;
   const load =
@@ -116,19 +117,19 @@ export function hitBalance(f, p, move, tick, rules = 2, localFall = false) {
     running *
     load;
   const zone = contactZone(f.action);
-  const collapse=rules>=39&&localFall?strikeFall(f,p,move,zone,cost,tick):null;
-  p.poise = collapse?.poise ?? Math.max(0, reserve - cost);
-  const fall = collapse?.fall ?? (
-    move.category === "finisher" ||
+  const plan=directional?strikeFall(f,p,move,zone,cost,tick,contact):null;
+  p.poise = plan?.poise ?? Math.max(0, reserve - cost);
+  const fall = plan?.fall ??
+    (move.category === "finisher" ||
     (p.poise <= 2 && (move.knockdownStrength >= 0.24 || p.hp < 35)));
-  const mode = collapse?.mode ?? (fall
+  const mode = plan?.mode ?? (fall
     ? "fall"
     : p.poise < 36
       ? "reel"
       : p.poise < 65
         ? "stagger"
         : "check");
-  const duration = { fall: 25, reel: 21, stagger: 14, check: 8 }[mode]+(f.flight?Math.round(7*move.knockdownStrength):0);
+  const duration = (plan?.duration ?? { fall: 25, reel: 21, stagger: 14, check: 8 }[mode])+(f.flight?Math.round(7*move.knockdownStrength):0);
   const motion=rules>=26 && variation(f);
   const contactSpeed=rules>=26?Math.min(1.24,1+(f.stepIn?.travel??0)*.18+Math.min(4,p.speed??0)*.014):1;
   p.reaction = {
@@ -156,12 +157,18 @@ export function hitBalance(f, p, move, tick, rules = 2, localFall = false) {
   };
   if (rules >= 3) {
     const reaction = p.reaction;
-    reaction.impulse = limit(cost * contactSpeed / 27, 0.36, 1.26);
+    reaction.impulse = limit(cost * contactSpeed * (contact?.impactScale??1) / 27, 0.36, 1.26);
+    if(contact){
+      reaction.travel*=.76+.24*contact.quality+.11*contact.unstable;
+      if(!reaction.accent && contact.quality>=.68)
+        reaction.accent=zone==="body"?"fold":zone==="leg"?"trip":
+          plan?.direction==="side"?"turn":"snap";
+    }
     reaction.settle = Math.round(
       11 + (1 - (physics?.balanceRecovery ?? 0.7)) * 12 + fatigue * 5,
     );
   }
-  return { fall, duration };
+  return { fall, duration, ...(plan?{plan}:{}) };
 }
 export function recoverBalance(f, tick, rules = 2) {
   const hit = f.reaction;

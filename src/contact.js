@@ -19,6 +19,7 @@ import { kickChoreography } from "./kick-choreography.js";
 import { rememberSolvedLeg } from "./strike-handoff.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
+import {supportBoot} from "./strike-fall.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { freeSwing } from "./swing.js";
@@ -154,7 +155,8 @@ export function bindContacts(bones) {
 
 const sole=new Quaternion(),acrossAxis=new Vector3(1,0,0);
 const pitchBoot=new Quaternion();
-function plantBoot(foot, turn, roll=0,surface=null) {
+const kneeSurface={tip:0,bend:0};
+function plantBoot(foot, turn, roll=0, surface=null) {
   if (foot.yaw) turn=sole.setFromAxisAngle(UP,foot.yaw).premultiply(turn);
   pole.set(.09*foot.side,0,1).applyQuaternion(turn);
   solveChain(foot.leg,foot.placed,pole,surface);
@@ -205,6 +207,8 @@ export function plantFeet(actor, f, tick) {
   const newStep = actor.planted && (discontinuity || f.action !== old.action || f.age < old.age ||
     (actor.rules>=39 && f.actionInstance!==old.actionInstance));
   let sink = 0;
+  const collapse=actor.rules>=39 && f.mode==="stun" && !f.wire && !f.guard ? f.reaction?.strikeFall : null;
+  const collapseAge=collapse?tick-f.reaction.t:0;
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
     foot.roll=0;
@@ -252,7 +256,8 @@ export function plantFeet(actor, f, tick) {
       foot.anchor.copy(foot.placed);
     } else if(actor.rules>=39 && f.mode==="stun" && f.reaction && !f.guard &&
         tick>=f.reaction.t && tick-f.reaction.t<=f.duration){
-      const step=recoveryStep(f.reaction,tick-f.reaction.t,foot.side,style.lead,f.angle,f.duration);
+      const step=(collapse && supportBoot(collapse,collapseAge,f.duration,foot.side,f.angle)) ??
+        recoveryStep(f.reaction,tick-f.reaction.t,foot.side,style.lead,f.angle,f.duration);
       foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
       foot.roll=step.roll;foot.yaw=step.yaw;
@@ -405,8 +410,9 @@ export function plantFeet(actor, f, tick) {
   if(actor.planted || actor.tie || actor.rules>=39 && ["throw","carrier","pickup"].includes(f.mode)) groundPelvis(actor);
   for (const foot of actor.contacts) {
     if (!foot.leg || foot.phase === null) continue;
-    const knee=f.mode==="stun"&&!f.guard&&!f.wire&&["knee","knees"].includes(f.reaction?.collapse?.kind);
-    plantBoot(foot,turn,foot.roll,knee?{tip:actor.root.position.y+foot.ankle.y,bend:actor.root.position.y+.091}:null);
+    const knee=(collapse?.kind==="knee" || collapse?.kind==="knees") && collapseAge>0 && collapseAge<f.duration;
+    if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
+    plantBoot(foot,turn,foot.roll,knee?kneeSurface:null);
   }
   actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
 }
