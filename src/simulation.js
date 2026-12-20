@@ -1,4 +1,4 @@
-import {controlledHeading} from "./grip-movement-polish.js";
+import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
 import {liveLockFault} from "./hold-stability.js";
 import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord} from "./movement-dynamics.js";
 import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff} from "./kinetic-movement.js";
@@ -2583,7 +2583,7 @@ function advance(m, f, p, input, human=false) {
   }
   if(f.mode==="grip" && f.inside)input=finishBeat(m,f,input);
   if(f.mode==="grip"&&f.rear&&f.turnStart){
-    turnBehind(f,m.players[f.target]);
+    if(rearTurnActive(f,m.version))turnBehind(f,m.players[f.target]);
     if(f.age===19 && f.turnStart.release){
       if(!input.act)input=f.turnStart.release;
       delete f.turnStart.release;

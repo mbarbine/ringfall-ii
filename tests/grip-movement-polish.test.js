@@ -1,7 +1,7 @@
 // tests/grip-movement-polish.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {controlledHeading,gripSlamOption} from '../src/grip-movement-polish.js';
+import {controlledHeading,gripSlamOption,rearTurnActive} from '../src/grip-movement-polish.js';
 test('controlled pivots follow the shortest arc with no overshoot or instant reversal',()=>{
  for(const speed of [0,3,6])for(const traction of [.74,1,1.16])for(let i=0;i<360;i++){
   let heading=i*Math.PI/180;const target=heading+Math.PI*.99;
@@ -26,4 +26,10 @@ test('front grip offers a named real slam on either seat, and low stamina disabl
   assert.equal(gripSlamOption({...m,lock:{}},f,p,payable,moves),null);
   assert.equal(gripSlamOption(m,f,{...p,target:3},payable,moves),null);
  }
+});
+test('rear turn owns roots only during the authored nineteen ticks',()=>{
+ for(const age of [0,1,18,19])assert.equal(rearTurnActive({age,turnStart:{}},39),true);
+ for(const age of [20,21,85,240,NaN,-1])assert.equal(rearTurnActive({age,turnStart:{}},39),false);
+ assert.equal(rearTurnActive({age:10},39),false);
+ assert.equal(rearTurnActive({age:240,turnStart:{}},38),true);
 });

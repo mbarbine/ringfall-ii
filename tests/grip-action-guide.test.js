@@ -60,3 +60,12 @@ test("switching behind changes the guide and rear guard action offers a submissi
   assert.match(gripActionGuide(m,f,venue,keys,true),/REAR GRIP.*\n[\s\S]*submission/);
   assert.doesNotMatch(gripActionGuide({...m,options:{...m.options,format:"brawl"}},f,venue,keys,true),/submission/);
 });
+
+for(const slot of [0,1])test("settled rear switch does not re-anchor a translated pair on seat "+slot,()=>{
+  const {f,p,advance,run}=fixture(slot);
+  run(23);advance({act:"dodge",pressId:2});run(20);
+  assert.ok(f.rear&&f.age>=19&&f.mode==="grip");
+  f.x+=.3;p.x+=.3;const x=f.x,z=f.z;
+  advance();
+  assert.equal(f.mode,"grip");assert.ok(Math.hypot(f.x-x,f.z-z)<.02);
+});

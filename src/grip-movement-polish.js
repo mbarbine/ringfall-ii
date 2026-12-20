@@ -16,3 +16,7 @@ export function gripSlamOption(m,f,p,payable,moves){
  const id=payable(m,f,command);
  return {name:id&&moves[id]?'Slam · '+moves[id].displayName:'Slam · Low stamina',command,enabled:!!(id&&moves[id])};
 }
+// Once the authored switch ends, clearance and later inputs own the roots.
+export function rearTurnActive(f,rules){
+ return !!f?.turnStart&&(rules<39||Number.isFinite(f.age)&&f.age>=0&&f.age<=19);
+}
