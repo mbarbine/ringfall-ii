@@ -264,9 +264,12 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
   // A new edge may reserve the falling opponent's landing. An older strike
   // tail was cancelled above and can never become an automatic ground move.
   if(target?.mode==="down" && ["punch","kick","grapple","fly"].includes(direct.act))return direct;
-  const releaseAge=continuationAt(f);
+  const releaseAge=striking?continuationAt(f):f.duration;
   const gripAt=gripActionAt(f,queue[0]?.command.act??direct.act);
-  const released=!f.commit && (f.mode==="ready" || striking && f.age+1>=releaseAge ||
+  // advance increments age before releasing stun; dispatch on that same
+  // legal tick rather than waiting another fixed simulation step.
+  const recoveryEnds=recovering && f.duration>0 && f.age+1>=f.duration;
+  const released=!f.commit && (f.mode==="ready" || recoveryEnds || striking && f.age+1>=releaseAge ||
     tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
       (!f.inside || tick>=(f.inside.readyAt??Infinity)));
   if(direct.act && offense(direct.act)) {

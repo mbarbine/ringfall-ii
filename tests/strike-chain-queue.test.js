@@ -48,3 +48,22 @@ test('held run stays live while kick waits; guard and contextual lift overrides 
   assert.deepEqual(a.inputReceipts.filter(r=>r.status==='canceled').map(r=>r.pressId),[1,2]);
  }
 });
+
+test("a recovery strike dispatches on the exact legal transition tick",()=>{
+ const f={...fighter(),mode:"stun",age:22,duration:25,action:null,strikeKey:null};
+ const p=opponent();
+ assert.equal(commandFor(f,{act:"kick",pressId:1},100,39,p).act,null);
+ f.age=23;
+ assert.equal(commandFor(f,{},101,39,p).act,null);
+ f.age=24;
+ const released=commandFor(f,{},102,39,p);
+ assert.equal(released.act,"kick");
+ assert.equal(released.pressId,1);
+ assert.equal(released.pressedAt,100);
+ assert.equal(released.continuation,false);
+ assert.equal(f.pendingPresses.length,0);
+ inputReceipt(f,102,released,"started");
+ f.mode="ready";
+ assert.equal(commandFor(f,{},103,39,p).act,null);
+ assert.equal(f.inputReceipts.filter(r=>r.pressId===1&&r.status==="started").length,1);
+});

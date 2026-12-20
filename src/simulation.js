@@ -80,6 +80,7 @@ import {surgeCommand} from "./surge.js";
 import {objectAction,objectTick} from "./object-combat.js";
 import {beginExchange,decisionTarget,deferContact,deferTerminal,settleExchange,clearExchange} from "./symmetric-exchange.js";
 import {observeVisible,selectTarget,observedCounter} from "./intent-model.js";
+import {committedOpponent} from "./target-ownership.js";
 import {gripThrow,gripContest} from "./grip-intent.js";
 import {readApproach,recordDecision,settleDecisions} from "./exchange-read.js";
 import {contextualStrike,matchesButton} from "./combat-intent.js";
@@ -376,7 +377,9 @@ export function nearest(m, f) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.nearest(m, f);
   if(m.options.intentPolicy!=="classic") {
-    const selected=m.players[["attack","grip","held","throw","thrown","carrier","carried"].includes(f.mode)?f.target:f.intentTarget];
+    const committed=committedOpponent(m,f);
+    if(committed)return committed;
+    const selected=m.players[f.intentTarget];
     if(selected && selected!==f && !selected.eliminated && !onRopes(selected) &&
       !(m.options.mode==="tag" && selected.slot%2===f.slot%2) && selected.outside===f.outside)return selected;
   }
@@ -1587,15 +1590,24 @@ function resolveLock(m,inputs){
   const lock=m.lock,f=m.players[lock.owner],p=m.players[lock.defender];
   lock.age++; f.age=p.age=lock.age;
   const beat=Math.floor(lock.age/42);
+  const ownerInput=inputs[f.slot];
   if(liveStruggle(m) && struggle(m,p,"lock",inputs[p.slot],beatOpen(lock.age))) {
+    if(m.version>=39 && ownerInput.act)inputReceipt(f,m.tick,ownerInput,"canceled","escaped");
     m.lock=null;state(f,"stun",25);ready(p);
     p.hype=Math.min(100,p.hype+7);
     emit(m,"escape",p,f,"Broke the clutch");
     if(m.options.drill==="clutch")qualify(m,p,"break-lock");
     return;
   }
-  if(beatOpen(lock.age)){
-    if(inputs[f.slot].act==="action")lock.attack=beat;
+  const open=beatOpen(lock.age),already=lock.attack===beat;
+  if(m.version>=39 && ownerInput.act) {
+    const accepted=ownerInput.act==="action" && open && !already;
+    inputReceipt(f,m.tick,ownerInput,accepted?"started":"rejected",
+      accepted?"hold-pressure":ownerInput.act!=="action"?"unavailable":already?"beat-taken":"timing",
+      {move:"hold-pressure",target:p.slot,beat,age:lock.age});
+  }
+  if(open){
+    if(ownerInput.act==="action")lock.attack=beat;
     if(!liveStruggle(m) && inputs[p.slot].act==="grapple")lock.escape=beat;
   }
   // Score both commands together. Delivery order never decides the beat.
