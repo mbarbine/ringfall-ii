@@ -38,6 +38,7 @@ import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import {recoveryStep} from "./contact-recovery.js";
 import {supportCollapse} from "./strike-fall.js";
+const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
