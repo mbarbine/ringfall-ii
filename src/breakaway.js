@@ -1,3 +1,4 @@
+import {recordJumpHandoff} from "./air-handoff.js";
 // src/breakaway.js
 // Clip timings in simulation ticks. Each profile is a committed launch with
 // its own contact distance, maximum travel, landing and reaction.
@@ -75,7 +76,8 @@ export function flightPlan(f,p,input,id) {
   const rise=f.mode==="jump"?f.age:0;
   const start=jumpFlightStart(f);
   const travel=Math.min(s.travel,Math.max(0,gap-s.close));
-  return {start,side,travel,angle:Math.atan2(p.x-f.x,p.z-f.z),rise};
+  const jumpHandoff=recordJumpHandoff(f);
+  return {start,side,travel,angle:Math.atan2(p.x-f.x,p.z-f.z),rise,...(jumpHandoff?{jumpHandoff}:{})};
 }
 export function fly(f,clear) {
   const {wind}=flightProfile(f.action);

@@ -64,6 +64,7 @@ export function createGameplayEvidence(limit=600){
    for(const kind of ['hand','boot'])if(fit?.cornerSupport?.some(c=>c.kind===kind&&c.weight>0))fitCounts['cornerSupport:'+kind]=(fitCounts['cornerSupport:'+kind]??0)+1;
    if(fit?.cornerReach?.hands?.some(c=>c.weight>0)){const key='cornerReach:'+fit.cornerReach.stage;fitCounts[key]=(fitCounts[key]??0)+1;}
    if(fit?.gripPatches?.length)fitCounts['grip:contact']=(fitCounts['grip:contact']??0)+1;
+   if(fit?.airHandoff)fitCounts['kinetic:airHandoff']=(fitCounts['kinetic:airHandoff']??0)+1;
    for(const kind of ['jump','skid','landing'])if(fit?.kinetic?.[kind])fitCounts['kinetic:'+kind]=(fitCounts['kinetic:'+kind]??0)+1;
    if(fit?.cornerDismount){const key='cornerDismount:'+(fit.cornerDismount.kind??'voluntary');fitCounts[key]=(fitCounts[key]??0)+1;}
    return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};

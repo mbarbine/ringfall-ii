@@ -1,3 +1,4 @@
+import {airHandoffHeight} from "./air-handoff.js";
 // src/flight-pose.js
 import {aerialStyle} from "./breakneck.js";
 import {Vector3} from "three";
@@ -39,18 +40,20 @@ export function flightPose(a,f) {
   // Continue through the existing leap. A late downward punch must not
   // teleport a falling wrestler back to the apex.
   const peak=rise>17?Math.min(lift,start+.02):lift;
+  const inherited=airHandoffHeight(f.flight,f.age,wind,end,lift,sell==="catch");
+  if(a.qualification&&inherited!==null)a.qualification.airHandoff={start,height:inherited,velocity:f.flight.jumpHandoff.velocity,catching:sell==="catch"};
   if(sell==="catch") {
     // Close the arms on the descent. The plant and shoulder line meet
     // the next paired gather without cancelling the jump's initial height.
     const descend=smooth(t), coil=Math.sin(Math.PI*Math.min(1,t));
-    const height=start*(1-descend)+Math.max(.08,peak-start*.55)*coil-.072*curl;
+    const height=inherited??(start*(1-descend)+Math.max(.08,peak-start*.55)*coil-.072*curl);
     const scoop=reach*(1-.75*landing);
     const wheel=f.flight.finish==="mill_whirl", low=f.flight.finish==="quarry_spinebuster";
     centre(a,(low?.36:.16)*scoop+.15*curl,side*(wheel?.66:.22)*coil,
       side*(wheel?.24:.08)*coil,height,.09*scoop);
     return {catching:true,side,reach:scoop,load:coil,curl,low};
   }
-  const arc=start+(peak-start)*Math.sin(Math.min(1,t)*Math.PI*.5)-peak*landing;
+  const arc=inherited??(start+(peak-start)*Math.sin(Math.min(1,t)*Math.PI*.5)-peak*landing);
   if(launches[f.action]) {
     const wheel=f.action==="skywheel_high_kick",flip=f.action==="roll_high_kick";
     const butterfly=f.action==="butterfly_side_kick",double=f.action==="split_boot_kick";
@@ -65,12 +68,12 @@ export function flightPose(a,f) {
     const roll=side*((butterfly?1.23:wheel?.52:elbow?-.36:.11)*load+
       (low?.35:butterfly?.62:double?.08:wheel?.32:.14)*extend);
     const dip=start?0:.092*Math.sin(Math.PI*smooth(t/.26));
-    const height=arc+(flip?.18:butterfly?.13:0)*load-.12*curl-(low?.43*extend:0)-dip;
+    const height=inherited??(arc+(flip?.18:butterfly?.13:0)*load-.12*curl-(low?.43*extend:0)-dip);
     centre(a,pitch,yaw,roll,height,(elbow?.061:low?.235:.08)*extend);
     return {launch:true,side,elbow,wheel,flip,butterfly,double,low,load,curl,
       reach:extend,tuck:Math.min(1,arc*1.72+load*.74+curl*.72)};
   }
-  const height=arc-.14*curl-(low?.39*reach:0)-.47*gather;
+  const height=inherited??(arc-.14*curl-(low?.39*reach:0)-.47*gather);
   const style=aerialStyle[f.action];
   const pitch=(style?.[0]??(kick?-.26:press?.64:.22))*reach+.31*gather+.23*curl;
   const roll=side*((style?.[1]??(turn?.35:low?.40:.12))*reach-.11*load);
