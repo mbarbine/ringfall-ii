@@ -22,6 +22,7 @@ import { pose } from "./actors.js";
 import {powerbombRecoil} from "./powerbomb-recoil.js";
 import {conditionBreath} from "./condition-presentation.js";
 import {impactSettle} from "./impact-settle.js";
+import {applySpineRecoil} from "./spine-recoil.js";
 import {contactEnd} from "./exchange.js";
 import {moveAt} from "./league.js";
 import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
@@ -58,13 +59,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       const after=move?f.actionStartedAt+Math.floor(contactEnd(move)*60)+1:null;
       if(f.mode==="stun"||move&&Number.isFinite(after)){
         const s=impactSettle(f,m.events,m.tick,after);
-        if(s.chestX||s.chestZ||s.headX||s.headY){
-          actor.bones.chest?.rotateX(s.chestX);
-          actor.bones.chest?.rotateZ(s.chestZ);
-          actor.bones.head?.rotateX(s.headX);
-          actor.bones.head?.rotateY(s.headY);
-          actor.root.updateMatrixWorld(true);
-        }
+        applySpineRecoil(actor,s,f.mode==="stun"?f.reaction?.zone:undefined);
       }
     }
     if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
