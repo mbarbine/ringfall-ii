@@ -196,7 +196,8 @@ export function guidance(m, f, keys) {
   else if(up && m.version>=38 && !f.wake && !m.standCount && !m.pin && m.options.mode!=="training")
     cue=(f.crawl?.weight?"Crawling":"Steer to crawl")+" · "+action+" / Y Get Up"+(spring?" · Kick to sweep":"");
   else if(spring)cue="Punch to spring up · Kick to sweep · Action to roll";
-  else if(m.version>=24 && f.mode==="perched")cue="Punch: elbow · Kick: flying kick · Jump: dive · Action: climb down";
+  else if(m.version>=24 && f.mode==="perched")cue=(other?.mode==="down"?"Rival down · ":"")+
+    "Punch: elbow · Kick: flying kick · Grab: splash · Jump: dive · Action: climb down";
   else if (up) cue = f.wake ? "Getting up · Hold I / RB to guard" :
     action+" / Y Get Up · Steer to roll · Hold I / RB to guard";
   else if (snare) cue = "Ringside · "+grab+" / X Grab feet · "+action+" / Y Return";
@@ -214,7 +215,7 @@ export function guidance(m, f, keys) {
     grab: catchable?"Catch":f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
     punch: leap?"Air fist":spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
-    kick: leap?"Air kick":spring?"Sweep":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
+    kick: leap?"Air kick":spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
   };
@@ -265,7 +266,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   if (p.mode==="caught") return {word:"Action",cue:p.age<=24?"Hold Guard to slip free":"Pulled off balance"};
   if (m.lock || m.pin || spot || p.mode==="apron") return {word:"Action",cue:coach};
   if (p.mode==="held") return {word:"Action",cue:"Tap Counter to escape · Slide from Guard to reverse"};
-  if (p.mode==="perched") return {word:"Down",cue:m.version>=9?"Elbow, Splash or Kick to dive":"Tap Elbow or Kick to dive"};
+  if (p.mode==="perched") return {word:"Down",cue:m.version>=9?"Elbow · Splash · Kick · Dive · Action: climb down":"Tap Elbow or Kick to dive"};
   if(m.version>=17 && p.mode==="grip" && !guard && !p.rear && p.stamina>=12 &&
       p.hype<75 && !p.gripLink && (m.options.mode!=="training" || m.options.drill==="wreckage"))
     return {word:"Lift",command:"prop",cue:"Punch or Kick to throw · Lift to carry"};
