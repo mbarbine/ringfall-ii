@@ -2,6 +2,7 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
+import {cornerTakeoffHeight} from "./paired-motion.js";
 import {directionalFall,directionalFallForPose} from "./strike-fall.js";
 import {clearedCollapsePlan,allowsDirectionalFallback} from "./fall-presentation.js";
 
@@ -239,7 +240,7 @@ export function elbowBody(actor,f,wind,style) {
   const arc = Math.sin(fly*Math.PI);
   const h = actor.hipBind.y;
   const cushion = f.airFrom?.connected ? .11*fall : 0;
-  const height = .91+1.12*(f.airFrom?.lift??1)*(1-fly)/h+.84*arc/h+
+  const height = .91+(actor.rules>=39?cornerTakeoffHeight(f.airFrom?.lift):1.12*(f.airFrom?.lift??1))*(1-fly)/h+.84*arc/h+
     (.17*load-.72*fall+cushion)*(1-recovery);
   place(actor,height,.14*land,.17+.31*land,.16*style.lead*land,
     -style.lead*1.38*land);
@@ -257,7 +258,7 @@ export function splashBody(actor,f,wind) {
   const stretch = smooth((t-.25)/.64)*(1-rise);
   const h = actor.hipBind.y;
   const cushion = f.airFrom?.connected ? .17*flat : 0;
-  const height = 1+(1.12*(f.airFrom?.lift??1)*(1-t)+1.06*arc)/h +
+  const height = 1+((actor.rules>=39?cornerTakeoffHeight(f.airFrom?.lift):1.12*(f.airFrom?.lift??1))*(1-t)+1.06*arc)/h +
     (cushion-.81*flat)*(1-rise)-.13*Math.sin(Math.PI*rise);
   place(actor,height,.12*stretch,.1+(.65*stretch+.78*flat*(1-rise)),0,0);
   return {tuck,stretch,rise};

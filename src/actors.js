@@ -25,7 +25,7 @@ import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import {ropeTravel,ropeArmVector} from "./rope-travel-pose.js";
-import {cornerClimb} from "./paired-motion.js";
+import {cornerClimb,cornerTakeoffHeight} from "./paired-motion.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -721,7 +721,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const flight = Math.sin(Math.PI * fly),
       takeoff = f.airFrom?.lift ?? 1;
     pivot.position.y =
-      1.12 * takeoff * (1 - fly) + (0.83 + style.lift) * flight;
+      (a.rules>=39?cornerTakeoffHeight(takeoff):1.12*takeoff) * (1 - fly) + (0.83 + style.lift) * flight;
     pivot.rotation.x =
       (f.action === "aerial" ? 1.24 : .56) * flight;
     pivot.rotation.z =

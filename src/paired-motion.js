@@ -49,3 +49,12 @@ export function supportAdjustment(contacts,weight,remaining){
  const scale=length>limit?limit/length:1;
  return {x:x*scale,y:y*scale,z:z*scale,residual};
 }
+
+// The authority records clamp((climbAge+3)/20,.18,1), not metres.
+// Decode only its unambiguous interior; a saturated lift denotes a full perch.
+export function cornerTakeoffHeight(lift=1){
+ if(!Number.isFinite(lift))return 1.12;
+ if(lift<=.18)return 0;
+ if(lift>=1)return 1.12;
+ return cornerClimb(lift*20-3).height;
+}
