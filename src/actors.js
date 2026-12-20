@@ -26,7 +26,7 @@ import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import {ropeTravel,ropeArmVector} from "./rope-travel-pose.js";
 import {cornerClimb,cornerTakeoffHeight} from "./paired-motion.js";
-import {beginCornerDismount,cornerDismountActive} from "./corner-dismount.js";
+import {beginCornerDismount,beginCornerInterruption,cornerDismountActive,cornerInterruptionHeight} from "./corner-dismount.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -349,7 +349,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
   }
   if(a.rules>=39){
-    const descent=beginCornerDismount(previous,f,tick,style.lead);
+    const descent=beginCornerDismount(previous,f,tick,style.lead)??beginCornerInterruption(previous,f,tick,style.lead);
     if(descent)a.cornerDismount=descent;
     if(!cornerDismountActive(a.cornerDismount,f,tick))a.cornerDismount=null;
   }
@@ -413,7 +413,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     // delaying the authored contact of a committed strike or paired move.
     if(a.rules>=39 && !press && f.mode==="ready" && !f.launch && !f.rack)
       previous.duration=Math.max(previous.duration,f.guard?5:10);
-    if(a.cornerDismount&&previous.mode==="perched")previous.duration=Math.max(previous.duration,a.cornerDismount.duration);
+    if(a.cornerDismount&&previous.mode==="perched"){
+      if(a.cornerDismount.kind==="interrupted"){
+        previous.since=a.cornerDismount.start;
+        previous.duration=a.cornerDismount.duration;
+      }else previous.duration=Math.max(previous.duration,a.cornerDismount.duration);
+    }
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     if(directedDown){
@@ -1478,6 +1483,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     }
     aim(a, j, x, y, z);
   }
+  const interrupted=a.cornerDismount?.kind==="interrupted"?a.cornerDismount:null;
+  const groundHeight=a.pivot.position.y;
   const blend = smooth(
     (tick - previous.since) / previous.duration,
   );
@@ -1486,6 +1493,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
     for (const [bone, rot] of previous.joints)
       bone.quaternion.slerp(rot, 1 - blend);
+    a.root.updateMatrixWorld(true);
+  }
+  if(interrupted){
+    a.pivot.position.y=cornerInterruptionHeight(interrupted,tick,groundHeight);
     a.root.updateMatrixWorld(true);
   }
   if(f.rack?.origin && f.age<20) {
