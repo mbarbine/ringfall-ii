@@ -1,3 +1,4 @@
+import {defensiveStep} from "./defensive-step.js";
 import {pivotFootTarget} from "./pivot-support.js";
 import {skidBoot} from "./kinetic-movement.js";
 import {landingSupport} from "./landing-support.js";
@@ -184,6 +185,7 @@ export function plantFeet(actor, f, tick) {
   const continuousGait=Number.isFinite(f.gaitPhase);
   const circling=actor.rules>=23 && !f.rear && (f.mode==="grip" || f.mode==="held");
   const moving = f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
+  const backstep=actor.rules>=39?defensiveStep(f,style.lead,style.lead):null;
   const grounded =
     [
       "ready",
@@ -194,7 +196,7 @@ export function plantFeet(actor, f, tick) {
       "stun",
       "taunt",
       "carrier","lock","trapped","whipped","snare",
-    ].includes(f.mode) || actor.rules>=39 && f.mode==="pickup";
+    ].includes(f.mode) || actor.rules>=39 && f.mode==="pickup" || !!backstep;
   const groundedNow=grounded && (!f.flight || f.age>=f.duration-5) && moveAt(f.action,actor.rules)?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
@@ -234,6 +236,7 @@ export function plantFeet(actor, f, tick) {
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
     const landing=actor.rules>=39?landingSupport(f,tick,foot.side,style.lead):null;
+    const defense=backstep?defensiveStep(f,foot.side,style.lead):null;
     if (foot.phase === null || newStep&&(old?.runningSupport||old?.skidSupport)) {
       const carried=seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
         previous:old,next:f,tick,solvedTick:actor.tipTick});
@@ -248,6 +251,10 @@ export function plantFeet(actor, f, tick) {
       foot.leg.tip.getWorldPosition(goal);
       foot.placed.lerpVectors(goal,ideal,weight);
       foot.placed.y=Math.max(ideal.y,foot.placed.y);
+      foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
+    } else if(defense){
+      foot.placed.copy(ideal);foot.placed.x+=defense.x;foot.placed.y+=defense.y;foot.placed.z+=defense.z;
+      foot.roll=defense.roll;foot.yaw=defense.yaw;
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
     } else if (f.mode === "throw" && lowThrow(f.action)) {
       const u = f.age / f.duration;
@@ -425,7 +432,7 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(foot.placed);
     }
     foot.phase = phase;
-    if (!dismount && (landing || moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie)) {
+    if (!dismount && (defense ? !defense.swing : landing || moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie)) {
       // Bend into the step if the widest part of a stride exceeds leg reach.
       // Both legs must see the same adjusted hip height before either is solved.
       const { upper, first, second } = foot.leg;
@@ -443,6 +450,9 @@ export function plantFeet(actor, f, tick) {
     if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
     plantBoot(foot,turn,foot.roll,knee?kneeSurface:null,dismount?cornerDismountPlant(dismount,tick,foot.side):1);
     if(actor.qualification&&actor.rules>=39&&!dismount&&!actor.planted&&!actor.tie){
+      const defense=backstep?defensiveStep(f,foot.side,style.lead):null;
+      if(defense)(actor.qualification.defensiveSupport??=[]).push({side:foot.side,swing:defense.swing,phase:defense.phase,
+        goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
       const landing=landingSupport(f,tick,foot.side,style.lead);
       if(landing)(actor.qualification.landingSupport??=[]).push({side:foot.side,weight:landing.weight,gait:landing.gait,
         goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});

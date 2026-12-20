@@ -73,6 +73,7 @@ export function createGameplayEvidence(limit=600){
    if(fit?.gaitSupport?.length)fitCounts['gait:support']=(fitCounts['gait:support']??0)+1;
    if(fit?.pivotMotion)fitCounts['kinetic:pivot']=(fitCounts['kinetic:pivot']??0)+1;
    if(fit?.pivotSupport?.length)fitCounts['kinetic:pivotSupport']=(fitCounts['kinetic:pivotSupport']??0)+1;
+   if(fit?.defensiveSupport?.length===2)fitCounts['defense:backstep']=(fitCounts['defense:backstep']??0)+1;
    for(const kind of ['jump','skid','landing'])if(fit?.kinetic?.[kind])fitCounts['kinetic:'+kind]=(fitCounts['kinetic:'+kind]??0)+1;
    if(fit?.cornerDismount){const key='cornerDismount:'+(fit.cornerDismount.kind??'voluntary');fitCounts[key]=(fitCounts[key]??0)+1;}
    return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};

@@ -116,3 +116,32 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
   expect((await checkpoint(page,info,log,'03-landing')).screenshotError).toBeNull();
  }finally{await checkpoint(page,info,log,'99-final');}
 });
+
+test('sprint, ordinary dodge, renewed movement and explicit strikes retain independent ownership',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'timing');
+  await page.keyboard.down('Shift');await page.keyboard.down('a');
+  try{await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(2.75);}
+  finally{await page.keyboard.up('a');await page.keyboard.up('Shift');}
+  const prior=(await report(page,true)).startedCount;
+  await page.keyboard.press('q');
+  await expect.poll(async()=>(await report(page,true)).fitCounts['defense:backstep']??0,{timeout:15000}).toBeGreaterThan(0);
+  expect((await checkpoint(page,info,log,'01-backstep')).screenshotError).toBeNull();
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  await page.keyboard.down('Shift');await page.keyboard.down('d');
+  try{await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(2.75);}
+  finally{await page.keyboard.up('d');await page.keyboard.up('Shift');}
+  for(const [key,act] of [['j','punch'],['k','kick']]){
+   const before=(await report(page,true)).startedCount;
+   await page.keyboard.press(key);
+   await expect.poll(async()=>(await report(page,true)).startedCount,{timeout:15000}).toBeGreaterThan(before);
+   await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+   const audit=await page.evaluate(()=>window.frwfVisualAudit());
+   expect(audit.rows.some(r=>r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02)).toBe(true);
+  }
+  const r=await healthy(page,log);
+  expect(r.modes).toContain('dodge');expect((await report(page,true)).startedCount).toBeGreaterThan(prior);
+  expect((await checkpoint(page,info,log,'02-renewed-strikes')).screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
