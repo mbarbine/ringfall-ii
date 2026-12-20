@@ -1,3 +1,4 @@
+import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
 import {liveLockFault} from "./hold-stability.js";
@@ -3164,13 +3165,18 @@ function advance(m, f, p, input, human=false) {
     f.x+=Math.cos(c.angle)*shift;
     f.z-=Math.sin(c.angle)*shift;
     if(p)f.angle=Math.atan2(p.x-f.x,p.z-f.z);
-    if(elapsed>0 && ["punch","kick","grapple"].includes(input.act))f.weaveReply=input;
-    if(f.age>=f.duration) {
-      const reply=f.weaveReply;
-      ready(f);
-      if(c.evaded) {
-        f.guardContact=c;
-        if(reply && returnOpen(m,f,p))answerParry(m,f,p,reply);
+    if(m.version>=39){
+      reserveWeaveReply(f,input,m.tick,inputReceipt);
+      if(f.age>=f.duration)releaseWeaveReply(m,f,p,c,{ready,returnOpen,answerParry,inputReceipt,completeTransition});
+    }else{
+      if(elapsed>0 && ["punch","kick","grapple"].includes(input.act))f.weaveReply=input;
+      if(f.age>=f.duration) {
+        const reply=f.weaveReply;
+        ready(f);
+        if(c.evaded) {
+          f.guardContact=c;
+          if(reply && returnOpen(m,f,p))answerParry(m,f,p,reply);
+        }
       }
     }
     return;
@@ -4333,9 +4339,15 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     if(!side)continue;
     const left=Math.ceil(moveAt(p.action,m.version).anticipationDuration*HZ)-p.age;
     f.stamina-=7;
+    if(m.version>=39)f.activePressId=input.pressId??null;
     state(f,"dodge",left+9);
     f.guardContact={weave:true,side,attacker:p.slot,angle:Math.atan2(p.x-f.x,p.z-f.z),
       t:m.tick,impact:m.tick+left-1,force:0};
+    if(m.version>=39){
+      completeTransition(f);
+      inputReceipt(f,m.tick,input,"started","weave",{move:null,target:p.slot,actionInstance:f.actionInstance});
+      f.activePressId=null;
+    }
     input.act=null;
   }
   // Settle both seats before movement. The final escape tap beats a

@@ -17,6 +17,7 @@ test('return entry requires confirmed same-opponent defensive authority',()=>{
  for(const side of [-1,1])for(const c of [{parry:true},{weave:true,evaded:true}]){
   const r=captureReturnEntry(f,p,{...c,side,attacker:1});assert.ok(r);assert.equal(Math.sign(r.lateral),side);
  }
+ assert.equal(captureReturnEntry(f,p,{parry:true,side:1,redirect:-1,attacker:1}).lateral,-.24);
  assert.equal(captureReturnEntry(f,p,{weave:true,side:1,attacker:1}),null);
  assert.equal(captureReturnEntry(f,p,{parry:true,side:1,attacker:0}),null);
 });

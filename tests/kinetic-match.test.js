@@ -70,3 +70,33 @@ test('tuned running jump into explicit punch or kick retains the current jump en
   assert.ok(Math.abs(f.flight.start-height*4*u*(1-u))<1e-9);
  }
 });
+
+for(const seat of [0,1])test("sprint–kick–sprint–punch–kick preserves explicit receipts and deterministic replay, seat "+seat,()=>{
+ const setup=()=>{
+  const m=createMatch({rules:39,mode:"training",drill:"timing",venue:"dome",ids:["chad","dale"],seed:17,movementTuning:movementV2Defaults});
+  Object.assign(m.players[seat],{x:0,z:0});Object.assign(m.players[1-seat],{x:3,z:0});
+  return m;
+ };
+ const m=setup(),f=m.players[seat],tape=[],closed=new Map();
+ const play=(cmd={})=>{
+  const packet={[seat]:cmd,[1-seat]:{}};tape.push(packet);step(m,packet);
+  for(const r of f.inputReceipts??[])if(r.pressId!=null&&["started","rejected","canceled","expired"].includes(r.status)){
+   if(closed.has(r.pressId))assert.equal(closed.get(r.pressId).seq,r.seq);
+   else closed.set(r.pressId,r);
+  }
+ };
+ for(const [index,act] of ["kick","punch","kick"].entries()){
+  for(let i=0;i<100&&f.mode!=="ready";i++)play();
+  assert.equal(f.mode,"ready");
+  const z=index%2===0?-1:1;
+  for(let i=0;i<20;i++)play({z,run:true});
+  assert.ok(f.speed>2.75,"sprint must actually occur");
+  play({act,pressId:index+1,z,run:true});
+  for(let i=0;i<100&&!closed.has(index+1);i++)play();
+  const r=closed.get(index+1);assert.equal(r?.status,"started",JSON.stringify(r));assert.equal(r.act,act);
+  assert.ok(Number.isSafeInteger(r.actionInstance));
+ }
+ assert.equal(new Set([...closed.values()].map(r=>r.actionInstance)).size,3);
+ const replay=setup();for(const packet of tape)step(replay,packet);
+ assert.deepEqual(m,replay);
+});

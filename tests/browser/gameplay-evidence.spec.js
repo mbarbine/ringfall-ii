@@ -145,3 +145,26 @@ test('sprint, ordinary dodge, renewed movement and explicit strikes retain indep
   expect((await checkpoint(page,info,log,'02-renewed-strikes')).screenshotError).toBeNull();
  }finally{await checkpoint(page,info,log,'99-final');}
 });
+
+test('deliberate sprint strike sequences retain a distinct visible action for each press',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'timing');
+  const seen=new Set();
+  for(const [direction,key,act] of [['a','k','kick'],['d','j','punch'],['a','k','kick']]){
+   await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+   const prior=await page.evaluate(()=>window.frwfVisualAudit().rows.map(r=>r.pressId));
+   await page.keyboard.down('Shift');await page.keyboard.down(direction);
+   try{
+    await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(2.75);
+    await page.keyboard.press(key);
+   }finally{await page.keyboard.up(direction);await page.keyboard.up('Shift');}
+   await expect.poll(async()=>page.evaluate(({prior,act})=>window.frwfVisualAudit().rows.some(r=>!prior.includes(r.pressId)&&r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02),{prior,act}),{timeout:15000}).toBe(true);
+   const audit=await page.evaluate(()=>window.frwfVisualAudit());
+   const row=audit.rows.find(r=>!prior.includes(r.pressId)&&r.act===act&&r.status==='started');
+   expect(seen.has(row.actionInstance)).toBe(false);seen.add(row.actionInstance);
+   expect((await checkpoint(page,info,log,'running-'+seen.size+'-'+act)).screenshotError).toBeNull();
+  }
+  expect(seen.size).toBe(3);await healthy(page,log);
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
