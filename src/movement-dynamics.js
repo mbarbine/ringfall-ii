@@ -34,9 +34,9 @@ export function airStep(f,p,dt=1/60){
  }
  return {x:vx*dt,z:vz*dt,vx,vz};
 }
-export function landingRecord(jump,tick,traction){
+export function landingRecord(jump,tick,traction,vx,vz){
  if(!jump||![jump.height,jump.speed,tick,traction].every(Number.isFinite))return null;
- return {t:tick,load:clamp((jump.height-.2)/1.1+.12*jump.speed/6,.12,1),traction:clamp(traction,.5,1.6)};
+ return {t:tick,load:clamp((jump.height-.2)/1.1+.12*jump.speed/6,.12,1),traction:clamp(traction,.5,1.6),...([vx,vz].every(Number.isFinite)?{vx,vz}:{})};
 }
 export function landingPose(record,tick){
  if(!record||![record.t,record.load,record.traction,tick].every(Number.isFinite))return null;

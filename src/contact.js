@@ -1,4 +1,5 @@
 import {skidBoot} from "./kinetic-movement.js";
+import {landingSupport} from "./landing-support.js";
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
 import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
@@ -18,7 +19,7 @@ import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
-import { rememberSolvedLeg } from "./strike-handoff.js";
+import { rememberSolvedLeg,runningSupport } from "./strike-handoff.js";
 import { seedSupportFoot } from "./support-handoff.js";
 import {cornerDismountPlant} from "./corner-dismount.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
@@ -231,9 +232,12 @@ export function plantFeet(actor, f, tick) {
     const phase = ((continuousGait?f.gaitPhase:(f.distance - (actor.stepOrigin ?? 0)) / strideLength) +
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
-    if (foot.phase === null) {
-      seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
+    const landing=actor.rules>=39?landingSupport(f,tick,foot.side,style.lead):null;
+    if (foot.phase === null || newStep&&old?.runningSupport) {
+      const carried=seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
         previous:old,next:f,tick,solvedTick:actor.tipTick});
+      if(carried&&old?.runningSupport&&actor.qualification)
+        (actor.qualification.runningSupport??=[]).push({side:foot.side,origin:foot.placed.toArray()});
     }
     if(dismount){
       const weight=cornerDismountPlant(dismount,tick,foot.side);
@@ -332,14 +336,15 @@ export function plantFeet(actor, f, tick) {
       foot.anchor.copy(foot.placed);
     } else if (actor.planted) {
       strikeStep(actor,foot,f,wind,newStep);
-    } else if (moving && actor.rules>=39 && ordinaryGait(f,tick)) {
+    } else if (landing || moving && actor.rules>=39 && ordinaryGait(f,tick)) {
       // Sample the gait directly from authoritative distance, velocity and phase.
       // The support and swing targets do not depend on prior rendered frames.
-      const step=athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,
+      const step=moving&&ordinaryGait(f,tick)?athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,
         speed:f.speed,vx:f.vx??0,vz:f.vz??0,angle:f.angle,side:foot.side,
-        legLoad:regionalLegLoad(f,foot.side,f.legHit?.side===foot.side?legLoad(f,tick):0)});
-      const skid=actor.skidPose,walk=1-(skid?.weight??0),boot=skid?skidBoot(skid,foot.side,style.lead):null;
-      foot.placed.copy(ideal);foot.placed.x+=step.x*walk+(boot?.x??0);foot.placed.y+=step.y*walk;foot.placed.z+=step.z*walk+(boot?.z??0);
+        legLoad:regionalLegLoad(f,foot.side,f.legHit?.side===foot.side?legLoad(f,tick):0)}):{x:0,y:0,z:0,roll:0,yaw:0};
+      const gait=landing?.gait??1;
+      const skid=actor.skidPose,walk=(1-(skid?.weight??0))*gait,boot=skid?skidBoot(skid,foot.side,style.lead):null;
+      foot.placed.copy(ideal);foot.placed.x+=step.x*walk+(boot?.x??0)*gait+(landing?.x??0);foot.placed.y+=step.y*walk;foot.placed.z+=step.z*walk+(boot?.z??0)*gait+(landing?.z??0);
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
       foot.roll=step.roll*walk;foot.yaw=step.yaw*walk;
       foot.heading.set(f.vx??0,0,f.vz??0).normalize();
@@ -410,7 +415,7 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(foot.placed);
     }
     foot.phase = phase;
-    if (!dismount && (moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie)) {
+    if (!dismount && (landing || moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie)) {
       // Bend into the step if the widest part of a stride exceeds leg reach.
       // Both legs must see the same adjusted hip height before either is solved.
       const { upper, first, second } = foot.leg;
@@ -427,8 +432,13 @@ export function plantFeet(actor, f, tick) {
     const knee=(collapse?.kind==="knee" || collapse?.kind==="knees") && collapseAge>0 && collapseAge<f.duration;
     if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
     plantBoot(foot,turn,foot.roll,knee?kneeSurface:null,dismount?cornerDismountPlant(dismount,tick,foot.side):1);
+    if(actor.qualification&&actor.rules>=39&&!dismount&&!actor.planted&&!actor.tie){
+      const landing=landingSupport(f,tick,foot.side,style.lead);
+      if(landing)(actor.qualification.landingSupport??=[]).push({side:foot.side,weight:landing.weight,gait:landing.gait,
+        goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
+    }
   }
-  actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
+  actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, runningSupport:actor.rules>=39&&runningSupport(f,tick), tick };
 }
 
 const pelvis = new Vector3(),

@@ -39,6 +39,8 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
   await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].jumpMotion?.speed>3&&f.players[0].fit?.kinetic?.jump?.height>.3),{timeout:15000}).toBe(true);
   await info.attach('running-jump',{body:await page.screenshot(),contentType:'image/png'});
   await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].fit?.kinetic?.landing?.weight>0),{timeout:15000}).toBe(true);
+  await expect.poll(async()=>(await read()).fitCounts['kinetic:landingSupport']??0,{timeout:15000}).toBeGreaterThan(0);
+  await info.attach('landing-support',{body:await page.screenshot(),contentType:'image/png'});
   const r=await read(false);expect(r.invalid).toBe(0);expect(r.faults).toEqual([]);expect(errors).toEqual([]);
   expect(r.poseHandoff.comparisons,"actual movement action boundaries sampled").toBeGreaterThan(0);
  }finally{

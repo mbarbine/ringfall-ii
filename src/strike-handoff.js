@@ -1,9 +1,16 @@
 // src/strike-handoff.js
-// Preserve only adjacent grounded strike support, never a seek or paired pose.
+// Preserve adjacent grounded strike support or a fresh running stance, never a seek or paired pose.
+export function runningSupport(f,tick) {
+  const reaction=f.reaction;
+  return !!(f.mode==='ready' && Number.isFinite(f.speed) && f.speed>=2.75 && Number.isFinite(f.gaitPhase) &&
+    !f.guard && !f.launch && !f.exploring && !f.salute && !f.landingMotion && !f.kineticBrake &&
+    (!reaction || tick-reaction.t>(reaction.duration??0)+(reaction.settle??12)));
+}
 export function keepStrikeSupport(previous, next, tick, standing) {
   const dt=tick-previous.tick;
-  return !!(standing && previous.standingStrike && previous.mode==="attack" && next.mode==="attack" &&
-    previous.target!=null && previous.target===next.target && previous.outside===next.outside &&
+  const outgoing=previous.mode==='ready' && previous.runningSupport ||
+    previous.mode==='attack' && previous.standingStrike && previous.target!=null && previous.target===next.target;
+  return !!(standing && outgoing && next.mode==='attack' && next.target!=null && previous.outside===next.outside &&
     Number.isFinite(dt) && dt>0 && dt<=4);
 }
 

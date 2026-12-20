@@ -52,6 +52,7 @@ test('v2 running jump retains takeoff vector and enters nonblocking landing reco
  assert.ok(f.x<before-.2);assert.equal(f.mode,'jump');
  for(let i=0;i<30&&!f.landingMotion;i++)tick(m);
  assert.equal(f.mode,'ready');assert.ok(f.landingMotion);
+ assert.ok(f.landingMotion.vx<0);assert.ok(Number.isFinite(f.landingMotion.vz));
  tick(m,{x:1});assert.ok(Number.isFinite(f.vx));
 });
 

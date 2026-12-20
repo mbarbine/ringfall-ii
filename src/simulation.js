@@ -3191,7 +3191,7 @@ function advance(m, f, p, input, human=false) {
     !["covered", "cover", "held", "thrown", "assist"].includes(f.mode)
   ) {
     const rising = f.mode === "down";
-    const landing=f.mode==="jump"&&f.jumpMotion?.kineticVersion===2?landingRecord(f.jumpMotion,m.tick,surfaceTraction(venues[m.options.venue],f.outside,m.options.movementTuning?.tractionScale)):null;
+    const landing=f.mode==="jump"&&f.jumpMotion?.kineticVersion===2?landingRecord(f.jumpMotion,m.tick,surfaceTraction(venues[m.options.venue],f.outside,m.options.movementTuning?.tractionScale),f.vx,f.vz):null;
     const vx=f.vx,vz=f.vz;
     ready(f);
     if(landing){f.landingMotion=landing;f.vx=vx*.55;f.vz=vz*.55;f.speed=Math.hypot(f.vx,f.vz);}

@@ -47,7 +47,7 @@ import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import {comboTransitionTicks,explicitStrikeHandoff} from "./combo-transition.js";
-import {keepStrikeSupport} from "./strike-handoff.js";
+import {keepStrikeSupport,runningSupport} from "./strike-handoff.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -464,6 +464,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   previous.specialMotion=!!(press||gear||f.flight||f.airFrom||f.launch||f.rack||f.stepIn?.drive||
     turningKick(f.action)||runningLine(f.action)||risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear");
   previous.standingStrike=standingStrike;
+  previous.runningSupport=a.rules>=39&&!gear&&runningSupport(f,tick);
   previous.outside=f.outside;
   previous.age = f.age;
   previous.guard = f.guard;
