@@ -1,7 +1,7 @@
 // tests/defensive-step.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defensiveStep} from '../src/defensive-step.js';
+import {defensiveStep,slowGuard} from '../src/defensive-step.js';
 const fighter={mode:'dodge',duration:17,age:0,angle:0};
 test('rear step precedes lead step, with no double swing and neutral endpoints',()=>{
  for(const lead of [-1,1])for(let i=0;i<=170;i++){
@@ -28,4 +28,13 @@ test('support is stationary on unobstructed travel and offsets are rotationally 
 test('weave, other modes, invalid times and invalid feet do not acquire ownership',()=>{
  for(const patch of [{mode:'ready'},{mode:'attack'},{guardContact:{weave:true}},{duration:16},{age:18},{age:-1},{angle:NaN},{launch:true},{eliminated:true}])assert.equal(defensiveStep({...fighter,...patch},1,-1),null);
  assert.equal(defensiveStep(fighter,0,1),null);assert.equal(defensiveStep(fighter,1,0),null);
+});
+
+test('repeated blocks break guard and reset the brace count',()=>{
+ const defender={poise:5},move={damage:10};
+ assert.equal(slowGuard({tick:1},defender,move),false);
+ assert.equal(slowGuard({tick:2},defender,move),false);
+ assert.equal(slowGuard({tick:3},defender,move),true);
+ assert.equal(defender.braced,0);
+ assert.equal(defender.poise,12);
 });
