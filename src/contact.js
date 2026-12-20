@@ -6,6 +6,7 @@ import {rearGermanWaist} from "./rear-german-waist.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
+import {projectBend} from "./joint-bend.js";
 import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
@@ -1552,10 +1553,13 @@ export function finishContacts(actor,tick) {
       const angle=Math.acos(clamp(direction.dot(after),-1,1));
       const limited=clamp(angle,chain.limits.min,chain.limits.max);
       if(Math.abs(limited-angle)>1e-7) {
-        bend.copy(after).addScaledVector(direction,-direction.dot(after)).normalize();
-        goal.copy(ideal).addScaledVector(direction,Math.cos(limited)*chain.second)
-          .addScaledVector(bend,Math.sin(limited)*chain.second);
-        aimAt(chain.lower,chain.tip,goal);
+        floorTangent.set(c.side,chain===c.arm?-.6:0,chain===c.arm?-.3:1)
+          .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+        if(projectBend(bend,direction,after,floorTangent)){
+          goal.copy(ideal).addScaledVector(direction,Math.cos(limited)*chain.second)
+            .addScaledVector(bend,Math.sin(limited)*chain.second);
+          aimAt(chain.lower,chain.tip,goal);
+        }
       }
     } else solveChain(chain,goal,pole);
     if(chain===c.arm) {
@@ -1568,10 +1572,12 @@ export function finishContacts(actor,tick) {
         finger.getWorldPosition(goal).sub(ideal).normalize();
         const angle=Math.acos(clamp(direction.dot(goal),-1,1));
         if(angle>1.65) {
-          bend.copy(goal).addScaledVector(direction,-direction.dot(goal)).normalize();
-          goal.copy(ideal).addScaledVector(direction,Math.cos(1.65)*.1)
-            .addScaledVector(bend,Math.sin(1.65)*.1);
-          aimAt(chain.tip,finger,goal);
+          floorTangent.set(c.side,-.6,-.3).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+          if(projectBend(bend,direction,goal,floorTangent)){
+            goal.copy(ideal).addScaledVector(direction,Math.cos(1.65)*.1)
+              .addScaledVector(bend,Math.sin(1.65)*.1);
+            aimAt(chain.tip,finger,goal);
+          }
         }
       }
     }
