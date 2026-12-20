@@ -1595,8 +1595,8 @@ async function getArena(rules = currentRules) {
 }
 function beginView() {
   runtimeBoundary.clear();
-  visualAudit?.reset();
   optionalFeedback.reset();
+  visualAudit?.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
   $("coach").classList.remove("grip-action-guide");
