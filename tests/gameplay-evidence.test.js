@@ -34,3 +34,13 @@ test('bounded histories retain aggregate coverage and reset per card',()=>{
  const r=a.report();assert.equal(r.frames.length,3);assert.equal(r.events.length,3);assert.equal(r.receipts.length,3);assert.equal(r.totalFrames,10);assert.equal(r.eventCounts.punch,10);assert.equal(r.drawP95Ms,10);assert.deepEqual(r.moves,['jab']);
  a.reset();assert.equal(a.report().totalFrames,0);assert.deepEqual(a.report().events,[]);assert.throws(()=>createGameplayEvidence(0),RangeError);
 });
+test('compact polling preserves lifetime fit coverage without copying frame histories',()=>{
+ const a=createGameplayEvidence(2),m=match(),actors=[rig(),rig()];
+ actors[0].qualification={cornerSupport:[{kind:'hand',weight:.8},{kind:'boot',weight:.5}],cornerReach:{stage:'reach',hands:[{weight:.3}]},cornerDismount:{duration:14}};
+ a.frame(m,m,actors,100,4);actors[0].qualification={};
+ for(let i=2;i<=5;i++){m.tick=i;a.frame(m,m,actors,100+i*16,4);}
+ const r=a.report(true);assert.equal(r.frames,undefined);assert.equal(r.events,undefined);assert.equal(r.lastFrame.tick,5);
+ assert.deepEqual(r.fitCounts,{'cornerSupport:hand':1,'cornerSupport:boot':1,'cornerReach:reach':1,'cornerDismount:voluntary':1});
+ assert.equal(a.report().frames.length,2);assert.deepEqual(a.report().fitCounts,r.fitCounts);
+ a.reset();assert.deepEqual(a.report(true).fitCounts,{});
+});

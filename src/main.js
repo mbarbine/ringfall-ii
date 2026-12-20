@@ -5,7 +5,7 @@ import {createGameplayEvidence} from "./gameplay-evidence.js";
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
 const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
-if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:()=>gameplayEvidence.report()});
+if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>gameplayEvidence.report(compact===true)});
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";

@@ -12,11 +12,11 @@ const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.
  age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,hp:f.hp,stamina:f.stamina,outside:!!f.outside});
 export function createGameplayEvidence(limit=600){
  if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
- let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves;
+ let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
   lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
-  seenModes=new Set();seenMoves=new Set();
+  seenModes=new Set();seenMoves=new Set();fitCounts={};
  }
  reset();
  function issue(code,detail){invalid++;tail(issues,{code,...detail},limit);}
@@ -52,13 +52,18 @@ export function createGameplayEvidence(limit=600){
    if(missing.length)issue('invalid-rig',{tick:visual.tick,slot:f.slot,bones:missing});
    if(![f.x,f.z,f.angle,f.age,f.hp,f.stamina].every(finite))issue('invalid-fighter',{tick:visual.tick,slot:f.slot});
    seenModes.add(f.mode);if(f.action)seenMoves.add(f.action);
+   const fit=actor?.qualification;
+   for(const kind of ['hand','boot'])if(fit?.cornerSupport?.some(c=>c.kind===kind&&c.weight>0))fitCounts['cornerSupport:'+kind]=(fitCounts['cornerSupport:'+kind]??0)+1;
+   if(fit?.cornerReach?.hands?.some(c=>c.weight>0)){const key='cornerReach:'+fit.cornerReach.stage;fitCounts[key]=(fitCounts[key]??0)+1;}
+   if(fit?.cornerDismount){const key='cornerDismount:'+(fit.cornerDismount.kind??'voluntary');fitCounts[key]=(fitCounts[key]??0)+1;}
    return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};
   });
   tail(frames,{index:total,at,tick:m.tick,poseTick:visual.tick,gapMs:gap,drawMs,players},limit);
  }
  function fault(f){tail(faults,{stage:f.stage,tick:f.tick,message:f.message,stack:f.stack},limit);}
- function report(){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
+ function report(compact=false){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
   frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
-  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,frames,events,receipts,faults,issues});}
+  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,
+  ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:receipts.length,startedCount:receipts.filter(r=>r.slot===0&&r.status==='started').length}:{frames,events,receipts}),faults,issues});}
  return {reset,authority,frame,fault,report};
 }

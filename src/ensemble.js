@@ -55,6 +55,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
+    if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
     if(m.version>=39&&!reduced&&!gear){
       conditionBreath(actor,f,m.tick);
       // Keep the existing fall/paired/contact solvers authoritative. The

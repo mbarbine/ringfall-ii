@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
 const revision=()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-const report=page=>page.evaluate(()=>window.frwfGameplayEvidence?.()??null);
+const report=(page,compact=false)=>page.evaluate(small=>window.frwfGameplayEvidence?.(small)??null,compact);
 function monitor(page){
  const errors=[],logs=[],assets=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -34,13 +34,14 @@ async function start(page,drill){
  await page.locator('[data-mode=training]').click();
  await page.locator('#venue').selectOption('dome');
  await page.locator('#drill').selectOption(drill);
+ if(drill==='throw')await page.locator('#player').selectOption('chad');
  await page.locator('#controls').click();
  await page.locator('#graphics').selectOption('performance');
  await page.locator('#entrances').uncheck();
  await page.locator('#close-help').click();
  await page.locator('#start').click();
  await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
- await expect.poll(async()=>(await report(page))?.totalFrames??0,{timeout:20000}).toBeGreaterThan(0);
+ await expect.poll(async()=>(await report(page,true))?.totalFrames??0,{timeout:20000}).toBeGreaterThan(0);
 }
 async function healthy(page,monitor){
  const r=await report(page);
@@ -60,10 +61,10 @@ test('real keyboard strikes render both wrestlers and produce correlated evidenc
   try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:20000}).toBeGreaterThan(3.2);}
   finally{await page.keyboard.up('a');}
   for(const [key,act] of [['j','punch'],['k','kick'],['j','punch'],['k','kick']]){
-   const prior=(await report(page)).receipts.filter(r=>r.slot===0&&r.status==='started').length;
+   const prior=(await report(page,true)).startedCount;
    await page.keyboard.press(key);
-   await expect.poll(async()=>(await report(page)).receipts.filter(r=>r.slot===0&&r.status==='started').length,{timeout:15000}).toBeGreaterThan(prior);
-   await expect.poll(async()=>(await report(page)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+   await expect.poll(async()=>(await report(page,true)).startedCount,{timeout:15000}).toBeGreaterThan(prior);
+   await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
    const visual=await page.evaluate(()=>window.frwfVisualAudit());
    expect(visual.rows.some(r=>r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02)).toBe(true);
   }
@@ -78,18 +79,39 @@ test('normal climb and dismount exercise the real corner solver without a phanto
   await start(page,'timing');
   await page.keyboard.down('d');await page.keyboard.down('s');
   try{
-   await expect.poll(async()=>{const p=(await report(page)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:35000}).toBe(true);
+   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:35000}).toBe(true);
   }finally{await page.keyboard.up('d');await page.keyboard.up('s');}
-  await expect.poll(async()=>(await report(page)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
   expect((await checkpoint(page,info,log,'01-corner-approach')).screenshotError).toBeNull();
   await page.keyboard.press('e');
-  await expect.poll(async()=>(await report(page)).eventCounts.climb??0,{timeout:15000}).toBe(1);
-  await expect.poll(async()=>(await report(page)).frames.some(f=>f.players[0].mode==='perched'&&f.players[0].fit?.cornerSupport?.some(c=>c.weight>0)),{timeout:15000}).toBe(true);
+  await expect.poll(async()=>(await report(page,true)).eventCounts.climb??0,{timeout:15000}).toBe(1);
+  await expect.poll(async()=>{const r=await report(page,true);return (r.fitCounts['cornerSupport:hand']??0)>0&&(r.fitCounts['cornerSupport:boot']??0)>0;},{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'02-corner-support')).screenshotError).toBeNull();
-  if((await report(page)).latest.players[0].mode==='perched')await page.keyboard.press('e');
-  await expect.poll(async()=>(await report(page)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  expect((await report(page,true)).latest.players[0].mode).toBe('perched');
+  await page.keyboard.press('e');
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  await expect.poll(async()=>(await report(page,true)).fitCounts['cornerDismount:voluntary']??0,{timeout:15000}).toBeGreaterThan(0);
   const r=await healthy(page,log);expect(r.eventCounts['perch-takedown']??0).toBe(0);
-  expect(r.frames.some(f=>f.players[0].mode==='perched')).toBe(true);
+  expect(r.modes).toContain('perched');
   expect((await checkpoint(page,info,log,'03-grounded')).screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
+test('real grapple and throw expose paired poses, impact and health change',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'throw');
+  await page.keyboard.down('d');
+  try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:30000}).toBeLessThan(1.2);}
+  finally{await page.keyboard.up('d');}
+  await page.keyboard.press('l');
+  await expect(page.locator('#coach')).toContainText('Tie-up secured',{timeout:15000});
+  await expect.poll(async()=>(await report(page,true)).modes.includes('grip')&&(await report(page,true)).modes.includes('held'),{timeout:15000}).toBe(true);
+  expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
+  await page.keyboard.press('y');
+  await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);
+  expect((await checkpoint(page,info,log,'02-throw')).screenshotError).toBeNull();
+  await expect.poll(async()=>(await report(page,true)).latest.players[1].hp,{timeout:30000}).toBeLessThan(100);
+  const r=await healthy(page,log);expect(r.eventCounts.throw??0).toBeGreaterThan(0);
+  expect((await checkpoint(page,info,log,'03-landing')).screenshotError).toBeNull();
  }finally{await checkpoint(page,info,log,'99-final');}
 });
