@@ -9,7 +9,8 @@ const point=bone=>{
  return m?.length===16&&Array.from(m).every(finite)?[m[12],m[13],m[14]]:null;
 };
 const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.actionInstance??null,
- age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,hp:f.hp,stamina:f.stamina,outside:!!f.outside});
+ age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,vx:f.vx,vz:f.vz,hp:f.hp,stamina:f.stamina,outside:!!f.outside,
+ jumpMotion:f.jumpMotion?{...f.jumpMotion}:null,kineticBrake:f.kineticBrake?{...f.kineticBrake}:null});
 export function createGameplayEvidence(limit=600){
  if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
  let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
@@ -22,7 +23,7 @@ export function createGameplayEvidence(limit=600){
  function issue(code,detail){invalid++;tail(issues,{code,...detail},limit);}
  function authority(m){
   if(!m||!Array.isArray(m.players))return;
-  metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill};
+  metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
   latest={tick:m.tick,phase:m.phase,players:m.players.map(state)};
   for(const e of m.events??[]){
    if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;

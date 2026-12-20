@@ -551,6 +551,17 @@
       >
       <p>Press F2 to hide the broadcast graphics and controls for a clean shot. Press it again to bring them back.</p>
       <label>Graphics<select id="graphics"><option value="auto">Adaptive</option><option value="performance">Performance</option><option value="cinema">High detail</option></select></label>
+      <details>
+        <summary>Movement tuning · local matches</summary>
+        <p>Optional experimental profile for new local matches and practice. Existing replays and online play keep their original movement.</p>
+        <label class="effect-choice"><input type="checkbox" id="kinetic-enabled" /> Variable jump and skid physics</label>
+        <label>Walk speed (base m/s)<input id="kinetic-walkSpeed" type="number" min="1.8" max="3.6" step=".01" value="3.08" /></label>
+        <label>Run speed (base m/s)<input id="kinetic-runSpeed" type="number" min="4" max="6" step=".05" value="5.25" /></label>
+        <label>Stopping distance at 5 m/s (m)<input id="kinetic-stoppingDistance" type="number" min=".15" max=".9" step=".05" value=".45" /></label>
+        <label>Standing jump height (m)<input id="kinetic-jumpHeight" type="number" min=".35" max=".9" step=".01" value=".62" /></label>
+        <label>Maximum running jump boost (m)<input id="kinetic-jumpBoost" type="number" min="0" max=".55" step=".01" value=".40" /></label>
+        <button type="button" id="kinetic-reset">Restore tuned defaults</button>
+      </details>
       <label class="effect-choice"><input type="checkbox" id="paced-escape" /> Paced escapes · one deliberate tap can recover two steps</label>
       <label class="effect-choice"><input type="checkbox" id="motion-reduced" /> Reduce motion and disable flashes</label>
       <label class="effect-choice"><input type="checkbox" id="captions" /> Ringside captions</label>

@@ -1,3 +1,4 @@
+import {skidBoot} from "./kinetic-movement.js";
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
 import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
@@ -337,9 +338,10 @@ export function plantFeet(actor, f, tick) {
       const step=athleticStep({phase,duty:stance,stride:strideLength,lift:style?.lift??.11,
         speed:f.speed,vx:f.vx??0,vz:f.vz??0,angle:f.angle,side:foot.side,
         legLoad:regionalLegLoad(f,foot.side,f.legHit?.side===foot.side?legLoad(f,tick):0)});
-      foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
+      const skid=actor.skidPose,walk=1-(skid?.weight??0),boot=skid?skidBoot(skid,foot.side,style.lead):null;
+      foot.placed.copy(ideal);foot.placed.x+=step.x*walk+(boot?.x??0);foot.placed.y+=step.y*walk;foot.placed.z+=step.z*walk+(boot?.z??0);
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
-      foot.roll=step.roll;foot.yaw=step.yaw;
+      foot.roll=step.roll*walk;foot.yaw=step.yaw*walk;
       foot.heading.set(f.vx??0,0,f.vz??0).normalize();
     } else if (moving) {
       if (phase < stance) {

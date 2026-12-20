@@ -1,3 +1,4 @@
+import {skidPose,kineticJumpPose} from "./kinetic-movement.js";
 import {royalRole} from "./royal-card.js";
 import {fitCirclet} from "./regalia.js";
 import {fitFibres} from "./filaments.js";
@@ -468,6 +469,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const elapsed = tick - previous.tick;
   previous.tick = tick;
   const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
+  const skid=a.skidPose=a.rules>=39?skidPose(f,tick):null;
+  const kineticJump=a.rules>=39&&f.mode==="jump"?kineticJumpPose(f.jumpMotion,u):null;
+  if(a.qualification&&(skid||kineticJump))a.qualification.kinetic={skid,jump:kineticJump};
   const arc = Math.sin(Math.PI * u),
     moving =
       f.speed > 0.1 && ["ready", "whipped", "rush", "carrier"].includes(f.mode);
@@ -746,7 +750,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.rotation.z =
       (f.action === "aerial" ? -.45 : .12) * flight * style.lead;
   } else if (f.mode === "jump") {
-    pivot.position.y = 0.72 * arc;
+    pivot.position.y = kineticJump?.height??0.72*arc;
+    if(kineticJump)pivot.rotation.x=kineticJump.pitch;
   } else if (f.mode === "dodge") {
     if(f.guardContact?.weave) {
       // Lead the lateral step with the shoulders, even on a late input.
@@ -1099,6 +1104,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateX((body?.46:.22)*shock+.25*tug-.19*arch);
     chest?.rotateZ(side*.25*shock);
   }
+  if(skid){pivot.position.y-=skid.drop;pivot.rotation.x+=skid.pitch;pivot.rotation.z+=skid.roll;}
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
   const objectCurl=a.rules>=39 && a.objectPose ?
@@ -1484,10 +1490,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if (press) [x, y, z] = pressLimb(press, j.parent, s, x, y, z);
     if(air)[x,y,z]=airborneLimb(air,j.parent,s,[x,y,z]);
     if(f.mode==="jump" && !arm) {
-      const high=(s===style.lead?1:.52)*arc;
+      const high=(s===style.lead?1:.52)*(kineticJump?.tuck??arc);
       y+=high*(j.parent==="Thigh"?.59:.23);
       z+=high*(j.parent==="Thigh"?1.05:-.85);
+      if(kineticJump)z+=kineticJump.landing*(j.parent==="Thigh"?.16:-.24);
     }
+    if(kineticJump&&arm){
+      const upper=j.parent==="UpperArm",swing=kineticJump.arm;
+      x+=s*.12*swing;y+=swing*(upper?.35:.48);
+      z+=swing*(s===style.lead?.46:.19)-.25*kineticJump.load+.18*kineticJump.landing;
+    }
+    if(skid&&arm){x+=s*.18*skid.weight;z+=.20*skid.weight;y+=.16*skid.weight;}
     aim(a, j, x, y, z);
   }
   const interrupted=a.cornerDismount?.kind==="interrupted"?a.cornerDismount:null;

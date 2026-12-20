@@ -104,7 +104,7 @@ const fields = [
   "inputReceipts","inputReceiptSeq","objectMove",
   "actionStart","haul","vx","vz",
   "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch",
-  "crawl","damageMap","perchReach",
+  "crawl","damageMap","perchReach","jumpMotion","kineticBrake",
 ];
 
 const poseFields = ["mode","action","target","duration","guard","hit","strikeKey","chain",
@@ -112,7 +112,7 @@ const poseFields = ["mode","action","target","duration","guard","hit","strikeKey
   "turnStart","takeoff","pressSide","dragSide","guardContact","reaction","returning",
   "landed","fromCarry","rack","spillLanding","matPlay","objectMove","wake","claspAt","commit",
   "actionInstance","actionStartedAt","actionPressId","actionStart","haul","vx","vz",
-  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding"];
+  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding","jumpMotion","kineticBrake"];
 
 // Action identity is independent of move name. Two consecutive jabs are two
 // motions; blending their ages can erase the second punch or run time backward.
@@ -417,6 +417,7 @@ export function sampleFrame(a, b, t) {
         if(drive.t>a.tick && Number.isFinite(drive.stamina))p.stamina=drive.stamina;
       }
       p.actionTransitions=next.actionTransitions?.filter(event=>(event.tick??event.t)<=t);
+      if(sameInstance&&next.kineticBrake?.t<=t&&(!next.kineticBrake.releaseAt||next.kineticBrake.releaseAt<=t))p.kineticBrake=next.kineticBrake;
       if(next.damageMap?.t<=t)p.damageMap=next.damageMap;
       if(next.crawl && next.crawl.t<=t && p.mode==="down") {
         const last=f.crawl??{phase:0,weight:0};

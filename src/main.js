@@ -1,3 +1,4 @@
+import {movementDefaults,movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
@@ -252,6 +253,27 @@ const settings={
   captions:true,entrances:false,stats:false,...storage.get("settings",{})
 };
 delete settings.commentary;
+settings.movementTuning=normalizeMovementTuning(settings.movementTuning);
+$("kinetic-enabled").checked=!!settings.movementTuning;
+function movementControls(){
+  const profile=settings.movementTuning??movementDefaults;
+  for(const key of Object.keys(movementBounds)){
+    const el=$("kinetic-"+key);el.value=profile[key];el.disabled=!$("kinetic-enabled").checked;
+  }
+}
+function saveMovementControls(){
+  const raw={version:1};
+  for(const key of Object.keys(movementBounds))raw[key]=$("kinetic-"+key).valueAsNumber;
+  settings.movementTuning=$("kinetic-enabled").checked?normalizeMovementTuning(raw):null;
+  storage.set("settings",settings);movementControls();
+}
+$("kinetic-enabled").onchange=saveMovementControls;
+for(const key of Object.keys(movementBounds))$("kinetic-"+key).onchange=saveMovementControls;
+$("kinetic-reset").onclick=()=>{
+  settings.movementTuning={...movementDefaults};$("kinetic-enabled").checked=true;
+  storage.set("settings",settings);movementControls();
+};
+movementControls();
 input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
@@ -972,6 +994,7 @@ function card(value = mode) {
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
     mode: value === "brawl" ? "singles" : value,
+    ...(["singles","training","brawl"].includes(value)&&settings.movementTuning?{movementTuning:{...settings.movementTuning}}:{}),
     ...($("discipline").value!==""?{discipline:Number($("discipline").value)}:{}),
     difficulty: $("difficulty").value,
     drill: $("drill").value,

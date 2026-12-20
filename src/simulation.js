@@ -1,3 +1,4 @@
+import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff} from "./kinetic-movement.js";
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
 import {cpuCommand} from "./cpu-brain.js";
@@ -263,6 +264,8 @@ export function createMatch(options = {}) {
     },
     limit: HZ * timeLimit(format, mode, rules),
   };
+  const movementTuning=rules>=39&&["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
+  if(movementTuning)match.options.movementTuning=movementTuning;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
     match.players[1].cornerStyle=Math.floor(sample(match,match.players[1],0,2409)*4);
@@ -447,6 +450,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
         f.rideInputs || f.mode==="mat" && f.matPlay?.press)))
       cancelPresses(f,f.clock,"interrupted");
   }
+  if(f.kineticBrake)delete f.kineticBrake;
+  if(f.jumpMotion)delete f.jumpMotion;
   if(f.crawl)delete f.crawl;
   if(f.downStrikeFall)delete f.downStrikeFall;
   if(f.reaction?.strikeFall){
@@ -2202,8 +2207,10 @@ function performAction(m, f, p, input, human=false) {
   }
   if (key === "jump" && f.stamina >= 5) {
     const rushing=m.version>=24 && inStride(f) && !input.guard && !heldPiece(m,f.slot);
+    const jump=m.options.movementTuning?jumpTakeoff(m.options.movementTuning,Math.hypot(f.vx,f.vz)):null;
     f.stamina -= 5;
     state(f, "jump", 34);
+    if(jump)f.jumpMotion=jump;
     if(rushing) {
       f.jumpRun=true;
       f.runTicks=f.rebound=0;
@@ -2619,9 +2626,10 @@ function advance(m, f, p, input, human=false) {
       0,
       max,
     );
+    const tuning=m.options.movementTuning;
     f.speed =
       length *
-      (input.run ? (f.launch ? 5.65 : m.version>=35 && m.options.mode!=="training"?5.25:4.8) : m.version>=35 && m.options.mode!=="training"?3.08:2.8) *
+      (input.run ? (f.launch ? 5.65 : tuning?.runSpeed??(m.version>=35 && m.options.mode!=="training"?5.25:4.8)) : tuning?.walkSpeed??(m.version>=35 && m.options.mode!=="training"?3.08:2.8)) *
       (0.78 + stats.speed * 0.003) *
       (f.guard ? 0.4 : 1) * (1-.17*legLoad(f,m.tick)) *
       (m.version >= 4 ? 1 - 0.115 * landingSoreness(f, m.tick) : 1);
@@ -2635,8 +2643,15 @@ function advance(m, f, p, input, human=false) {
           (m.version >= 3
             ? clamp(Math.sqrt(100 / fighters[f.id].physics.massKg), 0.77, 1.17)
             : 1);
-      f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
-      f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
+      if(tuning&&!mag&&!f.guard&&!f.launch){
+        f.kineticBrake=beginSkid(f.kineticBrake,f.vx,f.vz,m.tick);
+        const braking=brakeVelocity(f.vx,f.vz,tuning.stoppingDistance,DT);
+        f.vx=braking.vx;f.vz=braking.vz;
+      }else{
+        if(tuning)f.kineticBrake=f.guard||f.launch?null:releaseSkid(f.kineticBrake,Math.hypot(f.vx,f.vz),m.tick);
+        f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
+        f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
+      }
       if (Math.abs(f.vx) < 0.012) f.vx = 0;
       if (Math.abs(f.vz) < 0.012) f.vz = 0;
       f.x += f.vx * DT;
