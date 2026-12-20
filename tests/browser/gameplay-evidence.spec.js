@@ -46,6 +46,7 @@ async function start(page,drill){
 async function healthy(page,monitor){
  const r=await report(page);
  expect(r.invalid,JSON.stringify(r.issues.slice(-5))).toBe(0);
+ expect(r.pairMotion.alerts,"excessive rotation during a settled grip or submission").toBe(0);
  expect(r.faults).toEqual([]);expect(monitor.errors).toEqual([]);expect(monitor.assets).toEqual([]);
  expect(monitor.logs.filter(l=>/FRWF runtime fault|shader error|error compiling|validate_status/i.test(l.text))).toEqual([]);
  expect(r.maxFrameGapMs,'frame pump stalled for five seconds').toBeLessThan(5000);
@@ -105,7 +106,7 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
   finally{await page.keyboard.up('d');}
   await page.keyboard.press('l');
   await expect(page.locator('#calls [data-control=call3]')).toContainText('Slam ·',{timeout:15000});
-  await expect.poll(async()=>(await report(page,true)).modes.includes('grip')&&(await report(page,true)).modes.includes('held'),{timeout:15000}).toBe(true);
+  await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('grip')&&r.modes.includes('held')&&(r.fitCounts['grip:contact']??0)>0;},{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
   await page.locator('#calls [data-control=call3]').click();
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);

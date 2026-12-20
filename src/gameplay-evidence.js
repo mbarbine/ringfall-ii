@@ -1,3 +1,4 @@
+import {createPairMotionAudit} from "./pair-motion-audit.js";
 // src/gameplay-evidence.js
 // Bounded, read-only diagnostics for opt-in local browser qualification.
 const names=['pelvis','abdomen','chest','head','leftHand','rightHand','leftFoot','rightFoot'];
@@ -14,8 +15,10 @@ const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.
  landingMotion:f.landingMotion?{...f.landingMotion}:null,target:f.target,turnSpent:f.tieTurnSpent??null});
 export function createGameplayEvidence(limit=600){
  if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
+ const pairMotion=createPairMotionAudit();
  let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
+  pairMotion.reset();
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
   lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
   seenModes=new Set();seenMoves=new Set();fitCounts={};
@@ -24,6 +27,7 @@ export function createGameplayEvidence(limit=600){
  function issue(code,detail){invalid++;tail(issues,{code,...detail},limit);}
  function authority(m){
   if(!m||!Array.isArray(m.players))return;
+  for(const alert of pairMotion.sample(m))issue(alert.code,alert);
   metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
   latest={tick:m.tick,phase:m.phase,players:m.players.map(state),lock:m.lock?{...m.lock}:null};
   for(const e of m.events??[]){
@@ -57,6 +61,7 @@ export function createGameplayEvidence(limit=600){
    const fit=actor?.qualification;
    for(const kind of ['hand','boot'])if(fit?.cornerSupport?.some(c=>c.kind===kind&&c.weight>0))fitCounts['cornerSupport:'+kind]=(fitCounts['cornerSupport:'+kind]??0)+1;
    if(fit?.cornerReach?.hands?.some(c=>c.weight>0)){const key='cornerReach:'+fit.cornerReach.stage;fitCounts[key]=(fitCounts[key]??0)+1;}
+   if(fit?.gripPatches?.length)fitCounts['grip:contact']=(fitCounts['grip:contact']??0)+1;
    for(const kind of ['jump','skid','landing'])if(fit?.kinetic?.[kind])fitCounts['kinetic:'+kind]=(fitCounts['kinetic:'+kind]??0)+1;
    if(fit?.cornerDismount){const key='cornerDismount:'+(fit.cornerDismount.kind??'voluntary');fitCounts[key]=(fitCounts[key]??0)+1;}
    return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};
@@ -66,7 +71,7 @@ export function createGameplayEvidence(limit=600){
  function fault(f){tail(faults,{stage:f.stage,tick:f.tick,message:f.message,stack:f.stack},limit);}
  function report(compact=false){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
   frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
-  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,
+  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,pairMotion:pairMotion.report(),
   ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:receipts.length,startedCount:receipts.filter(r=>r.slot===0&&r.status==='started').length}:{frames,events,receipts}),faults,issues});}
  return {reset,authority,frame,fault,report};
 }

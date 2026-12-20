@@ -1,0 +1,7 @@
+# Paired motion diagnostics
+
+Rules 39 collar-tie and clutch palm fitting retains the existing anatomical IK solve, but limits each subsequent residual correction to 9 cm. Small corrections are unchanged. The opt-in gameplay evidence observer records the actual post-fit palm residual for every sampled patch; this is a solver landmark measurement, not proof of mesh clearance. Final anatomical fitting may still alter the contact.
+
+The observer also tracks the line between the two authoritative roots for one reciprocal grip/held or lock/trapped action-instance pair. It excludes the authored initial rear switch (ticks 0–19), ignores duplicate ticks, resets on new ownership or sampling gaps greater than 12 ticks, and reports a single excessive-rotation issue per tracked interval at more than 2.4 radians total travel or at least five reversals with more than 0.8 radians total travel. These thresholds are diagnostic starting points, not a physical law. The browser smoke gate requires zero such alerts and positive actual grip-contact solver coverage before the advertised slam journey.
+
+Executed standalone Node 22.16.0 tests: 3/3, including 4,000 palm corrections, legitimate rear switch, bounded haul, orbit and oscillation cases. Full checkout is still DNS-blocked; the integrated browser test and actual screenshot defect remain unverified. No move timings, commands, damage, multiplayer rules or production settings are changed.

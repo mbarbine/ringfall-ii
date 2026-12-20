@@ -7,6 +7,7 @@ import { insideTiming } from "./inside.js";
 import { solveChain, aimAt } from "./contact.js";
 import { applyFingerCurl } from "./heritage/handPose.js";
 import {jointReach} from "./joint-constraints.js";
+import {boundedPalmCorrection} from "./pair-motion-audit.js";
 
 const aim = new Vector3(), wrist = new Vector3(), pole = new Vector3();
 const load = new Vector3(), elbow = new Vector3(), base = new Vector3();
@@ -20,8 +21,14 @@ function fit(a,chain,goal,side,w,spread,name) {
   // Correct in wrist space, leaving elbow limits and bone lengths intact.
   for(let i=0;i<2;i++){
     error.copy(goal).sub(palmCenter(chain,surface));
-    chain.tip.getWorldPosition(wrist).addScaledVector(error,w);
+    const gain=a.rules>=39?boundedPalmCorrection(error.length(),w):w;
+    if(!gain)break;
+    chain.tip.getWorldPosition(wrist).addScaledVector(error,gain);
     solveChain(chain,wrist,pole);
+  }
+  if(a.qualification&&a.rules>=39){
+    const residual=error.copy(goal).sub(palmCenter(chain,surface)).length();
+    (a.qualification.gripPatches??=[]).push({name,side,weight:w,residual});
   }
   if(a.patchSample) {
     normal.set(0,0,-1).applyQuaternion(a.root.quaternion);
