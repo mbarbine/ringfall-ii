@@ -54,3 +54,18 @@ test('v2 running jump retains takeoff vector and enters nonblocking landing reco
  assert.equal(f.mode,'ready');assert.ok(f.landingMotion);
  tick(m,{x:1});assert.ok(Number.isFinite(f.vx));
 });
+
+test('tuned running jump into explicit punch or kick retains the current jump envelope',()=>{
+ for(const act of ['punch','kick']){
+  const m=card(movementV2Defaults),f=m.players[0];
+  for(let i=0;i<15;i++)tick(m,{x:-1,run:true});
+  tick(m,{act:'jump',x:-1,run:true});
+  for(let i=0;i<8;i++)tick(m);
+  assert.equal(f.mode,'jump');
+  const height=f.jumpMotion.height,age=f.age,duration=f.duration;
+  tick(m,{act});
+  assert.equal(f.mode,'attack');assert.ok(f.flight);
+  const u=(age+1)/duration;
+  assert.ok(Math.abs(f.flight.start-height*4*u*(1-u))<1e-9);
+ }
+});

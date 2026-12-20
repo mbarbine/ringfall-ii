@@ -4,6 +4,7 @@
 // The six directional launches share timing data between the controls,
 // simulation, sound and the two halves of the airborne pose.
 import {rushBook} from "./breakneck.js";
+import {jumpFlightStart} from "./motion-continuity.js";
 export const launches={
   skywheel_high_kick:["Skywheel","high_kick",19,39,18,16,.84,1.42,.59,.68,"turn"],
   orbit_sweep:["Low Orbit","sweep_kick",13,31,12,11,.91,1.19,.14,.66,"trip"],
@@ -72,7 +73,7 @@ export function flightPlan(f,p,input,id) {
   const {across}=relative(f,p,input);
   const side=Math.abs(across)>.36?Math.sign(across):((s.kick?f.kicks:f.chain)%2?-1:1);
   const rise=f.mode==="jump"?f.age:0;
-  const start=.72*Math.sin(Math.PI*rise/34);
+  const start=jumpFlightStart(f);
   const travel=Math.min(s.travel,Math.max(0,gap-s.close));
   return {start,side,travel,angle:Math.atan2(p.x-f.x,p.z-f.z),rise};
 }

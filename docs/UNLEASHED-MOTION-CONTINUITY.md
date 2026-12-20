@@ -1,0 +1,7 @@
+# Jump handoff and pose diagnostics
+
+A jump converted into a flight strike or flying clinch now seeds the authored flight from the recorded configurable jump envelope rather than the old 0.72 m sine curve. Ordinary untuned jump samples retain the original curve. Attack selection, damage, duration, travel and collision remain unchanged. This closes a known vertical handoff mismatch, not full rendered blend qualification.
+
+Local gameplay evidence adds per-seat, per-action pose diagnostics. It compares pelvis-relative limb landmarks and pelvis elevation across advancing pose samples, ignores repeated and sub-half-tick samples, and resets on new actions, rewinds and gaps over six ticks. Suspected frozen poses (12 ticks of near-static landmarks while action age advances) and high relative landmark speeds (over 18 m/s) are retained as bounded warnings and aggregate counts, not release failures until real baselines establish appropriate thresholds. Root translation is excluded, but deliberate body rotation can contribute to relative landmark speed. These are not mesh collision or joint angular-velocity measurements.
+
+Executed Node 22.16.0 standalone tests: 3/3, 3,885 configurable jump samples, legacy curve checks, synthetic frozen pose and high-speed detections. Added actual match-step punch/kick handoff regression to the normal controls suite; not executed in the DNS-blocked runner. Checkout retry returned Could not resolve host: github.com. No live screenshot or production deployment verified.
