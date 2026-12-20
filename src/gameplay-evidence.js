@@ -1,4 +1,5 @@
 import {createPoseMotionAudit} from "./pose-motion-audit.js";
+import {createPoseHandoffAudit} from "./pose-handoff-audit.js";
 import {createPairMotionAudit} from "./pair-motion-audit.js";
 // src/gameplay-evidence.js
 // Bounded, read-only diagnostics for opt-in local browser qualification.
@@ -11,16 +12,16 @@ const point=bone=>{
  return m?.length===16&&Array.from(m).every(finite)?[m[12],m[13],m[14]]:null;
 };
 const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.actionInstance??null,
- age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,vx:f.vx,vz:f.vz,hp:f.hp,stamina:f.stamina,outside:!!f.outside,
+ age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,vx:f.vx,vz:f.vz,hp:f.hp,stamina:f.stamina,outside:!!f.outside,eliminated:!!f.eliminated,
  jumpMotion:f.jumpMotion?{...f.jumpMotion}:null,kineticBrake:f.kineticBrake?{...f.kineticBrake}:null,
  landingMotion:f.landingMotion?{...f.landingMotion}:null,target:f.target,turnSpent:f.tieTurnSpent??null});
 export function createGameplayEvidence(limit=600){
  if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
- const pairMotion=createPairMotionAudit(),poseMotion=createPoseMotionAudit();
+ const pairMotion=createPairMotionAudit(),poseMotion=createPoseMotionAudit(),poseHandoff=createPoseHandoffAudit();
  let motionWarnings;
  let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
-  pairMotion.reset();poseMotion.reset();motionWarnings=[];
+  pairMotion.reset();poseMotion.reset();poseHandoff.reset();motionWarnings=[];
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
   lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
   seenModes=new Set();seenMoves=new Set();fitCounts={};
@@ -70,12 +71,13 @@ export function createGameplayEvidence(limit=600){
    return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};
   });
   for(const warning of poseMotion.sample(visual.tick,players))tail(motionWarnings,warning,limit);
+  for(const warning of poseHandoff.sample(visual.tick,players))tail(motionWarnings,warning,limit);
   tail(frames,{index:total,at,tick:m.tick,poseTick:visual.tick,gapMs:gap,drawMs,players},limit);
  }
  function fault(f){tail(faults,{stage:f.stage,tick:f.tick,message:f.message,stack:f.stack},limit);}
  function report(compact=false){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
   frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
-  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,pairMotion:pairMotion.report(),poseMotion:poseMotion.report(),motionWarnings,
+  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,pairMotion:pairMotion.report(),poseMotion:poseMotion.report(),poseHandoff:poseHandoff.report(),motionWarnings,
   ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:receipts.length,startedCount:receipts.filter(r=>r.slot===0&&r.status==='started').length}:{frames,events,receipts}),faults,issues});}
  return {reset,authority,frame,fault,report};
 }

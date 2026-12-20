@@ -44,3 +44,17 @@ test('compact polling preserves lifetime fit coverage without copying frame hist
  assert.equal(a.report().frames.length,2);assert.deepEqual(a.report().fitCounts,r.fitCounts);
  a.reset();assert.deepEqual(a.report(true).fitCounts,{});
 });
+
+test('final rig handoff warnings survive the rolling frame window and appear in compact reports',()=>{
+ const a=createGameplayEvidence(2),m=match(),actors=[rig(),rig()];
+ Object.assign(m.players[0],{mode:'jump',actionInstance:1,age:12});
+ a.frame(m,m,actors,100,4);
+ m.tick++;Object.assign(m.players[0],{mode:'attack',actionInstance:2,action:'meteor_high_punch',age:0});
+ actors[0].bones.leftHand.matrixWorld.elements[12]+=.4;
+ a.frame(m,m,actors,116,4);
+ m.tick++;a.frame(m,m,actors,132,4);
+ m.tick++;a.frame(m,m,actors,148,4);
+ const r=a.report(true);assert.equal(r.poseHandoff.comparisons,1);assert.equal(r.poseHandoff.warnings,1);
+ assert.equal(r.motionWarnings[0].code,'suspected-pose-handoff-snap');assert.equal(r.motionWarnings[0].from.mode,'jump');assert.equal(r.invalid,0);
+ a.reset();assert.equal(a.report(true).poseHandoff.comparisons,0);
+});

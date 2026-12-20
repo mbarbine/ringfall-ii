@@ -40,6 +40,7 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
   await info.attach('running-jump',{body:await page.screenshot(),contentType:'image/png'});
   await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].fit?.kinetic?.landing?.weight>0),{timeout:15000}).toBe(true);
   const r=await read(false);expect(r.invalid).toBe(0);expect(r.faults).toEqual([]);expect(errors).toEqual([]);
+  expect(r.poseHandoff.comparisons,"actual movement action boundaries sampled").toBeGreaterThan(0);
  }finally{
   await info.attach('kinetic-evidence',{body:JSON.stringify({revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),errors,report:await read(false).catch(()=>null)},null,2),contentType:'application/json'});
   await info.attach('final-frame',{body:await page.screenshot(),contentType:'image/png'});
