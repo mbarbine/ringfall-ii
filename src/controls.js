@@ -174,7 +174,11 @@ export function guidance(m, f, keys) {
   }
   const snare = canSnare(m,f,other);
   const v = venues[m.options.venue];
-  const corner = v.ring && Math.abs(f.x)>v.x-.96 && Math.abs(f.z)>v.z-.96;
+  // Climb is labelled only where Action would actually climb: the
+  // authority's perch test (simulation, key "action") and
+  // contextualChoice both use the 0.65 corner band. The wider 0.96 band
+  // exits, covers or idles instead, so it must not promise a climb.
+  const corner = v.ring && Math.abs(f.x)>v.x-.65 && Math.abs(f.z)>v.z-.65;
   const ready = f.mode==="ready";
   const sprint = ready && !f.guard && inStride(f) && !!other && f.outside===other.outside;
   const running=sprint?runningPunch(m,f,other):null;
@@ -275,7 +279,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
     if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
     if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
-    if (tip.action==="Climb") return {word:"Climb",cue:"Move into the corner · Release stick · Tap Climb"};
+    if (tip.action==="Climb") return {word:"Climb",cue:"Release stick · Tap Climb"};
     if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
     if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};
     if (gear) return {word:"Drop",command:"prop",cue:"Punch to swing · Kick to throw"};

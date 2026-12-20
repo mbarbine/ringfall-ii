@@ -44,7 +44,10 @@ export function contextualChoice(m,f,p,input) {
   if(key==="jump") {
     if(m.pin?.defender===f.slot)return choice("action","Kick out",true);
     if(m.standCount?.defender===f.slot)return choice("action","Get up",true);
-    if(canContextCover(m,f,p))return choice("action","Pin",true);
+    // Pin stays fully bound, but Cover on Action is the one taught
+    // route: flagging both urgent lit both buttons with the same
+    // promise and crowded out the live cue.
+    if(canContextCover(m,f,p))return choice("action","Pin");
     return choice("jump",f.mode==="perched"?"Dive":"Jump");
   }
   if(m.pin?.defender===f.slot)return choice("action","Kick out",true);
