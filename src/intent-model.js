@@ -1,5 +1,6 @@
 // src/intent-model.js
 // Small Bayesian filters use committed motion only; controls are not evidence.
+import {committedOpponent} from "./target-ownership.js";
 const clamp=x=>Math.max(0,Math.min(1,x));
 const standing=new Set(["ready","attack","stun","taunt","dodge","jump"]);
 const bayes=(old,ratio)=>{
@@ -28,10 +29,9 @@ export function observeVisible(m) {
   }
 }
 export function selectTarget(m,f,input={}) {
-  const candidates=rivals(m,f).filter(p=>p.mode!=="apron" && p.mode!=="ropehang");
-  const locked=["attack","grip","held","throw","thrown","carrier","carried","grounded","grounding"].includes(f.mode);
-  const target=locked && candidates.find(p=>p.slot===f.target);
+  const target=committedOpponent(m,f);
   if(target)return target;
+  const candidates=rivals(m,f).filter(p=>!["over-rope","apron","climb-in","spilling","ropehang"].includes(p.mode));
   if(!candidates.length)return null;
   const mag=Math.hypot(input.x??0,input.z??0),called=mag>=.48;
   const ranked=candidates.map(p=>{
