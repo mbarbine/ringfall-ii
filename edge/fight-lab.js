@@ -4,10 +4,27 @@ import { currentRules } from "../src/simulation.js";
 import { strategies } from "../src/trials.js";
 import { air,channel,channelName,rotateShow } from "./channel.js";
 import { labHealth } from "./health.js";
+import { createTelemetryAggregate, mergeAggregate, absorbRecord,
+  TELEMETRY_SCHEMA } from "../src/match-telemetry.js";
+import { analyzeAggregate, proposeTable } from "../src/telemetry-analysis.js";
+import { DIFFICULTY_TABLES, currentDifficultyTableVersion } from "../src/cpu-difficulty-table.js";
+import { forgePersona, forgeRecap } from "./persona-forge.js";
 
 // One isolated object per ruleset. Only scheduled work can run the simulator.
 // No player accounts, ranked results, inputs or browser identifiers are read.
 export const labName="rules-"+currentRules;
+
+// Telemetry intake accepts aggregate match records only (schema-checked,
+// size-bounded). Anything else is refused before it can reach the store.
+function validTelemetryRecord(record) {
+  if(!record || record.schema!==TELEMETRY_SCHEMA || record.v!==1)return false;
+  if(!Number.isSafeInteger(record.lengthTicks) || record.lengthTicks<0 ||
+     record.lengthTicks>36000)return false;
+  if(!Array.isArray(record.fighters) || record.fighters.length<2 ||
+     record.fighters.length>4)return false;
+  return record.fighters.every(f=>f && typeof f.id==="string" &&
+    f.stats && Object.keys(f.stats.attempts??{}).length<=240);
+}
 export const lab=env=>env.LAB.get(env.LAB.idFromName(labName));
 
 export class FightLab {
@@ -66,6 +83,17 @@ export class FightLab {
       const next=runCard(cycle,history);
       next.computeMs=Date.now()-began;
       await storage.put("cards",[next,...history].slice(0,8));
+      // AI combat pass: fold the card's telemetry into the running
+      // aggregate and refresh the analysis + any defensible proposal.
+      // A proposal is stored data only — promotion is a gated commit.
+      if(next.telemetry) {
+        const agg=await storage.get("telemetry")??createTelemetryAggregate();
+        mergeAggregate(agg,next.telemetry);
+        await storage.put("telemetry",agg);
+        await storage.put("telemetry-report",analyzeAggregate(agg));
+        const proposal=proposeTable(DIFFICULTY_TABLES[currentDifficultyTableVersion],agg,"cpu-diff-v2");
+        if(proposal)await storage.put("telemetry-proposal",proposal);
+      }
       await this.publishPolicy(next);
       await storage.put("health",{lastAttemptAt:began,lastSuccessAt:Date.now(),
         computeMs:next.computeMs,failures:0});
@@ -112,6 +140,43 @@ export class FightLab {
       return Response.json({error:"Rules epoch retired",rules:currentRules},{status:410,
         headers:{"Cache-Control":"no-store"}});
     if(path==="/air" && request.method==="GET")return air(this.ctx.storage);
+    if(path==="/persona" && request.method==="GET") {
+      const fighter=new URL(request.url).searchParams.get("fighter");
+      const forged=await forgePersona(this.env,this.ctx.storage,fighter);
+      if(!forged)return Response.json({error:"Unknown fighter"},{status:404});
+      return Response.json(forged,{headers:{"Cache-Control":"no-store"}});
+    }
+    if(path==="/recap" && request.method==="GET") {
+      const cards=await this.ctx.storage.get("cards")??[];
+      const featured=cards.find(c=>c.pick);
+      const forged=featured?.pick?.telemetry
+        ? await forgeRecap(this.env,this.ctx.storage,featured.pick.telemetry,featured.at)
+        : null;
+      if(!forged)return Response.json({error:"No featured bout yet"},{status:404});
+      return Response.json(forged,{headers:{"Cache-Control":"no-store"}});
+    }
+    if(path==="/telemetry") {
+      const storage=this.ctx.storage;
+      if(request.method==="POST") {
+        const record=await request.json().catch(()=>null);
+        if(!validTelemetryRecord(record))
+          return new Response("Invalid telemetry record",{status:400});
+        const agg=await storage.get("telemetry")??createTelemetryAggregate();
+        absorbRecord(agg,record);
+        await storage.put("telemetry",agg);
+        await storage.put("telemetry-report",analyzeAggregate(agg));
+        const proposal=proposeTable(DIFFICULTY_TABLES[currentDifficultyTableVersion],agg,"cpu-diff-v2");
+        if(proposal)await storage.put("telemetry-proposal",proposal);
+        return new Response(null,{status:204});
+      }
+      if(request.method==="GET") {
+        return Response.json({
+          report:await storage.get("telemetry-report")??null,
+          proposal:await storage.get("telemetry-proposal")??null,
+        },{headers:{"Cache-Control":"no-store"}});
+      }
+      return new Response("Method not allowed",{status:405});
+    }
     if(path==="/policy" && request.method==="POST") {
       const {strategy,at}=await request.json();
       if(!strategies.includes(strategy) || !Number.isSafeInteger(at) || at<0)
@@ -145,6 +210,8 @@ export class FightLab {
     const featured=cards.find(c=>c.pick);
     return Response.json({
       rules:currentRules,health,latest,match:featured?.pick??null,selectedAt:featured?.at??null,
+      telemetry:await storage.get("telemetry-report")??null,
+      telemetryProposal:await storage.get("telemetry-proposal")??null,
       nextAt:latest?latest.at+rotation:null,
       history:cards.slice(1).map(({trial,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged,pick})=>({
         decision:trial?.decision,selected:trial?.selected,at,count,distinct,share,quiet,families,changes,parries,counters,withHighKick,throwKinds,firstSeconds,openings,carryKinds,carryReversals,matHits,flagged:flagged.length,seed:pick?.seed??null
