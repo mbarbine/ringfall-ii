@@ -8,6 +8,11 @@ export function exchangeCinema(m,live,phone=false){
   const range=Math.hypot(a.x-b.x,a.z-b.z);
   if(!Number.isFinite(range))return null;
   const latest=m.events.findLast(e=>e.t<=m.tick&&m.tick-e.t<30&&(typeof e.outcome==='string'||['reversal','switch','escape','throw'].includes(e.type)));
+  // The corner exchanges frame off the single contact record the
+  // simulation stamped at resolution, never a recomputed guess.
+  const contactEvent=m.events.findLast(e=>e.contact&&e.t<=m.tick&&m.tick-e.t<30);
+  const contactAge=contactEvent?m.tick-contactEvent.t:0;
+  const contactBeat=contactEvent?smooth(contactAge/5)*(1-smooth((contactAge-5)/25)):0;
   const age=latest?m.tick-latest.t:0;
   const beat=latest?smooth(age/5)*(1-smooth((age-5)/25)):0;
   const strike=live.find(f=>f.mode==='attack');
@@ -16,6 +21,8 @@ export function exchangeCinema(m,live,phone=false){
   const rapid=!!(latest?.flurry||live.some(f=>f.combo?.until>=m.tick&&f.mode==='attack'));
   const cue={kind:'neutral',focusY:0,eyeY:0,dolly:0,trackX:0,trackZ:0,stable:rapid};
   if(lift||latest?.type==='throw') {cue.kind='slam';cue.dolly=-.12;cue.focusY=.12;}
+  else if(contactEvent?.contact.kind==='splash'&&contactEvent.contact.outcome==='hit'){cue.kind='slam';cue.dolly=-.12*contactBeat;cue.focusY=.10*contactBeat;}
+  else if(contactEvent?.contact.kind==='splash'){cue.kind='miss';cue.dolly=-.09*contactBeat;}
   else if(['reversal','switch','escape'].includes(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
   else if(grip){cue.kind='grapple';cue.dolly=.065*clamp((1.8-range)/1.1);}
   else if(['miss','short','evade'].includes(latest?.outcome)){cue.kind='miss';cue.dolly=-.09*beat;}

@@ -50,6 +50,7 @@ import { currentRules, fighters, moves, moveAt, balance, venues, drills } from "
 import {counterOpen,counterCost,controlMoves,beatOpen,tactic,lowThrow} from "./chain.js";
 import { canFeint, easeInOut, strikeEnvelope } from "./rhythm.js";
 import { crossing, crossingPlan, crossStep, springOff, reboundInput, inStride, canDrive, coastTicks } from "./running.js";
+import { stampContact, approachClass } from "./contact-record.js";
 import { enterPress, planPress, canKickOut, kicksRequired } from "./pin.js";
 import { sample, approach, gripResponse, varyStrike, followDown, aerialRoute, chooseDive, linkAttack } from "./initiative.js";
 import { regulation, reserveTicks, hasReserve, longForm, damageFactor, timedFalls, countsFalls, timeLimit, fallBreak, resetAt } from "./endurance.js";
@@ -2624,13 +2625,21 @@ function advance(m, f, p, input, human=false) {
         dx = owner.x - f.x,
         dz = owner.z - f.z,
         range = Math.hypot(dx, dz) || 1;
+      // Record the driven contact before the whip turns for home:
+      // the approach is the outbound direction against the rope side
+      // the fighter has actually reached.
+      const v = venues[m.options.venue],
+        sideX = v.x - Math.abs(f.x) <= v.z - Math.abs(f.z),
+        approach = approachClass(w.dx, w.dz,
+          sideX ? -Math.sign(f.x) : 0, sideX ? 0 : -Math.sign(f.z));
       w.dx = dx / range;
       w.dz = dz / range;
       w.remaining = Math.max(0.3, range - 0.82);
       w.returning = true;
       w.returnTick = m.tick;
       f.rebound = 70;
-      emit(m, "rope", f, owner, "Off the ropes");
+      stampContact(emit(m, "rope", f, owner, "Off the ropes"),
+        { kind: "rebound", surface: "rope", x: f.x, z: f.z, outcome: approach });
       qualify(m, owner, "rope");
     } else if (
       w.returning &&
@@ -2705,7 +2714,8 @@ function advance(m, f, p, input, human=false) {
           angle: victim.angle,
           turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
         };
-        emit(m, "splash", f, victim, "Corner splash · cover available");
+        stampContact(emit(m, "splash", f, victim, "Corner splash · cover available"),
+          { kind: "splash", surface: "pad", x: victim.x, z: victim.z, outcome: "hit" });
         state(f, "stun", m.version>=9 ? 28 : 24);
         terminal(m, f, victim);
         if (m.options.mode === "training" && m.options.drill === "slip")
@@ -2714,7 +2724,8 @@ function advance(m, f, p, input, human=false) {
         f.hp = Math.max(1, f.hp - 4);
         f.poise = Math.max(5, f.poise - 22);
         state(f, "stun", 48);
-        emit(m, "pad-crash", f, victim, "Missed into the pads");
+        stampContact(emit(m, "pad-crash", f, victim, "Missed into the pads"),
+          { kind: "splash", surface: "pad", x: f.x, z: f.z, outcome: "slip" });
         if (victim) qualify(m, victim, "slipped");
       }
       return;
@@ -3156,7 +3167,10 @@ function contain(m) {
       z = clamp(f.z, -v.z + 0.22, v.z - 0.22);
     if (v.ring && (x !== f.x || z !== f.z)) {
       if (m.version >= 6 && f.mode === "ready" && f.runTicks >= 5 && !f.guard && !f.launch &&
-          springOff(f,x,z)) emit(m, "rope", f, null, "Off the ropes");
+          springOff(f,x,z)) stampContact(emit(m, "rope", f, null, "Off the ropes"),
+          { kind: "rebound", surface: "rope", x, z,
+            outcome: approachClass(f.vx, f.vz,
+              x !== f.x ? -Math.sign(f.x) : 0, z !== f.z ? -Math.sign(f.z) : 0) });
       else if (m.version < 6 && f.runTicks > 14) f.rebound = 70;
     }
     if (m.version >= 2 && f.mode === "ready" && (f.x !== x || f.z !== z)) {
