@@ -8,7 +8,7 @@ export function strikeSurface(venue,outside) {
 // Stamp only a confirmed contact. Specialized moves still own damage,
 // timing, fall state and prop collisions. This describes what already landed.
 export function stampSurfaceImpact(m,event,receiver,kind,prop=null) {
-  if(m.options.impactPolicy!==surfaceImpactPolicy || !receiver || prop ||
+  if(m.options?.impactPolicy!==surfaceImpactPolicy || !receiver || prop ||
      (event.outcome!=null && event.outcome!=="hit") || event.t!==m.tick)return;
   const material=strikeSurface(venues[m.options.venue],receiver.outside);
   const deck=material==="canvas"?event.deck:null;
