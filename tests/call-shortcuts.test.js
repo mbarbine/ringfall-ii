@@ -84,3 +84,24 @@ test("hidden calls cannot dispatch and custom digit bindings hide their shortcut
   ui.input.push("call4",performance.now(),{});
   assert.equal(ui.input.edges.length,0);
 });
+
+test("front-grip Slam shortcut executes the advertised release in both seats, never for the defender",()=>{
+  for(const seat of [0,1]) {
+    const {m,f,p}=pair(39,seat),ui=pad(39);
+    ui.paint(m,f,p,{tie:true},null,false);
+    const label=ui.buttons[2].textContent;
+    assert.match(label,/^Slam · /);assert.equal(ui.buttons[2].disabled,false);
+    ui.input.push("call3",performance.now(),{});
+    const command=ui.input.sample(f,39);
+    assert.equal(command.act,"slam");
+    step(m,{[seat]:command,[1-seat]:{}});
+    assert.equal(f.mode,"throw");assert.equal(p.mode,"thrown");
+    assert.equal("Slam · "+moves[f.action].displayName,label);
+    assert.equal(f.inputReceipts.filter(r=>r.pressId===command.pressId&&r.status==="started").length,1);
+    const fresh=pair(39,seat);
+    fresh.f.stamina=0;
+    const options=callChoices(fresh.m,fresh.f,fresh.p,{tie:true},false,null);
+    assert.equal(options[2].enabled,false);
+    assert.ok(!callChoices(fresh.m,fresh.p,fresh.f,{tie:true},false,null).some(o=>o?.command.act==="slam"));
+  }
+});

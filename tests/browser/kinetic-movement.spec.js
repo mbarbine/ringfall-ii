@@ -20,6 +20,7 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   await expect.poll(async()=>(await read())?.metadata?.movementTuning?.jumpHeight,{timeout:20000}).toBe(.55);
+  expect((await read()).metadata.movementTuning.version).toBe(2);
   await page.keyboard.press('Space');
   await expect.poll(async()=>(await read(false))?.frames.some(f=>f.players[0].fit?.kinetic?.jump?.height>.25),{timeout:15000}).toBe(true);
   await info.attach('standing-jump',{body:await page.screenshot(),contentType:'image/png'});
@@ -29,6 +30,15 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
   finally{await page.keyboard.up('a');await page.keyboard.up('Shift');}
   await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].fit?.kinetic?.skid?.weight>0),{timeout:10000}).toBe(true);
   await info.attach('skid-recovery',{body:await page.screenshot(),contentType:'image/png'});
+  await expect.poll(async()=>(await read()).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
+  await page.keyboard.down('Shift');await page.keyboard.down('d');
+  try{
+   await expect.poll(async()=>(await read()).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(3.2);
+   await page.keyboard.press('Space');
+  }finally{await page.keyboard.up('d');await page.keyboard.up('Shift');}
+  await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].jumpMotion?.speed>3&&f.players[0].fit?.kinetic?.jump?.height>.3),{timeout:15000}).toBe(true);
+  await info.attach('running-jump',{body:await page.screenshot(),contentType:'image/png'});
+  await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].fit?.kinetic?.landing?.weight>0),{timeout:15000}).toBe(true);
   const r=await read(false);expect(r.invalid).toBe(0);expect(r.faults).toEqual([]);expect(errors).toEqual([]);
  }finally{
   await info.attach('kinetic-evidence',{body:JSON.stringify({revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),errors,report:await read(false).catch(()=>null)},null,2),contentType:'application/json'});

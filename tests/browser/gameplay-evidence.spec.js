@@ -96,7 +96,7 @@ test('normal climb and dismount exercise the real corner solver without a phanto
   expect((await checkpoint(page,info,log,'03-grounded')).screenshotError).toBeNull();
  }finally{await checkpoint(page,info,log,'99-final');}
 });
-test('real grapple and throw expose paired poses, impact and health change',async({page},info)=>{
+test('real grapple and advertised slam expose paired poses, impact and health change',async({page},info)=>{
  const log=monitor(page);
  try{
   await start(page,'throw');
@@ -104,10 +104,10 @@ test('real grapple and throw expose paired poses, impact and health change',asyn
   try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:30000}).toBeLessThan(1.2);}
   finally{await page.keyboard.up('d');}
   await page.keyboard.press('l');
-  await expect(page.locator('#coach')).toContainText('Tie-up secured',{timeout:15000});
+  await expect(page.locator('#calls [data-control=call3]')).toContainText('Slam ·',{timeout:15000});
   await expect.poll(async()=>(await report(page,true)).modes.includes('grip')&&(await report(page,true)).modes.includes('held'),{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
-  await page.keyboard.press('y');
+  await page.locator('#calls [data-control=call3]').click();
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);
   expect((await checkpoint(page,info,log,'02-throw')).screenshotError).toBeNull();
   await expect.poll(async()=>(await report(page,true)).latest.players[1].hp,{timeout:30000}).toBeLessThan(100);

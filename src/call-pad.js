@@ -1,3 +1,5 @@
+import {gripSlamOption} from "./grip-movement-polish.js";
+import {payableSlam} from "./simulation.js";
 // src/call-pad.js
 import {archivedCalls} from "./archive/calls.js";
 import { inStride,canDrive } from "./running.js";
@@ -58,12 +60,13 @@ function ownedGripCalls(m,f,p,guard) {
     call("Lift","prop"),
     release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle)).command),
   ];
+  const slam=gripSlamOption(m,f,p,payableSlam,moves);
   if(guard && !f.inside)return [
     release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle),true).command),
     release(call("","throw",0,0,true).command),
-    call("Lift","prop"),call("Release hold","grapple"),
+    slam,call("Release hold","grapple"),
   ];
-  return [call("Inside hit","punch"),call("Knee","kick"),call("Lift","prop"),
+  return [call("Inside hit","punch"),call("Knee","kick"),slam,
     release(call("","throw").command)];
 }
 
@@ -93,7 +96,10 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   if(f.mode==="grip") {
     // Published rules31 keep their original shortcuts. New ties reserve
     // Punch/Kick for inside work and require an explicit release command.
-    if(m.version>=39)return ownedGripCalls(m,f,p,guard);
+    if(m.version>=39){
+      const receiver=m.players[f.target];
+      return receiver?.mode==="held"&&receiver.target===f.slot&&receiver.outside===f.outside?ownedGripCalls(m,f,receiver,guard):[];
+    }
     if(f.rear)return rear;
     if(f.gripLink)return m.version>=37 && m.options.mode!=="training"?grip:finish;
     if((guard || f.gripSpent && !f.inside && !(f.insideLink?.until>=m.tick)) && !f.inside)

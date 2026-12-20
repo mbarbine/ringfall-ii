@@ -89,7 +89,7 @@ export function steerTie(m,inputs) {
   for(const f of m.players) {
     if(f.mode!=="grip" || f.rear)continue;
     const p=m.players[f.target];
-    if(p?.mode!=="held" || p.target!==f.slot)continue;
+    if(p?.mode!=="held" || p.target!==f.slot || m.version>=39&&p.outside!==f.outside)continue;
     if(!f.age)continue;
     let a=inputs[f.slot];
     const b=inputs[p.slot];

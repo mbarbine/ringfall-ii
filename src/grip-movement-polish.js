@@ -1,0 +1,18 @@
+// src/grip-movement-polish.js
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function controlledHeading(current,desired,speed,traction,dt=1/60){
+ if(![current,desired,speed,traction,dt].every(Number.isFinite)||dt<=0||traction<=0)return current;
+ const delta=Math.atan2(Math.sin(desired-current),Math.cos(desired-current));
+ const limit=(10-5*clamp(speed/6,0,1))*clamp(traction,.5,1.6)*dt;
+ return current+clamp(delta,-limit,limit);
+}
+// Preview the same ordinary slam command the authority already accepts.
+// Dependencies are passed in to keep the selector independent of the engine.
+export function gripSlamOption(m,f,p,payable,moves){
+ if(m.version<39||m.phase!=='live'||m.lock||m.pin||m.standCount||m.intermission||
+    f?.mode!=='grip'||f.rear||p?.mode!=='held'||f.target!==p.slot||p.target!==f.slot||
+    f.eliminated||p.eliminated||f.outside!==p.outside)return null;
+ const command={act:'slam',x:0,z:0,guard:false,run:false};
+ const id=payable(m,f,command);
+ return {name:id&&moves[id]?'Slam · '+moves[id].displayName:'Slam · Low stamina',command,enabled:!!(id&&moves[id])};
+}

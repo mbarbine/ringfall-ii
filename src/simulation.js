@@ -1,3 +1,4 @@
+import {controlledHeading} from "./grip-movement-polish.js";
 import {liveLockFault} from "./hold-stability.js";
 import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord} from "./movement-dynamics.js";
 import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff} from "./kinetic-movement.js";
@@ -2630,9 +2631,14 @@ function advance(m, f, p, input, human=false) {
     if (m.version >= 6) input = reboundInput(f, input);
     const mag = Math.hypot(input.x, input.z),
       length = Math.min(1, mag);
-    if (m.version >= 6 && input.run && !input.guard && !input.act && length > .3)
-      f.angle = Math.atan2(input.x,input.z);
-    else if (p) f.angle = Math.atan2(p.x - f.x, p.z - f.z);
+    const tuning=m.options.movementTuning,kineticV2=tuning?.version===2;
+    const traction=kineticV2?surfaceTraction(venues[m.options.venue],f.outside,tuning.tractionScale):1;
+    const heading=m.version>=6&&input.run&&!input.guard&&!input.act&&length>.3?Math.atan2(input.x,input.z):
+      p?Math.atan2(p.x-f.x,p.z-f.z):f.angle;
+    // Combat commitment keeps its established facing; free movement pivots
+    // within a speed- and traction-dependent angular budget.
+    f.angle=kineticV2&&!input.act&&!input.guard&&!f.launch?
+      controlledHeading(f.angle,heading,Math.hypot(f.vx,f.vz),traction,DT):heading;
     f.guard = input.guard && f.stamina > 1;
     const stats = f.stats,
       max = balance.stamina.baseCap + stats.stamina * balance.stamina.statScale;
@@ -2647,8 +2653,6 @@ function advance(m, f, p, input, human=false) {
       0,
       max,
     );
-    const tuning=m.options.movementTuning,kineticV2=tuning?.version===2;
-    const traction=kineticV2?surfaceTraction(venues[m.options.venue],f.outside,tuning.tractionScale):1;
     if(f.landingMotion&&m.tick-f.landingMotion.t>=12)delete f.landingMotion;
     f.speed =
       length *
@@ -4266,10 +4270,15 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   if(m.lock)objectTick(m,objectAPI);
   if(m.lock){
     if(m.visitor) runIn(m,emit);
-    resolveLock(m,inputs);contain(m);clearLooseProps(m);
-    settleDecisions(m);
-    if(m.phase!=="live"||m.tick<m.limit)return;
-    m.lock=null;
+    // Object impacts and visitors can invalidate a pair after the tick's
+    // initial ownership check. Revalidate before advancing hold pressure.
+    repairPairs(m);
+    if(m.lock){
+      resolveLock(m,inputs);contain(m);clearLooseProps(m);
+      settleDecisions(m);
+      if(m.phase!=="live"||m.tick<m.limit)return;
+      m.lock=null;
+    }
   }
   for (const p of m.players) {
     guardEdge(m,p,inputs[p.slot]);

@@ -75,3 +75,18 @@ for(const seat of [0,1]) {
     assert.ok(m.events.some(e=>e.type==="escape"&&e.slot===p.slot));
   });
 }
+
+for(const seat of [0,1])test("seat "+seat+" idle submission terminates within six beats and clears both paired states",()=>{
+  const {m,f,p,play}=enterHold(seat);
+  for(let n=0;n<253&&m.lock;n++)play();
+  assert.equal(m.lock,null);assert.notEqual(f.mode,"lock");assert.notEqual(p.mode,"trapped");
+  assert.ok(m.events.some(e=>e.type==="escape"||e.type==="release"));
+});
+for(const seat of [0,1])test("seat "+seat+" orphaned submission is recovered before pressure advances",()=>{
+  const {m,f,p,play}=enterHold(seat);
+  p.mode="ready";
+  const hp=p.hp;
+  play();
+  assert.equal(m.lock,null);assert.notEqual(f.mode,"lock");assert.notEqual(p.mode,"trapped");
+  assert.equal(p.hp,hp);assert.ok(m.events.some(e=>e.type==="release"&&e.pairRecovery));
+});

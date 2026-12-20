@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,step} from '../src/simulation.js';
-import {movementDefaults} from '../src/kinetic-movement.js';
+import {movementDefaults,movementV2Defaults} from '../src/kinetic-movement.js';
 import {packFrame,readFrame,sampleAction} from '../src/broadcast.js';
 function card(tuning){
  const m=createMatch({mode:'training',drill:'timing',venue:'dome',ids:['chad','dale'],seed:17,...(tuning?{movementTuning:tuning}:{})});
@@ -40,4 +40,17 @@ test('legacy defaults and online cards remain untuned; identical options and com
   tick(a,cmd);tick(b,cmd);
  }
  assert.deepEqual(a,b);
+});
+
+test('v2 running jump retains takeoff vector and enters nonblocking landing recovery',()=>{
+ const m=card(movementV2Defaults),f=m.players[0];
+ for(let i=0;i<16;i++)tick(m,{x:-1,run:true});
+ const before=f.x;
+ tick(m,{x:-1,run:true,act:'jump'});
+ assert.equal(f.mode,'jump');assert.equal(f.jumpMotion.kineticVersion,2);assert.ok(f.vx<0);
+ for(let i=0;i<10;i++)tick(m);
+ assert.ok(f.x<before-.2);assert.equal(f.mode,'jump');
+ for(let i=0;i<30&&!f.landingMotion;i++)tick(m);
+ assert.equal(f.mode,'ready');assert.ok(f.landingMotion);
+ tick(m,{x:1});assert.ok(Number.isFinite(f.vx));
 });

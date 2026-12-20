@@ -1,3 +1,4 @@
+import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
 import {payableSlam} from "./simulation.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
@@ -1416,8 +1417,11 @@ function paintHud(m = match) {
     padLabels.slam.classList.toggle("set",p.mode==="grip");
     padLabels.drag.classList.toggle("set",!!p.haul);
   }
+  const traySlam=$("tray-slam"),slamOption=!replay?gripSlamOption(m,p,m.players[p.target],payableSlam,moves):null;
+  traySlam.hidden=!slamOption;traySlam.disabled=slamOption?.enabled===false;
+  if(slamOption)label(traySlam,slamOption.name);
   for(const button of document.querySelectorAll("#moves-tray [data-key]")) {
-    const code=Object.keys(input.keys).find(k=>input.keys[k]===button.dataset.control);
+    const code=Object.keys(input.keys).find(k=>input.keys[k]===button.dataset.control)??(button.dataset.control==="slam"&&!input.keys.KeyN?"KeyN":null);
     const key=code?.replace(/^(Key|Digit)/,"")??"";
     if(button.dataset.key!==key)button.dataset.key=key;
   }
@@ -1756,6 +1760,7 @@ async function play(
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
       $("rough").hidden=true;
+      $("tray-slam").hidden=true;
       $("calls").hidden=true;
       padLabels.action.dataset.command="action";
       for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))

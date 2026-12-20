@@ -29,7 +29,7 @@ export function createGameplayEvidence(limit=600){
   for(const e of m.events??[]){
    if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
    lastEvent=e.n;
-   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,contact:e.contact?{...e.contact}:null},limit);
+   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
    counts[e.type]=(counts[e.type]??0)+1;
   }
   for(const f of m.players)for(const r of f.inputReceipts??[]){
