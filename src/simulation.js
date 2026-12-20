@@ -80,6 +80,7 @@ import {surgeCommand} from "./surge.js";
 import {objectAction,objectTick} from "./object-combat.js";
 import {beginExchange,decisionTarget,deferContact,deferTerminal,settleExchange,clearExchange} from "./symmetric-exchange.js";
 import {observeVisible,selectTarget,observedCounter} from "./intent-model.js";
+import {committedOpponent} from "./target-ownership.js";
 import {gripThrow,gripContest} from "./grip-intent.js";
 import {readApproach,recordDecision,settleDecisions} from "./exchange-read.js";
 import {contextualStrike,matchesButton} from "./combat-intent.js";
@@ -376,7 +377,9 @@ export function nearest(m, f) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.nearest(m, f);
   if(m.options.intentPolicy!=="classic") {
-    const selected=m.players[["attack","grip","held","throw","thrown","carrier","carried"].includes(f.mode)?f.target:f.intentTarget];
+    const committed=committedOpponent(m,f);
+    if(committed)return committed;
+    const selected=m.players[f.intentTarget];
     if(selected && selected!==f && !selected.eliminated && !onRopes(selected) &&
       !(m.options.mode==="tag" && selected.slot%2===f.slot%2) && selected.outside===f.outside)return selected;
   }
