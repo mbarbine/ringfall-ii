@@ -1028,7 +1028,8 @@ function contact(m,f,p,prepared=null) {
     }
     knockdown(m, p, f.spring?2.42:2.15, m.version<8 || p.mode==="down");
     f.hype = Math.min(100, f.hype + 7);
-    const landing=emit(m, "dive-hit", f, p, a.displayName);
+    const landing=stampContact(emit(m, "dive-hit", f, p, a.displayName),
+      { kind: "aerial", surface: f.outside ? "floor" : "mat", x: p.x, z: p.z, outcome: "hit" });
     const prop=recordLanding(m, f, p, 1.3, emit);
     stampSurfaceImpact(m,landing,p,"aerial",prop);
     terminal(m, f, p);
@@ -2830,7 +2831,9 @@ function advance(m, f, p, input, human=false) {
           if (m.version>=8 && matDive(f.action))
             f.airFrom = {...f.airFrom,miss:true};
           else state(f,"stun",f.spring?43:32);
-          const miss = emit(m, "dive-miss", f, opponent, "Missed the landing");
+          const miss = stampContact(emit(m, "dive-miss", f, opponent, "Missed the landing"),
+            { kind: "aerial", surface: f.outside ? "floor" : "mat",
+              x: f.airFrom.toX, z: f.airFrom.toZ, outcome: "evaded" });
           if (m.version>=9 && opponent) {
             resolveStrike(miss,f,opponent,"miss",opponent.hp);
             miss.label = move.displayName;

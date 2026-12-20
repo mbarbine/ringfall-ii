@@ -20,7 +20,12 @@ export function exchangeCinema(m,live,phone=false){
   const lift=live.some(f=>['throw','thrown'].includes(f.mode));
   const rapid=!!(latest?.flurry||live.some(f=>f.combo?.until>=m.tick&&f.mode==='attack'));
   const cue={kind:'neutral',focusY:0,eyeY:0,dolly:0,trackX:0,trackZ:0,stable:rapid};
-  if(lift||latest?.type==='throw') {cue.kind='slam';cue.dolly=-.12;cue.focusY=.12;}
+  // A perch is the story while it lasts: pull back and lift the
+  // frame so the climber, the challenger and the landing lane
+  // between them all stay in frame, portrait included. Live play
+  // only — close angles and slow motion remain replay-only.
+  if(live.some(f=>f.mode==='perched')){cue.kind='perch';cue.dolly=.12;cue.focusY=.14;}
+  else if(lift||latest?.type==='throw') {cue.kind='slam';cue.dolly=-.12;cue.focusY=.12;}
   else if(contactEvent?.contact.kind==='splash'&&contactEvent.contact.outcome==='hit'){cue.kind='slam';cue.dolly=-.12*contactBeat;cue.focusY=.10*contactBeat;}
   else if(contactEvent?.contact.kind==='splash'){cue.kind='miss';cue.dolly=-.09*contactBeat;}
   else if(['reversal','switch','escape'].includes(latest?.type)){cue.kind='reversal';cue.dolly=-.07*beat;}
