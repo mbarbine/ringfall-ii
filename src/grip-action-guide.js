@@ -2,7 +2,7 @@
 export function gripActionGuide(match, fighter, venue, keys, touch=false) {
   if(match?.phase!=="live" || match.version<39 || match.result || match.intermission ||
      match.pin || match.lock || match.standCount || fighter?.mode!=="grip" ||
-     fighter.commit || fighter.tieFinish || fighter.haul)return "";
+     fighter.tieFinish)return "";
   const held=match.players[fighter.target];
   if(held?.mode!=="held" || held.target!==fighter.slot || held.outside!==fighter.outside)return "";
   const binding=(act,fallback,pad)=>{
@@ -17,6 +17,7 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false) {
   const submission=fighter.rear && match.players.length===2 &&
     match.options.format!=="brawl" && !fighter.outside && fighter.stamina>=10;
   const cornerChoice=match.options.mode==="royale"?"Over ropes (Corner)":"Corner";
+  if(fighter.commit)return "RELEASE QUEUED · "+(fighter.commit.act==="slam"?"Slam":fighter.commit.act==="throw"?"Throw":"Action")+" · Hold position";
   return [
     fighter.rear?"REAR GRIP · Steer for a different release":"FRONT GRIP · Steer to choose the throw",
     touch?"More → Throw  ·  Slam for power":`Throw ${throwKey}  ·  Slam ${slam}`,

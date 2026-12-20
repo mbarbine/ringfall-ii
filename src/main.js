@@ -1,4 +1,5 @@
-import {movementDefaults,movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
+import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
+import {payableSlam} from "./simulation.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
@@ -258,11 +259,11 @@ $("kinetic-enabled").checked=!!settings.movementTuning;
 function movementControls(){
   const profile=settings.movementTuning??movementDefaults;
   for(const key of Object.keys(movementBounds)){
-    const el=$("kinetic-"+key);el.value=profile[key];el.disabled=!$("kinetic-enabled").checked;
+    const el=$("kinetic-"+key);el.value=profile[key]??movementDefaults[key];el.disabled=!$("kinetic-enabled").checked;
   }
 }
 function saveMovementControls(){
-  const raw={version:1};
+  const raw={version:2};
   for(const key of Object.keys(movementBounds))raw[key]=$("kinetic-"+key).valueAsNumber;
   settings.movementTuning=$("kinetic-enabled").checked?normalizeMovementTuning(raw):null;
   storage.set("settings",settings);movementControls();
@@ -1618,8 +1619,12 @@ function paintHud(m = match) {
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
-  const gripGuide=!training&&(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
+  const gripGuide=(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
     ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
+  if(gripGuide&&p.mode==="grip"&&!p.rear){
+    const chosen=p.commit?.act==="slam"?payableSlam(m,p,p.commit):payableSlam(m,p,input.aim);
+    label(padLabels.slam,chosen?"Slam · "+moves[chosen].displayName:"Slam · Low stamina");
+  }
   coach.classList.toggle("grip-action-guide",!!gripGuide);
   if(gripGuide)label(coach,gripGuide);
   if(gym) {

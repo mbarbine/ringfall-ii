@@ -1,3 +1,4 @@
+import {tieSteeringBlocked,boundedTieTurn} from "./hold-stability.js";
 // src/infighting.js
 import { blendFor } from "./spotbook.js";
 import { sample } from "./initiative.js";
@@ -109,11 +110,12 @@ export function steerTie(m,inputs) {
     const travel=Math.min(1,Math.hypot(a.x,a.z))*strength;
     // Standing ties already have a fitted entry step. Translating the roots
     // again doubled that step and also displaced carry dismounts.
-    if(!travel || f.rack?.exit || p.rack?.exit) {
+    if(!travel || f.rack?.exit || p.rack?.exit || m.version>=39&&tieSteeringBlocked(f)) {
       f.speed=p.speed=0;
       continue;
     }
-    const turn=travel*(a.x*Math.cos(at)-a.z*Math.sin(at))*.049;
+    let turn=travel*(a.x*Math.cos(at)-a.z*Math.sin(at))*.049;
+    if(m.version>=39){const pivot=boundedTieTurn(turn,f.tieTurnSpent,!!haul);turn=pivot.turn;f.tieTurnSpent=pivot.spent;}
     const speed=(haul?.043:.023)*travel*(b.guard && p.stamina>3?.41:1);
     const midX=(f.x+p.x)/2+speed*a.x,midZ=(f.z+p.z)/2+speed*a.z;
     const radius=gap/2;

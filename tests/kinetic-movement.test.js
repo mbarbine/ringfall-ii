@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {movementDefaults,normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,skidPose,skidBoot,jumpTakeoff,kineticJumpPose} from '../src/kinetic-movement.js';
 test('profile is opt-in, versioned, bounded and independent of mutable caller settings',()=>{
- assert.equal(normalizeMovementTuning(undefined),null);assert.equal(normalizeMovementTuning({version:2}),null);
+ assert.equal(normalizeMovementTuning(undefined),null);assert.equal(normalizeMovementTuning({version:3}),null);
  assert.deepEqual(normalizeMovementTuning({version:1}),movementDefaults);
  const raw={version:1,walkSpeed:100,runSpeed:0,stoppingDistance:NaN,jumpHeight:-2,jumpBoost:Infinity};
  assert.deepEqual(normalizeMovementTuning(raw),{version:1,walkSpeed:3.6,runSpeed:4,stoppingDistance:.45,jumpHeight:.35,jumpBoost:.40});

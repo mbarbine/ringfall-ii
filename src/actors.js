@@ -1,3 +1,4 @@
+import {landingPose} from "./movement-dynamics.js";
 import {skidPose,kineticJumpPose} from "./kinetic-movement.js";
 import {royalRole} from "./royal-card.js";
 import {fitCirclet} from "./regalia.js";
@@ -471,7 +472,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
   const skid=a.skidPose=a.rules>=39?skidPose(f,tick):null;
   const kineticJump=a.rules>=39&&f.mode==="jump"?kineticJumpPose(f.jumpMotion,u):null;
-  if(a.qualification&&(skid||kineticJump))a.qualification.kinetic={skid,jump:kineticJump};
+  const landing=a.rules>=39&&f.mode==="ready"?landingPose(f.landingMotion,tick):null;
+  if(a.qualification&&(skid||kineticJump||landing))a.qualification.kinetic={skid,jump:kineticJump,landing};
   const arc = Math.sin(Math.PI * u),
     moving =
       f.speed > 0.1 && ["ready", "whipped", "rush", "carrier"].includes(f.mode);
@@ -1105,6 +1107,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateZ(side*.25*shock);
   }
   if(skid){pivot.position.y-=skid.drop;pivot.rotation.x+=skid.pitch;pivot.rotation.z+=skid.roll;}
+  if(landing){pivot.position.y-=landing.drop;pivot.rotation.x+=landing.pitch;}
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
   const objectCurl=a.rules>=39 && a.objectPose ?
@@ -1501,6 +1504,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       z+=swing*(s===style.lead?.46:.19)-.25*kineticJump.load+.18*kineticJump.landing;
     }
     if(skid&&arm){x+=s*.18*skid.weight;z+=.20*skid.weight;y+=.16*skid.weight;}
+    if(landing&&arm){x+=s*.14*landing.weight;z+=.16*landing.weight;}
     aim(a, j, x, y, z);
   }
   const interrupted=a.cornerDismount?.kind==="interrupted"?a.cornerDismount:null;

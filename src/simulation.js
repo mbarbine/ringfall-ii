@@ -1,3 +1,5 @@
+import {liveLockFault} from "./hold-stability.js";
+import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord} from "./movement-dynamics.js";
 import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff} from "./kinetic-movement.js";
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
@@ -450,6 +452,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
         f.rideInputs || f.mode==="mat" && f.matPlay?.press)))
       cancelPresses(f,f.clock,"interrupted");
   }
+  if(f.tieTurnSpent!=null)delete f.tieTurnSpent;
+  if(f.landingMotion)delete f.landingMotion;
   if(f.kineticBrake)delete f.kineticBrake;
   if(f.jumpMotion)delete f.jumpMotion;
   if(f.crawl)delete f.crawl;
@@ -1676,7 +1680,7 @@ function answerParry(m,f,p,input) {
   return true;
 }
 // Reserve the actual authored release cost before buying a standing tie.
-function payableSlam(m,f,input,reserve=0) {
+export function payableSlam(m,f,input,reserve=0) {
   const budget=f.stamina-reserve,selected=input.slamMove??slamCall(m,f,input);
   if(moves[selected]?.staminaCost<=budget)return selected;
   if(Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return null;
@@ -1684,7 +1688,17 @@ function payableSlam(m,f,input,reserve=0) {
   return candidates.find(id=>!f.recentThrows?.slice(-2).includes(id))??candidates[0]??null;
 }
 function repairPairs(m) {
-  if(m.version<39||m.pin||m.lock||m.standCount||m.intermission)return;
+  if(m.version<39||m.pin||m.standCount||m.intermission)return;
+  const fault=liveLockFault(m.lock,m.players,m.tick);
+  if(m.lock&&!fault)return;
+  if(fault)m.lock=null;
+  for(const f of m.players){
+    if(!f.eliminated&&["lock","trapped"].includes(f.mode)){
+      const p=m.players[f.target];
+      ready(f);
+      emit(m,"release",f,p??null,"Hold reset · "+(fault??"orphan")).pairRecovery=true;
+    }
+  }
   for(const {fighter,partner} of orphanedPairs(m.players)){
     ready(fighter);
     fighter.vx=fighter.vz=fighter.speed=0;
@@ -2207,10 +2221,17 @@ function performAction(m, f, p, input, human=false) {
   }
   if (key === "jump" && f.stamina >= 5) {
     const rushing=m.version>=24 && inStride(f) && !input.guard && !heldPiece(m,f.slot);
+    const takeoffVX=f.vx,takeoffVZ=f.vz;
     const jump=m.options.movementTuning?jumpTakeoff(m.options.movementTuning,Math.hypot(f.vx,f.vz)):null;
     f.stamina -= 5;
     state(f, "jump", 34);
-    if(jump)f.jumpMotion=jump;
+    if(jump){
+      if(m.options.movementTuning.version===2){
+        const air=airVelocity(takeoffVX,takeoffVZ,m.options.movementTuning.airMomentum);
+        f.vx=air.vx;f.vz=air.vz;f.speed=Math.hypot(f.vx,f.vz);
+        f.jumpMotion={...jump,kineticVersion:2};
+      }else f.jumpMotion=jump;
+    }
     if(rushing) {
       f.jumpRun=true;
       f.runTicks=f.rebound=0;
@@ -2626,7 +2647,9 @@ function advance(m, f, p, input, human=false) {
       0,
       max,
     );
-    const tuning=m.options.movementTuning;
+    const tuning=m.options.movementTuning,kineticV2=tuning?.version===2;
+    const traction=kineticV2?surfaceTraction(venues[m.options.venue],f.outside,tuning.tractionScale):1;
+    if(f.landingMotion&&m.tick-f.landingMotion.t>=12)delete f.landingMotion;
     f.speed =
       length *
       (input.run ? (f.launch ? 5.65 : tuning?.runSpeed??(m.version>=35 && m.options.mode!=="training"?5.25:4.8)) : tuning?.walkSpeed??(m.version>=35 && m.options.mode!=="training"?3.08:2.8)) *
@@ -2645,12 +2668,18 @@ function advance(m, f, p, input, human=false) {
             : 1);
       if(tuning&&!mag&&!f.guard&&!f.launch){
         f.kineticBrake=beginSkid(f.kineticBrake,f.vx,f.vz,m.tick);
-        const braking=brakeVelocity(f.vx,f.vz,tuning.stoppingDistance,DT);
+        const braking=brakeVelocity(f.vx,f.vz,tuning.stoppingDistance/traction,DT);
         f.vx=braking.vx;f.vz=braking.vz;
       }else{
         if(tuning)f.kineticBrake=f.guard||f.launch?null:releaseSkid(f.kineticBrake,Math.hypot(f.vx,f.vz),m.tick);
-        f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
-        f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
+        if(kineticV2&&!f.guard&&!f.launch){
+          const next=steerVelocity(f.vx,f.vz,input.x/(mag||1)*desired,input.z/(mag||1)*desired,traction,
+            tuning.acceleration,clamp(Math.sqrt(100/fighters[f.id].physics.massKg),.77,1.17),DT);
+          f.vx=next.vx;f.vz=next.vz;
+        }else{
+          f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
+          f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
+        }
       }
       if (Math.abs(f.vx) < 0.012) f.vx = 0;
       if (Math.abs(f.vz) < 0.012) f.vz = 0;
@@ -2865,9 +2894,20 @@ function advance(m, f, p, input, human=false) {
       f.z += (a.dz-.22*Math.cos(f.angle))*fall;
     }
   }
+  if(f.mode==="jump"&&f.jumpMotion?.kineticVersion===2){
+    const move=airStep(f,p,DT),v=venues[m.options.venue],beforeX=f.x,beforeZ=f.z;
+    f.x+=move.x;f.z+=move.z;
+    if(!f.outside){f.x=clamp(f.x,-v.x+.22,v.x-.22);f.z=clamp(f.z,-v.z+.22,v.z-.22);}
+    else{f.x=clamp(f.x,-v.x-2.6,v.x+2.6);f.z=clamp(f.z,-v.z-2.6,v.z+2.6);}
+    const desiredX=f.x,desiredZ=f.z;
+    clearTable(m,f);
+    f.vx=Math.abs(f.x-beforeX-move.x)>.001||f.x!==desiredX?0:move.vx;
+    f.vz=Math.abs(f.z-beforeZ-move.z)>.001||f.z!==desiredZ?0:move.vz;
+    f.speed=Math.hypot(f.vx,f.vz);f.distance+=Math.hypot(f.x-beforeX,f.z-beforeZ);
+  }
   if(f.mode==="jump" && f.jumpRun && p) {
     const gap=dist(f,p);
-    if(gap>1 && f.outside===p.outside) {
+    if(f.jumpMotion?.kineticVersion!==2 && gap>1 && f.outside===p.outside) {
       const delta=Math.min(.066,gap-1);
       f.x+=Math.sin(f.angle)*delta;f.z+=Math.cos(f.angle)*delta;
       f.distance+=delta;
@@ -2875,6 +2915,7 @@ function advance(m, f, p, input, human=false) {
     }
     // A short run-up leaves a real decision window for Jump then Punch/Kick.
     if(f.age===16 && !input.act && gap<2.44 && p.outside===f.outside &&
+       (f.jumpMotion?.kineticVersion!==2||f.vx*(p.x-f.x)+f.vz*(p.z-f.z)>0) &&
        ["ready","attack","stun","taunt"].includes(p.mode) && launchStrike(m,f,p,input,"canyon_press")) {
       f.recentStrikes=[...(f.recentStrikes??[]).slice(-3),f.action];
       return;
@@ -3139,7 +3180,10 @@ function advance(m, f, p, input, human=false) {
     !["covered", "cover", "held", "thrown", "assist"].includes(f.mode)
   ) {
     const rising = f.mode === "down";
+    const landing=f.mode==="jump"&&f.jumpMotion?.kineticVersion===2?landingRecord(f.jumpMotion,m.tick,surfaceTraction(venues[m.options.venue],f.outside,m.options.movementTuning?.tractionScale)):null;
+    const vx=f.vx,vz=f.vz;
     ready(f);
+    if(landing){f.landingMotion=landing;f.vx=vx*.55;f.vz=vz*.55;f.speed=Math.hypot(f.vx,f.vz);}
     if (m.version >= 8 && rising) {
       f.guard = input.guard && f.stamina > 1;
       if (input.act === "action") return;

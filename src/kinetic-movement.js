@@ -4,10 +4,13 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};
 export const movementDefaults=Object.freeze({version:1,walkSpeed:3.08,runSpeed:5.25,stoppingDistance:.45,jumpHeight:.62,jumpBoost:.40});
 export const movementBounds=Object.freeze({walkSpeed:[1.8,3.6],runSpeed:[4,6],stoppingDistance:[.15,.9],jumpHeight:[.35,.9],jumpBoost:[0,.55]});
+export const movementV2Defaults=Object.freeze({...movementDefaults,version:2,tractionScale:1,acceleration:28,airMomentum:.85});
+export const movementV2Bounds=Object.freeze({...movementBounds,tractionScale:[.7,1.3],acceleration:[18,42],airMomentum:[0,1]});
 export function normalizeMovementTuning(raw){
- if(!raw||raw.version!==1)return null;
- const result={version:1};
- for(const [key,[min,max]] of Object.entries(movementBounds))result[key]=Number.isFinite(raw[key])?clamp(raw[key],min,max):movementDefaults[key];
+ if(!raw||![1,2].includes(raw.version))return null;
+ const result={version:raw.version};
+ const bounds=raw.version===2?movementV2Bounds:movementBounds,defaults=raw.version===2?movementV2Defaults:movementDefaults;
+ for(const [key,[min,max]] of Object.entries(bounds))result[key]=Number.isFinite(raw[key])?clamp(raw[key],min,max):defaults[key];
  return result;
 }
 // A distance target is specified at 5 m/s. Compensate for end-of-step
