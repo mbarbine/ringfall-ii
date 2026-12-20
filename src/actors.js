@@ -38,7 +38,6 @@ import {blendFor,strikes,throws} from "./spotbook.js";
 import { contactPose } from "./response.js";
 import {recoveryStep} from "./contact-recovery.js";
 import {supportCollapse} from "./strike-fall.js";
-const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();
 import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
@@ -584,8 +583,16 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       : 1;
   const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * follow;
   const limit = continuous ? Math.max(0, elapsed) * (f.mode==="down" ? .115 : .225) : Math.PI;
-  if(directedDown)a.root.rotation.y=f.angle;
-  else if(a.rules>=39 && ordinaryGait(f,tick))
+  if(mat?.strikePlan){
+    // Convert the outgoing local blend to the canonical ground reference
+    // before changing yaw; otherwise a rear impact can visibly snap 180°.
+    if(continuous&&Math.abs(diff)>1e-6){
+      const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-diff);
+      previous.position.applyQuaternion(q);
+      previous.rotation.premultiply(q);
+    }
+    a.root.rotation.y=f.angle;
+  }else if(a.rules>=39 && ordinaryGait(f,tick))
     a.root.rotation.y=gaitTurn(a.root.rotation.y,f.angle,elapsed,continuous);
   else a.root.rotation.y += Math.max(-limit, Math.min(limit, turn));
   pivot.rotation.set(0, 0, 0);
@@ -750,16 +757,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.z += sore * (f.sell.side ?? 1) * 0.04;
     }
     if (response) {
-      pivot.rotation.x += response.pitch;
-      pivot.rotation.z += response.roll;
-      pivot.position.y -= response.sink;
-      if(collapse){
-        // Swap the generic knockback for a load-bearing knee fold; do not
-        // add two full sink/rotation envelopes on top of each other.
-        pivot.rotation.x+=collapse.pitch-.74*response.pitch*collapse.w;
-        pivot.rotation.z+=collapse.roll-.74*response.roll*collapse.w;
-        pivot.position.y+=.82*response.sink*collapse.w-collapse.drop;
-      }else if(a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard){
+      const support=a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard?
+        supportCollapse(f.reaction?.collapse,tick-f.reaction.t,f.duration):null;
+      const remain=1-(support?.w??0);
+      pivot.rotation.x += response.pitch*remain+(support?.pitch??0);
+      pivot.rotation.z += response.roll*remain+(support?.roll??0);
+      pivot.position.y -= response.sink*remain+(support?.drop??0)*a.hipBind.y;
+      if(a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard&&!support?.knee){
         const settle=recoveryStep(f.reaction,tick-f.reaction.t,style.lead,style.lead,f.angle,f.duration);
         const side=f.reaction?.side===-1?-1:1,leg=f.reaction?.zone==="leg";
         // Transfer weight under the protecting shoulder rather than adding a

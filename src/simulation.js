@@ -1078,6 +1078,20 @@ function contact(m,f,p,prepared=null) {
       knockdown(m,p,1.86);
       emit(m,"drive",f,p,"Circuit Breaker Spear");
     } else if (fall) {
+      // Down geometry, bounds, pin and ground targeting share the canonical
+      // heel-to-head lane. Presentation retains the original facing in the plan.
+      const plan=p.reaction?.collapse;
+      if(plan?.fall)p.angle=plan.groundFacing;
+      knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
+      if(plan?.fall)plan.downDuration=p.duration;
+    } else {
+      const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
+      state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
+      if(wire){p.wire=wire;if(p.reaction?.collapse)delete p.reaction.collapse;}
+    }
+    if(p.reaction?.collapse) {
+      const {kind,direction,axis}=p.reaction.collapse;
+      hit.collapse={kind,direction,axis};
       knockdown(m,p,1.05+(100-p.hp)*.011);
       if(plan) {
         const x=Math.sin(plan.axis),z=Math.cos(plan.axis);
