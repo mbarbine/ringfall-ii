@@ -317,6 +317,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     style.width*=.45;
   }
   a.motion = style;
+  const climbPose=a.rules>=39&&f.mode==="perched"?cornerClimb(f.age,style.lead):null;
   const previous = a.transition;
   if(a.rules>=39&&!previous.completeJoints){
     // The original limb array only contains the proximal links. Include
@@ -700,7 +701,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.rotation.z = 0.52 * arc;
   } else if (f.mode === "perched") {
     if(a.rules>=39){
-      const pose=cornerClimb(f.age,style.lead);
+      const pose=climbPose;
       pivot.position.y=pose.height;pivot.position.z=pose.forward;
       pivot.rotation.x=pose.pitch;pivot.rotation.z=pose.roll;
     }else{
@@ -1321,7 +1322,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       y = j.parent === "UpperArm" ? 0.59 : 0.81;
     }
     if(f.mode==="perched"&&a.rules>=39){
-      const pose=cornerClimb(f.age,style.lead),lead=s===style.lead;
+      const pose=climbPose,lead=s===style.lead;
       const step=lead?pose.leadKnee:pose.trailKnee;
       if(arm){
         const upper=j.parent==="UpperArm";

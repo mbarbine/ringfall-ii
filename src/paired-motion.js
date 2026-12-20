@@ -12,12 +12,22 @@ const climbKeys=[
  [16,1.04,.16,-.03,.03,.30,.91,.98,.61],
  [20,1.12,.10,0,0,0,1,1,.72]
 ];
+// Monotone cubic ascent: intermediate support transfers keep moving,
+// while the first and final keys retain zero vertical velocity.
+const climbHeightSlopes=climbKeys.map((key,i)=>{
+ if(i===0||i===climbKeys.length-1)return 0;
+ const a=climbKeys[i-1],b=climbKeys[i+1];
+ const left=(key[1]-a[1])/(key[0]-a[0]),right=(b[1]-key[1])/(b[0]-key[0]);
+ return left*right>0?2*left*right/(left+right):0;
+});
 export function cornerClimb(age,side=1){
  const tick=clamp(Number.isFinite(age)?age:0,0,20);
  let i=1;while(i<climbKeys.length-1&&tick>climbKeys[i][0])i++;
- const a=climbKeys[i-1],b=climbKeys[i],u=smooth((tick-a[0])/(b[0]-a[0]));
+ const a=climbKeys[i-1],b=climbKeys[i],span=b[0]-a[0],t=(tick-a[0])/span,u=smooth(t);
  const values=a.slice(1).map((v,j)=>v+(b[j+1]-v)*u);
- const [height,pitch,roll,forward,reach,leadKnee,trailKnee,spread]=values;
+ const [,pitch,roll,forward,reach,leadKnee,trailKnee,spread]=values;
+ const height=clamp((1-u)*a[1]+u*b[1]+span*t*(1-t)*
+   ((1-t)*climbHeightSlopes[i-1]-t*climbHeightSlopes[i]),a[1],b[1]);
  return {height,pitch,roll:(side===-1?-1:1)*roll,forward,reach,leadKnee,trailKnee,spread};
 }
 // One bounded projection of the receiver toward the carrier's reachable support
