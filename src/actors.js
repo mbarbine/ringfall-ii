@@ -396,8 +396,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         target:f.target,kind:f.strikeKey,combo:f.combo,tick,windTicks:(incoming?.anticipationDuration??0)*60,
         base:previous.duration,committed:instance||restart,
         explicitHandoff:explicitStrikeHandoff(previous,f,tick),
-        excluded:!!(press||f.flight||f.airFrom||turningKick(f.action)||runningLine(f.action)||
-          risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
+        previousSpecialMotion:previous.specialMotion,previousOutside:previous.outside,outside:f.outside,
+        excluded:!!(press||gear||f.flight||f.airFrom||f.launch||f.rack||f.stepIn?.drive||
+          turningKick(f.action)||runningLine(f.action)||risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
       });
     }
     // Give uncommitted recovery and guard changes time to settle without
