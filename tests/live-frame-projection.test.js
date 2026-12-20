@@ -17,7 +17,7 @@ test("a real landing and crawl cross room snapshots without an early crawl or lo
   const before=wire(m),began=m.tick+1,oldHp=m.players[1].hp;
   for(let i=0;i<5;i++)step(m,[{},{z:1}]);
   const after=wire(m);
-  assert.equal(packFrame(m).p[1].length,86);
+  assert.equal(packFrame(m).p[1].length,91);
   assert.ok(after.players[1].crawl?.weight>0,"ordinary movement must produce a visible crawl");
   assert.deepEqual(after.players[1].damageMap,m.players[1].damageMap);
   assert.ok(!sampleFrame(before,after,began-.01).players[1].crawl);

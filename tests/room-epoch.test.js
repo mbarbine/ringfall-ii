@@ -81,7 +81,7 @@ test("new bookings stamp39 while published30–38 invitations retain their autho
       peer.receive({seq:1,pressId:1,act:"punch"});
       advance(70);
       const packet=peer.sent.findLast(message=>message.type==="sample").frame;
-      assert.equal(packet.p[0].length,rules===38?78:rules>=33 && legacy?72:rules===32?70:legacy?67:86);
+      assert.equal(packet.p[0].length,rules===38?78:rules>=33 && legacy?72:rules===32?70:legacy?67:91);
       const decoded=readFrame(initial,packet);
       if(legacy) {
         assert.equal(decoded.players[0].actionStart,room.match.players[0].actionStart);

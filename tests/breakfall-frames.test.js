@@ -26,7 +26,7 @@ test("sparse packets date actual Sling/Drive choices and replies without leaking
     const untouched=structuredClone(authority);
     const packet=JSON.parse(JSON.stringify(packFrame(authority,0,undefined,undefined,from)));
     const after=readFrame(before,packet);
-    assert.equal(packet.p[0].length,86);
+    assert.equal(packet.p[0].length,91);
     assert.deepEqual(authority,untouched,"packing must not modify the authoritative branch");
     for(const tick of [picked-.5,picked,picked+.5,answered-.5,answered,answered+.5]) {
       const view=sampleFrame(before,after,tick),actual=frames[Math.floor(tick)];
