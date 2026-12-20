@@ -145,7 +145,8 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const angle=fall?.axis??hit?.landingAxis??hit?.axis??hit?.angle??f.reaction?.angle??actor.root.rotation.y;
   const settle=settleTicks(m.version,down,force);
   const crash=airborne?crashScale(m.version,f.duration??0):1;
-  const fade=(1-smooth((age-41-settle)/31))*(1-smooth((actor.mat?.rise??0)/.14));
+  const handoff=actor.mat?.strikePlan&&actor.mat.strikePlan.direction!=="backward"?smooth((f.age-actor.mat.directionalEnd)/6):1;
+  const fade=(1-smooth((age-41-settle)/31))*(1-smooth((actor.mat?.rise??0)/.14))*handoff;
   const weight=(airborne?smooth((stage-.65)/.16):smooth(age/3))*fade;
   if(!weight)return;
   const time=Math.min(age/60,.9);

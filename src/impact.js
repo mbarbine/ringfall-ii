@@ -5,6 +5,7 @@ import {variation} from "./variations.js";
 import {strikes} from "./spotbook.js";
 import {profiles} from "./breakaway.js";
 import { fighters } from "./league.js";
+import {strikeFall} from "./strike-fall.js";
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // Confirmed-hit recipes from FRWF-1 hitCombos.ts at 7b11c651; timings are in FRWF-2 ticks.
@@ -133,7 +134,8 @@ export function hitBalance(f, p, move, tick, rules = 2, directional = false, con
   const contactSpeed=rules>=26?Math.min(1.24,1+(f.stepIn?.travel??0)*.18+Math.min(4,p.speed??0)*.014):1;
   p.reaction = {
     t: tick,
-    angle: f.angle,
+    angle: collapse ? (collapse.fall?collapse.axis:collapse.angle) : f.angle,
+    ...(collapse?{collapse}:{}),
     ...(f.flight?{flight:profiles[f.action].sell}:{}),
     ...(rules>=33 && (move.id.endsWith("_slap") || move.id==="headbutt")?
       {direct:move.id==="headbutt"?"brow":"palm"}:{}),
@@ -151,7 +153,7 @@ export function hitBalance(f, p, move, tick, rules = 2, directional = false, con
     mode,
     duration,
     travel:
-      Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1) * load,
+      Math.min(0.52, 0.025 + move.knockback * 0.13) * (fall ? 0.65 : 1) * load * (collapse?.zone==="leg"&&!collapse.fall?0.62:1),
   };
   if (rules >= 3) {
     const reaction = p.reaction;
