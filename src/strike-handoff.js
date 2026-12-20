@@ -1,4 +1,5 @@
 // src/strike-handoff.js
+import {weaveReturnEligible} from './weave-support.js';
 // Preserve adjacent grounded strike support or a fresh running stance, never a seek or paired pose.
 export function runningSupport(f,tick) {
   const reaction=f.reaction;
@@ -12,7 +13,7 @@ export function skiddingSupport(f,pose) {
 }
 export function keepStrikeSupport(previous, next, tick, standing) {
   const dt=tick-previous.tick;
-  const outgoing=previous.mode==='ready' && (previous.runningSupport || previous.skidSupport) ||
+  const outgoing=weaveReturnEligible(previous,next) || previous.mode==='ready' && (previous.runningSupport || previous.skidSupport) ||
     previous.mode==='attack' && previous.standingStrike && previous.target!=null && previous.target===next.target;
   return !!(standing && outgoing && next.mode==='attack' && next.target!=null && previous.outside===next.outside &&
     Number.isFinite(dt) && dt>0 && dt<=4);

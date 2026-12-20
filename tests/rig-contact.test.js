@@ -1357,3 +1357,27 @@ test("trapped hands stay on the controlling forearms across clutch beats and eff
     }finally{for(const a of actors)a.release();}
   }
 });
+
+test("current weave drill applies alternating two-boot support through actual paired pose rendering",async()=>{
+  const {parryAdvice}=await import("../src/controls.js");
+  const ids=["chad","dale"],actors=await Promise.all(ids.map(id=>rig(id)));
+  const m=createMatch({ids,mode:"training",drill:"weave"});
+  let samples=0,swings=0;
+  try{
+    for(let i=0;i<450&&m.phase==="live";i++){
+      const f=m.players[0],cue=parryAdvice(m,f,{},true);
+      step(m,{0:cue.stage==="catch"?{act:"dodge",z:-1}:cue.stage==="reply"?{act:"punch"}:{}});
+      for(const a of actors)a.qualification={};
+      poseCard(actors,m);
+      const marks=actors[0].qualification.defensiveSupport;
+      if(!marks?.every(mark=>mark.kind==="weave")||marks.length!==2)continue;
+      samples++;
+      assert.ok(marks.every(mark=>Number.isFinite(mark.error)&&mark.goal.every(Number.isFinite)));
+      assert.ok(marks.filter(mark=>mark.swing).length<=1);
+      if(marks.some(mark=>mark.swing))swings++;
+    }
+    assert.ok(samples>0,"no actual weave solver samples");
+    assert.ok(swings>0,"no actual weave swing samples");
+    assert.ok(m.events.some(e=>e.weave&&e.outcome==="evade")||m.progress>0,"no verified evasion");
+  }finally{actors.forEach(a=>a.release());}
+});

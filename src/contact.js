@@ -1,4 +1,5 @@
 import {defensiveStep} from "./defensive-step.js";
+import {weaveStep,weaveReturnSource,weaveReturnEligible} from "./weave-support.js";
 import {pivotFootTarget} from "./pivot-support.js";
 import {skidBoot} from "./kinetic-movement.js";
 import {landingSupport} from "./landing-support.js";
@@ -186,6 +187,7 @@ export function plantFeet(actor, f, tick) {
   const circling=actor.rules>=23 && !f.rear && (f.mode==="grip" || f.mode==="held");
   const moving = f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
   const backstep=actor.rules>=39?defensiveStep(f,style.lead,style.lead):null;
+  const weave=actor.rules>=39?weaveStep(f,tick,style.lead):null;
   const grounded =
     [
       "ready",
@@ -196,7 +198,7 @@ export function plantFeet(actor, f, tick) {
       "stun",
       "taunt",
       "carrier","lock","trapped","whipped","snare",
-    ].includes(f.mode) || actor.rules>=39 && f.mode==="pickup" || !!backstep;
+    ].includes(f.mode) || actor.rules>=39 && f.mode==="pickup" || !!backstep || !!weave;
   const groundedNow=grounded && (!f.flight || f.age>=f.duration-5) && moveAt(f.action,actor.rules)?.category !== "aerial";
   const old = actor.lastGround;
   const discontinuity =
@@ -236,13 +238,14 @@ export function plantFeet(actor, f, tick) {
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
     const landing=actor.rules>=39?landingSupport(f,tick,foot.side,style.lead):null;
-    const defense=backstep?defensiveStep(f,foot.side,style.lead):null;
-    if (foot.phase === null || newStep&&(old?.runningSupport||old?.skidSupport)) {
+    const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):null;
+    if (foot.phase === null || newStep&&(old?.runningSupport||old?.skidSupport||weaveReturnEligible(old,f))) {
       const carried=seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
         previous:old,next:f,tick,solvedTick:actor.tipTick});
       if(carried&&actor.qualification){
         if(old?.runningSupport)(actor.qualification.runningSupport??=[]).push({side:foot.side,origin:foot.placed.toArray()});
         if(old?.skidSupport)(actor.qualification.skidSupport??=[]).push({side:foot.side,origin:foot.placed.toArray()});
+        if(weaveReturnEligible(old,f))(actor.qualification.weaveReturn??=[]).push({side:foot.side,origin:foot.placed.toArray()});
       }
     }
     if(dismount){
@@ -450,15 +453,15 @@ export function plantFeet(actor, f, tick) {
     if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
     plantBoot(foot,turn,foot.roll,knee?kneeSurface:null,dismount?cornerDismountPlant(dismount,tick,foot.side):1);
     if(actor.qualification&&actor.rules>=39&&!dismount&&!actor.planted&&!actor.tie){
-      const defense=backstep?defensiveStep(f,foot.side,style.lead):null;
-      if(defense)(actor.qualification.defensiveSupport??=[]).push({side:foot.side,swing:defense.swing,phase:defense.phase,
+      const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):null;
+      if(defense)(actor.qualification.defensiveSupport??=[]).push({kind:defense.kind??"backstep",side:foot.side,swing:defense.swing,phase:defense.phase,
         goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
       const landing=landingSupport(f,tick,foot.side,style.lead);
       if(landing)(actor.qualification.landingSupport??=[]).push({side:foot.side,weight:landing.weight,gait:landing.gait,
         goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
     }
   }
-  actor.lastGround = { mode:f.mode,angle:f.angle,vx:f.vx,vz:f.vz,pivotEligible:actor.rules>=39&&ordinaryGait(f,tick)&&!f.guard&&!f.landingMotion&&!f.kineticBrake&&!actor.planted&&!actor.tie, tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, runningSupport:actor.rules>=39&&runningSupport(f,tick), skidSupport:actor.rules>=39&&skiddingSupport(f,actor.skidPose), tick };
+  actor.lastGround = { mode:f.mode,angle:f.angle,vx:f.vx,vz:f.vz,pivotEligible:actor.rules>=39&&ordinaryGait(f,tick)&&!f.guard&&!f.landingMotion&&!f.kineticBrake&&!actor.planted&&!actor.tie, tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, runningSupport:actor.rules>=39&&runningSupport(f,tick), skidSupport:actor.rules>=39&&skiddingSupport(f,actor.skidPose), weaveAttacker:actor.rules>=39?weaveReturnSource(f,tick):null, tick };
 }
 
 const pelvis = new Vector3(),
