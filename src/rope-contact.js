@@ -3,30 +3,14 @@
 // contact patch from fitted joints. Pin the ends and allow multiple loads.
 import { Vector3 } from "three";
 import { latestContact } from "./contact-record.js";
+import {createRopeSampleCache,ropeReboundContact} from "./rope-samples.js";
 const probe=new Vector3();
 const samples=[["pelvis",.25],["chest",.29],["head",.19],
   ["leftUpperArm",.135],["rightUpperArm",.135],["leftShin",.134],["rightShin",.134]];
-// Sample each rig once per tick and reuse the fitted bone positions
-// across every rope span: a bone's world position cannot change
-// between ropes in the same frame, so re-solving it per rope is pure
-// waste on the exact frames — contact frames — that can least
-// afford it.
-const rigSamples=new WeakMap();
-function boneWorld(actor,name,tick) {
-  let entry=rigSamples.get(actor);
-  if(!entry || entry.tick!==tick) { entry={tick,points:new Map()}; rigSamples.set(actor,entry); }
-  let point=entry.points.get(name);
-  if(!point) {
-    const bone=actor.bones[name];
-    if(!bone)return null;
-    point=new Vector3();
-    bone.getWorldPosition(point);
-    entry.points.set(name,point);
-  }
-  return point;
-}
+// Share fitted samples across all spans of a single draw.
+export const createRopeSamples=()=>createRopeSampleCache(()=>new Vector3());
 
-export function bowRope(rope,actors,m,reduced) {
+export function bowRope(rope,actors,m,reduced,sampleBone=createRopeSamples()) {
   const mesh=rope.geometry,pos=mesh.attributes.position;
   const edge=rope.position.x?"x":"z",index=edge==="x"?0:2,along=2-index;
   const plane=rope.position[edge],sign=Math.sign(plane);
@@ -41,7 +25,7 @@ export function bowRope(rope,actors,m,reduced) {
     for(const [name,r] of samples) {
       const bone=actor.bones[name];
       if(!bone)continue;
-      const sample=boneWorld(actor,name,m.tick);
+      const sample=sampleBone(actor,name);
       if(!sample)continue;
       probe.copy(sample);
       const height=probe.y-rope.position.y+.023;
@@ -58,7 +42,7 @@ export function bowRope(rope,actors,m,reduced) {
   // wrestler leaves it: one decaying spot at the recorded position,
   // deeper for a square load than a glancing touch. The record is
   // the simulation's; this only reads it.
-  const contact=latestContact(m,["rebound"]);
+  const contact=m.version>=39?ropeReboundContact(m,edge,plane):latestContact(m,["rebound"]);
   if(contact && m.tick-contact.t<=14 && Math.abs(contact[edge]-plane)<.6) {
     const spot=spots[count++]??={};
     spot.along=index?contact.x:contact.z;

@@ -17,7 +17,7 @@ import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
-import {bowRope} from "./rope-contact.js";
+import {bowRope,createRopeSamples} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
 import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
@@ -934,6 +934,7 @@ export class Arena {
     const victim =
       landing &&
       m.players[landing.type === "rope" ? landing.slot : landing.target];
+    const sampleRopeBone=createRopeSamples();
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
@@ -947,7 +948,7 @@ export class Arena {
         if (age > 0 && age < 0.8)
           response = Math.exp(-age * 6.8 - distance * 0.33) * Math.sin(age * (34 + rope.position.y * 3));
       }
-      bowRope(rope,this.actors,m,this.minimizeMotion.matches);
+      bowRope(rope,this.actors,m,this.minimizeMotion.matches,sampleRopeBone);
       rope.morphTargetInfluences[0] = response;
       rope.morphTargetInfluences[1] = landing?.edge ? response * (rope.position.y < 0.6 ? 0.42 : 1) : 0;
     }
