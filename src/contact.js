@@ -904,7 +904,11 @@ function meetShoulder(actor,f,partner,p) {
   const time=f.age-wind, side=actor.strikeSide;
   if(!f.hit && (time>=0 || ["down","jump","dodge","thrown","out"].includes(p.mode))) return;
   const body=actor.contacts[side<0?0:1].arm;
-  const weight=ease(f.age/wind)*(1-ease((time-1)/10));
+  // On the confirmed contact frame the shoulder must already be at the
+  // rib: the approach ramp may not leave the last of the transfer unpaid
+  // on the one frame the hit is scored. The release fade still applies
+  // from the following frame.
+  const weight=f.hit&&time<=0?1:ease(f.age/wind)*(1-ease((time-1)/10));
   if(!body || !weight) return;
   const saved=actor.impactMark;
   const range=Math.hypot(p.x-f.x,p.z-f.z);
@@ -923,7 +927,7 @@ function meetShoulder(actor,f,partner,p) {
   }
   body.upper.getWorldPosition(shoulder);
   transfer.subVectors(rib,shoulder).applyQuaternion(inverse.copy(actor.root.quaternion).invert());
-  transfer.clampLength(0,actor.rules>=38?.235:.22).multiplyScalar(weight*weight);
+  transfer.clampLength(0,actor.rules>=39?.32:actor.rules>=38?.235:.22).multiplyScalar(weight*weight);
   moveBase(actor,transfer);
   for(const c of actor.contacts) {
     if(!c.arm)continue;
