@@ -24,6 +24,7 @@ import {conditionBreath} from "./condition-presentation.js";
 import {impactSettle} from "./impact-settle.js";
 import {applySpineRecoil} from "./spine-recoil.js";
 import {fitCornerContacts} from "./corner-contact-fit.js";
+import {fitCornerReach} from "./corner-reach-fit.js";
 import {venues} from "./league.js";
 import {contactEnd} from "./exchange.js";
 import {moveAt} from "./league.js";
@@ -114,6 +115,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     lockHands(actor, f, partner);
     gripAnkle(actor, f, partner);
     strikeContact(actor, f, partner, m.players[f.target]);
+    if(m.version>=39 && f.action==="grapple_miss")fitCornerReach(actor,partner,f,m.players[f.target],m);
     if(m.version>=21)lariatContact(actor,f,partner);
   }
   for (const f of m.players) {
