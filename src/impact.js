@@ -1,4 +1,3 @@
-import {strikeFall} from "./strike-fall.js";
 import {archivedRecipes} from "./archive/recipes.js";
 import {expandedComboBook,confirmedComboPrefix} from "./modern-combo-catalog.js";
 import {variation} from "./variations.js";
@@ -118,6 +117,14 @@ export function hitBalance(f, p, move, tick, rules = 2, directional = false, con
     load;
   const zone = contactZone(f.action);
   const plan=directional?strikeFall(f,p,move,zone,cost,tick,contact):null;
+  // PR #85 wiring: the strike-fall plan is published on the reaction as
+  // `collapse` only at rules 39, so historical rules keep their exact
+  // pre-#85 reaction shape (no collapse key, angle from the attacker,
+  // unscaled travel). The plan object itself is the collapse record:
+  // strikeFall() returns {fall,kind,zone,side,angle,axis,groundFacing,
+  // direction,...}, which is what matwork, actors, contact-recovery and
+  // simulation all read from reaction.collapse.
+  const collapse = rules >= 39 ? plan : null;
   p.poise = plan?.poise ?? Math.max(0, reserve - cost);
   const fall = plan?.fall ??
     (move.category === "finisher" ||

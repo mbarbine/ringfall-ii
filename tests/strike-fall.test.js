@@ -1,7 +1,7 @@
 // tests/strike-fall.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {strikeFall,supportCollapse,supportBoot,directionalFall} from '../src/strike-fall.js';
+import {strikeFall,supportCollapse,supportBoot,directionalFall,directionalFallForPose} from '../src/strike-fall.js';
 const f=(x=0,z=1)=>({x,z,angle:Math.atan2(-x,-z)});
 const p=(poise=100,extra={})=>({x:0,z:0,angle:0,poise,stamina:100,hp:100,speed:0,...extra});
 const move=(id='low_kick',strength=.36)=>({id,knockdownStrength:strength,category:'quick'});
@@ -47,6 +47,24 @@ test('forward and side trajectories reach the existing grounded endpoint without
   for(const stop of [24,28,36]){const last=directionalFall(plan,stop-.001,stop);assert.ok(last.prone<1e-6);assert.equal(directionalFall(plan,stop,stop),null);}
  }
 });
+test('queued get-up keeps the directional fall through contact and the authored roll',()=>{
+ for(const lane of [0,Math.PI/2,-Math.PI/2]) {
+  const plan=strikeFall(f(-Math.sin(lane),-Math.cos(lane)),p(1),move('high_kick',.8),'head',50,100);
+  assert.equal(plan.fall,true);
+  for(let age=0;age<36;age+=.25){
+   const state={mode:'down',age,landed:false,downStrikeFall:plan};
+   const expected=directionalFallForPose(state,39);
+   assert.ok(expected);
+   assert.deepEqual(directionalFallForPose({...state,wake:{start:24,x:0,z:0}},39),expected);
+   assert.equal(directionalFallForPose(state,38),null);
+   assert.equal(directionalFallForPose({...state,landed:true},39),null);
+   assert.equal(directionalFallForPose({...state,matPlay:{}},39),null);
+   assert.equal(directionalFallForPose({...state,mode:'ready'},39),null);
+  }
+  assert.equal(directionalFallForPose({mode:'down',age:36,downStrikeFall:plan,wake:{start:24}},39),null);
+ }
+});
+
 test('large deterministic balance matrix never turns a healthy ordinary cut into a knockdown',()=>{
  let n=0;
  for(const poise of [0,5,20,40,65,100])for(const fatigue of [0,20,50,100])for(const load of [0,.25,.7,1])for(const speed of [0,2,5])for(const zone of ['leg','body','head'])for(const strength of [.18,.36,.8])for(const lane of [0,Math.PI/2,Math.PI]){

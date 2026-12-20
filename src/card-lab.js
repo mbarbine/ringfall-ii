@@ -9,6 +9,8 @@ import { contactZone } from "./impact.js";
 import {recordPattern} from "./show.js";
 import { trial } from "./trials.js";
 import { activateCadenceProbe } from "./tactical-probe.js";
+import { createMatchTelemetry, observeMatch, finishMatchRecord,
+  createTelemetryAggregate, absorbRecord } from "./match-telemetry.js";
 
 const pool=roster.filter(f=>unlocked(f)).map(f=>f.id);
 const sites=Object.keys(venues);
@@ -19,6 +21,7 @@ const matMoves=new Set(["senton","elbow_drop","leg_drop","head_plunge","mount","
 export function measureBout(options,{experimentalCadence=false,cadenceVariant="cadence"}={}) {
   const m=createMatch(options);
   if(experimentalCadence)activateCadenceProbe(m,cadenceVariant);
+  const telemetry=createMatchTelemetry();
   const chances=new TurningPoints();
   const ledger={starts:0,misses:0,grips:0,escapes:0,turns:0,repeatFamily:0,longest:0};
   const previousFamily=[],runs=[0,0],pattern=[];
@@ -32,6 +35,7 @@ export function measureBout(options,{experimentalCadence=false,cadenceVariant="c
   while (!m.result && m.tick<cap) {
     const before=m.serial;
     step(m);
+    observeMatch(telemetry,m);
     chances.observe(m);
     if(before===m.serial) continue;
     for(const e of m.events) {
@@ -103,7 +107,7 @@ export function measureBout(options,{experimentalCadence=false,cadenceVariant="c
     repeats,share,changes,hits,blocks,parries,counters,point:chances.select(m),quiet,opening,turns:[...turns],moment,
     ticks:m.tick,format:m.options.format,strategy:experimentalCadence?cadenceVariant:m.options.strategy??"classic",matHits,
     lastMove:moves.at(-1)??null,winner:ids[m.result.winner]??null,
-    finish:m.result.method,issues:mistakes};
+    finish:m.result.method,issues:mistakes,telemetry:finishMatchRecord(telemetry,m)};
 }
 
 export function chooseCard(bouts,history=[]) {
@@ -132,8 +136,10 @@ export function runCard(stamp,history=[]) {
   });
   const count=bouts.length;
   const mean=k=>round(bouts.reduce((sum,b)=>sum+b[k],0)/count);
+  const telemetry=createTelemetryAggregate();
+  for(const b of bouts)absorbRecord(telemetry,b.telemetry);
   const experiment=trial(cycle,bouts,history,measureBout);
-  return {trial:experiment,at:cycle*rotation,rules:currentRules,count,distinct:mean("distinct"),
+  return {trial:experiment,at:cycle*rotation,rules:currentRules,count,telemetry,distinct:mean("distinct"),
     share:mean("share"),quiet:mean("quiet"),families:mean("families"),changes:mean("changes"),
     withHighKick:bouts.filter(b=>b.highKicks>0).length,throwKinds:mean("throwKinds"),
     firstSeconds:mean("firstSeconds"),

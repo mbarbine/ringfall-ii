@@ -270,7 +270,15 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
     tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
       (!f.inside || tick>=(f.inside.readyAt??Infinity)));
   if(direct.act && offense(direct.act)) {
-    const special=replacesStrikeTail(direct);
+    // A fresh direct choice (the roughhouse direct actions) supersedes
+    // the homogeneous waiting tail of the strike the player is currently
+    // performing — a press-started move whose queued beats are that
+    // move's own continuation. A sequence booked behind a strike the
+    // press did not start is an ordered program: its direct actions are
+    // beats in the program, not a change of mind, and stay queued.
+    const special=replacesStrikeTail(direct) ||
+      (f.actionPressId!=null &&
+        directActions.includes(direct.requestedAct??direct.act));
     if(special && queue.length>1 && taps.has(queue[0].command.act) &&
        queue.every(entry=>entry.command.act===queue[0].command.act)) {
       for(const entry of queue)inputReceipt(f,tick,entry.command,"canceled","changed-move");

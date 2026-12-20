@@ -57,3 +57,17 @@ test("historical and already-landed throws retain their authored mat pose",()=>{
     assert.equal(scoped.brace,0);
   }
 });
+
+test("queued get-up cannot snap a forward or side fall to the default back pose",()=>{
+ for(const facing of [.2,1.3,-2.9])for(const lane of [0,Math.PI/2,-Math.PI/2])
+  for(const duration of [63,84,116]){
+    const plan=model(facing,lane);
+    for(let age=0;age<36;age+=.25){
+      const f={mode:"down",duration,age,downStrikeFall:plan,landed:false};
+      const normal=sample(f,39,1), queued=sample({...f,wake:{start:24,x:0,z:0}},39,1);
+      assert.ok(Math.abs(normal.q.dot(queued.q))>.9999999,`orientation at ${age}`);
+      assert.ok(normal.position.distanceTo(queued.position)<1e-8,`position at ${age}`);
+      assert.equal(normal.brace,queued.brace);
+    }
+  }
+});

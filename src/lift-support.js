@@ -23,7 +23,6 @@ export function fitLiftSupport(owner,receiver,f,p) {
   if(owner.rules>=39){
     // Bound cumulative receiver correction, not only each solver iteration.
     // Crown clearance is still resolved independently by the existing fit.
-    let budget=.34*weight,previous=Infinity;
     const contacts=()=>{
       const list=[];
       for(let i=0;i<2;i++){
@@ -34,9 +33,20 @@ export function fitLiftSupport(owner,receiver,f,p) {
       }
       return list;
     };
+    // The travel bound must cover the measured grip deficit: a flat cap
+    // below the deficit strands the difference as a permanent miss, most
+    // visibly when a smaller carrier lifts the widest receiver. Travel is
+    // still bounded — never more than the deficit actually measured.
+    let budget=Math.max(.34,supportAdjustment(contacts(),0,0).residual)*weight,
+      previous=Infinity;
     for(let iteration=0;iteration<6&&budget>1e-5;iteration++){
       const correction=supportAdjustment(contacts(),weight,budget);
-      if(correction.residual<=1e-5||correction.residual>=previous-1e-5)break;
+      // Grip correction and crown clearance are opposing projections;
+      // alternating them only converges over several passes. Tolerate a
+      // non-improving pass early, as the pre-bound loop did, instead of
+      // abandoning the fit with the deficit still open.
+      if(correction.residual<=1e-5||
+        iteration>=3&&correction.residual>=previous-1e-5)break;
       previous=correction.residual;shift.set(correction.x,correction.y,correction.z);
       const distance=shift.length();if(distance<1e-6)break;budget-=distance;
       receiver.root.getWorldQuaternion(inverse).invert();

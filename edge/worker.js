@@ -45,6 +45,20 @@ export default {
       if(request.method!=="GET")return reply({error:"GET required"},405);
       return lab(env).fetch("https://lab/current");
     }
+    if(url.pathname==="/api/fight-lab/persona") {
+      if(request.method!=="GET")return reply({error:"GET required"},405);
+      return lab(env).fetch("https://lab/persona"+url.search);
+    }
+    if(url.pathname==="/api/fight-lab/recap") {
+      if(request.method!=="GET")return reply({error:"GET required"},405);
+      return lab(env).fetch("https://lab/recap");
+    }
+    if(url.pathname==="/api/fight-lab/telemetry") {
+      if(request.method==="GET")return lab(env).fetch("https://lab/telemetry");
+      if(request.method==="POST")return lab(env).fetch("https://lab/telemetry",{
+        method:"POST",body:await request.text()});
+      return reply({error:"GET or POST required"},405);
+    }
     if (url.pathname === "/api/release") {
       if (request.method !== "GET")
         return reply({ error: "GET required" }, 405);

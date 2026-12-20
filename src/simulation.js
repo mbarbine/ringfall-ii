@@ -1,5 +1,7 @@
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
+import {cpuCommand} from "./cpu-brain.js";
+import {DIFFICULTY_TABLES,currentDifficultyTableVersion} from "./cpu-difficulty-table.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
@@ -276,6 +278,13 @@ export function createMatch(options = {}) {
   if(mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
+  // AI combat pass (docs/ai-combat-pass.md): the CPU decision layer is
+  // the default for new matches; "classic" pins the pre-pass policy.
+  // The difficulty table version is pinned per match so a bout always
+  // resolves identically from its seed plus its table version.
+  match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
+  match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
+    ?options.difficultyTable:currentDifficultyTableVersion;
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
   if(match.options.strikeFalls && ["situational-v1",floorStrikePolicy].includes(options.strikeContact))match.options.strikeContact=options.strikeContact;
@@ -1078,25 +1087,30 @@ function contact(m,f,p,prepared=null) {
       knockdown(m,p,1.86);
       emit(m,"drive",f,p,"Circuit Breaker Spear");
     } else if (fall) {
-      // Down geometry, bounds, pin and ground targeting share the canonical
-      // heel-to-head lane. Presentation retains the original facing in the plan.
-      const plan=p.reaction?.collapse;
-      if(plan?.fall)p.angle=plan.groundFacing;
-      knockdown(m, p, 1.05 + (100 - p.hp) * 0.011);
-      if(plan?.fall)plan.downDuration=p.duration;
-    } else {
-      const wire=loadRope(m,f,p,venues[m.options.venue],hit,a);
-      state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
-      if(wire){p.wire=wire;if(p.reaction?.collapse)delete p.reaction.collapse;}
-    }
-    if(p.reaction?.collapse) {
-      const {kind,direction,axis}=p.reaction.collapse;
-      hit.collapse={kind,direction,axis};
+      // Single knockdown pass (repair of the #85 restructure, which ran
+      // this branch and the collapse block below it as two sequential
+      // if/else pairs: a fall with a collapse record was knocked down
+      // twice with the same duration, re-timing the down, and the
+      // downStrikeFall recording was gated on reaction.collapse, so
+      // plain directional falls without a rules-39 collapse record
+      // starved it).
       knockdown(m,p,1.05+(100-p.hp)*.011);
+      const collapsePlan=p.reaction?.collapse;
+      if(collapsePlan) {
+        // #85 event enrichment: expose the collapse summary on the hit.
+        const {kind,direction,axis}=collapsePlan;
+        hit.collapse={kind,direction,axis};
+        // #85: presentation (matwork strikePlan) reads the actual down
+        // duration back off the collapse record.
+        if(collapsePlan.fall)collapsePlan.downDuration=p.duration;
+      }
       if(plan) {
         const x=Math.sin(plan.axis),z=Math.cos(plan.axis);
         // The established mat position is boot-based. Keep the new mat
         // trajectory off ropes/props when the whole body cannot fit.
+        // The canonical ground facing is applied only when the fall
+        // clears, as established: a fall that does not fit retains the
+        // established rope-side pose (strike-fall-match fixture).
         const extent=Math.max(1.95,1.77+p.reaction.travel);
         const clear=floorContacts ? clearStrikeFall(m,venue,p,plan.axis,extent) :
           Math.abs(p.x+extent*x)<venue.x-.12 && Math.abs(p.z+extent*z)<venue.z-.12 &&
@@ -1116,8 +1130,16 @@ function contact(m,f,p,prepared=null) {
     } else {
       const wire=loadRope(m,f,p,venue,hit,a);
       state(p,"stun",wire?24:hit.flurry?Math.max(17,duration):duration);
-      if(wire)p.wire=wire;
+      if(wire){p.wire=wire;if(p.reaction?.collapse)delete p.reaction.collapse;}
       else if(plan) {
+        // #85 event enrichment for standing collapse reactions
+        // (check/stagger/knee/knees): a rope wire deletes the record
+        // first, exactly as the #85 sequencing did, so wired hits
+        // carry no collapse on the event either.
+        if(p.reaction?.collapse) {
+          const {kind,direction,axis}=p.reaction.collapse;
+          hit.collapse={kind,direction,axis};
+        }
         p.reaction.strikeFall=plan;
         p.reaction.angle=plan.axis;
         if(plan.zone==="leg")p.reaction.travel*=plan.kind==="knee"||plan.kind==="knees"?.36:.58;
@@ -4008,7 +4030,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const rival=!human&&openRules?nearest(m,f):null;
     const ground=rival?.mode==="down"&&f.mode==="ready"?groundCPU(m,f,rival,matOption(m,f,rival),
       sample(m,f,m.tick-rival.age,48031),sample(m,f,m.tick-rival.age,48032)):undefined;
-    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??bot(m,f));
+    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??cpuCommand(m,f,bot(m,f)));
     const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
     if(!human) {
       raw.cpu=true;
