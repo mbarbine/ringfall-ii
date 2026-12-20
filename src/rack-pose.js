@@ -1,6 +1,7 @@
 // src/rack-pose.js
 import { Euler, Quaternion, Vector3 } from "three";
 import { smooth } from "./motion.js";
+import {rackClearance} from "./rack-clearance.js";
 
 // The receiver starts crosswise on the shoulders. Rotate about the belt,
 // independently of the path of the feet in match space. Each release has
@@ -19,6 +20,7 @@ const angle=new Euler(), middle=new Quaternion(), flat=new Quaternion().setFromE
 const load=new Quaternion().setFromEuler(angle.set(-.24,0,1.43));
 const start=new Vector3(), belt=new Vector3(), end=new Vector3(), head=new Vector3();
 const spine=new Vector3(), closest=new Vector3();
+const lateral=new Vector3(), clearanceOffset=new Vector3();
 export function releasePose(pivot,f,t,receiver) {
   const shape=shapes[f.action], side=f.rack.side;
   const spin=f.action==="side_toss" || f.action==="olympic_slam";
@@ -111,8 +113,14 @@ export function rackSupport(receiver,owner,f) {
     // A taller rider can still be folded toward a shorter carrier on the
     // first step out of a tie. Protect the trunk before taking the weight.
     const guard=receiver.rules>=26 && !airborne && !exit && !f.rack.origin ? .315 : 0;
-    const correction=Math.max(guard-length,(margin-length)*smooth(weight*4));
-    if(length>1e-6)start.addScaledVector(closest,correction/length);
+    if(receiver.rules>=39){
+      lateral.set(f.rack.side===-1?-1:1,0,0).applyQuaternion(owner.root.quaternion);
+      if(rackClearance(clearanceOffset,closest,spine,lateral,margin,weight,guard))
+        start.add(clearanceOffset);
+    }else{
+      const correction=Math.max(guard-length,(margin-length)*smooth(weight*4));
+      if(length>1e-6)start.addScaledVector(closest,correction/length);
+    }
   }
   if(f.rack.origin && f.age<20) {
     // Apply the same translation to all joints when a bent knee or a
