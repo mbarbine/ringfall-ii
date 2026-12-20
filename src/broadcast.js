@@ -503,7 +503,9 @@ export function sampleFrame(a, b, t) {
         p.legHit = next.legHit;
         if (contact.outcome === "block" && next.guardContact?.t === contact.t) {
           p.guardContact = next.guardContact;
-          p.guard = true;
+          // A block that broke the guard owns a stun, not a renewed guard.
+          if(b.version<39 || p.mode==='ready'&&!next.guardContact.brokenGuard)p.guard = true;
+          else p.guard=false;
         } else if (next.reaction?.t === contact.t) {
           p.reaction = next.reaction;
           if (b.version<39 && (next.mode === "stun" || next.mode === "down"))

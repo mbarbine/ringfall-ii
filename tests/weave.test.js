@@ -67,19 +67,20 @@ test("Step outside counts landed counters and never credits the dodge alone",()=
 
 test("current weave and reserved counter have separate physical receipts",()=>{
  const m=createMatch({ids,rules:39,mode:"training",drill:"weave"}),f=m.players[0];
- let dodge=false,reply=false,extra=false;
+ let dodge=false,reply=false,duplicate=false,extra=false;
  for(let i=0;i<300&&m.phase==="live";i++){
   const cue=parryAdvice(m,f,{},true);
   let cmd={};
   if(!dodge&&cue.stage==="catch"){cmd={act:"dodge",z:-1,pressId:1};dodge=true;}
   else if(f.mode==="dodge"&&f.guardContact?.evaded&&m.tick>=f.guardContact.impact&&f.age+2<f.duration){
    if(!reply){cmd={act:"punch",pressId:2};reply=true;}
+   else if(!duplicate){cmd={act:"punch",pressId:2};duplicate=true;}
    else if(!extra){cmd={act:"kick",pressId:3};extra=true;}
   }
   step(m,{0:cmd});
   if(f.inputReceipts.some(r=>r.pressId===2&&r.status==="started"))break;
  }
- assert.ok(dodge&&reply&&extra,"fixture must exercise all three physical inputs");
+ assert.ok(dodge&&reply&&duplicate&&extra,"fixture must exercise the retransmission and all three physical inputs");
  const terminal=f.inputReceipts.filter(r=>["started","rejected","canceled","expired"].includes(r.status)&&r.pressId!=null);
  assert.deepEqual(terminal.map(r=>[r.pressId,r.status]),[[1,"started"],[3,"rejected"],[2,"started"]]);
  assert.equal(terminal[1].reason,"weave-return-occupied");

@@ -200,3 +200,21 @@ test("actual repeated presses survive packet deltas and slower presentation cloc
   }
   assert.ok(Math.max(...sizes)<16000,"bounded four-tick payload for this controlled exchange");
 });
+
+test("sparse guard-break packet preserves the stun instead of renewing guard",()=>{
+ const m=createMatch({rules:39,mode:"online"});m.tick=20;
+ const defender=m.players[1];
+ Object.assign(defender,{mode:"ready",age:10,guard:true,actionInstance:1,actionStartedAt:10});
+ const before=structuredClone(m);
+ m.tick=24;
+ const contact={t:21,side:1,force:.8,brokenGuard:true};
+ Object.assign(defender,{mode:"stun",duration:21,age:3,guard:false,actionInstance:2,actionStartedAt:21,guardContact:contact,
+  actionTransitions:[{tick:21,actionInstance:2,actionStartedAt:21,mode:"stun",action:null,target:null,duration:21,guard:false,guardContact:contact}]});
+ m.events=[{n:1,t:21,attacker:0,defender:1,move:"jab",type:"block",outcome:"block",brokenGuard:true}];
+ const after=readFrame(before,JSON.parse(JSON.stringify(packFrame(m))));
+ assert.equal(sampleFrame(before,after,20.5).players[1].guard,true);
+ for(const tick of [21,21.5,23.5]){
+  const sampled=sampleFrame(before,after,tick).players[1];
+  assert.equal(sampled.mode,"stun");assert.equal(sampled.guard,false);assert.equal(sampled.guardContact.brokenGuard,true);
+ }
+});

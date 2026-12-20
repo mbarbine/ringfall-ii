@@ -58,3 +58,21 @@ test('final rig handoff warnings survive the rolling frame window and appear in 
  assert.equal(r.motionWarnings[0].code,'suspected-pose-handoff-snap');assert.equal(r.motionWarnings[0].from.mode,'jump');assert.equal(r.invalid,0);
  a.reset();assert.equal(a.report(true).poseHandoff.comparisons,0);
 });
+
+test('lifetime receipt totals and latency survive eviction and duplicate rendering',()=>{
+ const a=createGameplayEvidence(2),m=match();
+ for(let i=1;i<=10;i++){
+  m.tick=i*3;
+  m.players[0].inputReceipts=[{seq:i,pressId:i,status:'started',tick:m.tick,pressedAt:m.tick-2}];
+  m.players[1].inputReceipts=[{seq:i,pressId:i,status:'rejected',tick:m.tick,pressedAt:m.tick}];
+  a.authority(m);a.authority(m);
+ }
+ const r=a.report(true);
+ assert.equal(r.receiptCount,20);assert.equal(r.startedCount,10);
+ assert.deepEqual(r.receiptTotals[0],{observed:10,missing:0,started:10,queued:0,rejected:0,canceled:0,expired:0,latencySamples:10,latencyTotalTicks:20,latencyMaxTicks:2});
+ assert.equal(r.receiptTotals[1].rejected,10);assert.equal(r.receiptTotals[1].latencySamples,0);
+ assert.equal(a.report().receipts.length,2);
+ m.players[0].inputReceipts=[{seq:14,status:'started',tick:31,pressedAt:29}];a.authority(m);
+ assert.equal(a.report(true).receiptTotals[0].missing,3);
+ assert.equal(a.report(true).startedCount,11);a.reset();assert.deepEqual(a.report(true).receiptTotals,{});
+});
