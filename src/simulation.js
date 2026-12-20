@@ -474,6 +474,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if (f.guardStart!=null) f.guardStart=null;
   if (f.returning) f.returning=false;
   if (f.cornerLanding) f.cornerLanding=null;
+  if (f.perchReach!=null) delete f.perchReach;
   if(f.insideLink)f.insideLink=null;
   if(f.insideFinish)f.insideFinish=false;
   if (f.inside || f.gripSpent) { f.inside=null; f.gripSpent=false; }
@@ -789,6 +790,20 @@ function observeHit(m, f, p, a, kind, profile=null) {
   return event;
 }
 const matDive = id => id === "aerial_elbow" || id === "frog_splash";
+// Rules 39 perch takedown: the collar reach (grapple_miss) connects with a
+// perched climber's hold at its expiry. Shaped like the flying catch's fall:
+// no HP damage, a landed fall, and the corner-landing ease the splash victim
+// already uses, so the way they come off reads from the same single record.
+function resolvePerchTakedown(m, f, climber) {
+  const dx=-Math.sign(climber.x)*1.12, dz=-Math.sign(climber.z)*0.94,
+    outward=Math.atan2(climber.x,climber.z),
+    turn=outward-climber.angle;
+  knockdown(m, climber, 2.15, true);
+  climber.cornerLanding={x:climber.x, z:climber.z, dx, dz,
+    angle:climber.angle, turn:Math.atan2(Math.sin(turn),Math.cos(turn))};
+  stampContact(emit(m,"perch-takedown",f,climber,"Dragged off the top rope"),
+    {kind:"takedown", surface:"rope", x:climber.x, z:climber.z, outcome:"takedown"});
+}
 function tryStrike(m,f,p) {
   const move = moveAt(f.action,m.version);
   if (m.version < 9 || !move || (!f.strikeKey && f.action !== "grapple_miss" && move.category!=="finisher")) {
@@ -799,6 +814,16 @@ function tryStrike(m,f,p) {
   const window=strikeWindow(move,f.age,HZ);
   if(window==="active"&&f.action!=="grapple_miss")contact(m,f,p);
   if(f.hit||window!=="expire")return;
+  if (m.version>=39 && f.action==="grapple_miss" && f.perchReach!=null) {
+    const climber=m.players[f.perchReach];
+    delete f.perchReach;
+    if (climber && climber.mode==="perched" && !climber.eliminated &&
+        f.outside===climber.outside) {
+      resolvePerchTakedown(m,f,climber);
+      f.combo=null;
+      return;
+    }
+  }
   const evaded = ["dodge","jump","sidestep"].includes(p.mode);
   const short = f.outside !== p.outside || dist(f,p) > (f.action==="grapple_miss" ? 1.4 :
     Math.min(reachLimit(move),strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,p.guard)));
@@ -1162,6 +1187,13 @@ export function canSlip(rusher, drill) {
   if (rusher?.mode !== "rush") return false;
   const remaining = rusher.duration - rusher.age;
   return remaining >= 3 && remaining <= (drill === "slip" ? 37 : 22);
+}
+// The attacker's half of the same clock: a rush may be checked (pulled up
+// short) only while it is actually moving and still outside the defender's
+// slip window, so a check and a slip can never race the same arrival.
+export function canCheckRush(rusher) {
+  if (rusher?.mode !== "rush") return false;
+  return rusher.age >= 7 && rusher.duration - rusher.age >= 23;
 }
 export function partnerSpot(m, f) {
   const legacy=historicalMatchAuthority(m.version);
@@ -1645,6 +1677,16 @@ function repairPairs(m) {
 function performAction(m, f, p, input, human=false) {
   let key = input.act;
   if (!key || !p) return;
+  // Rules 39: a dodge press mid-rush checks the rush (the miss-both
+  // resolution) while there is still room to stop — see canCheckRush.
+  // The press is dead input in every earlier state, so no tape holds it.
+  if (m.version>=39 && key==="dodge" && f.mode==="rush" && f.rush &&
+      !f.rush.check && canCheckRush(f)) {
+    const r=f.rush,
+      remaining=Math.hypot(r.toX-f.x, r.toZ-f.z);
+    r.check={age:f.age, x:f.x, z:f.z, slide:Math.min(.55, remaining*.5)};
+    return;
+  }
   const special=directActions.includes(key);
   if(special && m.version<32)return;
   const route=(special || key==="headbutt") && rushRoute(m,f,p,input);
@@ -2336,7 +2378,16 @@ function performAction(m, f, p, input, human=false) {
       }
       if(drag)f.haul={start:m.tick,x:input.x,z:input.z};
       emit(m,"grip",f,p,slam?"Slam · "+moves[input.slamMove??slamCall(m,f,input)].displayName:drag?"Drag · Steer the tie":"Tie-up");
-    } else startMove(f, "grapple_miss", p);
+    } else {
+      const whiff = startMove(f, "grapple_miss", p);
+      // Rules 39: a collar reach that finds a perched climber in range is
+      // the perch takedown's first beat, not empty air. The whiff itself
+      // is unchanged; the tag only converts its expiry (see tryStrike).
+      if (whiff && m.version >= 39 && p.mode === "perched" &&
+          f.outside === p.outside && range <= 1.4 &&
+          !(tableOnFloor(m, f) && cutsTable(m.table, f, p)))
+        f.perchReach = p.slot;
+    }
     return;
   }
   const choiceTarget=m.version>=31?decisionTarget(m,p):p;
@@ -2690,7 +2741,29 @@ function advance(m, f, p, input, human=false) {
     f.x += f.slideX;
     f.z += f.slideZ;
   }
-  if (f.mode === "rush" && f.rush) {
+  if (f.mode === "rush" && f.rush && m.version>=39 && f.rush.check) {
+    // Rules 39 checked rush (miss-both): ease to a stop short of the pads
+    // over 12 ticks. No pad contact, no crash cost, no damage — the record
+    // is the only trace, and presentation keys the silent pad off it.
+    const r = f.rush,
+      prevX = f.x,
+      prevZ = f.z,
+      s = Math.min(1, (f.age - r.check.age) / 12),
+      ease = 1 - (1 - s) * (1 - s),
+      dirX = r.toX - r.x,
+      dirZ = r.toZ - r.z,
+      len = Math.hypot(dirX, dirZ) || 1;
+    f.x = r.check.x + dirX / len * r.check.slide * ease;
+    f.z = r.check.z + dirZ / len * r.check.slide * ease;
+    f.speed = Math.hypot(f.x - prevX, f.z - prevZ) * HZ;
+    f.distance += f.speed * DT;
+    if (s >= 1) {
+      const victim = m.players[f.target];
+      state(f, "stun", 18);
+      stampContact(emit(m, "rush-check", f, victim, "Checked the rush"),
+        {kind: "splash", surface: "mat", x: f.x, z: f.z, outcome: "miss"});
+    }
+  } else if (f.mode === "rush" && f.rush) {
     const r = f.rush,
       prevX = f.x,
       prevZ = f.z,
@@ -2826,6 +2899,10 @@ function advance(m, f, p, input, human=false) {
         const hits = f.hits;
         contact(m, f, opponent);
         if (!f.hit && hits === f.hits) {
+          // Capture the landing point before the stun transition: state()
+          // consumes a called shot's airFrom, and the miss record below
+          // still has to name where the dive came down.
+          const missX = f.airFrom.toX, missZ = f.airFrom.toZ;
           recordLanding(m, f, f, 0.85, emit);
           f.hp = Math.max(1, f.hp);
           if (m.version>=8 && matDive(f.action))
@@ -2833,7 +2910,7 @@ function advance(m, f, p, input, human=false) {
           else state(f,"stun",f.spring?43:32);
           const miss = stampContact(emit(m, "dive-miss", f, opponent, "Missed the landing"),
             { kind: "aerial", surface: f.outside ? "floor" : "mat",
-              x: f.airFrom.toX, z: f.airFrom.toZ, outcome: "evaded" });
+              x: missX, z: missZ, outcome: "evaded" });
           if (m.version>=9 && opponent) {
             resolveStrike(miss,f,opponent,"miss",opponent.hp);
             miss.label = move.displayName;
