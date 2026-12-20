@@ -1,3 +1,4 @@
+import {attackEntryPose,guardBreakPose} from "./combat-entry.js";
 import {updatePivot,pivotPose} from "./pivot-support.js";
 import {landingPose} from "./movement-dynamics.js";
 import {skidPose,kineticJumpPose} from "./kinetic-movement.js";
@@ -499,6 +500,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     rec = move?.recoveryDuration ?? 0.24;
   const rhythm = attack ? strikeRhythm(phase, wind, active, rec, kick, f.feint) : null;
   const swing = rhythm?.reach ?? 0;
+  const entry=standingStrike&&!gear?attackEntryPose(f,wind*60):null;
+  const brokenGuard=a.rules>=39&&!gear?guardBreakPose(f,tick):null;
+  if(a.qualification&&entry?.weight>0)a.qualification.attackEntry={...entry};
+  if(a.qualification&&brokenGuard)a.qualification.guardBreak={...brokenGuard};
   const chase=attack && f.stepIn?.drive;
   const strideIn=chase?smooth((f.age-chase.start)/(chase.end-chase.start)):0;
   const plantIn=chase?Math.sin(Math.PI*strideIn):0;
@@ -851,6 +856,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       }
     }
   }
+  if(entry){pivot.position.y-=entry.drop;pivot.rotation.x+=entry.pitch;pivot.rotation.z+=entry.roll;pivot.rotation.y+=entry.yaw;}
+  if(brokenGuard){pivot.position.y-=brokenGuard.drop;pivot.rotation.x+=brokenGuard.pitch;pivot.rotation.z+=brokenGuard.roll;}
   if(plantIn) {
     pivot.position.y-=.092*plantIn;
     pivot.rotation.y+=style.lead*.136*plantIn;
@@ -1293,6 +1300,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       x+=(s*(upper?1.17:.38)-x)*cable;
       y+=((upper?-.39:.31)-y)*cable;
       z+=((upper?-.51:.62)-z)*cable;
+    }
+    if(arm&&brokenGuard){
+      const w=brokenGuard.weight*(s===brokenGuard.side?1:.65);
+      x+=s*.31*w;z-=.36*w;y-=.19*w;
     }
     if (arm && guardYield && s === -f.guardContact.side) {
       z -= guardYield * (j.parent === "Forearm" ? 0.64 : 0.36);

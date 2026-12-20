@@ -1,3 +1,4 @@
+import {guardFoot} from "./combat-entry.js";
 import {defensiveStep} from "./defensive-step.js";
 import {weaveStep,weaveReturnSource,weaveReturnEligible} from "./weave-support.js";
 import {pivotFootTarget} from "./pivot-support.js";
@@ -188,6 +189,7 @@ export function plantFeet(actor, f, tick) {
   const moving = f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
   const backstep=actor.rules>=39?defensiveStep(f,style.lead,style.lead):null;
   const weave=actor.rules>=39?weaveStep(f,tick,style.lead):null;
+  const guardMove=actor.rules>=39?guardFoot(f,tick,style.lead):null;
   const grounded =
     [
       "ready",
@@ -238,7 +240,7 @@ export function plantFeet(actor, f, tick) {
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
     const landing=actor.rules>=39?landingSupport(f,tick,foot.side,style.lead):null;
-    const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):null;
+    const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):guardMove?guardFoot(f,tick,foot.side):null;
     if (foot.phase === null || newStep&&(old?.runningSupport||old?.skidSupport||weaveReturnEligible(old,f))) {
       const carried=seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
         previous:old,next:f,tick,solvedTick:actor.tipTick});
@@ -453,7 +455,7 @@ export function plantFeet(actor, f, tick) {
     if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
     plantBoot(foot,turn,foot.roll,knee?kneeSurface:null,dismount?cornerDismountPlant(dismount,tick,foot.side):1);
     if(actor.qualification&&actor.rules>=39&&!dismount&&!actor.planted&&!actor.tie){
-      const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):null;
+      const defense=weave?weaveStep(f,tick,foot.side):backstep?defensiveStep(f,foot.side,style.lead):guardMove?guardFoot(f,tick,foot.side):null;
       if(defense)(actor.qualification.defensiveSupport??=[]).push({kind:defense.kind??"backstep",side:foot.side,swing:defense.swing,phase:defense.phase,
         goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
       const landing=landingSupport(f,tick,foot.side,style.lead);

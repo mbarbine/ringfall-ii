@@ -1,3 +1,4 @@
+import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
 import {liveLockFault} from "./hold-stability.js";
 import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord} from "./movement-dynamics.js";
@@ -453,6 +454,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
         f.rideInputs || f.mode==="mat" && f.matPlay?.press)))
       cancelPresses(f,f.clock,"interrupted");
   }
+  if(f.attackEntry)delete f.attackEntry;
   if(f.tieTurnSpent!=null)delete f.tieTurnSpent;
   if(f.landingMotion)delete f.landingMotion;
   if(f.kineticBrake)delete f.kineticBrake;
@@ -712,6 +714,7 @@ function startMove(f, id, p, version) {
     f.lastAttacks.push(move.category);
     if (f.lastAttacks.length > 6) f.lastAttacks.shift();
   }
+  const entry=captureAttackEntry(f,p,move);
   f.stamina -= move.staminaCost;
   state(
     f,
@@ -722,6 +725,7 @@ function startMove(f, id, p, version) {
     id,
     p.slot,
   );
+  if(entry)f.attackEntry=entry;
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
   if(f.rules>=31) {
     f.continueAt=Math.min(f.duration,Math.ceil(linkTime(move,version)*HZ-(version>=31?1e-8:0)));
@@ -1002,6 +1006,8 @@ function contact(m,f,p,prepared=null) {
     if(m.version>=31 && f.strikeKey==="K")qualify(m,f,"guard-kick");
     if (p.stamina <= 0)
       state(p, "stun", ticks(balance.block.guardBreakStagger));
+    if(m.version>=39&&p.mode==="stun"&&p.guardContact?.t===m.tick&&(blocked.brokenGuard||p.stamina<=0))
+      p.guardContact={...p.guardContact,brokenGuard:true};
     return;
   }
   if(m.version>=31 && f.flight?.finish) {
@@ -1667,6 +1673,7 @@ export function canCover(m, f, p) {
 function answerParry(m,f,p,input) {
   const key=input.act;
   const {side,weave}=f.guardContact;
+  const entry=captureReturnEntry(f,p,f.guardContact);
   if (key==="grapple") {
     const id="arm_drag", cost=moves[id].staminaCost;
     if(f.stamina<cost || (tableOnFloor(m,f) && cutsTable(m.table,f,p)))return false;
@@ -1681,6 +1688,7 @@ function answerParry(m,f,p,input) {
     const punch=key==="punch";
     const reply=returnOptions(m,f,input)[key];
     if(!startMove(f,reply.id,p,m.version))return false;
+    if(entry)f.attackEntry=entry;
     if(punch)f.chain++;else f.kicks++;
     f.strikeKey=punch?"P":"K";
   }

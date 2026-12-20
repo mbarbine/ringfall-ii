@@ -1381,3 +1381,37 @@ test("current weave drill applies alternating two-boot support through actual pa
     assert.ok(m.events.some(e=>e.weave&&e.outcome==="evade")||m.progress>0,"no verified evasion");
   }finally{actors.forEach(a=>a.release());}
 });
+
+test("guard check, redirect, guard break and moving strike use real fitted rigs",async()=>{
+ const {captureAttackEntry}=await import("../src/combat-entry.js");
+ const ids=["chad","dale"],actors=await Promise.all(ids.map(id=>rig(id)));
+ try{
+  for(const seat of [0,1]){
+   const m=createMatch({ids,rules:39,closeStart:true}),f=m.players[seat],p=m.players[1-seat],a=actors[seat];
+   Object.assign(f,{x:0,z:0,angle:0,vx:0,vz:4,speed:4});
+   Object.assign(p,{x:0,z:1.2,angle:Math.PI});
+   const base=structuredClone(m),s=seat===0?1:-1;
+   for(const kind of ["redirect","check","break","entry"]){
+    const card=structuredClone(base),q=card.players[seat];
+    for(let age=1;age<=7;age++){
+     card.tick=100+age;
+     Object.assign(q,{age,mode:"ready",guard:false,guardContact:null});
+     if(kind==="redirect")q.guardContact={t:100,parry:true,redirect:s,side:s,force:.54,start:{x:0,z:0},goal:{x:.24*s,z:0}};
+     if(kind==="check")q.guardContact={t:100,parry:true,check:true,side:s,force:.54};
+     if(kind==="break")Object.assign(q,{mode:"stun",duration:21,actionStartedAt:100,guardContact:{t:100,brokenGuard:true,side:s,force:.8}});
+     if(kind==="entry")Object.assign(q,{mode:"attack",action:"jab",strikeKey:"P",target:1-seat,duration:35,actionStartedAt:100,attackEntry:captureAttackEntry(f,p,moveAt("jab",39))});
+     for(const actor of actors)actor.qualification={};
+     poseCard(actors,card);
+     if(kind==="redirect"||kind==="check"){
+      const marks=a.qualification.defensiveSupport;
+      assert.equal(marks?.length,2);
+      assert.ok(marks.every(v=>v.kind===kind&&Number.isFinite(v.error)));
+      assert.ok(marks.filter(v=>v.swing).length<=1);
+     }else if(kind==="break")assert.ok(a.qualification.guardBreak?.weight>0);
+     else if(age===1)assert.ok(a.qualification.attackEntry?.weight>0);
+     for(const foot of a.contacts)assert.ok(position(foot.leg.tip).toArray().every(Number.isFinite));
+    }
+   }
+  }
+ }finally{actors.forEach(a=>a.release());}
+});

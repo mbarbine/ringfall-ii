@@ -104,7 +104,7 @@ const fields = [
   "inputReceipts","inputReceiptSeq","objectMove",
   "actionStart","haul","vx","vz",
   "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch",
-  "crawl","damageMap","perchReach","jumpMotion","kineticBrake","landingMotion",
+  "crawl","damageMap","perchReach","jumpMotion","kineticBrake","landingMotion","attackEntry",
 ];
 
 const poseFields = ["mode","action","target","duration","guard","hit","strikeKey","chain",
@@ -112,7 +112,7 @@ const poseFields = ["mode","action","target","duration","guard","hit","strikeKey
   "turnStart","takeoff","pressSide","dragSide","guardContact","reaction","returning",
   "landed","fromCarry","rack","spillLanding","matPlay","objectMove","wake","claspAt","commit",
   "actionInstance","actionStartedAt","actionPressId","actionStart","haul","vx","vz",
-  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding","jumpMotion","kineticBrake","landingMotion"];
+  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding","jumpMotion","kineticBrake","landingMotion","attackEntry"];
 
 // Action identity is independent of move name. Two consecutive jabs are two
 // motions; blending their ages can erase the second punch or run time backward.

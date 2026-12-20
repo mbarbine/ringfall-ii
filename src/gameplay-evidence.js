@@ -73,7 +73,9 @@ export function createGameplayEvidence(limit=600){
    if(fit?.gaitSupport?.length)fitCounts['gait:support']=(fitCounts['gait:support']??0)+1;
    if(fit?.pivotMotion)fitCounts['kinetic:pivot']=(fitCounts['kinetic:pivot']??0)+1;
    if(fit?.pivotSupport?.length)fitCounts['kinetic:pivotSupport']=(fitCounts['kinetic:pivotSupport']??0)+1;
-   if(fit?.defensiveSupport?.length===2){const key=fit.defensiveSupport.every(c=>c.kind==='weave')?'defense:weave':'defense:backstep';fitCounts[key]=(fitCounts[key]??0)+1;}
+   if(fit?.defensiveSupport?.length===2){const kind=fit.defensiveSupport[0].kind??'backstep';if(fit.defensiveSupport.every(c=>(c.kind??'backstep')===kind)){const key='defense:'+kind;fitCounts[key]=(fitCounts[key]??0)+1;}}
+   if(fit?.attackEntry?.weight>0){const key='entry:'+fit.attackEntry.kind;fitCounts[key]=(fitCounts[key]??0)+1;}
+   if(fit?.guardBreak?.weight>0)fitCounts['defense:guardBreak']=(fitCounts['defense:guardBreak']??0)+1;
    if(fit?.weaveReturn?.length)fitCounts['defense:weaveReturn']=(fitCounts['defense:weaveReturn']??0)+1;
    for(const kind of ['jump','skid','landing'])if(fit?.kinetic?.[kind])fitCounts['kinetic:'+kind]=(fitCounts['kinetic:'+kind]??0)+1;
    if(fit?.cornerDismount){const key='cornerDismount:'+(fit.cornerDismount.kind??'voluntary');fitCounts[key]=(fitCounts[key]??0)+1;}

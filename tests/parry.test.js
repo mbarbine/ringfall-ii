@@ -174,3 +174,16 @@ test("steering respects archived inputs, stamina and an opponent who recovers be
   assert.ok(!m.events.some(e=>e.counter));
   assert.equal(m.events.find(e=>e.move==="wheel_kick")?.outcome,"block");
 });
+
+test("current parry strike records only its own entry and retains it in room frames",()=>{
+ for(const act of ["punch","kick"]){
+  const m=createMatch({...lesson,rules:currentRules}),f=m.players[0];
+  for(let i=1;i<=88;i++)step(m,{0:i===73?{guard:true}:i===88?{act,guard:true}:{}});
+  assert.equal(f.mode,"attack");
+  assert.equal(f.attackEntry?.kind,"parry");
+  const room=readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
+  assert.deepEqual(room.players[0].attackEntry,f.attackEntry);
+  for(let i=0;i<180&&f.mode==="attack";i++)step(m,{0:{}});
+  assert.equal(f.attackEntry,undefined);
+ }
+});
