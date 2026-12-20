@@ -176,9 +176,14 @@ test("steering respects archived inputs, stamina and an opponent who recovers be
 });
 
 test("current parry strike records only its own entry and retains it in room frames",()=>{
+ // The parry drill ends the match on the return itself, freezing the attack
+ // mid-state; the entry's clearing is exercised in a live match instead.
  for(const act of ["punch","kick"]){
-  const m=createMatch({...lesson,rules:currentRules}),f=m.players[0];
-  for(let i=1;i<=88;i++)step(m,{0:i===73?{guard:true}:i===88?{act,guard:true}:{}});
+  const m=createMatch({ids,rules:currentRules}),f=m.players[0],p=m.players[1];
+  f.x=-.52;p.x=.52;
+  for(let t=1;t<=400 && f.mode!=="attack";t++)
+   step(m,{0:t===65?{guard:true}:returnOpen(m,f,p)?{act,guard:true}:{},
+     1:t===60?{act:"punch",z:-1}:{}});
   assert.equal(f.mode,"attack");
   assert.equal(f.attackEntry?.kind,"parry");
   const room=readFrame(createMatch(m.options),JSON.parse(JSON.stringify(packFrame(m))));
