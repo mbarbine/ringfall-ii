@@ -813,7 +813,8 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
   if (actor.planted && !kick && transfer.y > 0) {
     // The support leg cannot lengthen to reach a taller opponent. Project
     // the remaining arm span onto the floor and step only in that plane.
-    const horizontal = Math.sqrt(Math.max(0,(chain.first+chain.second)**2 - transfer.y**2));
+    const span=chain.first+(actor.rules>=39 && knee?0:chain.second);
+    const horizontal = Math.sqrt(Math.max(0,span**2 - transfer.y**2));
     transfer.y = 0;
     shortfall = transfer.length()-horizontal + Math.min(.035,shortfall*.34);
   }
@@ -847,7 +848,7 @@ function moveBase(actor, offset) {
   if(actor.planted)groundPelvis(actor);
   for (const foot of actor.contacts) {
     if (foot.phase == null || !foot.leg) continue;
-    plantBoot(foot,rootQ);
+    plantBoot(foot,rootQ,actor.rules>=39?foot.roll:0);
   }
 }
 
