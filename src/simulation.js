@@ -81,6 +81,7 @@ import {objectAction,objectTick} from "./object-combat.js";
 import {beginExchange,decisionTarget,deferContact,deferTerminal,settleExchange,clearExchange} from "./symmetric-exchange.js";
 import {observeVisible,selectTarget,observedCounter} from "./intent-model.js";
 import {committedOpponent} from "./target-ownership.js";
+import {beginPerchReach,ownsPerchReach} from "./perch-reach.js";
 import {gripThrow,gripContest} from "./grip-intent.js";
 import {readApproach,recordDecision,settleDecisions} from "./exchange-read.js";
 import {contextualStrike,matchesButton} from "./combat-intent.js";
@@ -818,10 +819,10 @@ function tryStrike(m,f,p) {
   if(window==="active"&&f.action!=="grapple_miss")contact(m,f,p);
   if(f.hit||window!=="expire")return;
   if (m.version>=39 && f.action==="grapple_miss" && f.perchReach!=null) {
-    const climber=m.players[f.perchReach];
+    const record=f.perchReach,climber=m.players[record.slot];
     delete f.perchReach;
-    if (climber && climber.mode==="perched" && !climber.eliminated &&
-        f.outside===climber.outside) {
+    if (ownsPerchReach(record,f,climber) &&
+        !(tableOnFloor(m,f) && cutsTable(m.table,f,climber))) {
       resolvePerchTakedown(m,f,climber);
       f.combo=null;
       return;
@@ -2398,7 +2399,7 @@ function performAction(m, f, p, input, human=false) {
       if (whiff && m.version >= 39 && p.mode === "perched" &&
           f.outside === p.outside && range <= 1.4 &&
           !(tableOnFloor(m, f) && cutsTable(m.table, f, p)))
-        f.perchReach = p.slot;
+        f.perchReach = beginPerchReach(f,p);
     }
     return;
   }
