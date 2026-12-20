@@ -47,7 +47,7 @@ import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import {comboTransitionTicks,explicitStrikeHandoff} from "./combo-transition.js";
-import {keepStrikeSupport,runningSupport} from "./strike-handoff.js";
+import {keepStrikeSupport,runningSupport,skiddingSupport} from "./strike-handoff.js";
 import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
@@ -472,6 +472,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   previous.tick = tick;
   const u = f.duration ? Math.min(1, f.age / f.duration) : 0;
   const skid=a.skidPose=a.rules>=39?skidPose(f,tick):null;
+  previous.skidSupport=a.rules>=39&&!gear&&skiddingSupport(f,skid);
   const kineticJump=a.rules>=39&&f.mode==="jump"?kineticJumpPose(f.jumpMotion,u):null;
   const landing=a.rules>=39&&f.mode==="ready"?landingPose(f.landingMotion,tick):null;
   if(a.qualification&&(skid||kineticJump||landing))a.qualification.kinetic={skid,jump:kineticJump,landing};

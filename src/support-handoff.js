@@ -4,10 +4,11 @@ export function seedSupportFoot(foot,ideal,{rules,newStep,discontinuity,previous
   const tip=foot.leg?.tipPosition;
   const dt=tick-previous?.tick;
   const running=previous?.runningSupport===true && next.mode==='attack' && next.target!=null;
-  const near=tip && Math.hypot(tip.x-ideal.x,tip.y-ideal.y,tip.z-ideal.z)<=.70;
+  const skid=previous?.skidSupport===true && next.mode==='attack' && next.target!=null;
+  const near=tip && Math.hypot(tip.x-ideal.x,tip.y-ideal.y,tip.z-ideal.z)<=(skid?.45:.70);
   const carry=rules>=39 && newStep && !discontinuity && previous?.grounded &&
     Number.isSafeInteger(previous.actionInstance) && Number.isSafeInteger(next.actionInstance) &&
-    previous.actionInstance!==next.actionInstance && (previous.runningSupport?running&&near:previous.target===next.target) &&
+    previous.actionInstance!==next.actionInstance && (previous.runningSupport||previous.skidSupport?(running||skid)&&near:previous.target===next.target) &&
     previous.outside===next.outside && solvedTick===previous.tick && dt>0 && dt<=4 &&
     tip && [tip.x,tip.y,tip.z].every(Number.isFinite);
   const origin=carry?tip:ideal;

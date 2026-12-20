@@ -6,9 +6,13 @@ export function runningSupport(f,tick) {
     !f.guard && !f.launch && !f.exploring && !f.salute && !f.landingMotion && !f.kineticBrake &&
     (!reaction || tick-reaction.t>(reaction.duration??0)+(reaction.settle??12)));
 }
+export function skiddingSupport(f,pose) {
+  return !!(f.mode==='ready' && !f.guard && !f.launch && !f.exploring && !f.salute && !f.landingMotion &&
+    f.kineticBrake && Number.isFinite(pose?.weight) && pose.weight>=.15);
+}
 export function keepStrikeSupport(previous, next, tick, standing) {
   const dt=tick-previous.tick;
-  const outgoing=previous.mode==='ready' && previous.runningSupport ||
+  const outgoing=previous.mode==='ready' && (previous.runningSupport || previous.skidSupport) ||
     previous.mode==='attack' && previous.standingStrike && previous.target!=null && previous.target===next.target;
   return !!(standing && outgoing && next.mode==='attack' && next.target!=null && previous.outside===next.outside &&
     Number.isFinite(dt) && dt>0 && dt<=4);
