@@ -19,7 +19,7 @@
 //  - Interventions happen only at act onsets or on movement-only
 //    ticks; a committed action is never rewritten (F6).
 import { sample } from "./initiative.js";
-import { currentRules, moves } from "./league.js";
+import { currentRules, moves, venues } from "./league.js";
 import { archetypeOf } from "./cpu-personalities.js";
 import { currentDifficultyTableVersion, tierParams } from "./cpu-difficulty-table.js";
 import { heldPiece } from "./environment.js";
@@ -102,6 +102,50 @@ export function cpuCommand(m, f, cmd) {
       brain.tauntAt = m.tick;
       return issue({ act: "taunt" });
     }
+    // Corner challenge: the rival is on the top rope. The brain gets
+    // the same range, cues, timing and recovery as the player — it
+    // reads only visible state (the climber's mode and perch age,
+    // distance, angle, its own stamina and recovery), reacts only
+    // once the perch is at least the tier's reaction delay old, and
+    // shapes movement only: rush the corner, wait in the landing
+    // lane to bait the dive, or back out of the lane. It never
+    // originates an act here, and a slow read means it sometimes
+    // arrives too late — the dive launches on the climber's clock,
+    // not the challenger's.
+    if (rival.mode === "perched" && f.mode === "ready" &&
+        !m.pin && !m.lock && !m.standCount &&
+        f.outside === rival.outside && f.stamina >= 9) {
+      const perchStart = m.tick - Math.floor(rival.age);
+      let plan = brain.cornerPlan;
+      if (!plan || plan.perchStart !== perchStart || plan.slot !== rival.slot) {
+        const weights = [persona.risk, persona.adapt * .8, 1 - persona.risk];
+        const pick = (draw) => {
+          const total = weights[0] + weights[1] + weights[2];
+          let roll = draw * total;
+          for (let i = 0; i < 3; i++) { roll -= weights[i]; if (roll <= 0) return i; }
+          return 2;
+        };
+        let station = pick(sample(m, f, perchStart, 9141));
+        // A weaker reader more often settles on the wrong station.
+        if (sample(m, f, perchStart, 9143) > params.adaptationRate * Math.min(persona.adapt, 1))
+          station = pick(sample(m, f, perchStart, 9147));
+        // A sloppy read is also a late one.
+        const late = sample(m, f, perchStart, 9151) < params.errorRate * persona.composure ? 12 : 0;
+        plan = brain.cornerPlan =
+          { perchStart, slot: rival.slot, station, holdUntil: perchStart + delay + late };
+      }
+      if (m.tick >= plan.holdUntil) {
+        const lane = Math.hypot(rival.x, rival.z) || 1;
+        const lx = -rival.x / lane, lz = -rival.z / lane;
+        const reach = [1.0, 2.2, 4.2][plan.station];
+        const v = venues[m.options.venue] ?? venues.dome;
+        const tx = clamp(rival.x + lx * reach, -v.x + .5, v.x - .5);
+        const tz = clamp(rival.z + lz * reach, -v.z + .5, v.z - .5);
+        const mx = tx - f.x, mz = tz - f.z, gap = Math.hypot(mx, mz);
+        if (gap < .3) return issue({ x: 0, z: 0 });
+        return issue({ x: mx / gap, z: mz / gap, run: gap > 2.4 });
+      }
+    } else if (brain.cornerPlan) brain.cornerPlan = null;
     return issue(cmd);
   }
 
