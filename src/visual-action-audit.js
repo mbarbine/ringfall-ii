@@ -22,6 +22,7 @@ export function createVisualActionAudit(limit=512){
   function reset(){rows.clear();instances.clear();seq=frames=invalid=maxGapMs=0;lastAt=lastRow=null;}
   function receipts(f){
     for(const r of f?.inputReceipts??[]){
+      if(!Number.isSafeInteger(r.seq)||r.seq<=0){invalid++;continue;}
       if(r.seq<=seq)continue;
       seq=r.seq;
       if(r.pressId==null||!terminal.has(r.status))continue;
@@ -32,7 +33,11 @@ export function createVisualActionAudit(limit=512){
       }
       const row={...r,frames:0,motion:0,peak:0};
       rows.set(r.pressId,row);
-      if(r.status==='started'&&r.actionInstance!=null)instances.set(r.actionInstance,row);
+      if(r.status==='started'){
+        // An ambiguous or missing instance must never borrow rendered motion.
+        if(!Number.isSafeInteger(r.actionInstance)||r.actionInstance<0||instances.has(r.actionInstance))invalid++;
+        else instances.set(r.actionInstance,row);
+      }
       while(rows.size>limit){const key=rows.keys().next().value,old=rows.get(key);rows.delete(key);
         if(instances.get(old.actionInstance)===old)instances.delete(old.actionInstance);}
     }
