@@ -246,22 +246,53 @@ motion standard.
   at the receiver); exactly one resolution however often the
   button is pressed. Distinct silhouettes/recoils per aerial are
   pose work — DEVICE/visual.
-- (b) Interrupted climb / perch takedown: BLOCKED — decision
-  needed. No such resolution exists in the simulation: nothing a
-  standing rival does can knock a perched climber off the perch
-  (grep "perched" across src/simulation.js: the only interactions
-  are the climber's own dives/descent/expiry and the downed
-  roll-away). Building the reach-and-drop is a new interaction
-  with new outcomes on existing tapes, which the plan's own
-  "no new moves" line and the charter put behind an explicit
-  decision. The nearest existing mechanic is the flying catch
-  (mode "caught"), which applies to airborne attackers, not to a
-  climber on the perch.
+- (b) Interrupted climb / perch takedown: BUILT (Dec 20, 2026 —
+  Michael authorized the two resolutions; rules 39, no epoch
+  bump, tape-safe). The reach is a rework of the collar reach
+  (grapple_miss), not a new move: a grapple that would whiff
+  against a perched climber, pressed inside the tie-up's own 1.4
+  range on the same side of the ropes with no table in the cut,
+  is tagged at the press (f.perchReach) and the whiff's own
+  expiry — 18 ticks after the press, its strikeWindow boundary —
+  resolves the takedown instead of the miss event, only if the
+  climber is still perched. The climber's answers are the ones
+  they already had: dive, climb down, or the 210-tick expiry —
+  each one reached before the expiry leaves the plain whiff
+  exactly as it was (all pinned, including a dive pressed one
+  tick before the resolution tick, from either seat). The
+  resolution follows the flying catch's shape: no HP damage, a
+  landed fall (2.15s, falls +1), and the corner-landing ease the
+  splash victim already uses, so the way they come off is
+  geometry in the record, not a pose swap. One record:
+  {kind "takedown", surface "rope", outcome "takedown"} on the
+  "perch-takedown" event. Both plan stages are one state — the
+  perch presents its early ticks as the climb — so a reach
+  pressed two ticks after the climb press is the interrupted
+  climb, pinned. Production: the cpu-brain rush station parks
+  the challenger ~1.0 out and the classic bot's own grapples
+  produce it (F7 intact; pinned in two seeded matches, one per
+  seat — other draws bait or back out, as designed). One
+  correction to this item's original evidence: standing strikes
+  already land a generic hitstun on a perched climber (contact
+  does not exclude "perched"); that is unchanged — the takedown
+  is the designed resolution beside it. Proof:
+  tests/corner-resolutions.test.js (16-run matrix: both seats ×
+  four corners × both venues; windows, range edges, off-axis,
+  moving target, repeated presses, rules-38 gate).
 - (c) Evaded aerial: PROVEN. The flight path is committed at
   launch (airFrom); the test moves the receiver away mid-flight
   and the diver lands on the recorded point — no homing, no
   invisible hit, no free damage — with the record's outcome
-  "evaded" stamped at that point.
+  "evaded" stamped at that point. Found while proving the
+  milestone's baited miss with the taught Jump dive (Dec 20):
+  a missed jump/kick dive crashed the sim at rules ≥ 26 — the
+  miss branch read airFrom.toX after the stun transition had
+  consumed the called shot's airFrom (the matDive dives were
+  unaffected; their branch replaces airFrom first). Repaired in
+  place: the landing point is captured before the transition.
+  The path threw on every arrival, so no green tape can contain
+  it and the repair is tape-safe by construction;
+  regression-pinned in tests/corner-resolutions.test.js.
 - (d) Grounded corner splash: PROVEN for the two outcomes the
   code has — hit wrestler (splash, record "hit") and hit pad
   (pad-crash, record "slip", defender untouched, only the
@@ -269,20 +300,43 @@ motion standard.
   (Part A authority matrix). Sound and deck response key off
   these same events, so the thud and the crash penalty only ever
   follow an actual pad-crash. The plan's third outcome, "miss
-  both" (attacker pulls up short, no pad contact), does NOT exist
-  in the code: a rush that arrives to an empty corner always
-  crashes today. Adding a pull-up outcome is new resolution —
-  BLOCKED on the same decision as (b).
+  both" (attacker pulls up short, no pad contact), is now BUILT
+  (Dec 20, 2026 — same authorization as (b)): the attacker checks
+  the rush. The trigger is a dodge press mid-rush — dead input in
+  every earlier state, proven by code trace and probe — honored
+  only while canCheckRush leaves room to stop: the rush is moving
+  (age ≥ 7) and ≥ 23 ticks remain, the exact complement of the
+  defender's slip window, so the two windows partition the rush
+  and a check and a slip can never race the same arrival. The
+  rush eases to a stop over 12 ticks, short of the pads, and
+  resolves once on a "rush-check" event with the record
+  {kind "splash", surface "mat", outcome "miss"}: no pad contact
+  (pad flex, thud and crash penalty all key off "pad-crash",
+  which never fires), no HP or poise cost to anyone, the
+  cornered wrestler untouched; the attacker pays 18 ticks of
+  stun for the stop. The trigger the plan guessed — the target
+  vacating — was rejected on evidence: the only vacate is the
+  slip, and a slipped rush is the pad-crash by definition (Part
+  A); checking is the attacker's own decision, which is what
+  "pulls up short" means. One narrowing, stated plainly: the CPU
+  never checks its own rush (the classic bot returns no act in
+  rush mode), so miss-both is a human-challenger outcome until a
+  future AI pass teaches the check; the resolution itself is
+  seat-agnostic. Proof: tests/corner-resolutions.test.js (16-run
+  matrix, window edges at act-age 6/7 and 23/22 remaining, the
+  three outcomes discriminated on the one record, slip-after-
+  check, repeated presses, rules-38 gate).
 
 ## B5. Proof gates
 
 - First playable milestone (same corner, both sides: clean dive,
   takedown off the perch, baited miss, safe descent — distinguishable
-  at full speed with the sound OFF): the clean dive, baited miss
-  and safe descent are PROVEN at the authority level and framed by
-  the perch cinema cue; the takedown is BLOCKED per B4(b); telling
-  them apart at full speed with sound off is a visual judgment —
-  DEVICE.
+  at full speed with the sound OFF): all four legs are now PROVEN
+  at the authority level — the takedown landed per B4(b) — in
+  tests/corner-resolutions.test.js (both climber seats, one
+  corner, framed by the perch cinema cue); telling them apart
+  at full speed with sound off is a visual judgment — DEVICE,
+  not claimed here.
 - Matrix: both player positions, all four corners, both ring
   venues for the grounded splash (Part A); perch mapping, descent
   and dive outcomes in both seats' geometry (B1/B2 tests use the
@@ -291,7 +345,15 @@ motion standard.
   and crossing windows (Part A) and the corner slip timing
   (existing corner suites). Repeated inputs: proven for dives
   (one resolution) and the crossing follow-up (one press, one
-  follow-up).
+  follow-up). The Dec 20 corner resolutions extend the matrix
+  (tests/corner-resolutions.test.js): the takedown and the
+  checked rush each run both seats × four corners × both venues;
+  the takedown's first/last legal ticks are the whiff's own
+  (press, press +18, escape at +17), the check's are act-age 7
+  and 23-remaining with one tick outside each; off-axis,
+  just-out-of-range (1.39 / 1.60), moving-target and repeated-
+  input cases are pinned for the reach, and the three splash
+  outcomes are discriminated on the one record.
 - Replays reproduce the same contact and outcome without playing
   cues twice: the record rides the event itself, and replay reads
   the same event stream (replay suites green). A dedicated
