@@ -5,16 +5,18 @@ import {Quaternion,Vector3} from "three";
 import {moves} from "./league.js";
 import {smooth} from "./motion.js";
 import {aimAt,solveChain} from "./contact.js";
+import {elbowRecovery} from "./aerial-recovery.js";
 
 const target=new Vector3(),point=new Vector3(),hips=new Vector3(),normal=new Vector3();
 const offset=new Vector3(),pole=new Vector3(),world=new Quaternion(),inverse=new Quaternion();
 
 export function fitAerialElbow(actor,f,receiver,p) {
-  if(!receiver || f.mode!=="attack" || f.action!=="aerial_elbow" ||
+  if(!actor || !receiver || !p || f.mode!=="attack" || f.action!=="aerial_elbow" ||
       !f.airFrom || f.airFrom.miss || f.outside!==p.outside)return;
   const impact=Math.ceil(moves.aerial_elbow.anticipationDuration*60),age=f.age-impact;
-  const recovery=smooth((age-24)/(f.duration-impact-24));
-  let weight=smooth((age+18)/18)*(1-recovery)*
+  const {recovery,release}=actor.rules>=39?elbowRecovery(age,f.duration,impact,receiver.mat?.rise??0):
+    {recovery:smooth((age-24)/(f.duration-impact-24)),release:1};
+  let weight=smooth((age+18)/18)*(1-recovery)*release*
     (f.airFrom.grounded?1:smooth(age/7));
   if(!weight)return;
   // Prepare only along the committed line. A fleeing target must never pull
@@ -60,7 +62,7 @@ export function fitAerialElbow(actor,f,receiver,p) {
   actor.pivot.position.add(offset.applyQuaternion(inverse));
   actor.pivot.updateWorldMatrix(false,true);
   actor.root.getWorldQuaternion(world);
-  const settle=smooth((age-3)/16)*(1-recovery);
+  const settle=smooth((age-3)/16)*(1-recovery)*release;
   for(const c of actor.contacts) {
     c.leg.tip.getWorldPosition(point);
     const floor=actor.root.position.y+c.ankle.y;
@@ -75,12 +77,12 @@ export function fitAerialElbow(actor,f,receiver,p) {
   free.upper.getWorldPosition(target);
   target.y=actor.root.position.y+.075;
   target.add(offset.set(-side*.04,0,.11).applyQuaternion(world));
-  free.tip.getWorldPosition(point).lerp(target,smooth(age/8)*(1-recovery));
+  free.tip.getWorldPosition(point).lerp(target,smooth(age/8)*(1-recovery)*release);
   pole.set(-side*.7,-.4,.4).applyQuaternion(world);
   solveChain(free,point,pole);
   // The receiver folds one forearm toward the impact and posts the other.
   // This is a contact reaction, so a missed dive never produces the brace.
-  const brace=smooth(age/4)*(1-smooth((age-7)/17));
+  const brace=smooth(age/4)*(1-smooth((age-7)/17))*release;
   receiver.root.getWorldQuaternion(world);
   for(const c of receiver.contacts) {
     const near=c.side===-side;
