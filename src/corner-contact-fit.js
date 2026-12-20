@@ -2,6 +2,7 @@
 import {Quaternion,Vector3} from 'three';
 import {solveChain} from './contact.js';
 import {cornerContactTargets,cornerFitWeight} from './corner-contact-targets.js';
+import {cornerThreatHandWeight} from './corner-threat.js';
 
 const target=new Vector3(),tip=new Vector3(),origin=new Vector3(),pole=new Vector3();
 const rootQ=new Quaternion(),inverse=new Quaternion(),bootQ=new Quaternion();
@@ -26,7 +27,8 @@ export function fitCornerContacts(actor,f,venue){
  for(const mark of targets){
   const c=actor.contacts.find(c=>c.side===mark.side);
   if(!c)continue;
-  fit(c.arm,mark.hand,c.side,false);
+  const handWeight=cornerThreatHandWeight(actor.cornerThreat,c.side,mark.hand.weight);
+  fit(c.arm,{...mark.hand,weight:handWeight},c.side,false);
   const weight=fit(c.leg,mark.foot,c.side,true,c.ankle?.y??0);
   if(weight&&c.footRest){
    bootQ.copy(rootQ).multiply(c.footRest);

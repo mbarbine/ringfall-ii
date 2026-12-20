@@ -27,6 +27,7 @@ import { crossing, crossingHeight } from "./running.js";
 import {ropeTravel,ropeArmVector} from "./rope-travel-pose.js";
 import {cornerClimb,cornerTakeoffHeight} from "./paired-motion.js";
 import {beginCornerDismount,beginCornerInterruption,cornerDismountActive,cornerInterruptionHeight} from "./corner-dismount.js";
+import {cornerThreat,cornerThreatArm} from "./corner-threat.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -319,6 +320,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   a.motion = style;
   const climbPose=a.rules>=39&&f.mode==="perched"?cornerClimb(f.age,style.lead):null;
+  const threat=a.cornerThreat=climbPose&&partner?.mode==="attack"?cornerThreat(f,partner,moveAt(partner.action,a.rules),style.lead):null;
   const previous = a.transition;
   if(a.rules>=39&&!previous.completeJoints){
     // The original limb array only contains the proximal links. Include
@@ -717,6 +719,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       const pose=climbPose;
       pivot.position.y=pose.height;pivot.position.z=pose.forward;
       pivot.rotation.x=pose.pitch;pivot.rotation.z=pose.roll;
+      if(threat){
+        pivot.position.y-=.05*threat.weight;
+        pivot.rotation.z-=.095*threat.side*threat.weight;
+      }
     }else{
       const climb = .48*smooth(f.age / 11) + .52*smooth((f.age-8)/12);
       pivot.position.y = 1.12 * climb;
@@ -1343,6 +1349,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         y+=((upper?.48:.81)-y)*pose.reach;
         z+=(.58-z)*pose.reach;
         x+=s*.13*pose.spread*(1-pose.reach);
+        [x,y,z]=cornerThreatArm(threat,s,upper,x,y,z);
       }else if(j.parent==="Thigh"){
         z+=(lead?.95:.46)*step;y+=.30*step;
       }else{
