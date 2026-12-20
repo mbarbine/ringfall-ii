@@ -1,5 +1,7 @@
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
+import {cpuCommand} from "./cpu-brain.js";
+import {DIFFICULTY_TABLES,currentDifficultyTableVersion} from "./cpu-difficulty-table.js";
 import {openRulesMountCPU} from "./open-rules-mount-cpu.js";
 import {affordableKick,levelKick} from "./level-kick.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
@@ -276,6 +278,13 @@ export function createMatch(options = {}) {
   if(mode==="singles" && ["pressure","variety","counter"].includes(options.strategy))
     match.options.strategy=options.strategy;
   match.options.intentPolicy=options.intentPolicy==="classic"?"classic":"observed-v1";
+  // AI combat pass (docs/ai-combat-pass.md): the CPU decision layer is
+  // the default for new matches; "classic" pins the pre-pass policy.
+  // The difficulty table version is pinned per match so a bout always
+  // resolves identically from its seed plus its table version.
+  match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
+  match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
+    ?options.difficultyTable:currentDifficultyTableVersion;
   // Recorded on new local cards; absent on historical rules-39 tapes.
   if(mode==="singles" && options.strikeFalls===true)match.options.strikeFalls=true;
   if(match.options.strikeFalls && ["situational-v1",floorStrikePolicy].includes(options.strikeContact))match.options.strikeContact=options.strikeContact;
@@ -4021,7 +4030,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const rival=!human&&openRules?nearest(m,f):null;
     const ground=rival?.mode==="down"&&f.mode==="ready"?groundCPU(m,f,rival,matOption(m,f,rival),
       sample(m,f,m.tick-rival.age,48031),sample(m,f,m.tick-rival.age,48032)):undefined;
-    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??bot(m,f));
+    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??cpuCommand(m,f,bot(m,f)));
     const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
     if(!human) {
       raw.cpu=true;
