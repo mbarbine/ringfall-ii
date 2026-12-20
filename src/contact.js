@@ -19,6 +19,7 @@ import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
 import { rememberSolvedLeg } from "./strike-handoff.js";
 import { seedSupportFoot } from "./support-handoff.js";
+import {cornerDismountPlant} from "./corner-dismount.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import {supportBoot} from "./strike-fall.js";
@@ -158,13 +159,15 @@ export function bindContacts(bones) {
 const sole=new Quaternion(),acrossAxis=new Vector3(1,0,0);
 const pitchBoot=new Quaternion();
 const kneeSurface={tip:0,bend:0};
-function plantBoot(foot, turn, roll=0, surface=null) {
+const bootLocal=new Quaternion();
+function plantBoot(foot, turn, roll=0, surface=null, orientationWeight=1) {
   if (foot.yaw) turn=sole.setFromAxisAngle(UP,foot.yaw).premultiply(turn);
   pole.set(.09*foot.side,0,1).applyQuaternion(turn);
   solveChain(foot.leg,foot.placed,pole,surface);
   if(roll)turn=pitchBoot.setFromAxisAngle(acrossAxis,roll).premultiply(turn);
-  foot.leg.tip.quaternion.copy(foot.leg.lower.getWorldQuaternion(inverse).invert())
-    .multiply(turn).multiply(foot.footRest);
+  bootLocal.copy(foot.leg.lower.getWorldQuaternion(inverse).invert()).multiply(turn).multiply(foot.footRest);
+  if(orientationWeight<1)foot.leg.tip.quaternion.slerp(bootLocal,orientationWeight);
+  else foot.leg.tip.quaternion.copy(bootLocal);
 }
 
 const ideal = new Vector3(),
@@ -211,6 +214,7 @@ export function plantFeet(actor, f, tick) {
   let sink = 0;
   const collapse=actor.rules>=39 && f.mode==="stun" && !f.wire && !f.guard ? f.reaction?.strikeFall : null;
   const collapseAge=collapse?tick-f.reaction.t:0;
+  const dismount=actor.rules>=39?actor.cornerDismount:null;
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
     foot.roll=0;
@@ -230,7 +234,14 @@ export function plantFeet(actor, f, tick) {
       seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
         previous:old,next:f,tick,solvedTick:actor.tipTick});
     }
-    if (f.mode === "throw" && lowThrow(f.action)) {
+    if(dismount){
+      const weight=cornerDismountPlant(dismount,tick,foot.side);
+      if(!weight){foot.phase=null;continue;}
+      foot.leg.tip.getWorldPosition(goal);
+      foot.placed.lerpVectors(goal,ideal,weight);
+      foot.placed.y=Math.max(ideal.y,foot.placed.y);
+      foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
+    } else if (f.mode === "throw" && lowThrow(f.action)) {
       const u = f.age / f.duration;
       const active = foot.side === f.dragSide;
       const drag = f.action === "arm_drag";
@@ -397,7 +408,7 @@ export function plantFeet(actor, f, tick) {
       foot.takeoff.copy(foot.placed);
     }
     foot.phase = phase;
-    if (moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie) {
+    if (!dismount && (moving && phase < stance || continuousGait && groundedNow && !moving && !actor.planted && !actor.tie)) {
       // Bend into the step if the widest part of a stride exceeds leg reach.
       // Both legs must see the same adjusted hip height before either is solved.
       const { upper, first, second } = foot.leg;
@@ -413,7 +424,7 @@ export function plantFeet(actor, f, tick) {
     if (!foot.leg || foot.phase === null) continue;
     const knee=(collapse?.kind==="knee" || collapse?.kind==="knees") && collapseAge>0 && collapseAge<f.duration;
     if(knee){kneeSurface.tip=actor.root.position.y+foot.ankle.y;kneeSurface.bend=actor.root.position.y+.065;}
-    plantBoot(foot,turn,foot.roll,knee?kneeSurface:null);
+    plantBoot(foot,turn,foot.roll,knee?kneeSurface:null,dismount?cornerDismountPlant(dismount,tick,foot.side):1);
   }
   actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, tick };
 }

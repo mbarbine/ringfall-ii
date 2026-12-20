@@ -26,6 +26,7 @@ import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
 import {ropeTravel,ropeArmVector} from "./rope-travel-pose.js";
 import {cornerClimb,cornerTakeoffHeight} from "./paired-motion.js";
+import {beginCornerDismount,cornerDismountActive} from "./corner-dismount.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
@@ -331,6 +332,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   if (tick < previous.tick || tick - previous.tick > 15) {
     previous.mode = null;
+    a.cornerDismount=null;
     a.tipTick = a.kickTick = undefined;
     a.lastGround = null;
     a.impactMark = a.weightShift = null;
@@ -345,6 +347,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     press.bridge+=pulse*.32;
     // Count compression and escape effort share one supported pose.
     if(a.rules>=39)press.pressure=Math.min(1.12,press.pressure);
+  }
+  if(a.rules>=39){
+    const descent=beginCornerDismount(previous,f,tick,style.lead);
+    if(descent)a.cornerDismount=descent;
+    if(!cornerDismountActive(a.cornerDismount,f,tick))a.cornerDismount=null;
   }
   const continuous = previous.mode != null;
   const directedDown=a.rules>=39 && f.mode==="down" && !f.landed && f.downStrikeFall?.kind==="fall";
@@ -406,6 +413,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     // delaying the authored contact of a committed strike or paired move.
     if(a.rules>=39 && !press && f.mode==="ready" && !f.launch && !f.rack)
       previous.duration=Math.max(previous.duration,f.guard?5:10);
+    if(a.cornerDismount&&previous.mode==="perched")previous.duration=Math.max(previous.duration,a.cornerDismount.duration);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     if(directedDown){

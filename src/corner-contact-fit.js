@@ -27,9 +27,10 @@ export function fitCornerContacts(actor,f,venue){
   const c=actor.contacts.find(c=>c.side===mark.side);
   if(!c)continue;
   fit(c.arm,mark.hand,c.side,false);
-  if(fit(c.leg,mark.foot,c.side,true,c.ankle?.y??0)&&c.footRest){
+  const weight=fit(c.leg,mark.foot,c.side,true,c.ankle?.y??0);
+  if(weight&&c.footRest){
    bootQ.copy(rootQ).multiply(c.footRest);
-   c.leg.tip.quaternion.copy(c.leg.lower.getWorldQuaternion(inverse).invert()).multiply(bootQ);
+   c.leg.tip.quaternion.slerp(c.leg.lower.getWorldQuaternion(inverse).invert().multiply(bootQ),weight);
   }
  }
 }
