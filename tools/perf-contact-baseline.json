@@ -1,0 +1,13 @@
+{
+  "label": "after",
+  "capturedAt": "2026-12-20T06:08:54.791Z",
+  "matchStarted": false,
+  "environment": "ASSET-BLOCKED in this environment (binary model files absent): desk-only rAF capture. The in-match sequence requires a full checkout; the binding gate remains physical iPhone Safari + desktop controller (Michael).",
+  "readout": "",
+  "gameFps": null,
+  "gameFrameMeanMs": null,
+  "gameFrameP95Ms": null,
+  "rafFrameP95Ms": 17,
+  "poseLastMs": null,
+  "poseP95Ms": null
+}
