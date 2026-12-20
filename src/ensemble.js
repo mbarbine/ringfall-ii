@@ -23,6 +23,8 @@ import {powerbombRecoil} from "./powerbomb-recoil.js";
 import {conditionBreath} from "./condition-presentation.js";
 import {impactSettle} from "./impact-settle.js";
 import {applySpineRecoil} from "./spine-recoil.js";
+import {fitCornerContacts} from "./corner-contact-fit.js";
+import {venues} from "./league.js";
 import {contactEnd} from "./exchange.js";
 import {moveAt} from "./league.js";
 import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
@@ -63,6 +65,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       }
     }
     if(m.version>=39 && !["down","thrown"].includes(f.mode))followThrough(actor,m.tick);
+    if(m.version>=39 && f.mode==="perched")fitCornerContacts(actor,f,venues[m.options.venue]);
   }
   if(m.version>=23)for(const f of m.players)
     if(f.target!=null)fitGroundContact(actors[f.slot],actors[f.target],f);

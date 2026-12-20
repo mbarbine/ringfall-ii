@@ -1,0 +1,35 @@
+// src/corner-contact-fit.js
+import {Quaternion,Vector3} from 'three';
+import {solveChain} from './contact.js';
+import {cornerContactTargets,cornerFitWeight} from './corner-contact-targets.js';
+
+const target=new Vector3(),tip=new Vector3(),origin=new Vector3(),pole=new Vector3();
+const rootQ=new Quaternion(),inverse=new Quaternion(),bootQ=new Quaternion();
+function fit(chain,mark,side,foot,ankle=0){
+ if(!chain||!mark.weight)return 0;
+ target.set(mark.x,mark.y+ankle,mark.z);
+ chain.upper.getWorldPosition(origin);
+ chain.tip.getWorldPosition(tip);
+ const weight=cornerFitWeight(mark.weight,chain.first+chain.second,origin.distanceTo(target),tip.distanceTo(target));
+ if(!weight)return 0;
+ target.lerp(tip,1-weight);
+ pole.set(side,foot?.12:-.6,foot?1:-.3).applyQuaternion(rootQ);
+ solveChain(chain,target,pole);
+ return weight;
+}
+
+export function fitCornerContacts(actor,f,venue){
+ if(actor.rules<39||f.mode!=='perched')return;
+ const targets=cornerContactTargets(venue,f,actor.motion.lead);
+ if(!targets.length)return;
+ actor.root.getWorldQuaternion(rootQ);
+ for(const mark of targets){
+  const c=actor.contacts.find(c=>c.side===mark.side);
+  if(!c)continue;
+  fit(c.arm,mark.hand,c.side,false);
+  if(fit(c.leg,mark.foot,c.side,true,c.ankle?.y??0)&&c.footRest){
+   bootQ.copy(rootQ).multiply(c.footRest);
+   c.leg.tip.quaternion.copy(c.leg.lower.getWorldQuaternion(inverse).invert()).multiply(bootQ);
+  }
+ }
+}
