@@ -51,6 +51,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if (!f) continue;
     const partner = f.target == null ? nearest(m, f) : m.players[f.target];
     actor.rules=m.version;
+    if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));

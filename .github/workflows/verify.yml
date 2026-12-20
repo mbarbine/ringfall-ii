@@ -37,9 +37,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser -- --fully-parallel --workers=1 --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: playwright-failure-${{ matrix.shard }}
+          name: playwright-evidence-${{ matrix.shard }}
           # Keep gameplay captures local; publish text diagnostics only.
           path: |
             test-results/**/*.txt

@@ -20,6 +20,7 @@ export function fitCornerReach(actor,receiver,f,p,m){
  if(!assignment)return;
  // Aim at the near surface of the hip, not through the centre of the body.
  near.set(f.x-p.x,0,f.z-p.z).normalize().multiplyScalar(.10);
+ const audit=actor.qualification?(actor.qualification.cornerReach={stage:phase.stage,hands:[]}):null;
  actor.root.getWorldQuaternion(turn);
  for(let i=0;i<2;i++){
   const chain=i?right:left;
@@ -31,5 +32,6 @@ export function fitCornerReach(actor,receiver,f,p,m){
   target.lerp(tip,1-weight);
   pole.set(i?1:-1,-.55,-.20).applyQuaternion(turn);
   solveChain(chain,target,pole);
+  if(audit)audit.hands.push({side:i?1:-1,weight,goal:target.toArray(),error:chain.tip.getWorldPosition(tip).distanceTo(target)});
  }
 }

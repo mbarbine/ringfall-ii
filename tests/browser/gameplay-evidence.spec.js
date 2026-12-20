@@ -1,0 +1,95 @@
+// tests/browser/gameplay-evidence.spec.js
+import {test,expect} from '@playwright/test';
+import {execFileSync} from 'node:child_process';
+import {writeFile} from 'node:fs/promises';
+const revision=()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const report=page=>page.evaluate(()=>window.frwfGameplayEvidence?.()??null);
+function monitor(page){
+ const errors=[],logs=[],assets=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(['error','warning'].includes(m.type())&&logs.length<250)logs.push({level:m.type(),text:m.text().slice(0,2000)});});
+ page.on('response',r=>{if(r.status()>=400&&/\.(glb|gltf|wasm)(?:[?#]|$)/i.test(r.url()))assets.push({status:r.status(),url:r.url()});});
+ page.on('requestfailed',r=>{if(/\.(glb|gltf|wasm)(?:[?#]|$)/i.test(r.url()))assets.push({error:r.failure()?.errorText,url:r.url()});});
+ return {errors,logs,assets};
+}
+async function checkpoint(page,info,monitor,name){
+ const before=await report(page).catch(()=>null);
+ let screenshotError=null;
+ try{
+  const file=info.outputPath(name+'.png');
+  await page.screenshot({path:file,timeout:10000});
+  await info.attach(name,{path:file,contentType:'image/png'});
+ }catch(e){screenshotError=e.message;}
+ const after=await report(page).catch(()=>null);
+ const payload={revision:revision(),checkpoint:name,status:info.status,beforeTick:before?.latest?.tick??null,
+  afterTick:after?.latest?.tick??null,beforePoseTick:before?.frames.at(-1)?.poseTick??null,
+  afterPoseTick:after?.frames.at(-1)?.poseTick??null,screenshotError,...monitor,report:before??after};
+ const file=info.outputPath(name+'.json');
+ await writeFile(file,JSON.stringify(payload,null,2));
+ await info.attach(name+'-telemetry',{path:file,contentType:'application/json'});
+ return payload;
+}
+async function start(page,drill){
+ await page.goto('/?gameplayEvidence=1&visualAudit=1');
+ await page.locator('[data-mode=training]').click();
+ await page.locator('#venue').selectOption('dome');
+ await page.locator('#drill').selectOption(drill);
+ await page.locator('#controls').click();
+ await page.locator('#graphics').selectOption('performance');
+ await page.locator('#entrances').uncheck();
+ await page.locator('#close-help').click();
+ await page.locator('#start').click();
+ await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+ await expect.poll(async()=>(await report(page))?.totalFrames??0,{timeout:20000}).toBeGreaterThan(0);
+}
+async function healthy(page,monitor){
+ const r=await report(page);
+ expect(r.invalid,JSON.stringify(r.issues.slice(-5))).toBe(0);
+ expect(r.faults).toEqual([]);expect(monitor.errors).toEqual([]);expect(monitor.assets).toEqual([]);
+ expect(monitor.logs.filter(l=>/FRWF runtime fault|shader error|error compiling|validate_status/i.test(l.text))).toEqual([]);
+ expect(r.maxFrameGapMs,'frame pump stalled for five seconds').toBeLessThan(5000);
+ expect(r.maxClockStallMs,'authority stalled for five seconds').toBeLessThan(5000);
+ return r;
+}
+test('real keyboard strikes render both wrestlers and produce correlated evidence',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'timing');
+  expect((await checkpoint(page,info,log,'01-ready')).screenshotError).toBeNull();
+  await page.keyboard.down('a');
+  try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:20000}).toBeGreaterThan(3.2);}
+  finally{await page.keyboard.up('a');}
+  for(const [key,act] of [['j','punch'],['k','kick'],['j','punch'],['k','kick']]){
+   const prior=(await report(page)).receipts.filter(r=>r.slot===0&&r.status==='started').length;
+   await page.keyboard.press(key);
+   await expect.poll(async()=>(await report(page)).receipts.filter(r=>r.slot===0&&r.status==='started').length,{timeout:15000}).toBeGreaterThan(prior);
+   await expect.poll(async()=>(await report(page)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+   const visual=await page.evaluate(()=>window.frwfVisualAudit());
+   expect(visual.rows.some(r=>r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02)).toBe(true);
+  }
+  const r=await healthy(page,log);
+  expect(r.frames.some(f=>f.players.length===2&&f.players.every(p=>p.bones.head))).toBe(true);
+  expect((await checkpoint(page,info,log,'02-strike-recovery')).screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
+test('normal climb and dismount exercise the real corner solver without a phantom hit',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'timing');
+  await page.keyboard.down('d');await page.keyboard.down('s');
+  try{
+   await expect.poll(async()=>{const p=(await report(page)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:35000}).toBe(true);
+  }finally{await page.keyboard.up('d');await page.keyboard.up('s');}
+  await expect.poll(async()=>(await report(page)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
+  expect((await checkpoint(page,info,log,'01-corner-approach')).screenshotError).toBeNull();
+  await page.keyboard.press('e');
+  await expect.poll(async()=>(await report(page)).eventCounts.climb??0,{timeout:15000}).toBe(1);
+  await expect.poll(async()=>(await report(page)).frames.some(f=>f.players[0].mode==='perched'&&f.players[0].fit?.cornerSupport?.some(c=>c.weight>0)),{timeout:15000}).toBe(true);
+  expect((await checkpoint(page,info,log,'02-corner-support')).screenshotError).toBeNull();
+  if((await report(page)).latest.players[0].mode==='perched')await page.keyboard.press('e');
+  await expect.poll(async()=>(await report(page)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  const r=await healthy(page,log);expect(r.eventCounts['perch-takedown']??0).toBe(0);
+  expect(r.frames.some(f=>f.players[0].mode==='perched')).toBe(true);
+  expect((await checkpoint(page,info,log,'03-grounded')).screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});

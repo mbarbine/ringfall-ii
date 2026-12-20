@@ -1,0 +1,64 @@
+// src/gameplay-evidence.js
+// Bounded, read-only diagnostics for opt-in local browser qualification.
+const names=['pelvis','abdomen','chest','head','leftHand','rightHand','leftFoot','rightFoot'];
+const finite=Number.isFinite;
+const tail=(a,x,n)=>{a.push(x);if(a.length>n)a.shift();};
+const p95=a=>a.length?[...a].sort((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
+const point=bone=>{
+ const m=bone?.matrixWorld?.elements;
+ return m?.length===16&&Array.from(m).every(finite)?[m[12],m[13],m[14]]:null;
+};
+const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.actionInstance??null,
+ age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,hp:f.hp,stamina:f.stamina,outside:!!f.outside});
+export function createGameplayEvidence(limit=600){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
+ let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves;
+ function reset(){
+  frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
+  lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
+  seenModes=new Set();seenMoves=new Set();
+ }
+ reset();
+ function issue(code,detail){invalid++;tail(issues,{code,...detail},limit);}
+ function authority(m){
+  if(!m||!Array.isArray(m.players))return;
+  metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill};
+  latest={tick:m.tick,phase:m.phase,players:m.players.map(state)};
+  for(const e of m.events??[]){
+   if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
+   lastEvent=e.n;
+   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,contact:e.contact?{...e.contact}:null},limit);
+   counts[e.type]=(counts[e.type]??0)+1;
+  }
+  for(const f of m.players)for(const r of f.inputReceipts??[]){
+   if(!Number.isSafeInteger(r.seq)||r.seq<1||r.seq<=(seq.get(f.slot)??0))continue;
+   seq.set(f.slot,r.seq);
+   tail(receipts,{slot:f.slot,seq:r.seq,pressId:r.pressId,tick:r.tick,act:r.act,status:r.status,reason:r.reason,move:r.move,actionInstance:r.actionInstance},limit);
+  }
+ }
+ function frame(m,visual,actors,at,drawMs){
+  authority(m);
+  if(!visual||!Array.isArray(visual.players)||!finite(at)||!finite(drawMs)||drawMs<0||!finite(m?.tick)||!finite(visual.tick)||visual.tick>m.tick+1e-6){issue('invalid-frame',{tick:m?.tick});return;}
+  if(lastAt!==null&&at<lastAt){issue('clock-reversed',{tick:m.tick});return;}
+  const gap=lastAt===null?null:at-lastAt;
+  if(gap!==null)maxFrameGapMs=Math.max(maxFrameGapMs,gap);
+  if(lastTick!==null&&m.tick<lastTick)issue('authority-reversed',{tick:m.tick,previous:lastTick});
+  if(lastTick!==m.tick||progressAt===null)progressAt=at;
+  if(m.phase==='live'&&m.tick>0)maxClockStallMs=Math.max(maxClockStallMs,at-progressAt);
+  lastTick=m.tick;lastAt=at;total++;
+  const players=visual.players.map((f,i)=>{
+   const actor=actors?.[i],bones=Object.fromEntries(names.map(name=>[name,point(actor?.bones?.[name])]));
+   const missing=names.filter(name=>bones[name]===null);
+   if(missing.length)issue('invalid-rig',{tick:visual.tick,slot:f.slot,bones:missing});
+   if(![f.x,f.z,f.angle,f.age,f.hp,f.stamina].every(finite))issue('invalid-fighter',{tick:visual.tick,slot:f.slot});
+   seenModes.add(f.mode);if(f.action)seenMoves.add(f.action);
+   return {...state(f),bones,fit:actor?.qualification?structuredClone(actor.qualification):null};
+  });
+  tail(frames,{index:total,at,tick:m.tick,poseTick:visual.tick,gapMs:gap,drawMs,players},limit);
+ }
+ function fault(f){tail(faults,{stage:f.stage,tick:f.tick,message:f.message,stack:f.stack},limit);}
+ function report(){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
+  frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
+  modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,frames,events,receipts,faults,issues});}
+ return {reset,authority,frame,fault,report};
+}

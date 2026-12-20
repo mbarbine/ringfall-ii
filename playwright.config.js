@@ -6,9 +6,12 @@ const staticPreview=process.env.FRWF_STATIC_PREVIEW==="1";
 export default defineConfig({
   testDir: "./tests/browser",
   workers: 1,
+  reporter: [["list"],["json",{outputFile:"test-results/browser-report.json"}]],
   timeout: 180_000,
   use: {
     baseURL: "http://127.0.0.1:4187",
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
     viewport: { width: 960, height: 540 },
     launchOptions: {
       executablePath: process.env.FRWF_CHROMIUM || undefined,

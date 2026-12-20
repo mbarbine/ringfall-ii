@@ -1,8 +1,11 @@
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
+import {createGameplayEvidence} from "./gameplay-evidence.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
+const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
+if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:()=>gameplayEvidence.report()});
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
@@ -364,6 +367,7 @@ function controlledSeat(){
 function observeLocalInput(fighter){
   input.observeAuthority(fighter);
   visualAudit?.receipts(fighter);
+  if(gameplayEvidence&&!ws&&!replay)gameplayEvidence.authority(match);
   if(settings.stats)rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
 }
 function rememberStroke(tick,at){
@@ -1623,6 +1627,7 @@ function beginView() {
   runtimeBoundary.clear();
   optionalFeedback.reset();
   visualAudit?.reset();
+  gameplayEvidence?.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
   $("coach").classList.remove("grip-action-guide");
@@ -2407,7 +2412,11 @@ function drawFrame() {
               previous.tick + (ws ? (now - netArrival) * 0.06 : credit / DT),
             )
           : match;
+      const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
+      if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
+      const drawAt=evidenceActive?performance.now():0;
       arena.draw(visual, dt);
+      if(evidenceActive){const done=performance.now();gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt);}
       if(visualAudit && !ws && !replay && visual.phase==="live"){
         const seat=controlledSeat();
         visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now());
@@ -2424,6 +2433,7 @@ function drawFrame() {
   }
 }
 const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
+  gameplayEvidence?.fault(failure);
   console.error("FRWF runtime fault",failure,error);
   paused=true;credit=0;pendingImpact=null;localPrevious=null;
   try{releaseRoomInput();}catch(e){console.warn("Release input failed",e);}

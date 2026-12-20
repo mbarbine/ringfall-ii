@@ -4,7 +4,7 @@ const contextKeys=["guard","hit","strikeKey","chain","kicks","rear","switches","
   "airFrom","flight","jumpRun","spring","rack","turnStart","matPlay","takeoff",
   "spillLanding","stepIn","objectMove","pressSide","dragSide","guardContact",
   "reaction","returning","gripLink","actionStart","haul","vx","vz",
-  "releaseMove","missedLift","wire","aerialCatch"];
+  "releaseMove","missedLift","wire","aerialCatch","perchReach","cornerLanding","landed"];
 
 export function initializeActions(m) {
   if(m.version<39)return;
