@@ -897,8 +897,15 @@ function contactFrame(m, f, p) {
   const envelope=m.version>=6?strikeEnvelope(a,age,fighters[f.id].physics,f.feint,p.guard):Infinity;
   if(range>envelope)return;
   const guarding=p.guard && Math.cos(p.angle-Math.atan2(-dx,-dz))>.1;
+  // An actively stepping Open Rules exhibition runs the same floor
+  // strike-contact configuration as the live game, selected through the
+  // process-local registry (never match options, tapes or packets), so
+  // exhibition strikes produce the established collapse records while the
+  // match state itself stays identical to ordinary play.
   const situational=!guarding && p.mode!=="dodge" &&
-    usesSituationalStrikes(m,f,p,a,venues[m.options.venue]) && !heldPiece(m,f.slot);
+    (usesSituationalStrikes(m,f,p,a,venues[m.options.venue]) ||
+     (activeOpenRules.has(m) && usesSituationalStrikes(m,f,p,a,venues[m.options.venue],floorStrikePolicy,true))) &&
+    !heldPiece(m,f.slot);
   const profile=situational?describeStrikeContact(f,p,a,{dx,dz,range,lateral,
     reach:Math.min(limit,envelope)},contactZone(f.action),m.tick):null;
   return {a,age,elbow,down,dx,dz,range,profile,
@@ -1098,7 +1105,7 @@ function contact(m,f,p,prepared=null) {
       }
     }
     const venue=venues[m.options.venue];
-    const floorContacts=m.options.strikeContact===floorStrikePolicy;
+    const floorContacts=m.options.strikeContact===floorStrikePolicy || activeOpenRules.has(m);
     const directional=floorContacts ? !!profile : m.options.strikeFalls && venue.ring && !p.outside && !heldGear &&
       !f.flight && !f.airFrom && f.action!=="spear" && ["quick","heavy"].includes(a.category);
     const {fall,duration,plan}=hitBalance(f,p,a,m.tick,m.version,directional,profile);

@@ -5,11 +5,10 @@ const num=(x,fallback=0)=>Number.isFinite(x)?x:fallback;
 const smooth=(x)=>{x=clamp(x);return x*x*(3-2*x);};
 const postures=["ready","attack","stun","taunt"];
 export const floorStrikePolicy="situational-v2";
-export function usesSituationalStrikes(m,f,p,move,venue) {
-  const policy=m.options?.strikeContact;
+export function usesSituationalStrikes(m,f,p,move,venue,policy=m.options?.strikeContact,strikeFalls=m.options?.strikeFalls) {
   const surface=policy===floorStrikePolicy ? f.outside===p.outside : policy==="situational-v1" && venue.ring && !f.outside && !p.outside;
   return surface && m.options.mode==="singles" &&
-    m.options.strikeFalls && !f.flight && !f.airFrom &&
+    strikeFalls && !f.flight && !f.airFrom &&
     f.action!=="spear" && postures.includes(p.mode) && ["quick","heavy"].includes(move.category);
 }
 export function describeStrikeContact(f,p,move,{dx,dz,range,lateral,reach},zone,tick) {
