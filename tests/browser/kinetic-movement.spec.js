@@ -41,6 +41,15 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
   await expect.poll(async()=>(await read(false)).frames.some(f=>f.players[0].fit?.kinetic?.landing?.weight>0),{timeout:15000}).toBe(true);
   await expect.poll(async()=>(await read()).fitCounts['kinetic:landingSupport']??0,{timeout:15000}).toBeGreaterThan(0);
   await info.attach('landing-support',{body:await page.screenshot(),contentType:'image/png'});
+  await expect.poll(async()=>(await read()).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  await page.keyboard.down('Shift');await page.keyboard.down('a');
+  try{
+   await expect.poll(async()=>(await read()).latest.players[0].vx,{timeout:15000}).toBeLessThan(-3.2);
+   await page.keyboard.up('a');await page.keyboard.down('d');
+   await expect.poll(async()=>(await read()).latest.players[0].vx,{timeout:15000}).toBeGreaterThan(1.5);
+   await expect.poll(async()=>(await read()).fitCounts['kinetic:pivotSupport']??0,{timeout:15000}).toBeGreaterThan(0);
+   await info.attach('sprint-reversal',{body:await page.screenshot(),contentType:'image/png'});
+  }finally{await page.keyboard.up('a');await page.keyboard.up('d');await page.keyboard.up('Shift');}
   const r=await read(false);expect(r.footSlide.comparisons).toBeGreaterThan(0);expect(r.invalid).toBe(0);expect(r.faults).toEqual([]);expect(errors).toEqual([]);
   expect(r.poseHandoff.comparisons,"actual movement action boundaries sampled").toBeGreaterThan(0);
  }finally{

@@ -1,3 +1,4 @@
+import {pivotFootTarget} from "./pivot-support.js";
 import {skidBoot} from "./kinetic-movement.js";
 import {landingSupport} from "./landing-support.js";
 // Contact targets and joint angles are render-only. Replays and online rooms own the match clock.
@@ -347,9 +348,14 @@ export function plantFeet(actor, f, tick) {
       const gait=landing?.gait??1;
       const skid=actor.skidPose,walk=(1-(skid?.weight??0))*gait,boot=skid?skidBoot(skid,foot.side,style.lead):null;
       foot.placed.copy(ideal);foot.placed.x+=step.x*walk+(boot?.x??0)*gait+(landing?.x??0);foot.placed.y+=step.y*walk;foot.placed.z+=step.z*walk+(boot?.z??0)*gait+(landing?.z??0);
+      const pivoting=!landing&&!skid&&!step.swing?pivotFootTarget(actor.pivotMotion,tick,foot.side,phase,stance,foot.placed):null;
+      if(pivoting){
+        foot.placed.set(pivoting.x,pivoting.y,pivoting.z);
+        if(actor.qualification)(actor.qualification.pivotSupport??=[]).push({side:foot.side,weight:pivoting.weight,goal:foot.placed.toArray()});
+      }
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
       foot.roll=step.roll*walk;foot.yaw=step.yaw*walk;
-      if(actor.qualification&&!landing&&!skid&&!f.guard&&moving&&step.swing===false&&f.speed>=1)
+      if(actor.qualification&&!landing&&!skid&&!actor.pivotMotion&&!f.guard&&moving&&step.swing===false&&f.speed>=1)
         (actor.qualification.gaitSupport??=[]).push({side:foot.side,phase,goal:foot.placed.toArray()});
       foot.heading.set(f.vx??0,0,f.vz??0).normalize();
     } else if (moving) {
@@ -442,7 +448,7 @@ export function plantFeet(actor, f, tick) {
         goal:foot.placed.toArray(),error:foot.leg.tip.getWorldPosition(goal).distanceTo(foot.placed)});
     }
   }
-  actor.lastGround = { tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, runningSupport:actor.rules>=39&&runningSupport(f,tick), skidSupport:actor.rules>=39&&skiddingSupport(f,actor.skidPose), tick };
+  actor.lastGround = { mode:f.mode,angle:f.angle,vx:f.vx,vz:f.vz,pivotEligible:actor.rules>=39&&ordinaryGait(f,tick)&&!f.guard&&!f.landingMotion&&!f.kineticBrake&&!actor.planted&&!actor.tie, tie: !!actor.tie, target: f.target, action: f.action, actionInstance:f.actionInstance, age: f.age, x: f.x, z: f.z, outside: f.outside, grounded:groundedNow, moving, runningSupport:actor.rules>=39&&runningSupport(f,tick), skidSupport:actor.rules>=39&&skiddingSupport(f,actor.skidPose), tick };
 }
 
 const pelvis = new Vector3(),

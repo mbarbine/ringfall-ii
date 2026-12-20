@@ -1,3 +1,4 @@
+import {updatePivot,pivotPose} from "./pivot-support.js";
 import {landingPose} from "./movement-dynamics.js";
 import {skidPose,kineticJumpPose} from "./kinetic-movement.js";
 import {royalRole} from "./royal-card.js";
@@ -339,6 +340,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     a.cornerDismount=null;
     a.tipTick = a.kickTick = undefined;
     a.lastGround = null;
+    a.pivotMotion=null;
     a.impactMark = a.weightShift = null;
   }
   const press = a.press = pressPhase(f);
@@ -475,6 +477,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   previous.skidSupport=a.rules>=39&&!gear&&skiddingSupport(f,skid);
   const kineticJump=a.rules>=39&&f.mode==="jump"?kineticJumpPose(f.jumpMotion,u):null;
   const landing=a.rules>=39&&f.mode==="ready"?landingPose(f.landingMotion,tick):null;
+  a.pivotMotion=a.rules>=39&&!gear&&ordinaryGait(f,tick)?updatePivot(a.pivotMotion,a.lastGround,f,tick,a.tipTick,a.contacts,style.duty??.53):null;
+  const pivoting=pivotPose(a.pivotMotion,tick);
+  if(a.qualification&&pivoting)a.qualification.pivotMotion={...pivoting,side:a.pivotMotion.side};
   if(a.qualification&&(skid||kineticJump||landing))a.qualification.kinetic={skid,jump:kineticJump,landing};
   const arc = Math.sin(Math.PI * u),
     moving =
@@ -1110,6 +1115,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   if(skid){pivot.position.y-=skid.drop;pivot.rotation.x+=skid.pitch;pivot.rotation.z+=skid.roll;}
   if(landing){pivot.position.y-=landing.drop;pivot.rotation.x+=landing.pitch;}
+  if(pivoting){pivot.position.y-=pivoting.drop;pivot.rotation.x+=pivoting.pitch;pivot.rotation.z+=pivoting.roll;pivot.rotation.y+=pivoting.yaw;}
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
   const objectCurl=a.rules>=39 && a.objectPose ?
@@ -1507,6 +1513,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     }
     if(skid&&arm){x+=s*.18*skid.weight;z+=.20*skid.weight;y+=.16*skid.weight;}
     if(landing&&arm){x+=s*.14*landing.weight;z+=.16*landing.weight;}
+    if(pivoting&&arm){x+=s*.13*pivoting.weight;z+=s*pivoting.yaw*.6;}
     aim(a, j, x, y, z);
   }
   const interrupted=a.cornerDismount?.kind==="interrupted"?a.cornerDismount:null;
