@@ -24,10 +24,15 @@ work in this plan lands directly on main in focused commits.
 - Every current-rules (39) prompt names the player's remapped keys.
   Archived-version prompt strings are preserved verbatim, matching the
   repo's archived-guidance convention. Guard is a fixed binding (KeyI /
-  RB) and is named as such. Status: BUILT — see the hintKey sweep in
+  RB) and is named as such. Status: PROVEN — the hintKey sweep in
   main.js (close-start, opening controls line, landing calls, rush
-  fallback) and the existing label()/tray refresh paths, which already
-  tracked remaps for primary and tray buttons.
+  fallback) plus the existing label()/tray refresh paths, which already
+  tracked remaps for primary and tray buttons; the browser spec proves
+  a J→G remap re-renders the binding the player is shown. One noted
+  exception, Michael's call: the help guide's static prose shows
+  default keys and says so in its own text ("The guide shows
+  defaults"); the live bindings panel beside it shows the player's
+  actual keys. Left as a disclosed static reference, not a live prompt.
 - Touch slip prompt: a Slip control sits beside Dodge in the moves tray
   (same `grapple` command the authority accepts for the wriggle — not a
   new gesture, not Guard relabelled). Reachability: the tray is hidden
@@ -35,8 +40,9 @@ work in this plan lands directly on main in focused commits.
   without opening More; the same control is therefore also surfaced in
   context in the primary button cluster, visible only while the local
   player is carried, urgent while the slip window is open. Status:
-  BUILT, structure PROVEN by the browser spec; thumb-reach on a physical
-  phone is DEVICE.
+  structure PROVEN by the browser spec (placement, defaults, command);
+  in-carry visibility is covered by construction in main.js and the
+  carry suites; thumb-reach on a physical phone is DEVICE.
 
 ## 2. Readability before spectacle
 
@@ -141,4 +147,157 @@ Voluntary rebound, driven rebound, clean corner splash, slipped splash.
   contact-heavy sequence and gates against a stored baseline. The
   binding comparison — physical iPhone Safari and desktop controller,
   before vs after — is DEVICE. VM Chromium numbers are a smoke
-  baseline only and are labelled as such wherever recorded.
+  baseline only and are labelled as such wherever recorded. Capture
+  state: this build environment's checkout carries no binary model
+  assets (text-only connector), so a match cannot start here; the
+  harness detects that, falls back to a labelled desk capture, and
+  the baseline file records exactly that. The in-match capture runs
+  on a full checkout with the same script.
+
+## Run record (Dec 20, 2026)
+
+Commits on main, in order: aa0e6a51 (plan + readability core),
+6d014884 (remap prompts, touch slip, selection), dbed5fce (contact
+record), 59e20e1a (window + authority tests), 4a8301d7 (perf
+harness), 4e96b344 (browser spec), cd1ac1fd (fallYaw crash fix —
+see below), 9f5ed3c3 (Part B step 1), f037ee24 (Part B step 2),
+283f935d (Part B step 3), 85a4fea6 (Pin expectation update).
+
+Full unit suite in this environment: 1,350 tests, 1,259 pass,
+91 fail — every failure is in the GLB-rig class (tests that load
+the binary wrestler models this checkout does not carry); a keyword
+scan of the failures shows none in this plan's areas, and every
+suite this plan touches passes: corner, local-rope-followup, carry,
+context-command, cpu-brain, cpu-corner-challenge, strike-fall,
+replay chapters/controls/history, prompt-priority,
+quality-windows, quality-corner-authority, quality-perch,
+quality-aerial, fall-yaw-regression (96/96 in the affected sweep,
+plus the replay suites). The rig suites remain Michael's-Mac /
+full-checkout verification, as they were for the Dec 19 fixes.
+
+Interleaved live fix (Addition A): production crashed at rules 39
+("Can't find variable: fallYaw", pose path, downed fighter in
+frame). The scratch declaration
+`const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();`
+had been dropped in the PR #85/#86 merge sequence while its use
+survived; restored verbatim at src/actors.js:41 from the pre-merge
+source, with a regression test pinning declaration-before-use.
+The fix is in the deployed build's code path (actors bundle ←
+ensemble ← poseOnDeck); the live site keeps crashing on that path
+until Michael deploys.
+
+# Part B — Corner / Climb / Aerial Encounters (Dec 20, 2026)
+
+Same HUD/prompt layer, same single-contact-record principle, its own
+build order: climb and prompt agreement → opponent challenge and
+safe descent → existing aerials and landing outcomes → paired
+poses, camera, and sound → device play and replay. No new moves,
+no new controls, no rollout.
+
+## B1. CPU corner challenge fairness
+
+Status: PROVEN (unit + live-match tests). The brain
+(src/cpu-brain.js) now answers a climb: it reads only visible
+state (climber's mode and perch age, distance, angle, its own
+stamina/recovery), waits out the tier's reaction delay — so it
+sometimes arrives too late — and commits to one station per perch:
+rush the corner, bait in the landing lane, or back out of it.
+Persona weights choose the station (risk charges, adapt reads the
+lane, caution leaves); the pinned difficulty table's
+adaptationRate is the chance the read is right and its errorRate
+the chance the read is also late. Movement only, on movement-only
+ticks: no act is originated, no committed action rewritten, no
+pending player input exists in its world (F1–F7 hold; see
+tests/cpu-corner-challenge.test.js). The classic policy's downed
+roll-away from a perch is untouched.
+
+## B2. Perch mapping and recommendations
+
+Status: PROVEN. The authority's mapping already is the plan's —
+Punch aerial_elbow · Kick aerial_kick · Grab frog_splash · Jump
+aerial · Action climb down — proven key for key in
+tests/quality-perch.test.js, directional/twist variants untouched.
+The prompts disagreed and were fixed: guidance (rules ≥ 24) omitted
+Grab entirely and now names all five routes with the player's own
+labels, leading with "Rival down ·" when the rival is down;
+guidance's kick label at the perch is "Flying kick"; the touch cue
+names Elbow · Splash · Kick · Dive and the descent. The
+recommendation follows rival state and proximity; the pressed move
+is never changed. Safe descent: Action's climb down completes
+under a camped challenger with no damage window (tested), and the
+210-tick perch expiry lives in the sim.
+
+## B3. Pacing
+
+Status: BASELINE HELD. The sequence beats the plan asks for
+already exist in the sim — a 210-tick playable perch (the pause
+is real: the challenger acts during it, per B1) and a decisive
+launch/contact resolution. No sim durations were changed:
+lengthening the climb or the perch would alter existing tapes,
+and replay compatibility is charter law. The visible weight shift
+and settling are pose work on the real rigs — DEVICE/visual
+judgment on a phone at normal speed, per the repo's AGENTS.md
+motion standard.
+
+## B4. Every landing tells the truth
+
+- (a) Clean aerial: PROVEN at the record level. Dive resolutions
+  stamp the single contact record (kind "aerial", outcome "hit"
+  at the receiver); exactly one resolution however often the
+  button is pressed. Distinct silhouettes/recoils per aerial are
+  pose work — DEVICE/visual.
+- (b) Interrupted climb / perch takedown: BLOCKED — decision
+  needed. No such resolution exists in the simulation: nothing a
+  standing rival does can knock a perched climber off the perch
+  (grep "perched" across src/simulation.js: the only interactions
+  are the climber's own dives/descent/expiry and the downed
+  roll-away). Building the reach-and-drop is a new interaction
+  with new outcomes on existing tapes, which the plan's own
+  "no new moves" line and the charter put behind an explicit
+  decision. The nearest existing mechanic is the flying catch
+  (mode "caught"), which applies to airborne attackers, not to a
+  climber on the perch.
+- (c) Evaded aerial: PROVEN. The flight path is committed at
+  launch (airFrom); the test moves the receiver away mid-flight
+  and the diver lands on the recorded point — no homing, no
+  invisible hit, no free damage — with the record's outcome
+  "evaded" stamped at that point.
+- (d) Grounded corner splash: PROVEN for the two outcomes the
+  code has — hit wrestler (splash, record "hit") and hit pad
+  (pad-crash, record "slip", defender untouched, only the
+  attacker pays) — across both seats, four corners, both venues
+  (Part A authority matrix). Sound and deck response key off
+  these same events, so the thud and the crash penalty only ever
+  follow an actual pad-crash. The plan's third outcome, "miss
+  both" (attacker pulls up short, no pad contact), does NOT exist
+  in the code: a rush that arrives to an empty corner always
+  crashes today. Adding a pull-up outcome is new resolution —
+  BLOCKED on the same decision as (b).
+
+## B5. Proof gates
+
+- First playable milestone (same corner, both sides: clean dive,
+  takedown off the perch, baited miss, safe descent — distinguishable
+  at full speed with the sound OFF): the clean dive, baited miss
+  and safe descent are PROVEN at the authority level and framed by
+  the perch cinema cue; the takedown is BLOCKED per B4(b); telling
+  them apart at full speed with sound off is a visual judgment —
+  DEVICE.
+- Matrix: both player positions, all four corners, both ring
+  venues for the grounded splash (Part A); perch mapping, descent
+  and dive outcomes in both seats' geometry (B1/B2 tests use the
+  (+,+) corner; the grounded matrix covers all four). First/last
+  legal response ticks and one tick outside: pinned for the slip
+  and crossing windows (Part A) and the corner slip timing
+  (existing corner suites). Repeated inputs: proven for dives
+  (one resolution) and the crossing follow-up (one press, one
+  follow-up).
+- Replays reproduce the same contact and outcome without playing
+  cues twice: the record rides the event itself, and replay reads
+  the same event stream (replay suites green). A dedicated
+  cue-once replay assertion is an open follow-up.
+- Device gates — physical iPhone Safari + desktop controller vs
+  the baseline (no slower input-to-first-visible-motion, no worse
+  contact-frame spikes, no stuck states): DEVICE, Michael's
+  verification, instrumented by tools/perf-contact-compare.mjs.
+  Never claimed here.
