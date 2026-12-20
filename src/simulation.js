@@ -1587,15 +1587,24 @@ function resolveLock(m,inputs){
   const lock=m.lock,f=m.players[lock.owner],p=m.players[lock.defender];
   lock.age++; f.age=p.age=lock.age;
   const beat=Math.floor(lock.age/42);
+  const ownerInput=inputs[f.slot];
   if(liveStruggle(m) && struggle(m,p,"lock",inputs[p.slot],beatOpen(lock.age))) {
+    if(m.version>=39 && ownerInput.act)inputReceipt(f,m.tick,ownerInput,"canceled","escaped");
     m.lock=null;state(f,"stun",25);ready(p);
     p.hype=Math.min(100,p.hype+7);
     emit(m,"escape",p,f,"Broke the clutch");
     if(m.options.drill==="clutch")qualify(m,p,"break-lock");
     return;
   }
-  if(beatOpen(lock.age)){
-    if(inputs[f.slot].act==="action")lock.attack=beat;
+  const open=beatOpen(lock.age),already=lock.attack===beat;
+  if(m.version>=39 && ownerInput.act) {
+    const accepted=ownerInput.act==="action" && open && !already;
+    inputReceipt(f,m.tick,ownerInput,accepted?"started":"rejected",
+      accepted?"hold-pressure":ownerInput.act!=="action"?"unavailable":already?"beat-taken":"timing",
+      {move:"hold-pressure",target:p.slot,beat,age:lock.age});
+  }
+  if(open){
+    if(ownerInput.act==="action")lock.attack=beat;
     if(!liveStruggle(m) && inputs[p.slot].act==="grapple")lock.escape=beat;
   }
   // Score both commands together. Delivery order never decides the beat.
