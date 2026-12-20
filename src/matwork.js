@@ -3,6 +3,7 @@ import { Euler, Quaternion, Vector3 } from "three";
 import { solveChain } from "./contact.js";
 import { smooth } from "./motion.js";
 import {directionalFall,directionalFallForPose} from "./strike-fall.js";
+import {clearedCollapsePlan,allowsDirectionalFallback} from "./fall-presentation.js";
 
 const localYaw=new Vector3(0,1,0), across=new Vector3(1,0,0);
 const fallTurn=new Quaternion(),fallRecovery=new Quaternion();
@@ -45,9 +46,7 @@ export function matPhase(f, style) {
   const effort=f.crawl?.weight??(plant?plant.weight*(1-smooth((f.age-f.wake.start)/16)):0);
   const phase=f.crawl?.phase??plant?.phase??0;
   const crawl=effort*(1-sit);
-  const hit=f.reaction;
-  const strikePlan=f.rules>=39&&!catchFall&&!f.landed&&!f.matPlay&&!f.cornerLanding&&
-    f.actionStartedAt===hit?.t&&hit?.collapse?.fall?hit.collapse:null;
+  const strikePlan=clearedCollapsePlan(f);
   // Manual wake can shorten a knockdown at age 24; never retime an active fall.
   const initialDuration=Math.min(strikePlan?.downDuration??f.duration,84);
   const initialRecovery=Math.max(1,Math.min(style.recoveryTicks+19,59,initialDuration-24));
@@ -85,7 +84,7 @@ export function matBody(actor,f,k,style) {
   const yaw=side*.44*lift+.15*k.stroke*pullUp, leanRoll=side*(roll*lift+.1*pull+.065*recoil)+.087*k.stroke*pullUp;
   place(actor, height+.105*recoil-.085*pull+.044*post+.052*pullUp, z-.11*pull+.12*pullUp, pitch+.16*pull-.21*post+.66*pullUp,
     yaw,leanRoll);
-  const direction=directionalFallForPose(f,actor.rules);
+  const direction=allowsDirectionalFallback(f,k)?directionalFallForPose(f,actor.rules):null;
   if(!direction)return;
   // Roll around the local spine, not the deck normal. At the last sample
   // the head and boots meet the same supine pose as standard get-ups.
