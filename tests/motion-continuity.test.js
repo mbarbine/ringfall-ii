@@ -11,6 +11,9 @@ test('tuned jump to attack starts at the exact jump envelope across all phases a
  }
  for(let age=0;age<=34;age++)assert.equal(jumpFlightStart({mode:'jump',age}),.72*Math.sin(Math.PI*age/34));
  assert.equal(jumpFlightStart({mode:'ready',age:20,jumpMotion:{height:1}}),0);
+ const maxConfigured=.9+.55;
+ assert.equal(jumpFlightStart({mode:'jump',age:17,duration:34,jumpMotion:{height:maxConfigured}}),maxConfigured);
+ assert.equal(jumpFlightStart({mode:'jump',age:17,duration:34,jumpMotion:{height:9}}),.72);
 });
 const pose=(age,root=0,hand=0,instance=1)=>({slot:0,mode:'attack',move:'jab',instance,age,bones:Object.fromEntries(['pelvis','abdomen','chest','head','leftHand','rightHand','leftFoot','rightFoot'].map((n,i)=>[n,[root+(n==='leftHand'?hand:0),1+i*.1,0]]))});
 test('root translation and duplicate renders cannot inflate relative joint speed; frozen local pose is detected once',()=>{
