@@ -22,7 +22,7 @@ export function strikeFall(f,p,move,zone,cost,tick,contact=null){
     (contact?contact.unstable*.13+contact.hurt*.07+contact.wear*.08+contact.recent*.06:0));
   let kind=poise<36?'reel':poise<65?'stagger':'check';
   if(leg){
-    if((sweep&&strength>=.45&&poise<=13&&risk>=.75)||(poise<=3&&wear>=.65&&strength>=.32))kind='fall';
+    if((sweep&&strength>=.45&&poise<=13&&risk>=.75)||(poise<=3&&wear>=.65&&strength>=.32)||(poise<=2&&wear>=.85&&strength>=.24))kind='fall';
     else if(poise<=17&&risk>=.73)kind='knees';
     else if(poise<=39&&risk>=.54)kind='knee';
   }else if(poise<=2&&(strength>=.24||num(p.hp,100)<35))kind='fall';
@@ -73,7 +73,6 @@ export function directionalFall(plan,age,settleBy=36){
   const prone=u*(1-turn),brace=smooth((age-6)/13)*(1-turn);
   return {u,hip:1-.868*u+.055*Math.sin(Math.PI*turn),z:-.998*u,pitch:Math.PI/2*u,yaw,twist:Math.PI*turn,prone,brace};
 }
-
 // A queued get-up is not a pose transition. Keep the recorded fall lane
 // until the directional sampler finishes; matBody blends the actual rise.
 export function directionalFallForPose(f,rules){
