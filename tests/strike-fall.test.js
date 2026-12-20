@@ -47,6 +47,24 @@ test('forward and side trajectories reach the existing grounded endpoint without
   for(const stop of [24,28,36]){const last=directionalFall(plan,stop-.001,stop);assert.ok(last.prone<1e-6);assert.equal(directionalFall(plan,stop,stop),null);}
  }
 });
+test('queued get-up keeps the directional fall through contact and the authored roll',()=>{
+ for(const lane of [0,Math.PI/2,-Math.PI/2]) {
+  const plan=strikeFall(f(-Math.sin(lane),-Math.cos(lane)),p(1),move('high_kick',.8),'head',50,100);
+  assert.equal(plan.fall,true);
+  for(let age=0;age<36;age+=.25){
+   const state={mode:'down',age,landed:false,downStrikeFall:plan};
+   const expected=directionalFallForPose(state,39);
+   assert.ok(expected);
+   assert.deepEqual(directionalFallForPose({...state,wake:{start:24,x:0,z:0}},39),expected);
+   assert.equal(directionalFallForPose(state,38),null);
+   assert.equal(directionalFallForPose({...state,landed:true},39),null);
+   assert.equal(directionalFallForPose({...state,matPlay:{}},39),null);
+   assert.equal(directionalFallForPose({...state,mode:'ready'},39),null);
+  }
+  assert.equal(directionalFallForPose({mode:'down',age:36,downStrikeFall:plan,wake:{start:24}},39),null);
+ }
+});
+
 test('large deterministic balance matrix never turns a healthy ordinary cut into a knockdown',()=>{
  let n=0;
  for(const poise of [0,5,20,40,65,100])for(const fatigue of [0,20,50,100])for(const load of [0,.25,.7,1])for(const speed of [0,2,5])for(const zone of ['leg','body','head'])for(const strength of [.18,.36,.8])for(const lane of [0,Math.PI/2,Math.PI]){
@@ -65,22 +83,4 @@ test('ordinary low kick at catalog strength can collapse an exhausted damaged su
  assert.equal(hit(f(),p(),m,'leg',35).fall,false);
  assert.equal(hit(f(),p(5,{legHit:{side:-1,t:99,load:.98}}),m,'leg',35).fall,true);
  assert.equal(hit(f(),p(5,{legHit:{side:1,t:99,load:.98}}),m,'leg',35).fall,false);
-});
-
-test('queued get-up keeps the directional fall through contact and the authored roll',()=>{
- for(const lane of [0,Math.PI/2,-Math.PI/2]) {
-  const plan=strikeFall(f(-Math.sin(lane),-Math.cos(lane)),p(1),move('high_kick',.8),'head',50,100);
-  assert.equal(plan.fall,true);
-  for(let age=0;age<36;age+=.25){
-   const state={mode:'down',age,landed:false,downStrikeFall:plan};
-   const expected=directionalFallForPose(state,39);
-   assert.ok(expected);
-   assert.deepEqual(directionalFallForPose({...state,wake:{start:24,x:0,z:0}},39),expected);
-   assert.equal(directionalFallForPose(state,38),null);
-   assert.equal(directionalFallForPose({...state,landed:true},39),null);
-   assert.equal(directionalFallForPose({...state,matPlay:{}},39),null);
-   assert.equal(directionalFallForPose({...state,mode:'ready'},39),null);
-  }
-  assert.equal(directionalFallForPose({mode:'down',age:36,downStrikeFall:plan,wake:{start:24}},39),null);
- }
 });
