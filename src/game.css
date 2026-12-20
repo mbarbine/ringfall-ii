@@ -921,6 +921,18 @@ dialog p {
   #game #moves-tray button {width:64px;height:44px;border-radius:9px;font-size:12px}
   #match-meter.pin-meter {left:calc(var(--edge) + 2 * var(--unit) + 18px)}
 }
+/* The fight surface is played, not read: sustained presses and drags
+   must never start a text selection or the iOS Copy callout, at any
+   pointer type or width. Scoped to the play surface inside #game
+   only — menus, dialogs and help sit outside #game and keep normal
+   selection. */
+#game canvas, #game .touch, #game #hud, #game #coach, #game #match-meter,
+#game #feed, #game #director, #game #stick {
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+#game .buttons #slip-context.urgent, #game #moves-tray #tray-slip.urgent {
+  color:#181006;background:#ffd170;border-color:#ffebbe;
+}
 @media (pointer:coarse),(max-width:750px) {
   #game {
     --unit:clamp(48px,min(17.1vw,10.6dvh),72px);

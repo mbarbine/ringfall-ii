@@ -286,6 +286,21 @@ function label(el,value) {
     el.classList.toggle("contextual",value!==primary);
   }
 }
+// Prompt hints always name the player's current binding, never a
+// default the player may have remapped away. A direct-move fallback
+// (Kung, Smack, Slam, Drag, Fly) keeps its letter only while that key
+// is not bound to a primary action; Guard is a fixed binding and is
+// named literally wherever it appears.
+function hintKey(act){
+  const bound=Object.keys(input.keys).find(k=>input.keys[k]===act);
+  if(bound)return bound.replace(/^(Key|Digit)/,"");
+  const fallback=Object.keys(extraKeys).find(k=>extraKeys[k]===act);
+  if(!fallback)return "";
+  return input.keys[fallback]?"":fallback.replace(/^(Key|Digit)/,"");
+}
+function hintLine(pairs){
+  return pairs.map(([act,name])=>{const key=hintKey(act);return key?key+" "+name:"";}).filter(Boolean).join(" · ");
+}
 $("pace").onclick = () => {
   if (ws || ground || !match || gym) return;
   if (timing) {
@@ -1273,7 +1288,7 @@ function paintHud(m = match) {
                                                   : p.hype >= 75
                                                     ? "Signature ready · Action at close range"
                                                     : m.tick < 300
-                                                      ? "Move with WASD · J punch · K kick · L grapple · I guard · E action"
+                                                      ? "Move with WASD · "+hintKey("punch")+" punch · "+hintKey("kick")+" kick · "+hintKey("grapple")+" grapple · I guard · "+hintKey("action")+" action"
                                                       : "";
   if (m.version >= 6 && venues[m.options.venue].ring && !m.pin) {
     const v = venues[m.options.venue];
@@ -1311,6 +1326,17 @@ function paintHud(m = match) {
     waiting:!ws && !replay && !m.tick && m.options.mode!=="training"});
   const axes=p.guardContact?.parry || p.guardContact?.evaded ? cleanInput(input.aim) : undefined;
   const carry=carryAdvice(m,p,input.keys,mobile.matches,input.axes?.guard,carryLanding);
+  // The timed slip is reachable without opening More: the same Slip
+  // control that sits beside Dodge in the tray is surfaced in the
+  // primary cluster for exactly the frames the local player is
+  // carried, and lit while the wriggle window is open. Both buttons
+  // send the one grapple command the authority already accepts.
+  const slipLive=mobile.matches && !!carry && p.mode==="carried";
+  for(const el of [$("tray-slip"),$("slip-context")]){
+    if(!el)continue;
+    if(el.hidden===slipLive)el.hidden=!slipLive;
+    el.classList.toggle("urgent",slipLive && !!carry.urgent);
+  }
   const response=carry??parryAdvice(m,p,input.keys,mobile.matches,axes);
   const reply=response?.stage==="reply";
   const inside=tip.tie && p.mode==="grip" && (m.version>=39 || input.aim.guard && !p.gripLink &&
@@ -1465,7 +1491,7 @@ function paintHud(m = match) {
     if(runner)label(coach,runner.cue);
   }
   if(m.version>=32 && !replay && !training && !m.tick && m.options.closeStart)
-    label(coach,mobile.matches?"Tap any move to open · Drag then Slam":"V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
+    label(coach,mobile.matches?"Tap any move to open · Drag then Slam":hintLine([["kung","Kung kick"],["smack","Smack"],["headbutt","Headbutt"]])+" · "+hintKey("drag")+" Drag → "+hintKey("slam")+" Slam");
   if(p.haul)label(coach,"Steer the drag · Slam to finish · Dodge to switch behind");
   if(m.version>=33 && !replay && !training) {
     if(p.mode==="grip" && !p.commit && !p.inside && !p.haul) {
@@ -1479,7 +1505,7 @@ function paintHud(m = match) {
         ? (mobile.matches?"Tap Senton to queue it · Guard cancels":"Jump to queue Senton · Guard cancels") :
         localLandingCalls&&!callsVisible?"No ground follow-up available · Reposition after landing":
         mobile.matches?(callsVisible?"Book the landing · Tap a move to queue it":"Book the landing · Leg drop · Mount · Plunge · Senton"):
-        "Book the landing · V Leg drop · B Mount · H Plunge · M Drag · U Senton");
+        "Book the landing · "+hintLine([["kung","Leg drop"],["smack","Mount"],["headbutt","Plunge"],["drag","Drag"],["fly","Senton"]]));
     else if(p.mode==="throw"&&callsVisible)label(coach,pendingLandingCall(m,p)
       ?"Follow-up reserved · Guard cancels":"Choose the follow-up before landing");
     else if(localControls?.jump&&!p.groundPress)label(coach,localControls.queued
@@ -1498,7 +1524,7 @@ function paintHud(m = match) {
     }
     if(!m.tick && m.options.closeStart)
       label(coach,m.race?rivalNames[rival?.cornerStyle]+" · Win the race or finish the fight":
-        mobile.matches?"Steer + Fly · Drag then Slam":"U Fly · V Kung kick · B Smack · H Headbutt · M Drag → N Slam");
+        mobile.matches?"Steer + Fly · Drag then Slam":hintLine([["fly","Fly"],["kung","Kung kick"],["smack","Smack"],["headbutt","Headbutt"]])+" · "+hintKey("drag")+" Drag → "+hintKey("slam")+" Slam");
   }
   if(!replay && !training && m.version>=35) {
     const rival=nearest(m,p);
@@ -1549,7 +1575,7 @@ function paintHud(m = match) {
   }
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
-    label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:"V / B / H / U"));
+    label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:["kung","smack","headbutt","fly"].map(hintKey).filter(Boolean).join(" / ")));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {
     const interrupted=interruptedStrike(m,p);
     if(interrupted)label(coach,interrupted);
