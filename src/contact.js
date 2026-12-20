@@ -17,6 +17,7 @@ import { reachLimit } from "./exchange.js";
 import { kickLane, traceKick, legLoad } from "./footwork.js";
 import { kickChoreography } from "./kick-choreography.js";
 import { rememberSolvedLeg } from "./strike-handoff.js";
+import { seedSupportFoot } from "./support-handoff.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import {supportBoot} from "./strike-fall.js";
@@ -225,9 +226,8 @@ export function plantFeet(actor, f, tick) {
       (foot.side < 0 ? 0.03 : 0.53) + 1) % 1;
     if (discontinuity) foot.phase = null;
     if (foot.phase === null) {
-      foot.anchor.copy(ideal);
-      foot.takeoff.copy(ideal);
-      foot.placed.copy(ideal);
+      seedSupportFoot(foot,ideal,{rules:actor.rules,newStep,discontinuity,
+        previous:old,next:f,tick,solvedTick:actor.tipTick});
     }
     if (f.mode === "throw" && lowThrow(f.action)) {
       const u = f.age / f.duration;
