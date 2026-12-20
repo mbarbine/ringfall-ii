@@ -21,7 +21,11 @@ test("Jump is unchanged in open combat and becomes a legal pin or defensive beat
   assert.equal(contextualCommand(m,f,p,jump),jump);
   Object.assign(p,{mode:"down",age:50,landed:true});
   assert.equal(canContextCover(m,f,p),true);
-  assert.deepEqual(contextualChoice(m,f,p,jump),{command:"action",word:"Pin",urgent:true});
+  // Pin keeps its binding and word; it is no longer flagged urgent —
+  // the quality plan teaches one route (Action: Cover) instead of
+  // lighting both. See src/context-command.js and
+  // docs/UNLEASHED-PRESENTATION-INPUT-QUALITY.md, case (c).
+  assert.deepEqual(contextualChoice(m,f,p,jump),{command:"action",word:"Pin",urgent:false});
   assert.equal(contextualCommand(m,f,p,jump).act,"action");
   f.x=venues.dome.x-.4;f.z=venues.dome.z-.4;p.x=f.x-.7;p.z=f.z;
   const inward=press("jump",{x:-1,z:-1});
