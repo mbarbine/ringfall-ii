@@ -1,3 +1,4 @@
+import {directedKickCue} from "./directed-kick.js";
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
@@ -1605,12 +1606,8 @@ function paintHud(m = match) {
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
   if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,rush.kung??localControls.kick);
-  const aimed=localControls?.directedKick;
-  if(aimed && !lift && !reply && !targetKick){
-    const chord=(aimed.band==="upper"?"Up":"Down")+" + Kick";
-    label(coach,aimed.id ? chord+" · "+moves[aimed.id].displayName+(aimed.inReach?"":" · Step closer")
-      : chord+" · Not enough stamina");
-  }
+  const aimed=directedKickCue(localControls?.directedKick);
+  if(aimed && !lift && !reply && !targetKick)label(coach,aimed);
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:["kung","smack","headbutt","fly"].map(hintKey).filter(Boolean).join(" / ")));

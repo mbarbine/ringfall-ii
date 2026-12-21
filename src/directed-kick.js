@@ -61,3 +61,12 @@ export function pickAimedKick(m,f,p,band) {
   }
   return affordable?fallback.plan:{band,required:minimum};
 }
+
+
+// A preview describes requested height, not the next animation or a hit.
+// The target can move before the next decision snapshot and again at contact.
+export function directedKickCue(plan) {
+  if(!plan)return null;
+  const chord=plan.band==="upper"?"Up + Kick · High kick":"Down + Kick · Low kick";
+  return !plan.id?chord+" · Not enough stamina":plan.inReach?chord:chord+" · Step closer";
+}
