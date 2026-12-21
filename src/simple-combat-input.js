@@ -1,5 +1,6 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
+import {liftPending} from "./grip-policy.js";
 import {directRoute,perchedDive} from "./direct-routes.js";
 import {motionSituation,perchedAttackInput} from "./contextual-motion-input.js";
 import {selectAssistedRush} from "./predictive-combat.js";
@@ -12,7 +13,7 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  if(!situation.valid)return input;
  if(!situation.owned && !situation.prop && !situation.counter &&
     aimedKickBand(m,f,p,input))return {...input,aimKick:true};
- if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run)
+ if(f.mode==="grip"&&p.mode==="held"&&p.target===f.slot&&f.target===p.slot&&same&&input.act==="grapple"&&!input.run&&!liftPending(m,f))
    return {...input,act:"throw"};
  if(f.mode==="throw"&&p.mode==="thrown"&&f.target===p.slot&&p.target===f.slot&&same&&
     f.duration-f.age>=0&&f.duration-f.age<=15&&motion<.48){

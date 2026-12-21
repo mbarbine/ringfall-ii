@@ -1,4 +1,5 @@
-import {gripPolicy,entryOnly,engaged,gripSelection} from "./grip-policy.js";
+import {carryRelease,bufferedLanding} from "./carry-release.js";
+import {gripPolicy,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
@@ -298,7 +299,7 @@ export function createMatch(options = {}) {
   if(["footwork-v1","footwork-v2","footwork-v3"].includes(options.spacing) && ["singles","royale"].includes(mode))
     match.options.spacing=options.spacing;
   if(["ring-v1","ring-v2"].includes(options.directRoutes) && ["singles","royale"].includes(mode))match.options.directRoutes=options.directRoutes;
-  if(options.gripPolicy===gripPolicy && ["singles","royale"].includes(mode))match.options.gripPolicy=gripPolicy;
+  if(entryOnly({options}) && ["singles","royale"].includes(mode))match.options.gripPolicy=options.gripPolicy;
   match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
@@ -1292,6 +1293,10 @@ function startCarry(m, f, p) {
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
   const origin=m.version>=17 && p.mode==="down" ?
     {mode:p.mode,x:p.x,z:p.z,angle:p.angle,age:p.age,duration:p.duration,landed:p.landed}:null;
+  // Transfer one same-target release before state() clears the grip queue.
+  const next=linked && m.options.gripPolicy===gripPolicy && f.pendingPresses?.[0];
+  const release=next && next.target===p.slot && next.deadline>=m.tick && bufferedLanding(f,next.command);
+  if(release)f.pendingPresses.shift();
   state(f, "carrier", 360, null, p.slot);
   state(p, "carried", 360, null, f.slot);
   if(linked)f.gripCarry=true;
@@ -1300,6 +1305,7 @@ function startCarry(m, f, p) {
     f.rack={};
     p.rack=origin?{origin}:{};
   }
+  if(release)f.rack=release;
   emit(m, "hoist", f, p, "Shoulder carry");
 }
 // A carry is a single clock. Resolve the defender first even if the
@@ -1348,7 +1354,7 @@ function releaseCarry(m,owner,rider,input) {
   emit(m,"escape",rider,owner,"Slipped the carry").carry=true;
 }
 function carryTick(m, f, input) {
-  if(m.version>=31 && input.act==="throw")input={...input,act:"action",requestedAct:"throw"};
+  if(m.version>=31)input=carryRelease(input);
   if (f.mode === "carried") {
     const owner = m.players[f.target];
     if (owner?.mode !== "carrier") {
@@ -3745,7 +3751,7 @@ function decide(m, f) {
                   o.owner == null &&
                   o.brokenAt == null,
               );
-      if(m.version>=17)return carryPlan(m,f,target);
+      if(m.version>=17)return carryPlan(m,f.gripCarry && m.options.gripPolicy===gripPolicy?{...f,stamina:100}:f,target);
       if (!target || !victim || f.stamina < 9 || f.age > 160)
         return { act: "punch" };
       const dx = target.x - f.x,
@@ -4285,7 +4291,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const input=contextualCommand(m,f,p,raw);
     if(human)recordDecision(m,f,p,raw,input);
     const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
-      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null);
+      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f));
     const landing=landingInput(m,f,p,scheduled);
     return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });

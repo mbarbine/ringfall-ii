@@ -20,8 +20,8 @@ const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
 
 // Rules 21 puts the startup queue in the authority. Local play, recorded
 // commands and room packets therefore share the same acceptance window.
-export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null) {
-  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare);
+export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null,lifting=false) {
+  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting);
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const controls={...input,act:null};
   const direct=input.act?{...input,pressedAt:tick}:input;
@@ -210,7 +210,8 @@ export function cancelPresses(f,tick,reason="interrupted") {
   if(f.haul){delete f.haul;amendActionInstance(f);}
 }
 
-function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
+function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting) {
+  const attack=act=>offense(act)||(lifting && act==="action");
   if(input.neutral) {
     cancelPresses(f,tick,"ownership");f.inputGuard=false;
     return {x:0,z:0,guard:false,run:false,act:null,neutral:true};
@@ -220,7 +221,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
   // Guard on its own cancels offense. With a simultaneous attack it is a
   // move modifier, so repeated Guard+Punch taps retain their booked beats.
   const assistJump=f.surge && input.act==="jump" && !input.guard;
-  if((risingGuard && !input.act) || (input.act && !offense(input.act) && !assistJump))cancelPresses(f,tick,"defense");
+  if((risingGuard && !input.act) || (input.act && !attack(input.act) && !assistJump))cancelPresses(f,tick,"defense");
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   let direct=input;
   if(input.act) {
@@ -272,7 +273,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare) {
   const released=!f.commit && (f.mode==="ready" || recoveryEnds || striking && f.age+1>=releaseAge ||
     tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
       (!f.inside || tick>=(f.inside.readyAt??Infinity)));
-  if(direct.act && offense(direct.act)) {
+  if(direct.act && attack(direct.act)) {
     // A fresh direct choice (the roughhouse direct actions) supersedes
     // the homogeneous waiting tail of the strike the player is currently
     // performing — a press-started move whose queued beats are that

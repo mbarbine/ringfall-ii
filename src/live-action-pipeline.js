@@ -9,7 +9,7 @@ export function dispatchLiveAction(m,f,p,input,human,api) {
   try {
   performAction(m,f,p,input,human);
   const queued=f.commit && f.commit!==before.commit || f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
-    f.turnStart?.release && f.turnStart.release!==before.release || f.rack?.press && f.rack!==before.rack;
+    f.turnStart?.release && f.turnStart.release!==before.release || f.rack?.press && f.rack!==before.rack && f.rack.press.pressId===input.pressId;
   const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
     f.inside!==before.inside || m.serial!==before.event;
   const status=queued?"queued":accepted?"started":"rejected";

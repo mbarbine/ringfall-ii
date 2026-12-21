@@ -1,4 +1,6 @@
-import {engaged} from "./grip-policy.js";
+import {bufferedLanding} from "./carry-release.js";
+import {moves} from "./league.js";
+import {engaged,liftPending} from "./grip-policy.js";
 // Presentation only: these are existing command bindings, not new commands.
 export function gripActionGuide(match, fighter, venue, keys, touch=false) {
   if(match?.phase!=="live" || match.version<39 || match.result || match.intermission ||
@@ -25,6 +27,11 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false) {
     const time=Math.max(0,fighter.duration-fighter.age)/60;
     const name=command=>({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
       punch:"Punch",kick:"Knee",smack:"Smack",kung:"Kung",headbutt:"Headbutt",corner:"Corner",prop:"Lift"})[command.requestedAct??command.act]??"Move";
+    if(liftPending(match,fighter)){
+      const lane=bufferedLanding(fighter,queue[0]);
+      const label=lane?moves[lane.id].displayName:"Punch, Kick, Grab, Action or Slam";
+      return "QUEUED · Lift → "+label+" · Guard cancels";
+    }
     if(pending){
       const list=fighter.commit?[fighter.commit,...queue]:queue;
       return "QUEUED · "+list.slice(0,3).map(name).join(" → ")+(list.length>3?" +"+(list.length-3):"")+" · Guard cancels";

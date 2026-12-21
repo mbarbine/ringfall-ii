@@ -7,7 +7,14 @@ import {venues} from '../src/league.js';
 import {rushRoute} from '../src/breakneck.js';
 import {legalLocalSenton} from '../src/mat-exchange.js';
 
+export const carries={
+ 'Powerbomb':['punch',false,'powerbomb'],'Running powerslam':['kick',false,'running_powerslam'],
+ 'Side toss':['grapple',false,'side_toss'],'Death Valley driver':['action',false,'death_valley_driver'],
+ 'Gorilla press':['punch',true,'gorilla_press_slam'],'Jackhammer':['kick',true,'jackhammer'],
+ 'Olympic slam':['grapple',true,'olympic_slam'],'Bridge':['action',true,'suplex']
+};
 export const grips={
+ ...Object.fromEntries(Object.entries(carries).map(([name,[act,guard]])=>[name,{2:'prop',4:{act,guard}}])),
  Slam:{2:'slam'},Throw:{2:'throw'},'Grab again':{2:'grapple'},
  'Last tick Slam':{108:'slam'},'Punch → knee → Slam':{2:'punch',4:'kick',6:'slam'},
  'Switch → Slam':{2:'dodge',4:'slam'},'Lift → Slam':{2:'prop',28:'slam'},
@@ -16,9 +23,9 @@ export const grips={
  'Reversed Slam':{2:'slam'}
 };
 export function gripSequence(name,{slot=0,ids=['chad','dale'],sample,seq=grips[name],
- stamina=0,entry=100,legacy=false,until=235,defend,observe,seed=17}={}){
+ stamina=0,entry=100,legacy=false,policy=gripPolicy,until=235,defend,observe,seed=17}={}){
  const m=createMatch({mode:'singles',venue:'dome',spacing:'footwork-v3',seed,ids,
-  directRoutes:'ring-v2',...(!legacy&&{gripPolicy})});
+  directRoutes:'ring-v2',...(!legacy&&{gripPolicy:policy})});
  const a=m.players[slot],b=m.players[1-slot],hp=b.hp,frames=[],ticks=[];
  a.x=0;b.x=1;a.z=b.z=0;a.stamina=entry;
  for(let i=0;i<=until;i++){
@@ -43,6 +50,9 @@ export function gripSequence(name,{slot=0,ids=['chad','dale'],sample,seq=grips[n
   assert.equal(events.at(-1).outcome,'hit');
   assert.ok(b.hp<hp);
  }
- return {id:'grapple',name,family:'Grapple',context:'Input fixture',frames,ticks,input:{act:'Grab → '+name},
+ const lane=carries[name];
+ if(lane)assert.equal(events.at(-1).move,lane[2]);
+ const label=lane?'Lift → '+(lane[1]?'Guard + ':'')+lane[0] : name;
+ return {id:'grapple',name,family:'Grapple',context:'Input fixture',frames,ticks,input:{act:'Grab → '+label},
   impact:events.map(e=>({t:e.t,outcome:[e.move??e.type,e.outcome].filter(Boolean).join(' ')}))};
 }
