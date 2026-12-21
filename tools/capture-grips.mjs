@@ -29,6 +29,12 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
+ if(process.argv.includes('--ropes')||process.argv.includes('--ride')){
+  const {captureRopes}=await import('./capture-ropes.mjs');
+  await captureRopes(page,out,process.argv.includes('--ride'));
+  assert.deepEqual(failures,[]);
+  return;
+ }
  if(process.argv.includes("--rear")||process.argv.includes("--rear-film")){
   const {captureRear}=await import("./capture-rear.mjs");
   await captureRear(page,out);

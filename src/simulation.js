@@ -1,5 +1,6 @@
+import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
-import {rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
+import {ropeControl,rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
@@ -501,6 +502,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if (f.guardStart!=null) f.guardStart=null;
   if (f.returning) f.returning=false;
   if (f.cornerLanding) f.cornerLanding=null;
+  if(f.padRecoil)delete f.padRecoil;
+  if(f.cornerSlip)delete f.cornerSlip;
   if (f.perchReach!=null) delete f.perchReach;
   if(f.insideLink)f.insideLink=null;
   if(f.insideFinish)f.insideFinish=false;
@@ -1226,18 +1229,7 @@ function contact(m,f,p,prepared=null) {
   else state(p, "stun", ticks(0.12));
   terminal(m, f, p);
 }
-export function canSlip(rusher, drill) {
-  if (rusher?.mode !== "rush" || rusher.rush?.check && rusher.rush.direct) return false;
-  const remaining = rusher.duration - rusher.age;
-  return remaining >= 3 && remaining <= (drill === "slip" ? 37 : 22);
-}
-// The attacker's half of the same clock: a rush may be checked (pulled up
-// short) only while it is actually moving and still outside the defender's
-// slip window, so a check and a slip can never race the same arrival.
-export function canCheckRush(rusher) {
-  if (rusher?.mode !== "rush" || rusher.rush?.check && rusher.rush.direct) return false;
-  return rusher.age >= 7 && rusher.duration - rusher.age >= 23;
-}
+export {canSlip,canCheckRush};
 export function partnerSpot(m, f) {
   const legacy=historicalMatchAuthority(m.version);
   if(legacy)return legacy.partnerSpot(m, f);
@@ -2194,12 +2186,19 @@ function performAction(m, f, p, input, human=false) {
   }
   if (f.mode === "cornered" && key === "dodge") {
     const rival = m.players[f.target];
+    // Use the same arrival tick whichever player was advanced first.
+    const incoming=ropeControl(m) && rival?.mode==="rush" ? {...rival,age:m.tick-rival.actionStartedAt}:rival;
     if (
-      canSlip(rival, m.options.mode === "training" ? m.options.drill : null)
+      canSlip(incoming, m.options.mode === "training" ? m.options.drill : null)
     ) {
       state(f, "sidestep", 19);
-      f.slideX = -Math.sign(f.x) * 0.055;
-      f.slideZ = -Math.sign(f.z) * 0.038;
+      if(ropeControl(m)){
+        const {dx,dz,backX,backZ}=cornerLanes(f,rival.angle);
+        f.cornerSlip={x:f.x,z:f.z,dx,dz,backX,backZ,side:Math.sign(dx*Math.cos(f.angle)-dz*Math.sin(f.angle))};
+      }else{
+        f.slideX = -Math.sign(f.x) * 0.055;
+        f.slideZ = -Math.sign(f.z) * 0.038;
+      }
       emit(m, "reversal", f, rival, "Slipped the corner");
     }
     return;
@@ -2814,6 +2813,43 @@ function advance(m, f, p, input, human=false) {
       stampContact(emit(m, "rope", f, owner, "Off the ropes"),
         { kind: "rebound", surface: "rope", x: f.x, z: f.z, outcome: approach });
       qualify(m, owner, "rope");
+    } else if(w.returning && ropeControl(m)) {
+      const owner=m.players[f.target],edge=input.act==="punch"||input.act==="kick";
+      if(f.returnPress && input.guard && !edge)cancelPresses(f,m.tick,"defense");
+      const gap=owner?dist(f,owner):Infinity;
+      if(edge){
+        const reason=f.returnPress?"already-queued":!returnAvailable(f,owner)?"target-changed":
+          gap>returnWindow?"range":f.stamina<moves.rebound.staminaCost?"stamina":null;
+        if(reason)inputReceipt(f,m.tick,input,"rejected",reason);
+        else {
+          f.returnPress={...input,deadline:m.tick+whipBufferTicks};
+          if(gap>returnStart)inputReceipt(f,m.tick,input,"queued","return");
+        }
+        input={...input,act:null};
+      }
+      const press=f.returnPress;
+      if(press){
+        if(!returnAvailable(f,owner)||m.tick>press.deadline||f.stamina<moves.rebound.staminaCost){
+          cancelPresses(f,m.tick,!returnAvailable(f,owner)?"target-changed":
+            m.tick>press.deadline?"out-of-range":"stamina");
+        }else if(gap<=returnStart){
+          delete f.returnPress;
+          ready(f);
+          f.activePressId=press.pressId??null;
+          if(startMove(f,"rebound",owner,m.version)){
+            f.strikeKey="P";
+            inputReceipt(f,m.tick,press,"started","rope-return",{move:"rebound",target:owner.slot,actionInstance:f.actionInstance});
+            emit(m,"rally",f,owner,"Return clothesline").move="rebound";
+          }else inputReceipt(f,m.tick,press,"rejected",f.actionRefusal?.reason??"unavailable");
+          f.activePressId=null;
+          return;
+        }
+      }
+      if(w.remaining<.001){
+        if(f.returnPress)cancelPresses(f,m.tick,"out-of-range");
+        state(f,"stun",10);
+        return;
+      }
     } else if (
       w.returning &&
       (input.act === "punch" || input.act === "kick") &&
@@ -2858,7 +2894,18 @@ function advance(m, f, p, input, human=false) {
     f.angle = landing.angle + landing.turn * ease;
     if (u === 1) f.cornerLanding = null;
   }
-  if (f.mode === "sidestep") {
+  if(f.mode==="stun" && f.padRecoil){
+    const p=f.padRecoil,u=Math.min(1,f.age/18),ease=u*u*(3-2*u);
+    f.x=p.x+p.dx*ease;
+    f.z=p.z+p.dz*ease;
+  }
+  if(f.mode==="sidestep" && f.cornerSlip){
+    const p=f.cornerSlip,u=Math.min(1,f.age/19);
+    // Push off immediately, clear the post first and settle parallel to the rope.
+    const escape=1.42*u*(1.52-.52*u),lean=.10*Math.sin(Math.PI*Math.min(1,f.age/10));
+    f.x=p.x+p.dx*escape-p.backX*lean;
+    f.z=p.z+p.dz*escape-p.backZ*lean;
+  }else if (f.mode === "sidestep") {
     f.x += f.slideX;
     f.z += f.slideZ;
   }
@@ -2900,6 +2947,12 @@ function advance(m, f, p, input, human=false) {
     f.distance += f.speed * DT;
     if (f.age >= f.duration) {
       const victim = m.players[f.target];
+      const lane=ropeControl(m)&&victim?cornerLanes({x:r.toX,z:r.toZ},f.angle):null;
+      const recoil=crash=>{
+        if(!lane)return;
+        const travel=crash ? .57 : 1.02;
+        f.padRecoil={x:f.x,z:f.z,dx:lane.backX*travel,dz:lane.backZ*travel,crash};
+      };
       if (victim?.mode === "cornered" && dist(f, victim) < 1) {
         observeHit(m, f, victim, moves.corner_smash, "corner-hit");
         knockdown(m, victim, 3.05, m.version<9);
@@ -2908,14 +2961,15 @@ function advance(m, f, p, input, human=false) {
         victim.cornerLanding = {
           x: victim.x,
           z: victim.z,
-          dx: -Math.sign(victim.x) * 1.12,
-          dz: -Math.sign(victim.z) * 0.94,
+          dx: lane?lane.dx*1.39+lane.backX*.26:-Math.sign(victim.x)*1.12,
+          dz: lane?lane.dz*1.39+lane.backZ*.26:-Math.sign(victim.z)*.94,
           angle: victim.angle,
           turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
         };
         stampContact(emit(m, "splash", f, victim, "Corner splash · cover available"),
           { kind: "splash", surface: "pad", x: victim.x, z: victim.z, outcome: "hit" });
         state(f, "stun", m.version>=9 ? 28 : 24);
+        recoil(false);
         terminal(m, f, victim);
         if (m.options.mode === "training" && m.options.drill === "slip")
           end(m, f, "Caught in the corner");
@@ -2923,6 +2977,7 @@ function advance(m, f, p, input, human=false) {
         f.hp = Math.max(1, f.hp - 4);
         f.poise = Math.max(5, f.poise - 22);
         state(f, "stun", 48);
+        recoil(true);
         const resolution = stampContact(emit(m, "pad-crash", f, victim, "Missed into the pads"),
           { kind: "splash", surface: "pad", x: f.x, z: f.z, outcome: "slip" });
         if(victim && m.options.directRoutes==="ring-v2"){
@@ -4470,6 +4525,8 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
+    if(f.actionStartedAt===m.tick && ropeControl(m) &&
+       (f.mode==="whipped" || f.mode==="down" && f.cornerLanding))continue;
     // A later seat would otherwise spend the first flight and landing
     // tick twice, dropping rail support one frame before the break.
     if(f.actionStartedAt===m.tick && rearControl(m) &&

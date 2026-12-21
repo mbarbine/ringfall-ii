@@ -760,6 +760,15 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.x = .22 + .04*strain;
       pivot.rotation.z = style.lead*.055*strain;
     }
+  } else if (a.ropeControl && f.mode==="whipped" && f.whip) {
+    // Compress into the ropes, then drive the shoulders forward as the
+    // running cycle turns back toward the opponent.
+    const back=f.whip.returning,elapsed=tick-f.whip.returnTick;
+    const weight=back?1-smooth(elapsed/12):1-smooth(f.whip.remaining/1.08);
+    const spring=back?Math.sin(Math.PI*smooth(elapsed/16)):0;
+    pivot.position.y-=.115*weight;
+    pivot.rotation.x+=.18*weight-.13*spring;
+    pivot.rotation.z+=style.lead*.12*weight;
   } else if (f.mode === "cornered") {
     const hit = Math.exp(-f.age / 9) * Math.sin(f.age * 0.41);
     pivot.rotation.x = -0.25 - 0.27 * hit;
@@ -772,10 +781,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const arc = Math.sin(Math.PI * smooth((phase - 0.58) / 0.42))*(1-brake);
     pivot.position.y = 0.36 * arc - .14*load;
     pivot.rotation.x = 0.19 + 0.45 * arc - .29*load - .15*brake;
-    pivot.position.z = 0.14 * arc;
+    // Lead with the near shoulder as the chest closes. A straight dive
+    // through the centre line puts similar-height heads on the same path.
+    const close=a.ropeControl ? smooth((phase-.65)/.16)*(1-brake) : 0;
+    const flank=!close || !f.rush ? 0 : Math.abs(Math.sin(f.angle))>=Math.abs(Math.cos(f.angle)) ?
+      -Math.sign(f.rush?.toZ*Math.sin(f.angle)) : Math.sign(f.rush?.toX*Math.cos(f.angle));
+    pivot.position.z = .14*arc;
+    pivot.rotation.x -= .038*arc*close;
+    pivot.rotation.z -= .129*flank*close;
+    pivot.rotation.y += .12*flank*close;
   } else if (f.mode === "sidestep") {
     pivot.position.y = -0.16 * arc;
-    pivot.rotation.z = 0.52 * arc;
+    pivot.rotation.z = f.cornerSlip ? -f.cornerSlip.side*.39*arc : .52*arc;
+    if(f.cornerSlip)pivot.rotation.y+=f.cornerSlip.side*.51*arc;
   } else if (f.mode === "perched") {
     if(a.rules>=39){
       const pose=climbPose;
@@ -861,6 +879,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         pivot.position.y-=(leg?.045:.023)*settle.brace;
         pivot.rotation.z-=side*(leg?.075:.035)*settle.brace;
       }
+    }
+    if(f.mode==="stun" && f.padRecoil){
+      const weight=Math.sin(Math.PI*smooth(f.age/20));
+      pivot.position.y-=weight*(f.padRecoil.crash ? .19 : .09);
+      pivot.rotation.x+=weight*(f.padRecoil.crash ? .48 : -.16);
+      pivot.rotation.z+=weight*.15*style.lead;
     }
     pivot.rotation.x -= guardYield * .188;
     pivot.position.z -= guardYield * .096;
@@ -1484,6 +1508,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if (a.rules<39 && f.mode === "pickup" && arm && s === 1) {
       y -= 0.78 * arc;
       z += arc * 0.59;
+    }
+    if(a.ropeControl && f.mode==="whipped" && f.whip && arm){
+      const load=f.whip.returning?1-smooth((tick-f.whip.returnTick)/12):1-smooth(f.whip.remaining/1.08);
+      x+=s*.47*load;y+=.23*load;z-=.21*load;
     }
     if (f.mode === "cornered" && arm) {
       x = s * 0.92;

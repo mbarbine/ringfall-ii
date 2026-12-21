@@ -1541,3 +1541,10 @@ dialog p {
     max-height:44px;overflow:hidden;text-align:left;padding:2px 4px;
   }
 }
+
+/* Allow wrapped stats and the active shortcut row to finish above the call. */
+@media (max-width:750px),(pointer:coarse) {
+  #game:not(.expanded):not(:has(#race:not([hidden]),#daily-live:not([hidden]))) #feed {
+    top:var(--context-director-top,calc(var(--top) + 96px));
+  }
+}

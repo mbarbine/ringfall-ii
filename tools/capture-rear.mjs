@@ -37,7 +37,8 @@ export async function captureRear(page,out){
    const v=JSON.parse(raw.slice(raw.indexOf('(')+1,raw.lastIndexOf(')')));
    index.push({i,name,cinema,count:v.frames.length});continue;
   }
-  const [label,j,opts]=scenes[i],id=rearMoves[j],expected=rearSequence(id,opts);
+  const [label,j,config]=scenes[i],id=rearMoves[j];
+  const opts={...config,policy:before?'entry-only-v3':'entry-only-v4'},expected=rearSequence(id,opts);
   const start=i===20?41:23;
   const ticks=film?Array.from({length:expected.hit+15-start},(_,n)=>n+start):reviewTicks(i,expected,cinema);
   const mode=cinema?'cinema':'performance';

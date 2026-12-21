@@ -22,6 +22,16 @@ function anchor(a,height,z,tilt,bank,turn=0) {
   a.pivot.position.set(-v.x,h*height-v.y,z-v.z);
   a.pivot.rotation.reorder("XYZ");
 }
+// Only a recorded pressure debit can move either skeleton. Fade the
+// remaining load through a voluntary release, including a same-tick release.
+export function holdResponse(g,t,reduced){
+  const hold=g.freeHold??g.freeRelease;
+  if(!hold || g.bridge || g.evade || !Number.isFinite(hold.loadedAt))return 0;
+  const age=t-hold.loadedAt;
+  if(age<=0 || age>=12)return 0;
+  const release=g.freeHold?1:1-smooth((t-hold.at)/9);
+  return smooth(age/3)*(1-smooth((age-3)/9))*release*(hold.braced ? .48 : 1)*(reduced ? .28 : 1);
+}
 export function matMotion(a,f) {
   const g=f.matPlay,t=f.age,id=g.id,impact=actions[id].contact;
   const lag=t-impact;
@@ -37,6 +47,7 @@ export function matMotion(a,f) {
   const smack=free&&(g.freeStrike?.smack??last?.smack);
   const elbow=free&&(g.freeStrike?!!g.freeStrike.elbow:!!last?.elbow);
   const brow=free&&(g.freeStrike?!!g.freeStrike.brow:!!last?.brow);
+  const load=free?holdResponse(g,t,a.reducedMotion):0;
   const bridge=g.bridge?(t-g.bridge.t)/27:0;
   // These presentation beats are derived from authority age; they never
   // advance the match or depend on render cadence.
@@ -81,6 +92,10 @@ export function matMotion(a,f) {
     anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
       .12*responseSide*response+.15*tug+across,turn*1.32+.44*across);
+    if(load){
+      a.pivot.rotation.z+=.085*load*g.side;
+      a.pivot.position.y-=.014*load;
+    }
     if(arch) {
       a.pivot.position.y+=.176*arch;
       a.pivot.rotation.z+=.14*g.bridge.side*arch;
@@ -98,7 +113,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,follow,shock:response,tug,turn,dip,side:modern?responseSide:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:modern?(contact?.body??false):g.impacts?.at(-1)?.body};
+    return {receiver:true,load,follow,shock:response,tug,turn,dip,side:modern?responseSide:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:modern?(contact?.body??false):g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -197,7 +212,7 @@ export function matMotion(a,f) {
   const release=g.freeRelease;
   const easeOut=release?smooth(release.heldFor/9)*(1-smooth((t-release.at)/9)):0;
   const holdLean=Math.max(held?smooth((t-g.freeHold.at)/9):0,easeOut)*(1-punch);
-  if(holdLean)anchor(a,height-.035*holdLean,z,pitch+.11*holdLean,roll,yaw);
+  if(holdLean)anchor(a,height-(.035+.043*load)*holdLean,z,pitch+(.11+.13*load)*holdLean,roll+side*.08*load,yaw);
   else anchor(a,height,z,pitch,roll,yaw);
   return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,elbow,brow,holdLean,bridgeLift,bridgeCatch,guardImpact};
 }
@@ -225,8 +240,8 @@ export function matLimbs(actor,f,partner,other) {
       const guard=f.guard||(f.matPlay.block&&t-f.matPlay.impact<10)?1:.32;
       const follow=pose.follow;
       const shield=(follow?.protect??0)*(lead?.65:1);
-      const brace=drag?pose.tug:id==="mount"?guard:Math.max(0,shock)*.85;
-      const heel=follow?(lead?follow.near:follow.far):Math.max(0,shock)*(lead?.24:.13);
+      const brace=drag?pose.tug:id==="mount"?Math.min(1,guard+.34*(pose.load??0)):Math.max(0,shock)*.85;
+      const heel=pose.load ? pose.load*(lead ? .075 : .032) : follow?(lead?follow.near:follow.far):Math.max(0,shock)*(lead?.24:.13);
       const lift=pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
       aim(leg,s*(.18+.09*shock),.114+lift+heel,
         -.056-.12*brace-.11*pose.dip-.5*heel,s*.18,1,.14);

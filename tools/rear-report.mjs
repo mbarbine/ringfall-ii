@@ -25,7 +25,7 @@ export function buildRear(rows){
   const {run,frames}=JSON.parse(raw.slice(raw.indexOf('(')+1,raw.lastIndexOf(')')));
   const [,j,opts]=scenes[i];
   if(n<index.length){
-   const now=rearSequence(rearMoves[j],opts);
+   const now=rearSequence(rearMoves[j],{...opts,policy:'entry-only-v4'});
    assert.equal(JSON.stringify(run),JSON.stringify(now),name+' diverged from current simulation');
    if(i===19)assert.ok(run.events.some(e=>e.type==='buckles'));
    else if(i===6||i===7)assert.ok(!run.hit&&run.damage===0);

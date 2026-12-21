@@ -414,6 +414,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     if(!g.bridge) {
       cancelRide(m,f,g,"escaped");
       if(reversal) {
+        if(cmd.act)matReceipt(m,f,cmd,"rejected","reversed",{move:cmd.act});
         if(g.freeStrike)matReceipt(m,f,g.freeStrike.press,"canceled","reversed",{move:g.freeStrike.move});
         g.freeStrike=g.freeHold=null;
         matReceipt(m,p,defense,"started",undefined,{move:"bridge_escape",actionInstance:p.actionInstance});

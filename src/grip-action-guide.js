@@ -1,6 +1,6 @@
 import {bufferedLanding} from "./carry-release.js";
 import {moves} from "./league.js";
-import {engaged,liftPending} from "./grip-policy.js";
+import {engaged,liftPending,ropeControl} from "./grip-policy.js";
 import {gripControlLabels} from "./grip-control-labels.js";
 // Presentation only: these are existing command bindings, not new commands.
 export function gripActionGuide(match, fighter, venue, keys, touch=false, grabThrows=false) {
@@ -41,9 +41,11 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
     const release=labels.release;
     const link=fighter.inside??(fighter.insideLink?.until>=match.tick?fighter.insideLink:null);
     const position=fighter.rear?"REAR":link?"INSIDE "+Math.min(3,link.chain)+"/3":"GRIP";
+    const ropes=whip && ropeControl(match) && !fighter.rear && !fighter.inside?
+      (touch?"Hold Guard for Irish whip":"Run + Grab for Irish whip"):"";
     const extra=fighter.gripLink==="inside"?"Chain finish ready · Throw or Slam":fighter.rear?"Throw · Neutral German · Forward Nelson · Side Olympic"+(submission?" · Guard + Action for hold":""):"Punch or Kick inside";
     return [position+" · "+time.toFixed(1)+"s · "+release,
-      fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):""),labels.lift].filter(Boolean).join("\n");
+      fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):""),[labels.lift,ropes].filter(Boolean).join(" · ")].filter(Boolean).join("\n");
   }
   if(fighter.commit)return "RELEASE QUEUED · "+(fighter.commit.act==="slam"?"Slam":fighter.commit.act==="throw"?"Throw":"Action")+" · Hold position";
   return [

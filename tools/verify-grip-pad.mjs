@@ -59,8 +59,33 @@ try{
    }});
    delete root.dataset.result;
   };
+  const {ropeSequence}=await import('/tools/rope-sequence.js');
+  let rope;
+  window.ropeCase=(name,slot,expanded)=>{
+   $('moves-tray').hidden=!expanded;
+   $('game').classList.toggle('expanded',expanded);
+   const [opts,t,receiver]={
+    'Irish whip':[{},29,false],Clothesline:[{},120,true],Splash:[{corner:true,press:0},111,false],
+    'Stop short':[{corner:true},143,false],Slip:[{corner:true},174,true]
+   }[name];
+   rope={slot,opts,t,receiver};
+   input.aim.guard=name==='Irish whip';
+   ropeSequence({...opts,slot,limit:t,live:true,observe(match,b,a){
+    if(match.tick!==t)return;
+    const who=receiver?b:a;
+    paint(match,who,receiver?a:b,guidance(match,who,input.aim),null,false);
+   }});
+   delete root.dataset.result;
+  };
   root.addEventListener('click',event=>{
    const cmd=input.resolveCall(event.target.dataset.control);
+   if(rope){
+    const {slot,opts,t,receiver}=rope;
+    const r=ropeSequence({...opts,slot,live:true,[receiver?'defend':'commands']:{[t+1]:cmd}});
+    const receipt=(receiver?r.target:r.owner).find(e=>e.pressId===t+1&&e.status==='started');
+    root.dataset.result=receipt?r.events.at(-1).type:'refused';
+    return;
+   }
    if(rear){
     const r=rearSequence(rear.id,{slot:rear.slot,limit:46,inputs:{30:cmd}});
     root.dataset.result=r.launch?.act;
@@ -104,6 +129,17 @@ try{
    }
   }
  }
+ for(const [width,height] of [[390,844],[844,390],[375,667]]){
+  await page.setViewportSize({width,height});
+  for(const slot of [0,1])for(const expanded of [false,true]){
+   for(const [name,end] of Object.entries({'Irish whip':'rope',Clothesline:'punch',Splash:'splash','Stop short':'rush-check',Slip:'pad-crash'})){
+    await page.evaluate(args=>window.ropeCase(...args),[name,slot,expanded]);
+    const button=page.locator('#calls').getByText(name,{exact:true}).first();
+    await button.tap({timeout:4000});
+    assert.equal(await page.locator('#calls').getAttribute('data-result'),end,[width,slot,expanded,name].join('/'));
+   }
+  }
+ }
  assert.deepEqual(errors,[]);
- console.log('Clinch shortcuts visible and clear at three touch sizes, both roles and tray states. Reverse and all 36 rear selections matched.');
+ console.log('Clinch shortcuts visible and clear at three touch sizes, both roles and tray states. Reverse and all 36 rear and 60 rope selections matched.');
 }finally{await browser.close()}
