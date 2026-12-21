@@ -33,6 +33,30 @@ export function recentInputSummary(receipts, now, duration=5000) {
   return summary?" · Input (5s): "+summary:"";
 }
 
+// Keep the normal 30-frame cadence, but a slow display must not hide the
+// first strike. Refresh after a measured pose or half a second of samples.
+export class FrameTimeSamples {
+  #times=[];
+  #pending=0;
+  #elapsed=0;
+  reset(){
+    this.#times.length=0;
+    this.#pending=this.#elapsed=0;
+  }
+  observe(ms,newPose=false){
+    if(!Number.isFinite(ms)||ms<=0)return;
+    this.#times.push(ms);
+    if(this.#times.length>180)this.#times.shift();
+    this.#elapsed+=ms;
+    this.#pending++;
+    if(!newPose && this.#pending<30 && this.#elapsed<500)return;
+    this.#pending=this.#elapsed=0;
+    const sorted=this.#times.toSorted((a,b)=>a-b);
+    return {mean:sorted.reduce((sum,t)=>sum+t,0)/sorted.length,
+      p95:sorted[Math.ceil(sorted.length*.95)-1]};
+  }
+}
+
 export class PoseLatencySamples {
   #times=[];
   observe(capturedAt, submittedAt) {

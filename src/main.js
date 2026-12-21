@@ -44,7 +44,7 @@ import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvic
 import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
-import { inputOverflowCaption, recentInputSummary, recentInputSequence, PoseLatencySamples } from "./input-readout.js";
+import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
@@ -365,7 +365,8 @@ $("view-angle").onclick = () => {
   label($("view-angle"),"Cam · "+arena.angle);
   storage.set("angle",arena.angle);
 };
-let captionEvent=0,frames=[];
+let captionEvent=0;
+const frameTimes=new FrameTimeSamples();
 let timing = null;
 for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
@@ -373,12 +374,12 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
     arena?.configure(settings.graphics,settings.reduced);
-    if(!settings.stats)$("frame-readout").hidden=true;
+    if(!settings.stats){frameTimes.reset();$("frame-readout").hidden=true;}
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
 function stopPresentation(){
-  intro=celebration=openingPress=null;frames=[];captionEvent=0;
+  intro=celebration=openingPress=null;frameTimes.reset();captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
@@ -425,13 +426,12 @@ function measureStrike(visual) {
   if(mark==null)return;
   poseLatencies.observe(mark,performance.now());
   strokeTimes.delete(f.actionStart);
+  return true;
 }
-function measureFrame(dt){
-  if(!(dt>0))return;
-  frames.push(dt*1000);
-  if(frames.length%30)return;
-  const sorted=frames.slice().sort((a,b)=>a-b);
-  const mean=frames.reduce((a,b)=>a+b,0)/frames.length;
+function measureFrame(dt,newPose){
+  const frame=frameTimes.observe(dt*1000,newPose);
+  if(!frame)return;
+  const {mean,p95}=frame;
   $("frame-readout").hidden=false;
   const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
   const time=performance.now();
@@ -442,9 +442,8 @@ function measureFrame(dt){
   const poseNote=pose?" · Press to pose "+pose.last+" ms"+
     (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
-    mean.toFixed(1) + " ms · p95 " + Math.ceil(sorted[Math.ceil(sorted.length * .95) - 1]) +
+    mean.toFixed(1) + " ms · p95 " + Math.ceil(p95) +
     " ms" + queue + poseNote + inputSummary + (Object.keys(optionalFeedback.summary()).length?" · Feedback disabled: "+Object.keys(optionalFeedback.summary()).join(", "):"");
-  if(frames.length>=180)frames.splice(0,30);
 }
 function updatePresentation(m,p,heat){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
@@ -2462,7 +2461,7 @@ function drawFrame() {
     celebration.time+=dt;runtimeBoundary.stage("render",()=>arena.draw(stageMoment(match,celebration.time,true),dt));
     if(celebration.time>=2.35)celebration=null;
   }
-  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
+  let newPose=false;
   if (screen === "game" && showing) {
     const clip = highlights.best;
     const prior=showing.tick;
@@ -2504,7 +2503,7 @@ function drawFrame() {
         const seat=controlledSeat();
         runtimeBoundary.stage("diagnostics",()=>visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now()));
       }
-      if(!ws && !replay && settings.stats)measureStrike(visual);
+      if(!ws && !replay && settings.stats)newPose=measureStrike(visual);
       pendingImpact = null;
       // Match network sound and damage feedback to the displayed packet time.
       const hudState = ws ? visual : match;
@@ -2514,6 +2513,7 @@ function drawFrame() {
       }
     }
   }
+  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed,newPose);
 }
 const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   suspendCombatLiveness();
@@ -2917,7 +2917,8 @@ function resetGym(practice,keepPress=false) {
   localPrevious=pendingImpact=null;
   arena.snap=true;
   arena.poseTick=null;
-  frames=[];
+  frameTimes.reset();
+  $("frame-readout").hidden=true;
   $("feed").textContent="";
   $("broadcast-call").hidden=true;
   paused=false;
