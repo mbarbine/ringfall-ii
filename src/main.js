@@ -2219,7 +2219,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             const physical=sampleControls(player,match.version);
             const cmd=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
             input.noteTranslation(physical,cmd);
-            stepOpenRulesExhibition(match,{0:cmd});
+            runtimeBoundary.stage("simulation",()=>stepOpenRulesExhibition(match,{0:cmd}));
             observeLocalInput(match.players[0]);
             preserveMovingStrike(now,painting,0);
             if(match.result){
@@ -2246,7 +2246,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           }
           const openMat=gym.practice&&gym.lesson===freeMountLesson;
           const activeSeat=openMat?openMatSeat(gym.matMode):gym.lesson.seat??0;
-          const cmd=gym.practice?input.sample(match.players[activeSeat],match.version):gym.lesson.script[match.tick]??{};
+          const cmd=gym.practice?runtimeBoundary.stage("input",()=>input.sample(match.players[activeSeat],match.version)):gym.lesson.script[match.tick]??{};
           if(gym.practice && activeSeat===0 && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
             break;
@@ -2254,7 +2254,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           const partner=openMat?openMatPartner(match,gym.matMode):gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
           const gymStep=openMat?stepMountPractice:step;
-          gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner});
+          runtimeBoundary.stage("simulation",()=>gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner}));
           if(gym.practice && match.version>=39)observeLocalInput(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
@@ -2322,7 +2322,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             events: [...match.events],
             table: { ...match.table },
           };
-        step(match, { 0: cmd });
+        runtimeBoundary.stage("simulation",()=>step(match, { 0: cmd }));
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
@@ -2380,7 +2380,7 @@ function sampleControls(player,version) {
     pendingNeutral=false;
     return cleanInput({x:0,z:0,guard:false,run:false,act:null,...(version>=39?{neutral:true}:{})},version);
   }
-  return cleanInput({...input.sample(player,version),paced:settings.paced},version);
+  return runtimeBoundary.stage("input",()=>cleanInput({...input.sample(player,version),paced:settings.paced},version));
 }
 
 function releaseRoomInput() {
@@ -2398,11 +2398,11 @@ function releaseRoomInput() {
 }
 
 function serviceInput(){
-  runtimeBoundary.run("input / simulation",()=>match??ground?.m,serviceInputWork);
+  runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork);
 }
 function serviceInputWork() {
   // Capture short pad presses between frames, including the entrance.
-  input.pollGamepad(true);
+  runtimeBoundary.stage("input",()=>input.pollGamepad(true));
   if(!input.active() || !match || paused)return;
   const now = performance.now();
   const pending=input.pendingAction||input.pendingMovement;
@@ -2414,7 +2414,7 @@ function serviceInputWork() {
   const stalled = !ws && now - frameAt > 140;
   if (stalled && (replay || ground || !pending)) return;
   advancePlay(now, stalled);
-  if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) paintHud();
+  if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) runtimeBoundary.stage("hud",()=>paintHud());
 }
 
 function drawFrame() {
@@ -2426,17 +2426,17 @@ function drawFrame() {
   if(screen==="game"&&intro){
     intro.time+=dt;
     const length=intro.royal?3.25:2.25;
-    const first=input.sample(undefined,match.version);
+    const first=runtimeBoundary.stage("input",()=>input.sample(undefined,match.version));
     if(first.act||first.x||first.z||first.guard||first.run)skipEntrance(first);
     else if(intro.time>=length)skipEntrance();
     else {
       const stage=stageMoment(match,intro.time*2.25/length,false);
       if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
-      arena.draw(stage,dt);
+      runtimeBoundary.stage("render",()=>arena.draw(stage,dt));
     }
   }
   if(screen==="game"&&celebration&&!showing){
-    celebration.time+=dt;arena.draw(stageMoment(match,celebration.time,true),dt);
+    celebration.time+=dt;runtimeBoundary.stage("render",()=>arena.draw(stageMoment(match,celebration.time,true),dt));
     if(celebration.time>=2.35)celebration=null;
   }
   if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed);
@@ -2447,17 +2447,17 @@ function drawFrame() {
       if(showing.playing || !arena.reviewStill || arena.poseTick!==showing.tick) {
         const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
         const frame=highlights.at(showing.tick);
-        arena.draw(frame,dt,event);
+        runtimeBoundary.stage("render",()=>arena.draw(frame,dt,event));
         if(sound && audioCtx && showing.playing && showing.tick>prior){
           const hits=frame.events.filter(e=>e.t>prior && e.t<=showing.tick);
-          if(hits.length)soundEvents(audioCtx,hits,audioCtx.currentTime,frame.options?.venue ?? match.options.venue);
+          if(hits.length)runtimeBoundary.stage("audio",()=>soundEvents(audioCtx,hits,audioCtx.currentTime,frame.options?.venue ?? match.options.venue));
         }
       }
     }else closeImpact();
   }
   if (screen === "game" && !paused) {
     advancePlay(now,false,true);
-    if (ground) arena.draw(ground.m, dt);
+    if (ground) runtimeBoundary.stage("render",()=>arena.draw(ground.m, dt));
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
       const visual =
@@ -2471,11 +2471,11 @@ function drawFrame() {
       const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
       const drawAt=evidenceActive?performance.now():0;
-      arena.draw(visual, dt);
-      if(evidenceActive){const done=performance.now();gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt);}
+      runtimeBoundary.stage("render",()=>arena.draw(visual, dt));
+      if(evidenceActive){const done=performance.now();runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));}
       if(visualAudit && !ws && !replay && visual.phase==="live"){
         const seat=controlledSeat();
-        visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now());
+        runtimeBoundary.stage("diagnostics",()=>visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now()));
       }
       if(!ws && !replay && settings.stats)measureStrike(visual);
       pendingImpact = null;
@@ -2483,7 +2483,7 @@ function drawFrame() {
       const hudState = ws ? visual : match;
       if (hudState.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
         lastHudAt=now;
-        paintHud(hudState);
+        runtimeBoundary.stage("hud",()=>paintHud(hudState));
       }
     }
   }
@@ -2506,7 +2506,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
-  runtimeBoundary.run("frame / simulation / presentation",()=>match??ground?.m,drawFrame);
+  runtimeBoundary.run("animation-frame",()=>match??ground?.m,drawFrame);
 }
 async function rankedMatch(){
   const token=beginView(),id=selectedBase("player");
