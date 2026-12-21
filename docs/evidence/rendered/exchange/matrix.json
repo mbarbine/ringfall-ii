@@ -1,0 +1,1014 @@
+{
+ "punchKick": {
+  "clean": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 88,
+   "ropes": 44,
+   "outcomes": {
+    "ridge_high_punch/hit": 44,
+    "post_front_kick/hit": 6,
+    "pearl_side_kick/hit": 7,
+    "crane_high_kick/hit": 11,
+    "heel_calf_kick/hit": 4,
+    "freight_front_kick/hit": 14,
+    "curb_low_kick/hit": 2
+   },
+   "reactions": {
+    "check": 66,
+    "stagger": 22
+   },
+   "recovery": [
+    20,
+    21
+   ],
+   "heat": 22,
+   "rate": 1
+  }
+ },
+ "kickPunch": {
+  "clean": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 88,
+   "ropes": 44,
+   "outcomes": {
+    "stampede_kick/hit": 44,
+    "foundry_uppercut/hit": 9,
+    "windmill_high_slap/hit": 22,
+    "vine_hook/hit": 12,
+    "collar_high_cross/hit": 1
+   },
+   "reactions": {
+    "check": 44,
+    "stagger": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 23,
+   "rate": 1
+  }
+ },
+ "hookPunch": {
+  "clean": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 88,
+   "ropes": 44,
+   "outcomes": {
+    "canyon_hook/hit": 44,
+    "foundry_uppercut/hit": 9,
+    "windmill_high_slap/hit": 7,
+    "vine_hook/hit": 12,
+    "left_hook/hit": 15,
+    "collar_high_cross/hit": 1
+   },
+   "reactions": {
+    "check": 62,
+    "stagger": 26
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 20,
+   "rate": 1
+  }
+ },
+ "sweepPunch": {
+  "clean": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 88,
+   "ropes": 44,
+   "outcomes": {
+    "scythe_sweep/hit": 44,
+    "foundry_uppercut/hit": 9,
+    "windmill_high_slap/hit": 22,
+    "vine_hook/hit": 12,
+    "collar_high_cross/hit": 1
+   },
+   "reactions": {
+    "check": 64,
+    "stagger": 24
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 22,
+   "rate": 1
+  }
+ },
+ "punchBrow": {
+  "clean": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 88,
+   "ropes": 44,
+   "outcomes": {
+    "ridge_high_punch/hit": 44,
+    "headbutt/hit": 44
+   },
+   "reactions": {
+    "check": 66,
+    "stagger": 22
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 19,
+   "rate": 1
+  }
+ },
+ "clothesline": {
+  "clean": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 44,
+   "outcomes": {
+    "rebound/hit": 44
+   },
+   "reactions": {
+    "check": 44
+   },
+   "recovery": [
+    35,
+    35
+   ],
+   "heat": 11,
+   "rate": 1
+  }
+ },
+ "knee": {
+  "clean": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 44,
+   "outcomes": {
+    "jumping_knee/hit": 44
+   },
+   "reactions": {
+    "stagger": 21,
+    "check": 23
+   },
+   "recovery": [
+    39,
+    39
+   ],
+   "heat": 12,
+   "rate": 1
+  }
+ },
+ "forearm": {
+  "clean": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 44,
+   "outcomes": {
+    "diving_forearm/hit": 44
+   },
+   "reactions": {
+    "check": 44
+   },
+   "recovery": [
+    41,
+    41
+   ],
+   "heat": 11,
+   "rate": 1
+  }
+ },
+ "longKick": {
+  "clean": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 44,
+   "outcomes": {
+    "runway_kick/hit": 44
+   },
+   "reactions": {
+    "stagger": 21,
+    "check": 23
+   },
+   "recovery": [
+    18,
+    19
+   ],
+   "heat": 21,
+   "rate": 1
+  }
+ },
+ "drive": {
+  "clean": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 44,
+   "outcomes": {
+    "spear/hit": 44
+   },
+   "reactions": {
+    "stagger": 22,
+    "check": 22
+   },
+   "recovery": [
+    112,
+    112
+   ],
+   "heat": 18,
+   "rate": 0.78
+  }
+ },
+ "brake": {
+  "brake": {
+   "runs": 44,
+   "starts": 0,
+   "hits": 0,
+   "ropes": 44,
+   "outcomes": {},
+   "reactions": {},
+   "recovery": [
+    0,
+    0
+   ],
+   "heat": 6,
+   "rate": 1
+  }
+ },
+ "interceptHand": {
+  "close": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "ridge_high_punch/hit": 44
+   },
+   "reactions": {
+    "check": 44
+   },
+   "recovery": [
+    15,
+    15
+   ],
+   "heat": 13,
+   "rate": 1
+  }
+ },
+ "interceptFoot": {
+  "close": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "runway_kick/hit": 17,
+    "stampede_kick/hit": 27
+   },
+   "reactions": {
+    "stagger": 20,
+    "check": 24
+   },
+   "recovery": [
+    17,
+    19
+   ],
+   "heat": 16,
+   "rate": 1
+  }
+ },
+ "cutAcross": {
+  "side": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 0,
+   "ropes": 0,
+   "outcomes": {
+    "runway_kick/short": 23,
+    "stampede_kick/short": 21
+   },
+   "reactions": {
+    "miss": 44
+   },
+   "recovery": [
+    12,
+    13
+   ],
+   "heat": 8,
+   "rate": 1
+  }
+ },
+ "retreat": {
+  "retreat": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 0,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/short": 35,
+    "runway_kick/short": 9
+   },
+   "reactions": {
+    "miss": 44
+   },
+   "recovery": [
+    12,
+    13
+   ],
+   "heat": 8,
+   "rate": 1
+  }
+ },
+ "heldGuard": {
+  "guard": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 0,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44
+   },
+   "reactions": {
+    "block": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 14,
+   "rate": 1
+  }
+ },
+ "slip": {
+  "weave": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 0,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44
+   },
+   "reactions": {
+    "miss": 44
+   },
+   "recovery": [
+    28,
+    28
+   ],
+   "heat": 8,
+   "rate": 1
+  }
+ },
+ "parry": {
+  "parry": {
+   "runs": 44,
+   "starts": 44,
+   "hits": 0,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44
+   },
+   "reactions": {
+    "parry": 44
+   },
+   "recovery": [
+    28,
+    28
+   ],
+   "heat": 8,
+   "rate": 1
+  }
+ },
+ "return_high_cross": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "return_high_cross/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 16,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "return_high_cross/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 16,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "return_high_cross/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 16,
+   "rate": 1
+  }
+ },
+ "corkscrew_uppercut": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "corkscrew_uppercut/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 18,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "corkscrew_uppercut/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 18,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "corkscrew_uppercut/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 18,
+   "rate": 1
+  }
+ },
+ "check_hook": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "check_hook/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 17,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "check_hook/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 17,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "check_hook/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 17,
+   "rate": 1
+  }
+ },
+ "shovel_hook": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "shovel_hook/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 17,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "shovel_hook/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 17,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "shovel_hook/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    17,
+    17
+   ],
+   "heat": 17,
+   "rate": 1
+  }
+ },
+ "return_sweep_kick": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "return_sweep_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "return_sweep_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "return_sweep_kick/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  }
+ },
+ "wheel_kick": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "wheel_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 26,
+    "stagger": 18
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 20,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "wheel_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 20,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "wheel_kick/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 26,
+    "stagger": 18
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 20,
+   "rate": 1
+  }
+ },
+ "step_kick": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "step_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "check": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "step_kick/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "reel": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "step_kick/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "check": 44
+   },
+   "recovery": [
+    21,
+    21
+   ],
+   "heat": 19,
+   "rate": 1
+  }
+ },
+ "arm_drag": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "arm_drag/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 28,
+   "rate": 0.315
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "arm_drag/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 28,
+   "rate": 0.315
+  },
+  "weave": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/evade": 44,
+    "arm_drag/hit": 44
+   },
+   "reactions": {
+    "miss": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 28,
+   "rate": 0.315
+  }
+ },
+ "crater_spinebuster": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "crater_spinebuster/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 29,
+   "rate": 0.39
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "crater_spinebuster/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 29,
+   "rate": 0.39
+  }
+ },
+ "eagle_suplex": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "eagle_suplex/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 28,
+   "rate": 0.315
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "eagle_suplex/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 28,
+   "rate": 0.315
+  }
+ },
+ "tide_side_toss": {
+  "parry": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "tide_side_toss/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 29,
+   "rate": 0.39
+  },
+  "worn": {
+   "runs": 44,
+   "starts": 88,
+   "hits": 44,
+   "ropes": 0,
+   "outcomes": {
+    "stampede_kick/block": 44,
+    "tide_side_toss/hit": 44
+   },
+   "reactions": {
+    "parry": 44,
+    "throw": 44
+   },
+   "recovery": [
+    167,
+    168
+   ],
+   "heat": 29,
+   "rate": 0.39
+  }
+ }
+}

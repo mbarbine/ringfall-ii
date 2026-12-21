@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Running exchanges and reversals · FRWF II</title>
+<style>
+:root{color-scheme:dark;--mint:#79e9c1;--muted:#b3c2d0;--line:#324357;--orange:#ffc583}
+*{box-sizing:border-box}body{margin:auto;padding:24px 4vw 64px;max-width:1480px;background:#0a1017;color:#eef4fd;font:16px/1.5 system-ui}
+header,nav,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:30px}
+nav strong{margin-right:auto}a,small,dt,strong{color:var(--mint)}small,dt,nav strong,code{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.05em}
+h1,h2{line-height:1.1;letter-spacing:-.04em;margin:10px 0}h1{font-size:clamp(34px,5vw,64px)}h2{font-size:clamp(24px,3vw,36px)}
+p,figcaption,summary{color:var(--muted)}p{max-width:95ch;margin:9px 0 15px}b{color:var(--orange)}
+button,select{border:1px solid var(--line);background:#152231;color:inherit;font:inherit;cursor:pointer;padding:9px 13px;border-radius:7px;max-width:100%}
+button:hover,select:hover{border-color:var(--mint)}[aria-pressed=true]{background:var(--mint);color:#061413}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--orange)}
+header{background:#101a26;border:1px solid var(--line);padding:15px;margin:20px 0;border-radius:10px}label{max-width:100%;display:grid;gap:3px;flex:1 1 200px;min-width:0}
+header button{align-self:end}section,details{border-top:1px solid var(--line);padding:20px 0}summary{cursor:pointer;font-weight:700}
+#stage,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#stage:has(figure[hidden]){grid-template-columns:minmax(0,780px)}figure{margin:0}
+img,video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:5px;background:#050a0e}
+#stage img,#keys img,#slamShots img{cursor:zoom-in}figcaption{font-size:.86rem;margin-top:5px}#steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin:14px 0}
+#steps button{padding:4px;font-size:.8rem}#steps .land{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:15px}dl div{background:#111c28;padding:14px;border-radius:7px;overflow-wrap:anywhere}
+dd{margin:5px 0 0}dt{text-transform:uppercase}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
+th,td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mint)}dialog{width:min(96vw,1250px);border:1px solid var(--line);background:#0a1017;color:inherit}
+dialog::backdrop{background:#000e}dialog button{margin-bottom:10px}video{max-height:65vh;margin:12px 0}code{overflow-wrap:anywhere} [hidden]{display:none!important}
+@media(max-width:720px){#stage,.grid{grid-template-columns:1fr}body{padding:16px}header{gap:8px}header label{flex-basis:100%}nav strong{width:100%}#steps{grid-template-columns:repeat(4,minmax(0,1fr))}#steps button{font-size:.7rem}}
+</style>
+<nav><strong>FRWF II　/　REPLAY LAB　04</strong><a href="index.html">Library</a><a href="quality.html">All moves</a><a href="aerial.html">Corner films</a><a href="exchange-review.md">Methods</a><a href="move-quality.csv" download>CSV</a></nav>
+<small>COMBAT REVIEW　 /　 DOME</small>
+<h1>Running exchanges and reversals</h1><p id="total"></p>
+<header><button id="prev" aria-label="Previous route">←</button><button id="next" aria-label="Next route">→</button>
+<label><small>ROUTE</small><select id="move"></select></label><label><small>RECORDING</small><select id="view"></select></label></header>
+<main><code id="code"></code><h2 id="title"></h2><p><strong id="input"></strong></p>
+<div class="bar"><button id="contact">Last contact</button><button id="back" aria-label="Previous sample">−</button><button id="forward" aria-label="Next sample">+</button>
+<b id="result"></b><span id="phase"></span></div>
+<div class="bar" id="anchors"></div><div id="steps"></div>
+<div id="stage"><figure><img id="frame" alt=""><figcaption id="current"></figcaption></figure><figure id="compare"><img id="old" alt=""><figcaption id="past"></figcaption></figure></div>
+<p>Use ← and → to step through samples. Select a recording to compare angles or sizes.</p><p id="reading"></p>
+<section id="film"><small>CONTINUOUS CAPTURE　/　60 HZ</small><h2>Approach to recovery</h2>
+<video controls playsinline muted preload="metadata"></video>
+<div class="bar"><button id="minus">−1 tick</button><button id="plus">+1 tick</button><button id="jump">Go to impact</button>
+<select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><span id="time"></span></div>
+<p>The film draws every simulation tick at a fixed rate. It has no audio or local time effects. The gallery above uses selected ticks with the camera reset for inspection.</p></section>
+<section><small>PER ROUTE　/　44 MATCHUPS PER ROW</small><h2>What happened</h2>
+<p>Each setup uses 22 pairs in both directions. The table counts every attack, including the one that drew a counter. Hit rates describe these scripted situations. A held block can still cost health.</p>
+<div class="scroll"><table><thead><tr><th>Setup</th><th>Starts</th><th>Hits</th><th>Outcome</th><th>Reactions</th><th>Ticks to ready</th></tr></thead><tbody></tbody></table></div>
+<dl id="summary"></dl><details><summary>All review fields and remaining checks</summary><dl id="fields"></dl></details></section>
+<section><small>PLAYWRIGHT　/　REAL KEYBOARD</small><h2>Training checkpoints</h2><p>These are separate training runs on a software renderer. Screenshots can fall after contact. The event record identifies what landed. The drill stops at the scoring hit. Return to stance is measured in the singles runs above.</p><div id="keys" class="grid"></div><p id="nokeys"></p></section>
+<section><small>PLAYWRIGHT　/　960 × 540</small><h2>Grapple to Slam</h2>
+<p id="slamEvidence"></p><div id="slamShots" class="grid"></div>
+<p>Each screenshot spans a capture interval and may show a later pose. The event and joint samples track the chosen move through the landing.</p></section>
+</main>
+<dialog><button id="close">Close</button><img alt="Enlarged frame" id="large"><p id="caption"></p></dialog>
+<script>const exchangeViews=[],exchangeFilms={},data=/*DATA*/;</script>
+<!--scripts-->
+<script>
+const $=id=>document.getElementById(id),node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+const moves=data.moves,views=exchangeViews.slice(0,data.current),prior=exchangeViews.slice(data.current);
+const video=document.querySelector('video'),modal=document.querySelector('dialog');
+const scenarios={clean:'Rope return',weave:'Weave',parry:'Parry',worn:'Worn target',guard:'Held guard',brake:'Guard brake',retreat:'Retreat',side:'Lateral escape',close:'Closing target'};
+const name=id=>id.replaceAll('_',' ');
+const label=v=>(v.cinema?'Cinema · two angles':v.run.worn?'Worn target':scenarios[v.run.def])+' · '+name(v.run.ids[v.run.slot])+' vs '+name(v.run.ids[1-v.run.slot]);
+const ref=v=>v.run.ids[0]==='chad'&&!v.cinema&&!v.run.worn&&v.run.def!=='weave';
+const impact=r=>r.events.at(-1)?.t??r.brake;
+let selected,group,position;
+$('total').textContent=moves.length+' routes · '+data.attempts.toLocaleString('en-US')+' simulations · '+data.rigs.toLocaleString('en-US')+' fitted sequences · '+data.frames+' current frames · 3 films';
+for(const row of moves)$('move').add(new Option(row.Move,row.ID));
+function zoom(img){
+ img.tabIndex=0;img.setAttribute('role','button');
+ img.onclick=()=>{$('large').src=img.src;$('caption').textContent=img.alt;modal.showModal()};
+ img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}};
+}
+$('slamEvidence').textContent=compactSlam.impact.label+' · one Slam press at '+compactSlam.started.tick+
+ ' · '+compactSlam.frames+' articulated samples · impact at '+compactSlam.impact.t+' · event loss '+compactSlam.impact.loss;
+for(const [i,v] of compactSlam.images.entries()){
+ const card=node('figure',''),img=node('img','');
+ img.src=v.src;img.alt=['Grapple and available controls','After selecting Slam','Landing check'][i]+' · ticks '+v.start+'–'+v.end;
+ zoom(img);card.append(img,node('figcaption',img.alt));$('slamShots').append(card);
+}
+zoom($('frame'));zoom($('old'));$('close').onclick=()=>modal.close();
+function drawFrame(k){
+ const {frames,run:r}=selected;
+ position=Math.max(0,Math.min(frames.length-1,k));
+ const f=frames[position];
+ const compare=prior.find(v=>v.run.id===r.id&&label(v)===label(selected))?.frames.find(s=>s.tick===f.tick);
+ $('compare').hidden=!compare;
+ const show=(image,caption,v,title)=>{
+  const info=title+' · '+v.angle+' · tick '+v.tick+' · '+v.owner+' / '+v.receiver;
+  $(image).src=v.src;$(image).alt=r.id+' · '+info;$(caption).textContent=info;
+ };
+ show('frame','current',f,'Current');
+ if(compare)show('old','past',compare,'Before');
+ const e=r.events.find(e=>e.t===f.tick);
+ $('phase').textContent='Tick '+f.tick+' · '+(e?name(e.id)+' / '+e.result:r.ropes.includes(f.tick)?'rope compression':f.tick<impact(r)?'exchange':'recovery');
+ $('reading').textContent='Loaded rope spans '+f.ropes+' · projected head and pelvis extent '+Math.round(100*f.extent)+'% · '+(compare?'Matched tick from the earlier render shown alongside. ':'')+'Select a frame to enlarge it.';
+ [...$('steps').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===position));
+}
+function drawView(i){
+ selected=group[i];$('view').selectedIndex=i;
+ const r=selected.run,frames=selected.frames;
+ $('result').textContent='HP lost · runner '+r.self+' / rival '+r.damage+' · '+r.minRate+'× minimum';
+ $('anchors').replaceChildren();
+ const marks=[...r.ropes.map(t=>[t,'Rope']),...r.events.map(e=>[e.t,name(e.id)+' · '+e.result]),[r.done+3,'Recovery']];
+ for(const [t,title] of marks){
+  const i=frames.findIndex(f=>f.tick===t);
+  if(i<0)continue;
+  const b=node('button',title+' @ '+t);b.onclick=()=>{drawFrame(i);if(!$('film').hidden&&video.readyState>=1)seek(t)};
+  $('anchors').append(b);
+ }
+ $('steps').replaceChildren();
+ frames.forEach((f,k)=>{
+  const b=node('button',''),img=node('img','');img.src=f.src;img.alt='';
+  b.append(img,node('span',(selected.cinema?f.angle+' ':'')+'t '+f.tick));b.onclick=()=>drawFrame(k);
+  if(r.events.some(e=>e.t===f.tick)||r.ropes.includes(f.tick))b.className='land';
+  $('steps').append(b);
+ });
+ drawFrame(frames.findIndex(f=>f.tick===impact(r)));
+ video.pause();video.removeAttribute('src');$('film').hidden=!(ref(selected)&&exchangeFilms[r.id]);
+ if(!$('film').hidden){video.src=exchangeFilms[r.id];video.playbackRate=Number($('speed').value)}
+ else video.load();
+}
+function selectMove(id){
+ const row=moves.find(m=>m.ID===id)??moves[0];
+ id=row.ID;$('move').value=id;history.replaceState(null,'','#'+id);
+ $('title').textContent=row.Move;$('code').textContent=row.Groups+' / '+id;$('input').textContent=row.Input;
+ group=views.filter(v=>v.run.id===id);$('view').replaceChildren();
+ group.forEach((v,i)=>$('view').add(new Option(label(v),i)));drawView(0);
+ const table=document.querySelector('tbody');table.replaceChildren();
+ for(const [key,g] of Object.entries(data.matrix[id])){
+  const tr=node('tr','');
+  for(const v of [scenarios[key]??name(key),g.starts,g.starts?g.hits+' ('+Math.round(100*g.hits/g.starts)+'%)':'No attack',Object.entries(g.outcomes).map(([k,n])=>k+' '+n).join(', '),Object.keys(g.reactions).join(', '),g.recovery.join('–')])tr.append(node('td',v));
+  table.append(tr);
+ }
+ $('summary').replaceChildren();$('fields').replaceChildren();
+ for(const [k,v] of Object.entries(row)){
+  if(['Move','ID','Groups','Category','Input'].includes(k))continue;
+  const box=node('div','');box.append(node('dt',k),node('dd',v));
+  $(['Reactions','Recovery','Physics','Next'].includes(k)?'summary':'fields').append(box);
+ }
+ $('keys').replaceChildren();
+ for(const k of exchangeKeys.filter(k=>k.id===id)){
+  const el=node('figure',''),img=node('img','');img.src=k.src;
+  img.alt=k.checkpoint+' · '+k.started.act+' → '+k.resolution.outcome+' · '+k.resolution.move+
+    ' · press '+k.started.pressId+' at '+k.started.tick+' · result '+k.resolution.t+' · screenshot '+k.before+'–'+k.after+' · p95 '+k.rate+' ms';
+  zoom(img);el.append(img,node('figcaption',img.alt));$('keys').append(el);
+ }
+ $('nokeys').textContent=$('keys').children.length?'':'No keyboard checkpoint for this move. The gallery uses scripted inputs in the game renderer.';
+}
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('select,input,button,dialog')||modal.open)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();drawFrame(position+(e.key==='ArrowRight'?1:-1));
+ }
+});
+$('move').onchange=()=>selectMove($('move').value);$('view').onchange=()=>drawView($('view').selectedIndex);
+for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>selectMove(moves[($('move').selectedIndex+d+moves.length)%moves.length].ID);
+$('back').onclick=()=>drawFrame(position-1);$('forward').onclick=()=>drawFrame(position+1);
+$('contact').onclick=()=>drawFrame(selected.frames.findIndex(f=>f.tick===impact(selected.run)));
+function seek(t){video.pause();video.currentTime=(Math.max(1,Math.min(Math.round(video.duration*60),t))-.5)/60}
+const tick=()=>Math.floor(video.currentTime*60)+1;
+$('minus').onclick=()=>seek(tick()-1);$('plus').onclick=()=>seek(tick()+1);$('jump').onclick=()=>seek(impact(selected.run));
+$('speed').onchange=()=>video.playbackRate=Number($('speed').value);
+video.ontimeupdate=()=>$('time').textContent='Tick '+tick();
+window.onhashchange=()=>selectMove(location.hash.slice(1));selectMove(location.hash.slice(1));
+</script></html>

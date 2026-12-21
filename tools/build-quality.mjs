@@ -1,6 +1,7 @@
 // tools/build-quality.mjs
 // Reconcile immutable prior observations with new command, rig and WebGL receipts.
 import fs from 'node:fs';
+import {buildExchange} from './exchange-report.mjs';
 import {buildFlight,flightRow} from './flight-report.mjs';
 import {routes as flightRoutes} from './flight-sequence.js';
 import {airRow,buildAir} from './aerial-report.mjs';
@@ -168,6 +169,7 @@ function describe(r){
 const rows=atlas.map(describe);
 buildAir(rows);
 buildFlight(rows);
+const exchangeLinks=buildExchange(rows);
 const events={
  mat_left:'Mounted left',mat_right:'Mounted right',mat_body_hook:'Body hook',
  mat_smack:'Smack',mat_elbow:'Elbow',mat_headbutt:'Headbutt',bridge_escape:'Bridge escape'
@@ -181,7 +183,7 @@ const followups=Object.entries(events).map(([id,name])=>{
 });
 const counts=key=>Object.fromEntries([...new Set(rows.flatMap(key))].map(tag=>[tag,rows.filter(r=>key(r).includes(tag)).length]));
 const groups=counts(r=>r.Groups.split(' · ')),status=counts(r=>[r.Status]);
-const data={groups,status,rows,followups,attempts:allCases.reduce((n,s)=>n+s.attempts,0),frames:index.reduce((n,r)=>n+r.frames,0)};
+const data={groups,status,rows,exchangeLinks,followups,attempts:allCases.reduce((n,s)=>n+s.attempts,0),frames:index.reduce((n,r)=>n+r.frames,0)};
 console.log(groups,status,data.attempts,data.frames);
 const fields=Object.keys(rows[0]);
 const csv=v=>'"'+String(v).replaceAll('"','""')+'"';

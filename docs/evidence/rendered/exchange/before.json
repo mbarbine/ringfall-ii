@@ -1,0 +1,36 @@
+[
+ {
+  "id": "punchKick",
+  "opts": {},
+  "cinema": false,
+  "name": "before-0.js",
+  "frames": 16
+ },
+ {
+  "id": "check_hook",
+  "opts": {},
+  "cinema": false,
+  "name": "before-1.js",
+  "frames": 11
+ },
+ {
+  "id": "step_kick",
+  "opts": {},
+  "cinema": false,
+  "name": "before-2.js",
+  "frames": 11
+ },
+ {
+  "id": "wheel_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 0
+  },
+  "cinema": false,
+  "name": "before-3.js",
+  "frames": 11
+ }
+]
