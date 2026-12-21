@@ -1,0 +1,18 @@
+{
+  "crescent_kick": {"guard":[52,230,1,216,"guard",0,0,"block","block"],"miss":[52,230,1,216,"dodge",0,0,"miss","short"]},
+  "jumping_front_kick": {"guard":[57,486,0,471,"guard",0,0,"block","block"],"miss":[57,486,0,471,"dodge",0,0,"miss","short"]},
+  "bridge_palm": {"guard":[56,2511,0,2503,"guard",0,0,"parry","block"],"miss":[56,2511,0,2503,"dodge",0,0,"miss","evade"]},
+  "collar_hook": {"guard":[49,1170,1,1162,"guard",0,0,"parry","block"],"miss":[49,1170,1,1162,"dodge",0,0,"miss","evade"]},
+  "level_uppercut": {"guard":[10,2510,1,2502,"guard",0,0,"parry","block"],"miss":[10,2510,1,2502,"dodge",0,0,"miss","evade"]},
+  "swallow_high_cross": {"guard":[63,5819,0,5811,"guard",0,0,"parry","block"],"miss":[63,5819,0,5811,"dodge",0,0,"miss","evade"]},
+  "return_high_palm": {"guard":[38,3009,1,3001,"guard",0,0,"parry","block"],"miss":[38,3009,1,3001,"dodge",0,0,"miss","evade"]},
+  "switchyard_hook": {"guard":[63,5554,0,5546,"guard",0,0,"parry","block"],"miss":[63,5554,0,5546,"dodge",0,0,"miss","evade"]},
+  "needle_front_kick": {"guard":[59,2052,0,2041,"guard",0,0,"block","block"],"miss":[59,2052,0,2041,"dodge",0,0,"miss","short"]},
+  "post_hook": {"guard":[42,1112,0,1104,"guard",0,0,"parry","block"],"miss":[42,1112,0,1104,"dodge",0,0,"miss","evade"]},
+  "leg_pick_side_kick": {"guard":[37,682,1,681,"guard",0,0,"block","block"],"miss":[49,4664,0,4663,"dodge",0,0,"miss","evade"]},
+  "freight_high_cross": {"guard":[56,3809,1,3797,"guard",0,0,"block","block"],"miss":[56,3809,1,3797,"dodge",0,0,"miss","short"]},
+  "vento_sweep_kick": {"guard":[14,1847,1,1836,"guard",0,0,"block","block"],"miss":[14,1847,1,1836,"dodge",0,0,"miss","short"]},
+  "wrist_frame_palm": {"guard":[12,1809,0,1801,"guard",0,0,"block","block"],"miss":[17,2525,0,2517,"dodge",0,0,"miss","evade"]},
+  "collar_high_cross": {"guard":[15,3570,1,3562,"guard",0,0,"parry","block"],"miss":[15,3570,1,3562,"dodge",0,0,"miss","evade"]},
+  "frame_side_kick": {"guard":[36,2742,1,2731,"guard",0,0,"block","block"],"miss":[36,2742,1,2731,"dodge",0,0,"miss","short"]}
+}
