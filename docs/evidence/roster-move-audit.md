@@ -314,3 +314,30 @@ With Vite running on localhost:4204, run
 and `node tools/check-standing-strike-chain-browser.mjs test-results/standing-combos`.
 Set `FRWF_CHROMIUM` for a local Chromium executable. To annotate the
 per-move CSV, point `ATLAS_DEFENSE_REPORT` to the defense receipts.
+
+## 24 more standing strikes: Heavy through Wedge Punch
+
+The next24 manifests add 24 unique move IDs, 30 clean-hit episodes (six
+moves in both seats), 24 guard branches (13 blocks and 11 parries), and
+24 zero-damage miss branches (15 evades and nine short misses). Every
+move appears in a confirmed two-move link; these comprise 22 distinct
+routes across the batch. Guard/miss branches begin after the exact
+attacker move commits, and the matched clean-hit controls still land.
+Defense evidence distinguishes actual footing/evasion from reduced guard
+damage, and neither an input receipt nor root translation alone qualifies
+a rig as animated.
+
+Three additional named sequences were checked: Chop and Cross (KKP), Rib
+Rattle (PKPP), and Leaping Piston Boot (PKK). Leaping Piston Boot has
+matched guarded and evaded finisher tests; neither is allowed to score
+the combo. The browser verifier renders the clean-hit phases, defense
+outcomes and named combo steps from the corresponding seeded bout frames.
+These are reproducible Chad/Dale replay scenarios, not physical controller
+coverage or verification of every possible combo. No match authority,
+damage, timing or AI behavior changes in this batch.
+
+With Vite on port 4204, use `FRWF_STRIKE_BATCH=next24` for
+`tools/check-standing-strike-browser.mjs`, `FRWF_DEFENSE_BATCH=next24`
+for `tools/check-standing-strike-defense-browser.mjs`, and
+`FRWF_COMBO_BATCH=next24` for `tools/check-standing-strike-chain-browser.mjs`.
+The original 20 and next50 batches remain available.
