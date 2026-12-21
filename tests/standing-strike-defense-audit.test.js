@@ -16,8 +16,8 @@ const models=Promise.all(ids.map(async id=>{
 }));
 const baselines=defenseBaselines();
 
-test('both audited batches have one actual guard and miss fixture per move',()=>{
- for(const batch of ['next50','next24'])for(const kind of ['guard','miss'])
+test('all audited batches have one actual guard and miss fixture per move',()=>{
+ for(const batch of ['next50','next24','batch4'])for(const kind of ['guard','miss'])
   assert.deepEqual(defenseCases.filter(c=>c.batch===batch&&c.kind===kind).map(c=>c.move).sort(),
    Object.keys(standingStrikeBatches[batch]).sort());
 });
