@@ -64,7 +64,7 @@ function ownedGripCalls(m,f,p,guard) {
   if(guard && !f.inside)return [
     release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle),true).command),
     release(call("","throw",0,0,true).command),
-    slam,call("Release hold","grapple"),
+    slam,call("Release hold","grapple",0,0,true),
   ];
   return [call("Inside hit","punch"),call("Knee","kick"),slam,
     release(call("","throw").command)];

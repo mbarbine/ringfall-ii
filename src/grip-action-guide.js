@@ -1,3 +1,4 @@
+import {engaged} from "./grip-policy.js";
 // Presentation only: these are existing command bindings, not new commands.
 export function gripActionGuide(match, fighter, venue, keys, touch=false) {
   if(match?.phase!=="live" || match.version<39 || match.result || match.intermission ||
@@ -13,10 +14,27 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false) {
   const throwKey=binding("throw",null,"RB+View"), dodge=binding("dodge",null,"LB");
   const slam=binding("slam",keys.KeyN&&keys.KeyN!=="slam"?null:"KeyN","RB+↓");
   const corner=binding("corner",null,"LT");
-  const whip=venue?.ring && !fighter.outside && fighter.stamina>=8;
+  const linked=engaged(match,fighter,held);
+  const whip=venue?.ring && !fighter.outside && (linked||fighter.stamina>=8);
   const submission=fighter.rear && match.players.length===2 &&
-    match.options.format!=="brawl" && !fighter.outside && fighter.stamina>=10;
+    match.options.format!=="brawl" && !fighter.outside && (linked||fighter.stamina>=10);
   const cornerChoice=match.options.mode==="royale"?"Over ropes (Corner)":"Corner";
+  if(linked){
+    const queue=(fighter.pendingPresses??[]).map(r=>r.command);
+    const pending=fighter.commit??queue[0];
+    const time=Math.max(0,fighter.duration-fighter.age)/60;
+    const name=command=>({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
+      punch:"Punch",kick:"Knee",smack:"Smack",kung:"Kung",headbutt:"Headbutt",corner:"Corner",prop:"Lift"})[command.requestedAct??command.act]??"Move";
+    if(pending){
+      const list=fighter.commit?[fighter.commit,...queue]:queue;
+      return "QUEUED · "+list.slice(0,3).map(name).join(" → ")+(list.length>3?" +"+(list.length-3):"")+" · Guard cancels";
+    }
+    const release=touch?"More → Throw or tap Slam":`Throw ${match.options.mode==="singles"?grab:throwKey} · Slam ${slam}`;
+    const position=fighter.rear?"REAR":fighter.inside?"INSIDE":"GRIP";
+    const extra=submission?"Guard + Action for hold":fighter.rear?"Steer to throw":"Punch or Kick inside";
+    return [position+" · "+time.toFixed(1)+"s · "+release,
+      fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):"")].join("\n");
+  }
   if(fighter.commit)return "RELEASE QUEUED · "+(fighter.commit.act==="slam"?"Slam":fighter.commit.act==="throw"?"Throw":"Action")+" · Hold position";
   return [
     fighter.rear?"REAR GRIP · Steer for a different release":"FRONT GRIP · Steer to choose the throw",

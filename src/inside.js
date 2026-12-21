@@ -1,3 +1,4 @@
+import {engaged,gripSelection} from "./grip-policy.js";
 // src/inside.js
 import { stressKit,leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
@@ -27,15 +28,16 @@ export function insideCommand(m,f,p,input) {
   const link=modern && f.insideLink;
   // A blocked string must never fall through to an unintended throw.
   if(modern && m.version<31 && f.gripSpent && (!link || link.until<m.tick || link.chain>=3))return true;
-  const choice=m.version>=27?pressureInside(m,f,p,input,link):insideChoice(f,modern?input:{act:input.act},link);
+  const choice=m.version>=27?pressureInside(m,gripSelection(m,f,p),p,input,link):insideChoice(f,modern?input:{act:input.act},link);
   const id=m.version>=33 && Object.hasOwn(arcs,input.clinch)?input.clinch:choice.id,side=choice.side;
   const timing=arcs[id];
-  if(f.stamina<timing.cost || p.mode!=="held" || f.target!==p.slot) {
-    if(m.version>=31)f.actionRefusal={reason:f.stamina<timing.cost?"stamina":"target-changed",
+  const cost=engaged(m,f,p)?0:timing.cost;
+  if(f.stamina<cost || p.mode!=="held" || f.target!==p.slot) {
+    if(m.version>=31)f.actionRefusal={reason:f.stamina<cost?"stamina":"target-changed",
       required:timing.cost,available:f.stamina};
     return modern;
   }
-  f.stamina-=timing.cost;
+  f.stamina-=cost;
   f.gripSpent=true;
   f.inside={id,t:m.tick,side};
   if(m.version>=31)f.inside.readyAt=m.tick+timing.release;

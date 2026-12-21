@@ -1,3 +1,4 @@
+import {gripSelection} from "./grip-policy.js";
 // src/grip-intent.js
 // Throw previews and commitment use the same explicit release grammar.
 import {fighters} from "./league.js";
@@ -11,6 +12,7 @@ export function gripContest(a,b) {
 }
 
 export function gripThrow(m,f,p,input) {
+  f=gripSelection(m,f,p);
   const dedicated=(input.requestedAct??input.act)==="throw";
   const across=(input.x??0)*Math.cos(f.angle)-(input.z??0)*Math.sin(f.angle);
   const drive=(input.x??0)*Math.sin(f.angle)+(input.z??0)*Math.cos(f.angle);

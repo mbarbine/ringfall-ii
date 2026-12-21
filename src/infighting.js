@@ -1,3 +1,4 @@
+import {engaged} from "./grip-policy.js";
 import {tieSteeringBlocked,boundedTieTurn} from "./hold-stability.js";
 // src/infighting.js
 import { blendFor } from "./spotbook.js";
@@ -106,7 +107,8 @@ export function steerTie(m,inputs) {
     }
     const gap=Math.hypot(p.x-f.x,p.z-f.z);
     const at=gap>1e-6 ? Math.atan2(p.x-f.x,p.z-f.z) : f.angle;
-    const strength=f.stamina>3 && !a.guard && !a.act && !f.inside && f.age>4 ? 1 : 0;
+    const linked=engaged(m,f,p);
+    const strength=(linked || f.stamina>3) && !a.guard && !a.act && !f.inside && f.age>4 ? 1 : 0;
     const travel=Math.min(1,Math.hypot(a.x,a.z))*strength;
     // Standing ties already have a fitted entry step. Translating the roots
     // again doubled that step and also displaced carry dismounts.
@@ -119,7 +121,7 @@ export function steerTie(m,inputs) {
     const speed=(haul?.043:.023)*travel*(b.guard && p.stamina>3?.41:1);
     const midX=(f.x+p.x)/2+speed*a.x,midZ=(f.z+p.z)/2+speed*a.z;
     const radius=gap/2;
-    if(travel)f.stamina-=.072*travel;
+    if(travel&&!linked)f.stamina-=.072*travel;
     for(const who of [f,p]) {
       const sign=who===f?-1:1;
       const x=midX+sign*Math.sin(at+turn)*radius,z=midZ+sign*Math.cos(at+turn)*radius;

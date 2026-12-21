@@ -1,3 +1,4 @@
+import {gripPolicy,entryOnly,engaged,gripSelection} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
@@ -297,6 +298,7 @@ export function createMatch(options = {}) {
   if(["footwork-v1","footwork-v2","footwork-v3"].includes(options.spacing) && ["singles","royale"].includes(mode))
     match.options.spacing=options.spacing;
   if(["ring-v1","ring-v2"].includes(options.directRoutes) && ["singles","royale"].includes(mode))match.options.directRoutes=options.directRoutes;
+  if(options.gripPolicy===gripPolicy && ["singles","royale"].includes(mode))match.options.gripPolicy=gripPolicy;
   match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
@@ -480,6 +482,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if(f.commit)delete f.commit;
   // Only rules 26+ tag the launch. Retain the older tape state verbatim.
   if(f.airFrom?.call)f.airFrom=null;
+  if(f.gripCarry)delete f.gripCarry;
+  if(f.gripRelease)delete f.gripRelease;
   if(f.flight)f.flight=null;
   if(f.jumpRun)f.jumpRun=false;
   if(f.spring)f.spring=null;
@@ -708,9 +712,9 @@ function terminal(m, f, p) {
     awardFall(m, f, "Knockout");
   }
 }
-function startMove(f, id, p, version) {
+function startMove(f, id, p, version, fromGrip=false) {
   const move = moveAt(id,version);
-  if (!move || f.stamina < move.staminaCost) {
+  if (!move || (!fromGrip && f.stamina < move.staminaCost)) {
     if(f.rules>=31)f.actionRefusal={reason:move?"stamina":"unavailable",
       ...(move?{required:move.staminaCost,available:f.stamina}:{})};
     return false;
@@ -720,7 +724,7 @@ function startMove(f, id, p, version) {
     if (f.lastAttacks.length > 6) f.lastAttacks.shift();
   }
   const entry=captureAttackEntry(f,p,move);
-  f.stamina -= move.staminaCost;
+  if(!fromGrip)f.stamina -= move.staminaCost;
   state(
     f,
     "attack",
@@ -1280,15 +1284,17 @@ function tagAction(m, f, spot) {
   emit(m, "team-lift", mate, held, "Tandem powerbomb");
 }
 function startCarry(m, f, p) {
-  if (!p || f.stamina < 12 || p.outside !== f.outside) return;
+  const linked=engaged(m,f,p);
+  if (!p || (!linked && f.stamina < 12) || p.outside !== f.outside) return;
   releasePiece(m, f);
   releasePiece(m, p);
-  f.stamina -= 9;
+  if(!linked)f.stamina -= 9;
   f.angle = Math.atan2(p.x - f.x, p.z - f.z);
   const origin=m.version>=17 && p.mode==="down" ?
     {mode:p.mode,x:p.x,z:p.z,angle:p.angle,age:p.age,duration:p.duration,landed:p.landed}:null;
   state(f, "carrier", 360, null, p.slot);
   state(p, "carried", 360, null, f.slot);
+  if(linked)f.gripCarry=true;
   if (m.version >= 6) p.takeoff = { x: p.x, z: p.z, angle: p.angle };
   if (m.version>=17) {
     f.rack={};
@@ -1376,7 +1382,7 @@ function carryTick(m, f, input) {
     f.x += (input.x / mag) * f.speed * DT;
     f.z += (input.z / mag) * f.speed * DT;
   } else f.speed = 0;
-  f.stamina = Math.max(0, f.stamina - DT * (3.6 + load * 2.1));
+  if(!f.gripCarry)f.stamina = Math.max(0, f.stamina - DT * (3.6 + load * 2.1));
   clearTable(m,f);
   p.x = f.x + Math.sin(f.angle) * 0.36;
   p.z = f.z + Math.cos(f.angle) * 0.36;
@@ -1388,7 +1394,7 @@ function carryTick(m, f, input) {
     const yaw = p.angle - from.angle;
     p.angle = from.angle + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * t;
   }
-  if (f.stamina <= 0 || f.age >= 350) {
+  if ((!f.gripCarry && f.stamina <= 0) || f.age >= 350) {
     if(m.version>=17) {
       releaseCarry(m,f,p,input);
       return true;
@@ -1429,7 +1435,9 @@ function carryTick(m, f, input) {
     f.activePressId=rack.press.pressId;
     f.rack={...rack,press:null};
   }
+  const linked=f.gripCarry;
   state(f, "throw", duration, id, p.slot);
+  if(linked)f.gripRelease=true;
   state(p, "thrown", duration, id, f.slot);
   f.throws++;
   f.fromCarry = true;
@@ -1608,12 +1616,13 @@ function turnBehind(f,p){
 }
 function applyLock(m,f,p){
   releasePiece(m,f);releasePiece(m,p);
-  f.stamina=Math.max(0,f.stamina-10);
+  const linked=engaged(m,f,p);
+  if(!linked)f.stamina=Math.max(0,f.stamina-10);
   const score=Math.round(20+(100-p.hp)*.32+(100-p.poise)*.16+(f.stats.technique-p.stats.technique)*.15);
   state(f,"lock",252,null,p.slot);state(p,"trapped",252,null,f.slot);
   p.angle=f.angle;
   f.x=p.x-Math.sin(p.angle)*.48;f.z=p.z-Math.cos(p.angle)*.48;
-  m.lock={owner:f.slot,defender:p.slot,age:0,score,attack:-1,escape:-1};
+  m.lock={...(linked?{linked:true}:{}),owner:f.slot,defender:p.slot,age:0,score,attack:-1,escape:-1};
   if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"lock");
   emit(m,"pressure",f,p,"Riverbend clutch");
 }
@@ -1645,7 +1654,7 @@ function resolveLock(m,inputs){
   if(lock.age%42!==36)return;
   const hit=lock.attack===beat,escaped=lock.escape===beat;
   lock.score=clamp(lock.score+(hit?17:-5)-(escaped?23:0),0,100);
-  f.stamina=Math.max(0,f.stamina-(hit?2:3));
+  if(!lock.linked)f.stamina=Math.max(0,f.stamina-(hit?2:3));
   p.stamina=Math.max(0,p.stamina-(escaped?2:4));
   if (regulation(m) && hit && !escaped) {
     p.hp = Math.max(1,p.hp-2.6);
@@ -1663,7 +1672,7 @@ function resolveLock(m,inputs){
     else if(["iron","clutch"].includes(m.options.drill) && f.slot===1){
       f.stamina=p.stamina=80;applyLock(m,f,p);
     }else{qualify(m,f,"tap");ready(f);ready(p);}
-  }else if(lock.score===0 || beat===5 || !f.stamina){
+  }else if(lock.score===0 || beat===5 || (!lock.linked && !f.stamina)){
     m.lock=null;state(f,"stun",21);ready(p);
     emit(m,"escape",p,f,"Hold broken");qualify(m,p,"break-lock");
   }else emit(m,"squeeze",escaped?p:f,escaped?f:p,escaped?"Fighting free":"Pressure rising");
@@ -1705,6 +1714,7 @@ function answerParry(m,f,p,input) {
 // Reserve the actual authored release cost before buying a standing tie.
 export function payableSlam(m,f,input,reserve=0) {
   const budget=f.stamina-reserve,selected=input.slamMove??slamCall(m,f,input);
+  if(engaged(m,f) || (entryOnly(m) && f.mode==="ready" && reserve===10 && budget>=0))return selected;
   if(moves[selected]?.staminaCost<=budget)return selected;
   if(Math.max(Math.abs(input.x??0),Math.abs(input.z??0))>=.48)return null;
   const candidates=[...roughThrows,...unleashedThrows].flat().map(row=>row[0]).filter(id=>moves[id].staminaCost<=budget);
@@ -1815,13 +1825,18 @@ function performAction(m, f, p, input, human=false) {
       if(f.rear || f.inside)return;
       if(f.commit)inputReceipt(f,m.tick,f.commit,"canceled","replaced");
       delete f.commit;
+      if(engaged(m,f,p)){
+        // Let a late drag complete, without repeated presses extending the grip forever.
+        const extra=Math.max(0,Math.min(147,f.age+39)-f.duration);
+        f.duration+=extra;p.duration+=extra;
+      }
       f.haul={start:m.tick,x:input.x,z:input.z};
       emit(m,"drag",f,p,"Drag · Steer the tie");
       return;
     }
     if(m.version>=39 && slam && f.mode==="ready") {
       const selected=payableSlam(m,f,input,10);
-      if(!selected){f.actionRefusal={reason:"stamina",required:10+moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
+      if(!selected){f.actionRefusal={reason:"stamina",required:entryOnly(m)?10:10+moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
       input={...input,slamMove:selected};
     }
     key=slam && f.mode==="grip"?"throw":"grapple";
@@ -1846,6 +1861,7 @@ function performAction(m, f, p, input, human=false) {
   if(m.version>=5 && f.mode==="grip"){
     const receiver=m.players[f.target];
     if(receiver?.mode!=="held"||receiver.target!==f.slot){ready(f);return;}
+    const linked=engaged(m,f,receiver);
     if(m.version>=31) {
       if(["punch","kick"].includes(key)) {
         if(m.tick<gripActionAt(f,key) || f.rear && f.turnStart && f.age<19) {
@@ -1857,11 +1873,11 @@ function performAction(m, f, p, input, human=false) {
         ready(receiver);ready(f);emit(m,"release",f,receiver,"Released the tie");return;
       }
       if(key==="headbutt") {
-        if(f.stamina<moves.headbutt.staminaCost) {
+        if(!linked && f.stamina<moves.headbutt.staminaCost) {
           f.actionRefusal={reason:"stamina",required:moves.headbutt.staminaCost,available:f.stamina};return;
         }
         ready(receiver);ready(f);
-        if(startMove(f,"headbutt",receiver,m.version)){f.chain++;f.strikeKey="P";}
+        if(startMove(f,"headbutt",receiver,m.version,linked)){f.chain++;f.strikeKey="P";}
         return;
       }
       if(key==="throw" || key==="action") {
@@ -1874,14 +1890,14 @@ function performAction(m, f, p, input, human=false) {
           if(m.players.length!==2 || m.options.format==="brawl" || f.outside) {
             f.actionRefusal={reason:"format"};return;
           }
-          if(f.stamina<10){f.actionRefusal={reason:"stamina",required:10,available:f.stamina};return;}
+          if(!linked && f.stamina<10){f.actionRefusal={reason:"stamina",required:10,available:f.stamina};return;}
           applyLock(m,f,receiver);return;
         }
         const called=direct?.id??(f.rear && ["full_nelson_slam","german_suplex","olympic_slam"].includes(input.releaseCall)?input.releaseCall:null);
         const chosen=slam && !f.rear?(m.version>=39?payableSlam(m,f,input):slamCall(m,f,input)):null;
         if(slam&&!f.rear&&!chosen){f.actionRefusal={reason:"stamina",required:moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
         const id=called??(slam && !f.rear?chosen:gripThrow(m,f,receiver,
-          slam?{...input,act:"throw",requestedAct:"throw"}:input)),cost=moves[id].staminaCost;
+          slam?{...input,act:"throw",requestedAct:"throw"}:input)),cost=linked?0:moves[id].staminaCost;
         if(f.stamina<cost){f.actionRefusal={reason:"stamina",required:cost,available:f.stamina};return;}
         const rear=f.rear,finish=!!f.gripLink && !f.rear && !input.guard,
           insideFinish=finish && f.gripLink==="inside",signature=id.startsWith("signature_");
@@ -1890,6 +1906,7 @@ function performAction(m, f, p, input, human=false) {
         if(signature)f.hype=0;
         const duration=lowThrow(id)?id==="arm_drag"?56:59:throwTicks(id);
         state(f,"throw",duration,id,receiver.slot);state(receiver,"thrown",duration,id,f.slot);
+        if(linked)f.gripRelease=true;
         if(slam && !rear && canChooseRelease(m) && ["sling","drive"].includes(input.branch))
           f.releaseMove={lane:input.branch,start:m.tick};
         if(rear)f.rear=receiver.rear=true;
@@ -1900,6 +1917,10 @@ function performAction(m, f, p, input, human=false) {
         return;
       }
     }
+    if(linked && key==="prop" && (f.inside || f.rear && f.turnStart && f.age<19)){
+      f.commit={...input};
+      return;
+    }
     if (m.version>=10 && insideCommand(m,f,receiver,input)) {
       if(f.commit)delete f.commit;
       return;
@@ -1909,8 +1930,8 @@ function performAction(m, f, p, input, human=false) {
       f.commit={...input};
       return;
     }
-    if(key==="dodge"&&!f.rear&&f.stamina>=5){
-      f.stamina-=5;
+    if(key==="dodge"&&!f.rear&&(linked||f.stamina>=5)){
+      if(!linked)f.stamina-=5;
       switchBehind(m,f,receiver,f.switches);
       emit(m,"switch",f,receiver,"Switch behind");return;
     }
@@ -1921,7 +1942,7 @@ function performAction(m, f, p, input, human=false) {
       }
       return;
     }
-    if(f.rear && key==="action"&&input.guard&&m.players.length===2&&m.options.format!=="brawl"&&!f.outside&&f.stamina>=10){
+    if(f.rear && key==="action"&&input.guard&&m.players.length===2&&m.options.format!=="brawl"&&!f.outside&&(linked||f.stamina>=10)){
       applyLock(m,f,receiver);return;
     }
   }
@@ -2060,7 +2081,7 @@ function performAction(m, f, p, input, human=false) {
         (m.version >= 3 && key === "corner")) &&
       venue.ring &&
       !f.outside &&
-      f.stamina >= 8
+      (engaged(m,f,held)||f.stamina >= 8)
     ) {
       const direction = Math.hypot(input.x, input.z);
       let dx = direction > 0.25 ? input.x / direction : Math.sin(f.angle),
@@ -2086,7 +2107,7 @@ function performAction(m, f, p, input, human=false) {
         dx = toX / (distance || 1);
         dz = toZ / (distance || 1);
       }
-      f.stamina -= 8;
+      if(!engaged(m,f,held))f.stamina -= 8;
       state(f, "stun", 12);
       state(held, "whipped", 0, null, f.slot);
       held.whip = {
@@ -2413,7 +2434,7 @@ function performAction(m, f, p, input, human=false) {
       !(tableOnFloor(m,f) && cutsTable(m.table,f,p)) &&
       ["ready", "stun", "taunt"].includes(p.mode)
     ) {
-      const hold = m.options.mode === "training" ? 240 : 65;
+      const hold = m.options.mode === "training" ? 240 : entryOnly(m)?108:65;
       f.stamina -= 10;
       const link =
         m.version >= 4 &&
@@ -3096,13 +3117,13 @@ function advance(m, f, p, input, human=false) {
         if(r?.escape) {
           // The feet got underneath the fall. Neither a knockdown nor a
           // landing event can be awarded for this missed release.
-          const side=r.side;
+          const side=r.side,linked=f.gripRelease;
           state(f,"stun",30);
           state(victim,"stun",10);
           f.missedLift=side;
           f.combo=f.buffer=victim.combo=victim.buffer=null;
           f.reaction=victim.reaction=null;
-          f.stamina=Math.max(0,f.stamina-6);
+          if(!linked)f.stamina=Math.max(0,f.stamina-6);
           victim.hype=Math.min(100,victim.hype+11);
           victim.angle=Math.atan2(f.x-victim.x,f.z-victim.z);
           emit(m,"reversal",victim,f,"Breakfall · Counter now").breakfall=true;
@@ -3206,6 +3227,12 @@ function advance(m, f, p, input, human=false) {
       ready(f);
       input=beat;
     }
+  }
+  // An edge captured on the last visible grip frame belongs to that grip.
+  if(engaged(m,f) && f.age===f.duration && input.act){
+    act(m,f,m.players[f.target],input,human);
+    if(f.mode!=="grip" || f.age<f.duration)return;
+    input={...input,act:null};
   }
   if (f.mode === "grip" && f.age >= f.duration) {
     const partner = m.players[f.target];
@@ -3413,6 +3440,7 @@ function separate(m) {
 // scores well. Only change a free neutral CPU call, never a human input,
 // a protected response, a booked combo or a committed approach.
 function releaseReserve(m,f,p) {
+  if(entryOnly(m))return 0;
   return moves[gripThrow(m,f,p,{act:f.hype>=75?"action":"throw",cpu:true})].staminaCost;
 }
 function reserveGrip(f,p,budget) {
@@ -3459,7 +3487,7 @@ export function bot(m,f) {
       return {act:roll<.25?"kick":"punch"};
   }
   let cmd=decide(m,f);
-  if(m.version>=31 && f.mode==="grip" && ["punch","kick"].includes(cmd?.act)) {
+  if(m.version>=31 && f.mode==="grip" && !engaged(m,f) && ["punch","kick"].includes(cmd?.act)) {
     const p=m.players[f.target],previous=f.inside??f.insideLink;
     if(p) {
       const {id}=pressureInside(m,f,p,cmd,previous);
@@ -3658,17 +3686,17 @@ function decide(m, f) {
   }
   if (m.options.mode === "training" && m.options.drill !== "guard") return {};
   if(m.version>=23 && (f.mode==="held" || f.mode==="grip")) {
-    const decision=insideBot(m,f);
+    const decision=insideBot(m,gripSelection(m,f));
     if(decision)return m.version>=31 && f.mode==="grip" && decision.act==="grapple"?
       {...decision,act:"throw"}:decision;
   }
   if(m.version>=5 && f.mode==="grip" && m.players.length===2){
     if(m.version>=26 && !f.rear && !f.inside && f.age===7 &&
        (p.hp<55 || p.poise<29 || p.hp<68 && f.stats.technique>=85) &&
-       f.stamina>=18 && !f.outside && m.options.format!=="brawl" &&
+       (engaged(m,f)||f.stamina>=18) && !f.outside && m.options.format!=="brawl" &&
        sample(m,f,m.tick,7108)<.34+(f.stats.technique-68)*.013+(f.scout.escaped??0)*.17)
       return {act:"dodge"};
-    if(m.version>=26 && f.rear && !f.outside && m.options.format!=="brawl" && f.stamina>=14 &&
+    if(m.version>=26 && f.rear && !f.outside && m.options.format!=="brawl" && (engaged(m,f)||f.stamina>=14) &&
        (f.age===12 || f.age===19 || f.age===27)) {
       const danger=(1-p.hp/100)*.43+Math.max(0,1-p.poise/60)*.19;
       const edge=(f.stats.technique-70)*.011+danger+(f.scout?.escaped??0)*.18;
@@ -3678,14 +3706,14 @@ function decide(m, f) {
       const mat=f.stats.technique>=80;
       const hurt=p.hp<55 || p.stamina<24 || p.poise<29;
       const chance=(mat?.52:.21)+(hurt?.26:0)-(p.hp>82?.18:0);
-      if(m.options.format!=="brawl" && !f.outside && f.stamina>=13 &&
+      if(m.options.format!=="brawl" && !f.outside && (engaged(m,f)||f.stamina>=13) &&
         sample(m,f,m.tick,878)<chance)return {act:"action",guard:true};
       // A technician can keep steering for a second read. Other fighters
       // take their release on the familiar beat.
       if(f.age===21)return {};
       return {act:m.version>=31?"throw":mat?"punch":"kick"};
     }
-    if(m.version>=25 && f.rear && f.age===24 && f.stats.technique>=80 && f.stamina>=14 &&
+    if(m.version>=25 && f.rear && f.age===24 && f.stats.technique>=80 && (engaged(m,f)||f.stamina>=14) &&
       !f.outside && m.options.format!=="brawl")return {};
     if(f.rear && f.age===24){
       if(m.version<25&&m.options.format!=="brawl"&&!f.outside&&p.hp<(regulation(m)?(f.stats.technique>=80?64:49):longForm(m)?39:f.stats.technique>=84?86:66)&&f.stamina>=17&&random(m)<(f.stats.technique>=84?.82:.48))return {act:"action",guard:true};
@@ -3700,7 +3728,7 @@ function decide(m, f) {
     if(m.version>=25 && f.commit)return {};
     const pivot = m.version>=26 && m.tick-f.scout.failedAt<580 ? .84 : regulation(m) && p.hp < 56 ? (f.stats.technique>=80?.87:.58) :
       tactic(f.stats)==="Mat technician"?.72:p.hp<70?.44:.18;
-    if(f.age===14&&f.stamina>17&&random(m)<pivot)return {act:"dodge"};
+    if(f.age===14&&(engaged(m,f)||f.stamina>17)&&random(m)<pivot)return {act:"dodge"};
   }
   if (m.version >= 4) {
     if (m.version>=17 && f.mode==="carried")return fightCarry(m,f);
@@ -3728,7 +3756,7 @@ function decide(m, f) {
     if (
       f.mode === "grip" &&
       f.age === 18 &&
-      f.stamina > 19 &&
+      (engaged(m,f)||f.stamina > 19) &&
       (f.outside || !venues[m.options.venue].ring ||
         (m.version>=17 && !f.rear && f.hype<75 && f.throws%3!==2)) &&
       (!longForm(m) || !m.events.some(e=>e.type==="hoist" && e.slot===f.slot && m.tick-e.t<650)) &&

@@ -1,3 +1,4 @@
+import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
 import {payableSlam} from "./simulation.js";
@@ -652,7 +653,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch swings it, Guard + Punch uses a close strike, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind; Grab releases it. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch swings it, Guard + Punch uses a close strike, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1631,7 +1632,8 @@ function paintHud(m = match) {
   const gripGuide=(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
     ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
   if(gripGuide&&p.mode==="grip"&&!p.rear){
-    const chosen=p.commit?.act==="slam"?payableSlam(m,p,p.commit):payableSlam(m,p,input.aim);
+    const queued=p.commit??p.pendingPresses?.[0]?.command;
+    const chosen=payableSlam(m,p,queued?.act==="slam"?queued:input.aim);
     label(padLabels.slam,chosen?"Slam · "+moves[chosen].displayName:"Slam · Low stamina");
   }
   coach.classList.toggle("grip-action-guide",!!gripGuide);
@@ -1796,6 +1798,7 @@ async function play(
          ["singles","royale"].includes(gameOptions.mode)){
         gameOptions.spacing="footwork-v3";
         gameOptions.directRoutes="ring-v2";
+        gameOptions.gripPolicy=gripPolicy;
       }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);

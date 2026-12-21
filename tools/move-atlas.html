@@ -20,7 +20,7 @@ const rows=/*DATA*/,runs=/*RUNS*/;
 const el=id=>document.getElementById(id),type=r=>r.error?'Needs review':r.browserSample?'Game browser sample':r.clip?'Match sample':r.context;
 const total=rows.filter(r=>r.clip).length;
 el('total').textContent=rows.length+' ENTRIES  /  '+new Set(rows.map(r=>r.family)).size+' FAMILIES';
-el('summary').textContent=rows.every(r=>r.id==='mount')?
+el('summary').textContent=rows.every(r=>r.family==='Grapple')?'Chad vs Dale · Zero stamina after Grab · Controlled inputs, including one defender reversal.':rows.every(r=>r.id==='mount')?
  'Chad vs Dale · Guard + Punch from a downed setup. Compare head and body combinations, blocks, rolls, escapes and cancelled inputs. Each sequence opens on the final recorded contact or reversal.':rows.every(r=>r.variant)?
  'Chad vs Dale · Corner to climb, then Fly, Jump, Kung or Smack. Compare a hit, a running escape and a twisting dive onto a downed opponent. The grounded setup places Dale on the mat before takeoff.':rows.every(r=>r.secured)?
  'Chad vs Dale · Drag → Corner → Fly → Cover. Compare timed taps, automatic reserve and a completed pin. The two late scenarios begin after the opening reserve expires.':rows.every(r=>r.id==='corner_smash')?
