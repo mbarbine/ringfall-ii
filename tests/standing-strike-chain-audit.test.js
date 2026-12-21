@@ -1,10 +1,11 @@
+import {standingAuditBatches} from '../tools/standing-strike-batch-index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildActor} from '../src/actors.js';
 import {poseCard} from '../src/ensemble.js';
-import {standingStrikeBatches,rigSample,articulationFrom} from '../tools/standing-strike-audit.mjs';
+import {rigSample,articulationFrom} from '../tools/standing-strike-audit.mjs';
 import {defenseBaselines,defenseWindow} from '../tools/standing-strike-defense-audit.mjs';
 import {namedChains,linkedChains,chainCoveredMoves,chainWindows} from '../tools/standing-strike-chain-audit.mjs';
 import art from '../src/data/visuals.json' with {type:'json'};
@@ -18,11 +19,15 @@ const models=Promise.all(ids.map(async id=>{
 const chains=[...namedChains,...linkedChains],windows=chainWindows(chains);
 
 test('combo fixtures include all audited batches, not just finishers',()=>{
+ const required=[];
+ for(const [batch,b] of Object.entries(standingAuditBatches)){
+  if(!b.defense)continue;
+  assert.deepEqual(Object.keys(b.links).sort(),Object.keys(b.hits).sort(),batch);
+  assert.ok(namedChains.some(c=>c.batch===batch),batch);
+  required.push(...Object.keys(b.hits));
+ }
  assert.equal(namedChains.filter(c=>c.batch==='next50').length,12);
- assert.ok(namedChains.some(c=>c.batch==='next24'));
- assert.ok(namedChains.some(c=>c.batch==='batch4'));
- assert.deepEqual([...chainCoveredMoves].sort(),[...Object.keys(standingStrikeBatches.next50),
-  ...Object.keys(standingStrikeBatches.next24),...Object.keys(standingStrikeBatches.batch4)].sort());
+ assert.deepEqual([...chainCoveredMoves].sort(),required.sort());
 });
 for(const c of chains)
 test(`linked play ${c.id}: ${c.moves.map(m=>m.move).join(' → ')}`,async()=>{
