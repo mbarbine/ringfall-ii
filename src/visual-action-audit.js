@@ -33,7 +33,13 @@ export function createVisualActionAudit(limit=512){
       }
       const row={...r,frames:0,motion:0,peak:0};
       rows.set(r.pressId,row);
-      if(r.status==='started'){
+      if(r.status==='started' && r.move==='escape-effort'){
+        // A tap advances the existing struggle meter. It owns no new
+        // pose and cannot claim motion from the hold or the next strike.
+        row.kind='effort';
+        if(r.actionInstance!=null || !Number.isSafeInteger(r.points) || !Number.isSafeInteger(r.required) ||
+           r.points<1 || r.points>r.required || r.reason!==(r.points===r.required?'escaped':'struggle'))invalid++;
+      }else if(r.status==='started'){
         // An ambiguous or missing instance must never borrow rendered motion.
         if(!Number.isSafeInteger(r.actionInstance)||r.actionInstance<0||instances.has(r.actionInstance))invalid++;
         else instances.set(r.actionInstance,row);
