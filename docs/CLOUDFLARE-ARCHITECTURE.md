@@ -69,7 +69,7 @@ flowchart LR
   Live -->|regression| Rollback["Known-good compatible version"]
 ```
 
-[Game acceptance](../.github/workflows/verify.yml) Node 24, tests and three browser shards; [live workflow](../.github/workflows/production.yml) observes rollout, not deployment. Workers Builds can independently trigger from main; verify actual account settings, even docs-only commits may cause builds. Do not initiate duplicate publication or infer live from Git.
+[Game acceptance](../.github/workflows/verify.yml) Node 26, tests and three browser shards; [live workflow](../.github/workflows/production.yml) observes rollout, not deployment. Workers Builds can independently trigger from main; verify actual account settings, even docs-only commits may cause builds. Do not initiate duplicate publication or infer live from Git.
 
 Local: npm ci; npm run dev:edge; npm run check:edge. Authorized preflight ./cloudflare-deploy.sh --dry-run. Deploy only after all binding gates and owner approval via stored Wrangler auth or approved build route. Never bypass using --fast or --skip-tests. Default wrapper is also narrower than full program gate. [Operations](operations.md), [asset verifier](../tools/release-evidence.mjs), [confirmation](../tools/confirm-cloudflare.mjs). Record source SHA, build and Worker IDs, served asset hashes and /api/release; smoke, rollback compatibility including rules/assets/DO storage migrations. No credentials, billing or provision changes without explicit authorization.
 

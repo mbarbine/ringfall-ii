@@ -43,7 +43,7 @@ fi
 export CLOUDFLARE_ACCOUNT_ID="$PH3AR_ACCOUNT_ID"
 export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false
 unset WRANGLER_ENV CLOUDFLARE_ENV CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_API_BASE_URL
-node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<13)throw Error("Node 22.13 or later required")'
+node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<19)throw Error("Node 22.19 or later required")'
 
 # Install hooks, the browser build and local fixtures do not need deploy credentials.
 (

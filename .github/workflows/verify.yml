@@ -7,11 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: npm run verify:art
       - run: npm run verify:archive
@@ -20,6 +21,17 @@ jobs:
       - run: npm run test:contact
       - run: npm run test:legacy
       - run: npm run test:rooms
+  node24-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -28,15 +40,16 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser -- --fully-parallel --workers=1 --shard=${{ matrix.shard }}/3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: playwright-evidence-${{ matrix.shard }}

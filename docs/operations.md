@@ -12,7 +12,7 @@ New bookings use rules 39. Preserve the archived simulation, codecs and Arena de
 
 ## Local work
 
-Use Node 22.13 or newer. Match the [CI environment](../.github/workflows/verify.yml) when reproducing an acceptance run. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
+Use Node 22.19 or newer. Match the [CI environment](../.github/workflows/verify.yml) when reproducing an acceptance run. Run `npm ci` in the root with registry access or a complete npm cache. The npm scripts use the committed lockfile. Keep the separate pnpm files used by the connected build environment. A normal runtime build uses the bundled art. Loading the private historical submodule is optional.
 
 | Need | Command | Boundary |
 | --- | --- | --- |

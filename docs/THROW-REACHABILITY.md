@@ -2,7 +2,7 @@
 
 Rules 39 already distinguish Throw from Action: with enough hype, Action can spend the signature; an ordinary Throw preserves it. Keyboard Y and touch More → Throw already expose this. On a standard-mapped controller, RB + View/Share sends the same existing Throw action. Plain View/Share remains Taunt; controller Y remains Action. Earlier rules retain their existing mapping.
 
-Run `node --test tests/throw-reachability.test.js` from a complete checkout on Node 22.13 or later.
+Run `node --test tests/throw-reachability.test.js` from a complete checkout on Node 22.19 or later.
 
 | Entry and context | Required outcome | Coverage |
 | --- | --- | --- |

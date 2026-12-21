@@ -41,7 +41,7 @@ flowchart TD
 | Presentation | [main](../src/main.js), [arena](../src/arena.js), [sound](../src/sound.js), [cinema](../src/exchange-cinema.js), [impact](../src/impact-presentation.js) |
 | Observability | [fault](../src/runtime-fault.js), [liveness](../src/combat-liveness.js), [gameplay](../src/gameplay-evidence.js), [visual](../src/visual-action-audit.js), [impact](../src/impact-evidence.js) |
 | Compatibility | [archive](../src/archive/), [legacy](../src/legacy/), [modern boundary](UNLEASHED-MODERN-RUNTIME.md) |
-| Build/platform | [Vite](../vite.config.js) game/exhibition/render lab/GPU arena; Three 0.187.0, Node ≥22.13, CI Node 24; [Cloudflare](CLOUDFLARE-ARCHITECTURE.md) |
+| Build/platform | [Vite](../vite.config.js) game/exhibition/render lab/GPU arena; Three 0.188.0, Node ≥22.19, CI Node 26; [Cloudflare](CLOUDFLARE-ARCHITECTURE.md) |
 
 ```mermaid
 sequenceDiagram

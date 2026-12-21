@@ -15,8 +15,8 @@ separate sources and are not described.
 
 ## Shape of the system
 
-One npm package, `frwf-ringfall-ii` (0.5.1), type `module`, Node ≥ 22.13. The
-only runtime dependency is `three` 0.187.0. A Vite build produces two entries —
+One npm package, `frwf-ringfall-ii` (0.5.1), type `module`, Node ≥ 22.19. The
+only runtime dependency is `three` 0.188.0. A Vite build produces two entries —
 the game (`index.html`) and the continuous show (`exhibition.html`) — which a
 single Cloudflare Worker serves as static assets behind an API/room layer.
 

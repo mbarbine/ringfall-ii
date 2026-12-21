@@ -316,7 +316,7 @@ The daily card rotates at UTC midnight. Earn a star for reaching the hit target,
 
 ## Run locally
 
-Use Node 22.13 or newer with npm. See the [acceptance workflow](.github/workflows/verify.yml) for the CI environment. The renderer needs WebGL 2.
+Use Node 26.15.1 (see `.nvmrc`) with npm 12.2.3 for CI parity. The minimum Node version is 22.19. See the [acceptance workflow](.github/workflows/verify.yml) for the CI environment. The renderer needs WebGL 2.
 
 ```sh
 # Repository root
