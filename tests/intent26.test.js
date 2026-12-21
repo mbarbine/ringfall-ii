@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {historicalSnapshotExpected} from "./helpers/historical-snapshot-expectation.js";
 import fixtures from "./fixtures/rules24-authority-baseline.json" with {type:"json"};
 import {createMatch,step} from "../src/simulation.js";
 import {Input} from "../src/input.js";
@@ -90,6 +91,7 @@ test("rules one through twenty-seven retain their complete authority snapshots",
         act:cycle===0?"punch":cycle===6?"kick":cycle===24?"grapple":cycle===40?"action":cycle===78?"jump":null};
       step(m,tick<360?[cmd,{}]:{});
     }
-    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),row.sha256,`rules ${rules}, seed ${seed}`);
+    const expected=historicalSnapshotExpected(`authority-${rules}-${seed}`,row.sha256);
+    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),expected,`rules ${rules}, seed ${seed} (${process.platform}/${process.arch})`);
   }
 });

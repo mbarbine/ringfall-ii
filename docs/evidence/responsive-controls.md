@@ -52,3 +52,65 @@ The fitted-rig tests measured peak hip steps of 263 mm across 32 breakfall
 cases and 232 mm across 24 faster casts, rounded to the nearest millimetre.
 These are sampled pose measurements. They do not establish visual quality
 from every camera angle.
+
+## December 21, 2026 Linux x64 snapshot follow-up
+
+Source revision `ca999e8169da98f2ea5b04fcfcfdc71e494ef4b7` was checked on Linux
+x64 with Node 24.24.0 / V8 13.6.233.17-node.66. The [preserved rules 15,
+seed 17 capture](authority-snapshots/dump-15-17.json) and the local result
+differed only at `players[0].z`: `0.00920808642556672` versus
+`0.009208086425566723`, a difference of two binary64 ULPs
+(`3.469446951953614e-18`). All other fields and events matched.
+
+The [test resolver](../../tests/helpers/historical-snapshot-expectation.js)
+now selects one exact expected digest for eight listed cases on Linux x64:
+rules 15–20 at seed 17, rules 25 Yard seed 9002, and rules 28 standard
+Crossfire seed 98312. Its [reference profile](../../tests/fixtures/historical-snapshot-linux-x64.json)
+retains each primary pin and records the earlier Linux reference from
+[revision 676a0bb](https://github.com/mbarbine/plathorm-FRWF-2/commit/676a0bb524a8aa3a3ff00048f69985fd23767f14).
+Existing Mac primary pins, baseline-file bytes, runtime code, archive sources
+and recorded tapes remain unchanged. No state rounding or primary re-pinning
+was performed. Missing or malformed profile metadata and unexpected primary
+pin changes fail explicitly. Unlisted cases and other hosts retain their
+existing strict primary expectation; they receive no qualification claim.
+
+The eight Linux references were verified against the immutable original
+Crossfire source at
+[`73e84b89`](https://github.com/mbarbine/plathorm-FRWF-2/commit/73e84b89f0c7f03d65f7debcbf0ff6078baa5ba5),
+with exact equality across **11,872 setup/tick comparisons** and final
+serialized states. That independent proof covers these eight cases only;
+the older Crossfire implementation is not the oracle for every later fixture.
+Separately, `node tools/audit-historical-authority.mjs --full` passed all
+**58 selected-pin cases** against the current authority and reports the
+bundled archive comparisons. These are distinct evidence sets.
+
+The initial six-file focused run passed 34/34 tests. After strict string-type
+validation was added, the resolver's eight tests passed, including rejection
+of array and nonstring metadata and incorrect outcomes. These results were
+obtained on Node 24.24.0.
+
+The complete `npm test` run on that cleanup base subsequently passed all
+**5,307 unit tests with zero failures or skips**, followed by all **252 CPU
+bookings** in `test:card` (36 bookings in each of seven formats). Runtime
+source for that run remained pinned to `ca999e8` throughout execution.
+
+An isolated integration copy based on main
+`0136163f5e4a5e3009ef76c3a3537fb7f88346a3`, including the subsequently merged
+clinch and contextual-control changes, then passed **82/82 tests with zero
+skips** across eleven files on Node 26.15.1 / V8 14.6.202.34-node.59. This
+covered the exact resolver, all three historical snapshot families, archive
+boundaries, clinch review, ground defenses, control guidance and grip behavior.
+The same copy passed the build and modern-boundary check; archive verification
+confirmed 6,936 original file entries. The earlier Mac record above was not
+rerun here. These are scoped integration results, not full Node 26 or browser
+release qualification.
+
+Main then advanced to `2aab7142f7ba4adfe42da12cbef64ebcf9fe2178` with additional
+clinch evidence, pose, camera and touch-layout changes. Those commits were
+preserved. A seven-file Node 26 recheck passed **72/72 tests with zero skips**
+covering clinch review, grip guidance and movement, arena loading and clock,
+landing calls and touch flicks; the updated build also passed. The cleanup's
+eleven implementation files matched the tested integration copy byte for byte.
+Local original-art verification remains incomplete: the sparse workspace lacks
+ten authoring assets and three public venue assets. This change preserves
+their repository entries and does not supply replacement bytes.

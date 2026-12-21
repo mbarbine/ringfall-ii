@@ -50,6 +50,8 @@ Run from full authorized repository root with original assets. Tools create evid
 | Card/rematches | npm run test:card; npm run test:rematches; inspect arguments in source |
 | Fight Lab | npm run test:fight-lab; npm run test:fight-lab:reciprocal -- --gate; [full match](fight-lab-full-match.mjs), [diversity](fight-lab-full-match-diversity.mjs) |
 | Atlas | node tools/roster-move-audit.mjs test-results/roster-move-audit "$(git rev-parse HEAD)"; ATLAS_BOUTS=70 node tools/move-atlas.mjs test-results/roster |
+| Atlas browser check | node tools/check-move-atlas-browser.mjs [html] [report.json] |
+| Controlled captures | [First Bell](first-bell-frames.mjs); [ringside review](.ringside-review.mjs); shared [capture runner](capture-first-bell.mjs) |
 | Grapple | node tools/roster-grips.mjs; node tools/capture-grips.mjs --roster; node tools/check-roster.mjs |
 | Ground | node tools/ground-matrix.mjs; node tools/ground-rigs.mjs; node tools/capture-grips.mjs --ground; node tools/capture-grips.mjs --ground-film |
 | Quality | node tools/build-quality.mjs; node tools/check-quality.mjs; [ground instructions](../docs/evidence/ground-review.md) |
@@ -60,5 +62,9 @@ Run from full authorized repository root with original assets. Tools create evid
 | Media | [cinema assets](cinema-assets/README.md); [R2 tool](r2-media.mjs), optional and gated |
 
 The authority snapshot diagnostic writes `test-results/authority-snapshots/dump-<rules>-<seed>.json` and prints its SHA-256 digest. Its output is rooted in this checkout even when invoked from another working directory. It does not update test baselines or the [preserved historical capture](../docs/evidence/authority-snapshots/dump-15-17.json).
+
+Run `node tools/first-bell-frames.mjs` for captures using the `performance` preset and default camera, or `node tools/.ringside-review.mjs` for the `cinema` preset and Ringside camera. Both use the shared runner, default to current rules, accept `--rules=31`, `--rules=32` or the current rules number, and retain `--reel`. Their outputs remain under `test-results/first-bell/rules-<rules>/` and `test-results/ringside-review/rules-<rules>/`, respectively. These are controlled pose fixtures; they do not qualify physical input or real-time performance.
+
+The atlas browser checker defaults to input `test-results/move-atlas/FRWF2-Move-Atlas.html` and ignored output `test-results/move-atlas/canvas-results.json`. Its first positional argument overrides the HTML input; its second overrides the report path. The report's parent directory is created when needed. This checks offline pose diagrams separately from gameplay rendering.
 
 Ground film requires Chromium and ffmpeg/libx264. Generated HTML needs companion data files. Verify arguments in actual source; never run expensive tests against public production or infer pass from tool presence. Raw artifacts local, curated review library separately. [Evidence hub](../docs/evidence/README.md).

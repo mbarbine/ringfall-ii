@@ -1,6 +1,7 @@
 // tests/pursuit.test.js
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {historicalSnapshotExpected} from "./helpers/historical-snapshot-expectation.js";
 import test from "node:test";
 import {createMatch,step} from "../src/simulation.js";
 import {roster,moves} from "../src/league.js";
@@ -125,7 +126,8 @@ test("Crossfire CPU finishes match the released rules 28 full state",()=>{
   ]) {
     const m=createMatch({rules:28,seed:98312,format,venue:"yard",difficulty:"hard"});
     while(!m.result && m.tick<54000)step(m);
-    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),digest);
+    const expected=historicalSnapshotExpected(`crossfire-${format}`,digest);
+    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),expected);
   }
 });
 

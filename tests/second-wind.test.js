@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {historicalSnapshotExpected} from "./helpers/historical-snapshot-expectation.js";
 import {createMatch,step} from "../src/simulation.js";
 import {variation} from "../src/variations.js";
 import {roster} from "../src/league.js";
@@ -19,7 +20,8 @@ test("prior rules 25 tapes retain the complete state from the December 13 build"
     [9002,"yard","1b4723a2ec322e452f2a1d3c5ab63a77f4c7bb5af1342411746bf9599d16b967"]]){
     const m=createMatch({seed,rules:25,venue});
     while(!m.result&&m.tick<18000)step(m);
-    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),hash);
+    const expected=historicalSnapshotExpected(`second-wind-${seed}`,hash);
+    assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),expected);
   }
 });
 test("landing on either side retires the dive and restores a standing punch queue",()=>{

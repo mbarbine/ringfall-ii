@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "description": "Exact historical full-state expectations for Linux x64; selects one preserved expectation per case and never changes runtime state.",
+  "profile": {
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "primaryEvidence": {
+    "revision": "1dc3ff2562ba7e74b480940262bc4fde8d59237d",
+    "path": "docs/evidence/responsive-controls.md",
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "24.15.0"
+  },
+  "verification": {
+    "revision": "ca999e8169da98f2ea5b04fcfcfdc71e494ef4b7",
+    "referenceRevision": "73e84b89f0c7f03d65f7debcbf0ff6078baa5ba5",
+    "fixtureRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+    "environment": {
+      "node": "v24.24.0",
+      "v8": "13.6.233.17-node.66",
+      "platform": "linux",
+      "arch": "x64"
+    },
+    "cases": 8,
+    "setupAndTickComparisons": 11872,
+    "method": "Exact initial, every-tick and final serialized-state equality against unchanged Crossfire source for these eight cases only.",
+    "scope": "This records the observed host. It does not qualify other Node versions, platforms, devices or current gameplay."
+  },
+  "overrides": [
+    {
+      "caseId": "authority-15-17",
+      "primarySha256": "d0f8489de2e317975bd4e0d4beeedb0409e7006b8dcbf87e2fd077c1c81227d0",
+      "expectedSha256": "efe01749b6759fb4eded6c7d1198935de59450131e1f5d0cab83abe6a748bd16",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "authority-16-17",
+      "primarySha256": "22746a777b008a7e82e4688c0e538fc31fc3f78b857360d84a1d5e642b07cc77",
+      "expectedSha256": "5b69e043229e69c9b2ecc44b83efe1d57545db0ebd6d5bd4e0be72f114b625e7",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "authority-17-17",
+      "primarySha256": "f60554e89bfb00a9a011b26bf28dee4e4733c71d9d3bdb9a51c3bce4fddd8077",
+      "expectedSha256": "554afec8f211291b2d6eb6c522889dc1cf9126bbf3a92cbebb35bf290c0cdaf4",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "authority-18-17",
+      "primarySha256": "286f92687a9eaf3504a522ba8a7fde8b903080c2f2b79177a522236a6999fe95",
+      "expectedSha256": "0d388a2a23e3d52abd714f33b032a6a8af96126e1483ebdce0b80cae1dce18cc",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "authority-19-17",
+      "primarySha256": "2929a4505fb88f0d384fba5a27659e76313b90d8debc5e79f89f9b376b1bbefd",
+      "expectedSha256": "43db2bb51d61bde4f60f4d0d1f7e740f3ea34839e2edf9f2f770c57feaa87e75",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "authority-20-17",
+      "primarySha256": "3e077cf77e53a32b533dfe03791aeb42616f8373fd2b394ad65c1c676044c334",
+      "expectedSha256": "c63681d2e0ca3685fac68eea0a1816adc14f0d8103d3d56c3f5b98795caae316",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/fixtures/rules24-authority-baseline.json"
+    },
+    {
+      "caseId": "second-wind-9002",
+      "primarySha256": "1b4723a2ec322e452f2a1d3c5ab63a77f4c7bb5af1342411746bf9599d16b967",
+      "expectedSha256": "374bd45292219b85a0910a643e96519c75a47bf8f96ea5f55b35acf7d3e5fc32",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/second-wind.test.js"
+    },
+    {
+      "caseId": "crossfire-standard",
+      "primarySha256": "ffb89ab9bcea99257d12b9e502097a3ef18eca90b84d290244ceb3d47a72193d",
+      "expectedSha256": "ff8faa10c3e70aa6e3dddb664d9947c5e4fca80d8d7aff357a26771708f9ba6a",
+      "sourceRevision": "676a0bb524a8aa3a3ff00048f69985fd23767f14",
+      "sourcePath": "tests/pursuit.test.js"
+    }
+  ]
+}

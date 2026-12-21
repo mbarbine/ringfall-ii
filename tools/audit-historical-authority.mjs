@@ -5,6 +5,7 @@ import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import * as live from "../src/simulation.js";
 import {snapshotRules} from "../src/archive/revisions.js";
+import {historicalSnapshotExpected} from "../tests/helpers/historical-snapshot-expectation.js";
 
 const flags=new Set(process.argv.slice(2));
 if([...flags].some(flag=>flag!=="--full"))throw Error("Usage: node tools/audit-historical-authority.mjs [--full]");
@@ -19,7 +20,7 @@ const manual=tick=>{
 const cases=fixtures.filter(row=>flags.has("--full")||(row.seed===17&&row.rules>=15&&row.rules<=20)).map(row=>({
   label:"authority-"+row.rules+"-"+row.seed,
   options:{rules:row.rules,seed:row.seed,ids:["chad","dale"],mode:"singles"},
-  limit:540,input:manual,expected:row.sha256
+  limit:540,input:manual,expected:historicalSnapshotExpected(`authority-${row.rules}-${row.seed}`,row.sha256)
 }));
 // Read the independent references from the same tests which assert them;
 // absence or an ambiguous changed format is an error, not a silent skip.
@@ -29,8 +30,8 @@ const oldTapes=[...second.matchAll(/\[(3831|9002),"(?:(dome|yard))","([a-f0-9]{6
 const crossfire=[...pursuit.matchAll(/\["(standard|brawl)","([a-f0-9]{64})"\]/g)];
 if(oldTapes.length!==2||new Set(oldTapes.map(m=>m[1])).size!==2||
    crossfire.length!==2||new Set(crossfire.map(m=>m[1])).size!==2)throw Error("Independent historical references could not be identified");
-for(const [,seed,venue,expected] of oldTapes)cases.push({label:"second-wind-"+seed,options:{rules:25,seed:Number(seed),venue},limit:18000,expected});
-for(const [,format,expected] of crossfire)cases.push({label:"crossfire-"+format,options:{rules:28,seed:98312,format,venue:"yard",difficulty:"hard"},limit:54000,expected});
+for(const [,seed,venue,expected] of oldTapes)cases.push({label:"second-wind-"+seed,options:{rules:25,seed:Number(seed),venue},limit:18000,expected:historicalSnapshotExpected(`second-wind-${seed}`,expected)});
+for(const [,format,expected] of crossfire)cases.push({label:"crossfire-"+format,options:{rules:28,seed:98312,format,venue:"yard",difficulty:"hard"},limit:54000,expected:historicalSnapshotExpected(`crossfire-${format}`,expected)});
 const candidates=[["live",live],...await Promise.all(snapshotRules.map(async rules=>[
   "archive-"+rules,await import("../src/legacy/rules"+rules+"/src/simulation.js")
 ]))];
