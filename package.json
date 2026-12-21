@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test --test-concurrency=1 tests/*.test.js && npm run test:card",
+    "test": "node tools/test-suite.mjs",
     "qualify": "node tools/qualify-release.mjs",
     "test:rematches": "node tools/rematches.mjs",
     "test:card": "node tools/fight-card.mjs 36",

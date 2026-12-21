@@ -45,6 +45,13 @@ export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=fa
 unset WRANGLER_ENV CLOUDFLARE_ENV CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_API_BASE_URL
 node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(major<22||major===22&&minor<19)throw Error("Node 22.19 or later required")'
 
+# npm ci replaces node_modules, including Three.js used late in the test suite.
+if ! mkdir .frwf-checkout.lock; then
+  echo "Cannot lock checkout. Wait for tests or deployment to finish. See docs/TESTING.md." >&2
+  exit 1
+fi
+trap 'rmdir .frwf-checkout.lock' EXIT
+
 # Install hooks, the browser build and local fixtures do not need deploy credentials.
 (
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
@@ -53,7 +60,7 @@ node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(maj
   if [[ "$checks" == full ]]; then
     npm run verify:art
     npm run verify:archive
-    npm test
+    FRWF_DEPLOY_LOCK=held npm test
   elif [[ "$checks" == fast ]]; then
     node --test tests/edge-limits.test.js tests/first-bell-receipts.test.js \
       tests/pointer-input.test.js tests/film-timing.test.js tests/frame-budget.test.js
@@ -73,10 +80,11 @@ node -e 'const [major,minor]=process.versions.node.split(".").map(Number);if(maj
 deploy=(./node_modules/.bin/wrangler deploy --config wrangler.jsonc --env "")
 if "$dry"; then
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-  exec "${deploy[@]}" --dry-run </dev/null
+  "${deploy[@]}" --dry-run </dev/null
+  exit 0
 fi
 log=$(mktemp)
-trap 'rm -f -- "$log"' EXIT
+trap 'rm -f -- "$log"; rmdir .frwf-checkout.lock' EXIT
 "${deploy[@]}" </dev/null 2>&1 | tee "$log"
 unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
 node tools/confirm-cloudflare.mjs "$log"

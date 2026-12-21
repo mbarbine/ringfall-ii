@@ -9,3 +9,4 @@ test-results/
 .DS_Store
 edge/media-manifest.generated.json
 wrangler.r2.generated.jsonc
+.frwf-checkout.lock/
