@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "scope": "Proposed Unleashed program extension phases 11–20; owner-gated, not feature freeze exit",
+  "gates": [
+    {
+      "id": "P11.mode-routes",
+      "phase": 11,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Qualify existing and approved modes, launchers, bookings and return paths with actual inputs, outcomes and explicit availability."
+    },
+    {
+      "id": "P11.progression",
+      "phase": 11,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify versioned character, career, cup, creation and save migration; duplicate results cannot advance progression twice; replay stays compatible."
+    },
+    {
+      "id": "P12.show-soak",
+      "phase": 12,
+      "requires": [
+        "automated",
+        "production"
+      ],
+      "criterion": "Record a 24-hour hosted exhibition soak, result identity, freshness, compute budget and recovery without a rendering browser as authority."
+    },
+    {
+      "id": "P12.spectator",
+      "phase": 12,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Verify spectator join, disconnect, reconnect, bounded replay and highlights on named devices."
+    },
+    {
+      "id": "P13.room-authority",
+      "phase": 13,
+      "requires": [
+        "automated",
+        "device"
+      ],
+      "criterion": "Verify room authority, ordered commands, leases, reconnect, admission, both seats and supported formats under measured WAN conditions."
+    },
+    {
+      "id": "P13.media-integrity",
+      "phase": 13,
+      "requires": [
+        "automated",
+        "production",
+        "review"
+      ],
+      "criterion": "For owner-approved R2 verify immutable bytes, Range/HEAD/ETag, cache, static fallback, authenticated serving and rollback; migration remains gated."
+    },
+    {
+      "id": "P13.edge-operations",
+      "phase": 13,
+      "requires": [
+        "automated",
+        "production"
+      ],
+      "criterion": "Record Worker/build/source identity, DO ownership, errors, costs and compatible rollback without billing changes."
+    },
+    {
+      "id": "P14.fight-lab",
+      "phase": 14,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Run preregistered seeded mirrored and unseen cohorts with actual traces and preserved failing seeds; record the charter 100000+ bout major-cycle target."
+    },
+    {
+      "id": "P14.evidence-integrity",
+      "phase": 14,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify exact revision, asset provenance, reproducible failure capsules, pass/fail/not-run and independent evidence review."
+    },
+    {
+      "id": "P15.mixed-input",
+      "phase": 15,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Qualify Run-Kick-Run, punch-kick-headbutt and throw-linked legal routes; ten eligible physical presses yield ten distinct visible attempts and recovery."
+    },
+    {
+      "id": "P15.contact-timing",
+      "phase": 15,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify distinct starts, contacts, defense/miss/interruption, cost, ownership, pose handoffs and no phantom combo credits in both seats."
+    },
+    {
+      "id": "P16.ground-routes",
+      "phase": 16,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Qualify existing and approved grounded, mount, drag and escape routes through normal inputs, defense, actual HP/cost and recovery."
+    },
+    {
+      "id": "P16.paired-fit",
+      "phase": 16,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Review actual rig support, body sizes, prone orientation, floor clearance, paired contact and defender agency without infinite mount or duplicate charge."
+    },
+    {
+      "id": "P17.traversal",
+      "phase": 17,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Exercise approved rope, apron, post, rebound, climb/descent, launch and return routes on four sides/corners, both directions and applicable ring venues."
+    },
+    {
+      "id": "P17.aerial-contact",
+      "phase": 17,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify actual launch, hit/miss/interrupt, floor and support, recovery, camera and replay/room agreement; no forced hits."
+    },
+    {
+      "id": "P18.motion-register",
+      "phase": 18,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Map all existing and approved moves to actor/receiver phases, motion, contact landmarks, recovery and audiovisual cues; count procedural/authored/tested/accepted separately."
+    },
+    {
+      "id": "P18.asset-provenance",
+      "phase": 18,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify original or cleared assets and FRWF capture rights, rig/clip/material/LOD manifests, hashes and actual contact; no proxy is authored performance."
+    },
+    {
+      "id": "P18.rendered-quality",
+      "phase": 18,
+      "requires": [
+        "automated",
+        "device",
+        "review"
+      ],
+      "criterion": "Qualify actual renders, anatomy/materials, motion, supported tiers, native GPUs and fallback against approved real footage."
+    },
+    {
+      "id": "P19.world-routes",
+      "phase": 19,
+      "requires": [
+        "automated",
+        "playtest"
+      ],
+      "criterion": "Qualify owner-approved district routes, collision, gates, activities and return; retain current hub while expansion gated."
+    },
+    {
+      "id": "P19.world-persistence",
+      "phase": 19,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Verify district/checkpoint persistence, migrations, interaction identity and loading/performance budgets."
+    },
+    {
+      "id": "P20.full-suite",
+      "phase": 20,
+      "requires": [
+        "automated",
+        "review"
+      ],
+      "criterion": "Record exact clean SHA suite, controls, art/archive, timing/contact, browser, room, Fight Lab and replay results; not-run is not acceptance."
+    },
+    {
+      "id": "P20.sustained-play",
+      "phase": 20,
+      "requires": [
+        "automated",
+        "device",
+        "playtest"
+      ],
+      "criterion": "Reproduce and resolve reported freeze; verify 10-minute active matches, 30-minute rematch and actual latency/frame budgets on named physical devices."
+    },
+    {
+      "id": "P20.creative-signoff",
+      "phase": 20,
+      "requires": [
+        "review",
+        "playtest"
+      ],
+      "criterion": "Record normal-speed real gameplay and approved FRWF comparison, human playability and creative approval; no severe unexplained defects."
+    },
+    {
+      "id": "P20.production-rollback",
+      "phase": 20,
+      "requires": [
+        "production",
+        "review"
+      ],
+      "criterion": "Verify authenticated Worker and served bytes, source/rules/package identity, smoke and compatible rollback; owner approval independent of accounting."
+    }
+  ]
+}
