@@ -4,7 +4,9 @@
 
 The branch started on [fdd966296f20374b096f912f8bc01abb3d286564](https://github.com/mbarbine/plathorm-FRWF-2/commit/fdd966296f20374b096f912f8bc01abb3d286564), including PR #103. It advanced to [7b3a91ff3f9745f2646521e8b185bf31557efc5d](https://github.com/mbarbine/plathorm-FRWF-2/commit/7b3a91ff3f9745f2646521e8b185bf31557efc5d) before integration testing. That revision includes the four aerial landing repairs.
 
-The tested runtime is [25876e41fafcbe268d5905fb83ae5d29b595dc3c](https://github.com/mbarbine/plathorm-FRWF-2/commit/25876e41fafcbe268d5905fb83ae5d29b595dc3c). [b96a6be3549d81c4d0eb4a3f95a1fbab6fc7b52e](https://github.com/mbarbine/plathorm-FRWF-2/commit/b96a6be3549d81c4d0eb4a3f95a1fbab6fc7b52e) adds three fitted presentation tests. The package stays at 0.5.1 with rules 39 and a 60 Hz simulation clock.
+The first tested runtime is [25876e41fafcbe268d5905fb83ae5d29b595dc3c](https://github.com/mbarbine/plathorm-FRWF-2/commit/25876e41fafcbe268d5905fb83ae5d29b595dc3c). [b96a6be3549d81c4d0eb4a3f95a1fbab6fc7b52e](https://github.com/mbarbine/plathorm-FRWF-2/commit/b96a6be3549d81c4d0eb4a3f95a1fbab6fc7b52e) adds three fitted presentation tests. The package stays at 0.5.1 with rules 39 and a 60 Hz simulation clock.
+
+The integrated candidate [ecec10d500cbb49b3196180d40f5830b3d9d27c1](https://github.com/mbarbine/plathorm-FRWF-2/commit/ecec10d500cbb49b3196180d40f5830b3d9d27c1) includes [855ce794d195fda569a6264f4fb543f6f1cf3252](https://github.com/mbarbine/plathorm-FRWF-2/commit/855ce794d195fda569a6264f4fb543f6f1cf3252), which updated the input system and object and climb controls during validation. The integration changed no simulation, rig, CPU or render-budget code from 25876e4.
 
 ## What a player can verify
 
@@ -102,3 +104,9 @@ The isolated `full-speed-liveness.spec.js` check passed on Chromium 156.0.8078.7
 | Sampled p95 draw submission | 9.2 ms | 22.0 ms |
 
 These are single runs with live input and different match histories. Draw submission includes CPU work and can exclude GPU completion. Its p95 rose even as observed frame gaps improved. The software renderer remains far below real time. The run confirms continued control and advancement on this host. Physical devices, hardware frame rates, long thermal runs, cross-browser play and public network testing remain open. No release or deployment is implied.
+
+## Checks after integrating 855ce79
+
+On ecec10d500cbb49b3196180d40f5830b3d9d27c1 the production build, 128 focused Kinetic and input cases, all 102 cases in the incoming context-control check, and 406 control tests passed. These groups overlap. Art and archive verification, modern and legacy checks and the source audit passed again. The full suite, stock fight card, room integration, contact checks, CPU comparisons and frame captures above ran before this final input and HUD merge.
+
+The five Playwright checks passed on the integrated static build. These covered keyboard and touch entrance Kicks, an interrupted touch Kick, active Quick Match and native audio with scheduled mute. The same Chromium and SwiftShader setup advanced 603 ticks in 75.38 seconds, or 8.00 ticks per wall second. The 34 samples had a median frame gap of 578.2 ms, p95 frame gap of 639.5 ms and p95 draw submission of 33.4 ms. Software rendering remains a real-time limitation. The broader context browser journey and physical hardware tests were not run in this pass.
