@@ -1,10 +1,11 @@
 // tests/browser/visual-action-qualification.spec.js
 import {test,expect} from "@playwright/test";
+import {moveAt,currentRules} from "../../src/league.js";
 
 for(const [key,act,kind] of [["j","punch","P"],["k","kick","K"]]){
   test("ten deliberate "+act+" edges produce ten distinct presented attempts",async({page},info)=>{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
-    await page.goto("/?visualAudit=1");
+    await page.goto("/?visualAudit=1&gameplayEvidence=1");
     await page.locator("[data-mode=training]").click();
     await page.locator("#drill").selectOption("timing");
     await page.locator("#controls").click();
@@ -20,7 +21,19 @@ for(const [key,act,kind] of [["j","punch","P"],["k","kick","K"]]){
     finally{await page.keyboard.up("a");}
     const report=()=>page.evaluate(()=>window.frwfVisualAudit());
     try{
-      for(let n=0;n<10;n++){await page.keyboard.press(key);await page.waitForTimeout(50);}
+      // Preserve rapid edges, but only ask for attempts the wrestler can pay for.
+      for(let n=0;n<10;n++){
+        if(act==="kick" && n===5){
+          await expect.poll(async()=>(await report()).rows.filter(r=>r.act===act&&r.status==="started").length,{timeout:15000}).toBe(5);
+          const cost=5*moveAt("front_kick",currentRules).staminaCost;
+          await expect.poll(()=>page.evaluate(()=>{
+            const player=window.frwfGameplayEvidence(true).latest.players[0];
+            return player.mode==="ready"?player.stamina:0;
+          }),{timeout:20000}).toBeGreaterThanOrEqual(cost);
+        }
+        await page.keyboard.press(key);
+        await page.waitForTimeout(50);
+      }
       await expect.poll(async()=>(await report()).rows.filter(r=>r.act===act).length,{timeout:90000}).toBe(10);
       await expect.poll(async()=>(await report()).rows.filter(r=>r.act===act&&r.status==="started"&&r.kind===kind&&r.frames>=2&&r.motion>=.08).length,{timeout:90000}).toBe(10);
       const result=await report();
