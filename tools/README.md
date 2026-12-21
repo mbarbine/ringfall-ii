@@ -1,0 +1,23 @@
+# Tool catalog
+
+Run from full authorized repository root with original assets. Tools create evidence, not release authorization. [Testing](../docs/TESTING.md) / [coverage](../docs/GAMEPLAY-COVERAGE.md).
+
+| Goal | Current command or source |
+|---|---|
+| Inventory | npm run audit:unleashed; [inventory](unleashed-inventory.mjs) |
+| Historical | npm run check:modern; npm run test:legacy; npm run verify:archive |
+| Assets/build | npm run verify:art; npm run build; npm run check:edge |
+| Combat | npm run test:controls; npm run test:timing; npm run test:contact |
+| Card/rematches | npm run test:card; npm run test:rematches; inspect arguments in source |
+| Fight Lab | npm run test:fight-lab; npm run test:fight-lab:reciprocal -- --gate; [full match](fight-lab-full-match.mjs), [diversity](fight-lab-full-match-diversity.mjs) |
+| Atlas | node tools/roster-move-audit.mjs test-results/roster-move-audit "$(git rev-parse HEAD)"; ATLAS_BOUTS=70 node tools/move-atlas.mjs test-results/roster |
+| Grapple | node tools/roster-grips.mjs; node tools/capture-grips.mjs --roster; node tools/check-roster.mjs |
+| Ground | node tools/ground-matrix.mjs; node tools/ground-rigs.mjs; node tools/capture-grips.mjs --ground; node tools/capture-grips.mjs --ground-film |
+| Quality | node tools/build-quality.mjs; node tools/check-quality.mjs; [ground instructions](../docs/evidence/ground-review.md) |
+| Standing | [audit](standing-strike-audit.mjs), [chain](standing-strike-chain-audit.mjs), [defense](standing-strike-defense-audit.mjs), corresponding browser check tools |
+| Browser | npm run test:gameplay-evidence; npm run test:browser |
+| Show/rooms | npm run test:show; npm run test:rooms |
+| Release | [qualify wrapper](qualify-release.mjs), [checker](check-unleashed-gates.mjs), [asset verifier](release-evidence.mjs); known gaps in testing guide |
+| Media | [cinema assets](cinema-assets/README.md); [R2 tool](r2-media.mjs), optional and gated |
+
+Ground film requires Chromium and ffmpeg/libx264. Generated HTML needs companion data files. Verify arguments in actual source; never run expensive tests against public production or infer pass from tool presence. Raw artifacts local, curated review library separately. [Evidence hub](../docs/evidence/README.md).

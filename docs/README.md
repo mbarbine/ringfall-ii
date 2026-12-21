@@ -1,0 +1,23 @@
+# FRWF2 documentation hub
+
+**Current program: 0.5.1 stabilization → 1.0.0 Unleashed**. Review dated December 21, 2026. Source and test evidence are separate from deployment.
+
+![Existing Ringfall II match desk capture](media/match-desk.jpg)
+
+*Existing project screenshot, not a new 1.0 render or proof of current production.*
+
+| Audience | Canonical starting point |
+|---|---|
+| Players | [Play guide](../README.md), [controls](controls.md), [visual library](evidence/index.html) |
+| Product and leads | [1.0 execution roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [current state / 0–20 gaps](CURRENT-STATE.md), [original roadmap](UNLEASHED-ROADMAP-0-20.md) |
+| Engineers | [Architecture](ARCHITECTURE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md), [contributing](../CONTRIBUTING.md) |
+| Development agents | [AGENTS](../AGENTS.md), [agentic development](AGENTIC-DEVELOPMENT.md) |
+| QA / creative reviewers | [Testing and Playwright](TESTING.md), [gameplay coverage](GAMEPLAY-COVERAGE.md), [visual review](VISUAL-REVIEW.md), [evidence](evidence/README.md) |
+| FRWF performers / art team | [Capture and photography](FRWF-CAPTURE-PRODUCTION.md), [cinema generator](../tools/cinema-assets/README.md) |
+| Operations / release | [Operations](operations.md), [qualification](UNLEASHED-QUALIFICATION.md), [tools](../tools/README.md) |
+
+The owner-directed freeze and execution overlay govern sequencing. The adopted [charter](ringfall-unleashed-plan.md), phase IDs and original acceptance targets remain intact. Exact-revision tests, approved human/device reviews and authenticated deployment receipts establish behavior. Historical reports retain original scope; merged PRs, screenshots and generated poses are not release signoff. Mermaid diagrams render on GitHub.
+
+## Existing implementation archive
+
+[Combat repair](combat-repair-plan.md) · [modern runtime](UNLEASHED-MODERN-RUNTIME.md) · [context matrix](UNLEASHED-CONTEXTUAL-QUALIFICATION.md) · [gameplay evidence](UNLEASHED-GAMEPLAY-EVIDENCE.md) · [kinetics](UNLEASHED-KINETIC-MOVEMENT.md) · [paired motion](UNLEASHED-PAIRED-MOTION.md) · [ground review](evidence/ground-review.md) · [GPU lab](UNLEASHED-GPU-ARENA.md) · [HDR](UNLEASHED-HDR-PRESENTATION.md) · [media](UNLEASHED-AUDIO-MEDIA-POLISH.md) · [R2 proposal](UNLEASHED-R2-MEDIA.md) · [world](environment-connected-world.md) · [adaptive personalities](UNLEASHED-ADAPTIVE-PERSONALITIES.md) · [release history](release-history.md) · [historical architecture inventory](architecture-inventory.md) · [source reconciliation](051-source-reconciliation.md).

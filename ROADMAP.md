@@ -1,5 +1,11 @@
 # Ringfall II production roadmap
 
+## Binding execution overlay · December 21, 2026
+
+[Full 1.0 schedule and freeze batches](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md) · [Phase 0–20 maturity and gaps](docs/CURRENT-STATE.md) · [Gameplay coverage](docs/GAMEPLAY-COVERAGE.md) · [Original FRWF capture production](docs/FRWF-CAPTURE-PRODUCTION.md).
+
+0.5.1 feature freeze: complete and qualify every currently exposed capability before scope expansion. June 21, 2027 target is conditional on acceptance and FRWF capture capacity. Preserve all earlier obligations and archives. Historical roadmap text below is not fresh qualification.
+
 **Unleashed expanded execution:** [Phase 0–20 roadmap](docs/UNLEASHED-ROADMAP-0-20.md) · [Implementation specification and ledger](docs/UNLEASHED-IMPLEMENTATION-0-20.md). The adopted charter and qualification gates remain binding.
 
 **Contact Repair · 0.5.1 · rules 39**

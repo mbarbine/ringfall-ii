@@ -1,5 +1,9 @@
 # Working on Front Royal Wrestling Federation
 
+## Required operating contract — feature freeze
+
+Read [docs hub](docs/README.md), [blockers](docs/CURRENT-STATE.md), [execution batches](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md), [agentic development](docs/AGENTIC-DEVELOPMENT.md), [coverage](docs/GAMEPLAY-COVERAGE.md), [testing](docs/TESTING.md). Start every pass with current main/PRs and exact evidence. Prioritize actual freeze reproduction, controls, locks and paired combat; complete existing behavior. No new move families, runtime mocap integration, R2 migration, expanded world or experimental AI until owner gate. No shortening motion to hide defects. Preserve fixed 60 Hz authority, deterministic recordings, archive bytes, blood/reduced motion and accessibility. Preserve concurrent work; no force push or unqualified runtime merge/deploy. Exact SHAs and actual pass/fail/not-run evidence mandatory. Never claim agents launched or background work unless actually executed. Raw performer media requires rights and authorized access; see [FRWF capture](docs/FRWF-CAPTURE-PRODUCTION.md). Original guidance follows.
+
 The direction is superhuman wrestling in a believable Front Royal, Virginia. Keep gravity, balance, light, contact and human reactions legible, even on an exaggerated move. Preserve each wrestler's identity, gear coverage, familiar moves and local controls.
 
 - Use actual replay frames to evaluate motion. Check the approach, first contact, load, release, fall and recovery, from each side and at slow speed. Include prone, ringside and crowded angles.

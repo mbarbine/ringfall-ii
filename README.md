@@ -1,5 +1,13 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Current development: feature freeze and 1.0
+
+**Existing gameplay first.** [Documentation hub](docs/README.md) · [Current status / gaps](docs/CURRENT-STATE.md) · [26-week execution roadmap](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Cloudflare diagrams](docs/CLOUDFLARE-ARCHITECTURE.md) · [Playwright and acceptance](docs/TESTING.md) · [Move coverage](docs/GAMEPLAY-COVERAGE.md) · [FRWF mocap and photography](docs/FRWF-CAPTURE-PRODUCTION.md) · [Visual review](docs/VISUAL-REVIEW.md) · [Contributing](CONTRIBUTING.md).
+
+![Existing Ringfall II match desk](docs/media/match-desk.jpg)
+
+Open the [per-move review library](docs/evidence/quality.html) from a full checkout. Current package 0.5.1 / rules 39; this is not verified live deployment or 1.0 visual quality. New features deferred until existing gameplay is qualified and owner approves. Earlier versioned guide is retained below.
+
 **Unleashed development:** [current changes, gates and remaining work](docs/UNLEASHED-IMPLEMENTATION.md).
 
 [Play Ringfall II](https://frwf2.ja1.io/) · [Watch the continuous show](https://frwf2.ja1.io/exhibition.html) · [Screenshot repair and execution plan](docs/combat-repair-plan.md) · [Check the live build](https://frwf2.ja1.io/api/release)
