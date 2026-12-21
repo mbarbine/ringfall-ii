@@ -1,0 +1,14 @@
+{
+ "rasteira_sweep_kick":[[104,1557,1,"leg","stun"]],
+ "crane_calf_kick":[[70,1458,0,"leg","stun"]],
+ "ankle_calf_kick":[[84,191,1,"leg","stun"]],
+ "hip_reap_kick":[[29,1465,1,"leg","stun"],[99,342,0,"leg","stun"]],
+ "switch_low_kick":[[29,1864,0,"leg","stun"]],
+ "inside_shin_kick":[[20,805,1,"leg","stun"],[24,2805,0,"leg","stun"]],
+ "jumping_knee":[[78,2354,0,"body","down"]],
+ "step_kick":[[1,63,0,"body","stun"],[2,1702,1,"body","stun"]],
+ "axe_kick":[[123,5301,0,"head","stun"]],
+ "crescent_axe_kick":[[55,1755,0,"head","down"]],
+ "fan_crescent_kick":[[56,2296,0,"head","stun"]],
+ "arc_kick":[[3,3102,1,"head","stun"],[22,3247,0,"head","down"]]
+}

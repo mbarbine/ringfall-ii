@@ -22,6 +22,17 @@ test('all audited batches have one actual guard and miss fixture per move',()=>{
    Object.keys(standingStrikeBatches[batch]).sort());
 });
 
+test('defense proof rejects a repeated move or a spent attack as its clean twin',()=>{
+ const c=defenseCases[0];
+ for(const mutate of [p=>{p.actionInstance++;},p=>{p.hit=true;}]){
+  const map=defenseBaselines([c]);
+  const from=[...map.values()][0].get(c.start).players[c.slot];
+  mutate(from);
+  assert.throws(()=>defenseWindow(c,map),/same unresolved attack/);
+ }
+ assert.throws(()=>defenseWindow({...c,start:c.tick},defenseBaselines([c])),/same unresolved attack/);
+});
+
 for(const c of defenseCases)test(`${c.move} ${c.kind}: outcome and both fitted rigs`,async()=>{
  const {frames,record,instance,hit,first}=defenseWindow(c,baselines);
  const target=1-c.slot,rewind=frames.get(first),before=frames.get(record.t-1),resolved=frames.get(record.t);
@@ -31,7 +42,7 @@ for(const c of defenseCases)test(`${c.move} ${c.kind}: outcome and both fitted r
  assert.ok(resolved.players[target].mode!=='down');
  const recs=[...frames].flatMap(([t,m])=>m.events.filter(e=>e.t===t&&e.t>first&&matchingStrike(e,c)));
  assert.equal(recs.length,1);
- if(c.batch==='batch5'&&rewind.players[c.slot].combo?.code){
+ if(['batch5','batch6'].includes(c.batch)&&rewind.players[c.slot].combo?.code){
   assert.equal(resolved.players[c.slot].combo,null,'a guarded or missed link cannot keep an old confirmed prefix');
   assert.ok(!resolved.events.some(e=>e.t===record.t&&e.slot===c.slot&&e.type==='combo'));
  }

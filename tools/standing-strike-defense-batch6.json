@@ -1,0 +1,14 @@
+{
+ "rasteira_sweep_kick":{"guard":[104,1557,1,1546,"guard",0,0,"block","block"],"miss":[104,1557,1,1546,"dodge",0,0,"miss","short"]},
+ "crane_calf_kick":{"guard":[70,1458,0,1455,"guard",0,0,"block","block"],"miss":[70,1458,0,1455,"dodge",0,0,"miss","evade"]},
+ "ankle_calf_kick":{"guard":[84,191,1,190,"guard",0,0,"block","block"],"miss":[84,191,1,190,"dodge",0,0,"miss","evade"]},
+ "hip_reap_kick":{"guard":[29,1465,1,1464,"guard",0,0,"block","block"],"miss":[29,1465,1,1464,"dodge",0,0,"miss","evade"]},
+ "switch_low_kick":{"guard":[29,1864,0,1853,"guard",0,0,"block","block"],"miss":[29,1864,0,1853,"dodge",0,0,"miss","short"]},
+ "inside_shin_kick":{"guard":[20,805,1,794,"guard",0,0,"block","block"],"miss":[20,805,1,794,"dodge",0,0,"miss","short"]},
+ "jumping_knee":{"guard":[78,2354,0,2339,"guard",0,0,"block","block"],"miss":[78,2354,0,2339,"dodge",0,0,"miss","short"]},
+ "step_kick":{"guard":[1,63,0,56,"guard",0,0,"parry","block"],"miss":[1,63,0,56,"dodge",0,0,"miss","evade"]},
+ "axe_kick":{"guard":[123,5301,0,5287,"guard",0,0,"block","block"],"miss":[123,5301,0,5287,"dodge",0,0,"miss","short"]},
+ "crescent_axe_kick":{"guard":[55,1755,0,1741,"guard",0,0,"block","block"],"miss":[55,1755,0,1741,"dodge",0,0,"miss","short"]},
+ "fan_crescent_kick":{"guard":[56,2296,0,2285,"guard",0,0,"block","block"],"miss":[56,2296,0,2285,"dodge",0,0,"miss","short"]},
+ "arc_kick":{"guard":[3,3102,1,3091,"guard",0,0,"block","block"],"miss":[3,3102,1,3091,"dodge",0,0,"miss","short"]}
+}

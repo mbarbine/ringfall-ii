@@ -17,12 +17,18 @@ import batch5_defense from './standing-strike-defense-batch5.json' with {type:'j
 import batch5_links from './standing-strike-linked-batch5.json' with {type:'json'};
 import batch5_named from './standing-strike-named-batch5.json' with {type:'json'};
 
+import batch6_hits from './standing-strike-audit-batch6.json' with {type:'json'};
+import batch6_defense from './standing-strike-defense-batch6.json' with {type:'json'};
+import batch6_links from './standing-strike-linked-batch6.json' with {type:'json'};
+import batch6_named from './standing-strike-named-batch6.json' with {type:'json'};
+
 export const standingAuditBatches=Object.freeze({
  original:Object.freeze({count:20,hits:original_hits}),
  next50:Object.freeze({count:50,hits:next50_hits,defense:next50_defense,links:next50_links,named:next50_named}),
  next24:Object.freeze({count:24,hits:next24_hits,defense:next24_defense,links:next24_links,named:next24_named}),
  batch4:Object.freeze({count:20,hits:batch4_hits,defense:batch4_defense,links:batch4_links,named:batch4_named}),
  batch5:Object.freeze({count:16,hits:batch5_hits,defense:batch5_defense,links:batch5_links,named:batch5_named}),
+ batch6:Object.freeze({count:12,hits:batch6_hits,defense:batch6_defense,links:batch6_links,named:batch6_named}),
 });
 export const standingStrikeBatches=Object.freeze(Object.fromEntries(Object.entries(standingAuditBatches).map(([id,b])=>[id,b.hits])));
 export const standingDefenseBatches=Object.freeze(Object.fromEntries(Object.entries(standingAuditBatches).filter(([,b])=>b.defense).map(([id,b])=>[id,b.defense])));

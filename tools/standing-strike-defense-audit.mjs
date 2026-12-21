@@ -34,14 +34,16 @@ export const matchingStrike=(event,c)=>event.move===c.move&&event.attacker===c.s
 export function defenseWindow(c,baselines){
  const baseline=baselines.get(baselineKey(c)),original=baseline?.get(c.tick);
  const hit=original?.events.find(e=>e.t===c.tick&&matchingStrike(e,c)&&e.outcome==='hit');
- const from=baseline?.get(c.start);
- if(!hit||from?.players[c.slot].action!==c.move)
-  throw new Error('Missing original clean hit or committed attack: '+c.move);
+ const from=baseline?.get(c.start),beforeHit=baseline?.get(c.tick-1)?.players[c.slot];
+ const committed=from?.players[c.slot];
+ if(!hit||!(c.start<c.tick)||committed?.action!==c.move||committed.hit||
+    beforeHit?.action!==c.move||beforeHit.hit||beforeHit.actionInstance!==committed.actionInstance)
+  throw new Error('Missing original clean hit from the same unresolved attack: '+c.move);
  const m=structuredClone(from),p=1-c.slot,instance=m.players[c.slot].actionInstance,first=m.tick;
  const frames=new Map([...baseline].filter(([t])=>t<=first));
  let record=null;
  for(;m.tick<c.tick+34&&!m.result;){
-  const age=m.tick-first;
+  const {action:currentMove,actionInstance:currentInstance}=m.players[c.slot],age=m.tick-first;
   const defend=c.input==='guard'?{guard:true}:c.input==='run'?{x:c.x,z:c.z,run:true}:
    age===0?{act:c.input,x:c.x,z:c.z}:{x:c.x,z:c.z,run:true};
   // Follow the already committed move; block any new attacks after the
@@ -51,6 +53,8 @@ export function defenseWindow(c,baselines){
   frames.set(m.tick,structuredClone(m));
   if(!record){
    record=m.events.find(e=>e.t===m.tick&&matchingStrike(e,c));
+   if(record&&(currentMove!==c.move||currentInstance!==instance))
+    throw Error('Defense resolved a different attack instance: '+c.move);
    if(record&&record.type!==c.type)throw new Error(c.move+' expected '+c.type+' but got '+record.type);
   }
   if(record && m.tick>=record.t+12)break;
