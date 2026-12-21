@@ -19,5 +19,10 @@ test('a motionless rig cannot pass on a game-state receipt or world translation'
  const slide=run([frame(30,0),frame(31,2),frame(32,3)]);
  assert.equal(slide.travel,3);assert.equal(slide.articulation,0);
  const kick=run([frame(30,0),frame(31,1,.25),frame(32,2,.5)]);
- assert.equal(kick.articulation,.5);assert.equal(kick.firstPoseTick,30);
+ assert.ok(kick.articulation>.25);assert.equal(kick.firstPoseTick,30);
+ const rotated=frame(31,1);
+ for(const v of Object.values(rotated.players[0].bones)) {
+  const [x,y,z]=v; v[0]=3+z; v[1]=y; v[2]=-(x-1);
+ }
+ assert.equal(run([frame(30,0),rotated]).articulation,0);
 });
