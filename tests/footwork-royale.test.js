@@ -57,3 +57,48 @@ test("retreat creates space across seeds without reading human commands",()=>{
   }
   assert.ok(counts[1]>=14 && counts[1]>counts[0],String(counts));
 });
+
+for(const range of [.95,1.3,1.6]){
+  test("opening controls at "+range+" m",()=>{
+    for(const act of ["punch","kick","grapple"]){
+      const m=createMatch({mode:"singles",spacing:"footwork-v3",seed:1,venue:"dome"});
+      const [a,b]=m.players;
+      Object.assign(a,{x:0,z:0});
+      Object.assign(b,{x:range,z:0});
+      step(m,{0:{act}});
+      if(act==="grapple" && range<=1.4){
+        assert.equal(a.mode,"grip");
+        assert.equal(b.mode,"held");
+      }else{
+        assert.equal(a.mode,"attack");
+        if(act==="grapple")assert.equal(a.action,"grapple_miss");
+        else assert.ok(a.action && a.action!=="grapple_miss");
+      }
+    }
+  });
+  test("retreat from "+range+" m at bell and established neutral",()=>{
+    for(const settled of [false,true]){
+      let opened=0;
+      for(let seed=1;seed<=20;seed++){
+        const m=createMatch({mode:"singles",spacing:"footwork-v3",seed,venue:"dome"});
+        const [a,b]=m.players;
+        if(settled){m.tick=600;a.age=b.age=40;}
+        Object.assign(a,{x:0,z:0});
+        Object.assign(b,{x:range,z:0});
+        for(let tick=0;tick<30;tick++)step(m,{0:{x:-1,z:0}});
+        if(Math.hypot(a.x-b.x,a.z-b.z)>range+.3)opened++;
+      }
+      assert.ok(opened>=(settled?(range<1.4?17:12):18),String(opened));
+    }
+  });
+}
+test("standing CPU can still secure a sustained in-range grab",()=>{
+  const m=createMatch({mode:"singles",spacing:"footwork-v3",seed:1,venue:"dome"});
+  const [a,b]=m.players;
+  m.tick=600;a.age=b.age=40;
+  Object.assign(a,{x:0,z:0});Object.assign(b,{x:1,z:0});
+  const propose=()=>cpuCommand(m,b,{act:"grapple"});
+  assert.equal(propose().act,undefined);
+  m.tick+=8;
+  assert.equal(propose().act,"grapple");
+});

@@ -77,7 +77,7 @@ function moodOf(m, f) {
 function footwork(m,f,rival,cmd,brain,dist,dx,dz,delay) {
   // Read only the previous physics step. Hold the current line briefly
   // when the rival breaks away, then let normal pursuit resume.
-  const measured=m.options.spacing==="footwork-v2";
+  const measured=m.options.spacing==="footwork-v2" || m.options.spacing==="footwork-v3";
   const retreat=measured && rival.vx*dx+rival.vz*dz < -1.1;
   if(f.mode!=="ready" || rival.mode!=="ready" || f.outside || rival.outside ||
      f.launch || f.reserveGoal || cmd.guard || f.runTicks || (cmd.run && !retreat) ||
@@ -88,7 +88,9 @@ function footwork(m,f,rival,cmd,brain,dist,dx,dz,delay) {
   const inward=-dx*(cmd.x||0)-dz*(cmd.z||0);
   if(inward<-.05)return cmd;
   let plan=brain.stepPlan;
-  if(!plan || plan.slot!==rival.slot || plan.until<=m.tick) {
+  const breakaway=m.options.spacing==="footwork-v3" && retreat && dist<1.98 &&
+    m.tick>=(brain.readAgain??0) && plan && plan.x*dx+plan.z*dz<0;
+  if(!plan || plan.slot!==rival.slot || plan.until<=m.tick || breakaway) {
     const tired=f.stamina<24;
     const roll=sample(m,f,m.tick,9161);
     const hesitate=retreat && dist<1.98 && m.tick>=(brain.readAgain??0);
@@ -126,6 +128,29 @@ export function cpuCommand(m, f, cmd) {
   const delay = Math.max(0, params.reactionDelayTicks + persona.patience + brain.mood.patience);
   const dist = Math.hypot(rival.x - f.x, rival.z - f.z) || 1;
   const dx = (f.x - rival.x) / dist, dz = (f.z - rival.z) / dist;
+  // Give the bell and a simultaneous return to neutral a reaction beat.
+  // Established pressure, counters and booked actions keep their priority.
+  const opening=m.tick<=Math.max(9,Math.min(15,delay));
+  const reset=f.age<7 && rival.age<7 && !f.pendingPresses?.length &&
+    !f.combo?.code?.length && !f.wire && !f.reserveGoal && !f.rebound;
+  if(m.options.spacing==="footwork-v3" && (opening || reset) &&
+     dist<1.85 && f.mode==="ready" && rival.mode==="ready" &&
+     !heldPiece(m,f.slot) && !f.commit && !f.launch && !f.runTicks &&
+     !f.outside && !rival.outside && !cmd.guard)return issue({});
+  // A standing grab needs a visible reach decision. Recheck distance on
+  // the next proposal instead of pulling a retreating rival into a tie.
+  if(m.options.spacing==="footwork-v3" && f.mode==="ready" && rival.mode==="ready" &&
+     !f.commit && !f.pendingPresses?.length && !f.runTicks && !f.launch &&
+     !cmd.run && !cmd.guard && !heldPiece(m,f.slot) && !f.reserveGoal &&
+     !f.combo?.code?.length && !f.wire && cmd.act==="grapple" && dist<=1.4){
+    const read=brain.gripRead;
+    if(!read || read.slot!==rival.slot || m.tick>read.until+12){
+      brain.gripRead={slot:rival.slot,until:m.tick+Math.max(4,Math.min(8,delay))};
+      return issue({});
+    }
+    if(m.tick<read.until)return issue({});
+    delete brain.gripRead;
+  }
   const behind = (rival.hp - f.hp) / 100;
   const desperate = behind >= persona.desperation && m.tick > (m.limit ?? Infinity) * .4;
   const holding = heldPiece(m, f.slot);
@@ -183,7 +208,7 @@ export function cpuCommand(m, f, cmd) {
         return issue({ x: mx / gap, z: mz / gap, run: gap > 2.4 });
       }
     } else if (brain.cornerPlan) brain.cornerPlan = null;
-    if((m.options.spacing==="footwork-v1" || m.options.spacing==="footwork-v2") && !holding)
+    if((m.options.spacing==="footwork-v1" || m.options.spacing==="footwork-v2" || m.options.spacing==="footwork-v3") && !holding)
       return issue(footwork(m,f,rival,cmd,brain,dist,dx,dz,delay));
     return issue(cmd);
   }

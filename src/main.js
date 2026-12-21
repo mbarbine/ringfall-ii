@@ -1790,7 +1790,7 @@ async function play(
         gameOptions.impactPolicy=surfaceImpactPolicy;
       }
       if(!saved && !branch && !options.gymId && !titleRun && !outing &&
-         ["singles","royale"].includes(gameOptions.mode))gameOptions.spacing="footwork-v2";
+         ["singles","royale"].includes(gameOptions.mode))gameOptions.spacing="footwork-v3";
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(
