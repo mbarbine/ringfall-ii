@@ -8682,6 +8682,138 @@
       "semanticStatus": "unreviewed; possible alias or existing mechanic",
       "motionStatus": "category silhouette proxy; no authored clip",
       "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-jujutsu-jujutsu-inspired-side-control-silhouette",
+      "title": "Jujutsu-inspired side control silhouette",
+      "category": "rear-grip",
+      "style": "jujutsu",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-jujutsu-jujutsu-inspired-turning-throw-silhouette",
+      "title": "Jujutsu-inspired turning throw silhouette",
+      "category": "throw",
+      "style": "jujutsu",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-jujutsu-jujutsu-inspired-paired-release-silhouette",
+      "title": "Jujutsu-inspired paired release silhouette",
+      "category": "counter",
+      "style": "jujutsu",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-catch-catch-inspired-seated-escape",
+      "title": "Catch-inspired seated escape",
+      "category": "ground-defense",
+      "style": "catch",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-catch-catch-wrestling-cradle-game-hold",
+      "title": "Catch wrestling cradle game-hold",
+      "category": "submission-pin",
+      "style": "catch",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-catch-catch-wrestling-standing-tie",
+      "title": "Catch wrestling standing tie",
+      "category": "front-grip",
+      "style": "catch",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-mma-cage-clinch-exchange-silhouette",
+      "title": "Cage-clinch exchange silhouette",
+      "category": "close",
+      "style": "mma",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-mma-moving-level-change-silhouette",
+      "title": "Moving level-change silhouette",
+      "category": "running",
+      "style": "mma",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-mma-ground-transition-exchange",
+      "title": "Ground transition exchange",
+      "category": "ground-offense",
+      "style": "mma",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-mma-strike-to-grapple-interruption",
+      "title": "Strike-to-grapple interruption",
+      "category": "counter",
+      "style": "mma",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
+    },
+    {
+      "id": "research-mma-open-stance-level-change-reset",
+      "title": "Open-stance level-change reset",
+      "category": "movement",
+      "style": "mma",
+      "scope": "research-only",
+      "nameMatch": [],
+      "classification": "no-exact-name-or-id-match",
+      "semanticStatus": "unreviewed; possible alias or existing mechanic",
+      "motionStatus": "category silhouette proxy; no authored clip",
+      "implementationStatus": "not a live move ID; not implemented by this atlas"
     }
   ],
   "existing": [
@@ -11380,5 +11512,179 @@
       "name": "Apron pull-out",
       "category": "mat"
     }
-  ]
+  ],
+  "runtimeContextReference": {
+    "source": "tests/contextual-motion-input.test.js",
+    "count": 26,
+    "labels": [
+      "ready",
+      "sprint",
+      "sprint-low-reserve",
+      "sprint-guard-contact",
+      "rebound",
+      "coast",
+      "running-jump",
+      "running-jump-last-tick",
+      "running-jump-expired",
+      "standing-jump",
+      "perched",
+      "perched-outside",
+      "perched-eliminated",
+      "confirmed-attack",
+      "unconfirmed-attack",
+      "grip",
+      "held",
+      "throw",
+      "thrown",
+      "down",
+      "stun",
+      "dodge",
+      "ring-in",
+      "ring-out",
+      "caught",
+      "taunt"
+    ],
+    "caveat": "Labels identify existing selector fixture shapes only; drawings do not execute them."
+  },
+  "contextSets": {
+    "hand": [
+      "ready",
+      "confirmed-attack",
+      "unconfirmed-attack",
+      "coast",
+      "stun"
+    ],
+    "leg": [
+      "ready",
+      "confirmed-attack",
+      "coast",
+      "sprint-low-reserve",
+      "dodge"
+    ],
+    "close": [
+      "grip",
+      "held",
+      "ready",
+      "confirmed-attack",
+      "stun"
+    ],
+    "running": [
+      "sprint",
+      "sprint-low-reserve",
+      "sprint-guard-contact",
+      "rebound",
+      "coast"
+    ],
+    "aerial": [
+      "running-jump",
+      "running-jump-last-tick",
+      "running-jump-expired",
+      "standing-jump",
+      "perched"
+    ],
+    "front-grip": [
+      "ready",
+      "grip",
+      "held",
+      "stun",
+      "dodge"
+    ],
+    "rear-grip": [
+      "grip",
+      "held",
+      "confirmed-attack",
+      "throw",
+      "stun"
+    ],
+    "carry": [
+      "grip",
+      "held",
+      "throw",
+      "thrown",
+      "stun"
+    ],
+    "throw": [
+      "grip",
+      "held",
+      "throw",
+      "thrown",
+      "caught"
+    ],
+    "ground-offense": [
+      "down",
+      "ready",
+      "held",
+      "confirmed-attack",
+      "stun"
+    ],
+    "ground-defense": [
+      "down",
+      "stun",
+      "held",
+      "dodge",
+      "thrown"
+    ],
+    "counter": [
+      "sprint-guard-contact",
+      "dodge",
+      "caught",
+      "unconfirmed-attack",
+      "stun"
+    ],
+    "submission-pin": [
+      "down",
+      "grip",
+      "held",
+      "throw",
+      "stun"
+    ],
+    "rope": [
+      "ring-in",
+      "ring-out",
+      "rebound",
+      "caught",
+      "perched"
+    ],
+    "climb": [
+      "perched",
+      "perched-outside",
+      "perched-eliminated",
+      "ring-in",
+      "ring-out"
+    ],
+    "object": [
+      "ready",
+      "sprint",
+      "grip",
+      "stun",
+      "down"
+    ],
+    "multi": [
+      "ready",
+      "held",
+      "grip",
+      "throw",
+      "caught"
+    ],
+    "signature": [
+      "ready",
+      "taunt",
+      "grip",
+      "confirmed-attack",
+      "stun"
+    ],
+    "movement": [
+      "ready",
+      "sprint",
+      "coast",
+      "standing-jump",
+      "taunt"
+    ]
+  },
+  "scenarioDesign": {
+    "version": 1,
+    "panelsPerMove": 40,
+    "axes": "8 arenas x 5 ordered body pairings; balanced rotation across five planned outcomes and five situations; category-context sample",
+    "note": "All combinations of arena and body pair are enumerated; other dimensions use a covering schedule, not a full Cartesian product. This is a design review matrix, not runtime eligibility or outcome evidence."
+  }
 }
