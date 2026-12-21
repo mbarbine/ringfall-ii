@@ -75,7 +75,8 @@ function inputJourney(id,m){
   while(m.tick<t&&!m.result)tick();
   frames.push(sample(m));ticks.push(m.tick);
  }
- const impact=m.events.filter(e=>e.slot===0&&e.move===id&&e.outcome).map(e=>({t:e.t,kind:e.type,outcome:e.outcome,loss:e.loss}));
+ const impact=m.events.filter(e=>e.slot===0&&e.move===id&&(corner?e.contact?.kind==='aerial':e.outcome))
+  .map(e=>({t:e.t,kind:e.type,outcome:e.contact?.outcome??e.outcome,loss:e.loss}));
  return {action,mode,duration,frames,ticks,impact,input,context:'Input fixture'};
 }
 function portableFixture(move,m){
@@ -224,8 +225,10 @@ for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.err
  r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle, r.presentationStyle,
  r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
  r.browserSample?'Yes: Chad vs Dale, keyboard':'Not verified',
+ Object.hasOwn(cornerCommands,r.id)?'Standing hit and movement evade: fitted receiver rigs, both seats, four corners, two venues':
  defenderPass(r.id)?'Clean hit: fitted receiver rig vs no-hit control, both seats':'Not verified',
  r.id==='env_chair_overhead'&&r.presentationStyle!=='named overhead'?'Gameplay ID says overhead; visual model requires review':
+ Object.hasOwn(cornerCommands,r.id)?'Guarded and grounded responses, other rigs, physical device':
  r.browserSample?'Opponent reaction, other rigs, physical device':
  defenderPass(r.id)?'Real match controls, guarded and missed variants, physical device':
  r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
