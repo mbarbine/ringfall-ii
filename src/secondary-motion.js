@@ -1,4 +1,5 @@
 // src/secondary-motion.js
+import {rearControl} from "./grip-policy.js";
 import {tableOnFloor,tableSize} from "./table.js";
 import {venues} from "./league.js";
 import {equipment} from "./environment.js";
@@ -45,7 +46,11 @@ export function railContact(m,f,o,point,floor,r,owner=f.target){
   const depth=spec.rz+r-side*(point.z-o.z);
   if(dx>=.4 || depth<=0 || depth>2*(spec.rz+r)+.35 || point.y>=floor+1.32)return;
   const fade=d=>{const t=Math.min(1,Math.max(0,d));return t*t*(3-2*t)};
-  const weight=fade(1-dx/.4)*fade((floor+1.32-point.y)/.42)*
+  // A bridging receiver drops feet-first onto the near face. Start
+  // guiding the boots above the rail instead of pushing them sideways
+  // in the last few centimetres of descent.
+  const approach=f.rear && rearControl(m)?1.07:.42;
+  const weight=fade(1-dx/.4)*fade((floor+1.32-point.y)/approach)*
     fade((2*(spec.rz+r)+.35-depth)/.35);
   point.z+=side*depth*weight;
 }
@@ -64,6 +69,14 @@ export function supportTip(m,f,point,floor,r) {
     if(!spec || spec.portable || o.brokenAt!=null || o.outside!==f.outside)continue;
     if(m.version>=39 && o.kind==="rail" && f.mode==="thrown"){
       railContact(m,f,o,point,floor,r);
+    }else if(f.mode==="thrown" && f.rear && rearControl(m) && (o.kind==="pallet" || o.kind==="steps")){
+      // The boot can clear the top of a low fixture. Support it from
+      // below instead of snapping it between opposite side faces.
+      const dx=Math.abs(point.x-o.x)-spec.rx,dz=Math.abs(point.z-o.z)-spec.rz;
+      const cover=Math.min(1,Math.max(0,(r-Math.max(dx,dz))/.25));
+      const top=o.kind==="steps"?.68:.16;
+      const load=Math.min(1,Math.max(0,(f.duration-f.age)/9));
+      point.y=Math.max(point.y,floor+r+top*cover*load);
     }else project(point,o.x,o.z,spec.rx+r,spec.rz+r);
   }
   point.y=Math.max(floor+r,point.y);

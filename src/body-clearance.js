@@ -1,5 +1,5 @@
 // src/body-clearance.js
-import { equipment } from "./environment.js";
+import { equipment, landingAt } from "./environment.js";
 import { fighters, moves, venues } from "./league.js";
 import { tableSize } from "./table.js";
 
@@ -168,6 +168,40 @@ function settle(m,group,v) {
     }
     if(best)translate(group,best);
   }
+}
+
+// Forecast the boot anchor AND the prone silhouette before the lift. Only
+// the actual descent owns breakage, damage and surface contact.
+export function planRearLanding(m,f,p) {
+  const v=venues[m.options.venue],german=f.action==="german_suplex";
+  if(!v.ring || p.spillLanding || (!german && !["olympic_slam","full_nelson_slam"].includes(f.action)))return;
+  const angle=f.angle+(f.action==="olympic_slam"?1.72:0),reach=german?-1.36:1.36;
+  const projected=turn=>({mode:"down",id:p.id,landed:true,outside:p.outside,
+    x:f.x+Math.sin(angle+turn)*reach,z:f.z+Math.cos(angle+turn)*reach,
+    angle:angle+turn+(german?0:Math.PI)});
+  if(p.outside) {
+    const end=projected(0),{x,z}=end;
+    const target=landingAt(m,x,z,true,end.angle);
+    settle({...m,objects:m.objects?.filter(o=>o.kind!==target),
+      table:target==="table"?{...m.table,broken:true}:m.table},[end],v);
+    if(Math.hypot(end.x-x,end.z-z)>epsilon)f.rearLanding={dx:end.x-x,dz:end.z-z};
+    return;
+  }
+  // Prefer a short pivot to sliding the planted wrestler across the ring.
+  // Keep the chosen release and its relative arc, even in a corner.
+  let best,score=Infinity;
+  for(let i=0;i<=24;i++) {
+    const turn=Math.ceil(i/2)*(i%2?1:-1)*Math.PI/12;
+    if(.34*Math.abs(turn)>=score)break;
+    const shift=boundary([projected(turn)],v);
+    const cost=Math.hypot(shift.x,shift.z)+.34*Math.abs(turn);
+    if(cost<epsilon)return;
+    if(cost<score){
+      best={x:f.x,z:f.z,angle:f.angle,turn,dx:shift.x,dz:shift.z};
+      score=cost;
+    }
+  }
+  f.rearLanding=best;
 }
 
 export function clearBodies(m,pairs=clearancePairs(m)) {

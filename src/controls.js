@@ -166,6 +166,7 @@ export function guidance(m, f, keys, aim={}) {
       acquiring?"Punch, Kick or Throw can queue":
       lesson?lesson:
       drill==="inside"?"Link three hits with Punch or Kick":
+      f.rear?"Throw · Neutral German · Forward Nelson · Side Olympic":
       "Punch hand · Kick knee · Throw or Action · Grab releases · Dodge switches";
     const cue=held?defense.cue:
       stage+" · "+instruction;

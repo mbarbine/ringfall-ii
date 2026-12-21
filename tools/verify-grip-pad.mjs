@@ -24,6 +24,7 @@ try{
   const {attachCalls}=await import('/src/call-pad.js');
   const {guidance}=await import('/src/controls.js');
   const {createMatch,step}=await import('/src/simulation.js');
+  const {rearSequence}=await import('/tools/rear-sequence.js');
   const {gripPolicy}=await import('/src/grip-policy.js');
   const $=id=>document.getElementById(id);
   $('desk').hidden=true;$('game').hidden=false;
@@ -44,8 +45,23 @@ try{
    $('coach').textContent=tip.cue;
    paint(m,who,m.players[1-seat],tip,null,false);
   };
+  let rear;
+  window.rearCase=(id,slot,expanded)=>{
+   $('moves-tray').hidden=!expanded;
+   $('game').classList.toggle('expanded',expanded);
+   rear={id,slot};
+   rearSequence(id,{slot,limit:29,observe(match,other,owner){
+    if(match.tick===29)paint(match,owner,other,guidance(match,owner,{}),null,false);
+   }});
+   delete root.dataset.result;
+  };
   root.addEventListener('click',event=>{
    const cmd=input.resolveCall(event.target.dataset.control);
+   if(rear){
+    const r=rearSequence(rear.id,{slot:rear.slot,limit:46,inputs:{30:cmd}});
+    root.dataset.result=r.launch?.act;
+    return;
+   }
    step(m,[{},cmd]);
    root.dataset.result=[a.mode,b.mode,b.rear].join('/');
   });
@@ -68,6 +84,20 @@ try{
  }
  await page.locator('#calls').getByText('Reverse',{exact:true}).first().tap({timeout:4000});
  assert.equal(await page.locator('#calls').getAttribute('data-result'),'held/grip/true');
+ for(const [width,height] of [[390,844],[844,390],[375,667]]){
+  await page.setViewportSize({width,height});
+  for(const slot of [0,1])for(const expanded of [false,true]){
+   for(const [i,id] of [[0,'german_suplex'],[1,'full_nelson_slam'],[3,'olympic_slam']]){
+    await page.evaluate(args=>window.rearCase(...args),[id,slot,expanded]);
+    const button=page.locator('#calls button').nth(i);
+    const box=await button.boundingBox();
+    assert.ok(box&&box.height>=44&&box.width>=44);
+    assert.ok((await button.textContent()).toLowerCase().includes(id.split('_')[0]));
+    await button.tap({timeout:4000});
+    assert.equal(await page.locator('#calls').getAttribute('data-result'),id);
+   }
+  }
+ }
  assert.deepEqual(errors,[]);
- console.log('Clinch shortcuts visible and clear at three touch sizes, both roles and tray states. Reverse took control.');
+ console.log('Clinch shortcuts visible and clear at three touch sizes, both roles and tray states. Reverse and all 36 rear selections matched.');
 }finally{await browser.close()}

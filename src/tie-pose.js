@@ -158,7 +158,9 @@ export function facingGuard(actor,f,p,tick) {
   if(f.mode!=="ready" || !p || f.salute || f.exploring ||
       (actor.rules>=39?reactingGuard(f,tick):f.guardContact) ||
       f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
-  const weight=smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
+  // Let the thrower's hands return from the bridge before raising guard.
+  const recover=actor.rearControl && p.mode==="down" && p.landed?smooth(p.age/10):1;
+  const weight=recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
   actor.root.getWorldQuaternion(turn);
   for(const {arm,side} of actor.contacts) {
     const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;

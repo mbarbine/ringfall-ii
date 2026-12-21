@@ -1,3 +1,4 @@
+import {rearControl} from "./grip-policy.js";
 // src/ensemble.js
 import {fitDive} from "./dive-pose.js";
 import {diveResponse} from "./aerial-response.js";
@@ -55,6 +56,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if (!f) continue;
     const partner = f.target == null ? nearest(m, f) : m.players[f.target];
     actor.rules=m.version;
+    actor.rearControl=rearControl(m);
     if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
