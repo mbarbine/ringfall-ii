@@ -195,3 +195,25 @@ receiver appearing in an atlas diagram is not enough.
 Reproduce with `node --test tests/environment-overhead-rig.test.js
 tests/environment-overhead-presentation.test.js
 tests/environment-move-wiring-88.test.js tests/observed-move.test.js`.
+
+## Corner aerial receiver: standing hit versus movement evade
+
+The landing event was missing its move ID on every hit and on misses
+where the action changed to stun before the receipt. Current rules now
+preserve the exact launch ID on both outcomes. This adds event metadata,
+not a second impact or a change to damage, motion or timing. The
+rules-38 landing receipt shape is explicitly checked and left untouched.
+
+Four existing commands (Neon Drop Elbow, Flying Kick, Frog Splash, and
+Crossbody Dive) are each verified in both seats, at all four corners in
+both ring venues, with fitted Chad and Dale rigs. Each of the 64 paired
+cases compares a clean standing hit, a rival moving clear under real
+movement input, and a no-dive movement control. The standing receiver's
+chest visibly drops on the hit and the joint distances change; the rival
+moving clear stays up, undamaged, and close to the untouched runner's
+pose. Each actual landing contains exactly one named receipt, at the
+same scheduled tick for hit and evade. Evade coordinates are the real
+landing point, not the target's position at takeoff. These are controlled
+fixtures, not evidence of guarded/grounded reactions or other rigs.
+
+Reproduce with `node --test tests/corner-aerial-receiver-rig.test.js`.
