@@ -267,10 +267,11 @@ export function fitGroundContact(actor,partner,f) {
     target.y+=.319;
     offset.subVectors(target,origin);
     offset.y=Math.max(offset.y,chest.y+.214-head.y);
-    offset.clampLength(0,.23);
+    offset.clampLength(0,actor.rules>=39?.28:.23);
   } else {
     target.y+=.255;
-    offset.subVectors(target,head).clampLength(0,.27);
+    // Close the remaining lateral gap on the plunge without pulling a missed dive back.
+    offset.subVectors(target,head).clampLength(0,actor.rules>=39?.335:.27);
   }
   actor.root.getWorldQuaternion(inverse).invert();
   actor.pivot.position.addScaledVector(offset.applyQuaternion(inverse),weight);

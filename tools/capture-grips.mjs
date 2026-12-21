@@ -29,6 +29,18 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
+ if(process.argv.includes('--ground-film')){
+  const {groundFilm}=await import('./ground-film.mjs');
+  await groundFilm(page,out);
+  assert.deepEqual(failures,[]);
+  return;
+ }
+ if(process.argv.includes('--ground')){
+  const {captureGround}=await import('./capture-ground.mjs');
+  await captureGround(page,out);
+  assert.deepEqual(failures,[]);
+  return;
+ }
  const jpeg=body=>Buffer.from(body.split(',')[1],'base64');
  if(process.argv.includes('--impacts')){
   const {captureImpacts}=await import('./capture-impacts.mjs');

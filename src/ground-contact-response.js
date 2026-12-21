@@ -17,7 +17,7 @@ const profiles=Object.freeze({
   smack:[.60,2,11,.76,.12]
 });
 const smooth=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
-export function groundContactResponse(g,t,contactTick){
+export function groundContactResponse(g,t,contactTick,detail=false){
   if(!g||!Number.isFinite(t))return null;
   const last=g.impacts?.at(-1);
   if(!last||last.t!==g.impact||!Number.isFinite(last.t)||t<last.t)return null;
@@ -32,6 +32,43 @@ export function groundContactResponse(g,t,contactTick){
   const shock=strength*envelope*(blocked?.30:finish);
   // The recorded guard must be in place at the contact tick, not two ticks later.
   const screen=blocked?1-smooth(age/9):0;
-  return {shock,side:side===-1?-1:1,across:blocked?0:shock*twist,
+  return {...(detail?{kind,age,end,blocked}:{}),shock,side:side===-1?-1:1,across:blocked?0:shock*twist,
     torso:blocked?0:shock*fold,screen,body:!follow||!!last.body};
+}
+
+// Secondary motion stays on the recorded clock. A direct load folds the
+// trunk, a glancing one rolls a shoulder, then the feet and hands follow.
+// Ordered values are fold, roll, near boot, far boot, and forearm protection.
+const reactions={
+  standing_stomp:[.54,.16,.10,.05,.32],
+  knee_drop:[.62,.24,.19,.07,.57],
+  seated_kick:[.33,.58,.07,.16,.29],
+  rolling_elbow:[.25,.76,.04,.19,.63],
+  senton:[.39,.14,.22,.21,.18],
+  elbow_drop:[.27,.65,.06,.13,.72],
+  leg_drop:[.48,.26,.12,.20,.45],
+  head_plunge:[.34,.45,.16,.12,.76],
+  mount:[.20,.13,.08,.09,.25],
+  pull_out:[.23,.41,.17,.13,.36],
+  brow:[.20,.48,.07,.09,.65],
+  elbow:[.43,.54,.11,.06,.70],
+  body:[.51,.21,.13,.05,.46],
+  head:[.13,.61,.04,.06,.74],
+  smack:[.08,.78,.04,.03,.55]
+};
+export function groundFollow(contact,mass,outside,reduced,damageMap){
+  if(!contact||contact.blocked||reduced||contact.age>=contact.end)return null;
+  const {kind,age,end,shock}=contact;
+  const [fold,roll,near,far,cover]=reactions[kind];
+  const gain=Math.min(1.12,Math.max(.76,Math.sqrt(105/(mass||105))))*(outside?.72:1);
+  const wave=delay=>smooth((age-delay)/5)*(1-smooth((age-5-delay)/(end-5-delay)))*gain;
+  // Guard a sore region on the recorded impact side. A fresh impact by
+  // itself cannot reach the existing injury threshold.
+  const zone=contact.body?"body":"head";
+  const wear=damageMap?.[zone]?.[contact.side===1?1:0]??0;
+  const sore=smooth((wear-.58)/.42);
+  const load=shock*gain;
+  return {age,end,fold:load*fold*(1+.12*sore),roll:load*roll*(1-.14*sore),
+    near:near*wave(2)*(1-.18*sore),far:far*wave(4)*(1-.12*sore),
+    protect:(cover+.18*sore)*wave(1),neck:wave(2)*roll*(1-.2*sore)};
 }

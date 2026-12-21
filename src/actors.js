@@ -1139,7 +1139,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateX(.14*a.matBeat.punch);
   }
   if(a.matBeat?.receiver) {
-    const {shock,tug,side,body,arch}=a.matBeat;
+    const {shock,tug,side,body,arch,follow}=a.matBeat;
+    if(follow){
+      chest?.rotateZ(side*.18*follow.roll);
+      chest?.rotateX(.24*follow.fold);
+      head?.rotateY(-side*.31*follow.neck);
+    }
     head?.rotateY((body?.11:.48)*shock*side);
     head?.rotateX(-.24*shock-.19*tug);
     chest?.rotateX((body?.46:.22)*shock+.25*tug-.19*arch);

@@ -12,7 +12,7 @@ import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
 import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
 import {fitLiftSupport,braceLiftReceiver} from "./lift-support.js";
-import {articulatedFall} from "./articulated-response.js";
+import {articulatedFall,articulatedMatReaction} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
@@ -56,6 +56,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
+    actor.reducedMotion=reduced;
     actor.impactAccent=reduced?null:impactAccent(m,f);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
     if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
@@ -154,6 +155,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version<39 || actor.lightRig && (settling || f.mode==="thrown"))followThrough(actor,m.tick);
     if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
     else if(m.version>=22)fallMotion(actor,f,m);
+    if(m.version>=39 && f.mode==="grounded"){
+      const limbs=articulatedMatReaction(actor,f,m);
+      if(actor.qualification)actor.qualification.matLimbs=limbs;
+    }
     if(m.version>=39)finishContacts(actor,m.tick);
     fitGroom(actor,actors[f?.target]);
   }

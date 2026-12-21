@@ -1,0 +1,971 @@
+{
+ "standing_stomp": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.175,
+    1.307
+   ],
+   "outcomes": {
+    "standing_stomp/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 104,
+   "latest": 104
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "standing_stomp/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    3.065,
+    3.409
+   ],
+   "outcomes": {
+    "standing_stomp/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 104,
+   "latest": 104
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.175,
+    1.307
+   ],
+   "outcomes": {
+    "standing_stomp/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 104,
+   "latest": 104
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "standing_stomp/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 104,
+   "latest": 104
+  }
+ },
+ "knee_drop": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.47,
+    1.635
+   ],
+   "outcomes": {
+    "knee_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 116,
+   "latest": 116
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "knee_drop/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 115,
+   "latest": 115
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    3.832,
+    4.262
+   ],
+   "outcomes": {
+    "knee_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 116,
+   "latest": 116
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.47,
+    1.635
+   ],
+   "outcomes": {
+    "knee_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 116,
+   "latest": 116
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "knee_drop/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 116,
+   "latest": 116
+  }
+ },
+ "seated_kick": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.077,
+    1.198
+   ],
+   "outcomes": {
+    "seated_kick/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "seated_kick/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 109,
+   "latest": 109
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.809,
+    3.124
+   ],
+   "outcomes": {
+    "seated_kick/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.077,
+    1.198
+   ],
+   "outcomes": {
+    "seated_kick/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "seated_kick/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  }
+ },
+ "rolling_elbow": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.765,
+    1.963
+   ],
+   "outcomes": {
+    "rolling_elbow/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 131,
+   "latest": 131
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "rolling_elbow/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 121,
+   "latest": 121
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    4.601,
+    5.117
+   ],
+   "outcomes": {
+    "rolling_elbow/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 131,
+   "latest": 131
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.765,
+    1.963
+   ],
+   "outcomes": {
+    "rolling_elbow/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 131,
+   "latest": 131
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "rolling_elbow/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 131,
+   "latest": 131
+  }
+ },
+ "senton": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.864,
+    2.073
+   ],
+   "outcomes": {
+    "senton/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 134,
+   "latest": 134
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "senton/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 123,
+   "latest": 123
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    4.857,
+    5.402
+   ],
+   "outcomes": {
+    "senton/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 134,
+   "latest": 134
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.864,
+    2.073
+   ],
+   "outcomes": {
+    "senton/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 134,
+   "latest": 134
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "senton/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 134,
+   "latest": 134
+  }
+ },
+ "elbow_drop": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.372,
+    1.526
+   ],
+   "outcomes": {
+    "elbow_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 120,
+   "latest": 120
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "elbow_drop/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 115,
+   "latest": 115
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    3.577,
+    3.978
+   ],
+   "outcomes": {
+    "elbow_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 120,
+   "latest": 120
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.372,
+    1.526
+   ],
+   "outcomes": {
+    "elbow_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 120,
+   "latest": 120
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "elbow_drop/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 120,
+   "latest": 120
+  }
+ },
+ "leg_drop": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.569,
+    1.745
+   ],
+   "outcomes": {
+    "leg_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 130,
+   "latest": 130
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drop/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 119,
+   "latest": 119
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    4.089,
+    4.548
+   ],
+   "outcomes": {
+    "leg_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 130,
+   "latest": 130
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.569,
+    1.745
+   ],
+   "outcomes": {
+    "leg_drop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 130,
+   "latest": 130
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drop/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 130,
+   "latest": 130
+  }
+ },
+ "head_plunge": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.864,
+    2.073
+   ],
+   "outcomes": {
+    "head_plunge/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 141,
+   "latest": 141
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "head_plunge/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 123,
+   "latest": 123
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    4.857,
+    5.402
+   ],
+   "outcomes": {
+    "head_plunge/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 141,
+   "latest": 141
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.864,
+    2.073
+   ],
+   "outcomes": {
+    "head_plunge/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 141,
+   "latest": 141
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "head_plunge/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 141,
+   "latest": 141
+  }
+ },
+ "mount": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.784,
+    0.871
+   ],
+   "outcomes": {
+    "mount/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "mount/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 112,
+   "latest": 112
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.043,
+    2.273
+   ],
+   "outcomes": {
+    "mount/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.784,
+    0.871
+   ],
+   "outcomes": {
+    "mount/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "mount/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "combo": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    3.194,
+    3.557
+   ],
+   "outcomes": {
+    "mount/hit": 44,
+    "mat_right/hit": 44,
+    "mat_body_hook/hit": 44,
+    "mat_left/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "body": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    3.197,
+    3.562
+   ],
+   "outcomes": {
+    "mount/hit": 44,
+    "mat_body_hook/hit": 88,
+    "mat_left/hit": 22,
+    "mat_right/hit": 22
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 159,
+   "latest": 159
+  },
+  "bridge": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.784,
+    0.871
+   ],
+   "outcomes": {
+    "mount/hit": 44,
+    "mat_right/block": 22,
+    "bridge_escape/reversal": 44,
+    "mat_left/block": 22
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 92,
+   "latest": 92
+  },
+  "freestyle": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    4.977,
+    5.55
+   ],
+   "outcomes": {
+    "mount/hit": 44,
+    "mat_right/hit": 22,
+    "mat_body_hook/hit": 44,
+    "mat_smack/hit": 44,
+    "mat_elbow/hit": 44,
+    "mat_headbutt/hit": 44,
+    "mat_left/hit": 22
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 177,
+   "latest": 177
+  }
+ },
+ "hair_drag": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "hair_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 129,
+   "latest": 129
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "hair_drag/escape": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 56,
+   "latest": 56
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "hair_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 129,
+   "latest": 129
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "hair_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 129,
+   "latest": 129
+  },
+  "rise": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.209,
+    2.433
+   ],
+   "outcomes": {
+    "hair_drag/grip": 44,
+    "olympic_slam/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 308,
+   "latest": 309
+  }
+ },
+ "pull_out": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.886,
+    0.985
+   ],
+   "outcomes": {
+    "pull_out/grip": 44,
+    "pull_out/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 123,
+   "latest": 123
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "pull_out/escape": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 56,
+   "latest": 56
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.305,
+    2.564
+   ],
+   "outcomes": {
+    "pull_out/grip": 44,
+    "pull_out/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 123,
+   "latest": 123
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "pull_out/grip": 44,
+    "pull_out/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 123,
+   "latest": 123
+  }
+ }
+}

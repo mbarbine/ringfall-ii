@@ -25,7 +25,7 @@ export function groundPose(id,t,contact,end){
  if(!Number.isFinite(t)||!Number.isFinite(contact)||!Number.isFinite(end)||contact<16||end<contact+12)return null;
  const prepare=smooth((t-3)/(contact-9)),drive=smooth((t-contact+7)/7);
  const recover=smooth((t-contact-3)/(end-contact-7)),load=prepare*(1-recover);
- const fit=smooth((t-contact+4)/4)*(1-smooth((t-contact)/6));
+ const fit=smooth((t-contact+4)/4)*(1-smooth((t-contact-2)/7));
  const air=Math.sin(Math.PI*prepare)*(1-drive);
  if(def.kind==="knee")return {kind:"knee",height:1+.18*air-.52*drive*(1-recover),
    pitch:.10+.36*load,bank:.16*load,lift:.44*air+.08*load,reach:drive*(1-recover),load,fit};

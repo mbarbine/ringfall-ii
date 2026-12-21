@@ -8,7 +8,7 @@ import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
 import {groundPose} from "./local-ground-stomp.js";
-import {groundContactResponse} from "./ground-contact-response.js";
+import {groundContactResponse,groundFollow} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
 const mountFloor={tip:0,bend:0};
@@ -42,7 +42,7 @@ export function matMotion(a,f) {
   const bridgeAge=(free || a.rules>=39) && g.bridge ? t-g.bridge.t : -1;
   const bridgeLift=bridgeAge>=0?smooth((bridgeAge-2)/7)*(1-smooth((bridgeAge-11)/9)):0;
   const bridgeCatch=bridgeAge>=0?smooth((bridgeAge-8)/6)*(1-smooth((bridgeAge-18)/8)):0;
-  const contact=a.rules>=39?groundContactResponse(g,t,impact):null;
+  const contact=a.rules>=39?groundContactResponse(g,t,impact,true):null;
   const legacyGuard=free && !g.bridge && last?.block && last.t===g.impact &&
     t>=last.t && t-last.t<8 ? pulse(t-last.t,8) : 0;
   // Keep the attacking hand fit continuous at its actual blocked contact.
@@ -64,11 +64,13 @@ export function matMotion(a,f) {
     // Guard absorbs the strike in the arms; a clean head or body contact
     // keeps a separate receiver recoil, sampled by recorded contact age.
     const modern=a.rules>=39;
-    const response=modern?(contact?.shock??0):mountContact?.block ? .38*shock : shock;
+    const follow=groundFollow(contact,a.mass,f.outside,a.reducedMotion,f.damageMap);
+    const responseScale=contact?.blocked ? .68 : a.reducedMotion ? .22 : .52;
+    const response=modern?(contact?.shock??0)*responseScale:mountContact?.block ? .38*shock : shock;
     const responseSide=modern?(contact?.side??g.side):mountContact?.side??g.side;
-    const across=modern?responseSide*(contact?.across??0):mountContact && !mountContact.block && !mountContact.body ?
+    const across=modern?responseSide*(follow?.roll??0)*.53:mountContact && !mountContact.block && !mountContact.body ?
       responseSide*response*(mountContact.smack ? .37 : .26) : 0;
-    const torso=modern?(contact?.torso??0):mountContact && !mountContact.block && mountContact.body ? response : 0;
+    const torso=modern?(follow?.fold??0):mountContact && !mountContact.block && mountContact.body ? response : 0;
     anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
       .12*responseSide*response+.15*tug+across,turn*1.32+.44*across);
@@ -89,7 +91,7 @@ export function matMotion(a,f) {
       a.pivot.rotation.z*=1-stand;
     }
     if(a.hairMotion && drag)a.hairMotion.value.y-=.135*tug;
-    return {receiver:true,shock:response,tug,turn,dip,side:modern?responseSide:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:modern?(contact?.body??false):g.impacts?.at(-1)?.body};
+    return {receiver:true,follow,shock:response,tug,turn,dip,side:modern?responseSide:mountContact?responseSide:side,stand,arch,bridgeLift,bridgeCatch,guardImpact,body:modern?(contact?.body??false):g.impacts?.at(-1)?.body};
   }
   const gather=pulse(t-5,5);
   const air=smooth((t-6)/(impact-6));
@@ -184,6 +186,7 @@ export function matMotion(a,f) {
 export function matLimbs(actor,f,partner,other) {
   const pose=actor.matBeat;
   if(!pose||!partner)return;
+  if(actor.rules>=39 && !pose.receiver && !f.matPlay.evade)fitMatLoad(actor,f,partner,pose);
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
   const t=f.age,id=f.action, pull=id==="pull_out",drag=id==="hair_drag";
   actor.root.getWorldQuaternion(q);
@@ -199,13 +202,16 @@ export function matLimbs(actor,f,partner,other) {
     const s=c.side,leg=c.leg,arm=c.arm,lead=s===side;
     if(receiver) {
       const guard=f.guard||(f.matPlay.block&&t-f.matPlay.impact<10)?1:.32;
+      const follow=pose.follow;
+      const shield=(follow?.protect??0)*(lead?.65:1);
       const brace=drag?pose.tug:id==="mount"?guard:Math.max(0,shock)*.85;
+      const heel=follow?(lead?follow.near:follow.far):Math.max(0,shock)*(lead?.24:.13);
       const lift=pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
-      aim(leg,s*(.18+.09*shock),.114+lift+Math.max(0,shock)*(lead?.24:.13),
-        -.056-.12*brace-.11*pose.dip,s*.18,1,.14);
+      aim(leg,s*(.18+.09*shock),.114+lift+heel,
+        -.056-.12*brace-.11*pose.dip-.5*heel,s*.18,1,.14);
       const up=pose.stand??0;
-      aim(arm,s*(.46-.31*brace-.16*up),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13,
-        -1.07-.4*brace+1.28*up,s,.28,.35);
+      aim(arm,s*(.46-.31*brace-.16*up-.16*shield),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13+.23*shield,
+        -1.07-.4*brace+1.28*up-.24*shield,s,.28,.35);
       if(pose.guardImpact) {
         const screen=s===-side?1:.54;
         aim(arm,s*(pose.body?.28:.22),pose.body?.40:.48,
@@ -236,6 +242,7 @@ export function matLimbs(actor,f,partner,other) {
         if(lead&&fitWeight){
           targetBody();arm.lower.getWorldPosition(elbowPoint).lerp(markTarget,fitWeight);
           aimAt(arm.upper,arm.lower,elbowPoint);
+          arm.middleFixed=actor.transition.tick;
           arm.upper.getWorldPosition(elbowHand);arm.lower.getWorldPosition(elbowPoint);
           elbowHand.sub(elbowPoint).normalize().multiplyScalar(arm.second*.85).add(elbowPoint);
           elbowHand.y=Math.max(floor+.075,elbowHand.y+.10);
@@ -248,6 +255,7 @@ export function matLimbs(actor,f,partner,other) {
         if(lead&&fitWeight){
           targetBody();leg.lower.getWorldPosition(stompTarget).lerp(markTarget,fitWeight);
           aimAt(leg.upper,leg.lower,stompTarget);
+          leg.middleFixed=actor.transition.tick;
           leg.tip.getWorldPosition(stompTarget);stompTarget.y=Math.max(floor+ankle,stompTarget.y);
           aimAt(leg.lower,leg.tip,stompTarget);
         }
@@ -320,6 +328,16 @@ export function matLimbs(actor,f,partner,other) {
       }
       aim(leg,s*width,c.ankle.y+arc*(lead?.89:.62)+(legDrop&&lead?.21:.02)*plant,
         z*plant-.22*arc,s*.32,legDrop?1:-.5,back?-.43:1,1,null,constrained?mountFloor:null);
+      if(legDrop && lead && pose.shinFit){
+        partner.bones.chest.getWorldPosition(markTarget);
+        markTarget.lerp(partner.bones.pelvis.getWorldPosition(guardCenter),.29);
+        // Carry the heel beyond the ribs so the calf, rather than the boot, lands first.
+        markTarget.add(v.set(0,0,.30).applyQuaternion(q));
+        markTarget.y+=.30;
+        leg.tip.getWorldPosition(stompTarget).lerp(markTarget,pose.shinFit);
+        pole.set(s*.14,1,.1).applyQuaternion(q);
+        solveChain(leg,stompTarget,pole);
+      }
       if(mount&&pose.holdLean) {
         partner.bones.chest.getWorldPosition(markTarget);
         aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
@@ -383,6 +401,13 @@ export function matLimbs(actor,f,partner,other) {
         aim(arm,s*(.40+.27*arc),.082+1.33*arc,.47+.12*arc,s,.54,-.45,k);
       } else if(id==="elbow_drop") {
         aim(arm,s*.24,lead?.55:.21,lead?.49:.05,s*.2,-1,.55,k);
+        if(lead && pose.elbowFit){
+          arm.lower.getWorldPosition(elbowPoint).lerp(loadTarget,pose.elbowFit);
+          arm.tip.getWorldPosition(elbowHand);
+          aimAt(arm.upper,arm.lower,elbowPoint);
+          aimAt(arm.lower,arm.tip,elbowHand);
+          arm.middleFixed=actor.transition.tick;
+        }
       } else {
         aim(arm,s*(.43+.28*arc),.13+1.31*arc,back?.62:-.28,s,.41,-.32,k);
       }
@@ -391,4 +416,38 @@ export function matLimbs(actor,f,partner,other) {
 }
 const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(),headAngle=new Quaternion(),elbowPoint=new Vector3(),elbowHand=new Vector3(),stompTarget=new Vector3();
 
-
+// Bring the attacking shoulder or hip within reach before the limb solve.
+// The posted foot is fitted separately in root space and stays on the mat.
+const socket=new Vector3(),loadTarget=new Vector3(),adjust=new Vector3(),inv=new Quaternion();
+function fitMatLoad(actor,f,partner,pose){
+  const id=f.action,kind=pose.groundBeat?.kind;
+  if(!kind && id!=="elbow_drop" && id!=="leg_drop")return;
+  const elapsed=f.age-actions[id].contact;
+  const weight=smooth((elapsed+7)/7)*(1-smooth((elapsed-1)/8));
+  if(!weight)return;
+  const lead=actor.contacts.find(c=>c.side===pose.side);
+  partner.bones.chest.getWorldPosition(loadTarget);
+  loadTarget.y+=.10;
+  if(id==="leg_drop"){
+    // Set the hip over the receiver before the shin follows through.
+    pose.shinFit=weight;
+    adjust.set(pose.side*.15,.12,.035).applyQuaternion(actor.root.quaternion);
+  }else{
+    const arm=kind==="roll"||id==="elbow_drop";
+    const chain=arm?lead.arm:lead.leg;
+    chain.upper.getWorldPosition(socket);
+    if(id==="elbow_drop"){
+      loadTarget.y+=.055;
+      pose.elbowFit=weight;
+    }
+    const reach=arm||kind==="knee"?chain.first:chain.first+chain.second-.018;
+    adjust.subVectors(loadTarget,socket);
+    const d=adjust.length();
+    if(d<.001)return;
+    adjust.multiplyScalar((d-reach)/d).clampLength(0,kind==="seat"?.205:.125);
+    adjust.y=Math.max(-.065,adjust.y);
+  }
+  actor.root.getWorldQuaternion(inv).invert();
+  actor.pivot.position.addScaledVector(adjust.applyQuaternion(inv),weight);
+  actor.pivot.updateWorldMatrix(true,true);
+}

@@ -12,6 +12,7 @@ import {throwStage} from '../src/performance.js';
 
 const defaults=['chad','dale'];
 const sources=new Map();
+export function fittedActor(id){return buildActor(id,sources.get(id))}
 export async function preload(ids){
  for(const id of ids){
  if(sources.has(id))continue;
@@ -23,7 +24,7 @@ export async function preload(ids){
 await preload(defaults);
 const mm=distance=>Math.round(distance*1000);
 export function trace(name,{ids=defaults,slot=0,light=true,stride=1}={}){
- const actors=ids.map(id=>buildActor(id,sources.get(id)));
+ const actors=ids.map(fittedActor);
  actors.forEach(a=>a.lightRig=light);
  const owner=actors[slot],receiver=actors[1-slot],rows=[];
  let last,hp;

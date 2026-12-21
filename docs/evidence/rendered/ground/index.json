@@ -1,0 +1,352 @@
+[
+ {
+  "name": "view-0.js",
+  "id": "standing_stomp",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-1.js",
+  "id": "knee_drop",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-2.js",
+  "id": "seated_kick",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-3.js",
+  "id": "rolling_elbow",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-4.js",
+  "id": "senton",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-5.js",
+  "id": "elbow_drop",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-6.js",
+  "id": "leg_drop",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-7.js",
+  "id": "head_plunge",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-8.js",
+  "id": "mount",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-9.js",
+  "id": "hair_drag",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-10.js",
+  "id": "pull_out",
+  "scenario": "clean",
+  "quality": "performance",
+  "frames": 5
+ },
+ {
+  "name": "view-11.js",
+  "id": "mount",
+  "scenario": "combo",
+  "quality": "performance",
+  "frames": 8
+ },
+ {
+  "name": "view-12.js",
+  "id": "mount",
+  "scenario": "bridge",
+  "quality": "performance",
+  "frames": 6
+ },
+ {
+  "name": "view-13.js",
+  "id": "mount",
+  "scenario": "freestyle",
+  "quality": "performance",
+  "frames": 7
+ },
+ {
+  "name": "view-14.js",
+  "id": "hair_drag",
+  "scenario": "rise",
+  "quality": "performance",
+  "frames": 6
+ },
+ {
+  "name": "view-15.js",
+  "id": "rolling_elbow",
+  "scenario": "guard",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-16.js",
+  "id": "knee_drop",
+  "scenario": "escape",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-17.js",
+  "id": "mount",
+  "scenario": "body",
+  "quality": "performance",
+  "frames": 8
+ },
+ {
+  "name": "view-18.js",
+  "id": "standing_stomp",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-19.js",
+  "id": "knee_drop",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-20.js",
+  "id": "seated_kick",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-21.js",
+  "id": "rolling_elbow",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-22.js",
+  "id": "senton",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-23.js",
+  "id": "elbow_drop",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-24.js",
+  "id": "leg_drop",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-25.js",
+  "id": "head_plunge",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-26.js",
+  "id": "mount",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-27.js",
+  "id": "hair_drag",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-28.js",
+  "id": "pull_out",
+  "scenario": "clean",
+  "quality": "cinema",
+  "frames": 3
+ },
+ {
+  "name": "view-29.js",
+  "id": "standing_stomp",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-30.js",
+  "id": "standing_stomp",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-31.js",
+  "id": "knee_drop",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-32.js",
+  "id": "knee_drop",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-33.js",
+  "id": "seated_kick",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-34.js",
+  "id": "seated_kick",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-35.js",
+  "id": "rolling_elbow",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-36.js",
+  "id": "rolling_elbow",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-37.js",
+  "id": "senton",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-38.js",
+  "id": "senton",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-39.js",
+  "id": "elbow_drop",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-40.js",
+  "id": "elbow_drop",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-41.js",
+  "id": "leg_drop",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-42.js",
+  "id": "leg_drop",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-43.js",
+  "id": "head_plunge",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-44.js",
+  "id": "head_plunge",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-45.js",
+  "id": "mount",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-46.js",
+  "id": "mount",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-47.js",
+  "id": "hair_drag",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-48.js",
+  "id": "hair_drag",
+  "scenario": "ringside",
+  "quality": "performance",
+  "frames": 4
+ },
+ {
+  "name": "view-49.js",
+  "id": "pull_out",
+  "scenario": "worn",
+  "quality": "performance",
+  "frames": 5
+ }
+]

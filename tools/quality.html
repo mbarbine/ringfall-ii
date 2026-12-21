@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Combat review</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1016;--line:#304253;--ink:#f3f6fa;--mint:#76e8c7;--muted:#b1c0cf}
+*{box-sizing:border-box}body{margin:auto;max-width:1360px;padding:24px 4vw 70px;background:var(--bg);font:16px/1.5 system-ui;color:var(--ink)}
+a,b,small,dt{color:var(--mint)}a:hover,button:hover{color:white}small,dt,.tag{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+nav,.bar,header{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}nav{padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:26px}nav small{margin-right:auto}
+h1,h2,h3{line-height:1.08}h1{font-size:clamp(34px,5vw,66px);margin:8px 0;letter-spacing:-.04em}h2{font-size:clamp(24px,3vw,36px);margin:24px 0 12px}h3{font-size:21px;margin-bottom:10px}
+p{color:var(--muted);max-width:92ch;margin:8px 0 18px}button,input,select{color:inherit;background:#172433;border:1px solid #405468;font:inherit;padding:8px 12px;border-radius:6px;max-width:100%;min-width:0}
+button,select,summary{cursor:pointer}button[aria-pressed=true],button.primary{background:var(--mint);color:#082923;border-color:transparent;font-weight:700}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #ffc05c}
+header{margin-top:22px;padding:12px 0;border-block:1px solid var(--line)}[hidden]{display:none!important}
+#title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#title small{color:#ffca80}figure{margin:0;min-width:0}figcaption{color:var(--muted);font-size:14px;padding:5px 0}img{display:block;width:100%}figure button{padding:0;width:100%;overflow:hidden;cursor:zoom-in}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:10px}.strip button:has(img){border:1px solid #425363}.strip .land{border-color:var(--mint)!important}
+#film{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:24px;margin:18px 0 8px;background:#101b26;border-radius:9px;padding:14px}
+video{width:100%;display:block;aspect-ratio:16/9;background:black;object-fit:contain}output{color:var(--mint);font-variant-numeric:tabular-nums}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{padding:5px 0;overflow-wrap:anywhere}summary .tag{float:right;margin-left:10px;color:#ffc985}summary code{margin-left:10px;color:var(--muted)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(238px,100%),1fr));gap:14px 20px;margin:16px 0}dd{margin:3px 0;color:#d5e1eb;font-size:15px;overflow-wrap:anywhere}dl .wide{grid-column:1/-1}
+#filters{position:sticky;top:0;background:var(--bg);padding:12px 0;gap:8px;border-bottom:1px solid var(--line)}#query{flex:1 1 210px}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mint)}.scroll{overflow:auto}#outcomes{margin:10px 0 15px}#outcomes button{font-size:14px;padding:5px 9px}
+dialog{width:min(94vw,1100px);background:#0b1219;border:1px solid var(--line);color:var(--ink);padding:15px}dialog::backdrop{background:#03090fe8}dialog img{max-height:78vh;object-fit:contain;margin-top:12px}dialog output{margin-right:auto}
+@media(max-width:770px){#film{grid-template-columns:1fr;gap:8px}body{padding:14px}summary .tag{float:none;display:block;margin:0}summary code{display:block;margin:4px 0}#filters{position:static}.bar{gap:6px}button,select{font-size:14px}#film h3{margin-top:4px}}
+</style>
+<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<h1>Combat review</h1>
+<p id="intro"></p>
+<header><button id="watch" aria-pressed="true">Ground footage</button><button id="all" aria-pressed="false">All moves</button><button id="chains" aria-pressed="false">Mounted follow-ups</button></header>
+<section id="footage">
+<div id="title"><h2 id="name"></h2><small id="tag"></small></div>
+<div class="bar"><select id="action" aria-label="Ground action"></select><select id="scenario" aria-label="Scenario"></select><button id="next">Next move →</button></div>
+<div id="film"><video muted controls loop playsinline preload="metadata"></video><div><small>Continuous · 60 ticks / second</small><h3 id="clipName"></h3>
+<p>Jump to any hit or step through a tick at a time. Both clips use a fixed clock, with audio off. The review records the game’s slow motion setting separately.</p>
+<div class="bar"><button id="prevTick">−1 tick</button><button id="nextTick">+1 tick</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><output id="clock"></output></div>
+<div class="bar" id="outcomes"></div><div id="cue"></div></div></div>
+<h3>Auto camera · Performance</h3><p id="result"></p><div class="strip" id="shots"></div>
+<section id="compare"><h3>Same move · Cinema</h3><p>Ringside at contact, then Ringside and Hard Cam five ticks later. Select a frame to enlarge it.</p><div class="strip" id="angles"></div></section>
+<h3>Move review · clean setup</h3><div id="metrics"></div>
+<p>Each still uses the game renderer at a selected tick with the camera reset. The clips retain the live director. The seeded scenario starts with Dale down and Chad in position. It checks the command resolver and skips the physical controller and HUD.</p>
+</section>
+<section id="moves" hidden>
+<h2>Move register</h2>
+<p>Each ID appears once. Groups overlap. Select a row to inspect its evidence and remaining checks. A recorded CPU use or a staged pose leaves the player input route open. A fixture records one tested situation.</p>
+<div class="bar" id="filters"><input id="query" type="search" aria-label="Find move" placeholder="Name, ID or combo path"><select id="group" aria-label="Move group"></select><select id="status" aria-label="Evidence type"></select><select id="focus" aria-label="Review category"></select><button id="reset">Reset</button><output id="count"></output></div>
+<main></main>
+</section>
+<section id="mounted" hidden><h2>Inside the mount</h2>
+<p>These seven events resolve within a ground action. They have their own evidence and do not increase the 539 registered move count. Each sequence ran 44 times. Left and right swap with the approach side and the middle strike switches hands.</p>
+<div id="events"></div></section>
+<details><summary>How to read the measurements</summary>
+<p>Starts and impacts use the same 44 prepared, undefended attempts for each dedicated action. A drag is a grip. The injured fixture begins at 45 HP, 42 poise and 0.62 wear on each side of the body. Its damage difference reflects the entire starting condition. Blocks and escapes are separate attempts. The selected pair uses seed 17 in the Dome. Ticks count from the first command, with the attacker listed first for recovery. Each simulation continues beyond the sampled images until both players are ready.</p>
+<p>Position is the worst distance from a bone or calf segment to the intended body landmark at the hit tick across 44 full rigs. Surface thickness, clipping and hand contact need inspection. The head measurement is vertical travel from hit through eight ticks later. The three simulated limbs are the free arm and both legs.</p>
+<p>Wear is a shader input. Heat is the isolated event contribution. Contact rate is the local slow motion setting at that tick. Check bruise visibility, crowd motion, lighting, shading, audio and actual pacing during a live match. Catalog timings are windup, active and recovery in seconds. Recipe alternatives describe possible finishers. Paths describe observed sequences.</p>
+<p>Standing, corner, prop, signature and grapple records come from earlier batches. Unmeasured means there is no comparable attempt denominator. The mounted reversal is separate from standing returns. Outside tracks the apron pull and the ten actions exercised on the ringside floor. Additional moves still need ringside eligibility and collision tests.</p>
+</details>
+<dialog><div class="bar"><output></output><button id="back">←</button><button id="forward">→</button><button id="close">Close</button></div><img alt="Selected frame"></dialog>
+<script>
+const data=/*DATA*/,groundViews=[],films={};
+</script>
+<!--scripts-->
+<script>
+const $=id=>document.getElementById(id);
+const make=(kind,text)=>{const n=document.createElement(kind);n.textContent=text;return n};
+const btn=(text,fn)=>{const b=make('button',text);b.onclick=fn;return b};
+const video=document.querySelector('video'),dialog=document.querySelector('dialog');
+const rows=data.rows,ground=rows.filter(r=>r.Status==='Ground batch');
+$('intro').textContent=rows.length+' registered moves · '+ground.length+' ground routes · '+data.attempts.toLocaleString('en-US')+' scripted attempts · '+data.frames+' frames · 2 clips';
+const labels={clean:'Clean',worn:'Injured defender',ringside:'Ringside floor',guard:'Guard',escape:'Roll away',rise:'Lift into Olympic slam',combo:'Head → body → head',body:'Body → head → body',bridge:'Block → bridge',freestyle:'Open Rules · five strikes'};
+const fields={Diversity:'Reaction diversity',Cinematic:'Cinematic realism',Physics:'Joint physics',Impact:'Undefended impact',Starts:'Attack starts',Recovery:'Recovery',Position:'Positioning',Animation:'Animation',Reactions:'Reactions',Sequences:'Combos and situations',Recipes:'Recipe candidates',Injury:'Injury',Crowd:'Crowd',Lighting:'Lighting',Shading:'Shading',Camera:'Camera angle',SlowMotion:'Slow motion',Environment:'Environment',Defense:'Defense',Timing:'Timing',Next:'Next check',Signoff:'Sign-off'};
+function card(row,keys){
+ const dl=make('dl','');
+ for(const k of keys){
+  const d=make('div','');if(row[k].length>125)d.className='wide';
+  d.append(make('dt',fields[k]??k),make('dd',row[k]));dl.append(d);
+ }
+ return dl;
+}
+function tab(key){
+ video.pause();
+ for(const [button,body] of Object.entries({watch:'footage',all:'moves',chains:'mounted'})){
+  $(body).hidden=key!==button;$(button).setAttribute('aria-pressed',key===button);
+ }
+ if(key==='all')list();
+}
+for(const key of ['watch','all','chains'])$(key).onclick=()=>tab(key);
+let currentFrames=[],selected=0;
+function zoom(i){
+ selected=(i+currentFrames.length)%currentFrames.length;
+ const f=currentFrames[selected];
+ dialog.querySelector('img').src=f.src;
+ dialog.querySelector('output').textContent=f.angle+' · tick '+f.tick+' · '+f.owner+' / '+f.receiver+' · wear '+f.wear;
+ if(!dialog.open)dialog.showModal();
+}
+$('back').onclick=()=>zoom(selected-1);$('forward').onclick=()=>zoom(selected+1);
+$('close').onclick=()=>dialog.close();
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft')zoom(selected-1);if(e.key==='ArrowRight')zoom(selected+1)};
+function strip(id,v){
+ $(id).replaceChildren();
+ if(!v)return;
+ for(const f of v.frames){
+  const index=currentFrames.push(f)-1;
+  const event=v.run.events.find(e=>e.t===f.tick),label=f.angle+' · '+f.tick+' · '+(event?.outcome??event?.type??f.receiver);
+  const fig=make('figure',''),b=btn('',()=>zoom(index)),img=make('img','');
+  img.src=f.src;img.alt=v.run.id+' '+label;b.append(img);if(event)b.className='land';
+  fig.append(b,make('figcaption',label));$(id).append(fig);
+ }
+}
+const tick=()=>Math.min(Math.round(video.duration*60)||1,Math.floor(video.currentTime*60+.001)+1);
+const seek=t=>{if(!Number.isFinite(video.duration))return;video.pause();video.currentTime=Math.max(0,Math.min(video.duration-1/120,(t-.5)/60))};
+$('prevTick').onclick=()=>seek(tick()-1);$('nextTick').onclick=()=>seek(tick()+1);
+$('speed').onchange=()=>video.playbackRate=Number($('speed').value);
+video.ontimeupdate=()=>{$('clock').value='Tick '+tick()};
+function show(){
+ const id=$('action').value,s=$('scenario').value,row=ground.find(r=>r.ID===id);
+ const v=groundViews.find(v=>v.run.id===id&&!v.cinema&&v.run.scenario===s);
+ const c=groundViews.find(v=>v.run.id===id&&v.cinema&&s==='clean');
+ const {run}=v,clip=(id==='mount'&&s==='combo')||(id==='rolling_elbow'&&s==='clean');
+ $('name').textContent=row.Move;
+ $('tag').textContent=({rise:'Guard + grapple → Slam from rear control',combo:'Guard + punch → Punch, Kick, Punch',body:'Guard + punch → Kick, Punch, Kick',bridge:'Defender · guard then Kick',freestyle:'Open Rules · Punch, Kick, Smack, Slam, Headbutt',ringside:row.Input.replace('beside downed opponent','both at ringside')})[s]??row.Input;
+ video.pause();$('film').hidden=!clip;
+ if(clip){
+  video.src=films[id];$('speed').onchange();$('clock').value='Tick 1';
+  $('clipName').textContent=id==='mount'?labels.combo:row.Move;
+  $('outcomes').replaceChildren(...run.events.map(e=>btn((e.outcome??e.type)+' · '+e.t,()=>seek(e.t))));
+  $('cue').textContent=row.Next;
+ }
+ $('result').textContent=(s==='worn'?'Injured defender · 45 HP / 42 poise　':'')+run.events.map(e=>(e.id??e.type)+' · '+(e.outcome??e.type)+' at '+e.t).join('  /  ')+'　·　'+run.damage+' HP lost　·　Ready '+run.ready+' / '+run.recovered;
+ currentFrames=[];strip('shots',v);strip('angles',c);$('compare').hidden=!c;
+ $('metrics').replaceChildren(card(row,['Starts','Impact','Defense','Position','Recovery','Reactions','Diversity','Physics','Injury','Crowd','SlowMotion','Environment','Camera','Lighting','Shading','Cinematic','Next']));
+}
+function select(id,scenario='clean'){
+ $('action').value=id;
+ const cases=groundViews.filter(v=>v.run.id===id&&!v.cinema).map(v=>v.run.scenario);
+ $('scenario').replaceChildren(...cases.map(s=>new Option((s==='escape'&&['hair_drag','pull_out'].includes(id))?'Slip free':labels[s],s)));
+ $('scenario').value=scenario;show();
+}
+ground.forEach(r=>$('action').add(new Option(r.Move,r.ID)));
+$('action').onchange=()=>select($('action').value);$('scenario').onchange=show;
+$('next').onclick=()=>select(ground[($('action').selectedIndex+1)%ground.length].ID);
+function go(id,s){tab('watch');select(id,s);$('watch').scrollIntoView()}
+for(const {id,name,cases,examples} of data.followups){
+ const box=make('article','');
+ box.append(make('h3',name),make('small',id),make('p',cases.map(([s,n])=>labels[s]+' · '+n).join('  /  ')));
+ const scroll=make('div','');scroll.className='scroll';const table=make('table',''),head=table.insertRow();
+ for(const col of ['Sequence','Tick','Zone','Result','Heat','Rate','Damage mark'])head.append(make('th',col));
+ for(const [s,...values] of examples){
+  const line=table.insertRow();line.insertCell().append(btn(labels[s],()=>go('mount',s)));
+  for(const v of values)line.insertCell().textContent=v;
+ }
+ scroll.append(table);box.append(scroll);$('events').append(box);
+}
+for(const [key,map,title] of [['group',data.groups,'All groups'],['status',data.status,'All evidence']]){
+ $(key).add(new Option(title,''));
+ for(const [name,count] of Object.entries(map))$(key).add(new Option(name+' · '+count,name));
+}
+for(const [k,label] of Object.entries(fields))$('focus').add(new Option(label,k));
+function list(){
+ const group=$('group').value,status=$('status').value,q=$('query').value.trim().toLowerCase(),key=$('focus').value;
+ const hits=rows.filter(r=>(!group||r.Groups.split(' · ').includes(group))&&(!status||r.Status===status)&&[r.Move,r.ID,r.Sequences,r.Recipes].join(' ').toLowerCase().includes(q));
+ $('count').value=hits.length+' / '+rows.length;
+ const main=document.querySelector('main');main.replaceChildren();
+ for(const row of hits){
+  const d=make('details',''),title=make('summary',''),tag=make('span',row.Status);
+  tag.className='tag';title.append(tag,make('strong',row.Move),make('code',row.ID),make('div',row[key]));
+  d.append(title);main.append(d);
+  d.ontoggle=()=>{
+   if(!d.open||d.childElementCount>1)return;
+   if(row.Status==='Ground batch')d.append(btn('View sequence',()=>go(row.ID)));
+   d.append(card(row,Object.keys(row).filter(k=>!['ID','Move','Status',key].includes(k))));
+  };
+ }
+ if(!hits.length)main.append(make('p','No matching moves. Reset filters or try another name.'));
+}
+for(const id of ['query','group','status','focus'])$(id).oninput=list;
+$('reset').onclick=()=>{for(const id of ['query','group','status'])$(id).value='';list()};
+select('rolling_elbow');
+</script></html>

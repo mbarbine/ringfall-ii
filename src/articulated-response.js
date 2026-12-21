@@ -240,3 +240,42 @@ export function articulatedFall(actor,f,m,reduced=false) {
     actor.articulatedContacts+=solved.contacts;
   }
 }
+
+// A mat victim is still in the paired animation. Keep the trunk, grip and
+// protecting forearm authored. Simulate the free arm and delayed boot loads
+// over the recorded contact, then blend back before the recovery transition.
+export function articulatedMatReaction(actor,f,m) {
+  const beat=actor.matBeat, follow=beat?.follow;
+  if(!follow || !beat.receiver || f.mode!=="grounded" || actor.reducedMotion ||
+     actor.lightRig || beat.bridgeLift || beat.bridgeCatch)return 0;
+  const venue=venues[m.options.venue];
+  const material=impactSurface(venue?.floor,venue?.ring,f.outside||f.matPlay.id==="pull_out");
+  const floor=actor.root.position.y,theta=actor.root.rotation.y;
+  const fade=1-smooth((follow.age-follow.end*.55)/(follow.end*.45));
+  let count=0;
+  for(const c of actor.contacts)for(const arm of [true,false]){
+    const near=c.side===beat.side;
+    if(arm&&!near)continue;
+    const delay=arm?1:near?2:4;
+    const elapsed=follow.age-delay;
+    if(elapsed<=0)continue;
+    const scale=arm?follow.protect:near?follow.near:follow.far;
+    const weight=.52*smooth(elapsed/3)*fade;
+    if(!weight||!scale)continue;
+    const chain=arm?c.arm:c.leg;
+    chain.upper.getWorldPosition(origin);
+    chain.lower.getWorldPosition(knee);
+    chain.tip.getWorldPosition(tip);
+    const lateral=c.side*(.15+.56*follow.roll);
+    impulse.set(Math.cos(theta)*lateral,material.vertical*Math.min(1.8,scale*(arm?2.2:7)),-Math.sin(theta)*lateral);
+    const solved=integrateLimb(origin,knee,tip,{time:elapsed/60,impulse,floor,
+      first:chain.first,second:chain.second,arm,material});
+    const target=solved.end.lerp(tip,1-weight);
+    const radius=arm?.06:c.ankle.y;
+    supportTip(m,f,target,floor,radius);
+    pole.subVectors(solved.joint,origin).lerp(knee.sub(origin),1-weight);
+    solveChain(chain,target,pole,{tip:floor+radius,bend:floor+(arm?.066:.091)});
+    count++;
+  }
+  return count;
+}
