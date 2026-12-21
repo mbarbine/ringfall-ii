@@ -364,3 +364,27 @@ running. Original and earlier batch selectors still work. Clean,
 guard/miss and combo receipts can be read independently in the exported
 move table and evidence. This does not qualify live player input,
 physical controllers, other character fits, or every possible follow-up.
+
+## Batch 5: 16 more standing strikes, Crescent Kick through Frame Side Kick
+
+Batch 5 adds 16 unique moves, 20 clean-hit episodes, 16 guard branches
+(eight blocks and eight parries) and 16 zero-damage miss branches (ten
+evades and six short misses). Every move appears in a confirmed two-move
+link; where a defended attempt already had a prefix, the test verifies
+it is cleared without scoring a combo. Four complete named combo runs
+include Leaping Piston Boot and Cyclone Combo.
+
+One long CPU replay reproduced a named combo in Node but not when the
+browser independently simulated the bout. For exact rendered combo
+proof, `FRWF_CHAIN_SOURCE=recorded` sends the already-qualified Node
+authority frames to Chromium; the test runner verifies the replay used
+those frames and does not relabel the result as independent browser
+simulation. Clean, guard and miss browser runs still simulate the bout
+and the defender branch in Chromium. No changes to match authority,
+attack data, timing or animation code. Long-run agreement across JS
+runtimes and physical input devices remains separate qualification work.
+
+The single `tools/standing-strike-batch-index.mjs` registry now feeds the
+rig tests, browser case selection and CSV. With Vite running, select
+`batch5` using `FRWF_STRIKE_BATCH`, `FRWF_DEFENSE_BATCH`, or
+`FRWF_COMBO_BATCH` respectively.
