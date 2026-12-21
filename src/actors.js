@@ -377,7 +377,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const liftEntry=(f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action)) &&
     ["grip","carrier"].includes(previous.mode) && previous.target===f.target &&
     previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=4 && f.age<=4;
-  const keepSupport=instance && (liftEntry || keepStrikeSupport(previous,f,tick,standingStrike));
+  const interruptedRun=f.mode==="stun" && previous.mode==="attack" && previous.action==="stampede_kick" &&
+    f.reaction && !f.guard && !f.wire && tick-f.reaction.t<6 && previous.outside===f.outside &&
+    tick>previous.tick && tick-previous.tick<=4 && previous.tick===a.tipTick;
+  const keepSupport=instance && (liftEntry || interruptedRun || keepStrikeSupport(previous,f,tick,standingStrike));
   if(instance){
     a.impactMark=a.weightShift=null;
     if(!keepSupport)a.kickTick=a.tipTick=undefined;
@@ -679,7 +682,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   } else if (f.mode === "thrown" || throwing) {
     const stage = throwStage(f);
     throwPose(pivot, throwFamily(f.action), stage, !throwing);
-    applyThrowAccent(pivot, f.action, stage, !throwing);
+    // Spend the rotation over the physical flight. The authored lift clock
+    // accelerates into the shoulder, which used to concentrate most of the
+    // yaw and roll in the same few frames as the hand transfer.
+    const spinTime=a.rules>=39 && !throwing && !f.rack && !f.fromCarry &&
+      f.action?.endsWith("_side_toss") ? u : stage;
+    applyThrowAccent(pivot, f.action, spinTime, !throwing);
     finishPose(pivot,f.action,stage,!throwing);
     if (throwing && throwFamily(f.action) !== "arch") {
       const drive = smooth((stage - .72) / .23);
@@ -833,7 +841,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if (response) {
       const support=a.rules>=39&&f.mode==="stun"&&!f.wire&&!f.guard?
         supportCollapse(f.reaction?.collapse,tick-f.reaction.t,f.duration):null;
-      const remain=1-(support?.w??0);
+      // A checked leg is already carrying weight again as its support
+      // cue fades. Reintroducing the full trip here causes a second buckle.
+      const check=a.rules>=39 && !f.guard && !f.wire && f.reaction?.strikeFall?.kind==="check" &&
+        f.reaction.zone==="leg";
+      const remain=check?.28:1-(support?.w??0);
       pivot.rotation.x += response.pitch*remain+(support?.pitch??0);
       pivot.rotation.z += response.roll*remain+(support?.roll??0);
       pivot.position.y -= response.sink*remain+(support?.drop??0)*a.hipBind.y;
@@ -1588,13 +1600,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   // A taller runner ducks into a brace while recovering from the
   // parried rush. Bend before planting, then let the hit unwind the
-  // brace. Only the live reversal owns this pose, never a free kick.
-  if(a.rules>=39 && partner?.action==="wheel_kick" && partner.returning &&
+  // brace. Only the live reversal owns this pose, never a free strike.
+  if(a.rules>=39 && (partner?.action==="wheel_kick" || partner?.action==="check_hook") && partner.returning &&
      partner.target===f.slot && (f.mode==="attack" && f.hit || f.mode==="stun" && partner.confirmed)){
     const height=fighters[f.id].physics.standingHeightM-fighters[partner.id].physics.standingHeightM;
     const shape=smooth((height-.08)/.27);
     const contact=Math.ceil(moveAt(partner.action,a.rules).anticipationDuration*60);
-    const brace=shape*smooth((partner.age-2)/(contact-2))*(1-smooth((partner.age-contact)/7));
+    const brace=(partner.action==="check_hook"?.55:1)*shape*smooth((partner.age-2)/(contact-2))*(1-smooth((partner.age-contact)/7));
     if(brace>0){
       a.pivot.position.y-=.166*brace;
       a.bones.abdomen?.rotateX(.11*brace);

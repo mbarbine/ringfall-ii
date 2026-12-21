@@ -41,10 +41,14 @@ export function fitLiftSupport(owner,receiver,f,p) {
     // below the deficit strands the difference as a permanent miss, most
     // visibly when a smaller carrier lifts the widest receiver. Travel is
     // still bounded — never more than the deficit actually measured.
+    // A fractional load is a weight on the whole solve. Reapplying even a
+    // small correction six times at pickup effectively snaps to full reach.
+    const entry=smooth((u-.035)/.22);
+    const gain=entry<1 ? 1-Math.pow(1-entry,1/6) : weight;
     let budget=Math.max(.34,supportAdjustment(contacts(),0,0).residual)*weight,
       previous=Infinity;
     for(let iteration=0;iteration<6&&budget>1e-5;iteration++){
-      const correction=supportAdjustment(contacts(),weight,budget);
+      const correction=supportAdjustment(contacts(),gain,budget);
       // Grip correction and crown clearance are opposing projections;
       // alternating them only converges over several passes. Tolerate a
       // non-improving pass early, as the pre-bound loop did, instead of
@@ -56,7 +60,7 @@ export function fitLiftSupport(owner,receiver,f,p) {
       receiver.root.getWorldQuaternion(inverse).invert();
       receiver.pivot.position.add(shift.applyQuaternion(inverse));
       receiver.pivot.updateWorldMatrix(true,true);
-      clearLiftCrown(receiver,owner,p,throwStage(p));
+      clearLiftCrown(receiver,owner,p,throwStage(p),gain);
     }
     owner.supportResidual=supportAdjustment(contacts(),0,0).residual;
     return;

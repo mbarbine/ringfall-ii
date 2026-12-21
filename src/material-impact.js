@@ -1,5 +1,7 @@
 // src/material-impact.js
 // Sample recorded landings without mutating authority or using render history.
+import {envImpactMove} from "./environment-moves.js";
+
 const profiles={
   "canvas": {
     "damping": 5.8,
@@ -67,4 +69,30 @@ export function landingContact(events,slot,tick,age){
     if(e.outcome!=null&&e.outcome!=="hit")continue;
     if((e.defender??e.target)===slot)return e;
   }
+}
+
+// A hinged chair folds, a rail springs back, a board absorbs the fall.
+// These are art-directed response coefficients, not damage multipliers.
+const collisions={
+  table:[.76,.83,8.2,.06], pallet:[.85,.94,7.8,.08],
+  chair:[.91,1.04,7.5,.11], bin:[.8,.96,7.7,.09],
+  rail:[1.22,1.16,5.4,.21], steps:[1.12,1.3,6.8,.14],
+  speaker:[.93,1.13,7.4,.1]
+};
+export function landingObstacle(events,hit){
+  if(hit?.type!=="throw" || hit.outcome!=="hit" || !Number.isFinite(hit.t) ||
+    !Number.isInteger(hit.attacker) || !Number.isInteger(hit.defender))return null;
+  const start=hit.t-Math.min(12,Math.max(0,hit.airTicks??0));
+  for(let i=events.length-1;i>=Math.max(0,events.length-96);i--){
+    const e=events[i];
+    if(e.t<start)break;
+    if(e.type!=="break" || e.slot!==hit.attacker || e.target!==hit.defender ||
+      !Number.isFinite(e.t) || e.t>hit.t || (e.prop!=="table" && e.t!==hit.t) ||
+      !e.moveId || e.moveId!==envImpactMove(e.prop,true))continue;
+    const kind=e.prop.replace(/(Left|Right)$/,"");
+    if(!Object.hasOwn(collisions,kind))continue;
+    const [lift,coupling,damping,restitution]=collisions[kind];
+    return {kind,lift,coupling,damping,restitution};
+  }
+  return null;
 }

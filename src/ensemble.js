@@ -14,7 +14,7 @@ import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
 import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
 import {fitLiftSupport,braceLiftReceiver} from "./lift-support.js";
-import {articulatedFall,articulatedMatReaction} from "./articulated-response.js";
+import {anticipateRail,articulatedFall,articulatedMatReaction} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
@@ -159,6 +159,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     // previous sample's velocity limit a second time makes a rewind diverge.
     const settling=f.mode==="down" && f.age<(f.landed?5:24);
     if(m.version<39 || actor.lightRig && (settling || f.mode==="thrown"))followThrough(actor,m.tick);
+    if(m.version>=39 && f.mode==="thrown")anticipateRail(actor,f,m);
     if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
     else if(m.version>=22)fallMotion(actor,f,m);
     if(m.version>=39 && f.mode==="grounded"){

@@ -1,5 +1,6 @@
 // src/fall-motion.js
 import {articulatedLift,supportTip} from "./secondary-motion.js";
+import {landingContact,landingObstacle} from "./material-impact.js";
 import {Vector3} from "three";
 import {solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
@@ -33,6 +34,8 @@ export function fallMotion(actor,f,m) {
   const hit=actor.diveReaction??(f.landed?f.sell:f.reaction);
   const fall=!f.landed ? f.downStrikeFall : null;
   const side=fall?.side || hit?.side || actor.motion.lead;
+  const obstacle=m.version>=39 && f.landed && !actor.reducedMotion &&
+    landingObstacle(m.events,landingContact(m.events,f.slot,m.tick,f.age));
   const mass=fighters[f.id].physics.massKg;
   const gain=Math.min(1.48,(actor.diveReaction?.force??hit?.impulse??(.84+(hit?.weight??.15)*.8))*
     Math.sqrt(105/mass))*(1-smooth((age-29)/17))*(1-smooth(actor.mat.rise/.12))*
@@ -41,7 +44,7 @@ export function fallMotion(actor,f,m) {
   const t=age/60;
   const accent=m.version>=39 && actor.impactAccent;
   const shock=accent?.pulse??0;
-  const shake=spring(t,21,6.5)*gain;
+  const shake=spring(t,21,obstacle?obstacle.damping:6.5)*gain*(obstacle?obstacle.coupling:1);
   const neck=spring(t-.035,26,7.1)*gain;
   if(hit?.branch && hit.t===m.tick-age) {
     // The near shoulder touches first on the wide release. A close drive
@@ -76,10 +79,10 @@ export function fallMotion(actor,f,m) {
       if(time<=0)continue;
       const release=smooth(time/.058)*gain;
       const sweep=spring(time,arm?13:15,4.8)*gain;
-      const velocity=(arm?1.72:1.34)*(near?.83:1.17)*(mat?1:.86)*
+      const velocity=(arm?1.72:1.34)*(near?.83:1.17)*(mat?1:.86)*(obstacle?obstacle.lift:1)*
         (hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1);
       const full=m.version>=26 && !actor.lightRig;
-      const bounce=mat?.44:m.options.venue==="yard"?.19:.27;
+      const bounce=obstacle?obstacle.restitution:mat?.44:m.options.venue==="yard"?.19:.27;
       const height=full?articulatedLift(time,chain,arm,velocity,bounce):NaN;
       const response=shock && (arm?accent.zone==="head":accent.zone==="leg")?1+.18*shock:1;
       const lift=response*(Number.isFinite(height)?height:rebound(time,velocity,bounce))*gain;

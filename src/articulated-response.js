@@ -8,9 +8,9 @@ import {solveChain} from "./contact.js";
 import {throwStage} from "./performance.js";
 import {smooth} from "./motion.js";
 import {lowThrow} from "./chain.js";
-import {supportTip} from "./secondary-motion.js";
+import {supportTip,railContact} from "./secondary-motion.js";
 import {venues} from "./league.js";
-import {impactSurface,coupledRecoil,landingContact} from "./material-impact.js";
+import {impactSurface,coupledRecoil,landingContact,landingObstacle} from "./material-impact.js";
 import {bodyRecoil} from "./linked-body-recoil.js";
 import {landmarkLift} from "./fall-clearance.js";
 const defaultSurface=impactSurface("canvas");
@@ -123,6 +123,25 @@ export function angularImpulse(time,velocity,stiffness=92,damping=13,limit=.27) 
 const origin=new Vector3(),knee=new Vector3(),tip=new Vector3(),impulse=new Vector3();
 const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3(),outward=new Vector3();
 import {receivedFlight} from "./flight-response.js";
+// The active limb solver enters late in flight. Start rail clearance
+// earlier on both rigs to keep the switch to constrained joints continuous.
+export function anticipateRail(actor,f,m){
+  if(f.mode!=="thrown" || lowThrow(f.action))return;
+  const stage=throwStage(f);
+  if(stage<.34 || stage>=.65 && !actor.lightRig && !f.releaseMove?.escape)return;
+  const rail=m.objects?.find(o=>o.kind==="rail" && o.brokenAt==null && o.outside===f.outside);
+  if(!rail || Math.abs(f.x-rail.x)>4 || Math.abs(f.z-rail.z)>3)return;
+  for(const c of actor.contacts)for(const chain of [c.arm,c.leg]){
+    if(!chain)continue;
+    chain.tip.getWorldPosition(tip);
+    const z=tip.z;
+    railContact(m,f,rail,tip,actor.root.position.y,chain===c.arm?.052:c.ankle.y);
+    if(tip.z===z)continue;
+    tip.z=z+(tip.z-z)*smooth((stage-.34)/.25);
+    chain.lower.getWorldPosition(pole).sub(chain.upper.getWorldPosition(origin));
+    solveChain(chain,tip,pole);
+  }
+}
 export function articulatedFall(actor,f,m,reduced=false) {
   actor.articulatedContacts=0;
   const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;
@@ -138,7 +157,11 @@ export function articulatedFall(actor,f,m,reduced=false) {
   if(age<0 || age>90)return;
   const event=landingContact(m.events,f.slot,m.tick,f.age);
   const venue=venues[m.options.venue];
-  const material=impactSurface(venue?.floor,venue?.ring,f.outside);
+  const base=impactSurface(venue?.floor,venue?.ring,f.outside);
+  const obstacle=m.version>=39 && down && f.landed && !reduced && landingObstacle(m.events,event);
+  const material=obstacle?{...base,vertical:base.vertical*obstacle.lift,
+    maxBounce:base.maxBounce*obstacle.lift,coupling:obstacle.coupling,
+    damping:obstacle.damping,restitution:obstacle.restitution}:base;
   const hit=actor.diveReaction??event??(f.landed?f.sell:f.reaction);
   const flight=down && !reduced && m.version>=39 && !f.landed ? receivedFlight(f,m.events) : null;
   const force=clamp((actor.diveReaction?.force??hit?.impulse??(airborne?.72:.56))*Math.sqrt(105/actor.mass),.15,1.7);
@@ -149,7 +172,11 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const crash=airborne?crashScale(m.version,f.duration??0):1;
   const handoff=actor.mat?.strikePlan&&actor.mat.strikePlan.direction!=="backward"?smooth((f.age-actor.mat.directionalEnd)/6):1;
   const fade=(1-smooth((age-41-settle)/31))*(1-smooth((actor.mat?.rise??0)/.14))*handoff;
-  const weight=(airborne?smooth((stage-.65)/.16):smooth(age/3))*fade;
+  // Hand the limb motors back to the authored breakfall across the last
+  // four flight samples. At touchdown the ground impulse starts at zero.
+  const release=m.version>=39 && airborne && !reduced && !f.releaseMove ?
+    smooth((f.duration-f.age)/4):1;
+  const weight=(airborne?smooth((stage-.65)/.16)*release:smooth(age/3))*fade;
   if(!weight)return;
   const time=Math.min(age/60,.9);
   if(down) {

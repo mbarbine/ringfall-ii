@@ -234,6 +234,18 @@ export function plantFeet(actor, f, tick) {
   let sink = 0;
   const collapse=actor.rules>=39 && f.mode==="stun" && !f.wire && !f.guard ? f.reaction?.strikeFall : null;
   const collapseAge=collapse?tick-f.reaction.t:0;
+  // Preserve the outgoing leg of an interrupted kick. Solve from a fixed
+  // takeoff so re-rendering the same tick cannot walk the boot forward.
+  const catchStep=actor.rules>=39 && f.mode==="stun" && !f.guard && !f.wire &&
+    f.reaction && tick>=f.reaction.t && tick-f.reaction.t<6;
+  // A running kick leaves the ground. Its last solved boots are still valid
+  // when the counter lands on that same surface.
+  if(!catchStep || !old || tick<old.tick || old.outside!==f.outside)actor.stunOrigin=null;
+  if(catchStep && old?.mode==="attack" && old.action==="stampede_kick" &&
+    old.outside===f.outside && Math.hypot(f.x-old.x,f.z-old.z)<.75 &&
+    tick>old.tick && tick-old.tick<=4){
+    actor.stunOrigin={t:f.reaction.t,boots:actor.contacts.map(c=>c.leg?.tipPosition?.clone())};
+  }
   const dismount=actor.rules>=39?actor.cornerDismount:null;
   for (const foot of actor.contacts) {
     if (!foot.leg) continue;
@@ -302,6 +314,10 @@ export function plantFeet(actor, f, tick) {
       const step=(collapse && supportBoot(collapse,collapseAge,f.duration,foot.side,f.angle)) ??
         recoveryStep(f.reaction,tick-f.reaction.t,foot.side,style.lead,f.angle,f.duration);
       foot.placed.copy(ideal);foot.placed.x+=step.x;foot.placed.y+=step.y;foot.placed.z+=step.z;
+      if(catchStep && actor.stunOrigin?.t===f.reaction.t){
+        const from=actor.stunOrigin.boots[actor.contacts.indexOf(foot)];
+        if(from)foot.placed.lerp(from,1-ease((tick-f.reaction.t)/6));
+      }
       foot.anchor.copy(foot.placed);foot.takeoff.copy(foot.placed);
       foot.roll=step.roll;foot.yaw=step.yaw;
     } else if (actor.rules<39 && f.mode === "stun" && f.reaction && !f.guard &&
@@ -686,7 +702,7 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
       // hips forward against the supporting hand. On a separate pelvis
       // release, keep the anchor forward until the trunk clears the crown.
       const forward=pelvisRelease(f,receiver.rules) ? ease(along/.15) : 1;
-      const around=receiver.rules>=39 && throws[f.action]?.grip==="rack"?
+      const around=receiver.rules>=39 && (throws[f.action]?.grip==="rack" || f.action?.endsWith("_side_toss"))?
         forward*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
       let push=Math.min(fitted?.58:.36,offset)*edge;
       if(around){
@@ -1301,7 +1317,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
       }
     }
   }
-  if(actor.rules>=39 && hook && !guarded && f.hit && since<=.021) {
+  if(actor.rules>=39 && (hook || f.action==="check_hook" && f.returning) && !guarded && f.hit && since<=.021) {
     // A sidestep changes the near cheek surface. At full extension, use its
     // measured normal rather than reaching for a fixed facing-plane offset.
     // This leaves the support boots and anatomical arm length unchanged.

@@ -36,6 +36,20 @@ function project(point,x,z,rx,rz) {
   else point.z=z+(dz<0?-rz:rz);
 }
 
+// Ease toward the near face before the limb enters the rail footprint.
+// The carrier's position fixes the approach side even as the body crosses.
+export function railContact(m,f,o,point,floor,r){
+  const spec=equipment.rail;
+  const dx=Math.abs(point.x-o.x)-spec.rx-r;
+  const side=(m.players?.[f.target]?.z??f.z)<o.z?-1:1;
+  const depth=spec.rz+r-side*(point.z-o.z);
+  if(dx>=.4 || depth<=0 || depth>2*(spec.rz+r)+.35 || point.y>=floor+1.32)return;
+  const fade=d=>{const t=Math.min(1,Math.max(0,d));return t*t*(3-2*t)};
+  const weight=fade(1-dx/.4)*fade((floor+1.32-point.y)/.42)*
+    fade((2*(spec.rz+r)+.35-depth)/.35);
+  point.z+=side*depth*weight;
+}
+
 export function supportTip(m,f,point,floor,r) {
   const v=venues[m.options.venue];
   for(const k of ["x","z"]) {
@@ -48,7 +62,9 @@ export function supportTip(m,f,point,floor,r) {
   for(const o of m.objects??[]){
     const spec=equipment[o.kind];
     if(!spec || spec.portable || o.brokenAt!=null || o.outside!==f.outside)continue;
-    project(point,o.x,o.z,spec.rx+r,spec.rz+r);
+    if(m.version>=39 && o.kind==="rail" && f.mode==="thrown"){
+      railContact(m,f,o,point,floor,r);
+    }else project(point,o.x,o.z,spec.rx+r,spec.rz+r);
   }
   point.y=Math.max(floor+r,point.y);
 }
