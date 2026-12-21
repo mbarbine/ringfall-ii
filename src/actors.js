@@ -395,6 +395,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const landingGap = a.rules>=31 && pairedFall && f.landed ? tick-previous.tick : 0;
     previous.since = previous.mode && !reversing ? tick - Math.max(elapsed,landingGap) : tick - 12;
     previous.duration = f.rack?.exit ? 17 : f.rack?.origin ? 15 : refall ? 15 : pairedFall ? 5 : f.mode === "stun" ? (tick-f.reaction?.t<3 ? 3 : 5) : f.guard ? 3 : restart ? 5 : press ? 9 : 7;
+    if(a.rules>=39 && previous.mode==="down" && f.mode==="attack" &&
+       (f.action==="spring_uppercut"||f.action==="backspin_sweep"))previous.duration=13;
     if(a.rules>=39 && f.mode==="stun" && f.reaction?.strikeFall)
       previous.duration=/^knees?$/.test(f.reaction.strikeFall.kind)?6:4;
     if(a.rules>=31 && f.mode==="attack" && f.strikeKey && !f.flight && !f.airFrom)
@@ -1003,7 +1005,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.y-=.041*pulse;
     pivot.rotation.z+=pulse*.084*(f.mode==="held"?1:-1);
   }
-  const air=f.flight?flightPose(a,f):null;
+  const air=f.flight?flightPose(a,f,a.rules>=39 && partner && f.flight.jumpHandoff ?
+    Math.max(0,ringHeight(f)-ringHeight(partner)):0):null;
   if(f.spring)springPose(a,f,wind);
   if(a.rules>=39)objectBody(a,f,gear);
   const strikeSide = air ? air.side :
@@ -1579,8 +1582,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     (tick - previous.since) / previous.duration,
   );
   if (blend < 1) {
+    // Blend a rising counter around its pelvis. A linear interpolation of
+    // the pivot origin would swing the hips in an arc through the mat.
+    const rising=a.rules>=39 && f.flight && (f.action==="spring_uppercut"||f.action==="backspin_sweep");
+    const hip=rising?a.hipBind.clone().applyQuaternion(a.pivot.quaternion).add(a.pivot.position)
+      .lerp(a.hipBind.clone().applyQuaternion(previous.rotation).add(previous.position),1-blend):null;
     a.pivot.position.lerp(previous.position, 1 - blend);
     a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
+    if(hip)a.pivot.position.copy(hip).sub(a.hipBind.clone().applyQuaternion(a.pivot.quaternion));
     for (const [bone, rot] of previous.joints)
       bone.quaternion.slerp(rot, 1 - blend);
     a.root.updateMatrixWorld(true);

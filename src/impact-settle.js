@@ -1,4 +1,5 @@
 // src/impact-settle.js
+import {receivedFlight} from './flight-response.js';
 // Bounded damped secondary rotations, sampled from the recorded contact clock.
 // No dynamic body, root translation, contact volume or action timing changes.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -18,6 +19,16 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
     const end=Math.min(18,hit.duration);
     const force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6);
     const side=hit.side===-1?-1:1;
+    const flight=receivedFlight(f,events);
+    if(flight){
+      const [pitch,roll,nod,yaw,frequency]=flight;
+      const wear=f.damageMap?.[hit.zone]?.[side===1?1:0]??0;
+      const amplitude=force*(1+.14*clamp(wear,0,1));
+      const body=spring(age,.5,end,frequency)*amplitude;
+      const neck=spring(age,hit.zone==='head'?1.25:2.75,end,frequency+5)*amplitude;
+      return {chestX:pitch*body||0,chestZ:side*roll*body||0,
+        headX:(hit.zone==='head'?-Math.abs(nod):nod)*neck||0,headY:side*yaw*neck||0};
+    }
     // Palms turn the jaw across the shoulders. Brow contact drives back
     // through the centre. A body shot folds earlier than the neck reacts.
     const palm=hit.direct==="palm",brow=hit.direct==="brow";

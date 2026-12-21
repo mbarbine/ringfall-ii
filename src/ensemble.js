@@ -32,7 +32,7 @@ import {fitCornerReach} from "./corner-reach-fit.js";
 import {venues} from "./league.js";
 import {contactEnd} from "./exchange.js";
 import {moveAt} from "./league.js";
-import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, lockHands, strikeContact } from "./contact.js";
+import { carryReceiver, pelvisRelease, releaseReceiver, followKick, followThrough, finishContacts, flightSupport, lockHands, strikeContact } from "./contact.js";
 import { supportFlight } from "./landing-pose.js";
 import { bracePress,fitGroundContact } from "./press-pose.js";
 import { nearest, throwFamily } from "./simulation.js";
@@ -165,7 +165,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       const limbs=articulatedMatReaction(actor,f,m);
       if(actor.qualification)actor.qualification.matLimbs=limbs;
     }
-    if(m.version>=39)finishContacts(actor,m.tick);
+    if(m.version>=39){
+      flightSupport(actor,f);
+      finishContacts(actor,m.tick);
+    }
     fitGroom(actor,actors[f?.target]);
   }
 }

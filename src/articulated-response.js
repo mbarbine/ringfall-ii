@@ -122,6 +122,7 @@ export function angularImpulse(time,velocity,stiffness=92,damping=13,limit=.27) 
 
 const origin=new Vector3(),knee=new Vector3(),tip=new Vector3(),impulse=new Vector3();
 const pelvis=new Vector3(),chest=new Vector3(),pole=new Vector3(),outward=new Vector3();
+import {receivedFlight} from "./flight-response.js";
 export function articulatedFall(actor,f,m,reduced=false) {
   actor.articulatedContacts=0;
   const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;
@@ -139,6 +140,7 @@ export function articulatedFall(actor,f,m,reduced=false) {
   const venue=venues[m.options.venue];
   const material=impactSurface(venue?.floor,venue?.ring,f.outside);
   const hit=actor.diveReaction??event??(f.landed?f.sell:f.reaction);
+  const flight=down && !reduced && m.version>=39 && !f.landed ? receivedFlight(f,m.events) : null;
   const force=clamp((actor.diveReaction?.force??hit?.impulse??(airborne?.72:.56))*Math.sqrt(105/actor.mass),.15,1.7);
   const fall=down && !f.landed ? f.downStrikeFall : null;
   const side=fall?.side??hit?.side??actor.motion.lead;
@@ -223,7 +225,7 @@ export function articulatedFall(actor,f,m,reduced=false) {
     chain.upper.getWorldPosition(origin);chain.lower.getWorldPosition(knee);chain.tip.getWorldPosition(tip);
     const near=c.side===side;
     const branch=hit?.branch==="drive" && !arm?1.22:hit?.branch==="sling" && arm && !near?1.18:1;
-    const scale=(near?.86:1.13)*(arm?1:.76)*force*branch*crash;
+    const scale=(near?.86:1.13)*(arm?1:.76)*force*branch*crash*(flight?.[arm?5:6]??1);
     impulse.set(Math.sin(angle)*.40+c.side*.25,airborne?.12:1.08*(reduced?1:material.vertical),Math.cos(angle)*.37).multiplyScalar(scale);
     if(down&&!arm&&!reduced)impulse.y*=powerbombReceiverScale(event,c.side);
     const facing=actor.root.rotation.y;

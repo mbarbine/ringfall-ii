@@ -1,6 +1,6 @@
 // src/controls.js
 import {archivedGuidance} from "./archive/guidance.js";
-import {canFlyGrab,sprintKick} from "./breakaway.js";
+import {airChoice,canFlyGrab,flightProfile,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
 import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
@@ -74,7 +74,7 @@ export function runwayAdvice(m,p,keys,mobile) {
 // Use the same eligibility checks for the prompt and the resulting action.
 import {groundedDefenseCue} from "./grounded-defense-cue.js";
 import {matKick} from "./mat-exchange.js";
-export function guidance(m, f, keys) {
+export function guidance(m, f, keys, aim={}) {
   const archived=archivedGuidance(m.version);
   if(archived)return archived.guidance(m, f, keys);
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
@@ -192,7 +192,15 @@ export function guidance(m, f, keys) {
   const spring=m.version>=24 && up && !f.wake && f.age>=25 && other?.mode==="ready" && f.hp>5 &&
     other.outside===f.outside && Math.hypot(f.x-other.x,f.z-other.z)<1.56 && f.stamina>=12;
   const leap=m.version>=24 && f.mode==="jump";
-  const runningKick=sprint && sprintKick(m,f,other,{});
+  const aimed=m.version>=39 && m.options.mode!=="training";
+  const runningKick=sprint && sprintKick(m,f,other,aimed?aim:{});
+  const airName=(act,fallback)=>{
+    if(!aimed||!other)return fallback;
+    const id=airChoice(f,other,{...aim,act});
+    const base=act==="kick"?"switch_air_kick":"vault_high_cross";
+    const move=flightProfile(f.stamina<flightProfile(id).cost?base:id);
+    return f.stamina>=move.cost?move.name:fallback;
+  };
   const catchable=canFlyGrab(m,f,other) && !heldPiece(m,f.slot);
   if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
   else if(leap)cue="Punch or Kick in the air · Steer across to turn";
@@ -217,8 +225,8 @@ export function guidance(m, f, keys) {
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
     grab: catchable?"Catch":f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: leap?"Air fist":spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
-    kick: leap?"Air kick":spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
+    punch: leap?airName("punch","Air fist"):spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
+    kick: leap?airName("kick","Air kick"):spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
   };

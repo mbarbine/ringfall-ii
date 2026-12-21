@@ -203,6 +203,66 @@ test('deliberate sprint strike sequences retain a distinct visible action for ea
  }finally{await checkpoint(page,info,log,'99-final');}
 });
 
+for(const [key,move] of [['j','rebound'],['k','jumping_knee'],['l','spear']])
+test('close sprint into '+move+' lands once from real movement',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'runway',['chad','dale']);
+  const afterTick=(await report(page,true)).latest.tick;
+  await page.keyboard.down('Shift');await page.keyboard.down('d');
+  try{
+   await expect.poll(async()=>{
+    const [a,b]=(await report(page,true)).latest.players;
+    return a.speed>2.75&&Math.hypot(a.x-b.x,a.z-b.z)<1.58;
+   },{intervals:[16,32,50],timeout:12000}).toBe(true);
+   await page.keyboard.press(key);
+  }finally{await page.keyboard.up('d');await page.keyboard.up('Shift');}
+  let visual;
+  await expect.poll(async()=>{
+   visual=observedMove(await report(page),{slot:0,move,afterTick});
+   return !!visual&&visual.frames>=3&&visual.articulation>.04;
+  },{intervals:[16,32,64],timeout:15000}).toBe(true);
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:18000}).toBe('ready');
+  const r=await healthy(page,log);
+  const hits=r.events.filter(e=>e.slot===0&&e.outcome&&e.t>visual.started.tick);
+  expect(hits).toHaveLength(1);
+  expect(hits[0].move).toBe(move);
+  expect(hits[0].outcome).toBe('hit');
+  expect(hits[0].loss).toBeGreaterThan(0);
+  const frame=await checkpoint(page,info,log,'sprint-'+move,{...visual,resolution:hits[0]});
+  expect(frame.screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
+
+for(const [key,move] of [['j','vault_high_cross'],['k','switch_air_kick'],['l','flying_clinch']])
+test('jump into '+move+' links a real key to a rendered flight and one resolution',async({page},info)=>{
+ const log=monitor(page),catching=move==='flying_clinch';
+ try{
+  await start(page,catching?'skycatch':'airborne',['chad','dale']);
+  const afterTick=(await report(page,true)).latest.tick;
+  await page.keyboard.press('Space');
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{intervals:[16,32,64],timeout:10000}).toBe('jump');
+  await page.keyboard.press(key);
+  let visual;
+  await expect.poll(async()=>{
+   visual=observedMove(await report(page),{slot:0,move,afterTick});
+   return !!visual&&visual.frames>=2&&visual.articulation>.04;
+  },{intervals:[16,32,64],timeout:12000}).toBe(true);
+  const receipt=visual.started;
+  expect(receipt.pressId).toBeTruthy();
+  expect(receipt.act).toBe(catching?'grapple':key==='j'?'punch':'kick');
+  const results=r=>r.events.filter(e=>e.slot===0&&e.t>receipt.tick&&e.outcome);
+  await expect.poll(async()=>results(await report(page)).length,{timeout:20000}).toBe(1);
+  const r=await healthy(page,log),[resolution]=results(r);
+  expect(resolution.move).toBe(catching?'bell_cutter':move);
+  expect(resolution.outcome).toBe('hit');
+  expect(resolution.loss).toBeGreaterThan(0);
+  if(catching)expect(r.events.filter(e=>e.type==='lift'&&e.t>receipt.tick)).toHaveLength(1);
+  const frame=await checkpoint(page,info,log,'jump-'+move,{...visual,resolution});
+  expect(frame.screenshotError).toBeNull();
+ }finally{await checkpoint(page,info,log,'99-final');}
+});
+
 for(const [key,move] of [['j','aerial_elbow'],['k','aerial_kick'],['l','frog_splash'],['Space','aerial']])
 test('corner aerial '+move+' reaches the screen through its own key',async({page},info)=>{
  const log=monitor(page);

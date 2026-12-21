@@ -25,7 +25,9 @@ export function springPose(a,f,wind) {
   p.position.add(before.sub(hip.copy(a.hipBind).applyQuaternion(p.quaternion)));
   p.position.y+=.28*Math.sin(Math.PI*t);
 }
-export function flightPose(a,f) {
+export const bodyFlight=id=>id==="rail_crossbody"||id==="falling_cross"||id==="rockslide_cross"||id==="canyon_press";
+
+export function flightPose(a,f,heightDelta=0) {
   const {wind,end,lift,sell,kick}=flightProfile(f.action);
   const {side,start,rise}=f.flight;
   const t=f.age/wind;
@@ -73,7 +75,22 @@ export function flightPose(a,f) {
     return {launch:true,side,elbow,wheel,flip,butterfly,double,low,load,curl,
       reach:extend,tuck:Math.min(1,arc*1.72+load*.74+curl*.72)};
   }
-  const height=inherited??(arc-.14*curl-(low?.39*reach:0)-.47*gather);
+  if(a.rules>=39 && bodyFlight(f.action)) {
+    // Bring the ribs through the contact plane on the descent. A normal
+    // jumping punch is still rising at wind and would clear the rival.
+    const dive=smooth((t-.08)/.92),release=1-smooth((f.age-wind)/12);
+    const bank=f.action==="rail_crossbody"?.63:f.action==="rockslide_cross"?-.52:.26;
+    const height=(arc*(1-dive)+.19*dive*release)-.075*curl;
+    centre(a,1.24*reach+.23*curl,side*(.38*load-.10*reach),side*bank*reach,
+      height,.21*dive*release);
+    return {reach,side,kick,low,turn,press,load,curl,gather,tuck:Math.min(1,height*1.25+curl*.42)};
+  }
+  // A tall jumper has to leave the apex earlier for a downward punch.
+  // Keep the incoming trajectory and use the same bounded landing curve.
+  const downPunch=inherited!=null && (f.action==="hawk_hook" ||
+    f.action==="thunder_high_punch" || f.action==="meteor_high_punch");
+  const drop=downPunch?Math.min(.42,heightDelta*1.48,inherited*.56)*smooth(t)*(1-landing):0;
+  const height=(inherited??(arc-.14*curl-(low?.39*reach:0)-.47*gather))-drop;
   const style=aerialStyle[f.action];
   const pitch=(style?.[0]??(kick?-.26:press?.64:.22))*reach+.31*gather+.23*curl;
   const roll=side*((style?.[1]??(turn?.35:low?.40:.12))*reach-.11*load);

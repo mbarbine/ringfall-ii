@@ -1369,7 +1369,7 @@ function paintHud(m = match) {
     const advice=runwayAdvice(m,p,input.keys,mobile.matches);
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
   }
-  const tip = guidance(m,p,input.keys);
+  const tip = guidance(m,p,input.keys,input.aim);
   const localLandingCalls=!ws&&!gym&&!training&&!replay&&!m.result&&m.version>=39&&m.options.mode==="singles";
   const localGround=!ws&&!replay&&!m.result&&m.version===39&&!!(gym?.openRulesCard||gym?.lesson===freeMountLesson);
   const callsVisible=showCalls(m,p,nearest(m,p),tip,gear,!!replay,localLandingCalls,localGround);
@@ -1624,10 +1624,10 @@ function paintHud(m = match) {
   }
   if(m.version>=37 && p.mode==="grip" && !p.rear && !lift && !training)
     label(padLabels.kick,"Knee");
-  if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,rush.kung??localControls.kick);
+  if(!lift && !reply && !targetKick && localControls?.kick)label(padLabels.kick,localControls.kick);
   const aimed=directedKickCue(localControls?.directedKick);
   if(aimed && !lift && !reply && !targetKick)label(coach,aimed);
-  if(!lift && !reply && localControls?.punch)label(padLabels.punch,rush.smack??localControls.punch);
+  if(!lift && !reply && localControls?.punch)label(padLabels.punch,localControls.punch);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:["kung","smack","headbutt","fly"].map(hintKey).filter(Boolean).join(" / ")));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {

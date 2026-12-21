@@ -1,5 +1,6 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
+import {rushBook} from "./breakneck.js";
 import {liftPending} from "./grip-policy.js";
 import {directRoute,perchedDive} from "./direct-routes.js";
 import {motionSituation,perchedAttackInput} from "./contextual-motion-input.js";
@@ -78,7 +79,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
 // The HUD predicts the same local translation used for the next physical edge.
 // It does not consume an input, arm a queue, or promise an eventual contact.
 export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,earlyRoute=()=>false,acceleration=null){
- const resolve=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal,acceleration).act;
+ const command=act=>simpleCombatInput(m,f,p,{...aim,act},v,earlyRoute,coverLegal,groundLegal,acceleration);
+ const resolve=act=>command(act).act;
  if(f?.mode==="ready" && aimedKickBand(m,f,p,{...aim,act:"kick"})){
    const edge=simpleCombatInput(m,f,p,{...aim,act:"kick"},v,earlyRoute,coverLegal,groundLegal,acceleration);
    if(edge.aimKick){
@@ -104,9 +106,13 @@ export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,ear
  }
  if(f?.mode==="grip" && resolve("grapple")==="throw")return {grab:"Throw"};
  if(aim?.run && resolve("jump")==="fly")return {jump:"Senton",queued:f.mode==="throw"||f.mode==="attack"||p.age<24};
- const kick=resolve("kick")==="kung",punch=resolve("punch")==="smack";
+ // Prediction may choose a different lane than the raw stick after a
+ // repeat. Preview exactly the translated edge that will be recorded.
+ const k=command("kick"),j=command("punch");
+ const kick=k.act==="kung",punch=j.act==="smack";
+ const name=edge=>rushBook[earlyRoute(m,f,p,edge)]?.[0];
  if((f?.mode==="ready"||f?.mode==="jump")&&(kick||punch))return {
-   ...(kick?{kick:f.mode==="jump"?"Flying kick":"Running kick"}:{}),
-   ...(punch?{punch:f.mode==="jump"?"Flying punch":"Running punch"}:{})};
+   ...(kick?{kick:name(k)??(f.mode==="jump"?"Flying kick":"Running kick")}:{}),
+   ...(punch?{punch:name(j)??(f.mode==="jump"?"Flying punch":"Running punch")}:{})};
  return null;
 }

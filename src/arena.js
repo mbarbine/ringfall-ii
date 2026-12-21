@@ -7,7 +7,7 @@ import {royalArrival} from "./royal-arrival.js";
 import {studio,wardrobe} from "./ultra.js";
 import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
-import {launches} from "./breakaway.js";
+import {flightProfile,launches} from "./breakaway.js";
 import {dressCorners,apronLights,cameras,ropeWrap} from "./arena-dress.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
@@ -850,6 +850,9 @@ export class Arena {
         this.toward.y+=.226*closeHands-(low?.18*pressure:0);
       }
     }
+    const rushLane=m.version>=39 && live.length===2 && !m.showground && !tabletop && !replayEvent &&
+      live.some(f=>f.flight || f.mode==="jump" || f.mode==="ready" && f.runTicks>=9 ||
+        f.mode==="attack" && ["spear","rebound","jumping_knee","diving_forearm","running_uppercut"].includes(f.action));
     if(m.version>=34 && live.length===2 && !fixed && !tabletop && !replayEvent && !m.showground &&
        !this.minimizeMotion.matches && !m.result && !closePin && (!shot || shot.name==="Flight")) {
       const flyer=live.find(f=>f.flight && launches[f.action]);
@@ -890,6 +893,22 @@ export class Arena {
         this.camPos.lerp(this.toward,cue.dolly);
         if(cue.stable)closeHands=0;
       }
+    }
+    // Leave room over the top hand before clearance backs the camera
+    // away. Keep the authored angle and the automatic director's damping.
+    if(rushLane && !fixed && !shot && !closePin && !m.result && !this.minimizeMotion.matches){
+      let rise=0;
+      for(const f of live){
+        if(f.mode==="jump")rise=Math.max(rise,.55*Math.sin(Math.PI*f.age/f.duration));
+        if(!f.flight)continue;
+        const kind=flightProfile(f.action);
+        if(!kind || kind.sell==="trip" || kind.sell==="catch")continue;
+        const arc=Math.sin(Math.PI*Math.min(1,f.age/f.duration));
+        const start=f.flight.start??0;
+        rise=Math.max(rise,Math.min(.61,.54*start)*(1-Math.min(1,f.age/kind.wind))+
+          (start>0?(kind.sell==="crash"?.29:.66):.46*kind.lift)*arc);
+      }
+      this.toward.y+=rise;
     }
     if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
       clearLens(m,this.camPos,this.toward);
@@ -937,15 +956,18 @@ export class Arena {
     const victim =
       landing &&
       m.players[landing.type === "rope" ? landing.slot : landing.target];
+    // Body clearance can move the eye across a rope plane. Evaluate
+    // visibility at the final eye for two-person drives and jumps.
     const sampleRopeBone=createRopeSamples();
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
-      const obstructs = (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
+      const obstructs = !rushLane && (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
       // Only the loaded edge must survive foreground occlusion culling.
       const loaded=live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
         (f.mode!=="spilling" || f.age<8));
-      rope.visible = loaded || !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
+      if(!rushLane)rope.visible = loaded || !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
+      else rope.loadedEdge=loaded;
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];
@@ -1008,6 +1030,10 @@ export class Arena {
     if(faces)frameFaces(this.camera,faces);
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
+    if(rushLane)for(const rope of this.ropes??[]){
+      const edge=rope.position.x?"x":"z",plane=rope.position[edge];
+      rope.visible=rope.loadedEdge || (this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
+    }
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
     if(this.decoration)clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop);

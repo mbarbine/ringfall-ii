@@ -1,3 +1,4 @@
+import {flightHeat} from "./flight-response.js";
 import {diveProfile} from "./aerial-response.js";
 import {cueArrival,cueOutcome} from "./phase-maturity.js";
 // Both clients read the same recent event stream, including when a replay winds back.
@@ -48,7 +49,7 @@ export function crowdHeat(events, tick) {
     repeat = 0;
   for (const event of events) {
     const age = tick - event.t,
-      weight = (weights[event.type]??0)+(diveProfile(event)?.heat??0)+(event.riposte?11:event.pressure===3?17:0)+(event.mat && event.outcome==="hit" && event.type==="punch"?4:0);
+      weight = (weights[event.type]??0)+flightHeat(event)+(diveProfile(event)?.heat??0)+(event.riposte?11:event.pressure===3?17:0)+(event.mat && event.outcome==="hit" && event.type==="punch"?4:0);
     if (!weight || age < 0 || age > 600) continue;
     repeat =
       event.slot === lastSlot && event.type === lastKind ? repeat + 1 : 0;
@@ -95,6 +96,7 @@ export function crowdAttention(m,out={}) {
   if(m.pin)out.anticipation=Math.max(out.anticipation,.45+.4*clamp(m.pin.age/180));
   for(let i=events.length-1;i>=Math.max(0,events.length-64) && count<crowdCueLimit;i--) {
     const event=events[i],age=m.tick-event.t,weight=weights[event.type]??extraCues[event.type]??0;
+    const accent=m.version>=39?flightHeat(event):0;
     if(age<0 || age>240 || !weight)continue;
     const who=players[event.target]??players[event.slot];
     if(!who)continue;
@@ -107,7 +109,7 @@ export function crowdAttention(m,out={}) {
     const x=event.x??event.deck?.[0]??event.edge?.[0];
     const z=event.z??event.deck?.[1]??event.edge?.[1];
     Object.assign(cue,{t:event.t,n:event.n??i,kind,type:event.type,slot:event.attacker??event.slot,target:event.target,
-      power:clamp((.18+weight/38)*(m.version>=39?(kind==="miss"?.42:kind==="block"?.65:1):1)),x:Number.isFinite(x)?x:who.x,
+      power:clamp((.18+(weight+accent)/38)*(m.version>=39?(kind==="miss"?.42:kind==="block"?.65:1):1)),x:Number.isFinite(x)?x:who.x,
       z:Number.isFinite(z)?z:who.z});
     count++;
     const interest=cue.power*Math.max(0,1-age/105);

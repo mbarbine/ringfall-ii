@@ -17,7 +17,8 @@ import { rackSupport } from "./rack-pose.js";
 import { jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves, moveAt } from "./league.js";
-import { launches } from "./breakaway.js";
+import {bodyFlight} from "./flight-pose.js";
+import { launches,flightProfile } from "./breakaway.js";
 import {landingArc} from "./breakfall.js";
 import {castShape} from "./fight-sense.js";
 import { reachLimit } from "./exchange.js";
@@ -962,11 +963,47 @@ export function strikeContact(actor, f, partner, opponent, freshKnockdown = fals
   if (f.mode==="attack" && !f.flight) freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
   if(f.mode==="attack" && f.flight?.finish) reachForClinch(actor,f,partner,opponent);
   else if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
+  else if(actor.rules>=39 && f.mode==="attack" && f.flight && bodyFlight(f.action))
+    meetRibs(actor,f,partner,opponent);
   else aimStrike(actor,f,partner,opponent,freshKnockdown);
   // Keep a zero sample while out of reach. A late connect otherwise jumps
   // the full weight transfer in one frame if no previous correction ran.
   if (!actor.baseAdjusted && f.mode === "attack")
     moveBase(actor,transfer.set(0,0,0));
+}
+
+// A crossbody is carried by the torso. Trim the final few centimetres on
+// its launch axis only. Keep a whiff on the authored trajectory.
+function meetRibs(actor,f,partner,p) {
+  if(!partner||!p||p.outside!==f.outside)return;
+  const wind=flightProfile(f.action).wind,age=f.age-wind;
+  if(age>=0&&!f.hit||age>9||p.mode==="dodge"||p.mode==="down")return;
+  const x=Math.sin(f.flight.angle),z=Math.cos(f.flight.angle);
+  const along=(p.x-f.x)*x+(p.z-f.z)*z,across=(p.x-f.x)*z-(p.z-f.z)*x;
+  if(along<=0||along>1.32||Math.abs(across)>.42)return;
+  const weight=ease(1+age/(wind*.68))*(1-ease(age/9));
+  actor.bones.chest.getWorldPosition(shoulder);
+  partner.bones.chest.getWorldPosition(palm);
+  palm.sub(shoulder);
+  const drive=clamp(palm.x*x+palm.z*z-(p.guard?.39:.286),-.18,.18);
+  transfer.set(x*drive,clamp(palm.y,-.245,.245),z*drive)
+    .applyQuaternion(actor.root.getWorldQuaternion(rootQ).invert()).multiplyScalar(weight);
+  moveBase(actor,transfer);
+}
+
+// Limit only boots that cross the surface. The two-link solver preserves
+// the striking foot and both segment lengths, even during a low swivel.
+export function flightSupport(actor,f) {
+  if(f.mode!=="attack"||!f.flight)return;
+  for(const c of actor.contacts){
+    const leg=c.leg;
+    const tip=actor.root.position.y+c.ankle.y,bend=actor.root.position.y+.065;
+    leg.tip.getWorldPosition(goal);leg.lower.getWorldPosition(pole);
+    if(goal.y>=tip-.0001 && pole.y>=bend)continue;
+    pole.sub(leg.upper.getWorldPosition(ideal));
+    goal.y=Math.max(tip,goal.y);
+    solveChain(leg,goal,pole,{tip,bend});
+  }
 }
 
 // Keep the shoulder on the near ribs and the head to the side. Both
@@ -1367,7 +1404,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     curling ? -.62+.76*weight : uppercut ? -.98 : -.62;
   pole.set(contact.side*lateral+(detail?.poleX??0),rise+(detail?.poleY??0),(kick?1:-.3)+(detail?.poleZ??0))
     .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
-  if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)) {
+  if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)||actor.rules>=39 && f.action==="runway_kick") {
     // Both soles arrive in the same body plane, a boot width apart.
     const pair=actor.contacts[actor.strikeSide<0?1:0]?.leg;
     if(pair) {
