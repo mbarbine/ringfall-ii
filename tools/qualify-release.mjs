@@ -1,116 +1,68 @@
 // tools/qualify-release.mjs
-// The release qualification pipeline (program tranche I-1): one entry
-// point that runs the §3A gate end-to-end on a full checkout, then the
-// Unleashed gate accounting, then assembles the release-evidence receipt
-// set for the exact revision. It changes nothing about what the gates
-// check — assembly, not new standards.
-//
-// Stages, in order:
-//   1. npm test                 (the §3A full suite + seeded card)
-//   2. npm run test:legacy      (historical rules compatibility)
-//   3. npm run test:rooms       (room integration against a fresh build)
-//   4. npm run test:browser     (Playwright specs)
-//   5. tools/check-unleashed-gates.mjs --revision <sha>
-//   6. release evidence         (entry-asset manifest for the built dist)
-//
-// The pipeline stops at the first failing stage and writes a failure
-// record naming that stage; a run that reaches the end writes the
-// milestone receipt set. Both land in docs/evidence/ as
-// qualification-<short-sha>.json, tied to the exact revision — a
-// pipeline that has only ever reported success is not qualified itself.
-//
-// Usage: node tools/qualify-release.mjs [--revision <full-sha>]
-// Without --revision, the checkout's HEAD is the candidate revision.
-import { spawnSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
-import { readReleaseAssets } from "./release-evidence.mjs";
-
-export const QUALIFY_STAGES = Object.freeze([
-  { id: "modern-boundary", label: "modern runtime source boundary", command: ["npm", "run", "check:modern"] },
-  { id: "suite", label: "§3A full suite", command: ["npm", "test"] },
-  { id: "legacy", label: "legacy rules compatibility", command: ["npm", "run", "test:legacy"] },
-  { id: "rooms", label: "room integration", command: ["npm", "run", "test:rooms"] },
-  { id: "browser", label: "browser specs", command: ["npm", "run", "test:browser"] },
-  { id: "gates", label: "Unleashed gate accounting", command: ["node", "tools/check-unleashed-gates.mjs"] },
-]);
-
-function runStage(stage, extraArgs = []) {
-  const started = Date.now();
-  const [bin, ...args] = stage.command;
-  const result = spawnSync(bin, [...args, ...extraArgs], {
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
-  return {
-    id: stage.id,
-    label: stage.label,
-    command: [...stage.command, ...extraArgs].join(" "),
-    exitCode: result.status ?? 1,
-    durationMs: Date.now() - started,
-    status: result.status === 0 ? "pass" : "fail",
-  };
+// Run the local qualification sequence against one clean, locked checkout.
+import {spawnSync} from 'node:child_process';
+import {mkdir,writeFile,mkdtemp,readFile,rmdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {readReleaseAssets} from './release-evidence.mjs';
+import {parseQualificationArgs,assertCandidate,qualificationPlan,runQualificationStages} from './qualification-plan.mjs';
+export {qualificationPlan,runQualificationStages} from './qualification-plan.mjs';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+function git(...args){
+ const r=spawnSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
+ if(r.error||r.status!==0)throw Error('Git verification failed: '+(r.error?.message??r.stderr?.trim()??'unknown'));
+ return r.stdout;
 }
-
-function candidateRevision(explicit) {
-  if (explicit) return explicit;
-  const result = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
-  if (result.status !== 0) throw Error("Supply --revision <full-sha> (git rev-parse HEAD failed)");
-  return result.stdout.trim();
+async function main(){
+ const options=parseQualificationArgs(process.argv.slice(2));
+ const lock=resolve(root,'.frwf-checkout.lock');
+ await mkdir(lock);
+ try{
+  const revision=options.revision??git('rev-parse','HEAD').trim();
+  const receipt=options.receipt?resolve(process.cwd(),options.receipt):null;
+  const receiptBytes=receipt?await readFile(receipt):null;
+  const receiptDigest=receiptBytes?digest(receiptBytes):null;
+  const verify=()=>assertCandidate(revision,git('rev-parse','HEAD').trim(),git('status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none'));
+  verify();
+  const dir=await mkdtemp(resolve(root,'test-results','qualification-'));
+  const file=resolve(dir,'receipt.json');
+  // A detached copy under ignored test-results makes the checker consume the exact receipt bytes read at entry.
+  const pinnedReceipt=receiptBytes?resolve(dir,'input-receipt.json'):null;
+  if(pinnedReceipt)await writeFile(pinnedReceipt,receiptBytes,{flag:'wx'});
+  const record={schema:2,kind:'local-release-qualification',scope:'original phases 0-10 accounting plus local checks; not release authorization',revision,node:process.version,receiptSha256:receiptDigest,startedAt:new Date().toISOString(),outcome:'incomplete',releaseAuthorized:false,evidence:null};
+  const plan=qualificationPlan(revision,pinnedReceipt);
+  Object.assign(record,runQualificationStages(plan,{verify,run(command){
+   const [bin,...args]=command;
+   if(bin==='node'&&pinnedReceipt&&digest(readFileSync(pinnedReceipt))!==receiptDigest)throw Error('Detached receipt changed before gate accounting');
+   const env={...process.env,FRWF_DEPLOY_LOCK:'held'};
+   // Do not use shell interpolation for receipt paths or other arguments.
+   const actual=bin==='node'?process.execPath:bin==='npm'&&process.env.npm_execpath?process.execPath:bin;
+   const actualArgs=bin==='npm'&&process.env.npm_execpath?[process.env.npm_execpath,...args]:args;
+   console.log('\n== qualify '+command.join(' '));
+   return spawnSync(actual,actualArgs,{cwd:root,env,stdio:'inherit',shell:false});
+  }}));
+  if(!record.failedStage){
+   try{
+    verify();
+    if(!receiptBytes||digest(await readFile(pinnedReceipt))!==receiptDigest)throw Error('Detached receipt absent or changed');
+    const {pages,assets}=await readReleaseAssets(resolve(root,'dist'));
+    verify();
+    record.evidence={pages,assets:[...assets].map(([path,v])=>({path,...v}))};
+    record.outcome='local-checks-passed';
+   }catch(error){record.failedStage='evidence';record.evidenceError=error.message;}
+  }
+  if(record.failedStage)record.outcome='failed';
+  record.finishedAt=new Date().toISOString();
+  await writeFile(file,JSON.stringify(record,null,2)+'\n',{flag:'wx'});
+  console.log('qualification '+record.outcome+' · '+revision+' · '+file);
+  return record.outcome==='local-checks-passed'?0:1;
+ }finally{await rmdir(lock);}
 }
-
-const isMain =
-  process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
-if (isMain) {
-  const revArg = process.argv.indexOf("--revision");
-  const revision = candidateRevision(revArg >= 0 ? process.argv[revArg + 1] : null);
-  if (!/^[0-9a-f]{40}$/.test(revision))
-    throw Error("The candidate revision must be the full lowercase commit SHA");
-  const record = {
-    schema: 1,
-    kind: "release-qualification",
-    revision,
-    node: process.version,
-    startedAt: new Date().toISOString(),
-    stages: [],
-    outcome: "incomplete",
-    failedStage: null,
-    evidence: null,
-  };
-  let failed = null;
-  for (const stage of QUALIFY_STAGES) {
-    console.log(`\n== qualify ${stage.id}: ${stage.label}`);
-    const extra = stage.id === "gates" ? ["--revision", revision] : [];
-    const result = runStage(stage, extra);
-    record.stages.push(result);
-    if (result.status !== "pass") { failed = stage.id; break; }
-  }
-  if (!failed) {
-    // Release evidence: the built entry-asset manifest for this revision.
-    // test:rooms has just rebuilt dist; hash exactly what it produced.
-    try {
-      const { pages, assets } = await readReleaseAssets("dist");
-      record.evidence = {
-        pages,
-        assets: [...assets.entries()].map(([path, v]) => ({ path, ...v })),
-      };
-      record.outcome = "qualified";
-    } catch (error) {
-      record.outcome = "failed";
-      record.failedStage = "evidence";
-      record.evidenceError = error.message;
-      failed = "evidence";
-    }
-  } else {
-    record.outcome = "failed";
-    record.failedStage = failed;
-  }
-  record.finishedAt = new Date().toISOString();
-  await mkdir("docs/evidence", { recursive: true });
-  const file = `docs/evidence/qualification-${revision.slice(0, 12)}.json`;
-  await writeFile(file, JSON.stringify(record, null, 2) + "\n");
-  console.log(
-    `\nqualification ${record.outcome} · ${revision} · record: ${file}` +
-      (failed ? ` · stopped at stage: ${failed}` : ""),
-  );
-  process.exit(record.outcome === "qualified" ? 0 : 1);
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+ // The checkout lock is acquired inside main; ensure the ignored parent exists first.
+ try{await mkdir(resolve(root,'test-results'),{recursive:true});process.exitCode=await main();}
+ catch(error){console.error(error.message);process.exitCode=1;}
 }
