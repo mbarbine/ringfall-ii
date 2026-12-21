@@ -3,11 +3,12 @@
 <style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
 <script type="module">
 import {Arena} from '/src/arena.js';
-import {strikeCases,strikeWindows,strikeCaseKey,rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
+import {firstStrikeCases,strikeWindows,strikeCaseKey,rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
 const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
 arena.configure('performance',false);
 await arena.setCard(['chad','dale'],'dome');
-const selected=strikeCases.filter((c,i,list)=>list.findIndex(x=>x.move===c.move)===i);
+const params=new URLSearchParams(location.search);
+const selected=firstStrikeCases(params.get('batch')??'original',params.getAll('move'));
 const windows=strikeWindows(selected);
 window.strikeAuditCases=selected;
 window.captureStrikeAudit=({move,slot})=>{
