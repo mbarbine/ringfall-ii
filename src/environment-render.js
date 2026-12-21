@@ -1,5 +1,6 @@
+import {moves} from "./league.js";
 import {debrisCount,debrisPose} from "./debris-pose.js";
-import {settlePresentation,gripYaw,supportHeight} from "./prop-presentation.js";
+import {settlePresentation,gripYaw,supportHeight,overheadPresentation} from "./prop-presentation.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
@@ -269,7 +270,8 @@ export function drawEquipment(set, m, actors, reduced=false) {
         const style=p.objectMove?.style,side=p.objectMove?.side??1;
         const wind=Math.min(1,p.age/19.2),follow=Math.max(0,Math.min(1,(p.age-19.2)/25.2));
         const wave=Math.sin(Math.PI*wind)*(1-follow);
-        model.rotation.set(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave,
+        const overhead=overheadPresentation(p,moves[p.action],m.version);
+        model.rotation.set(overhead?.pitch??(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave),
           p.angle+(style==="chair_sweep"?side*(.7-1.4*wind)*(1-follow):.08),
           style==="chair_sweep"?side*.22:0,"YXZ");
       }
