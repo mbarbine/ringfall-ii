@@ -1,4 +1,5 @@
 // src/context-command.js
+import {signatureCue} from './signature-cue.js';
 import {enteringCover} from "./pin.js";
 import {archivedCommands} from "./archive/commands.js";
 import {rushRoute} from "./breakneck.js";
@@ -61,7 +62,7 @@ export function contextualChoice(m,f,p,input) {
   if(f.mode==="grip") {
     const held=m.players[f.target];
     if(m.version>=39)return choice("action",input.guard && f.rear?"Hold":
-      !input.guard && f.hype>=75?"Finish":input.guard?"Takedown":"Throw");
+      signatureCue(m,f,input.guard)?"Finish":input.guard?"Takedown":"Throw");
     if(!input.guard && !f.rear && !f.inside && f.stamina>=12 && f.hype<75 && !f.gripLink &&
         held?.mode==="held" && held.target===f.slot && held.outside===f.outside &&
         (m.options.mode!=="training" || m.options.drill==="wreckage"))return choice("prop","Lift");
@@ -75,7 +76,10 @@ export function contextualChoice(m,f,p,input) {
   const climb=corner && input.x*Math.sign(f.x)<-.38 && input.z*Math.sign(f.z)<-.38;
   if(canContextCover(m,f,p) && !climb)return choice("action","Cover",true);
   if(p && f.hype>=75 && distance<2.2 && f.outside===p.outside &&
-      Math.hypot(input.x??0,input.z??0)<.3)return choice("action","Finish",true);
+      Math.hypot(input.x??0,input.z??0)<.3){
+    if(m.version>=39 && !signatureCue(m,f))return choice("action","Recover");
+    return choice("action","Finish",true);
+  }
   const cross=v?.ring && !crossing(p??{}) && crossingPlan(f,v,{x:input.x??0,z:input.z??0});
   if(cross)return choice("action",f.outside?"Return":"Exit");
   if(corner)

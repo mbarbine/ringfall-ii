@@ -1,3 +1,4 @@
+import {signatureCue} from './signature-cue.js';
 import {bufferedLanding} from "./carry-release.js";
 import {moves} from "./league.js";
 import {engaged,liftPending,ropeControl} from "./grip-policy.js";
@@ -27,7 +28,9 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
     const queue=(fighter.pendingPresses??[]).map(r=>r.command);
     const pending=fighter.commit??queue[0];
     const time=Math.max(0,fighter.duration-fighter.age)/60;
-    const name=command=>fighter.rear && command.releaseCall && moves[command.releaseCall]?moves[command.releaseCall].displayName:({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
+    const finish=signatureCue(match,fighter);
+    const name=command=>finish && !command.guard && (command.requestedAct??command.act)==="action"?
+      finish.displayName:fighter.rear && command.releaseCall && moves[command.releaseCall]?moves[command.releaseCall].displayName:({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
       punch:"Punch",kick:"Knee",smack:"Smack",kung:"Kung",headbutt:"Headbutt",corner:"Corner",prop:"Lift"})[command.requestedAct??command.act]??"Move";
     if(liftPending(match,fighter)){
       const lane=bufferedLanding(fighter,queue[0]);
@@ -38,7 +41,8 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
       const list=fighter.commit?[fighter.commit,...queue]:queue;
       return "QUEUED · "+list.slice(0,3).map(name).join(" → ")+(list.length>3?" +"+(list.length-3):"")+" · Guard cancels";
     }
-    const release=labels.release;
+    const release=finish&&!fighter.guard?
+      (touch?"Finish":action)+" · "+finish.displayName+" · "+labels.release:labels.release;
     const link=fighter.inside??(fighter.insideLink?.until>=match.tick?fighter.insideLink:null);
     const position=fighter.rear?"REAR":link?"INSIDE "+Math.min(3,link.chain)+"/3":"GRIP";
     const ropes=whip && ropeControl(match) && !fighter.rear && !fighter.inside?

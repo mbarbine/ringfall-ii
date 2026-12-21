@@ -15,7 +15,7 @@ import { poseCard as poseRules36 } from "./legacy/rules36/src/ensemble.js";
 import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
 import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
-import {fitLiftSupport,braceLiftReceiver} from "./lift-support.js";
+import {fitLiftSupport,braceLiftReceiver,separateSignatureHeads} from "./lift-support.js";
 import {anticipateRail,releaseRail,articulatedFall,articulatedMatReaction} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
@@ -116,8 +116,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       if(m.version>=39)fitFrogSplash(actors[f.slot],f,actors[f.target],m.players[f.target]);
     }
   if(m.version>=39)for(const f of m.players)
-    if(f.mode==="throw" && f.target!=null)
+    if(f.mode==="throw" && f.target!=null){
       fitLiftSupport(actors[f.slot],actors[f.target],f,m.players[f.target]);
+      separateSignatureHeads(actors[f.slot],actors[f.target],f);
+    }
   if(m.version>=39)for(const f of m.players)if(pelvisRelease(f,m.version)) {
     releaseReceiver(actors[f.slot],actors[f.target],f);
     supportFlight(actors[f.slot],f,m);

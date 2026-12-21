@@ -108,3 +108,25 @@ export function braceLiftReceiver(receiver,owner,f) {
     solveChain(c.arm,target,delta);
   }
 }
+
+// Preserve the fitted pelvis and sole positions. Turn the receiving
+// shoulder girdle away when the two head centres crowd during pickup.
+const normal=new Vector3(),axis=new Vector3(),arc=new Quaternion();
+export function separateSignatureHeads(owner,receiver,f){
+  if(!f.action?.startsWith("signature_") || f.mode!=="throw" || f.age>f.duration*.67)return;
+  const {head,chest}=receiver.bones;
+  owner.bones.head.getWorldPosition(shoulder);
+  head.getWorldPosition(target);
+  normal.subVectors(target,shoulder);
+  const d=normal.length();
+  if(d>=.253 || d<1e-5)return;
+  chest.getWorldPosition(shift);
+  delta.subVectors(target,shift);
+  axis.crossVectors(delta,normal.divideScalar(d));
+  const gain=axis.length();
+  if(gain<1e-5)return;
+  axis.divideScalar(gain).applyQuaternion(chest.parent.getWorldQuaternion(inverse).invert());
+  const angle=Math.min(.26,(.253-d)/Math.max(.16,gain));
+  chest.quaternion.premultiply(arc.setFromAxisAngle(axis,angle));
+  chest.updateWorldMatrix(false,true);
+}

@@ -212,10 +212,14 @@ export function plantFeet(actor, f, tick) {
     old.outside !== f.outside ||
     old.grounded !== groundedNow;
   // Save the solved grip once, before followThrough replaces its tip samples.
-  const lifting=actor.rules>=39 && (f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action));
+  // A standing signature changes from attack to throw on contact.
+  // Keep its last solved stance just as we do after a conventional tie.
+  const signature=f.mode==="throw" && f.action?.startsWith("signature_");
+  const lifting=actor.rules>=39 && (f.mode==="carrier" || signature || f.mode==="throw" && !f.rear && !lowThrow(f.action));
   if(!lifting || discontinuity || old.target!==f.target || old.age>f.age ||
       old.actionInstance!==f.actionInstance)actor.liftOrigin=null;
-  if(lifting && !discontinuity && old.mode!==f.mode && old.target===f.target && ["grip","carrier"].includes(old.mode) &&
+  if(lifting && !discontinuity && old.mode!==f.mode && old.target===f.target &&
+      (["grip","carrier"].includes(old.mode) || signature && old.mode==="attack" && old.action===f.action) &&
       tick-old.tick<=4 && actor.tipTick===old.tick && f.age<=4){
     actor.liftOrigin=actor.contacts.map(c=>({
       foot:c.leg?.tipPosition?.clone(),hand:c.arm?.tipPosition?.clone()
@@ -702,7 +706,8 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
       // hips forward against the supporting hand. On a separate pelvis
       // release, keep the anchor forward until the trunk clears the crown.
       const forward=pelvisRelease(f,receiver.rules) ? ease(along/.15) : 1;
-      const around=receiver.rules>=39 && (throws[f.action]?.grip==="rack" || f.action?.endsWith("_side_toss"))?
+      const turningSignature=shape==="helicopter" && f.action?.startsWith("signature_");
+      const around=receiver.rules>=39 && (turningSignature || throws[f.action]?.grip==="rack" || f.action?.endsWith("_side_toss"))?
         forward*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
       let push=Math.min(fitted?.58:.36,offset)*edge;
       if(around){

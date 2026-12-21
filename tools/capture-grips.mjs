@@ -29,9 +29,9 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
- if(process.argv.includes('--landings')){
+ if(process.argv.includes('--landings')||process.argv.includes('--signatures')){
   const {captureLandings}=await import('./capture-landings.mjs');
-  await captureLandings(page,out);
+  await captureLandings(page,out,process.argv.includes('--signatures'));
   assert.deepEqual(failures,[]);
   return;
  }
