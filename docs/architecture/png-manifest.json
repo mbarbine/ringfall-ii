@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "baseline": "c9d239c6d0d4379bd59c168b85dea62bae91ee83",
+  "diagrams": [
+    {
+      "phase": "00",
+      "id": "repository-integration",
+      "path": "png/00-repository-integration.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91792,
+      "sha256": "e443bd5581042faa522bdea2caf48258f431d20a5f80910c2a7c21c2ca750485"
+    },
+    {
+      "phase": "01",
+      "id": "combat-input",
+      "path": "png/01-combat-input.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 92062,
+      "sha256": "1115695582d4e06533854304c7c2dd6258b6ce06a23ae85582235a5e19c43ef1"
+    },
+    {
+      "phase": "02",
+      "id": "animation-mocap",
+      "path": "png/02-animation-mocap.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 92262,
+      "sha256": "947369f2139928663b68ce7021840de8194adf6c082dbb3be0da6d3fb8753853"
+    },
+    {
+      "phase": "03",
+      "id": "hybrid-physics",
+      "path": "png/03-hybrid-physics.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91059,
+      "sha256": "3e28dc14d616039ff0e1bdcd6c489d437730e4ede68bf32134b43dc89efc3c07"
+    },
+    {
+      "phase": "04",
+      "id": "rendering-3d",
+      "path": "png/04-rendering-3d.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 90630,
+      "sha256": "f26e5c9b98a04d6babda7a18a7d9b347eb6f2b949d60a59d12c984cf7939936b"
+    },
+    {
+      "phase": "05",
+      "id": "cinema",
+      "path": "png/05-cinema.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91684,
+      "sha256": "52d3a682e193319e1e75cb26315b25e4287303f73cdb9608f14c1f3f312e0e87"
+    },
+    {
+      "phase": "06",
+      "id": "combat-ai",
+      "path": "png/06-combat-ai.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 95715,
+      "sha256": "43f7831e2f14ca7cf943d32440453235e778b325824ceb2acde1b101bfb43855"
+    },
+    {
+      "phase": "07",
+      "id": "injury-stamina",
+      "path": "png/07-injury-stamina.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 95042,
+      "sha256": "2370dbef270929c66ff53b6ce0e3370ab93ca0f89f80a532c5bf8ca5d25e98c1"
+    },
+    {
+      "phase": "08",
+      "id": "environment",
+      "path": "png/08-environment.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 90052,
+      "sha256": "3b73859daadbd4a5fc227c5b351d87506ba22f8cd6252c39dd9eb5ea4fef04d4"
+    },
+    {
+      "phase": "09",
+      "id": "venues-audio",
+      "path": "png/09-venues-audio.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 89327,
+      "sha256": "a077d27355d023e96f4ba856a0407bbfc4f57c770c03fef8a0dcd545d9fd7773"
+    },
+    {
+      "phase": "10",
+      "id": "world-hub",
+      "path": "png/10-world-hub.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 93959,
+      "sha256": "130b81f09b67a8be12857314b9f317492b5e0a11a26199eca869ddcd772a63aa"
+    },
+    {
+      "phase": "11",
+      "id": "modes-progression",
+      "path": "png/11-modes-progression.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 92525,
+      "sha256": "f9069cc1564cf2e8d45a802b48176fc9a24c6ad6f9878a15f699a55e95683196"
+    },
+    {
+      "phase": "12",
+      "id": "frwf-live",
+      "path": "png/12-frwf-live.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 93257,
+      "sha256": "e8b98db8d4021f6780eb3080f15398699f377a102e2998860fd9abd2b58cce2d"
+    },
+    {
+      "phase": "13",
+      "id": "cloudflare-multiplayer",
+      "path": "png/13-cloudflare-multiplayer.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 89792,
+      "sha256": "b3e1271f5f1d00c5ba312579986d99bc29bf8fc9ee00253badf69ee24fdde5f9"
+    },
+    {
+      "phase": "14",
+      "id": "agentic-fight-lab",
+      "path": "png/14-agentic-fight-lab.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 94542,
+      "sha256": "6923903ae11a066b4d3f85370d74c0fd27a04277bcf59963049ce99e902abddc"
+    },
+    {
+      "phase": "15",
+      "id": "strike-chains",
+      "path": "png/15-strike-chains.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 95029,
+      "sha256": "7ad2d84831e26d0829ee80950b5dea900e194182d1d4415f25c667fb06d9f422"
+    },
+    {
+      "phase": "16",
+      "id": "ground-pairs",
+      "path": "png/16-ground-pairs.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 92465,
+      "sha256": "5b4a183c98b541709fc3d30a8fc247d26b98f21067c82db14121b50a5cd0cc59"
+    },
+    {
+      "phase": "17",
+      "id": "ropes-aerial",
+      "path": "png/17-ropes-aerial.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 93715,
+      "sha256": "9b5f77464f8ca9f8f8fd48b7786eb0c1784f60c07243d4c52dcb9129be9358cb"
+    },
+    {
+      "phase": "18",
+      "id": "asset-production",
+      "path": "png/18-asset-production.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 96575,
+      "sha256": "c6049f14f5be4266f6cf1cd2c0fe9897462762f01a55b7271b23e5908ed31846"
+    },
+    {
+      "phase": "19",
+      "id": "world-expansion",
+      "path": "png/19-world-expansion.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 94944,
+      "sha256": "774c56752358934cfe4fcc49fab9588663f7d78ef8a16ece2571281c76ab2872"
+    },
+    {
+      "phase": "20",
+      "id": "release-quality",
+      "path": "png/20-release-quality.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 93777,
+      "sha256": "6e15f87b83d1997feb132fb32b02da9a354352ae178a725018311b456e170a84"
+    }
+  ]
+}
