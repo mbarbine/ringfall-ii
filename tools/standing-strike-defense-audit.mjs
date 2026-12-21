@@ -1,10 +1,18 @@
 import {step} from '../src/simulation.js';
 import {strikeWindows,strikeCaseKey} from './standing-strike-audit.mjs';
-import fixtures from './standing-strike-defense-cases.json' with {type:'json'};
+import next50 from './standing-strike-defense-cases.json' with {type:'json'};
+import next24 from './standing-strike-defense-next24.json' with {type:'json'};
+export const standingDefenseBatches=Object.freeze({next50,next24});
 
-export const defenseCases=Object.entries(fixtures).flatMap(([move,variants])=>
- Object.entries(variants).map(([kind,[seed,tick,slot,start,input,x,z,type,outcome]])=>
-  ({move,kind,seed,tick,slot,start,input,x,z,type,outcome})));
+export const defenseCases=Object.entries(standingDefenseBatches).flatMap(([batch,fixtures])=>
+ Object.entries(fixtures).flatMap(([move,variants])=>
+  Object.entries(variants).map(([kind,[seed,tick,slot,start,input,x,z,type,outcome]])=>
+   ({batch,move,kind,seed,tick,slot,start,input,x,z,type,outcome}))));
+export function selectDefenseCases(batch,kind){
+ if(!Object.hasOwn(standingDefenseBatches,batch))throw new RangeError('Unknown defense batch: '+batch);
+ if(kind&&!['guard','miss'].includes(kind))throw new RangeError('Unknown defense kind: '+kind);
+ return defenseCases.filter(c=>c.batch===batch&&(!kind||c.kind===kind));
+}
 const baselineKey=c=>`${c.seed}:${strikeCaseKey(c)}:${c.tick}`;
 export function defenseBaselines(cases=defenseCases){
  const unique=[...new Map(cases.map(c=>[baselineKey(c),c])).values()];
