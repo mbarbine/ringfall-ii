@@ -9,6 +9,7 @@ import {poseCard} from "../src/ensemble.js";
 import {makeReel} from "../src/film-room.js";
 import {createMatch,step} from "../src/simulation.js";
 import {profiles,flightPlan} from "../src/breakaway.js";
+import {bodyFlight} from "../src/flight-pose.js";
 import {contactZone} from "../src/impact.js";
 import art from "../src/data/visuals.json" with {type:"json"};
 
@@ -55,7 +56,9 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
         assert.equal(a.hits,1,id);
         const limb=actors[0].contacts[side<0?0:1],chain=s.kick?limb.leg:limb.arm;
         const target=actors[1].bones[{head:"head",body:"chest",leg:"leftShin"}[contactZone(id)]];
-        const gap=pos(id==="comet_high_elbow"?chain.lower:chain.tip).distanceTo(pos(target));
+        const contact=bodyFlight(id)?actors[0].bones.chest:id==="comet_high_elbow"?chain.lower:chain.tip;
+        const gap=pos(contact).distanceTo(pos(target));
+        if(bodyFlight(id))assert.ok(gap>=.210 && gap<.395,`${id} torso gap ${gap} for ${ids} side ${side}`);
         worst[id]=Math.max(worst[id]??0,gap);
         const upper=pos(chain.upper),middle=pos(chain.lower),tip=pos(chain.tip);
         assert.ok(upper.distanceTo(tip)<=chain.first+chain.second+.001,id);
@@ -68,6 +71,6 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
       }
     } finally {actors.forEach(a=>a.release());}
   }
-  console.log("Wrist, elbow or ankle to target joint, max mm",Object.fromEntries(Object.entries(worst).map(([k,d])=>[k,Math.round(d*1000)])));
-  for(const [id,d] of Object.entries(worst))assert.ok(d<=.185,id+" missed target joint by "+d);
+  console.log("Chest, wrist, elbow or ankle to target joint, max mm",Object.fromEntries(Object.entries(worst).map(([k,d])=>[k,Math.round(d*1000)])));
+  for(const [id,d] of Object.entries(worst))if(!bodyFlight(id))assert.ok(d<=.185,id+" missed target joint by "+d);
 });

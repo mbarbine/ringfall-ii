@@ -21,7 +21,7 @@ test('earlier commitment rejects a one-tick interception without suppressing the
   assert.ok(rushInterception(f,broad,'stampede_kick',v).contactTicks>=2);
   assert.equal(send(f,broad).act,'kung');
   const explicit={...edge,act:'kung'};assert.equal(send(f,narrow,explicit),explicit);
-  assert.deepEqual(simpleCombatControlAdvice(m,f,narrow,edge,v,undefined,undefined,rushRoute),{punch:'Running punch'});
+  assert.deepEqual(simpleCombatControlAdvice(m,f,narrow,edge,v,undefined,undefined,rushRoute),{punch:rushBook.ridge_high_punch[0]});
 });
 test('long stationary recovery offers an earlier intercept without changing the original attack',()=>{
   for(const mode of ['stun','taunt']){
@@ -29,7 +29,7 @@ test('long stationary recovery offers an earlier intercept without changing the 
     const estimate=rushInterception(f,target,'stampede_kick',v);
     assert.equal(estimate.recoveryTicks,30);assert.equal(estimate.contactTicks,5);
     assert.equal(send(f,target).act,'kung');assert.equal(send(f,target).pressId,edge.pressId);
-    assert.equal(simpleCombatControlAdvice(m,f,target,edge,v,undefined,undefined,rushRoute).kick,'Running kick');
+    assert.equal(simpleCombatControlAdvice(m,f,target,edge,v,undefined,undefined,rushRoute).kick,rushBook.stampede_kick[0]);
     for(const b of [{...target,age:22},{...target,vx:.3},{...target,bait:{}},{...target,wake:{}},{...target,returning:true},{...target,guard:true},{...target,whip:{}},{...target,launch:{}},{...target,spillLanding:{}}]){
       assert.equal(rushInterception(f,b,'stampede_kick',v),null);
       assert.equal(send(f,b),edge);
