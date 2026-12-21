@@ -97,7 +97,7 @@ import {surgeInput,surgeHint} from "./surge.js";
 import {localCombatCommand,localCombatAdvice} from "./local-combat-context.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
-import {matChoice as localMatChoice,actions as localMatActions,matOption as localMatOption} from "./mat-exchange.js";
+import {legalLocalSenton,matOption as localMatOption} from "./mat-exchange.js";
 import {groundChoice,groundMoves} from "./ground-move-catalog.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -1005,10 +1005,6 @@ function card(value = mode) {
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
   };
 }
-function legalLocalSenton(m,f,p,cmd) {
-  const id=localMatChoice(m,f,p,cmd);
-  return id==="senton" && f.stamina>=localMatActions.senton.cost;
-}
 function hud(m) {
   lines.length=0;
   $("game").toggleAttribute("data-reduced",!!settings.reduced);
@@ -1397,7 +1393,7 @@ function paintHud(m = match) {
     : null;
   label(padLabels.jump,localControls?.jump ?? jump?.word ?? (p.mode==="perched"?"Dive":"Jump"));
   padLabels.jump.dataset.command="jump";
-  padLabels.jump.classList.toggle("urgent",!!(localControls?.jump || jump?.urgent));
+  padLabels.jump.classList.toggle("urgent",!!(localControls?.jump==="Senton" || jump?.urgent));
   label(padLabels.grapple,localControls?.grab??carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
   padLabels.headbutt.hidden=m.version<31 || !!replay;
@@ -1548,7 +1544,7 @@ function paintHud(m = match) {
         "Book the landing · "+hintLine([["kung","Leg drop"],["smack","Mount"],["headbutt","Plunge"],["drag","Drag"],["fly","Senton"]]));
     else if(p.mode==="throw"&&callsVisible)label(coach,pendingLandingCall(m,p)
       ?"Follow-up reserved · Guard cancels":"Choose the follow-up before landing");
-    else if(localControls?.jump&&!p.groundPress)label(coach,localControls.queued
+    else if(localControls?.jump==="Senton"&&!p.groundPress)label(coach,localControls.queued
       ? (mobile.matches?"Tap Senton to queue it for the landing":"Run + Jump to queue Senton for the landing")
       : (mobile.matches?"Tap Senton · Release Run for normal Jump":"Run + Jump for Senton · Release Run for normal Jump"));
     if(p.mode==="carrier" && p.rack?.id)label(coach,moves[p.rack.id]?.displayName+" · Steer the carry · Dodge cancels release");
@@ -1577,7 +1573,8 @@ function paintHud(m = match) {
     else if(rival?.wire)label(coach,"On the ropes · Follow with Slam or guard the return");
   }
   const route=!replay && !ws && !training && surgeHint(m,studio.surge);
-  if(route)label(coach,!m.tick && m.options.opening==="rush"?"Tap Punch or Kick to run in · Both specials ready":!m.tick?"Step in · Punch or Kick to leap into range · "+route:route);
+  if(p.mode==="perched" && localControls?.jump)label(coach,"Top rope · Jump for "+localControls.jump+" · Fly for Splash · Action to climb down");
+  else if(route)label(coach,!m.tick && m.options.opening==="rush"?"Tap Punch or Kick to run in · Both specials ready":!m.tick?"Step in · Punch or Kick to leap into range · "+route:route);
   const lift=!replay && releaseHint(m,p);
   const keyName=act=>Object.keys(input.keys).find(k=>input.keys[k]===act)?.replace(/^(Key|Digit)/,"");
   const cue=lift && (lift.pick || lift.call);

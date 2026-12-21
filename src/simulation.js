@@ -31,7 +31,7 @@ import {variation} from "./variations.js";
 import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
 import {liveStruggle,resistance,struggle,struggleBot} from "./struggle.js";
-import {directRoute} from "./direct-routes.js";
+import {directRoute,perchedDive} from "./direct-routes.js";
 import {landingThrow} from "./first-bell.js";
 import {crawlStep} from "./crawl.js";
 import {rushRoute,isSpecial} from "./breakneck.js";
@@ -1974,16 +1974,7 @@ function performAction(m, f, p, input, human=false) {
       ready(f);
       return;
     }
-    const {across,drive}=relative(f,p,input);
-    const twist=m.version>=24 && (input.guard || Math.abs(across)>.5 || drive<-.55);
-    const dive = twist && (p.mode==="down" || key==="jump") ? (key==="punch"?"aerial_elbow":"frog_splash") : key==="grapple" ? "frog_splash" :
-      m.version >= 4
-        ? key === "punch"
-          ? "aerial_elbow"
-          : key === "jump"
-            ? "aerial"
-            : "aerial_kick"
-        : "aerial_kick";
+    const {across,drive,twist,id:dive}=perchedDive(m.version,f,p,{...input,act:key});
     const lift = clamp((f.age + 3) / 20, 0.18, 1);
     if (startMove(f, dive, p)) {
       if(twist)f.spring={side:Math.sign(across)||1,flip:input.guard || drive<-.55};

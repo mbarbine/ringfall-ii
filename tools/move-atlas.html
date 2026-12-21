@@ -20,7 +20,8 @@ const rows=/*DATA*/,runs=/*RUNS*/;
 const el=id=>document.getElementById(id),type=r=>r.error?'Needs review':r.browserSample?'Game browser sample':r.clip?'Match sample':r.context;
 const total=rows.filter(r=>r.clip).length;
 el('total').textContent=rows.length+' ENTRIES  /  '+new Set(rows.map(r=>r.family)).size+' FAMILIES';
-el('summary').textContent=rows.every(r=>r.secured)?
+el('summary').textContent=rows.every(r=>r.variant)?
+ 'Chad vs Dale · Corner to climb, then Fly, Jump, Kung or Smack. Compare a hit, a running escape and a twisting dive onto a downed opponent. The grounded setup places Dale on the mat before takeoff.':rows.every(r=>r.secured)?
  'Chad vs Dale · Drag → Corner → Fly → Cover. Compare timed taps, automatic reserve and a completed pin. The two late scenarios begin after the opening reserve expires.':rows.every(r=>r.id==='corner_smash')?
  'Chad vs Dale · Drag → Corner → Fly. Compare a clean hit, a defender dodge and an attacker pull-up. Scrub through the contact tick or change the viewing angle.':total+' moves appeared in '+runs+' seeded singles simulations. The remaining '+(rows.length-total)+' entries use input fixtures, staged poses, proxies or a review flag. Filter by evidence level to review the gaps.';
 for(const family of [...new Set(rows.map(r=>r.family))].sort())el('family').add(new Option(family));
@@ -51,7 +52,7 @@ function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
 function choose(r,button){
  stop();document.querySelector('.active')?.classList.remove('active');button.classList.add('active');
  current=r;frames=r.clip?.frames??r.frames;zoom=1;el('time').max=Math.max(0,(frames?.length??1)-1);
- const impact=(r.secured||r.id==='corner_smash')&&!r.clip?r.ticks?.indexOf(r.impact?.[0]?.t):-1;
+ const impact=(r.variant||r.secured||r.id==='corner_smash')&&!r.clip?r.ticks?.indexOf(r.impact?.[0]?.t):-1;
  el('time').value=impact>=0?impact:Math.floor((frames?.length??1)/2);
  el('name').textContent=r.name;el('meta').textContent=r.id+' · '+r.family+' · '+type(r)+(r.browserSample?' (Chad vs Dale, Chromium)':'');
  el('ring').hidden=el('strip').hidden=!frames;

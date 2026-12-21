@@ -1,5 +1,6 @@
 // src/simple-combat-input.js
 // Local capture translation; record the resulting existing command before stepping.
+import {directRoute,perchedDive} from "./direct-routes.js";
 import {motionSituation,perchedAttackInput} from "./contextual-motion-input.js";
 import {selectAssistedRush} from "./predictive-combat.js";
 import {aimedKickBand,pickAimedKick} from "./directed-kick.js";
@@ -46,6 +47,8 @@ export function simpleCombatInput(m,f,p,input,v,earlyRoute,coverLegal=(_m,_f,p)=
  }
  if(f.mode==="perched"&&input.act==="corner"&&!input.run)return {...input,act:"action",x:0,z:0};
  if(f.mode==="perched"){
+   // Leave native controls intact for the match clock and replay recorder.
+   if(m.options.directRoutes==="ring-v2" && directRoute(m,f,p,input))return input;
    if(!situation.diveAssist||(input.act==="slam"&&p.flight&&f.guardContact?.parry))return input;
    return perchedAttackInput(f,p,input,v,gap);
  }
@@ -84,6 +87,15 @@ export function simpleCombatControlAdvice(m,f,p,aim,v,coverLegal,groundLegal,ear
  }
  if(f?.mode==="perched"){
    const labels={};
+   if(m.options.directRoutes==="ring-v2" && p){
+     for(const act of ["punch","kick","jump","grapple","headbutt","smack","kung","fly","slam","throw"]){
+       const edge={...aim,act};
+       const key=directRoute(m,f,p,edge)?.act??resolve(act);
+       if(["punch","kick","jump","grapple"].includes(key))
+         labels[act==="grapple"?"grab":act]=perchedDive(m.version,f,p,{...edge,act:key}).label;
+     }
+     return labels;
+   }
    for(const [act,alias,word] of [["headbutt","punch","Elbow dive"],["smack","punch","Elbow dive"],
      ["kung","kick","Diving kick"],["fly","jump","Dive"],["slam","grapple","Splash"],["throw","grapple","Splash"]])
      if(resolve(act)===alias)labels[act]=word;

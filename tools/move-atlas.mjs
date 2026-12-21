@@ -19,6 +19,7 @@ const fit=pair=>Promise.all(pair.map(async id=>{
  return buildActor(id,model.scene);
 }));
 let actors=await fit(ids);
+import {postSequence} from './post-sequence.mjs';
 import {coverSequence} from './cover-sequence.mjs';
 import {cornerSequence} from './corner-sequence.mjs';
 import {step} from '../src/simulation.js';
@@ -165,14 +166,29 @@ function poseMetrics(frames) {
   return {poseChangeMm,largestSampleMm};
  });
 }
+async function writeSequenceAtlas(title){
+ const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
+ const data=JSON.stringify(rows).replaceAll('<','\\u003c');
+ await writeFile(out+'/FRWF2-'+title+'.html',template.replace('/*DATA*/',()=>data).replace('/*RUNS*/','0'));
+}
+if(process.argv.includes('--posts')){
+ for(const act of ['fly','jump','kung','smack']){
+  for(const [variant,options] of [['Hit',{}],['Evaded',{evade:true}],['Ground twist',{down:true,twist:true}]]){
+   actors=await fit(ids);
+   const row=postSequence({act,...options,sample});
+   rows.push({...row,variant,name:act.toUpperCase()+' · '+row.label+' · '+variant,review:poseMetrics(row.frames)});
+  }
+ }
+ await writeSequenceAtlas('Top-Rope');
+ process.exit(0);
+}
 if(process.argv.includes('--covers')){
  for(const [result,name] of [['escape','Early kick-out'],['reserve','Opening reserve'],['late escape','Shoulder up after two'],['pinfall','Three-count finish']]){
   actors=await fit(ids);
   const row=coverSequence(result,{sample});
   rows.push({...row,name,review:poseMetrics(row.frames)});
  }
- const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
- await writeFile(out+'/FRWF2-Covers.html',template.replace('/*DATA*/',()=>JSON.stringify(rows)).replace('/*RUNS*/','0'));
+ await writeSequenceAtlas('Covers');
  process.exit(0);
 }
 const cornersOnly=process.argv.includes('--corners');
@@ -182,8 +198,7 @@ if(cornersOnly){
   const row=cornerSequence({outcome,sample});
   rows.push({...row,id:'corner_smash',family:'Corner splash',name,review:poseMetrics(row.frames)});
  }
- const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
- await writeFile(out+'/FRWF2-Corners.html',template.replace('/*DATA*/',()=>JSON.stringify(rows)).replace('/*RUNS*/','0'));
+ await writeSequenceAtlas('Corners');
  process.exit(0);
 }
 for(const move of Object.values(registry)){

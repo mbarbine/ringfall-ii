@@ -223,6 +223,17 @@ function inside(m,f,target) {
     (Math.abs(target.x)>v.x+.26 || Math.abs(target.z)>v.z+.26);
 }
 
+function matArrival(f,spot,def){
+  const angle=Math.atan2(spot.x-f.x,spot.z-f.z);
+  return {angle,arrival:along({...spot,angle},-def.reach)};
+}
+
+export function legalLocalSenton(m,f,p,cmd){
+  if(cmd.act!=="fly" || m.version<34 || f.stamina<actions.senton.cost)return false;
+  const spot=matOption(m,f,p)?.body;
+  return !!spot && inside(m,f,matArrival(f,spot,actions.senton).arrival);
+}
+
 function start(m,f,p,cmd,id,{state,emit}) {
   const def=actions[id];
   if(f.stamina<def.cost)return false;
@@ -230,8 +241,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   if(!opt)return false;
   const spot=pull?p:drag?opt.head:opt.body;
   if(!spot)return false;
-  const angle=Math.atan2(spot.x-f.x,spot.z-f.z);
-  const arrival=along({...spot,angle},-def.reach);
+  const {angle,arrival}=matArrival(f,spot,def);
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
     side:Math.sin(angle-p.angle)>=0?1:-1,
     facing:id==="mount"?p.angle+Math.PI:angle};
