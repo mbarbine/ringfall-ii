@@ -38,6 +38,12 @@ The [Aftershock comparison](evidence/0.28.0-validation.md) remains pinned to rul
 
 Run the integrated check after the work is assembled. Save the exact revision, Node version, command results and any omissions. Use one isolated checkout so stale files or shared dependencies cannot mask a missing asset.
 
+### Observed GitHub Actions availability — December 21, 2026
+
+After cleanup commit [`f8787c7`](https://github.com/mbarbine/plathorm-FRWF-2/commit/f8787c7d697d82963fb308678cdab609b823bfd4), the live [repository Actions settings](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) showed **Disable actions** selected. GitHub states that this hides the Actions tab and prevents workflows from running. The acceptance workflow page was unavailable, and no Actions run existed for that commit. An individual workflow's API metadata can still say `active`; that alone does not establish repository-level availability.
+
+No execution policy or billing setting was changed during cleanup. Re-enabling Actions requires explicit owner approval under the operational boundary below. After approval, run Game acceptance against the intended main revision and record the actual run SHA and result. The [older December 13 job](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/49145266626/job/151179343919) separately reported an account-payment or spending-limit block; its annotation is historical evidence, not a current billing assessment. Cloudflare's independent Workers Builds check succeeded for `f8787c7`, which does not replace acceptance.
+
 ### Release qualification pipeline
 
 Run `npm run qualify -- --revision <full-sha> --receipt /absolute/path/receipt.json` from a complete, clean checkout with dependencies, Chromium and original assets installed. The wrapper acquires the shared checkout lock, pins a detached copy of the input receipt, and verifies HEAD and the working tree before and after every subprocess. Its [stage plan](../tools/qualification-plan.mjs) runs the modern boundary, art, archive, controls, full suite, legacy, timing, contact, rooms, browser, Fight Lab, show and Unleashed gate checks in that order, then records the release-evidence asset manifest from the built `dist`.
