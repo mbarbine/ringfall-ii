@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Movement review</title>
+<style>
+body{background:#0a1017;color:#edf4fd;font:16px system-ui;max-width:1280px;margin:auto;padding:3vw}h1{font-size:clamp(30px,5vw,66px);margin:10px 0}small,b{color:#65dec9;letter-spacing:2px}a,button,input,select{color:white;background:#182838;border:1px solid #354e61;padding:11px;border-radius:7px;font:inherit;text-decoration:none}nav,header{display:flex;gap:8px;flex-wrap:wrap;align-items:center}a:hover,button:hover{border-color:#65dec9;cursor:pointer}p{color:#becddc;line-height:1.5}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:16px}img,video{width:100%;display:block;border-radius:6px}figure{margin:0;background:#111e29;padding:10px;border-radius:9px}figcaption{padding:8px 0;overflow-wrap:anywhere}input{max-width:90%}#flags{white-space:pre-wrap;color:#ffce85}button{padding:7px}h2{margin-top:36px}video{max-width:760px;margin:12px 0}output{color:#65dec9}
+</style>
+<small>FRWF II　 /　 MOVEMENT REVIEW</small><h1>Grapples &amp; throws</h1>
+<p>Chad vs Dale · Dome · Chromium WebGL · Performance setting · Arena only, without the controls overlay.</p>
+<h2>Simulation library</h2>
+<nav id="links"></nav>
+<p>Open any atlas to rotate and zoom the rigs. The simulation views show joint positions. The images below show the rendered wrestlers.</p>
+<h2>From Grab to impact</h2>
+<header><select id="clip"><option value="slam">Slam</option><option value="throw">Throw</option><option value="prop">Lift → Press</option></select>
+<button id="prev">−1 tick</button><button id="next">+1 tick</button><button id="slow">¼ speed</button><button id="normal">1×</button><output id="clock"></output></header>
+<video id="film" controls muted playsinline preload="auto"></video>
+<p>Each frame advances one simulation tick. Grab at tick 1, zero stamina after contact, release command at tick 3. The carry adds Slam at tick 29. Local commands against a passive defender. Playback speed reflects simulation time.</p>
+<header><input id="note" placeholder="What looks wrong?" aria-label="Review note"><button id="flag">Flag current tick</button><button id="save">Export notes</button></header><p id="flags"></p>
+<h2>Camera comparison</h2>
+<p>Powerbomb at the same lift tick. Check both feet and the space above the receiver.</p>
+<section><figure><img src="rendered/before.jpg" alt="Previous camera"><figcaption>Before</figcaption></figure><figure><img src="rendered/after.jpg" alt="Updated camera"><figcaption>Updated</figcaption></figure></section>
+<h2>Rendered move catalog</h2>
+<p>One frame per move. Most start in a staged animation on the same two rigs. Whip and corner smash use match commands. A still can reveal clipping or a hidden grip. It cannot establish timing, input reachability or a clean landing.</p>
+<header><input id="query" placeholder="Find a move" aria-label="Search"><output id="count"></output></header>
+<section id="grid"></section>
+<script>const photos=[];</script>
+<script src="rendered/frames-0.js"></script>
+<script src="rendered/frames-25.js"></script>
+<script src="rendered/frames-50.js"></script>
+<script src="rendered/frames-75.js"></script>
+<script src="rendered/frames-100.js"></script>
+<script src="rendered/frames-125.js"></script>
+<script>
+const by=id=>document.getElementById(id),v=by('film'),notes=[];
+for(const name of ['Grapples','Mounts','Covers','Corners','Top-Rope','Move-Atlas','Roster-Atlas']){
+ const a=document.createElement('a');a.textContent=name.replaceAll('-',' ');a.href='FRWF2-'+name+'.html';by('links').append(a);
+}
+const tick=()=>Math.min(Math.round(v.currentTime*60)+1,Math.round(v.duration*60)||1);
+const clock=()=>by('clock').textContent='Tick '+tick();
+v.ontimeupdate=v.onseeked=clock;
+(by('clip').onchange=()=>{v.src='rendered/'+by('clip').value+'.mp4'})();
+for(const [id,n] of [['prev',-1],['next',1]])by(id).onclick=()=>{v.pause();v.currentTime=Math.max(0,Math.min(v.duration-1/60,(tick()-1+n)/60))};
+by('slow').onclick=()=>v.playbackRate=.25;by('normal').onclick=()=>v.playbackRate=1;
+by('flag').onclick=()=>{v.pause();notes.push({clip:by('clip').value,tick:tick(),note:by('note').value});by('flags').textContent=notes.map(n=>n.clip+' · '+n.tick+' · '+n.note).join('\n');by('note').value=''};
+by('save').onclick=()=>{const a=document.createElement('a');a.download='FRWF2-review.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+(by('query').oninput=()=>{
+ const list=photos.filter(r=>r.id.includes(by('query').value.toLowerCase().trim().replaceAll(' ','_')));
+ by('count').textContent=list.length+' / '+photos.length;
+ by('grid').replaceChildren(...list.map(r=>{
+ const f=document.createElement('figure'),i=document.createElement('img'),c=document.createElement('figcaption');
+ i.src=r.src;i.alt=r.id;i.loading='lazy';c.textContent=r.id.replaceAll('_',' ')+' · tick '+r.tick+' · '+r.receiver;f.append(i,c);return f;
+ }));
+})();
+</script></html>

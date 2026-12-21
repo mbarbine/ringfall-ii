@@ -1,0 +1,61 @@
+// tools/capture-grips.mjs
+// Run from the repository root with Chromium installed by Playwright and ffmpeg on PATH.
+import {chromium} from 'playwright';
+import {execFileSync} from 'node:child_process';
+import {existsSync,mkdirSync,writeFileSync,appendFileSync,copyFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const out='docs/evidence/rendered';
+for(const path of [out,'shots','film'])mkdirSync(path,{recursive:true});
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+try{
+ const page=await browser.newPage({viewport:{width:400,height:225}});
+ const failures=[];
+ page.on('pageerror',e=>failures.push(e.message));
+ page.on('requestfailed',r=>failures.push(r.url()));
+ await page.route('**/*',async route=>{
+  const {origin,pathname}=new URL(route.request().url());
+  if(origin!=='http://localhost')return route.abort();
+  if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas><script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>'});
+  const path=existsSync('.'+pathname)?'.'+pathname:'public'+pathname;
+  await route.fulfill({path,...(path.endsWith('.js')?{contentType:'text/javascript'}:{})});
+ });
+ await page.goto('http://localhost/');
+ const setup=async()=>{
+  const {Arena}=await import('/src/arena.js');
+  window.audit=await import('/tools/render-grips.js');
+  window.arena=new Arena(document.querySelector('canvas'));
+  arena.configure('performance',false);
+  await arena.setCard(['chad','dale'],'dome');
+  return audit.catalog;
+ };
+ const names=await page.evaluate(setup);
+ const jpeg=body=>Buffer.from(body.split(',')[1],'base64');
+ writeFileSync('shots/log.jsonl','');
+ for(const id of names){
+  const {image,...row}=await page.evaluate(id=>audit.show(arena,id,id==='whip'?45:id==='corner_smash'?109:.5),id);
+  writeFileSync('shots/'+id+'.jpg',jpeg(image));
+  appendFileSync('shots/log.jsonl',JSON.stringify(row)+'\n');
+ }
+ copyFileSync('shots/powerbomb.jpg',out+'/after.jpg');
+ await page.setViewportSize({width:480,height:270});
+ await page.reload();
+ await page.evaluate(setup);
+ const frames=[];
+ await page.exposeFunction('saveFrame',(id,tick,body,row)=>{
+  writeFileSync('film/'+id+'-'+tick+'.jpg',jpeg(body));
+  frames.push(row);
+ });
+ for(const [act,end] of [['slam',83],['throw',90],['prop',139]]){
+  const id='input-'+act;
+  await page.evaluate(([id,end])=>audit.show(arena,id,end,async(i,m,a,b)=>{
+   await saveFrame(id,m.tick,arena.canvas.toDataURL('image/jpeg',.82),{id,tick:m.tick,mode:a.mode,receiver:b.mode,move:a.action,event:m.events.at(-1)?.t===m.tick?m.events.at(-1).type:null});
+  }),[id,end]);
+  const clip=frames.filter(r=>r.id===id);
+  assert.equal(clip.length,end+1);
+  assert.equal(clip.filter(r=>r.event==='throw'&&r.receiver==='down').length,1);
+  execFileSync('ffmpeg',['-loglevel','error','-y','-framerate','60','-i','film/'+id+'-%d.jpg','-frames:v',String(clip.length),'-pix_fmt','yuv420p','-c:v','libx264','-crf','16','-movflags','+faststart',out+'/'+act+'.mp4']);
+ }
+ assert.deepEqual(failures,[]);
+ writeFileSync(out+'/frames.jsonl',frames.map(r=>JSON.stringify(r)).join('\n')+'\n');
+ await import('./build-review.mjs');
+}finally{await browser.close()}

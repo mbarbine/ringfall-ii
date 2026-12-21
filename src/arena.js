@@ -797,8 +797,8 @@ export class Arena {
           const orbit=branch?.at ? (branch.lane==="sling"?.46:-.17)*branch.side*
             Math.sin(Math.PI*Math.min(1,(owner.age-branch.at)/(owner.duration-branch.at))) : 0;
           const inverted=liftFrame(this.actors[owner.slot],this.actors[receiver.slot],
-            this.toward,this.camPos,this.camera.aspect,this.hoistAxis+orbit,shot.phase??.68);
-          pair=inverted ? [this.actors[owner.slot],this.actors[receiver.slot]] : null;
+            this.toward,this.camPos,this.camera.aspect,this.hoistAxis+orbit,shot.phase??.68,m.version>=39);
+          pair=(m.version>=39 || inverted) ? [this.actors[owner.slot],this.actors[receiver.slot]] : null;
         }
       }
       // Keep the open side through a lift and its landing. Cutting to

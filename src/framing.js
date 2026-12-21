@@ -119,7 +119,7 @@ export function groundFrame(actors,target,eye,aspect,axis) {
 }
 // The close camera follows the actual lift. Choose a fixed side for the
 // gather and give the landing back to the full-body angle before impact.
-export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {
+export function liftFrame(owner, receiver, target, eye, aspect, axis, phase, fullBody=false) {
   detailBounds.makeEmpty();
   for (const actor of [owner,receiver]) {
     for (const name of ["head","pelvis","leftHand","rightHand"]) {
@@ -127,17 +127,16 @@ export function liftFrame(owner, receiver, target, eye, aspect, axis, phase) {
       detailBounds.expandByPoint(feature);
     }
   }
-  // Keep the boots in a vertical hold, without losing a close view
-  // of the grips on a horizontal carry.
+  // Use a continuous envelope through inversion. Switching landmarks
+  // at belt height caused a one-frame change of centre and distance.
   const belt = receiver.bones.pelvis.getWorldPosition(feature).y;
   let inverted = false;
   for (const name of ["leftFoot", "rightFoot"]) {
     receiver.bones[name].getWorldPosition(feature);
-    if (feature.y <= belt) continue;
-    detailBounds.expandByPoint(feature);
-    inverted = true;
+    if (feature.y > belt) inverted = true;
+    if (fullBody || feature.y > belt) detailBounds.expandByPoint(feature);
   }
-  if (inverted) {
+  if (fullBody || inverted) {
     for (const name of ["leftFoot","rightFoot"])
       detailBounds.expandByPoint(owner.bones[name].getWorldPosition(feature));
   }

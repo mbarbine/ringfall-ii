@@ -10,7 +10,7 @@
 <nav><input id="query" aria-label="Search moves" placeholder="Search name or ID"><select id="group" aria-label="Evidence type"><option value="">All evidence</option><option>Match sample</option><option>Game browser sample</option><option>Input fixture</option><option>Needs review</option><option>Staged</option><option>Context required</option><option>Landing proxy</option></select><select id="family" aria-label="Animation"><option value="">Every animation family</option></select><output id="count"></output></nav>
 <main><aside id="list"></aside><article id="viewer"><h2 id="name"></h2><output id="meta"></output><p id="note"></p><p id="audit"></p>
 <canvas id="ring" width="1100" height="524" aria-label="Selected pose"></canvas>
-<footer><button id="play">Play</button><input id="time" type="range" min="0" value="0" aria-label="Pose"><output id="tick"></output><label>View <select id="view"><option value="free">Angle</option><option value="front">Front</option><option value="side">Side</option><option value="rear">Rear</option><option value="top">Overhead</option></select></label><button id="rotate">Rotate 45°</button><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit</button></footer>
+<footer><button id="back">−1 sample</button><button id="play">Play</button><button id="forward">+1 sample</button><button id="focus">Reset pose</button><input id="time" type="range" min="0" value="0" aria-label="Pose"><output id="tick"></output><label>View <select id="view"><option value="free">Angle</option><option value="front">Front</option><option value="side">Side</option><option value="rear">Rear</option><option value="top">Overhead</option></select></label><button id="rotate">Rotate 45°</button><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit</button></footer>
 <canvas id="strip" width="1100" height="170" aria-label="Five sample poses"></canvas>
 <small>TEAL　INITIATOR　 /　 GOLD　OPPONENT</small>
 <details open><summary>What these frames establish</summary><p>Match clips use the two fitted rigs listed with each seed. Staged fixtures use Chad and Dale. Match samples use selected simulation ticks from seeded CPU bouts. Input fixtures start through normal simulation commands from a controlled setup. Staged sequences supply the action state directly. Context tests omit parts of the setup, equipment or environment. Landing proxies show a related throw only. The replay uses sampled poses, without real-time pacing, textures or the game camera. Measurements below describe the first pose pass, even if the viewer defaults to a separate match sample. These diagrams are not game screenshots. A Game browser sample badge records a passing named keyboard journey for Chad vs Dale; it does not certify other wrestlers or devices.</p></details>
@@ -50,11 +50,19 @@ function draw(canvas,indices){
 }
 function paint(){if(!frames)return;const n=+el('time').value;draw(el('ring'),[n]);draw(el('strip'),[0,.25,.5,.75,1].map(x=>Math.round(x*(frames.length-1))));el('tick').textContent=(current.clip?.ticks??current.ticks)?'Tick '+(current.clip?.ticks??current.ticks)[n]:'Pose '+(n+1)+' / '+frames.length}
 function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
+let initialPose=0;
+for(const [key,step] of [['back',-1],['forward',1],['focus',0]])el(key).onclick=()=>{
+ if(!frames)return;
+ stop();
+ el('time').value=step?+el('time').value+step:initialPose;
+ paint();
+};
 function choose(r,button){
  stop();document.querySelector('.active')?.classList.remove('active');button.classList.add('active');
  current=r;frames=r.clip?.frames??r.frames;zoom=1;el('time').max=Math.max(0,(frames?.length??1)-1);
  const impact=r.focus?r.ticks.indexOf(r.focus):(r.variant||r.secured||r.id==='corner_smash')&&!r.clip?r.ticks?.indexOf(r.impact?.[0]?.t):-1;
  el('time').value=impact>=0?impact:Math.floor((frames?.length??1)/2);
+ initialPose=+el('time').value;
  el('name').textContent=r.name;el('meta').textContent=r.id+' · '+r.family+' · '+type(r)+(r.browserSample?' (Chad vs Dale, Chromium)':'');
  el('ring').hidden=el('strip').hidden=!frames;
  el('note').textContent=r.secured?'Cover secured at tick '+r.secured+' · Count ticks '+(r.counts.join(', ')||'none')+' · '+r.impact[0].outcome+' at tick '+r.impact[0].t:r.error?r.error:r.clip?r.clip.ids.join(' vs ')+' · Seed '+r.clip.seed+' · Seat '+(1+r.clip.slot)+' · '+r.clip.mode+' · ticks '+r.clip.start+'–'+r.clip.ticks.at(-1):r.context==='Landing proxy'?'Proxy only · '+r.action+' stands in for the environmental outcome.':r.input?'Legal input fixture · '+r.input.act+(r.input.guard?' + Guard':'')+' · '+(r.impact.length?r.impact.map(e=>e.outcome+' at tick '+e.t).join(', '):'no strike receipt required for this transition'):'Staged '+r.mode+' · '+r.action+' · gameplay route unverified';
