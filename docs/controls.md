@@ -8,7 +8,7 @@
 
 In Controls, enable **Show frame time, input queue and press to pose**. In a local match, tap Punch five times. **Last taps** shows up to five presses from the last five seconds in order. A move name means that move started. A guard or miss can still prevent damage. Stopped presses include a reason when available. Room inputs stay unconfirmed without a local decision.
 
-**Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement.
+**Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement. The readout refreshes on a measured strike, after 30 frames or on the first frame to bring the interval to at least half a second. It uses up to 180 frame times for the frame statistics.
 
 ## Quick steering
 
@@ -62,6 +62,22 @@ Existing deliberate key bindings retain their actions. Extra commands use an unb
 | Beside a portable object | Action/gear handling acquires an eligible object with a visible interruptible gather. Held gear, set-down and release use their own stages. Contact and damage follow actual authority events. |
 
 At a crowded boundary, deliberate direction and action category take priority over a surprising flourish. Context assistance should choose a useful legal variant from the player's intent and visible state; it must not read hidden enemy inputs or turn a Punch into a throw without the explicit release context. The Bayesian reads are bounded authored filters, not a guarantee that every chaotic input has been correctly inferred.
+
+## Open Mat Practice and local Open Rules
+
+Beside a downed opponent, hold **Guard** and tap **Punch** to pounce. In Open Rules, up to three Punch or Kick taps during the approach carry over in order. A block, escape, dismount or loss of control clears the rest. A fresh attack or hold on a ready beat replaces the waiting taps. In Practice, wait for the coach to offer the mounted choices.
+
+| Mounted choice | Default key | Stamina | Ticks to contact | Recovery ticks |
+| --- | --- | ---: | ---: | ---: |
+| Head shot | J or 1 | 4 | 6 | 7 |
+| Body hook | K or 2 | 5 | 6 | 7 |
+| Smack | B | 5 | 6 | 7 |
+| Elbow | N or 3 | 8 | 10 | 11 |
+| Headbutt | H or 4 | 9 | 12 | 12 |
+
+At 60 ticks per second, a Punch takes 100 ms to reach contact. The shortcuts reappear after recovery if you can still pay for them. Grab (L) starts a hold for 9 stamina. Tap Grab again to release it or Dodge (Q) to dismount. An uninterrupted hold applies pressure every 18 ticks. Upkeep costs 1 stamina every 45 mount ticks, or 3 during a hold. A strike paid for with the last stamina still finishes unless interrupted.
+
+**Under the mount**, hold Guard to block for 4 stamina. With 6 stamina, use Grab without Guard, Dodge, Action or **Kick off** to escape between strikes, during a hold or with more than four ticks left before contact. After blocking a mounted follow-up, **Bridge** on Kick or Guard + Grab reverses the mount for 9 stamina on ticks 3–10 after the block.
 
 ## Retained local presentation and rematch tools
 

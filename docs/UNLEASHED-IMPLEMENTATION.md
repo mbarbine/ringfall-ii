@@ -48,6 +48,10 @@ This is the first combat-first candidate for the **Impact** milestone, not a 1.0
 
 The proposed 660 moves, 1,000 authored clips, physical performance targets, photorealistic roster, 100,000-bout qualification, 24-hour hosted soak and open-world district are **not** delivered by this candidate.
 
+## Kinetic and Impact follow-up
+
+The [mounted combat report](evidence/kinetic-mount.md) covers the rule-39 local combination, release, guard and CPU responses. It also records the status of the historical Linux checks after main added platform-specific expectations. The earlier snapshot failures below describe the old baseline.
+
 ## Impact input follow-up on 9220a43
 
 The local frame readout keeps the move attached to each start and explains stopped inputs. Buffered strike timing follows the original press through recovery, including practice on the second side. Timing ends at render submission. Neither a start nor a timing sample proves damage.
