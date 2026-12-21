@@ -59,6 +59,7 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
         const contact=bodyFlight(id)?actors[0].bones.chest:id==="comet_high_elbow"?chain.lower:chain.tip;
         const gap=pos(contact).distanceTo(pos(target));
         if(bodyFlight(id))assert.ok(gap>=.210 && gap<.395,`${id} torso gap ${gap} for ${ids} side ${side}`);
+        else assert.ok(gap<=.185,`${id} missed target joint by ${gap} for ${ids} side ${side}`);
         worst[id]=Math.max(worst[id]??0,gap);
         const upper=pos(chain.upper),middle=pos(chain.lower),tip=pos(chain.tip);
         assert.ok(upper.distanceTo(tip)<=chain.first+chain.second+.001,id);
@@ -72,5 +73,4 @@ test("flight contacts reach fitted joints with rigid limbs across weight classes
     } finally {actors.forEach(a=>a.release());}
   }
   console.log("Chest, wrist, elbow or ankle to target joint, max mm",Object.fromEntries(Object.entries(worst).map(([k,d])=>[k,Math.round(d*1000)])));
-  for(const [id,d] of Object.entries(worst))if(!bodyFlight(id))assert.ok(d<=.185,id+" missed target joint by "+d);
 });
