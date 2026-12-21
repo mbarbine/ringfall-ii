@@ -41,6 +41,7 @@ if(mode[0]==='--cases'){
  await save('style-packs.json',JSON.stringify(buildStylePacks(spec,styleSource.exampleCharacterProfiles),null,2)+'\n');
  validateExtensionFixture(JSON.parse(await readFile(resolve(atlas,'extension-fixture.json'),'utf8')),spec);
  const rendererSource=await readFile(resolve(root,'tools/combat-research-atlas-render.mjs'),'utf8');
- await save('index.html',renderGallery(spec,rendererSource));
+ const semanticReview=JSON.parse(await readFile(resolve(atlas,'semantic-review.json'),'utf8'));
+ await save('index.html',renderGallery(spec,rendererSource,semanticReview));
  console.log((check?'Verified ':'Generated ')+records.length+' SVG sheets, '+ids.size+' scenario panels, move index, manifest and gallery.');
 }
