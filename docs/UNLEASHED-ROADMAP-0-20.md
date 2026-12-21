@@ -1,4 +1,6 @@
 # FRWF2 Unleashed — Phase 0–20 execution roadmap
+
+**Current sequencing overlay (December 21, 2026):** [1.0 execution roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [dated Phase 0–20 ledger](CURRENT-STATE.md), [gameplay coverage](GAMEPLAY-COVERAGE.md), [FRWF capture production](FRWF-CAPTURE-PRODUCTION.md). Existing capabilities only during 0.5.1 freeze; broader phase obligations remain but expansion requires owner approval.
 Owner direction: 2026-12-18. Baseline `8d03bcf5aa9a02e77558bcfb5c557f4421678da7`; rules 39, package 0.5.1. No open PRs at inspection. This extends the adopted [charter](ringfall-unleashed-plan.md), preserving its existing phase numbers (0–14), milestone sequence, replay protection, 660 distinct move and 1,000 approved clip targets. This is not a qualified release. See [implementation specification](UNLEASHED-IMPLEMENTATION-0-20.md) and [current maturity ledger](UNLEASHED-PHASE-MATURITY.md).
 
 ## North star

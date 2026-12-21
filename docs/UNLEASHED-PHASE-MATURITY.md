@@ -1,5 +1,7 @@
 # Unleashed phases 0–10: consolidated maturity pass
 
+**Updated cross-phase assessment:** [Phase 0–20 ledger](CURRENT-STATE.md) and [six-month execution plan](UNLEASHED-1.0-EXECUTION-ROADMAP.md). The assessment below remains attributed to its historical revision. Do not interpret historical credits or partials as fresh test results.
+
 Reviewed base 66a8825e49cbb83a045db60af1d8e3d15ae58f14 (PR #65 merged; no open PRs at inspection). Direct main integration requested by the owner. This is a source maturity increment, not a qualified milestone or deployment. The adopted charter and all 38 acceptance groups remain binding.
 
 | Phase | Existing work and this pass | Remaining acceptance work |

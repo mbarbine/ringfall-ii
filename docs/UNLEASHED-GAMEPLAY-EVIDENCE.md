@@ -1,5 +1,7 @@
 # Automated gameplay evidence — 0.5.1
 
+**Current cross-stack instructions:** [Testing](TESTING.md), [coverage](GAMEPLAY-COVERAGE.md), [visual review](VISUAL-REVIEW.md). [Ground review](evidence/ground-review.md) documents 2,552 controlled attempts, separate from actual whole-match human inputs and real device qualification. Preserve original evidence boundaries and exact SHAs.
+
 Run from a **full authenticated checkout with the original GLB assets**:
 
 ```sh

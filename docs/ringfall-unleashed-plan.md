@@ -1,5 +1,7 @@
 # FRWF2: RINGFALL — The Ultimate Combat Overhaul
 
+**December 21 execution overlay:** [0.5.1 freeze and six-month 1.0 roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [current Phase 0–20 ledger](CURRENT-STATE.md), [original FRWF motion capture and photography](FRWF-CAPTURE-PRODUCTION.md). The adopted charter below remains intact; new feature scope is gated until existing gameplay qualifies and the owner approves.
+
 ## Program charter · adopted December 18, 2026
 
 - **Proposed release:** FRWF2 1.0 — RINGFALL: UNLEASHED

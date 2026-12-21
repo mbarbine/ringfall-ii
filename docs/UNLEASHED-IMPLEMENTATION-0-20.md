@@ -1,4 +1,6 @@
 # FRWF2 Unleashed — implementation specification and acceptance ledger (0–20)
+
+**Current implementation contract:** [freeze execution](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [current gaps](CURRENT-STATE.md), [architecture](ARCHITECTURE.md), [coverage](GAMEPLAY-COVERAGE.md), [testing](TESTING.md). Earlier implementation notes retain their original scope; subsequent merges are not automatic acceptance. No new runtime feature expansion until freeze exit.
 Companion: [roadmap](UNLEASHED-ROADMAP-0-20.md); binding [charter](ringfall-unleashed-plan.md), [qualification](UNLEASHED-QUALIFICATION.md), [maturity](UNLEASHED-PHASE-MATURITY.md). Baseline `8d03bcf5aa9a02e77558bcfb5c557f4421678da7`. The 0–14 charter stays intact. New phases 15–20 are work packages, not replacement priorities.
 
 ## Verified starting point

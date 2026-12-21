@@ -1,5 +1,7 @@
 # Unleashed phases 0–10: acceptance and unfinished work
 
+**Current runbook:** [Testing / Playwright](TESTING.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [release gaps](CURRENT-STATE.md). The existing automated checker supports the original 38 groups for phases 0–10 only. Extending it for phases 11–20 and forwarding detached receipts through the release wrapper are open tooling work; original gates are not relaxed. Exact candidate, physical hardware, human/creative review and authenticated production receipts are mandatory.
+
 This audit uses the [adopted charter](ringfall-unleashed-plan.md), not the number of PRs merged. The baseline is `a128f868b8dc56726550822f6845de2b971804cc` (#29 merged). It includes [Impact](UNLEASHED-IMPLEMENTATION.md) and the [6–10 increment](UNLEASHED-PHASES-6-10.md). Existing evidence is useful but does not automatically pass a broader requirement or certify a newer candidate.
 
 | Phase | Existing implementation / evidence | Main remaining acceptance work |
