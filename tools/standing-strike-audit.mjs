@@ -1,7 +1,8 @@
 import {createMatch,step} from '../src/simulation.js';
 import original from './standing-strike-audit-cases.json' with {type:'json'};
 import next50 from './standing-strike-audit-next50.json' with {type:'json'};
-export const standingStrikeBatches=Object.freeze({original,next50});
+import next24 from './standing-strike-audit-next24.json' with {type:'json'};
+export const standingStrikeBatches=Object.freeze({original,next50,next24});
 
 export const strikeCases=Object.entries(standingStrikeBatches).flatMap(([batch,cases])=>
  Object.entries(cases).flatMap(([move,list])=>list.map(
