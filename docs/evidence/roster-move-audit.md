@@ -122,3 +122,29 @@ interaction with visible grip, impact and recovery, then switch from
 proxies to actual object-specific evidence one family at a time. Contested
 perch, deliberately evaded browser landings, actual-owner signature rigs,
 audio sync, and physical input are still separate gates.
+
+## Portable-prop continuation
+
+The normal Prop pickup and attack controls now have paired simulation tests
+for chair and bin sweep, guarded swing and hurl, in both seats. Check one
+object acquisition, one exact named hit, damage, recovery and ownership.
+The six rows now use real command fixtures in the atlas, not staged poses.
+The output includes the searchable atlas and a one-row-per-move
+`Ringfall-Move-Status.csv`.
+
+- **Evidence fix:** projectile events can carry the generic `prop_throw`
+  field alongside the exact environmental `moveId`. Prefer the exact ID
+  when aggregating so the chair/bin hurl does not vanish into the generic row.
+- **Mismatch:** Guard + Punch with a chair reports
+  `env_chair_overhead`, while the engine chooses the `chair_thrust` visual
+  style. The status table exposes the mismatch. The bin guarded route and
+  `bin_overhead` agree. No timings, controls, or replay outcomes were
+  changed for this report.
+- **Catalog gap:** the audited selector only emits sweep / overhead for
+  portable swings, and the audited scenery receipt selector emits slam /
+  crash. The presence of a thrust, drop or leap ID in the registry is not
+  evidence of a distinct callable route. Table and scenery clips are still
+  unqualified until actual impact provenance identifies the exact move.
+- **Screen scope:** the pose atlas renders joint diagrams only. The six
+  portable motions do not have game-browser proof of object grip, collision
+  or visual contact yet.
