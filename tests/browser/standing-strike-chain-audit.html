@@ -8,8 +8,19 @@ import {rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
 const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
 arena.configure('performance',false);
 await arena.setCard(['chad','dale'],'dome');
-const namedChains=selectNamedChains(new URLSearchParams(location.search).get('batch')??'next50');
-const windows=chainWindows(namedChains);
+const params=new URLSearchParams(location.search);
+const namedChains=selectNamedChains(params.get('batch')??'next50');
+// Browser replay proof may consume the exact verified authority frames.
+// Re-running long CPU bouts in another runtime is a different test.
+const replaySource=params.get('source')==='recorded';
+let windows;
+if(replaySource){
+ const response=await fetch('/__standing-strike-chain-proof.json');
+ if(!response.ok)throw new Error('Recorded combo frames were not provided');
+ const packet=await response.json();
+ if(packet.batch!==(params.get('batch')??'next50'))throw new Error('Recorded combo batch mismatch');
+ windows=new Map(packet.chains.map(([id,frames])=>[id,new Map(frames)]));
+}else windows=chainWindows(namedChains);
 window.namedMoveChains=namedChains.map(c=>c.id);
 window.captureMoveChain=id=>{
  const c=namedChains.find(c=>c.id===id),history=windows.get(id),target=1-c.slot;
@@ -38,6 +49,6 @@ window.captureMoveChain=id=>{
     attackMm:Math.round(1000*articulationFrom(attack[0],attack.slice(1))),
     receiveMm:Math.round(1000*articulationFrom(before[0],reaction))};
  });
- return {id,seed:c.seed,slot:c.slot,t:c.t,code:c.code,combo:c.combo,steps};
+ return {id,seed:c.seed,slot:c.slot,t:c.t,code:c.code,combo:c.combo,source:replaySource?'recorded':'browser-engine',steps};
 };
 </script></html>
