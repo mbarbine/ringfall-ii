@@ -29,6 +29,18 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
+ if(process.argv.includes("--aerial-film")){
+  const {aerialFilm}=await import("./aerial-film.mjs");
+  await aerialFilm(page,out);
+  assert.deepEqual(failures,[]);
+  return;
+ }
+ if(process.argv.includes("--aerial")){
+  const {captureAerial}=await import("./capture-aerial.mjs");
+  await captureAerial(page,out);
+  assert.deepEqual(failures,[]);
+  return;
+ }
  if(process.argv.includes('--ground-film')){
   const {groundFilm}=await import('./ground-film.mjs');
   await groundFilm(page,out);

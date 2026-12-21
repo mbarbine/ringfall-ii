@@ -1,4 +1,5 @@
 // src/wear.js
+import {diveProfile} from "./aerial-response.js";
 // A fighter carries a bounded list of real impacts. Rewind, mirror and room
 // snapshots can share old lists because each write replaces the array.
 export function leaveMark(m,p,side,strength) {
@@ -62,7 +63,13 @@ export function slamRate(m,reduced) {
     return .31+.69*u*u;
   }
   const hit=m.events.findLast(e=>e.slamPower && e.t<=m.tick && m.tick-e.t<10);
-  if(!hit)return 1;
+  if(!hit){
+    if(m.version<39)return 1;
+    const dive=m.events.findLast(e=>e.t<=m.tick&&m.tick-e.t<8&&diveProfile(e));
+    if(!dive)return 1;
+    const u=(m.tick-dive.t)/8;
+    return 1-(1-diveProfile(dive).rate)*(1-u)**2;
+  }
   const u=(m.tick-hit.t)/10;
   return .39+.61*u*(2-u);
 }

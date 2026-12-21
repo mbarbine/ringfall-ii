@@ -1,6 +1,7 @@
 // tools/build-quality.mjs
 // Reconcile immutable prior observations with new command, rig and WebGL receipts.
 import fs from 'node:fs';
+import {airRow,buildAir} from './aerial-report.mjs';
 import assert from 'node:assert/strict';
 import {moves} from '../src/league.js';
 import {actions} from '../src/mat-exchange.js';
@@ -83,12 +84,12 @@ const tagsFor=r=>{
  if(c==='clinch')tags.push('Clinch');
  if(Object.hasOwn(rushBook,id)||runningLine(id)||risingKnee(id)||flyingPunch(id)||id==='spear'||id==='running_powerslam')tags.push('Running');
  if(returns.has(id)||id==='mount')tags.push('Reversal');
- if(c==='mat')tags.push('Outside');
+ if(c==='mat'||c==='aerial')tags.push('Outside');
  if(['mount','hair_drag','pull_out'].includes(id))tags.push('Grapple');
  if(['leg_drop','elbow_drop','head_plunge','senton'].includes(id))tags.push('Aerial');
  if(['mount','hair_drag','olympic_slam'].includes(id)||links.has(id)||recipes.has(id))tags.push('Combo');
  if(['whip','corner_smash','rebound','pull_out'].includes(id)||c==='aerial')tags.push('Ropes');
- if(c==='prop'||c==='mat'||id==='prop_pickup'||id==='prop_drop')tags.push('Environment');
+ if(c==='prop'||c==='mat'||c==='aerial'||id==='prop_pickup'||id==='prop_drop')tags.push('Environment');
  return tags.join(' · ');
 };
 const max=(rs,key)=>Math.max(...rs.map(r=>r[key]));
@@ -153,12 +154,14 @@ function describe(r){
   Atlas:r.context+(r.clip?' · CPU seed '+r.clip.seed+' tick '+r.clip.start:''),
   Next:unresolved&&c==='prop'?'Trace exact move ID through selector and surface event':tasks[c],
   Signoff:'Open · live pacing, input, replay, audio, GPU and device review'};
+ if(corner)return airRow(row);
  if(Object.hasOwn(matrix,id))return groundRow(row);
  if(returns.has(id))row.Next+=' · time parry and return separately';
  if(Object.hasOwn(rushBook,id))row.Next+=' · compare run and rebound';
  return row;
 }
 const rows=atlas.map(describe);
+buildAir(rows);
 const events={
  mat_left:'Mounted left',mat_right:'Mounted right',mat_body_hook:'Body hook',
  mat_smack:'Smack',mat_elbow:'Elbow',mat_headbutt:'Headbutt',bridge_escape:'Bridge escape'

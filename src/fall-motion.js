@@ -30,11 +30,11 @@ export function fallMotion(actor,f,m) {
   if(age<=0 || age>46)return;
   const {head,chest}=actor.bones, floor=actor.root.position.y;
   const mat=venues[m.options.venue].floor==="canvas" && !f.outside;
-  const hit=f.landed?f.sell:f.reaction;
+  const hit=actor.diveReaction??(f.landed?f.sell:f.reaction);
   const fall=!f.landed ? f.downStrikeFall : null;
   const side=fall?.side || hit?.side || actor.motion.lead;
   const mass=fighters[f.id].physics.massKg;
-  const gain=Math.min(1.48,(hit?.impulse??(.84+(hit?.weight??.15)*.8))*
+  const gain=Math.min(1.48,(actor.diveReaction?.force??hit?.impulse??(.84+(hit?.weight??.15)*.8))*
     Math.sqrt(105/mass))*(1-smooth((age-29)/17))*(1-smooth(actor.mat.rise/.12))*
     (actor.mat.strikePlan&&actor.mat.strikePlan.direction!=="backward"?smooth((f.age-actor.mat.directionalEnd)/6):1);
   if(actor.mat.strikePlan&&!gain)return;

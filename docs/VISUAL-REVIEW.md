@@ -14,6 +14,7 @@ Existing repository images illustrate review workflow, not a fresh game capture 
 |---|---|
 | [Index](evidence/index.html), [quality viewer](evidence/quality.html), [CSV](evidence/move-quality.csv) | Per-move register and review |
 | [Grapples](evidence/FRWF2-Grapples.html), [Roster](evidence/roster.html) | Grip, lift, release, size mismatches |
+| [Corner aerials](evidence/aerial.html), [test notes](evidence/aerial-review.md) | Keyboard runs, before and after, two rigs, three cameras and motion at 60 ticks per second |
 | [Corners](evidence/FRWF2-Corners.html), [Top rope](evidence/FRWF2-Top-Rope.html) | Approach, post, launch and recovery |
 | [Mounts](evidence/FRWF2-Mounts.html), [Covers](evidence/FRWF2-Covers.html) | Ground, pin and escape |
 | [Move atlas](evidence/FRWF2-Move-Atlas.html), [Roster atlas](evidence/FRWF2-Roster-Atlas.html) | Joint diagram, staged/CPU evidence |

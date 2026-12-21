@@ -272,7 +272,7 @@ export function createMatch(options = {}) {
     },
     limit: HZ * timeLimit(format, mode, rules),
   };
-  const movementTuning=rules>=39&&["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
+  const movementTuning=["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
   if(movementTuning)match.options.movementTuning=movementTuning;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);

@@ -1,0 +1,148 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Corner aerials</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 4vw 80px;max-width:1440px;background:#090f17;color:#ecf4fc;font:16px/1.48 system-ui,sans-serif;color-scheme:dark}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(38px,5vw,70px);line-height:1.08;letter-spacing:-.045em;margin-top:26px}h2{letter-spacing:-.03em;font-size:25px}p,dd{color:#b8c7d7}a{color:#9bdfed;text-decoration:none}nav,header,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}nav{gap:18px;padding-bottom:18px;border-bottom:1px solid #2c3b4c}small,dt,output{color:#79e8cf;font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.04em}nav small{margin-right:auto}button,select{font:inherit;cursor:pointer;color:inherit;background:#172638;border:1px solid #394d62;padding:9px 13px;border-radius:7px;max-width:100%}button:hover,a:hover,select:hover{color:#fff;border-color:#78e8cf}button[aria-pressed=true]{background:#80e5cd;color:#081421;font-weight:650;border-color:transparent}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffc566}section{margin-top:28px}#actions{margin-top:18px}#choices{margin:14px 0}#choices button{font-size:14px;border-radius:22px;padding:7px 13px}#review{display:grid;grid-template-columns:1.36fr 1fr;gap:24px;align-items:start}#review>*{min-width:0}.panel{background:#101b29;padding:18px;border:1px solid #25394e;border-radius:12px}video,img{display:block;width:100%;border-radius:7px;aspect-ratio:16/9;background:black;object-fit:contain}video{margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid button{padding:0;text-align:left;overflow:hidden;background:#101b29}.grid span{display:block;padding:8px 10px;line-height:1.4;font-size:14px}.grid .contact{border-color:#76dbc5}.grid .contact span{color:#79e8cf}#compare{grid-template-columns:1fr 1fr}#shots{grid-template-columns:repeat(5,minmax(0,1fr))}dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:13px}dd{margin:1px 0 0;overflow-wrap:anywhere}#facts dd{font-size:18px;color:white}#notice{background:#152537;padding:12px 15px;border-left:3px solid #f0be75;margin:15px 0 0}#ledger div{border-top:1px solid #2b4056;padding:11px 0}#ledger dt{font-size:14px}dialog{width:min(1050px,98vw);background:#101b29;border:1px solid #56768f;border-radius:12px}dialog::backdrop{background:#020609df}dialog .bar{margin-top:12px}dialog button:last-child{margin-left:auto}[hidden]{display:none!important}#receipt{margin-top:14px;font:14px/1.5 ui-monospace,monospace;color:#c1d1e2}#bench{color:#bae0ff}#player .bar{font-size:14px}.dim{font-size:14px;margin-top:8px}
+@media(max-width:920px){#review{grid-template-columns:1fr}.grid,#shots{grid-template-columns:repeat(2,minmax(0,1fr))}nav{gap:10px}nav small{width:100%}#review{gap:12px}}
+@media(max-width:530px){body{padding:15px}.panel{padding:12px}#actions button{flex:1 0 43%;font-size:14px;padding:8px 3px}#compare,#ledger{grid-template-columns:1fr}.grid{gap:6px}.grid span{font-size:12px}#facts dd{font-size:15px}#player button{padding:7px}button,select{font-size:14px}}
+</style>
+<nav><small>FRWF II　 /　 REPLAY LAB　 02</small><a href="index.html">Library</a><a href="quality.html">All 539 moves</a><a href="aerial-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<h1>Corner aerials</h1>
+<p id="summary"></p>
+<header id="actions"></header><div class="bar" id="choices"></div>
+<section id="review">
+<div id="player">
+<video controls playsinline muted preload="auto" aria-label="Fixed tick gameplay"></video>
+<div class="bar"><button id="back" aria-label="Previous tick">−1</button><button id="next" aria-label="Next tick">+1</button><button id="impact">Impact</button><button id="settle">+15</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><output id="clock"></output></div>
+<p class="dim">Auto camera · 60 ticks/s · silent. Source playback keeps every tick at equal length. The in-game slow motion rate is recorded separately.</p>
+</div>
+<div id="still" hidden><div class="grid" id="keyframe" style="grid-template-columns:1fr"></div><p class="dim">Sampled sequence · select any frame to enlarge it. The Film button returns to continuous playback.</p></div>
+<div class="panel"><small id="tag"></small><h2 id="title"></h2><p id="command"></p><dl id="facts"></dl><div id="receipt"></div><p id="notice"></p></div>
+</section>
+<section><h2>Sequence</h2><p>Chad vs Dale · Dome · Auto camera · Performance. Select a frame and use the arrow keys to step through the samples.</p><div class="grid" id="shots"></div></section>
+<section id="delta"><h2>Before and after</h2><p id="metric"></p><div class="grid" id="compare"></div></section>
+<section id="angles"><h2>Camera and shading</h2><p>Cinema preset · full rig · two angles at the same ticks. Check rope obstruction, silhouettes, shadows and the receiver’s first reaction.</p><div class="grid" id="camera"></div></section>
+<section><h2>Keyboard check</h2><p id="keynotes"></p><div class="grid" id="keys" style="grid-template-columns:minmax(0,720px)"></div><p class="dim">Independent match screen run · Timing drill · 960 × 540. Recovery screenshot timing can trail the reported ready tick. Software rendering introduces long frame gaps. Watch the fixed-tick clip to inspect motion.</p></section>
+<section><h2>Qualification notes</h2><p id="bench"></p><dl id="ledger"></dl></section>
+<dialog><img id="full" alt=""><div class="bar"><button id="left" aria-label="Previous frame">←</button><button id="right" aria-label="Next frame">→</button><output id="caption"></output><button id="close">Close</button></div></dialog>
+<script>const airViews=[],films={},data={"moves":[{"ID":"aerial","Move":"Domefall Dive","Category":"aerial","Groups":"Aerial · Outside · Ropes · Environment","Status":"Aerial batch","Input":"Corner → jump at perch","Starts":"44/44 (100.0%)","Impact":"44/44 (100.0%)","Defense":"44 guards · 0.413–0.46 chip HP · 44 clean evades, no defender damage","Timing":"Tick 32 → 59 · 2.437 HP including landing","Recovery":"Ready ticks 139 / 187 · both ready in 44 standing runs","Position":"Standing torso 205–372 mm · down leg 202–310 mm · center distances","Animation":"94 stills and one continuous clip","Reactions":"Chest rolls across the defender, arms spread on descent · standing chest descends 1055–1213 mm","Diversity":"Standing, down, worn body, guard, evade and concrete · 44 pair directions · other injuries open","Physics":"Constrained limb response and light rig follow-through · peak pelvis step 253 mm","Sequences":"Perch → jump → aerial · direction + jump → frog_splash · shared contest and descent","Recipes":"None indexed","Injury":"Peak wear input 0.166 → 0.946 · fresh vs worn HP loss 2.282–2.514 vs 5.687–6.27","Crowd":"Isolated heat 30 · audience timing and audio open","Lighting":"Dome · Performance and Cinema sampled · second venue simulation only","Shading":"Wear shader sampled · skin, hair and shadow review open","Camera":"Auto plus Ringside and Hard cam · heads and pelvises in frame · rope occlusion open","SlowMotion":"Local contact 0.64× → 1× in eight ticks · source clip at fixed 60 Hz","Cinematic":"Review continuous descent, leg clearance and return to stance at 1× and ¼×","Environment":"Canvas and concrete · 44 ringside hits · prop collisions open","Atlas":"Input fixture","Next":"Watch the hip release and contact across the legs of the shortest defender.","Signoff":"Open · live pacing, input, replay, audio, GPU and device review"},{"ID":"aerial_elbow","Move":"Neon Drop Elbow","Category":"aerial","Groups":"Aerial · Outside · Ropes · Environment","Status":"Aerial batch","Input":"Corner → punch or smack at perch","Starts":"44/44 (100.0%)","Impact":"44/44 (100.0%)","Defense":"44 guards · 0.374–0.416 chip HP · 44 clean evades, no defender damage","Timing":"Tick 32 → 61 · 2.225 HP including landing","Recovery":"Ready ticks 120 / 189 · both ready in 44 standing runs","Position":"Standing torso 200–340 mm · down torso 205–210 mm · center distances","Animation":"68 stills and one continuous clip","Reactions":"Shoulder and elbow lead, the receiver rolls and braces · standing chest descends 1053–1210 mm","Diversity":"Standing, down, worn body, guard, evade and concrete · 44 pair directions · other injuries open","Physics":"Constrained limb response and light rig follow-through · peak pelvis step 323 mm","Sequences":"Perch → punch or smack → aerial_elbow · direction + punch → aerial_elbow · shared contest and descent","Recipes":"None indexed","Injury":"Peak wear input 0.163 → 0.938 · fresh vs worn HP loss 2.085–2.296 vs 5.179–5.706","Crowd":"Isolated heat 31 · audience timing and audio open","Lighting":"Dome · Performance and Cinema sampled · second venue simulation only","Shading":"Wear shader sampled · skin, hair and shadow review open","Camera":"Auto plus Ringside and Hard cam · heads and pelvises in frame · rope occlusion open","SlowMotion":"Local contact 0.57× → 1× in eight ticks · source clip at fixed 60 Hz","Cinematic":"Review continuous descent, leg clearance and return to stance at 1× and ¼×","Environment":"Canvas and concrete · 44 ringside hits · prop collisions open","Atlas":"Input fixture · CPU seed 18 tick 277","Next":"Inspect the final elbow approach on the mat and the rope crossing after a guard.","Signoff":"Open · live pacing, input, replay, audio, GPU and device review"},{"ID":"aerial_kick","Move":"Top-Rope Missile Kick","Category":"aerial","Groups":"Aerial · Outside · Ropes · Environment","Status":"Aerial batch","Input":"Corner → kick or kung at perch","Starts":"44/44 (100.0%)","Impact":"44/44 (100.0%)","Defense":"44 guards · 0.433–0.482 chip HP · 44 clean evades, no defender damage","Timing":"Tick 32 → 65 · 2.545 HP including landing","Recovery":"Ready ticks 129 / 193 · both ready in 44 standing runs","Position":"Standing torso 195–195 mm · down leg 36–177 mm · center distances","Animation":"68 stills and one continuous clip","Reactions":"Boot drives into the chest, torso folds and the landing leg bends · standing chest descends 1050–1205 mm","Diversity":"Standing, down, worn body, guard, evade and concrete · 44 pair directions · other injuries open","Physics":"Constrained limb response and light rig follow-through · peak pelvis step 191 mm","Sequences":"Perch → kick or kung → aerial_kick · direction + kick → aerial_kick · shared contest and descent","Recipes":"None indexed","Injury":"Peak wear input 0.168 → 0.95 · fresh vs worn HP loss 2.382–2.626 vs 5.935–6.543","Crowd":"Isolated heat 28 · audience timing and audio open","Lighting":"Dome · Performance and Cinema sampled · second venue simulation only","Shading":"Wear shader sampled · skin, hair and shadow review open","Camera":"Auto plus Ringside and Hard cam · heads and pelvises in frame · rope occlusion open","SlowMotion":"Local contact 0.76× → 1× in eight ticks · source clip at fixed 60 Hz","Cinematic":"Review continuous descent, leg clearance and return to stance at 1× and ¼×","Environment":"Canvas and concrete · 44 ringside hits · prop collisions open","Atlas":"Input fixture","Next":"Inspect the short boot-to-shin distance on low targets for overlap.","Signoff":"Open · live pacing, input, replay, audio, GPU and device review"},{"ID":"frog_splash","Move":"Skyline Frog Splash","Category":"aerial","Groups":"Aerial · Outside · Ropes · Environment","Status":"Aerial batch","Input":"Corner → grapple or fly at perch","Starts":"44/44 (100.0%)","Impact":"44/44 (100.0%)","Defense":"44 guards · 0.473–0.526 chip HP · 44 clean evades, no defender damage","Timing":"Tick 32 → 68 · 2.759 HP including landing","Recovery":"Ready ticks 133 / 196 · both ready in 44 standing runs","Position":"Standing torso 101–383 mm · down torso 279–397 mm · center distances","Animation":"68 stills and one continuous clip","Reactions":"Wide chest load with the largest forward fold · standing chest descends 1049–1202 mm","Diversity":"Standing, down, worn body, guard, evade and concrete · 44 pair directions · other injuries open","Physics":"Constrained limb response and light rig follow-through · peak pelvis step 236 mm","Sequences":"Perch → grapple or fly → frog_splash · direction + grapple → frog_splash · shared contest and descent","Recipes":"None indexed","Injury":"Peak wear input 0.171 → 0.959 · fresh vs worn HP loss 2.581–2.847 vs 6.437–7.1","Crowd":"Isolated heat 33 · audience timing and audio open","Lighting":"Dome · Performance and Cinema sampled · second venue simulation only","Shading":"Wear shader sampled · skin, hair and shadow review open","Camera":"Auto plus Ringside and Hard cam · heads and pelvises in frame · rope occlusion open","SlowMotion":"Local contact 0.51× → 1× in eight ticks · source clip at fixed 60 Hz","Cinematic":"Review continuous descent, leg clearance and return to stance at 1× and ¼×","Environment":"Canvas and concrete · 44 ringside hits · prop collisions open","Atlas":"Input fixture","Next":"Check deep chest overlap on smaller standing receivers and verify arm clearance.","Signoff":"Open · live pacing, input, replay, audio, GPU and device review"}],"matrix":{"aerial":{"standing":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.282,2.514],"failures":[]},"down":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.502,2.757],"failures":[]},"guard":{"attempts":44,"started":44,"hits":0,"blocks":44,"misses":0,"recovered":44,"damageRange":[0.413,0.46],"failures":[]},"evade":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":44,"recovered":44,"damageRange":[0,0],"failures":[]},"worn":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[5.687,6.27],"failures":[]},"floor":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.927,3.161],"failures":[]},"twist":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.581,2.847],"failures":[]}},"aerial_kick":{"standing":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.382,2.626],"failures":[]},"down":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.612,2.88],"failures":[]},"guard":{"attempts":44,"started":44,"hits":0,"blocks":44,"misses":0,"recovered":44,"damageRange":[0.433,0.482],"failures":[]},"evade":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":44,"recovered":44,"damageRange":[0,0],"failures":[]},"worn":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[5.935,6.543],"failures":[]},"floor":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[3.029,3.275],"failures":[]},"twist":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.382,2.626],"failures":[]},"alias":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.382,2.626],"failures":[]}},"aerial_elbow":{"standing":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.085,2.296],"failures":[]},"down":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.286,2.517],"failures":[]},"guard":{"attempts":44,"started":44,"hits":0,"blocks":44,"misses":0,"recovered":44,"damageRange":[0.374,0.416],"failures":[]},"evade":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":44,"recovered":44,"damageRange":[0,0],"failures":[]},"worn":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[5.179,5.706],"failures":[]},"floor":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.729,2.941],"failures":[]},"twist":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.085,2.296],"failures":[]},"alias":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.085,2.296],"failures":[]}},"frog_splash":{"standing":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.581,2.847],"failures":[]},"down":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.83,3.122],"failures":[]},"guard":{"attempts":44,"started":44,"hits":0,"blocks":44,"misses":0,"recovered":44,"damageRange":[0.473,0.526],"failures":[]},"evade":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":44,"recovered":44,"damageRange":[0,0],"failures":[]},"worn":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[6.437,7.1],"failures":[]},"floor":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[3.229,3.498],"failures":[]},"twist":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.581,2.847],"failures":[]},"alias":{"attempts":44,"started":44,"hits":44,"blocks":0,"misses":0,"recovered":44,"damageRange":[2.581,2.847],"failures":[]}},"shared":{"contest":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":0,"recovered":44,"damageRange":[0,0],"failures":[]},"descent":{"attempts":44,"started":44,"hits":0,"blocks":0,"misses":0,"recovered":44,"damageRange":[0,0],"failures":[]}}},"attempts":1452,"rigs":352,"frames":298};</script>
+<script src="rendered/aerial/before.js"></script>
+<script src="rendered/aerial/keyboard.js"></script>
+<script src="rendered/aerial/angle-0.js"></script>
+<script src="rendered/aerial/angle-1.js"></script>
+<script src="rendered/aerial/angle-2.js"></script>
+<script src="rendered/aerial/angle-3.js"></script>
+<script src="rendered/aerial/angle-4.js"></script>
+<script src="rendered/aerial/angle-5.js"></script>
+<script src="rendered/aerial/angle-6.js"></script>
+<script src="rendered/aerial/angle-7.js"></script>
+<script src="rendered/aerial/angle-8.js"></script>
+<script src="rendered/aerial/angle-9.js"></script>
+<script src="rendered/aerial/angle-10.js"></script>
+<script src="rendered/aerial/angle-11.js"></script>
+<script src="rendered/aerial/angle-12.js"></script>
+<script src="rendered/aerial/angle-13.js"></script>
+<script src="rendered/aerial/angle-14.js"></script>
+<script src="rendered/aerial/angle-15.js"></script>
+<script src="rendered/aerial/angle-16.js"></script>
+<script src="rendered/aerial/angle-17.js"></script>
+<script src="rendered/aerial/angle-18.js"></script>
+<script src="rendered/aerial/angle-19.js"></script>
+<script src="rendered/aerial/angle-20.js"></script>
+<script src="rendered/aerial/angle-21.js"></script>
+<script src="rendered/aerial/angle-22.js"></script>
+<script src="rendered/aerial/angle-23.js"></script>
+<script src="rendered/aerial/angle-24.js"></script>
+<script src="rendered/aerial/angle-25.js"></script>
+<script src="rendered/aerial/angle-26.js"></script>
+<script src="rendered/aerial/angle-27.js"></script>
+<script src="rendered/aerial/angle-28.js"></script>
+<script src="rendered/aerial/angle-29.js"></script>
+<script src="rendered/aerial/angle-30.js"></script>
+<script src="rendered/aerial/angle-31.js"></script>
+<script src="rendered/aerial/angle-32.js"></script>
+<script src="rendered/aerial/angle-33.js"></script>
+<script src="rendered/aerial/angle-34.js"></script>
+<script src="rendered/aerial/aerial.js"></script>
+<script src="rendered/aerial/aerial_elbow.js"></script>
+<script src="rendered/aerial/aerial_kick.js"></script>
+<script src="rendered/aerial/frog_splash.js"></script>
+<script>
+const $=id=>document.getElementById(id),video=document.querySelector('video'),dialog=document.querySelector('dialog');
+const labels={standing:'Standing',down:'Downed',guard:'Guard',evade:'Evade',worn:'Body injury',floor:'Ringside floor',contest:'Climb counter',descent:'Step down',twist:'Directional jump'};
+const main={aerial:'down',aerial_kick:'standing',aerial_elbow:'standing',frog_splash:'down'};
+let run,group=[],position=0;
+const tick=()=>Math.floor(video.currentTime*60+.001)+1;
+function seek(t){video.pause();video.currentTime=Math.max(0,Math.min(video.duration-.01,(t-.75)/60))}
+function sync(){if(!video.paused||video.readyState)$('clock').value='Tick '+Math.min(Math.round(video.duration*60),tick())}
+video.ontimeupdate=video.onseeked=sync;
+$('back').onclick=()=>seek(tick()-1);$('next').onclick=()=>seek(tick()+1);
+$('impact').onclick=()=>seek(run.hit);$('settle').onclick=()=>seek(run.hit+15);
+$('speed').onchange=()=>video.playbackRate=Number($('speed').value);
+function button(parent,label,act,pressed){
+ const b=document.createElement('button');b.textContent=label;b.onclick=act;
+ if(pressed!==undefined)b.setAttribute('aria-pressed',pressed);
+ $(parent).append(b);return b;
+}
+function fields(parent,values){
+ const box=$(parent);box.replaceChildren();
+ for(const [name,text] of Object.entries(values)){
+  const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=name;dd.textContent=text;item.append(dt,dd);box.append(item);
+ }
+}
+function show(i){
+ position=(i+group.length)%group.length;
+ const [frame,label]=group[position];$('full').src=frame.src;$('full').alt=label;$('caption').value=label;
+ if(!dialog.open)dialog.showModal();
+}
+$('left').onclick=()=>show(position-1);$('right').onclick=()=>show(position+1);$('close').onclick=()=>dialog.close();
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(position+(e.key==='ArrowLeft'?-1:1))}};
+function grid(parent,items){
+ $(parent).replaceChildren();
+ items.forEach(([frame,label],i)=>{
+  const b=button(parent,'',()=>{group=items;show(i)});
+  const img=new Image(),s=document.createElement('span');
+  img.src=frame.src;img.alt=label;s.textContent=label;
+  if(frame.tick!=null&&frame.tick===run.hit)b.className='contact';b.append(img,s);
+ });
+}
+function select(id,scenario=main[id]){
+ const row=data.moves.find(r=>r.ID===id),cases=airViews.filter(v=>v.run.id===id&&!v.cinema);
+ const v=cases.find(v=>v.run.scenario===scenario)||cases.find(v=>v.run.scenario===main[id]);
+ run=v.run;scenario=run.scenario;
+ const film=main[id]===scenario,shared=['contest','descent'].includes(scenario);
+ const ref=shared?data.matrix.shared[scenario]:data.matrix[id][scenario];
+ const focus=run.hit??run.landing??32;
+ const f=v.frames.find(f=>f.tick===focus);
+ $('actions').replaceChildren();$('choices').replaceChildren();
+ for(const r of data.moves)button('actions',r.Move,()=>select(r.ID),r.ID===id);
+ for(const c of cases){const s=c.run.scenario;button('choices',labels[s]+(main[id]===s?' · Film':''),()=>select(id,s),s===scenario)}
+ video.pause();$('player').hidden=!film;$('still').hidden=film;
+ if(film){video.src=films[id];video.playbackRate=Number($('speed').value);$('clock').value='Tick 1'}
+ else grid('keyframe',[[f,labels[scenario]+' · tick '+focus]]);
+ $('tag').textContent=labels[scenario].toUpperCase()+'　/　'+(run.where??scenario).toUpperCase();
+ $('title').textContent=shared?labels[scenario]:data.moves.find(r=>r.ID===run.move).Move;
+ $('command').textContent=shared?(scenario==='contest'?'Defender grapples on tick 14, before launch.':'Action from the perch on tick 32.'):'Corner → '+(scenario==='twist'?'direction + ':'')+run.act+' · tick '+run.takeoff;
+ fields('facts',{'Event tick':focus,'HP lost · receiver':run.damage,'Ready · diver / rival':run.ready+' / '+run.recovered,'HP lost · diver':run.self,'Local rate':run.rate+'×','Heat / 100':run.heat,'Peak wear input':Math.max(...v.frames.map(x=>x.wear)),'Both recovered':ref.recovered+' / '+ref.attempts});
+ $('receipt').textContent=run.events.map(e=>e.type+' @ '+e.t+(e.result?' · '+e.result+' · '+e.loss+' HP':'')+(e.material?' · '+e.material:'')).join(' → ')||'No attack or damage';
+ $('notice').textContent=({guard:'A guard costs chip HP. No new injury or hit slowdown should appear.',evade:'Watch the attacker land on the committed line while the defender escapes.',worn:'The defender starts with a sore torso. Check the fold and the bruise after impact.',floor:'Watch the change in height over the apron and the concrete landing.',twist:'With this direction, Jump becomes Skyline Frog Splash.',contest:'The opponent interrupts the climb. No takeoff should fire.',descent:'The attacker returns to stance without a strike.'})[scenario]||row.Next;
+ const stages=shared?[]:['Climb','Perch','Launch','Flight','Approach',run.where,'+5','+15','+24','Ready +2'];
+ grid('shots',v.frames.map((x,i)=>[x,(stages[i]?stages[i]+' · ':'')+'tick '+x.tick]));
+ const before=airBefore[id+'/'+scenario],cinema=airViews.find(c=>c.cinema&&c.run.id===id&&c.run.scenario===scenario);
+ $('delta').hidden=!before;$('angles').hidden=!cinema;
+ if(before){
+  $('metric').textContent='Tick '+focus+' · distance to the receiver’s torso center. These are skeleton measurements. '+(scenario==='down'&&['aerial','aerial_kick'].includes(id)?'The contact is across the legs. Nearest leg centerline is '+f.landmarks.legGap+' mm away.':'Check the outlines at contact for visible gaps or overlap.');
+  grid('compare',[[before,'Before · '+before.landmarks.gap+' mm'],[f,'Current · '+f.landmarks.gap+' mm']]);
+ }
+ if(cinema)grid('camera',cinema.frames.map(x=>[x,x.angle+' · tick '+x.tick]));
+ const k=airKeys[id],start=k.started;
+ $('keynotes').textContent=row.Move+' · Shift + D + S → D + S → E → '+k.key+' · press '+start.pressId+' started at tick '+start.tick+' · '+k.resolution.type+' at '+k.resolution.t+' · '+k.frames+' observed poses in the motion check · '+k.impactIntegrity.hitLoss+' HP in hit events.';
+ grid('keys',[[k,'Match screen after recovery · capture window '+k.before+'–'+k.after+' · seed '+k.metadata.seed]]);
+ $('bench').textContent='Standing starts '+row.Starts+' · standing hits '+row.Impact+' · scripted fixtures only. The move notes below cover '+row.Move+' across all situations.';
+ fields('ledger',Object.fromEntries(['Input','Defense','Position','Animation','Reactions','Diversity','Physics','Injury','Crowd','SlowMotion','Camera','Lighting','Shading','Environment','Sequences','Signoff'].map(k=>[k,row[k]])));
+ history.replaceState(null,'','#'+id+'/'+scenario);
+}
+$('summary').textContent=data.attempts.toLocaleString('en-US')+' scripted runs · '+data.rigs+' full rig checks · '+data.frames+' frames · 4 continuous films';
+const [id,scenario]=location.hash.slice(1).split('/');
+select(Object.hasOwn(main,id)?id:'aerial',scenario);
+</script></html>

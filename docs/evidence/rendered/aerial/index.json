@@ -1,0 +1,247 @@
+[
+ {
+  "id": "aerial",
+  "scenario": "standing",
+  "cinema": false,
+  "name": "angle-0.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "down",
+  "cinema": false,
+  "name": "angle-1.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "guard",
+  "cinema": false,
+  "name": "angle-2.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "evade",
+  "cinema": false,
+  "name": "angle-3.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "worn",
+  "cinema": false,
+  "name": "angle-4.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "floor",
+  "cinema": false,
+  "name": "angle-5.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "standing",
+  "cinema": false,
+  "name": "angle-6.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "down",
+  "cinema": false,
+  "name": "angle-7.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "guard",
+  "cinema": false,
+  "name": "angle-8.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "evade",
+  "cinema": false,
+  "name": "angle-9.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "worn",
+  "cinema": false,
+  "name": "angle-10.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "floor",
+  "cinema": false,
+  "name": "angle-11.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "standing",
+  "cinema": false,
+  "name": "angle-12.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "down",
+  "cinema": false,
+  "name": "angle-13.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "guard",
+  "cinema": false,
+  "name": "angle-14.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "evade",
+  "cinema": false,
+  "name": "angle-15.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "worn",
+  "cinema": false,
+  "name": "angle-16.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "floor",
+  "cinema": false,
+  "name": "angle-17.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "standing",
+  "cinema": false,
+  "name": "angle-18.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "down",
+  "cinema": false,
+  "name": "angle-19.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "guard",
+  "cinema": false,
+  "name": "angle-20.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "evade",
+  "cinema": false,
+  "name": "angle-21.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "worn",
+  "cinema": false,
+  "name": "angle-22.js",
+  "frames": 10
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "floor",
+  "cinema": false,
+  "name": "angle-23.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "descent",
+  "cinema": false,
+  "name": "angle-24.js",
+  "frames": 8
+ },
+ {
+  "id": "aerial",
+  "scenario": "contest",
+  "cinema": false,
+  "name": "angle-25.js",
+  "frames": 8
+ },
+ {
+  "id": "aerial",
+  "scenario": "twist",
+  "cinema": false,
+  "name": "angle-26.js",
+  "frames": 10
+ },
+ {
+  "id": "aerial",
+  "scenario": "standing",
+  "cinema": true,
+  "name": "angle-27.js",
+  "frames": 4
+ },
+ {
+  "id": "aerial",
+  "scenario": "down",
+  "cinema": true,
+  "name": "angle-28.js",
+  "frames": 4
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "standing",
+  "cinema": true,
+  "name": "angle-29.js",
+  "frames": 4
+ },
+ {
+  "id": "aerial_kick",
+  "scenario": "down",
+  "cinema": true,
+  "name": "angle-30.js",
+  "frames": 4
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "standing",
+  "cinema": true,
+  "name": "angle-31.js",
+  "frames": 4
+ },
+ {
+  "id": "aerial_elbow",
+  "scenario": "down",
+  "cinema": true,
+  "name": "angle-32.js",
+  "frames": 4
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "standing",
+  "cinema": true,
+  "name": "angle-33.js",
+  "frames": 4
+ },
+ {
+  "id": "frog_splash",
+  "scenario": "down",
+  "cinema": true,
+  "name": "angle-34.js",
+  "frames": 4
+ }
+]

@@ -1,0 +1,441 @@
+{
+ "aerial": {
+  "standing": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.282,
+    2.514
+   ],
+   "failures": []
+  },
+  "down": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.502,
+    2.757
+   ],
+   "failures": []
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 44,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0.413,
+    0.46
+   ],
+   "failures": []
+  },
+  "evade": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 44,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    5.687,
+    6.27
+   ],
+   "failures": []
+  },
+  "floor": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.927,
+    3.161
+   ],
+   "failures": []
+  },
+  "twist": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.581,
+    2.847
+   ],
+   "failures": []
+  }
+ },
+ "aerial_kick": {
+  "standing": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.382,
+    2.626
+   ],
+   "failures": []
+  },
+  "down": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.612,
+    2.88
+   ],
+   "failures": []
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 44,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0.433,
+    0.482
+   ],
+   "failures": []
+  },
+  "evade": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 44,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    5.935,
+    6.543
+   ],
+   "failures": []
+  },
+  "floor": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    3.029,
+    3.275
+   ],
+   "failures": []
+  },
+  "twist": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.382,
+    2.626
+   ],
+   "failures": []
+  },
+  "alias": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.382,
+    2.626
+   ],
+   "failures": []
+  }
+ },
+ "aerial_elbow": {
+  "standing": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.085,
+    2.296
+   ],
+   "failures": []
+  },
+  "down": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.286,
+    2.517
+   ],
+   "failures": []
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 44,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0.374,
+    0.416
+   ],
+   "failures": []
+  },
+  "evade": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 44,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    5.179,
+    5.706
+   ],
+   "failures": []
+  },
+  "floor": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.729,
+    2.941
+   ],
+   "failures": []
+  },
+  "twist": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.085,
+    2.296
+   ],
+   "failures": []
+  },
+  "alias": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.085,
+    2.296
+   ],
+   "failures": []
+  }
+ },
+ "frog_splash": {
+  "standing": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.581,
+    2.847
+   ],
+   "failures": []
+  },
+  "down": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.83,
+    3.122
+   ],
+   "failures": []
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 44,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0.473,
+    0.526
+   ],
+   "failures": []
+  },
+  "evade": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 44,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    6.437,
+    7.1
+   ],
+   "failures": []
+  },
+  "floor": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    3.229,
+    3.498
+   ],
+   "failures": []
+  },
+  "twist": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.581,
+    2.847
+   ],
+   "failures": []
+  },
+  "alias": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    2.581,
+    2.847
+   ],
+   "failures": []
+  }
+ },
+ "shared": {
+  "contest": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  },
+  "descent": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "blocks": 0,
+   "misses": 0,
+   "recovered": 44,
+   "damageRange": [
+    0,
+    0
+   ],
+   "failures": []
+  }
+ }
+}

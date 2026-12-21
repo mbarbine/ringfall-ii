@@ -1,3 +1,4 @@
+import {diveProfile} from "./aerial-response.js";
 import {cueArrival,cueOutcome} from "./phase-maturity.js";
 // Both clients read the same recent event stream, including when a replay winds back.
 const weights = {
@@ -47,7 +48,7 @@ export function crowdHeat(events, tick) {
     repeat = 0;
   for (const event of events) {
     const age = tick - event.t,
-      weight = (weights[event.type]??0)+(event.riposte?11:event.pressure===3?17:0)+(event.mat && event.outcome==="hit" && event.type==="punch"?4:0);
+      weight = (weights[event.type]??0)+(diveProfile(event)?.heat??0)+(event.riposte?11:event.pressure===3?17:0)+(event.mat && event.outcome==="hit" && event.type==="punch"?4:0);
     if (!weight || age < 0 || age > 600) continue;
     repeat =
       event.slot === lastSlot && event.type === lastKind ? repeat + 1 : 0;

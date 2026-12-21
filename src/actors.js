@@ -630,6 +630,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         : 0,
     f.z,
   );
+  // The rules switch sides near the ropes. Descend to ringside over the
+  // flight instead of dropping the full apron height in one frame.
+  const flight=f.airFrom;
+  if(a.rules>=39 && attack && move?.category==="aerial" && flight?.toOutside &&
+     !flight.fromOutside && Math.hypot(flight.toX-flight.x,flight.toZ-flight.z)<7.5)
+    a.root.position.y=-.67*smooth((phase/wind-.5)*2);
   const diff = f.angle - a.root.rotation.y;
   const follow =
     f.mode === "ready" && elapsed >= 0 && elapsed < 12
@@ -1137,6 +1143,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   if(a.rules>=39&&a.matBeat?.brow&&!a.matBeat.receiver){
     head?.rotateX(.26*a.matBeat.punch);
     chest?.rotateX(.14*a.matBeat.punch);
+  }
+  if(a.diveReaction && f.mode==="down"){
+    const {age,side,roll,fold}=a.diveReaction;
+    const hit=smooth(age/5)*(1-smooth((age-5)/18));
+    chest?.rotateZ(side*roll*hit);
+    chest?.rotateX(fold*hit);
+    head?.rotateY(-side*hit*roll*.7);
   }
   if(a.matBeat?.receiver) {
     const {shock,tug,side,body,arch,follow}=a.matBeat;

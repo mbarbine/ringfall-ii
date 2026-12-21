@@ -21,7 +21,7 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:15px}th,td{p
 dialog{width:min(94vw,1100px);background:#0b1219;border:1px solid var(--line);color:var(--ink);padding:15px}dialog::backdrop{background:#03090fe8}dialog img{max-height:78vh;object-fit:contain;margin-top:12px}dialog output{margin-right:auto}
 @media(max-width:770px){#film{grid-template-columns:1fr;gap:8px}body{padding:14px}summary .tag{float:none;display:block;margin:0}summary code{display:block;margin:4px 0}#filters{position:static}.bar{gap:6px}button,select{font-size:14px}#film h3{margin-top:4px}}
 </style>
-<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="aerial.html">Aerial films</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
 <h1>Combat review</h1>
 <p id="intro"></p>
 <header><button id="watch" aria-pressed="true">Ground footage</button><button id="all" aria-pressed="false">All moves</button><button id="chains" aria-pressed="false">Mounted follow-ups</button></header>
@@ -63,7 +63,7 @@ const make=(kind,text)=>{const n=document.createElement(kind);n.textContent=text
 const btn=(text,fn)=>{const b=make('button',text);b.onclick=fn;return b};
 const video=document.querySelector('video'),dialog=document.querySelector('dialog');
 const rows=data.rows,ground=rows.filter(r=>r.Status==='Ground batch');
-$('intro').textContent=rows.length+' registered moves · '+ground.length+' ground routes · '+data.attempts.toLocaleString('en-US')+' scripted attempts · '+data.frames+' frames · 2 clips';
+$('intro').textContent=rows.length+' registered moves · '+ground.length+' ground routes · '+data.attempts.toLocaleString('en-US')+' ground attempts · '+data.frames+' ground frames · 2 ground clips · 4 aerial films';
 const labels={clean:'Clean',worn:'Injured defender',ringside:'Ringside floor',guard:'Guard',escape:'Roll away',rise:'Lift into Olympic slam',combo:'Head → body → head',body:'Body → head → body',bridge:'Block → bridge',freestyle:'Open Rules · five strikes'};
 const fields={Diversity:'Reaction diversity',Cinematic:'Cinematic realism',Physics:'Joint physics',Impact:'Undefended impact',Starts:'Attack starts',Recovery:'Recovery',Position:'Positioning',Animation:'Animation',Reactions:'Reactions',Sequences:'Combos and situations',Recipes:'Recipe candidates',Injury:'Injury',Crowd:'Crowd',Lighting:'Lighting',Shading:'Shading',Camera:'Camera angle',SlowMotion:'Slow motion',Environment:'Environment',Defense:'Defense',Timing:'Timing',Next:'Next check',Signoff:'Sign-off'};
 function card(row,keys){
@@ -164,6 +164,7 @@ function list(){
   d.append(title);main.append(d);
   d.ontoggle=()=>{
    if(!d.open||d.childElementCount>1)return;
+   if(row.Status==='Aerial batch')d.append(btn('View aerial sequence',()=>location.href='aerial.html#'+row.ID));
    if(row.Status==='Ground batch')d.append(btn('View sequence',()=>go(row.ID)));
    d.append(card(row,Object.keys(row).filter(k=>!['ID','Move','Status',key].includes(k))));
   };

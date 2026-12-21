@@ -1,4 +1,6 @@
 // src/ensemble.js
+import {fitDive} from "./dive-pose.js";
+import {diveResponse} from "./aerial-response.js";
 import {impactAccent} from "./impact-accent.js";
 import {sellRelease} from "./release-weight.js";
 import { poseCard as poseRules30 } from "./legacy/rules30/src/ensemble.js";
@@ -56,6 +58,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
+    actor.diveReaction=reduced?null:diveResponse(m,f);
     actor.reducedMotion=reduced;
     actor.impactAccent=reduced?null:impactAccent(m,f);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
@@ -145,6 +148,9 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target],m.players[f.target]);
   if(m.version>=39 && !reduced)for(const f of m.players)
     if(f.mode==="mat" && f.action==="leg_drop")fitLegDrop(actors[f.slot],f,actors[f.target],m.players[f.target],m);
+  if(m.version>=39)for(const f of m.players){
+    if(f.mode==="stun"||f.airFrom&&f.target!=null)fitDive(actors[f.slot],f,actors[f.target],m.players[f.target],m);
+  }
   redirectVisitor(actors,m);
   for (const [i,actor] of actors.entries()) {
     followKick(actor, m.tick);

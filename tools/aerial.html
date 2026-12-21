@@ -1,0 +1,108 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Corner aerials</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 4vw 80px;max-width:1440px;background:#090f17;color:#ecf4fc;font:16px/1.48 system-ui,sans-serif;color-scheme:dark}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(38px,5vw,70px);line-height:1.08;letter-spacing:-.045em;margin-top:26px}h2{letter-spacing:-.03em;font-size:25px}p,dd{color:#b8c7d7}a{color:#9bdfed;text-decoration:none}nav,header,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}nav{gap:18px;padding-bottom:18px;border-bottom:1px solid #2c3b4c}small,dt,output{color:#79e8cf;font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.04em}nav small{margin-right:auto}button,select{font:inherit;cursor:pointer;color:inherit;background:#172638;border:1px solid #394d62;padding:9px 13px;border-radius:7px;max-width:100%}button:hover,a:hover,select:hover{color:#fff;border-color:#78e8cf}button[aria-pressed=true]{background:#80e5cd;color:#081421;font-weight:650;border-color:transparent}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffc566}section{margin-top:28px}#actions{margin-top:18px}#choices{margin:14px 0}#choices button{font-size:14px;border-radius:22px;padding:7px 13px}#review{display:grid;grid-template-columns:1.36fr 1fr;gap:24px;align-items:start}#review>*{min-width:0}.panel{background:#101b29;padding:18px;border:1px solid #25394e;border-radius:12px}video,img{display:block;width:100%;border-radius:7px;aspect-ratio:16/9;background:black;object-fit:contain}video{margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid button{padding:0;text-align:left;overflow:hidden;background:#101b29}.grid span{display:block;padding:8px 10px;line-height:1.4;font-size:14px}.grid .contact{border-color:#76dbc5}.grid .contact span{color:#79e8cf}#compare{grid-template-columns:1fr 1fr}#shots{grid-template-columns:repeat(5,minmax(0,1fr))}dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:13px}dd{margin:1px 0 0;overflow-wrap:anywhere}#facts dd{font-size:18px;color:white}#notice{background:#152537;padding:12px 15px;border-left:3px solid #f0be75;margin:15px 0 0}#ledger div{border-top:1px solid #2b4056;padding:11px 0}#ledger dt{font-size:14px}dialog{width:min(1050px,98vw);background:#101b29;border:1px solid #56768f;border-radius:12px}dialog::backdrop{background:#020609df}dialog .bar{margin-top:12px}dialog button:last-child{margin-left:auto}[hidden]{display:none!important}#receipt{margin-top:14px;font:14px/1.5 ui-monospace,monospace;color:#c1d1e2}#bench{color:#bae0ff}#player .bar{font-size:14px}.dim{font-size:14px;margin-top:8px}
+@media(max-width:920px){#review{grid-template-columns:1fr}.grid,#shots{grid-template-columns:repeat(2,minmax(0,1fr))}nav{gap:10px}nav small{width:100%}#review{gap:12px}}
+@media(max-width:530px){body{padding:15px}.panel{padding:12px}#actions button{flex:1 0 43%;font-size:14px;padding:8px 3px}#compare,#ledger{grid-template-columns:1fr}.grid{gap:6px}.grid span{font-size:12px}#facts dd{font-size:15px}#player button{padding:7px}button,select{font-size:14px}}
+</style>
+<nav><small>FRWF II　 /　 REPLAY LAB　 02</small><a href="index.html">Library</a><a href="quality.html">All 539 moves</a><a href="aerial-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<h1>Corner aerials</h1>
+<p id="summary"></p>
+<header id="actions"></header><div class="bar" id="choices"></div>
+<section id="review">
+<div id="player">
+<video controls playsinline muted preload="auto" aria-label="Fixed tick gameplay"></video>
+<div class="bar"><button id="back" aria-label="Previous tick">−1</button><button id="next" aria-label="Next tick">+1</button><button id="impact">Impact</button><button id="settle">+15</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><output id="clock"></output></div>
+<p class="dim">Auto camera · 60 ticks/s · silent. Source playback keeps every tick at equal length. The in-game slow motion rate is recorded separately.</p>
+</div>
+<div id="still" hidden><div class="grid" id="keyframe" style="grid-template-columns:1fr"></div><p class="dim">Sampled sequence · select any frame to enlarge it. The Film button returns to continuous playback.</p></div>
+<div class="panel"><small id="tag"></small><h2 id="title"></h2><p id="command"></p><dl id="facts"></dl><div id="receipt"></div><p id="notice"></p></div>
+</section>
+<section><h2>Sequence</h2><p>Chad vs Dale · Dome · Auto camera · Performance. Select a frame and use the arrow keys to step through the samples.</p><div class="grid" id="shots"></div></section>
+<section id="delta"><h2>Before and after</h2><p id="metric"></p><div class="grid" id="compare"></div></section>
+<section id="angles"><h2>Camera and shading</h2><p>Cinema preset · full rig · two angles at the same ticks. Check rope obstruction, silhouettes, shadows and the receiver’s first reaction.</p><div class="grid" id="camera"></div></section>
+<section><h2>Keyboard check</h2><p id="keynotes"></p><div class="grid" id="keys" style="grid-template-columns:minmax(0,720px)"></div><p class="dim">Independent match screen run · Timing drill · 960 × 540. Recovery screenshot timing can trail the reported ready tick. Software rendering introduces long frame gaps. Watch the fixed-tick clip to inspect motion.</p></section>
+<section><h2>Qualification notes</h2><p id="bench"></p><dl id="ledger"></dl></section>
+<dialog><img id="full" alt=""><div class="bar"><button id="left" aria-label="Previous frame">←</button><button id="right" aria-label="Next frame">→</button><output id="caption"></output><button id="close">Close</button></div></dialog>
+<script>const airViews=[],films={},data=/*DATA*/;</script>
+<!--scripts-->
+<script>
+const $=id=>document.getElementById(id),video=document.querySelector('video'),dialog=document.querySelector('dialog');
+const labels={standing:'Standing',down:'Downed',guard:'Guard',evade:'Evade',worn:'Body injury',floor:'Ringside floor',contest:'Climb counter',descent:'Step down',twist:'Directional jump'};
+const main={aerial:'down',aerial_kick:'standing',aerial_elbow:'standing',frog_splash:'down'};
+let run,group=[],position=0;
+const tick=()=>Math.floor(video.currentTime*60+.001)+1;
+function seek(t){video.pause();video.currentTime=Math.max(0,Math.min(video.duration-.01,(t-.75)/60))}
+function sync(){if(!video.paused||video.readyState)$('clock').value='Tick '+Math.min(Math.round(video.duration*60),tick())}
+video.ontimeupdate=video.onseeked=sync;
+$('back').onclick=()=>seek(tick()-1);$('next').onclick=()=>seek(tick()+1);
+$('impact').onclick=()=>seek(run.hit);$('settle').onclick=()=>seek(run.hit+15);
+$('speed').onchange=()=>video.playbackRate=Number($('speed').value);
+function button(parent,label,act,pressed){
+ const b=document.createElement('button');b.textContent=label;b.onclick=act;
+ if(pressed!==undefined)b.setAttribute('aria-pressed',pressed);
+ $(parent).append(b);return b;
+}
+function fields(parent,values){
+ const box=$(parent);box.replaceChildren();
+ for(const [name,text] of Object.entries(values)){
+  const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=name;dd.textContent=text;item.append(dt,dd);box.append(item);
+ }
+}
+function show(i){
+ position=(i+group.length)%group.length;
+ const [frame,label]=group[position];$('full').src=frame.src;$('full').alt=label;$('caption').value=label;
+ if(!dialog.open)dialog.showModal();
+}
+$('left').onclick=()=>show(position-1);$('right').onclick=()=>show(position+1);$('close').onclick=()=>dialog.close();
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(position+(e.key==='ArrowLeft'?-1:1))}};
+function grid(parent,items){
+ $(parent).replaceChildren();
+ items.forEach(([frame,label],i)=>{
+  const b=button(parent,'',()=>{group=items;show(i)});
+  const img=new Image(),s=document.createElement('span');
+  img.src=frame.src;img.alt=label;s.textContent=label;
+  if(frame.tick!=null&&frame.tick===run.hit)b.className='contact';b.append(img,s);
+ });
+}
+function select(id,scenario=main[id]){
+ const row=data.moves.find(r=>r.ID===id),cases=airViews.filter(v=>v.run.id===id&&!v.cinema);
+ const v=cases.find(v=>v.run.scenario===scenario)||cases.find(v=>v.run.scenario===main[id]);
+ run=v.run;scenario=run.scenario;
+ const film=main[id]===scenario,shared=['contest','descent'].includes(scenario);
+ const ref=shared?data.matrix.shared[scenario]:data.matrix[id][scenario];
+ const focus=run.hit??run.landing??32;
+ const f=v.frames.find(f=>f.tick===focus);
+ $('actions').replaceChildren();$('choices').replaceChildren();
+ for(const r of data.moves)button('actions',r.Move,()=>select(r.ID),r.ID===id);
+ for(const c of cases){const s=c.run.scenario;button('choices',labels[s]+(main[id]===s?' · Film':''),()=>select(id,s),s===scenario)}
+ video.pause();$('player').hidden=!film;$('still').hidden=film;
+ if(film){video.src=films[id];video.playbackRate=Number($('speed').value);$('clock').value='Tick 1'}
+ else grid('keyframe',[[f,labels[scenario]+' · tick '+focus]]);
+ $('tag').textContent=labels[scenario].toUpperCase()+'　/　'+(run.where??scenario).toUpperCase();
+ $('title').textContent=shared?labels[scenario]:data.moves.find(r=>r.ID===run.move).Move;
+ $('command').textContent=shared?(scenario==='contest'?'Defender grapples on tick 14, before launch.':'Action from the perch on tick 32.'):'Corner → '+(scenario==='twist'?'direction + ':'')+run.act+' · tick '+run.takeoff;
+ fields('facts',{'Event tick':focus,'HP lost · receiver':run.damage,'Ready · diver / rival':run.ready+' / '+run.recovered,'HP lost · diver':run.self,'Local rate':run.rate+'×','Heat / 100':run.heat,'Peak wear input':Math.max(...v.frames.map(x=>x.wear)),'Both recovered':ref.recovered+' / '+ref.attempts});
+ $('receipt').textContent=run.events.map(e=>e.type+' @ '+e.t+(e.result?' · '+e.result+' · '+e.loss+' HP':'')+(e.material?' · '+e.material:'')).join(' → ')||'No attack or damage';
+ $('notice').textContent=({guard:'A guard costs chip HP. No new injury or hit slowdown should appear.',evade:'Watch the attacker land on the committed line while the defender escapes.',worn:'The defender starts with a sore torso. Check the fold and the bruise after impact.',floor:'Watch the change in height over the apron and the concrete landing.',twist:'With this direction, Jump becomes Skyline Frog Splash.',contest:'The opponent interrupts the climb. No takeoff should fire.',descent:'The attacker returns to stance without a strike.'})[scenario]||row.Next;
+ const stages=shared?[]:['Climb','Perch','Launch','Flight','Approach',run.where,'+5','+15','+24','Ready +2'];
+ grid('shots',v.frames.map((x,i)=>[x,(stages[i]?stages[i]+' · ':'')+'tick '+x.tick]));
+ const before=airBefore[id+'/'+scenario],cinema=airViews.find(c=>c.cinema&&c.run.id===id&&c.run.scenario===scenario);
+ $('delta').hidden=!before;$('angles').hidden=!cinema;
+ if(before){
+  $('metric').textContent='Tick '+focus+' · distance to the receiver’s torso center. These are skeleton measurements. '+(scenario==='down'&&['aerial','aerial_kick'].includes(id)?'The contact is across the legs. Nearest leg centerline is '+f.landmarks.legGap+' mm away.':'Check the outlines at contact for visible gaps or overlap.');
+  grid('compare',[[before,'Before · '+before.landmarks.gap+' mm'],[f,'Current · '+f.landmarks.gap+' mm']]);
+ }
+ if(cinema)grid('camera',cinema.frames.map(x=>[x,x.angle+' · tick '+x.tick]));
+ const k=airKeys[id],start=k.started;
+ $('keynotes').textContent=row.Move+' · Shift + D + S → D + S → E → '+k.key+' · press '+start.pressId+' started at tick '+start.tick+' · '+k.resolution.type+' at '+k.resolution.t+' · '+k.frames+' observed poses in the motion check · '+k.impactIntegrity.hitLoss+' HP in hit events.';
+ grid('keys',[[k,'Match screen after recovery · capture window '+k.before+'–'+k.after+' · seed '+k.metadata.seed]]);
+ $('bench').textContent='Standing starts '+row.Starts+' · standing hits '+row.Impact+' · scripted fixtures only. The move notes below cover '+row.Move+' across all situations.';
+ fields('ledger',Object.fromEntries(['Input','Defense','Position','Animation','Reactions','Diversity','Physics','Injury','Crowd','SlowMotion','Camera','Lighting','Shading','Environment','Sequences','Signoff'].map(k=>[k,row[k]])));
+ history.replaceState(null,'','#'+id+'/'+scenario);
+}
+$('summary').textContent=data.attempts.toLocaleString('en-US')+' scripted runs · '+data.rigs+' full rig checks · '+data.frames+' frames · 4 continuous films';
+const [id,scenario]=location.hash.slice(1).split('/');
+select(Object.hasOwn(main,id)?id:'aerial',scenario);
+</script></html>

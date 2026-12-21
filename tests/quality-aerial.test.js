@@ -58,9 +58,10 @@ test("evaded dive: the flight path is committed — no homing, no free damage", 
   const { found, scan } = collect(m);
   step(m, { 0: { act: "punch" }, 1: {} }); scan();
   assert.equal(a.action, "aerial_elbow");
-  let target = null;
+  let target = null, start;
   for (let i = 0; i < 240 && !found.misses.length; i++) {
     if (a.age === 2 && !target) {
+      start = { x: a.airFrom.x, z: a.airFrom.z };
       target = { x: a.airFrom.toX, z: a.airFrom.toZ };
       b.x = -4; b.z = -3; // the receiver leaves after the launch
     }
@@ -76,6 +77,12 @@ test("evaded dive: the flight path is committed — no homing, no free damage", 
   assert.equal(contact.kind, "aerial");
   assert.equal(contact.outcome, "evaded");
   assert.deepEqual([contact.x, contact.z], [a.x, a.z], "the record names the actual touchdown");
+  const mark=m.marks.findLast(e=>e.t===contact.t);
+  assert.deepEqual([contact.x,contact.z],[mark.x,mark.z]);
+  const dx=target.x-start.x,dz=target.z-start.z;
+  const ratio=.43/Math.hypot(dx,dz);
+  assert.ok(Math.abs(contact.x-(target.x-dx*ratio))<1e-6);
+  assert.ok(Math.abs(contact.z-(target.z-dz*ratio))<1e-6);
   const landed = Math.hypot(a.x - target.x, a.z - target.z);
   const homed = Math.hypot(a.x - b.x, a.z - b.z);
   assert.ok(landed < homed, `the diver should land closer to the launch aim (${landed.toFixed(2)}) than the receiver (${homed.toFixed(2)})`);
