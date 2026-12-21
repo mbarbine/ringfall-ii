@@ -17,11 +17,12 @@ const models=Promise.all(ids.map(async id=>{
 }));
 const chains=[...namedChains,...linkedChains],windows=chainWindows(chains);
 
-test('combo fixtures include both audited batches, not just finishers',()=>{
+test('combo fixtures include all audited batches, not just finishers',()=>{
  assert.equal(namedChains.filter(c=>c.batch==='next50').length,12);
  assert.ok(namedChains.some(c=>c.batch==='next24'));
+ assert.ok(namedChains.some(c=>c.batch==='batch4'));
  assert.deepEqual([...chainCoveredMoves].sort(),[...Object.keys(standingStrikeBatches.next50),
-  ...Object.keys(standingStrikeBatches.next24)].sort());
+  ...Object.keys(standingStrikeBatches.next24),...Object.keys(standingStrikeBatches.batch4)].sort());
 });
 for(const c of chains)
 test(`linked play ${c.id}: ${c.moves.map(m=>m.move).join(' → ')}`,async()=>{
@@ -88,4 +89,16 @@ for(const c of deniedLeap)test(`Leaping Piston Boot: a ${c.kind} on the finisher
  assert.equal(frames.get(first).players[0].combo?.code,'PK');
  assert.equal(frames.get(record.t).players[0].combo,null);
  assert.ok(![...frames].some(([t,m])=>t>=first&&m.events.some(e=>e.t===t&&e.type==='combo'&&e.slot===0)));
+});
+
+const wizard={move:'shining_wizard_kick',seed:42,tick:2074,slot:1,x:0,z:0};
+const deniedWizard=[
+ {...wizard,kind:'guard',start:2059,input:'guard',type:'block',outcome:'block'},
+ {...wizard,kind:'miss',start:2069,input:'dodge',type:'miss',outcome:'evade'},
+];
+for(const c of deniedWizard)test(`Shining Wizard Rush: a ${c.kind} on the finisher cannot complete PPPK`,()=>{
+ const {frames,record,first}=defenseWindow(c,defenseBaselines(deniedWizard));
+ assert.equal(frames.get(first).players[c.slot].combo?.code,'PPP');
+ assert.equal(frames.get(record.t).players[c.slot].combo,null);
+ assert.ok(![...frames].some(([t,m])=>t>=first&&m.events.some(e=>e.t===t&&e.type==='combo'&&e.slot===c.slot)));
 });
