@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Move-chain audit fixture</title>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
+<script type="module">
+import {Arena} from '/src/arena.js';
+import {chainWindows,namedChains} from '/tools/standing-strike-chain-audit.mjs';
+import {rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
+const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
+arena.configure('performance',false);
+await arena.setCard(['chad','dale'],'dome');
+const windows=chainWindows(namedChains);
+window.namedMoveChains=namedChains.map(c=>c.id);
+window.captureMoveChain=id=>{
+ const c=namedChains.find(c=>c.id===id),history=windows.get(id),target=1-c.slot;
+ const terminal=history.get(c.t).events.find(e=>e.t===c.t&&e.slot===c.slot&&e.target===target&&e.type==='combo');
+ if(terminal?.label!==c.combo)throw new Error('Combo not recorded: '+id);
+ const steps=c.moves.map((v,i)=>{
+  const hit=history.get(v.t).events.find(e=>e.t===v.t&&e.attacker===c.slot&&e.defender===target&&e.outcome==='hit'&&e.move===v.move);
+  if(!hit)throw Error('Missing confirmed link '+v.move);
+  const attack=[],before=[],reaction=[];
+  const checkpoint=v.t+4;
+  for(const actor of arena.actors){actor.transition.tick=-99;actor.tipTick=-99;}
+  arena.poseTick=null;arena.snap=true;arena.exchangeYaw=null;
+  let jpeg;
+  for(let t=v.t-22;t<=Math.min(v.t+8,(c.moves[i+1]?.t??Infinity)-1);t++){
+   const s=history.get(t);if(!s)throw new Error('Missing chain frame '+t);
+   if(t===checkpoint){
+    arena.draw(s,1/60,{...hit,slot:c.slot,target,reviewAngle:1,freeze:true});
+    jpeg=canvas.toDataURL('image/jpeg',.76);
+   }else arena.poseOnDeck(s);
+   const pair=arena.actors.map(rigSample);
+   if(t<=v.t&&s.players[c.slot].action===v.move&&s.players[c.slot].actionInstance===v.instance)attack.push(pair[c.slot]);
+   if(t===v.t-1)before.push(pair[target]);
+   if(t>v.t)reaction.push(pair[target]);
+  }
+  return {...v,jpeg,checkpoint,loss:hit.loss,
+    attackMm:Math.round(1000*articulationFrom(attack[0],attack.slice(1))),
+    receiveMm:Math.round(1000*articulationFrom(before[0],reaction))};
+ });
+ return {id,seed:c.seed,slot:c.slot,t:c.t,code:c.code,combo:c.combo,steps};
+};
+</script></html>
