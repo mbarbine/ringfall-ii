@@ -171,17 +171,17 @@ function settle(m,group,v) {
 }
 
 // On a front release the direction can still change after pickup. Blend
-// toward the same aisle constraint as the eventual prone pose, once the
+// toward the same ring or aisle constraint as the eventual prone pose, once the
 // hands have released. Only the real path can hit a table or loose prop.
 export function clearFloorDescent(victim,venue,progress){
   if(progress<=.57 || !venue.ring)return;
-  const down={mode:"down",outside:true,landed:true,id:victim.id,
+  const down={mode:"down",outside:victim.outside,landed:true,id:victim.id,
     x:victim.x,z:victim.z,angle:victim.angle};
   // The crown sweeps past the flat silhouette while the spine unrolls.
   // Fade this clearance out before the final, fully supported sample.
   const release=clamp((1-progress)/.1,0,1);
   const pad=.09*release*release*(3-2*release);
-  const shift=boundary([down],venue,0,0,true,pad);
+  const shift=boundary([down],venue,0,0,victim.outside,pad);
   const t=clamp((progress-.57)/.32,0,1),weight=t*t*(3-2*t);
   victim.x+=shift.x*weight;
   victim.z+=shift.z*weight;

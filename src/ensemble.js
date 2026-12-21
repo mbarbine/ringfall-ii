@@ -1,4 +1,4 @@
-import {kinetic} from "./kinetic-recovery.js";
+import {kinetic,responsive} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
 // src/ensemble.js
 import {fitDive} from "./dive-pose.js";
@@ -59,6 +59,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.rules=m.version;
     actor.rearControl=rearControl(m);
     actor.kinetic=kinetic(m);
+    actor.responsive=responsive(m);
     actor.ropeControl=ropeControl(m);
     if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;

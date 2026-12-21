@@ -110,8 +110,8 @@ export class Arena {
   }
   configure(quality,reduced){
     this.quality=quality;
-    this.budget = frameBudget(this.touchDisplay.matches);
-    this.pixelCap = quality === "performance" ? 1 : quality === "cinema" ? 2 : this.budget.cap;
+    this.budget = frameBudget(this.touchDisplay.matches,quality==="performance");
+    this.pixelCap = quality === "cinema" ? 2 : this.budget.cap;
     this.renderer.shadowMap.enabled = quality !== "performance";
     const shadowSize=quality!=="performance"&&!this.touchDisplay.matches?2048:1024;
     if(this.key.shadow.mapSize.x!==shadowSize){
@@ -129,7 +129,7 @@ export class Arena {
     // A stopped replay can spend one frame on detail even after automatic
     // scaling kicked in. Keep the saved budget for the next live frame.
     const still=this.reviewStill && this.quality!=="performance";
-    const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):0;
+    const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):this.reviewStill?1:0;
     const cap=Math.max(floor,this.pixelCap);
     this.renderer.setPixelRatio(this.immersiveLook
       ? immersivePixelRatio(w,h,devicePixelRatio,cap,this.quality,this.touchDisplay.matches)
@@ -535,7 +535,9 @@ export class Arena {
         (this.quality==="cinema" || this.budget.shadows || (still && !this.touchDisplay.matches));
       this.resize();
     }
-    if (!still && (!this.quality || this.quality === "auto") && !tabletop &&
+    const livePerformance=this.quality==="performance" && m.version===39 && m.phase==="live" &&
+      !m.showground && m.showcase==null && !this.spectator && !replayEvent;
+    if (!still && (!this.quality || this.quality === "auto" || livePerformance) && !tabletop &&
         adapt(this.budget, dt, this.touchDisplay.matches)) {
       const before = this.renderer.getPixelRatio();
       this.pixelCap = this.budget.cap;
@@ -1050,7 +1052,11 @@ export class Arena {
     }
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
-    if(this.decoration)clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop);
+    if(this.decoration){
+      // Only the final single-camera, unshadowed pass can discard seats.
+      const cull=m.version===39 && !tabletop && !this.spectator && !this.renderer.shadowMap.enabled;
+      clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop,cull?this.camera:null);
+    }
     this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
     if (tabletop) tabletop.present(this);
     else if (this.spectator && this.actors[this.inspect]) {

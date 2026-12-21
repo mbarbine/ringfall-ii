@@ -20,8 +20,8 @@ const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
 
 // Rules 21 puts the startup queue in the authority. Local play, recorded
 // commands and room packets therefore share the same acceptance window.
-export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null,lifting=false,gripEdges=false) {
-  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges);
+export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null,lifting=false,gripEdges=false,dodgeReply=false) {
+  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges,dodgeReply);
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const controls={...input,act:null};
   const direct=input.act?{...input,pressedAt:tick}:input;
@@ -211,7 +211,7 @@ export function cancelPresses(f,tick,reason="interrupted") {
   if(f.haul){delete f.haul;amendActionInstance(f);}
 }
 
-function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges) {
+function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges,dodgeReply) {
   const attack=act=>offense(act)||(lifting && act==="action")||
     (gripEdges && (act==="action" || act==="corner" || act==="prop" && f.rear && f.inside));
   if(input.neutral) {
@@ -232,9 +232,10 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
       f.inputReceipts?.some(r=>r.pressId===input.pressId &&
         ["started","rejected","canceled","expired"].includes(r.status)))) {
       if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
-      return {...input,act:null};
-    }
-    if(input.cpu)direct={...input,pressedAt:tick};
+      if(!dodgeReply)return {...input,act:null};
+      // A retransmitted edge cannot delay the original on the exit tick.
+      direct={...input,act:null};
+    }else if(input.cpu)direct={...input,pressedAt:tick};
     else {
       const id=supplied?input.pressId:(f.pressSerial??0)+1;
       f.pressSerial=Math.max(f.pressSerial??0,id);
@@ -252,7 +253,14 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
   // neither is a standing recovery strike waiting behind the normal FIFO.
   if(f.wire || releaseChoice && f.mode==="grip" && f.commit?.act==="slam" &&
      !f.rear && !f.inside && !f.haul && !direct.guard && taps.has(direct.act))return direct;
-  const recovering=f.mode==="stun" && f.duration-f.age<=(f.rules>=39?16:12);
+  // Only one plain follow-up can wait behind a retreat. Keep the press
+  // identity and target, and relinquish it immediately on a new defense.
+  if(dodgeReply && (direct.guard || direct.run || direct.act && !taps.has(direct.act) ||
+      !target || target.eliminated || target.outside!==f.outside || !upright.has(target.mode))){
+    if(queue.length)cancelPresses(f,tick,direct.guard || direct.run?"defense":"target-changed");
+    return direct;
+  }
+  const recovering=dodgeReply || f.mode==="stun" && f.duration-f.age<=(f.rules>=39?16:12);
   const striking=f.mode==="attack" && f.strikeKey && (!f.flight || !f.flight.finish) && !f.airFrom;
   const tying=f.mode==="grip";
   const canContinue=f.mode==="ready" || recovering || striking || tying;
@@ -293,7 +301,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     }
     // Recovery may reserve ten attempts; an active attack leaves nine slots.
     const active=striking || f.inside;
-    const limit=continuationLimit+(active?released?1:0:1);
+    const limit=dodgeReply?1:continuationLimit+(active?released?1:0:1);
     if(queue.length>=limit)inputReceipt(f,tick,direct,"rejected","queue-full");
     else {
       // This is a bounded safety deadline for an interrupted scheduler, not

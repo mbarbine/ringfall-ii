@@ -436,6 +436,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
           turningKick(f.action)||runningLine(f.action)||risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
       });
     }
+    // Carry the last retreat pose through the plant. Spend the transition
+    // from the actual action boundary even when the first sample is late.
+    if(a.responsive && previous.mode==="dodge" && standingStrike && !f.returning &&
+       previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=6){
+      previous.since=tick-elapsed;
+      previous.duration=Math.min(4,moveAt(f.action,a.rules).anticipationDuration*30);
+    }
     // Give uncommitted recovery and guard changes time to settle without
     // delaying the authored contact of a committed strike or paired move.
     if(a.rules>=39 && !press && f.mode==="ready" && !f.launch && !f.rack)
@@ -1237,7 +1244,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateZ(side*.25*shock);
   }
   if(skid){pivot.position.y-=skid.drop;pivot.rotation.x+=skid.pitch;pivot.rotation.z+=skid.roll;}
-  if(landing){pivot.position.y-=landing.drop;pivot.rotation.x+=landing.pitch;}
+  if(landing && !a.responsive){pivot.position.y-=landing.drop;pivot.rotation.x+=landing.pitch;}
   if(pivoting){pivot.position.y-=pivoting.drop;pivot.rotation.x+=pivoting.pitch;pivot.rotation.z+=pivoting.roll;pivot.rotation.y+=pivoting.yaw;}
   const fist = attack && !kick && !/chop|slap|grapple|spear|rebound/.test(f.action)
     ? Math.max(drive, rhythm.push) : drive;
@@ -1689,6 +1696,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     }
     for (const [bone, rot] of previous.joints)
       bone.quaternion.slerp(rot, 1 - blend);
+    a.root.updateMatrixWorld(true);
+  }
+  // The ten-tick return to idle used to mask most of a three-tick
+  // touchdown. Apply the planted load once, after the outgoing air pose.
+  if(landing && a.responsive){
+    pivot.position.y-=landing.drop;
+    pivot.rotation.x+=landing.pitch;
     a.root.updateMatrixWorld(true);
   }
   if(interrupted){

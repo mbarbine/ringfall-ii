@@ -1,4 +1,4 @@
-import {kineticMode,kinetic,kineticPolicy,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
+import {kineticMode,kinetic,knownKineticPolicy,responsive,canGuard,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
 import {ropeControl,rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
@@ -276,7 +276,7 @@ export function createMatch(options = {}) {
   };
   const movementTuning=["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
   if(movementTuning)match.options.movementTuning=movementTuning;
-  if(kineticMode(mode) && options.kineticPolicy===kineticPolicy)match.options.kineticPolicy=kineticPolicy;
+  if(kineticMode(mode) && knownKineticPolicy(options.kineticPolicy))match.options.kineticPolicy=options.kineticPolicy;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
     match.players[1].cornerStyle=Math.floor(sample(match,match.players[1],0,2409)*4);
@@ -2591,7 +2591,7 @@ function advance(m, f, p, input, human=false) {
       scramble(f,input);
       if(m.version>=38) crawlStep(m,f,p,input,human);
       if(kinetic(m) && !m.pin && !m.lock && f.stamina<staminaCap(f))
-        f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input));
+        f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input,0,responsive(m)));
     }
     if (m.version<24 && longForm(m) && f.mode === "held" && ["punch","kick"].includes(input.act) &&
         counterOpen(f) && f.stamina >= 22 && !f.struggled && f.hp > 45) {
@@ -2703,9 +2703,9 @@ function advance(m, f, p, input, human=false) {
     // within a speed- and traction-dependent angular budget.
     f.angle=kineticV2&&!input.act&&!input.guard&&!f.launch?
       controlledHeading(f.angle,heading,Math.hypot(f.vx,f.vz),traction,DT):heading;
-    f.guard = input.guard && f.stamina > 1;
+    f.guard = input.guard && canGuard(m,f);
     const stats=f.stats;
-    const rate=recovery?recoveryRate(f,input,length):
+    const rate=recovery?recoveryRate(f,input,length,responsive(m)):
       f.guard?-balance.block.holdDrainPerSecond:input.run && mag?-3:12;
     f.stamina=clamp(f.stamina+DT*rate,0,staminaCap(f));
     if(f.landingMotion&&m.tick-f.landingMotion.t>=12)delete f.landingMotion;
@@ -3190,7 +3190,7 @@ function advance(m, f, p, input, human=false) {
         victim.z += (victim.spillLanding.z - victim.z) * curve;
         if (u > 0.68) victim.outside = true;
       }
-      if(kinetic(m) && f.outside && victim.outside && !victim.spillLanding &&
+      if(kinetic(m) && f.outside===victim.outside && (f.outside || responsive(m)) && !victim.spillLanding &&
          !f.rear && !low && !f.rack && !f.releaseMove?.escape)
         clearFloorDescent(victim,venues[m.options.venue],u);
       // Sample the same release curve as the receiver's rig. The top gives
@@ -3346,7 +3346,7 @@ function advance(m, f, p, input, human=false) {
       f.vx=landing.vx*retain;f.vz=landing.vz*retain;f.speed=Math.hypot(f.vx,f.vz);
     }
     if (m.version >= 8 && rising) {
-      f.guard = input.guard && f.stamina > 1;
+      f.guard = input.guard && canGuard(m,f);
       if (input.act === "action") return;
     }
   }
@@ -4380,7 +4380,8 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const input=contextualCommand(m,f,p,raw);
     if(human)recordDecision(m,f,p,raw,input);
     const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
-      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f),f.mode==="grip" && rearControl(m));
+      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f),f.mode==="grip" && rearControl(m),
+      human && f.mode==="dodge" && !f.guardContact?.weave && f.duration-f.age<=6 && responsive(m));
     const landing=landingInput(m,f,p,scheduled);
     return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });
@@ -4445,7 +4446,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   for (const p of m.players) {
     guardEdge(m,p,inputs[p.slot]);
     if(p.guardStart!=null || p.guardStep)captureGuard(m,p,inputs[p.slot],nearest(m,p));
-    if(p.mode==="ready")p.guard=inputs[p.slot].guard && p.stamina>1;
+    if(p.mode==="ready")p.guard=inputs[p.slot].guard && canGuard(m,p);
   }
   gearFlight(m);
   objectTick(m,objectAPI);
@@ -4537,9 +4538,12 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
        (f.mode==="whipped" || f.mode==="down" && f.cornerLanding))continue;
     // A later seat would otherwise spend the first flight and landing
     // tick twice, dropping rail support one frame before the break.
-    if(f.actionStartedAt===m.tick && rearControl(m) &&
-       (f.mode==="thrown" && f.rear || f.mode==="down" && f.landed &&
-        m.events.some(e=>e.t===m.tick && e.defender===f.slot && e.type==="throw" && e.rear)))continue;
+    if(f.actionStartedAt===m.tick && (responsive(m) || rearControl(m))){
+      const allThrows=responsive(m);
+      if(f.mode==="thrown" && (allThrows || f.rear))continue;
+      if(f.mode==="down" && f.landed && m.events.some(e=>e.t===m.tick && e.defender===f.slot &&
+         (e.type==="throw" && (allThrows || e.rear) || allThrows && e.type==="signature")))continue;
+    }
     advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
   settleExchange(m,contactFrame,contact,terminal,(match,fatal)=>{

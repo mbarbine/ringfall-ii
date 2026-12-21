@@ -3,26 +3,36 @@
 import {balance} from "./league.js";
 import {strikeFallContactAge} from "./fall-surface.js";
 
-export const kineticPolicy="recovery-v1";
+export const kineticPolicy="response-v2";
+export const knownKineticPolicy=value=>value==="recovery-v1" || value===kineticPolicy;
 export const kineticMode=mode=>["singles","gauntlet","tag","royale"].includes(mode);
-export const kinetic=m=>m.version===39 && m.options?.kineticPolicy===kineticPolicy;
+export const kinetic=m=>m.version===39 && knownKineticPolicy(m.options?.kineticPolicy);
+export const responsive=m=>m.version===39 && m.options?.kineticPolicy===kineticPolicy;
+
+// Leave enough reserve for a sustained block. Once raised it can drain to
+// the old cutoff. Recharging a held guard never creates a new parry edge.
+export function canGuard(m,f){
+  return f.stamina>1 && (f.guard || f.stamina>=4 || !responsive(m));
+}
 export const staminaCap=f=>balance.stamina.baseCap+f.stats.stamina*balance.stamina.statScale;
 
 // Rates are points per simulation second. Analog walking interpolates from
 // standing. A new action cannot fund itself on the tick it is requested.
-export function recoveryRate(f,input,length){
+export function recoveryRate(f,input,length,boost=false){
+  // Ease out of exhaustion. No bonus at four points or during exertion.
+  const rest=boost && f.stamina<4 ? 3*(1-f.stamina/4) : 0;
   if(f.mode==="down"){
     // Thrown bodies enter down at contact. A standing knockdown still has
     // the full fall to play even when no directional fall was recorded.
     const landed=f.landed?0:strikeFallContactAge;
     return f.age>landed && f.actionStartedAt!==f.clock && !f.wake && !f.cornerLanding && !f.matPlay &&
-      !f.crawl && !input.act && f.hp>0 ? 10 : 0;
+      !f.crawl && !input.act && f.hp>0 ? 10+rest : 0;
   }
   if(f.mode!=="ready")return 0;
   if(f.guard)return -balance.block.holdDrainPerSecond;
   if(input.run && length)return -3;
   if(input.act || f.buffer || f.commit || f.launch || f.wire || f.rebound)return 0;
-  return 18-5*length;
+  return 18-5*length+rest;
 }
 
 // Plant before crossing through zero on a hard change of direction.

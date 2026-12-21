@@ -1,8 +1,8 @@
 // src/frame-budget.js
 // Drop the shadow pass quickly on overloaded devices. Recover quality slowly
 // so a texture upload or a single long frame cannot cause visible oscillation.
-export function frameBudget(phone = false) {
-  return { cap:phone ? 1.65 : 2, shadows:true, slow:0, samples:0, average:1/60 };
+export function frameBudget(phone = false, performance = false) {
+  return { cap:performance ? 1 : phone ? 1.65 : 2, shadows:!performance, performance, slow:0, samples:0, average:1/60 };
 }
 
 export function adapt(budget, dt, phone) {
@@ -23,8 +23,8 @@ export function adapt(budget, dt, phone) {
     budget.cap = Math.min(cap, Math.max(floor, cap - .25));
     budget.samples = 0;
   } else if (budget.samples >= 100 && budget.average < .018) {
-    budget.cap = Math.min(phone ? 1.65 : 2, cap + .1);
-    if (cap >= 1.25) budget.shadows = true;
+    budget.cap = Math.min(budget.performance ? 1 : phone ? 1.65 : 2, cap + .1);
+    if (!budget.performance && cap >= 1.25) budget.shadows = true;
     budget.samples = 0;
   }
   return cap !== budget.cap || shadows !== budget.shadows;
