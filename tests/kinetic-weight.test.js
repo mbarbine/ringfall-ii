@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {Vector3} from "three";
+import {clearApronView} from "../src/framing.js";
 import {preload,fittedActor} from "../tools/grip-continuity.mjs";
 import {createMatch,step} from "../src/simulation.js";
 import {venues} from "../src/league.js";
@@ -83,5 +84,33 @@ test("ringside Slam clears the apron in flight without snapping outward on the l
       assert.equal(m.marks.length,1);
       assert.ok(Math.abs(m.marks[0].z-b.z)<.001);
     }finally{actors.forEach(actor=>actor.release());}
+  }
+});
+
+test("ringside pitch clears all four deck edges without reversing controls or zooming",()=>{
+  const v=venues.dome;
+  for(const axis of ["x","z"])for(const side of [-1,1]){
+    const cross=axis==="x"?"z":"x",edge=side*v[axis];
+    const target=new Vector3(0,.25,0),eye=new Vector3(0,1.7,0);
+    eye[axis]=edge-side*2;
+    eye[cross]=2.7;
+    target[axis]=edge+side;
+    const pair=[{mode:"throw",outside:true,[axis]:target[axis]},
+      {mode:"thrown",outside:true,[axis]:target[axis],age:0,duration:48}];
+    const start=eye.clone();
+    clearApronView(eye,target,pair,v);
+    assert.deepEqual(eye,start);
+    pair[1].age=42;
+    clearApronView(eye,target,pair,v);
+    assert.ok(eye.y>start.y);
+    const distance=side*(edge-eye[axis]);
+    const height=-.55+(eye.y+.55)*.12/(.12+distance);
+    assert.ok(distance>0 && height>=.08-1e-8);
+    assert.ok(Math.abs(eye.distanceTo(target)-start.distanceTo(target))<1e-8);
+    assert.ok(Math.abs((eye[axis]-target[axis])/eye[cross]-(start[axis]-target[axis])/start[cross])<1e-8);
+    pair[0].outside=false;
+    eye.copy(start);
+    clearApronView(eye,target,pair,v);
+    assert.deepEqual(eye,start);
   }
 });

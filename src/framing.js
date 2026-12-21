@@ -176,3 +176,34 @@ export function pinFrame(d, side, target, eye, fixed, aspect=16/9, phone=false) 
   target.set(d.x-depth*x-offset*side*z, floor+(landscape?.28:.36), d.z-depth*z+offset*side*x);
   eye.set(Math.sin(azimuth)*dist, range*Math.sin(elevation), Math.cos(azimuth)*dist).add(target);
 }
+
+// A low camera looking across the deck can lose a receiver behind the
+// apron even when the whole skeleton fits in the frustum. Raise the pitch
+// around the existing aim, preserving lens distance and horizontal bearing.
+export function clearApronView(eye,target,live,venue){
+  if(!venue.ring || live.length!==2 || !live.every(f=>f.outside))return;
+  const receiver=live.find(f=>f.mode==="thrown" || f.mode==="down" && f.landed);
+  if(!receiver)return;
+  const dx=eye.x-target.x,dz=eye.z-target.z,dy=eye.y-target.y;
+  const span=Math.hypot(dx,dz),radius=Math.hypot(span,dy);
+  if(span<.01)return;
+  const current=Math.atan2(dy,span);
+  let pitch=current;
+  for(const axis of ["x","z"]){
+    const side=Math.sign(receiver[axis]),edge=venue[axis];
+    if(side*target[axis]<=edge || side*eye[axis]>=edge ||
+       !live.every(f=>side*f[axis]>=edge))continue;
+    // At the apron plane clear the deck by 8 cm on the ray toward a
+    // point 12 cm outside and 55 cm below it. Solve for the minimum tilt.
+    const slope=.63/.12;
+    const a=slope*side*(target[axis]-eye[axis])/span;
+    const b=(.08-target.y+slope*(edge-side*target[axis]))/radius;
+    pitch=Math.max(pitch,Math.atan(a)+Math.asin(Math.max(-1,Math.min(1,b/Math.hypot(1,a)))));
+  }
+  if(pitch<=current)return;
+  // Ease into the view during pickup, before the head drops below deck.
+  const u=receiver.mode==="thrown"?Math.min(1,receiver.age/Math.max(1,.55*receiver.duration)):1;
+  const tilt=current+(pitch-current)*u*u*(3-2*u);
+  const scale=radius*Math.cos(tilt)/span;
+  eye.set(target.x+dx*scale,target.y+radius*Math.sin(tilt),target.z+dz*scale);
+}

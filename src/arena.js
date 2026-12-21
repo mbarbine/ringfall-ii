@@ -1,3 +1,4 @@
+import {kinetic} from "./kinetic-recovery.js";
 import {exchangeCinema} from "./exchange-cinema.js";
 import {cinemaLens} from "./cinema.js";
 import {venueProbe} from "./venue-probe.js";
@@ -20,7 +21,7 @@ import { contactShadows } from "./contact-shadows.js";
 import {ropeReboundContact} from "./rope-samples.js";
 import {bowRope,createRopeSamples} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
-import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
+import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame, clearApronView } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -933,6 +934,8 @@ export class Arena {
       const grounded=live.some(f=>f.outside && ["down","grounded","covered"].includes(f.mode));
       if(grounded)this.toward.y-=.25;
     }
+    if(kinetic(m) && !m.pin && !m.result && !tabletop && !m.showground && m.showcase==null)
+      clearApronView(this.camPos,this.toward,live,venues[this.venueId]);
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;
