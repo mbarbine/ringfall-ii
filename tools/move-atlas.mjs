@@ -1,3 +1,5 @@
+import defensiveCases from './standing-strike-defense-cases.json' with {type:'json'};
+import linkedCases from './standing-strike-linked-pairs.json' with {type:'json'};
 // tools/move-atlas.mjs
 import standingOriginal from './standing-strike-audit-cases.json' with {type:'json'};
 import standingNext from './standing-strike-audit-next50.json' with {type:'json'};
@@ -228,8 +230,21 @@ const standingBrowser=new Map(standingReport.filter(r=>standingCases[r.move]?.so
  ([seed,tick,slot,zone,mode])=>r.seed===seed&&r.tick===tick&&r.actor===slot&&r.zone===zone&&r.receiverMode===mode)&&
  r.frames?.length===3&&r.frames.every(f=>f.jpeg?.startsWith('data:image/jpeg;base64,'))&&
  r.attackMm>=55&&r.receiveMm>=45&&(r.receiverMode!=='down'||r.fittedOnHit)).map(r=>[r.move,r]));
+const defenseReport=process.env.ATLAS_DEFENSE_REPORT?
+ JSON.parse(await readFile(process.env.ATLAS_DEFENSE_REPORT,'utf8')):[];
+const defenseBrowser=new Map(defenseReport.filter(r=>{
+ const c=defensiveCases[r.move]?.[r.kind];
+ return c?.[0]===r.seed&&c?.[2]===r.slot&&c?.[3]===r.start&&c?.[7]===r.type&&c?.[8]===r.outcome&&
+  r.jpeg?.startsWith('data:image/jpeg;base64,')&&r.attackMm>=45&&r.receiveMm>=45;
+}).map(r=>[r.move+':'+r.kind,r]));
+function defenseStatus(id,kind){
+ const c=defensiveCases[id]?.[kind];if(!c)return 'Not verified';
+ const proof=defenseBrowser.get(id+':'+kind);
+ const outcome=c[7]==='miss'?c[8]:c[7];
+ return proof?outcome+' · fitted rigs + Chromium · tick '+proof.tick:outcome+' · fitted rig fixture';
+}
 const defenderPass=id=>/^env_(chair|bin)_(sweep|overhead|hurl)$/.test(id);
-const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Separate browser replay proof','Opponent reaction evidence','Outstanding']];
+const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Separate browser replay proof','Opponent reaction evidence','Guard verification','Miss verification','Confirmed linked chain','Outstanding']];
 for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.error:r.context,
  r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle, r.presentationStyle,
  r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
@@ -238,10 +253,13 @@ for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.err
  Object.hasOwn(cornerCommands,r.id)?'Standing hit and movement evade: fitted receiver rigs, both seats, four corners, two venues':
  defenderPass(r.id)?'Clean hit: fitted receiver rig vs no-hit control, both seats':
  standingCases[r.id]?'Clean standing hit: fitted receiver articulation, '+(standingCases[r.id].length===2?'both seats':'seat '+(standingCases[r.id][0][2]+1)):'Not verified',
+ defenseStatus(r.id,'guard'),defenseStatus(r.id,'miss'),
+ linkedCases[r.id]?linkedCases[r.id].moves.map(p=>p.move+' @'+p.t).join(' → ')+' · seed '+linkedCases[r.id].seed:'Not verified',
  r.id==='env_chair_overhead'&&r.presentationStyle!=='named overhead'?'Gameplay ID says overhead; visual model requires review':
  Object.hasOwn(cornerCommands,r.id)?'Guarded and grounded responses, other rigs, physical device':
  r.browserSample?'Opponent reaction, other rigs, physical device':
  defenderPass(r.id)?'Real match controls, guarded and missed variants, physical device':
+ defensiveCases[r.id]?'Other guard/miss contexts, human controls, other cast, exact skin contact, physical device':
  standingCases[r.id]?'Human controls, other cast, guarded and missed variants, exact skin contact, physical device':
  r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
 await writeFile(out+'/Ringfall-Move-Status.csv',table.map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n');
