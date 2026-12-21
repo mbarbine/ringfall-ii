@@ -2,7 +2,7 @@
 
 Run `node tools/roster-move-audit.mjs test-results/roster-move-audit <revision>`
 from the checkout being reviewed. Open the generated HTML to select any of
-the 23 built-in wrestlers and search or filter the registry. The generated
+the 23 built-in wrestlers and search or filter both the league and dedicated mat registries. The generated
 JSON contains raw counts and reproducible seat, seed, venue and tick examples.
 The fixture runs two capped CPU bouts with each wrestler as primary subject:
 one per seat, with a neighboring roster opponent. It is a breadth sample,
@@ -28,6 +28,11 @@ Evidence levels are deliberately separate:
    Compare input-to-visible response and contact-frame times to baseline.
 
 ## First repair and regression evidence
+
+- `node --test tests/aerial-hit-wiring.test.js`: each corner aerial lands via
+  its actual input against both standing and grounded opponents for all
+  built-ins in both seats. Check move identity, hit timing, one contact,
+  damage and recovery. This is not pose-quality evidence.
 
 - `node --test tests/aerial-landing-receipt.test.js`: all four existing
   corner aerials drive a real climb and launch, then run the defender clear
