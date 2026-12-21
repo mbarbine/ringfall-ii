@@ -509,7 +509,7 @@ test("a remapped Action closes the switch drill", async ({page})=>{
   await page.goto("/");
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
-  await page.locator("#help summary").click();
+  await page.locator("#help summary").filter({hasText:"Remap action keys"}).click();
   await page.locator("#bindings button").filter({hasText:"Action"}).click();
   await page.keyboard.press("b");
   await page.locator("#close-help").click();
