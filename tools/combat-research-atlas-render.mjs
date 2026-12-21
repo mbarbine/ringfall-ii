@@ -31,9 +31,9 @@ const poseBook={
  guard:{lean:-5,arms:[-42,145,46,-150],legs:[-14,9,20,-7]},
  retreat:{lean:-16,arms:[-45,105,48,-111],legs:[-34,3,19,-4]},
  stagger:{lean:-32,arms:[-74,-121,89,126],legs:[-37,23,36,12]},
- down:{lean:83,arms:[-37,-70,38,76],legs:[-9,8,18,-2]},
+ down:{lean:5,arms:[-37,-70,38,76],legs:[-9,8,18,-2]},
  supported:{lean:56,arms:[-38,42,50,79],legs:[-58,42,42,-28]},
- suspended:{lean:70,arms:[-55,-84,53,87],legs:[-37,42,29,-26],lift:35}
+ suspended:{lean:8,arms:[-55,-84,53,87],legs:[-37,42,29,-26],lift:35}
 };
 function step(p,len,deg){const a=deg*Math.PI/180;return [p[0]+Math.sin(a)*len,p[1]+Math.cos(a)*len]}
 function skeleton(body,key,variant){
@@ -111,9 +111,9 @@ function makePanel(spec,move,sc,x,y,def,lookup){
  const env=def.env(arena);
  const paired=['front-grip','rear-grip','carry','throw','close','submission-pin','ground-offense','ground-defense'].includes(move.category);
  const ax=sc.outcome==='miss'?72:paired?111:96,bx=sc.outcome==='miss'?215:paired?168:188;
- const sceneY=44;
- const actorUse='<use href="#'+idA+'" transform="translate('+ax+' 132)" color="#126b70"/>';
- const recvUse='<use href="#'+idB+'" transform="translate('+bx+' 132) scale(-1 1)" color="#ba583c"/>';
+ const sceneY=44,sceneScale=['aerial','climb','suspended'].includes(aPose)||['aerial','climb','suspended'].includes(bPose)?.76:.96;
+ const actorUse='<use href="#'+idA+'" transform="translate('+ax+' 132) scale('+sceneScale+')" color="#126b70"/>';
+ const recvUse='<use href="#'+idB+'" transform="translate('+bx+' 132) scale('+(-sceneScale)+' '+sceneScale+')" color="#ba583c"/>';
  let extra='';
  if(move.category==='multi'&&sc.outcome!=='refused'){const third=def.figure(lookup.body.balanced,'stand',2);extra='<use href="#'+third+'" transform="translate(237 132) scale(.8)" color="#64748b" opacity=".85"/>'}
  if(move.category==='object'&&sc.outcome!=='refused')extra+='<rect x="135" y="109" width="19" height="22" rx="2" fill="#ddd4bc" stroke="#847c63"/>';
