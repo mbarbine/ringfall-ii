@@ -388,3 +388,47 @@ The single `tools/standing-strike-batch-index.mjs` registry now feeds the
 rig tests, browser case selection and CSV. With Vite running, select
 `batch5` using `FRWF_STRIKE_BATCH`, `FRWF_DEFENSE_BATCH`, or
 `FRWF_COMBO_BATCH` respectively.
+
+
+## Batch 6: 12 kicks, from sweeps to head-height arcs
+
+The family compares six leg-targeted kicks, sweeps or reaps, two
+body-targeted strikes (Jumping Knee and Step Kick), and four
+head-targeted kicks. It adds 16 clean hit episodes, twelve guarded
+attempts and twelve misses, with a confirmed two-move link per move.
+The six sampled low-strike moves put the defender into stun, not an
+automatic knockdown. The body and head samples include both stuns
+and knockdowns. That comparison is bout evidence, not a rule that
+every low hit only stuns or every high hit knocks down.
+
+A guarded or missed attempt must fork before contact from the exact
+same unresolved attack instance as its clean twin. A second use of the
+same move ID or an attack that already resolved no longer qualifies.
+The tests deliberately substitute an instance and an already-spent
+attack to verify rejection. A defended attempt with an existing combo
+prefix must clear it, without scoring a combo. Combat, animation data
+and historical replay rules are unchanged.
+
+The prior seed-47 Node/Chromium disagreement was traced to an earlier
+observable difference: the first differing outcome/event trace puts
+Dale's rope-contact cue at tick 1543 in Node and tick 1544 in Chromium.
+This identifies an earlier discrepancy, not its numerical cause or a
+production fix. Keep independently simulated combos separate from
+recorded-frame rendering, and do not treat either as physical-device
+or native-GPU sign-off.
+
+The initial Ankle Switch (`ankle_calf_kick`) sample (seed 26, tick 4672) resolved in
+Node but did not reach the expected hit in Chromium. It is excluded;
+seed 84, tick 191, independently resolved the same kick and both
+defender branches in both runtimes. The browser clean-hit runner now
+requires exact seed, tick, move, seats, contact zone, receiver mode
+and positive damage before writing an accepted receipt.
+
+
+Four named sequences reproduced independently in Chromium: Chop and
+Cross, Leaping Piston Boot, Rib Rattle and Halo Uppercut. The twelve
+two-move links are verified by the simulation and both posed rigs;
+the four named sequences also have full arena captures. Clean browser
+receipts are one sampled seat per move, not every rig or venue. A
+receipt establishes the resolved outcome and visible motion, not
+whole-mesh contact or live human-controller timing.

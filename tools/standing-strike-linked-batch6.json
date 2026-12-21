@@ -1,0 +1,14 @@
+{
+ "rasteira_sweep_kick":{"seed":104,"slot":1,"code":"KP","moves":[{"move":"rasteira_sweep_kick","key":"K","t":1557,"instance":51,"target":0,"code":"K"},{"move":"lockbox_hook","key":"P","t":1570,"instance":53,"target":0,"code":"KP"}]},
+ "crane_calf_kick":{"seed":70,"slot":0,"code":"PK","moves":[{"move":"uppercut","key":"P","t":1441,"instance":38,"target":1,"code":"P"},{"move":"crane_calf_kick","key":"K","t":1458,"instance":40,"target":1,"code":"PK"}]},
+ "ankle_calf_kick":{"seed":82,"slot":1,"code":"PK","moves":[{"move":"low_punch","key":"P","t":3128,"instance":92,"target":0,"code":"P"},{"move":"ankle_calf_kick","key":"K","t":3143,"instance":94,"target":0,"code":"PK"}]},
+ "hip_reap_kick":{"seed":29,"slot":1,"code":"PK","moves":[{"move":"body_lock_punch","key":"P","t":1450,"instance":49,"target":0,"code":"P"},{"move":"hip_reap_kick","key":"K","t":1465,"instance":51,"target":0,"code":"PK"}]},
+ "switch_low_kick":{"seed":29,"slot":0,"code":"PK","moves":[{"move":"bamboo_high_slap","key":"P","t":1835,"instance":56,"target":1,"code":"P"},{"move":"switch_low_kick","key":"K","t":1864,"instance":58,"target":1,"code":"PK"}]},
+ "inside_shin_kick":{"seed":61,"slot":1,"code":"PK","moves":[{"move":"return_high_cross","key":"P","t":4298,"instance":94,"target":0,"code":"P"},{"move":"inside_shin_kick","key":"K","t":4327,"instance":96,"target":0,"code":"PK"}]},
+ "jumping_knee":{"seed":112,"slot":0,"code":"KK","moves":[{"move":"low_shin_kick","key":"K","t":992,"instance":31,"target":1,"code":"K"},{"move":"jumping_knee","key":"K","t":1038,"instance":33,"target":1,"code":"KK"}]},
+ "step_kick":{"seed":1,"slot":0,"code":"PK","moves":[{"move":"jab","key":"P","t":48,"instance":1,"target":1,"code":"P"},{"move":"step_kick","key":"K","t":63,"instance":3,"target":1,"code":"PK"}]},
+ "axe_kick":{"seed":122,"slot":0,"code":"KK","moves":[{"move":"axe_kick","key":"K","t":3541,"instance":90,"target":1,"code":"K"},{"move":"crane_calf_kick","key":"K","t":3559,"instance":92,"target":1,"code":"KK"}]},
+ "crescent_axe_kick":{"seed":66,"slot":0,"code":"PK","moves":[{"move":"shovel_hook","key":"P","t":3451,"instance":88,"target":1,"code":"P"},{"move":"crescent_axe_kick","key":"K","t":3507,"instance":90,"target":1,"code":"PK"}]},
+ "fan_crescent_kick":{"seed":71,"slot":0,"code":"PK","moves":[{"move":"low_punch","key":"P","t":2100,"instance":57,"target":1,"code":"P"},{"move":"fan_crescent_kick","key":"K","t":2115,"instance":59,"target":1,"code":"PK"}]},
+ "arc_kick":{"seed":9,"slot":0,"code":"KK","moves":[{"move":"pivot_side_kick","key":"K","t":1581,"instance":43,"target":1,"code":"K"},{"move":"arc_kick","key":"K","t":1597,"instance":45,"target":1,"code":"KK"}]}
+}

@@ -19,11 +19,14 @@ try {
  await page.goto(url.href);
  await page.waitForFunction(()=>typeof window.captureStrikeAudit==='function',{},{timeout:60000});
  const cases=await page.evaluate(()=>window.strikeAuditCases);
- assert.deepEqual(cases.map(c=>c.move),expected.map(c=>c.move));
+ assert.deepEqual(cases,expected);
  for(const c of cases){
   const row=await page.evaluate(v=>window.captureStrikeAudit(v),c);
-  rows.push(row);
-  assert.equal(row.move,c.move);
+  assert.deepEqual(
+   {move:row.move,seed:row.seed,tick:row.tick,actor:row.actor,receiver:row.receiver,zone:row.zone,mode:row.receiverMode},
+   {move:c.move,seed:c.seed,tick:c.tick,actor:c.slot,receiver:1-c.slot,zone:c.zone,mode:c.mode},
+   'The rendered receipt must match the qualified move, target and outcome');
+  assert.ok(row.loss>0,'a clean hit must cost health');
   assert.deepEqual(row.frames.map(f=>f.label),['Windup','Recorded hit','Receiver reaction']);
   assert.ok(row.frames[0].t<row.frames[1].t&&row.frames[1].t<row.frames[2].t);
   if(row.receiverMode==="down")assert.ok(row.fittedOnHit,"knockdown lost impact fit on "+row.move);
@@ -32,6 +35,7 @@ try {
   assert.equal(new Set(row.frames.map(f=>f.jpeg)).size,3);
   assert.ok(row.frames.every(f=>f.jpeg.length>10000),'blank or incomplete browser frame');
   assert.deepEqual(errors,[]);
+  rows.push(row);
   console.log(row.move,row.attackMm,row.receiveMm);
  }
 }finally{
