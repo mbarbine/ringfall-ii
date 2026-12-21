@@ -22,7 +22,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   if(!g.freestyle)return "Mounting · Wait for contact";
   if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
   if(g.freeStrike)return "Strike committed · Time the next tap";
-  return "Punch · Kick: Body hook · Smack · Elbow · Headbutt · Grab or Dodge";
+  return "Punch · Kick: Body hook · Smack · Elbow · Headbutt · Grab to hold · Dodge to dismount";
 }
 const cadence=13, staminaPerStrike=4, holdCost=9;
 export function freeMountReversalOpen(p,g,next) {
