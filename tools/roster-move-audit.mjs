@@ -2,6 +2,15 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {moves,roster} from '../src/league.js';
 import {createMatch,step} from '../src/simulation.js';
+import {actions as matActions} from '../src/mat-exchange.js';
+
+// Mat actions have their own authority and are not necessarily league moves.
+// The active span isn't declared for this family: don't infer one from a pose.
+const registry={...moves};
+for(const [id,m] of Object.entries(matActions)) if(!registry[id]) registry[id]={
+  id,displayName:m.name,category:'mat',anticipationDuration:m.contact/60,
+  maximumRange:m.range,staminaCost:m.cost,
+};
 
 const out=process.argv[2]??'test-results/roster-move-audit';
 const revision=process.argv[3]??'working tree';
@@ -23,8 +32,8 @@ for(const [index,wrestler] of roster.entries()){
     for(let i=0;i<ticks&&!m.result;i++){
       step(m);
       const f=m.players[seat];
-      const id=f.inside?.id??f.objectMove?.moveId??f.action;
-      const key=covers(f.mode)&&moves[id]?[id,f.actionInstance,f.inside?.t].join('/'):null;
+      const id=f.inside?.id??f.objectMove?.moveId??f.matPlay?.id??f.action;
+      const key=covers(f.mode)&&registry[id]?[id,f.actionInstance,f.inside?.t].join('/'):null;
       if(key&&key!==active){
         const row=bucket(wrestler.id,id);
         row.starts++;
@@ -34,7 +43,7 @@ for(const [index,wrestler] of roster.entries()){
       for(const e of m.events){
         if(e.n<=serial||e.slot!==seat)continue;
         const move=e.move??e.moveId, result=outcome(e);
-        if(!moves[move]||!result)continue;
+        if(!registry[move]||!result)continue;
         const row=bucket(wrestler.id,move);
         row[result]++;
         row.exampleContact??={seed,venue,seat,tick:e.t,outcome:e.outcome,opponent:opponent.id};
@@ -45,7 +54,7 @@ for(const [index,wrestler] of roster.entries()){
   }
 }
 const ids=new Set(roster.map(f=>signature(f.id)));
-const catalog=Object.values(moves).map(m=>({id:m.id,name:m.displayName,category:m.category,animation:m.animationKey??null,wind:m.anticipationDuration,active:m.activeDuration,recovery:m.recoveryDuration,range:m.maximumRange,stamina:m.staminaCost,owner:ids.has(m.id)?m.id.slice(10):null}));
+const catalog=Object.values(registry).map(m=>({id:m.id,name:m.displayName,category:m.category,animation:m.animationKey??null,wind:m.anticipationDuration,active:m.activeDuration,recovery:m.recoveryDuration,range:m.maximumRange,stamina:m.staminaCost,owner:ids.has(m.id)?m.id.slice(10):null}));
 const wrestlers=roster.map(f=>({id:f.id,name:f.name,signature:signature(f.id),style:Object.fromEntries(families.map(k=>[k,f.style?.[k]??[]]))}));
 const bundle={revision,catalog,wrestlers,runs,evidence};
 await mkdir(out,{recursive:true});
@@ -69,7 +78,7 @@ function render(){
   const role=m.owner?'Own signature':roles.length?roles.join(', '):'Catalog candidate';
   const e=d.evidence[w.id][m.id], sample=e?.exampleContact??e?.exampleStart;
   if((mode.value==='observed'&&!e)||(mode.value==='gap'&&e)||(mode.value==='style'&&!m.owner&&!roles.length))return [];
-  return [[m.name+' ('+m.id+')',role+' · '+m.category,[m.wind,m.active,m.recovery].map(t).join(' / '),(m.range??'—')+' / '+(m.stamina??'—'),m.animation??'No catalog key',e?e.starts+' starts · '+e.hit+' hits · '+e.guarded+' guarded · '+e.miss+' misses'+(sample?' · seed '+sample.seed+', '+sample.venue+', seat '+(sample.seat+1)+', tick '+sample.tick:''):'Catalog only',e?'Player input, render/contact pose, cue sync, device timing':'Legal route, outcomes, presentation and timing']];
+  return [[m.name+' ('+m.id+')',role+' · '+m.category,[m.wind,m.active,m.recovery].map(t).join(' / '),(m.range??'—')+' / '+(m.stamina??'—'),m.animation??(m.category==='mat'?'Dedicated mat state':'No catalog key'),e?e.starts+' starts · '+e.hit+' hits · '+e.guarded+' guarded · '+e.miss+' misses'+(sample?' · seed '+sample.seed+', '+sample.venue+', seat '+(sample.seat+1)+', tick '+sample.tick:''):'Catalog only',e?'Player input, render/contact pose, cue sync, device timing':'Legal route, outcomes, presentation and timing']];
  });
  body.replaceChildren(...rows.map(cells=>{const tr=document.createElement('tr');for(const c of cells){const td=document.createElement('td');td.textContent=c;tr.append(td)}return tr}));
  document.getElementById('count').textContent=rows.length+' rows for '+w.name;
