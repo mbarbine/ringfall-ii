@@ -1,3 +1,4 @@
+import {standingAuditBatches} from '../tools/standing-strike-batch-index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -14,12 +15,13 @@ const sources=Promise.all(ids.map(async id=>{
  return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
 }));
 const windows=strikeWindows();
-test('four standing strike batches cover 114 unique move IDs with no overlap',()=>{
- assert.equal(new Set(strikeCases.filter(c=>c.batch==='original').map(c=>c.move)).size,20);
- assert.equal(new Set(strikeCases.filter(c=>c.batch==='next50').map(c=>c.move)).size,50);
- assert.equal(new Set(strikeCases.filter(c=>c.batch==='next24').map(c=>c.move)).size,24);
- assert.equal(new Set(strikeCases.filter(c=>c.batch==='batch4').map(c=>c.move)).size,20);
- assert.equal(new Set(strikeCases.map(c=>c.move)).size,114);
+test('standing strike batches keep their exact move counts and never overlap',()=>{
+ const seen=new Set();
+ for(const [id,b] of Object.entries(standingAuditBatches)){
+  const ids=Object.keys(b.hits);
+  assert.equal(ids.length,b.count,id);
+  for(const move of ids){assert.ok(!seen.has(move),'duplicate audit move '+move);seen.add(move);}
+ }
  assert.equal(windows.size,strikeCases.length);
 });
 test('a selected browser batch cannot quietly qualify zero or foreign moves',()=>{
