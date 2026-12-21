@@ -682,10 +682,11 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
       // Preserve the published lift path for every historical pose graph.
       const edge=fitted?ease((margin-Math.sqrt(radial))/.06):1;
       // Let a rotating rack pass around the crown instead of driving the
-      // hips forward against the supporting hand. Only blend toward radial
-      // separation once the trunk is in front, so the push cannot reverse.
+      // hips forward against the supporting hand. On a separate pelvis
+      // release, keep the anchor forward until the trunk clears the crown.
+      const forward=pelvisRelease(f,receiver.rules) ? ease(along/.15) : 1;
       const around=receiver.rules>=39 && throws[f.action]?.grip==="rack"?
-        ease(along/.15)*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
+        forward*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
       let push=Math.min(fitted?.58:.36,offset)*edge;
       if(around){
         const gap=ribs.length();

@@ -4,13 +4,13 @@ import {test, expect} from "@playwright/test";
 // Pin the booking draw only. The real CPU can interrupt a kick before
 // contact. Test that branch separately from a successful hit.
 function pinBooking(seed) {
-    const random=crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues=values=>{
-      if(!(values instanceof Uint32Array) || values.length!==1)return random(values);
-      delete crypto.getRandomValues;
-      values[0]=seed;
-      return values;
-    };
+  const random=crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues=values=>{
+    if(!(values instanceof Uint32Array) || values.length!==1)return random(values);
+    delete crypto.getRandomValues;
+    values[0]=seed;
+    return values;
+  };
 }
 async function setBookingSeed(page,seed) {
   await page.evaluate(pinBooking,seed);
@@ -22,7 +22,8 @@ for(const [device,seed] of [["keyboard",1],["touch",1],["touch",133]]) {
       viewport:device==="touch"?{width:390,height:844}:{width:960,height:540}});
     try {
       const page=await context.newPage();
-      if(seed===133){
+      const interruption=seed!==1;
+      if(interruption){
         // Quick Match opens in space. Use the close pocket challenge
         // with the default King and Queen for a real interrupted wind-up.
         await page.addInitScript(pinBooking,seed);
@@ -46,7 +47,7 @@ for(const [device,seed] of [["keyboard",1],["touch",1],["touch",133]]) {
       await expect(page.locator("#intro")).toBeVisible({timeout:60000});
       // The cue only lasts through hit stun. Observe from before the tap
       // so the round trip to the frame-time readout cannot miss it.
-      if(seed===133)await page.evaluate(()=>{
+      if(interruption)await page.evaluate(()=>{
         const coach=document.querySelector("#coach");
         window.cues=[];
         new MutationObserver(()=>{
@@ -56,11 +57,14 @@ for(const [device,seed] of [["keyboard",1],["touch",1],["touch",133]]) {
       if(device==="touch")await page.locator('.buttons [data-control="kick"]').tap();
       else await page.keyboard.press("k");
       await expect(page.locator("#intro")).toBeHidden();
-      await expect(page.locator("#frame-readout")).toContainText("Press to pose",{timeout:60000});
-      if(seed===133){
+      if(interruption){
+        // An interrupted wind-up can finish before the first rendered strike.
         await expect.poll(()=>page.evaluate(()=>window.cues.join(" / ")),{timeout:12000}).toContain("Kick interrupted");
         await expect(page.locator(".fighter-stats").first()).not.toContainText("100 HP");
-      }else await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:30000});
+      }else{
+        await expect(page.locator("#frame-readout")).toContainText("Press to pose",{timeout:60000});
+        await expect(page.locator(".fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:30000});
+      }
     } finally {await context.close();}
   });
 }
