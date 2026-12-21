@@ -1,0 +1,4 @@
+[
+ {"seed":42,"t":2074,"slot":1,"combo":"SHINING WIZARD RUSH","code":"PPPK","moves":[{"move":"slap","key":"P","t":2026,"instance":50,"target":0,"code":"P"},{"move":"rail_hook","key":"P","t":2038,"instance":52,"target":0,"code":"PP"},{"move":"eclipse_high_punch","key":"P","t":2053,"instance":54,"target":0,"code":"PPP"},{"move":"shining_wizard_kick","key":"K","t":2074,"instance":56,"target":0,"code":"PPPK"}]},
+ {"seed":44,"t":453,"slot":1,"combo":"SHINING WIZARD RUSH","code":"PPPK","moves":[{"move":"low_punch","key":"P","t":410,"instance":10,"target":0,"code":"P"},{"move":"rail_cross","key":"P","t":422,"instance":12,"target":0,"code":"PP"},{"move":"carnival_high_hook","key":"P","t":434,"instance":14,"target":0,"code":"PPP"},{"move":"shining_wizard_kick","key":"K","t":453,"instance":16,"target":0,"code":"PPPK"}]}
+]
