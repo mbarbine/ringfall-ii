@@ -1,0 +1,22 @@
+{
+  "high_kick": {"seed":45,"slot":1,"code":"KK","moves":[{"move":"step_kick","key":"K","t":296,"instance":14,"target":0,"code":"K"},{"move":"high_kick","key":"K","t":316,"instance":16,"target":0,"code":"KK"}]},
+  "question_mark_kick": {"seed":19,"slot":0,"code":"PK","moves":[{"move":"shovel_hook","key":"P","t":61,"instance":5,"target":1,"code":"KP"},{"move":"question_mark_kick","key":"K","t":103,"instance":7,"target":1,"code":"KPK"}]},
+  "shining_wizard_kick": {"seed":42,"slot":1,"code":"PK","moves":[{"move":"eclipse_high_punch","key":"P","t":2053,"instance":54,"target":0,"code":"PPP"},{"move":"shining_wizard_kick","key":"K","t":2074,"instance":56,"target":0,"code":"PPPK"}]},
+  "ginga_hook": {"seed":37,"slot":0,"code":"KP","moves":[{"move":"freight_front_kick","key":"K","t":42,"instance":1,"target":1,"code":"K"},{"move":"ginga_hook","key":"P","t":86,"instance":3,"target":1,"code":"KP"}]},
+  "pendulum_calf_kick": {"seed":9,"slot":1,"code":"KP","moves":[{"move":"pendulum_calf_kick","key":"K","t":1848,"instance":52,"target":0,"code":"K"},{"move":"doorframe_punch","key":"P","t":1861,"instance":54,"target":0,"code":"KP"}]},
+  "switch_reap_kick": {"seed":44,"slot":1,"code":"KP","moves":[{"move":"switch_reap_kick","key":"K","t":1472,"instance":44,"target":0,"code":"K"},{"move":"cell_hook","key":"P","t":1485,"instance":46,"target":0,"code":"KP"}]},
+  "cell_hook": {"seed":24,"slot":1,"code":"PP","moves":[{"move":"cell_hook","key":"P","t":762,"instance":26,"target":0,"code":"P"},{"move":"post_palm","key":"P","t":774,"instance":28,"target":0,"code":"PP"}]},
+  "gate_high_palm": {"seed":33,"slot":0,"code":"PK","moves":[{"move":"gate_high_palm","key":"P","t":1663,"instance":44,"target":1,"code":"P"},{"move":"wheel_kick","key":"K","t":1748,"instance":46,"target":1,"code":"PK"}]},
+  "scoop_palm": {"seed":46,"slot":0,"code":"PP","moves":[{"move":"left_hook","key":"P","t":1951,"instance":53,"target":1,"code":"P"},{"move":"scoop_palm","key":"P","t":1963,"instance":55,"target":1,"code":"PP"}]},
+  "boiler_uppercut": {"seed":42,"slot":0,"code":"PP","moves":[{"move":"boiler_uppercut","key":"P","t":1930,"instance":47,"target":1,"code":"P"},{"move":"wrist_frame_palm","key":"P","t":1944,"instance":49,"target":1,"code":"PP"}]},
+  "carousel_hook": {"seed":34,"slot":0,"code":"KP","moves":[{"move":"curb_low_kick","key":"K","t":4396,"instance":122,"target":1,"code":"K"},{"move":"carousel_hook","key":"P","t":4409,"instance":124,"target":1,"code":"KP"}]},
+  "pivot_punch": {"seed":46,"slot":1,"code":"KP","moves":[{"move":"calf_kick","key":"K","t":2849,"instance":70,"target":0,"code":"K"},{"move":"pivot_punch","key":"P","t":2892,"instance":72,"target":0,"code":"KP"}]},
+  "collar_high_palm": {"seed":7,"slot":1,"code":"PP","moves":[{"move":"collar_high_palm","key":"P","t":3234,"instance":86,"target":0,"code":"P"},{"move":"slap","key":"P","t":3300,"instance":88,"target":0,"code":"PP"}]},
+  "heel_calf_kick": {"seed":16,"slot":1,"code":"KP","moves":[{"move":"heel_calf_kick","key":"K","t":3184,"instance":85,"target":0,"code":"K"},{"move":"wrist_frame_palm","key":"P","t":3197,"instance":87,"target":0,"code":"KP"}]},
+  "jade_side_kick": {"seed":16,"slot":1,"code":"PK","moves":[{"move":"return_high_cross","key":"P","t":955,"instance":26,"target":0,"code":"P"},{"move":"jade_side_kick","key":"K","t":970,"instance":28,"target":0,"code":"PK"}]},
+  "furnace_uppercut": {"seed":14,"slot":1,"code":"KP","moves":[{"move":"calf_kick","key":"K","t":231,"instance":16,"target":0,"code":"K"},{"move":"furnace_uppercut","key":"P","t":248,"instance":18,"target":0,"code":"KP"}]},
+  "river_sweep_kick": {"seed":20,"slot":1,"code":"PK","moves":[{"move":"high_punch","key":"P","t":3542,"instance":90,"target":0,"code":"P"},{"move":"river_sweep_kick","key":"K","t":3571,"instance":92,"target":0,"code":"PK"}]},
+  "eclipse_high_punch": {"seed":2,"slot":1,"code":"KP","moves":[{"move":"calf_kick","key":"K","t":3018,"instance":74,"target":0,"code":"K"},{"move":"eclipse_high_punch","key":"P","t":3034,"instance":76,"target":0,"code":"KP"}]},
+  "phoenix_high_palm": {"seed":24,"slot":1,"code":"PK","moves":[{"move":"phoenix_high_palm","key":"P","t":1232,"instance":43,"target":0,"code":"P"},{"move":"switchback_front_kick","key":"K","t":1326,"instance":45,"target":0,"code":"PK"}]},
+  "crane_front_kick": {"seed":23,"slot":0,"code":"KP","moves":[{"move":"crane_front_kick","key":"K","t":1937,"instance":62,"target":1,"code":"K"},{"move":"rail_hook","key":"P","t":1950,"instance":64,"target":1,"code":"KP"}]}
+}

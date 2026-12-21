@@ -1,0 +1,18 @@
+{
+  "crescent_kick": [[52,230,1,"head","stun"]],
+  "jumping_front_kick": [[57,486,0,"body","down"]],
+  "bridge_palm": [[56,2511,0,"body","stun"]],
+  "collar_hook": [[49,1170,1,"head","down"]],
+  "level_uppercut": [[10,2510,1,"head","stun"]],
+  "swallow_high_cross": [[63,5819,0,"head","stun"]],
+  "return_high_palm": [[38,3009,1,"head","stun"]],
+  "switchyard_hook": [[63,5554,0,"head","stun"]],
+  "needle_front_kick": [[59,2052,0,"body","stun"],[59,2691,1,"body","stun"]],
+  "post_hook": [[42,1112,0,"head","stun"]],
+  "leg_pick_side_kick": [[37,682,1,"body","stun"],[49,4664,0,"body","down"]],
+  "freight_high_cross": [[56,3809,1,"head","stun"]],
+  "vento_sweep_kick": [[14,1847,1,"leg","stun"]],
+  "wrist_frame_palm": [[12,1809,0,"body","stun"],[55,4965,1,"body","stun"]],
+  "collar_high_cross": [[15,3570,1,"head","stun"],[26,3214,0,"head","stun"]],
+  "frame_side_kick": [[36,2742,1,"body","down"]]
+}

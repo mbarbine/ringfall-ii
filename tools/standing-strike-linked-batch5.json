@@ -1,0 +1,18 @@
+{
+  "crescent_kick": {"seed":52,"slot":1,"code":"PK","moves":[{"move":"shovel_hook","key":"P","t":198,"instance":5,"target":0,"code":"KP"},{"move":"crescent_kick","key":"K","t":230,"instance":7,"target":0,"code":"KPK"}]},
+  "jumping_front_kick": {"seed":22,"slot":0,"code":"KK","moves":[{"move":"crane_high_kick","key":"K","t":2779,"instance":80,"target":1,"code":"PK"},{"move":"jumping_front_kick","key":"K","t":2799,"instance":82,"target":1,"code":"PKK"}]},
+  "bridge_palm": {"seed":31,"slot":0,"code":"PP","moves":[{"move":"bridge_palm","key":"P","t":164,"instance":11,"target":1,"code":"P"},{"move":"dockyard_hook","key":"P","t":176,"instance":13,"target":1,"code":"PP"}]},
+  "collar_hook": {"seed":49,"slot":1,"code":"KP","moves":[{"move":"calf_kick","key":"K","t":1128,"instance":37,"target":0,"code":"K"},{"move":"collar_hook","key":"P","t":1170,"instance":39,"target":0,"code":"KP"}]},
+  "level_uppercut": {"seed":49,"slot":1,"code":"KP","moves":[{"move":"curb_low_kick","key":"K","t":3347,"instance":93,"target":0,"code":"K"},{"move":"level_uppercut","key":"P","t":3360,"instance":95,"target":0,"code":"KP"}]},
+  "swallow_high_cross": {"seed":8,"slot":0,"code":"PP","moves":[{"move":"low_punch","key":"P","t":2795,"instance":73,"target":1,"code":"P"},{"move":"swallow_high_cross","key":"P","t":2807,"instance":75,"target":1,"code":"PP"}]},
+  "return_high_palm": {"seed":60,"slot":1,"code":"PP","moves":[{"move":"return_high_palm","key":"P","t":3374,"instance":91,"target":0,"code":"P"},{"move":"head_bop","key":"P","t":3470,"instance":95,"target":0,"code":"PP"}]},
+  "switchyard_hook": {"seed":35,"slot":1,"code":"KP","moves":[{"move":"lockup_low_kick","key":"K","t":3404,"instance":98,"target":0,"code":"K"},{"move":"switchyard_hook","key":"P","t":3417,"instance":100,"target":0,"code":"KP"}]},
+  "needle_front_kick": {"seed":10,"slot":0,"code":"PK","moves":[{"move":"right_hook","key":"P","t":1085,"instance":35,"target":1,"code":"P"},{"move":"needle_front_kick","key":"K","t":1100,"instance":37,"target":1,"code":"PK"}]},
+  "post_hook": {"seed":58,"slot":0,"code":"PK","moves":[{"move":"post_hook","key":"P","t":2504,"instance":61,"target":1,"code":"P"},{"move":"breakline_low_kick","key":"K","t":2519,"instance":63,"target":1,"code":"PK"}]},
+  "leg_pick_side_kick": {"seed":37,"slot":1,"code":"PK","moves":[{"move":"return_high_cross","key":"P","t":667,"instance":24,"target":0,"code":"P"},{"move":"leg_pick_side_kick","key":"K","t":682,"instance":26,"target":0,"code":"PK"}]},
+  "freight_high_cross": {"seed":45,"slot":1,"code":"KP","moves":[{"move":"foundry_front_kick","key":"K","t":1361,"instance":41,"target":0,"code":"K"},{"move":"freight_high_cross","key":"P","t":1378,"instance":43,"target":0,"code":"KP"}]},
+  "vento_sweep_kick": {"seed":14,"slot":1,"code":"PK","moves":[{"move":"low_punch","key":"P","t":1812,"instance":61,"target":0,"code":"P"},{"move":"vento_sweep_kick","key":"K","t":1847,"instance":63,"target":0,"code":"PK"}]},
+  "wrist_frame_palm": {"seed":12,"slot":0,"code":"KP","moves":[{"move":"return_sweep_kick","key":"K","t":1779,"instance":53,"target":1,"code":"K"},{"move":"wrist_frame_palm","key":"P","t":1809,"instance":55,"target":1,"code":"KP"}]},
+  "collar_high_cross": {"seed":15,"slot":1,"code":"KP","moves":[{"move":"stairwell_calf_kick","key":"K","t":3540,"instance":98,"target":0,"code":"K"},{"move":"collar_high_cross","key":"P","t":3570,"instance":100,"target":0,"code":"KP"}]},
+  "frame_side_kick": {"seed":26,"slot":1,"code":"PK","moves":[{"move":"rail_hook","key":"P","t":3672,"instance":88,"target":0,"code":"P"},{"move":"frame_side_kick","key":"K","t":3687,"instance":90,"target":0,"code":"PK"}]}
+}

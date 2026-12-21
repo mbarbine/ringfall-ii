@@ -1,0 +1,5 @@
+[
+ {"seed":17,"t":332,"slot":1,"combo":"CHOP AND CROSS","code":"KKP","moves":[{"move":"step_kick","key":"K","t":303,"instance":16,"target":0,"code":"K"},{"move":"inside_calf_kick","key":"K","t":319,"instance":18,"target":0,"code":"KK"},{"move":"rail_cross","key":"P","t":332,"instance":20,"target":0,"code":"KKP"}]},
+ {"seed":41,"t":503,"slot":1,"combo":"RIB RATTLE","code":"PKPP","moves":[{"move":"check_hook","key":"P","t":463,"instance":20,"target":0,"code":"P"},{"move":"door_thrust_kick","key":"K","t":478,"instance":22,"target":0,"code":"PK"},{"move":"clasp_punch","key":"P","t":491,"instance":24,"target":0,"code":"PKP"},{"move":"shovel_hook","key":"P","t":503,"instance":26,"target":0,"code":"PKPP"}]},
+ {"seed":57,"t":486,"slot":0,"combo":"LEAPING PISTON BOOT","code":"PKK","moves":[{"move":"breaker_uppercut","key":"P","t":416,"instance":13,"target":1,"code":"P"},{"move":"yard_thrust_kick","key":"K","t":431,"instance":15,"target":1,"code":"PK"},{"move":"jumping_front_kick","key":"K","t":486,"instance":17,"target":1,"code":"PKK"}]}
+]

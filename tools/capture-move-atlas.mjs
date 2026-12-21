@@ -26,9 +26,14 @@ try{
   const {step,createMatch}=await import('/src/simulation.js');
   const arena=new Arena(document.querySelector('canvas'));
   arena.configure('performance',false);
-  const ids=['chad','dale'];
-  await arena.setCard(ids,'dome');
-  window.replayClip=(clip,angle,tick)=>{
+  let card;
+  window.replayClip=async(clip,angle,tick)=>{
+   const ids=clip.ids??['chad','dale'];
+   if(card!==ids.join('/')){
+    await arena.setCard(ids,'dome');
+    card=ids.join('/');
+    window.state=null;
+   }
    if(!window.state||window.state.key!==clip.id+angle){
     const m=createMatch({mode:'singles',seed:clip.seed,ids,venue:'dome',spacing:'footwork-v3'});
     window.state={key:clip.id+angle,m};
@@ -39,10 +44,10 @@ try{
    const m=window.state.m;
    while(m.tick<tick&&!m.result){step(m);arena.draw(m,1/60);}
    const f=m.players[clip.slot];
-   const id=f.mode==='grip'?f.inside?.id:f.mode==='attack'?(f.objectMove?.moveId??f.action):f.action;
+   const id=f.mode==='grip'?f.inside?.id:f.mode==='attack'?(f.objectMove?.moveId??f.action):f.matPlay?.id??f.action;
    if(m.tick!==tick||id!==clip.id||f.mode!==clip.mode)throw Error('Replay mismatch '+clip.id);
    if(arena.renderer.getContext().isContextLost())throw Error('Lost WebGL context');
-   return {tick,id,angle,slot:f.slot,seed:clip.seed,eye:arena.camera.position.toArray(),look:arena.target.toArray()};
+   return {tick,id,ids,angle,slot:f.slot,seed:clip.seed,eye:arena.camera.position.toArray(),look:arena.target.toArray()};
   };
  });
  for(const {id,clip} of selected){

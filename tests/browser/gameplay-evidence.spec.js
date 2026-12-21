@@ -2,9 +2,10 @@
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
+import {observedMove} from './observed-move.mjs';
 // Keep video on passing runs for human review. Measure performance separately.
 if(process.env.FRWF_RECORD_VIDEO==='1')test.use({video:{mode:'on',size:{width:960,height:540}}});
-const revision=()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const revision=()=>process.env.FRWF_EVIDENCE_REVISION??execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const report=(page,compact=false)=>page.evaluate(small=>window.frwfGameplayEvidence?.(small)??null,compact);
 function monitor(page){
  const errors=[],logs=[],assets=[];
@@ -31,12 +32,15 @@ async function checkpoint(page,info,monitor,name,strike=null){
  await info.attach(name+'-telemetry',{path:file,contentType:'application/json'});
  return payload;
 }
-async function start(page,drill){
+async function start(page,drill,cast=null){
  await page.goto('/?gameplayEvidence=1&visualAudit=1');
  await page.locator('[data-mode=training]').click();
  await page.locator('#venue').selectOption('dome');
  await page.locator('#drill').selectOption(drill);
- if(drill==='throw')await page.locator('#player').selectOption('chad');
+ if(cast){
+  await page.locator('#player').selectOption(cast[0]);
+  await page.locator('#opponent').selectOption(cast[1]);
+ }else if(drill==='throw')await page.locator('#player').selectOption('chad');
  await page.locator('#controls').click();
  await page.locator('#graphics').selectOption('performance');
  await page.locator('#entrances').uncheck();
@@ -181,3 +185,41 @@ test('deliberate sprint strike sequences retain a distinct visible action for ea
   expect(seen.size).toBe(3);await healthy(page,log);
  }finally{await checkpoint(page,info,log,'99-final');}
 });
+
+for(const [key,move] of [['j','aerial_elbow'],['k','aerial_kick'],['l','frog_splash'],['Space','aerial']])
+test('corner aerial '+move+' reaches the screen through its own key',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'timing',['chad','dale']);
+  await page.keyboard.down('Shift');await page.keyboard.down('d');await page.keyboard.down('s');
+  try{
+   // Release Run well before the boundary; otherwise the actual rope
+   // rebound takes the wrestler away before the Climb button is pressed.
+   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>2.25||p.z>1.75;},{timeout:60000}).toBe(true);
+   await page.keyboard.up('Shift');
+   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:60000}).toBe(true);
+  }finally{await page.keyboard.up('Shift');await page.keyboard.up('d');await page.keyboard.up('s');}
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
+  await page.keyboard.press('e');
+  await expect.poll(async()=>{const r=await report(page,true);return r.latest.players[0].mode==='perched'&&(r.fitCounts['cornerSupport:boot']??0)>0;},{timeout:12000}).toBe(true);
+  // Do not spend the finite perch window waiting for a screenshot.
+  const perch=await report(page,true);
+  expect(perch.latest.players[0].mode).toBe('perched');
+  const afterTick=perch.latest.tick;
+  await page.keyboard.press(key);
+  const option={slot:0,move,afterTick};
+  let visual;
+  await expect.poll(async()=>{
+   visual=observedMove(await report(page),option);
+   return !!visual&&visual.frames>=3&&visual.travel>.15&&visual.articulation>.04;
+  },{intervals:[32,64,120],timeout:15000,message:'No articulated frames for '+move}).toBe(true);
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
+  const r=await healthy(page,log);
+  const resolutions=r.events.filter(e=>e.slot===0&&e.t>=afterTick&&e.contact?.kind==='aerial');
+  expect(resolutions.map(e=>e.type)).toEqual([expect.stringMatching(/^dive-(hit|miss)$/)]);
+  if(resolutions[0].type==='dive-miss')expect(r.latest.players[1].hp).toBe(perch.latest.players[1].hp);
+  await expect(page.locator('#arena')).toBeVisible();
+  expect((await checkpoint(page,info,log,'03-recovered',{...visual,resolution:resolutions[0]})).screenshotError).toBeNull();
+ }catch(e){await checkpoint(page,info,log,'99-final');throw e;}
+});
+

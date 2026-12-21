@@ -1,5 +1,7 @@
+import {chairGrip,chairPalm} from "./object-pose.js";
+import {moves} from "./league.js";
 import {debrisCount,debrisPose} from "./debris-pose.js";
-import {settlePresentation,gripYaw,supportHeight} from "./prop-presentation.js";
+import {settlePresentation,gripYaw,supportHeight,overheadPresentation} from "./prop-presentation.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
@@ -7,7 +9,8 @@ import {objectArc, objectProfiles} from "./object-combat.js";
 const debris={};
 const dummy = new T.Object3D(),
   point = new T.Vector3(),
-  grip = new T.Vector3(), leftWrist=new T.Vector3(), rightWrist=new T.Vector3();
+  grip = new T.Vector3(), leftWrist=new T.Vector3(), rightWrist=new T.Vector3(),railAxis=new T.Vector3(),palmLine=new T.Vector3(),
+  railRotation=new T.Quaternion();
 function floorPrint(canvas) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -269,7 +272,8 @@ export function drawEquipment(set, m, actors, reduced=false) {
         const style=p.objectMove?.style,side=p.objectMove?.side??1;
         const wind=Math.min(1,p.age/19.2),follow=Math.max(0,Math.min(1,(p.age-19.2)/25.2));
         const wave=Math.sin(Math.PI*wind)*(1-follow);
-        model.rotation.set(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave,
+        const overhead=overheadPresentation(p,moves[p.action],m.version);
+        model.rotation.set((overhead && obj.kind==="chair" ? .15+(.82*overhead.load-.90*overhead.strike)*overhead.active : overhead?.pitch)??(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave),
           p.angle+(style==="chair_sweep"?side*(.7-1.4*wind)*(1-follow):.08),
           style==="chair_sweep"?side*.22:0,"YXZ");
       }
@@ -278,6 +282,22 @@ export function drawEquipment(set, m, actors, reduced=false) {
         // The existing action-specific pitch still gives the prop its swing.
         model.rotation.y=gripYaw(leftWrist,rightWrist,p.angle);
         model.rotation.z=0;
+      }
+      if(m.version>=39 && obj.kind==="chair" && paired &&
+         chairPalm(actor,-1,leftWrist) && chairPalm(actor,1,rightWrist)){
+        // Dock the actual top rail in the final palm poses. Align in 3D
+        // so a tilted pair stays attached through turns and follow-through.
+        railAxis.set(1,0,0).applyQuaternion(model.quaternion);
+        palmLine.subVectors(rightWrist,leftWrist).normalize();
+        if(palmLine.lengthSq()>.5){
+          if(railAxis.dot(palmLine)<0)palmLine.negate();
+          railRotation.setFromUnitVectors(railAxis,palmLine);
+          model.quaternion.premultiply(railRotation);
+        }
+        point.copy(leftWrist).lerp(rightWrist,.5);
+        grip.set(0,chairGrip.y,chairGrip.z).applyQuaternion(model.quaternion);
+        model.position.copy(point).sub(grip);
+        continue;
       }
       grip
         .set(0, m.version>=31?objectProfiles[obj.kind].grip:obj.kind === "chair" ? 0.76 : 0.7, 0)

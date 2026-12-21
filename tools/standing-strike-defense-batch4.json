@@ -1,0 +1,22 @@
+{
+  "high_kick": {"guard":[21,2298,1,2283,"guard",0,0,"block","block"],"miss":[21,2298,1,2283,"dodge",0,0,"miss","short"]},
+  "question_mark_kick": {"guard":[37,104,0,100,"guard",0,0,"parry","block"],"miss":[37,104,0,100,"dodge",0,0,"miss","evade"]},
+  "shining_wizard_kick": {"guard":[42,2074,1,2071,"guard",0,0,"block","block"],"miss":[42,2074,1,2071,"dodge",0,0,"miss","evade"]},
+  "ginga_hook": {"guard":[37,86,0,78,"guard",0,0,"block","block"],"miss":[37,86,0,78,"dodge",0,0,"miss","evade"]},
+  "pendulum_calf_kick": {"guard":[30,2596,0,2585,"guard",0,0,"block","block"],"miss":[30,2596,0,2585,"dodge",0,0,"miss","short"]},
+  "switch_reap_kick": {"guard":[18,1216,1,1205,"guard",0,0,"block","block"],"miss":[18,1216,1,1205,"dodge",0,0,"miss","short"]},
+  "cell_hook": {"guard":[46,2811,0,2807,"guard",0,0,"parry","block"],"miss":[46,2811,0,2807,"dodge",0,0,"miss","evade"]},
+  "gate_high_palm": {"guard":[33,1663,0,1655,"guard",0,0,"parry","block"],"miss":[33,1663,0,1655,"dodge",0,0,"miss","evade"]},
+  "scoop_palm": {"guard":[28,51,1,43,"guard",0,0,"parry","block"],"miss":[28,51,1,43,"dodge",0,0,"miss","evade"]},
+  "boiler_uppercut": {"guard":[42,1930,0,1918,"guard",0,0,"block","block"],"miss":[42,1930,0,1918,"dodge",0,0,"miss","short"]},
+  "carousel_hook": {"guard":[34,4409,0,4405,"guard",0,0,"parry","block"],"miss":[34,4409,0,4405,"dodge",0,0,"miss","evade"]},
+  "pivot_punch": {"guard":[13,245,0,239,"guard",0,0,"parry","block"],"miss":[13,245,0,239,"dodge",0,0,"miss","evade"]},
+  "collar_high_palm": {"guard":[36,306,1,298,"guard",0,0,"parry","block"],"miss":[36,306,1,298,"dodge",0,0,"miss","evade"]},
+  "heel_calf_kick": {"guard":[12,1311,1,1303,"guard",0,0,"block","block"],"miss":[12,1311,1,1303,"dodge",0,0,"miss","evade"]},
+  "jade_side_kick": {"guard":[16,970,1,963,"guard",0,0,"block","block"],"miss":[16,970,1,963,"dodge",0,0,"miss","evade"]},
+  "furnace_uppercut": {"guard":[22,388,0,376,"guard",0,0,"block","block"],"miss":[22,388,0,376,"dodge",0,0,"miss","short"]},
+  "river_sweep_kick": {"guard":[20,3571,1,3564,"guard",0,0,"block","block"],"miss":[20,3571,1,3564,"dodge",0,0,"miss","evade"]},
+  "eclipse_high_punch": {"guard":[16,2243,0,2240,"guard",0,0,"block","block"],"miss":[16,2243,0,2240,"dodge",0,0,"miss","evade"]},
+  "phoenix_high_palm": {"guard":[30,2189,0,2181,"guard",0,0,"parry","block"],"miss":[30,2189,0,2181,"dodge",0,0,"miss","evade"]},
+  "crane_front_kick": {"guard":[23,1937,0,1926,"guard",0,0,"block","block"],"miss":[23,1937,0,1926,"dodge",0,0,"miss","short"]}
+}

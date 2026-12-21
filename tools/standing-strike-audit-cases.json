@@ -1,0 +1,22 @@
+{
+  "head_bop": [[3,5395,0,"head","stun"],[3,3236,1,"head","stun"]],
+  "jab": [[2,2477,0,"body","stun"],[8,1158,1,"body","stun"]],
+  "slap": [[1,3479,0,"body","stun"],[6,2151,1,"body","stun"]],
+  "chop": [[4,2579,0,"body","stun"]],
+  "low_punch": [[1,1209,0,"body","stun"],[3,2925,1,"body","stun"]],
+  "right_hook": [[3,1855,0,"head","stun"],[3,2800,1,"head","stun"]],
+  "left_hook": [[1,2018,0,"head","stun"],[1,1058,1,"head","stun"]],
+  "high_punch": [[8,805,0,"head","stun"],[4,1389,1,"head","stun"]],
+  "uppercut": [[6,3319,0,"head","stun"],[1,3417,1,"head","stun"]],
+  "low_kick": [[3,4419,0,"leg","stun"],[7,465,1,"leg","stun"]],
+  "front_kick": [[9,2495,0,"body","down"]],
+  "calf_kick": [[2,2737,0,"leg","stun"],[1,1176,1,"leg","stun"]],
+  "sweep_kick": [[4,1769,0,"leg","stun"],[1,1803,1,"leg","stun"]],
+  "low_shin_kick": [[3,5076,1,"leg","stun"]],
+  "rebound": [[2,599,1,"body","down"]],
+  "crane_high_palm": [[2,3396,0,"head","stun"]],
+  "lotus_crescent_kick": [[3,2379,0,"head","stun"]],
+  "silk_low_kick": [[1,432,0,"leg","stun"]],
+  "posting_high_cross": [[7,1604,1,"head","stun"]],
+  "scrap_punch": [[4,3714,1,"body","stun"]]
+}

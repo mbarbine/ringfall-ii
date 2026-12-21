@@ -54,14 +54,15 @@ export function launchCall(m,f,{x,z}) {
   const available=flyers.filter(id=>launches[id][5]<=f.stamina);
   return choose(available.length?available:flyers,f.recentStrikes,roll(m,f,f.chain+f.kicks+m.tick));
 }
-export function handCall(m,f,input) {
+export function handCall(m,f,input,book) {
   const {x,z}=input;
   const slap=input.act==="smack",bank=slap?smacks:kicks;
   if(Math.max(Math.abs(x),Math.abs(z))>=.48) {
     if(Math.abs(z)>=Math.abs(x))return bank[z<0?0:slap?2:3];
     return bank[x<0?slap?1:2:slap?3:1];
   }
-  return choose(bank,f.recentStrikes,roll(m,f,f.chain+f.kicks));
+  const affordable=book?bank.filter(id=>book[id].staminaCost<=f.stamina):bank;
+  return choose(affordable.length?affordable:bank,f.recentStrikes,roll(m,f,f.chain+f.kicks));
 }
 export function slamCall(m,f,input) {
   const {x,z}=input;

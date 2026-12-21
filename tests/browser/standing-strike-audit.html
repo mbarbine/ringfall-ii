@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Standing strike audit fixture</title>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
+<script type="module">
+import {Arena} from '/src/arena.js';
+import {firstStrikeCases,strikeWindows,strikeCaseKey,rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
+const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
+arena.configure('performance',false);
+await arena.setCard(['chad','dale'],'dome');
+const params=new URLSearchParams(location.search);
+const selected=firstStrikeCases(params.get('batch')??'original',params.getAll('move'));
+const windows=strikeWindows(selected);
+window.strikeAuditCases=selected;
+window.captureStrikeAudit=({move,slot})=>{
+ const c=selected.find(c=>c.move===move&&c.slot===slot);
+ if(!c)throw Error('Unknown strike case');
+ const win=windows.get(strikeCaseKey(c)),target=1-slot;
+ const hit=win.get(c.tick).events.find(e=>e.t===c.tick&&e.move===move&&e.attacker===slot&&e.defender===target&&e.outcome==='hit');
+ if(!hit)throw Error('Missing browser hit '+move);
+ const sender=win.get(c.tick-1).players[slot],start=[...win].find(([,m])=>
+   m.players[slot].action===move&&m.players[slot].actionInstance===sender.actionInstance)?.[0];
+ if(!Number.isFinite(start))throw Error('Missing action window '+move);
+ const end=Math.min(c.tick+12,([...win].find(([t,m])=>t>c.tick&&m.events.some(e=>e.t===t&&e.defender===target&&e.outcome==='hit'))?.[0]??Infinity)-1);
+ const frames=[],source=[],receive=[],before=[];
+ let fittedOnHit=false;
+ const reviews=new Map([[start,'Windup'],[c.tick,'Recorded hit'],[end,'Receiver reaction']]);
+ for(const actor of arena.actors){actor.transition.tick=-99;actor.tipTick=-99;}
+ arena.poseTick=null;arena.snap=true;arena.exchangeYaw=null;
+ for(let t=start;t<=end;t++){
+  const state=win.get(t);
+  if(!state)throw Error('Missing replay state at '+t);
+  // Pose consecutive ticks to keep rig history valid; render only the
+  // three audited frames. A replay view keeps both wrestlers readable.
+  const label=reviews.get(t);
+  if(label||t===c.tick-1)arena.draw(state,1/60,{...hit,reviewAngle:1,freeze:true});
+  else arena.poseOnDeck(state);
+  const pair=arena.actors.map(rigSample);
+  if(t===c.tick)fittedOnHit=!!arena.actors[slot].fittedStrike;
+  if(t<=c.tick)source.push(pair[slot]);
+  if(t===c.tick-1)before.push(pair[target]);
+  if(t>c.tick)receive.push(pair[target]);
+  if(label)frames.push({label,t,jpeg:canvas.toDataURL('image/jpeg',.78)});
+ }
+ return {move,actor:slot,receiver:target,seed:c.seed,tick:c.tick,start,end,zone:hit.zone,loss:hit.loss,
+  receiverMode:win.get(c.tick).players[target].mode,fittedOnHit,
+  attackMm:Math.round(1000*articulationFrom(source[0],source.slice(1))),
+  receiveMm:Math.round(1000*articulationFrom(before[0],receive)),frames};
+};
+</script></html>

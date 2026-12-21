@@ -9,8 +9,13 @@ const dives={
 };
 const rises={kung:['kick','Sweep'],smack:['punch','Uppercut']};
 export function directRoute(m,f,p,input){
- if(m.options?.directRoutes!=='ring-v1'||!p||m.pin||m.lock||m.standCount||m.intermission||f.eliminated||p.eliminated)return null;
+ if(!['ring-v1','ring-v2'].includes(m.options?.directRoutes)||!p||m.pin||m.lock||m.standCount||m.intermission||f.eliminated||p.eliminated)return null;
  const key=input.act;
+ if(m.options.directRoutes==='ring-v2' && f.mode==='ready' && p.mode==='cornered' &&
+    p.target===f.slot && Object.hasOwn(dives,key) && f.outside===p.outside &&
+    Math.hypot(f.x-p.x,f.z-p.z)<=11){
+   return {act:key==='kung'?'kick':'punch',label:'Corner splash'};
+ }
  if(f.mode==='perched' && Object.hasOwn(dives,key)){
    const [act,label]=dives[key];
    const {across,drive}=relative(f,p,input);

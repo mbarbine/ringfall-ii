@@ -1,0 +1,6 @@
+[
+ {"seed":37,"t":702,"slot":1,"combo":"LEAPING PISTON BOOT","code":"PKK","moves":[{"move":"return_high_cross","key":"P","t":667,"instance":24,"target":0,"code":"P"},{"move":"leg_pick_side_kick","key":"K","t":682,"instance":26,"target":0,"code":"PK"},{"move":"jumping_front_kick","key":"K","t":702,"instance":28,"target":0,"code":"PKK"}]},
+ {"seed":47,"t":2755,"slot":0,"combo":"LEAPING PISTON BOOT","code":"PKK","moves":[{"move":"right_hook","key":"P","t":2707,"instance":76,"target":1,"code":"P"},{"move":"calf_kick","key":"K","t":2735,"instance":78,"target":1,"code":"PK"},{"move":"jumping_front_kick","key":"K","t":2755,"instance":80,"target":1,"code":"PKK"}]},
+ {"seed":61,"t":408,"slot":1,"combo":"CYCLONE COMBO","code":"KPK","moves":[{"move":"freight_front_kick","key":"K","t":377,"instance":8,"target":0,"code":"K"},{"move":"switchyard_hook","key":"P","t":390,"instance":10,"target":0,"code":"KP"},{"move":"question_mark_kick","key":"K","t":408,"instance":12,"target":0,"code":"KPK"}]},
+ {"seed":63,"t":1464,"slot":1,"combo":"LEAPING PISTON BOOT","code":"PKK","moves":[{"move":"return_high_cross","key":"P","t":1429,"instance":37,"target":0,"code":"P"},{"move":"leg_pick_side_kick","key":"K","t":1444,"instance":39,"target":0,"code":"PK"},{"move":"jumping_front_kick","key":"K","t":1464,"instance":41,"target":0,"code":"PKK"}]}
+]

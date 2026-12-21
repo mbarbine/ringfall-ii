@@ -296,7 +296,7 @@ export function createMatch(options = {}) {
   // resolves identically from its seed plus its table version.
   if(["footwork-v1","footwork-v2","footwork-v3"].includes(options.spacing) && ["singles","royale"].includes(mode))
     match.options.spacing=options.spacing;
-  if(options.directRoutes==="ring-v1" && ["singles","royale"].includes(mode))match.options.directRoutes="ring-v1";
+  if(["ring-v1","ring-v2"].includes(options.directRoutes) && ["singles","royale"].includes(mode))match.options.directRoutes=options.directRoutes;
   match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
@@ -1087,6 +1087,7 @@ function contact(m,f,p,prepared=null) {
     f.hype = Math.min(100, f.hype + 7);
     const landing=stampContact(emit(m, "dive-hit", f, p, a.displayName),
       { kind: "aerial", surface: f.outside ? "floor" : "mat", x: p.x, z: p.z, outcome: "hit" });
+    if(m.version>=39)landing.move=a.id;
     const prop=recordLanding(m, f, p, 1.3, emit);
     stampSurfaceImpact(m,landing,p,"aerial",prop);
     terminal(m, f, p);
@@ -1790,7 +1791,7 @@ function performAction(m, f, p, input, human=false) {
   if(special && !slam && !drag) {
     if(f.mode!=="ready" || heldPiece(m,f.slot) || f.outside!==p.outside ||
        !["ready","attack","stun","taunt","dodge","jump"].includes(p.mode))return;
-    const hand=key==="smack",id=handCall(m,f,input);
+    const hand=key==="smack",id=handCall(m,f,input,m.options.directRoutes==="ring-v2"?moves:null);
     if(startMove(f,id,p,m.version)) {
       if(hand)f.chain++;else f.kicks++;
       f.strikeKey=hand?"P":"K";
@@ -3000,7 +3001,8 @@ function advance(m, f, p, input, human=false) {
           // Capture the landing point before the stun transition: state()
           // consumes a called shot's airFrom, and the miss record below
           // still has to name where the dive came down.
-          const missX = f.airFrom.toX, missZ = f.airFrom.toZ;
+          const missX = m.version >= 39 ? f.x : f.airFrom.toX;
+          const missZ = m.version >= 39 ? f.z : f.airFrom.toZ;
           recordLanding(m, f, f, 0.85, emit);
           f.hp = Math.max(1, f.hp);
           if (m.version>=8 && matDive(f.action))
@@ -3013,6 +3015,8 @@ function advance(m, f, p, input, human=false) {
             resolveStrike(miss,f,opponent,"miss",opponent.hp);
             miss.label = move.displayName;
           }
+          // Some miss transitions clear the action before resolveStrike.
+          if(m.version>=39)miss.move=move.id;
         }
       }
     } else if (m.version < 4 || f.action !== "prop_throw")

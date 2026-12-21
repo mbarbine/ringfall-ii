@@ -1795,7 +1795,7 @@ async function play(
       if(!saved && !branch && !options.gymId && !titleRun && !outing &&
          ["singles","royale"].includes(gameOptions.mode)){
         gameOptions.spacing="footwork-v3";
-        gameOptions.directRoutes="ring-v1";
+        gameOptions.directRoutes="ring-v2";
       }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);

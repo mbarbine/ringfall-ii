@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Guard and miss move audit fixture</title>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
+<script type="module">
+import {Arena} from '/src/arena.js';
+import {selectDefenseCases,defenseBaselines,defenseWindow} from '/tools/standing-strike-defense-audit.mjs';
+import {rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
+const params=new URLSearchParams(location.search);
+const selected=selectDefenseCases(params.get('batch')??'next50',params.get('kind'));
+if(!selected.length)throw Error('Unknown defense batch');
+const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
+arena.configure('performance',false);
+await arena.setCard(['chad','dale'],'dome');
+const baselines=defenseBaselines(selected);
+window.defenseAuditCases=selected;
+window.captureDefenseAudit=({move,kind})=>{
+ const c=selected.find(c=>c.move===move&&c.kind===kind);
+ if(!c)throw new Error('Unknown move or defense '+move+'/'+kind);
+ const {frames,record,instance,hit,first}=defenseWindow(c,baselines),receiver=1-c.slot;
+ const visualTick=kind==='guard'?record.t+4:Math.min(record.t,Math.max(first+5,hit.t));
+ const end=record.t+12;
+ const source=[],rest=[],defender=[];
+ for(const actor of arena.actors){actor.transition.tick=-99;actor.tipTick=-99;}
+ arena.poseTick=null;arena.snap=true;arena.exchangeYaw=null;
+ let jpeg=null;
+ for(const [t,state] of frames){
+  if(t<first-3||t>end)continue;
+  if(t===visualTick){
+   // A block event's slot is the defender. Replay framing needs attacker
+   // first, independently of who emitted the exchange receipt.
+   arena.draw(state,1/60,{...record,slot:c.slot,target:receiver,reviewAngle:1,freeze:true});
+   jpeg=canvas.toDataURL('image/jpeg',.76);
+  }else arena.poseOnDeck(state);
+  const pair=arena.actors.map(rigSample);
+  if(state.players[c.slot].actionInstance===instance&&state.players[c.slot].action===move)source.push(pair[c.slot]);
+  if(t===first)rest.push(pair[receiver]);
+  if(t>first)defender.push(pair[receiver]);
+ }
+ return {move,kind,slot:c.slot,seed:c.seed,start:first,tick:record.t,visualTick,
+  type:record.type,outcome:record.outcome,loss:record.loss,untreatedLoss:hit.loss,jpeg,
+  attackMm:Math.round(1000*articulationFrom(source[0],source.slice(1))),
+  receiveMm:Math.round(1000*articulationFrom(rest[0],defender))};
+};
+</script></html>

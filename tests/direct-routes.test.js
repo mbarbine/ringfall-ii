@@ -65,3 +65,42 @@ test('reaction changes with contact and expires',()=>{
  assert.ok(response('brow',4).headX<response('palm',4).headX);
  assert.equal(response('palm',20).headY,0);
 });
+
+function current(seed=17){
+ const m=createMatch({mode:'singles',venue:'dome',seed,spacing:'footwork-v3',directRoutes:'ring-v2'});
+ m.players.forEach((f,i)=>Object.assign(f,{x:i,z:0}));
+ return m;
+}
+for(const [key,cost] of [['kung',8],['smack',5]]){
+ test(key+' uses an affordable neutral strike across 50 seeds',()=>{
+  for(let seed=1;seed<=50;seed++){
+   const m=current(seed),a=m.players[0];
+   a.stamina=cost;
+   play(m,key);
+   assert.equal(a.mode,'attack','seed '+seed);
+   assert.ok(a.stamina>=0);
+   assert.equal(a.inputFeedback.act,key);
+  }
+ });
+}
+test('directional Kung never substitutes a cheaper strike',()=>{
+ const m=current(),a=m.players[0];
+ a.stamina=8;
+ play(m,'kung',-1);
+ assert.equal(a.inputFeedback.status,'rejected');
+});
+for(const key of ['kung','smack','fly']){
+ test(key+' initiates a corner splash the receiver can evade',()=>{
+  const m=current(),[a,b]=m.players;
+  Object.assign(b,{mode:'cornered',target:0,duration:138,x:3});
+  play(m,key);
+  assert.equal(a.action,'corner_smash');
+  assert.equal(a.inputFeedback.act,key);
+  while(m.tick<45 && a.duration-a.age>20)play(m);
+  step(m,{0:{},1:{act:'dodge',x:1,z:0}});
+  assert.notEqual(b.mode,'cornered');
+  const hp=b.hp;
+  while(m.tick<60)play(m);
+  assert.equal(b.hp,hp);
+ });
+}

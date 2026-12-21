@@ -7,26 +7,27 @@
 <header><b>FRWF II　/　MOTION LAB</b><output id="total"></output></header>
 <h1>Move review</h1>
 <p id="summary"></p>
-<nav><input id="query" aria-label="Search moves" placeholder="Search name or ID"><select id="group" aria-label="Evidence type"><option value="">All evidence</option><option>Match sample</option><option>Staged</option><option>Context required</option><option>Landing proxy</option></select><select id="family" aria-label="Animation"><option value="">Every animation family</option></select><output id="count"></output></nav>
-<main><aside id="list"></aside><article id="viewer"><h2 id="name"></h2><output id="meta"></output><p id="note"></p>
+<nav><input id="query" aria-label="Search moves" placeholder="Search name or ID"><select id="group" aria-label="Evidence type"><option value="">All evidence</option><option>Match sample</option><option>Game browser sample</option><option>Input fixture</option><option>Needs review</option><option>Staged</option><option>Context required</option><option>Landing proxy</option></select><select id="family" aria-label="Animation"><option value="">Every animation family</option></select><output id="count"></output></nav>
+<main><aside id="list"></aside><article id="viewer"><h2 id="name"></h2><output id="meta"></output><p id="note"></p><p id="audit"></p>
 <canvas id="ring" width="1100" height="524" aria-label="Selected pose"></canvas>
-<footer><button id="play">Play</button><input id="time" type="range" min="0" value="0" aria-label="Pose"><output id="tick"></output><button id="rotate">Rotate 45°</button><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit</button></footer>
+<footer><button id="play">Play</button><input id="time" type="range" min="0" value="0" aria-label="Pose"><output id="tick"></output><label>View <select id="view"><option value="free">Angle</option><option value="front">Front</option><option value="side">Side</option><option value="rear">Rear</option><option value="top">Overhead</option></select></label><button id="rotate">Rotate 45°</button><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit</button></footer>
 <canvas id="strip" width="1100" height="170" aria-label="Five sample poses"></canvas>
 <small>TEAL　INITIATOR　 /　 GOLD　OPPONENT</small>
-<details open><summary>What these frames establish</summary><p>Joint positions come from the fitted Chad and Dale rigs. Match samples use selected simulation ticks from seeded CPU bouts. Staged sequences supply the action state directly. Context tests omit parts of the setup, equipment or environment. Landing proxies show a related throw only. The replay uses sampled poses, without real-time pacing, textures or the game camera. These are not screenshots or proof of input response, physical contact or unique choreography.</p></details>
+<details open><summary>What these frames establish</summary><p>Match clips use the two fitted rigs listed with each seed. Staged fixtures use Chad and Dale. Match samples use selected simulation ticks from seeded CPU bouts. Input fixtures start through normal simulation commands from a controlled setup. Staged sequences supply the action state directly. Context tests omit parts of the setup, equipment or environment. Landing proxies show a related throw only. The replay uses sampled poses, without real-time pacing, textures or the game camera. Measurements below describe the first pose pass, even if the viewer defaults to a separate match sample. These diagrams are not game screenshots. A Game browser sample badge records a passing named keyboard journey for Chad vs Dale; it does not certify other wrestlers or devices.</p></details>
 </article></main>
 <script>
 const rows=/*DATA*/,runs=/*RUNS*/;
-const el=id=>document.getElementById(id),type=r=>r.clip?'Match sample':r.context;
+const el=id=>document.getElementById(id),type=r=>r.error?'Needs review':r.browserSample?'Game browser sample':r.clip?'Match sample':r.context;
 const total=rows.filter(r=>r.clip).length;
 el('total').textContent=rows.length+' ENTRIES  /  '+new Set(rows.map(r=>r.family)).size+' FAMILIES';
-el('summary').textContent=total+' moves appeared in '+runs+' seeded singles simulations. The remaining '+(rows.length-total)+' entries have staged or proxy views only. Filter by evidence level to review the gaps.';
+el('summary').textContent=total+' moves appeared in '+runs+' seeded singles simulations. The remaining '+(rows.length-total)+' entries use input fixtures, staged poses, proxies or a review flag. Filter by evidence level to review the gaps.';
 for(const family of [...new Set(rows.map(r=>r.family))].sort())el('family').add(new Option(family));
 let angle=.36,zoom=1,current,frames,timer;
 function draw(canvas,indices){
  const ctx=canvas.getContext('2d'),w=canvas.width/indices.length,h=canvas.height;
  ctx.clearRect(0,0,canvas.width,h);
- const project=([x,y,z])=>[x*Math.cos(angle)-z*Math.sin(angle),-y+.18*(x*Math.sin(angle)+z*Math.cos(angle))];
+ const v=el('view').value, yaw=({front:Math.PI/2,side:0,rear:-Math.PI/2,top:0})[v]??angle;
+ const project=([x,y,z])=>[x*Math.cos(yaw)-z*Math.sin(yaw),v==='top'?z:-y+(v==='free'?.18:0)*(x*Math.sin(yaw)+z*Math.cos(yaw))];
  const points=frames.flat(2).map(project),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
  const scale=Math.min(w/(Math.max(...xs)-Math.min(...xs)+650),h/(Math.max(...ys)-Math.min(...ys)+520))*(indices.length===1?zoom:1);
@@ -43,12 +44,22 @@ function draw(canvas,indices){
  ctx.fillStyle='#b8cddd';ctx.font='16px monospace';ctx.fillText(String(n+1).padStart(2,'0'),14,24);ctx.restore()
  })
 }
-function paint(){if(!frames)return;const n=+el('time').value;draw(el('ring'),[n]);draw(el('strip'),[0,.25,.5,.75,1].map(x=>Math.round(x*(frames.length-1))));el('tick').textContent=current.clip?'Tick '+current.clip.ticks[n]:'Pose '+(n+1)+' / '+frames.length}
+function paint(){if(!frames)return;const n=+el('time').value;draw(el('ring'),[n]);draw(el('strip'),[0,.25,.5,.75,1].map(x=>Math.round(x*(frames.length-1))));el('tick').textContent=(current.clip?.ticks??current.ticks)?'Tick '+(current.clip?.ticks??current.ticks)[n]:'Pose '+(n+1)+' / '+frames.length}
 function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
-function choose(r,button){stop();document.querySelector('.active')?.classList.remove('active');button.classList.add('active');current=r;frames=r.clip?.frames??r.frames;zoom=1;el('time').max=frames.length-1;el('time').value=Math.floor(frames.length/2);el('name').textContent=r.name;el('meta').textContent=r.id+' · '+r.family+' · '+type(r);el('note').textContent=r.clip?'Seed '+r.clip.seed+' · Seat '+(1+r.clip.slot)+' · '+r.clip.mode+' · ticks '+r.clip.start+'–'+r.clip.ticks.at(-1):r.context==='Landing proxy'?'Proxy only · '+r.action+' stands in for the environmental outcome.':'Staged '+r.mode+' · '+r.action+' · gameplay route unverified';paint()}
+function choose(r,button){
+ stop();document.querySelector('.active')?.classList.remove('active');button.classList.add('active');
+ current=r;frames=r.clip?.frames??r.frames;zoom=1;el('time').max=Math.max(0,(frames?.length??1)-1);
+ el('time').value=Math.floor((frames?.length??1)/2);
+ el('name').textContent=r.name;el('meta').textContent=r.id+' · '+r.family+' · '+type(r)+(r.browserSample?' (Chad vs Dale, Chromium)':'');
+ el('ring').hidden=el('strip').hidden=!frames;
+ el('note').textContent=r.error?r.error:r.clip?r.clip.ids.join(' vs ')+' · Seed '+r.clip.seed+' · Seat '+(1+r.clip.slot)+' · '+r.clip.mode+' · ticks '+r.clip.start+'–'+r.clip.ticks.at(-1):r.context==='Landing proxy'?'Proxy only · '+r.action+' stands in for the environmental outcome.':r.input?'Legal input fixture · '+r.input.act+(r.input.guard?' + Guard':'')+' · '+(r.impact.length?r.impact.map(e=>e.outcome+' at tick '+e.t).join(', '):'no strike receipt required for this transition'):'Staged '+r.mode+' · '+r.action+' · gameplay route unverified';
+ el('audit').textContent=r.review?'First pose pass: '+r.frames.length+' samples · joint-shape change: initiator '+r.review[0].poseChangeMm+' mm / receiver '+r.review[1].poseChangeMm+' mm · largest initiator sample gap '+r.review[0].largestSampleMm+' mm. Gaps span multiple ticks; they are review markers, not proof of snapping.':'Pose pass blocked.';
+ if(frames)paint();
+}
 function filter(){stop();const list=el('list');list.replaceChildren();const matches=rows.filter(r=>(!el('family').value||r.family===el('family').value)&&(!el('group').value||type(r)===el('group').value)&&(r.name+' '+r.id).toLowerCase().includes(el('query').value.toLowerCase()));el('count').textContent=matches.length+' results';el('viewer').hidden=!matches.length;for(const r of matches){const btn=document.createElement('button');btn.textContent=(r.clip?'● ':'○ ')+r.name;btn.onclick=()=>choose(r,btn);list.append(btn)}list.scrollTop=0;list.firstChild?.click()}
 for(const id of ['family','group','query'])el(id).oninput=filter;
-el('time').oninput=paint;el('rotate').onclick=()=>{angle+=Math.PI/4;paint()};el('plus').onclick=()=>{zoom=Math.min(3,zoom*1.2);paint()};el('minus').onclick=()=>{zoom=Math.max(.45,zoom/1.2);paint()};el('fit').onclick=()=>{zoom=1;angle=.36;paint()};
-el('play').onclick=()=>{if(timer)return stop();el('play').textContent='Pause';timer=setInterval(()=>{el('time').value=(+el('time').value+1)%frames.length;paint()},180)};
+el('view').oninput=paint;el('time').oninput=paint;el('rotate').onclick=()=>{el('view').value='free';angle+=Math.PI/4;paint()};el('plus').onclick=()=>{zoom=Math.min(3,zoom*1.2);paint()};el('minus').onclick=()=>{zoom=Math.max(.45,zoom/1.2);paint()};el('fit').onclick=()=>{zoom=1;angle=.36;paint()};
+el('play').onclick=()=>{if(timer)return stop();if(!frames)return;el('play').textContent='Pause';timer=setInterval(()=>{el('time').value=(+el('time').value+1)%frames.length;paint()},180)};
 rows.sort((a,b)=>Number(!!b.clip)-Number(!!a.clip)||a.name.localeCompare(b.name));filter()
 </script></html>
+
