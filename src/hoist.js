@@ -8,7 +8,7 @@ export const jungle = id => id === "signature_dale" || id === "signature_dale_yo
 // Rotating the whole body around the ankles adds the height loss of the
 // trunk to the crouch. Instead rotate about the two hip sockets. Dimensions
 // come from each wrestler's fitted femur, tibia and boot.
-export function baseOfLift(actor, stage, id) {
+export function baseOfLift(actor, stage, id, massRatio=0) {
   const {pivot, contacts:[left,right]} = actor;
   if (!left.leg || !right.leg) return;
   const gather = Math.sin(Math.PI * smooth(stage/.34));
@@ -32,6 +32,16 @@ export function baseOfLift(actor, stage, id) {
   pivot.position.x += (scoop ? .065*(gather-drive) : Math.max(-.13,Math.min(.13,current.x)))-current.x;
   pivot.position.z += (scoop ? depth : Math.max(-.19,Math.min(.11,current.z)))-current.z;
   pivot.position.y += (scoop ? y : Math.min(y+.046,Math.max(y-.045,current.y)))-current.y;
+  // Shift the hips onto the supporting leg during pickup, then counter
+  // the load in front of the chest. Release before the receiver lands.
+  // The leg and hand solvers still own the floor and grip constraints.
+  if(massRatio>0){
+    const load=length*Math.max(.55,Math.min(1.55,massRatio));
+    const lead=scoop?(id==="signature_dale"?1:-1):actor.motion.lead;
+    pivot.position.x+=lead*load*(.021*gather+.012*drive);
+    pivot.position.y-=load*(.029*gather+.013*drive);
+    pivot.position.z-=load*(.012*gather+.024*drive);
+  }
 }
 
 export function releaseArms(stage, side, upper, x, y, z) {

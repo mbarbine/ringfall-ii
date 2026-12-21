@@ -1,3 +1,4 @@
+import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
@@ -1052,6 +1053,11 @@ function hud(m) {
         (f.slot % 2 === 0 ? "RED CORNER" : "BLUE CORNER") +
         (f.slot === seat ? " · YOU" : "");
     const name=displayName(f);
+    const stamina=box.querySelector(".stam");
+    stamina.setAttribute("role","meter");
+    stamina.setAttribute("aria-label",name+" stamina");
+    stamina.setAttribute("aria-valuemin","0");
+    stamina.setAttribute("aria-valuemax","100");
     box.querySelector("h3").textContent = mobile.matches ? name.replace(/\s*[“"][^”"]*[”"]\s*/," ") : name;
     box.classList.toggle("long-name",name.length>20);
     box.querySelector("h3").title = name;
@@ -1158,13 +1164,14 @@ function paintHud(m = match) {
     }
     el.querySelector(".meter b").style.transform="scaleX("+Math.min(1,(p.hp+trail)/100)+")";
     if (el.dataset.impact !== kind) el.dataset.impact=kind;
-    meters[1].style.transform =
-      "scaleX(" +
-      p.stamina /
-        (balance.stamina.baseCap +
-          (p.stats ?? fighters[p.id].stats).stamina *
-            balance.stamina.statScale) +
-      ")";
+    const cap=balance.stamina.baseCap+(p.stats??fighters[p.id].stats).stamina*balance.stamina.statScale;
+    const reserve=Math.max(0,Math.min(1,p.stamina/cap));
+    meters[1].style.transform="scaleX("+reserve+")";
+    const meter=meters[1].parentElement,percent=String(Math.round(reserve*100));
+    if(meter.getAttribute("aria-valuenow")!==percent){
+      meter.setAttribute("aria-valuenow",percent);
+      meter.title="Stamina "+percent+"%";
+    }
     // An opening hit often spends less than one point of health.
     const hp=m.version>=31 && p.hp>99 && p.hp<100?p.hp.toFixed(1):Math.ceil(p.hp);
     const condition=m.version>=39&&!p.eliminated?fighterCondition(p).caption:"";
@@ -1821,8 +1828,10 @@ async function play(
       focusUntil = 0;
       const {localMat,...gameOptions}=selected;
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
-      // Fresh local singles opt in. Replays and branches use the setting
+      // Fresh local cards opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
+      if(!saved && !branch && kineticMode(gameOptions.mode??"singles"))
+        gameOptions.kineticPolicy=kineticPolicy;
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;

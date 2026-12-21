@@ -1,10 +1,11 @@
+import {kineticMode,kinetic,kineticPolicy,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
 import {rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
 import {liveLockFault} from "./hold-stability.js";
-import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord} from "./movement-dynamics.js";
+import {surfaceTraction,steerVelocity,airVelocity,airStep,landingRecord,touchdown,landingRetention} from "./movement-dynamics.js";
 import {normalizeMovementTuning,brakeVelocity,beginSkid,releaseSkid,jumpTakeoff} from "./kinetic-movement.js";
 import {dispatchLiveAction,resolveLiveMat} from "./live-action-pipeline.js";
 import {preservedAuthority,historicalMatchAuthority} from "./archive/authority.js";
@@ -274,6 +275,7 @@ export function createMatch(options = {}) {
   };
   const movementTuning=["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
   if(movementTuning)match.options.movementTuning=movementTuning;
+  if(kineticMode(mode) && options.kineticPolicy===kineticPolicy)match.options.kineticPolicy=kineticPolicy;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
     match.players[1].cornerStyle=Math.floor(sample(match,match.players[1],0,2409)*4);
@@ -2589,6 +2591,8 @@ function advance(m, f, p, input, human=false) {
     if (f.mode === "down") {
       scramble(f,input);
       if(m.version>=38) crawlStep(m,f,p,input,human);
+      if(kinetic(m) && !m.pin && !m.lock && f.stamina<staminaCap(f))
+        f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input));
     }
     if (m.version<24 && longForm(m) && f.mode === "held" && ["punch","kick"].includes(input.act) &&
         counterOpen(f) && f.stamina >= 22 && !f.struggled && f.hp > 45) {
@@ -2692,7 +2696,8 @@ function advance(m, f, p, input, human=false) {
     const mag = Math.hypot(input.x, input.z),
       length = Math.min(1, mag);
     const tuning=m.options.movementTuning,kineticV2=tuning?.version===2;
-    const traction=kineticV2?surfaceTraction(venues[m.options.venue],f.outside,tuning.tractionScale):1;
+    const recovery=kinetic(m);
+    const traction=kineticV2||recovery?surfaceTraction(venues[m.options.venue],f.outside,tuning?.tractionScale):1;
     const heading=m.version>=6&&input.run&&!input.guard&&!input.act&&length>.3?Math.atan2(input.x,input.z):
       p?Math.atan2(p.x-f.x,p.z-f.z):f.angle;
     // Combat commitment keeps its established facing; free movement pivots
@@ -2700,19 +2705,10 @@ function advance(m, f, p, input, human=false) {
     f.angle=kineticV2&&!input.act&&!input.guard&&!f.launch?
       controlledHeading(f.angle,heading,Math.hypot(f.vx,f.vz),traction,DT):heading;
     f.guard = input.guard && f.stamina > 1;
-    const stats = f.stats,
-      max = balance.stamina.baseCap + stats.stamina * balance.stamina.statScale;
-    f.stamina = clamp(
-      f.stamina +
-        DT *
-          (f.guard
-            ? -balance.block.holdDrainPerSecond
-            : input.run && mag
-              ? -3
-              : 12),
-      0,
-      max,
-    );
+    const stats=f.stats;
+    const rate=recovery?recoveryRate(f,input,length):
+      f.guard?-balance.block.holdDrainPerSecond:input.run && mag?-3:12;
+    f.stamina=clamp(f.stamina+DT*rate,0,staminaCap(f));
     if(f.landingMotion&&m.tick-f.landingMotion.t>=12)delete f.landingMotion;
     f.speed =
       length *
@@ -2741,8 +2737,9 @@ function advance(m, f, p, input, human=false) {
             tuning.acceleration,clamp(Math.sqrt(100/fighters[f.id].physics.massKg),.77,1.17),DT);
           f.vx=next.vx;f.vz=next.vz;
         }else{
-          f.vx += ((input.x / (mag || 1)) * desired - f.vx) * weight;
-          f.vz += ((input.z / (mag || 1)) * desired - f.vz) * weight;
+          const push=recovery?plantWeight(weight,f,input,mag,traction):weight;
+          f.vx += ((input.x / (mag || 1)) * desired - f.vx) * push;
+          f.vz += ((input.z / (mag || 1)) * desired - f.vz) * push;
         }
       }
       if (Math.abs(f.vx) < 0.012) f.vx = 0;
@@ -3023,7 +3020,7 @@ function advance(m, f, p, input, human=false) {
           range <= move.maximumRange && f.outside === opponent.outside
             ? clamp(range - close, 0, stride)
             : 0;
-        f.stepIn = { travel, angle: f.angle };
+        f.stepIn = { travel:kinetic(m)?plantedTravel(f,travel):travel, angle:f.angle };
       }
       if (f.stepIn?.travel && f.age <= wind) {
         const ease = (n) => n * n * (3 - 2 * n);
@@ -3278,10 +3275,18 @@ function advance(m, f, p, input, human=false) {
     !["covered", "cover", "held", "thrown", "assist"].includes(f.mode)
   ) {
     const rising = f.mode === "down";
-    const landing=f.mode==="jump"&&f.jumpMotion?.kineticVersion===2?landingRecord(f.jumpMotion,m.tick,surfaceTraction(venues[m.options.venue],f.outside,m.options.movementTuning?.tractionScale),f.vx,f.vz):null;
-    const vx=f.vx,vz=f.vz;
+    let landing=null;
+    if(f.mode==="jump" && (kinetic(m) || f.jumpMotion?.kineticVersion===2)){
+      const grip=surfaceTraction(venues[m.options.venue],f.outside,m.options.movementTuning?.tractionScale);
+      landing=kinetic(m)?touchdown(f.jumpMotion,m.tick,grip,f.vx,f.vz,fighters[f.id].physics.massKg)
+        :landingRecord(f.jumpMotion,m.tick,grip,f.vx,f.vz);
+    }
     ready(f);
-    if(landing){f.landingMotion=landing;f.vx=vx*.55;f.vz=vz*.55;f.speed=Math.hypot(f.vx,f.vz);}
+    if(landing){
+      const retain=kinetic(m)?landingRetention(landing):.55;
+      f.landingMotion=landing;
+      f.vx=landing.vx*retain;f.vz=landing.vz*retain;f.speed=Math.hypot(f.vx,f.vz);
+    }
     if (m.version >= 8 && rising) {
       f.guard = input.guard && f.stamina > 1;
       if (input.act === "action") return;
