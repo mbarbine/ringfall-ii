@@ -499,7 +499,7 @@ export class Arena {
   poseOnDeck(m,house=m) {
     poseCard(this.actors,house,this.blood,this.minimizeMotion.matches);
     const v = venues[this.venueId];
-    const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches) : null;
+    const q = this.deck.length ? deckResponse(v, m.events, m.tick, this.minimizeMotion.matches,m.version>=39?this.actors:null) : null;
     if (q) {
       for (const [i, actor] of this.actors.entries()) {
         const f = m.players[i];

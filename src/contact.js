@@ -341,6 +341,11 @@ export function plantFeet(actor, f, tick) {
         goal.y+=.026*Math.sin(Math.PI*plant);
         // Return to the stance in two steps before the impact clock ends.
         const settle=ease((u-(lead?.84:.72))/(lead?.16:.19));
+        // Anticipate the compact resting stance instead of snapping inward on impact.
+        ideal.copy(foot.ankle);
+        ideal.x+=foot.side*style.width*.45;
+        ideal.z+=foot.side*style.stagger*.86;
+        actor.root.localToWorld(ideal);
         goal.lerp(ideal,settle);
         goal.y+=.018*Math.sin(Math.PI*settle);
       }
@@ -676,8 +681,20 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
     } else if (offset > 0 && radial < margin ** 2) {
       // Preserve the published lift path for every historical pose graph.
       const edge=fitted?ease((margin-Math.sqrt(radial))/.06):1;
+      // Let a rotating rack pass around the crown instead of driving the
+      // hips forward against the supporting hand. Blend both boundaries.
+      const around=receiver.rules>=39 && throws[f.action]?.grip==="rack"?
+        ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
+      let push=Math.min(fitted?.58:.36,offset)*edge;
+      if(around){
+        const gap=ribs.length();
+        if(gap>1e-5){
+          pole.multiplyScalar(push).lerp(ribs.multiplyScalar(Math.max(0,margin-gap)/gap),around);
+          push=1;
+        }
+      }
       pole.applyQuaternion(receiver.root.getWorldQuaternion(rootQ).invert());
-      receiver.pivot.position.addScaledVector(pole, Math.min(fitted?.58:.36, offset) * edge *
+      receiver.pivot.position.addScaledVector(pole,push *
         transfer * ease((u - 0.005) / 0.13) * (1 - ease((u - 0.67) / 0.14)));
       receiver.pivot.updateWorldMatrix(false, true);
     }
@@ -723,6 +740,8 @@ export function lockHands(actor, f, partner) {
         palm.lerp(shoulder,ease(f.age/7));
       }
       palm.lerp(arm.tip.getWorldPosition(wrist),1-weight);
+      const from=actor.liftOrigin?.[actor.contacts.indexOf(c)]?.hand;
+      if(from && f.age<7)palm.lerp(from,1-ease(f.age/7));
       pole.set(c.side,-.82,-.36).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
       solveChain(arm,palm,pole);
     }
@@ -824,7 +843,8 @@ export function lockHands(actor, f, partner) {
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
     palm.lerp(wrist, 1 - fittedWeight*catchUp);
     const from=lifting && actor.liftOrigin?.[i]?.hand;
-    if(from && f.age<6)palm.lerp(from,1-ease(f.age/6));
+    const acquire=from && choreography(f.action)==="lariat"?9:6;
+    if(from && f.age<acquire)palm.lerp(from,1-ease(f.age/acquire));
     pole
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));

@@ -1,0 +1,25 @@
+// src/impact-accent.js
+// Recorded hits only. Never infer a hit from an animation or a move's nominal damage.
+export function impactAccent(m,f){
+ if(!(m.version>=39) || !f.damageMap)return null;
+ const age=m.tick-f.damageMap.t;
+ if(!(age>=0 && age<36))return null;
+ for(let i=m.events.length-1;i>=0;i--){
+  const e=m.events[i];
+  if(e.t<f.damageMap.t)break;
+  if(e.t!==f.damageMap.t || e.defender!==f.slot || e.outcome!=='hit' || !(e.loss>0))continue;
+  const zone=e.zone==='leg'?'leg':e.zone==='head'?'head':'body';
+  const force=Math.min(1.5,Math.max(.2,e.landingForce??e.impulse??.65));
+  const pulse=Math.sin(Math.PI*Math.sqrt(age/36))**2*Math.min(1,force);
+  return {zone,pulse,force,age};
+ }
+ return null;
+}
+
+// A heavier landing displaces the canvas further. Limit the extra deflection
+// so the active contacts can follow it. Never add a deck event on a miss.
+export function deckGain(e,players){
+ if(!players || e.outcome!=='hit' || !(e.loss>0) || !Number.isFinite(e.landingForce))return 1;
+ const mass=players[e.defender]?.mass;
+ return Number.isFinite(mass)?Math.max(.86,Math.min(1.16,1+.15*(mass/105-1)+.12*(e.landingForce-1))):1;
+}

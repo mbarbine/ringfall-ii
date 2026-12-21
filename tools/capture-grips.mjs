@@ -2,12 +2,12 @@
 // Run from the repository root with Chromium installed by Playwright and ffmpeg on PATH.
 import {chromium} from 'playwright';
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdirSync,writeFileSync,appendFileSync,copyFileSync} from 'node:fs';
+import {readFileSync,existsSync,mkdirSync,writeFileSync,appendFileSync,copyFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const out='docs/evidence/rendered';
 for(const path of [out,'shots','film'])mkdirSync(path,{recursive:true});
 const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
-try{
+async function run(){
  const page=await browser.newPage({viewport:{width:400,height:225}});
  const failures=[];
  page.on('pageerror',e=>failures.push(e.message));
@@ -30,6 +30,20 @@ try{
  };
  const names=await page.evaluate(setup);
  const jpeg=body=>Buffer.from(body.split(',')[1],'base64');
+ if(process.argv.includes('--impacts')){
+  const {captureImpacts}=await import('./capture-impacts.mjs');
+  const rows=['roster','exits'].flatMap(name=>JSON.parse(readFileSync(out+'/'+name+'.json','utf8')));
+  await captureImpacts(page,rows,out);
+  assert.deepEqual(failures,[]);
+  return;
+ }
+ if(process.argv.includes('--roster') || process.argv.includes('--exits')){
+  const {captureRoster}=await import('./capture-roster.mjs');
+  const close=process.argv.includes('--exits');
+  await captureRoster(page,JSON.parse(readFileSync(out+(close?'/exits.json':'/roster.json'),'utf8')),out,close);
+  assert.deepEqual(failures,[]);
+  return;
+ }
  writeFileSync('shots/log.jsonl','');
  for(const id of names){
   const {image,...row}=await page.evaluate(id=>audit.show(arena,id,id==='whip'?45:id==='corner_smash'?109:.5),id);
@@ -58,4 +72,5 @@ try{
  assert.deepEqual(failures,[]);
  writeFileSync(out+'/frames.jsonl',frames.map(r=>JSON.stringify(r)).join('\n')+'\n');
  await import('./build-review.mjs');
-}finally{await browser.close()}
+}
+try{await run()}finally{await browser.close()}

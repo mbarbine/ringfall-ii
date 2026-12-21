@@ -48,7 +48,8 @@ export function lariatFall(actor,f,owner) {
 // a lariat catches the upper chest, then the arm releases as the body falls.
 export function lariatContact(owner,f,receiver) {
   if(!receiver || f.mode!=="throw" || f.rack || choreography(f.action)!=="lariat")return;
-  const u=throwStage(f),drive=smooth((u-.025)/.21)*(1-smooth((u-.34)/.22));
+  const u=throwStage(f),knee=owner.rules>=39 && /knee/.test(baseMove(f.action));
+  const drive=smooth(knee?u/.26:(u-.025)/.21)*(1-smooth((u-.34)/.22));
   if(!drive)return;
   const side=owner.motion.lead,c=owner.contacts[side<0?0:1];
   owner.root.getWorldQuaternion(world);

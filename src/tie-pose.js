@@ -105,6 +105,15 @@ export function poseTie(owner,receiver,f,p) {
   const side=owner.motion.lead, collar=side<0?0:1, check=1-collar;
   const upper=owner.contacts[collar].arm, lower=owner.contacts[check].arm;
   const facing=receiver.contacts[check].arm, post=receiver.contacts[collar].arm;
+  if(owner.rules>=39 && !f.inside){
+    upper.upper.getWorldPosition(shoulder);
+    receiver.bones.head.getWorldPosition(aim);
+    aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(owner.root.quaternion));
+    const space=Math.max(0,jointReach(upper,0)+.025-shoulder.distanceTo(aim));
+    // Make elbow room above the planted hips when the collar is inside the fold limit.
+    if(space)owner.bones.chest.rotateZ(-side*Math.min(.30,space*4)*weight);
+    if(space)owner.root.updateMatrixWorld(true);
+  }
   owner.root.getWorldQuaternion(turn);
   receiver.bones.head.getWorldPosition(aim);
   aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(turn));

@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {impactAccent} from "./impact-accent.js";
 import {sellRelease} from "./release-weight.js";
 import { poseCard as poseRules30 } from "./legacy/rules30/src/ensemble.js";
 import { poseCard as poseRules31 } from "./legacy/rules31/src/ensemble.js";
@@ -55,6 +56,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(actor.qualification)actor.qualification={};
     actor.discipline=m.version>=31 && f.slot===0?m.options?.discipline:f.cornerStyle;
     const gear=heldPiece(m,f.slot);
+    actor.impactAccent=reduced?null:impactAccent(m,f);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
     if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
     if(m.version>=39&&!reduced&&!gear){

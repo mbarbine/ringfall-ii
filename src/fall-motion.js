@@ -39,6 +39,8 @@ export function fallMotion(actor,f,m) {
     (actor.mat.strikePlan&&actor.mat.strikePlan.direction!=="backward"?smooth((f.age-actor.mat.directionalEnd)/6):1);
   if(actor.mat.strikePlan&&!gain)return;
   const t=age/60;
+  const accent=m.version>=39 && actor.impactAccent;
+  const shock=accent?.pulse??0;
   const shake=spring(t,21,6.5)*gain;
   const neck=spring(t-.035,26,7.1)*gain;
   if(hit?.branch && hit.t===m.tick-age) {
@@ -56,6 +58,7 @@ export function fallMotion(actor,f,m) {
     actor.pivot.position.y+=rebound(t,fall.direction==="backward"?1.04:.83,mat?.26:.16)*gain;
     chest.rotateZ(side*.15*shake);
   }
+  if(shock)chest.rotateZ(side*(accent.zone==="body"?.095:.042)*shock*gain);
   chest.rotateY(side*.29*shake);
   chest.rotateX(.14*shake);
   head.rotateX(-.17*neck);
@@ -78,7 +81,8 @@ export function fallMotion(actor,f,m) {
       const full=m.version>=26 && !actor.lightRig;
       const bounce=mat?.44:m.options.venue==="yard"?.19:.27;
       const height=full?articulatedLift(time,chain,arm,velocity,bounce):NaN;
-      const lift=(Number.isFinite(height)?height:rebound(time,velocity,bounce))*gain;
+      const response=shock && (arm?accent.zone==="head":accent.zone==="leg")?1+.18*shock:1;
+      const lift=response*(Number.isFinite(height)?height:rebound(time,velocity,bounce))*gain;
       chain.tip.getWorldPosition(target);
       offset.set(c.side*(arm?.24:.13)*sweep,lift,(arm?-.19:.10)*sweep)
         .applyQuaternion(actor.root.quaternion);

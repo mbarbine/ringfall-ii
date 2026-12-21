@@ -606,6 +606,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       blood,
       tick,
     );
+    const hit=a.rules>=39 && a.impactAccent;
+    if(hit?.pulse){
+      // A brief flinch, then return to the actual accumulated contusion.
+      const face=hit.zone==="head",body=hit.zone==="body";
+      surface.look.value.y=Math.max(surface.look.value.y,hit.pulse*(face?.96:.69));
+      surface.jaw.value=Math.max(surface.jaw.value,hit.pulse*(body?.88:.61));
+      const tint=1+.24*hit.pulse;
+      if(face)surface.headInjury.value.multiplyScalar(tint).clampScalar(0,1);
+      else {
+        const bruise=surface.bruises.value;
+        for(const k of body?["x","y"]:["z","w"])bruise[k]=Math.min(1,bruise[k]*tint);
+      }
+    }
   }
   const pivot = a.pivot;
   a.root.position.set(

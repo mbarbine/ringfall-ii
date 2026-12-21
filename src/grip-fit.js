@@ -3,7 +3,8 @@ import {Vector3,Quaternion} from "three";
 import {throws} from "./spotbook.js";
 import {smooth} from "./motion.js";
 import {choreography} from "./movebook.js";
-
+import {jointReach} from "./joint-constraints.js";
+const socket=new Vector3(),axis=new Vector3();
 const point=new Vector3(), next=new Vector3(), offset=new Vector3();
 const center=new Vector3(), direction=new Vector3(), inside=new Vector3();
 const from=new Quaternion(), turn=new Quaternion(), goal=new Quaternion(), parent=new Quaternion();
@@ -74,6 +75,22 @@ export function supportGrip(out,actor,other,f,i) {
     other.bones.pelvis.getWorldPosition(out).lerp(other.bones.chest.getWorldPosition(next),
       grip==="rack"?.78:lead?.52:.12);
     c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(grip==="rack"?.19:.183);
+  }
+  if(actor.rules>=39 && grip==="rack"){
+    // A folded elbow cannot place a hand at its own shoulder. Rotate
+    // the hold around the same padded surface toward the outer flank.
+    const radius=offset.length(),minimum=jointReach(c.arm,0)+.008;
+    c.arm.upper.getWorldPosition(socket).sub(out);
+    const distance=socket.length();
+    if(radius>1e-6 && distance>1e-6 && Math.abs(distance-radius)<minimum){
+      socket.divideScalar(distance);
+      const cosine=Math.max(-1,Math.min(1,(distance*distance+radius*radius-minimum*minimum)/(2*distance*radius)));
+      axis.set(c.side,0,0).applyQuaternion(actor.root.quaternion);
+      axis.addScaledVector(socket,-axis.dot(socket));
+      if(axis.lengthSq()<1e-8)axis.set(0,1,0).applyQuaternion(actor.root.quaternion).cross(socket);
+      axis.normalize();
+      offset.copy(socket).multiplyScalar(radius*cosine).addScaledVector(axis,radius*Math.sqrt(1-cosine*cosine));
+    }
   }
   (c.gripCenter??=new Vector3()).copy(out);
   out.add(offset);

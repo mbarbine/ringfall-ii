@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Contact review</title>
+<style>
+body{background:#0a1017;color:#edf4fd;font:16px/1.55 system-ui;margin:3vw auto;padding:0 3vw;max-width:1240px}
+a,b,small,summary{color:#77e5cc}h1{font-size:clamp(30px,5vw,60px);margin:6px 0}h2{margin-bottom:0;line-height:1.2}
+p{max-width:90ch;color:#c3cfdb}button,input,select{color:inherit;background:#182432;border:1px solid #567087;border-radius:6px;padding:10px;font:inherit;max-width:100%}
+button,select,summary,img{cursor:pointer}header{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;background:#0a1017;position:sticky;top:0}button[aria-pressed=true]{background:#77e5cc;color:#0a1017}
+article{border-top:1px solid #425366;padding:18px 0}section{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}figure{margin:0}img{width:100%;display:block;border-radius:4px}figcaption{padding:6px 0;color:#becfdb;font:14px monospace}dialog{background:#101822;color:white;border:none;width:min(90vw,960px)}dialog::backdrop{background:#03070dee}table{border-collapse:collapse;font-size:14px;width:100%;white-space:nowrap}th,td{text-align:left;border-bottom:1px solid #344553;padding:7px}div.scroll{overflow:auto}code{color:#a0b5c9}summary{padding:8px 0} @media(max-width:680px){section{grid-template-columns:1fr}header{position:static}input{width:90%}}
+</style>
+<a href="index.html">← Movement library</a><h1>Contact review</h1>
+<b>23 wrestlers　 /　 164 routes　 /　 273 frames</b>
+<p>Seed 17 · Dome · Chromium WebGL · Performance. Grapple first, then zero reserve. Each short wrestler faces the heaviest opponent and each taller wrestler faces the shortest. Both take the lead. Select a frame to enlarge it.</p>
+<header><button>Roster</button><button>Carry exits</button><button>Impact</button><button>Move checklist</button>
+<input type="search" placeholder="Wrestler, move or ID" aria-label="Search">
+<select aria-label="Filter"></select></header>
+<b id="count"></b><p id="note"></p><main></main>
+<dialog><button>Close</button><p></p><img alt="Enlarged inspection frame"></dialog>
+<script>const pairs=[],impacts=[],data=/*DATA*/;</script>
+<!--scripts-->
+<script>
+const {rows,names,registry}=data,$=s=>document.querySelector(s),list=$('main'),input=$('input'),filter=$('select');
+const fighter=id=>names[id][0]+' · '+names[id][1]+' cm · '+names[id][2]+' kg';
+const label=id=>registry.find(m=>m[0]===id)?.[1]??id;
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const match=s=>s.toLowerCase().includes(input.value.toLowerCase().trim());
+const cues={quick:'Hit, guard, short miss and immediately chained input',heavy:'Windup, interruption, stagger and knockdown direction',grapple:'Grip, weight transfer, release and landing',clinch:'Wrist control, short contact and break',mat:'Ground clearance, pin escape and stand-up',ground:'Mat contact, grounded reaction and return of control',prop:'Object contact, drop and surface response',flight:'Launch, trajectory, miss and recovery',aerial:'Takeoff, standing or grounded contact and miss',finisher:'Eligibility, reversal window, impact camera and recovery',utility:'Legal context, cancellation and return of control'};
+let mode=0;
+function switchMode(i){
+ mode=i;input.value='';
+ document.querySelectorAll('header button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ const opts=i===3?['All categories','Needs sequence','Impact sampled',...new Set(registry.map(r=>r[2]))]:['All wrestlers',...Object.keys(names).sort()];
+ filter.replaceChildren(...opts.map(k=>new Option(names[k]?.[0]??k,k)));
+ draw();
+}
+function draw(){
+ const pick=filter.value;
+ list.replaceChildren();
+ $('#note').textContent=[
+ 'One photographed route per direction. Table values are millimetres. Collar measures palm error at tick 20. Support measures wrist error during 32–49% of the throw where a target exists. A dash means unmeasured. Drive is vertical hip travel. Hand is peak load step. Hip, head and boot show impact steps.',
+ 'Fixed inspection lens. Four directions across the largest height and mass gaps. Each input follows Lift. The first frame shows the carry, the second the cast and the third impact. Wrist support on carries remains unscored.',
+ 'Fixed inspection lens. Impact, +6 and +18 ticks. Injury is the highest shader input. Deck is peak absolute modal amplitude in mm. Neither measures visible pixels. Look for repeated reactions, sliding or clipping. Full solver checks run separately.',
+ 'Coverage in this batch. Every entry still needs a continuous speed, recovery, replay and device review. Catalog frames can be staged. For damaging hits check location, side, recoil, conditional fall, injury and surface. Verify no new injury on a miss. Use the Impact tab to find sampled moves.'
+ ][mode];
+ if(mode===3){
+  for(const [id,name,cat,damage,atlas] of registry){
+   const sampled=impacts.some(x=>x.move===id);
+   if(!match([id,name,cat].join(' ')) || !(pick==='All categories'||pick===cat||pick===(sampled?'Impact sampled':'Needs sequence')))continue;
+   const el=document.createElement('details');
+   el.innerHTML='<summary>'+esc(name)+' · '+cat+' · '+(sampled?'Impact sampled':atlas?'Catalog frame':'Needs sequence')+'</summary><code>'+esc(id)+'</code><p>'+cues[cat]+'. '+(damage>0?'Confirm hit versus defense, directional reaction and visible wear.':'Verify no unintended damage or fall.')+' Check canvas, ropes, objects or floor only where involved.</p>';
+   list.append(el);
+  }
+ }else for(const item of mode===2?impacts:pairs){
+  const {owner,receiver,name,frames}=item;
+  const subset=rows.filter(r=>r.owner===owner&&r.receiver===receiver);
+  const isExit=frames[0].receiver==='carried';
+  if(mode!==2 && isExit!==(mode===1))continue;
+  const group=mode===0?subset.filter(r=>['Slam','Throw','Lift → Slam'].includes(r.name)):subset.filter(r=>r.name===name);
+  const r=group.find(r=>r.name===name);
+  if(pick!=='All wrestlers'&&![owner,receiver].includes(pick))continue;
+  if(!match([owner,receiver,fighter(owner),fighter(receiver),...group.flatMap(x=>[x.name,x.move,label(x.move)])].join(' ')))continue;
+  const el=document.createElement('article');
+  el.innerHTML='<small>'+esc(fighter(owner))+' → '+esc(fighter(receiver))+'</small><h2>'+esc(label(r.move))+'</h2><p>'+esc(name)+' · '+esc(r.move)+' · impact '+r.tick+'</p><section></section>';
+  for(const f of frames){
+   const fig=document.createElement('figure'),cap='Tick '+f.tick+' · '+(mode===2?'injury '+f.injury.toFixed(2)+' · deck '+(f.deck*1000).toFixed(1):f.receiver);
+   fig.innerHTML='<img loading="lazy" alt="'+esc(r.move)+' '+cap+'" src="'+f.src+'"><figcaption>'+cap+'</figcaption>';
+   fig.querySelector('img').onclick=()=>{$('dialog img').src=f.src;$('dialog p').textContent=label(r.move)+' · '+cap;$('dialog').showModal()};
+   el.querySelector('section').append(fig);
+  }
+  list.append(el);
+  if(mode!==2)el.insertAdjacentHTML('beforeend','<div class="scroll"><table><tr>'+['Input','Move','Collar','Support','Drive','Hand','Hip','Head','Boot','Tick'].map(t=>'<th>'+t+'</th>').join('')+'</tr>'+group.map(x=>'<tr>'+[x.name,label(x.move),x.collar,x.support??'—',x.drive,x.loadHand,x.hip,x.head,x.foot,x.tick].map(t=>'<td>'+esc(t)+'</td>').join('')+'</tr>').join('')+'</table></div>');
+ }
+ $('#count').textContent=list.children.length+(mode===3?' registry entries':' sequences');
+}
+document.querySelectorAll('header button').forEach((b,i)=>b.onclick=()=>switchMode(i));
+$('dialog button').onclick=()=>$('dialog').close();
+input.oninput=filter.onchange=draw;switchMode(0);
+</script></html>

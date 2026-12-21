@@ -172,10 +172,12 @@ export function articulatedFall(actor,f,m,reduced=false) {
       lift39=Math.max(headLift39,torsoLift39);
     }
     const bend=angularImpulse(time,force*1.6),neck=angularImpulse(Math.max(0,time-.022),force*2.1,125,15,.24);
-    actor.bones.chest.rotateX(bend*.52*fade);
+    const accent=!reduced && m.version>=39 && actor.impactAccent;
+    const response=(accent?.pulse??0)*weight;
+    actor.bones.chest.rotateX(bend*(.52+(accent?.zone==="body"?.28:0)*response)*fade);
     actor.bones.chest.rotateZ(side*bend*.76*fade);
     actor.bones.head.rotateX(-neck*.78*fade);
-    actor.bones.head.rotateY(side*neck*.8*fade);
+    actor.bones.head.rotateY(side*neck*(.8+(accent?.zone==="head"?.18:0)*response)*fade);
     if(!reduced){
       // A small coupled angular response transfers load from trunk to neck.
       // The existing head clearance and limb IK remain responsible for contacts.
