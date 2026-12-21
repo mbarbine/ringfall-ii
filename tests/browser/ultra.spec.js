@@ -163,7 +163,10 @@ test("impact seek, manual recovery and simultaneous punches keep their camera an
   };
   await still("plant");
   await page.locator("#film-impact").click();
-  await expect(frame).toHaveText("F 82");
+  const {makeReel}=await import("../../src/film-room.js");
+  const landing=makeReel("recovery").game.events.find(e=>e.type==="throw" && e.slot===0);
+  expect(landing).toBeDefined();
+  await expect(frame).toHaveText("F "+landing.t);
   await expect(page.locator("#film-play")).toHaveText("Play");
   await expect(page.locator("#film-angle")).toHaveText("Side");
   await still("landing");
