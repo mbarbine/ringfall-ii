@@ -4,6 +4,10 @@
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
 
+## 0.7 Kinetic candidate · unreleased
+
+Fresh local matches accept [one late strike after a dodge](controls.md#striking-after-a-dodge). Exhausted wrestlers recover a little faster while resting, and held Guard waits for enough reserve to stay up. Opponents can read a visible wind-up before deciding to defend. Front throws now share a flight clock and ease the receiver away from the ropes before landing. Performance mode reduces rendering resolution during sustained stalls and restores it as frame times recover. See [qualification and remaining checks](evidence/kinetic-response.md).
+
 ## Contact Repair · 0.5.1 · rules 39
 
 This revision combines [main through `75a5a692`](https://github.com/mbarbine/plathorm-FRWF-2/commit/75a5a69279adc0535ffa30df0b7cf814a897bfd6) with Contact Repair `d9b9a70` and separately captured room changes. See the [source review](branch-review.md) for provenance and the [0.5.1 validation record](evidence/0.5.1-validation.md) for checks, remaining gaps and publication status.

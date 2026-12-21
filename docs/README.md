@@ -51,6 +51,8 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 
 ## Existing implementation archive
 
+[Kinetic dodge replies and landings](evidence/kinetic-response.md) records mirrored throw checks, fatigue and CPU comparisons, replay compatibility and rendering measurements.
+
 [Kinetic recovery and standing combat](evidence/kinetic-recovery.md) tracks reserve rates, CPU spacing and counters, throw support, jump landings and replay compatibility.
 
 [Object, rope and aerial discovery review](evidence/contextual-actions-2026-12-21.md) records the scoped control changes, actual stepper/browser evidence and remaining acceptance limits. [Automatic contextual choices](controls.md#automatic-contextual-choices) is the player-facing guide.
