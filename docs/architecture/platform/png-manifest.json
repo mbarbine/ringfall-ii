@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "baseline": "ce6795b2eb121d65d971ea943cea10a737a961ac",
+  "diagrams": [
+    {
+      "phase": "A0",
+      "id": "combat-platform",
+      "path": "png/A0-combat-platform.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91489,
+      "sha256": "8a394a1810b8e1b967f5bf964a356a1209b6da70977185baf1a6b0790be6ef5a"
+    },
+    {
+      "phase": "A1",
+      "id": "cinematic-realism",
+      "path": "png/A1-cinematic-realism.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 96335,
+      "sha256": "dbf601f7f432544a76cad0d87aa2957b80f1c4af0366a53b495ef8daeb1cde92"
+    },
+    {
+      "phase": "A2",
+      "id": "repertoire-completeness",
+      "path": "png/A2-repertoire-completeness.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91123,
+      "sha256": "1adc43e3b2b95646f698fe0b5329e0aa7fa67d8c4646286b908bcf4e2fb667df"
+    },
+    {
+      "phase": "A3",
+      "id": "living-world",
+      "path": "png/A3-living-world.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91033,
+      "sha256": "0953fb73852d7b1ef4efd8a62c38732314ba712627202c8569d9d3a8a99c556c"
+    },
+    {
+      "phase": "A4",
+      "id": "vertical-combat",
+      "path": "png/A4-vertical-combat.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 92595,
+      "sha256": "4f114cea95790126a41a98df3a450901b0117a53f30dfb6798dc8168c7a0a05c"
+    },
+    {
+      "phase": "A5",
+      "id": "spatial-ar",
+      "path": "png/A5-spatial-ar.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 91172,
+      "sha256": "6bfb544ae6f68861e06565ca123e0616b7a3ed7a0649a536cefcdbc236e15946"
+    },
+    {
+      "phase": "A6",
+      "id": "fictional-impact",
+      "path": "png/A6-fictional-impact.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 95605,
+      "sha256": "a5028ffff48269fd1b90f49b97ea377a68f20d08f40d30029b1c26d96a6b96af"
+    },
+    {
+      "phase": "A7",
+      "id": "platform-integration",
+      "path": "png/A7-platform-integration.png",
+      "width": 1600,
+      "height": 960,
+      "bytes": 95210,
+      "sha256": "e5adc3d3854bace959eae9a0924253a09f776470791c6e6050e26163738cd58d"
+    }
+  ]
+}
