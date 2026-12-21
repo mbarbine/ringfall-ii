@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF II · Motion review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1240px;padding:18px clamp(12px,3vw,38px) 64px;font:16px/1.5 system-ui;color:#e7edf4;background:#091118}
+h1,h2,h3,p{margin:.4em 0}h1{font:italic 900 clamp(29px,5vw,53px)/1.1 system-ui;letter-spacing:-.04em}h2{font-size:21px}
+p,small,figcaption{color:#aabcc9}a{color:#8bdfcf;text-underline-offset:.22em}nav,.line{display:flex;flex-wrap:wrap;align-items:center;gap:9px 16px}
+nav{font-size:14px;justify-content:space-between;margin-bottom:1.5em}nav b,small,output{font:600 13px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.05em}nav b,output,strong{color:#ffba83}
+.line label{flex:1 1 255px;min-width:0;color:#bac9d6;font-size:14px}select,button,summary{font:inherit;color:inherit;cursor:pointer}
+select,button{border:1px solid #394c5d;border-radius:6px;background:#15232f;padding:9px 12px;max-width:100%}
+label select{display:block;width:100%;margin-top:4px;color:#fff}button:hover,button[aria-pressed=true]{border-color:#85dfc9;background:#1b413f}
+:focus-visible{outline:3px solid #ffba83;outline-offset:2px}section,details{padding-top:18px;margin-top:20px;border-top:1px solid #31404b}
+#inspect{padding:16px;background:#101d28;border:1px solid #253948;border-radius:10px}
+#screen,#bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+#screen:has(#prior[hidden]){grid-template-columns:1fr;max-width:820px;margin:auto}
+figure{margin:0;min-width:0}img,video{width:100%;display:block;border-radius:5px;aspect-ratio:16/9;object-fit:contain;background:#060b11}
+figcaption{margin-bottom:5px;font-size:14px}button img{border-radius:3px}#strip{display:flex;overflow-x:auto;gap:7px;padding:6px 3px}
+#strip button{min-width:120px;padding:4px;font:13px/1.6 ui-monospace,monospace}#strip img{margin-bottom:4px}
+#strip [aria-pressed=true]{box-shadow:0 0 0 2px #8bdfcf}#strip [data-event=true]{color:#ffba83}
+input{accent-color:#85dfc9;flex:1;width:100px}#ticks{margin-top:12px;gap:8px}
+#cue{color:#f1f5f7}#bottom>div{min-width:0}#film select{width:94px}#film .line{margin-top:10px;gap:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:7px 5px;text-align:right;border-bottom:1px solid #253948}
+th{color:#aabcc9;font-weight:500}td:first-child,th:first-child{text-align:left}td:last-child{color:#98e6d4}#log{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#log button{font-size:14px}#pair{font-size:15px;margin-top:12px}#cases{max-height:355px;overflow:auto}#cases td{white-space:nowrap}#cases tr:hover{background:#132733}
+#keys{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}#keys button,#draws button{padding:3px}#draws div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));gap:6px}#draws button{font-size:14px}#draws h3{margin-top:1em}summary{font-weight:650}dialog{width:min(98vw,1100px);background:#0b1720;color:white;border:1px solid #496477}dialog::backdrop{background:#010407de}
+dialog img{aspect-ratio:auto;max-height:80vh}dialog button{margin-top:8px}#screen button{padding:0;width:100%}
+[hidden]{display:none!important}
+@media(max-width:720px){#screen,#bottom,#keys{grid-template-columns:1fr}#inspect{padding:9px}#strip button{min-width:102px}nav b{width:100%}body{font-size:15px}th,td{padding:6px 3px}}
+</style></head>
+<body>
+<nav><b>FRWF II　 /　 Review 05</b><a href="index.html">Library</a><a href="quality.html">All 539 moves</a><a href="exchange.html">Counter routes</a><a href="continuity-review.md">Test notes</a></nav>
+<h1>Throw, contact &amp; recovery</h1>
+<p>Compare the same game tick across builds. Inspect 13 routes, 26 captured sequences and 400 paired rig checks.</p>
+<section id="inspect">
+<div class="line"><label>Move or collision<select id="move"></select></label><label>Attacker → receiver · render setting<select id="view"></select></label></div>
+<p id="pair"></p><p id="cue"></p>
+<div id="log"></div>
+<div id="screen">
+<figure id="prior"><figcaption>Before · 0b8a645</figcaption><button aria-label="Enlarge baseline"><img id="old" alt="Baseline gameplay"></button></figure>
+<figure><figcaption id="now"></figcaption><button aria-label="Enlarge current frame"><img id="new" alt="Current gameplay"></button></figure>
+</div>
+<div class="line" id="ticks"><button id="back" aria-label="Previous sample">←</button><input type="range" id="slider" min="0" step="1" aria-label="Recorded samples"><button id="next" aria-label="Next sample">→</button><output id="position"></output></div>
+<div id="strip"></div>
+<p id="readout"></p><small>Selected samples · Arrow keys step through captured views · Click to enlarge</small>
+</section>
+<section id="bottom">
+<div><h2>Largest step across matchups</h2>
+<p id="measure"></p>
+<table><thead><tr><th>Joint measurement</th><th>Before</th><th>Current</th></tr></thead><tbody id="stats"></tbody></table>
+<p>Distances in mm, angles in degrees. Each peak can come from a different pairing. Joint spacing alone cannot confirm mesh contact.</p></div>
+<div id="film"><h2>Continuous playback</h2><p id="clip"></p>
+<video id="video" controls playsinline muted preload="auto"></video>
+<div class="line"><button id="prevTick">−1 tick</button><button id="nextTick">+1 tick</button><button id="impact">Impact</button>
+<select id="speed" aria-label="Film speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>1×</option></select><output id="clock"></output></div>
+</div>
+<div id="noFilm"><h2>Sequence notes</h2><p id="steps"></p><p>Only sampled frames are available for this pairing. Continuous footage is available for Riptide, Hook Sweep and the table break.</p></div>
+</section>
+<details><summary id="detail"></summary><p>Each row shows the receiver’s current rig. Landing covers the impact tick and the next five ticks. Floor is the minimum estimated clearance after impact. Scroll for all trials.</p>
+<div id="cases"><table><thead><tr><th>Attacker → receiver</th><th>Setting</th><th>Hip</th><th>Head</th><th>Turn</th><th>Boot</th><th>Landing</th><th>Floor</th></tr></thead><tbody id="list"></tbody></table></div></details>
+<section><h2>Live control checks</h2><p id="receipt"></p><div id="draws"></div><p>Live arena samples above use the rendered pose clock. The screenshots below include the controls and can arrive after the move.</p><div id="keys"></div><p>Keyboard approach and grip, then one click on the advertised Slam. The fourth frame is a separate timed guard and keyboard Kick. Each screenshot spans a tick range. The replay above uses controlled starting positions.</p></section>
+<dialog><img alt="Enlarged gameplay"><button id="close">Close</button></dialog>
+<script>const continuityViews=[],continuityFilms={},data=/*DATA*/;</script>
+<!--scripts-->
+<script>
+const $=id=>document.getElementById(id),video=$('video'),views=continuityViews.slice(0,data.views);
+const current=()=>views[+$('view').value],title=id=>data.people[id].name;
+const option=(k,label)=>new Option(label,k);
+// Start on the load or interrupted support where the relevant difference is visible.
+const reviewTick={tide_side_toss:r=>r.reply+10,return_sweep_kick:r=>r.events.at(-1).t+7,
+ rail:()=>66,chair:()=>26,table:()=>64};
+const label={peak:'Hip / tick',turn:'Hip rotation / tick',head:'Head / tick',feet:'Boot / tick',landing:'Boot / landing window',seam:'Hip at touchdown',gap:'Contact joint spacing'};
+function sides(r){
+ const seat=r.reply?r.slot:1-r.slot;
+ return [r.ids[1-seat],r.ids[seat]];
+}
+function row(body,values){
+ const tr=document.createElement('tr');
+ for(const x of values){const td=document.createElement('td');td.textContent=x;tr.append(td)}
+ $(body).append(tr);
+}
+function button(el,name,fn){
+ const b=document.createElement('button');b.textContent=name;b.onclick=fn;$(el).append(b);return b;
+}
+function expand(img){
+ const d=document.querySelector('dialog');d.querySelector('img').src=img.src;d.showModal();
+}
+$('close').onclick=()=>document.querySelector('dialog').close();
+for(const img of document.querySelectorAll('#screen img'))img.parentElement.onclick=()=>expand(img);
+for(const m of data.moves)$('move').add(option(m.id,m.name));
+function select(id){
+ const m=data.moves.find(x=>x.id===id)??data.moves[0];
+ $('move').value=m.id;
+ $('view').replaceChildren();
+ views.forEach(({run:r,cinema},i)=>{
+  if(r.id===m.id)$('view').add(option(i,sides(r).map(title).join(' → ')+(r.worn?' · worn':'')+(cinema?' · Cinema':' · Performance')));
+ });
+ $('stats').replaceChildren();$('list').replaceChildren();
+ $('measure').textContent=m.checks+' full-rig trials · both directions · fresh receivers';
+ for(const [k,a,b] of m.comparisons)row('stats',[label[k],a,b]);
+ const group=data.current.filter(r=>r.id===m.id);
+ $('detail').textContent='Individual rig checks ('+group.length+')';
+ for(const r of group){
+  const seat=m.code.startsWith('env_')?r.slot:1-r.slot;
+  row('list',[[r.ids[seat],r.ids[1-seat]].map(title).join(' → '),r.light?'Light':r.reduced?'Reduced':r.worn?'Worn':'Full',r.peak,r.head,r.turn,r.feet,r.landing,r.low]);
+ }
+ $('cue').textContent=m.cue;
+ $('steps').textContent=m.steps;
+ draw();
+}
+function draw(){
+ const i=+$('view').value,v=current(),r=v.run;
+ const hit=r.events.find(e=>e.result==='hit');
+ $('pair').textContent=sides(r).map(k=>{const p=data.people[k];return p.name+' · '+p.height.toFixed(2)+' m · '+p.mass+' kg'}).join(' → ');
+ $('prior').hidden=i>=data.history;
+ if($('prior').hidden)$('old').removeAttribute('src');
+ $('slider').max=v.frames.length-1;
+ $('strip').replaceChildren();$('log').replaceChildren();
+ const cue=reviewTick[r.id]?.(r);
+ const focus=v.frames.findIndex(f=>f.tick===cue);
+ if(focus>=0)button('log','Review tick · '+cue,()=>step(focus));
+ for(const e of r.events){
+  const j=v.frames.findIndex(f=>f.tick===e.t);
+  if(j>=0)button('log',e.type+' · '+e.t,()=>step(j));
+ }
+ for(const [j,f] of v.frames.entries()){
+  const b=button('strip',f.tick+' · '+(f.angle==='Hard cam'?'Hard':f.angle),()=>step(j));
+  b.dataset.event=r.events.some(e=>e.t===f.tick);
+  const img=new Image();img.alt='';img.src=f.src;b.prepend(img);
+ }
+ video.pause();
+ const show=data.films.includes(r.id)&&i===views.findIndex(x=>x.run.id===r.id);
+ $('film').hidden=!show;$('noFilm').hidden=show;
+ if(show){
+  video.src=continuityFilms[r.id];
+  video.defaultPlaybackRate=video.playbackRate=+$('speed').value;
+  $('clip').textContent='Auto · Performance · 60 ticks/s · silent';
+ }
+ step(focus>=0?focus:v.frames.findIndex(f=>f.tick===hit.t));
+}
+function step(j){
+ const v=current(),which=+$('view').value;
+ j=Math.max(0,Math.min(v.frames.length-1,j));
+ const f=v.frames[j];
+ $('slider').value=j;
+ $('new').src=f.src;
+ if(which<data.history)$('old').src=continuityViews[data.views+which].frames[j].src;
+ $('now').textContent='Current · '+f.angle+' · tick '+f.tick;
+ $('position').textContent=(j+1)+' / '+v.frames.length;
+ $('readout').textContent='Attacker '+f.owner+' · receiver '+f.receiver+' · wear signal '+f.wear+' · both ready at tick '+v.run.done;
+ const strip=$('strip');
+ [...strip.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(j===k)));
+ const b=strip.children[j];strip.scrollLeft=b.offsetLeft-strip.firstChild.offsetLeft-(strip.clientWidth-b.clientWidth)/2;
+}
+$('move').onchange=()=>{location.hash=$('move').value};
+window.onhashchange=()=>select(location.hash.slice(1));
+$('view').onchange=draw;
+$('slider').oninput=()=>step(+$('slider').value);
+$('back').onclick=()=>step(+$('slider').value-1);
+$('next').onclick=()=>step(+$('slider').value+1);
+window.onkeydown=e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog').open||['INPUT','SELECT','VIDEO'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(+$('slider').value+(e.key==='ArrowRight'?1:-1))}
+};
+const start=()=>(current().run.reply??22)-6;
+const clock=()=>start()+Math.floor(video.currentTime*60+.0001);
+function seek(t){
+ video.pause();
+ if(!Number.isFinite(video.duration))return;
+ video.currentTime=Math.max(0,Math.min(video.duration-1/60,(t-start())/60));
+}
+video.ontimeupdate=video.onloadeddata=()=>$('clock').textContent='Tick '+Math.min(clock(),start()+Math.round(video.duration*60)-1);
+$('prevTick').onclick=()=>seek(clock()-1);
+$('nextTick').onclick=()=>seek(clock()+1);
+$('impact').onclick=()=>seek(current().run.events.find(e=>e.result==='hit').t);
+$('speed').onchange=()=>video.defaultPlaybackRate=video.playbackRate=+$('speed').value;
+$('receipt').textContent=compactSlam.impact.label+' · started '+compactSlam.started.tick+' · hit '+compactSlam.impact.t+' · '+compactSlam.impact.loss+' HP lost';
+const sweep=compactSlam.sweep;
+$('receipt').textContent+=' · Hook Sweep parry '+sweep.guard.t+' / start '+sweep.started.tick+' / hit '+sweep.resolution.t+' / '+sweep.resolution.loss+' HP lost';
+for(const sequence of liveFrames){
+ const h=document.createElement('h3'),group=document.createElement('div');
+ h.textContent=sequence.name==='slam'?compactSlam.impact.label:'Hook Sweep';
+ group.id='live-'+sequence.name;
+ $('draws').append(h,group);
+ for(const f of sequence.frames){
+  const b=button(group.id,f.tick.toFixed(1)+' · '+f.mode+' / '+f.receiver,()=>expand(b.firstChild));
+  const img=new Image();img.alt=h.textContent;b.prepend(img);img.src=f.src;
+ }
+}
+for(const f of [...compactSlam.images,{name:'Hook Sweep',start:sweep.before,end:sweep.after,src:sweep.src}]){
+ const b=button('keys',f.name+' · '+f.start+'–'+f.end,()=>expand(b.firstChild));
+ const img=new Image();img.alt=f.name;img.src=f.src;b.prepend(img);
+}
+select(location.hash.slice(1));
+</script></body></html>

@@ -1,0 +1,78 @@
+[
+ {
+  "id": "tide_side_toss",
+  "opts": {
+   "ids": [
+    "sonny",
+    "wrecking_ball"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "before-0.js",
+  "frames": 14
+ },
+ {
+  "id": "return_sweep_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": false,
+  "name": "before-1.js",
+  "frames": 14
+ },
+ {
+  "id": "check_hook",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": false,
+  "name": "before-2.js",
+  "frames": 8
+ },
+ {
+  "id": "table",
+  "opts": {},
+  "cinema": false,
+  "name": "before-3.js",
+  "frames": 18
+ },
+ {
+  "id": "steps",
+  "opts": {},
+  "cinema": false,
+  "name": "before-4.js",
+  "frames": 16
+ },
+ {
+  "id": "rail",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": true,
+  "name": "before-5.js",
+  "frames": 16
+ },
+ {
+  "id": "chair",
+  "opts": {
+   "ids": [
+    "chelsea",
+    "wrecking_ball"
+   ]
+  },
+  "cinema": true,
+  "name": "before-6.js",
+  "frames": 16
+ }
+]

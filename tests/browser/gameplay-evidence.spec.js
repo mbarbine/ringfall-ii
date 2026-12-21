@@ -2,6 +2,7 @@
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
+import {sampleDraws} from './continuity-frames.mjs';
 import {observedMove} from './observed-move.mjs';
 import {strikeBaseline,freshStrike} from './fresh-strike.mjs';
 const visualAudit=page=>page.evaluate(()=>window.frwfVisualAudit());
@@ -134,11 +135,12 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
  const log=monitor(page);
  try{
   await start(page,'throw');
+  const finishDraws=await sampleDraws(page,info,'slam');
   await page.keyboard.down('d');
   try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:30000}).toBeLessThan(1.2);}
   finally{await page.keyboard.up('d');}
   await page.keyboard.press('l');
-  const slam=page.locator('#calls [data-control=call3]');
+  const slam=page.locator('#calls [data-control=call3]').filter({hasText:'Slam ·'});
   await expect(slam).toContainText('Slam ·',{timeout:15000});
   // Compact viewports keep the contextual shortcuts behind More.
   if(!await slam.isVisible())await page.locator('#more-moves').click();
@@ -162,6 +164,7 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
    return visual?.started.pressId===receipt.pressId&&visual.frames>=3&&visual.articulation>.04;
   },{intervals:[16,32,64],timeout:12000}).toBe(true);
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);
+  await finishDraws(receipt);
   expect((await checkpoint(page,info,log,'02-throw',visual)).screenshotError).toBeNull();
   await expect.poll(async()=>(await report(page,true)).latest.players[1].hp,{timeout:30000}).toBeLessThan(100);
   const r=await healthy(page,log);
@@ -330,6 +333,7 @@ test('timed guard answers with '+move+' from the keyboard',async({page},info)=>{
  const log=monitor(page);
  try{
   await start(page,'parry',['chad','dale']);
+  const finishDraws=move==='return_sweep_kick'?await sampleDraws(page,info,'sweep'):null;
   await expect.poll(async()=>{
    const {tick,players}= (await report(page,true)).latest;
    return players[1].mode==='attack' && tick%120>=71 && tick%120<=76;
@@ -348,6 +352,7 @@ test('timed guard answers with '+move+' from the keyboard',async({page},info)=>{
   // This drill ends on the return's scoring tick. Singles recovery is
   // checked separately in exchange-review through the first neutral frame.
   await expect.poll(async()=>(await report(page,true)).latest.phase,{timeout:16000}).toBe('result');
+  if(finishDraws)await finishDraws(visual.started);
   const frame=await checkpoint(page,info,log,move,visual);
   expect(frame.screenshotError).toBeNull();
   const r=await healthy(page,log);

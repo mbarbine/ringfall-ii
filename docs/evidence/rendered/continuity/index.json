@@ -1,0 +1,293 @@
+[
+ {
+  "id": "tide_side_toss",
+  "opts": {
+   "ids": [
+    "sonny",
+    "wrecking_ball"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-0.js",
+  "frames": 14
+ },
+ {
+  "id": "return_sweep_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": false,
+  "name": "angle-1.js",
+  "frames": 14
+ },
+ {
+  "id": "check_hook",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": false,
+  "name": "angle-2.js",
+  "frames": 8
+ },
+ {
+  "id": "table",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-3.js",
+  "frames": 18
+ },
+ {
+  "id": "steps",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-4.js",
+  "frames": 16
+ },
+ {
+  "id": "rail",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": true,
+  "name": "angle-5.js",
+  "frames": 16
+ },
+ {
+  "id": "chair",
+  "opts": {
+   "ids": [
+    "chelsea",
+    "wrecking_ball"
+   ]
+  },
+  "cinema": true,
+  "name": "angle-6.js",
+  "frames": 16
+ },
+ {
+  "id": "tide_side_toss",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 0
+  },
+  "cinema": false,
+  "name": "angle-7.js",
+  "frames": 14
+ },
+ {
+  "id": "tide_side_toss",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-8.js",
+  "frames": 14
+ },
+ {
+  "id": "return_sweep_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-9.js",
+  "frames": 14
+ },
+ {
+  "id": "check_hook",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-10.js",
+  "frames": 8
+ },
+ {
+  "id": "eagle_suplex",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 0
+  },
+  "cinema": false,
+  "name": "angle-11.js",
+  "frames": 14
+ },
+ {
+  "id": "eagle_suplex",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-12.js",
+  "frames": 14
+ },
+ {
+  "id": "arm_drag",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 0
+  },
+  "cinema": false,
+  "name": "angle-13.js",
+  "frames": 14
+ },
+ {
+  "id": "arm_drag",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-14.js",
+  "frames": 14
+ },
+ {
+  "id": "crater_spinebuster",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 0
+  },
+  "cinema": false,
+  "name": "angle-15.js",
+  "frames": 14
+ },
+ {
+  "id": "crater_spinebuster",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-16.js",
+  "frames": 14
+ },
+ {
+  "id": "return_sweep_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ],
+   "worn": true
+  },
+  "cinema": false,
+  "name": "angle-17.js",
+  "frames": 14
+ },
+ {
+  "id": "pallet",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-18.js",
+  "frames": 16
+ },
+ {
+  "id": "bin",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-19.js",
+  "frames": 16
+ },
+ {
+  "id": "speakerLeft",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-20.js",
+  "frames": 16
+ },
+ {
+  "id": "tide_side_toss",
+  "opts": {
+   "ids": [
+    "sonny",
+    "wrecking_ball"
+   ],
+   "slot": 1
+  },
+  "cinema": true,
+  "name": "angle-21.js",
+  "frames": 4
+ },
+ {
+  "id": "return_sweep_kick",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": true,
+  "name": "angle-22.js",
+  "frames": 4
+ },
+ {
+  "id": "check_hook",
+  "opts": {
+   "ids": [
+    "atlas",
+    "chelsea"
+   ]
+  },
+  "cinema": true,
+  "name": "angle-23.js",
+  "frames": 4
+ },
+ {
+  "id": "table",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-24.js",
+  "frames": 4
+ },
+ {
+  "id": "steps",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-25.js",
+  "frames": 4
+ }
+]
