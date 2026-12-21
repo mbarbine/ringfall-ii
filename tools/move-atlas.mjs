@@ -1,5 +1,7 @@
 // tools/move-atlas.mjs
-import standingCases from './standing-strike-audit-cases.json' with {type:'json'};
+import standingOriginal from './standing-strike-audit-cases.json' with {type:'json'};
+import standingNext from './standing-strike-audit-next50.json' with {type:'json'};
+const standingCases={...standingOriginal,...standingNext};
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3} from 'three';
@@ -220,8 +222,8 @@ for(let seed=1;seed<=runs;seed++){
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
 const csv=value=>'"'+String(value??'').replaceAll('"','""')+'"';
-const standingReport=process.env.ATLAS_STANDING_REPORT?
- JSON.parse(await readFile(process.env.ATLAS_STANDING_REPORT,'utf8')):[];
+const standingReport=(await Promise.all((process.env.ATLAS_STANDING_REPORT??'').split(',').filter(Boolean)
+ .map(async p=>JSON.parse(await readFile(p,'utf8'))))).flat();
 const standingBrowser=new Map(standingReport.filter(r=>standingCases[r.move]?.some(
  ([seed,tick,slot,zone,mode])=>r.seed===seed&&r.tick===tick&&r.actor===slot&&r.zone===zone&&r.receiverMode===mode)&&
  r.frames?.length===3&&r.frames.every(f=>f.jpeg?.startsWith('data:image/jpeg;base64,'))&&
