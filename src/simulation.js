@@ -3000,7 +3000,8 @@ function advance(m, f, p, input, human=false) {
           // Capture the landing point before the stun transition: state()
           // consumes a called shot's airFrom, and the miss record below
           // still has to name where the dive came down.
-          const missX = f.airFrom.toX, missZ = f.airFrom.toZ;
+          const missX = m.version >= 39 ? f.x : f.airFrom.toX;
+          const missZ = m.version >= 39 ? f.z : f.airFrom.toZ;
           recordLanding(m, f, f, 0.85, emit);
           f.hp = Math.max(1, f.hp);
           if (m.version>=8 && matDive(f.action))
