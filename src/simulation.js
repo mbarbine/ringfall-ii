@@ -31,6 +31,7 @@ import {variation} from "./variations.js";
 import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
 import {liveStruggle,resistance,struggle,struggleBot} from "./struggle.js";
+import {directRoute} from "./direct-routes.js";
 import {landingThrow} from "./first-bell.js";
 import {crawlStep} from "./crawl.js";
 import {rushRoute,isSpecial} from "./breakneck.js";
@@ -295,6 +296,7 @@ export function createMatch(options = {}) {
   // resolves identically from its seed plus its table version.
   if(["footwork-v1","footwork-v2","footwork-v3"].includes(options.spacing) && ["singles","royale"].includes(mode))
     match.options.spacing=options.spacing;
+  if(options.directRoutes==="ring-v1" && ["singles","royale"].includes(mode))match.options.directRoutes="ring-v1";
   match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
@@ -1738,6 +1740,11 @@ function performAction(m, f, p, input, human=false) {
     r.check={age:f.age, x:f.x, z:f.z, slide:Math.min(.55, remaining*.5)};
     return;
   }
+  const direct=human && directRoute(m,f,p,input);
+  if(direct){
+    key=direct.act;
+    input={...input,act:key,requestedAct:input.requestedAct??input.act,guard:f.mode==="perched" && input.guard,run:false};
+  }
   const special=directActions.includes(key);
   if(special && m.version<32)return;
   const route=(special || key==="headbutt") && rushRoute(m,f,p,input);
@@ -1868,7 +1875,7 @@ function performAction(m, f, p, input, human=false) {
           if(f.stamina<10){f.actionRefusal={reason:"stamina",required:10,available:f.stamina};return;}
           applyLock(m,f,receiver);return;
         }
-        const called=f.rear && ["full_nelson_slam","german_suplex","olympic_slam"].includes(input.releaseCall)?input.releaseCall:null;
+        const called=direct?.id??(f.rear && ["full_nelson_slam","german_suplex","olympic_slam"].includes(input.releaseCall)?input.releaseCall:null);
         const chosen=slam && !f.rear?(m.version>=39?payableSlam(m,f,input):slamCall(m,f,input)):null;
         if(slam&&!f.rear&&!chosen){f.actionRefusal={reason:"stamina",required:moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
         const id=called??(slam && !f.rear?chosen:gripThrow(m,f,receiver,

@@ -15,14 +15,22 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
     const hit=f.reaction,age=tick-hit?.t;
     if(!hit||hit.mode==='fall'||!['head','body','leg'].includes(hit.zone)||
        !Number.isFinite(age)||!Number.isFinite(hit.duration)||hit.duration<=0)return zero();
-    const end=Math.min(18,hit.duration);
+    const end=Math.min(22,hit.duration);
     const force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6);
     const side=hit.side===-1?-1:1;
-    const torso=spring(age,1,end,25)*force,neck=spring(age,3,end,31)*force;
+    // Palms turn the jaw across the shoulders. Brow contact drives back
+    // through the centre. A body shot folds earlier than the neck reacts.
+    const palm=hit.direct==="palm",brow=hit.direct==="brow";
+    const torso=spring(age,.5,end,hit.zone==="body"?22:28)*force;
+    const neck=spring(age,brow?1:palm?1.5:2.5,end,palm?36:31)*force;
     if(!torso&&!neck)return zero();
     const head=hit.zone==='head',body=hit.zone==='body';
-    return {chestX:(body?.105:head?-.045:.035)*torso||0,chestZ:side*(head?.055:body?.06:.09)*torso||0,
-      headX:(head?-.135:body?.045:.025)*neck||0,headY:side*(head?.10:.035)*neck||0};
+    const fold=body ? .17 : head ? (brow ? -.112 : -.064) : .045;
+    const tilt=head ? (palm ? .125 : .062) : body ? .075 : .132;
+    const snap=head ? (brow ? -.24 : -.15) : body ? .066 : .032;
+    const twist=palm ? .255 : brow ? .04 : head ? .134 : .041;
+    return {chestX:fold*torso||0,chestZ:side*tilt*torso||0,
+      headX:snap*neck||0,headY:side*twist*neck||0};
   }
   // Attacker receives a small delayed recoil only after a recorded contact.
   // Never borrow a hit from an earlier instance of the same named move.
@@ -34,5 +42,7 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
   const delay=Number.isFinite(contactCompleteAt)?Math.max(4,contactCompleteAt-hit.t):4;
   const wave=spring(age,delay,end,27)*force;
   if(!wave)return zero();
-  return {chestX:-.048*wave,chestZ:0,headX:.025*wave,headY:0};
+  const kick=f.strikeKey==="K",side=hit.side===-1?-1:1;
+  return {chestX:(kick?-.082:-.064)*wave,chestZ:side*(kick ? .052 : .028)*wave||0,
+    headX:.033*wave,headY:0};
 }

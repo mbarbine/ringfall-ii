@@ -111,6 +111,7 @@ import {moveRow} from "./continuations.js";
 import { StrikeTiming } from "./strike-timing.js";
 import {switchTape} from "./demonstration.js";
 import {joinRoom,ladder} from "./rooms.js";
+import {directRoute} from "./direct-routes.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
 import {stageMoment} from "./performance.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
@@ -1404,6 +1405,7 @@ function paintHud(m = match) {
   const stompAvailable=stompTarget&&groundChoice(m,p,stompTarget,{...input.aim,act:"slam"},localMatOption(m,p,stompTarget),localGround);
   label(padLabels.headbutt,localControls?.headbutt??rush.headbutt??row[4]);
   if(!$("rough").hidden) {
+    const gripTargetForRow=nearest(m,p);
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
       const assigned=Object.keys(input.keys).find(k=>input.keys[k]===act);
@@ -1411,9 +1413,10 @@ function paintHud(m = match) {
       if(act==="fly")padLabels.fly.hidden=m.version<34;
       const diving=act==="fly" && (row[0]==="Leg drop" ||
         p.mode==="attack" && nearest(m,p)?.mode==="down");
+      const route=directRoute(m,p,p.mode==="grip"?m.players[p.target]:gripTargetForRow,{...input.aim,act});
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
       const localStomp=act==="slam"&&stompAvailable;
-      label(padLabels[act],localStomp?groundMoves[stompAvailable].label:localControls?.[act]??rush[act]??baseName);
+      label(padLabels[act],route?.label??(localStomp?groundMoves[stompAvailable].label:localControls?.[act]??rush[act]??baseName));
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1790,7 +1793,10 @@ async function play(
         gameOptions.impactPolicy=surfaceImpactPolicy;
       }
       if(!saved && !branch && !options.gymId && !titleRun && !outing &&
-         ["singles","royale"].includes(gameOptions.mode))gameOptions.spacing="footwork-v3";
+         ["singles","royale"].includes(gameOptions.mode)){
+        gameOptions.spacing="footwork-v3";
+        gameOptions.directRoutes="ring-v1";
+      }
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(

@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {sellRelease} from "./release-weight.js";
 import { poseCard as poseRules30 } from "./legacy/rules30/src/ensemble.js";
 import { poseCard as poseRules31 } from "./legacy/rules31/src/ensemble.js";
 import { poseCard as poseRules32 } from "./legacy/rules32/src/ensemble.js";
@@ -58,6 +59,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
     if(m.version>=39&&!reduced&&!gear){
       conditionBreath(actor,f,m.tick);
+      sellRelease(actor,f,m);
       // Keep the existing fall/paired/contact solvers authoritative. The
       // attacker's secondary recoil starts after its authored contact window.
       const move=f.mode==="attack"?moveAt(f.action,m.version):null;
