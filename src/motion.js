@@ -1,3 +1,4 @@
+import {staminaCap} from "./kinetic-recovery.js";
 // Individual silhouettes use the original style and an authored stance, cadence and way off the mat.
 import { fighters } from "./league.js";
 import { gaitProfile } from "./locomotion.js";
@@ -265,7 +266,31 @@ export const smooth = (v) => {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);
 };
-export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
+// Blend authored rows in the fighter's local frame. Keep a single gait
+// clock for all directions and fade the directional bias away at rest.
+export function directionalGait(gait,f,run) {
+  const forward=f.vx*Math.sin(f.angle)+f.vz*Math.cos(f.angle);
+  const lateral=f.vx*Math.cos(f.angle)-f.vz*Math.sin(f.angle);
+  const total=Math.max(.6,Math.abs(forward)+Math.abs(lateral));
+  const side=Math.abs(lateral)/total,back=Math.max(0,-forward)/total;
+  const tired=Math.max(smooth((60-f.hp)/20),smooth((.5-f.stamina/staminaCap(f))/.4));
+  const result={lift:0,bounce:0,sway:0,dutyShift:0};
+  function add(family,w){
+    if(w<=0)return;
+    const a=locomotionProfile(family,gait),b=locomotionProfile(family,gait,true);
+    result.lift+=w*(a.lift+(b.lift-a.lift)*tired);
+    result.bounce+=w*(a.bounce+(b.bounce-a.bounce)*tired);
+    result.sway+=w*(a.sway+(b.sway-a.sway)*tired);
+    result.dutyShift+=w*(a.dutyShift+(b.dutyShift-a.dutyShift)*tired);
+  }
+  add("gait",(1-side-back)*(1-run));
+  add("backpedal",back*(1-run));
+  add("lateral",side*(1-run));
+  add("sprint",run);
+  return result;
+}
+
+export function movement(id, tick, distance, speed, hp = 100, gaitPhase, walker=null) {
   const p = motion[id],
     source = fighters[id].style;
   const [length, oldLift, oldBounce, sway] = gaits[p.gait];
@@ -274,7 +299,8 @@ export function movement(id, tick, distance, speed, hp = 100, gaitPhase) {
   // context this call is in (sprint at speed, the tired variant late in a
   // match); gaitProfile keeps the phase clock, stride length and duty
   // base it already owned, with the profile's duty shift applied.
-  const profile=locomotionProfile(speed>=3?"sprint":"gait",p.gait,(100-hp)/100>=.5);
+  const profile=walker && gait ? directionalGait(p.gait,walker,gait.run)
+    : locomotionProfile(speed>=3?"sprint":"gait",p.gait,(100-hp)/100>=.5);
   const lift=profile?.lift??gait?.lift??oldLift, bounce=profile?.bounce??gait?.bounce??oldBounce;
   const swayBase=profile?.sway??sway;
   const strideLength = gait?.strideLength??length * source.stride,

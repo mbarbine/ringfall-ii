@@ -38,6 +38,17 @@ export function landingRecord(jump,tick,traction,vx,vz){
  if(!jump||![jump.height,jump.speed,tick,traction].every(Number.isFinite))return null;
  return {t:tick,load:clamp((jump.height-.2)/1.1+.12*jump.speed/6,.12,1),traction:clamp(traction,.5,1.6),...([vx,vz].every(Number.isFinite)?{vx,vz}:{})};
 }
+// At foot contact a larger vertical load takes more momentum out of the
+// horizontal slide. Only the actual surviving air velocity can carry over.
+export function touchdown(jump,tick,traction,vx,vz,massKg){
+ const record=landingRecord(jump??{height:.72,speed:0},tick,traction,vx,vz);
+ if(!record)return null;
+ record.load=clamp(record.load*clamp(Math.sqrt(massKg/100),.85,1.3),.12,1);
+ return record;
+}
+export function landingRetention(record){
+ return clamp(.93-.29*record.traction-.28*record.load,.18,.68);
+}
 export function landingPose(record,tick){
  if(!record||![record.t,record.load,record.traction,tick].every(Number.isFinite))return null;
  const age=tick-record.t;if(age<0||age>=12)return null;

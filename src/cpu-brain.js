@@ -1,3 +1,6 @@
+import {kinetic} from "./kinetic-recovery.js";
+import {opening as counterWindow} from "./crossfire.js";
+import {paceFootwork} from "./kinetic-footwork.js";
 // src/cpu-brain.js
 // The personality decision layer for CPU seats (docs/ai-combat-pass.md).
 // It post-processes the classic policy's proposal at the step() seam:
@@ -137,6 +140,13 @@ export function cpuCommand(m, f, cmd) {
      dist<1.85 && f.mode==="ready" && rival.mode==="ready" &&
      !heldPiece(m,f.slot) && !f.commit && !f.launch && !f.runTicks &&
      !f.outside && !rival.outside && !cmd.guard)return issue({});
+  const behind = (rival.hp - f.hp) / 100;
+  const desperate = behind >= persona.desperation && m.tick > (m.limit ?? Infinity) * .4;
+  const holding = heldPiece(m, f.slot);
+  if(kinetic(m) && !holding && !opening) {
+    const step=paceFootwork(m,f,rival,cmd,brain,dist,dx,dz,persona,desperate);
+    if(step)return issue(step);
+  }
   // A standing grab needs a visible reach decision. Recheck distance on
   // the next proposal instead of pulling a retreating rival into a tie.
   if(m.options.spacing==="footwork-v3" && f.mode==="ready" && rival.mode==="ready" &&
@@ -151,10 +161,6 @@ export function cpuCommand(m, f, cmd) {
     if(m.tick<read.until)return issue({});
     delete brain.gripRead;
   }
-  const behind = (rival.hp - f.hp) / 100;
-  const desperate = behind >= persona.desperation && m.tick > (m.limit ?? Infinity) * .4;
-  const holding = heldPiece(m, f.slot);
-
   // Movement-only tick: the one place a showboat spot may appear. It
   // never replaces an attack, a cover or a committed action.
   if (!cmd.act) {
@@ -237,7 +243,11 @@ export function cpuCommand(m, f, cmd) {
 
   // Adaptation: the rival is visibly committed to the family the
   // delayed evidence says they repeat. Convert to a guard + step.
-  if (!desperate && rivalFamily && rival.age >= 2 && dist < 1.6 &&
+  // Do not raise a late guard after an attack has connected or missed.
+  const threat=!kinetic(m) ? rival.age>=2 : rival.age>=Math.max(2,delay) &&
+    rival.target===f.slot && !rival.hit &&
+    rival.age<=Math.ceil(60*moves[rival.action]?.anticipationDuration);
+  if (!desperate && rivalFamily && threat && dist < 1.6 &&
       read.lastFamily === rivalFamily &&
       (read.topMove >= 2.2 || read.topFamily >= 3.4) &&
       sample(m, f, m.tick, 9107) < clamp(params.adaptationRate * persona.adapt * .5, 0, .6)) {
@@ -258,6 +268,12 @@ export function cpuCommand(m, f, cmd) {
     const side = sample(m, f, m.tick, 9103) < .5 ? -1 : 1;
     return issue({ x: -dz * side * .6 + dx * .2, z: dx * side * .6 + dz * .2 });
   }
+
+  // Keep a tired, close-range reply compact after a visible block or
+  // miss. Act, timing and distance still have to come from the proposal.
+  if(kinetic(m) && STRIKES.has(cmd.act) && !holding && !cmd.run && !cmd.guard &&
+     f.stamina<18 && dist<=1.21 && rivalFamily && counterWindow(m,f,rival))
+    return issue({...cmd,act:"punch"});
 
   // Personality tilt between the two strike families.
   if (STRIKES.has(cmd.act) && persona.family && cmd.act !== persona.family &&

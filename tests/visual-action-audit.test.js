@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createVisualActionAudit} from '../src/visual-action-audit.js';
+import {createMatch,step} from '../src/simulation.js';
+import {kineticPolicy} from '../src/kinetic-recovery.js';
+import {gripPolicy} from '../src/grip-policy.js';
 const rig=()=>({bones:Object.fromEntries(['pelvis','leftHand','rightHand','leftFoot','rightFoot','head','chest'].map(n=>[n,{matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}}]))});
 const receipt=(id,status='started',act='punch',move='jab')=>({seq:id,pressId:id,act,status,move,actionInstance:id});
 test('ten distinct punch starts require ten distinct presented limb motions',()=>{
@@ -123,4 +126,32 @@ test('receipt replacement cannot keep a detached action instance in the audit',(
  assert.equal(a.report().rows[0].frames,1);
  assert.equal(a.report().rows[0].motion,0);
  assert.equal(a.report().invalid,1);
+});
+
+test('grip escape taps record effort without borrowing the next Kick animation',()=>{
+ const m=createMatch({kineticPolicy,gripPolicy,spacing:'footwork-v3',closeStart:true});
+ const audit=createVisualActionAudit(),actor=rig(),f=m.players[0];
+ for(let i=0;i<=11;i++){
+  step(m,[i%3===1?{act:'kick',pressId:i}:{},i?{}:{act:'grapple'}]);
+  audit.receipts(f);
+  actor.bones.leftFoot.matrixWorld.elements[12]=i*.2;
+  audit.frame(f,actor,i*16);
+ }
+ const {rows,invalid}=audit.report();
+ assert.equal(invalid,0);
+ assert.deepEqual(rows.slice(0,3).map(r=>[r.kind,r.points,r.reason,r.frames,r.motion]),[
+  ['effort',1,'struggle',0,0],['effort',2,'struggle',0,0],['effort',3,'escaped',0,0]
+ ]);
+ assert.equal(rows[3].kind,'K');
+ assert.ok(rows[3].frames===2 && rows[3].motion>.1);
+});
+
+test('a malformed effort or a strike without a valid instance still fails qualification',()=>{
+ const effort={move:'escape-effort',points:1,required:3,reason:'struggle',actionInstance:undefined};
+ for(const bad of [{...effort,points:4},{...effort,reason:'escaped'},{...effort,actionInstance:1},
+   {...effort,points:NaN},{...effort,move:'jab'}]){
+  const audit=createVisualActionAudit();
+  audit.receipts({inputReceipts:[{...receipt(1),...bad}]});
+  assert.equal(audit.report().invalid,1);
+ }
 });

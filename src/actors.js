@@ -313,6 +313,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     f.speed,
     f.hp,
     f.gaitPhase,
+    a.kinetic && f.mode==="ready" && !f.launch && !f.wire && !f.exploring ? f : null,
   );
   // Keep the compact resting base while preserving the travelling stride.
   if(a.rules>=33 && f.mode==="ready" && !f.exploring) {
@@ -699,7 +700,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.x += .39 * drive;
     }
     if(f.rack?.id) releasePose(pivot,f,u,!throwing);
-    if (throwing && !f.rear) baseOfLift(a,stage,f.action);
+    if (throwing && !f.rear) {
+      const loaded=a.kinetic && !a.reducedMotion && partner?.mode==="thrown" &&
+        partner.target===f.slot && f.target===partner.slot;
+      const ratio=loaded?fighters[partner.id].physics.massKg/fighters[f.id].physics.massKg:0;
+      baseOfLift(a,stage,f.action,ratio);
+    }
     if(f.releaseMove)breakfallPose(pivot,f,!throwing,tick);
     if(f.rear && f.action==="german_suplex"){
       const drive=smooth((stage-.21)/.51),settle=smooth((stage-.74)/.26);

@@ -6,9 +6,8 @@
 // every family except stance (120 profiles). One row is one catalogued
 // clip under the A-2a counting standard: a complete parameter set
 // (stride length, lift, bounce, sway, duty shift) for one motion,
-// consumed by name from the pose layer — movement() in motion.js reads
-// the gait and sprint families today; the remaining families are the
-// catalog the turn/start/stop consumers draw from as they are wired.
+// consumed by name from the pose layer. Directional walking blends
+// the gait, backpedal and lateral families before transitioning to sprint.
 // Presentation only: no row is read by the simulation, and no outcome,
 // damage or phase result can change because a profile exists.
 // Format: [stride length, lift, bounce, sway, duty shift].

@@ -1,3 +1,4 @@
+import {kinetic,plantedTravel} from "./kinetic-recovery.js";
 // src/fight-sense.js
 import {closingStrike} from "./live-wire.js";
 import {quickChoice,quickStrikes} from "./first-bell.js";
@@ -390,7 +391,11 @@ export function assistedStrike(m,f,p,input,prefix,base,booked) {
   // strike has a higher style score. A firm direction still wins.
   const timely=m.version>=29 && reply ? inRange.filter(c=>c.margin>=0 &&
     Math.ceil(moves[c.id].anticipationDuration*60)<=reply.ticks):[];
-  const eligible=timely.length?timely:inRange;
+  // On a real block or whiff, prefer a legal same-button answer that
+  // arrives before the attacker is free to move. Never extend the window.
+  const early=kinetic(m) && timely.length && p.mode==="attack" ?
+    timely.filter(c=>Math.ceil(moves[c.id].anticipationDuration*60)<p.duration-p.age):[];
+  const eligible=early.length?early:timely.length?timely:inRange;
   const contested=fast || reply;
   // Keep the long straight-punch route light enough to reach its sixth
   // button. A player can still steer into a power move at any time.
@@ -467,5 +472,5 @@ export function commitStep(m,f,p,input,running) {
   if(!["quick","heavy"].includes(move.category) || move.id==="prop")return;
   const {travel,angle}=leadStep(m,f,p,move);
   f.angle=angle;
-  f.stepIn={travel,angle};
+  f.stepIn={travel:kinetic(m)?plantedTravel(f,travel):travel,angle};
 }

@@ -51,6 +51,8 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 
 ## Existing implementation archive
 
+[Kinetic recovery and standing combat](evidence/kinetic-recovery.md) tracks reserve rates, CPU spacing and counters, throw support, jump landings and replay compatibility.
+
 [Object, rope and aerial discovery review](evidence/contextual-actions-2026-12-21.md) records the scoped control changes, actual stepper/browser evidence and remaining acceptance limits. [Automatic contextual choices](controls.md#automatic-contextual-choices) is the player-facing guide.
 
 [Gym evidence lifecycle](evidence/gym-observer-reset.md) records the reproduced practice-reset defect, repaired receipt ownership and source-specific native/browser results. Its active-combat probe requires both wall-clock time and simulation progress.
