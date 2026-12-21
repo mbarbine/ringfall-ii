@@ -67,6 +67,15 @@ async function healthy(page,monitor){
  expect(monitor.logs.filter(l=>/FRWF runtime fault|shader error|error compiling|validate_status/i.test(l.text))).toEqual([]);
  expect(r.maxFrameGapMs,'frame pump stalled for five seconds').toBeLessThan(5000);
  expect(r.maxClockStallMs,'authority stalled for five seconds').toBeLessThan(5000);
+ for(const name of ['frame','input','authority','render']){
+  const channel=r.liveness?.channels?.[name];
+  expect(channel?.samples??0,'missing '+name+' heartbeat').toBeGreaterThan(0);
+  expect(channel.maxGapMs,name+' heartbeat gap').toBeLessThan(5000);
+  if(name==='authority'||name==='render'){
+   expect(channel.advances,name+' progress samples').toBeGreaterThan(1);
+   expect(channel.maxProgressGapMs,name+' progress stalled').toBeLessThan(5000);
+  }
+ }
  return r;
 }
 test('real keyboard strikes render both wrestlers and produce correlated evidence',async({page},info)=>{
