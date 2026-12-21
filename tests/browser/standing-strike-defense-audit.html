@@ -3,10 +3,10 @@
 <style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
 <script type="module">
 import {Arena} from '/src/arena.js';
-import {defenseCases,defenseBaselines,defenseWindow} from '/tools/standing-strike-defense-audit.mjs';
+import {selectDefenseCases,defenseBaselines,defenseWindow} from '/tools/standing-strike-defense-audit.mjs';
 import {rigSample,articulationFrom} from '/tools/standing-strike-audit.mjs';
-const wanted=new URLSearchParams(location.search).get('kind');
-const selected=defenseCases.filter(c=>!wanted||c.kind===wanted);
+const params=new URLSearchParams(location.search);
+const selected=selectDefenseCases(params.get('batch')??'next50',params.get('kind'));
 if(!selected.length)throw Error('Unknown defense batch');
 const canvas=document.querySelector('canvas'),arena=new Arena(canvas);
 arena.configure('performance',false);
