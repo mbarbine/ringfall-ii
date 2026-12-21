@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildActor} from '../src/actors.js';
 import {poseCard} from '../src/ensemble.js';
 import {rigSample,articulationFrom,standingStrikeBatches} from '../tools/standing-strike-audit.mjs';
-import {defenseCases,defenseBaselines,defenseWindow,matchingStrike} from '../tools/standing-strike-defense-audit.mjs';
+import {defenseCases,defenseBaselines,defenseWindow,matchingStrike,standingDefenseBatches} from '../tools/standing-strike-defense-audit.mjs';
 import art from '../src/data/visuals.json' with {type:'json'};
 
 const ids=['chad','dale'];
@@ -17,7 +17,7 @@ const models=Promise.all(ids.map(async id=>{
 const baselines=defenseBaselines();
 
 test('all audited batches have one actual guard and miss fixture per move',()=>{
- for(const batch of ['next50','next24','batch4'])for(const kind of ['guard','miss'])
+ for(const batch of Object.keys(standingDefenseBatches))for(const kind of ['guard','miss'])
   assert.deepEqual(defenseCases.filter(c=>c.batch===batch&&c.kind===kind).map(c=>c.move).sort(),
    Object.keys(standingStrikeBatches[batch]).sort());
 });
@@ -31,6 +31,10 @@ for(const c of defenseCases)test(`${c.move} ${c.kind}: outcome and both fitted r
  assert.ok(resolved.players[target].mode!=='down');
  const recs=[...frames].flatMap(([t,m])=>m.events.filter(e=>e.t===t&&e.t>first&&matchingStrike(e,c)));
  assert.equal(recs.length,1);
+ if(c.batch==='batch5'&&rewind.players[c.slot].combo?.code){
+  assert.equal(resolved.players[c.slot].combo,null,'a guarded or missed link cannot keep an old confirmed prefix');
+  assert.ok(!resolved.events.some(e=>e.t===record.t&&e.slot===c.slot&&e.type==='combo'));
+ }
  if(c.kind==='guard'){
   assert.ok(record.type==='block'||record.type==='parry');
   assert.equal(record.outcome,'block');
