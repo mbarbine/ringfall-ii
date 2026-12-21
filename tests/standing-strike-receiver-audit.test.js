@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildActor} from '../src/actors.js';
 import {poseCard} from '../src/ensemble.js';
-import {strikeCases,strikeWindows,strikeCaseKey,rigSample,articulationFrom} from '../tools/standing-strike-audit.mjs';
+import {strikeCases,strikeWindows,strikeCaseKey,firstStrikeCases,rigSample,articulationFrom} from '../tools/standing-strike-audit.mjs';
 import art from '../src/data/visuals.json' with {type:'json'};
 
 const ids=['chad','dale'];
@@ -14,9 +14,17 @@ const sources=Promise.all(ids.map(async id=>{
  return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
 }));
 const windows=strikeWindows();
-test('this batch audits 20 distinct roster move IDs',()=>{
- assert.equal(new Set(strikeCases.map(c=>c.move)).size,20);
+test('two standing strike batches cover 70 unique move IDs with no overlap',()=>{
+ assert.equal(new Set(strikeCases.filter(c=>c.batch==='original').map(c=>c.move)).size,20);
+ assert.equal(new Set(strikeCases.filter(c=>c.batch==='next50').map(c=>c.move)).size,50);
+ assert.equal(new Set(strikeCases.map(c=>c.move)).size,70);
  assert.equal(windows.size,strikeCases.length);
+});
+test('a selected browser batch cannot quietly qualify zero or foreign moves',()=>{
+ assert.equal(firstStrikeCases('next50').length,50);
+ assert.equal(firstStrikeCases('next50',['reed_palm','reed_palm']).length,1);
+ assert.throws(()=>firstStrikeCases('next50',['jab']),/not in batch/);
+ assert.throws(()=>firstStrikeCases('typo'),/Unknown standing-strike batch/);
 });
 for(const c of strikeCases)
 test(`${c.move} seed ${c.seed} tick ${c.tick}: named action and receiver articulation (seat ${c.slot+1})`,async()=>{
@@ -41,6 +49,8 @@ test(`${c.move} seed ${c.seed} tick ${c.tick}: named action and receiver articul
   for(const [tick,state] of win){
    if(tick<actionFrames[0][0]||tick>controlledEnd)continue;
    poseCard(actors,state);
+   if(c.batch==='next50'&&tick===event.t)
+    assert.ok(actors[c.slot].fittedStrike,'the attacking limb must enter the contact solver on the named hit tick');
    if(c.mode==='down'&&tick===event.t){
     assert.ok(actors[c.slot].fittedStrike,'the exact knockdown tick still owns the impact fit');
     const dry=structuredClone(state);
