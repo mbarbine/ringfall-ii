@@ -14,10 +14,11 @@ const sources=Promise.all(ids.map(async id=>{
  return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene;
 }));
 const windows=strikeWindows();
-test('two standing strike batches cover 70 unique move IDs with no overlap',()=>{
+test('three standing strike batches cover 94 unique move IDs with no overlap',()=>{
  assert.equal(new Set(strikeCases.filter(c=>c.batch==='original').map(c=>c.move)).size,20);
  assert.equal(new Set(strikeCases.filter(c=>c.batch==='next50').map(c=>c.move)).size,50);
- assert.equal(new Set(strikeCases.map(c=>c.move)).size,70);
+ assert.equal(new Set(strikeCases.filter(c=>c.batch==='next24').map(c=>c.move)).size,24);
+ assert.equal(new Set(strikeCases.map(c=>c.move)).size,94);
  assert.equal(windows.size,strikeCases.length);
 });
 test('a selected browser batch cannot quietly qualify zero or foreign moves',()=>{
@@ -49,7 +50,7 @@ test(`${c.move} seed ${c.seed} tick ${c.tick}: named action and receiver articul
   for(const [tick,state] of win){
    if(tick<actionFrames[0][0]||tick>controlledEnd)continue;
    poseCard(actors,state);
-   if(c.batch==='next50'&&tick===event.t)
+   if(c.batch!=='original'&&tick===event.t)
     assert.ok(actors[c.slot].fittedStrike,'the attacking limb must enter the contact solver on the named hit tick');
    if(c.mode==='down'&&tick===event.t){
     assert.ok(actors[c.slot].fittedStrike,'the exact knockdown tick still owns the impact fit');
