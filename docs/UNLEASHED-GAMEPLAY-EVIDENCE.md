@@ -21,3 +21,13 @@ This first tranche is **not** full R01–R12 qualification. It covers normal key
 Local unit evidence: gameplay-evidence.test.js 4/4 passed in Node 22.16.0 on hash-matched standalone source/test. Full repository checkout in the current runner failed GitHub DNS; Playwright/Three dependencies not installed. New browser and transport tests are authored, not executed here.
 
 Compact polling (`frwfGameplayEvidence(true)`) keeps cumulative counts of actual applied hand, boot, reach/release and descent solver coverage even after the frame window rolls over. Full evidence is retained at checkpoints. The climb spec requires both hand and boot fits and an explicit descent, not merely a state name; the throw spec requires both paired modes and actual HP loss.
+
+### Independent liveness evidence
+
+The same loopback observer exposes `liveness.channels` in full and compact reports:
+- `frame`: animation-frame callback entry; `input`: completed input-service invocation (including timer and input-triggered calls).
+- `authority`: completed local simulation observations; `render`: completed arena draw submissions and their pose ticks.
+- `maxGapMs` includes ongoing silence at report time. `maxProgressGapMs` also tracks repeated/nonadvancing authority and pose ticks. Samples begin after the first combat tick; observed pause/hidden/exit boundaries stop the active interval. Counts and maxima persist until the next card reset.
+- The existing browser health check requires evidence on all four channels and gaps below five seconds. These are smoke diagnostics, not a 60 Hz performance certification or proof of hardware display progress. An unresponsive browser cannot execute its own reporting code; external Playwright timeout/trace evidence is still necessary. Simultaneous silence is consistent with a blocked main thread, but does not by itself establish cause. Deliberate slow-motion settings and software rendering can affect timing; retain the settings and environment with evidence.
+
+The standalone probe tests simulate the four clock paths; they do not reproduce the reported live freeze. Browser integration and long-duration qualification remain required.

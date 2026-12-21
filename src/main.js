@@ -6,11 +6,21 @@ import {payableSlam} from "./simulation.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
+import {createCombatLiveness} from "./combat-liveness.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
 const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
-if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>gameplayEvidence.report(compact===true)});
+const combatLiveness=gameplayEvidence?createCombatLiveness():null;
+if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
+ ...gameplayEvidence.report(compact===true),liveness:combatLiveness.report(performance.now())
+})});
+function syncCombatLiveness(){
+ if(!combatLiveness)return;
+ combatLiveness.activity(screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
+  match.tick>0 && !paused && !intro && !showing && !document.hidden && !ws && !replay && !ground,performance.now());
+}
+function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now());}
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
@@ -398,6 +408,7 @@ function controlledSeat(){
   return gym?.practice && gym.lesson===freeMountLesson ? openMatSeat(gym.matMode) : 0;
 }
 function observeLocalInput(fighter){
+  combatLiveness?.sample("authority",performance.now(),match.tick);
   input.observeAuthority(fighter);
   visualAudit?.receipts(fighter);
   if(gameplayEvidence&&!ws&&!replay)gameplayEvidence.authority(match);
@@ -962,6 +973,7 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
+  suspendCombatLiveness();
   closeLocalReservations();
   runtimeBoundary.clear();
   closeGym();
@@ -1682,6 +1694,7 @@ function beginView() {
   optionalFeedback.reset();
   visualAudit?.reset();
   gameplayEvidence?.reset();
+  combatLiveness?.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
   $("coach").classList.remove("grip-action-guide");
@@ -1869,6 +1882,7 @@ async function play(
   }
 }
 function finish() {
+  suspendCombatLiveness();
   closeLocalReservations();
   paused = true;
   const m = match,
@@ -2048,6 +2062,7 @@ function finish() {
 }
 function pause() {
   if(runtimeBoundary.failure)return;
+  suspendCombatLiveness();
   releaseRoomInput();
   if(intro){skipEntrance();return;}
   if (showing) {
@@ -2403,7 +2418,9 @@ function releaseRoomInput() {
 }
 
 function serviceInput(){
-  runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork);
+  syncCombatLiveness();
+  if(runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork))
+    combatLiveness?.sample("input",performance.now());
 }
 function serviceInputWork() {
   // Capture short pad presses between frames, including the entrance.
@@ -2477,7 +2494,11 @@ function drawFrame() {
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
       const drawAt=evidenceActive?performance.now():0;
       runtimeBoundary.stage("render",()=>arena.draw(visual, dt));
-      if(evidenceActive){const done=performance.now();runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));}
+      if(evidenceActive){
+        const done=performance.now();
+        combatLiveness.sample("render",done,visual.tick);
+        runtimeBoundary.stage("diagnostics",()=>gameplayEvidence.frame(match,visual,arena.actors,done,done-drawAt));
+      }
       if(visualAudit && !ws && !replay && visual.phase==="live"){
         const seat=controlledSeat();
         runtimeBoundary.stage("diagnostics",()=>visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now()));
@@ -2494,6 +2515,7 @@ function drawFrame() {
   }
 }
 const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
+  suspendCombatLiveness();
   gameplayEvidence?.fault(failure);
   console.error("FRWF runtime fault",failure,error);
   paused=true;credit=0;pendingImpact=null;localPrevious=null;
@@ -2511,6 +2533,8 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
+  syncCombatLiveness();
+  combatLiveness?.sample("frame",performance.now());
   runtimeBoundary.run("animation-frame",()=>match??ground?.m,drawFrame);
 }
 async function rankedMatch(){
@@ -2811,7 +2835,7 @@ window.addEventListener("blur", () => {
 });
 window.addEventListener("focus", () => { input.clear();inputFocused=true; });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {saveGroundPosition();releaseRoomInput();}
+  if (document.hidden) {suspendCombatLiveness();saveGroundPosition();releaseRoomInput();}
   if (document.hidden && screen === "game" && !paused && !ws) pause();
   input.clear();
 });
