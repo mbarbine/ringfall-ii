@@ -32,3 +32,22 @@ export function supportHeight(bounds,rx,ry,rz){
  const a=Math.cos(rx)*Math.sin(rz),b=Math.cos(rx)*Math.cos(rz),c=-Math.sin(rx);
  return -((a>=0?bounds.min.x:bounds.max.x)*a+(b>=0?bounds.min.y:bounds.max.y)*b+(c>=0?bounds.min.z:bounds.max.z)*c);
 }
+
+
+// Named overheads share one render-only envelope across hand IK and the mesh.
+// Use the authority's startup, not a generic 19.2-tick swing. The recorded
+// style is intentionally unchanged so archived state and receipts are stable.
+export function overheadPresentation(f,move,rules=f?.rules){
+ if(!(rules>=39)||f?.mode!=="attack"||move?.environment?.verb!=="overhead"||
+    move.id!==f.action||!Number.isFinite(f.age)||!Number.isFinite(move.anticipationDuration)||
+    move.anticipationDuration<=0)return null;
+ const contact=Math.ceil(move.anticipationDuration*60);
+ const coil=contact*.64;
+ const age=Math.max(0,f.age);
+ const ease=t=>{const u=clamp(t);return u*u*(3-2*u);};
+ const load=ease(age/coil);
+ const strike=ease((age-coil)/(contact-coil));
+ const recover=ease((age-contact)/Math.max(1,(move.recoveryDuration??.4)*60));
+ const active=1-recover;
+ return {contact,load,strike,active,pitch:.15+(-1.02*load+1.54*strike)*active};
+}
