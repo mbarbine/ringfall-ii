@@ -1,9 +1,20 @@
 import {createMatch,step} from '../src/simulation.js';
-import cases from './standing-strike-audit-cases.json' with {type:'json'};
+import original from './standing-strike-audit-cases.json' with {type:'json'};
+import next50 from './standing-strike-audit-next50.json' with {type:'json'};
+export const standingStrikeBatches=Object.freeze({original,next50});
 
-export const strikeCases=Object.entries(cases).flatMap(([move,list])=>list.map(
- ([seed,tick,slot,zone,mode])=>({move,seed,tick,slot,zone,mode})));
+export const strikeCases=Object.entries(standingStrikeBatches).flatMap(([batch,cases])=>
+ Object.entries(cases).flatMap(([move,list])=>list.map(
+  ([seed,tick,slot,zone,mode])=>({batch,move,seed,tick,slot,zone,mode}))));
 export const strikeCaseKey=c=>c.move+':'+c.slot;
+export function firstStrikeCases(batch,requested=[]){
+ if(!Object.hasOwn(standingStrikeBatches,batch))throw new RangeError('Unknown standing-strike batch: '+batch);
+ const map=new Map();
+ for(const c of strikeCases)if(c.batch===batch&&!map.has(c.move))map.set(c.move,c);
+ const wanted=new Set(requested);
+ for(const id of wanted)if(!map.has(id))throw new RangeError('Move not in batch: '+id);
+ return [...map.values()].filter(c=>!wanted.size||wanted.has(c.move));
+}
 
 // Sample live authority from fixed CPU bouts. A window contains the full
 // approach/hit/recoil contiguous clock, not a fabricated attack snapshot.
