@@ -21,7 +21,7 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:15px}th,td{p
 dialog{width:min(94vw,1100px);background:#0b1219;border:1px solid var(--line);color:var(--ink);padding:15px}dialog::backdrop{background:#03090fe8}dialog img{max-height:78vh;object-fit:contain;margin-top:12px}dialog output{margin-right:auto}
 @media(max-width:770px){#film{grid-template-columns:1fr;gap:8px}body{padding:14px}summary .tag{float:none;display:block;margin:0}summary code{display:block;margin:4px 0}#filters{position:static}.bar{gap:6px}button,select{font-size:14px}#film h3{margin-top:4px}}
 </style>
-<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="rear.html">Rear releases</a><a href="clinch.html">Inside the grip</a><a href="continuity.html">Throw and collision review</a><a href="exchange.html">Reversals and combos</a><a href="flight.html">Running and flight</a><a href="aerial.html">Aerial films</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="ride.html">Mounted combat</a><a href="ropes.html">Rope exchanges</a><a href="rear.html">Rear releases</a><a href="clinch.html">Inside the grip</a><a href="continuity.html">Throw and collision review</a><a href="exchange.html">Reversals and combos</a><a href="flight.html">Running and flight</a><a href="aerial.html">Aerial films</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
 <h1>Combat review</h1>
 <p id="intro"></p>
 <header><button id="watch" aria-pressed="true">Ground footage</button><button id="all" aria-pressed="false">All moves</button><button id="chains" aria-pressed="false">Mounted follow-ups</button></header>
@@ -170,6 +170,8 @@ function list(){
    if(row.Status==='Flight batch')d.append(btn('View running and flight sequence',()=>location.href='flight.html#'+row.ID));
    if(row.Status==='Aerial batch')d.append(btn('View aerial sequence',()=>location.href='aerial.html#'+row.ID));
    if(row.Status==='Ground batch')d.append(btn('View sequence',()=>go(row.ID)));
+   if(['whip','corner_smash','rebound'].includes(row.ID))d.append(btn('Review rope exchange',()=>location.href='ropes.html#'+row.ID));
+   if(row.ID==='mount')d.append(btn('Review mounted combat',()=>location.href='ride.html#mount'));
    if(row.Status==='Rear batch')d.append(btn('Review rear release',()=>location.href='rear.html#'+row.ID));
    if(row.Status==='Clinch batch')d.append(btn('Review strike and defense',()=>location.href='clinch.html#'+row.ID));
    const route=data.continuityLinks[row.ID];

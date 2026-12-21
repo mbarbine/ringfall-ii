@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRWF II · Match review</title>
+<style>
+:root{color-scheme:dark;--mint:#81efd1;--edge:#334657;--dim:#a5b7c9;--panel:#111c26}
+*{box-sizing:border-box}body{margin:auto;padding:24px 4vw 65px;max-width:1380px;background:#091017;color:#edf4fb;font:16px/1.5 system-ui,sans-serif}
+a,small,#tick,dt{color:var(--mint)}nav,header,.row{display:flex;align-items:center;gap:8px 15px;flex-wrap:wrap}
+nav{padding-bottom:18px;border-bottom:1px solid var(--edge)}a{text-decoration:none}a:hover{text-decoration:underline}
+#live img{display:block;width:min(390px,100%);height:auto}#live summary{color:var(--mint)}details{margin:16px 0}h1{font-size:clamp(32px,4vw,60px);line-height:1.1;letter-spacing:-.04em;margin:18px 0 8px}p{color:var(--dim);margin:6px 0 14px}
+button,select{border:1px solid var(--edge);background:var(--panel);font:inherit;color:inherit;border-radius:7px;cursor:pointer;min-height:44px;padding:7px 12px;max-width:100%}
+button[aria-pressed=true],button:hover{color:#091017;background:var(--mint)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffcc78}select{font-weight:650}small,dt,figcaption,output{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+header{border-block:1px solid var(--edge);padding:12px 0;justify-content:space-between}
+main{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(280px,1fr);gap:20px;margin:16px 0}
+figure{margin:0}figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#040609;border-radius:7px}
+figcaption{padding:5px 0;color:var(--dim)}input{flex:1;accent-color:var(--mint);min-width:85px;height:38px}
+aside{background:var(--panel);padding:16px;border-radius:9px;min-width:0}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
+dd{margin:0;overflow-wrap:anywhere}dt{padding-top:3px}#compare{margin-bottom:12px}#events{display:flex;gap:7px;overflow:auto;padding:6px 0 13px}
+#events button{flex:none;font-size:14px}#events i{font:13px monospace;margin-right:6px}
+#strip{overflow:auto;display:flex;gap:6px;padding:8px 1px}#strip button{flex:none;font:12px monospace;padding:4px}
+#strip img{display:block;width:108px;border-radius:3px;margin-bottom:3px}#controls{gap:6px;margin:8px 0}
+#note{color:#ffce87;margin-bottom:0}summary{cursor:pointer}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;text-align:left;border-bottom:1px solid var(--edge)}.scroll{overflow:auto}
+[hidden]{display:none!important}@media(max-width:850px){main{display:block}aside{margin-top:12px}body{padding:15px 3vw}#strip img{width:82px}select{width:100%}button{padding:6px 10px}.row{gap:6px}}
+</style>
+<nav><small>FRWF II　/　Replay lab</small><a href="index.html">Library</a><a href="quality.html">All moves</a><a href="ropes.html">Ropes</a><a href="ride.html">Mount</a><a href="rear.html">Rear releases</a><a href="rope-review.md">Methods</a></nav>
+<h1 id="title"></h1><p id="summary"></p>
+<header><select id="scene" aria-label="Exchange"></select><div class="row" id="angles"></div></header>
+<main><section>
+<figure><img id="now" alt="Current match"><figcaption id="current"></figcaption></figure>
+<div class="row" id="controls"><button id="prev" aria-label="Previous sample">←</button><button id="next" aria-label="Next sample">→</button><input type="range" min="0" step="1" id="slider" aria-label="Capture sample"><output id="tick"></output></div>
+<div id="events" aria-label="Jump to contact"></div><div id="strip" aria-label="Captured frames"></div>
+</section><aside>
+<figure id="compare"><img id="old" alt="Previous build at matching tick and angle"><figcaption id="prior"></figcaption></figure>
+<p id="missing"></p>
+<dl id="facts"></dl><p id="note"></p>
+</aside></main>
+<details hidden id="live"><summary>Live phone test · Irish whip</summary><p id="receipt"></p><img id="phone" alt="Irish whip during the live touch drill"></details>
+<details><summary>Joint measurements across the roster</summary><div class="scroll"><table><thead><tr><th>Sequence</th><th>Minimum head gap</th><th>Largest wrist step</th><th>Rider chest travel</th></tr></thead><tbody id="rigs"></tbody></table></div>
+<p>44 participant orders per row. Distances use joint centers. Chest travel covers three ticks from the first pressure beat. Wrist travel is the largest change in a single tick for either wrestler.</p></details>
+<details open><summary>Input decisions</summary><div class="scroll"><table><thead><tr><th>Role</th><th>Press</th><th>Tick</th><th>Control</th><th>Decision</th><th>Move</th></tr></thead><tbody id="log"></tbody></table></div></details>
+<p>Use the arrows to step between captured samples. Match ticks run at 60 Hz. Alternate cameras appear at selected ticks. Comparison requires the same scenario, tick and camera.</p>
+<script>
+const data={"ride":false,"index":[{"i":0,"file":"view-0.js","count":22},{"i":1,"file":"view-1.js","count":21},{"i":2,"file":"view-2.js","count":22},{"i":3,"file":"view-3.js","count":12},{"i":4,"file":"view-4.js","count":25},{"i":5,"file":"view-5.js","count":20},{"i":6,"file":"view-6.js","count":28},{"i":7,"file":"view-7.js","count":25},{"i":8,"file":"view-8.js","count":15},{"i":9,"file":"view-9.js","count":14},{"i":10,"file":"view-10.js","count":22},{"i":11,"file":"view-11.js","count":30}],"before":[{"i":0,"file":"old-0.js","count":19},{"i":4,"file":"old-4.js","count":24},{"i":6,"file":"old-6.js","count":27},{"i":9,"file":"old-9.js","count":13}],"rigs":{"splash":{"heads":321,"wrist":326,"load":[0,0]},"slip":{"heads":339,"wrist":280,"load":[0,0]},"hold":{"heads":595,"wrist":93,"load":[80,98]},"guard":{"heads":595,"wrist":57,"load":[40,49]}},"trials":352,"names":["Return • early Kick","Return • close Punch","Return • guarded","Return • no input","Corner • splash","Corner • check","Corner • slip","Corner • kick","Return • cancelled","Return • exhausted","Short side • rebound","Rear • corner smash"]},ropeViews=[];
+</script>
+<script src="rendered/ropes/view-0.js"></script>
+<script src="rendered/ropes/view-1.js"></script>
+<script src="rendered/ropes/view-2.js"></script>
+<script src="rendered/ropes/view-3.js"></script>
+<script src="rendered/ropes/view-4.js"></script>
+<script src="rendered/ropes/view-5.js"></script>
+<script src="rendered/ropes/view-6.js"></script>
+<script src="rendered/ropes/view-7.js"></script>
+<script src="rendered/ropes/view-8.js"></script>
+<script src="rendered/ropes/view-9.js"></script>
+<script src="rendered/ropes/view-10.js"></script>
+<script src="rendered/ropes/view-11.js"></script>
+<script src="rendered/ropes/old-0.js"></script>
+<script src="rendered/ropes/old-4.js"></script>
+<script src="rendered/ropes/old-6.js"></script>
+<script src="rendered/ropes/old-9.js"></script>
+<script src="rendered/ropes/live.js"></script>
+<script>
+const $=id=>document.getElementById(id),el=(tag,str)=>{const n=document.createElement(tag);n.textContent=str;return n};
+const button=(str,fn)=>{const b=el('button',str);b.onclick=fn;return b};
+const {ride,index,before,names}=data;
+const total=entries=>entries.reduce((n,e)=>n+e.count,0);
+$('title').textContent=ride?'Mounted combat':'Ropes & turnbuckles';
+$('summary').textContent=data.trials+' scripted runs · 23 wrestlers · 22 pairings · '+total(index)+' current views · '+total(before)+' earlier views · '+(ride?'Open Rules exhibition':'Local singles');
+if(!ride){
+ $('live').hidden=false;
+ $('phone').src=whipFilm.src;
+ $('receipt').textContent=whipFilm.settings.viewport+' · Training · Grab at '+whipFilm.press.tick+' → rope at '+whipFilm.contact+
+  ' · '+whipFilm.frames.length+' poses · '+whipFilm.travel.toFixed(2)+' m pelvis travel · maximum paint gap '+Math.round(whipFilm.gap)+' ms on software rendering';
+}
+for(const [type,r] of Object.entries(data.rigs)){
+ const row=el('tr','');
+ for(const value of [type,r.heads+' mm',r.wrist+' mm',r.load[1]?r.load.join('–')+' mm':'—'])row.append(el('td',value));
+ $('rigs').append(row);
+}
+names.forEach((n,i)=>$('scene').add(new Option(String(i+1).padStart(2,'0')+'   '+n,i)));
+let scene,run,frames,prior,at,angle,all;
+const label=t=>[...run.events.filter(e=>e.tick===t).map(e=>[e.move||e.type,e.outcome].filter(Boolean).join(' ')),
+ ...run.pressure?.filter(e=>e.tick===t).map(e=>'Pressure '+e.load)??[]].join(' / ');
+function select(i){
+ scene=i;$('scene').value=i;
+ const view=ropeViews[i];run=view.run;all=view.frames;
+ const earlier=before.findIndex(e=>e.i===i);
+ prior=earlier<0?null:ropeViews[index.length+earlier];
+ frames=all.filter(f=>f.angle==='Auto');
+ $('slider').max=frames.length-1;
+ $('strip').replaceChildren();$('events').replaceChildren();
+ for(const [n,f] of frames.entries()){
+  const b=button('T'+f.t,()=>step(n)),img=new Image();
+  img.src=f.src;img.alt='';b.prepend(img);$('strip').append(b);
+  if(label(f.t))$('events').append(button(f.t+' · '+label(f.t),()=>step(n)));
+ }
+ const records=[...run.owner.map(p=>[ride?'Rider':'Thrower',p]),...run.target.map(p=>['Receiver',p])].sort((a,b)=>a[1].tick-b[1].tick);
+ $('log').replaceChildren(...records.map(([role,p])=>{
+  const tr=document.createElement('tr');
+  for(const content of [role,p.pressId,p.tick,p.act,[p.status,p.reason].filter(Boolean).join(' · '),p.move??'—'])tr.append(el('td',content));
+  return tr;
+ }));
+ const focus=ride?[34,34,49,49,46,41,33,38,39,46,64,33][i]:run.events.at(-1).tick;
+ step(Math.max(0,frames.findIndex(f=>f.t===focus)));
+}
+function step(n,cam='Auto'){
+ at=Math.max(0,Math.min(n,frames.length-1));$('slider').value=at;
+ const t=frames[at].t,options=all.filter(v=>v.t===t);
+ const f=options.find(v=>v.angle===cam)??frames[at];
+ angle=f.angle;
+ $('angles').replaceChildren(...options.map(v=>{
+  const b=button(v.angle,()=>step(at,v.angle));b.setAttribute('aria-pressed',v===f);return b;
+ }));
+ $('now').src=f.src;
+ $('current').textContent='Current · '+angle+' · '+run.ids[run.slot]+' vs '+run.ids[1-run.slot];
+ $('tick').textContent='Tick '+t;
+ const old=prior?.frames.find(v=>v.t===t&&v.angle===angle);
+ $('compare').hidden=!old;$('missing').hidden=!!old;
+ if(old){
+  $('old').src=old.src;
+  $('prior').textContent='Earlier · tick '+t+' · '+angle+' · '+old.gap.toFixed(2)+' m';
+ }else{
+  $('old').removeAttribute('src');
+  $('missing').textContent=prior?'No matching earlier frame at this tick and angle.':'Current capture only';
+ }
+ const rows=[[ride?'Rider':'Thrower',f.owner],['Receiver',f.receiver],['Origin gap',f.gap.toFixed(2)+' m'],['Event',label(t)||'Between events'],
+ ['Final HP lost',run.ownerLoss+' / '+run.targetLoss],['Both ready','Tick '+run.done]];
+ if(!ride&&run.launch)rows.push(['Return','Press '+run.launch.press+' → tick '+run.launch.tick]);
+ if(prior)rows.push(['Earlier end',prior.run.events.at(-1).type+' · tick '+prior.run.events.at(-1).tick]);
+ $('facts').replaceChildren(...rows.flatMap(([k,v])=>[el('dt',k),el('dd',v)]));
+ $('note').textContent=ride?(run.pressure.length?'Watch the shoulders and boots three ticks after pressure. Compare the guarded hold.':
+ 'Check the lead wrist and the defending forearm. Scrub through the first recovery sample.'):(scene===6||scene===4||scene===7||scene===11?
+ 'Check the open rope and the far arm. The post can hide contact. Use Crane at impact.':'Check the handoff from rope contact to the return. A canceled input should leave no hit.');
+ [...$('strip').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===at));
+ const strip=$('strip'),thumb=strip.children[at];
+ strip.scrollLeft=thumb.getBoundingClientRect().left-strip.getBoundingClientRect().left+strip.scrollLeft-strip.clientWidth/2+thumb.offsetWidth/2;
+ $('prev').disabled=!at;$('next').disabled=at===frames.length-1;
+}
+$('prev').onclick=()=>step(at-1);$('next').onclick=()=>step(at+1);
+$('slider').oninput=e=>step(+e.target.value);
+$('scene').onchange=e=>{const i=+e.target.value;history.replaceState(null,'','#case-'+i);select(i)};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('select,input')||e.altKey||e.metaKey||e.ctrlKey)return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(at+(e.key==='ArrowLeft'?-1:1))}
+});
+const hash=location.hash.slice(1),id=Number(hash.replace(/^case-/,''));
+select(hash==='corner_smash'&&!ride?4:Number.isInteger(id)&&id>=0&&id<index.length?id:0);
+</script></html>
