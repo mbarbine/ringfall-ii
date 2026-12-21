@@ -1337,6 +1337,8 @@ function advanceCarries(m,inputs) {
         inputReceipt(rider,m.tick,defense,"started","escape",{move:"carry-escape",actionInstance:rider.actionInstance});
         rider.activePressId=null;
       }
+      if(m.version>=39 && inputs[owner.slot].act)
+        inputReceipt(owner,m.tick,inputs[owner.slot],"canceled","defender-escaped");
       continue;
     }
     if(m.version>=31 && defense.act)inputReceipt(rider,m.tick,defense,"rejected","busy");
@@ -1403,6 +1405,7 @@ function carryTick(m, f, input) {
   if ((!f.gripCarry && f.stamina <= 0) || f.age >= 350) {
     if(m.version>=17) {
       releaseCarry(m,f,p,input);
+      if(m.version>=39 && input.act)inputReceipt(f,m.tick,input,"canceled","carry-expired");
       return true;
     }
     ready(p);

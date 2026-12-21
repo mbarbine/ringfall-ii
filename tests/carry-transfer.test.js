@@ -66,3 +66,34 @@ for(const [act,guard,id] of Object.values(carries))test('Queued preview '+id,()=
  const {a,m}=gripSequence('Preview',{seq:{2:'prop',4:{act,guard}},until:5});
  assert.ok(gripActionGuide(m,a,{ring:true},{}).includes('Lift → '+moves[id].displayName));
 });
+
+for(const slot of [0,1]){
+ for(const tick of [43,60])for(const guard of [false,true])test('Simultaneous carry escape closes the fresh owner press at '+tick+' seat '+slot+' guard '+guard,()=>{
+  const {m,a,b,hp}=run({2:'prop',4:'slam',[tick]:'kick'},{slot,defend:i=>i===tick?{act:'grapple',guard}:{}});
+  const terminal=a.inputReceipts.filter(r=>r.pressId===4&&r.status!=='queued');
+  assert.equal(terminal.length,1);
+  assert.equal(terminal[0].act,'kick');
+  assert.equal(terminal[0].status,'canceled');
+  assert.equal(terminal[0].reason,'defender-escaped');
+  assert.equal(terminal[0].tick,terminal[0].pressedAt);
+  assert.equal(a.inputReceipts.find(r=>r.pressId===3&&r.status!=='queued').status,'canceled');
+  assert.ok(b.inputReceipts.some(r=>r.status==='started'&&r.reason==='escape'));
+  assert.deepEqual(m.events.map(e=>e.type),['grip','hoist',guard?'reversal':'escape']);
+  assert.equal(b.hp,hp);
+ });
+ test('Carry deadline closes a fresh Slam on seat '+slot,()=>{
+  let deadline;
+  run({2:'prop'},{slot,until:400,observe:(i,m,a)=>{if(a.mode==='carrier'&&a.age===349)deadline=i+1;}});
+  assert.ok(Number.isSafeInteger(deadline),'fixture must reach the final carry tick');
+  const {m,a,b,hp}=run({2:'prop',[deadline]:'slam'},{slot,until:400});
+  const terminal=a.inputReceipts.filter(r=>r.pressId===3&&r.status!=='queued');
+  assert.equal(terminal.length,1);
+  assert.equal(terminal[0].act,'slam');
+  assert.equal(terminal[0].status,'canceled');
+  assert.equal(terminal[0].reason,'carry-expired');
+  assert.equal(terminal[0].pressedAt,terminal[0].tick);
+  assert.ok(m.events.some(e=>e.type==='escape'));
+  assert.ok(!m.events.some(e=>e.type==='throw'));
+  assert.equal(b.hp,hp);
+ });
+}
