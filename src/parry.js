@@ -59,6 +59,12 @@ export function returnOpen(m,f,p) {
     p.outside===f.outside && Math.hypot(f.x-p.x,f.z-p.z)<=1.4;
 }
 
+// An edge issued after painting this frame is consumed on the next step.
+// Keep returnOpen inclusive for authority, recorded input and CPU decisions.
+export function returnPreview(m,f,p) {
+  return returnOpen(m,f,p) && (m.version<39 || m.tick<f.guardContact.until);
+}
+
 // Resolve the same response for the controls, local simulation and room.
 // Low stamina falls back to the neutral return at its normal cost.
 const neutral={punch:{id:"return_high_cross",label:"Cross"},kick:{id:"return_sweep_kick",label:"Sweep"}};

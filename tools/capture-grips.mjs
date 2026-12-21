@@ -29,6 +29,12 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
+ if(process.argv.includes("--exchange")||process.argv.includes("--exchange-film")){
+  const {captureExchange}=await import("./capture-exchange.mjs");
+  await captureExchange(page,out,process.argv.includes("--exchange-film"));
+  assert.deepEqual(failures,[]);
+  return;
+ }
  if(process.argv.includes("--flight-film")){
   const {flightFilm}=await import("./flight-film.mjs");
   await flightFilm(page,out);

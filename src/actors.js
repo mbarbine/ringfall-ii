@@ -978,9 +978,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.x-=f.legHit.side*.048*weight;
   }
   if (f.mode === "ready" && f.launch) {
-    const load = Math.sin(Math.PI * Math.min(1,f.launch.age/12));
-    pivot.rotation.x += -.28*load + .11*style.travel;
-    pivot.position.y -= .14*load;
+    if(a.rules>=39 && !a.reducedMotion){
+      // The rope stops the hips before the eight-tick acceleration ramp.
+      // Absorb early, then pitch into the return as the span unloads.
+      const t=f.launch.age;
+      const load=(.34+.66*smooth(t/3))*(1-smooth((t-3)/6));
+      const drive=smooth((t-3)/5)*(1-smooth((t-8)/6));
+      pivot.rotation.x+=-.22*load+.105*drive+.11*style.travel;
+      pivot.position.y-=.09*load;
+    }else{
+      const load = Math.sin(Math.PI * Math.min(1,f.launch.age/12));
+      pivot.rotation.x += -.28*load + .11*style.travel;
+      pivot.position.y -= .14*load;
+    }
   }
   a.tie=null;
   if (partner && (f.mode === "grip" || f.mode === "held")) {
@@ -1575,6 +1585,21 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(landing&&arm){x+=s*.14*landing.weight;z+=.16*landing.weight;}
     if(pivoting&&arm){x+=s*.13*pivoting.weight;z+=s*pivoting.yaw*.6;}
     aim(a, j, x, y, z);
+  }
+  // A taller runner ducks into a brace while recovering from the
+  // parried rush. Bend before planting, then let the hit unwind the
+  // brace. Only the live reversal owns this pose, never a free kick.
+  if(a.rules>=39 && partner?.action==="wheel_kick" && partner.returning &&
+     partner.target===f.slot && (f.mode==="attack" && f.hit || f.mode==="stun" && partner.confirmed)){
+    const height=fighters[f.id].physics.standingHeightM-fighters[partner.id].physics.standingHeightM;
+    const shape=smooth((height-.08)/.27);
+    const contact=Math.ceil(moveAt(partner.action,a.rules).anticipationDuration*60);
+    const brace=shape*smooth((partner.age-2)/(contact-2))*(1-smooth((partner.age-contact)/7));
+    if(brace>0){
+      a.pivot.position.y-=.166*brace;
+      a.bones.abdomen?.rotateX(.11*brace);
+      a.bones.chest.rotateX(.215*brace);
+    }
   }
   const interrupted=a.cornerDismount?.kind==="interrupted"?a.cornerDismount:null;
   const groundHeight=a.pivot.position.y;

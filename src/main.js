@@ -157,7 +157,6 @@ let mode = "singles",
   eventsSeen = 0;
 import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
-import {returnOpen} from "./parry.js";
 import {sequences} from "./gym-card.js";
 import {freeMountLesson,freeMountCue} from "./free-mount.js";
 import {openMatSeat,openMatPartner} from "./open-mat-drill.js";
@@ -1097,6 +1096,11 @@ function paintFall(m) {
 
 function paintCounter(response) {
   label($("coach"),response.cue);
+  if (response.drag!==undefined && !replay) {
+    label(padLabels.slam,response.slam??"Slam");
+    padLabels.slam.classList.toggle("set",!!response.caught);
+    if(response.drag)label(padLabels.grapple,"Drag");
+  }
   label(padLabels.kick,response.kick==="Crescent"?"High":response.kick);
   label(padLabels.punch,response.punch==="Uppercut"?"Upper":response.punch);
 }
@@ -1394,8 +1398,7 @@ function paintHud(m = match) {
   const inside=tip.tie && p.mode==="grip" && (m.version>=39 || input.aim.guard && !p.gripLink &&
     (!p.gripSpent || p.inside || p.insideLink?.until>=m.tick));
   padLabels.grapple.classList.toggle("urgent",!!tip.counter);
-  if (reply) paintCounter(response);
-  else {
+  if (!reply) {
     if (response || (mobile.matches && aim)) label($("coach"),response?.cue ?? aim.cue);
     label(padLabels.kick,inside?"Knee":carry?.kick??tip.kick??"Kick");
     label(padLabels.punch,inside?"Inside":carry?.punch??tip.punch);
@@ -1573,12 +1576,6 @@ function paintHud(m = match) {
   }
   if(m.version>=34 && !replay && !training) {
     const rival=nearest(m,p);
-    const catchNow=rival?.flight && p.guardContact?.parry && returnOpen(m,p,rival) && m.tick-p.guardContact.t<=16;
-    if(catchNow) {
-      label(coach,"Caught in midair · Slam now");
-      label(padLabels.slam,"Catch");
-      padLabels.slam.classList.add("set");
-    }
     if(!m.tick && m.options.closeStart)
       label(coach,m.race?rivalNames[rival?.cornerStyle]+" · Win the race or finish the fight":
         mobile.matches?"Steer + Fly · Drag then Slam":hintLine([["fly","Fly"],["kung","Kung kick"],["smack","Smack"],["headbutt","Headbutt"]])+" · "+hintKey("drag")+" Drag → "+hintKey("slam")+" Slam");
@@ -1654,6 +1651,7 @@ function paintHud(m = match) {
   }
   coach.classList.toggle("grip-action-guide",!!gripGuide);
   if(gripGuide)label(coach,gripGuide);
+  if(reply)paintCounter(response);
   if(gym) {
     $("pace").hidden=true;
     if(!gym.practice && gym.lesson.id!=="ten")label(coach,gym.lesson.hint);

@@ -9,11 +9,22 @@ import { equipment, heldPiece } from "./environment.js";
 import { hasReserve } from "./endurance.js";
 import { runningPunch,runLabel } from "./run-choice.js";
 import { inStride, canDrive } from "./running.js";
-import { venues, moveAt } from "./league.js";
+import { cutsTable, tableOnFloor } from "./table.js";
+import { venues, moves, moveAt } from "./league.js";
 import { bridgeOpen, canTurnUp, matOption, actions, blows } from "./mat-exchange.js";
 import { canSnare } from "./scramble.js";
-import { weaving, weaveTicks, returnOpen, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
-import { canCover, nearest } from "./simulation.js";
+import { weaving, weaveTicks, returnPreview, returnOptions, rehearsing, parryTicks, returnTicks } from "./parry.js";
+import { canCover, nearest, payableSlam } from "./simulation.js";
+
+// A parried flight can be caught on steps 1 through 16. A weave only
+// opens the regular reply. Keep the choice in world axes like Slam.
+export function catchPreview(m,f,p,aim={}) {
+  if(m.version<34 || !p?.flight || !f.guardContact?.parry || !returnPreview(m,f,p) ||
+     m.tick-f.guardContact.t>=16 || heldPiece(m,f.slot) ||
+     (m.table && tableOnFloor(m,f) && cutsTable(m.table,f,p)))return;
+  const id=aim.z<-.44?"eagle_suplex":aim.x<-.44?"tide_side_toss":"crater_spinebuster";
+  if(f.stamina>=moves[id].staminaCost)return moves[id].displayName;
+}
 
 // The advice follows the simulation clock through slow motion and pauses.
 export function parryAdvice(m,f,keys,mobile,axes) {
@@ -22,12 +33,18 @@ export function parryAdvice(m,f,keys,mobile,axes) {
   if(m.version<14)return;
   const rival=nearest(m,f);
   const guard=mobile?"Guard":"Guard (I / RB)";
-  if(returnOpen(m,f,rival)) {
+  if(returnPreview(m,f,rival)) {
     const button=action=>Object.keys(keys).find(k=>keys[k]===action)?.replace(/^(Key|Digit)/,"");
     const {punch,kick}=returnOptions(m,f,axes);
-    const cue=mobile?"Counter · "+punch.label+", "+kick.label+" or Drag":
-      button("punch")+" / A "+punch.label+" · "+button("kick")+" / B "+kick.label+" · "+button("grapple")+" / X Drag";
-    return {cue,stage:"reply",punch:punch.label,kick:kick.label,fill:(f.guardContact.until-m.tick)/returnTicks};
+    const caught=catchPreview(m,f,rival,axes);
+    const drag=f.stamina>=moves.arm_drag.staminaCost &&
+      !(m.table && tableOnFloor(m,f) && cutsTable(m.table,f,rival));
+    const slam=caught??(drag && m.version>=39 && !heldPiece(m,f.slot) &&
+      payableSlam(m,f,axes??{},10)?"Arm drag":null);
+    const cue=caught?(mobile?"Slam":(button("slam")??"Slam")+" · Slam")+" → "+caught+" · "+punch.label+" / "+kick.label:
+      mobile?"Counter · "+punch.label+", "+kick.label+(drag?" or Drag":""):
+      button("punch")+" / A "+punch.label+" · "+button("kick")+" / B "+kick.label+(drag?" · "+button("grapple")+" / X Drag":"");
+    return {cue,stage:"reply",caught,drag,slam,punch:punch.label,kick:kick.label,fill:(f.guardContact.until-m.tick)/returnTicks};
   }
   if(!rehearsing(m) || !rival)return;
   if(weaving(m) && !f.returning) {

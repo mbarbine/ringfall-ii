@@ -1,4 +1,5 @@
 // src/contextual-motion-input.js
+import {returnPreview} from "./parry.js";
 // Reuse authored motion families. Explicit native commands always win.
 const perchAliases=Object.freeze({kung:'kick',smack:'punch',headbutt:'punch',fly:'jump',slam:'grapple',throw:'grapple'});
 const diveTargets=new Set(['ready','stun','attack','taunt','dodge','jump','down']);
@@ -45,7 +46,7 @@ export function motionSituation(m,f,p,input,venue){
   const closing=hasVelocity?speed>=1.5&&travel>.25:
     (!Number.isFinite(f.speed)||f.speed>=1.5)&&heading;
   const counterAge=m.tick-f.guardContact?.t;
-  const counter=counterAge>=0&&counterAge<=16;
+  const counter=counterAge>=0&&counterAge<=16 || returnPreview(m,f,p);
   const prop=!!m.objects?.some(o=>o.owner===f.slot&&o.brokenAt==null);
   const owned=!!(f.wire||f.surge||f.commit||f.inside||f.haul||f.rack||f.matPlay||f.groundPress||f.afterThrow);
   const nearCorner=!!(venue?.ring&&!f.outside&&Math.abs(f.x)>venue.x-.65&&Math.abs(f.z)>venue.z-.65);

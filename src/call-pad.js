@@ -4,8 +4,8 @@ import {payableSlam} from "./simulation.js";
 import {archivedCalls} from "./archive/calls.js";
 import { inStride,canDrive } from "./running.js";
 import { runLabel,runningPunch } from "./run-choice.js";
-import { bodyOnTable } from "./table.js";
-import { returnOpen,returnOptions } from "./parry.js";
+import { bodyOnTable, cutsTable, tableOnFloor } from "./table.js";
+import { returnPreview,returnOptions } from "./parry.js";
 import { canFlyGrab,sprintKick } from "./breakaway.js";
 import { bridgeOpen,actions as matActions } from "./mat-exchange.js";
 import { venues,moves } from "./league.js";
@@ -87,10 +87,13 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
      p.outside===f.outside && Math.hypot(p.x-f.x,p.z-f.z)<1.56 && f.hp>5 &&
      !bodyOnTable(m,f) && ["ready","taunt","attack","stun"].includes(p.mode))
     return [call("Spring upper","punch"),call("Scissor","kick")];
-  if(returnOpen(m,f,p)) {
+  if(returnPreview(m,f,p)) {
     const up=returnOptions(m,f,{z:-1}),side=returnOptions(m,f,{x:1});
+    const canDrag=m.version<39 || f.stamina>=moves.arm_drag.staminaCost &&
+      !(m.table && tableOnFloor(m,f) && cutsTable(m.table,f,p));
+    const down=returnOptions(m,f,{z:1});
     return [call(up.punch.label,"punch",0,-1),call(up.kick.label,"kick",0,-1),
-      call(side.punch.label,"punch",1),call("Arm drag","grapple")];
+      call(side.punch.label,"punch",1),canDrag?call("Arm drag","grapple"):call(down.punch.label,"punch",0,1)];
   }
   if(f.mode==="held")return turn;
   if(f.mode==="grip") {

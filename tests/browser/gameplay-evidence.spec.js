@@ -300,3 +300,37 @@ test('corner aerial '+move+' reaches the screen through its own key',async({page
  }catch(e){await checkpoint(page,info,log,'99-final');throw e;}
 });
 
+
+for(const [key,move] of [['j','return_high_cross'],['k','return_sweep_kick']])
+test('timed guard answers with '+move+' from the keyboard',async({page},info)=>{
+ const log=monitor(page);
+ try{
+  await start(page,'parry',['chad','dale']);
+  await expect.poll(async()=>{
+   const {tick,players}= (await report(page,true)).latest;
+   return players[1].mode==='attack' && tick%120>=71 && tick%120<=76;
+  },{intervals:[12,16,20],timeout:24000}).toBe(true);
+  await page.keyboard.down('i');
+  try{await expect(page.locator('#game')).toHaveAttribute('data-parry','reply',{timeout:10000})}
+  finally{await page.keyboard.up('i')}
+  const catchEvent=(await report(page)).events.findLast(e=>e.type==='parry'&&e.slot===0);
+  expect(catchEvent?.loss).toBe(0);
+  await page.keyboard.press(key);
+  let visual;
+  await expect.poll(async()=>{
+   visual=observedMove(await report(page),{slot:0,move,afterTick:catchEvent.t});
+   return !!visual&&visual.frames>=3&&visual.articulation>.04;
+  },{intervals:[16,32,64],timeout:13000}).toBe(true);
+  // This drill ends on the return's scoring tick. Singles recovery is
+  // checked separately in exchange-review through the first neutral frame.
+  await expect.poll(async()=>(await report(page,true)).latest.phase,{timeout:16000}).toBe('result');
+  const frame=await checkpoint(page,info,log,move,visual);
+  expect(frame.screenshotError).toBeNull();
+  const r=await healthy(page,log);
+  const hits=r.events.filter(e=>e.attacker===0&&e.outcome&&e.t>catchEvent.t);
+  expect(hits).toHaveLength(1);
+  expect(hits[0].move).toBe(move);
+  expect(hits[0].outcome).toBe('hit');
+  expect(hits[0].loss).toBeGreaterThan(0);
+ }finally{await checkpoint(page,info,log,'99-final')}
+});

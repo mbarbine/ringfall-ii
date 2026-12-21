@@ -17,6 +17,7 @@ import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
+import {ropeReboundContact} from "./rope-samples.js";
 import {bowRope,createRopeSamples} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
 import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame } from "./framing.js";
@@ -850,9 +851,12 @@ export class Arena {
         this.toward.y+=.226*closeHands-(low?.18*pressure:0);
       }
     }
+    // Keep clearance through the reply and immediate follow-up. Evaluate
+    // after camera damping so a near span cannot flash over the contact.
     const rushLane=m.version>=39 && live.length===2 && !m.showground && !tabletop && !replayEvent &&
-      live.some(f=>f.flight || f.mode==="jump" || f.mode==="ready" && f.runTicks>=9 ||
-        f.mode==="attack" && ["spear","rebound","jumping_knee","diving_forearm","running_uppercut"].includes(f.action));
+      (live.some(f=>f.flight || f.launch || f.returning || f.mode==="jump" || f.mode==="ready" && f.runTicks>=9 ||
+        f.mode==="attack" && ["spear","rebound","jumping_knee","diving_forearm","running_uppercut"].includes(f.action)) ||
+       m.events.some(e=>e.t<=m.tick && m.tick-e.t<=36 && (e.flight || e.counter || e.type==="parry")));
     if(m.version>=34 && live.length===2 && !fixed && !tabletop && !replayEvent && !m.showground &&
        !this.minimizeMotion.matches && !m.result && !closePin && (!shot || shot.name==="Flight")) {
       const flyer=live.find(f=>f.flight && launches[f.action]);
@@ -964,7 +968,7 @@ export class Arena {
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
       const obstructs = !rushLane && (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
       // Only the loaded edge must survive foreground occlusion culling.
-      const loaded=live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
+      const loaded=m.version>=39 && !!ropeReboundContact(m,edge,plane) || live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
         (f.mode!=="spilling" || f.age<8));
       if(!rushLane)rope.visible = loaded || !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
       else rope.loadedEdge=loaded;
