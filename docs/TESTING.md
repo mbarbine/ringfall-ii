@@ -1,0 +1,86 @@
+# Testing, Playwright and release evidence
+
+Qualify the actual game, not just selector arithmetic. Use a full authorized checkout, original GLBs, npm lockfile and installed dependencies; source retrieval alone cannot test the complete application. CI uses Node 24; package minimum ≥22.13. No fake pass, missing asset replacement, blind baseline regeneration or skipped mandatory stage presented as green.
+
+## Reproducible runbook
+
+```bash
+git status --short
+git rev-parse HEAD
+npm ci
+npx playwright install chromium
+npm run check:modern
+npm run test:controls
+npm test
+npm run test:legacy
+npm run verify:archive
+npm run verify:art
+npm run build
+npm run test:timing
+npm run test:contact
+npm run test:rooms
+npm run test:gameplay-evidence
+npm run test:browser
+npm run test:fight-lab
+npm run test:fight-lab:reciprocal -- --gate
+npm run test:show
+npm run audit:unleashed
+```
+
+Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, exit code, duration, counts/skips, seeds, settings, raw artifact and reviewer. Failed/missing evidence blocks applicable acceptance. Collect unrelated safe evidence after failure without marking unrun stages pass. Full suite includes card. Run existing roster/ground/standing/grip tools per [tool catalog](../tools/README.md). No deployment implied.
+
+## Playwright and actual gameplay
+
+[Configuration](../playwright.config.js): one worker, 180-second timeout, 960×540, SwiftShader flags, port 4187; default builds then local Wrangler. Static preview only for render-only checks, not rooms/API. FRWF_CHROMIUM optional executable; FRWF_SOFTWARE_COMPOSITOR=1 for software compositor; FRWF_RECORD_VIDEO=1 in gameplay evidence spec enables review video (measure performance separately). Native GPU/physical devices need a separate recorded configuration.
+
+```bash
+npx playwright test --list
+npm run test:gameplay-evidence
+FRWF_STATIC_PREVIEW=1 npm run test:gameplay-evidence -- --grep 'corner aerial'
+npm run test:browser -- tests/browser/visual-action-qualification.spec.js
+npm run test:browser -- tests/browser/gamepad-stall.spec.js
+npm run test:browser -- tests/browser/match-entry-regression.spec.js
+npm run test:browser -- tests/browser/showground-route.spec.js
+npm run test:browser -- tests/browser/venue-audio.spec.js
+npm run test:rooms
+npx playwright show-trace path/to/trace.zip
+```
+
+Use actual keyboard/touch/gamepad events via normal match-desk route. Poll fresh press identity, actionInstance and actual relative limb motion; join the authoritative outcome, HP/cost and recovery. A button label, queued status or screen capture does not prove an action moved or hit. Test guard, evade, invalid timing, reversal and failed grapple. Attach JSON with tick brackets, local screenshots/trace, console/page/asset failures. Screenshot may not be exact impact tick. Loopback-only ?gameplayEvidence=1&visualAudit=1 exposes read-only window.frwfGameplayEvidence(true) and window.frwfVisualAudit(). No public diagnostics exposure. [Actual spec](../tests/browser/gameplay-evidence.spec.js), [fresh strike helper](../tests/browser/fresh-strike.mjs), [observer guide](UNLEASHED-GAMEPLAY-EVIDENCE.md).
+
+Proposed test outline (not a drop-in passing fixture):
+
+```js
+// After a real match-desk helper establishes an eligible attack:
+const before = await page.evaluate(() => window.frwfVisualAudit());
+await page.keyboard.press('k');
+// Poll a new pressId/actionInstance and its own rendered limb motion.
+// Join started / resolved outcome, HP and cost, and legal recovery.
+// Assert zero unexplained runtime faults; retain revision + trace.
+```
+
+CI shards three ways; verify current workflow rather than assume job success. Text/JSON artifacts retained 7 days (acceptance) and 14 days (live); raw screenshots/traces remain local. Curated review library is separate from raw test artifacts. Check complete workflow output, not only a green-looking status.
+
+## Evidence layers
+
+| Layer | Requirements |
+|---|---|
+| Component | Exact module, boundary cases, disclose stubs |
+| Authority | Actual stepper and normal commands, both seats, outcome/HP/cost/recovery and replay |
+| Rig | Actual fitted GLBs, palm/boot/head landmarks and support, contact and floor clearance |
+| Browser | Normal route, receipt + motion + outcome, no page/asset faults, independent liveness |
+| Physical | Real keyboard, controller, multi-touch, remap/focus, iOS Safari/Android and desktop engines, native GPU/fallback and thermal |
+| Human | Normal-speed FRWF creative/playability review, sample size, device, scores, adverse observations |
+| Network/ops | WAN, ordering, reconnect, leases, room/show soak, exact production and rollback |
+
+Freeze protocol: reproduce the original ~5-second stall; separate simulation progress, render progress, frame callbacks, input-service completion, UI/audio exceptions. If the browser cannot report, use external timeout/trace. Same-tick render heartbeat is not articulation evidence. Capture CPU/GPU, settings, exact rig and input history. Root cause and fix required, not merely containment. Verify 10-minute active match and 30-minute repeated rematch; hosted 24-hour exhibition separately. Measure 60 Hz authority, eligible ordinary press-to-start p95 ≤100 ms, queue/capture and pose/display/device latency separately; 60 FPS desktop balanced and 30+ mobile targets are not currently verified.
+
+## Existing gate tooling limitations
+
+[38-group matrix](evidence/unleashed-gates.json) and [checker](../tools/check-unleashed-gates.mjs) support phases 0–10 only. Extend separately for phases 11–20 without weakening originals. Current [qualify wrapper](../tools/qualify-release.mjs) stops on first failure, covers fewer stages than full plan and does not forward detached --receipt. Fix as G10; no tooling code changed by this documentation. Explicit current invocation:
+
+```bash
+node tools/check-unleashed-gates.mjs --revision "$(git rev-parse HEAD)" --receipt path/to/actual-receipt.json --json
+```
+
+Receipt schema 1: full lowercase SHA, evidence array with gate, kind (automated/review/device/production/playtest), outcome pass/fail, observedAt UTC ISO, reference and summary. Do not fabricate records. Acceptance requires actual reference and reviewer; checker does not independently verify truth. [Coverage](GAMEPLAY-COVERAGE.md), [gap ledger](CURRENT-STATE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md). No release until binding gates and owner approval.
