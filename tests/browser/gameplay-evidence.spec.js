@@ -145,11 +145,31 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
   await expect(slam).toBeVisible();
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('grip')&&r.modes.includes('held')&&(r.fitCounts['grip:contact']??0)>0;},{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
-  await slam.click({timeout:4000});
+  const advertised=(await slam.innerText()).split('·').at(-1).trim();
+  const prior=await report(page);
+  // One click only. A slow compositor can acknowledge the click after
+  // authority has started the move. Require its own receipt and pose.
+  await slam.click({timeout:12000});
+  const afterTick=prior.latest.tick+1;
+  const starts=r=>r.receipts.filter(e=>e.slot===0&&e.tick>=afterTick&&e.act==='slam'&&e.status==='started');
+  await expect.poll(async()=>starts(await report(page)).length,{timeout:10000}).toBe(1);
+  const [receipt]=starts(await report(page));
+  const {moves}=await import('../../src/league.js');
+  expect(moves[receipt.move]?.displayName.toLowerCase()).toBe(advertised.toLowerCase());
+  let visual;
+  await expect.poll(async()=>{
+   visual=observedMove(await report(page),{slot:0,move:receipt.move,afterTick});
+   return visual?.started.pressId===receipt.pressId&&visual.frames>=3&&visual.articulation>.04;
+  },{intervals:[16,32,64],timeout:12000}).toBe(true);
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);
-  expect((await checkpoint(page,info,log,'02-throw')).screenshotError).toBeNull();
+  expect((await checkpoint(page,info,log,'02-throw',visual)).screenshotError).toBeNull();
   await expect.poll(async()=>(await report(page,true)).latest.players[1].hp,{timeout:30000}).toBeLessThan(100);
-  const r=await healthy(page,log);expect(r.eventCounts.throw??0).toBeGreaterThan(0);
+  const r=await healthy(page,log);
+  expect(starts(r)).toHaveLength(1);
+  const impacts=r.events.filter(e=>e.type==='throw'&&e.t>=receipt.tick&&e.slot===0);
+  expect(impacts).toHaveLength(1);
+  expect(impacts[0]).toMatchObject({move:receipt.move,outcome:'hit',defender:1});
+  expect(impacts[0].loss).toBeGreaterThan(0);
   expect((await checkpoint(page,info,log,'03-landing')).screenshotError).toBeNull();
  }finally{await checkpoint(page,info,log,'99-final');}
 });
