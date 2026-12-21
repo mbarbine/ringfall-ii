@@ -1,5 +1,7 @@
 # Unleashed — R2 media delivery
 
+**Scope boundary:** existing opt-in media configuration only. No production R2 migration during the feature freeze. [Cloudflare infrastructure and future asset flow](CLOUDFLARE-ARCHITECTURE.md) · [FRWF capture production](FRWF-CAPTURE-PRODUCTION.md). Provisioning, billing, byte verification and rollout require separate authorization and acceptance.
+
 This is an opt-in deployment configuration, not a live bucket receipt. The regular Worker and static assets remain unchanged. The same immutable media paths resolve through an allowlisted, SHA-256-keyed private bucket, with full/partial responses, HEAD, conditional requests, edge caching for unconditional full GETs, and static fallback. Unknown paths, APIs, mutable assets and historical source bytes are unchanged. No public bucket or write API is required.
 
 ## Provision and activate from an authenticated checkout

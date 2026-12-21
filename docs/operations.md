@@ -1,5 +1,7 @@
 # Running, verifying and releasing Ringfall II
 
+**Current operational entry points:** [Cloudflare diagrams and deployment](CLOUDFLARE-ARCHITECTURE.md) · [full test and Playwright runbook](TESTING.md) · [current release blockers](CURRENT-STATE.md). Existing operational recipes below remain, but do not bypass freeze acceptance or infer current production from source. Verify actual automated build settings before any approved deployment.
+
 **Contact Repair · 0.5.1 · rules 39**
 
 [Play guide](../README.md) · [Runtime](liveness-upgrade.md) · [Release evidence](evidence/0.5.1-validation.md) · [Source review](branch-review.md)

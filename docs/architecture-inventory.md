@@ -1,5 +1,7 @@
 # Ringfall II — Architecture inventory
 
+**Current architecture diagrams:** [Logical runtime architecture](ARCHITECTURE.md) · [Cloudflare infrastructure](CLOUDFLARE-ARCHITECTURE.md). The detailed inventory below remains historical at its stated base; the new docs distinguish current configuration from proposed post-freeze architecture.
+
 **Phase 0 · pinned source `d32d84ce` (PR #26 merge) · December 18, 2026**
 
 This inventory describes the runtime as it stands at the pinned source: every

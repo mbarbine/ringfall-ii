@@ -1,5 +1,7 @@
 # Contact Repair 0.5.1 · controls
 
+**Current feature-freeze control contract:** [Gameplay coverage](GAMEPLAY-COVERAGE.md), [actual browser/device acceptance](TESTING.md). Existing mappings retained. Local assisted Grab-to-Throw and native Grab-to-release must be labeled according to actual context. The current guide is not a new device qualification.
+
 **Rules 39. Physical device testing remains open.** This guide follows the current input map and authority contract. The [validation record](evidence/0.5.1-validation.md) separates tested scenarios from remaining work. Published replays and old invitations retain their own rules; the [Ultra](ultra.md), [Breakneck](breakneck.md) and older release guides describe their original releases.
 
 ## Reviewing a combination

@@ -1,5 +1,7 @@
 # Cinema asset pipeline (Ringfall 0.8)
 
+For original FRWF performers, motion capture, photography, real audio and interactive animation integration see [capture production](../../docs/FRWF-CAPTURE-PRODUCTION.md). This existing deterministic generator remains procedural; it does not ingest mocap or produce photoreal hero rigs. Runtime expansion is gated until freeze exit.
+
 `generate.py` is a pure-stdlib, fully deterministic procedural generator
 (seeded LCG — same recipe, same bytes) for the repeatable asset classes
 the cinema layer needs:
