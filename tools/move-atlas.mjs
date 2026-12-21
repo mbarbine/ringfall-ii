@@ -218,13 +218,16 @@ for(let seed=1;seed<=runs;seed++){
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
 const csv=value=>'"'+String(value??'').replaceAll('"','""')+'"';
-const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Outstanding']];
+const defenderPass=id=>/^env_(chair|bin)_(sweep|overhead|hurl)$/.test(id);
+const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Opponent reaction evidence','Outstanding']];
 for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.error:r.context,
  r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle, r.presentationStyle,
  r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
  r.browserSample?'Yes: Chad vs Dale, keyboard':'Not verified',
+ defenderPass(r.id)?'Clean hit: fitted receiver rig vs no-hit control, both seats':'Not verified',
  r.id==='env_chair_overhead'&&r.presentationStyle!=='named overhead'?'Gameplay ID says overhead; visual model requires review':
- r.browserSample?'Other rigs, opponent counters, physical device':
+ r.browserSample?'Opponent reaction, other rigs, physical device':
+ defenderPass(r.id)?'Real match controls, guarded and missed variants, physical device':
  r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
 await writeFile(out+'/Ringfall-Move-Status.csv',table.map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n');
 console.log(rows.length,'entries',rows.filter(r=>r.error).length,'errors',observed.size,'observed');
