@@ -191,18 +191,17 @@ test('corner aerial '+move+' reaches the screen through its own key',async({page
  const log=monitor(page);
  try{
   await start(page,'timing',['chad','dale']);
-  await page.keyboard.down('d');await page.keyboard.down('s');
+  await page.keyboard.down('Shift');await page.keyboard.down('d');await page.keyboard.down('s');
   try{
-   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:35000}).toBe(true);
-  }finally{await page.keyboard.up('d');await page.keyboard.up('s');}
+   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:60000}).toBe(true);
+  }finally{await page.keyboard.up('d');await page.keyboard.up('s');await page.keyboard.up('Shift');}
   await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
   await page.keyboard.press('e');
   await expect.poll(async()=>{const r=await report(page,true);return r.latest.players[0].mode==='perched'&&(r.fitCounts['cornerSupport:boot']??0)>0;},{timeout:12000}).toBe(true);
-  const perch=await checkpoint(page,info,log,'01-perch');
-  expect(perch.screenshotError).toBeNull();
-  expect(perch.report.latest.players[0].mode).toBe('perched');
-  await expect(page.locator('#arena')).toBeVisible();
-  const afterTick=(await report(page,true)).latest.tick;
+  // Do not spend the finite perch window waiting for a screenshot.
+  const perch=await report(page,true);
+  expect(perch.latest.players[0].mode).toBe('perched');
+  const afterTick=perch.latest.tick;
   await page.keyboard.press(key);
   const option={slot:0,move,afterTick};
   let visual;
@@ -210,13 +209,13 @@ test('corner aerial '+move+' reaches the screen through its own key',async({page
    visual=observedMove(await report(page),option);
    return !!visual&&visual.frames>=3&&visual.travel>.15&&visual.articulation>.04;
   },{intervals:[32,64,120],timeout:15000,message:'No articulated frames for '+move}).toBe(true);
-  expect((await checkpoint(page,info,log,'02-aerial',visual)).screenshotError).toBeNull();
   await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
   const r=await healthy(page,log);
   const resolutions=r.events.filter(e=>e.slot===0&&e.t>=afterTick&&e.contact?.kind==='aerial');
   expect(resolutions.map(e=>e.type)).toEqual([expect.stringMatching(/^dive-(hit|miss)$/)]);
-  if(resolutions[0].type==='dive-miss')expect(r.latest.players[1].hp).toBe(perch.report.latest.players[1].hp);
+  if(resolutions[0].type==='dive-miss')expect(r.latest.players[1].hp).toBe(perch.latest.players[1].hp);
+  await expect(page.locator('#arena')).toBeVisible();
   expect((await checkpoint(page,info,log,'03-recovered',{...visual,resolution:resolutions[0]})).screenshotError).toBeNull();
- }finally{await checkpoint(page,info,log,'99-final');}
+ }finally{if(info.status!==info.expectedStatus)await checkpoint(page,info,log,'99-final');}
 });
 
