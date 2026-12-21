@@ -167,7 +167,7 @@ export function guidance(m, f, keys, aim={}) {
     const cue=held?counter?"Grab now · Guard + Grab takes control":
       b?"Guard the strike · Tap to escape":"Tap to escape · Guard + Grab to reverse":
       stage+" · "+instruction;
-    return {tie:true,cue,action:held?"Escape":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
+    return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
       grab:held?"Counter":"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,
       punch:"Punch",kick:"Knee"};
   }

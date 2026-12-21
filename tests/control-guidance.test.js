@@ -45,6 +45,7 @@ test("each grip lesson keeps its next required action visible",()=>{
     ["throw",/Throw or Action · Then cover/]]) {
     const {m,f,play,until,cue}=pair(0,{mode:"training",drill});
     play({act:"grapple"});until(()=>m.tick===f.gripReadyAt);
+    assert.equal(guidance(m,f,keys).gripLesson,true,drill);
     assert.match(cue(),/^Tie-up secured/);assert.match(cue(),next,drill);
     if(["switch","pressure"].includes(drill)) {
       play({act:"dodge"});until(()=>f.rear && f.mode==="grip" && m.tick>=(f.gripReadyAt??0));

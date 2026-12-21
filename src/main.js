@@ -1649,8 +1649,10 @@ function paintHud(m = match) {
     const chosen=payableSlam(m,p,queued?.act==="slam"?queued:input.aim);
     label(padLabels.slam,chosen?"Slam · "+moves[chosen].displayName:"Slam · Low stamina");
   }
-  coach.classList.toggle("grip-action-guide",!!gripGuide);
-  if(gripGuide)label(coach,gripGuide);
+  // Keep the drill objective visible while preserving queued command feedback.
+  const lessonCue=gripGuide && tip.gripLesson && !p.commit && !p.pendingPresses?.length;
+  coach.classList.toggle("grip-action-guide",!!gripGuide && !lessonCue);
+  if(gripGuide)label(coach,lessonCue?tip.cue:gripGuide);
   if(reply)paintCounter(response);
   if(gym) {
     $("pace").hidden=true;

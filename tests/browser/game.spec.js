@@ -390,6 +390,7 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
   );
   await page.reload();
   await page.getByRole("button", { name: /Midnight Gauntlet/ }).click();
+  await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#overlay-title")).toHaveText("Your corner");
   await page.getByRole("button", { name: /Dome sprint/ }).click();
@@ -450,6 +451,7 @@ test("a qualified showground wrestler can select a map route and enter the Feder
     ),
   );
   await page.reload();
+  await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#coach")).toContainText("Action to challenge", {
     timeout: 60000,
@@ -482,7 +484,8 @@ test("leaving the guest page awards the remaining online wrestler a forfeit", as
   try {
     const guest = await context.newPage();
     await host.goto("/?mode=online");
-    await host.locator("#start").click();
+    await host.locator("#player").selectOption("chad");
+  await host.locator("#start").click();
     await expect(host.locator("#overlay-title")).toHaveText(
       "Waiting for opponent",
     );
@@ -534,6 +537,7 @@ test("the gym's third mat starts a defensive hold and retains a path home",async
   await page.goto("/?mode=ground");
   await page.evaluate(()=>localStorage.setItem("ringfall2.showground",JSON.stringify({chad:{track:"gym",last:"gym/iron"}})));
   await page.reload();
+  await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#coach")).toContainText("Beat the hold",{timeout:60000});
   await page.keyboard.press("e");
