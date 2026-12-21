@@ -1,0 +1,22 @@
+{
+  "high_kick": [[21,2298,1,"head","stun"],[39,1722,0,"head","stun"]],
+  "question_mark_kick": [[37,104,0,"body","stun"]],
+  "shining_wizard_kick": [[42,2074,1,"head","stun"]],
+  "ginga_hook": [[37,86,0,"head","stun"]],
+  "pendulum_calf_kick": [[30,2596,0,"leg","stun"]],
+  "switch_reap_kick": [[18,1216,1,"leg","stun"]],
+  "cell_hook": [[46,2811,0,"head","stun"]],
+  "gate_high_palm": [[33,1663,0,"head","stun"]],
+  "scoop_palm": [[28,51,1,"body","stun"],[46,1963,0,"body","stun"]],
+  "boiler_uppercut": [[42,1930,0,"head","stun"]],
+  "carousel_hook": [[34,4409,0,"head","stun"]],
+  "pivot_punch": [[13,245,0,"body","stun"],[34,4069,1,"body","stun"]],
+  "collar_high_palm": [[36,306,1,"head","stun"]],
+  "heel_calf_kick": [[12,1311,1,"leg","stun"],[30,1502,0,"leg","stun"]],
+  "jade_side_kick": [[16,970,1,"body","stun"],[41,1724,0,"body","stun"]],
+  "furnace_uppercut": [[22,388,0,"head","stun"],[42,3520,1,"head","stun"]],
+  "river_sweep_kick": [[20,3571,1,"leg","stun"],[37,145,0,"leg","stun"]],
+  "eclipse_high_punch": [[16,2243,0,"head","stun"],[24,1975,1,"head","down"]],
+  "phoenix_high_palm": [[30,2189,0,"head","stun"]],
+  "crane_front_kick": [[23,1937,0,"body","stun"],[39,2600,1,"body","stun"]]
+}
