@@ -1,4 +1,5 @@
 import {impactPulse} from "./impact-haptics.js";
+import {noteLocalReservation} from "./local-reservation-receipt.js";
 import { bindStick, movementTapWindowMs } from "./thumbstick.js";
 import { enqueuePress, captureLimit, intentCaptureLimit } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
@@ -278,6 +279,9 @@ export class Input {
     // gamepads already happens inside sample and must never recurse.
     if (!controls && this.onPress) queueMicrotask(this.onPress);
   }
+  noteReservation(command,status,reason) {
+    noteLocalReservation(this.captureHistory,command,status,reason);
+  }
   noteTranslation(raw,command) {
     if(raw?.pressId==null||!raw.act||raw.act===command.act)return;
     const entry=this.captureHistory?.find(row=>row.pressId===raw.pressId&&row.status==="dispatched");
@@ -313,6 +317,7 @@ export class Input {
     });
   }
   clear() {
+    this.onClear?.();
     this.rejected = null;
     this.lastReceiptPage=null;
     this.guardTap = 0;
