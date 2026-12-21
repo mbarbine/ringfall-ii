@@ -32,8 +32,8 @@ async function main(){
   // A detached copy under ignored test-results makes the checker consume the exact receipt bytes read at entry.
   const pinnedReceipt=receiptBytes?resolve(dir,'input-receipt.json'):null;
   if(pinnedReceipt)await writeFile(pinnedReceipt,receiptBytes,{flag:'wx'});
-  const record={schema:2,kind:'local-release-qualification',scope:'original phases 0-10 accounting plus local checks; not release authorization',revision,node:process.version,receiptSha256:receiptDigest,startedAt:new Date().toISOString(),outcome:'incomplete',releaseAuthorized:false,evidence:null};
-  const plan=qualificationPlan(revision,pinnedReceipt);
+  const record={schema:2,kind:'local-release-qualification',scope:(options.scope==='program'?'proposed phases 0-20 program':'original phases 0-10 charter')+' accounting plus local checks; not release authorization',gateScope:options.scope??'charter',revision,node:process.version,receiptSha256:receiptDigest,startedAt:new Date().toISOString(),outcome:'incomplete',releaseAuthorized:false,evidence:null};
+  const plan=qualificationPlan(revision,pinnedReceipt,options.scope);
   Object.assign(record,runQualificationStages(plan,{verify,run(command){
    const [bin,...args]=command;
    if(bin==='node'&&pinnedReceipt&&digest(readFileSync(pinnedReceipt))!==receiptDigest)throw Error('Detached receipt changed before gate accounting');
