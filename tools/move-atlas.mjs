@@ -78,9 +78,32 @@ function inputJourney(id,m){
  const impact=m.events.filter(e=>e.slot===0&&e.move===id&&e.outcome).map(e=>({t:e.t,kind:e.type,outcome:e.outcome,loss:e.loss}));
  return {action,mode,duration,frames,ticks,impact,input,context:'Input fixture'};
 }
+function portableFixture(move,m){
+ const [a,b]=m.players,{kind,verb}=move.environment,o=m.objects.find(obj=>obj.kind===kind);
+ const run=(press={})=>step(m,{0:press,1:{}});
+ Object.assign(a,{x:o.x,z:o.z-.5,outside:true,angle:0,stamina:100});
+ Object.assign(b,{x:o.x,z:o.z+1,outside:true,angle:Math.PI,stamina:100});
+ run({act:'prop'});for(let i=0;i<20;i++)run();
+ if(o.owner!==0 && !m.objects.some(obj=>obj.kind===kind&&obj.owner===0))throw Error('Prop pickup did not complete');
+ const input=verb==='hurl'?{act:'throw'}:{act:'punch',guard:verb==='overhead'};
+ run(input);
+ if(a.objectMove?.moveId!==move.id)throw Error('Held command did not select '+move.id);
+ const duration=a.duration,start=m.tick,action=a.action,frames=[],ticks=[],objectStyle=a.objectMove.style;
+ for(let i=0;i<=10;i++){
+  const t=start+Math.round(duration*i/10);
+  while(m.tick<t)run();
+  frames.push(sample(m));ticks.push(m.tick);
+ }
+ for(let i=0;i<100&&!m.events.some(e=>e.slot===0&&e.type==='gear-hit'&&(e.moveId??e.move)===move.id);i++)run();
+ const impact=m.events.filter(e=>e.slot===0&&e.type==='gear-hit'&&(e.moveId??e.move)===move.id)
+  .map(e=>({t:e.t,kind:e.type,outcome:e.outcome,loss:e.loss}));
+ if(impact.length!==1)throw Error('Expected one matching prop contact');
+ return {action,mode:'attack',duration,frames,ticks,impact,input,objectStyle,context:'Input fixture'};
+}
 function stage(move){
  for(const actor of actors)actor.transition.tick=-99;
  const {id,category}=move,m=fresh(),[a,b]=m.players;
+ if(['chair','bin'].includes(move.environment?.kind)&&['sweep','overhead','hurl'].includes(move.environment?.verb))return portableFixture(move,m);
  if(Object.hasOwn(matActions,id)||Object.hasOwn(cornerCommands,id))return inputJourney(id,m);
  const [,kind,verb]=id.split('_');
  const env=id.startsWith('env_'),landing=env&&['slam','drop','leap','crash'].includes(verb);
@@ -192,6 +215,16 @@ for(let seed=1;seed<=runs;seed++){
  if(jobs.size)throw Error('Incomplete replay');
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
+const csv=value=>'"'+String(value??'').replaceAll('"','""')+'"';
+const table=[['Move ID','Move','Category','First pose pass','Input','Authored prop style','Resolved event','CPU observed','Game browser pass','Outstanding']];
+for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.error:r.context,
+ r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle,
+ r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
+ r.browserSample?'Yes: Chad vs Dale, keyboard':'Not verified',
+ r.id==='env_chair_overhead'?'Gameplay ID says overhead; authored swing is a thrust':
+ r.browserSample?'Other rigs, opponent counters, physical device':
+ r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
+await writeFile(out+'/Ringfall-Move-Status.csv',table.map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n');
 console.log(rows.length,'entries',rows.filter(r=>r.error).length,'errors',observed.size,'observed');
 if(rows.some(r=>r.error))process.exitCode=1;
 {
