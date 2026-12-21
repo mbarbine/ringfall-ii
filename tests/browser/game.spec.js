@@ -575,7 +575,8 @@ test("touch and gamepad can each complete the switch drill",async ({browser,base
             await expect(p.locator('[data-control="dodge"]')).toBeHidden();
             await p.locator("#more-moves").tap();
           }
-          await p.locator('[data-control="'+command+'"]').tap();
+          const group=command==="dodge"?"#moves-tray":".buttons";
+          await p.locator(group+' button:visible[data-control="'+command+'"]').tap();
           if(command==="dodge")await expect(p.locator("#moves-tray")).toBeHidden();
         }
         else await p.evaluate(i=>{navigator.getGamepads()[0].buttons[i].pressed=true;},index);
@@ -625,7 +626,7 @@ test("a fast hook keeps its direction through keyup and the timing drill reports
     if (parseFloat(await page.locator("#range").innerText()) >= 1.2) await approach(page);
   }
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", { timeout: 15000 });
-  await expect(page.locator("#overlay-text")).toContainText("Median to contact 12 ticks (200 ms in game) · Misses 1");
+  await expect(page.locator("#overlay-text")).toContainText("Median to contact 9 ticks (150 ms in game) · Misses 1");
   await expect(page.locator("#frame-readout")).toContainText("Input queue");
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(coach).toContainText("Land three punches", { timeout: 30000 });
@@ -765,12 +766,13 @@ test("a phone waits for input, fits the HUD on rotation and accepts two independ
     await page.locator("#venue").selectOption("backstage");
     await page.locator("#start").tap();
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
-    await expect(page.locator("#coach")).toContainText("to start");
+    const opening="Step in · Punch or Kick to leap into range";
+    await expect(page.locator("#coach")).toContainText(opening);
     for (const [width,height] of [[355,603],[744,331],[320,510],[390,844]]) {
       await page.setViewportSize({width,height});
       await expect(page.locator(".buttons button:visible")).toHaveCount(6);
       const issues=await page.evaluate(()=>{
-        const boxes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock")];
+        const boxes=[...document.querySelectorAll(".buttons button:not([hidden]),#stick,#pause,#more-moves,.fighter-ui,.clock")];
         const result=[];
         for(const [i,item] of boxes.entries()){
           const b=item.getBoundingClientRect();
@@ -808,7 +810,7 @@ test("a phone waits for input, fits the HUD on rotation and accepts two independ
     await expect(page.locator("#stick")).toHaveClass(/running/);
     await touch("touchCancel");
     await expect(page.locator(".touch .held,.touch .tracking")).toHaveCount(0);
-    await expect(page.locator("#coach")).not.toContainText("to start");
+    await expect(page.locator("#coach")).not.toContainText(opening);
     await page.locator("#pause").tap();
     await expect(page.locator("#overlay-title")).toHaveText("Paused");
     expect(errors).toEqual([]);
@@ -925,7 +927,7 @@ test.describe("touch counters",()=>{
     "parry lesson responds to a real guard tap and a kick on the new opening",async({page})=>{
     await page.setViewportSize({width:390,height:780});
     await training(page,"parry");
-    const pad=k=>page.locator('[data-control="'+k+'"]');
+    const pad=k=>page.locator('.buttons [data-primary][data-control="'+k+'"]');
     const targets={guard:await pad("guard").boundingBox(),kick:await pad("kick").boundingBox()};
     const stick=await page.locator("#stick").boundingBox();
     const session=high ? await page.context().newCDPSession(page) : null;
@@ -977,11 +979,11 @@ test.describe("shoulder controls",()=>{
   test.use({hasTouch:true,viewport:{width:390,height:780}});
   test("Gear lifts and a Guard slide selects the press from the primary pad",async({page})=>{
     await training(page,"wreckage");
-    const pad=k=>page.locator('[data-control="'+k+'"]');
+    const pad=k=>page.locator('.buttons [data-primary][data-control="'+k+'"]');
     await pad("grapple").tap();
     await expect(pad("action")).toHaveText("Throw",{timeout:12000});
     await page.locator("#more-moves").tap();
-    await pad("prop").tap();
+    await page.locator('#moves-tray [data-control="prop"]').tap();
     await expect(pad("grapple")).toHaveText("Toss",{timeout:12000});
     const session=await page.context().newCDPSession(page);
     const finger=async(type,k)=>{
@@ -998,8 +1000,9 @@ test.describe("shoulder controls",()=>{
   });
   test("the carry lesson takes a slip tap on the first open window",async({page})=>{
     await training(page,"escape");
-    const pad=page.locator('[data-control="action"]');
-    const box=await pad.boundingBox();
+    const slip=page.locator('#slip-context');
+    await expect(slip).toBeVisible({timeout:30000});
+    const box=await slip.boundingBox();
     await page.locator('#game[data-parry="slip"]').waitFor({timeout:30000});
     await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:20000});

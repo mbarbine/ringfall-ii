@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const pad=(page,key)=>page.locator('.buttons [data-control="'+key+'"]');
+const pad=(page,key)=>page.locator('.buttons [data-primary][data-control="'+key+'"]');
 async function training(page,drill) {
   await page.goto("/?mode=training&drill="+drill);
   if(drill==="throw" && process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
@@ -30,7 +30,7 @@ test("desktop mouse uses the same six primaries and lands the labelled elbow",as
   await page.setViewportSize({width:1280,height:800});
   await training(page,"mat");
   await expect(page.locator(".buttons button:visible")).toHaveCount(6);
-  expect(await page.locator(".buttons button").evaluateAll(nodes=>nodes.map(n=>n.dataset.control)))
+  expect(await page.locator(".buttons button:visible").evaluateAll(nodes=>nodes.map(n=>n.dataset.control)))
     .toEqual(["punch","kick","grapple","guard","action","jump"]);
   await expect(pad(page,"jump")).toHaveAttribute("data-command","jump");
   await expect(pad(page,"punch")).toHaveAccessibleName("Punch · Elbow");

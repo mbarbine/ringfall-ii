@@ -40,7 +40,7 @@ small { color: #c8c4bf; }
 }
 @media (max-height: 470px) { small { display: none; } header, footer { padding: 4px 10px; } }
 #timeline { min-width: 0; display: flex; align-items: center; gap: 15px; width: 100%; }
-#seek { flex: 1; width: 0; min-width: 28px; accent-color: #ff693f; }
+#seek { flex: 1; width: 0; min-width: 44px; accent-color: #ff693f; }
 select { padding: 6px; font-weight: 700; background: #26282c; color: #fff; border: 1px solid #48494d; max-width: 31vw; }
 #frame { color: #cec9c2; min-width: 11ch; }
 #speed, #pause { min-width: 5em; }
@@ -50,6 +50,9 @@ select { padding: 6px; font-weight: 700; background: #26282c; color: #fff; borde
 button[aria-pressed=true] { border-color: #ff693f; }
 @media (max-width: 790px), (max-height: 530px) {
   #timeline, #tools, footer { gap: 5px; }
+  #timeline { flex-wrap: wrap; justify-content: center; }
+  #timeline button, #timeline label { font-size: 12px; padding: 5px; }
+  #timeline select { min-width: 0; }
   #tools button, #timeline select { font-size: 12px; padding: 8px 9px; }
   #frame { font-size: 11px; }
   #note { display: none; }
