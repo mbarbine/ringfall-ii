@@ -1,5 +1,9 @@
 # Testing, Playwright and release evidence
 
+## Expanded cinematic and platform evidence
+
+[Quality rubric and matched reference review](CINEMATIC-QUALITY-BAR.md) · [Cross-host conformance strategy](COMBAT-SIMULATION-PLATFORM.md) · [Spatial device acceptance](SPATIAL-AR-ARCHITECTURE.md). Future SDK tests must demonstrate same-tape deterministic parity across two host prototypes; optional AR requires actual supported-device, consent, tracking-loss/fallback and replay equality. Keep all original gates, record not-run, do not substitute comparative videos for real gameplay.
+
 ## Proposed end-to-end qualification flow
 
 ![Proposed performance and release evidence architecture](architecture/png/20-release-quality.png)

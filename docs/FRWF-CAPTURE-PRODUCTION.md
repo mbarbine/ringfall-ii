@@ -1,5 +1,11 @@
 # Original FRWF motion capture, photography and cinematic production
 
+## Expanded cinematic review standard
+
+![Proposed matched real-footage and gameplay review](architecture/platform/png/A1-cinematic-realism.png)
+
+[Quality rubric](CINEMATIC-QUALITY-BAR.md) · [expanded aerial/climbing capture requirements](LIVING-WORLD-AND-TRAVERSAL.md) · [portable runtime contracts](COMBAT-SIMULATION-PLATFORM.md). Capture safe staged original takes, approve likeness and derived-asset rights separately from SDK licensing. Normal-speed matched interactive footage, actual contact and player control are primary gates.
+
 ## Proposed motion and asset architecture
 
 ![Original FRWF motion capture integration flow](architecture/png/02-animation-mocap.png)

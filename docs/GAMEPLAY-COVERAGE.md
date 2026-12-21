@@ -1,5 +1,11 @@
 # Gameplay coverage and definition of done
 
+## Expanded category and traversal design
+
+![Proposed complete fighting repertoire coverage](architecture/platform/png/A2-repertoire-completeness.png)
+
+[Repertoire strategy](COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and aerial/climbing](LIVING-WORLD-AND-TRAVERSAL.md) · [Cinematic quality bar](CINEMATIC-QUALITY-BAR.md). Existing routes qualify first. New categories and host integrations require owner approval; category census is not a passing move register.
+
 ## Proposed gameplay development flows
 
 ![Proposed mixed attack and recovery architecture](architecture/png/15-strike-chains.png)

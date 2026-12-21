@@ -1,5 +1,9 @@
 # Agentic engineering and integration
 
+## Expanded platform program requirements
+
+[Platform charter](COMBAT-SIMULATION-PLATFORM.md) · [quality bar](CINEMATIC-QUALITY-BAR.md) · [repertoire](COMBAT-REPERTOIRE-STRATEGY.md) · [living world](LIVING-WORLD-AND-TRAVERSAL.md) · [AR](SPATIAL-AR-ARCHITECTURE.md). Agents must map each proposal to existing phase, freeze status, acceptance evidence and owner approval. No unsupported competitor claims, no runtime SDK/AR or new scope during freeze. Use offline capture analysis only with approved rights; no privileged input or remote models in authority.
+
 ## Proposed agentic execution architecture
 
 ![Proposed agentic tooling and Fight Lab architecture](architecture/png/14-agentic-fight-lab.png)

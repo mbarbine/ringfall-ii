@@ -1,5 +1,16 @@
 # Tool catalog
 
+## Supplemental platform architecture tools
+
+[Eight supplemental PNGs](../docs/architecture/platform/README.md) are generated from [spec.json](../docs/architecture/platform/spec.json) using the existing deterministic renderer. Run from repository root:
+
+```bash
+node tools/platform-atlas.mjs
+node tools/platform-atlas.mjs --check
+```
+
+The original 21-phase atlas is unchanged. The new generator checks the separate PNG bytes, SHA-256 manifest and Markdown index. These are documentation artifacts, not evidence of runtime implementation. [Platform charter](../docs/COMBAT-SIMULATION-PLATFORM.md).
+
 ## Reproducible architecture atlas
 
 ![Proposed agentic tooling and Fight Lab architecture](../docs/architecture/png/14-agentic-fight-lab.png)

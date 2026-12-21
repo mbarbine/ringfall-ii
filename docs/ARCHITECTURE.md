@@ -1,5 +1,11 @@
 # FRWF2 architecture · current and target
 
+## Portable engine and spatial extensions (proposed)
+
+![Proposed portable combat runtime](architecture/platform/png/A0-combat-platform.png)
+
+[Platform contract and host adapter](COMBAT-SIMULATION-PLATFORM.md) · [Spatial AR](SPATIAL-AR-ARCHITECTURE.md) · [Integration gate](architecture/platform/png/A7-platform-integration.png). Preserve existing authority; prove flagship parity before extraction. No new runtime scope during freeze.
+
 ## Proposed architecture atlas
 
 ![Proposed combat input and authority architecture](architecture/png/01-combat-input.png)
