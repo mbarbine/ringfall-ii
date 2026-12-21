@@ -1,3 +1,4 @@
+import {createImpactEvidence} from "./impact-evidence.js";
 import {createFootSlideAudit} from "./foot-slide-audit.js";
 import {createPoseMotionAudit} from "./pose-motion-audit.js";
 import {createPoseHandoffAudit} from "./pose-handoff-audit.js";
@@ -19,10 +20,11 @@ const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.
 export function createGameplayEvidence(limit=600){
  if(!Number.isSafeInteger(limit)||limit<1||limit>6000)throw new RangeError('invalid evidence limit');
  const pairMotion=createPairMotionAudit(),poseMotion=createPoseMotionAudit(),poseHandoff=createPoseHandoffAudit(),footSlide=createFootSlideAudit();
+ const impacts=createImpactEvidence();
  let motionWarnings,receiptTotals;
  let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
-  pairMotion.reset();poseMotion.reset();poseHandoff.reset();footSlide.reset();motionWarnings=[];receiptTotals={};
+  impacts.reset();pairMotion.reset();poseMotion.reset();poseHandoff.reset();footSlide.reset();motionWarnings=[];receiptTotals={};
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
   lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
   seenModes=new Set();seenMoves=new Set();fitCounts={};
@@ -34,10 +36,11 @@ export function createGameplayEvidence(limit=600){
   for(const alert of pairMotion.sample(m))issue(alert.code,alert);
   metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
   latest={tick:m.tick,phase:m.phase,players:m.players.map(state),lock:m.lock?{...m.lock}:null};
+  impacts.observe(m.events??[]);
   for(const e of m.events??[]){
    if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
    lastEvent=e.n;
-   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
+   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,attacker:e.attacker,defender:e.defender,loss:e.loss,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
    counts[e.type]=(counts[e.type]??0)+1;
   }
   for(const f of m.players)for(const r of f.inputReceipts??[]){
@@ -97,6 +100,6 @@ export function createGameplayEvidence(limit=600){
  function report(compact=false){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
   frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
   modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,pairMotion:pairMotion.report(),poseMotion:poseMotion.report(),poseHandoff:poseHandoff.report(),footSlide:footSlide.report(),motionWarnings,
-  receiptTotals, ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:Object.values(receiptTotals).reduce((n,r)=>n+r.observed,0),startedCount:receiptTotals[0]?.started??0}:{frames,events,receipts}),faults,issues});}
+  impactIntegrity:impacts.report(),receiptTotals, ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:Object.values(receiptTotals).reduce((n,r)=>n+r.observed,0),startedCount:receiptTotals[0]?.started??0}:{frames,events,receipts}),faults,issues});}
  return {reset,authority,frame,fault,report};
 }

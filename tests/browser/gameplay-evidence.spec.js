@@ -64,6 +64,10 @@ async function healthy(page,monitor){
  expect(r.invalid,JSON.stringify(r.issues.slice(-5))).toBe(0);
  expect(r.pairMotion.alerts,"excessive rotation during a settled grip or submission").toBe(0);
  expect(r.faults).toEqual([]);expect(monitor.errors).toEqual([]);expect(monitor.assets).toEqual([]);
+ expect(r.impactIntegrity?.duplicates,'duplicate serial within the authority event page').toBe(0);
+ expect(r.impactIntegrity?.invalidLoss,'invalid recorded loss').toBe(0);
+ expect(r.impactIntegrity?.lossOnMiss,'damage recorded on an explicit miss/evade').toBe(0);
+ expect(r.impactIntegrity?.missing,'event stream evidence gap').toBe(0);
  expect(monitor.logs.filter(l=>/FRWF runtime fault|shader error|error compiling|validate_status/i.test(l.text))).toEqual([]);
  expect(r.maxFrameGapMs,'frame pump stalled for five seconds').toBeLessThan(5000);
  expect(r.maxClockStallMs,'authority stalled for five seconds').toBeLessThan(5000);

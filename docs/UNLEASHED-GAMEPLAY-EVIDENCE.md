@@ -31,3 +31,9 @@ The same loopback observer exposes `liveness.channels` in full and compact repor
 - The existing browser health check requires evidence on all four channels and gaps below five seconds. These are smoke diagnostics, not a 60 Hz performance certification or proof of hardware display progress. An unresponsive browser cannot execute its own reporting code; external Playwright timeout/trace evidence is still necessary. Simultaneous silence is consistent with a blocked main thread, but does not by itself establish cause. Deliberate slow-motion settings and software rendering can affect timing; retain the settings and environment with evidence.
 
 The standalone probe tests simulate the four clock paths; they do not reproduce the reported live freeze. Browser integration and long-duration qualification remain required.
+
+### Impact integrity evidence
+
+Chain-finish announcements describe lift entry, not a landed throw. The current impact wash ignores them and retains the original wash for the subsequent resolved throw or other eligible contact. This is a presentation correction; authority HP and animation timings are untouched.
+
+The loopback evidence report now preserves attacker, defender and recorded loss on observed events and includes lifetime `impactIntegrity` counters. These identify repeated serials within an authority event page, missing serials, invalid loss values, and positive loss on explicit misses or evades. Repeated reads of the same page do not add damage; guard chip is measured separately from hit loss. Unquantified events are counted, not invented as zero-damage events. Compact reports retain totals even after event eviction. Browser health asserts zero gaps, duplicated serials, invalid loss records and recorded loss on misses. These checks do not establish a complete HP reconciliation or detect all distinct-serial duplicate contacts. No actual duplicate HP damage was demonstrated by the component tests.
