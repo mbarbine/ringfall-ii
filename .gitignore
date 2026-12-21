@@ -10,3 +10,8 @@ test-results/
 edge/media-manifest.generated.json
 wrangler.r2.generated.jsonc
 .frwf-checkout.lock/
+
+# Raw capture output; curated evidence stays in docs/evidence/.
+/live-evidence/
+/shots/
+/film/

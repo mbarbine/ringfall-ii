@@ -40,7 +40,9 @@ Run the integrated check after the work is assembled. Save the exact revision, N
 
 ### Release qualification pipeline
 
-The integrated check has one entry point: `node tools/qualify-release.mjs` (or `npm run qualify -- --revision <full-sha>`). On a full checkout it runs, in order, the §3A suite (`npm test`), legacy compatibility, room integration, the browser specs, and the Unleashed gate accounting for the exact candidate revision, then assembles the release-evidence asset manifest from the built `dist`. It stops at the first failing stage and writes a failure record naming that stage; a clean run writes the milestone receipt set. Both are committed at `docs/evidence/qualification-<short-sha>.json`. The longhand command list below remains the reference for what each stage runs and for running a single stage on its own.
+Run `npm run qualify -- --revision <full-sha> --receipt /absolute/path/receipt.json` from a complete, clean checkout with dependencies, Chromium and original assets installed. The wrapper acquires the shared checkout lock, pins a detached copy of the input receipt, and verifies HEAD and the working tree before and after every subprocess. Its [stage plan](../tools/qualification-plan.mjs) runs the modern boundary, art, archive, controls, full suite, legacy, timing, contact, rooms, browser, Fight Lab, show and Unleashed gate checks in that order, then records the release-evidence asset manifest from the built `dist`.
+
+Results are written to a unique ignored `test-results/qualification-*/receipt.json`, with every planned stage marked pass, fail or not-run. Execution stops at the first failing stage; a preflight failure creates no qualification receipt. Success is recorded as `local-checks-passed` with `releaseAuthorized: false`. The wrapper does not commit receipts or deploy. See [testing](TESTING.md#local-qualification-wrapper-and-remaining-gate-limits) for gate scope and remaining acceptance requirements. The commands below provide setup and individual checks, including the separate Worker dry run; the stage plan defines the wrapper’s exact sequence.
 
 ```sh
 # Repository root
@@ -93,7 +95,7 @@ Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce
 
 **Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. This path is independent of GitHub Actions. Verify the build in Cloudflare or its commit status, then compare the public manifest and bundles. A successful upload alone does not establish acceptance.
 
-**Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Inject `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. Interactive Wrangler login and stored browser sessions are unnecessary. Avoid running this path during an active connected deployment.
+**Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Authenticate with Wrangler’s stored login or supply a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. The script pins the existing Cloudflare account and rejects a conflicting `CLOUDFLARE_ACCOUNT_ID`; supplying that account variable is optional. Avoid running this path during an active connected deployment.
 
 ```sh
 # Repository root

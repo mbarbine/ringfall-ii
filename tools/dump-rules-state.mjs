@@ -1,9 +1,10 @@
-// dump-rules-state.mjs — save in the FRWF2 repo root, run: node dump-rules-state.mjs [rules] [seed]
+// tools/dump-rules-state.mjs
 // Replicates tests/intent26.test.js's authority-snapshot scenario exactly and
-// writes the full match state + its sha256 to dump-<rules>-<seed>.json / stdout.
-import { createMatch, step } from "./src/simulation.js";
+// keeps generated snapshots separate from the preserved evidence and baselines.
+import { createMatch, step } from "../src/simulation.js";
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const rules = Number(process.argv[2] ?? 15), seed = Number(process.argv[3] ?? 17);
 const m = createMatch({ rules, seed, ids: ["chad", "dale"], mode: "singles" });
@@ -13,6 +14,8 @@ for (let tick = 0; tick < 540 && !m.result; tick++) {
   step(m, tick < 360 ? [cmd, {}] : {});
 }
 const json = JSON.stringify(m);
-const out = `dump-${rules}-${seed}.json`;
+const directory = new URL("../test-results/authority-snapshots/", import.meta.url);
+mkdirSync(directory, { recursive: true });
+const out = fileURLToPath(new URL(`dump-${rules}-${seed}.json`, directory));
 writeFileSync(out, json);
 console.log("rules", rules, "seed", seed, "sha256", createHash("sha256").update(json).digest("hex"), "->", out);

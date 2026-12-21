@@ -44,6 +44,7 @@ Run from full authorized repository root with original assets. Tools create evid
 |---|---|
 | Inventory | npm run audit:unleashed; [inventory](unleashed-inventory.mjs) |
 | Historical | npm run check:modern; npm run test:legacy; npm run verify:archive |
+| Authority snapshot | node tools/dump-rules-state.mjs [rules] [seed] (defaults: 15, 17) |
 | Assets/build | npm run verify:art; npm run build; npm run check:edge |
 | Combat | npm run test:controls; npm run test:timing; npm run test:contact |
 | Card/rematches | npm run test:card; npm run test:rematches; inspect arguments in source |
@@ -57,5 +58,7 @@ Run from full authorized repository root with original assets. Tools create evid
 | Show/rooms | npm run test:show; npm run test:rooms |
 | Release | [qualify wrapper](qualify-release.mjs), [checker](check-unleashed-gates.mjs), [asset verifier](release-evidence.mjs); known gaps in testing guide |
 | Media | [cinema assets](cinema-assets/README.md); [R2 tool](r2-media.mjs), optional and gated |
+
+The authority snapshot diagnostic writes `test-results/authority-snapshots/dump-<rules>-<seed>.json` and prints its SHA-256 digest. Its output is rooted in this checkout even when invoked from another working directory. It does not update test baselines or the [preserved historical capture](../docs/evidence/authority-snapshots/dump-15-17.json).
 
 Ground film requires Chromium and ffmpeg/libx264. Generated HTML needs companion data files. Verify arguments in actual source; never run expensive tests against public production or infer pass from tool presence. Raw artifacts local, curated review library separately. [Evidence hub](../docs/evidence/README.md).
