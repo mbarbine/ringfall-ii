@@ -1,6 +1,7 @@
 // tools/build-quality.mjs
 // Reconcile immutable prior observations with new command, rig and WebGL receipts.
 import fs from 'node:fs';
+import {buildRopes} from './rope-report.mjs';
 import {buildRear} from './rear-report.mjs';
 import {buildClinch} from './clinch-report.mjs';
 import {buildContinuity} from './continuity-report.mjs';
@@ -176,6 +177,7 @@ const exchangeLinks=buildExchange(rows);
 const continuityLinks=buildContinuity(rows);
 buildClinch(rows);
 buildRear(rows);
+buildRopes(rows);
 const events={
  mat_left:'Mounted left',mat_right:'Mounted right',mat_body_hook:'Body hook',
  mat_smack:'Smack',mat_elbow:'Elbow',mat_headbutt:'Headbutt',bridge_escape:'Bridge escape'
