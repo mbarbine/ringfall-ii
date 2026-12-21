@@ -93,12 +93,16 @@ CI shards three ways; verify current workflow rather than assume job success. Te
 
 Freeze protocol: reproduce the original ~5-second stall; separate simulation progress, render progress, frame callbacks, input-service completion, UI/audio exceptions. If the browser cannot report, use external timeout/trace. Same-tick render heartbeat is not articulation evidence. Capture CPU/GPU, settings, exact rig and input history. Root cause and fix required, not merely containment. Verify 10-minute active match and 30-minute repeated rematch; hosted 24-hour exhibition separately. Measure 60 Hz authority, eligible ordinary press-to-start p95 ≤100 ms, queue/capture and pose/display/device latency separately; 60 FPS desktop balanced and 30+ mobile targets are not currently verified.
 
-## Existing gate tooling limitations
+## Local qualification wrapper and remaining gate limits
 
-[38-group matrix](evidence/unleashed-gates.json) and [checker](../tools/check-unleashed-gates.mjs) support phases 0–10 only. Extend separately for phases 11–20 without weakening originals. Current [qualify wrapper](../tools/qualify-release.mjs) stops on first failure, covers fewer stages than full plan and does not forward detached --receipt. Fix as G10; no tooling code changed by this documentation. Explicit current invocation:
+Candidate wrapper: `npm run qualify -- --revision "$(git rev-parse HEAD)" --receipt /absolute/path/receipt.json`. Run from a complete clean checkout with dependencies and original assets. The receipt may also live under ignored test-results; keep it detached from the candidate. The wrapper acquires the same checkout lock as npm test/deploy, verifies HEAD and git status before and after every subprocess, and passes a byte-pinned receipt copy to the existing checker without shell interpolation. Output is a unique ignored test-results/qualification-*/receipt.json with each planned stage recorded as pass, fail or not-run; an invocation that fails preflight produces no qualification receipt. It does not deploy. A successful run is local-checks-passed, never release authorization.
+
+The existing [38-group matrix](evidence/unleashed-gates.json) still covers phases 0–10 only, including future charter requirements. Preserve every original group. G10 remains open for an independently approved phase 11–20 extension and freeze-specific acceptance accounting; this wrapper is not the full 0.5.1/1.0 release gate. Reciprocal, physical-device, creative, soak and authenticated production checks remain separate obligations. The checker does not independently establish the truth of a submitted attestation.
+
+Explicit checker invocation:
 
 ```bash
 node tools/check-unleashed-gates.mjs --revision "$(git rev-parse HEAD)" --receipt path/to/actual-receipt.json --json
 ```
 
-Receipt schema 1: full lowercase SHA, evidence array with gate, kind (automated/review/device/production/playtest), outcome pass/fail, observedAt UTC ISO, reference and summary. Do not fabricate records. Acceptance requires actual reference and reviewer; checker does not independently verify truth. [Coverage](GAMEPLAY-COVERAGE.md), [gap ledger](CURRENT-STATE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md). No release until binding gates and owner approval.
+No fabricated records or automatic approval. [Coverage](GAMEPLAY-COVERAGE.md), [gap ledger](CURRENT-STATE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md).
