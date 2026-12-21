@@ -2,7 +2,8 @@ import {step} from '../src/simulation.js';
 import {strikeWindows,strikeCaseKey} from './standing-strike-audit.mjs';
 import next50 from './standing-strike-defense-cases.json' with {type:'json'};
 import next24 from './standing-strike-defense-next24.json' with {type:'json'};
-export const standingDefenseBatches=Object.freeze({next50,next24});
+import batch4 from './standing-strike-defense-batch4.json' with {type:'json'};
+export const standingDefenseBatches=Object.freeze({next50,next24,batch4});
 
 export const defenseCases=Object.entries(standingDefenseBatches).flatMap(([batch,fixtures])=>
  Object.entries(fixtures).flatMap(([move,variants])=>
