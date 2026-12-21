@@ -8,6 +8,7 @@ import {floorStrikePolicy} from "../src/strike-context.js";
 import {surfaceImpactPolicy} from "../src/surface-impact.js";
 
 const cards=[["chad","dale"],["sonny","atlas"],["chelsea","wrecking_ball"],["vex","mondo"]];
+const full=process.argv.includes("--full");
 const length=30*HZ;
 function opening(m,stats){
   let neutral=0;
@@ -40,10 +41,10 @@ for(const policy of [undefined,"recovery-v1",kineticPolicy]){
         directRoutes:"ring-v2",strikeFalls:true,impactPolicy:surfaceImpactPolicy,
         strikeContact:floorStrikePolicy,kineticPolicy:policy});
       opening(m,stats);
-      if(difficulty==="normal" && seed===17){
+      if(full || difficulty==="normal" && seed===17){
         while(m.tick<m.limit && m.phase==="live")step(m);
         assert.ok(m.result,JSON.stringify(m.options));
-        finishes.push({ids,tick:m.tick,method:m.result.method});
+        finishes.push({ids,difficulty,seed,tick:m.tick,method:m.result.method,winner:m.result.winner});
       }
     }
   console.log(JSON.stringify({policy:policy??"unmarked",stats,finishes}));
