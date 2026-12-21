@@ -1,13 +1,15 @@
 import {bufferedLanding} from "./carry-release.js";
 import {moves} from "./league.js";
 import {engaged,liftPending} from "./grip-policy.js";
+import {gripControlLabels} from "./grip-control-labels.js";
 // Presentation only: these are existing command bindings, not new commands.
-export function gripActionGuide(match, fighter, venue, keys, touch=false) {
+export function gripActionGuide(match, fighter, venue, keys, touch=false, grabThrows=false) {
   if(match?.phase!=="live" || match.version<39 || match.result || match.intermission ||
      match.pin || match.lock || match.standCount || fighter?.mode!=="grip" ||
      fighter.tieFinish)return "";
   const held=match.players[fighter.target];
-  if(held?.mode!=="held" || held.target!==fighter.slot || held.outside!==fighter.outside)return "";
+  const labels=gripControlLabels(match,fighter,keys,touch,grabThrows);
+  if(!labels)return "";
   const binding=(act,fallback,pad)=>{
     const key=Object.keys(keys).find(k=>keys[k]===act)??fallback;
     return [key?.replace(/^(Key|Digit)/,""),pad].filter(Boolean).join(" / ");
@@ -36,11 +38,11 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false) {
       const list=fighter.commit?[fighter.commit,...queue]:queue;
       return "QUEUED · "+list.slice(0,3).map(name).join(" → ")+(list.length>3?" +"+(list.length-3):"")+" · Guard cancels";
     }
-    const release=touch?"More → Throw or tap Slam":`Throw ${match.options.mode==="singles"?grab:throwKey} · Slam ${slam}`;
+    const release=labels.release;
     const position=fighter.rear?"REAR":fighter.inside?"INSIDE":"GRIP";
     const extra=submission?"Guard + Action for hold":fighter.rear?"Steer to throw":"Punch or Kick inside";
     return [position+" · "+time.toFixed(1)+"s · "+release,
-      fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):"")].join("\n");
+      fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):""),labels.lift].filter(Boolean).join("\n");
   }
   if(fighter.commit)return "RELEASE QUEUED · "+(fighter.commit.act==="slam"?"Slam":fighter.commit.act==="throw"?"Throw":"Action")+" · Hold position";
   return [

@@ -69,3 +69,15 @@ for(const slot of [0,1])test("settled rear switch does not re-anchor a translate
   advance();
   assert.equal(f.mode,"grip");assert.ok(Math.hypot(f.x-x,f.z-z)<.02);
 });
+
+for(const slot of [0,1])test("entry-only grip guide advertises zero-stamina Lift and the active Grab mapping on seat "+slot,()=>{
+ const {m,f,venue}=fixture(slot);
+ m.options.gripPolicy="entry-only-v2";f.stamina=0;
+ const custom={...keys,KeyF:"prop"};
+ const native=gripActionGuide(m,f,venue,custom);
+ assert.match(native,/Lift F \/ R3/);
+ assert.match(native,/Grab releases L \/ X/);
+ assert.match(native,/Throw 1 \/ RB\+View/);
+ assert.match(gripActionGuide(m,f,venue,custom,false,true),/Grab to throw L \/ X/);
+ assert.match(gripActionGuide(m,f,venue,custom,true),/More → Gear \(Lift\)/);
+});
