@@ -30,7 +30,9 @@ export function verifyClinch(r,id){
   assert.ok(event.loss>0,label);
   assert.equal(r.free,beat.t+arc.release,label);
   assert.equal(r.reserve,0,label);
-  assert.equal(r.events.at(-1).type,'throw',label);
+  assert.deepEqual(r.events.slice(1).map(e=>[e.type,e.move]),[
+   ['lift','dockyard_powerslam'],['throw','dockyard_powerslam']
+  ],label);
   assert.equal(r.events.at(-1).outcome,'hit',label);
  }
 }

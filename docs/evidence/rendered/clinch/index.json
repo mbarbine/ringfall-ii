@@ -1,0 +1,399 @@
+[
+ {
+  "id": "tie_headbutt",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-0.js",
+  "frames": 12
+ },
+ {
+  "id": "collar_slap",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-1.js",
+  "frames": 12
+ },
+ {
+  "id": "clinching_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-2.js",
+  "frames": 12
+ },
+ {
+  "id": "short_hook",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-3.js",
+  "frames": 12
+ },
+ {
+  "id": "tie_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-4.js",
+  "frames": 12
+ },
+ {
+  "id": "gate_palm",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-5.js",
+  "frames": 12
+ },
+ {
+  "id": "lotus_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-6.js",
+  "frames": 12
+ },
+ {
+  "id": "volta_hook",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-7.js",
+  "frames": 12
+ },
+ {
+  "id": "meia_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-8.js",
+  "frames": 12
+ },
+ {
+  "id": "frame_cross",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-9.js",
+  "frames": 12
+ },
+ {
+  "id": "anchor_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-10.js",
+  "frames": 12
+ },
+ {
+  "id": "yard_upper",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-11.js",
+  "frames": 12
+ },
+ {
+  "id": "piston_knee",
+  "opts": {},
+  "cinema": false,
+  "name": "angle-12.js",
+  "frames": 12
+ },
+ {
+  "id": "tie_headbutt",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-13.js",
+  "frames": 11
+ },
+ {
+  "id": "collar_slap",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-14.js",
+  "frames": 11
+ },
+ {
+  "id": "clinching_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-15.js",
+  "frames": 11
+ },
+ {
+  "id": "short_hook",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-16.js",
+  "frames": 11
+ },
+ {
+  "id": "tie_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-17.js",
+  "frames": 11
+ },
+ {
+  "id": "gate_palm",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-18.js",
+  "frames": 11
+ },
+ {
+  "id": "lotus_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-19.js",
+  "frames": 11
+ },
+ {
+  "id": "volta_hook",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-20.js",
+  "frames": 11
+ },
+ {
+  "id": "meia_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-21.js",
+  "frames": 11
+ },
+ {
+  "id": "frame_cross",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-22.js",
+  "frames": 11
+ },
+ {
+  "id": "anchor_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-23.js",
+  "frames": 11
+ },
+ {
+  "id": "yard_upper",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-24.js",
+  "frames": 11
+ },
+ {
+  "id": "piston_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": false,
+  "name": "angle-25.js",
+  "frames": 11
+ },
+ {
+  "id": "short_hook",
+  "opts": {
+   "sequence": [
+    "punch",
+    "kick",
+    "headbutt"
+   ]
+  },
+  "cinema": false,
+  "name": "angle-26.js",
+  "frames": 20
+ },
+ {
+  "id": "tie_headbutt",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-27.js",
+  "frames": 4
+ },
+ {
+  "id": "collar_slap",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-28.js",
+  "frames": 4
+ },
+ {
+  "id": "clinching_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-29.js",
+  "frames": 4
+ },
+ {
+  "id": "frame_cross",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-30.js",
+  "frames": 4
+ },
+ {
+  "id": "yard_upper",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-31.js",
+  "frames": 4
+ },
+ {
+  "id": "tie_headbutt",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": true,
+  "name": "angle-32.js",
+  "frames": 4
+ },
+ {
+  "id": "clinching_knee",
+  "opts": {
+   "block": true,
+   "reply": "reverse",
+   "delay": 8
+  },
+  "cinema": true,
+  "name": "angle-33.js",
+  "frames": 4
+ },
+ {
+  "id": "yard_upper",
+  "opts": {
+   "block": true,
+   "reply": "escape",
+   "delay": 8
+  },
+  "cinema": true,
+  "name": "angle-34.js",
+  "frames": 4
+ },
+ {
+  "id": "tie_knee",
+  "opts": {
+   "ids": [
+    "chelsea",
+    "thomas"
+   ],
+   "slot": 1
+  },
+  "cinema": false,
+  "name": "angle-35.js",
+  "frames": 12
+ },
+ {
+  "id": "tie_knee",
+  "opts": {
+   "ids": [
+    "chelsea",
+    "thomas"
+   ],
+   "slot": 1
+  },
+  "cinema": true,
+  "name": "angle-36.js",
+  "frames": 10
+ },
+ {
+  "id": "short_hook",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-37.js",
+  "frames": 4
+ },
+ {
+  "id": "tie_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-38.js",
+  "frames": 4
+ },
+ {
+  "id": "gate_palm",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-39.js",
+  "frames": 4
+ },
+ {
+  "id": "lotus_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-40.js",
+  "frames": 4
+ },
+ {
+  "id": "volta_hook",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-41.js",
+  "frames": 4
+ },
+ {
+  "id": "meia_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-42.js",
+  "frames": 4
+ },
+ {
+  "id": "anchor_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-43.js",
+  "frames": 4
+ },
+ {
+  "id": "piston_knee",
+  "opts": {},
+  "cinema": true,
+  "name": "angle-44.js",
+  "frames": 4
+ }
+]

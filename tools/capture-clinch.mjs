@@ -49,6 +49,8 @@ export async function captureClinch(page,out,film){
   cases.push(['short_hook',{sequence:['punch','kick','headbutt']}]);
   if(!before)for(const i of [0,1,2,9,11,13,15,24])cases.push([...cases[i],true]);
   cases.push(['tie_knee',{ids:['chelsea','thomas'],slot:1}]);
+  // Compare both sides of the size mismatch and give every strike a wide view.
+  if(!before)for(const i of [35,3,4,5,6,7,8,10,12])cases.push([...cases[i],true]);
  }
  const index=[];
  let card='',arenaCinema=false;
@@ -82,7 +84,9 @@ export async function captureClinch(page,out,film){
    const run=clinchSequence(id,{...opts,observe(m,a,b){
     if(m.tick>ticks.at(-1))return;
     if(!ticks.includes(m.tick)){arena.poseOnDeck(m);return}
-    for(const angle of cinema?['Ringside','Hard cam']:['Auto']){
+    const angles=cinema?['Ringside','Hard cam']:['Auto'];
+    if(cinema&&opts.slot===1)angles.push('Corner','Apron','Crane');
+    for(const angle of angles){
      arena.angle=angle;
      if(!film)arena.snap=true;
      arena.draw(m,1/60);
@@ -104,7 +108,7 @@ export async function captureClinch(page,out,film){
    return {run,frames,cinema};
   },{id,opts,ticks,film,cinema,baseline:before});
   assert.deepEqual(result.run,expected);
-  assert.deepEqual(result.frames.map(f=>f.tick),cinema?ticks.flatMap(t=>[t,t]):ticks);
+  assert.deepEqual(result.frames.map(f=>f.tick),cinema?ticks.flatMap(t=>Array(opts.slot===1?5:2).fill(t)):ticks);
   console.log(i,id,result.frames.length,Math.max(...result.frames.map(f=>f.extent)));
   if(film){
    encode(dir,id,result.frames.map(f=>f.src));
