@@ -1,5 +1,11 @@
 # FRWF2 documentation hub
 
+## Worldwide combat research and extensibility
+
+[Research atlas](research/combat-atlas/README.md) · [Offline viewer](research/combat-atlas/index.html) · [Move index](research/combat-atlas/index.csv) · [Semantic review ledger](research/combat-atlas/semantic-review.csv) · [Style packs](research/combat-atlas/style-packs.json) · [Character and arena extension contract](COMBAT-EXTENSIBILITY.md).
+
+668 research candidates; 53 style profiles; 26,720 schematic scenario panels. The existing 539-move register remains the feature-freeze obligation. Research, semantic reconciliation, actual capture and qualification are independent gates.
+
 [Adaptive move packs, character sizing and custom arena architecture](ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
 
 ## Expanded cinematic simulation platform

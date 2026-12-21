@@ -1,5 +1,9 @@
 # Gameplay coverage and definition of done
 
+## Research coverage is not execution coverage
+
+The [global research atlas](research/combat-atlas/README.md) enumerates 26,720 distinct schematic case identities across 668 candidates, eight arenas, five ordered body pairings, balanced outcome/situation schedules and references to 26 runtime fixture labels. This is an arena/body cross-product with sampled other dimensions, not an exhaustive runtime matrix. Use the [semantic gap ledger](research/combat-atlas/semantic-review.csv) and [extension contract](COMBAT-EXTENSIBILITY.md) to plan actual input, paired fit, environment and replay cases after approval. Do not count a drawing as execution, contact, authored animation or an approved move.
+
 ## Expanded category and traversal design
 
 ![Proposed complete fighting repertoire coverage](architecture/platform/png/A2-repertoire-completeness.png)

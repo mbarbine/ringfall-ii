@@ -1,5 +1,9 @@
 # Ringfall II production roadmap
 
+## Move expansion and customization research track
+
+[Worldwide combat atlas](docs/research/combat-atlas/README.md) · [Semantic review ledger](docs/research/combat-atlas/semantic-review.csv) · [Data-driven moves, body sizing and custom arenas](docs/COMBAT-EXTENSIBILITY.md). Research first; reconcile aliases and related families; qualify a reusable action/rig/arena contract before approving new move packages. Future character and arena customization remains owner-gated and must preserve replay/room compatibility. No feature-freeze expansion.
+
 ## Expanded platform ambition (December 21, 2026)
 
 [Combat simulation platform charter](docs/COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality and comparison rubric](docs/CINEMATIC-QUALITY-BAR.md) · [Fighting repertoire](docs/COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and vertical combat](docs/LIVING-WORLD-AND-TRAVERSAL.md) · [AR design](docs/SPATIAL-AR-ARCHITECTURE.md) · [Supplemental atlas](docs/architecture/platform/README.md).

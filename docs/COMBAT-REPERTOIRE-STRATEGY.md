@@ -1,5 +1,9 @@
 # Complete fighting repertoire strategy and coverage contract
 
+## Worldwide research inventory
+
+[668 research candidates](research/combat-atlas/index.csv) · [26,720 schematic panels](research/combat-atlas/README.md) · [Offline viewer](research/combat-atlas/index.html) · [Semantic reconciliation](research/combat-atlas/semantic-review.csv) · [Style packs](research/combat-atlas/style-packs.json). The first review against the existing 539-entry register identifies 9 exact-name references, 223 related-family inspection candidates and 436 unresolved semantic gaps. None is a confirmed missing mechanic solely because of a name. [Extensible combat contracts](COMBAT-EXTENSIBILITY.md) govern future promotion.
+
 [Adaptive move packs, character sizing and custom arena architecture](ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
 
 The goal is exhaustive **gameplay category coverage**, not every real-world combat technique or a list of moves that only exist in names. Existing 539 documented registry IDs (528 league + 11 mat) are the freeze closure obligation; the exact catalog must be regenerated on current SHA. Existing 660-distinct-move charter target is a future minimum planning target, not a cap or a claim that every row is playable. New families remain gated. Names below are virtual game categories and representative move labels, not real-world technique instructions.

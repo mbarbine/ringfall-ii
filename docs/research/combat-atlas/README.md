@@ -1,5 +1,19 @@
 # FRWF2 worldwide combat research atlas
 
+## Current semantic reconciliation
+
+[Human-readable CSV review queue](semantic-review.csv) · [Detailed JSON ledger](semantic-review.json) · [Curated family reference rules](semantic-review-rules.json).
+
+Comparison revision: `0b8a645686635cde7896fbf7ccd07b297398ea12`; quality-register Git blob: `f98b6ac06af6a70824b8cade70033a87f18d1aa7`. The 539 IDs/names/categories are unchanged from the atlas baseline, although evidence status has evolved.
+
+| Review status | Count | Meaning |
+|---|---:|---|
+| Exact name/ID reference | 9 | Existing name match; route and authored motion still require inspection |
+| Related-family review | 223 | Curated existing registry anchors; no claim of semantic equivalence |
+| Unresolved semantic gap | 436 | No curated link yet; inspect runtime paths and practitioner terminology |
+
+All 668 remain research-only; zero newly confirmed missing mechanics or implemented moves. Every row has category-specific source/test inspection paths and existing evidence details where available. Regenerate the ledger independently of artwork with `node tools/combat-research-reconcile.mjs --write <actual-quality-register-commit-sha>`. Check with --check and the exact recorded revision. The catalogue itself stays pinned until an intentional new research edition.
+
 **Research-only design library.** Pinned comparison: current 539-entry move-quality register at the baseline in [spec.json](spec.json). The new index contains proposed names, virtual game route labels, style associations and conceptual silhouettes. None of these research IDs has been registered in live combat by this work. No new runtime features or rule epochs; 0.5.1 feature freeze remains binding.
 
 [Open the searchable offline viewer](index.html) · [Move index CSV](index.csv) · [Move index JSON](index.json) · [Source model](spec.json) · [Integrity manifest](manifest.json) · [Style packs](style-packs.json) · [Extension contracts](../../COMBAT-EXTENSIBILITY.md).

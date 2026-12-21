@@ -1,5 +1,19 @@
 # Tool catalog
 
+## Global combat research tools
+
+[Offline research viewer](../docs/research/combat-atlas/index.html) · [Research specification](../docs/research/combat-atlas/spec.json) · [SVG integrity manifest](../docs/research/combat-atlas/manifest.json) · [Semantic review CSV](../docs/research/combat-atlas/semantic-review.csv).
+
+From the repository root:
+
+```bash
+node tools/combat-research-atlas.mjs --check
+node --test tools/tests/combat-research-atlas.test.mjs
+node tools/combat-research-reconcile.mjs --check 0b8a645686635cde7896fbf7ccd07b297398ea12
+```
+
+The final command checks the ledger against the exact recorded quality CSV blob; after legitimate evidence changes use --write with the actual new source revision and review the diff. The atlas supports --cases for JSONL export and regeneration without external dependencies. These tools remain offline; no gameplay activation.
+
 ## Supplemental platform architecture tools
 
 [Eight supplemental PNGs](../docs/architecture/platform/README.md) are generated from [spec.json](../docs/architecture/platform/spec.json) using the existing deterministic renderer. Run from repository root:

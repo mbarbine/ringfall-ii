@@ -1,5 +1,9 @@
 # Working on Front Royal Wrestling Federation
 
+## Combat research and future content ingestion
+
+Read [research atlas](docs/research/combat-atlas/README.md), [semantic ledger](docs/research/combat-atlas/semantic-review.csv) and [extensibility contract](docs/COMBAT-EXTENSIBILITY.md) when designing future action, character or arena changes. Do not promote research IDs, generated schematic poses, cultural associations or absent-name results to the live registry. Related-family references are investigation anchors, not equivalence. During freeze close existing advertised routes. Future moves must enter through validated versioned semantic actions, legal explicit input, pair/scene compatibility, actual contact and complete runtime evidence. Preserve existing rules, motion, archives and concurrent work. Character style is independent of identity, appearance or dimensions. No arbitrary scripts or untrusted geometry as authority in shared arenas.
+
 ## Expanded quality and integration contract
 
 [Platform charter](docs/COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality bar](docs/CINEMATIC-QUALITY-BAR.md) · [Complete repertoire](docs/COMBAT-REPERTOIRE-STRATEGY.md) · [Living world / traversal](docs/LIVING-WORLD-AND-TRAVERSAL.md) · [AR design](docs/SPATIAL-AR-ARCHITECTURE.md).

@@ -1,5 +1,13 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Worldwide combat research and future customization
+
+[Global combat research atlas](docs/research/combat-atlas/README.md) · [Searchable offline viewer](docs/research/combat-atlas/index.html) · [668-candidate move index](docs/research/combat-atlas/index.csv) · [Semantic gap ledger](docs/research/combat-atlas/semantic-review.csv) · [53 style research packs and 12 fictional fighter archetypes](docs/research/combat-atlas/style-packs.json) · [Extensible moves, characters and arenas](docs/COMBAT-EXTENSIBILITY.md).
+
+![Research atlas sample: one candidate across 40 arena and body-pair scenarios](docs/research/combat-atlas/preview.svg)
+
+The repository contains 26,720 individually identified schematic stick-figure scenario panels across 67 SVG sheets, 19 combat categories, 8 arena representations and 5 ordered body pairings. These are research references, not technique-specific authored motion or actual gameplay. The comparison against 539 existing registry entries distinguishes nine exact name references, 223 related-family candidates and 436 unresolved semantic gaps. No unapproved moves or customization mechanics were added to the live runtime. Open the viewer from a full checkout.
+
 [Adaptive move packs, character sizing and custom arena architecture](docs/ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
 
 ## The expanded FRWF2 vision: cinematic combat simulation platform
