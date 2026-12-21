@@ -1,0 +1,1743 @@
+{
+  "schema": 1,
+  "baseline": "1c73221c0ab89800f2a67cdf93dcf005c4d35cda",
+  "researchOnly": true,
+  "styles": [
+    {
+      "styleId": "boxing",
+      "label": "Boxing",
+      "region": "International / modern sport",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-boxing-lead-straight-feint",
+        "research-boxing-double-jab",
+        "research-boxing-triple-jab",
+        "research-boxing-step-back-cross",
+        "research-boxing-long-guard-jab",
+        "research-boxing-pivot-jab",
+        "research-boxing-switch-stance-straight",
+        "research-boxing-rear-straight",
+        "research-boxing-check-lead-hook",
+        "research-boxing-lead-shovel-hook",
+        "research-boxing-rear-shovel-hook",
+        "research-boxing-double-lead-hook",
+        "research-boxing-leaping-hook",
+        "research-boxing-rolling-uppercut",
+        "research-boxing-split-entry-straight",
+        "research-boxing-parry-return-straight",
+        "research-boxing-long-range-body-jab",
+        "research-boxing-slip-left-return",
+        "research-boxing-slip-right-return",
+        "research-boxing-roll-under-reset",
+        "research-boxing-pull-back-return",
+        "research-boxing-pivot-out-reset",
+        "research-boxing-guard-check-return",
+        "research-boxing-jab-intercept",
+        "research-boxing-double-feint-reset",
+        "research-boxing-boxing-stance-bounce",
+        "research-boxing-lateral-shuffle",
+        "research-boxing-step-and-pivot",
+        "research-boxing-backstep",
+        "research-boxing-guard-reset",
+        "research-boxing-switch-stance",
+        "research-boxing-shoulder-roll-silhouette",
+        "research-boxing-neutral-weave",
+        "research-boxing-pressure-walk",
+        "research-boxing-retreat-reset"
+      ],
+      "categoryCounts": {
+        "hand": 17,
+        "counter": 8,
+        "movement": 10
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "kickboxing",
+      "label": "Kickboxing",
+      "region": "International / modern sport",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-kickboxing-double-round-kick",
+        "research-kickboxing-switch-kick-feint",
+        "research-kickboxing-step-back-side-kick",
+        "research-kickboxing-pendulum-front-kick",
+        "research-kickboxing-lead-rear-kick-combination"
+      ],
+      "categoryCounts": {
+        "leg": 5
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "muay-thai",
+      "label": "Muay Thai",
+      "region": "Thailand",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-muay-thai-teep",
+        "research-muay-thai-switch-round-kick",
+        "research-muay-thai-long-round-kick",
+        "research-muay-thai-step-out-round-kick",
+        "research-muay-thai-teep-feint",
+        "research-muay-thai-clinch-knee-rhythm",
+        "research-muay-thai-turning-elbow-silhouette",
+        "research-muay-thai-horizontal-elbow-exchange",
+        "research-muay-thai-diagonal-elbow-exchange",
+        "research-muay-thai-reverse-elbow-silhouette",
+        "research-muay-thai-short-knee-exchange",
+        "research-muay-thai-clinch-body-turn"
+      ],
+      "categoryCounts": {
+        "leg": 5,
+        "close": 7
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "muay-boran",
+      "label": "Muay Boran",
+      "region": "Thailand",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-muay-boran-traditional-stance-elbow-silhouette",
+        "research-muay-boran-close-range-ritualized-exchange"
+      ],
+      "categoryCounts": {
+        "close": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "lethwei",
+      "label": "Lethwei",
+      "region": "Myanmar",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-lethwei-lethwei-inspired-clinch-exchange",
+        "research-lethwei-close-headbutt-silhouette"
+      ],
+      "categoryCounts": {
+        "close": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "savate",
+      "label": "Savate",
+      "region": "France",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-savate-fouette",
+        "research-savate-chasse-frontal",
+        "research-savate-chasse-lateral",
+        "research-savate-revers-frontal",
+        "research-savate-revers-lateral",
+        "research-savate-coup-de-pied-bas"
+      ],
+      "categoryCounts": {
+        "leg": 6
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "karate",
+      "label": "Karate",
+      "region": "Japan / Okinawa",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-karate-oi-zuki",
+        "research-karate-gyaku-zuki",
+        "research-karate-kizami-zuki",
+        "research-karate-uraken-uchi",
+        "research-karate-shuto-uchi",
+        "research-karate-teisho-uchi",
+        "research-karate-tate-zuki",
+        "research-karate-mawashi-zuki",
+        "research-karate-mae-geri",
+        "research-karate-yoko-geri-keage",
+        "research-karate-yoko-geri-kekomi",
+        "research-karate-mawashi-geri",
+        "research-karate-ushiro-geri",
+        "research-karate-ura-mawashi-geri",
+        "research-karate-mikazuki-geri"
+      ],
+      "categoryCounts": {
+        "hand": 8,
+        "leg": 7
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "taekwondo",
+      "label": "Taekwondo",
+      "region": "Korea",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-taekwondo-ap-chagi",
+        "research-taekwondo-dollyo-chagi",
+        "research-taekwondo-yeop-chagi",
+        "research-taekwondo-dwi-chagi",
+        "research-taekwondo-naeryo-chagi",
+        "research-taekwondo-bandae-dollyo-chagi",
+        "research-taekwondo-momdollyo-chagi",
+        "research-taekwondo-an-chagi",
+        "research-taekwondo-bakkat-chagi",
+        "research-taekwondo-bitureo-chagi",
+        "research-taekwondo-narae-chagi",
+        "research-taekwondo-pushing-kick",
+        "research-taekwondo-jump-front-kick",
+        "research-taekwondo-jump-side-kick",
+        "research-taekwondo-jump-back-kick",
+        "research-taekwondo-jump-spinning-kick",
+        "research-taekwondo-jumping-double-kick",
+        "research-taekwondo-check-and-reset-kick",
+        "research-taekwondo-step-away-counter-silhouette",
+        "research-taekwondo-spin-abort-recovery"
+      ],
+      "categoryCounts": {
+        "leg": 12,
+        "aerial": 5,
+        "counter": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "taekkyeon",
+      "label": "Taekkyeon",
+      "region": "Korea",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-taekkyeon-taekkyeon-inspired-circular-kick",
+        "research-taekkyeon-rhythmic-foot-sweep",
+        "research-taekkyeon-pumbalbgi-footwork",
+        "research-taekkyeon-taekkyeon-rhythm-reset"
+      ],
+      "categoryCounts": {
+        "leg": 2,
+        "movement": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "judo",
+      "label": "Judo",
+      "region": "Japan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-judo-sleeve-lapel-grip",
+        "research-judo-cross-grip-exchange",
+        "research-judo-double-sleeve-grip",
+        "research-judo-high-collar-grip",
+        "research-judo-kata-guruma-carry-phase",
+        "research-judo-seoi-nage",
+        "research-judo-ippon-seoi-nage",
+        "research-judo-seoi-otoshi",
+        "research-judo-tai-otoshi",
+        "research-judo-kata-guruma",
+        "research-judo-sukui-nage",
+        "research-judo-obi-otoshi",
+        "research-judo-uki-otoshi",
+        "research-judo-sumi-otoshi",
+        "research-judo-yama-arashi",
+        "research-judo-obi-tori-gaeshi",
+        "research-judo-morote-gari",
+        "research-judo-kuchiki-taoshi",
+        "research-judo-kibisu-gaeshi",
+        "research-judo-uchi-mata-sukashi",
+        "research-judo-ko-uchi-gaeshi",
+        "research-judo-uki-goshi",
+        "research-judo-o-goshi",
+        "research-judo-koshi-guruma",
+        "research-judo-tsurikomi-goshi",
+        "research-judo-sode-tsurikomi-goshi",
+        "research-judo-harai-goshi",
+        "research-judo-tsuri-goshi",
+        "research-judo-hane-goshi",
+        "research-judo-utsuri-goshi",
+        "research-judo-ushiro-goshi",
+        "research-judo-de-ashi-harai",
+        "research-judo-hiza-guruma",
+        "research-judo-sasae-tsurikomi-ashi",
+        "research-judo-o-soto-gari",
+        "research-judo-o-uchi-gari",
+        "research-judo-ko-soto-gari",
+        "research-judo-ko-uchi-gari",
+        "research-judo-okuri-ashi-harai",
+        "research-judo-uchi-mata",
+        "research-judo-ko-soto-gake",
+        "research-judo-ashi-guruma",
+        "research-judo-harai-tsurikomi-ashi",
+        "research-judo-o-guruma",
+        "research-judo-o-soto-guruma",
+        "research-judo-o-soto-otoshi",
+        "research-judo-tsubame-gaeshi",
+        "research-judo-o-soto-gaeshi",
+        "research-judo-o-uchi-gaeshi",
+        "research-judo-hane-goshi-gaeshi",
+        "research-judo-harai-goshi-gaeshi",
+        "research-judo-uchi-mata-gaeshi",
+        "research-judo-tomoe-nage",
+        "research-judo-sumi-gaeshi",
+        "research-judo-hikikomi-gaeshi",
+        "research-judo-tawara-gaeshi",
+        "research-judo-ura-nage",
+        "research-judo-yoko-otoshi",
+        "research-judo-tani-otoshi",
+        "research-judo-hane-makikomi",
+        "research-judo-soto-makikomi",
+        "research-judo-uchi-makikomi",
+        "research-judo-uki-waza",
+        "research-judo-yoko-wakare",
+        "research-judo-yoko-guruma",
+        "research-judo-yoko-gake",
+        "research-judo-daki-wakare",
+        "research-judo-o-soto-makikomi",
+        "research-judo-uchi-mata-makikomi",
+        "research-judo-harai-makikomi",
+        "research-judo-ko-uchi-makikomi",
+        "research-judo-kani-basami-silhouette",
+        "research-judo-kawazu-gake-silhouette",
+        "research-judo-kesa-gatame",
+        "research-judo-kuzure-kesa-gatame",
+        "research-judo-ushiro-kesa-gatame",
+        "research-judo-kata-gatame",
+        "research-judo-kami-shiho-gatame",
+        "research-judo-kuzure-kami-shiho-gatame",
+        "research-judo-yoko-shiho-gatame",
+        "research-judo-tate-shiho-gatame",
+        "research-judo-uki-gatame",
+        "research-judo-ura-gatame",
+        "research-judo-ude-garami-silhouette",
+        "research-judo-juji-gatame-silhouette",
+        "research-judo-ude-gatame-silhouette",
+        "research-judo-hiza-gatame-silhouette",
+        "research-judo-waki-gatame-silhouette",
+        "research-judo-hara-gatame-silhouette",
+        "research-judo-ashi-gatame-silhouette",
+        "research-judo-te-gatame-silhouette",
+        "research-judo-sankaku-gatame-silhouette",
+        "research-judo-ashi-garami-silhouette"
+      ],
+      "categoryCounts": {
+        "front-grip": 4,
+        "carry": 1,
+        "throw": 68,
+        "submission-pin": 20
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "sumo",
+      "label": "Sumo",
+      "region": "Japan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-sumo-yorikiri",
+        "research-sumo-oshidashi",
+        "research-sumo-uwatenage",
+        "research-sumo-shitatenage",
+        "research-sumo-sukuinage",
+        "research-sumo-kotenage",
+        "research-sumo-hatakikomi",
+        "research-sumo-hikiotoshi",
+        "research-sumo-tsukiotoshi",
+        "research-sumo-okurinage",
+        "research-sumo-kubinage",
+        "research-sumo-yoritaoshi",
+        "research-sumo-oshitaoshi"
+      ],
+      "categoryCounts": {
+        "throw": 13
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "aikido",
+      "label": "Aikido",
+      "region": "Japan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-aikido-ikkyo-silhouette",
+        "research-aikido-iriminage-silhouette",
+        "research-aikido-kaitennage-silhouette",
+        "research-aikido-kokyunage-silhouette"
+      ],
+      "categoryCounts": {
+        "throw": 4
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "jujutsu",
+      "label": "Japanese jujutsu",
+      "region": "Japan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-jujutsu-jujutsu-inspired-side-control-silhouette",
+        "research-jujutsu-jujutsu-inspired-turning-throw-silhouette",
+        "research-jujutsu-jujutsu-inspired-paired-release-silhouette"
+      ],
+      "categoryCounts": {
+        "rear-grip": 1,
+        "throw": 1,
+        "counter": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "sanda",
+      "label": "Sanda",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-sanda-moving-punch-exchange",
+        "research-sanda-running-side-kick-silhouette",
+        "research-sanda-approach-then-throw-transition",
+        "research-sanda-sanda-inspired-catch-and-return",
+        "research-sanda-platform-throw-silhouette",
+        "research-sanda-body-turn-takedown",
+        "research-sanda-catch-and-release-silhouette",
+        "research-sanda-sweep-avoidance",
+        "research-sanda-platform-boundary-reset"
+      ],
+      "categoryCounts": {
+        "running": 3,
+        "throw": 3,
+        "counter": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "shuai-jiao",
+      "label": "Shuai Jiao",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-shuai-jiao-shuai-jiao-inspired-jacket-throw",
+        "research-shuai-jiao-circular-foot-sweep",
+        "research-shuai-jiao-jacket-hip-turn"
+      ],
+      "categoryCounts": {
+        "throw": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "wing-chun",
+      "label": "Wing Chun",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-wing-chun-chain-punch-sequence",
+        "research-wing-chun-vertical-fist-exchange",
+        "research-wing-chun-palm-check",
+        "research-wing-chun-centerline-hand-exchange",
+        "research-wing-chun-short-palm-exchange",
+        "research-wing-chun-close-hand-trap-silhouette",
+        "research-wing-chun-alternating-forearm-check"
+      ],
+      "categoryCounts": {
+        "hand": 4,
+        "close": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "wushu",
+      "label": "Wushu (performance)",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-wushu-butterfly-kick-silhouette",
+        "research-wushu-butterfly-twist-silhouette",
+        "research-wushu-jump-inside-crescent",
+        "research-wushu-jump-outside-crescent",
+        "research-wushu-low-horse-stance",
+        "research-wushu-bow-stance",
+        "research-wushu-empty-stance",
+        "research-wushu-crane-balance",
+        "research-wushu-circular-stance-transition"
+      ],
+      "categoryCounts": {
+        "aerial": 4,
+        "movement": 5
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "bajiquan",
+      "label": "Bajiquan",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-bajiquan-short-range-palm-exchange",
+        "research-bajiquan-shoulder-line-strike-silhouette"
+      ],
+      "categoryCounts": {
+        "hand": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "hung-gar",
+      "label": "Hung Gar",
+      "region": "China",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-hung-gar-long-bridge-hand-silhouette",
+        "research-hung-gar-low-stance-hand-exchange"
+      ],
+      "categoryCounts": {
+        "hand": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "silat",
+      "label": "Pencak Silat / Silat",
+      "region": "Indonesia / Malaysia",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-silat-silat-inspired-paired-stance",
+        "research-silat-silat-inspired-evasion-silhouette",
+        "research-silat-low-stance-recovery",
+        "research-silat-silat-inspired-low-stance",
+        "research-silat-silat-inspired-circular-step",
+        "research-silat-silat-inspired-transition-to-stand"
+      ],
+      "categoryCounts": {
+        "front-grip": 1,
+        "counter": 2,
+        "movement": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "panantukan",
+      "label": "Panantukan",
+      "region": "Philippines",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-panantukan-panantukan-inspired-hand-exchange",
+        "research-panantukan-forearm-checking-exchange",
+        "research-panantukan-close-range-hand-check",
+        "research-panantukan-shoulder-line-hand-exchange"
+      ],
+      "categoryCounts": {
+        "hand": 2,
+        "close": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "kalaripayattu",
+      "label": "Kalaripayattu",
+      "region": "India",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-kalaripayattu-kalari-inspired-low-stance",
+        "research-kalaripayattu-kalari-inspired-flowing-step",
+        "research-kalaripayattu-kalari-inspired-balance-transition"
+      ],
+      "categoryCounts": {
+        "movement": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "pehlwani",
+      "label": "Pehlwani / Kushti",
+      "region": "South Asia",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-pehlwani-kushti-inspired-standing-turn",
+        "research-pehlwani-kushti-balance-exchange"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "freestyle",
+      "label": "Freestyle wrestling",
+      "region": "International",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-freestyle-collar-tie-exchange",
+        "research-freestyle-inside-tie",
+        "research-freestyle-outside-tie",
+        "research-freestyle-wrist-tie",
+        "research-freestyle-two-on-one-tie",
+        "research-freestyle-underhook-position",
+        "research-freestyle-overhook-position",
+        "research-freestyle-double-underhook-position",
+        "research-freestyle-front-headlock-position",
+        "research-freestyle-body-lock-entry",
+        "research-freestyle-single-leg-entry-silhouette",
+        "research-freestyle-double-leg-entry-silhouette",
+        "research-freestyle-rear-body-lock",
+        "research-freestyle-rear-waist-control",
+        "research-freestyle-side-waist-control",
+        "research-freestyle-go-behind-transition",
+        "research-freestyle-standing-switch",
+        "research-freestyle-rear-wrist-ride-entry",
+        "research-freestyle-high-crotch-lift-silhouette",
+        "research-freestyle-waist-lift",
+        "research-freestyle-shoulder-lift-silhouette",
+        "research-freestyle-single-leg-takedown-silhouette",
+        "research-freestyle-double-leg-takedown-silhouette",
+        "research-freestyle-ankle-pick-silhouette",
+        "research-freestyle-duck-under-takedown",
+        "research-freestyle-snapdown-transition",
+        "research-freestyle-mat-return",
+        "research-freestyle-lateral-drop",
+        "research-freestyle-inside-trip",
+        "research-freestyle-outside-trip",
+        "research-freestyle-low-amplitude-body-turn",
+        "research-freestyle-sprawl-recovery",
+        "research-freestyle-whizzer-position",
+        "research-freestyle-go-behind-counter",
+        "research-freestyle-grip-break-transition",
+        "research-freestyle-re-shot-transition",
+        "research-freestyle-headlock-escape-silhouette"
+      ],
+      "categoryCounts": {
+        "front-grip": 12,
+        "rear-grip": 6,
+        "carry": 3,
+        "throw": 10,
+        "counter": 6
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "greco",
+      "label": "Greco-Roman wrestling",
+      "region": "International",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-greco-upper-body-pummel",
+        "research-greco-arm-drag-entry",
+        "research-greco-standing-chest-to-chest-control",
+        "research-greco-front-waist-control",
+        "research-greco-over-under-grip",
+        "research-greco-rear-upper-body-lock",
+        "research-greco-side-upper-body-lock",
+        "research-greco-rear-pummel-transition",
+        "research-greco-arm-throw",
+        "research-greco-hip-toss",
+        "research-greco-lateral-throw",
+        "research-greco-rear-arch-throw",
+        "research-greco-standing-body-turn"
+      ],
+      "categoryCounts": {
+        "front-grip": 5,
+        "rear-grip": 3,
+        "throw": 5
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "folkstyle",
+      "label": "Folkstyle wrestling",
+      "region": "United States",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-folkstyle-spiral-ride-position",
+        "research-folkstyle-wrist-ride-position",
+        "research-folkstyle-cross-body-ride",
+        "research-folkstyle-mat-tilt",
+        "research-folkstyle-stand-up-escape",
+        "research-folkstyle-sit-out-escape",
+        "research-folkstyle-switch-escape",
+        "research-folkstyle-peterson-roll-silhouette",
+        "research-folkstyle-mat-return-defense"
+      ],
+      "categoryCounts": {
+        "ground-offense": 4,
+        "ground-defense": 5
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "catch",
+      "label": "Catch wrestling",
+      "region": "United Kingdom / international",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-catch-catch-inspired-seated-escape",
+        "research-catch-catch-wrestling-cradle-game-hold",
+        "research-catch-catch-wrestling-standing-tie"
+      ],
+      "categoryCounts": {
+        "ground-defense": 1,
+        "submission-pin": 1,
+        "front-grip": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "pro-wrestling",
+      "label": "Professional wrestling",
+      "region": "International",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-pro-wrestling-running-crossbody",
+        "research-pro-wrestling-running-european-uppercut",
+        "research-pro-wrestling-running-dropkick",
+        "research-pro-wrestling-running-back-elbow",
+        "research-pro-wrestling-running-corner-forearm",
+        "research-pro-wrestling-running-shoulder-tackle",
+        "research-pro-wrestling-running-bulldog",
+        "research-pro-wrestling-running-neckbreaker",
+        "research-pro-wrestling-running-knee-lift",
+        "research-pro-wrestling-running-splash",
+        "research-pro-wrestling-running-hip-attack",
+        "research-pro-wrestling-running-lariat-feint",
+        "research-pro-wrestling-running-clothesline-counter",
+        "research-pro-wrestling-running-rebound-shoulder-check",
+        "research-pro-wrestling-diving-double-axe-handle",
+        "research-pro-wrestling-diving-shoulder-block",
+        "research-pro-wrestling-diving-head-scissors-silhouette",
+        "research-pro-wrestling-diving-leg-drop",
+        "research-pro-wrestling-diving-knee-drop",
+        "research-pro-wrestling-diving-elbow-variation",
+        "research-pro-wrestling-diving-splash-variation",
+        "research-pro-wrestling-moonsault",
+        "research-pro-wrestling-shooting-star-press",
+        "research-pro-wrestling-450-splash",
+        "research-pro-wrestling-corkscrew-splash",
+        "research-pro-wrestling-diving-senton",
+        "research-pro-wrestling-flying-body-press",
+        "research-pro-wrestling-aerial-catch-reversal",
+        "research-pro-wrestling-aerial-interrupted-landing",
+        "research-pro-wrestling-hammerlock-position",
+        "research-pro-wrestling-standing-wristlock-silhouette",
+        "research-pro-wrestling-side-headlock-position",
+        "research-pro-wrestling-rear-grip-release",
+        "research-pro-wrestling-side-grip-switch",
+        "research-pro-wrestling-reverse-waist-grip",
+        "research-pro-wrestling-fireman-s-carry-position",
+        "research-pro-wrestling-argentine-rack-silhouette",
+        "research-pro-wrestling-crucifix-carry-silhouette",
+        "research-pro-wrestling-shoulder-rack",
+        "research-pro-wrestling-scoop-carry",
+        "research-pro-wrestling-cradle-carry",
+        "research-pro-wrestling-high-angle-carry",
+        "research-pro-wrestling-side-carry",
+        "research-pro-wrestling-electric-chair-position",
+        "research-pro-wrestling-overhead-press-carry",
+        "research-pro-wrestling-belly-to-back-lift",
+        "research-pro-wrestling-delayed-vertical-lift",
+        "research-pro-wrestling-two-person-lift-assist",
+        "research-pro-wrestling-carry-escape-transition",
+        "research-pro-wrestling-belly-to-belly-suplex",
+        "research-pro-wrestling-belly-to-back-suplex",
+        "research-pro-wrestling-northern-lights-suplex",
+        "research-pro-wrestling-fisherman-suplex",
+        "research-pro-wrestling-tiger-suplex",
+        "research-pro-wrestling-dragon-suplex",
+        "research-pro-wrestling-exploder-suplex",
+        "research-pro-wrestling-capture-suplex",
+        "research-pro-wrestling-saito-suplex",
+        "research-pro-wrestling-half-and-half-suplex",
+        "research-pro-wrestling-gutwrench-suplex",
+        "research-pro-wrestling-snap-suplex",
+        "research-pro-wrestling-scoop-slam",
+        "research-pro-wrestling-sidewalk-slam",
+        "research-pro-wrestling-fallaway-slam",
+        "research-pro-wrestling-spinebuster",
+        "research-pro-wrestling-uranage-silhouette",
+        "research-pro-wrestling-powerslam",
+        "research-pro-wrestling-tilt-a-whirl-slam",
+        "research-pro-wrestling-samoan-drop",
+        "research-pro-wrestling-sit-out-powerbomb",
+        "research-pro-wrestling-release-powerbomb",
+        "research-pro-wrestling-elevated-powerbomb",
+        "research-pro-wrestling-cradle-slam",
+        "research-pro-wrestling-sit-out-driver",
+        "research-pro-wrestling-michinoku-driver-silhouette",
+        "research-pro-wrestling-death-valley-driver-silhouette",
+        "research-pro-wrestling-flatliner-silhouette",
+        "research-pro-wrestling-reverse-ddt-silhouette",
+        "research-pro-wrestling-swinging-neckbreaker-silhouette",
+        "research-pro-wrestling-arm-drag",
+        "research-pro-wrestling-hip-toss-reversal",
+        "research-pro-wrestling-seated-body-press",
+        "research-pro-wrestling-standing-to-ground-leg-drop",
+        "research-pro-wrestling-rolling-senton",
+        "research-pro-wrestling-kneeling-elbow-drop",
+        "research-pro-wrestling-grounded-splash",
+        "research-pro-wrestling-mounted-hand-exchange",
+        "research-pro-wrestling-side-mount-exchange",
+        "research-pro-wrestling-grounded-shoulder-press",
+        "research-pro-wrestling-grounded-transition-to-cover",
+        "research-pro-wrestling-rolling-body-press",
+        "research-pro-wrestling-grounded-knee-drop-variation",
+        "research-pro-wrestling-standing-to-kneeling-transition",
+        "research-pro-wrestling-cover-escape-roll",
+        "research-pro-wrestling-rope-crawl",
+        "research-pro-wrestling-prone-to-kneel",
+        "research-pro-wrestling-side-to-stand-recovery",
+        "research-pro-wrestling-stagger-to-knee-recovery",
+        "research-pro-wrestling-two-knee-recovery",
+        "research-pro-wrestling-slam-escape-counter",
+        "research-pro-wrestling-carry-release-counter",
+        "research-pro-wrestling-aerial-catch-interruption",
+        "research-pro-wrestling-rope-rebound-interception",
+        "research-pro-wrestling-counter-to-cover",
+        "research-pro-wrestling-guard-break-recovery",
+        "research-pro-wrestling-missed-running-attack-reset",
+        "research-pro-wrestling-paired-hold-reversal",
+        "research-pro-wrestling-figure-four-game-hold",
+        "research-pro-wrestling-sharpshooter-game-hold",
+        "research-pro-wrestling-boston-crab-game-hold",
+        "research-pro-wrestling-single-leg-crab-game-hold",
+        "research-pro-wrestling-camel-clutch-game-hold",
+        "research-pro-wrestling-cloverleaf-game-hold",
+        "research-pro-wrestling-crossface-game-hold",
+        "research-pro-wrestling-stretch-hold-silhouette",
+        "research-pro-wrestling-bridge-pin",
+        "research-pro-wrestling-schoolboy-pin",
+        "research-pro-wrestling-small-package-pin",
+        "research-pro-wrestling-backslide-pin",
+        "research-pro-wrestling-cradle-pin",
+        "research-pro-wrestling-jackknife-cover",
+        "research-pro-wrestling-lateral-press",
+        "research-pro-wrestling-inside-cradle",
+        "research-pro-wrestling-outside-cradle",
+        "research-pro-wrestling-rope-break-release",
+        "research-pro-wrestling-rope-assisted-arm-drag",
+        "research-pro-wrestling-rope-assisted-body-press",
+        "research-pro-wrestling-apron-step-through",
+        "research-pro-wrestling-apron-turn",
+        "research-pro-wrestling-apron-to-ring-springboard",
+        "research-pro-wrestling-ring-to-apron-transfer",
+        "research-pro-wrestling-under-rope-slide",
+        "research-pro-wrestling-through-rope-exit",
+        "research-pro-wrestling-over-rope-entry",
+        "research-pro-wrestling-rebound-feint",
+        "research-pro-wrestling-rope-braced-recovery",
+        "research-pro-wrestling-rope-catch-and-release",
+        "research-pro-wrestling-apron-drop-silhouette",
+        "research-pro-wrestling-corner-rebound-sequence",
+        "research-pro-wrestling-rope-assisted-escape",
+        "research-pro-wrestling-tag-entry",
+        "research-pro-wrestling-tag-exit",
+        "research-pro-wrestling-partner-assist",
+        "research-pro-wrestling-partner-save",
+        "research-pro-wrestling-double-team-pose",
+        "research-pro-wrestling-two-person-carry-release",
+        "research-pro-wrestling-three-actor-interruption",
+        "research-pro-wrestling-corner-partner-handoff",
+        "research-pro-wrestling-simultaneous-legal-strike-exchange",
+        "research-pro-wrestling-independent-opposing-pairs",
+        "research-pro-wrestling-cover-interruption",
+        "research-pro-wrestling-partner-recovery-support",
+        "research-pro-wrestling-signature-pose-to-strike",
+        "research-pro-wrestling-signature-grapple-to-slam",
+        "research-pro-wrestling-signature-lift-to-release",
+        "research-pro-wrestling-signature-aerial-to-cover",
+        "research-pro-wrestling-signature-counter-to-throw",
+        "research-pro-wrestling-signature-ground-to-pin",
+        "research-pro-wrestling-signature-run-to-rebound",
+        "research-pro-wrestling-signature-escape-to-reversal",
+        "research-pro-wrestling-signature-theatrical-taunt-to-action",
+        "research-pro-wrestling-signature-interrupted-recovery"
+      ],
+      "categoryCounts": {
+        "running": 14,
+        "aerial": 15,
+        "rear-grip": 6,
+        "carry": 14,
+        "throw": 32,
+        "ground-offense": 12,
+        "ground-defense": 6,
+        "counter": 8,
+        "submission-pin": 18,
+        "rope": 15,
+        "multi": 12,
+        "signature": 10
+      },
+      "exactOverlap": [
+        {
+          "candidateId": "research-pro-wrestling-northern-lights-suplex",
+          "existingIds": [
+            "northern_lights_suplex"
+          ]
+        },
+        {
+          "candidateId": "research-pro-wrestling-exploder-suplex",
+          "existingIds": [
+            "exploder_suplex"
+          ]
+        },
+        {
+          "candidateId": "research-pro-wrestling-sidewalk-slam",
+          "existingIds": [
+            "sidewalk_slam"
+          ]
+        },
+        {
+          "candidateId": "research-pro-wrestling-spinebuster",
+          "existingIds": [
+            "spinebuster",
+            "signature_thomas"
+          ]
+        },
+        {
+          "candidateId": "research-pro-wrestling-arm-drag",
+          "existingIds": [
+            "arm_drag"
+          ]
+        }
+      ],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "lucha",
+      "label": "Lucha libre",
+      "region": "Mexico",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-lucha-plancha",
+        "research-lucha-tope-con-giro",
+        "research-lucha-tope-suicida-silhouette",
+        "research-lucha-springboard-crossbody",
+        "research-lucha-springboard-arm-drag",
+        "research-lucha-springboard-dropkick",
+        "research-lucha-springboard-moonsault",
+        "research-lucha-springboard-splash",
+        "research-lucha-diving-hurricanrana-silhouette",
+        "research-lucha-corkscrew-plancha",
+        "research-lucha-slingshot-senton",
+        "research-lucha-slingshot-crossbody",
+        "research-lucha-rope-walk-balance",
+        "research-lucha-springboard-transfer",
+        "research-lucha-slingshot-entry",
+        "research-lucha-apron-springboard-reset",
+        "research-lucha-rope-assisted-spin-silhouette",
+        "research-lucha-lucha-inspired-theatrical-signature",
+        "research-lucha-lucha-inspired-springboard-signature"
+      ],
+      "categoryCounts": {
+        "aerial": 12,
+        "rope": 5,
+        "signature": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "puroresu",
+      "label": "Puroresu",
+      "region": "Japan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-puroresu-puroresu-inspired-strong-style-exchange",
+        "research-puroresu-puroresu-inspired-finishing-pose"
+      ],
+      "categoryCounts": {
+        "signature": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "bjj",
+      "label": "Brazilian jiu-jitsu",
+      "region": "Brazil / international",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-bjj-standing-back-control",
+        "research-bjj-side-to-back-transition",
+        "research-bjj-knee-on-belly-position",
+        "research-bjj-side-control-transition",
+        "research-bjj-north-south-position",
+        "research-bjj-mount-transition",
+        "research-bjj-half-guard-top-position",
+        "research-bjj-turtle-top-control",
+        "research-bjj-leg-drag-pass",
+        "research-bjj-toreando-pass",
+        "research-bjj-knee-cut-pass",
+        "research-bjj-over-under-pass",
+        "research-bjj-stack-pass-silhouette",
+        "research-bjj-closed-guard-recovery",
+        "research-bjj-open-guard-recovery",
+        "research-bjj-half-guard-recovery",
+        "research-bjj-butterfly-guard",
+        "research-bjj-de-la-riva-guard-silhouette",
+        "research-bjj-reverse-de-la-riva-silhouette",
+        "research-bjj-x-guard-silhouette",
+        "research-bjj-single-leg-x-silhouette",
+        "research-bjj-technical-stand-up-silhouette",
+        "research-bjj-bridge-recovery",
+        "research-bjj-hip-escape-silhouette",
+        "research-bjj-granby-roll-silhouette",
+        "research-bjj-turtle-recovery",
+        "research-bjj-inversion-transition",
+        "research-bjj-seated-guard-reset",
+        "research-bjj-armbar-game-hold",
+        "research-bjj-kimura-game-hold",
+        "research-bjj-americana-game-hold",
+        "research-bjj-triangle-game-hold",
+        "research-bjj-guillotine-game-hold",
+        "research-bjj-rear-control-game-hold",
+        "research-bjj-omoplata-game-hold",
+        "research-bjj-straight-ankle-game-hold",
+        "research-bjj-kneebar-game-hold",
+        "research-bjj-crucifix-control-position",
+        "research-bjj-north-south-game-hold",
+        "research-bjj-bow-and-arrow-game-hold"
+      ],
+      "categoryCounts": {
+        "rear-grip": 2,
+        "ground-offense": 11,
+        "ground-defense": 15,
+        "submission-pin": 12
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "luta-livre",
+      "label": "Luta livre",
+      "region": "Brazil",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-luta-livre-no-gi-guard-pass",
+        "research-luta-livre-no-gi-top-transition"
+      ],
+      "categoryCounts": {
+        "ground-offense": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "capoeira",
+      "label": "Capoeira",
+      "region": "Brazil",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-capoeira-meia-lua-de-frente",
+        "research-capoeira-meia-lua-de-compasso",
+        "research-capoeira-armada",
+        "research-capoeira-queixada",
+        "research-capoeira-martelo",
+        "research-capoeira-bencao",
+        "research-capoeira-ponteira",
+        "research-capoeira-chapa",
+        "research-capoeira-rasteira",
+        "research-capoeira-au-batido-silhouette",
+        "research-capoeira-parafuso-silhouette",
+        "research-capoeira-macaco-movement-silhouette",
+        "research-capoeira-ginga",
+        "research-capoeira-esquiva-silhouette",
+        "research-capoeira-negativa",
+        "research-capoeira-role",
+        "research-capoeira-au",
+        "research-capoeira-queda-de-rins-silhouette",
+        "research-capoeira-cocorinha",
+        "research-capoeira-capoeira-rhythm-reset"
+      ],
+      "categoryCounts": {
+        "leg": 9,
+        "aerial": 3,
+        "movement": 8
+      },
+      "exactOverlap": [
+        {
+          "candidateId": "research-capoeira-armada",
+          "existingIds": [
+            "armada_roundhouse"
+          ]
+        },
+        {
+          "candidateId": "research-capoeira-queixada",
+          "existingIds": [
+            "queixada_crescent_kick"
+          ]
+        },
+        {
+          "candidateId": "research-capoeira-bencao",
+          "existingIds": [
+            "bencao_front_kick"
+          ]
+        },
+        {
+          "candidateId": "research-capoeira-rasteira",
+          "existingIds": [
+            "rasteira_sweep_kick"
+          ]
+        }
+      ],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "sambo",
+      "label": "Sambo",
+      "region": "Eurasia / international",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-sambo-sambo-inspired-jacket-throw",
+        "research-sambo-sambo-rolling-throw-silhouette",
+        "research-sambo-mat-return-silhouette"
+      ],
+      "categoryCounts": {
+        "throw": 3
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "mma",
+      "label": "Mixed martial arts",
+      "region": "International",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-mma-cage-clinch-exchange-silhouette",
+        "research-mma-moving-level-change-silhouette",
+        "research-mma-ground-transition-exchange",
+        "research-mma-strike-to-grapple-interruption",
+        "research-mma-open-stance-level-change-reset"
+      ],
+      "categoryCounts": {
+        "close": 1,
+        "running": 1,
+        "ground-offense": 1,
+        "counter": 1,
+        "movement": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "ssireum",
+      "label": "Ssireum",
+      "region": "Korean peninsula",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-ssireum-satba-grip-exchange",
+        "research-ssireum-belt-grip-balance-exchange",
+        "research-ssireum-ssireum-inspired-belt-turn",
+        "research-ssireum-satba-sweep-silhouette"
+      ],
+      "categoryCounts": {
+        "front-grip": 2,
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "bokh",
+      "label": "Bökh",
+      "region": "Mongolia",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-bokh-bokh-inspired-standing-trip",
+        "research-bokh-bokh-standing-turn"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "kurash",
+      "label": "Kurash",
+      "region": "Uzbekistan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-kurash-jacket-grip-exchange",
+        "research-kurash-jacket-stance-transition",
+        "research-kurash-kurash-inspired-jacket-turn",
+        "research-kurash-kurash-foot-sweep"
+      ],
+      "categoryCounts": {
+        "front-grip": 2,
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "alysh",
+      "label": "Alysh",
+      "region": "Kyrgyzstan / international",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-alysh-fixed-belt-grip",
+        "research-alysh-fixed-belt-stance-transition",
+        "research-alysh-alysh-inspired-belt-turn",
+        "research-alysh-alysh-standing-trip"
+      ],
+      "categoryCounts": {
+        "front-grip": 2,
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "chidaoba",
+      "label": "Chidaoba",
+      "region": "Georgia",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-chidaoba-chokha-grip-exchange",
+        "research-chidaoba-chidaoba-inspired-standing-lift",
+        "research-chidaoba-chidaoba-counter-turn"
+      ],
+      "categoryCounts": {
+        "front-grip": 1,
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "koresh",
+      "label": "Koresh",
+      "region": "Tatar / Volga-Ural traditions",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-koresh-koresh-belt-grip-exchange"
+      ],
+      "categoryCounts": {
+        "front-grip": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "yagli-gures",
+      "label": "Yağlı güreş",
+      "region": "Türkiye",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-yagli-gures-oil-wrestling-inspired-balance-exchange"
+      ],
+      "categoryCounts": {
+        "throw": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "glima",
+      "label": "Glíma",
+      "region": "Iceland",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-glima-glima-inspired-trip",
+        "research-glima-glima-standing-turn"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "schwingen",
+      "label": "Schwingen",
+      "region": "Switzerland",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-schwingen-schwingen-inspired-grip-turn",
+        "research-schwingen-schwingen-standing-sweep"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "backhold",
+      "label": "Scottish backhold",
+      "region": "Scotland",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-backhold-backhold-trip-silhouette",
+        "research-backhold-backhold-hip-turn"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "cornish",
+      "label": "Cornish wrestling",
+      "region": "Cornwall",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-cornish-cornish-jacket-throw-silhouette"
+      ],
+      "categoryCounts": {
+        "throw": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "canaria",
+      "label": "Lucha Canaria",
+      "region": "Canary Islands",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-canaria-lucha-canaria-inspired-balance-exchange",
+        "research-canaria-lucha-canaria-standing-trip"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "collar-elbow",
+      "label": "Collar-and-elbow wrestling",
+      "region": "Ireland / diaspora",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-collar-elbow-collar-and-elbow-tie"
+      ],
+      "categoryCounts": {
+        "front-grip": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "dambe",
+      "label": "Dambe",
+      "region": "Nigeria / West Africa",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-dambe-dambe-inspired-guarded-hand-exchange"
+      ],
+      "categoryCounts": {
+        "hand": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "laamb",
+      "label": "Laamb",
+      "region": "Senegal",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-laamb-laamb-inspired-standing-turn",
+        "research-laamb-laamb-balance-exchange"
+      ],
+      "categoryCounts": {
+        "throw": 2
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "nuba",
+      "label": "Nuba wrestling",
+      "region": "Sudan",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-nuba-nuba-inspired-standing-balance-contest"
+      ],
+      "categoryCounts": {
+        "throw": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "brazilian-wrestling",
+      "label": "Brazilian professional wrestling",
+      "region": "Brazil",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-brazilian-wrestling-brazilian-wrestling-inspired-theatrical-signature"
+      ],
+      "categoryCounts": {
+        "signature": 1
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    },
+    {
+      "styleId": "game-design",
+      "label": "FRWF fictional game design",
+      "region": "Fictional / no cultural attribution",
+      "status": "research-only; not a character or live move pack",
+      "candidateIds": [
+        "research-game-design-post-ascent",
+        "research-game-design-post-descent",
+        "research-game-design-corner-perch-balance",
+        "research-game-design-post-to-apron-descent",
+        "research-game-design-ladder-ascent",
+        "research-game-design-ladder-descent",
+        "research-game-design-ladder-lateral-transfer",
+        "research-game-design-ledge-climb",
+        "research-game-design-ledge-descent",
+        "research-game-design-platform-vault",
+        "research-game-design-platform-to-platform-transfer",
+        "research-game-design-low-obstacle-step-over",
+        "research-game-design-high-ledge-hang",
+        "research-game-design-hang-to-safe-drop",
+        "research-game-design-wall-support-transfer",
+        "research-game-design-interrupted-climb-recovery",
+        "research-game-design-contested-perch-recovery",
+        "research-game-design-vertical-surface-refusal",
+        "research-game-design-low-clearance-dismount",
+        "research-game-design-platform-landing-roll",
+        "research-game-design-chair-acquisition",
+        "research-game-design-chair-placement",
+        "research-game-design-chair-drop",
+        "research-game-design-chair-swing-silhouette",
+        "research-game-design-chair-hurl-silhouette",
+        "research-game-design-bin-acquisition",
+        "research-game-design-bin-placement",
+        "research-game-design-bin-swing-silhouette",
+        "research-game-design-bin-hurl-silhouette",
+        "research-game-design-table-placement",
+        "research-game-design-table-support-transfer",
+        "research-game-design-table-landing-silhouette",
+        "research-game-design-barrier-brace",
+        "research-game-design-barrier-vault",
+        "research-game-design-prop-release-interruption",
+        "research-game-design-prop-collision-miss",
+        "research-game-design-prop-ownership-contest",
+        "research-game-design-broken-prop-recovery",
+        "research-game-design-prop-carry-transition",
+        "research-game-design-surface-obstruction-refusal",
+        "research-game-design-acceleration-step",
+        "research-game-design-braking-step",
+        "research-game-design-skid-recovery",
+        "research-game-design-controlled-pivot",
+        "research-game-design-airborne-drift",
+        "research-game-design-variable-jump",
+        "research-game-design-short-hop-landing",
+        "research-game-design-long-jump-landing",
+        "research-game-design-crawl-transition",
+        "research-game-design-kneel-transition",
+        "research-game-design-stumble-recovery",
+        "research-game-design-fatigue-breathing",
+        "research-game-design-ring-boundary-refusal",
+        "research-game-design-custom-arena-route-reset",
+        "research-game-design-taunt-recovery",
+        "research-game-design-idle-to-guard",
+        "research-game-design-guard-to-run",
+        "research-game-design-run-to-guard"
+      ],
+      "categoryCounts": {
+        "climb": 20,
+        "object": 20,
+        "movement": 18
+      },
+      "exactOverlap": [],
+      "notes": "Style association is an unreviewed research reference. Practitioner review, legal route, distinct motion, body/arena fit, runtime and rights gates required."
+    }
+  ],
+  "exampleCharacterProfiles": [
+    {
+      "id": "patient-technician",
+      "label": "Patient Technician",
+      "stylePackRefs": [
+        "judo",
+        "bjj",
+        "catch"
+      ],
+      "categoryWeights": {
+        "front-grip": 8,
+        "throw": 9,
+        "ground-defense": 8,
+        "submission-pin": 8,
+        "counter": 7
+      },
+      "tempo": "patient",
+      "preferredRange": "close",
+      "riskTolerance": "low",
+      "defensiveTendency": "economical",
+      "visualIntent": "calm stance, small adjustments",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "kinetic-kicker",
+      "label": "Kinetic Kicker",
+      "stylePackRefs": [
+        "taekwondo",
+        "kickboxing",
+        "savate"
+      ],
+      "categoryWeights": {
+        "leg": 10,
+        "running": 6,
+        "counter": 7,
+        "movement": 9,
+        "aerial": 5
+      },
+      "tempo": "burst",
+      "preferredRange": "long",
+      "riskTolerance": "medium",
+      "defensiveTendency": "mobile",
+      "visualIntent": "quick changes, clear recovery",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "ring-acrobat",
+      "label": "Ring Acrobat",
+      "stylePackRefs": [
+        "lucha",
+        "capoeira",
+        "pro-wrestling"
+      ],
+      "categoryWeights": {
+        "aerial": 10,
+        "rope": 9,
+        "climb": 8,
+        "movement": 8,
+        "counter": 5
+      },
+      "tempo": "rhythmic",
+      "preferredRange": "variable",
+      "riskTolerance": "high",
+      "defensiveTendency": "mobile",
+      "visualIntent": "expressive, continuous balance",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "pressure-boxer",
+      "label": "Pressure Boxer",
+      "stylePackRefs": [
+        "boxing",
+        "kickboxing"
+      ],
+      "categoryWeights": {
+        "hand": 10,
+        "close": 7,
+        "counter": 6,
+        "running": 5,
+        "movement": 7
+      },
+      "tempo": "pressure",
+      "preferredRange": "medium",
+      "riskTolerance": "medium",
+      "defensiveTendency": "active",
+      "visualIntent": "compact movement and frequent resets",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "clinch-specialist",
+      "label": "Clinch Specialist",
+      "stylePackRefs": [
+        "muay-thai",
+        "greco",
+        "sanda"
+      ],
+      "categoryWeights": {
+        "close": 10,
+        "front-grip": 9,
+        "rear-grip": 6,
+        "throw": 7,
+        "counter": 5
+      },
+      "tempo": "measured",
+      "preferredRange": "close",
+      "riskTolerance": "medium",
+      "defensiveTendency": "active",
+      "visualIntent": "strong stance changes, restrained movement",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "powerhouse",
+      "label": "Powerhouse",
+      "stylePackRefs": [
+        "pro-wrestling",
+        "greco",
+        "sumo"
+      ],
+      "categoryWeights": {
+        "carry": 10,
+        "throw": 9,
+        "front-grip": 8,
+        "signature": 7,
+        "movement": 3
+      },
+      "tempo": "deliberate",
+      "preferredRange": "close",
+      "riskTolerance": "medium",
+      "defensiveTendency": "economical",
+      "visualIntent": "weighty starts and patient recovery",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "counter-specialist",
+      "label": "Counter Specialist",
+      "stylePackRefs": [
+        "boxing",
+        "karate",
+        "judo"
+      ],
+      "categoryWeights": {
+        "counter": 10,
+        "movement": 8,
+        "hand": 5,
+        "leg": 6,
+        "throw": 5
+      },
+      "tempo": "reactive",
+      "preferredRange": "medium",
+      "riskTolerance": "low",
+      "defensiveTendency": "active",
+      "visualIntent": "readable stance and evasive resets",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "ground-specialist",
+      "label": "Ground Specialist",
+      "stylePackRefs": [
+        "bjj",
+        "luta-livre",
+        "folkstyle"
+      ],
+      "categoryWeights": {
+        "ground-offense": 10,
+        "ground-defense": 9,
+        "submission-pin": 9,
+        "rear-grip": 6,
+        "counter": 5
+      },
+      "tempo": "patient",
+      "preferredRange": "close",
+      "riskTolerance": "low",
+      "defensiveTendency": "economical",
+      "visualIntent": "composed, precise ground transitions",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "balance-wrestler",
+      "label": "Balance Wrestler",
+      "stylePackRefs": [
+        "ssireum",
+        "alysh",
+        "kurash",
+        "glima"
+      ],
+      "categoryWeights": {
+        "front-grip": 10,
+        "throw": 9,
+        "movement": 6,
+        "counter": 7,
+        "carry": 5
+      },
+      "tempo": "rhythmic",
+      "preferredRange": "close",
+      "riskTolerance": "medium",
+      "defensiveTendency": "active",
+      "visualIntent": "deliberate foot placement and stance shifts",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "show-person",
+      "label": "Show Person",
+      "stylePackRefs": [
+        "pro-wrestling",
+        "puroresu",
+        "lucha"
+      ],
+      "categoryWeights": {
+        "signature": 10,
+        "rope": 7,
+        "multi": 6,
+        "aerial": 6,
+        "movement": 7
+      },
+      "tempo": "variable",
+      "preferredRange": "variable",
+      "riskTolerance": "medium",
+      "defensiveTendency": "active",
+      "visualIntent": "expressive entrances and taunts",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "environment-adapter",
+      "label": "Environment Adapter",
+      "stylePackRefs": [
+        "game-design",
+        "mma"
+      ],
+      "categoryWeights": {
+        "object": 10,
+        "climb": 8,
+        "rope": 6,
+        "movement": 8,
+        "counter": 6
+      },
+      "tempo": "variable",
+      "preferredRange": "variable",
+      "riskTolerance": "medium",
+      "defensiveTendency": "mobile",
+      "visualIntent": "context-aware movement and prop posture",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    },
+    {
+      "id": "mobile-allrounder",
+      "label": "Mobile Allrounder",
+      "stylePackRefs": [
+        "sanda",
+        "mma",
+        "silat"
+      ],
+      "categoryWeights": {
+        "hand": 6,
+        "leg": 7,
+        "throw": 6,
+        "running": 8,
+        "movement": 9,
+        "counter": 7
+      },
+      "tempo": "adaptive",
+      "preferredRange": "variable",
+      "riskTolerance": "medium",
+      "defensiveTendency": "mobile",
+      "visualIntent": "flexible transitions and varied cadence",
+      "status": "fictional designer example; not assigned to existing roster; all selections legality-gated"
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "status": "research-only",
+  "moves": [
+    {
+      "id": "fixture-pair-transfer",
+      "catalogVersion": 1,
+      "category": "carry",
+      "researchCandidateId": "research-pro-wrestling-fireman-s-carry-position",
+      "requiredCapabilities": [
+        "open",
+        "ground"
+      ],
+      "roleCount": 2,
+      "bodyFit": {
+        "maxHeightRatio": 1.35,
+        "maxMassRatio": 2.1
+      },
+      "sceneFit": {
+        "minClearanceM": 2.6,
+        "minWidthM": 3.4,
+        "minDepthM": 3.4
+      },
+      "phaseMarkers": {
+        "start": 0,
+        "contact": 0.45,
+        "release": 0.7,
+        "recover": 1
+      },
+      "defenseRoutes": [
+        "interrupt",
+        "escape",
+        "refuse"
+      ],
+      "motionRefs": [],
+      "status": "research-only"
+    }
+  ],
+  "bodies": [
+    {
+      "id": "fixture-balanced",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-compact",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.48,
+      "massKg": 62,
+      "shoulderWidthRatio": 0.9,
+      "upperArmRatio": 0.8,
+      "forearmRatio": 0.85,
+      "thighRatio": 0.83,
+      "shinRatio": 0.86,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-tall",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 2.22,
+      "massKg": 120,
+      "shoulderWidthRatio": 1.15,
+      "upperArmRatio": 1.2,
+      "forearmRatio": 1.3,
+      "thighRatio": 1.15,
+      "shinRatio": 1.2,
+      "status": "research-only"
+    }
+  ],
+  "arenas": [
+    {
+      "id": "fixture-open",
+      "widthM": 10,
+      "depthM": 8,
+      "clearanceM": 4,
+      "capabilities": [
+        "open",
+        "ground",
+        "multi"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-compact-arena",
+      "widthM": 3,
+      "depthM": 3,
+      "clearanceM": 2.3,
+      "capabilities": [
+        "open",
+        "ground"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-vertical-arena",
+      "widthM": 9,
+      "depthM": 9,
+      "clearanceM": 5,
+      "capabilities": [
+        "open",
+        "ground",
+        "vertical"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-platform"
+      ],
+      "status": "research-only"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "fixture-style",
+      "stylePackRefs": [
+        "pro-wrestling"
+      ],
+      "candidateIds": [
+        "research-pro-wrestling-fireman-s-carry-position"
+      ],
+      "categoryWeights": {
+        "carry": 8,
+        "throw": 6,
+        "movement": 4
+      },
+      "status": "research-only"
+    }
+  ]
+}

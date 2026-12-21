@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:frwf2:research:combat-extension:1",
+  "title": "Proposed FRWF2 combat extension contracts",
+  "description": "Offline design contract only. No runtime activation. Numerical ranges are illustrative research validation bounds, not approved gameplay limits.",
+  "type": "object",
+  "required": [
+    "schema",
+    "status",
+    "moves",
+    "bodies",
+    "arenas",
+    "profiles"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "status": {
+      "const": "research-only"
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/move"
+      }
+    },
+    "bodies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/body"
+      }
+    },
+    "arenas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/arena"
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,95}$"
+    },
+    "capability": {
+      "enum": [
+        "open",
+        "ring",
+        "vertical",
+        "prop",
+        "multi",
+        "ground"
+      ]
+    },
+    "ratio": {
+      "type": "number",
+      "minimum": 0.55,
+      "maximum": 1.8
+    },
+    "phase": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "move": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "catalogVersion",
+        "category",
+        "researchCandidateId",
+        "requiredCapabilities",
+        "roleCount",
+        "bodyFit",
+        "sceneFit",
+        "phaseMarkers",
+        "defenseRoutes",
+        "motionRefs",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "catalogVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "researchCandidateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requiredCapabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "roleCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "bodyFit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxHeightRatio",
+            "maxMassRatio"
+          ],
+          "properties": {
+            "maxHeightRatio": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "maxMassRatio": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 4
+            }
+          }
+        },
+        "sceneFit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minClearanceM",
+            "minWidthM",
+            "minDepthM"
+          ],
+          "properties": {
+            "minClearanceM": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "minWidthM": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "minDepthM": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "phaseMarkers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "contact",
+            "release",
+            "recover"
+          ],
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/phase"
+            },
+            "contact": {
+              "$ref": "#/$defs/phase"
+            },
+            "release": {
+              "$ref": "#/$defs/phase"
+            },
+            "recover": {
+              "$ref": "#/$defs/phase"
+            }
+          }
+        },
+        "defenseRoutes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "guard",
+              "evade",
+              "interrupt",
+              "escape",
+              "refuse"
+            ]
+          }
+        },
+        "motionRefs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "status": {
+          "const": "research-only"
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rigProfile",
+        "heightM",
+        "massKg",
+        "shoulderWidthRatio",
+        "upperArmRatio",
+        "forearmRatio",
+        "thighRatio",
+        "shinRatio",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "rigProfile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "heightM": {
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 2.4
+        },
+        "massKg": {
+          "type": "number",
+          "minimum": 35,
+          "maximum": 240
+        },
+        "shoulderWidthRatio": {
+          "$ref": "#/$defs/ratio"
+        },
+        "upperArmRatio": {
+          "$ref": "#/$defs/ratio"
+        },
+        "forearmRatio": {
+          "$ref": "#/$defs/ratio"
+        },
+        "thighRatio": {
+          "$ref": "#/$defs/ratio"
+        },
+        "shinRatio": {
+          "$ref": "#/$defs/ratio"
+        },
+        "status": {
+          "const": "research-only"
+        }
+      }
+    },
+    "arena": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "widthM",
+        "depthM",
+        "clearanceM",
+        "capabilities",
+        "surface",
+        "anchorIds",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "widthM": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 100
+        },
+        "depthM": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 100
+        },
+        "clearanceM": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "surface": {
+          "type": "string",
+          "minLength": 1
+        },
+        "anchorIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 256
+        },
+        "status": {
+          "const": "research-only"
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "stylePackRefs",
+        "candidateIds",
+        "categoryWeights",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "stylePackRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidateIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "categoryWeights": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          }
+        },
+        "status": {
+          "const": "research-only"
+        }
+      }
+    }
+  }
+}
