@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
 import {observedMove} from './observed-move.mjs';
+import {walkTo} from './context-navigation.mjs';
 
 // Use real movement and touch edges. The page API only reads evidence.
 test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
@@ -89,51 +90,6 @@ async function start(page){
   expect(initial.metadata).toMatchObject({rules:39,mode:'training',drill:'throw',venue:'yard'});
   expect(initial.latest.phase).toBe('live');
   return initial;
-}
-async function settle(page){
-  await expect.poll(async()=>actor(await report(page)).speed,poll).toBeLessThan(.1);
-}
-async function moveAxis(page,axis,goal,tolerance){
-  // A slow renderer can advance several movement ticks between observations.
-  // Recheck the settled position and use the visible analog stick to correct
-  // overshoot; merely crossing the target does not establish pickup range.
-  for(let attempt=0;attempt<8;attempt++){
-    const before=actor(await report(page))[axis];
-    if(Math.abs(goal-before)<=tolerance)return;
-    const sign=Math.sign(goal-before),key=axis==='x'?(sign>0?'d':'a'):(sign>0?'s':'w');
-    const precise=attempt>0||Math.abs(goal-before)<1.25;
-    if(precise){
-      const bounds=await page.locator('#stick').boundingBox();
-      expect(bounds).not.toBe(null);
-      // Small real deflections retain useful precision when several native
-      // ticks elapse before the next browser observation or pointer release.
-      const magnitude=Math.min(.18,Math.max(.06,tolerance*.45));
-      const radiusFraction=.14+.65*magnitude;
-      await page.mouse.move(bounds.x+bounds.width/2+(axis==='x'?sign*bounds.width/2*radiusFraction:0),
-        bounds.y+bounds.height/2+(axis==='z'?sign*bounds.height/2*radiusFraction:0));
-      await page.mouse.down();
-    }else await page.keyboard.down(key);
-    try{
-      await expect.poll(async()=>sign*(goal-actor(await report(page))[axis]),
-        {...poll,timeout:35000,message:'Walking '+axis+' toward '+goal}).toBeLessThan(tolerance);
-    }finally{
-      if(precise)await page.mouse.up();
-      else await page.keyboard.up(key);
-    }
-    await settle(page);
-  }
-  expect(Math.abs(goal-actor(await report(page))[axis]),'Settled '+axis+' position').toBeLessThanOrEqual(tolerance);
-}
-async function walkTo(page,x,z,tolerance=.36){
-  const current=(await report(page)).latest,f=current.players[0],p=current.players[1];
-  // The bin starts behind the partner along the horizontal approach. Walk
-  // through the open yard aisle instead of pushing the partner out of the way.
-  const between=p.x>=Math.min(f.x,x)-.95&&p.x<=Math.max(f.x,x)+.95;
-  if(Math.abs(x-f.x)>tolerance&&between&&Math.abs(f.z-p.z)<1.05)
-    await moveAxis(page,'z',Math.max(f.z,z,p.z+1.3),.2);
-  await moveAxis(page,'x',x,tolerance);
-  await moveAxis(page,'z',z,tolerance);
-  await settle(page);
 }
 async function tapCall(page,name,act,move){
   const button=call(page,name);

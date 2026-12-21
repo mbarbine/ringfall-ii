@@ -186,6 +186,15 @@ export function attachCalls(root,input) {
   return (...args)=>{
     const selected=archivedCalls(args[0].version);
     if(revision!==selected) {
+      // Each renderer owns its presentation; archive paint predates these fields.
+      root.removeAttribute("data-landing");
+      root.removeAttribute("data-live-context");
+      for(const button of root.querySelectorAll("button")) {
+        button.disabled=false;
+        for(const name of ["aria-label","title","aria-pressed","aria-keyshortcuts"])
+          button.removeAttribute(name);
+        delete button.dataset.key;
+      }
       revision=selected;
       paint=selected?selected.attachCalls(root,input):attachCurrentCalls(root,input);
     }

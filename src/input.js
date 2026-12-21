@@ -82,6 +82,7 @@ export class Input {
     this.onPress = onPress;
     this.keys={...keys};
     this.held = new Set();
+    this.clickGuard = false;
     this.edges = [];
     this.padButtons = [];
     this.queueMs = null;
@@ -109,6 +110,12 @@ export class Input {
     this.touches = new Map();
     window.addEventListener("keydown", (e) => {
       if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Focused buttons own Space/Enter and receive the browser's accessible click.
+      const button=(e.code==="Space"||e.code==="Enter")&&e.target?.closest?.("button");
+      if(button){
+        if(button.disabled||button.hidden||e.repeat)e.preventDefault();
+        return;
+      }
       if (
         this.keys[e.code] || extraKeys[e.code] || /^Digit[1-4]$/.test(e.code) ||
         [
@@ -145,7 +152,8 @@ export class Input {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
-        if (target && !target.classList.contains("held") && (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act))) {
+        if (target && !target.disabled && !target.classList.contains("held") &&
+            (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act) || /^call[1-4]$/.test(act))) {
           // Match a second-finger attack while Guard is still physically held.
           this.guardTap=0;
           this.push(act,e.timeStamp);
@@ -180,6 +188,13 @@ export class Input {
       el.addEventListener("click",e=>{
         if(!active() || e.detail!==0 || e.pointerType)return;
         const k=el.dataset.command || el.dataset.control;
+        // Click-only Guard has its own hold; keyboard and touch remain independent.
+        if(k==="guard"){
+          this.clickGuard=!this.clickGuard;
+          if(this.clickGuard)this.captureGuard();
+          if(this.onPress)queueMicrotask(this.onPress);
+          return;
+        }
         if(Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call"))
           this.push(k,e.timeStamp);
       });
@@ -321,6 +336,7 @@ export class Input {
     this.rejected = null;
     this.lastReceiptPage=null;
     this.guardTap = 0;
+    this.clickGuard = false;
     this.guardAfter = 0;
     this.axes = undefined;
     this.moveCapture = this.touchFlick = this.padFlick = null;
@@ -361,7 +377,7 @@ export class Input {
         +has("KeyS", "ArrowDown", "down") - +has("KeyW", "ArrowUp", "up") + (this.stick?.z ?? 0),
         p?.axes?.[1],
       ),
-      guard: has("KeyI", "guard") || (!!buttons[5]?.pressed && !this.chordHeld),
+      guard: !!this.clickGuard || has("KeyI", "guard") || (!!buttons[5]?.pressed && !this.chordHeld),
       run: !!this.stick?.run || has("ShiftLeft", "ShiftRight", "run") || !!buttons[10]?.pressed,
       act: null,
     };
@@ -378,6 +394,7 @@ export class Input {
       this.moveCapture=this.touchFlick=this.padFlick=null;
       discardCaptures(this,"input-inactive");
       this.guardTap = 0;
+      this.clickGuard = false;
     }
     // A timer poll only needs button edges and unsampled stick motion.
     // Avoid constructing keyboard/touch controls 125 times/s without a pad.
