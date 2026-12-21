@@ -291,6 +291,30 @@ export function loadInside(a,f,p,tick,heightDelta) {
   }
 }
 
+// Work on the fixed-length thigh sphere. A direction toward the belly
+// alone can put a long femur through a shorter opponent. Fan out to
+// the striking side as the knee rises, keeping the shin free to fold.
+function kneeClearance(leg,victim,axis,side,push) {
+  leg.upper.getWorldPosition(shoulder);
+  victim.bones.pelvis.getWorldPosition(base);
+  victim.bones.chest.getWorldPosition(load).sub(base);
+  const length=load.lengthSq();
+  if(length<1e-6)return;
+  local.copy(elbow).sub(shoulder).setLength(leg.first).add(shoulder);
+  const radius=.168*push;
+  for(let i=0;i<4;i++){
+    normal.subVectors(local,base);
+    normal.addScaledVector(load,-Math.max(0,Math.min(1,normal.dot(load)/length)));
+    const depth=radius-normal.length();
+    if(depth<=.001)break;
+    // A small lateral bias also resolves a centerline collision.
+    normal.y=Math.min(0,normal.y);
+    normal.add(wrist.set(side*.16,-.015,-.035).applyQuaternion(axis)).normalize();
+    local.addScaledVector(normal,depth*1.12).sub(shoulder).setLength(leg.first).add(shoulder);
+  }
+  elbow.copy(local);
+}
+
 export function poseInside(source,victim,beat,tick,rear=false) {
   const {push,chamber,t,age,release,shock:recoil}=beats(beat,tick);
   const s=beat.side,{knee,swing=0,rise=0,zone,power}=insideTiming[beat.id];
@@ -367,6 +391,7 @@ export function poseInside(source,victim,beat,tick,rear=false) {
     leg.lower.getWorldPosition(elbow);
     load.set(s*(.07+swing),.04+rise,-.14).applyQuaternion(axis);
     elbow.addScaledVector(load,chamber).lerp(aim,push);
+    if(source.rules>=39&&!rear&&push>0)kneeClearance(leg,victim,axis,s,push);
     aimAt(leg.upper,leg.lower,elbow);
     if(source.rules>=39)leg.middleFixed=tick;
     leg.lower.getWorldPosition(elbow);

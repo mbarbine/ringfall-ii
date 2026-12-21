@@ -1288,10 +1288,14 @@ dialog p {
 @media (pointer:coarse),(max-width:750px) {
   #game:not(.expanded) #calls:not([data-landing]):not([data-live-context]) {display:none}
   #game #calls {top:calc(var(--top) + 99px);left:var(--edge);right:var(--edge);bottom:auto;justify-content:flex-start}
-  #game #calls button {padding:3px;max-width:94px}\n  /* Modern populated shortcuts are discoverable without More. Keep the tray\n     and the context row separate when the optional controls are expanded. */\n  #game.expanded #calls[data-live-context] {top:calc(var(--top) + 149px)}
+  #game #calls button {padding:3px;max-width:94px}
+  /* Modern populated shortcuts are discoverable without More. Keep the tray
+     and the context row separate when the optional controls are expanded. */
+  #game.expanded #calls[data-live-context] {top:calc(var(--top) + 149px)}
   #game #calls button::before {display:none}
   #game.expanded:has(#calls:not([hidden])) #director,
-  #game:has(#calls[data-landing]:not([hidden])) #director {top:calc(var(--top) + 149px)}\n  #game.expanded:has(#calls[data-live-context]:not([hidden])) #director {top:calc(var(--top) + 199px)}
+  #game:has(#calls[data-landing]:not([hidden])) #director {top:calc(var(--top) + 149px)}
+  #game.expanded:has(#calls[data-live-context]:not([hidden])) #director {top:calc(var(--top) + 199px)}
 }
 #game .buttons button.chain-next:not(.held):not(.pressed-edge) {
   outline:2px solid #a6e8fb;outline-offset:1px;opacity:1;

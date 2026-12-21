@@ -29,6 +29,12 @@ async function run(){
   return audit.catalog;
  };
  const names=await page.evaluate(setup);
+ if(process.argv.includes("--clinch")||process.argv.includes("--clinch-film")){
+  const {captureClinch}=await import("./capture-clinch.mjs");
+  await captureClinch(page,out,process.argv.includes("--clinch-film"));
+  assert.deepEqual(failures,[]);
+  return;
+ }
  if(process.argv.includes("--continuity")||process.argv.includes("--continuity-film")){
   const {captureContinuity}=await import("./capture-continuity.mjs");
   await captureContinuity(page,out,process.argv.includes("--continuity-film"));

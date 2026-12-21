@@ -105,3 +105,13 @@ test('extreme sizes keep their height match on entry and shorten the slap windup
   }
  }
 });
+
+test('long thighs clear the torso axis at contact on short opponents',async()=>{
+ for(const [ids,slot] of [[['chelsea','thomas'],1],[['wrecking_ball','gil'],0],[['chelsea','wrecking_ball'],0]]){
+  for(const call of ['tie_knee','lotus_knee','meia_knee','anchor_knee','clinching_knee']){
+   const r=await sample(call,{ids,slot});
+   assert.ok(arcs[r.move].knee);
+   assert.ok(r.gap>=145&&r.gap<=215,JSON.stringify(r));
+  }
+ }
+});

@@ -960,18 +960,24 @@ export class Arena {
     const victim =
       landing &&
       m.players[landing.type === "rope" ? landing.slot : landing.target];
-    // Body clearance can move the eye across a rope plane. Evaluate
-    // visibility at the final eye for two-person drives and jumps.
+    // Preserve the edge response through the final camera correction.
+    // Grip breaks can move the eye across a rope plane in one tick.
+    const showForeground=!phone && !fixed && !shot && !replayEvent &&
+      !count && spread>1.58 && !live.some(f=>f.outside);
     const sampleRopeBone=createRopeSamples();
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
-      const obstructs = !rushLane && (this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
       // Only the loaded edge must survive foreground occlusion culling.
       const loaded=m.version>=39 && !!ropeReboundContact(m,edge,plane) || live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
         (f.mode!=="spilling" || f.age<8));
-      if(!rushLane)rope.visible = loaded || !catchEdge && (!obstructs || (!phone && !fixed && !shot && !replayEvent && !count && !live.some(f=>f.outside) && spread>1.58));
-      else rope.loadedEdge=loaded;
+      if(m.version>=39){
+        rope.loadedEdge=loaded;
+        rope.hideCatch=!rushLane && catchEdge;
+      }else{
+        const obstructs=(this.camera.position[edge]-plane)*(this.target[edge]-plane)<0;
+        rope.visible=loaded || !catchEdge && (!obstructs || showForeground);
+      }
       let response = 0;
       if (victim && !victim.outside && !this.minimizeMotion.matches) {
         const [x, z] = landing.edge ?? landing.deck ?? [victim.x, victim.z];
@@ -1034,9 +1040,10 @@ export class Arena {
     if(faces)frameFaces(this.camera,faces);
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
-    if(rushLane)for(const rope of this.ropes??[]){
+    if(m.version>=39)for(const rope of this.ropes??[]){
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
-      rope.visible=rope.loadedEdge || (this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
+      const clear=(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;
+      rope.visible=rope.loadedEdge || !rope.hideCatch && (clear || !rushLane && showForeground);
     }
     // Resolve occlusion from the final camera, including reverse replays,
     // static broadcasts, recoil, dolly and corner clearance.
