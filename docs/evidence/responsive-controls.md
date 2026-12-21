@@ -111,6 +111,32 @@ preserved. A seven-file Node 26 recheck passed **72/72 tests with zero skips**
 covering clinch review, grip guidance and movement, arena loading and clock,
 landing calls and touch flicks; the updated build also passed. The cleanup's
 eleven implementation files matched the tested integration copy byte for byte.
-Local original-art verification remains incomplete: the sparse workspace lacks
-ten authoring assets and three public venue assets. This change preserves
-their repository entries and does not supply replacement bytes.
+At that stage, local original-art verification was incomplete: the sparse
+workspace lacked ten authoring assets and three public venue assets. The
+cleanup preserved their repository entries without supplying replacements.
+
+## December 21, 2026 original-asset and CI follow-up
+
+All 13 missing files were subsequently retrieved through the authenticated
+GitHub file connector using base64 encoding, pinned to main revision
+`9e4d5a88e92ac0924efaa1ed96363c43ccc86890`. Their combined **2,219,599 bytes**
+matched each committed Git blob ID and byte length before writing. The ten
+staged cinema assets also matched `assets/ASSET-MANIFEST.json`. No asset was
+regenerated, substituted or changed in Git.
+
+On Linux x64 with Node **24.24.0** and npm **11.21.3**, `npm run verify:art`
+exited **0**, verifying **136 original runtime files, 24 selected venue assets
+and 15 responsive venue images**. No tracked
+`assets/` or `public/` files remain missing from the pinned inventory, and
+their working-tree diff is clean. The earlier 6,936-entry archive check is
+still an inventory/tree check; it does not claim private heritage-submodule
+byte verification.
+
+After the owner-authorized restoration of Actions,
+[Game acceptance #81](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/50911289537)
+was dispatched on that exact revision. All five jobs were blocked before any
+step ran by GitHub's account-payment or spending-limit condition. Hosted
+acceptance therefore remains **not run**; this is not a game-test failure.
+See the [operations record](../operations.md#observed-github-actions-availability--december-21-2026)
+for the saved action allowlist, current execution blocker and test-job
+timeout adjustment.

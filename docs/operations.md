@@ -42,7 +42,25 @@ Run the integrated check after the work is assembled. Save the exact revision, N
 
 After cleanup commit [`f8787c7`](https://github.com/mbarbine/plathorm-FRWF-2/commit/f8787c7d697d82963fb308678cdab609b823bfd4), the live [repository Actions settings](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) showed **Disable actions** selected. GitHub states that this hides the Actions tab and prevents workflows from running. The acceptance workflow page was unavailable, and no Actions run existed for that commit. An individual workflow's API metadata can still say `active`; that alone does not establish repository-level availability.
 
-No execution policy or billing setting was changed during cleanup. Re-enabling Actions requires explicit owner approval under the operational boundary below. After approval, run Game acceptance against the intended main revision and record the actual run SHA and result. The [older December 13 job](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/49145266626/job/151179343919) separately reported an account-payment or spending-limit block; its annotation is historical evidence, not a current billing assessment. Cloudflare's independent Workers Builds check succeeded for `f8787c7`, which does not replace acceptance.
+The initial cleanup left execution policy and billing unchanged. In the owner-authorized follow-up, Actions was re-enabled using **Allow mbarbine, and select non-mbarbine, actions and reusable workflows**, with only the external action refs used by the two committed workflows:
+
+```text
+actions/checkout@v7.0.1, actions/setup-node@v7.2.0, actions/upload-artifact@v7.0.2
+```
+
+The broad GitHub-created and Marketplace-verified allowances remain off. Default workflow token permissions remain read-only for repository contents and packages; fork pull-request workflows and Actions creating or approving pull requests remain off. Billing controls were not changed.
+
+[Game acceptance #81](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/50911289537) was manually dispatched at **17:10 EST / 22:10 UTC on December 21** against `9e4d5a88e92ac0924efaa1ed96363c43ccc86890`. GitHub reported failure after 15 seconds, with all five jobs blocked before any step ran. Each job's annotation identifies failed account payments or a spending limit that needs increasing. This is a current account execution block, not a failed game assertion or a completed acceptance run. The [December 13 job](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/49145266626/job/151179343919) is retained as separate historical evidence. The account owner must resolve the payment or spending-limit condition, then run acceptance on the intended main revision and record its actual SHA and results.
+
+The manual acceptance dispatch did not start Live federation; the observed run list still showed its last run on December 13. Future pushes to `main` trigger both workflows independently. Live federation includes real production room, reconnect and forfeit checks; it is not gated on Game acceptance succeeding. Cloudflare Workers Builds is a separate integration, and its successful checks for `f8787c7` and `9e4d5a8` do not replace acceptance.
+
+The `verify` and `node24-parity` job budgets are now **45 minutes**, retaining every existing command. The successful local Node 24 run recorded in [responsive-controls evidence](evidence/responsive-controls.md#december-21-2026-linux-x64-snapshot-follow-up) took **1,276.243 seconds (21 minutes 16 seconds)** for its 5,307 unit tests, before the 252-booking card and other job steps. That already exceeds the former 18-minute budget. Hosted-runner timings remain unmeasured because no runner started; the higher limit addresses the measured duration risk and does not resolve billing. Browser shards retain their 15-minute budgets.
+
+### Original assets recovered — December 21, 2026
+
+All 13 files missing from the sparse local workspace were recovered from the authenticated GitHub file connector at revision `9e4d5a88e92ac0924efaa1ed96363c43ccc86890`, using its base64 encoding. Each decoded file matched its committed Git blob ID and byte length before it was written. The ten staged cinema assets also matched their own SHA-256 and length manifest. No replacement art or repository asset changes were introduced.
+
+`npm run verify:art` passed: **136 original runtime files, 24 selected venue assets and 15 responsive venue images** verified. No `assets/` or `public/` paths remain missing from that revision's inventory, and their working-tree diff is clean. This closes the earlier local asset blocker. It does not initialize or byte-qualify the separate private `heritage` submodule; `verify:archive -- --bytes` remains a distinct preservation check.
 
 ### Release qualification pipeline
 
@@ -147,7 +165,7 @@ One build settles before anything is verified against it. After a deploy:
 - Old LAB/show epochs retire their own alarms based on immutable object identity. A rules-field rewrite cannot make an old object canonical. Missing alarms are repaired without defeating a stored retry backoff. Health distinguishes stale scheduling and degraded operation; the live checker validates freshness against time as well as rotation structure.
 - After the initial full snapshot, compact rules 39 packets send only new action transitions and input receipts. Clients retain bounded histories and reconstruct action boundaries before interpolation. Rules 30/31 retain their 67-field packets, rules 32 its 70-field packet, rules 33–37 their 72-field packets and canonical public 38 its 78-field packet. New rules 39 packets have 86 fields, including action instances, receipts, dated haul/velocity, crawl and regional damage; none are reinterpreted through historical indices. Private release choices remain private until their dated public cue. Legacy authority and presentation dispatch remain separate compatibility gates.
 
-No account-wide settings, WAF policy, billing controls, GitHub Actions policy or Durable Object class migration is changed by this release. State added to the existing classes must remain compatible with rollback; a Worker code rollback does not erase newer stored data. Review the exact recovery tests in the release evidence.
+Runtime deployment does not itself change account-wide settings, WAF policy, billing controls, GitHub Actions policy or Durable Object class migrations. The separately authorized repository Actions change is recorded in the availability section above. State added to the existing classes must remain compatible with rollback; a Worker code rollback does not erase newer stored data. Review the exact recovery tests in the release evidence.
 
 | Binding | Owner | Review surface |
 | --- | --- | --- |
