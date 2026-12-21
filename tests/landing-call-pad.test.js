@@ -134,3 +134,30 @@ test("reserving locally yields the same authoritative frames as recording the co
   assert.deepEqual(delayed.m,direct.m,"the reservation cannot alter match state before or after dispatch");
  }
 });
+
+test("early local landing edges report queued, dispatched and canceled without fake authority receipts",()=>{
+ for(const reason of ["dispatch","guard","neutral","pause","throw","action"]){
+  const {m,f,p,tick,until}=fixture(1);until(27);
+  const edge={...displayed(m,f,p)[3].command,pressId:3};
+  const events=[];
+  const note=(cmd,status,why)=>events.push({pressId:cmd.pressId,status,reason:why});
+  const send=(cmd={})=>{const resolved=releaseLocalLandingCall(m,f,p,cmd,note);tick(resolved);return resolved;};
+  assert.equal(send(edge).act,null);
+  assert.deepEqual(events,[{pressId:3,status:"queued",reason:"throw-landing"}]);
+  assert.ok(!f.inputReceipts.some(r=>r.pressId===3));
+  if(reason==="dispatch"){
+   while(f.duration-f.age>15)send();
+   assert.equal(send().pressId,3);
+   assert.equal(events.at(-1).status,"dispatched");
+   assert.ok(f.inputReceipts.some(r=>r.pressId===3&&r.status==="queued"));
+  }else{
+   if(reason==="throw")f.actionInstance++;
+   if(reason==="pause")clearLocalLandingCall(m);
+   send(reason==="guard"?{guard:true}:reason==="neutral"?{neutral:true}:reason==="action"?{act:"dodge",pressId:4}:{});
+   assert.equal(events.at(-1).status,"canceled");
+   assert.ok(!f.inputReceipts.some(r=>r.pressId===3));
+  }
+  assert.equal(events.length,2);
+  assert.equal(pendingLandingCall(m,f),null);
+ }
+});

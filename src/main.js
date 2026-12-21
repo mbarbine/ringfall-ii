@@ -205,6 +205,12 @@ let updateAt = performance.now(), frameAt = updateAt,
   audioCtx;
 let inputFocused=true;
 const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
+const noteReservation=(cmd,status,reason)=>input.noteReservation(cmd,status,reason);
+function closeLocalReservations(){
+  clearLocalLandingCall(match);
+  clearRopeFollowup(match);
+}
+input.onClear=closeLocalReservations;
 const showCalls=attachCalls($("calls"),input);
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
@@ -956,6 +962,7 @@ function switchPage(page) {
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
 }
 function leave() {
+  closeLocalReservations();
   runtimeBoundary.clear();
   closeGym();
   epoch++;stopPresentation();
@@ -1669,6 +1676,7 @@ async function getArena(rules = currentRules) {
   return arena;
 }
 function beginView() {
+  closeLocalReservations();
   $("game").classList.remove("eliminated-seat");
   runtimeBoundary.clear();
   optionalFeedback.reset();
@@ -1861,6 +1869,7 @@ async function play(
   }
 }
 function finish() {
+  closeLocalReservations();
   paused = true;
   const m = match,
     replayed = !!replay,
@@ -2292,10 +2301,10 @@ function advancePlay(now, singleStep = false, painting = false) {
           if(!gym){
             const player=match.players[0];
             const physical=cmd,target=nearest(match,player);
-            cmd=releaseRopeFollowup(match,player,target,cmd);
+            cmd=releaseRopeFollowup(match,player,target,cmd,noteReservation);
             cmd=localCombatCommand(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
             input.noteTranslation(physical,cmd);
-            cmd=releaseLocalLandingCall(match,player,target,cmd);
+            cmd=releaseLocalLandingCall(match,player,target,cmd,noteReservation);
             cmd=surgeInput(match,cmd,studio.surge);
           }
           // Keep the opponent at the bell until both the renderer and player
@@ -2381,8 +2390,7 @@ function sampleControls(player,version) {
 }
 
 function releaseRoomInput() {
-  clearLocalLandingCall(match);
-  clearRopeFollowup(match);
+  closeLocalReservations();
   openingPress=null;
   input.clear();
   pendingNeutral=true;

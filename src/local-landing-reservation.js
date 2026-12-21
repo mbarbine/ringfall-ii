@@ -6,7 +6,14 @@ import {actions} from "./mat-exchange.js";
 
 const moveByAct={kung:"leg_drop",smack:"mount",headbutt:"head_plunge",fly:"senton"};
 const reservations=new WeakMap();
-export const clearLocalLandingCall=m=>reservations.delete(m);
+function close(m,status,reason){
+  const entry=reservations.get(m);
+  if(!entry)return false;
+  reservations.delete(m);
+  entry.note?.(entry.command,status,reason);
+  return true;
+}
+export const clearLocalLandingCall=m=>close(m,'canceled','input-reset');
 
 export function pendingLandingCall(m,f){
   const entry=reservations.get(m);
@@ -24,19 +31,20 @@ function defer(cmd){
   return output;
 }
 
-export function releaseLocalLandingCall(m,f,p,cmd){
+export function releaseLocalLandingCall(m,f,p,cmd,note){
   const entry=reservations.get(m);
   if(cmd.guard||cmd.neutral||!eligible(m,f,p)){
-    if(entry)reservations.delete(m);
+    if(entry)close(m,'canceled',cmd.neutral?'ownership':cmd.guard?'defense':'unavailable');
     return cmd;
   }
   const left=f.duration-f.age;
   if(cmd.act){
-    if(entry)reservations.delete(m); // a fresh action always wins over the saved one
+    if(entry)close(m,'canceled','replaced'); // a fresh action always wins over the saved one
     const id=Object.hasOwn(moveByAct,cmd.act)?moveByAct[cmd.act]:null;
     if(left>15&&left<=30&&Number.isSafeInteger(cmd.pressId)&&id&&
        f.stamina>=actions[id].cost&&canOfferLandingCall(m,f,p)){
-      reservations.set(m,{owner:f.slot,target:p.slot,instance:f.actionInstance,targetInstance:p.actionInstance,command:{...cmd}});
+      reservations.set(m,{owner:f.slot,target:p.slot,instance:f.actionInstance,targetInstance:p.actionInstance,command:{...cmd},note});
+      note?.(cmd,'queued','throw-landing');
       return defer(cmd);
     }
     return cmd;
@@ -44,10 +52,10 @@ export function releaseLocalLandingCall(m,f,p,cmd){
   if(!entry)return cmd;
   if(entry.owner!==f.slot||entry.target!==p.slot||entry.instance!==f.actionInstance||entry.targetInstance!==p.actionInstance||
      left<=0||left>30||f.stamina<actions[moveByAct[entry.command.act]].cost||!canOfferLandingCall(m,f,p)){
-    reservations.delete(m);
+    close(m,left<=0?'expired':'canceled',left<=0?'landing-expired':'landing-unavailable');
     return cmd;
   }
   if(left>15)return cmd;
-  reservations.delete(m);
+  close(m,'dispatched');
   return {...entry.command};
 }
