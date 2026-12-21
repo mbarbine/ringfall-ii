@@ -1,0 +1,1073 @@
+[
+ {
+  "id": "skywheel_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-0.js",
+  "frames": 8
+ },
+ {
+  "id": "orbit_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-1.js",
+  "frames": 8
+ },
+ {
+  "id": "comet_high_elbow",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-2.js",
+  "frames": 8
+ },
+ {
+  "id": "split_boot_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-3.js",
+  "frames": 8
+ },
+ {
+  "id": "roll_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-4.js",
+  "frames": 8
+ },
+ {
+  "id": "butterfly_side_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-5.js",
+  "frames": 8
+ },
+ {
+  "id": "ridge_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-6.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_hook",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-7.js",
+  "frames": 8
+ },
+ {
+  "id": "thunder_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-8.js",
+  "frames": 8
+ },
+ {
+  "id": "hawk_hook",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-9.js",
+  "frames": 8
+ },
+ {
+  "id": "stampede_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-10.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-11.js",
+  "frames": 8
+ },
+ {
+  "id": "switchback_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-12.js",
+  "frames": 8
+ },
+ {
+  "id": "skyline_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-13.js",
+  "frames": 8
+ },
+ {
+  "id": "rail_crossbody",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-14.js",
+  "frames": 8
+ },
+ {
+  "id": "switch_uppercut",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-15.js",
+  "frames": 8
+ },
+ {
+  "id": "falling_cross",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-16.js",
+  "frames": 8
+ },
+ {
+  "id": "sunset_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-17.js",
+  "frames": 8
+ },
+ {
+  "id": "overpass_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-18.js",
+  "frames": 8
+ },
+ {
+  "id": "blue_ridge_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-19.js",
+  "frames": 8
+ },
+ {
+  "id": "cascade_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-20.js",
+  "frames": 8
+ },
+ {
+  "id": "comet_crescent",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-21.js",
+  "frames": 8
+ },
+ {
+  "id": "faultline_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-22.js",
+  "frames": 8
+ },
+ {
+  "id": "rockslide_cross",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-23.js",
+  "frames": 8
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-24.js",
+  "frames": 8
+ },
+ {
+  "id": "eclipse_hook",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-25.js",
+  "frames": 8
+ },
+ {
+  "id": "vault_high_cross",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-26.js",
+  "frames": 8
+ },
+ {
+  "id": "comet_hook",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-27.js",
+  "frames": 8
+ },
+ {
+  "id": "switch_air_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-28.js",
+  "frames": 8
+ },
+ {
+  "id": "orbit_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-29.js",
+  "frames": 8
+ },
+ {
+  "id": "meteor_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-30.js",
+  "frames": 8
+ },
+ {
+  "id": "jetstream_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-31.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-32.js",
+  "frames": 8
+ },
+ {
+  "id": "runway_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-33.js",
+  "frames": 8
+ },
+ {
+  "id": "pendulum_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-34.js",
+  "frames": 8
+ },
+ {
+  "id": "spring_uppercut",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-35.js",
+  "frames": 8
+ },
+ {
+  "id": "backspin_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-36.js",
+  "frames": 8
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-37.js",
+  "frames": 12
+ },
+ {
+  "id": "rebound",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-38.js",
+  "frames": 8
+ },
+ {
+  "id": "jumping_knee",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-39.js",
+  "frames": 8
+ },
+ {
+  "id": "diving_forearm",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-40.js",
+  "frames": 8
+ },
+ {
+  "id": "running_uppercut",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-41.js",
+  "frames": 8
+ },
+ {
+  "id": "spear",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-42.js",
+  "frames": 8
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "clean",
+  "finish": "bell_cutter",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-43.js",
+  "frames": 12
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "clean",
+  "finish": "mill_whirl",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-44.js",
+  "frames": 12
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "clean",
+  "finish": "switch_side_toss",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-45.js",
+  "frames": 12
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "guard",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-46.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "evade",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-47.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "worn",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-48.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "floor",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-49.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "guard",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-50.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "evade",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-51.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "worn",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-52.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "floor",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-53.js",
+  "frames": 8
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "guard",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-54.js",
+  "frames": 8
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "evade",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-55.js",
+  "frames": 8
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "worn",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-56.js",
+  "frames": 8
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "floor",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-57.js",
+  "frames": 8
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "guard",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-58.js",
+  "frames": 8
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "evade",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-59.js",
+  "frames": 8
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "worn",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-60.js",
+  "frames": 12
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "floor",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-61.js",
+  "frames": 12
+ },
+ {
+  "id": "spear",
+  "scenario": "guard",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-62.js",
+  "frames": 8
+ },
+ {
+  "id": "spear",
+  "scenario": "evade",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-63.js",
+  "frames": 8
+ },
+ {
+  "id": "spear",
+  "scenario": "worn",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-64.js",
+  "frames": 8
+ },
+ {
+  "id": "spear",
+  "scenario": "floor",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-65.js",
+  "frames": 8
+ },
+ {
+  "id": "thunder_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-66.js",
+  "frames": 8
+ },
+ {
+  "id": "thunder_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-67.js",
+  "frames": 8
+ },
+ {
+  "id": "hawk_hook",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-68.js",
+  "frames": 8
+ },
+ {
+  "id": "hawk_hook",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-69.js",
+  "frames": 8
+ },
+ {
+  "id": "meteor_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-70.js",
+  "frames": 8
+ },
+ {
+  "id": "meteor_high_punch",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-71.js",
+  "frames": 8
+ },
+ {
+  "id": "rail_crossbody",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-72.js",
+  "frames": 8
+ },
+ {
+  "id": "rail_crossbody",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-73.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-74.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-75.js",
+  "frames": 8
+ },
+ {
+  "id": "runway_kick",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 0,
+  "cinema": false,
+  "name": "angle-76.js",
+  "frames": 8
+ },
+ {
+  "id": "runway_kick",
+  "scenario": "clean",
+  "ids": [
+   "atlas",
+   "chelsea"
+  ],
+  "slot": 1,
+  "cinema": false,
+  "name": "angle-77.js",
+  "frames": 8
+ },
+ {
+  "id": "rail_crossbody",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-78.js",
+  "frames": 4
+ },
+ {
+  "id": "falling_cross",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-79.js",
+  "frames": 4
+ },
+ {
+  "id": "rockslide_cross",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-80.js",
+  "frames": 4
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-81.js",
+  "frames": 4
+ },
+ {
+  "id": "runway_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-82.js",
+  "frames": 4
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-83.js",
+  "frames": 4
+ },
+ {
+  "id": "backspin_sweep",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-84.js",
+  "frames": 4
+ },
+ {
+  "id": "spring_uppercut",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-85.js",
+  "frames": 4
+ },
+ {
+  "id": "summit_high_kick",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-86.js",
+  "frames": 4
+ },
+ {
+  "id": "flying_clinch",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-87.js",
+  "frames": 4
+ },
+ {
+  "id": "spear",
+  "scenario": "clean",
+  "ids": [
+   "chad",
+   "dale"
+  ],
+  "slot": 0,
+  "cinema": true,
+  "name": "angle-88.js",
+  "frames": 4
+ }
+]

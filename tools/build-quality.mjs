@@ -1,6 +1,8 @@
 // tools/build-quality.mjs
 // Reconcile immutable prior observations with new command, rig and WebGL receipts.
 import fs from 'node:fs';
+import {buildFlight,flightRow} from './flight-report.mjs';
+import {routes as flightRoutes} from './flight-sequence.js';
 import {airRow,buildAir} from './aerial-report.mjs';
 import assert from 'node:assert/strict';
 import {moves} from '../src/league.js';
@@ -82,9 +84,11 @@ const tagsFor=r=>{
  const {id,category:c}=r;
  const tags=[({quick:'Sparring',heavy:'Sparring',aerial:'Aerial',flight:'Aerial',grapple:'Grapple',clinch:'Grapple',mat:'Ground',ground:'Ground',prop:'Objects',finisher:'Finisher',utility:'Utility'})[c]];
  if(c==='clinch')tags.push('Clinch');
- if(Object.hasOwn(rushBook,id)||runningLine(id)||risingKnee(id)||flyingPunch(id)||id==='spear'||id==='running_powerslam')tags.push('Running');
+ if(flightRoutes[id]?.run||Object.hasOwn(rushBook,id)||runningLine(id)||risingKnee(id)||flyingPunch(id)||id==='spear'||id==='running_powerslam')tags.push('Running');
  if(returns.has(id)||id==='mount')tags.push('Reversal');
- if(c==='mat'||c==='aerial')tags.push('Outside');
+ if(flightRoutes[id]?.rise)tags.push('Ground');
+ if(id==='flying_clinch')tags.push('Grapple','Clinch');
+ if(c==='mat'||c==='aerial'||Object.hasOwn(flightRoutes,id))tags.push('Outside');
  if(['mount','hair_drag','pull_out'].includes(id))tags.push('Grapple');
  if(['leg_drop','elbow_drop','head_plunge','senton'].includes(id))tags.push('Aerial');
  if(['mount','hair_drag','olympic_slam'].includes(id)||links.has(id)||recipes.has(id))tags.push('Combo');
@@ -154,6 +158,7 @@ function describe(r){
   Atlas:r.context+(r.clip?' · CPU seed '+r.clip.seed+' tick '+r.clip.start:''),
   Next:unresolved&&c==='prop'?'Trace exact move ID through selector and surface event':tasks[c],
   Signoff:'Open · live pacing, input, replay, audio, GPU and device review'};
+ if(Object.hasOwn(flightRoutes,id))return flightRow(row);
  if(corner)return airRow(row);
  if(Object.hasOwn(matrix,id))return groundRow(row);
  if(returns.has(id))row.Next+=' · time parry and return separately';
@@ -162,6 +167,7 @@ function describe(r){
 }
 const rows=atlas.map(describe);
 buildAir(rows);
+buildFlight(rows);
 const events={
  mat_left:'Mounted left',mat_right:'Mounted right',mat_body_hook:'Body hook',
  mat_smack:'Smack',mat_elbow:'Elbow',mat_headbutt:'Headbutt',bridge_escape:'Bridge escape'

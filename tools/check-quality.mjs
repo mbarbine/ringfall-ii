@@ -48,7 +48,7 @@ try{
  await page.click('#all');
  const count=async n=>assert.equal(await page.locator('main details').count(),n);
  await count(539);
- await page.selectOption('#group','Ground');await count(14);
+ await page.selectOption('#group','Ground');await count(16);
  await page.selectOption('#status','Route unclear');await count(3);
  await page.click('#reset');
  await page.fill('#query','rolling_elbow');await count(1);

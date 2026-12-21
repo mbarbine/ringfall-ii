@@ -1,0 +1,58 @@
+[
+ {
+  "id": "rail_crossbody",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-0.js",
+  "frames": 8
+ },
+ {
+  "id": "falling_cross",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-1.js",
+  "frames": 8
+ },
+ {
+  "id": "rockslide_cross",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-2.js",
+  "frames": 8
+ },
+ {
+  "id": "canyon_press",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-3.js",
+  "frames": 8
+ },
+ {
+  "id": "runway_kick",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-4.js",
+  "frames": 8
+ },
+ {
+  "id": "scythe_sweep",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-5.js",
+  "frames": 8
+ },
+ {
+  "id": "backspin_sweep",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-6.js",
+  "frames": 8
+ },
+ {
+  "id": "spring_uppercut",
+  "scenario": "clean",
+  "cinema": false,
+  "name": "before-7.js",
+  "frames": 8
+ }
+]
