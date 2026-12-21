@@ -16,7 +16,7 @@ export function rearSequence(id,opts={}){
  const {slot=0,ids=['chad','dale'],at=30,policy=gripPolicy,venue='dome',seed=17,
    observe,guards={},inputs={},object,angle=Math.PI/2,edge=0,limit=470,exhaust=true,seatCall}=opts;
  const m=createMatch({mode:'singles',venue,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy:policy,
-   ids,seed,movementTuning:movementV2Defaults,impactPolicy:surfaceImpactPolicy,strikeFalls:true});
+   ids,seed,strikeContact:opts.strikeContact,movementTuning:movementV2Defaults,impactPolicy:surfaceImpactPolicy,strikeFalls:true});
  const a=m.players[slot],b=m.players[1-slot],v=venues[venue];
  let x=edge*Math.sin(angle),z=edge*Math.cos(angle),axis=angle;
  if(object){

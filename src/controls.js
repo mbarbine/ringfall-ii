@@ -1,5 +1,6 @@
-import {freeMountCue,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
+import {freeMountCue,recoveryLink,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
 // src/controls.js
+import {ropeAdvice} from "./rope-exchange.js";
 import {archivedGuidance} from "./archive/guidance.js";
 import {airChoice,canFlyGrab,flightProfile,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
@@ -114,7 +115,7 @@ export function guidance(m, f, keys, aim={},target) {
       return {mat:true,cue,defense:cue,guard:"Guard",open:!!(escape||reverse||budget>=mountCosts.punch),
         action:escape?"Escape":"Wait",
         grab:defend?(reverse?"Guard + Grab":escape?"Escape":"Wait"):
-          play.bridge?"Wait":play.freeHold?"Release":budget>=mountCosts.grapple?"Hold":"Wait",
+          play.bridge?"Wait":play.freeHold?"Release":!recoveryLink(f,play,tick)&&budget>=mountCosts.grapple?"Hold":"Wait",
         punch:budget>=mountCosts.punch?"Head strike":"Wait",
         kick:defend?(matKick(m,f)??"Wait"):budget>=mountCosts.kick?"Body hook":"Wait"};
     }
@@ -234,8 +235,10 @@ export function guidance(m, f, keys, aim={},target) {
     const move=flightProfile(f.stamina<flightProfile(id).cost?base:id);
     return f.stamina>=move.cost?move.name:fallback;
   };
+  const rope=ropeAdvice(m,f,other);
   const catchable=canFlyGrab(m,f,other) && !heldPiece(m,f.slot);
-  if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
+  if(rope)cue=rope.cue;
+  else if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
   else if(leap)cue="Punch or Kick in the air · Steer across to turn";
   else if(up && m.version>=38 && !f.wake && !m.standCount && !m.pin && m.options.mode!=="training")
     cue=(f.crawl?.weight?"Crawling":"Steer to crawl")+" · "+action+" / Y Get Up"+(spring?" · Kick to sweep":"");
@@ -253,13 +256,13 @@ export function guidance(m, f, keys, aim={},target) {
       m.options.mode!=="training" && m.version>=8 && f.guard)
     cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
   return {
-    cue,
+    cue, ...(rope?{rope}:{}),
     action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
       ready && f.outside ? "Return" : ready && corner ? "Climb" : "Action",
     grab: catchable?"Catch":f.mode==="perched" && m.version>=9 ? "Splash" : spear ? "Spear" : snare ? "Grab feet" : f.mode==="held" ? "Counter" :
       ready && f.guard && m.version>=8 ? "Headbutt" : "Grab",
-    punch: leap?airName("punch","Air fist"):spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
-    kick: leap?airName("kick","Air kick"):spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
+    punch: rope?.strike?rope.name:leap?airName("punch","Air fist"):spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
+    kick: rope?.strike?rope.name:leap?airName("kick","Air kick"):spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     defense: f.guard ? "Guard up" : "I / RB Guard"
   };
@@ -302,6 +305,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   const near = other && Math.hypot(p.x-other.x,p.z-other.z)<2.2;
   const urgent = (word,cue)=>({word,cue,urgent:true});
   if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
+  if(tip.rope)return {word:tip.rope.name??"Action",command:tip.rope.act,cue:tip.rope.cue,urgent:!!tip.rope.act};
   if(tip.tie)return {word:"Action",cue:tip.cue};
   if(tip.mat)return {word:tip.action,cue:tip.cue,urgent:tip.open};
   if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));

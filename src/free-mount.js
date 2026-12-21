@@ -8,15 +8,23 @@ export const freeMountLesson=Object.freeze({
 // All checks describe the next simulation step, including the maintenance
 // cost paid every 45 ticks before a new attack can be accepted.
 export const mountCosts=Object.freeze({punch:4,kick:5,smack:5,slam:8,headbutt:9,grapple:9});
+const strikeKeys=new Set(["punch","smack","kick","slam","headbutt"]);
+const nextStrikeWindow=4;
 const hand=Object.freeze({windup:6,recovery:7});
 const elbow=Object.freeze({windup:10,recovery:11});
 const brow=Object.freeze({windup:12,recovery:12});
 export const mountedTiming=(isBrow,isElbow)=>isBrow?brow:isElbow?elbow:hand;
+export function recoveryLink(f,g,t){
+  return !!(g?.freestyle && g.landed && g.freeCount && !g.freeHold && !g.freeStrike && !g.block &&
+    !g.bridge && !g.evade && !f.rideInputs?.length && t<g.freeReady && g.freeReady-t<=nextStrikeWindow);
+}
 export function mountBudget(f) {
   const g=f.matPlay, next=Math.floor(f.age)+1;
   if(!g?.freestyle || !g.landed || g.bridge || g.evade || g.freeHold ||
-      g.freeStrike || next<(g.freeReady??0))return 0;
-  return Math.max(0,f.stamina-(next%45===0?1:0));
+      g.freeStrike)return 0;
+  if(next<(g.freeReady??0)&&!recoveryLink(f,g,next))return 0;
+  const due=Math.max(next,g.freeReady??0);
+  return Math.max(0,f.stamina-Math.floor(due/45)+Math.floor((next-1)/45));
 }
 export function freeEscapeOpen(p,g,next) {
   return p.mode==="grounded" && g.freestyle && g.landed && !g.bridge && !g.evade &&
@@ -31,7 +39,7 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
     if(p.stamina<4)return "Low stamina · Watch the contact";
     if(p.stamina<6)return "Hold Guard · Too tired to escape";
     if(freeMountReversalOpen(p,g,Math.floor(p.age)+1))return "Reversal opening · Guard + Grab";
-    if(g.freeHold)return "Mat hold · Grab or Dodge to escape";
+    if(g.freeHold)return "Mat hold · Grab or Dodge to escape · Guard softens pressure";
     if(g.freeStrike)return freeEscapeOpen(p,g,Math.floor(p.age)+1)
       ?"Strike coming · Hold Guard or Dodge now":"Strike coming · Hold Guard";
     return "Escape opening · Grab or Dodge";
@@ -39,10 +47,15 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   if(p?.mode!=="mat" || g?.id!=="mount")return "Hold Guard + Punch to mount beside your downed partner";
   if(g.bridge)return "Mount reversed · Recovering";
   if(!g.freestyle)return "Mounting · Wait for contact";
-  if(g.freeHold)return "Mat hold · Grab to release · Dodge to dismount";
-  if(p.rideInputs?.length)return p.rideInputs.map(input=>input.body?"Body":"Head").join(" › ")+" queued · Dodge to dismount";
+  if(g.freeHold){
+    const pulse=holdPhase(g,p.age);
+    return "Mat hold · Grab to release · Dodge to dismount"+(pulse?.remaining<=5?" · Pressure building":
+      pulse?.pressure?" · Pressure "+pulse.pressure+"/16":"");
+  }
+  if(p.rideInputs?.length)return p.rideInputs.map(input=>input.label??(input.body?"Body":"Head")).join(" › ")+" queued · Dodge to dismount";
   if(g.freeStrike)return "Strike committed · Dodge to dismount";
-  if(Math.floor(p.age)+1<(g.freeReady??0))return "Recovering · Dodge to dismount";
+  if(Math.floor(p.age)+1<(g.freeReady??0))return mountBudget(p)>=mountCosts.punch?
+    "Queue one strike · Dodge cancels":"Recovering · Dodge to dismount";
   const budget=mountBudget(p);
   if(budget<mountCosts.punch)return "Low stamina · Dodge to dismount";
   if(budget<mountCosts.grapple)return (budget<mountCosts.kick?"Punch":budget<mountCosts.slam?
@@ -50,6 +63,11 @@ export function freeMountCue(m,seat=0,defending=seat===1) {
   return "Punch · Kick: Body hook · Smack · Elbow · Headbutt · Grab to hold · Dodge to dismount";
 }
 const holdCost=mountCosts.grapple;
+export function holdPhase(g,age){
+  if(!g?.freeHold || g.bridge || g.evade)return;
+  const elapsed=Math.max(0,Math.floor(age)-g.freeHold.at);
+  return {remaining:18-elapsed%18,pressure:g.freeHold.pressure??0};
+}
 export function freeMountReversalOpen(p,g,next) {
   const after=next-g.impact;
   return p.mode==="grounded" && g.freestyle && g.landed && !g.bridge && !g.evade &&
@@ -85,6 +103,7 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
     p.stamina-=6;
     note(p,defense,"started",undefined,held?"mount-hold-escape":"mount-escape");
     if(active)note(f,active.press,"canceled","escaped",active.move);
+    if(cmd.act)note(f,cmd,"rejected","escaped",cmd.act);
     leave(true);
     return;
   }
@@ -92,7 +111,7 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
   if(held && t>held.at && (t-held.at)%18===0) {
     const pressure=(held.pressure??0)+(defense.guard?1:2);
     p.stamina=Math.max(0,p.stamina-(defense.guard?1:2));
-    g.freeHold={...held,pressure:Math.min(16,pressure)};
+    g.freeHold={...held,pressure:Math.min(16,pressure),loadedAt:t,braced:!!defense.guard};
   }
   if(t%45===0)f.stamina=Math.max(0,f.stamina-(held?3:1));
   // A paid strike keeps its wind-up even at zero reserve. Escape,
@@ -117,26 +136,32 @@ export function advanceFreeMount(m,f,p,g,cmd,defense,life) {
       note(f,cmd,"rejected",f.stamina<holdCost?"stamina":"busy","mount-hold");
     else{
       if(!held)f.stamina-=holdCost;
-      if(held)g.freeRelease={at:t,heldFor:t-held.at};
+      if(held)g.freeRelease={at:t,heldFor:t-held.at,loadedAt:g.freeHold.loadedAt,braced:g.freeHold.braced};
       g.freeHold=held?null:{at:t};
       note(f,cmd,"started",undefined,held?"mount-release-hold":"mount-hold");
       Object.assign(emit(m,held?"release":"grip",f,p,held?"Hold released":"Mat hold"),{mat:true});
     }
   }
-  if(["punch","smack","kick","slam","headbutt"].includes(cmd.act)){
+  if(strikeKeys.has(cmd.act)){
     const brow=cmd.act==="headbutt",elbow=cmd.act==="slam",body=cmd.act==="kick"||elbow;
     const smack=(cmd.requestedAct??cmd.act)==="smack";
     const cost=mountCosts[smack?"smack":cmd.act];
     const side=(g.freeCount??0)%2?-g.side:g.side;
     const move=brow?"mat_headbutt":elbow?"mat_elbow":body?"mat_body_hook":smack?"mat_smack":side<0?"mat_left":"mat_right";
-    if(held || active || t<(g.freeReady??0) || f.stamina<cost)
+    // Give the last four recovery ticks one deliberate follow-up. A block,
+    // escape, dismount or already pending pounce tail never creates a link.
+    if(recoveryLink(f,g,t) && f.stamina-Math.floor(g.freeReady/45)+Math.floor(t/45)>=cost){
+      const label=brow?"Headbutt":elbow?"Elbow":body?"Body":smack?"Smack":"Head";
+      f.rideInputs=[{...cmd,body,label}];
+      note(f,cmd,"queued","recovery",move);
+    }else if(held || active || t<(g.freeReady??0) || f.stamina<cost)
       note(f,cmd,"rejected",f.stamina<cost?"stamina":held?"hold-active":"busy",move);
     else{
       f.stamina-=cost;
       const {windup,recovery}=mountedTiming(brow,elbow);
       g.freeReady=t+windup+recovery;
       g.freeStrike={at:t+windup,press:cmd,move,body,side,smack,...(elbow?{elbow:true}:{}),...(brow?{brow:true}:{})};
-      note(f,cmd,"queued","mount",move);
+      if(!cmd.label)note(f,cmd,"queued","mount",move);
     }
   }
   if(active && t>=active.at){

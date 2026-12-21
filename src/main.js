@@ -2216,7 +2216,12 @@ function advancePlay(now, singleStep = false, painting = false) {
     const learnChase=!ws && !replay && !ground && match && chaseLesson(match) &&
       winding(match.players[0]) && !match.players[0].stepIn?.drive &&
       match.players[0].age<Math.round(moves[match.players[0].action].anticipationDuration*60)-11;
-    const rate = gym ? gym.rate : learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
+    // The whip lesson ends at rope contact. Give the outbound flight time
+    // on screen before the result overlay, even when paints are sparse.
+    const learnWhip=!ws && !ground && !replay && match?.version>=39 &&
+      match.options.mode==="training" && match.options.drill==="whip" &&
+      match.players[1]?.mode==="whipped" && !match.players[1].whip?.returning;
+    const rate = gym ? gym.rate : learnWhip ? .42 : learnChase ? .24 : learnAir ? .38 : insideLesson ? .64 : teachMount ? .36 : escapeLesson ? .24 : partner?.mode==="attack" ?
       (!partner.hit && partner.age>=9 ? .14 : partner.hit && (match.players[0].guardContact?.parry || match.players[0].guardContact?.evaded) ? .3 : .5) :
       ws || ground ? 1 : match?.options.mode==="training" ? (timing?.pace ?? 1) :
       localRate(match,pace,replay?1:slamRate(match,settings.reduced),1-.45*focus*focus);
@@ -2935,6 +2940,10 @@ function resetGym(practice,keepPress=false) {
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
   match=createMatch(gym.openRulesCard??gameOptions);
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
+  // Restarted ticks and action serials must not borrow the preceding card's evidence.
+  visualAudit?.reset();
+  gameplayEvidence?.reset();
+  combatLiveness?.reset();
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;

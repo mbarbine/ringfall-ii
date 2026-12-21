@@ -1,16 +1,20 @@
 // src/live-action-pipeline.js
+import {ropeControl} from "./grip-policy.js";
 // Current-only action lifecycle and paired receipt ownership. No version routing.
 export function dispatchLiveAction(m,f,p,input,human,api) {
   const {performAction,startActionInstance,amendActionInstance,completeTransition,inputReceipt}=api;
   if(!input.act)return performAction(m,f,p,input,human);
-  const before={mode:f.mode,action:f.action,age:f.age,buffer:f.buffer,inside:f.inside,
+  const checking=ropeControl(m) && f.mode==="rush" && !f.rush?.check;
+  const before={target:f.target,mode:f.mode,action:f.action,age:f.age,buffer:f.buffer,inside:f.inside,
     release:f.turnStart?.release,commit:f.commit,rack:f.rack,haul:f.haul,event:m.serial};
   f.activePressId=input.pressId??null;
   try {
   performAction(m,f,p,input,human);
   const queued=f.commit && f.commit!==before.commit || f.buffer && f.buffer!==before.buffer || f.inside?.next && f.inside!==before.inside ||
     f.turnStart?.release && f.turnStart.release!==before.release || f.rack?.press && f.rack!==before.rack && f.rack.press.pressId===input.pressId;
-  const accepted=f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
+  const checked=checking && !!f.rush?.check;
+  const whipped=ropeControl(m)&&before.mode==="grip"&&m.players[before.target]?.mode==="whipped";
+  const accepted=checked || f.mode!==before.mode || f.action!==before.action || f.age<before.age ||
     f.inside!==before.inside || m.serial!==before.event;
   const status=queued?"queued":accepted?"started":"rejected";
   if(accepted && f.mode==="attack" && (["punch","kick","kung","smack","fly"].includes(input.act) || input.act==="headbutt"))
@@ -18,9 +22,9 @@ export function dispatchLiveAction(m,f,p,input,human,api) {
     if(f.inside?.t===m.tick && f.actionStartedAt!==m.tick)startActionInstance(f);
     if(f.haul && f.haul!==before.haul)amendActionInstance(f);
     completeTransition(f);
-    if(human)inputReceipt(f,m.tick,input,status,queued?(f.commit?"grip":f.rack?.press?"carry":"recovery"):accepted?undefined:
+    if(human)inputReceipt(f,m.tick,input,status,queued?(f.commit?"grip":f.rack?.press?"carry":"recovery"):checked?"rush-check":accepted?undefined:
       f.actionRefusal?.reason??(f.mode!=="ready"?"busy":"unavailable"),{
-        ...(f.actionRefusal??{}),...(accepted?{move:f.action??f.inside?.id,target:f.target,
+        ...(f.actionRefusal??{}),...(accepted?{move:whipped?"whip":f.action??f.inside?.id,target:whipped?before.target:f.target,
           actionInstance:f.actionInstance}:{}),
       });
   } finally {f.activePressId=null;}

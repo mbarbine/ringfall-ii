@@ -1,8 +1,10 @@
 // src/grip-policy.js
 // Recorded on fresh match cards. A successful tie pays once, at entry.
-export const gripPolicy="entry-only-v4";
-export const rearControl=m=>m.version>=39 && m.options?.gripPolicy===gripPolicy;
-const linkedPolicy=m=>m.options?.gripPolicy===gripPolicy || m.options?.gripPolicy==="entry-only-v3";
+export const gripPolicy="entry-only-v5";
+export const ropeControl=m=>m.version>=39 && m.options?.gripPolicy===gripPolicy && m.options.mode==="singles";
+const rearPolicy=m=>m.options?.gripPolicy===gripPolicy || m.options?.gripPolicy==="entry-only-v4";
+export const rearControl=m=>m.version>=39 && rearPolicy(m);
+const linkedPolicy=m=>rearPolicy(m) || m.options?.gripPolicy==="entry-only-v3";
 export const linkedClinch=m=>m.version>=39 && linkedPolicy(m);
 export const carryTransfer=m=>linkedPolicy(m)||m.options?.gripPolicy==="entry-only-v2";
 export const entryOnly=m=>carryTransfer(m)||m.options?.gripPolicy==="entry-only-v1";

@@ -1,4 +1,5 @@
 // src/call-pad.js
+import {ropeAdvice} from "./rope-exchange.js";
 import {mountBudget,mountCosts} from "./free-mount.js";
 import {rearControl} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
@@ -99,6 +100,8 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
     if(objects?.calls)return objects.calls;
   }
   if(gear)return [];
+  const rope=ropeAdvice(m,f,p);
+  if(rope)return rope.act?[call(rope.name,rope.act)]:[];
   if(m.version>=39&&localLanding&&m.options.mode==="singles"&&f.mode==="throw") {
     const left=f.duration-f.age;
     if(guard||p.eliminated||p.hp<=0||p.mode!=="thrown"||f.target!==p.slot||p.target!==f.slot||

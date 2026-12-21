@@ -206,6 +206,20 @@ test('held Guard reveals an Irish whip that reaches the actual ropes from a touc
    await expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false');
    await shortcut(page,'Irish whip').tap();
   }finally{await page.keyboard.up('i');}
+  // The result overlay covers the ring at contact. Preserve a live sample
+  // while the receiver is still moving, separate from the final HUD.
+  await expect.poll(async()=>{
+   const f=(await report(page,true)).lastFrame;
+   return f?.poseTick>=afterTick&&f.players.some(p=>p.slot===1&&p.mode==='whipped');
+  },{timeout:12000,intervals:[32,64,100]}).toBe(true);
+  const bounds=await page.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   return {hud:rect('fighters-hud').bottom,feed:rect('feed').top};
+  });
+  expect(bounds.feed).toBeGreaterThanOrEqual(bounds.hud);
+  const flight=info.outputPath('05-flight.png');
+  await page.screenshot({path:flight,timeout:15000});
+  await info.attach('05-flight',{path:flight,contentType:'image/png'});
   await expect.poll(async()=>(await report(page,true)).eventCounts.rope??0,{timeout:20000}).toBe(1);
   const r=await healthy(page,log),whips=r.events.filter(e=>e.type==='whip'&&e.slot===0&&e.t>=afterTick);
   expect(whips).toHaveLength(1);expect(whips[0].label).toBe('Irish whip');

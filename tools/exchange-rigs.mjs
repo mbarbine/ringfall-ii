@@ -1,57 +1,60 @@
 // tools/exchange-rigs.mjs
-import {mkdirSync,writeFileSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
-import assert from 'node:assert/strict';
-import {poseCard} from '../src/ensemble.js';
-import {preload,fittedActor} from './grip-continuity.mjs';
-import {pairs} from './ground-matrix.mjs';
 import {Vector3} from 'three';
-import {exchangeSequence,counters} from './exchange-sequence.js';
-import {checkExchange} from './exchange-matrix.mjs';
+import {writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {preload,fittedActor} from './grip-continuity.mjs';
+import {poseCard} from '../src/ensemble.js';
+import {ropeSequence} from './rope-sequence.js';
+import {rideSequence,rideScenes} from './ride-sequence.js';
+import {pairs} from './ground-matrix.mjs';
 
-// Joint distances are diagnostic. They cannot certify skin contact or
-// distinguish an intended forearm from a glove using the silhouette alone.
 const point=bone=>bone.getWorldPosition(new Vector3());
-const mm=x=>Math.round(1000*x);
-export async function exchangeRig(id,{ids=['chad','dale'],slot=0,light=false,reduced=false}={}){
+const mm=distance=>Math.round(distance*1000);
+const rows=[];
+const all=process.argv.includes('--roster');
+const cards=all?pairs:[['chad','dale'],['chelsea','wrecking_ball'],['atlas','nova']];
+for(const ids of cards){
  await preload(ids);
- const actors=ids.map(fittedActor);
- for(const actor of actors)actor.lightRig=light;
- let peak=0,seam=null,low=Infinity,last=null,gap=null,hit=null;
- try{
-  const r=exchangeSequence(id,{ids,slot,observe(m,a,b){
-   if(m.tick<34||hit&&m.tick>hit+12)return;
-   poseCard(actors,m,true,reduced);
-   const owner=actors[b.slot],target=actors[a.slot];
-   const hip=point(target.bones.pelvis);
-   const previous=last;
-   if(last)peak=Math.max(peak,mm(hip.distanceTo(last)));
-   last=hip;
-   const e=m.events.findLast(ev=>ev.t===m.tick&&ev.counter&&ev.move===id);
-   if(e){
-    hit=e.t;
-    if(e.type==='throw')seam=mm(hip.distanceTo(previous));
-    if(e.type!=='throw'){
-     const foot=e.type==='kick',zone=e.zone==='leg'?['leftShin','rightShin']:e.zone==='head'?['head']:['chest'];
-     const side=foot?owner.kickingSide:owner.strikeSide;
-     const striking=owner.contacts[side<0?0:1][foot?'leg':'arm'];
-     gap=mm(Math.min(...zone.map(k=>point(striking.tip).distanceTo(point(target.bones[k])))));
+ for(const slot of [0,1])for(const type of ['splash','slip','hold','guard']){
+  const mounted=type==='hold'||type==='guard';
+  const args=mounted?rideScenes[type==='hold'?2:3][1]:{corner:true,slip:type==='slip'?175:0};
+  const actors=ids.map(fittedActor);
+  let prev,frames=0,heads=Infinity,chests=Infinity,hips=Infinity,wrist=0,step=0,load=0,start;
+  try{
+   (mounted?rideSequence:ropeSequence)({...args,slot,ids,observe(m,b,a){
+    const t=m.tick;
+    if(t>(mounted?80:216))return;
+    const before=JSON.stringify(m);
+    poseCard(actors,m,false);
+    assert.equal(JSON.stringify(m),before);
+    if(t<(mounted?35:175))return;
+    const rider=actors[a.slot],other=actors[b.slot];
+    const distance=name=>mm(point(rider.bones[name]).distanceTo(point(other.bones[name])));
+    const hip=point(other.bones.pelvis),hands=actors.flatMap(r=>r.contacts.map(c=>point(c.arm.tip)));
+    heads=Math.min(heads,distance('head'));
+    chests=Math.min(chests,distance('chest'));
+    hips=Math.min(hips,distance('pelvis'));
+    if(prev){
+     wrist=Math.max(wrist,...hands.map((hand,i)=>mm(hand.distanceTo(prev.hands[i]))));
+     step=Math.max(step,mm(hip.distanceTo(prev.hip)));
     }
-   }
-   if(hit)low=Math.min(low,mm(Math.min(hip.y-.09,point(target.bones.head).y-.10,
-    ...target.contacts.map(c=>point(c.leg.tip).y-c.ankle.y))-target.root.position.y));
-  }});
-  checkExchange(r);
-  assert.ok(hit&&[peak,low,gap??0].every(Number.isFinite));
-  return {id,ids,slot,peak,low,gap,seam};
- }finally{for(const actor of actors)actor.release()}
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const rows=[],dir='docs/evidence/rendered/exchange';
- mkdirSync(dir,{recursive:true});
- for(const ids of pairs){
-  for(const slot of [0,1])for(const id of Object.keys(counters))rows.push(await exchangeRig(id,{ids,slot}));
-  console.log(ids.join('/'),rows.length,Math.max(...rows.map(r=>r.peak)),Math.min(...rows.map(r=>r.low)));
+    if(mounted&&t===46)start=point(rider.bones.chest);
+    if(mounted&&t===49)load=mm(point(rider.bones.chest).distanceTo(start));
+    prev={hip,hands};
+    frames++;
+   }});
+   const row={ids,slot,type,frames,heads,chests,hips,wrist,step,load};
+   assert.equal(frames,mounted?46:42);
+   assert.ok([heads,chests,hips,wrist,step,load].every(Number.isFinite));
+   rows.push(row);
+  }finally{actors.forEach(a=>a.release())}
  }
- writeFileSync(dir+'/rigs.json',JSON.stringify(rows)+'\n');
 }
+for(const name of ['splash','slip','hold','guard']){
+ const group=rows.filter(r=>r.type===name);
+ const ranges=Object.fromEntries(['heads','chests','hips','wrist','step','load'].map(k=>{
+  const v=group.map(x=>x[k]);return [k,[Math.min(...v),Math.max(...v)]];
+ }));
+ console.log(name,group.length,JSON.stringify(ranges));
+}
+if(all)writeFileSync('docs/evidence/rendered/ride/rigs.json',JSON.stringify(rows)+'\n');
