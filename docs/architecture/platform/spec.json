@@ -1,0 +1,296 @@
+{
+  "schema": 1,
+  "status": "proposed platform extension; existing phase 0-20 preserved; feature freeze binding",
+  "baseline": "ce6795b2eb121d65d971ea943cea10a737a961ac",
+  "asOf": "2026-12-21",
+  "diagrams": [
+    {
+      "phase": "A0",
+      "id": "combat-platform",
+      "title": "Portable combat simulation",
+      "subtitle": "Flagship / SDK / external hosts",
+      "recommendation": "Extract a versioned core after FRWF2 parity; share typed command, event, pose and replay contracts.",
+      "guardrail": "Host, renderer, network and XR do not decide damage. Preserve the original rules and feature freeze.",
+      "acceptance": "Two independent host prototypes reproduce the same deterministic command tape.",
+      "nodes": [
+        {
+          "label": "Game host",
+          "detail": "Input, scene and actors"
+        },
+        {
+          "label": "Host adapter",
+          "detail": "Units, capabilities, rules"
+        },
+        {
+          "label": "Combat runtime",
+          "detail": "Fixed-step action authority"
+        },
+        {
+          "label": "Typed events",
+          "detail": "Receipts, contact, HP"
+        },
+        {
+          "label": "Motion and render",
+          "detail": "Host-specific presentation"
+        },
+        {
+          "label": "Conformance",
+          "detail": "Cross-host replay equality"
+        }
+      ],
+      "gate": "POST-FREEZE / SDK"
+    },
+    {
+      "phase": "A1",
+      "id": "cinematic-realism",
+      "title": "Cinematic realism acceptance",
+      "subtitle": "Real footage / actual gameplay / evidence",
+      "recommendation": "Compare original FRWF footage to real-input normal-speed captures under matched composition and settings.",
+      "guardrail": "No staged pose or edited footage substitutes for interactive quality. No unsupported competitor claims.",
+      "acceptance": "Human and technical approval with sample size, exact SHA, defects and physical-device evidence.",
+      "nodes": [
+        {
+          "label": "FRWF reference",
+          "detail": "Mocap, photos and sound"
+        },
+        {
+          "label": "Interactive capture",
+          "detail": "Actual inputs and contacts"
+        },
+        {
+          "label": "Matched review",
+          "detail": "Same shot / motion family"
+        },
+        {
+          "label": "Measured quality",
+          "detail": "Rig, frame and latency"
+        },
+        {
+          "label": "Creative panel",
+          "detail": "Authenticity and fun"
+        },
+        {
+          "label": "Acceptance ledger",
+          "detail": "Approve or reproduce"
+        }
+      ],
+      "gate": "0.7-1.0 / REVIEW"
+    },
+    {
+      "phase": "A2",
+      "id": "repertoire-completeness",
+      "title": "Complete combat repertoire",
+      "subtitle": "Families / moves / routes / variations",
+      "recommendation": "Use stable IDs and a category census; each move has legal input, contact phases, defense, asset and recovery.",
+      "guardrail": "A label, proxy or alias is not a distinct playable move. New families gated.",
+      "acceptance": "Full evidence layers for every approved existing route; explicit gaps and applicability.",
+      "nodes": [
+        {
+          "label": "Family census",
+          "detail": "All fighting categories"
+        },
+        {
+          "label": "Registry contract",
+          "detail": "Identity, context, phase"
+        },
+        {
+          "label": "Legal input",
+          "detail": "Actor, target, defense"
+        },
+        {
+          "label": "Authority result",
+          "detail": "Outcome, cost, contact"
+        },
+        {
+          "label": "Rendered motion",
+          "detail": "Rig, contact and recovery"
+        },
+        {
+          "label": "Coverage ledger",
+          "detail": "Device and human review"
+        }
+      ],
+      "gate": "F02-F07 / CATALOG"
+    },
+    {
+      "phase": "A3",
+      "id": "living-world",
+      "title": "Living world and arena",
+      "subtitle": "NPC roles / crowd / environment",
+      "recommendation": "Connect world activity, stable identities, event-led crowd reactions and persistent objects within bounded budgets.",
+      "guardrail": "Ambient randomness cannot change match RNG or hide actual contact. New districts gated.",
+      "acceptance": "Readable arena, all current venues and routes, persistence, frame and audio proof.",
+      "nodes": [
+        {
+          "label": "World state",
+          "detail": "Clock, seed and district"
+        },
+        {
+          "label": "Activity scheduler",
+          "detail": "Roles and routines"
+        },
+        {
+          "label": "Combat event",
+          "detail": "Actual contact and result"
+        },
+        {
+          "label": "Local reactions",
+          "detail": "Crowd, NPC, object"
+        },
+        {
+          "label": "Presentation",
+          "detail": "Instancing, sound, light"
+        },
+        {
+          "label": "Persistence QA",
+          "detail": "Save, replay, frame cost"
+        }
+      ],
+      "gate": "0.8-1.1+ / WORLD"
+    },
+    {
+      "phase": "A4",
+      "id": "vertical-combat",
+      "title": "Aerial and climbing expansion",
+      "subtitle": "Affordances / support / landing",
+      "recommendation": "Build phase-aware vertical interaction graph; qualify existing ropes, posts and dives before new structures.",
+      "guardrail": "No teleport, forced hit or unsafe real-world instruction. Preserve defense and return of control.",
+      "acceptance": "All sides and corners, valid and failed entry, interruption, contact or miss, recovery.",
+      "nodes": [
+        {
+          "label": "Approach intent",
+          "detail": "Direction and velocity"
+        },
+        {
+          "label": "Surface query",
+          "detail": "Support, clearance, route"
+        },
+        {
+          "label": "Traversal state",
+          "detail": "Ownership, anchors"
+        },
+        {
+          "label": "Flight / transfer",
+          "detail": "Legal motion and release"
+        },
+        {
+          "label": "Landing / contact",
+          "detail": "Resolved outcome"
+        },
+        {
+          "label": "Recovery",
+          "detail": "Return input + review"
+        }
+      ],
+      "gate": "F06 / 0.7+ / GATED"
+    },
+    {
+      "phase": "A5",
+      "id": "spatial-ar",
+      "title": "Augmented reality architecture",
+      "subtitle": "Virtual tabletop / replay / optional play",
+      "recommendation": "Feature-detect AR, use a virtual ring anchored to safe surfaces; retain normal 3D fallback.",
+      "guardrail": "No real people as targets, no real physical fighting, no default camera data retention.",
+      "acceptance": "Actual supported device, permissions, tracking loss, session exit and replay equality.",
+      "nodes": [
+        {
+          "label": "User selection",
+          "detail": "Replay or tabletop"
+        },
+        {
+          "label": "Capability gate",
+          "detail": "HTTPS, WebXR support"
+        },
+        {
+          "label": "Permission / anchor",
+          "detail": "Virtual scene bounds"
+        },
+        {
+          "label": "Pose / event feed",
+          "detail": "Same recorded authority"
+        },
+        {
+          "label": "XR presentation",
+          "detail": "Tracking and comfort"
+        },
+        {
+          "label": "Exit / fallback",
+          "detail": "Normal 3D and cleanup"
+        }
+      ],
+      "gate": "1.1+ / OWNER GATE"
+    },
+    {
+      "phase": "A6",
+      "id": "fictional-impact",
+      "title": "Fictional impact and injury quality",
+      "subtitle": "Contact / reaction / presentation",
+      "recommendation": "Tie impact weight, regional reaction, sound, wear and optional graphic intensity to actual resolved contact.",
+      "guardrail": "No additional damage or fake hit from VFX. Respect blood, reduced motion and safe staged capture.",
+      "acceptance": "Event, HP and cost reconciliation; reaction and effects sync; player preferences verified.",
+      "nodes": [
+        {
+          "label": "Legal action",
+          "detail": "Contact ordinal and target"
+        },
+        {
+          "label": "Authority outcome",
+          "detail": "Hit, block, miss, evade"
+        },
+        {
+          "label": "Condition event",
+          "detail": "Actual loss and wear"
+        },
+        {
+          "label": "Physical response",
+          "detail": "Balance, recoil, fall"
+        },
+        {
+          "label": "Effects mixer",
+          "detail": "Optional blood / audio"
+        },
+        {
+          "label": "Review and recovery",
+          "detail": "No phantom consequence"
+        }
+      ],
+      "gate": "F05-F08 / QUALITY"
+    },
+    {
+      "phase": "A7",
+      "id": "platform-integration",
+      "title": "Platform integration and scale",
+      "subtitle": "Contracts / multiplayer / tools / evidence",
+      "recommendation": "Qualify flagship first, then SDK facade, second host and optional spatial adapter under independent gates.",
+      "guardrail": "No new runtime scope while freeze holds; do not claim native-engine or AR portability without tests.",
+      "acceptance": "Exact release evidence, shared conformance tapes, hardware, asset rights and owner approval.",
+      "nodes": [
+        {
+          "label": "Freeze closure",
+          "detail": "Existing features qualified"
+        },
+        {
+          "label": "Flagship slice",
+          "detail": "Real capture + gameplay"
+        },
+        {
+          "label": "Core boundary",
+          "detail": "Versioned API / catalog"
+        },
+        {
+          "label": "Host prototypes",
+          "detail": "Deterministic conformance"
+        },
+        {
+          "label": "Spatial adapter",
+          "detail": "Optional virtual view"
+        },
+        {
+          "label": "Product release",
+          "detail": "Independent evidence gates"
+        }
+      ],
+      "gate": "1.0+ / CONFORMANCE"
+    }
+  ]
+}
