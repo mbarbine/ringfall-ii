@@ -9,6 +9,7 @@ import {clearLiftCrown,solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
 import {choreography} from "./movebook.js";
 import {supportAdjustment} from "./paired-motion.js";
+import {liftSupportFade} from "./lift-support-envelope.js";
 
 const target=new Vector3(),shoulder=new Vector3(),delta=new Vector3(),shift=new Vector3();
 const inverse=new Quaternion();
@@ -17,7 +18,7 @@ export function fitLiftSupport(owner,receiver,f,p) {
     f.rack || lowThrow(f.action) || f.rear)return;
   // Let the released body follow its flight path. Carrying a reach
   // correction past release makes it catch up abruptly in the last frames.
-  const u=throwStage(f),weight=supportWeight(u)*(1-smooth((u-.48)/.15));
+  const u=throwStage(f),weight=supportWeight(u)*(owner.rules>=39?liftSupportFade(u):1-smooth((u-.48)/.15));
   owner.supportResidual=0;
   if(!weight)return;
   if(owner.rules>=39){
