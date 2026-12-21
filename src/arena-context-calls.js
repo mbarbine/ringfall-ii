@@ -9,6 +9,10 @@ import {gripTicks} from './chain.js';
 import {engaged} from './grip-policy.js';
 import {heldPiece} from './environment.js';
 import {previewContextTarget} from './context-target.js';
+import {readyStamina,neutralReadyTravel} from './context-readiness.js';
+import {ownsPerchReach} from './perch-reach.js';
+import {contactEnd} from './exchange.js';
+import {tableOnFloor,cutsTable} from './table.js';
 
 const call=(name,act,x=0,z=0,guard=false,run=false)=>({name,command:{act,x,z,guard,run}});
 const diveActions=['punch','kick','jump','grapple'];
@@ -24,6 +28,29 @@ const ownsAction=f=>f.wire||f.surge||f.commit||f.inside||f.haul||f.rack||f.matPl
  f.groundPress||f.afterThrow;
 const ropeLine=f=>f.ropeLine&&['x','z','nx','nz'].every(k=>Number.isFinite(f.ropeLine[k]));
 const ropeTransition=f=>['over-rope','climb-in','spilling'].includes(f.mode);
+const pullName='Pull off ropes';
+const perchReachEnd=Math.floor(contactEnd(moves.grapple_miss)*60)+1;
+const validInstance=n=>Number.isSafeInteger(n)&&n>=0;
+
+function perchPull(m,f){
+ const option=call(pullName,'grapple'),target=previewContextTarget(m,f,option.command);
+ const redirect=f.guardContact,redirectAge=m.tick+1-(redirect?.t??-Infinity);
+ if(!target||target.mode!=='perched'||target.eliminated||target.outside||f.outside||
+    f.flight||heldPiece(m,f.slot)||!validInstance(f.actionInstance)||!validInstance(target.actionInstance)||
+    ![target.age,target.duration].every(Number.isFinite)||target.age<0||target.age+1>=target.duration||
+    !(readyStamina(m,f)>=10)||redirect?.redirect&&redirectAge>0&&redirectAge<=8)return null;
+ // The explicit shortcut releases Guard and steering. Neutral braking can
+ // only shorten this travel bound; a timed redirect is left to its own row.
+ if(!(Math.hypot(f.x-target.x,f.z-target.z)+neutralReadyTravel(f)<=1.4)||
+    tableOnFloor(m,f)&&cutsTable(m.table,f,target))return null;
+ return option;
+}
+
+function incomingPerchReach(m,f){
+ if(f.age+1>=f.duration)return null;
+ return m.players.find(p=>!p.hit&&Number.isFinite(p.age)&&p.age>=0&&p.age<perchReachEnd&&
+  ownsPerchReach(p.perchReach,p,f)&&!(tableOnFloor(m,p)&&cutsTable(m.table,p,f)));
+}
 
 // Ready movement occurs before command admission. Bound that single step
 // conservatively so an inward climb cannot drift out of the corner band.
@@ -100,10 +127,12 @@ export function arenaContextCalls(m,f,p,guard=false){
  const target=previewContextTarget(m,f,traverse.command);
  if(target&&!target.wire&&!crossing(target)&&crossingPlan(f,v,traverse.command)&&
     contextualChoice(m,f,target,traverse.command).word===expected)choices.push(traverse);
+ const pull=perchPull(m,f);
+ if(pull)choices.push(pull);
  return choices.length?choices:null;
 }
 
-export function arenaContextAdvice(m,f,p,guard=false){
+export function arenaContextAdvice(m,f,p,guard=false,aim={}){
  const v=venues[m.options?.venue];
  if(!active(m,f,p)||!v?.ring)return null;
  const grip=arenaGripCalls(m,f,p,guard);
@@ -131,6 +160,8 @@ export function arenaContextAdvice(m,f,p,guard=false){
  if(f.mode==='perched'){
   const offers=arenaContextCalls(m,f,p,guard)?.filter(Boolean)??[],affordable=offers.length>0;
   const target=previewContextTarget(m,f,{act:'punch',x:0,z:0,guard,run:false})??p;
+  if(incomingPerchReach(m,f))return {action:'Climb down',urgent:true,
+   cue:'Opponent reaching for you · '+(affordable?'Choose a dive or climb down':'Action to climb down')};
   return {action:f.age+1>=f.duration?'Wait':'Climb down',cue:affordable?
    (f.age<20?'Climbing · Choose a dive or climb down · Hold Guard for flips':
     guard?'Top rope · '+offers.map(c=>c.name).join(' · ')+' · Action to climb down':
@@ -142,6 +173,12 @@ export function arenaContextAdvice(m,f,p,guard=false){
  }
  const calls=arenaContextCalls(m,f,p,guard);
  if(!calls)return null;
+ if(calls.some(c=>c.name===pullName)){
+  const neutral=!guard&&!aim.guard&&!aim.run&&Math.hypot(aim.x??0,aim.z??0)===0;
+  return {...(neutral?{grab:pullName}:{}),cue:calls.some(c=>c.name==='Climb corner')?
+   'Corner · Climb for aerial attacks or pull the opponent off the ropes':
+   'Opponent on the ropes · Pull off ropes to challenge the climb'};
+ }
  return {cue:calls.some(c=>c.name==='Climb corner')?
   'Corner · Climb for aerial attacks'+(calls.some(c=>c.name==='Exit ring')?' or exit to ringside':''):
   f.outside?'Ringside · Return through the ropes':'At the ropes · Exit to ringside'};

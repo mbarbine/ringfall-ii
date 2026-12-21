@@ -38,7 +38,7 @@ Under rules 39, a quick left-stick flick observed between simulation ticks can s
 | Punch | J | A | Punch |
 | Kick | K | B | Kick |
 | Grab | L | X | Grab |
-| Guard | Hold I | Hold RB | Hold Guard and tap an attack with a second finger, or slide from Guard and release on the attack for one guarded move |
+| Guard | Hold I | Hold RB | Hold Guard and tap an attack with a second finger, or slide from Guard and release on a primary attack or named choice |
 | Action | E | Y | Action, named for the available context |
 | Jump / Pin | Space | RT | Jump / Pin, named for the available context |
 
@@ -65,14 +65,19 @@ The intended ordinary exchange is: approach, tap Punch five times, see each acce
 
 Current-rule matches show the relevant move strip with **More closed**, including on touch screens and short desktop windows. Its buttons send the existing native commands. Holding Guard changes the relevant object, carry, grip or aerial choices; keep holding the primary Guard control to defend.
 
+You can slide from **Guard** onto a named choice such as **Set chair**, **Irish whip** or **Flip elbow** and release to select it once. The choice keeps the action shown on the button. Releasing a canceled touch does not select an attack.
+
+With a button focused, **Space** or **Enter** activates that button. Focused **Guard** toggles a separate hold: activate it again to release. This also supports assistive click activation. Leaving the active game or losing window focus clears that hold. The ordinary **I** key and touch holds remain independent. Away from a button, Space keeps its Jump binding or your custom assignment.
+
 | Situation | Visible choices and limits |
 |---|---|
-| Beside a loose chair or bin | **Pick up chair/bin** appears only within pickup range, on the same surface, while the object is available. A downed opponent within lifting range takes Gear priority; step away from that opponent to collect the prop. If residual movement could cross that boundary on the next tick, settle your footing first. |
+| Beside a loose chair or bin | **Pick up chair/bin** appears only within pickup range, on the same surface, while the object is available. A downed opponent within lifting range takes Gear priority; step away from that opponent to collect the prop. If movement could leave pickup range, change the nearest prop or bring a falling opponent into lifting range, a brief cue asks you to settle your footing. |
 | Holding a chair or bin | **Sweep**, **Close strike/Overhead**, **Throw**, and **Drop**. Hold Guard for **Set**. Unaffordable strikes are disabled; dropping or placing the prop needs no stamina. Punch and Kick also name their object actions. |
-| Carrying an opponent | Four named releases; hold Guard for the alternate four. The cue identifies the aimed landing surface. A queued release exposes **Cancel release** while cancellation remains legal. Steering changes the actual landing, and contact determines the result. |
+| Carrying an opponent | Four named releases; hold Guard for the alternate four. The cue identifies the aimed landing surface. Releases that cannot finish before the hold runs out of stamina are disabled with a low-reserve explanation. A queued release exposes **Cancel release** while cancellation remains legal. Steering changes the actual landing, and contact determines the result. |
 | Guarding in a settled front grip inside a ring | **Irish whip**, **Corner whip**, **Slam**, **Release hold**. Battle royale uses **Over ropes** for the corner command. Guard + Action retains the takedown; the usual inside strikes and throws remain in the unguarded bank. |
 | At an eligible ring edge or corner | **Exit ring**, **Return to ring**, and **Climb corner**. Running and rebound attack contexts keep priority. A cover, occupied hold or committed transition can prevent traversal. Beside a downed opponent, the explicit inward Climb choice can coexist with primary **Cover**; primary Punch/Kick retain ground attacks. Open Rules' advanced ground bank remains available, with climbing in its guarded bank. |
 | Climbing or perched on a corner | The affordable in-range **Elbow**, **Kick**, **Crossbody** and **Splash** choices, including when a held prop survives the climb. Hold Guard for the native flip variants; equivalent splash inputs do not create duplicate buttons. Primary Action remains **Climb down**, with no stamina cost, until the automatic descent begins. Climb down to recover stamina. |
+| Challenging a perched opponent | **Pull off ropes** appears when a neutral Grab can reach the climber and you have the required stamina reserve. A committed reach warns the climber, who keeps the eligible dive and climb-down choices. Moving, diving, interruption or a changed target can still defeat the reach. |
 | Hanging from the apron | **Pull back in** appears only during the existing recovery window. A late press cannot rescue a completed fall. |
 | Defending a ground exchange | Legal **Roll away**, **Slip free**, **Break grip**, **Kick off**, **Bridge out**, or mount escape/reversal choices appear for their actual window, stamina and clearance. |
 

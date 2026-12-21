@@ -1256,7 +1256,7 @@ function paintHud(m = match) {
   const gear = heldPiece(m, p.slot),
     loose = p.mode === "ready" && !(m.version>=39&&objectLiftPriority(m,p,contextualTarget)) && loosePiece(m, p);
   const objectGuide=objectContext(m,p,contextualTarget,input.aim.guard,input.aim);
-  const arenaGuide=arenaContextAdvice(m,p,contextualTarget,input.aim.guard);
+  const arenaGuide=arenaContextAdvice(m,p,contextualTarget,input.aim.guard,input.aim);
   $("coach").textContent =
     m.version >= 6 && canFeint(p) && !gear
       ? "Punch now to break the taunt · Hold Guard for a body shot"
@@ -1643,6 +1643,7 @@ function paintHud(m = match) {
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,localControls.punch);
   if(objectGuide?.punch)label(padLabels.punch,objectGuide.punch);
   if(objectGuide?.kick)label(padLabels.kick,objectGuide.kick);
+  if(arenaGuide?.grab)label(padLabels.grapple,arenaGuide.grab);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:["kung","smack","headbutt","fly"].map(hintKey).filter(Boolean).join(" / ")));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {

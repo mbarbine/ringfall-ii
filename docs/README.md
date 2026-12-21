@@ -55,6 +55,8 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 
 [Object, rope and aerial discovery review](evidence/contextual-actions-2026-12-21.md) records the scoped control changes, actual stepper/browser evidence and remaining acceptance limits. [Automatic contextual choices](controls.md#automatic-contextual-choices) is the player-facing guide.
 
+[Contextual follow-through](evidence/context-follow-through-2026-12-21.md) continues with moving pickups, ordinary carry stamina, contested climbs, Guard slides and accessible button activation, integrated with the current recovery policy.
+
 [Gym evidence lifecycle](evidence/gym-observer-reset.md) records the reproduced practice-reset defect, repaired receipt ownership and source-specific native/browser results. Its active-combat probe requires both wall-clock time and simulation progress.
 
 [Combat repair](combat-repair-plan.md) · [modern runtime](UNLEASHED-MODERN-RUNTIME.md) · [context matrix](UNLEASHED-CONTEXTUAL-QUALIFICATION.md) · [gameplay evidence](UNLEASHED-GAMEPLAY-EVIDENCE.md) · [kinetics](UNLEASHED-KINETIC-MOVEMENT.md) · [paired motion](UNLEASHED-PAIRED-MOTION.md) · [ground review](evidence/ground-review.md) · [GPU lab](UNLEASHED-GPU-ARENA.md) · [HDR](UNLEASHED-HDR-PRESENTATION.md) · [media](UNLEASHED-AUDIO-MEDIA-POLISH.md) · [R2 proposal](UNLEASHED-R2-MEDIA.md) · [world](environment-connected-world.md) · [adaptive personalities](UNLEASHED-ADAPTIVE-PERSONALITIES.md) · [release history](release-history.md) · [historical architecture inventory](architecture-inventory.md) · [source reconciliation](051-source-reconciliation.md).

@@ -5,22 +5,17 @@ import {envSwingMove} from './environment-moves.js';
 import {objectProfiles} from './object-combat.js';
 import {bodyOnTable,tableOnFloor,cutsTable} from './table.js';
 import {landings,landingPath,selectLanding,releaseTick} from './carry.js';
-import {fighters,moves,venues,balance} from './league.js';
+import {fighters,moves,venues} from './league.js';
 import {previewContextTarget} from './context-target.js';
+import {readyStamina,neutralReadyTravel,readyTravel} from './context-readiness.js';
+import {recoverBalance} from './impact.js';
 
 const distance=(a,b)=>b?Math.hypot(a.x-b.x,a.z-b.z):Infinity;
 const shortName=kind=>({chair:'Chair',bin:'Bin'})[kind]??equipment[kind]?.name??'Gear';
 const surfaceName=kind=>kind==='table'?'Table':equipment[kind]?.name??'floor';
 const option=(name,act,guard=false,extra={})=>({name,command:{act,x:0,z:0,guard,run:false},...extra});
-const readyStamina=(f,guard,aim={})=>{
-  // Ready movement samples Guard before the attack. Reserve that drain so a
-  // named close strike cannot fall through to the old generic prop swing.
-  const max=balance.stamina.baseCap+f.stats.stamina*balance.stamina.statScale;
-  return Math.min(max,Math.max(0,f.stamina+(guard&&f.stamina>1?
-    -balance.block.holdDrainPerSecond/60:aim.run&&Math.hypot(aim.x??0,aim.z??0)?-3/60:12/60)));
-};
-const affordable=(call,f,cost)=>{
-  const available=readyStamina(f,call.command.guard);
+const affordable=(m,call,f,cost)=>{
+  const available=readyStamina(m,f,call.command.guard);
   return {...call,enabled:available>=cost,...(available<cost?
     {reason:'Needs '+cost+' stamina'+(call.command.guard?' plus Guard reserve':'')}:{})};
 };
@@ -43,13 +38,46 @@ function movingLiftOverlap(m,f,p){
     z:p.z+(f.z-p.z)*1.54/gap},p);
 }
 
+function downedRecoveryTarget(m,f,p){
+  if(p?.mode!=='down'||m.players.findIndex(actor=>actor.slot===p.slot)>=
+     m.players.findIndex(actor=>actor.slot===f.slot))return p;
+  // Earlier seats recover before this fighter's command admission. Preview
+  // that native displacement without writing the live reaction or position.
+  const next={...p};
+  recoverBalance(next,m.tick+1,m.version);
+  return next;
+}
+
+function liftBoundary(m,f,p,travel){
+  if(!travel||p?.mode!=='down'||f.outside!==p.outside)return false;
+  const gap=distance(f,p);
+  if(Math.abs(gap-1.55)>travel)return false;
+  return objectLiftPriority(m,{...f,x:p.x+(f.x-p.x)*1.54/(gap||1),
+    z:p.z+(f.z-p.z)*1.54/(gap||1)},p);
+}
+
+function movingPickupOverlap(m,f,piece,travel=neutralReadyTravel(f)){
+  // Reserve reach and the same closest object through the ready-step
+  // movement bound; a nearby second prop must not inherit this label.
+  if(!travel)return false;
+  const gap=distance(f,piece);
+  if(gap+travel>=1.25)return true;
+  const other=loosePiece({...m,objects:m.objects.filter(o=>o!==piece)},f,Infinity);
+  return !!other&&distance(f,other)-gap<=2*travel;
+}
+
 function carryContext(m,f){
   const p=m.players[f.target];
   if(p?.mode!=='carried'||p.target!==f.slot||p.eliminated||p.outside!==f.outside)return {calls:[]};
-  const drain=(3.6+(fighters[p.id].physics.massKg/fighters[f.id].physics.massKg)*2.1)/60;
+  const drain=(1/60)*(3.6+(fighters[p.id].physics.massKg/fighters[f.id].physics.massKg)*2.1);
   if(Math.floor(f.age)+1>=350||!f.gripCarry&&f.stamina<=drain)
     return {calls:[],cue:'Carry ending · Recover your stance'};
-  return {p};
+  let reserve=f.stamina;
+  // Ordinary carries pay maintenance before the release at tick 38. Match
+  // those subtractions exactly, including the final tick; paid ties are exempt.
+  if(!f.gripCarry)for(let tick=Math.floor(f.age)+1;tick<=Math.max(releaseTick,Math.floor(f.age)+1);tick++)
+    reserve=Math.max(0,reserve-drain);
+  return {p,releaseReady:!!f.gripCarry||reserve>0};
 }
 
 function carryAim(m,f,rack=f.rack){
@@ -75,6 +103,7 @@ export function objectContext(m,f,p,guard=false,aim={}){
       const surface=carryAim(m,f,selectLanding(f,command));
       return option(moves[lane.id].displayName,lane.act,guard,{id:'carry:'+lane.id,
         hint:'Aim: '+surface+' · Steer the carry to change the landing',
+        ...(!carry.releaseReady?{enabled:false,reason:'Not enough stamina to hold until release'}:{}),
         queued:queued===lane.id});
     };
     let calls=bank.map(describe);
@@ -83,7 +112,8 @@ export function objectContext(m,f,p,guard=false,aim={}){
       calls.push(option('Cancel release','dodge',false,{id:'carry:cancel',hint:'Keep carrying; cancel the queued throw'}));
     }
     const surface=carryAim(m,f);
-    return {calls,cue:queued?moves[queued].displayName+' queued · Aim: '+surface+' · Dodge cancels release':
+    return {calls,cue:!carry.releaseReady?'Low stamina · Carry will end before the release'+
+      (queued?' · Dodge cancels the queued throw':''):queued?moves[queued].displayName+' queued · Aim: '+surface+' · Dodge cancels release':
       'Carry · Aim: '+surface+' · Choose a release · Hold Guard for alternate throws'};
   }
   const held=heldPiece(m,f.slot);
@@ -95,16 +125,16 @@ export function objectContext(m,f,p,guard=false,aim={}){
       name+(f.objectMove.style==='throw'?' throw committed':' strike committed')+' · Recover before the next action':null};
     const sweep=envSwingMove(held.kind,false),close=envSwingMove(held.kind,true);
     const calls=[
-      affordable(option(name+' sweep','punch',false,{id:key+':sweep',hint:moves[sweep].displayName}),f,moves[sweep].staminaCost),
-      affordable(option(name+(held.kind==='chair'?' close strike':' overhead'),'punch',true,
+      affordable(m,option(name+' sweep','punch',false,{id:key+':sweep',hint:moves[sweep].displayName}),f,moves[sweep].staminaCost),
+      affordable(m,option(name+(held.kind==='chair'?' close strike':' overhead'),'punch',true,
         {id:key+':close',hint:moves[close].displayName}),f,moves[close].staminaCost),
       // The native throw admission pays prop_throw; its contact has an env ID.
-      affordable(option('Throw '+name.toLowerCase(),'throw',false,{id:key+':throw',
+      affordable(m,option('Throw '+name.toLowerCase(),'throw',false,{id:key+':throw',
         hint:'Throw toward your opponent; direction stays committed after release'}),f,moves.prop_throw.staminaCost),
       option((guard?'Set ':'Drop ')+name.toLowerCase(),'prop',guard,{id:key+(guard?':set':':drop'),
         hint:guard?'Place the prop for a possible landing':'Release the prop without a stamina cost'})
     ];
-    const primaryReserve=readyStamina(f,guard,aim);
+    const primaryReserve=readyStamina(m,f,guard,aim);
     return {calls,punch:primaryReserve>=moves[guard?close:sweep].staminaCost?calls[guard?1:0].name:name+' strike · tired',
       kick:primaryReserve>=moves.prop_throw.staminaCost?'Throw '+name.toLowerCase():'Throw · tired',
       cue:equipment[held.kind].name+' · '+held.uses+' use'+(held.uses===1?'':'s')+
@@ -120,13 +150,21 @@ export function objectContext(m,f,p,guard=false,aim={}){
   const pickupTarget=previewContextTarget(m,f,{act:'prop',x:0,z:0,guard:false,run:false});
   // Primary Action retains live stick direction; the explicit pickup row is
   // neutral. Their target and stamina previews must not overwrite one another.
-  const primary=objectLiftPriority(m,f,p)?readyStamina(f,guard,aim)>=12?'Lift':'Lift · tired':
-    movingLiftOverlap(m,f,p)?'Gear':undefined;
-  if(objectLiftPriority(m,f,pickupTarget))return {calls:null,primary};
-  if(movingLiftOverlap(m,f,pickupTarget))return {calls:null,primary,
+  const primaryTarget=downedRecoveryTarget(m,f,p),primaryLift=objectLiftPriority(m,f,p);
+  const primaryTravel=readyTravel(m,f,{...aim,guard});
+  const primary=objectLiftPriority(m,f,primaryTarget)!==primaryLift||liftBoundary(m,f,primaryTarget,primaryTravel)?'Gear':
+    primaryLift?readyStamina(m,f,guard,aim)>=12?'Lift':'Lift · tired':
+    movingPickupOverlap(m,f,loose,primaryTravel)?'Gear':undefined;
+  if(objectLiftPriority(m,f,pickupTarget))return {calls:null,primary,...(primary==='Gear'?
+    {cue:'Settle your footing before using Gear'}:{})};
+  const pickupRecovery=pickupTarget===p?primaryTarget:downedRecoveryTarget(m,f,pickupTarget);
+  if(objectLiftPriority(m,f,pickupRecovery)||movingLiftOverlap(m,f,pickupTarget)||
+     movingLiftOverlap(m,f,pickupRecovery)||movingPickupOverlap(m,f,loose))return {calls:null,primary:primary??'Gear',
     cue:'Settle your footing before picking up the '+shortName(loose.kind).toLowerCase()};
   const name=shortName(loose.kind);
   return {primary,calls:[option('Pick up '+name.toLowerCase(),'prop',false,{id:'pickup:'+loose.kind,
     hint:'Reach for the '+equipment[loose.kind].name.toLowerCase()})],
-    cue:equipment[loose.kind].name+' in reach · Pick up to reveal its strikes, throw and placement'};
+    cue:equipment[loose.kind].name+' in reach · '+(primary==='Gear'?
+      'Release movement for Action, or choose Pick up '+name.toLowerCase():
+      'Pick up to reveal its strikes, throw and placement')};
 }
