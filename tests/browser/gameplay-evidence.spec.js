@@ -193,8 +193,12 @@ test('corner aerial '+move+' reaches the screen through its own key',async({page
   await start(page,'timing',['chad','dale']);
   await page.keyboard.down('Shift');await page.keyboard.down('d');await page.keyboard.down('s');
   try{
+   // Release Run well before the boundary; otherwise the actual rope
+   // rebound takes the wrestler away before the Climb button is pressed.
+   await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>2.25||p.z>1.75;},{timeout:60000}).toBe(true);
+   await page.keyboard.up('Shift');
    await expect.poll(async()=>{const p=(await report(page,true)).latest.players[0];return p.x>5.10&&p.z>3.60;},{timeout:60000}).toBe(true);
-  }finally{await page.keyboard.up('d');await page.keyboard.up('s');await page.keyboard.up('Shift');}
+  }finally{await page.keyboard.up('Shift');await page.keyboard.up('d');await page.keyboard.up('s');}
   await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
   await page.keyboard.press('e');
   await expect.poll(async()=>{const r=await report(page,true);return r.latest.players[0].mode==='perched'&&(r.fitCounts['cornerSupport:boot']??0)>0;},{timeout:12000}).toBe(true);
@@ -216,6 +220,6 @@ test('corner aerial '+move+' reaches the screen through its own key',async({page
   if(resolutions[0].type==='dive-miss')expect(r.latest.players[1].hp).toBe(perch.latest.players[1].hp);
   await expect(page.locator('#arena')).toBeVisible();
   expect((await checkpoint(page,info,log,'03-recovered',{...visual,resolution:resolutions[0]})).screenshotError).toBeNull();
- }finally{if(info.status!==info.expectedStatus)await checkpoint(page,info,log,'99-final');}
+ }catch(e){await checkpoint(page,info,log,'99-final');throw e;}
 });
 
