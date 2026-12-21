@@ -72,6 +72,7 @@ export function runwayAdvice(m,p,keys,mobile) {
 }
 
 // Use the same eligibility checks for the prompt and the resulting action.
+import {groundedDefenseCue} from "./grounded-defense-cue.js";
 import {matKick} from "./mat-exchange.js";
 export function guidance(m, f, keys) {
   const archived=archivedGuidance(m.version);
@@ -104,18 +105,20 @@ export function guidance(m, f, keys) {
         [play.body,...f.rideInputs.map(p=>p.body)].map(b=>b?"Body":"Head").join(" › ")+" · Dodge cancels" :
       play.queued>f.age ? (play.body?"Body hook queued":"Punch queued") : next ?
         (m.version>=31 && (m.options.mode!=="training" || m.options.drill==="thunder")?"Punch head · Kick body · Alternate all three":open?"Punch now":"Punch to queue") : "Finishing the mount";
-    const escape=defend && matKick(m,f);
+    const defense=defend && groundedDefenseCue(m,f,f.guard);
+    const escape=defense && defense.kind!=="roll"?null:defend && matKick(m,f);
     const lowEscapeStamina=m.version>=39 && defend && mount && next && !open && f.stamina<6;
-    const cue=escape && escape!=="Bridge"?"Kick · "+escape+" now":defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?(lowEscapeStamina?(f.stamina>1?"Hold Guard · Escape needs stamina":"Escape needs stamina"):"Grab to escape"):"Mount ending") :
+    const mountRecovery=defend && play.id==="mount" && (play.evade && f.age>=actions.mount.contact || play.bridge);
+    const cue=mountRecovery?(play.bridge?"Bridge escape · Get ready":"Pounce avoided · Recovering"):defense?.label ?? (escape && escape!=="Bridge"?"Kick · "+escape+" now":defend ? play.bridge?"Bridge escape · Get ready":bridgeOpen(m,f)?"Guard + Grab · Bridge out":mount ? (open?"Guard the strike":next?(lowEscapeStamina?(f.stamina>1?"Hold Guard · Escape needs stamina":"Escape needs stamina"):"Grab to escape"):"Mount ending") :
       play.id==="hair_drag" && f.age>=20 && f.age<46?"Grab to break the grip":"Dodge early or hold Guard" :
       mountChoices ? choiceCue : mount ? mountedCue : play?.rise?"Stand into rear control · Guard + Action for clutch":play ? actions[play.id].name :
       opt.axis?"Grab feet to pull out · Action to return":
       opt.drag && canTurnUp(m,f,other) && f.guard?"Grab to stand behind · Punch to mount · Kick to plunge":
-      "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":"");
-    return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?"Roll":"Action",
-      grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?"Escape":"Grab",
+      "Punch elbow · Kick leg · Guard + Kick plunge · Guard + Punch mount"+(opt.drag?" · Grab hair":""));
+    return {mat:true,cue,action:opt?.axis?"Return":canCover(m,f,other)?"Cover":defend?(escape==="Roll"?"Roll":"Wait"):"Action",
+      grab:opt?.axis?"Pull out":opt?.drag?"Drag":defend?(escape==="Bridge"?"Guard + Grab":escape==="Kick off"||escape==="Break"?"Escape":"Wait"):"Grab",
       punch:mountChoices?"Head strike":opt?.body?(f.guard?"Mount":"Elbow"):"Punch",
-      kick:defend && m.version>=38 ? escape || (open?"Guard now":"Wait") : (mountChoices || m.version<39 && mount && !defend && next && !play.bridge && m.version>=28)?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
+      kick:mountRecovery?"Wait":defend && m.version>=38 ? escape || (open?"Guard now":"Wait") : (mountChoices || m.version<39 && mount && !defend && next && !play.bridge && m.version>=28)?"Body hook":opt?.body?(f.guard?"Plunge":"Leg drop"):"Kick",
       guard:"Guard",defense:cue,open};
   }
   if(m.version>=39 && (f.mode==="grip" || f.mode==="held")) {

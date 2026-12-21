@@ -519,6 +519,9 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     }
     if((defense.act==="grapple"||defense.act==="dodge") && p.stamina>=6 &&
         !danger && t<=blows.at(-1)) {
+      // A strike can move from the queue into g.press on this very tick.
+      // Close that local copy before state() clears the previous plan.
+      cancelRide(m,f,g,"escaped");
       p.stamina-=6;release(true);return mask;
     }
   }

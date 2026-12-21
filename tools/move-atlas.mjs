@@ -19,6 +19,7 @@ const fit=pair=>Promise.all(pair.map(async id=>{
  return buildActor(id,model.scene);
 }));
 let actors=await fit(ids);
+import {mountSequence,scenarios} from './mount-sequence.mjs';
 import {postSequence} from './post-sequence.mjs';
 import {coverSequence} from './cover-sequence.mjs';
 import {cornerSequence} from './corner-sequence.mjs';
@@ -170,6 +171,15 @@ async function writeSequenceAtlas(title){
  const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
  const data=JSON.stringify(rows).replaceAll('<','\\u003c');
  await writeFile(out+'/FRWF2-'+title+'.html',template.replace('/*DATA*/',()=>data).replace('/*RUNS*/','0'));
+}
+if(process.argv.includes('--mounts')){
+ for(const kind of Object.keys(scenarios)){
+  actors=await fit(ids);
+  const row=mountSequence(kind,{sample});
+  rows.push({...row,focus:row.impact.at(-1).t,review:poseMetrics(row.frames)});
+ }
+ await writeSequenceAtlas('Mounts');
+ process.exit(0);
 }
 if(process.argv.includes('--posts')){
  for(const act of ['fly','jump','kung','smack']){

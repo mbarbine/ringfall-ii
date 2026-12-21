@@ -39,7 +39,7 @@ export function matMotion(a,f) {
   const bridge=g.bridge?(t-g.bridge.t)/27:0;
   // These presentation beats are derived from authority age; they never
   // advance the match or depend on render cadence.
-  const bridgeAge=free && g.bridge ? t-g.bridge.t : -1;
+  const bridgeAge=(free || a.rules>=39) && g.bridge ? t-g.bridge.t : -1;
   const bridgeLift=bridgeAge>=0?smooth((bridgeAge-2)/7)*(1-smooth((bridgeAge-11)/9)):0;
   const bridgeCatch=bridgeAge>=0?smooth((bridgeAge-8)/6)*(1-smooth((bridgeAge-18)/8)):0;
   const contact=a.rules>=39?groundContactResponse(g,t,impact):null;
@@ -310,9 +310,9 @@ export function matLimbs(actor,f,partner,other) {
       const back=id==="head_plunge";
       const z=legDrop?(lead?.99:.55):back?-.83:mount?-.42:-.33;
       const width=mount?.39:legDrop?lead?.03:.55:lead?.27:.46;
-      // The free mount can hold this kneeling pose indefinitely. Use the
+      // Keep both mounted variations above the canvas. Use the
       // existing length-preserving knee swivel only once the mount lands.
-      const constrained=mount && actor.rules>=39 && f.matPlay.freestyle && f.matPlay.landed;
+      const constrained=mount && actor.rules>=39 && f.matPlay.landed && !f.matPlay.bridge;
       if(constrained){
         mountFloor.tip=actor.root.position.y+c.ankle.y;
         // Leave room for the skinned knee shell, not just its joint center.
@@ -351,7 +351,8 @@ export function matLimbs(actor,f,partner,other) {
         arm.tip.getWorldPosition(elbowHand).lerp(markTarget,punch);
         aimAt(arm.lower,arm.tip,elbowHand);
       } else if(mount&&lead&&punch) {
-        const active=f.matPlay.freestyle && f.matPlay.freeStrike;
+        const active=f.matPlay.freestyle ? f.matPlay.freeStrike :
+          f.matPlay.queued ? {at:f.matPlay.queued} : null;
         const covering=active && other?.guard && other.stamina>=4 &&
           t<active.at ? smooth((t-active.at+6)/6) : pose.guardImpact;
         const screen=covering && partner.contacts.find(c=>c.side===-side)?.arm;
