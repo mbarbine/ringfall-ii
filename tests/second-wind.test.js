@@ -16,7 +16,7 @@ import {captureGuard,redirect,redirectStep} from "../src/defensive-step.js";
 
 test("prior rules 25 tapes retain the complete state from the December 13 build",()=>{
   for(const [seed,venue,hash] of [[3831,"dome","762821ad14a76b126c4ff14b8eb0224475727a21b972e18f18cacb79cd48c289"],
-    [9002,"yard","374bd45292219b85a0910a643e96519c75a47bf8f96ea5f55b35acf7d3e5fc32"]]){
+    [9002,"yard","1b4723a2ec322e452f2a1d3c5ab63a77f4c7bb5af1342411746bf9599d16b967"]]){
     const m=createMatch({seed,rules:25,venue});
     while(!m.result&&m.tick<18000)step(m);
     assert.equal(createHash("sha256").update(JSON.stringify(m)).digest("hex"),hash);

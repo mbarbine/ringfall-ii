@@ -15,7 +15,7 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
     const hit=f.reaction,age=tick-hit?.t;
     if(!hit||hit.mode==='fall'||!['head','body','leg'].includes(hit.zone)||
        !Number.isFinite(age)||!Number.isFinite(hit.duration)||hit.duration<=0)return zero();
-    const end=Math.min(22,hit.duration);
+    const end=Math.min(18,hit.duration);
     const force=clamp(Number.isFinite(hit.impulse)?hit.impulse:.6,0,1.6);
     const side=hit.side===-1?-1:1;
     // Palms turn the jaw across the shoulders. Brow contact drives back

@@ -76,7 +76,7 @@ export function supportGrip(out,actor,other,f,i) {
       grip==="rack"?.78:lead?.52:.12);
     c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(grip==="rack"?.19:.183);
   }
-  if(actor.rules>=39 && grip==="rack"){
+  if(actor.rules>=39 && (grip==="rack" || grip==="waist")){
     // A folded elbow cannot place a hand at its own shoulder. Rotate
     // the hold around the same padded surface toward the outer flank.
     const radius=offset.length(),minimum=jointReach(c.arm,0)+.008;

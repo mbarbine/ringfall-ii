@@ -18,7 +18,10 @@ export function fitLiftSupport(owner,receiver,f,p) {
     f.rack || lowThrow(f.action) || f.rear)return;
   // Let the released body follow its flight path. Carrying a reach
   // correction past release makes it catch up abruptly in the last frames.
-  const u=throwStage(f),weight=supportWeight(u)*(owner.rules>=39?liftSupportFade(u):1-smooth((u-.48)/.15));
+  const u=throwStage(f);
+  // A turn-out lands on the physical flight clock even when rotation lags.
+  const release=p.releaseMove?.escape ? Math.max(u,p.age/p.duration) : u;
+  const weight=supportWeight(u)*(owner.rules>=39?liftSupportFade(release):1-smooth((u-.48)/.15));
   owner.supportResidual=0;
   if(!weight)return;
   if(owner.rules>=39){

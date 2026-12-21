@@ -11,12 +11,12 @@ test('match entry initializes feedback before the shared reset path',()=>{
   assert.match(main,/import\s*\{createOptionalFeedback\}\s*from\s*"\.\/optional-feedback\.js";/);
   const init=main.match(/^const optionalFeedback=createOptionalFeedback\([^\n]+\);$/m);
   assert.ok(init,'optionalFeedback must be initialized');
-  const opening=main.match(/function beginView\(\) \{\s*(?:\$\("game"\)\.classList\.remove\("eliminated-seat"\);\s*)?runtimeBoundary\.clear\(\);\s*optionalFeedback\.reset\(\);/);
+  const opening=main.match(/function beginView\(\) \{\s*closeLocalReservations\(\);\s*(?:\$\("game"\)\.classList\.remove\("eliminated-seat"\);\s*)?runtimeBoundary\.clear\(\);\s*optionalFeedback\.reset\(\);/);
   assert.ok(opening,'shared match reset path');
   assert.ok(init.index<opening.index);
   let clears=0;
   runInNewContext(init[0]+'\n'+opening[0]+'}\nbeginView();',{
-    createOptionalFeedback,console,$:()=>({classList:{remove(){}}}),runtimeBoundary:{clear(){clears++;}},
+    createOptionalFeedback,console,closeLocalReservations(){},$:()=>({classList:{remove(){}}}),runtimeBoundary:{clear(){clears++;}},
   });
   assert.equal(clears,1);
 });

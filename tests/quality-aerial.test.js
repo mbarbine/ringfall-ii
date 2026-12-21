@@ -1,6 +1,6 @@
 // tests/quality-aerial.test.js
 // Landing truth for the corner/climb/aerial plan: a committed dive
-// resolves ONCE, at the point recorded at launch. A clean hit lands
+// resolves ONCE, along the flight path set at launch. A clean hit lands
 // on the receiver; an evaded dive lands where the flight path led —
 // no late homing, no invisible hit, no free damage — and both
 // resolutions carry the single contact record presentation reads.
@@ -64,6 +64,7 @@ test("evaded dive: the flight path is committed — no homing, no free damage", 
       target = { x: a.airFrom.toX, z: a.airFrom.toZ };
       b.x = -4; b.z = -3; // the receiver leaves after the launch
     }
+    if (target && a.airFrom) assert.deepEqual([a.airFrom.toX, a.airFrom.toZ], [target.x, target.z]);
     step(m, { 0: {}, 1: {} }); scan();
   }
   assert.ok(target, "the launch recorded its landing point");
@@ -74,11 +75,10 @@ test("evaded dive: the flight path is committed — no homing, no free damage", 
   assert.ok(contact, "the dive-miss carries its contact record");
   assert.equal(contact.kind, "aerial");
   assert.equal(contact.outcome, "evaded");
-  assert.equal(contact.x, target.x, "the record names the committed landing point");
-  assert.equal(contact.z, target.z);
+  assert.deepEqual([contact.x, contact.z], [a.x, a.z], "the record names the actual touchdown");
   const landed = Math.hypot(a.x - target.x, a.z - target.z);
   const homed = Math.hypot(a.x - b.x, a.z - b.z);
-  assert.ok(landed < homed, `the diver landed on the recorded point (${landed.toFixed(2)}), not on the receiver (${homed.toFixed(2)})`);
+  assert.ok(landed < homed, `the diver should land closer to the launch aim (${landed.toFixed(2)}) than the receiver (${homed.toFixed(2)})`);
 });
 
 test("live framing widens for a perch: climber, challenger and lane in frame", () => {

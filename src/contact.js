@@ -338,7 +338,7 @@ export function plantFeet(actor, f, tick) {
         // Set the lead foot first, keeping the trailing boot under the load.
         const plant=ease((f.age-(lead?0:3))/7);
         goal.lerp(from,1-plant);
-        goal.y+=.026*Math.sin(Math.PI*plant);
+        goal.y+=.014*Math.sin(Math.PI*plant);
         // Return to the stance in two steps before the impact clock ends.
         const settle=ease((u-(lead?.84:.72))/(lead?.16:.19));
         // Anticipate the compact resting stance instead of snapping inward on impact.
@@ -682,9 +682,10 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
       // Preserve the published lift path for every historical pose graph.
       const edge=fitted?ease((margin-Math.sqrt(radial))/.06):1;
       // Let a rotating rack pass around the crown instead of driving the
-      // hips forward against the supporting hand. Blend both boundaries.
+      // hips forward against the supporting hand. Only blend toward radial
+      // separation once the trunk is in front, so the push cannot reverse.
       const around=receiver.rules>=39 && throws[f.action]?.grip==="rack"?
-        ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
+        ease(along/.15)*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
       let push=Math.min(fitted?.58:.36,offset)*edge;
       if(around){
         const gap=ribs.length();
@@ -1020,7 +1021,9 @@ function meetShoulder(actor,f,partner,p) {
     partner.bones.pelvis.getWorldPosition(grip);
     actor.root.getWorldQuaternion(rootQ);
     const braking=clamp(-time*.055,0,.13);
-    rib.add(offset.set(-side*.055,actor.rules>=39 && f.hit?-.055:-.095,(actor.rules>=38?-.191:-.196)-braking).applyQuaternion(rootQ));
+    const scored=actor.rules>=39 && f.hit;
+    const depth=scored ? -.166 : actor.rules>=38 ? -.191 : -.196;
+    rib.add(offset.set(-side*(scored ? .04 : .055),scored ? -.055 : -.095,depth-braking).applyQuaternion(rootQ));
     if(f.hit)actor.impactMark={action:f.action,target:f.target,tick,start:tick-f.age,range,
       point:rib.clone(),grip:grip.clone()};
   }
