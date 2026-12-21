@@ -2926,6 +2926,10 @@ function resetGym(practice,keepPress=false) {
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
   match=createMatch(gym.openRulesCard??gameOptions);
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
+  // Restarted ticks and action serials must not borrow the preceding card's evidence.
+  visualAudit?.reset();
+  gameplayEvidence?.reset();
+  combatLiveness?.reset();
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
