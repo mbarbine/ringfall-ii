@@ -42,7 +42,7 @@ for(const [index,wrestler] of roster.entries()){
       active=key;
       for(const e of m.events){
         if(e.n<=serial||e.slot!==seat)continue;
-        const move=e.move??e.moveId, result=outcome(e);
+        const move=e.moveId??e.move, result=outcome(e);
         if(!registry[move]||!result)continue;
         const row=bucket(wrestler.id,move);
         row[result]++;
@@ -87,3 +87,4 @@ function render(){
 </script></html>`;
 await writeFile(join(out,'Ringfall-Roster-Move-Evidence.html'),html);
 console.log(JSON.stringify({wrestlers:roster.length,catalog:catalog.length,runs:runs.length,observedIds:new Set(Object.values(evidence).flatMap(v=>Object.keys(v))).size,observedPairs:Object.values(evidence).reduce((n,v)=>n+Object.keys(v).length,0),ticks:runs.reduce((n,r)=>n+r.ticks,0)}));
+
