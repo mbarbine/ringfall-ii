@@ -23,6 +23,10 @@ test("recorded exhibition highlight rewinds, plays, pauses, and hands back the c
   await expect(timeline).toHaveAttribute("max",String(recorded));
   await page.locator("#prev").click();
   await expect(timeline).toHaveValue(String(early+53));
+  // A one-tick step stays within the clip. A free seek leaves chapter playback.
+  await expect(call).toHaveAttribute("data-highlight-phase","aftermath");
+  await timeline.press("Home");
+  await expect(timeline).toHaveValue("0");
   await expect(call).not.toHaveAttribute("data-highlight-phase",/.+/);
   expect(errors).toEqual([]);
 });

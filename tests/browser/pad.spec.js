@@ -94,7 +94,7 @@ test("phone and tablet retain reachable primaries through rotation and keep Dodg
       await page.locator("#more-moves").tap();
       await expect(page.locator('#moves-tray [data-control="headbutt"]')).toBeVisible();
       await expect(page.locator('#moves-tray [data-control="throw"]')).toBeVisible();
-      const advancedIssues=await page.locator("#moves-tray button").evaluateAll(nodes=>{
+      const advancedIssues=await page.locator("#moves-tray button:visible").evaluateAll(nodes=>{
         const boxes=nodes.map(node=>({label:node.textContent,box:node.getBoundingClientRect()}));
         return boxes.flatMap(({label,box:b},i)=>{
           const bad=[];

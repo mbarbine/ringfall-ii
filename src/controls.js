@@ -116,6 +116,7 @@ export function guidance(m, f, keys, aim={}) {
       ...(f.rideInputs??[]).map(input=>input.body),
     ] : [];
     const choiceCue=pending.length?pending.map(body=>body?"Body":"Head").join(" › ")+" queued"+(canBufferMount?" · Dodge clears uncommitted taps":""):
+      !canBufferMount && open ? "Punch now for a head strike · Kick for a body hook" :
       "Punch: Head strike · Kick: Body hook · Choose either";
     const mountedCue=play?.bridge?"Losing the mount":!play?.landed ? "Recovering from the pounce" :
       m.version>=31 && play.queued>f.age && f.rideInputs?.length ?

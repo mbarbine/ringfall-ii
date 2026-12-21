@@ -39,3 +39,13 @@ test("grounded coach doesn't recommend an unaffordable escape",()=>{
   assert.equal(guidance(m,p,keys).kick,"Wait");
 });
 
+
+test("mat practice shows the first strike window and acknowledges a queued punch",()=>{
+  const {m,f,advance}=mount(0);
+  m.options.mode="training";
+  m.options.drill="mat";
+  for(let i=0;i<34;i++)advance();
+  assert.match(guidance(m,f,keys).cue,/Punch now.*Kick/);
+  advance({act:"punch"});
+  assert.match(guidance(m,f,keys).cue,/Head queued/);
+});
