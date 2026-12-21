@@ -31,6 +31,10 @@ import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
 import {attachCalls,nextCombo} from "./call-pad.js";
+import {attachContextLayout} from "./context-control-layout.js";
+import {objectContext,objectLiftPriority} from "./object-context-calls.js";
+import {previewContextTarget} from "./context-target.js";
+import {arenaContextAdvice} from "./arena-context-calls.js";
 import {variation} from "./variations.js";
 import {breakoutCue} from "./struggle.js";
 import {BoutStory,encoreGoals} from "./bout-story.js";
@@ -221,6 +225,7 @@ function closeLocalReservations(){
 }
 input.onClear=closeLocalReservations;
 const showCalls=attachCalls($("calls"),input);
+attachContextLayout($("game"));
 const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
@@ -1240,8 +1245,11 @@ function paintHud(m = match) {
   const spot = partnerSpot(m, p);
   const path = p.mode==="carrier" && landingPath(p);
   const carryLanding = path && landingAt(m,path.x,path.z,p.outside,path.angle);
+  const contextualTarget=m.version>=39?previewContextTarget(m,p,input.aim):nearest(m,p);
   const gear = heldPiece(m, p.slot),
-    loose = p.mode === "ready" && loosePiece(m, p);
+    loose = p.mode === "ready" && !(m.version>=39&&objectLiftPriority(m,p,contextualTarget)) && loosePiece(m, p);
+  const objectGuide=objectContext(m,p,contextualTarget,input.aim.guard,input.aim);
+  const arenaGuide=arenaContextAdvice(m,p,contextualTarget,input.aim.guard);
   $("coach").textContent =
     m.version >= 6 && canFeint(p) && !gear
       ? "Punch now to break the taunt · Hold Guard for a body shot"
@@ -1355,7 +1363,8 @@ function paintHud(m = match) {
     else if (p.mode === "ready" && p.launch)
       $("coach").textContent = "Off the ropes · Punch to strike · Guard to brake";
     else if (p.mode === "ready" && (nearX || nearZ))
-      $("coach").textContent = nearX && nearZ ? "Action to climb · Outward + Action to exit" :
+      $("coach").textContent = m.version>=39?"Near the ropes · Move closer for exit or corner actions":
+        nearX && nearZ ? "Action to climb · Outward + Action to exit" :
         "At the ropes · Action to exit · Run into them to rebound";
   }
   // A pin takes precedence over climbing or exiting at a turnbuckle.
@@ -1372,7 +1381,7 @@ function paintHud(m = match) {
     const advice=runwayAdvice(m,p,input.keys,mobile.matches);
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
   }
-  const tip = guidance(m,p,input.keys,input.aim);
+  const tip = guidance(m,p,input.keys,input.aim,contextualTarget);
   const localLandingCalls=!ws&&!gym&&!training&&!replay&&!m.result&&m.version>=39&&m.options.mode==="singles";
   const localGround=!ws&&!replay&&!m.result&&m.version===39&&!!(gym?.openRulesCard||gym?.lesson===freeMountLesson);
   const callsVisible=showCalls(m,p,nearest(m,p),tip,gear,!!replay,localLandingCalls,localGround);
@@ -1405,12 +1414,13 @@ function paintHud(m = match) {
   $("game").dataset.parry=response?.stage??"";
   if(response?.stage)$("coach").style.setProperty("--remaining",Math.round(response.fill*100)+"%");
   const primary=m.version>=21;
-  const action=primary && contextualChoice(m,p,nearest(m,p),{...input.aim,act:"action"});
-  const jump=primary && contextualChoice(m,p,nearest(m,p),{...input.aim,act:"jump"});
-  const actionWord=action?.word==="Action" && !aim?.command ? aim?.word??tip.action : action?.word;
+  const action=primary && contextualChoice(m,p,contextualTarget,{...input.aim,act:"action"});
+  const jump=primary && contextualChoice(m,p,contextualTarget,{...input.aim,act:"jump"});
+  const actionWord=arenaGuide?.action??(objectGuide?.primary&&action?.word==="Pick up"?objectGuide.primary:
+    action?.word==="Action" && !aim?.command ? aim?.word??tip.action : action?.word);
   label(padLabels.action,carry?.action ?? actionWord ?? aim?.word ?? tip.action);
   padLabels.action.dataset.command = primary?"action":carry?.command ?? aim?.command ?? "action";
-  padLabels.action.classList.toggle("urgent",!!(action?.urgent??carry?.urgent??aim?.urgent));
+  padLabels.action.classList.toggle("urgent",!!(arenaGuide?.urgent??action?.urgent??carry?.urgent??aim?.urgent));
   const localControls=!training&&!m.standCount&&(p.mode!=="throw"||callsVisible||gym?.openRulesCard)
     ? localCombatAdvice(m,p,nearest(m,p),input.aim,venues[m.options.venue],canCover,legalLocalSenton,{network:ws,replay,gym},earlyRunRoute)
     : null;
@@ -1624,6 +1634,8 @@ function paintHud(m = match) {
   const aimed=directedKickCue(localControls?.directedKick);
   if(aimed && !lift && !reply && !targetKick)label(coach,aimed);
   if(!lift && !reply && localControls?.punch)label(padLabels.punch,localControls.punch);
+  if(objectGuide?.punch)label(padLabels.punch,objectGuide.punch);
+  if(objectGuide?.kick)label(padLabels.kick,objectGuide.kick);
   if(Object.keys(rush).length && !lift && !m.pin && !m.lock && !reply)
     label(coach,localControls?.kick || localControls?.punch ? (p.jumpRun?"Air":"Sprint")+" · Punch or Kick · Diagonal for alternate" : (p.jumpRun?"Air":"Sprint")+" · Steer across for a second set · "+(rush.fly?.startsWith("★")?"Fly for "+rush.fly:["kung","smack","headbutt","fly"].map(hintKey).filter(Boolean).join(" / ")));
   if(!replay && !training && !lift && !chase && !response && !m.pin && !m.lock && !m.standCount) {
@@ -1653,6 +1665,10 @@ function paintHud(m = match) {
   const lessonCue=gripGuide && tip.gripLesson && !p.commit && !p.pendingPresses?.length;
   coach.classList.toggle("grip-action-guide",!!gripGuide && !lessonCue);
   if(gripGuide)label(coach,lessonCue?tip.cue:gripGuide);
+  const contextGuide=p.mode!=='ready'&&p.mode!=='carrier'&&arenaGuide?.cue?arenaGuide:
+    objectGuide?.cue?objectGuide:arenaGuide;
+  if(!replay&&contextGuide?.cue&&(!response||p.mode==='carrier')&&!fightOut&&!timing?.cue&&
+     !m.pin&&!m.lock&&!m.standCount&&!m.intermission)label(coach,contextGuide.cue);
   if(reply)paintCounter(response);
   if(gym) {
     $("pace").hidden=true;
@@ -1669,8 +1685,8 @@ function paintHud(m = match) {
     $("match-meter").hidden=true;
     label(coach,m.result?"Eliminated":"Eliminated · Watching · "+m.players.filter(f=>!f.eliminated).length+" remaining");
   } else if(!replay && p.mode==="apron"){
-    label(coach,apronWindow(p.age)?(mobile.matches?"Action":hintKey("action")||"Action")+" NOW · Pull yourself back in":
-      p.age<22?"Hang on · wait for the rope-save cue":"Losing grip");
+    label(coach,arenaGuide?.cue??(apronWindow(p.age)?(mobile.matches?"Action":hintKey("action")||"Action")+" NOW · Pull yourself back in":
+      p.age<22?"Hang on · wait for the rope-save cue":"Losing grip"));
   }
 }
 async function getArena(rules = currentRules) {

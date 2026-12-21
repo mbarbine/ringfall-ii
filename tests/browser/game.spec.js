@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 async function training(page, drill) {
   await page.goto("/");
   await page.locator("[data-mode=training]").click();
-  if(drill==="throw" && process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
+  if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
     await page.locator("#controls").click();
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#close-help").click();
@@ -403,7 +403,7 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
 
 test("the backstage practice drill accepts a player-steered shoulder carry and a powerbomb through a real table", async ({
   page,
-}) => {
+}, info) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await training(page, "wreckage");
@@ -411,20 +411,25 @@ test("the backstage practice drill accepts a player-steered shoulder carry and a
   await expect(page.locator("#coach")).toContainText("Lift");
   await page.keyboard.press("f");
   await expect(page.locator("#coach")).toContainText("Carry");
+  await expect(page.locator("#more-moves")).toHaveAttribute("aria-expanded","false");
+  await expect(page.locator("#calls button:visible")).toHaveText([
+    "Dome Powerbomb","Avalanche Powerslam","Sidewinder Toss","Valley Driver",
+  ]);
   await page.keyboard.down("w");
   try {
-    await expect(page.locator("#coach")).toContainText("land on Table", {
+    await expect(page.locator("#coach")).toContainText("Aim: Table", {
       timeout: 20000,
     });
   } finally {
     await page.keyboard.up("w");
   }
-  await page.keyboard.press("j");
+  await page.locator("#calls").getByRole("button",{name:"Dome Powerbomb",exact:true}).click();
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete", {
     timeout: 30000,
   });
   await page.getByRole("button", { name: "Impact replay" }).click();
   await expect(page.locator("#replay-name")).toHaveText("Through the table");
+  await info.attach("table-carry-impact",{body:await page.screenshot({timeout:10000}),contentType:"image/png"});
   expect(errors).toEqual([]);
 });
 

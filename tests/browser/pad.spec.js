@@ -2,11 +2,12 @@
 import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { controlLayout } from "./context-layout.mjs";
 
 const pad=(page,key)=>page.locator('.buttons [data-primary][data-control="'+key+'"]');
 async function training(page,drill) {
   await page.goto("/?mode=training&drill="+drill);
-  if(drill==="throw" && process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
+  if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
     await page.locator("#controls").click();
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#close-help").click();
@@ -77,39 +78,11 @@ test("phone and tablet retain reachable primaries through rotation and keep Dodg
       await expect(page.locator("#more-moves")).toHaveAttribute("aria-expanded","false");
       await expect(page.locator("#calls")).toBeVisible();
       await expect(page.locator("#calls button:visible")).toHaveCount(4);
-      const issues=await page.evaluate(()=>{
-        const nodes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock,#hardline,#rough button,#calls button")]
-          .filter(node=>node.getClientRects().length && getComputedStyle(node).visibility!=="hidden");
-        const issues=[];
-        for(const [i,node] of nodes.entries()) {
-          const b=node.getBoundingClientRect();
-          if(b.left<0 || b.top<0 || b.right>innerWidth+.01 || b.bottom>innerHeight+.01 ||
-              node.tagName==="BUTTON" && Math.min(b.width,b.height)<44)issues.push("clipped target "+node.textContent);
-          for(const prior of nodes.slice(0,i)) {
-            const a=prior.getBoundingClientRect();
-            if(b.right>a.left && b.left<a.right && b.top<a.bottom && b.bottom>a.top)
-              issues.push("overlap "+node.textContent+" / "+prior.textContent);
-          }
-        }
-        return issues;
-      });
-      expect(issues).toEqual([]);
+      await expect.poll(async()=>(await controlLayout(page)).issues,{timeout:15000}).toEqual([]);
       await page.locator("#more-moves").tap();
       await expect(page.locator('#moves-tray [data-control="headbutt"]')).toBeVisible();
       await expect(page.locator('#moves-tray [data-control="throw"]')).toBeVisible();
-      const advancedIssues=await page.locator("#moves-tray button:visible").evaluateAll(nodes=>{
-        const boxes=nodes.map(node=>({label:node.textContent,box:node.getBoundingClientRect()}));
-        return boxes.flatMap(({label,box:b},i)=>{
-          const bad=[];
-          if(b.left<0 || b.top<0 || b.right>innerWidth+.01 || b.bottom>innerHeight+.01 ||
-             Math.min(b.width,b.height)<44)bad.push("unreachable "+label);
-          for(const {label:prior,box:a} of boxes.slice(0,i))
-            if(b.right>a.left && b.left<a.right && b.top<a.bottom && b.bottom>a.top)
-              bad.push("overlap "+label+" / "+prior);
-          return bad;
-        });
-      });
-      expect(advancedIssues).toEqual([]);
+      await expect.poll(async()=>(await controlLayout(page)).issues,{timeout:15000}).toEqual([]);
       await page.locator("#more-moves").tap();
       if(width===390)await capture(page,"combat-pad-phone");
       if(width===844)await capture(page,"combat-pad-landscape");

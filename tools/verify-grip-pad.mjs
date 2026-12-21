@@ -5,9 +5,11 @@ import {existsSync,readFileSync} from 'node:fs';
 
 // Run the real shortcut component and CSS on a paused simulation tick so
 // that a slow compositor cannot step over the 16-tick response window.
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.FRWF_CHROMIUM||undefined});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+ const settleLayout=()=>page.evaluate(()=>new Promise(resolve=>
+  requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{
@@ -22,6 +24,7 @@ try{
  await page.goto('http://localhost/');
  await page.evaluate(async()=>{
   const {attachCalls}=await import('/src/call-pad.js');
+  const {attachContextLayout}=await import('/src/context-control-layout.js');
   const {guidance}=await import('/src/controls.js');
   const {createMatch,step}=await import('/src/simulation.js');
   const {rearSequence}=await import('/tools/rear-sequence.js');
@@ -29,6 +32,7 @@ try{
   const $=id=>document.getElementById(id);
   $('desk').hidden=true;$('game').hidden=false;
   const input={keys:{},aim:{}},root=$('calls'),paint=attachCalls(root,input);
+  attachContextLayout($('game'));
   const m=createMatch({mode:'singles',ids:['chelsea','wrecking_ball'],gripPolicy,seed:17});
   const [a,b]=m.players;
   Object.assign(a,{x:-.5,z:0,angle:Math.PI/2});
@@ -70,6 +74,7 @@ try{
   await page.setViewportSize({width,height});
   for(const seat of [0,1])for(const expanded of [false,true]){
    await page.evaluate(([s,x])=>window.padCase(s,x),[seat,expanded]);
+   await settleLayout();
    const checks=await page.locator('#calls button:visible').evaluateAll(items=>items.map(item=>{
     const r=item.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
     const obstructions=[...document.querySelectorAll('#moves-tray button,#director button,.buttons button')].filter(el=>{
@@ -89,6 +94,7 @@ try{
   for(const slot of [0,1])for(const expanded of [false,true]){
    for(const [i,id] of [[0,'german_suplex'],[1,'full_nelson_slam'],[3,'olympic_slam']]){
     await page.evaluate(args=>window.rearCase(...args),[id,slot,expanded]);
+    await settleLayout();
     const button=page.locator('#calls button').nth(i);
     const box=await button.boundingBox();
     assert.ok(box&&box.height>=44&&box.width>=44);

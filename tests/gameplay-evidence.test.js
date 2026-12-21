@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGameplayEvidence} from '../src/gameplay-evidence.js';
+import {createMatch,step} from '../src/simulation.js';
+import {heldPiece,updatePiece} from '../src/environment.js';
 const names=['pelvis','abdomen','chest','head','leftHand','rightHand','leftFoot','rightFoot'];
 const matrix=()=>[1,0,0,0,0,1,0,0,0,0,1,0,.2,1,.3,1];
 const rig=()=>({bones:Object.fromEntries(names.map(n=>[n,{matrixWorld:{elements:matrix()}}]))});
@@ -92,3 +94,108 @@ test('contact evidence retains loss and participants, and lifetime totals surviv
  assert.equal(r.missing,0);assert.equal(r.duplicates,0);
  a.reset();assert.equal(a.report(true).impactIntegrity.observed,0);
 });
+
+for(const seat of [0,1])for(const kind of ['chair','bin']){
+ test('actual '+kind+' pickup, ownership and throw evidence remains immutable and bounded in seat '+seat,()=>{
+  const m=createMatch({rules:39,mode:'singles',venue:'yard',ids:['chad','dale'],seed:921,closeStart:true});
+  const f=m.players[seat],p=m.players[1-seat],a=createGameplayEvidence(2);
+  Object.assign(f,{x:0,z:0,angle:0,stamina:100,outside:false});
+  Object.assign(p,{x:0,z:3.2,angle:Math.PI,stamina:100,hp:100,poise:100,outside:false});
+  updatePiece(m,kind,{x:.6,z:0,outside:false,owner:null});
+  const livePiece=()=>m.objects.find(o=>o.kind===kind);
+  const capturedPiece=report=>report.latest.objects.find(o=>o.kind===kind);
+  let press=0;
+  const play=(command={})=>{
+   step(m,{[seat]:command.act?{...command,pressId:++press}:command,[1-seat]:{}});
+   a.authority(m);
+  };
+  const until=predicate=>{
+   for(let i=0;i<120&&!predicate();i++)play();
+   assert.ok(predicate(),'The native object lifecycle did not reach its expected stage');
+  };
+
+  const before=JSON.stringify(m),uses=livePiece().uses;
+  a.authority(m);
+  assert.equal(JSON.stringify(m),before,'Observation must not change authority');
+  assert.equal(a.report().latest.objects.length,m.objects.length);
+  assert.deepEqual(a.report().latest.table,{x:m.table.x,z:m.table.z,broken:m.table.broken});
+  assert.equal(capturedPiece(a.report()).owner,null);
+  assert.equal(capturedPiece(a.report()).uses,uses);
+
+  play({act:'prop'});
+  assert.equal(f.mode,'pickup');
+  const reaching=a.report();
+  assert.equal(capturedPiece(reaching).pickupSlot,seat);
+  assert.equal(capturedPiece(reaching).owner,null);
+  assert.equal(reaching.eventCounts['gear-reach'],1);
+
+  until(()=>heldPiece(m,seat)?.kind===kind&&f.mode==='ready');
+  const owned=a.report();
+  assert.equal(capturedPiece(owned).owner,seat);
+  assert.equal(capturedPiece(owned).pickupSlot,null);
+  assert.equal(owned.eventCounts.pickup,1);
+  assert.equal(capturedPiece(reaching).owner,null,'An older pickup snapshot must stay unchanged');
+
+  play({act:'throw'});
+  assert.equal(f.action,'prop_throw');
+  const gathering=a.report(),releaseAt=livePiece().windup.at;
+  assert.ok(releaseAt>m.tick);
+  assert.equal(capturedPiece(gathering).windupAt,releaseAt);
+  assert.equal(capturedPiece(gathering).owner,seat);
+  assert.equal(capturedPiece(gathering).airborne,false);
+  assert.equal(capturedPiece(gathering).uses,uses);
+
+  until(()=>!!livePiece().flight);
+  const released=a.report();
+  assert.equal(m.tick,releaseAt);
+  assert.equal(capturedPiece(released).releasedAt,releaseAt);
+  assert.equal(capturedPiece(released).owner,null);
+  assert.equal(capturedPiece(released).windupAt,null);
+  assert.equal(capturedPiece(released).airborne,true);
+  assert.equal(capturedPiece(released).uses,uses-1);
+  assert.equal(capturedPiece(gathering).owner,seat);
+  assert.equal(capturedPiece(gathering).windupAt,releaseAt);
+  assert.equal(capturedPiece(owned).uses,uses);
+
+  until(()=>m.events.some(e=>e.type==='gear-hit'&&e.prop===kind));
+  const settled=a.report(),contact=settled.events.find(e=>e.type==='gear-hit');
+  const nativeContact=m.events.find(e=>e.type==='gear-hit'&&e.prop===kind);
+  assert.ok(p.hp<100);
+  assert.equal(capturedPiece(settled).airborne,false);
+  assert.equal(capturedPiece(settled).owner,null);
+  assert.equal(capturedPiece(settled).uses,uses-1);
+  assert.equal(capturedPiece(released).airborne,true);
+  assert.deepEqual(settled.events.map(e=>e.type),['gear-throw','gear-hit']);
+  assert.deepEqual(settled.eventCounts,{'gear-reach':1,pickup:1,'gear-throw':1,'gear-hit':1});
+  assert.equal(contact.prop,kind);
+  assert.equal(contact.move,'prop_throw');
+  assert.equal(contact.moveId,'env_'+kind+'_hurl');
+  assert.equal(contact.attacker,seat);
+  assert.equal(contact.defender,1-seat);
+  assert.equal(contact.loss,nativeContact.loss);
+  assert.equal(settled.events[0].prop,kind);
+  assert.equal(settled.totalFrames,0,'Authority collection does not need synthetic render rigs');
+  assert.equal(settled.invalid,0);
+
+  const authorityBeforeCopy=JSON.stringify(m),retainedContact=structuredClone(contact);
+  capturedPiece(settled).owner=99;
+  capturedPiece(settled).uses=99;
+  settled.latest.table.broken=!settled.latest.table.broken;
+  contact.prop='changed';contact.moveId='changed';settled.events.push({type:'changed'});
+  assert.equal(JSON.stringify(m),authorityBeforeCopy,'Returned evidence must not mutate the match');
+  assert.deepEqual(a.report().events.find(e=>e.type==='gear-hit'),retainedContact);
+  assert.equal(capturedPiece(a.report()).uses,uses-1);
+  assert.equal(capturedPiece(a.report()).owner,null);
+  assert.equal(a.report().latest.table.broken,m.table.broken);
+  a.authority(m);a.authority(m);
+  assert.deepEqual(a.report().eventCounts,{'gear-reach':1,pickup:1,'gear-throw':1,'gear-hit':1});
+  assert.equal(a.report().events.length,2,'Duplicate observations must respect the history bound');
+  const compact=a.report(true);
+  assert.equal(compact.events,undefined);
+  assert.deepEqual(compact.latest.objects,a.report().latest.objects);
+  a.reset();
+  assert.equal(a.report().latest,null);
+  assert.deepEqual(a.report().events,[]);
+  assert.deepEqual(a.report().eventCounts,{});
+ });
+}

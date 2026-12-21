@@ -35,12 +35,18 @@ export function createGameplayEvidence(limit=600){
   if(!m||!Array.isArray(m.players))return;
   for(const alert of pairMotion.sample(m))issue(alert.code,alert);
   metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
-  latest={tick:m.tick,phase:m.phase,players:m.players.map(state),lock:m.lock?{...m.lock}:null};
+  latest={tick:m.tick,phase:m.phase,players:m.players.map(state),lock:m.lock?{...m.lock}:null,
+    table:m.table?{x:m.table.x,z:m.table.z,broken:!!m.table.broken}:null,
+    objects:(m.objects??[]).map(o=>({kind:o.kind,x:o.x,z:o.z,outside:!!o.outside,
+      owner:o.owner??null,uses:o.uses,brokenAt:o.brokenAt??null,braced:!!o.braced,
+      pickupSlot:o.pickup?.slot??null,windupAt:o.windup?.at??null,
+      airborne:!!o.flight,releasedAt:o.releasedAt??null}))};
   impacts.observe(m.events??[]);
   for(const e of m.events??[]){
    if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
    lastEvent=e.n;
-   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,outcome:e.outcome,attacker:e.attacker,defender:e.defender,loss:e.loss,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
+   tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,moveId:e.moveId,prop:e.prop,
+    outcome:e.outcome,attacker:e.attacker,defender:e.defender,loss:e.loss,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
    counts[e.type]=(counts[e.type]??0)+1;
   }
   for(const f of m.players)for(const r of f.inputReceipts??[]){

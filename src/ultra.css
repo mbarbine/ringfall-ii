@@ -88,7 +88,7 @@
 #game.clean-feed:not(:has(#overlay:not([hidden])))>:not(canvas,#overlay,#intro){visibility:hidden!important}
 #game.clean-feed:not(:has(#overlay:not([hidden]))) .touch button{visibility:hidden!important}
 #game:has(#replay-strip:not([hidden])) .pause{visibility:hidden}
-#game #live-audio{display:grid;place-items:center;width:44px;min-height:41px;padding:0}
+#game #live-audio{display:grid;place-items:center;width:44px;min-height:44px;padding:0}
 #live-audio[aria-pressed="true"]{color:var(--gold)}
 #live-audio[aria-pressed="false"] .audible,#live-audio[aria-pressed="true"] .silent{display:none}
 #game:has(#overlay:not([hidden])) :is(.pause,#director,#feed,#coach,#match-meter){visibility:hidden}
@@ -97,7 +97,7 @@
   #game:not(.expanded) #guard-cue{display:none}
   #game:not(.expanded) #director{right:calc(var(--edge) + 50px)}
   #game #rough{bottom:calc(var(--bottom) + 38px)}
-  #game:not(.expanded) #coach{padding:5px;height:32px;display:grid;place-content:center;line-height:1.14}
+  #game #coach{padding:5px;height:32px;display:grid;place-content:center;line-height:1.14}
   #game #calls{bottom:calc(var(--bottom) + 86px)}
   #game:not(.expanded) #director button{padding:0 6px}
   #game #replay-strip{bottom:5px;gap:3px 9px;padding:5px 9px}

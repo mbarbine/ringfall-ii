@@ -859,6 +859,7 @@ dialog p {
   font:700 13px/39px Barlow,Arial,sans-serif;
 }
 #director button:hover {border-color:var(--gold)}
+#director button {min-width:44px;min-height:44px}
 #guard-cue.blocking {color:var(--gold);border-color:var(--gold)}
 #game:has(#intro:not([hidden]),#replay-strip:not([hidden])) #director {visibility:hidden}
 /* Keep the six primary actions in the same places on every screen. */
@@ -920,6 +921,7 @@ dialog p {
   #game #more-moves {position:absolute;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 10px);width:64px;height:44px;border-radius:9px;font:700 12px Arial,sans-serif}
   #moves-tray {display:flex;position:absolute;gap:5px;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 62px)}
   #game #moves-tray button {width:64px;height:44px;border-radius:9px;font-size:12px}
+  #game.expanded #director {bottom:calc(var(--bottom) + 2 * var(--unit) + 112px)}
   #match-meter.pin-meter {left:calc(var(--edge) + 2 * var(--unit) + 18px)}
 }
 /* The fight surface is played, not read: sustained presses and drags
@@ -970,10 +972,10 @@ dialog p {
   #match-meter {bottom:calc(var(--deck) + 48px);padding:6px;max-width:72vw;z-index:1}
   #frame-readout {bottom:calc(var(--deck) + 42px)}
   #director,#guard-cue {display:none}
-  #game:not(.expanded) #director.practice {display:flex;z-index:2;top:calc(var(--top) + 49px);bottom:auto;right:var(--edge)}
+  #game:not(.expanded) #director.practice {display:flex;z-index:2;top:var(--context-director-top,calc(var(--top) + 149px));bottom:auto;right:var(--edge)}
   #game:not(.expanded) #director.practice #view-angle {display:none}
   #director.practice #pace {height:44px;min-width:44px;font-variant-numeric:tabular-nums;padding:0 5px}
-  #game.expanded #director {display:flex;z-index:2;top:calc(var(--top) + 101px);bottom:auto;right:var(--edge)}
+  #game.expanded #director {display:flex;z-index:2;top:var(--context-director-top,calc(var(--top) + 249px));bottom:auto;right:var(--edge)}
   #director button {font-size:13px;line-height:42px;border-radius:9px}
   #game .pause,#game #more-moves {position:absolute;top:var(--top);bottom:auto;
     width:44px;height:44px;border:1px solid #ffffff47;border-radius:12px;background:#20232bd9;
@@ -981,9 +983,10 @@ dialog p {
   #game #more-moves {left:var(--edge)}
   #game .pause {right:var(--edge);font-size:16px}
   #moves-tray {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;gap:4px;
-    left:var(--edge);top:calc(var(--top) + 49px);width:min(308px,calc(100% - 2 * var(--edge)))}
+    left:var(--edge);top:var(--context-start,calc(var(--top) + 99px));width:min(388px,calc(100% - 2 * var(--edge)))}
   #game #moves-tray button {width:100%;min-width:44px;height:44px;font-size:12px;border-radius:9px;padding:2px}
   #game.expanded #feed {visibility:hidden}
+  #game.expanded #coach {visibility:hidden}
 }
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
   #game {--unit:clamp(45px,14dvh,64px)}
@@ -1150,6 +1153,7 @@ dialog p {
   #fighters-hud:has(.fighter-ui:nth-child(3)) .fighter-ui:nth-child(even) .hud-tag {float:right;margin:5px 0 0 6px}
 }
 @media (max-width:750px),(pointer:coarse) {
+  #fighters-hud:has(.fighter-ui:nth-child(3)) .fighter-ui {width:100%}
   #daily {flex-wrap:wrap;gap:8px;padding:10px 12px}
   #daily div:first-child {flex-basis:100%}
   #daily button {margin-left:auto;font-size:13px;padding:9px 12px}
@@ -1273,6 +1277,7 @@ dialog p {
 }
 #game #calls button {
   flex:1 1 0;max-width:116px;min-width:0;height:44px;border-radius:8px;
+  overflow-wrap:anywhere;
   padding:3px 5px;gap:5px;font:750 12px/1.08 Arial,sans-serif;
   background:linear-gradient(165deg,#281f1eee,#15171beb);color:#fff2da;
   border-color:#df9660a6 #e792542e #d971312b;box-shadow:0 3px 10px #080a1161;
@@ -1287,15 +1292,9 @@ dialog p {
 }
 @media (pointer:coarse),(max-width:750px) {
   #game:not(.expanded) #calls:not([data-landing]):not([data-live-context]) {display:none}
-  #game #calls {top:calc(var(--top) + 99px);left:var(--edge);right:var(--edge);bottom:auto;justify-content:flex-start}
+  #game #calls {top:var(--context-calls-top,calc(var(--top) + 99px));left:var(--edge);right:var(--edge);bottom:auto;justify-content:flex-start}
   #game #calls button {padding:3px;max-width:94px}
-  /* Modern populated shortcuts are discoverable without More. Keep the tray
-     and the context row separate when the optional controls are expanded. */
-  #game.expanded #calls[data-live-context] {top:calc(var(--top) + 149px)}
   #game #calls button::before {display:none}
-  #game.expanded:has(#calls:not([hidden])) #director,
-  #game:has(#calls[data-landing]:not([hidden])) #director {top:calc(var(--top) + 149px)}
-  #game.expanded:has(#calls[data-live-context]:not([hidden])) #director {top:calc(var(--top) + 199px)}
 }
 #game .buttons button.chain-next:not(.held):not(.pressed-edge) {
   outline:2px solid #a6e8fb;outline-offset:1px;opacity:1;
@@ -1356,17 +1355,26 @@ dialog p {
 #game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top,10px) + 226px)}
 #game:has(#gym-bar:not([hidden])) :is(#broadcast-call,#crowd-call,#guard-cue) {display:none}
 @media (pointer:coarse),(max-width:750px) {
-  #gym-bar {top:calc(var(--top) + 48px)}
+  #gym-bar {top:var(--context-start,calc(var(--top) + 99px))}
   #gym-bar select,#gym-bar button {padding:3px 6px;font-size:12px;min-height:44px}
-  #gym-bar button {min-width:38px}
+  #gym-bar button {min-width:44px}
   #game.expanded #gym-bar {display:none}
   #game:has(#gym-bar:not([hidden])) #feed {top:calc(var(--top) + 130px)}
   #game:has(#open-mat-cast:not([hidden])) #feed {top:calc(var(--top) + 178px)}
 }
 @media(max-height:520px) {
-  #gym-bar {width:min(455px,90vw);top:calc(var(--top) + 44px)}
+  #gym-bar {width:min(455px,90vw);top:var(--context-start,calc(var(--top) + 44px))}
   #gym-bar strong {font-size:11px}
   #game:has(#gym-bar:not([hidden])) #feed {display:none}
+}
+
+/* The live shortcuts stay outside the optional setup controls. Short gym
+   screens already repeat the lesson instruction in the combat coach. */
+@media (max-height:600px) and (pointer:coarse), (max-height:600px) and (max-width:750px) {
+  #game #gym-line {
+    position:absolute;left:0;top:0;width:1px;height:1px;padding:0;
+    overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
 }
 
 #wild {
@@ -1421,6 +1429,7 @@ dialog p {
 
 /* Six direct actions retain 44px targets on the narrowest portrait phones. */
 @media (max-width:360px) and (orientation:portrait) {
+  #game #calls button {font-size:11px;line-height:1.02;padding:2px}
   #game #rough {left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 62px)}
   #game .touch #hardline {bottom:calc(var(--bottom) + 2 * var(--unit) + 14px)}
   #game:not(.expanded):has(#rough:not([hidden])) #coach {bottom:calc(var(--bottom) + 2 * var(--unit) + 109px)}
@@ -1438,6 +1447,8 @@ dialog p {
    Line up Fly with Jump so the same thumb can make both taps. */
 @media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:750px) {
   #game .touch {--direct:clamp(44px,min(10.6vw,calc(var(--unit) + 12px)),76px)}
+  #game #moves-tray {display:flex;flex-wrap:wrap;width:calc(100% - 2 * var(--edge))}
+  #game #moves-tray button {flex:1 1 44px;max-width:94px}
   #game #rough:not([hidden]) {display:contents}
   #game .touch #hardline,#game #rough button {
     position:absolute;width:var(--direct);height:44px;
@@ -1454,6 +1465,17 @@ dialog p {
 @media (orientation:portrait) and (max-width:420px) {
   #game .touch #hardline {width:58px;font-size:11px;overflow-wrap:anywhere}
   #game #rough button {overflow-wrap:anywhere}
+}
+
+/* Wide practice screens keep four live choices between the two thumb banks
+   when the roster/setup panel needs the upper playfield. */
+@media (orientation:landscape) and (min-width:600px) and (pointer:coarse),
+       (orientation:landscape) and (min-width:600px) and (max-width:750px) {
+  #game:not(.expanded):has(#gym-bar:not([hidden])) #calls {
+    left:calc(var(--edge) + 3 * var(--direct) + 12px);
+    right:calc(var(--edge) + 3 * var(--direct) + 12px);
+    justify-content:center;
+  }
 }
 
 /* Release 0.5.1: keep the first decision simple; advanced choices follow. */
@@ -1511,3 +1533,11 @@ dialog p {
   pointer-events: none;
 }
 #coach.grip-action-guide::first-line {color: #ffc288; font-weight: 800;}
+
+@media (max-height:600px) and (orientation:portrait) {
+  #game:not(.expanded):has(#gym-bar:not([hidden])) #coach {
+    left:calc(var(--edge) + 64px);right:var(--edge);
+    bottom:calc(var(--bottom) + 2 * var(--unit) + 14px);
+    max-height:44px;overflow:hidden;text-align:left;padding:2px 4px;
+  }
+}

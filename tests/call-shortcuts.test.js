@@ -7,8 +7,8 @@ import {Input} from "../src/input.js";
 import {attachCalls,callChoices} from "../src/call-pad.js";
 import {moves} from "../src/league.js";
 
-function pair(rules=39,seat=0,rear=false) {
-  const m=createMatch({rules,mode:"online",ids:["chad","dale"],seed:77});
+function pair(rules=39,seat=0,rear=false,venue='dome') {
+  const m=createMatch({rules,mode:"online",ids:["chad","dale"],seed:77,venue});
   const f=m.players[seat],p=m.players[1-seat];
   Object.assign(f,{x:-.55,z:0,angle:Math.PI/2,stamina:100});
   Object.assign(p,{x:.55,z:0,angle:-Math.PI/2,stamina:100});
@@ -58,10 +58,24 @@ test("inside shortcuts preserve hand/knee ownership and guard chooses the shown 
     assert.equal(f.mode,"grip");assert.ok(f.inside);assert.equal(f.throws,0);
   }
   for(const index of [0,1]) {
-    const {m,f,p}=pair();
+    const {m,f,p}=pair(39,0,false,'yard');
     const option=callChoices(m,f,p,{tie:true},true,null)[index];
     step(m,[{...option.command,pressId:11},{}]);
     assert.equal(f.mode,"throw");assert.equal(moves[f.action].displayName,option.name);
+  }
+});
+
+test('guarded ring shortcuts expose the advertised native rope and corner whip in either seat',()=>{
+  for(const seat of [0,1])for(const index of [0,1]){
+    const {m,f,p}=pair(39,seat),ui=pad(39);ui.input.aim.guard=true;
+    ui.paint(m,f,p,{tie:true},null,false);
+    assert.equal(ui.buttons[index].textContent,index?'Corner whip':'Irish whip');
+    ui.input.push('call'+(index+1),performance.now(),{});
+    const command=ui.input.sample(f,39);
+    assert.equal(command.act,index?'corner':'grapple');assert.equal(command.run,!index);
+    step(m,{[seat]:command,[1-seat]:{}});
+    assert.equal(p.mode,'whipped');assert.equal(f.throws,0);
+    assert.equal(f.inputReceipts.filter(r=>r.pressId===command.pressId&&r.status==='started').length,1);
   }
 });
 

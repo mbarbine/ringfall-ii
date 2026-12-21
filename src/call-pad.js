@@ -1,8 +1,8 @@
+// src/call-pad.js
 import {mountBudget,mountCosts} from "./free-mount.js";
 import {rearControl} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {payableSlam} from "./simulation.js";
-// src/call-pad.js
 import {archivedCalls} from "./archive/calls.js";
 import { inStride,canDrive } from "./running.js";
 import { runLabel,runningPunch } from "./run-choice.js";
@@ -19,6 +19,11 @@ import {groundCalls} from "./ground-move-catalog.js";
 import {matOption} from "./mat-exchange.js";
 import {gripDefense} from "./grip-defense.js";
 import {groundDefenseCalls} from "./ground-defense-calls.js";
+import {heldPiece} from "./environment.js";
+import {guidance} from "./controls.js";
+import {objectContext} from "./object-context-calls.js";
+import {arenaContextCalls,arenaGripCalls} from "./arena-context-calls.js";
+import {previewContextTarget} from "./context-target.js";
 
 // One button edge issues one existing command. Neither the room nor the
 // recording needs a shortcut opcode or a client-side combat clock.
@@ -73,9 +78,10 @@ function ownedGripCalls(m,f,p,guard) {
     release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle)).command),
   ];
   const slam=gripSlamOption(m,f,p,payableSlam,moves);
+  const ropes=arenaGripCalls(m,f,p,guard);
   if(guard && !f.inside)return [
-    release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle),true).command),
-    release(call("","throw",0,0,true).command),
+    ropes?.[0]??release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle),true).command),
+    ropes?.[1]??release(call("","throw",0,0,true).command),
     slam,call("Release hold","grapple",0,0,true),
   ];
   return [call("Inside hit","punch"),call("Knee","kick"),slam,
@@ -83,7 +89,16 @@ function ownedGripCalls(m,f,p,guard) {
 }
 
 export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
-  if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear || m.version>=39 && (m.result || m.phase!=="live"))return [];
+  if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || m.version>=39 && (m.result || m.phase!=="live"))return [];
+  const arena=arenaContextCalls(m,f,p,guard);
+  // A retained prop does not disable native dives or rope recovery. The
+  // committed arena state takes over until the wrestler returns to ready.
+  if(arena&&f.mode!=="ready")return arena;
+  if(m.version>=39){
+    const objects=objectContext(m,f,p,guard);
+    if(objects?.calls)return objects.calls;
+  }
+  if(gear)return [];
   if(m.version>=39&&localLanding&&m.options.mode==="singles"&&f.mode==="throw") {
     const left=f.duration-f.age;
     if(guard||p.eliminated||p.hp<=0||p.mode!=="thrown"||f.target!==p.slot||p.target!==f.slot||
@@ -139,14 +154,18 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   if(f.mode==="mat" && f.action==="mount" && !f.matPlay?.bridge && f.age<87)return ride;
   if(tip.mat) {
     if(f.mode!=="ready")return [];
-    if(tip.grab==="Pull out")return [call("Pull feet","grapple")];
-    if(guard && tip.grab==="Drag")return [call("Hair drag","grapple"),call("Lift","prop"),mat[2],mat[3]];
+    if(tip.grab==="Pull out")return [call("Pull feet","grapple"),...(arena??[])].slice(0,4);
+    const climb=arena?.find(option=>option.name==="Climb corner");
+    // Preserve the primary ground buttons while exposing the explicit inward
+    // climb that can coexist with Cover at a turnbuckle.
+    if(guard && tip.grab==="Drag")return [call("Hair drag","grapple"),call("Lift","prop"),mat[2],climb??mat[3]];
     if(localGround&&!guard){
       const choices=groundCalls(m,f,p,matOption(m,f,p),localGround);
       if(choices.some(o=>o.enabled))return choices;
     }
-    return mat;
+    return climb?[climb,...mat.slice(1)]:mat;
   }
+  if(arena)return arena;
   if(!["ready","attack"].includes(f.mode) || f.flight || f.airFrom ||
       !["ready","attack","stun","taunt","dodge","jump"].includes(p.mode))return [];
   if(!guard && f.mode==="ready" && inStride(f) && f.outside===p.outside && p.mode!=="jump") {
@@ -176,15 +195,48 @@ export function attachCalls(root,input) {
 
 function attachCurrentCalls(root,input) {
   const buttons=Array.from(root.querySelectorAll("button"));
-  let shown=[],landingPanel=false;
+  let shown=[],targets=[],landingPanel=false,current=null,paintedContext;
+  const context=(m,f)=>[m.version,f.slot,f.mode,f.actionInstance,f.target,heldPiece(m,f.slot)?.kind].join(':');
+  const sameCommand=(a,b)=>{
+    const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+    return [...keys].every(key=>a[key]===b[key]);
+  };
+  const hasOption=(choices,option)=>choices.some(next=>next&&next.enabled!==false&&
+    next.name===option.name&&next.id===option.id&&sameCommand(next.command,option.command));
+  const currentChoices=(m,f,p,localLanding,localGround)=>callChoices(m,f,p,
+    guidance(m,f,input.keys,input.aim,p),input.aim.guard,heldPiece(m,f.slot),localLanding,localGround);
   input.resolveCall=id=>{
-    const option=shown[Number(id.at(-1))-1];
-    if(root.hidden||(landingPanel&&input.aim.guard)||option?.enabled===false)return;
-    return option?.command;
+    const index=Number(id.at(-1))-1,option=shown[index];
+    if(root.hidden||(landingPanel&&input.aim.guard)||!option||option.enabled===false||!current)return;
+    const {match,fighter,watching,localLanding,localGround}=current;
+    if(match.version>=39){
+      const target=previewContextTarget(match,fighter,option.command);
+      if(watching||context(match,fighter)!==paintedContext||target?.slot!==targets[index])return;
+      const fresh=currentChoices(match,fighter,target,localLanding,localGround);
+      // Keep the advertised identity. A changing slot must never launch its replacement.
+      if(!hasOption(fresh,option))return;
+    }
+    return {...option.command};
   };
   return (match,fighter,target,tip,gear,watching,localLanding,localGround=false)=>{
+    current={match,fighter,watching,localLanding,localGround};
+    paintedContext=context(match,fighter);
     landingPanel=match.version>=39&&localLanding&&fighter.mode==="throw";
-    shown=watching?[]:callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding,localGround);
+    const neutral=match.version>=39?previewContextTarget(match,fighter):target;
+    shown=watching?[]:match.version>=39?currentChoices(match,fighter,neutral,localLanding,localGround):
+      callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding,localGround);
+    targets=[];
+    if(match.version>=39&&!watching){
+      shown=shown.map((option,index)=>{
+        if(!option)return option;
+        const selected=previewContextTarget(match,fighter,option.command);
+        targets[index]=selected?.slot;
+        // Directional shortcuts can acquire a different rival from the neutral
+        // bank. Only paint the label if that command retains its meaning there.
+        return selected===neutral||option.enabled===false||
+          hasOption(currentChoices(match,fighter,selected,localLanding,localGround),option)?option:null;
+      });
+    }
     const visible=shown.some(Boolean);
     if(root.hidden===visible)root.hidden=!visible;
     root.toggleAttribute("data-landing",landingPanel&&visible);
@@ -196,7 +248,10 @@ function attachCurrentCalls(root,input) {
       if(el.disabled!==disabled)el.disabled=disabled;
       if(!option){el.removeAttribute("aria-pressed");return;}
       if(el.textContent!==option.name)el.textContent=option.name;
-      const queued=(pendingLandingCall(match,fighter)??fighter.afterThrow?.cmd)?.act===option.command.act&&fighter.mode==="throw";
+      const description=option.reason??option.hint??option.name;
+      if(el.title!==description)el.title=description;
+      el.setAttribute('aria-label',option.name+(option.reason?' · '+option.reason:''));
+      const queued=option.queued||((pendingLandingCall(match,fighter)??fighter.afterThrow?.cmd)?.act===option.command.act&&fighter.mode==="throw");
       if(queued&&!el.hasAttribute("aria-pressed"))el.setAttribute("aria-pressed","true");
       else if(!queued)el.removeAttribute("aria-pressed");
       const shortcut=input.keys["Digit"+key]?"":key;

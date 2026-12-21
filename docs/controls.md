@@ -45,6 +45,25 @@ The intended ordinary exchange is: approach, tap Punch five times, see each acce
 | Lift or set down gear / Taunt | F / T | R3 / View; More |
 | Named calls | 1–4 | D-pad Left, Down and Right select the first three; tap the move strip |
 
+### Automatic contextual choices
+
+Current-rule matches show the relevant move strip with **More closed**, including on touch screens and short desktop windows. Its buttons send the existing native commands. Holding Guard changes the relevant object, carry, grip or aerial choices; keep holding the primary Guard control to defend.
+
+| Situation | Visible choices and limits |
+|---|---|
+| Beside a loose chair or bin | **Pick up chair/bin** appears only within pickup range, on the same surface, while the object is available. A downed opponent within lifting range takes Gear priority; step away from that opponent to collect the prop. If residual movement could cross that boundary on the next tick, settle your footing first. |
+| Holding a chair or bin | **Sweep**, **Close strike/Overhead**, **Throw**, and **Drop**. Hold Guard for **Set**. Unaffordable strikes are disabled; dropping or placing the prop needs no stamina. Punch and Kick also name their object actions. |
+| Carrying an opponent | Four named releases; hold Guard for the alternate four. The cue identifies the aimed landing surface. A queued release exposes **Cancel release** while cancellation remains legal. Steering changes the actual landing, and contact determines the result. |
+| Guarding in a settled front grip inside a ring | **Irish whip**, **Corner whip**, **Slam**, **Release hold**. Battle royale uses **Over ropes** for the corner command. Guard + Action retains the takedown; the usual inside strikes and throws remain in the unguarded bank. |
+| At an eligible ring edge or corner | **Exit ring**, **Return to ring**, and **Climb corner**. Running and rebound attack contexts keep priority. A cover, occupied hold or committed transition can prevent traversal. Beside a downed opponent, the explicit inward Climb choice can coexist with primary **Cover**; primary Punch/Kick retain ground attacks. Open Rules' advanced ground bank remains available, with climbing in its guarded bank. |
+| Climbing or perched on a corner | The affordable in-range **Elbow**, **Kick**, **Crossbody** and **Splash** choices, including when a held prop survives the climb. Hold Guard for the native flip variants; equivalent splash inputs do not create duplicate buttons. Primary Action remains **Climb down**, with no stamina cost, until the automatic descent begins. Climb down to recover stamina. |
+| Hanging from the apron | **Pull back in** appears only during the existing recovery window. A late press cannot rescue a completed fall. |
+| Defending a ground exchange | Legal **Roll away**, **Slip free**, **Break grip**, **Kick off**, **Bridge out**, or mount escape/reversal choices appear for their actual window, stamina and clearance. |
+
+A button is checked again when pressed. If the opponent, ownership, action instance, timing or affordability changed since it was drawn, that stale shortcut is refused rather than rebound to a different move. A legal attempt still permits a block, dodge, miss or interruption. Archived-rule recordings retain their original control behavior.
+
+Directional primary controls keep their own target selection. A neutral pickup shortcut and a directionally aimed Action can therefore have different legal targets. The displayed labels and stamina checks account for that difference, including Guard and running drain on the next native tick. In a crowd, a shortcut cannot silently switch to another opponent between its display and the press.
+
 Existing deliberate key bindings retain their actions. Extra commands use an unbound fallback key; they do not overwrite a custom primary binding. **U is Fly and Y is explicit Throw in a fresh profile.** Guard modifies a move while also providing defense in eligible states. A menu button and an attack button must not share one physical press after focus changes.
 
 ## What the same buttons mean in context

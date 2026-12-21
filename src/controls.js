@@ -93,12 +93,12 @@ export function runwayAdvice(m,p,keys,mobile) {
 // Use the same eligibility checks for the prompt and the resulting action.
 import {groundedDefenseCue} from "./grounded-defense-cue.js";
 import {matKick} from "./mat-exchange.js";
-export function guidance(m, f, keys, aim={}) {
+export function guidance(m, f, keys, aim={},target) {
   const archived=archivedGuidance(m.version);
   if(archived)return archived.guidance(m, f, keys);
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
-  const other = nearest(m,f);
+  const other = target??nearest(m,f);
   // In the corner lesson the objective is the pin. A second route opens
   // after the receiver settles, but must not overwrite the live cover cue.
   const finishCorner=m.options.mode==="training" && m.options.drill==="corner" &&
