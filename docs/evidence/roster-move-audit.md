@@ -217,3 +217,41 @@ landing point, not the target's position at takeoff. These are controlled
 fixtures, not evidence of guarded/grounded reactions or other rigs.
 
 Reproduce with `node --test tests/corner-aerial-receiver-rig.test.js`.
+
+## Twenty standing strikes: clean-hit and two-sided animation audit
+
+This batch covers Double Fist Head Bop, Circuit Jab, Open Palm Slap,
+Knife Edge Chop, Body Shot, Right Hook, Left Hook, Skyline Cross,
+Voltage Uppercut, Circuit Low Kick, Piston Boot, Circuit Calf
+Kick, Low Sweep Kick, Shin Chopper Kick, Left-Line Clothesline, White
+Crane Palm, Lotus Crescent, Silk Cutter, Post and Cross, and Scrap Swing.
+The exact IDs, seeds, ticks, seats, impact zones and receiver states are
+pinned in `tools/standing-strike-audit-cases.json`; the IDs take precedence
+over display names.
+
+The evidence starts from real seeded CPU bouts. It requires the exact
+action instance and one named hit on a standing opponent, nonzero damage,
+and joint articulation for **both** wrestlers. A damage event, root
+translation, or a stationary model cannot satisfy the pose gate. Eleven
+moves have receipts from both seats and nine from one seat, 31 episodes in
+all. The Chromium tool captures one episode per move, with windup, the
+recorded hit, and the separate receiver reaction; it is a replay view
+rather than human input acceptance. A runtime test distinguishes this
+from authored poses or looping a general attack.
+
+**Fixed:** One early render gate treated a newly downed opponent as if
+they'd already been on the floor. That dropped the final contact fit from
+the Front Kick and Left-Line Clothesline right on their knockdown tick.
+Only a confirmed hit for the exact source, target, and move on that tick
+now preserves the fit. No earlier/later retargeting, extra damage, or
+authority timing changes. The regression removes that exact receipt and
+checks the limb no longer anchors.
+
+Reproduce the rig pass with `node --test tests/standing-strike-receiver-audit.test.js`.
+Run `npm run dev -- --port 4204`, then run
+`node tools/check-standing-strike-browser.mjs test-results/standing-strike-audit`.
+Set `FRWF_CHROMIUM` if using a different Chromium executable.
+`ATLAS_STANDING_REPORT` optionally points the atlas generator at that
+run's receipts to label the browser replay column. Real controller input,
+guard/miss variants, other cast, exact mesh intersection and physical
+device verification remain separate.
