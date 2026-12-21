@@ -1087,6 +1087,7 @@ function contact(m,f,p,prepared=null) {
     f.hype = Math.min(100, f.hype + 7);
     const landing=stampContact(emit(m, "dive-hit", f, p, a.displayName),
       { kind: "aerial", surface: f.outside ? "floor" : "mat", x: p.x, z: p.z, outcome: "hit" });
+    if(m.version>=39)landing.move=a.id;
     const prop=recordLanding(m, f, p, 1.3, emit);
     stampSurfaceImpact(m,landing,p,"aerial",prop);
     terminal(m, f, p);
@@ -3014,6 +3015,8 @@ function advance(m, f, p, input, human=false) {
             resolveStrike(miss,f,opponent,"miss",opponent.hp);
             miss.label = move.displayName;
           }
+          // Some miss transitions clear the action before resolveStrike.
+          if(m.version>=39)miss.move=move.id;
         }
       }
     } else if (m.version < 4 || f.action !== "prop_throw")
