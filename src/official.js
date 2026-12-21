@@ -4,6 +4,7 @@ import {applyFingerCurl} from "./heritage/handPose.js";
 import { Vector3, Quaternion } from "three";
 import { loadActor } from "./actors.js";
 import { solveChain, aimAt } from "./contact.js";
+import { jointReach } from "./joint-constraints.js";
 import { smooth } from "./motion.js";
 import { clearOfficial } from "./framing.js";
 import { venues } from "./league.js";
@@ -87,6 +88,13 @@ export async function createOfficial() {
 
 // Read the count directly from the cover clock. The palm meets the
 // ground every 60 ticks, including after a seek or a delayed packet.
+function ankleGoal(c,weight,step,pace) {
+  const running=step*c.side,walk=(1-weight)*pace;
+  return dest.set(c.side*(.165+.063*weight),
+    c.ankle.y+.085*walk*Math.max(0,running)+.079*weight,
+    .265*running*walk-(c.side>0?.29:.39)*weight);
+}
+
 export function officialPose(ref,clock,weight,step,pace,beatPose) {
   const {rig}=ref;
   const {bones,pivot,rest,root}=rig;
@@ -111,15 +119,27 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
     applyFingerCurl(rig.fingers,.31-.19*Math.max(b.signal,b.warn),inverse);
   }
   root.updateMatrixWorld(true);
+  // Fit the stance to the actual leg lengths before solving either leg.
+  // Keep the authored counting pose and its palm timing intact.
+  if(weight<1){
+    let sink=0;
+    for(const c of rig.contacts){
+      const leg=c.leg;
+      root.localToWorld(ankleGoal(c,weight,step,pace));
+      leg.upper.getWorldPosition(point);
+      const reach=jointReach(leg,leg.first+leg.second)-.003;
+      const span=Math.max(0,reach*reach-(point.x-dest.x)**2-(point.z-dest.z)**2);
+      sink=Math.max(sink,point.y-dest.y-Math.sqrt(span));
+    }
+    pivot.position.y-=Math.min(.15,sink)*(1-weight);
+    if(sink>0)root.updateMatrixWorld(true);
+  }
   root.getWorldQuaternion(yaw);
   for(const c of rig.contacts) {
     const {leg,arm,side}=c;
     const running=step*side;
     const walk=(1-weight)*pace;
-    dest.set(side*(.165+.063*weight),
-      c.ankle.y+.085*walk*Math.max(0,running)+.079*weight,
-      .265*running*walk-(side>0?.29:.39)*weight);
-    root.localToWorld(dest);
+    root.localToWorld(ankleGoal(c,weight,step,pace));
     pole.set(side*.24,-.7*weight,1).applyQuaternion(yaw);
     solveChain(leg,dest,pole);
     leg.tip.quaternion.copy(leg.lower.getWorldQuaternion(inverse).invert())

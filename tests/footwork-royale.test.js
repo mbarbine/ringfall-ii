@@ -39,3 +39,21 @@ test("rope "+axis+side+(save?" save":" elimination"),()=>{
   assert.equal(f.mode,save?"ready":"out");
   assert.equal(m.events.filter(e=>e.type==="elimination").length,save?0:1);
 });
+
+test("retreat creates space across seeds without reading human commands",()=>{
+  const counts=[];
+  for(const spacing of ["footwork-v1","footwork-v2"]){
+    let opened=0;
+    for(let seed=1;seed<=20;seed++){
+      const m=createMatch({mode:"singles",seed,spacing,venue:"dome"});
+      assert.equal(createMatch(m.options).options.spacing,spacing);
+      const [a,b]=m.players;
+      Object.assign(a,{x:0,z:0});
+      Object.assign(b,{x:1.6,z:0});
+      for(let tick=0;tick<30;tick++)step(m,{0:{x:-1,z:0}});
+      if(Math.hypot(a.x-b.x,a.z-b.z)>1.9)opened++;
+    }
+    counts.push(opened);
+  }
+  assert.ok(counts[1]>=14 && counts[1]>counts[0],String(counts));
+});
