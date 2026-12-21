@@ -70,3 +70,55 @@ one resolved hit, visible airborne motion in the trace, and recovery.
 Photo/trace checkpoints are not claims about a physical phone, a controller,
 or other fighters. Record each remaining browser outcome independently;
 do not promote the roster's simulation coverage to rendered coverage.
+
+
+## First 360° pose pass for every registered entry
+
+```sh
+ATLAS_BOUTS=6 node tools/move-atlas.mjs test-results/move-atlas
+node tools/check-move-atlas-browser.mjs test-results/move-atlas/FRWF2-Move-Atlas.html test-results/move-atlas/canvas-results.json
+```
+
+The updated atlas runs 539 entries on the two fitted Chad and Dale rigs:
+401 staged, 83 context-required, 40 environmental landing proxies, and
+15 normal-input fixtures (four corner aerials plus eleven mat actions).
+Separately, 135 IDs were seen in the six seeded CPU bouts used for these
+pose clips. The wider roster report uses a different, 46-bout workload.
+The browser canvas check found both figures in all 2,156 front, side, rear
+and overhead views (539 × 4). These are joint diagrams, not in-game pixel
+tests. A proxy is not proof of the named move's animation or object contact.
+Distances are in millimeters; the largest sample gap is not a per-frame
+velocity or a clipping verdict.
+
+The previous atlas staged the aerial actions without running their launch
+path and omitted the dedicated mat registry. This pass starts those 15
+actions through the actual simulation commands, samples around the
+expected contact tick and records authoritative outcomes. The controlled
+mat setup includes rules-39 Open Rules only where the existing control
+requires it. No match rules or timing were changed by this audit.
+
+### Game browser passes: Chad vs Dale, FRWF Arena
+
+| Existing input | Move | Start → impact | Rendered pose samples at gate | Result |
+| --- | --- | --- | --- | --- |
+| Punch | Neon Drop Elbow | 536 → 565 | 3 | Landed; ready after recovery |
+| Kick | Flying Kick | 407 → 440 | 3 | Landed; ready after recovery |
+| Grab | Frog Splash | 530 → 566 | 4 | Landed; ready after recovery |
+| Jump | Crossbody dive | 528 → 555 | 3 | Landed; ready after recovery |
+
+All four passed across two local Chromium software-WebGL runs on the same
+game source and original assets. The first Flying Kick setup timed out
+before an attack. A sprint held into the boundary then caused a legal rope
+rebound in a harness retry. The test now releases Run before the ropes,
+walks the final approach, and does not spend the finite perch timer waiting
+for a screenshot before the input. Its targeted Flying Kick rerun passed.
+Set `ATLAS_BROWSER_REPORTS` to a comma-separated list of the Playwright JSON
+reports to label the relevant move rows. Raw reports, videos and images
+remain test artifacts, not repository contents.
+
+The first pose pass is complete for the registry. The 40 environmental
+proxies are the largest evidence gap. Next: one real in-game object
+interaction with visible grip, impact and recovery, then switch from
+proxies to actual object-specific evidence one family at a time. Contested
+perch, deliberately evaded browser landings, actual-owner signature rigs,
+audio sync, and physical input are still separate gates.
