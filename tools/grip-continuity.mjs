@@ -23,7 +23,7 @@ export async function preload(ids){
 }
 await preload(defaults);
 const mm=distance=>Math.round(distance*1000);
-export function trace(name,{ids=defaults,slot=0,light=true,stride=1}={}){
+export function trace(name,{ids=defaults,slot=0,light=true,stride=1,landingSamples=9}={}){
  const actors=ids.map(fittedActor);
  actors.forEach(a=>a.lightRig=light);
  const owner=actors[slot],receiver=actors[1-slot],rows=[];
@@ -32,7 +32,7 @@ export function trace(name,{ids=defaults,slot=0,light=true,stride=1}={}){
  try{
  gripSequence(name,{ids,slot,until:160,observe(i,m,a,b){
   hp??=b.hp;
-  if(i%stride||rows.at(-9)?.receiver==="down")return;
+  if(i%stride||rows.at(-landingSamples)?.receiver==="down")return;
   poseCard(actors,m);
   const tips=['leftFoot','rightFoot','leftHand','rightHand'].map(k=>pos(owner,k));
   const hips=pos(receiver,'pelvis'),head=pos(receiver,'head');

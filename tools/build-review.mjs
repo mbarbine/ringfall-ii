@@ -22,9 +22,12 @@ for(let i=0;i<photos.length;i+=25){
 }
 const metrics={};
 for(const [id,name] of Object.entries({slam:'Slam',throw:'Throw',prop:'Lift → Slam'})){
- const samples=trace(name);
  const frames=read(out+'rendered/frames.jsonl').trim().split('\n').map(s=>JSON.parse(s)).filter(r=>r.id==='input-'+id);
- assert.ok(frames.length&&frames.length<=samples.length);
+ // Include the entire captured recovery, which differs for each clip.
+ const firstDown=frames.findIndex(f=>f.receiver==='down');
+ assert.ok(firstDown>=0);
+ const samples=trace(name,{landingSamples:frames.length-firstDown});
+ assert.equal(samples.length,frames.length);
  metrics[id]=frames.map(({tick,mode,receiver,event},i)=>{
   const sample=samples[i];
   assert.deepEqual([tick,mode,receiver],[sample.tick,sample.mode,sample.receiver]);

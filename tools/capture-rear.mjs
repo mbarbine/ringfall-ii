@@ -1,7 +1,7 @@
 // tools/capture-rear.mjs
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {mkdirSync,writeFileSync,readFileSync,unlinkSync} from 'node:fs';
 import {scenes,rearSequence,rearMoves} from './rear-sequence.js';
 
 const beforeScenes=[0,1,2,3,4,5,7,8,15];
@@ -72,9 +72,12 @@ export async function captureRear(page,out){
   console.log(name,label,count,Math.max(...data.frames.map(f=>f.extent)));
   if(film){
    const bytes=Buffer.concat(data.frames.map(f=>Buffer.from(f.src.split(',')[1],'base64')));
-   const mp4=execFileSync('ffmpeg',['-loglevel','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg',
+   const file=dir+'/clip-'+i+'.mp4';
+   execFileSync('ffmpeg',['-loglevel','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg',
     '-i','-','-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-pix_fmt','yuv420p','-c:v','libx264','-crf','19',
-    '-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'],{input:bytes,maxBuffer:4000000});
+    '-movflags','+faststart','-y',file],{input:bytes});
+   const mp4=readFileSync(file);
+   unlinkSync(file);
    const clip={start,count,src:'data:video/mp4;base64,'+mp4.toString('base64')};
    writeFileSync(dir+'/clip-'+i+'.js','rearFilms['+i+']='+JSON.stringify(clip)+';\n');
    continue;

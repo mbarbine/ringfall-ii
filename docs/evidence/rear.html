@@ -1,0 +1,183 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rear releases · FRWF II</title>
+<style>
+:root{color-scheme:dark;--ink:#f5f5ee;--muted:#adc0cb;--sea:#71edcc;--line:#314150}
+*{box-sizing:border-box}body{margin:auto;max-width:1310px;padding:24px 4vw 90px;background:#090f16;color:var(--ink);font:16px/1.55 system-ui}
+a,b,small,output,th{color:var(--sea)}a:hover{color:white}nav,.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+nav{padding-bottom:15px;border-bottom:1px solid var(--line)}nav small{margin-right:auto}small,output,th{font:600 13px/1.6 ui-monospace,monospace}
+h1{font-size:clamp(34px,5vw,66px);line-height:1.04;letter-spacing:-.04em;margin:28px 0 8px}h2{margin:24px 0 10px;line-height:1.2}
+p,figcaption{color:var(--muted);margin:6px 0 15px}p{max-width:86ch}button,select{color:inherit;background:#142331;padding:10px 13px;border:1px solid #496179;font:inherit;border-radius:6px;max-width:100%;cursor:pointer}
+button[aria-pressed=true],button:hover,button:focus-visible{background:var(--sea);color:#081310}button:disabled{opacity:.4}input{accent-color:var(--sea);min-width:50px;flex:1}
+#stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(410px,100%),1fr));gap:14px;margin-top:12px}figure{margin:0;min-width:0}
+img,video{width:100%;display:block;aspect-ratio:16/9;object-fit:contain;background:#03070c;border-radius:5px}
+#strip,#draws{display:flex;gap:9px;overflow-x:auto;padding:4px 1px 12px;scrollbar-color:#547687 #101923}
+#strip button{padding:3px;font:13px ui-monospace,monospace;min-width:116px}#strip img{margin-bottom:5px}
+#events{display:flex;gap:8px;flex-wrap:wrap}#events button{font-size:14px}#draws figure{min-width:235px}
+#summary{font-size:17px;color:#ffd09b;margin:12px 0}#compare{color:#ffc994}#stage:has(#compare[hidden]){max-width:850px}
+[hidden]{display:none!important}#film{margin-top:24px;max-width:820px}video{margin:8px 0}table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:8px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+details{padding:16px 0;border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:600}.scroll{overflow:auto}code{color:#fdc888}
+@media(max-width:600px){body{padding:16px}nav{font-size:14px}button,select{padding:9px}#stage{gap:0}.bar{gap:7px}figcaption{font-size:14px}}
+</style>
+<nav><small>FRWF II　 /　 REPLAY LAB　07</small><a href="index.html">Library</a><a href="quality.html">Move audit</a><a href="clinch.html">Inside the grip</a><a href="rear-review.md">Methods</a></nav>
+<h1>Rear releases</h1>
+<p>Check the grip through the turn, then watch the receiver’s boots and shoulders. Arrows step through captured frames. The tick counter shows the gaps between samples.</p>
+<div class="bar"><select id="scene" aria-label="Sequence"></select><select id="view" aria-label="Camera"></select><button id="prev" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button><a id="share">Frame link</a></div>
+<p id="summary"></p>
+<div id="stage"><figure><img id="now" alt="Current release"><figcaption id="caption"></figcaption></figure>
+<figure id="compare"><img id="old" alt="Comparison at the same tick"><figcaption id="previous"></figcaption></figure></div>
+<div class="bar"><output id="time"></output><input type="range" min="0" id="scrub" aria-label="Sample"><button id="impact">Go to contact</button></div>
+<div id="strip"></div>
+<div id="events"></div><p id="info"></p>
+<div id="film"><h2>Continuous replay</h2><div class="bar"><select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select>
+<button id="back">−1 tick</button><button id="forward">+1 tick</button><output id="clock"></output></div>
+<video controls muted playsinline loop></video><p>Auto camera at 60 simulation ticks per second. The film runs through 14 ticks after impact. Use the stills above for the later recovery.</p></div>
+<h2>What to watch</h2><p id="note"></p>
+<div id="metrics"><div class="scroll"><table><thead><tr><th>Peak travel</th><th>Before</th><th>Current</th></tr></thead><tbody id="numbers"></tbody></table></div>
+<p>Millimetres per tick. Maximum of two player slots on full and reduced rigs. Wrist travel measures the thrower. All other landmarks belong to the receiver.</p></div>
+<details open><summary>Input receipts</summary><div class="scroll"><table><thead><tr><th>Role</th><th>Press</th><th>Action</th><th>Tick</th><th>Result</th></tr></thead><tbody id="log"></tbody></table></div></details>
+<details><summary>Roster and ringside coverage</summary><p>22 pairings cover all 23 wrestlers in both roles. Each pairing ran through the button, direction and named move routes at zero reserve after entry. These staged exchanges measure command delivery against a cooperative receiver.</p>
+<div class="scroll"><table><thead><tr><th>Move</th><th>Hits</th><th>Flight</th><th>HP loss</th></tr></thead><tbody id="totals"></tbody></table></div>
+<p>Ringside objects were tested with a German suplex in both player slots. The displaced bin is a separate miss.</p><div class="scroll"><table><thead><tr><th>Object</th><th>Break</th><th>Impact</th><th>HP loss by slot</th></tr></thead><tbody id="objects"></tbody></table></div></details>
+<h2>Keyboard drill</h2>
+<p>Live training capture with Grab → Dodge → Throw. The game interpolates some render ticks. These frames came from the keyboard run, independently of the prepared singles sequences.</p>
+<div id="draws"></div>
+<script>
+const data={"stats":[{"id":"german_suplex","name":"Impact German Suplex","direct":"Neutral or back","check":"Check the bridge across the apron and the far boot on the rail","time":53,"loss":[2.592,2.859]},{"id":"full_nelson_slam","name":"Titan Full Nelson Slam","direct":"Forward","check":"Check the far hand and shoulder separation on the taller receiver","time":49,"loss":[2.59,2.858]},{"id":"olympic_slam","name":"Dome Olympic Slam","direct":"Left or right","check":"Check the turning shoulder through the high rotation","time":65,"loss":[2.199,2.422]}],"scenes":[{"label":"German suplex","j":0},{"label":"Full Nelson","j":1},{"label":"Olympic slam","j":2},{"label":"Rear switch • early Nelson","j":1},{"label":"Back to the ropes","j":0},{"label":"Table","j":0},{"label":"Breakaway after block","j":0},{"label":"Blocked • throw queued","j":0},{"label":"Three hits → German","j":0},{"label":"Reversal on release","j":0},{"label":"steps","j":0},{"label":"rail","j":0},{"label":"chair","j":0},{"label":"bin","j":0},{"label":"pallet","j":0},{"label":"speakerLeft","j":0},{"label":"Displaced bin • floor landing","j":0},{"label":"Forward Nelson • ropes","j":1},{"label":"Side Olympic • short side","j":2},{"label":"Corner whip","j":0},{"label":"Fresh Nelson after block","j":1}],"rigs":[{"i":0,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":203,"head":202,"yaw":7.8,"feet":258,"hands":166,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":0,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":226,"hands":169,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":0,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":254,"hands":129,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":0,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":141,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":0,"light":false,"hit":93,"seam":5,"hip":216,"head":300,"yaw":8,"feet":161,"hands":217,"lift":1376,"entry":14,"gap":271,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":0,"light":true,"hit":93,"seam":5,"hip":216,"head":301,"yaw":8,"feet":151,"hands":217,"lift":1376,"entry":14,"gap":271,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":1,"light":false,"hit":93,"seam":6,"hip":197,"head":273,"yaw":8,"feet":160,"hands":226,"lift":1623,"entry":14,"gap":255,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":1,"light":true,"hit":93,"seam":6,"hip":198,"head":273,"yaw":8,"feet":154,"hands":226,"lift":1623,"entry":14,"gap":255,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":0,"light":false,"hit":109,"seam":5,"hip":153,"head":211,"yaw":15.4,"feet":286,"hands":192,"lift":1178,"entry":14,"gap":271,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":0,"light":true,"hit":109,"seam":5,"hip":153,"head":211,"yaw":15.4,"feet":226,"hands":190,"lift":1178,"entry":14,"gap":271,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":1,"light":false,"hit":109,"seam":6,"hip":142,"head":185,"yaw":15.4,"feet":228,"hands":235,"lift":1242,"entry":14,"gap":255,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":1,"light":true,"hit":109,"seam":6,"hip":142,"head":185,"yaw":15.4,"feet":226,"hands":235,"lift":1242,"entry":14,"gap":255,"floor":0},{"i":4,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":203,"head":202,"yaw":8.9,"feet":258,"hands":165,"lift":1477,"entry":15,"gap":258,"floor":0},{"i":4,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":8.9,"feet":226,"hands":168,"lift":1477,"entry":15,"gap":258,"floor":0},{"i":4,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":8.9,"feet":254,"hands":131,"lift":1450,"entry":10,"gap":252,"floor":0},{"i":4,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":8.9,"feet":226,"hands":142,"lift":1450,"entry":10,"gap":252,"floor":0},{"i":5,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":277,"head":232,"yaw":7.8,"feet":369,"hands":164,"lift":1459,"entry":15,"gap":258,"floor":0},{"i":5,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":277,"head":232,"yaw":7.8,"feet":285,"hands":165,"lift":1459,"entry":15,"gap":258,"floor":0},{"i":5,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":261,"head":218,"yaw":7.8,"feet":349,"hands":133,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":5,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":261,"head":218,"yaw":7.8,"feet":277,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":10,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":258,"hands":164,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":10,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":226,"hands":165,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":10,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":255,"hands":133,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":10,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":11,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":311,"hands":164,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":11,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":272,"hands":165,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":11,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":310,"hands":133,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":11,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":258,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":12,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":37,"hip":201,"head":199,"yaw":7.8,"feet":257,"hands":166,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":12,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":37,"hip":201,"head":199,"yaw":7.8,"feet":226,"hands":167,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":12,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":35,"hip":199,"head":197,"yaw":7.8,"feet":254,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":12,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":35,"hip":199,"head":197,"yaw":7.8,"feet":226,"hands":135,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":13,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":258,"hands":164,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":13,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":226,"hands":165,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":13,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":255,"hands":133,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":13,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":14,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":259,"hands":164,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":14,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":204,"head":202,"yaw":7.8,"feet":226,"hands":165,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":14,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":255,"hands":133,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":14,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":134,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":15,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":7,"hip":191,"head":187,"yaw":7.8,"feet":252,"hands":173,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":15,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":7,"hip":191,"head":187,"yaw":7.8,"feet":226,"hands":174,"lift":1448,"entry":15,"gap":258,"floor":0},{"i":15,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":153,"head":162,"yaw":7.8,"feet":232,"hands":148,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":15,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":153,"head":162,"yaw":7.8,"feet":211,"hands":148,"lift":1479,"entry":10,"gap":252,"floor":0}],"prior":[{"i":0,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":202,"head":200,"yaw":7.8,"feet":258,"hands":185,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":0,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":226,"hands":199,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":0,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":254,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":0,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":0,"light":false,"hit":93,"seam":5,"hip":219,"head":307,"yaw":8.1,"feet":163,"hands":372,"lift":1382,"entry":372,"gap":271,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":0,"light":true,"hit":93,"seam":5,"hip":220,"head":308,"yaw":8.1,"feet":154,"hands":372,"lift":1382,"entry":372,"gap":271,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":1,"light":false,"hit":93,"seam":6,"hip":197,"head":273,"yaw":8,"feet":160,"hands":295,"lift":1623,"entry":295,"gap":255,"floor":0},{"i":1,"ids":["chelsea","wrecking_ball"],"slot":1,"light":true,"hit":93,"seam":6,"hip":198,"head":273,"yaw":8,"feet":154,"hands":295,"lift":1623,"entry":295,"gap":255,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":0,"light":false,"hit":109,"seam":6,"hip":150,"head":213,"yaw":15.3,"feet":287,"hands":235,"lift":1178,"entry":146,"gap":271,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":0,"light":true,"hit":109,"seam":6,"hip":150,"head":213,"yaw":15.3,"feet":226,"hands":235,"lift":1178,"entry":146,"gap":271,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":1,"light":false,"hit":109,"seam":6,"hip":142,"head":185,"yaw":15.4,"feet":228,"hands":235,"lift":1242,"entry":153,"gap":255,"floor":0},{"i":2,"ids":["chelsea","wrecking_ball"],"slot":1,"light":true,"hit":109,"seam":6,"hip":142,"head":185,"yaw":15.4,"feet":226,"hands":235,"lift":1242,"entry":153,"gap":255,"floor":0},{"i":4,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":1813,"hip":1813,"head":1814,"yaw":7.8,"feet":1822,"hands":133,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":4,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":1813,"hip":1813,"head":1817,"yaw":7.8,"feet":1822,"hands":143,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":4,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":1794,"hip":1794,"head":1794,"yaw":7.8,"feet":1801,"hands":110,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":4,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":1794,"hip":1794,"head":1794,"yaw":7.8,"feet":1802,"hands":110,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":5,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":267,"head":219,"yaw":7.8,"feet":359,"hands":188,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":5,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":267,"head":219,"yaw":7.8,"feet":276,"hands":196,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":5,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":261,"head":218,"yaw":7.8,"feet":349,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":5,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":261,"head":218,"yaw":7.8,"feet":277,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":10,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":289,"hands":188,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":10,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":226,"hands":196,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":10,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":567,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":10,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":11,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":572,"hands":188,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":11,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":410,"hands":196,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":11,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":431,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":11,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":393,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":12,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":54,"hip":203,"head":201,"yaw":7.8,"feet":257,"hands":224,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":12,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":54,"hip":203,"head":201,"yaw":7.8,"feet":226,"hands":232,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":12,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":41,"hip":200,"head":198,"yaw":7.8,"feet":254,"hands":206,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":12,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":41,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":214,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":13,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":258,"hands":188,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":13,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":226,"hands":196,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":13,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":255,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":13,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":14,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":586,"hands":188,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":14,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":6,"hip":203,"head":201,"yaw":7.8,"feet":226,"hands":196,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":14,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":630,"hands":182,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":14,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":8,"hip":200,"head":198,"yaw":7.8,"feet":226,"hands":190,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":15,"ids":["chad","dale"],"slot":0,"light":false,"hit":97,"seam":305,"hip":305,"head":298,"yaw":7.8,"feet":326,"hands":399,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":15,"ids":["chad","dale"],"slot":0,"light":true,"hit":97,"seam":305,"hip":305,"head":315,"yaw":7.8,"feet":325,"hands":414,"lift":1483,"entry":15,"gap":258,"floor":0},{"i":15,"ids":["chad","dale"],"slot":1,"light":false,"hit":97,"seam":631,"hip":631,"head":631,"yaw":7.8,"feet":661,"hands":574,"lift":1479,"entry":10,"gap":252,"floor":0},{"i":15,"ids":["chad","dale"],"slot":1,"light":true,"hit":97,"seam":631,"hip":631,"head":631,"yaw":7.8,"feet":639,"hands":588,"lift":1479,"entry":10,"gap":252,"floor":0}],"index":[{"i":0,"name":"auto-0.js","cinema":false,"count":18},{"i":1,"name":"auto-1.js","cinema":false,"count":18},{"i":2,"name":"auto-2.js","cinema":false,"count":18},{"i":3,"name":"auto-3.js","cinema":false,"count":8},{"i":4,"name":"auto-4.js","cinema":false,"count":18},{"i":5,"name":"auto-5.js","cinema":false,"count":20},{"i":6,"name":"auto-6.js","cinema":false,"count":10},{"i":7,"name":"auto-7.js","cinema":false,"count":8},{"i":8,"name":"auto-8.js","cinema":false,"count":25},{"i":9,"name":"auto-9.js","cinema":false,"count":22},{"i":10,"name":"auto-10.js","cinema":false,"count":18},{"i":11,"name":"auto-11.js","cinema":false,"count":18},{"i":12,"name":"auto-12.js","cinema":false,"count":18},{"i":13,"name":"auto-13.js","cinema":false,"count":18},{"i":14,"name":"auto-14.js","cinema":false,"count":18},{"i":15,"name":"auto-15.js","cinema":false,"count":18},{"i":16,"name":"auto-16.js","cinema":false,"count":18},{"i":17,"name":"auto-17.js","cinema":false,"count":18},{"i":18,"name":"auto-18.js","cinema":false,"count":18},{"i":19,"name":"auto-19.js","cinema":false,"count":16},{"i":20,"name":"auto-20.js","cinema":false,"count":23},{"i":0,"name":"wide-0.js","cinema":true,"count":10},{"i":1,"name":"wide-1.js","cinema":true,"count":10},{"i":2,"name":"wide-2.js","cinema":true,"count":10},{"i":4,"name":"wide-4.js","cinema":true,"count":10},{"i":5,"name":"wide-5.js","cinema":true,"count":10},{"i":8,"name":"wide-8.js","cinema":true,"count":10},{"i":9,"name":"wide-9.js","cinema":true,"count":10},{"i":11,"name":"wide-11.js","cinema":true,"count":10},{"i":15,"name":"wide-15.js","cinema":true,"count":10},{"i":17,"name":"wide-17.js","cinema":true,"count":10},{"i":18,"name":"wide-18.js","cinema":true,"count":10}],"before":[{"i":0,"name":"before-0.js","cinema":false,"count":18},{"i":1,"name":"before-1.js","cinema":false,"count":18},{"i":2,"name":"before-2.js","cinema":false,"count":18},{"i":3,"name":"before-3.js","cinema":false,"count":8},{"i":4,"name":"before-4.js","cinema":false,"count":18},{"i":5,"name":"before-5.js","cinema":false,"count":20},{"i":7,"name":"before-7.js","cinema":false,"count":10},{"i":8,"name":"before-8.js","cinema":false,"count":25},{"i":15,"name":"before-15.js","cinema":false,"count":18}],"clips":[1,2,4,11,20],"outside":[{"object":"table","slot":0,"hit":97,"broken":89,"loss":4.727,"ready":265},{"object":"table","slot":1,"hit":97,"broken":89,"loss":4.811,"ready":265},{"object":"steps","slot":0,"hit":97,"broken":97,"loss":4.51,"ready":265},{"object":"steps","slot":1,"hit":97,"broken":97,"loss":4.593,"ready":265},{"object":"rail","slot":0,"hit":97,"broken":97,"loss":4.293,"ready":265},{"object":"rail","slot":1,"hit":97,"broken":97,"loss":4.376,"ready":265},{"object":"chair","slot":0,"hit":97,"broken":97,"loss":3.858,"ready":265},{"object":"chair","slot":1,"hit":97,"broken":97,"loss":3.94,"ready":265},{"object":"bin","slot":0,"hit":97,"broken":97,"loss":3.858,"ready":265},{"object":"bin","slot":1,"hit":97,"broken":97,"loss":3.94,"ready":265},{"object":"pallet","slot":0,"hit":97,"broken":97,"loss":4.51,"ready":265},{"object":"pallet","slot":1,"hit":97,"broken":97,"loss":4.593,"ready":265},{"object":"speakerLeft","slot":0,"hit":97,"broken":97,"loss":4.51,"ready":265},{"object":"speakerLeft","slot":1,"hit":97,"broken":97,"loss":4.593,"ready":265}]},rearViews=[],rearFilms={},rearLive=[];
+</script>
+<script src="rendered/rear/auto-0.js"></script>
+<script src="rendered/rear/auto-1.js"></script>
+<script src="rendered/rear/auto-2.js"></script>
+<script src="rendered/rear/auto-3.js"></script>
+<script src="rendered/rear/auto-4.js"></script>
+<script src="rendered/rear/auto-5.js"></script>
+<script src="rendered/rear/auto-6.js"></script>
+<script src="rendered/rear/auto-7.js"></script>
+<script src="rendered/rear/auto-8.js"></script>
+<script src="rendered/rear/auto-9.js"></script>
+<script src="rendered/rear/auto-10.js"></script>
+<script src="rendered/rear/auto-11.js"></script>
+<script src="rendered/rear/auto-12.js"></script>
+<script src="rendered/rear/auto-13.js"></script>
+<script src="rendered/rear/auto-14.js"></script>
+<script src="rendered/rear/auto-15.js"></script>
+<script src="rendered/rear/auto-16.js"></script>
+<script src="rendered/rear/auto-17.js"></script>
+<script src="rendered/rear/auto-18.js"></script>
+<script src="rendered/rear/auto-19.js"></script>
+<script src="rendered/rear/auto-20.js"></script>
+<script src="rendered/rear/wide-0.js"></script>
+<script src="rendered/rear/wide-1.js"></script>
+<script src="rendered/rear/wide-2.js"></script>
+<script src="rendered/rear/wide-4.js"></script>
+<script src="rendered/rear/wide-5.js"></script>
+<script src="rendered/rear/wide-8.js"></script>
+<script src="rendered/rear/wide-9.js"></script>
+<script src="rendered/rear/wide-11.js"></script>
+<script src="rendered/rear/wide-15.js"></script>
+<script src="rendered/rear/wide-17.js"></script>
+<script src="rendered/rear/wide-18.js"></script>
+<script src="rendered/rear/before-0.js"></script>
+<script src="rendered/rear/before-1.js"></script>
+<script src="rendered/rear/before-2.js"></script>
+<script src="rendered/rear/before-3.js"></script>
+<script src="rendered/rear/before-4.js"></script>
+<script src="rendered/rear/before-5.js"></script>
+<script src="rendered/rear/before-7.js"></script>
+<script src="rendered/rear/before-8.js"></script>
+<script src="rendered/rear/before-15.js"></script>
+<script src="rendered/rear/live.js"></script>
+<script src="rendered/rear/clip-1.js"></script>
+<script src="rendered/rear/clip-2.js"></script>
+<script src="rendered/rear/clip-4.js"></script>
+<script src="rendered/rear/clip-11.js"></script>
+<script src="rendered/rear/clip-20.js"></script>
+<script>
+const $=id=>document.getElementById(id),video=document.querySelector('video');
+const addRow=(id,cells)=>{const row=$(id).insertRow();for(const value of cells)row.insertCell().textContent=value};
+const list=[...data.index,...data.before],names=data.stats.map(x=>x.id);
+const option=(text,value)=>new Option(text,value);
+const desc=f=>f.owner+' / '+f.other+(f.move?' · '+f.move.replaceAll('_',' '):'');
+const find=(i,kind)=>rearViews[list.findIndex(e=>e.name===kind+'-'+i+'.js')];
+let scene,frames=[],compare=[],frame=0;
+const key=i=>i<3?names[i]:String(i);
+function select(i,angle='Auto',tick){
+ scene=i;$('scene').value=i;
+ const current=find(i,'auto'),r=current.run,prior=find(i,'before'),wide=find(i,'wide'),film=rearFilms[i];
+ const angles=wide?['Auto','Ringside','Hard cam']:['Auto'];
+ if(!angles.includes(angle))angle='Auto';
+ $('view').replaceChildren(...angles.map(a=>option(a,a)));$('view').value=angle;$('view').disabled=!wide;
+ frames=angle==='Auto'?current.frames:wide.frames.filter(f=>f.angle===angle);
+ compare=angle==='Auto'?prior?.frames??[]:wide.frames.filter(f=>f.angle!==angle);
+ const meta=data.stats[data.scenes[i].j];
+ const decision=r.events.find(e=>e.type==='buckles'||e.type==='block');
+ const contact=r.hit??decision?.t;
+ $('summary').textContent=r.ids[r.slot]+' → '+r.ids[1-r.slot]+'　·　'+(r.launch?meta.name:i===19?'Whip to the post':r.hit?'Defender’s counter':'Blocked')+'　·　Both ready at '+r.done;
+ $('impact').onclick=()=>seek(contact);
+ $('events').replaceChildren(...r.events.map(e=>{
+  const b=document.createElement('button');b.textContent=e.t+'　'+(e.prop??e.type)+(e.link?' ×'+e.link:'');
+  b.onclick=()=>seek(e.t);return b;
+ }));
+ $('info').textContent='Dome · '+(wide?'Auto in Performance, paired angles in Cinema':'Auto in Performance')+' · Event buttons choose the nearest sample. '+(angle==='Auto'&&prior?'The earlier build appears only where ticks match.':'');
+ $('log').replaceChildren();
+ for(const [role,set] of [['Owner',r.receipts],['Rival',r.defense]])for(const p of set)addRow('log',[role,p.pressId,p.act,p.tick,p.status+' '+(p.reason??p.move??'')]);
+ const notes={3:'The Nelson button used to deliver a German during the switch. Compare the two releases at tick 44.',4:'The owner turns toward free canvas. Check that the receiver stays inside the ropes as the bridge unfolds.',5:'The tabletop gives way before the measured landing. Look for a single break and continuous descent.',6:'The block cancels both follow-ups. The defender escapes on the next exchange.',7:'The old throw began at 74 despite a block. The current pair stays in the grip until release.',8:'All three inside hits must connect. The throw should earn link four.',9:'The original command is canceled. The former defender owns the only throw.',11:'Check the boot against the near face of the barricade through its collapse.',15:'Check head clearance beside the neighboring fixture. Watch for the post hiding a shoulder.',16:'The loose bin has moved out of the path. The concrete takes the impact and the bin stays intact.',19:'Follow the turnbuckle collision and the first recovery step.',20:'The old command is canceled at 57. A new press at 58 starts a Nelson at 74.'};
+ $('note').textContent=notes[i]??(r.object?'Watch the '+r.object+' through breakage and recovery. ':meta.direct+' + Throw after the turn. ')+meta.check+'.';
+ const group=data.rigs.filter(x=>x.i===i),old=data.prior.filter(x=>x.i===i);
+ $('metrics').hidden=!group.length;$('numbers').replaceChildren();
+ if(group.length)for(const [name,k] of [['Entry wrist','entry'],['Hip at impact','seam'],['Hip during release','hip'],['Boot during release','feet'],['Wrist during release','hands']])
+  addRow('numbers',[name,...[old,group].map(s=>Math.max(...s.map(v=>v[k]))+' mm')]);
+ $('scrub').max=frames.length-1;
+ $('strip').replaceChildren(...frames.map((f,k)=>{
+  const b=document.createElement('button'),im=new Image();im.alt='';im.src=f.src;b.append(im,'T '+f.tick);b.onclick=()=>step(k);return b;
+ }));
+ video.pause();$('film').hidden=!film;
+ if(film){video.src=film.src;video.playbackRate=+$('speed').value}else{video.removeAttribute('src');video.load()}
+ seek(tick??(i===7?74:i===3?44:contact));
+}
+function seek(tick){
+ let best=0;
+ for(let n=1;n<frames.length;n++)if(Math.abs(frames[n].tick-tick)<Math.abs(frames[best].tick-tick))best=n;
+ step(best);
+}
+function step(n){
+ frame=Math.min(frames.length-1,Math.max(0,n));
+ const f=frames[frame],old=compare.find(x=>x.tick===f.tick);
+ $('now').src=f.src;$('caption').textContent='Current · '+f.angle+' · '+desc(f);
+ $('compare').hidden=!old;
+ if(old){$('old').src=old.src;$('previous').textContent=(old.angle==='Auto'?'Before':'Current')+' · '+old.angle+' · '+desc(old)}
+ $('time').textContent='Tick '+f.tick+' · '+(frame+1)+' / '+frames.length;
+ $('scrub').value=frame;$('prev').disabled=!frame;$('next').disabled=frame===frames.length-1;
+ [...$('strip').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===frame));
+ const b=$('strip').children[frame];$('strip').scrollLeft=b.offsetLeft-$('strip').offsetLeft-$('strip').clientWidth/2+60;
+ const hash='#'+key(scene)+'/'+encodeURIComponent(f.angle)+'/'+f.tick;
+ $('share').href=hash;
+ if(location.hash!==hash)history.replaceState(null,'',hash);
+}
+function restore(){
+ const [id,angle,tick]=location.hash.slice(1).split('/');
+ const i=names.includes(id)?names.indexOf(id):id&&data.scenes[+id]?+id:4;
+ select(i,angle==='Hard%20cam'?'Hard cam':angle,tick&&Number.isFinite(+tick)?+tick:undefined);
+}
+for(const [i,s] of data.scenes.entries())$('scene').add(option(String(i+1).padStart(2,'0')+'　'+s.label,i));
+for(const x of data.stats)addRow('totals',[x.name,'132/132',x.time+' ticks',x.loss.join('–')]);
+for(const o of data.outside.filter(x=>x.slot===0))addRow('objects',[o.object,o.broken,o.hit,data.outside.filter(x=>x.object===o.object).map(x=>x.loss).join(' / ')]);
+for(const f of rearLive){
+ const box=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');img.src=f.src;img.alt=f.phase;
+ cap.textContent=f.phase+' · '+(+f.tick.toFixed(1));box.append(img,cap);$('draws').append(box);
+}
+$('scene').onchange=()=>select(+$('scene').value);
+$('view').onchange=()=>select(scene,$('view').value,frames[frame].tick);
+$('scrub').oninput=()=>step(+$('scrub').value);$('next').onclick=()=>step(frame+1);$('prev').onclick=()=>step(frame-1);
+$('speed').onchange=()=>video.playbackRate=+$('speed').value;
+video.onloadedmetadata=()=>video.playbackRate=+$('speed').value;
+video.ontimeupdate=()=>{const c=rearFilms[scene];if(c)$('clock').textContent='Tick '+(c.start+Math.min(c.count-1,Math.floor(video.currentTime*60)))};
+function advance(delta){const c=rearFilms[scene];video.pause();video.currentTime=Math.max(0,Math.min(c.count-1,Math.floor(video.currentTime*60)+delta))/60}
+$('back').onclick=()=>advance(-1);$('forward').onclick=()=>advance(1);
+window.addEventListener('hashchange',restore);
+window.addEventListener('keydown',e=>{
+ if(e.target.matches('select,input,video'))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(frame+(e.key==='ArrowLeft'?-1:1))}
+});
+restore();
+</script></html>

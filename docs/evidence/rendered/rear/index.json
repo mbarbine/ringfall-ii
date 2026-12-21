@@ -1,0 +1,194 @@
+[
+ {
+  "i": 0,
+  "name": "auto-0.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 1,
+  "name": "auto-1.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 2,
+  "name": "auto-2.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 3,
+  "name": "auto-3.js",
+  "cinema": false,
+  "count": 8
+ },
+ {
+  "i": 4,
+  "name": "auto-4.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 5,
+  "name": "auto-5.js",
+  "cinema": false,
+  "count": 20
+ },
+ {
+  "i": 6,
+  "name": "auto-6.js",
+  "cinema": false,
+  "count": 10
+ },
+ {
+  "i": 7,
+  "name": "auto-7.js",
+  "cinema": false,
+  "count": 8
+ },
+ {
+  "i": 8,
+  "name": "auto-8.js",
+  "cinema": false,
+  "count": 25
+ },
+ {
+  "i": 9,
+  "name": "auto-9.js",
+  "cinema": false,
+  "count": 22
+ },
+ {
+  "i": 10,
+  "name": "auto-10.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 11,
+  "name": "auto-11.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 12,
+  "name": "auto-12.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 13,
+  "name": "auto-13.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 14,
+  "name": "auto-14.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 15,
+  "name": "auto-15.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 16,
+  "name": "auto-16.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 17,
+  "name": "auto-17.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 18,
+  "name": "auto-18.js",
+  "cinema": false,
+  "count": 18
+ },
+ {
+  "i": 19,
+  "name": "auto-19.js",
+  "cinema": false,
+  "count": 16
+ },
+ {
+  "i": 20,
+  "name": "auto-20.js",
+  "cinema": false,
+  "count": 23
+ },
+ {
+  "i": 0,
+  "name": "wide-0.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 1,
+  "name": "wide-1.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 2,
+  "name": "wide-2.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 4,
+  "name": "wide-4.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 5,
+  "name": "wide-5.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 8,
+  "name": "wide-8.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 9,
+  "name": "wide-9.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 11,
+  "name": "wide-11.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 15,
+  "name": "wide-15.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 17,
+  "name": "wide-17.js",
+  "cinema": true,
+  "count": 10
+ },
+ {
+  "i": 18,
+  "name": "wide-18.js",
+  "cinema": true,
+  "count": 10
+ }
+]
