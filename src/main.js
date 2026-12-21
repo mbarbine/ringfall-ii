@@ -1630,7 +1630,7 @@ function paintHud(m = match) {
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
   const gripGuide=(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
-    ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches):"";
+    ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches,localControls?.grab==="Throw"):"";
   if(gripGuide&&p.mode==="grip"&&!p.rear){
     const queued=p.commit??p.pendingPresses?.[0]?.command;
     const chosen=payableSlam(m,p,queued?.act==="slam"?queued:input.aim);
