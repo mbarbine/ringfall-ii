@@ -15,7 +15,7 @@ test("Inside three plays from keyboard through the final scoreboard and the repl
     await page.keyboard.press(i===2?"k":"j");
     await expect(hits).toHaveText(String(i),{timeout:15000});
   }
-  await page.keyboard.press("u");
+  await page.keyboard.press("y");
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
   await expect(page.locator("#scorecard tbody td")).toHaveText(["4","0","0","0","1","0"]);
   await page.getByRole("button",{name:"Watch replay",exact:true}).click();
