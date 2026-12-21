@@ -1,0 +1,1120 @@
+{
+  "schema": 1,
+  "policy": "Curated related-family inspection anchors only; not assertions of equivalence or implementation.",
+  "references": {
+    "hand": [
+      "src/strikes.js",
+      "tests/standing-contact.test.js",
+      "tests/standing-strike-chain-audit.test.js"
+    ],
+    "leg": [
+      "src/strikes.js",
+      "tests/strike-fall-authority.test.js",
+      "tests/standing-strike-defense-audit.test.js"
+    ],
+    "close": [
+      "src/league.js",
+      "src/grip-intent.js",
+      "tests/headbutt-contact.test.js"
+    ],
+    "running": [
+      "src/contextual-motion-input.js",
+      "tests/running-strike-pose.test.js",
+      "tests/mixed-strike-journey.test.js"
+    ],
+    "aerial": [
+      "src/aerial-contact.js",
+      "src/flight-pose.js",
+      "tests/aerial-hit-wiring.test.js",
+      "tests/aerial-landing-receipt.test.js"
+    ],
+    "front-grip": [
+      "src/grip-policy.js",
+      "src/grip-fit.js",
+      "tests/grip-sequence.test.js"
+    ],
+    "rear-grip": [
+      "src/grip-intent.js",
+      "src/paired-motion.js",
+      "tests/grip-continuity.test.js"
+    ],
+    "carry": [
+      "src/carry.js",
+      "src/carry-release.js",
+      "tests/carry-transfer.test.js"
+    ],
+    "throw": [
+      "src/league.js",
+      "src/paired-motion.js",
+      "tests/throw-reachability.test.js",
+      "tests/roster-grips.test.js"
+    ],
+    "ground-offense": [
+      "src/ground-move-catalog.js",
+      "src/mat-exchange.js",
+      "tests/ground-catalog-paired.test.js"
+    ],
+    "ground-defense": [
+      "src/grounded-defense-cue.js",
+      "src/mat-exchange.js",
+      "tests/open-mat-reversal.test.js"
+    ],
+    "counter": [
+      "src/weave-command.js",
+      "src/counter-clinic.js",
+      "tests/counter-clinic.test.js"
+    ],
+    "submission-pin": [
+      "src/mat-exchange.js",
+      "src/simulation.js",
+      "tests/open-mat-reversal.test.js"
+    ],
+    "rope": [
+      "src/local-rope-followup.js",
+      "src/rope-samples.js",
+      "tests/corner-sequence.test.js"
+    ],
+    "climb": [
+      "src/corner-reach-fit.js",
+      "src/corner-dismount.js",
+      "tests/corner-ascent.test.js",
+      "tests/corner-interruption.test.js"
+    ],
+    "object": [
+      "src/environment-moves.js",
+      "src/prop-flight.js",
+      "tests/environment-move-wiring-88.test.js"
+    ],
+    "multi": [
+      "src/simulation.js",
+      "edge/room.js",
+      "tests/room-projection.test.js"
+    ],
+    "signature": [
+      "src/league.js",
+      "tests/roster-signature-wiring.test.js"
+    ],
+    "movement": [
+      "src/kinetic-movement.js",
+      "src/locomotion.js",
+      "tests/kinetic-match.test.js",
+      "tests/locomotion.test.js"
+    ]
+  },
+  "rules": [
+    {
+      "category": "hand",
+      "titles": [
+        "Lead straight feint",
+        "Double jab",
+        "Triple jab",
+        "Long guard jab",
+        "Pivot jab",
+        "Kizami-zuki",
+        "Long range body jab"
+      ],
+      "existingIds": [
+        "jab"
+      ],
+      "reason": "Hand-strike scheduling, direction and repetition. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Step-back cross",
+        "Switch-stance straight",
+        "Rear straight",
+        "Split-entry straight",
+        "Parry-return straight",
+        "Oi-zuki",
+        "Gyaku-zuki",
+        "Tate-zuki"
+      ],
+      "existingIds": [
+        "combo",
+        "high_punch",
+        "return_high_cross"
+      ],
+      "reason": "Related straight-strike profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Check lead hook",
+        "Lead shovel hook",
+        "Rear shovel hook",
+        "Double lead hook",
+        "Leaping hook",
+        "Mawashi-zuki"
+      ],
+      "existingIds": [
+        "check_hook",
+        "shovel_hook",
+        "left_hook",
+        "right_hook"
+      ],
+      "reason": "Related hook profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Rolling uppercut"
+      ],
+      "existingIds": [
+        "uppercut",
+        "corkscrew_uppercut"
+      ],
+      "reason": "Uppercut motion comparison. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Uraken-uchi"
+      ],
+      "existingIds": [
+        "redline_high_slap"
+      ],
+      "reason": "Broad backhand presentation relation. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Shuto-uchi"
+      ],
+      "existingIds": [
+        "chop"
+      ],
+      "reason": "Hand-strike family reference. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Teisho-uchi",
+        "Palm check",
+        "Short-range palm exchange"
+      ],
+      "existingIds": [
+        "bridge_palm",
+        "frame_palm",
+        "gate_palm"
+      ],
+      "reason": "Related palm/close-range profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "hand",
+      "titles": [
+        "Chain punch sequence",
+        "Vertical fist exchange",
+        "Centerline hand exchange"
+      ],
+      "existingIds": [
+        "jab",
+        "combo"
+      ],
+      "reason": "Existing strike identities; sequence unverified. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Ap chagi",
+        "Mae geri",
+        "Ponteira",
+        "Pendulum front kick",
+        "Chassé frontal"
+      ],
+      "existingIds": [
+        "front_kick",
+        "front_snap_kick",
+        "step_kick"
+      ],
+      "reason": "Related front-kick profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Dollyo chagi",
+        "Mawashi geri",
+        "Long round kick",
+        "Step-out round kick",
+        "Fouetté",
+        "Martelo",
+        "Double round kick"
+      ],
+      "existingIds": [
+        "roundhouse",
+        "roundhouse_high",
+        "arc_kick"
+      ],
+      "reason": "Related round-kick profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Yeop chagi",
+        "Yoko geri keage",
+        "Yoko geri kekomi",
+        "Chassé latéral",
+        "Step-back side kick",
+        "Chapa"
+      ],
+      "existingIds": [
+        "side_kick",
+        "spin_side_kick"
+      ],
+      "reason": "Related side-kick profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Dwi chagi",
+        "Ushiro geri"
+      ],
+      "existingIds": [
+        "mule_kick",
+        "spinning_back_kick"
+      ],
+      "reason": "Related rear-facing kick profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Naeryo chagi"
+      ],
+      "existingIds": [
+        "axe_kick",
+        "axe_heel_kick"
+      ],
+      "reason": "Related descending kick family. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Bandae dollyo chagi",
+        "Momdollyo chagi",
+        "Ura mawashi geri",
+        "Revers frontal",
+        "Revers latéral"
+      ],
+      "existingIds": [
+        "spinning_heel_kick",
+        "hook_kick",
+        "spinning_hook_kick"
+      ],
+      "reason": "Related turning kick family; not direct translations. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "An chagi",
+        "Bakkat chagi",
+        "Mikazuki geri",
+        "Meia lua de frente",
+        "Meia lua de compasso"
+      ],
+      "existingIds": [
+        "crescent_kick",
+        "wheel_kick",
+        "lua_high_kick"
+      ],
+      "reason": "Related crescent/turning silhouettes. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Pushing kick",
+        "Teep",
+        "Teep feint"
+      ],
+      "existingIds": [
+        "front_kick",
+        "checking_front_kick",
+        "thrust_kick"
+      ],
+      "reason": "Compare push/front-kick family and feint legality. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Switch round kick",
+        "Switch kick feint"
+      ],
+      "existingIds": [
+        "switch_kick",
+        "switch_high_kick"
+      ],
+      "reason": "Existing switch-kick references. Semantic equivalence not established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Coup de pied bas",
+        "Rhythmic foot sweep"
+      ],
+      "existingIds": [
+        "low_kick",
+        "calf_kick",
+        "sweep_kick"
+      ],
+      "reason": "Related low strike/sweep family. Semantic equivalence not established."
+    },
+    {
+      "category": "close",
+      "titles": [
+        "Clinch knee rhythm",
+        "Short knee exchange"
+      ],
+      "existingIds": [
+        "tie_knee",
+        "clinching_knee"
+      ],
+      "reason": "Related clinch knee profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "close",
+      "titles": [
+        "Close headbutt silhouette"
+      ],
+      "existingIds": [
+        "tie_headbutt",
+        "headbutt"
+      ],
+      "reason": "Existing headbutt family reference. Semantic equivalence not established."
+    },
+    {
+      "category": "close",
+      "titles": [
+        "Short palm exchange",
+        "Close-range hand check",
+        "Close hand trap silhouette",
+        "Alternating forearm check"
+      ],
+      "existingIds": [
+        "gate_palm",
+        "collar_slap",
+        "short_hook"
+      ],
+      "reason": "Related short-strike family. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running crossbody"
+      ],
+      "existingIds": [
+        "rail_crossbody"
+      ],
+      "reason": "Related moving body-press registry entry. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running European uppercut"
+      ],
+      "existingIds": [
+        "running_uppercut"
+      ],
+      "reason": "Similar named running uppercut. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running dropkick"
+      ],
+      "existingIds": [
+        "runway_kick",
+        "dropkick"
+      ],
+      "reason": "Related dropkick profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running knee lift"
+      ],
+      "existingIds": [
+        "jumping_knee",
+        "flying_knee_strike"
+      ],
+      "reason": "Related knee family. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running shoulder tackle",
+        "Running rebound shoulder check"
+      ],
+      "existingIds": [
+        "spear",
+        "rebound"
+      ],
+      "reason": "Related moving body attack. Semantic equivalence not established."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running lariat feint",
+        "Running clothesline counter"
+      ],
+      "existingIds": [
+        "rebound",
+        "stiff_arm",
+        "sidetrack_lariat"
+      ],
+      "reason": "Related lariat/rebound family. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Plancha",
+        "Springboard crossbody",
+        "Slingshot crossbody",
+        "Flying body press"
+      ],
+      "existingIds": [
+        "aerial",
+        "rail_crossbody"
+      ],
+      "reason": "Broad flight/body-press reference. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Springboard dropkick",
+        "Jump side kick"
+      ],
+      "existingIds": [
+        "aerial_kick",
+        "jumping_side_kick"
+      ],
+      "reason": "Existing airborne leg profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Springboard splash",
+        "Diving splash variation",
+        "Corkscrew splash",
+        "450 splash",
+        "Shooting star press"
+      ],
+      "existingIds": [
+        "frog_splash",
+        "aerial"
+      ],
+      "reason": "Broad splash/dive family, not matching motion. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Diving leg drop"
+      ],
+      "existingIds": [
+        "leg_drop"
+      ],
+      "reason": "Related aerial/ground-target action. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Diving knee drop"
+      ],
+      "existingIds": [
+        "knee_drop"
+      ],
+      "reason": "Related grounded contact; aerial route unproven. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Diving elbow variation"
+      ],
+      "existingIds": [
+        "aerial_elbow",
+        "elbow_drop"
+      ],
+      "reason": "Related elbow landing profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Slingshot senton",
+        "Diving senton"
+      ],
+      "existingIds": [
+        "senton"
+      ],
+      "reason": "Related senton family. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Aerial catch reversal"
+      ],
+      "existingIds": [
+        "flying_clinch",
+        "counter"
+      ],
+      "reason": "Related catch/counter paths. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Jump front kick"
+      ],
+      "existingIds": [
+        "jumping_front_kick"
+      ],
+      "reason": "Related named flight kick. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Jump back kick",
+        "Jump spinning kick"
+      ],
+      "existingIds": [
+        "twisting_fly_kick",
+        "tornado_kick"
+      ],
+      "reason": "Broad turning-airborne family. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Butterfly kick silhouette",
+        "Butterfly twist silhouette"
+      ],
+      "existingIds": [
+        "butterfly_side_kick"
+      ],
+      "reason": "Related named silhouette. Semantic equivalence not established."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Jump inside crescent",
+        "Jump outside crescent"
+      ],
+      "existingIds": [
+        "comet_crescent",
+        "crescent_kick"
+      ],
+      "reason": "Related crescent profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "front-grip",
+      "titles": [
+        "Collar tie exchange",
+        "Collar-and-elbow tie",
+        "Catch wrestling standing tie",
+        "Inside tie",
+        "Outside tie",
+        "Standing chest-to-chest control"
+      ],
+      "existingIds": [
+        "grapple_miss",
+        "tie_knee"
+      ],
+      "reason": "Inspect acquisition and control; not equivalent grips. Semantic equivalence not established."
+    },
+    {
+      "category": "front-grip",
+      "titles": [
+        "Arm-drag entry"
+      ],
+      "existingIds": [
+        "arm_drag"
+      ],
+      "reason": "Existing drag action reference, entry unverified. Semantic equivalence not established."
+    },
+    {
+      "category": "rear-grip",
+      "titles": [
+        "Go-behind transition",
+        "Standing switch",
+        "Side-to-back transition",
+        "Rear pummel transition",
+        "Side grip switch"
+      ],
+      "existingIds": [
+        "counter",
+        "suplex"
+      ],
+      "reason": "Inspect rear-grip transition and release ownership. Semantic equivalence not established."
+    },
+    {
+      "category": "carry",
+      "titles": [
+        "Fireman's carry position",
+        "Shoulder rack",
+        "Shoulder lift silhouette",
+        "Kata-guruma carry phase"
+      ],
+      "existingIds": [
+        "death_valley_driver",
+        "muscle_buster"
+      ],
+      "reason": "Current shoulder carry path; no equivalence or anchor proof. Semantic equivalence not established."
+    },
+    {
+      "category": "carry",
+      "titles": [
+        "Scoop carry",
+        "Cradle carry",
+        "Side carry"
+      ],
+      "existingIds": [
+        "slam",
+        "sidewalk_slam"
+      ],
+      "reason": "Related lift/release family. Semantic equivalence not established."
+    },
+    {
+      "category": "carry",
+      "titles": [
+        "Overhead press carry"
+      ],
+      "existingIds": [
+        "gorilla_press_slam"
+      ],
+      "reason": "Related overhead lift and release. Semantic equivalence not established."
+    },
+    {
+      "category": "carry",
+      "titles": [
+        "Belly-to-back lift",
+        "Delayed vertical lift",
+        "Waist lift"
+      ],
+      "existingIds": [
+        "suplex",
+        "german_suplex"
+      ],
+      "reason": "Related lift/release profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Single-leg takedown silhouette",
+        "Double-leg takedown silhouette",
+        "Ankle-pick silhouette",
+        "Inside trip",
+        "Outside trip",
+        "Body-turn takedown"
+      ],
+      "existingIds": [
+        "takedown"
+      ],
+      "reason": "Existing takedown family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Arm throw",
+        "Hip toss",
+        "Lateral throw",
+        "Hip toss reversal"
+      ],
+      "existingIds": [
+        "arm_drag",
+        "side_toss"
+      ],
+      "reason": "Generic paired throw reference. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Belly-to-back suplex",
+        "Rear arch throw"
+      ],
+      "existingIds": [
+        "german_suplex",
+        "suplex"
+      ],
+      "reason": "Related arch/release family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Belly-to-belly suplex",
+        "Fisherman suplex",
+        "Tiger suplex",
+        "Dragon suplex",
+        "Capture suplex",
+        "Saito suplex",
+        "Half-and-half suplex",
+        "Snap suplex"
+      ],
+      "existingIds": [
+        "suplex",
+        "northern_lights_suplex",
+        "german_suplex"
+      ],
+      "reason": "Existing suplex family; distinct routes need authored trajectory. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Gutwrench suplex"
+      ],
+      "existingIds": [
+        "gutwrench",
+        "rolling_gutwrench"
+      ],
+      "reason": "Related named lift/throw family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Scoop slam",
+        "Fallaway slam",
+        "Cradle slam"
+      ],
+      "existingIds": [
+        "slam",
+        "sidewalk_slam"
+      ],
+      "reason": "Related slam family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Powerslam"
+      ],
+      "existingIds": [
+        "running_powerslam",
+        "block_powerslam"
+      ],
+      "reason": "Related powerslam family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Tilt-a-whirl slam"
+      ],
+      "existingIds": [
+        "f5_whirlwind",
+        "volta_whirl"
+      ],
+      "reason": "Broad turning slam family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Samoan drop",
+        "Death Valley driver silhouette"
+      ],
+      "existingIds": [
+        "death_valley_driver"
+      ],
+      "reason": "Existing shoulder-carry release reference. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Sit-out powerbomb",
+        "Release powerbomb",
+        "Elevated powerbomb"
+      ],
+      "existingIds": [
+        "powerbomb",
+        "last_ride_powerbomb",
+        "thunder_powerbomb"
+      ],
+      "reason": "Related powerbomb profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Michinoku driver silhouette",
+        "Sit-out driver"
+      ],
+      "existingIds": [
+        "michi_driver",
+        "tiger_driver"
+      ],
+      "reason": "Related driver family. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Uranage silhouette"
+      ],
+      "existingIds": [
+        "side_toss"
+      ],
+      "reason": "Broad side-throw relation. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Reverse DDT silhouette",
+        "Flatliner silhouette"
+      ],
+      "existingIds": [
+        "switch_ddt",
+        "cutter"
+      ],
+      "reason": "Broad paired release family. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Standing-to-ground leg drop"
+      ],
+      "existingIds": [
+        "leg_drop"
+      ],
+      "reason": "Existing leg-drop registry identity. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Rolling senton",
+        "Rolling body press",
+        "Grounded splash"
+      ],
+      "existingIds": [
+        "senton",
+        "frog_splash"
+      ],
+      "reason": "Related body-drop profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Kneeling elbow drop"
+      ],
+      "existingIds": [
+        "elbow_drop",
+        "rolling_elbow"
+      ],
+      "reason": "Related elbow contact profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Grounded knee-drop variation"
+      ],
+      "existingIds": [
+        "knee_drop"
+      ],
+      "reason": "Existing knee-drop profile. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Mounted hand exchange",
+        "Side mount exchange",
+        "Mount transition"
+      ],
+      "existingIds": [
+        "mount",
+        "ground_punch"
+      ],
+      "reason": "Related mounted offense; positions differ. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Leg drag pass"
+      ],
+      "existingIds": [
+        "leg_drag"
+      ],
+      "reason": "Name-family reference only; do not conflate drag and guard pass. Semantic equivalence not established."
+    },
+    {
+      "category": "ground-defense",
+      "titles": [
+        "Technical stand-up silhouette",
+        "Prone-to-kneel",
+        "Side-to-stand recovery"
+      ],
+      "existingIds": [
+        "kick_up"
+      ],
+      "reason": "Recovery reference; exact route unverified. Semantic equivalence not established."
+    },
+    {
+      "category": "counter",
+      "titles": [
+        "Slip-left return",
+        "Slip-right return",
+        "Pull-back return",
+        "Pivot-out reset",
+        "Guard-check return",
+        "Jab intercept"
+      ],
+      "existingIds": [
+        "counter",
+        "return_high_cross",
+        "return_sweep_kick"
+      ],
+      "reason": "Current weave/counter and continuation paths. Semantic equivalence not established."
+    },
+    {
+      "category": "counter",
+      "titles": [
+        "Sweep avoidance",
+        "Paired hold reversal",
+        "Slam escape counter",
+        "Carry release counter",
+        "Aerial catch interruption",
+        "Rope rebound interception",
+        "Strike-to-grapple interruption"
+      ],
+      "existingIds": [
+        "counter"
+      ],
+      "reason": "Generic reversal reference only. Semantic equivalence not established."
+    },
+    {
+      "category": "submission-pin",
+      "titles": [
+        "Lateral press",
+        "Bridge pin",
+        "Small package pin",
+        "Backslide pin",
+        "Cradle pin",
+        "Jackknife cover",
+        "Inside cradle",
+        "Outside cradle",
+        "Catch wrestling cradle game-hold"
+      ],
+      "existingIds": [
+        "mount"
+      ],
+      "reason": "Ground control reference only; pin rules require separate review. Semantic equivalence not established."
+    },
+    {
+      "category": "rope",
+      "titles": [
+        "Rope-assisted arm drag"
+      ],
+      "existingIds": [
+        "arm_drag"
+      ],
+      "reason": "Existing action reference; rope-specific route unproven. Semantic equivalence not established."
+    },
+    {
+      "category": "rope",
+      "titles": [
+        "Rebound feint",
+        "Corner rebound sequence"
+      ],
+      "existingIds": [
+        "rebound",
+        "whip",
+        "corner_smash"
+      ],
+      "reason": "Current rope/corner state reference. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Chair acquisition",
+        "Bin acquisition"
+      ],
+      "existingIds": [
+        "prop_pickup"
+      ],
+      "reason": "Existing pickup identity; per-object ownership review. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Chair drop"
+      ],
+      "existingIds": [
+        "prop_drop"
+      ],
+      "reason": "Existing drop identity. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Chair swing silhouette"
+      ],
+      "existingIds": [
+        "env_chair_sweep",
+        "env_chair_overhead"
+      ],
+      "reason": "Existing chair profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Chair hurl silhouette"
+      ],
+      "existingIds": [
+        "env_chair_hurl",
+        "prop_throw"
+      ],
+      "reason": "Object-specific and generic projectile identities. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Bin swing silhouette"
+      ],
+      "existingIds": [
+        "env_bin_sweep",
+        "env_bin_overhead"
+      ],
+      "reason": "Related bin profiles. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Bin hurl silhouette"
+      ],
+      "existingIds": [
+        "env_bin_hurl",
+        "prop_throw"
+      ],
+      "reason": "Related object-specific identity. Semantic equivalence not established."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Table landing silhouette"
+      ],
+      "existingIds": [
+        "env_table_slam",
+        "env_table_drop"
+      ],
+      "reason": "Related table profiles; proxies differ from actual contact. Semantic equivalence not established."
+    },
+    {
+      "category": "signature",
+      "titles": [
+        "Signature pose-to-strike",
+        "Signature grapple-to-slam",
+        "Signature lift-to-release",
+        "Signature aerial-to-cover",
+        "Signature counter-to-throw",
+        "Signature ground-to-pin",
+        "Signature run-to-rebound",
+        "Signature escape-to-reversal",
+        "Signature theatrical taunt-to-action",
+        "Signature interrupted recovery"
+      ],
+      "existingIds": [
+        "finisher",
+        "taunt"
+      ],
+      "reason": "Generic signature/taunt references; exact actor-specific route unverified. Semantic equivalence not established."
+    },
+    {
+      "category": "movement",
+      "titles": [
+        "Taunt recovery"
+      ],
+      "existingIds": [
+        "taunt"
+      ],
+      "reason": "Existing taunt identity; recovery separate. Semantic equivalence not established."
+    }
+  ]
+}
