@@ -1,5 +1,7 @@
 # FRWF2 Unleashed — future gameplay and technology recommendations
 
+**Expanded strategic companion:** [Combat simulation platform](COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality bar](CINEMATIC-QUALITY-BAR.md) · [Full repertoire strategy](COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and traversal](LIVING-WORLD-AND-TRAVERSAL.md) · [AR architecture](SPATIAL-AR-ARCHITECTURE.md) · [Eight supplemental PNGs](architecture/platform/README.md). Existing recommendations remain applicable; expanded targets are separately gated.
+
 **Proposed architecture review, December 21, 2026.** Source baseline c9d239c6d0d4379bd59c168b85dea62bae91ee83. This is a recommendation set, not an implementation or promotion decision. The [feature-freeze plan](UNLEASHED-1.0-EXECUTION-ROADMAP.md) and [current gaps](CURRENT-STATE.md) govern work now; owner approval is required before post-freeze scope. Existing 539 documented registry entries, 23 built-ins and five venues are the immediate closure obligation; refresh on exact SHA.
 
 [21-phase architecture atlas](architecture/README.md) · [Offline searchable gallery](architecture/index.html) · [JSON specification](architecture/future-state.json) · [PNG integrity manifest](architecture/png-manifest.json).

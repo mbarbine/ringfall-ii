@@ -1,5 +1,11 @@
 # Ringfall II production roadmap
 
+## Expanded platform ambition (December 21, 2026)
+
+[Combat simulation platform charter](docs/COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality and comparison rubric](docs/CINEMATIC-QUALITY-BAR.md) · [Fighting repertoire](docs/COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and vertical combat](docs/LIVING-WORLD-AND-TRAVERSAL.md) · [AR design](docs/SPATIAL-AR-ARCHITECTURE.md) · [Supplemental atlas](docs/architecture/platform/README.md).
+
+Retain original phases 0–20, 0.5.1 freeze and conditional 1.0 schedule. First qualify the flagship. Portable runtime and host integrations, broader world/aerial/climbing expansion and spatial AR have independent future gates. Do not treat the June target as approval for these additional features.
+
 ## Proposed future architecture across all 21 phases
 
 [Recommendations](docs/FUTURE-STATE-RECOMMENDATIONS.md) · [PNG architecture atlas](docs/architecture/README.md) · [Interactive offline gallery](docs/architecture/index.html). These are proposed design decisions, not milestone signoff or permission to expand features during freeze.

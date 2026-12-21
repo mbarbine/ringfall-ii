@@ -1,5 +1,11 @@
 # Working on Front Royal Wrestling Federation
 
+## Expanded quality and integration contract
+
+[Platform charter](docs/COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality bar](docs/CINEMATIC-QUALITY-BAR.md) · [Complete repertoire](docs/COMBAT-REPERTOIRE-STRATEGY.md) · [Living world / traversal](docs/LIVING-WORLD-AND-TRAVERSAL.md) · [AR design](docs/SPATIAL-AR-ARCHITECTURE.md).
+
+The long-term objective is a reusable cinematic combat simulator, not arbitrary content accumulation. During freeze, qualify existing routes, motion/contact, arena, crowd, objects, modes, AI and multiplayer. Separate deterministic authority from all presentation and host adapters; preserve action IDs, events, archives and accessibility. Every new proposal must state its dependency, acceptance evidence and owner gate. Realism means contact, movement, weight, timing, sound, visual quality and player agency, not merely graphic intensity. No real-world targeting in AR, unauthorized performer data, invented evidence or claims of competitor superiority without matched measurements. Do not launch post-freeze SDK/AR/new move/world runtime work without approval.
+
 ## Required operating contract — feature freeze
 
 Read [docs hub](docs/README.md), [blockers](docs/CURRENT-STATE.md), [execution batches](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md), [agentic development](docs/AGENTIC-DEVELOPMENT.md), [coverage](docs/GAMEPLAY-COVERAGE.md), [testing](docs/TESTING.md). Start every pass with current main/PRs and exact evidence. Prioritize actual freeze reproduction, controls, locks and paired combat; complete existing behavior. No new move families, runtime mocap integration, R2 migration, expanded world or experimental AI until owner gate. No shortening motion to hide defects. Preserve fixed 60 Hz authority, deterministic recordings, archive bytes, blood/reduced motion and accessibility. Preserve concurrent work; no force push or unqualified runtime merge/deploy. Exact SHAs and actual pass/fail/not-run evidence mandatory. Never claim agents launched or background work unless actually executed. Raw performer media requires rights and authorized access; see [FRWF capture](docs/FRWF-CAPTURE-PRODUCTION.md). Original guidance follows.

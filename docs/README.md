@@ -1,5 +1,20 @@
 # FRWF2 documentation hub
 
+## Expanded cinematic simulation platform
+
+| Design area | New canonical guide |
+|---|---|
+| Flagship / reusable engine / cross-game integration | [Combat simulation platform](COMBAT-SIMULATION-PLATFORM.md) |
+| Realistic contact, visual quality, fictional impact and competitive benchmark | [Cinematic quality bar](CINEMATIC-QUALITY-BAR.md) |
+| Complete fighting categories and move evidence | [Repertoire strategy](COMBAT-REPERTOIRE-STRATEGY.md) |
+| Living arena, crowd, objects, aerial and climbing | [Living world and traversal](LIVING-WORLD-AND-TRAVERSAL.md) |
+| Augmented reality and fallback | [Spatial AR](SPATIAL-AR-ARCHITECTURE.md) |
+| Reproducible architecture | [Eight supplemental PNGs](architecture/platform/README.md) |
+
+![Proposed living world architecture](architecture/platform/png/A3-living-world.png)
+
+These supplement the existing 21-phase roadmap, without changing the binding freeze.
+
 ## Future-state architecture and recommendations
 
 [Full-scope recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [All 21 PNG diagrams](architecture/README.md) · [Offline searchable atlas](architecture/index.html) · [Machine-readable source](architecture/future-state.json) · [Integrity manifest](architecture/png-manifest.json).

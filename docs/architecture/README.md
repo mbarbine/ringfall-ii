@@ -1,5 +1,9 @@
 # FRWF2 future-state architecture atlas
 
+## Supplemental platform annexes
+
+[Eight new architecture diagrams](platform/README.md) cover portable combat SDK, cinematic realism, complete repertoire, living world, aerial/climbing, AR, fictional impact and cross-host integration. A-series labels are annexes, not replacements for phases 0–20. [Expanded charter](../COMBAT-SIMULATION-PLATFORM.md).
+
 **21 proposed architecture flows · phases 0–20.** All diagrams describe recommendations, not implemented or qualified features. The [feature freeze](../UNLEASHED-1.0-EXECUTION-ROADMAP.md) remains binding; see [current gaps](../CURRENT-STATE.md) and [detailed recommendations](../FUTURE-STATE-RECOMMENDATIONS.md). Open the [offline searchable gallery](index.html) from a full checkout, or browse the PNGs below. Machine-readable [specification](future-state.json) and [SHA-256 manifest](png-manifest.json) are checked in. Each image is 1600×960, generated without external dependencies.
 
 ```sh

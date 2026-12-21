@@ -1,5 +1,17 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## The expanded FRWF2 vision: cinematic combat simulation platform
+
+FRWF2 is the flagship of a proposed reusable combat simulation technology: original human performance capture, photoreal interactive fighting, living arenas and open worlds, deep melee and aerial traversal, fair AI, authoritative multiplayer and an optional virtual AR experience. The goal is to exceed the best comparable melee experiences, including GTA VI, in independently measured combat quality—not an assertion of present superiority.
+
+[Expanded platform charter](docs/COMBAT-SIMULATION-PLATFORM.md) · [Cinematic quality bar](docs/CINEMATIC-QUALITY-BAR.md) · [Complete fighting-category strategy](docs/COMBAT-REPERTOIRE-STRATEGY.md) · [Living world and aerial/climbing](docs/LIVING-WORLD-AND-TRAVERSAL.md) · [Spatial AR](docs/SPATIAL-AR-ARCHITECTURE.md) · [Eight supplemental architecture PNGs](docs/architecture/platform/README.md).
+
+![Proposed portable combat simulation architecture](docs/architecture/platform/png/A0-combat-platform.png)
+
+![Proposed cinematic realism acceptance architecture](docs/architecture/platform/png/A1-cinematic-realism.png)
+
+Existing 0.5.1 feature freeze remains binding. The SDK and AR are gated platform proposals beyond the core flagship; the conditional six-month 1.0 target is not a guarantee of all future capabilities.
+
 ## Future-state engineering atlas
 
 [Full gameplay and technology recommendations](docs/FUTURE-STATE-RECOMMENDATIONS.md) · [21-phase PNG architecture atlas](docs/architecture/README.md) · [Offline interactive gallery](docs/architecture/index.html) · [Regeneration and integrity tools](tools/README.md).
