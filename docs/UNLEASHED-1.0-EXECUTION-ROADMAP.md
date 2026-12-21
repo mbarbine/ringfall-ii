@@ -1,5 +1,7 @@
 # FRWF2 RINGFALL — UNLEASHED · 1.0 execution overlay
 
+**Future-state technical design companion:** [Recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [21-phase PNG architecture atlas](architecture/README.md) · [offline gallery](architecture/index.html). The diagrams and recommendations are owner-gated, not changes to the feature freeze or acceptance dates.
+
 December 21, 2026 to June 21, 2027; conditional six-month target. Supplements [adopted charter](ringfall-unleashed-plan.md), [original Phase 0–20 roadmap](UNLEASHED-ROADMAP-0-20.md), [current maturity and gaps](CURRENT-STATE.md). Does not replace historical obligations.
 
 ## Binding freeze and north star

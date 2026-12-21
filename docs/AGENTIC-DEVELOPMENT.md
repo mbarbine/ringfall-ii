@@ -1,5 +1,11 @@
 # Agentic engineering and integration
 
+## Proposed agentic execution architecture
+
+![Proposed agentic tooling and Fight Lab architecture](architecture/png/14-agentic-fight-lab.png)
+
+[Future tooling recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [Regeneration tool](../tools/architecture-atlas.mjs) · [Architecture atlas](architecture/README.md). Keep autonomous development scoped to evidence-backed existing defects.
+
 Agents are bounded development workers, not authorities over game outcomes or releases. Proposed workstreams: combat/input/intent, animation/physics, graphics/art, cinema/audio, world/modes, infrastructure/QA. Michael owns scope and release; FRWF team supplies authorized source materials and creative review; integration lead coordinates file ownership; QA independently validates. Roles are proposed, not a claim that workers are launched.
 
 ```mermaid

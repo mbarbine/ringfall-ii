@@ -34,4 +34,24 @@ const indexPath=resolve(atlas,'png-manifest.json');
 if(check){
  if(await readFile(indexPath,'utf8')!==index)throw Error('PNG manifest drift');
 }else await writeFile(indexPath,index);
-console.log((check?'Verified ':'Generated ')+result.length+' deterministic PNG diagrams.');
+// Keep both offline gallery data and Markdown phase sections in sync with the same source.
+const galleryPath=resolve(atlas,'index.html');
+const gallery=await readFile(galleryPath,'utf8');
+const payload=JSON.stringify(source.diagrams).replace(/</g,'\\u003c');
+const embed=/(<script type="application\/json" id="spec">)[\s\S]*?(<\/script>)/;
+if(!embed.test(gallery))throw Error('Missing gallery specification block');
+const expectedGallery=gallery.replace(embed,(_,a,b)=>a+payload+b);
+const readmePath=resolve(atlas,'README.md');
+const readme=await readFile(readmePath,'utf8');
+const start=readme.indexOf('## Phase 00');
+if(start<0)throw Error('Missing atlas README phase section');
+const rows=source.diagrams.map(d=>'## Phase '+d.phase+' — '+d.title+'\n\n![Proposed '+d.title+' architecture](png/'+d.phase+'-'+d.id+'.png)\n\n**Recommendation:** '+d.recommendation+'\n\n**Guardrail:** '+d.guardrail+'\n\n**Acceptance:** '+d.acceptance+'\n\n**Dependency:** '+d.gate+'\n').join('\n');
+const expectedReadme=readme.slice(0,start)+rows;
+if(check){
+ if(gallery!==expectedGallery)throw Error('Gallery specification drift');
+ if(readme!==expectedReadme)throw Error('Atlas README phase section drift');
+}else{
+ await writeFile(galleryPath,expectedGallery);
+ await writeFile(readmePath,expectedReadme);
+}
+console.log((check?'Verified ':'Generated ')+result.length+' deterministic PNG diagrams, manifest and gallery/index data.');

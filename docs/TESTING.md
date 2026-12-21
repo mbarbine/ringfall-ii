@@ -1,5 +1,11 @@
 # Testing, Playwright and release evidence
 
+## Proposed end-to-end qualification flow
+
+![Proposed performance and release evidence architecture](architecture/png/20-release-quality.png)
+
+[Future tooling and performance recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [Architecture atlas](architecture/README.md). Current gate limitations remain open; this diagram is a proposal.
+
 Qualify the actual game, not just selector arithmetic. Use a full authorized checkout, original GLBs, npm lockfile and installed dependencies; source retrieval alone cannot test the complete application. CI uses Node 24; package minimum ≥22.13. No fake pass, missing asset replacement, blind baseline regeneration or skipped mandatory stage presented as green.
 
 ## Reproducible runbook

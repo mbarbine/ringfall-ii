@@ -1,5 +1,11 @@
 # Cloudflare infrastructure, deployment and media
 
+## Proposed multiplayer and edge design
+
+![Proposed multiplayer and Cloudflare architecture](architecture/png/13-cloudflare-multiplayer.png)
+
+[Future multiplayer and infrastructure recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [FRWF Live diagram](architecture/png/12-frwf-live.png) · [Architecture atlas](architecture/README.md). No new infrastructure is provisioned by this proposal.
+
 Configured topology reviewed Dec 21, 2026. [wrangler.jsonc](../wrangler.jsonc) is configuration truth, not evidence of current live version. Do not use FRWF1 D1 as FRWF2 storage.
 
 ```mermaid

@@ -1,5 +1,11 @@
 # Gameplay coverage and definition of done
 
+## Proposed gameplay development flows
+
+![Proposed mixed attack and recovery architecture](architecture/png/15-strike-chains.png)
+
+[Ground pairs](architecture/png/16-ground-pairs.png) · [Ropes and aerial](architecture/png/17-ropes-aerial.png) · [Injury and stamina](architecture/png/07-injury-stamina.png) · [Future gameplay recommendations](FUTURE-STATE-RECOMMENDATIONS.md). Diagrams are not qualification receipts.
+
 Feature freeze obligation: every existing registry entry, reachable route, menu, game mode and setting, not new feature count. [Quality viewer](evidence/quality.html) / [move-quality.csv](evidence/move-quality.csv) document 539 registry IDs and seven mounted events separately. Regenerate census on exact SHA. Some rows are aliases, conditional or unreachable; explicitly classify and seek owner decision rather than silently remove or invent controls.
 
 | Axis | Required coverage |

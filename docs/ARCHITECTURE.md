@@ -1,5 +1,13 @@
 # FRWF2 architecture · current and target
 
+## Proposed architecture atlas
+
+![Proposed combat input and authority architecture](architecture/png/01-combat-input.png)
+
+![Proposed hybrid character physics architecture](architecture/png/03-hybrid-physics.png)
+
+[Full future-state recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [All phase diagrams](architecture/README.md). Current and proposed architectures remain distinct.
+
 Logical ownership, not literal import graph. [Historical inventory](architecture-inventory.md) remains pinned. Current source reviewed Dec 21, 2026.
 
 ![Existing ringside game screenshot](media/ringside.jpg)
