@@ -36,6 +36,14 @@ export async function captureContinuity(page,out,film){
  let card='',arenaCinema=false;
  for(const [i,[id,opts,cinema=false]] of cases.entries()){
   if(film&&![0,1,3].includes(i))continue;
+  if(!film&&!before&&process.env.CONTINUITY_ONLY && !process.env.CONTINUITY_ONLY.split(',').includes(id)){
+   const name='angle-'+i+'.js',text=readFileSync(dir+'/'+name,'utf8');
+   const view=JSON.parse(text.slice(text.indexOf('(')+1,text.lastIndexOf(')')));
+   assert.deepEqual(view.run,continuitySequence(id,opts));
+   assert.equal(cinema,view.cinema);
+   index.push({id,opts,cinema,name,frames:view.frames.length});
+   continue;
+  }
   if(!cinema&&arenaCinema){
    await page.evaluate(()=>arena.configure('performance',false));arenaCinema=false;
   }

@@ -38,10 +38,10 @@ function project(point,x,z,rx,rz) {
 
 // Ease toward the near face before the limb enters the rail footprint.
 // The carrier's position fixes the approach side even as the body crosses.
-export function railContact(m,f,o,point,floor,r){
+export function railContact(m,f,o,point,floor,r,owner=f.target){
   const spec=equipment.rail;
   const dx=Math.abs(point.x-o.x)-spec.rx-r;
-  const side=(m.players?.[f.target]?.z??f.z)<o.z?-1:1;
+  const side=(m.players?.[owner]?.z??f.z)<o.z?-1:1;
   const depth=spec.rz+r-side*(point.z-o.z);
   if(dx>=.4 || depth<=0 || depth>2*(spec.rz+r)+.35 || point.y>=floor+1.32)return;
   const fade=d=>{const t=Math.min(1,Math.max(0,d));return t*t*(3-2*t)};

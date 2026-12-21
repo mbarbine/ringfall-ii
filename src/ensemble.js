@@ -14,7 +14,7 @@ import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
 import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
 import {fitLiftSupport,braceLiftReceiver} from "./lift-support.js";
-import {anticipateRail,articulatedFall,articulatedMatReaction} from "./articulated-response.js";
+import {anticipateRail,releaseRail,articulatedFall,articulatedMatReaction} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
 import {matLimbs} from "./mat-pose.js";
@@ -167,6 +167,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       if(actor.qualification)actor.qualification.matLimbs=limbs;
     }
     if(m.version>=39){
+      releaseRail(actor,f,m);
       flightSupport(actor,f);
       finishContacts(actor,m.tick);
     }

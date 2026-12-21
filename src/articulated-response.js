@@ -142,6 +142,28 @@ export function anticipateRail(actor,f,m){
     solveChain(chain,tip,pole);
   }
 }
+// As the rail buckles the trapped boot can travel through its old footprint.
+// Ease that clearance out once, on the recorded break clock on both rigs.
+export function releaseRail(actor,f,m){
+  if(f.mode!=="down" || !f.landed || f.age>14 || f.matPlay || f.wake || m.pin?.defender===f.slot)return;
+  const hit=landingContact(m.events,f.slot,m.tick,f.age);
+  if(landingObstacle(m.events,hit)?.kind!=="rail")return;
+  const rail=m.objects?.find(o=>o.kind==="rail" && o.brokenAt===hit.t && o.outside===f.outside);
+  if(!rail)return;
+  const retain=1-smooth((m.tick-hit.t)/13);
+  if(!retain)return;
+  for(const c of actor.contacts){
+    const chain=c.leg;
+    if(!chain)continue;
+    chain.tip.getWorldPosition(tip);
+    const z=tip.z;
+    railContact(m,f,rail,tip,actor.root.position.y,c.ankle.y,hit.attacker);
+    if(tip.z===z)continue;
+    tip.z=z+(tip.z-z)*retain;
+    chain.lower.getWorldPosition(pole).sub(chain.upper.getWorldPosition(origin));
+    solveChain(chain,tip,pole,{tip:actor.root.position.y+c.ankle.y,bend:actor.root.position.y+.091});
+  }
+}
 export function articulatedFall(actor,f,m,reduced=false) {
   actor.articulatedContacts=0;
   const airborne=f.mode==="thrown" && !lowThrow(f.action) && !f.releaseMove?.escape;

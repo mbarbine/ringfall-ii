@@ -73,7 +73,7 @@ test('side toss rotates through release, transfers onto the floor and stays grou
 test('rail clearance stays continuous through solver activation and the chair lift shares its load',async()=>{
  for(const [light,reduced] of [[false,false],[true,false],[false,true]]){
   const r=await sample('rail',['atlas','chelsea'],1,light,reduced);
-  assert.ok(r.feet<340 && r.seam<10,JSON.stringify(r));
+  assert.ok(r.feet<340 && r.seam<10 && r.landing<130,JSON.stringify(r));
  }
  const r=await sample('chair',['chelsea','wrecking_ball'],0);
  assert.ok(r.peak<250 && r.low>=-3,JSON.stringify(r));
