@@ -3,6 +3,16 @@ import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
 import {observedMove} from './observed-move.mjs';
+import {strikeBaseline,freshStrike} from './fresh-strike.mjs';
+const visualAudit=page=>page.evaluate(()=>window.frwfVisualAudit());
+async function awaitFreshStrike(page,baseline,act){
+ let row;
+ await expect.poll(async()=>{
+  row=freshStrike(await visualAudit(page),baseline,act);
+  return row?.actionInstance;
+ },{intervals:[16,32,50],timeout:15000,message:'Missing fresh rendered '+act}).toBeDefined();
+ return row;
+}
 // Keep video on passing runs for human review. Measure performance separately.
 if(process.env.FRWF_RECORD_VIDEO==='1')test.use({video:{mode:'on',size:{width:960,height:540}}});
 const revision=()=>process.env.FRWF_EVIDENCE_REVISION??execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -69,16 +79,9 @@ test('real keyboard strikes render both wrestlers and produce correlated evidenc
   finally{await page.keyboard.up('a');}
   const seen=new Set();
   for(const [key,act] of [['j','punch'],['k','kick'],['j','punch'],['k','kick']]){
-   const prior=await page.evaluate(()=>window.frwfVisualAudit().rows.map(r=>r.pressId));
+   const prior=strikeBaseline(await visualAudit(page));
    await page.keyboard.press(key);
-   // Sample during motion. A previous strike of the same type cannot qualify.
-   let strike;
-   await expect.poll(async()=>{
-    strike=await page.evaluate(({prior,act})=>window.frwfVisualAudit().rows.find(r=>
-     !prior.includes(r.pressId)&&r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02
-    ),{prior,act});
-    return strike?.actionInstance;
-   },{intervals:[16,32,50],timeout:15000,message:'Missing visible '+act+' for press '+(seen.size+1)}).toBeDefined();
+   const strike=await awaitFreshStrike(page,prior,act);
    expect(Number.isSafeInteger(strike.actionInstance)).toBe(true);
    expect(seen.has(strike.actionInstance)).toBe(false);
    seen.add(strike.actionInstance);
@@ -149,14 +152,16 @@ test('sprint, ordinary dodge, renewed movement and explicit strikes retain indep
   await page.keyboard.down('Shift');await page.keyboard.down('d');
   try{await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(2.75);}
   finally{await page.keyboard.up('d');await page.keyboard.up('Shift');}
+  const seen=new Set();
   for(const [key,act] of [['j','punch'],['k','kick']]){
-   const before=(await report(page,true)).startedCount;
+   const before=strikeBaseline(await visualAudit(page));
    await page.keyboard.press(key);
-   await expect.poll(async()=>(await report(page,true)).startedCount,{timeout:15000}).toBeGreaterThan(before);
+   const strike=await awaitFreshStrike(page,before,act);
+   expect(seen.has(strike.actionInstance)).toBe(false);
+   seen.add(strike.actionInstance);
    await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
-   const audit=await page.evaluate(()=>window.frwfVisualAudit());
-   expect(audit.rows.some(r=>r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02)).toBe(true);
   }
+  expect(seen.size).toBe(2);
   const r=await healthy(page,log);
   expect(r.modes).toContain('dodge');expect((await report(page,true)).startedCount).toBeGreaterThan(prior);
   expect((await checkpoint(page,info,log,'02-renewed-strikes')).screenshotError).toBeNull();
@@ -170,15 +175,14 @@ test('deliberate sprint strike sequences retain a distinct visible action for ea
   const seen=new Set();
   for(const [direction,key,act] of [['a','k','kick'],['d','j','punch'],['a','k','kick']]){
    await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
-   const prior=await page.evaluate(()=>window.frwfVisualAudit().rows.map(r=>r.pressId));
    await page.keyboard.down('Shift');await page.keyboard.down(direction);
+   let prior;
    try{
     await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:15000}).toBeGreaterThan(2.75);
+    prior=strikeBaseline(await visualAudit(page));
     await page.keyboard.press(key);
    }finally{await page.keyboard.up(direction);await page.keyboard.up('Shift');}
-   await expect.poll(async()=>page.evaluate(({prior,act})=>window.frwfVisualAudit().rows.some(r=>!prior.includes(r.pressId)&&r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02),{prior,act}),{timeout:15000}).toBe(true);
-   const audit=await page.evaluate(()=>window.frwfVisualAudit());
-   const row=audit.rows.find(r=>!prior.includes(r.pressId)&&r.act===act&&r.status==='started');
+   const row=await awaitFreshStrike(page,prior,act);
    expect(seen.has(row.actionInstance)).toBe(false);seen.add(row.actionInstance);
    expect((await checkpoint(page,info,log,'running-'+seen.size+'-'+act)).screenshotError).toBeNull();
   }
