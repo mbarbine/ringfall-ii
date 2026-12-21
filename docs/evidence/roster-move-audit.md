@@ -148,3 +148,22 @@ The output includes the searchable atlas and a one-row-per-move
 - **Screen scope:** the pose atlas renders joint diagrams only. The six
   portable motions do not have game-browser proof of object grip, collision
   or visual contact yet.
+
+## Guarded overhead presentation follow-up
+
+The earlier chair mismatch was partly in presentation: the arm solver
+already derived an overhead from the named move, but the mesh read the
+legacy style and used a generic 19.2-tick swing. Current named overheads
+now drive both arm IK and the held mesh from the same startup/recovery
+envelope. The legacy recorded style, inputs, hit tick, damage, and rules
+dispatch are unchanged. This also aligns the bin overhead with its
+authored timing without changing the distinct sweep, thrust or throw.
+The move table now distinguishes the recorded style and rendered style.
+
+17 focused checks passed, including two original-rig/object geometry
+fixtures. The isolated Chromium scene used the actual arena renderer,
+original Chad and Dale assets, original folding chair mesh, and normal
+engine commands. It captured load at age 14, one authoritative gear hit
+at age 23 (match tick 45), and recovery at age 48 without browser errors.
+This fixture confirms the visible load-to-downward swing, not player-device
+controls, mesh-to-body contact accuracy, or an entire live match.
