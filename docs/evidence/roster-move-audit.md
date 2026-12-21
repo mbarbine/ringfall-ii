@@ -432,3 +432,22 @@ the four named sequences also have full arena captures. Clean browser
 receipts are one sampled seat per move, not every rig or venue. A
 receipt establishes the resolved outcome and visible motion, not
 whole-mesh contact or live human-controller timing.
+
+
+## Batch 7: directional kick controls at distance boundaries
+
+Across both seats, 64 fixed local singles cases exercise keyboard capture
+and simulated gamepad polling, including release before the next sample.
+They check one started move, one terminal outcome, defender health, and
+that serialized inputs replay to the same match state.
+
+- At 1.52 in the upper lane, Rio Roundhouse was previewed but Freight
+  Front Kick actually started. Both respect the high-kick input.
+- At 1.67 upper and 1.81 lower, a positive reach estimate still resolved
+  as a short miss with no defender damage. The cue now describes requested
+  height plus range or stamina advice, not the move name or a promised hit.
+- All 248 focused checks passed, including existing local controls,
+  sprint and aerial routes, and adjacent carry/throw tests.
+
+No simulation, recorded command, replay format, or control mapping changed.
+No physical device or new rendered roster coverage was qualified.
