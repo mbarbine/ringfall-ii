@@ -45,7 +45,7 @@ import { contactPose } from "./response.js";
 import {recoveryStep} from "./contact-recovery.js";
 import {supportCollapse} from "./strike-fall.js";
 const fallYawAxis=new T.Vector3(0,1,0), fallYaw=new T.Quaternion();
-import { bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
+import { solveChain, bindContacts, plantFeet, shapeGuard, throwPose } from "./contact.js";
 import { movement, handAccent, recoveryPose, smooth } from "./motion.js";
 import {ordinaryGait,gaitTurn,regionalLegLoad} from "./athletic-motion.js";
 import {comboTransitionTicks,explicitStrikeHandoff} from "./combo-transition.js";
@@ -709,18 +709,21 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.set(0, 0.21, 0);
   } else if (["over-rope", "apron", "climb-in", "spilling"].includes(f.mode)) {
     if (f.mode === "over-rope") {
-      pivot.position.y = 0.2 * u + 0.83 * arc;
-      pivot.rotation.x = 1.2 * arc;
+      pivot.position.y = -.12 * u + 1.05 * arc;
+      pivot.rotation.x = 1.2 * arc + .22*u;
       pivot.rotation.z = style.lead * 0.41 * arc;
     } else if (f.mode === "climb-in") {
-      pivot.position.y = 0.2 * (1 - u) + 0.53 * arc;
-      pivot.rotation.x = 0.68 * arc;
+      pivot.position.y = -.12 * (1-u) + .82 * arc;
+      pivot.rotation.x = .22*(1-u) + .68 * arc;
     } else if (f.mode === "spilling") {
-      pivot.position.y = 0.2 - 0.7 * u * u;
-      pivot.rotation.x = -1.44 * u;
+      const floor=-.67+fighters[f.id].physics.standingHeightM*.068;
+      pivot.position.y = -.12 + (floor+.12)*u*u;
+      pivot.rotation.x = .22 - (Math.PI/2+.22)*smooth(u);
     } else {
-      pivot.position.y = 0.2 - 0.025 * Math.sin(f.age * 0.15);
-      pivot.rotation.x = 0.32;
+      const strain=Math.sin(u*Math.PI)*Math.sin(f.age*.19);
+      pivot.position.y = -.12 - .035*strain;
+      pivot.rotation.x = .22 + .04*strain;
+      pivot.rotation.z = style.lead*.055*strain;
     }
   } else if (f.mode === "cornered") {
     const hit = Math.exp(-f.age / 9) * Math.sin(f.age * 0.41);
@@ -1341,8 +1344,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         y = j.parent === "UpperArm" ? -0.35 : 0.14;
         z = 0.96;
       } else if (j.parent === "Thigh") {
-        z += 0.62;
-        y += 0.27;
+        const kick=f.mode==="apron"?s*.32*Math.sin(u*Math.PI)*Math.sin(f.age*.23):0;
+        z += .62+kick;
+        y += .27;
       } else z -= 0.54;
     }
     if(f.salute&&arm&&(f.salute.double||s===f.salute.lead)){
@@ -1561,4 +1565,22 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));
   if(a.rules>=39)objectHands(a,f,gear);
+  if(a.rules>=39 && f.ropeLine)anchorApron(a,f,u);
+}
+
+// Use the same bounded arm solver as guards. Blend the catch and release
+// without dragging the root or extending the fighter's reach.
+const railPalm=new T.Vector3(),railPole=new T.Vector3(),railStart=new T.Vector3();
+function anchorApron(actor,f,u){
+  const weight=f.mode==="apron"?1:f.mode==="over-rope"?smooth((u-.76)/.24):
+    f.mode==="climb-in"?1-smooth(u/.32):f.mode==="spilling"?1-smooth(u/.18):0;
+  if(weight<=0)return;
+  const {nx,nz,x,z}=f.ropeLine;
+  for(const {side,arm} of actor.contacts){
+    if(!arm)continue;
+    arm.tip.getWorldPosition(railStart);
+    railPalm.set(x-nz*side*.27,1.33,z+nx*side*.27).lerp(railStart,1-weight);
+    railPole.set(nx*.35-nz*side*.65,-1,nz*.35+nx*side*.65);
+    solveChain(arm,railPalm,railPole);
+  }
 }

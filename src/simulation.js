@@ -293,6 +293,8 @@ export function createMatch(options = {}) {
   // the default for new matches; "classic" pins the pre-pass policy.
   // The difficulty table version is pinned per match so a bout always
   // resolves identically from its seed plus its table version.
+  if(options.spacing==="footwork-v1" && ["singles","royale"].includes(mode))
+    match.options.spacing="footwork-v1";
   match.options.cpuPolicy=options.cpuPolicy==="classic"?"classic":"brain-v1";
   match.options.difficultyTable=DIFFICULTY_TABLES[options.difficultyTable]
     ?options.difficultyTable:currentDifficultyTableVersion;
@@ -3381,8 +3383,12 @@ function separate(m) {
       const dx = b.x - a.x,
         dz = b.z - a.z,
         r = Math.hypot(dx, dz);
-      if (r >= 0.74) continue;
-      const gap = (0.74 - r) * 0.5,
+      // Ease bent knees apart in neutral without widening committed strikes.
+      const neutral=m.options.spacing==="footwork-v1" && a.mode==="ready" && b.mode==="ready" &&
+        !a.runTicks && !b.runTicks && !a.launch && !b.launch;
+      const clearance=neutral ? .92 : .74;
+      if (r >= clearance) continue;
+      const gap = Math.max((.74-r)*.5,Math.min(.012,(clearance-r)*.5)),
         ux = r ? dx / r : 1,
         uz = r ? dz / r : 0;
       a.x -= ux * gap;

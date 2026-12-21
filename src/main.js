@@ -1206,6 +1206,8 @@ function paintHud(m = match) {
   if(decision && !replay)label(feed,decision);
   const overflow=!replay&&inputOverflowCaption(input.rejected,performance.now());
   if(overflow)label(feed,overflow);
+  if(feedback && event.type==="apron" && m.players[event.slot])
+    label(feed,fighters[m.players[event.slot].id].name+" · Hanging on");
   const range = Math.min(
     ...m.players
       .filter((o) => o !== p && !o.eliminated)
@@ -1640,6 +1642,15 @@ function paintHud(m = match) {
     else if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
+  const watching=Boolean(p.eliminated && m.options.mode==="royale" && !replay);
+  $("game").classList.toggle("eliminated-seat",watching);
+  if(watching){
+    $("match-meter").hidden=true;
+    label(coach,m.result?"Eliminated":"Eliminated · Watching · "+m.players.filter(f=>!f.eliminated).length+" remaining");
+  } else if(!replay && p.mode==="apron"){
+    label(coach,apronWindow(p.age)?(mobile.matches?"Action":hintKey("action")||"Action")+" NOW · Pull yourself back in":
+      p.age<22?"Hang on · wait for the rope-save cue":"Losing grip");
+  }
 }
 async function getArena(rules = currentRules) {
   arenaRuntime ??= new ArenaRuntime($("arena"));
@@ -1656,6 +1667,7 @@ async function getArena(rules = currentRules) {
   return arena;
 }
 function beginView() {
+  $("game").classList.remove("eliminated-seat");
   runtimeBoundary.clear();
   optionalFeedback.reset();
   visualAudit?.reset();
@@ -1777,6 +1789,8 @@ async function play(
         gameOptions.strikeContact=floorStrikePolicy;
         gameOptions.impactPolicy=surfaceImpactPolicy;
       }
+      if(!saved && !branch && !options.gymId && !titleRun && !outing &&
+         ["singles","royale"].includes(gameOptions.mode))gameOptions.spacing="footwork-v1";
       const game = createMatch(gameOptions);
       if(openRules)enableOpenRulesExhibition(game);
       await a.setCard(

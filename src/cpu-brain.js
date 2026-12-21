@@ -72,6 +72,35 @@ function moodOf(m, f) {
   };
 }
 
+// Keep a short-lived movement decision across ticks. A retreat can open
+// space before the CPU reads the new heading. Never buffer an attack.
+function footwork(m,f,rival,cmd,brain,dist,dx,dz,delay) {
+  if(f.mode!=="ready" || rival.mode!=="ready" || f.outside || rival.outside ||
+     f.launch || f.reserveGoal || cmd.guard || f.runTicks || cmd.run ||
+     dist>2.35 || dist<.01) {
+    delete brain.stepPlan;
+    return cmd;
+  }
+  const inward=-dx*(cmd.x||0)-dz*(cmd.z||0);
+  if(inward<-.05)return cmd;
+  let plan=brain.stepPlan;
+  if(!plan || plan.slot!==rival.slot || plan.until<=m.tick) {
+    const tired=f.stamina<24;
+    const roll=sample(m,f,m.tick,9161);
+    const reset=dist<1.02 || (dist<1.65 && (tired || roll<.24));
+    const side=sample(m,f,m.tick,9163)<.5?-1:1;
+    const lateral=reset ? .22 : dist<1.55 && roll<.51 ? .43 : 0;
+    const radial=reset ? (tired ? .69 : .45) : lateral ? 0 : -Math.max(0,inward);
+    plan=brain.stepPlan={slot:rival.slot,until:m.tick+Math.max(6,Math.min(16,delay+(reset?5:0))),
+      x:dx*radial-dz*side*lateral,z:dz*radial+dx*side*lateral};
+  }
+  // Brake before the ropes and before walking through a stationary guard.
+  const v=venues[m.options.venue];
+  const blocked=dist<.99 && plan.x*dx+plan.z*dz<0;
+  return {...cmd,x:blocked || Math.abs(f.x)>v.x-.48 && f.x*plan.x>0?0:plan.x,
+    z:blocked || Math.abs(f.z)>v.z-.48 && f.z*plan.z>0?0:plan.z};
+}
+
 export function cpuCommand(m, f, cmd) {
   if (!cmd || typeof cmd !== "object") return cmd;
   if (m.version < currentRules || m.phase !== "live") return cmd;
@@ -83,7 +112,8 @@ export function cpuCommand(m, f, cmd) {
   const brain = f.cpuBrain ??= { mood: moodOf(m, f), lastAct: null, tauntAt: -540 };
   const persona = archetypeOf(f.id);
   const rival = rivalOf(m, f);
-  const issue = (out) => { brain.lastAct = out?.act ?? null; return out; };
+  const issue = (out) => { if(out?.act && brain.stepPlan)delete brain.stepPlan;
+    brain.lastAct = out?.act ?? null; return out; };
   if (!rival) return issue(cmd);
 
   const delay = Math.max(0, params.reactionDelayTicks + persona.patience + brain.mood.patience);
@@ -146,6 +176,8 @@ export function cpuCommand(m, f, cmd) {
         return issue({ x: mx / gap, z: mz / gap, run: gap > 2.4 });
       }
     } else if (brain.cornerPlan) brain.cornerPlan = null;
+    if(m.options.spacing==="footwork-v1" && !holding)
+      return issue(footwork(m,f,rival,cmd,brain,dist,dx,dz,delay));
     return issue(cmd);
   }
 

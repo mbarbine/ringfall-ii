@@ -477,6 +477,7 @@ dialog p {
   border: 1px solid #888;
 }
 .touch {display:none}
+#game.eliminated-seat .touch, #game.eliminated-seat #guard-cue {display:none!important}
 #feed {
   position: absolute;
   top: max(104px, 16%);
