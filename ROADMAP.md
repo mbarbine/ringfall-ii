@@ -30,6 +30,10 @@ Retain original phases 0–20, 0.5.1 freeze and conditional 1.0 schedule. First 
 
 The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. The [timing follow-up](docs/evidence/responsive-controls.md) covers quick analog steering and pending commands between frames. Physical devices, room play and the wider context matrix remain open.
 
+## 0.7 Kinetic candidate · recovery and standing combat
+
+[Stamina and counter controls](docs/controls.md#catching-your-breath) and [simulation and motion checks](docs/evidence/kinetic-recovery.md) cover local recovery, changes of direction, retreating strikes, counter timing, CPU spacing, loaded pickups and jump landings. Keep the room and training policies unchanged. The next review should compare extended fatigue, corner pressure and throw transitions on physical devices before broader release qualification.
+
 ## Kinetic candidate · mounted combat
 
 [Local controls](docs/controls.md#open-mat-practice-and-local-open-rules) and [measured results](docs/evidence/kinetic-mount.md) cover a mounted combination, guard, low-stamina escape and release in Open Rules and Open Mat Practice. The rider transfers weight toward the target and returns both hands to support. Impact follow-up covers queued pounce attempts, paid attacks, contextual defense and frame timing on slow displays. Keep the 0.5.1 freeze and existing rules until the broader device, motion, replay and release gates are met.

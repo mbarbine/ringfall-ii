@@ -49,6 +49,8 @@ Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, ex
 
 ## Playwright and actual gameplay
 
+[Kinetic recovery checks](evidence/kinetic-recovery.md) use `node --test tests/kinetic-recovery.test.js tests/kinetic-weight.test.js` for fixed-clock behavior, input recordings and fitted bodies. Run `node tools/kinetic-balance.mjs` separately for matched CPU openings and full singles bouts.
+
 [Contextual action discovery](evidence/contextual-actions-2026-12-21.md) covers the object, carry, rope, aerial and responsive-control pass. Its committed specs are `object-context-actions.spec.js`, `arena-context-actions.spec.js` and `context-layout.spec.js`. They use normal application entry, actual inputs and read-only evidence; the existing table-carry and phone/tablet rotation cases provide integration regressions.
 
 [Configuration](../playwright.config.js): one worker, 180-second timeout, 960×540, port 4187. The default builds and starts local Wrangler. Apple Silicon Macs use ANGLE Metal so brief contact windows can be sampled. Other hosts use SwiftShader. Set FRWF_SWIFTSHADER=1 to reproduce software rendering on a Mac. Static preview only for render-only checks, not rooms/API. FRWF_CHROMIUM optional executable; FRWF_SOFTWARE_COMPOSITOR=1 for SwiftShader with software compositing; FRWF_RECORD_VIDEO=1 in gameplay evidence spec enables review video (measure performance separately). Record the renderer with evidence. Headless Metal does not qualify physical device input.

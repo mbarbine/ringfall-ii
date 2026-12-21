@@ -10,6 +10,22 @@ In Controls, enable **Show frame time, input queue and press to pose**. In a loc
 
 **Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement. The readout refreshes on a measured strike, after 30 frames or on the first frame to bring the interval to at least half a second. It uses up to 180 frame times for the frame statistics.
 
+## Catching your breath
+
+In a new local singles, gauntlet, tag or battle royal match, release Guard and Run to recover stamina. The thin meter under health shows your reserve as a percentage of your wrestler’s own maximum. Each meter exposes the wrestler’s name and percentage to screen readers.
+
+| What you do | Stamina per second |
+| --- | ---: |
+| Stand still | +18 |
+| Walk at full pace | +13 |
+| Lie still after landing | +10 |
+| Hold Guard | −2.2 |
+| Run | −3 |
+
+A light stick tilt recovers more than a full walk. Staying down lets you rest but leaves you open to a cover or ground attack. Crawling spends stamina. Starting a rise, a hold or an attack ends the rest. You cannot earn the cost of a move on the tick you press it.
+
+When you back away and punch, keep holding the direction to check an advancing opponent with a shorter step. After a block or miss, release Guard and tap Punch or Kick promptly. A neutral press favors a strike that can reach the opponent before recovery. You still need the distance and timing to connect. Training, online play and older recordings keep their recorded rules.
+
 ## Quick steering
 
 Under rules 39, a quick left-stick flick observed between simulation ticks can still move the fighter for one tick. Hold L3 during the flick to request a run. The flick expires after 95 ms. A held direction, Guard or a queued attack takes priority. Releasing a stick that already moved the fighter adds no extra step.
