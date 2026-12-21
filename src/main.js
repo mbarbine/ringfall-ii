@@ -1633,7 +1633,8 @@ function paintHud(m = match) {
   }
   const fightOut=breakoutCue(m,p);
   if(m.version>=38 && fightOut && !fightOut.out)label(padLabels.kick,fightOut.kind==="pin"?"Kick out":"Break");
-  if(fightOut)label($("coach"),fightOut.out?"No strength left":settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
+  if(fightOut)label($("coach"),fightOut.out?"No strength left":
+    m.version>=39 && fightOut.kind==="grip" && (!settings.paced||tip.counter||tip.guardCue)?tip.cue:settings.paced && m.version>=26?"Tap on each cue · Release between taps":fightOut.kind==="grip"?
     "Tap fast · Guard + Grab to reverse early":"Tap Punch, Kick, Grab or Action · Green counts double");
   $("director").classList.toggle("practice",!!timing && !ws);
   $("pace").hidden = !!ws || (training && !timing);

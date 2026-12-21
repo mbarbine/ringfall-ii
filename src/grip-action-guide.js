@@ -39,8 +39,9 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
       return "QUEUED · "+list.slice(0,3).map(name).join(" → ")+(list.length>3?" +"+(list.length-3):"")+" · Guard cancels";
     }
     const release=labels.release;
-    const position=fighter.rear?"REAR":fighter.inside?"INSIDE":"GRIP";
-    const extra=submission?"Guard + Action for hold":fighter.rear?"Steer to throw":"Punch or Kick inside";
+    const link=fighter.inside??(fighter.insideLink?.until>=match.tick?fighter.insideLink:null);
+    const position=fighter.rear?"REAR":link?"INSIDE "+Math.min(3,link.chain)+"/3":"GRIP";
+    const extra=fighter.gripLink==="inside"?"Chain finish ready · Throw or Slam":submission?"Guard + Action for hold":fighter.rear?"Steer to throw":"Punch or Kick inside";
     return [position+" · "+time.toFixed(1)+"s · "+release,
       fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):""),labels.lift].filter(Boolean).join("\n");
   }

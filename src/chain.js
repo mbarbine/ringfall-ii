@@ -27,7 +27,7 @@ export function holdAdvice(m,f){
       "Rear control · Punch or Kick inside · Action or Throw to release"+
       (m.players.length===2&&!f.outside&&m.options.format!=="brawl"&&f.stamina>=10?" · Guard + Action for a hold":"");
     if(f.inside?.outcome==="block")return "Guarded · Watch the counter";
-    return (f.inside?"Inside "+f.inside.chain+"/5 · ":"Tie-up · ")+
+    return (f.inside?"Inside "+Math.min(f.inside.chain,3)+"/3 · ":"Tie-up · ")+
       "Punch or Knee inside · Action, Throw or Slam to finish · Dodge to switch behind";
   }
   if(m.version>=37 && !f.rear && m.options.mode!=="training")

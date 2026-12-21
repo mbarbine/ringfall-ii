@@ -2,6 +2,7 @@
 import {archivedGuidance} from "./archive/guidance.js";
 import {airChoice,canFlyGrab,flightProfile,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
+import {gripDefense} from "./grip-defense.js";
 import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
 import { canWriggle, landings, releaseTick } from "./carry.js";
@@ -140,7 +141,8 @@ export function guidance(m, f, keys, aim={}) {
       guard:"Guard",defense:cue,open};
   }
   if(m.version>=39 && (f.mode==="grip" || f.mode==="held")) {
-    const counter=counterWindow(m,f,Math.floor(m.tick)+1),held=f.mode==="held";
+    const held=f.mode==="held",defense=held?gripDefense(m,f):null;
+    const counter=!!defense?.caught;
     const b=held?m.players[f.target]?.inside:f.inside;
     const acquiring=!held && m.tick<(f.gripReadyAt??0);
     const linked=f.insideLink?.until>=m.tick?f.insideLink:null;
@@ -165,11 +167,10 @@ export function guidance(m, f, keys, aim={}) {
       lesson?lesson:
       drill==="inside"?"Link three hits with Punch or Kick":
       "Punch hand · Kick knee · Throw or Action · Grab releases · Dodge switches";
-    const cue=held?counter?"Grab now · Guard + Grab takes control":
-      b?"Guard the strike · Tap to escape":"Tap to escape · Guard + Grab to reverse":
+    const cue=held?defense.cue:
       stage+" · "+instruction;
     return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
-      grab:held?"Counter":"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,
+      grab:held?(counter||defense.reverse?"Counter":"Escape"):"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,guardCue:!!(defense?.guard||defense?.reverse),
       punch:"Punch",kick:"Knee"};
   }
   if(m.version>=23 && !f.rear && (f.mode==="grip" || f.mode==="held") &&

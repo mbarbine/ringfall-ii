@@ -386,7 +386,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(!keepSupport)a.kickTick=a.tipTick=undefined;
   }
   const pivotGrip = (f.mode === "grip" || f.mode === "held") && previous.rear !== f.rear;
-  if (previous.mode !== f.mode || restart || previous.guard !== f.guard || pivotGrip) {
+  // Inside arcs already ease from the paired pose. Blending the previous
+  // fitted collar again doubles the chest correction on the first tick.
+  const insideBeat=a.rules>=39 && f.mode==="grip" && previous.mode==="grip" && !!f.inside && !pivotGrip;
+  if (previous.mode !== f.mode || !insideBeat && (restart || previous.guard !== f.guard) || pivotGrip) {
     const pairedFall = previous.mode === "thrown" && f.mode === "down";
     const reversing = press?.exit && (previous.mode === "covered" || previous.mode === "cover");
     // A dropped render frame may already be several ticks into a swing.
@@ -1007,10 +1010,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   a.tie=null;
   if (partner && (f.mode === "grip" || f.mode === "held")) {
     a.tie=tieUp(pivot, f, range, tick,a.rules);
-    if(a.rules>=26 && !f.rear && !f.inside && !partner.inside) {
+    if(a.rules>=26 && !f.rear && (a.rules>=39 || !f.inside && !partner.inside)) {
       const bend=Math.max(0,-heightDelta)*smooth(f.age/10)*(a.tie?.release??1);
       pivot.position.y-=Math.min(.125,bend*.41);
-      pivot.rotation.x+=Math.min(.14,bend*.47);
+      const lean=Math.min(.14,bend*.47);
+      pivot.rotation.x+=lean;
+      // Flex above the hips. A floor-level rotation alone slides the
+      // taller wrestler's waist through the other wrestler.
+      if(a.rules>=39)pivot.position.z-=lean*a.hipBind.y;
     }
     if(f.haul || partner.haul) {
       const pulled=f.mode==="held";

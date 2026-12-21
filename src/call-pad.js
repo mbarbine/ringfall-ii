@@ -15,6 +15,7 @@ import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
 import {groundCalls} from "./ground-move-catalog.js";
 import {matOption} from "./mat-exchange.js";
+import {gripDefense} from "./grip-defense.js";
 import {groundDefenseCalls} from "./ground-defense-calls.js";
 
 // One button edge issues one existing command. Neither the room nor the
@@ -96,7 +97,11 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
     return [call(up.punch.label,"punch",0,-1),call(up.kick.label,"kick",0,-1),
       call(side.punch.label,"punch",1),canDrag?call("Arm drag","grapple"):call(down.punch.label,"punch",0,1)];
   }
-  if(f.mode==="held")return turn;
+  if(f.mode==="held"){
+    if(m.version<39)return turn;
+    const {reverse,escape,tap}=gripDefense(m,f);
+    return [...(reverse?[turn[0]]:[]),...(escape?[tap?call("Tap to escape","action"):turn[1]]:[])];
+  }
   if(f.mode==="grip") {
     // Published rules31 keep their original shortcuts. New ties reserve
     // Punch/Kick for inside work and require an explicit release command.

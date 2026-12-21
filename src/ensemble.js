@@ -140,9 +140,9 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version>=26 && f.mode==="trapped" && m.players[f.target]?.mode==="lock")
       poseClutch(actors[f.target],actors[f.slot],f,m.tick);
     if(m.version>=21 && f.mode==="grip" && m.players[f.target]?.mode==="held")
-      poseTie(actors[f.slot],actors[f.target],f,m.players[f.target]);
+      poseTie(actors[f.slot],actors[f.target],f,m.players[f.target],m.tick);
     if (f.mode==="grip" && f.inside && m.players[f.target]?.mode === "held")
-      poseInside(actors[f.slot],actors[f.target],f.inside,m.tick);
+      poseInside(actors[f.slot],actors[f.target],f.inside,m.tick,f.rear);
   }
   for(const mode of ["grounded","mat"])for(const f of m.players)
     if(f.mode===mode && f.matPlay)matLimbs(actors[f.slot],f,actors[f.target],m.players[f.target]);

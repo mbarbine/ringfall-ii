@@ -86,32 +86,34 @@ export function poseClutch(owner,defender,f,tick) {
 // A collar tie has two jobs: one wrestler controls the neck and upper arm,
 // the other peels that wrist and posts on the shoulder. Solving the second
 // pair from the first pair's joints avoids four mirrored hands at the chin.
-export function poseTie(owner,receiver,f,p) {
+export function poseTie(owner,receiver,f,p,tick) {
   if(f.rear || p.rear || f.mode!=="grip" || p.mode!=="held")return;
   const weight=smooth(f.age/10)*(owner.tie?.release??1);
   if(!weight)return;
-  if(owner.rules>=23 && !f.inside && !f.rack?.exit && !p.rack?.exit) {
+  const active=f.inside && owner.rules>=39?beats(f.inside,tick??f.inside.t).active:0;
+  const settle=f.inside && owner.rules<39?0:1-(f.inside?.id==="tie_headbutt"?.32:.12)*active;
+  if(owner.rules>=23 && settle && !f.rack?.exit && !p.rack?.exit) {
     // Leave a cheek-width gap between the two faces before fitting the
     // collar hands. Pivot above the waist to preserve both foot plants.
     owner.bones.head.getWorldPosition(aim);
     receiver.bones.head.getWorldPosition(base);
     const crowd=Math.max(0,.372-aim.distanceTo(base));
     if(crowd)for(const a of [owner,receiver]) {
-      a.bones.chest.rotateX(-Math.min(.22,crowd*1.47)*weight);
-      a.bones.head.rotateY(a.motion.lead*.13*weight);
+      a.bones.chest.rotateX(-Math.min(.22,crowd*1.47)*weight*settle);
+      a.bones.head.rotateY(a.motion.lead*.13*weight*settle);
       a.root.updateMatrixWorld(true);
     }
   }
   const side=owner.motion.lead, collar=side<0?0:1, check=1-collar;
   const upper=owner.contacts[collar].arm, lower=owner.contacts[check].arm;
   const facing=receiver.contacts[check].arm, post=receiver.contacts[collar].arm;
-  if(owner.rules>=39 && !f.inside){
+  if(owner.rules>=39 && settle){
     upper.upper.getWorldPosition(shoulder);
     receiver.bones.head.getWorldPosition(aim);
     aim.add(local.set(side*.105,-.125,-.018).applyQuaternion(owner.root.quaternion));
     const space=Math.max(0,jointReach(upper,0)+.025-shoulder.distanceTo(aim));
     // Make elbow room above the planted hips when the collar is inside the fold limit.
-    if(space)owner.bones.chest.rotateZ(-side*Math.min(.30,space*4)*weight);
+    if(space)owner.bones.chest.rotateZ(-side*Math.min(.30,space*4)*weight*settle);
     if(space)owner.root.updateMatrixWorld(true);
   }
   owner.root.getWorldQuaternion(turn);
@@ -214,14 +216,16 @@ export function clearGuards(a,b) {
 }
 
 function beats(beat, tick) {
-  const {contact,release}=insideTiming[beat.id];
+  const {contact,release:normalRelease}=insideTiming[beat.id];
+  const release=beat.readyAt==null?normalRelease:beat.readyAt-beat.t;
   const age=tick-beat.t;
   const t=Math.max(0,age/contact);
   const chamber=Math.sin(Math.PI*smooth(t/.85));
   const push=smooth((t-.21)/.79)*(1-smooth((age-contact-1)/(release-contact-2)));
   const shock=beat.outcome==="hit"||beat.outcome==="block" ?
     smooth((age-contact)/4)*(1-smooth((age-contact-4)/(release-contact-5))) : 0;
-  return {push,chamber,shock,t,age,release};
+  const active=smooth(age/5)*(1-smooth((age-release+6)/6));
+  return {push,chamber,shock,t,age,release,active};
 }
 
 // Stage the two torsos before either arm reaches for the other shoulder.
@@ -232,6 +236,31 @@ export function loadInside(a,f,p,tick,heightDelta) {
   const {push,chamber,shock}=beats(beat,tick);
   const {knee,turn:twist=.23,duck,zone,power}=insideTiming[beat.id];
   const body=a.pivot;
+  if(a.rules>=39 && !f.rear){
+    // Rotate about the pelvis, not the floor. Use a shorter braced
+    // reaction on guard and follow the incoming side on a clean hit.
+    const hip=local.copy(a.hipBind).applyQuaternion(body.quaternion);
+    if(owner){
+      const butt=beat.id==="tie_headbutt";
+      const high=zone==="head";
+      body.position.y-=chamber*(duck??(knee?.076:.095));
+      if(high)body.position.y+=push*Math.max(-.045,Math.min(.06,.14*heightDelta));
+      body.position.z+=(butt?.02:knee?.084:.022)*push-(butt?.095:.034)*chamber;
+      body.rotation.x+=butt?.055*push-.115*chamber:.09*chamber-(knee?.19:.065)*push;
+      body.rotation.y+=beat.side*(chamber*twist-push*(butt?.075:.15+twist*.48));
+      body.rotation.z-=beat.side*(butt?.04:.078)*push;
+    }else{
+      const force=shock*power*(beat.outcome==="block"?.35:1);
+      const high=zone==="head",hook=insideTiming[beat.id].swing??.12;
+      body.position.z-=(high?.036:.082)*force;
+      body.position.y-=(high?.042:knee?.086:.062)*force;
+      body.rotation.x+=(high?-.17:knee?.215:.175)*force;
+      body.rotation.y+=beat.side*(high?.185+hook*.25:.09+hook*.19)*force;
+      body.rotation.z+=beat.side*(high?.045:knee?.084:.14)*force;
+    }
+    body.position.add(hip).sub(base.copy(a.hipBind).applyQuaternion(body.quaternion));
+    return;
+  }
   if(owner && beat.id==="tie_headbutt") {
     body.position.z+=.088*push-.085*chamber;
     body.position.y+=Math.max(-.11,Math.min(.11,heightDelta*.48))*push-.048*chamber;
@@ -262,7 +291,7 @@ export function loadInside(a,f,p,tick,heightDelta) {
   }
 }
 
-export function poseInside(source,victim,beat,tick) {
+export function poseInside(source,victim,beat,tick,rear=false) {
   const {push,chamber,t,age,release,shock:recoil}=beats(beat,tick);
   const s=beat.side,{knee,swing=0,rise=0,zone,power}=insideTiming[beat.id];
   const high=zone==="head";
@@ -303,6 +332,25 @@ export function poseInside(source,victim,beat,tick) {
     head.rotateX(.49*push-.31*chamber-.22*recoil);
     head.rotateY(-s*.17*push);
     head.getWorldPosition(wrist);
+    if(source.rules>=39 && !rear){
+      // Stop at the near guard or forehead. Constrain along the fighter's
+      // forward axis so a taller partner cannot pull the head through them.
+      if(!cover)victim.bones.head.getWorldPosition(aim);
+      else victim.contacts[s<0?1:0].arm.tip.getWorldPosition(aim);
+      normal.subVectors(aim,wrist).applyQuaternion(turn.copy(axis).invert());
+      const drive=push;
+      const stop=cover?.136:.213;
+      const shift=local.set(Math.max(-.095,Math.min(.095,normal.x*.65)),
+        Math.max(-.07,Math.min(.07,normal.y*.53)),
+        Math.max(-.105,Math.min(.105,normal.z-stop)));
+      // Share excess clearance with the upper spine rather than
+      // dragging the planted boots back with the forehead.
+      const lean=Math.max(-.20,Math.min(.14,(normal.z-stop-shift.z)*2.9));
+      source.bones.chest.rotateX(lean*drive);
+      source.pivot.position.addScaledVector(shift,drive);
+      source.root.updateMatrixWorld(true);
+      return;
+    }
     victim.bones.head.getWorldPosition(aim);
     normal.subVectors(aim,wrist);
     const gap=normal.length();
@@ -338,8 +386,18 @@ export function poseInside(source,victim,beat,tick) {
     arm.tip.getWorldPosition(wrist);
     arm.upper.getWorldPosition(load);
     load.add(base.set(s*(.20+swing*.5),-.27+rise,.12).applyQuaternion(axis));
-    wrist.lerp(load,chamber).lerp(aim,push);
-    wrist.addScaledVector(base.set(s*swing,rise*.65,0).applyQuaternion(axis),bow);
+    if(source.rules>=39&&!rear){
+      // A seven-tick slap cannot travel a full arm's length out and
+      // back. Bound the chamber from the occupied hand and reserve the
+      // last part of the stroke for the approach to contact.
+      load.sub(wrist).clampLength(0,.17);
+      wrist.addScaledVector(load,chamber*.74).lerp(aim,push);
+      const arc=Math.min(1,insideTiming[beat.id].contact/14);
+      wrist.addScaledVector(base.set(s*swing*.68,rise*.5,0).applyQuaternion(axis),bow*arc);
+    }else{
+      wrist.lerp(load,chamber).lerp(aim,push);
+      wrist.addScaledVector(base.set(s*swing,rise*.65,0).applyQuaternion(axis),bow);
+    }
     if(beat.chain)applyFingerCurl(source.fingers,beat.id==="collar_slap"?.18-.11*push:beat.id==="gate_palm"?.35:.53+.41*push,turn);
     pole.set(s,-.45,-.35).applyQuaternion(axis);
     solveChain(arm,wrist,pole);

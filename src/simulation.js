@@ -1,5 +1,5 @@
 import {carryRelease,bufferedLanding} from "./carry-release.js";
-import {gripPolicy,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
+import {linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
@@ -1297,7 +1297,7 @@ function startCarry(m, f, p) {
   const origin=m.version>=17 && p.mode==="down" ?
     {mode:p.mode,x:p.x,z:p.z,angle:p.angle,age:p.age,duration:p.duration,landed:p.landed}:null;
   // Transfer one same-target release before state() clears the grip queue.
-  const next=linked && m.options.gripPolicy===gripPolicy && f.pendingPresses?.[0];
+  const next=linked && carryTransfer(m) && f.pendingPresses?.[0];
   const release=next && next.target===p.slot && next.deadline>=m.tick && bufferedLanding(f,next.command);
   if(release)f.pendingPresses.shift();
   state(f, "carrier", 360, null, p.slot);
@@ -2634,6 +2634,10 @@ function advance(m, f, p, input, human=false) {
     delete f.commit;
   }
   if(f.mode==="grip" && f.inside)input=finishBeat(m,f,input);
+  if(f.mode==="grip" && linkedClinch(m) && f.insideLink?.until<m.tick){
+    f.insideLink=null;
+    if(f.gripLink==="inside")f.gripLink=null;
+  }
   if(f.mode==="grip"&&f.rear&&f.turnStart){
     if(rearTurnActive(f,m.version))turnBehind(f,m.players[f.target]);
     if(f.age===19 && f.turnStart.release){
@@ -3757,7 +3761,7 @@ function decide(m, f) {
                   o.owner == null &&
                   o.brokenAt == null,
               );
-      if(m.version>=17)return carryPlan(m,f.gripCarry && m.options.gripPolicy===gripPolicy?{...f,stamina:100}:f,target);
+      if(m.version>=17)return carryPlan(m,f.gripCarry && carryTransfer(m)?{...f,stamina:100}:f,target);
       if (!target || !victim || f.stamina < 9 || f.age > 160)
         return { act: "punch" };
       const dx = target.x - f.x,
@@ -4415,7 +4419,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const owner=m.players[f.target],cmd=inputs[f.slot];
     if(owner?.mode!=="grip" || owner.target!==f.slot)continue;
     const reverse=cmd.act==="grapple" && (counterWindow(m,f,m.tick) ||
-      (cmd.guard && counterOpen({...f,age:f.age+1}) && f.stamina>=counterCost(f)));
+      (cmd.guard && (!linkedClinch(m)||f.switches<2) && counterOpen({...f,age:f.age+1}) && f.stamina>=counterCost(f)));
     if(reverse && !(f.breakout??resistance(m,f,"grip")).out) {
       // Give a paid reversal priority on the release tick in either seat.
       if(inputs[owner.slot].act)inputReceipt(owner,m.tick,inputs[owner.slot],"canceled","reversed");

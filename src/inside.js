@@ -1,4 +1,4 @@
-import {engaged,gripSelection} from "./grip-policy.js";
+import {engaged,gripSelection,linkedClinch} from "./grip-policy.js";
 // src/inside.js
 import { stressKit,leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
@@ -25,7 +25,10 @@ export function insideCommand(m,f,p,input) {
   }
   if(f.rear && m.version<31 || !insideInput(input))return false;
   if(!modern && (f.gripSpent || Math.hypot(input.x,input.z)>=.48))return false;
-  const link=modern && f.insideLink;
+  // After three hits a fresh strike opens a new string. Reserve link
+  // four for a release and keep the previous tapes' rhythm intact.
+  const restart=linkedClinch(m) && f.insideLink?.chain>=3;
+  const link=modern && !restart && f.insideLink;
   // A blocked string must never fall through to an unintended throw.
   if(modern && m.version<31 && f.gripSpent && (!link || link.until<m.tick || link.chain>=3))return true;
   const choice=m.version>=27?pressureInside(m,gripSelection(m,f,p),p,input,link):insideChoice(f,modern?input:{act:input.act},link);
@@ -38,6 +41,7 @@ export function insideCommand(m,f,p,input) {
     return modern;
   }
   f.stamina-=cost;
+  if(restart && f.gripLink==="inside")f.gripLink=null;
   f.gripSpent=true;
   f.inside={id,t:m.tick,side};
   if(m.version>=31)f.inside.readyAt=m.tick+timing.release;

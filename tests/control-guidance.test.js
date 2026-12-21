@@ -109,10 +109,13 @@ test("expired and released inside links stop advertising stale chain progress",(
 test("held defenders retain escape and timed counter cues during an inside strike",()=>{
   for(const slot of [0,1]) {
     const {m,f,p,play,until,cue}=pair(slot);
-    play({act:"grapple"});until(()=>m.tick===f.gripReadyAt);
+    play({act:"grapple"});until(()=>p.age===5);
     const advice=()=>guidance(m,p,keys);
     assert.equal(advice().cue,"Tap to escape · Guard + Grab to reverse");
     assert.deepEqual([advice().action,advice().grab],["Escape","Counter"]);
+    until(()=>m.tick===f.gripReadyAt);
+    assert.equal(advice().cue,"Tap to escape · Release between taps");
+    assert.equal(advice().grab,"Escape");
     play({act:"punch"},{guard:true});
     assert.equal(advice().cue,"Guard the strike · Tap to escape");
     const contact=f.inside.t+arcs[f.inside.id].contact;
