@@ -1,0 +1,1123 @@
+{
+  "schema": 1,
+  "status": "research-only",
+  "baseline": "2525312e13f716f08974f100cb73468492191ec0",
+  "policy": "Synthetic digital rig and scene envelopes. Dimensions/limits are illustrative, not current venue dimensions, actual anatomy, combat authority, or gameplay legality.",
+  "bodies": [
+    {
+      "id": "fixture-balanced",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-compact",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.48,
+      "massKg": 62,
+      "shoulderWidthRatio": 0.9,
+      "upperArmRatio": 0.8,
+      "forearmRatio": 0.85,
+      "thighRatio": 0.83,
+      "shinRatio": 0.86,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-tall",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 2.22,
+      "massKg": 120,
+      "shoulderWidthRatio": 1.15,
+      "upperArmRatio": 1.2,
+      "forearmRatio": 1.3,
+      "thighRatio": 1.15,
+      "shinRatio": 1.2,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-wide-heavy",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.95,
+      "massKg": 140,
+      "shoulderWidthRatio": 1.4,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-lean-reach",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.73,
+      "massKg": 61,
+      "shoulderWidthRatio": 0.78,
+      "upperArmRatio": 1.15,
+      "forearmRatio": 1.2,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-short-arms",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 0.7,
+      "forearmRatio": 0.72,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-long-arms",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1.3,
+      "forearmRatio": 1.35,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-short-legs",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 0.7,
+      "shinRatio": 0.72,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-long-legs",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1.28,
+      "shinRatio": 1.33,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-wide-shoulders",
+      "rigProfile": "proposed-humanoid-v1",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1.45,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    },
+    {
+      "id": "fixture-alternate-rig",
+      "rigProfile": "proposed-humanoid-v2",
+      "heightM": 1.8,
+      "massKg": 82,
+      "shoulderWidthRatio": 1,
+      "upperArmRatio": 1,
+      "forearmRatio": 1,
+      "thighRatio": 1,
+      "shinRatio": 1,
+      "status": "research-only"
+    }
+  ],
+  "arenas": [
+    {
+      "id": "lab-dome",
+      "widthM": 12,
+      "depthM": 10,
+      "clearanceM": 5,
+      "capabilities": [
+        "open",
+        "ground",
+        "ring",
+        "vertical",
+        "prop",
+        "multi"
+      ],
+      "surface": "canvas",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-rope",
+        "anchor-post",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-turkey-dome",
+      "widthM": 10,
+      "depthM": 10,
+      "clearanceM": 4,
+      "capabilities": [
+        "open",
+        "ground",
+        "ring",
+        "vertical",
+        "prop",
+        "multi"
+      ],
+      "surface": "canvas",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-rope",
+        "anchor-post",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-yard",
+      "widthM": 15,
+      "depthM": 14,
+      "clearanceM": 8,
+      "capabilities": [
+        "open",
+        "ground",
+        "prop",
+        "multi"
+      ],
+      "surface": "turf",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-backstage",
+      "widthM": 7,
+      "depthM": 5,
+      "clearanceM": 3.2,
+      "capabilities": [
+        "open",
+        "ground",
+        "prop",
+        "multi"
+      ],
+      "surface": "concrete",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-underground",
+      "widthM": 9,
+      "depthM": 7,
+      "clearanceM": 3.6,
+      "capabilities": [
+        "open",
+        "ground",
+        "prop",
+        "multi"
+      ],
+      "surface": "rubber",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-custom-compact",
+      "widthM": 3,
+      "depthM": 3,
+      "clearanceM": 2.2,
+      "capabilities": [
+        "open",
+        "ground"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-custom-large",
+      "widthM": 22,
+      "depthM": 18,
+      "clearanceM": 7,
+      "capabilities": [
+        "open",
+        "ground",
+        "prop",
+        "multi"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-custom-vertical",
+      "widthM": 10,
+      "depthM": 9,
+      "clearanceM": 6,
+      "capabilities": [
+        "open",
+        "ground",
+        "vertical",
+        "prop",
+        "multi"
+      ],
+      "surface": "platform",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-post",
+        "anchor-platform",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-low-clearance",
+      "widthM": 8,
+      "depthM": 8,
+      "clearanceM": 1.8,
+      "capabilities": [
+        "open",
+        "ground",
+        "vertical",
+        "prop"
+      ],
+      "surface": "mat",
+      "anchorIds": [
+        "anchor-floor",
+        "anchor-post",
+        "anchor-prop"
+      ],
+      "status": "research-only"
+    },
+    {
+      "id": "lab-missing-anchor",
+      "widthM": 12,
+      "depthM": 10,
+      "clearanceM": 5,
+      "capabilities": [
+        "open",
+        "ground",
+        "ring",
+        "vertical",
+        "prop",
+        "multi"
+      ],
+      "surface": "canvas",
+      "anchorIds": [
+        "anchor-floor"
+      ],
+      "status": "research-only"
+    }
+  ],
+  "envelopes": [
+    {
+      "move": {
+        "id": "lab-hand",
+        "catalogVersion": 1,
+        "category": "hand",
+        "researchCandidateId": "research-boxing-lead-straight-feint",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.7,
+          "maxMassRatio": 3
+        },
+        "sceneFit": {
+          "minClearanceM": 2.1,
+          "minWidthM": 2.8,
+          "minDepthM": 2.8
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.65
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-leg",
+        "catalogVersion": 1,
+        "category": "leg",
+        "researchCandidateId": "research-taekwondo-ap-chagi",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.7,
+          "maxMassRatio": 3
+        },
+        "sceneFit": {
+          "minClearanceM": 2.1,
+          "minWidthM": 3,
+          "minDepthM": 3
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.6
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-close",
+        "catalogVersion": 1,
+        "category": "close",
+        "researchCandidateId": "research-muay-thai-clinch-knee-rhythm",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.4,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.2,
+          "minWidthM": 2.8,
+          "minDepthM": 2.8
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.35
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-running",
+        "catalogVersion": 1,
+        "category": "running",
+        "researchCandidateId": "research-pro-wrestling-running-crossbody",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.7,
+          "maxMassRatio": 3
+        },
+        "sceneFit": {
+          "minClearanceM": 2.4,
+          "minWidthM": 5.5,
+          "minDepthM": 4.5
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.6
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-aerial",
+        "catalogVersion": 1,
+        "category": "aerial",
+        "researchCandidateId": "research-lucha-plancha",
+        "requiredCapabilities": [
+          "open",
+          "ground",
+          "vertical"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 3.8,
+          "minWidthM": 4,
+          "minDepthM": 4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.45
+      },
+      "requiredAnchorIds": [
+        "anchor-floor",
+        "anchor-post"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-front-grip",
+        "catalogVersion": 1,
+        "category": "front-grip",
+        "researchCandidateId": "research-freestyle-collar-tie-exchange",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 2.4,
+          "minWidthM": 3,
+          "minDepthM": 3
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-rear-grip",
+        "catalogVersion": 1,
+        "category": "rear-grip",
+        "researchCandidateId": "research-freestyle-rear-body-lock",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 2.4,
+          "minWidthM": 3,
+          "minDepthM": 3
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-carry",
+        "catalogVersion": 1,
+        "category": "carry",
+        "researchCandidateId": "research-pro-wrestling-fireman-s-carry-position",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 3,
+          "minWidthM": 3.4,
+          "minDepthM": 3.4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-throw",
+        "catalogVersion": 1,
+        "category": "throw",
+        "researchCandidateId": "research-judo-seoi-nage",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 3,
+          "minWidthM": 4,
+          "minDepthM": 4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-ground-offense",
+        "catalogVersion": 1,
+        "category": "ground-offense",
+        "researchCandidateId": "research-pro-wrestling-seated-body-press",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.1,
+          "minWidthM": 3.4,
+          "minDepthM": 3.4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-ground-defense",
+        "catalogVersion": 1,
+        "category": "ground-defense",
+        "researchCandidateId": "research-bjj-closed-guard-recovery",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.1,
+          "minWidthM": 3.4,
+          "minDepthM": 3.4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-counter",
+        "catalogVersion": 1,
+        "category": "counter",
+        "researchCandidateId": "research-boxing-slip-left-return",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.3,
+          "minWidthM": 3.2,
+          "minDepthM": 3.2
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-submission-pin",
+        "catalogVersion": 1,
+        "category": "submission-pin",
+        "researchCandidateId": "research-judo-kesa-gatame",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 2.2,
+          "minWidthM": 3.4,
+          "minDepthM": 3.4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-rope",
+        "catalogVersion": 1,
+        "category": "rope",
+        "researchCandidateId": "research-pro-wrestling-rope-assisted-arm-drag",
+        "requiredCapabilities": [
+          "open",
+          "ground",
+          "ring"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.45,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.8,
+          "minWidthM": 4,
+          "minDepthM": 4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor",
+        "anchor-rope"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-climb",
+        "catalogVersion": 1,
+        "category": "climb",
+        "researchCandidateId": "research-game-design-post-ascent",
+        "requiredCapabilities": [
+          "open",
+          "ground",
+          "vertical"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 3.6,
+          "minWidthM": 3.6,
+          "minDepthM": 3.6
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor",
+        "anchor-post"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-object",
+        "catalogVersion": 1,
+        "category": "object",
+        "researchCandidateId": "research-game-design-chair-acquisition",
+        "requiredCapabilities": [
+          "open",
+          "ground",
+          "prop"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.6,
+          "maxMassRatio": 2.6
+        },
+        "sceneFit": {
+          "minClearanceM": 2.8,
+          "minWidthM": 4,
+          "minDepthM": 4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.5
+      },
+      "requiredAnchorIds": [
+        "anchor-floor",
+        "anchor-prop"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-multi",
+        "catalogVersion": 1,
+        "category": "multi",
+        "researchCandidateId": "research-pro-wrestling-tag-entry",
+        "requiredCapabilities": [
+          "open",
+          "ground",
+          "multi"
+        ],
+        "roleCount": 3,
+        "bodyFit": {
+          "maxHeightRatio": 1.5,
+          "maxMassRatio": 2.4
+        },
+        "sceneFit": {
+          "minClearanceM": 2.8,
+          "minWidthM": 6,
+          "minDepthM": 5
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.4
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-signature",
+        "catalogVersion": 1,
+        "category": "signature",
+        "researchCandidateId": "research-pro-wrestling-signature-pose-to-strike",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 2,
+        "bodyFit": {
+          "maxHeightRatio": 1.35,
+          "maxMassRatio": 2.1
+        },
+        "sceneFit": {
+          "minClearanceM": 3,
+          "minWidthM": 4,
+          "minDepthM": 4
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.3
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    },
+    {
+      "move": {
+        "id": "lab-movement",
+        "catalogVersion": 1,
+        "category": "movement",
+        "researchCandidateId": "research-boxing-boxing-stance-bounce",
+        "requiredCapabilities": [
+          "open",
+          "ground"
+        ],
+        "roleCount": 1,
+        "bodyFit": {
+          "maxHeightRatio": 1.8,
+          "maxMassRatio": 4
+        },
+        "sceneFit": {
+          "minClearanceM": 2,
+          "minWidthM": 2.5,
+          "minDepthM": 2.5
+        },
+        "phaseMarkers": {
+          "start": 0,
+          "contact": 0.45,
+          "release": 0.7,
+          "recover": 1
+        },
+        "defenseRoutes": [
+          "interrupt",
+          "refuse"
+        ],
+        "motionRefs": [],
+        "status": "research-only"
+      },
+      "shapeFit": {
+        "maxSegmentRatio": 1.8
+      },
+      "requiredAnchorIds": [
+        "anchor-floor"
+      ],
+      "notes": "Synthetic category-envelope fixture; not an approved runtime move or a physical compatibility claim."
+    }
+  ],
+  "extraRoleBodyId": "fixture-balanced"
+}

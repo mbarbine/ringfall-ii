@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "status": "synthetic-preflight-only",
+  "baseline": "2525312e13f716f08974f100cb73468492191ec0",
+  "counts": {
+    "bodies": 11,
+    "orderedPairs": 121,
+    "arenas": 10,
+    "categoryEnvelopes": 19,
+    "caseRows": 22990
+  },
+  "totals": {
+    "requires-runtime-fit-and-qualification": 7643,
+    "design-refusal": 15347
+  },
+  "reasons": {
+    "rig-profile-review": 3610,
+    "segment-ratio:upperArmRatio": 3530,
+    "segment-ratio:forearmRatio": 3500,
+    "segment-ratio:shinRatio": 2980,
+    "segment-ratio:shoulderWidthRatio": 4090,
+    "segment-ratio:thighRatio": 2990,
+    "arena-clearance": 4114,
+    "body-height-ratio": 280,
+    "arena-footprint": 1573,
+    "arena-capability": 2420,
+    "missing-semantic-anchor": 2662,
+    "body-mass-ratio": 240
+  },
+  "byCategory": {
+    "hand": {
+      "requires-runtime-fit-and-qualification": 783,
+      "design-refusal": 427
+    },
+    "leg": {
+      "requires-runtime-fit-and-qualification": 747,
+      "design-refusal": 463
+    },
+    "close": {
+      "requires-runtime-fit-and-qualification": 369,
+      "design-refusal": 841
+    },
+    "running": {
+      "requires-runtime-fit-and-qualification": 664,
+      "design-refusal": 546
+    },
+    "aerial": {
+      "requires-runtime-fit-and-qualification": 225,
+      "design-refusal": 985
+    },
+    "front-grip": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "rear-grip": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "carry": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "throw": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "ground-offense": {
+      "requires-runtime-fit-and-qualification": 376,
+      "design-refusal": 834
+    },
+    "ground-defense": {
+      "requires-runtime-fit-and-qualification": 376,
+      "design-refusal": 834
+    },
+    "counter": {
+      "requires-runtime-fit-and-qualification": 376,
+      "design-refusal": 834
+    },
+    "submission-pin": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "rope": {
+      "requires-runtime-fit-and-qualification": 94,
+      "design-refusal": 1116
+    },
+    "climb": {
+      "requires-runtime-fit-and-qualification": 141,
+      "design-refusal": 1069
+    },
+    "object": {
+      "requires-runtime-fit-and-qualification": 539,
+      "design-refusal": 671
+    },
+    "multi": {
+      "requires-runtime-fit-and-qualification": 280,
+      "design-refusal": 930
+    },
+    "signature": {
+      "requires-runtime-fit-and-qualification": 264,
+      "design-refusal": 946
+    },
+    "movement": {
+      "requires-runtime-fit-and-qualification": 1089,
+      "design-refusal": 121
+    }
+  },
+  "byArena": {
+    "lab-dome": {
+      "requires-runtime-fit-and-qualification": 1035,
+      "design-refusal": 1264
+    },
+    "lab-turkey-dome": {
+      "requires-runtime-fit-and-qualification": 1035,
+      "design-refusal": 1264
+    },
+    "lab-yard": {
+      "requires-runtime-fit-and-qualification": 866,
+      "design-refusal": 1433
+    },
+    "lab-backstage": {
+      "requires-runtime-fit-and-qualification": 866,
+      "design-refusal": 1433
+    },
+    "lab-underground": {
+      "requires-runtime-fit-and-qualification": 866,
+      "design-refusal": 1433
+    },
+    "lab-custom-compact": {
+      "requires-runtime-fit-and-qualification": 332,
+      "design-refusal": 1967
+    },
+    "lab-custom-large": {
+      "requires-runtime-fit-and-qualification": 866,
+      "design-refusal": 1433
+    },
+    "lab-custom-vertical": {
+      "requires-runtime-fit-and-qualification": 988,
+      "design-refusal": 1311
+    },
+    "lab-low-clearance": {
+      "design-refusal": 2299
+    },
+    "lab-missing-anchor": {
+      "requires-runtime-fit-and-qualification": 789,
+      "design-refusal": 1510
+    }
+  },
+  "caveat": "Category-envelope preflight only. No actual rig, anchor geometry, collision, reach, legal action, hit, physics, animation, browser, multiplayer or customizer execution. Single-role movement repeats receiver context only; multi-role adds balanced fixtures. No runtime promotion."
+}
