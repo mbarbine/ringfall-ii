@@ -769,7 +769,8 @@ function observeHit(m, f, p, a, kind, profile=null) {
   );
   f.hits++;
   const event = emit(m, kind, f, p, a.displayName);
-  if (m.version>=9 && (f.mode==="throw" || f.mode==="attack")) {
+  if (m.version>=9 && (f.mode==="throw" || f.mode==="attack" ||
+      (kind==="corner-hit" && m.options.directRoutes==="ring-v2"))) {
     resolveStrike(event,f,p,"hit",before);
     if (f.fromCarry) event.carry=true;
     if (f.mode==="throw") event.impulse = Math.min(1.4,.65+a.damage*.022);
@@ -1217,7 +1218,7 @@ function contact(m,f,p,prepared=null) {
   terminal(m, f, p);
 }
 export function canSlip(rusher, drill) {
-  if (rusher?.mode !== "rush") return false;
+  if (rusher?.mode !== "rush" || rusher.rush?.check && rusher.rush.direct) return false;
   const remaining = rusher.duration - rusher.age;
   return remaining >= 3 && remaining <= (drill === "slip" ? 37 : 22);
 }
@@ -1225,7 +1226,7 @@ export function canSlip(rusher, drill) {
 // short) only while it is actually moving and still outside the defender's
 // slip window, so a check and a slip can never race the same arrival.
 export function canCheckRush(rusher) {
-  if (rusher?.mode !== "rush") return false;
+  if (rusher?.mode !== "rush" || rusher.rush?.check && rusher.rush.direct) return false;
   return rusher.age >= 7 && rusher.duration - rusher.age >= 23;
 }
 export function partnerSpot(m, f) {
@@ -2187,6 +2188,7 @@ function performAction(m, f, p, input, human=false) {
     state(f, "rush", duration, "corner_smash", p.slot);
     f.stamina -= 9;
     f.rush = {
+      ...(m.options.directRoutes==="ring-v2"?{direct:true}:{}),
       x: f.x,
       z: f.z,
       toX: p.x - ((p.x - f.x) / (range || 1)) * 0.53,
@@ -2847,8 +2849,12 @@ function advance(m, f, p, input, human=false) {
     if (s >= 1) {
       const victim = m.players[f.target];
       state(f, "stun", 18);
-      stampContact(emit(m, "rush-check", f, victim, "Checked the rush"),
+      const resolution = stampContact(emit(m, "rush-check", f, victim, "Checked the rush"),
         {kind: "splash", surface: "mat", x: f.x, z: f.z, outcome: "miss"});
+      if(victim && m.options.directRoutes==="ring-v2"){
+        resolveStrike(resolution,f,victim,"miss",victim.hp);
+        resolution.move="corner_smash";
+      }
     }
   } else if (f.mode === "rush" && f.rush) {
     const r = f.rush,
@@ -2885,8 +2891,12 @@ function advance(m, f, p, input, human=false) {
         f.hp = Math.max(1, f.hp - 4);
         f.poise = Math.max(5, f.poise - 22);
         state(f, "stun", 48);
-        stampContact(emit(m, "pad-crash", f, victim, "Missed into the pads"),
+        const resolution = stampContact(emit(m, "pad-crash", f, victim, "Missed into the pads"),
           { kind: "splash", surface: "pad", x: f.x, z: f.z, outcome: "slip" });
+        if(victim && m.options.directRoutes==="ring-v2"){
+          resolveStrike(resolution,f,victim,"evade",victim.hp);
+          resolution.move="corner_smash";
+        }
         if (victim) qualify(m, victim, "slipped");
       }
       return;

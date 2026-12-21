@@ -19,6 +19,7 @@ const fit=pair=>Promise.all(pair.map(async id=>{
  return buildActor(id,model.scene);
 }));
 let actors=await fit(ids);
+import {cornerSequence} from './corner-sequence.mjs';
 import {step} from '../src/simulation.js';
 import {throwTicks} from '../src/movebook.js';
 import {insideTiming} from '../src/inside.js';
@@ -110,6 +111,7 @@ function portableFixture(move,m){
 function stage(move){
  for(const actor of actors)actor.transition.tick=-99;
  const {id,category}=move,m=fresh(),[a,b]=m.players;
+ if(id==='corner_smash')return cornerSequence({sample});
  if(['chair','bin'].includes(move.environment?.kind)&&['sweep','overhead','hurl'].includes(move.environment?.verb))return portableFixture(move,m);
  if(Object.hasOwn(matActions,id)||Object.hasOwn(cornerCommands,id))return inputJourney(id,m);
  const [,kind,verb]=id.split('_');
@@ -161,6 +163,17 @@ function poseMetrics(frames) {
   const largestSampleMm=Math.round(Math.max(...frames.slice(1).flatMap((f,t)=>f[i].map((joint,j)=>length(joint,frames[t][i][j])))));
   return {poseChangeMm,largestSampleMm};
  });
+}
+const cornersOnly=process.argv.includes('--corners');
+if(cornersOnly){
+ for(const [outcome,name] of [['hit','Splash lands'],['evade','Defender slips'],['miss','Attacker stops short']]){
+  actors=await fit(ids);
+  const row=cornerSequence({outcome,sample});
+  rows.push({...row,id:'corner_smash',family:'Corner splash',name,review:poseMetrics(row.frames)});
+ }
+ const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
+ await writeFile(out+'/FRWF2-Corners.html',template.replace('/*DATA*/',()=>JSON.stringify(rows)).replace('/*RUNS*/','0'));
+ process.exit(0);
 }
 for(const move of Object.values(registry)){
  const row={id:move.id,name:move.displayName,category:move.category,family:move.animationKey,browserSample:browserMoves.has(move.id)};

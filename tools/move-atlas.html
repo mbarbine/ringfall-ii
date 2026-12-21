@@ -20,7 +20,8 @@ const rows=/*DATA*/,runs=/*RUNS*/;
 const el=id=>document.getElementById(id),type=r=>r.error?'Needs review':r.browserSample?'Game browser sample':r.clip?'Match sample':r.context;
 const total=rows.filter(r=>r.clip).length;
 el('total').textContent=rows.length+' ENTRIES  /  '+new Set(rows.map(r=>r.family)).size+' FAMILIES';
-el('summary').textContent=total+' moves appeared in '+runs+' seeded singles simulations. The remaining '+(rows.length-total)+' entries use input fixtures, staged poses, proxies or a review flag. Filter by evidence level to review the gaps.';
+el('summary').textContent=rows.every(r=>r.id==='corner_smash')?
+ 'Chad vs Dale · Drag → Corner → Fly. Compare a clean hit, a defender dodge and an attacker pull-up. Scrub through the contact tick or change the viewing angle.':total+' moves appeared in '+runs+' seeded singles simulations. The remaining '+(rows.length-total)+' entries use input fixtures, staged poses, proxies or a review flag. Filter by evidence level to review the gaps.';
 for(const family of [...new Set(rows.map(r=>r.family))].sort())el('family').add(new Option(family));
 let angle=.36,zoom=1,current,frames,timer;
 function draw(canvas,indices){
@@ -49,7 +50,8 @@ function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
 function choose(r,button){
  stop();document.querySelector('.active')?.classList.remove('active');button.classList.add('active');
  current=r;frames=r.clip?.frames??r.frames;zoom=1;el('time').max=Math.max(0,(frames?.length??1)-1);
- el('time').value=Math.floor((frames?.length??1)/2);
+ const impact=r.id==='corner_smash'&&!r.clip?r.ticks?.indexOf(r.impact?.[0]?.t):-1;
+ el('time').value=impact>=0?impact:Math.floor((frames?.length??1)/2);
  el('name').textContent=r.name;el('meta').textContent=r.id+' · '+r.family+' · '+type(r)+(r.browserSample?' (Chad vs Dale, Chromium)':'');
  el('ring').hidden=el('strip').hidden=!frames;
  el('note').textContent=r.error?r.error:r.clip?r.clip.ids.join(' vs ')+' · Seed '+r.clip.seed+' · Seat '+(1+r.clip.slot)+' · '+r.clip.mode+' · ticks '+r.clip.start+'–'+r.clip.ticks.at(-1):r.context==='Landing proxy'?'Proxy only · '+r.action+' stands in for the environmental outcome.':r.input?'Legal input fixture · '+r.input.act+(r.input.guard?' + Guard':'')+' · '+(r.impact.length?r.impact.map(e=>e.outcome+' at tick '+e.t).join(', '):'no strike receipt required for this transition'):'Staged '+r.mode+' · '+r.action+' · gameplay route unverified';

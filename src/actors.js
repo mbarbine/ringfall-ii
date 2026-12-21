@@ -730,9 +730,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.rotation.x = -0.25 - 0.27 * hit;
     pivot.position.y = -0.1 + 0.055 * hit;
   } else if (f.mode === "rush") {
-    const arc = Math.sin(Math.PI * smooth((u - 0.58) / 0.42));
-    pivot.position.y = 0.36 * arc;
-    pivot.rotation.x = 0.19 + 0.45 * arc;
+    const check=f.rush?.check;
+    const brake=check?smooth((f.age-check.age)/12):0;
+    const load=Math.sin(Math.PI*brake);
+    const phase=check?check.age/f.duration:u;
+    const arc = Math.sin(Math.PI * smooth((phase - 0.58) / 0.42))*(1-brake);
+    pivot.position.y = 0.36 * arc - .14*load;
+    pivot.rotation.x = 0.19 + 0.45 * arc - .29*load - .15*brake;
     pivot.position.z = 0.14 * arc;
   } else if (f.mode === "sidestep") {
     pivot.position.y = -0.16 * arc;
@@ -1421,7 +1425,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       z = -0.3;
     }
     if (f.mode === "rush" && arm && u > 0.48) {
-      const spread = smooth((u - 0.48) / 0.28);
+      const check=f.rush?.check;
+      const spread = check?smooth((check.age/f.duration-.48)/.28)*(1-smooth((f.age-check.age)/12)):
+        smooth((u - 0.48) / 0.28);
       x += s * spread * 1.32;
       y += spread * 0.65;
       z += spread * 0.53;
