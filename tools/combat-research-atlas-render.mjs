@@ -3,6 +3,7 @@
 export const MOVES_PER_SHEET=10;
 export const BLOCK={width:1520,height:1410};
 const CELL={width:296,height:164,top:75,left:20};
+export function metricsFor(spec){return {width:BLOCK.width,height:CELL.top+Math.ceil(spec.arenas.length*spec.pairs.length/5)*CELL.height+23,panels:spec.arenas.length*spec.pairs.length}}
 const XML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const num=x=>String(Math.round(x*10)/10);
 const hash=s=>{let h=2166136261;for(const c of s){h=Math.imul(h^c.charCodeAt(0),16777619)}return h>>>0};
@@ -122,6 +123,7 @@ function makePanel(spec,move,sc,x,y,def,lookup){
  return '<g id="'+XML(sc.id)+'" data-case="1" transform="translate('+x+' '+y+')"><rect width="288" height="156" rx="5" fill="#fff" stroke="#cbd5d4"/><rect width="5" height="156" rx="2" fill="'+color+'"/>'+text(12,15,cut(label,34),'font-size="11" font-weight="700"')+text(12,29,sc.actor+' / '+sc.receiver,'font-size="9" fill="#53636b"')+'<use href="#'+env+'" x="6" y="'+sceneY+'"/>'+actorUse+recvUse+extra+text(12,145,sc.situation+' · '+sc.planned+' → '+sc.outcome,'font-size="9" fill="'+color+'" font-weight="700"')+text(12,154,cut(sc.context+(sc.reason?' · '+sc.reason:''),52),'font-size="7.5" fill="#53636b"')+'</g>';
 }
 export function renderSheet(spec,sheet){
+ const metrics=metricsFor(spec);
  const defs=new Map(),lookup={arena:Object.fromEntries(spec.arenas.map(a=>[a.id,a])),body:Object.fromEntries(spec.bodies.map(b=>[b.id,b])),style:Object.fromEntries(spec.styles.map(s=>[s.id,s])),category:Object.fromEntries(spec.categories.map(c=>[c.id,c]))};
  const def={
   figure(body,pose,v){const id='fig-'+body.id+'-'+pose+'-'+v;if(!defs.has(id))defs.set(id,'<g id="'+id+'">'+skeleton(body,pose,v)+'</g>');return id},
@@ -129,19 +131,20 @@ export function renderSheet(spec,sheet){
  };
  const blocks=[],views=[];
  for(const [i,m] of sheet.moves.entries()){
-  const y=i*BLOCK.height,rows=scenariosFor(spec,m,sheet.start+i);
-  views.push('<view id="view-'+XML(m.id)+'" viewBox="0 '+y+' '+BLOCK.width+' '+BLOCK.height+'"/>');
+  const y=i*metrics.height,rows=scenariosFor(spec,m,sheet.start+i);
+  views.push('<view id="view-'+XML(m.id)+'" viewBox="0 '+y+' '+metrics.width+' '+metrics.height+'"/>');
   const title=lookup.category[m.category].name+' / '+lookup.style[m.style].name;
-  let block='<g transform="translate(0 '+y+')"><rect width="'+BLOCK.width+'" height="'+BLOCK.height+'" fill="#f5f7f4"/><rect width="'+BLOCK.width+'" height="65" fill="#132b34"/><rect width="8" height="65" fill="#126b70"/>'+text(20,25,cut(m.title,108),'font-size="23" fill="#fff" font-weight="700"')+text(20,48,cut(title,150)+' · '+(m.nameMatch.length?'EXACT NAME OVERLAP':'NO EXACT NAME MATCH')+' · RESEARCH ONLY','font-size="12" fill="#b9d9d4"')+text(1250,24,'40 SCENARIOS / '+sheet.id,'font-size="12" fill="#fff" font-weight="700"')+text(1250,46,'TEAL ACTOR / RUST RECEIVER','font-size="10" fill="#b9d9d4"');
+  let block='<g transform="translate(0 '+y+')"><rect width="'+metrics.width+'" height="'+metrics.height+'" fill="#f5f7f4"/><rect width="'+BLOCK.width+'" height="65" fill="#132b34"/><rect width="8" height="65" fill="#126b70"/>'+text(20,25,cut(m.title,108),'font-size="23" fill="#fff" font-weight="700"')+text(20,48,cut(title,150)+' · '+(m.nameMatch.length?'EXACT NAME OVERLAP':'NO EXACT NAME MATCH')+' · RESEARCH ONLY','font-size="12" fill="#b9d9d4"')+text(1250,24,metrics.panels+' SCENARIOS / '+sheet.id,'font-size="12" fill="#fff" font-weight="700"')+text(1250,46,'TEAL ACTOR / RUST RECEIVER','font-size="10" fill="#b9d9d4"');
   for(const [j,sc] of rows.entries())block+=makePanel(spec,m,sc,CELL.left+(j%5)*CELL.width,CELL.top+Math.floor(j/5)*CELL.height,def,lookup);
-  block+=text(20,1400,'* Proposed custom layout. Schematic category poses, not technique instruction, authored clips, physical fit or executed tests.','font-size="11" fill="#53636b"')+'</g>';
+  block+=text(20,metrics.height-10,'* Proposed custom layout. Schematic category poses, not technique instruction, authored clips, physical fit or executed tests.','font-size="11" fill="#53636b"')+'</g>';
   blocks.push(block);
  }
- const h=sheet.moves.length*BLOCK.height;
+ const h=sheet.moves.length*metrics.height;
  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+BLOCK.width+'" height="'+h+'" viewBox="0 0 '+BLOCK.width+' '+h+'" font-family="system-ui, sans-serif" fill="#172e36"><title>FRWF2 combat research '+sheet.id+'</title><desc>Scenario design reference. Every candidate has 40 schematics, with body pair, arena and planned outcome. Not runtime qualification.</desc><defs>'+[...defs.values()].join('')+'</defs>'+views.join('')+blocks.join('')+'</svg>\n';
 }
 export function buildIndex(spec){
- return layoutFor(spec).flatMap(sheet=>sheet.moves.map((m,i)=>({id:m.id,title:m.title,category:m.category,style:m.style,classification:m.classification,nameMatch:m.nameMatch,panels:spec.arenas.length*spec.pairs.length,sheet:'sheets/'+sheet.id+'.svg',view:'view-'+m.id,viewBox:[0,i*BLOCK.height,BLOCK.width,BLOCK.height]})));
+ const metrics=metricsFor(spec);
+ return layoutFor(spec).flatMap(sheet=>sheet.moves.map((m,i)=>({id:m.id,title:m.title,category:m.category,style:m.style,classification:m.classification,nameMatch:m.nameMatch,panels:spec.arenas.length*spec.pairs.length,sheet:'sheets/'+sheet.id+'.svg',view:'view-'+m.id,viewBox:[0,i*metrics.height,metrics.width,metrics.height]})));
 }
 export function indexCSV(index){
  const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
