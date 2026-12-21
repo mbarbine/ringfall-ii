@@ -1,3 +1,4 @@
+import {freeMountCue,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
 // src/controls.js
 import {archivedGuidance} from "./archive/guidance.js";
 import {airChoice,canFlyGrab,flightProfile,sprintKick} from "./breakaway.js";
@@ -105,6 +106,18 @@ export function guidance(m, f, keys, aim={}) {
   const opt=finishCorner?undefined:matOption(m,f,other);
   if(opt || f.matPlay) {
     const defend=f.mode==="grounded", play=f.matPlay;
+    if(m.version===39 && play?.id==="mount" && play.freestyle){
+      const cue=freeMountCue(m,f.slot,defend),tick=Math.floor(f.age)+1;
+      const escape=defend && freeEscapeOpen(f,play,tick);
+      const reverse=defend && freeMountReversalOpen(f,play,tick);
+      const budget=defend?0:mountBudget(f);
+      return {mat:true,cue,defense:cue,guard:"Guard",open:!!(escape||reverse||budget>=mountCosts.punch),
+        action:escape?"Escape":"Wait",
+        grab:defend?(reverse?"Guard + Grab":escape?"Escape":"Wait"):
+          play.bridge?"Wait":play.freeHold?"Release":budget>=mountCosts.grapple?"Hold":"Wait",
+        punch:budget>=mountCosts.punch?"Head strike":"Wait",
+        kick:defend?(matKick(m,f)??"Wait"):budget>=mountCosts.kick?"Body hook":"Wait"};
+    }
     const mount=play?.id==="mount" && f.age>=actions.mount.contact;
     const next=mount && blows.find(n=>n>f.age);
     const open=!!next && next-f.age<=11;

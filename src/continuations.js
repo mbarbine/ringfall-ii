@@ -1,12 +1,16 @@
 // src/continuations.js
 // The label and the match command are derived from the same position.
 // Never translate an old standing burst into attacks on a falling opponent.
+import {mountBudget,mountCosts} from "./free-mount.js";
 import {inputReceipt} from "./command-queue.js";
 const inside={kung:"clinching_knee",smack:"collar_slap",headbutt:"tie_headbutt"};
 const buttons=["kung","smack","slam","drag","headbutt"];
 export function moveRow(f,p) {
-  if(f.rules>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle&&!f.matPlay.bridge)
-    return ["Body","Smack","Elbow","—","Headbutt"];
+  if(f.rules>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle){
+    const budget=mountBudget(f);
+    return [budget>=mountCosts.kick?"Body":"—",budget>=mountCosts.smack?"Smack":"—",
+      budget>=mountCosts.slam?"Elbow":"—","—",budget>=mountCosts.headbutt?"Headbutt":"—"];
+  }
   if((f.mode==="mat" && f.action==="mount") || f.groundPress?.id==="mount")
     return ["Body","Head","—","—","—"];
   if(f.mode==="carrier")return ["Drive","Bomb","Press","Toss","Roll"];

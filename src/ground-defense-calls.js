@@ -2,7 +2,7 @@
 // Present existing escape edges only; Guard remains a continuous primary input.
 import {bridgeOpen,matKick} from './mat-exchange.js';
 import {groundedDefenseCue} from './grounded-defense-cue.js';
-import {freeMountReversalOpen} from './free-mount.js';
+import {freeMountReversalOpen,freeEscapeOpen} from './free-mount.js';
 
 const call=(name,act,guard=false)=>({name,command:{act,x:0,z:0,guard,run:false}});
 export function groundDefenseCalls(m,f){
@@ -16,7 +16,7 @@ export function groundDefenseCalls(m,f){
  if(g.id==='mount'&&g.freestyle&&g.landed){
   const calls=[];
   if(freeMountReversalOpen(f,g,next))calls.push(call('Reverse mount','grapple',true));
-  if(f.stamina>=6&&(g.freeHold||(g.freeStrike?.at??Infinity)-next>4)){
+  if(freeEscapeOpen(f,g,next)){
    calls.push(call('Escape mount','grapple'),call('Dodge free','dodge'));
   }
   return calls;

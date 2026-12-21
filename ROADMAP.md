@@ -30,6 +30,10 @@ Retain original phases 0–20, 0.5.1 freeze and conditional 1.0 schedule. First 
 
 The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. The [timing follow-up](docs/evidence/responsive-controls.md) covers quick analog steering and pending commands between frames. Physical devices, room play and the wider context matrix remain open.
 
+## Kinetic candidate · mounted combat
+
+[Local controls](docs/controls.md#open-mat-practice-and-local-open-rules) and [measured results](docs/evidence/kinetic-mount.md) cover a mounted combination, guard, low-stamina escape and release in Open Rules and Open Mat Practice. The rider transfers weight toward the target and returns both hands to support. Impact follow-up covers queued pounce attempts, paid attacks, contextual defense and frame timing on slow displays. Keep the 0.5.1 freeze and existing rules until the broader device, motion, replay and release gates are met.
+
 ## 0.5.1 integration and follow-up
 
 The [source review](docs/branch-review.md) combines main through `75a5a692` with Contact Repair `d9b9a70` and the separate room edits. Preserve the archived rules 30–38 paths, including the rules 38 source at Block Party `05cb6b72`. Track results for this revision in the [validation record](docs/evidence/0.5.1-validation.md).

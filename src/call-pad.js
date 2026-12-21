@@ -1,3 +1,4 @@
+import {mountBudget,mountCosts} from "./free-mount.js";
 import {rearControl} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {payableSlam} from "./simulation.js";
@@ -126,7 +127,15 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   }
   if(f.mode==="grounded" && m.version>=39)return groundDefenseCalls(m,f);
   if(f.mode==="grounded" && bridgeOpen(m,f))return [call("Bridge out","grapple",0,0,true)];
-  if(m.version>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle&&!f.matPlay.bridge)return openRide;
+  if(m.version>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle){
+    if(p.mode!=="grounded" || p.eliminated || p.target!==f.slot || f.target!==p.slot ||
+       f.outside!==p.outside || p.matPlay?.t!==f.matPlay.t)return [];
+    const budget=mountBudget(f);
+    if(!budget)return [];
+    // Keep numbered shortcuts stable when the expensive strikes drop out.
+    return openRide.filter(option=>budget>=mountCosts[option.command.act]);
+  }
+  if(localGround && m.options.mode==="training" && f.mode==="mat" && f.action==="mount")return [];
   if(f.mode==="mat" && f.action==="mount" && !f.matPlay?.bridge && f.age<87)return ride;
   if(tip.mat) {
     if(f.mode!=="ready")return [];

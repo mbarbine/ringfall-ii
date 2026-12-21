@@ -1,3 +1,4 @@
+import {freeEscapeOpen,mountedTiming} from "./free-mount.js";
 // src/open-rules-mount-cpu.js
 // Only the explicitly opted-in local Open Rules runner invokes these policies.
 import {sample} from "./initiative.js";
@@ -29,11 +30,20 @@ export function defenseDecision(f,roll=.5){
  const next=f.age+1,after=next-(g.impact??next);
  const skill=Math.min(.9,Math.max(.2,.35+((f.stats?.technique??70)-70)*.012));
  if(g.freeHold){
-   if(next-g.freeHold.at===20&&f.stamina>=6&&roll<skill)return {act:"grapple"};
+   // With only one escape left, react before pressure drains the last
+   // point on tick 18. Better-rested defenders retain the normal cadence.
+   const elapsed=next-g.freeHold.at;
+   const react=elapsed===20 || (elapsed===16 && f.stamina<7);
+   if(react && freeEscapeOpen(f,g,next) && roll<skill)return {act:"grapple"};
    return {guard:f.stamina>=4};
  }
  if(g.freeStrike){
    const until=g.freeStrike.at-next;
+   // Read the long, visible elbow/headbutt gather. With little reserve,
+   // one early escape avoids a block that would strand us under the rider.
+   const {windup}=mountedTiming(g.freeStrike.brow,g.freeStrike.elbow);
+   if(windup>6 && until===windup-4 && f.stamina<10 && freeEscapeOpen(f,g,next) && roll<skill)
+     return {act:"dodge"};
    // Commit defense only after the first two visible wind-up ticks.
    return {guard:until>=0&&until<=4&&f.stamina>=4&&roll<skill};
  }

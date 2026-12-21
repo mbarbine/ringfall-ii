@@ -55,7 +55,7 @@ A = substantial implementation/scoped evidence; P = partial; E = experimental; G
 |---|---|---|
 | G01 Freeze | P0 | Reproduce original ~5-second freeze and cause; independent clocks; correct it and verify 10-minute combat/30-minute rematch |
 | G02 Runner | P0 | Full authenticated checkout/original assets; executed exact SHA tests; prior DNS/CI failures not game failures |
-| G03 Replay | P0 | Rules 15/25/28 historical assertion failures reported; modern archive routing changed; rerun old assertions and archive byte checks, no blind repins |
+| G03 Replay | P0 | Main added platform-specific expectations in `f8787c7`. [Local rerun and archive evidence](evidence/kinetic-mount.md) cover rules 15/25/28. Retain clean candidate and cross-platform replay checks |
 | G04 Inputs | P0 | Every edge accountable; ten eligible edges = ten distinct moving attempts; mixed chains |
 | G05 Lock/grapple | P0 | Acquisition/retention/release, invalidation, zero-reserve paid grip, no orbit, defender priority |
 | G06 Damage | P0 | Per-action/contact ordinal HP/cost reconciliation, legal chip and noncombat loss, no phantom/double charge |

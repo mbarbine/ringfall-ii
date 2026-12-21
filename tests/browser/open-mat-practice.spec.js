@@ -69,7 +69,11 @@ test("Open mat practice exposes all partner choices and lets the defender block 
   expect(Number.isFinite(hp)).toBe(true);
   await page.keyboard.down("i");
   try {
+    // The pounce and first punch both set data-outcome=block. Observe the
+    // two distinct contacts so the old pounce cannot satisfy the punch check.
+    await expect(feed).toContainText("Guarded · Pounce",{timeout:20_000});
     await expect(coach).toContainText("Strike coming",{timeout:12_000});
+    await expect(feed).toContainText("Guarded · Mounted punch",{timeout:10_000});
     await expect(feed).toHaveAttribute("data-outcome","block");
     expect(await health()).toBe(hp);
   } finally {
