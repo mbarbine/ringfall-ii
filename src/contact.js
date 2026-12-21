@@ -902,7 +902,7 @@ function moveBase(actor, offset) {
 }
 
 // The visible striking limb follows the opponent through the contact frames.
-export function strikeContact(actor, f, partner, opponent) {
+export function strikeContact(actor, f, partner, opponent, freshKnockdown = false) {
   actor.fittedStrike=null;
   actor.kickTarget = null;
   actor.baseAdjusted = false;
@@ -911,7 +911,7 @@ export function strikeContact(actor, f, partner, opponent) {
   if (f.mode==="attack" && !f.flight) freeSwing(actor,f,moveAt(f.action,actor.rules),solveChain);
   if(f.mode==="attack" && f.flight?.finish) reachForClinch(actor,f,partner,opponent);
   else if (f.mode==="attack" && f.action==="spear") meetShoulder(actor,f,partner,opponent);
-  else aimStrike(actor,f,partner,opponent);
+  else aimStrike(actor,f,partner,opponent,freshKnockdown);
   // Keep a zero sample while out of reach. A late connect otherwise jumps
   // the full weight transfer in one frame if no previous correction ran.
   if (!actor.baseAdjusted && f.mode === "attack")
@@ -1017,13 +1017,13 @@ function meetHead(actor,partner,f,opponent,move) {
   moveBase(actor,transfer);
 }
 
-function aimStrike(actor, f, partner, opponent) {
+function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   if (
     f.mode !== "attack" ||
     !partner ||
     !opponent ||
     f.outside !== opponent.outside ||
-    ["down", "out", "dodge", "jump", "thrown"].includes(opponent.mode)
+    ((opponent.mode==="down"&&!freshKnockdown)||["out", "dodge", "jump", "thrown"].includes(opponent.mode))
   )
     return;
   const move = moveAt(f.action,actor.rules);
