@@ -341,3 +341,26 @@ With Vite on port 4204, use `FRWF_STRIKE_BATCH=next24` for
 for `tools/check-standing-strike-defense-browser.mjs`, and
 `FRWF_COMBO_BATCH=next24` for `tools/check-standing-strike-chain-browser.mjs`.
 The original 20 and next50 batches remain available.
+
+## Batch 4: 20 more standing strikes, Halo High Kick through Crane Gate
+
+This batch adds 20 unique moves, 29 named clean-hit episodes (nine moves
+captured in both seats), and 40 defender-only branches from committed
+attacks. Guards cover 12 blocks and eight parries. The miss set covers
+14 evades and six short misses, all with zero damage for the defender.
+All 20 moves appear in confirmed two-move links; every step is measured
+for attacker and receiver articulation and verified against the exact
+match receipt.
+
+The named combo fixture includes two distinct Shining Wizard Rush
+(PPPK) sequences, with different opening moves. Its interruption checks
+prove that a guarded or evaded finisher clears the previous confirmed
+PPP prefix without scoring the combo. This batch changes audit data and
+qualification only; match rules, damage and timings are untouched.
+
+Use `FRWF_STRIKE_BATCH=batch4`, `FRWF_DEFENSE_BATCH=batch4`, and
+`FRWF_COMBO_BATCH=batch4` in the respective Chromium runners with Vite
+running. Original and earlier batch selectors still work. Clean,
+guard/miss and combo receipts can be read independently in the exported
+move table and evidence. This does not qualify live player input,
+physical controllers, other character fits, or every possible follow-up.
