@@ -35,3 +35,22 @@ test('diagnostic context and reporting faults cannot mask the original fault',()
  assert.equal(b.failure.stage,'render');assert.equal(b.failure.message,'GPU');assert.equal(b.failure.tick,null);
  assert.equal(b.failure.contextError,'snapshot unavailable');assert.equal(b.failure.reportError,'overlay unavailable');
 });
+test('partially invalid fighter snapshot cannot reopen the failed authority',()=>{
+ const reports=[],b=createRuntimeBoundary(f=>reports.push(f));let calls=0;
+ const damaged=()=>({tick:301,version:39,players:[{slot:0},null]});
+ assert.equal(b.run('frame',damaged,()=>b.stage('simulation',()=>{calls++;throw Error('original contact failure');})),false);
+ assert.equal(b.failure.stage,'simulation');assert.equal(b.failure.tick,301);assert.equal(b.failure.rules,39);
+ assert.equal(b.failure.message,'original contact failure');assert.ok(b.failure.contextError);
+ assert.deepEqual(b.failure.fighters,[]);assert.equal(reports.length,1);
+ assert.equal(b.run('frame',damaged,()=>calls++),false);assert.equal(calls,1);
+ b.clear();assert.equal(b.run('frame',state,()=>calls++),true);assert.equal(calls,2);
+});
+test('unprintable exception and diagnostic errors still latch the original stage',()=>{
+ const unreadable={get message(){throw Error('message failed');},get stack(){throw Error('stack failed');}};
+ const b=createRuntimeBoundary(()=>{throw unreadable;});
+ assert.equal(b.run('frame',()=>{throw unreadable;},()=>b.stage('render',()=>{throw unreadable;})),false);
+ assert.equal(b.failure.stage,'render');assert.equal(b.failure.message,'Unprintable runtime error');
+ assert.equal(b.failure.stack,'');assert.equal(b.failure.contextError,'Unprintable runtime error');
+ assert.equal(b.failure.reportError,'Unprintable runtime error');
+ assert.equal(b.run('frame',state,()=>assert.fail('must remain latched')),false);
+});

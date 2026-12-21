@@ -2,7 +2,14 @@
 // Contain a failing frame/tick without retrying a partially mutated match.
 export function createRuntimeBoundary(report){
  let failure=null,owner=null,stageFailure=null;
- const message=error=>String(error?.message??error);
+ const message=error=>{
+  try{return String(error?.message??error);}
+  catch{return "Unprintable runtime error";}
+ };
+ const stack=error=>{
+  try{const value=error?.stack;return typeof value==="string"?value.slice(0,4000):"";}
+  catch{return "";}
+ };
  return {
   get failure(){return failure;},
   clear(){failure=null;owner=null;stageFailure=null;},
@@ -21,12 +28,15 @@ export function createRuntimeBoundary(report){
    owner=stage;stageFailure=null;
    try{operation();return true;}
    catch(error){
-    let snapshot=null,contextError;
-    try{snapshot=context();}catch(cause){contextError=message(cause);}
+    let tick=null,rules=null,fighters=[],contextError;
+    try{
+     const snapshot=context();
+     tick=snapshot?.tick??null;rules=snapshot?.version??null;
+     fighters=snapshot?.players?.map(f=>({slot:f.slot,mode:f.mode,move:f.action,age:f.age}))??[];
+    }catch(cause){contextError=message(cause);}
     failure={stage:stageFailure&&Object.is(stageFailure.error,error)?stageFailure.stage:stage,
-      entry:stage,tick:snapshot?.tick??null,rules:snapshot?.version??null,
-      fighters:snapshot?.players?.map(f=>({slot:f.slot,mode:f.mode,move:f.action,age:f.age}))??[],
-      message:message(error),stack:typeof error?.stack==="string"?error.stack.slice(0,4000):"",
+      entry:stage,tick,rules,fighters,
+      message:message(error),stack:stack(error),
       ...(contextError?{contextError}:{})};
     try{report(failure,error);}catch(cause){failure.reportError=message(cause);}
     return false;
