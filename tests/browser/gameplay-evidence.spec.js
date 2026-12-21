@@ -2,6 +2,8 @@
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
+// Keep video on passing runs for human review. Measure performance separately.
+if(process.env.FRWF_RECORD_VIDEO==='1')test.use({video:{mode:'on',size:{width:960,height:540}}});
 const revision=()=>execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const report=(page,compact=false)=>page.evaluate(small=>window.frwfGameplayEvidence?.(small)??null,compact);
 function monitor(page){
@@ -12,7 +14,7 @@ function monitor(page){
  page.on('requestfailed',r=>{if(/\.(glb|gltf|wasm)(?:[?#]|$)/i.test(r.url()))assets.push({error:r.failure()?.errorText,url:r.url()});});
  return {errors,logs,assets};
 }
-async function checkpoint(page,info,monitor,name){
+async function checkpoint(page,info,monitor,name,strike=null){
  const before=await report(page).catch(()=>null);
  let screenshotError=null;
  try{
@@ -21,7 +23,7 @@ async function checkpoint(page,info,monitor,name){
   await info.attach(name,{path:file,contentType:'image/png'});
  }catch(e){screenshotError=e.message;}
  const after=await report(page).catch(()=>null);
- const payload={revision:revision(),checkpoint:name,status:info.status,beforeTick:before?.latest?.tick??null,
+ const payload={revision:revision(),checkpoint:name,strike,status:info.status,beforeTick:before?.latest?.tick??null,
   afterTick:after?.latest?.tick??null,beforePoseTick:before?.frames.at(-1)?.poseTick??null,
   afterPoseTick:after?.frames.at(-1)?.poseTick??null,screenshotError,...monitor,report:before??after};
  const file=info.outputPath(name+'.json');
@@ -61,13 +63,24 @@ test('real keyboard strikes render both wrestlers and produce correlated evidenc
   await page.keyboard.down('a');
   try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:20000}).toBeGreaterThan(3.2);}
   finally{await page.keyboard.up('a');}
+  const seen=new Set();
   for(const [key,act] of [['j','punch'],['k','kick'],['j','punch'],['k','kick']]){
-   const prior=(await report(page,true)).startedCount;
+   const prior=await page.evaluate(()=>window.frwfVisualAudit().rows.map(r=>r.pressId));
    await page.keyboard.press(key);
-   await expect.poll(async()=>(await report(page,true)).startedCount,{timeout:15000}).toBeGreaterThan(prior);
+   // Sample during motion. A previous strike of the same type cannot qualify.
+   let strike;
+   await expect.poll(async()=>{
+    strike=await page.evaluate(({prior,act})=>window.frwfVisualAudit().rows.find(r=>
+     !prior.includes(r.pressId)&&r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02
+    ),{prior,act});
+    return strike?.actionInstance;
+   },{intervals:[16,32,50],timeout:15000,message:'Missing visible '+act+' for press '+(seen.size+1)}).toBeDefined();
+   expect(Number.isSafeInteger(strike.actionInstance)).toBe(true);
+   expect(seen.has(strike.actionInstance)).toBe(false);
+   seen.add(strike.actionInstance);
+   const capture=await checkpoint(page,info,log,'strike-'+seen.size+'-'+act,strike);
+   expect(capture.screenshotError).toBeNull();
    await expect.poll(async()=>(await report(page,true)).latest.players[0].mode,{timeout:15000}).toBe('ready');
-   const visual=await page.evaluate(()=>window.frwfVisualAudit());
-   expect(visual.rows.some(r=>r.act===act&&r.status==='started'&&r.frames>=2&&r.motion>.02)).toBe(true);
   }
   const r=await healthy(page,log);
   expect(r.frames.some(f=>f.players.length===2&&f.players.every(p=>p.bones.head))).toBe(true);
