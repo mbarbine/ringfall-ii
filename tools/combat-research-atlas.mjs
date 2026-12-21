@@ -7,6 +7,8 @@ import {resolve,dirname} from 'node:path';
 import {renderSheet,layoutFor,scenariosFor,buildIndex,indexCSV,metricsFor} from './combat-research-atlas-render.mjs';
 import {validateResearchSpec} from './combat-research-atlas-validate.mjs';
 import {renderGallery} from './combat-research-atlas-gallery.mjs';
+import {buildStylePacks} from './combat-research-style-packs.mjs';
+import {validateExtensionFixture} from './combat-extension-research.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),atlas=resolve(root,'docs/research/combat-atlas');
 const spec=JSON.parse(await readFile(resolve(atlas,'spec.json'),'utf8')),counts=validateResearchSpec(spec);
 const mode=process.argv.slice(2);
@@ -35,6 +37,9 @@ if(mode[0]==='--cases'){
  const index=buildIndex(spec),manifest={schema:1,baseline:spec.baseline,qualityRegisterBlob:spec.qualityRegisterBlob,counts,existing:spec.existing.length,exactOverlap:spec.moves.filter(x=>x.nameMatch.length).length,noExactMatch:spec.moves.filter(x=>!x.nameMatch.length).length,sheets:records,summary};
  await save('index.json',JSON.stringify(index,null,2)+'\n');await save('index.csv',indexCSV(index));await save('manifest.json',JSON.stringify(manifest,null,2)+'\n');
  await save('preview.svg',renderSheet(spec,{...layout[0],moves:[spec.moves[0]]}));
+ const styleSource=JSON.parse(await readFile(resolve(atlas,'style-packs.json'),'utf8'));
+ await save('style-packs.json',JSON.stringify(buildStylePacks(spec,styleSource.exampleCharacterProfiles),null,2)+'\n');
+ validateExtensionFixture(JSON.parse(await readFile(resolve(atlas,'extension-fixture.json'),'utf8')),spec);
  const rendererSource=await readFile(resolve(root,'tools/combat-research-atlas-render.mjs'),'utf8');
  await save('index.html',renderGallery(spec,rendererSource));
  console.log((check?'Verified ':'Generated ')+records.length+' SVG sheets, '+ids.size+' scenario panels, move index, manifest and gallery.');
