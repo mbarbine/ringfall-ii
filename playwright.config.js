@@ -3,6 +3,9 @@ import { defineConfig } from "@playwright/test";
 // Render-only checks can use the exact build without a second Worker runtime
 // competing with SwiftShader. Room/API checks keep the default Worker server.
 const staticPreview=process.env.FRWF_STATIC_PREVIEW==="1";
+// SwiftShader can skip entire contact windows on Apple Silicon.
+const metal=process.platform==="darwin" && process.arch==="arm64" &&
+  process.env.FRWF_SOFTWARE_COMPOSITOR!=="1" && process.env.FRWF_SWIFTSHADER!=="1";
 export default defineConfig({
   testDir: "./tests/browser",
   workers: 1,
@@ -16,12 +19,12 @@ export default defineConfig({
     launchOptions: {
       executablePath: process.env.FRWF_CHROMIUM || undefined,
       args: [
-        "--use-angle=swiftshader",
+        ...(metal ? ["--enable-gpu","--use-angle=metal"]
+          : ["--use-angle=swiftshader","--enable-unsafe-swiftshader"]),
         // Headless Linux can keep WebGL on SwiftShader while compositing
         // screenshots in software when the GPU process is memory limited.
         ...(process.env.FRWF_SOFTWARE_COMPOSITOR==="1"
           ? ["--disable-gpu-compositing","--num-raster-threads=2","--disable-dev-shm-usage"] : []),
-        "--enable-unsafe-swiftshader",
         "--no-sandbox",
       ],
     },

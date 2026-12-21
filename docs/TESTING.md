@@ -49,7 +49,7 @@ Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, ex
 
 ## Playwright and actual gameplay
 
-[Configuration](../playwright.config.js): one worker, 180-second timeout, 960×540, SwiftShader flags, port 4187; default builds then local Wrangler. Static preview only for render-only checks, not rooms/API. FRWF_CHROMIUM optional executable; FRWF_SOFTWARE_COMPOSITOR=1 for software compositor; FRWF_RECORD_VIDEO=1 in gameplay evidence spec enables review video (measure performance separately). Native GPU/physical devices need a separate recorded configuration.
+[Configuration](../playwright.config.js): one worker, 180-second timeout, 960×540, port 4187. The default builds and starts local Wrangler. Apple Silicon Macs use ANGLE Metal so brief contact windows can be sampled. Other hosts use SwiftShader. Set FRWF_SWIFTSHADER=1 to reproduce software rendering on a Mac. Static preview only for render-only checks, not rooms/API. FRWF_CHROMIUM optional executable; FRWF_SOFTWARE_COMPOSITOR=1 for SwiftShader with software compositing; FRWF_RECORD_VIDEO=1 in gameplay evidence spec enables review video (measure performance separately). Record the renderer with evidence. Headless Metal does not qualify physical device input.
 
 ```bash
 npx playwright test --list

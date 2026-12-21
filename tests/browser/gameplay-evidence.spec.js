@@ -138,10 +138,14 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
   try{await expect.poll(async()=>parseFloat(await page.locator('#range').innerText()),{timeout:30000}).toBeLessThan(1.2);}
   finally{await page.keyboard.up('d');}
   await page.keyboard.press('l');
-  await expect(page.locator('#calls [data-control=call3]')).toContainText('Slam ·',{timeout:15000});
+  const slam=page.locator('#calls [data-control=call3]');
+  await expect(slam).toContainText('Slam ·',{timeout:15000});
+  // Compact viewports keep the contextual shortcuts behind More.
+  if(!await slam.isVisible())await page.locator('#more-moves').click();
+  await expect(slam).toBeVisible();
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('grip')&&r.modes.includes('held')&&(r.fitCounts['grip:contact']??0)>0;},{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
-  await page.locator('#calls [data-control=call3]').click();
+  await slam.click({timeout:4000});
   await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('throw')&&r.modes.includes('thrown');},{timeout:20000}).toBe(true);
   expect((await checkpoint(page,info,log,'02-throw')).screenshotError).toBeNull();
   await expect.poll(async()=>(await report(page,true)).latest.players[1].hp,{timeout:30000}).toBeLessThan(100);
