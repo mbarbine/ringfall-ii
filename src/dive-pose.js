@@ -45,6 +45,22 @@ export function fitDive(actor,f,receiver,p,m){
  }
  if(!receiver||!p||f.mode!=='attack'||!f.airFrom)return;
  const id=f.action,air=f.airFrom;
+ if(id==='frog_splash'){
+  const age=f.age-Math.ceil(moves[id].anticipationDuration*60);
+  const braced=age>=0 && f.hit && !air.connected && !air.miss;
+  shoulderLanding(actor,age,true,air.grounded,braced);
+  // At ringside the apron can stop the receiver's roll early. Support
+  // the diver above the actual body only while that same fall is live.
+  if(air.connected && age>9 && age<42 && p.mode==='down' && !p.wake &&
+     f.outside===p.outside && p.actionStartedAt===m.tick-age){
+   const gap=point(actor.bones.head,delta).sub(point(receiver.bones.head,target));
+   const lateral=Math.hypot(gap.x,gap.z);
+   const cushion=smooth((age-9)/6)*(1-smooth((age-33)/9))*(1-smooth((lateral-.16)/.11));
+   actor.pivot.position.y+=cushion*Math.max(0,Math.min(.21,.235-gap.y));
+   actor.pivot.updateWorldMatrix(false,true);
+  }
+  return;
+ }
  if(!['aerial','aerial_kick','aerial_elbow'].includes(id))return;
  const at=Math.ceil(moves[id].anticipationDuration*60),age=f.age-at;
  if(age<=-16||age>=f.duration-at-4)return;
@@ -96,6 +112,26 @@ export function fitDive(actor,f,receiver,p,m){
   return;
  }
  straightDive(actor,m.tick,id,age,weight,onMat,landed?receiver:null,false);
+ if(id==='aerial')shoulderLanding(actor,age,false,false,block);
+}
+// Take the landing over one shoulder. The lead comes from the diver's
+// stance, never from tracking a moving or evading receiver. Rotate about
+// the hips and use the same release on mat and concrete.
+function shoulderLanding(actor,age,splash,grounded=false,braced=false){
+ const load=splash?smooth((age+14)/11):smooth((age-4)/10);
+ const weight=load*(1-smooth((age-27)/15))*(grounded?.58:1);
+ const rebound=braced?smooth(age/7)*(1-smooth((age-(splash?54:15))/(splash?11:13))):0;
+ if(!weight&&!rebound)return;
+ const pivot=actor.pivot,side=-actor.motion.lead;
+ hip.copy(actor.hipBind).applyQuaternion(pivot.quaternion).add(pivot.position);
+ const yaw=side*weight*(splash?.25:.13);
+ turn.setFromEuler(angles.set(0,yaw,-side*weight*(splash?.17:.06),'YXZ'));
+ pivot.quaternion.premultiply(turn);
+ pivot.position.copy(hip).sub(tip.copy(actor.hipBind).applyQuaternion(pivot.quaternion));
+ const wind=splash&&!grounded?1-smooth((age+6)/6):0;
+ pivot.position.x+=side*weight*(splash?.135+.14*wind:.083);
+ pivot.position.z-=.235*rebound;
+ pivot.updateWorldMatrix(false,true);
 }
 function straightDive(actor,tick,id,age,weight,onMat,receiver,miss){
  const side=actor.motion.lead,floor=actor.root.position.y;

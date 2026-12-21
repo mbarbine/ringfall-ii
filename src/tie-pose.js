@@ -160,7 +160,10 @@ export function facingGuard(actor,f,p,tick) {
       f.outside!==p.outside || Math.hypot(f.x-p.x,f.z-p.z)>1.55)return;
   // Let the thrower's hands return from the bridge before raising guard.
   const recover=actor.rearControl && p.mode==="down" && p.landed?smooth(p.age/10):1;
-  const weight=recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
+  // Returning from an elbow or splash starts with the palms near the
+  // floor. Ease back to guard instead of snapping directly to the cheek.
+  const hands=actor.transition?.diveReturn?smooth((tick-actor.transition.since)/8):1;
+  const weight=hands*recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
   actor.root.getWorldQuaternion(turn);
   for(const {arm,side} of actor.contacts) {
     const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;

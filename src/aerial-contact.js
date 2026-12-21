@@ -78,7 +78,13 @@ export function fitAerialElbow(actor,f,receiver,p) {
   free.upper.getWorldPosition(target);
   target.y=actor.root.position.y+.075;
   target.add(offset.set(-side*.04,0,.11).applyQuaternion(world));
-  free.tip.getWorldPosition(point).lerp(target,smooth(age/8)*(1-recovery)*release);
+  // Blend toward a reachable post. A floor target more than an arm away
+  // pulls the free wrist down too quickly during the first few frames.
+  if(actor.rules>=39){
+    free.upper.getWorldPosition(hips);
+    target.sub(hips).clampLength(0,free.first+free.second).add(hips);
+  }
+  free.tip.getWorldPosition(point).lerp(target,smooth(age/(actor.rules>=39?11:8))*(1-recovery)*release);
   pole.set(-side*.7,-.4,.4).applyQuaternion(world);
   solveChain(free,point,pole);
   // The receiver folds one forearm toward the impact and posts the other.

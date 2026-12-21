@@ -340,6 +340,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   if (tick < previous.tick || tick - previous.tick > 15) {
     previous.mode = null;
+    previous.diveCounter=null;previous.diveReturn=false;
     a.cornerDismount=null;
     a.tipTick = a.kickTick = undefined;
     a.lastGround = null;
@@ -381,7 +382,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const interruptedRun=f.mode==="stun" && previous.mode==="attack" && previous.action==="stampede_kick" &&
     f.reaction && !f.guard && !f.wire && tick-f.reaction.t<6 && previous.outside===f.outside &&
     tick>previous.tick && tick-previous.tick<=4 && previous.tick===a.tipTick;
-  const keepSupport=instance && (liftEntry || interruptedRun || keepStrikeSupport(previous,f,tick,standingStrike));
+  // The counter owns the hit immediately. Let the outgoing airborne
+  // skeleton descend from its last solved pose over the first seven ticks.
+  const fromDive=a.rules>=39 && previous.mode==="attack" && previous.diving &&
+    previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=4;
+  const diveCounter=fromDive && f.mode==="stun" && f.reaction && f.reaction.t===f.actionStartedAt &&
+    f.age<6 && previous.tick===a.tipTick;
+  const keepSupport=instance && (liftEntry || interruptedRun || diveCounter || keepStrikeSupport(previous,f,tick,standingStrike));
   if(instance){
     a.impactMark=a.weightShift=null;
     if(!keepSupport)a.kickTick=a.tipTick=undefined;
@@ -439,6 +446,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
         previous.duration=a.cornerDismount.duration;
       }else previous.duration=Math.max(previous.duration,a.cornerDismount.duration);
     }
+    previous.diveReturn=!!((fromDive || previous.mode==="stun" && previous.diveCounter) && f.mode==="ready");
+    previous.diveCounter=diveCounter?previous.action:null;
+    if(diveCounter)previous.duration=Math.min(7,f.duration);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
     if(directedDown){
@@ -472,6 +482,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     a.root.updateMatrixWorld(true);
   }
   previous.rear = f.rear;
+  previous.diving=f.mode==="attack" && !!f.airFrom;
   previous.action = f.action;
   previous.target = f.target;
   previous.actionInstance=f.actionInstance;
@@ -1662,12 +1673,20 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   if (blend < 1) {
     // Blend a rising counter around its pelvis. A linear interpolation of
     // the pivot origin would swing the hips in an arc through the mat.
-    const rising=a.rules>=39 && f.flight && (f.action==="spring_uppercut"||f.action==="backspin_sweep");
+    const rising=previous.diveCounter || (a.rules>=39 && f.flight && (f.action==="spring_uppercut"||f.action==="backspin_sweep"));
     const hip=rising?a.hipBind.clone().applyQuaternion(a.pivot.quaternion).add(a.pivot.position)
       .lerp(a.hipBind.clone().applyQuaternion(previous.rotation).add(previous.position),1-blend):null;
     a.pivot.position.lerp(previous.position, 1 - blend);
     a.pivot.quaternion.slerp(previous.rotation, 1 - blend);
-    if(hip)a.pivot.position.copy(hip).sub(a.hipBind.clone().applyQuaternion(a.pivot.quaternion));
+    if(hip){
+      // Carry the splash past the countering shoulder while recoiling.
+      // The slight outward turn peaks midway and ends before support.
+      if(previous.diveCounter==="frog_splash" && !a.reducedMotion){
+        const yaw=-style.lead*.28*Math.sin(Math.PI*smooth((tick-previous.since)/5));
+        a.pivot.quaternion.premultiply(fallYaw.setFromAxisAngle(fallYawAxis,yaw));
+      }
+      a.pivot.position.copy(hip).sub(a.hipBind.clone().applyQuaternion(a.pivot.quaternion));
+    }
     for (const [bone, rot] of previous.joints)
       bone.quaternion.slerp(rot, 1 - blend);
     a.root.updateMatrixWorld(true);

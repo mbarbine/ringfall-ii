@@ -241,7 +241,7 @@ export function plantFeet(actor, f, tick) {
   // A running kick leaves the ground. Its last solved boots are still valid
   // when the counter lands on that same surface.
   if(!catchStep || !old || tick<old.tick || old.outside!==f.outside)actor.stunOrigin=null;
-  if(catchStep && old?.mode==="attack" && old.action==="stampede_kick" &&
+  if(catchStep && old?.mode==="attack" && (old.action==="stampede_kick" || actor.transition?.diveCounter) &&
     old.outside===f.outside && Math.hypot(f.x-old.x,f.z-old.z)<.75 &&
     tick>old.tick && tick-old.tick<=4){
     actor.stunOrigin={t:f.reaction.t,boots:actor.contacts.map(c=>c.leg?.tipPosition?.clone())};
@@ -1017,18 +1017,22 @@ function meetRibs(actor,f,partner,p) {
   moveBase(actor,transfer);
 }
 
-// Limit only boots that cross the surface. The two-link solver preserves
-// the striking foot and both segment lengths, even during a low swivel.
+// The two-link solver preserves segment lengths while the arm or boot
+// braces against the actual surface, including the lower ringside floor.
+function braceSurface(chain,tip,bend){
+  chain.tip.getWorldPosition(goal);
+  chain.lower.getWorldPosition(pole);
+  if(goal.y>=tip-.0001 && pole.y>=bend)return;
+  pole.sub(chain.upper.getWorldPosition(ideal));
+  goal.y=Math.max(tip,goal.y);
+  solveChain(chain,goal,pole,{tip,bend});
+}
 export function flightSupport(actor,f) {
-  if(f.mode!=="attack"||!f.flight)return;
+  if(f.mode!=="attack"||(!f.flight && !f.airFrom))return;
+  const floor=actor.root.position.y;
   for(const c of actor.contacts){
-    const leg=c.leg;
-    const tip=actor.root.position.y+c.ankle.y,bend=actor.root.position.y+.065;
-    leg.tip.getWorldPosition(goal);leg.lower.getWorldPosition(pole);
-    if(goal.y>=tip-.0001 && pole.y>=bend)continue;
-    pole.sub(leg.upper.getWorldPosition(ideal));
-    goal.y=Math.max(tip,goal.y);
-    solveChain(leg,goal,pole,{tip,bend});
+    if(f.airFrom)braceSurface(c.arm,floor+.072,floor+.068);
+    braceSurface(c.leg,floor+c.ankle.y,floor+.065);
   }
 }
 
@@ -1672,6 +1676,15 @@ export function followThrough(actor, tick) {
       if (!chain) continue;
       const foot = chain === c.leg;
       const last = chain.tipPosition ??= new Vector3();
+      // Keep the previous solved wrist until the paired elbow fit is
+      // finished. The normal follow-through pass precedes that fit.
+      if(!foot && actor.rules>=39 && actor.transition.action==="aerial_elbow" && dt!==0){
+        chain.diveSample=follow?tick:null;
+      }
+      if(!foot && follow && chain.diveSample===tick){
+        (chain.diveWrist??=new Vector3()).copy(last);
+        chain.diveStep=dt;
+      }
       chain.tip.getWorldPosition(goal);
       const running = actor.transition.action === "rebound" || actor.transition.action === "stiff_arm";
       const speed = foot ? .226 : running ? .248 : .235;
@@ -1710,6 +1723,22 @@ export function finishContacts(actor,tick) {
     chain.tip.getWorldPosition(goal);
     chain.lower.getWorldPosition(pole).sub(chain.upper.getWorldPosition(ideal));
     if(chain.middleFixed===tick) {
+      if(chain.diveSample===tick && actor.transition?.action==="aerial_elbow"){
+        // A positional interpolation can cross the elbow and invert the
+        // forearm. Swing about the fixed elbow without moving the contact.
+        chain.lower.getWorldPosition(ideal);
+        direction.subVectors(chain.diveWrist,ideal).normalize();
+        after.subVectors(goal,ideal).normalize();
+        const angle=direction.angleTo(after),limit=.52*chain.diveStep;
+        if(angle>limit){
+          rotation.setFromUnitVectors(direction,after);
+          turnTip.identity().slerp(rotation,limit/angle);
+          goal.copy(ideal).addScaledVector(direction.applyQuaternion(turnTip),chain.second);
+          aimAt(chain.lower,chain.tip,goal);
+          chain.lower.getWorldPosition(pole).sub(chain.upper.getWorldPosition(ideal));
+          chain.tip.getWorldPosition(goal);
+        }
+      }
       // A knee/elbow is the contact landmark. Limit the distal link about
       // that landmark rather than re-solving the whole limb from its tip.
       chain.lower.getWorldPosition(ideal);

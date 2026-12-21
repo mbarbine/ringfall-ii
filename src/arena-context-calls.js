@@ -118,6 +118,14 @@ export function arenaContextAdvice(m,f,p,guard=false){
   'Climbing back in · Regaining your footing':'Falling to ringside'};
  if(crossing(f))return {cue:f.mode==='ring-in'?'Entering the ring · Clearing the ropes':
   'Leaving the ring · Clearing the ropes'};
+ // Straight misses release airFrom immediately. A receipt must belong to
+ // this precise stun, not a previous dive or another player's landing.
+ if(f.mode==='stun'&&f.actionStartedAt===m.tick-f.age&&m.events?.some(e=>
+   e.type==='dive-miss'&&e.t===f.actionStartedAt&&e.slot===f.slot&&e.outcome==='miss'))
+  return {cue:'Dive missed · Recovering the landing'};
+ if(f.airFrom&&f.hit&&m.events?.some(e=>e.outcome==='block'&&e.move===f.action&&
+    e.attacker===f.slot&&e.defender===f.target&&e.t>=f.actionStartedAt&&e.t<=m.tick))
+  return {cue:'Dive blocked · Regain your footing'};
  if(f.airFrom)return {cue:f.airFrom.miss?'Dive missed · Recovering the landing':
   f.hit?'Dive landing · Recovering your footing':'Dive committed · Landing ahead'};
  if(f.mode==='perched'){
