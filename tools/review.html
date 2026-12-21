@@ -11,7 +11,11 @@ body{background:#0a1017;color:#edf4fd;font:16px system-ui;max-width:1280px;margi
 <h2>From Grab to impact</h2>
 <header><select id="clip"><option value="slam">Slam</option><option value="throw">Throw</option><option value="prop">Lift → Press</option></select>
 <button id="prev">−1 tick</button><button id="next">+1 tick</button><button id="slow">¼ speed</button><button id="normal">1×</button><output id="clock"></output></header>
+<p><button id="compare">Show previous build</button> <output id="revision">Updated</output></p>
 <video id="film" controls muted playsinline preload="auto"></video>
+<header id="marks"></header>
+<p id="trace"></p>
+<details><summary>Reading the measurements</summary><p>Updated rig only. Values in mm from a separate fitted skeleton run matched to each video tick and wrestler state. Hand and boot travel use the larger of the two point displacements since the prior tick. Hip height tracks the attacker. Landing travel tracks the receiver’s pelvis. Support error measures wrist distance from the authored lift targets during the supported phase of the direct throws. It does not measure mesh intersection or carry grips.</p></details>
 <p>Each frame advances one simulation tick. Grab at tick 1, zero stamina after contact, release command at tick 3. The carry adds Slam at tick 29. Local commands against a passive defender. Playback speed reflects simulation time.</p>
 <header><input id="note" placeholder="What looks wrong?" aria-label="Review note"><button id="flag">Flag current tick</button><button id="save">Export notes</button></header><p id="flags"></p>
 <h2>Camera comparison</h2>
@@ -28,13 +32,39 @@ const by=id=>document.getElementById(id),v=by('film'),notes=[];
 for(const name of ['Grapples','Mounts','Covers','Corners','Top-Rope','Move-Atlas','Roster-Atlas']){
  const a=document.createElement('a');a.textContent=name.replaceAll('-',' ');a.href='FRWF2-'+name+'.html';by('links').append(a);
 }
-const tick=()=>Math.min(Math.round(v.currentTime*60)+1,Math.round(v.duration*60)||1);
-const clock=()=>by('clock').textContent='Tick '+tick();
+const metrics=/*METRICS*/;
+let prior=false;
+const samples=()=>metrics[by('clip').value];
+const tick=()=>Math.min(Math.floor(v.currentTime*60+.001)+1,samples().length);
+function clock(){
+ const r=samples()[tick()-1];
+ by('clock').textContent='Tick '+tick();
+ by('trace').textContent=prior?'Previous build · same input and tick':[
+ r.mode+' / '+r.receiver,'Hands '+Math.max(...r.hands)+' mm','Boots '+Math.max(...r.feet)+' mm',
+ 'Hip height '+r.height+' mm','Landing travel '+r.hipStep+' mm',
+ ...(r.support.length?['Support error '+Math.max(...r.support)+' mm']:[])].join(' · ');
+}
 v.ontimeupdate=v.onseeked=clock;
-(by('clip').onchange=()=>{v.src='rendered/'+by('clip').value+'.mp4'})();
+function load(n){
+ v.pause();
+ by('revision').textContent=prior?'Previous · b30836d':'Updated';
+ by('compare').textContent=prior?'Show updated build':'Show previous build';
+ v.onloadedmetadata=()=>{v.currentTime=(n-1)/60;clock()};
+ v.src='rendered/'+(prior?'previous-':'')+by('clip').value+'.mp4';
+ by('marks').replaceChildren();
+ for(const r of samples().filter(r=>r.event)){
+  const button=document.createElement('button');
+  button.textContent=(r.event==='throw'?'impact':r.event)+' · '+r.tick;
+  button.onclick=()=>{v.pause();v.currentTime=(r.tick-1)/60};
+  by('marks').append(button);
+ }
+}
+by('compare').onclick=()=>load(tick());
+by('clip').onchange=()=>load(1);
+load(1);
 for(const [id,n] of [['prev',-1],['next',1]])by(id).onclick=()=>{v.pause();v.currentTime=Math.max(0,Math.min(v.duration-1/60,(tick()-1+n)/60))};
 by('slow').onclick=()=>v.playbackRate=.25;by('normal').onclick=()=>v.playbackRate=1;
-by('flag').onclick=()=>{v.pause();notes.push({clip:by('clip').value,tick:tick(),note:by('note').value});by('flags').textContent=notes.map(n=>n.clip+' · '+n.tick+' · '+n.note).join('\n');by('note').value=''};
+by('flag').onclick=()=>{v.pause();notes.push({build:prior?'previous':'updated',clip:by('clip').value,tick:tick(),note:by('note').value});by('flags').textContent=notes.map(n=>n.build+' · '+n.clip+' · '+n.tick+' · '+n.note).join('\n');by('note').value=''};
 by('save').onclick=()=>{const a=document.createElement('a');a.download='FRWF2-review.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 (by('query').oninput=()=>{
  const list=photos.filter(r=>r.id.includes(by('query').value.toLowerCase().trim().replaceAll(' ','_')));

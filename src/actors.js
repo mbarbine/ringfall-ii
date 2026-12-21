@@ -374,7 +374,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     !press && !f.flight && !f.airFrom && !f.launch && !f.rack && !f.stepIn?.drive &&
     groundedStrike(moveAt(f.action,a.rules)) && !turningKick(f.action) && !runningLine(f.action) &&
     !risingKnee(f.action) && !flyingPunch(f.action) && f.action!=="spear";
-  const keepSupport=instance && keepStrikeSupport(previous,f,tick,standingStrike);
+  const liftEntry=(f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action)) &&
+    ["grip","carrier"].includes(previous.mode) && previous.target===f.target &&
+    previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=4 && f.age<=4;
+  const keepSupport=instance && (liftEntry || keepStrikeSupport(previous,f,tick,standingStrike));
   if(instance){
     a.impactMark=a.weightShift=null;
     if(!keepSupport)a.kickTick=a.tipTick=undefined;

@@ -210,6 +210,16 @@ export function plantFeet(actor, f, tick) {
     Math.hypot(f.x - old.x, f.z - old.z) > 0.75 ||
     old.outside !== f.outside ||
     old.grounded !== groundedNow;
+  // Save the solved grip once, before followThrough replaces its tip samples.
+  const lifting=actor.rules>=39 && (f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action));
+  if(!lifting || discontinuity || old.target!==f.target || old.age>f.age ||
+      old.actionInstance!==f.actionInstance)actor.liftOrigin=null;
+  if(lifting && !discontinuity && old.mode!==f.mode && old.target===f.target && ["grip","carrier"].includes(old.mode) &&
+      tick-old.tick<=4 && actor.tipTick===old.tick && f.age<=4){
+    actor.liftOrigin=actor.contacts.map(c=>({
+      foot:c.leg?.tipPosition?.clone(),hand:c.arm?.tipPosition?.clone()
+    }));
+  }
   const distance = old ? Math.hypot(f.x - old.x, f.z - old.z) : 0;
   if (distance > 0.001 && !discontinuity)
     actor.travel.set((f.x - old.x) / distance, 0, (f.z - old.z) / distance);
@@ -323,7 +333,24 @@ export function plantFeet(actor, f, tick) {
       goal.z+=(lead?.25:-.17)*load*(1-.42*recover);
       goal.y+=(lead?.014:.008)*Math.sin(Math.PI*load);
       actor.root.localToWorld(goal);
+      const from=actor.liftOrigin?.[actor.contacts.indexOf(foot)]?.foot;
+      if(from){
+        // Set the lead foot first, keeping the trailing boot under the load.
+        const plant=ease((f.age-(lead?0:3))/7);
+        goal.lerp(from,1-plant);
+        goal.y+=.026*Math.sin(Math.PI*plant);
+        // Return to the stance in two steps before the impact clock ends.
+        const settle=ease((u-(lead?.84:.72))/(lead?.16:.19));
+        goal.lerp(ideal,settle);
+        goal.y+=.018*Math.sin(Math.PI*settle);
+      }
       foot.placed.copy(goal);foot.anchor.copy(goal);
+    } else if(f.mode==="carrier" && actor.liftOrigin && f.age<12 && !moving){
+      const from=actor.liftOrigin[actor.contacts.indexOf(foot)].foot;
+      const plant=ease((f.age-(foot.side===style.lead?0:4))/7);
+      foot.placed.lerpVectors(from??ideal,ideal,plant);
+      foot.placed.y+=.028*Math.sin(Math.PI*plant);
+      foot.anchor.copy(foot.placed);
     } else if (actor.tie) {
       // Plant the front boot before drawing up the rear one. Walk back
       // out of an expired tie, with no change to the room coordinates.
@@ -796,6 +823,8 @@ export function lockHands(actor, f, partner) {
     arm.tip.getWorldPosition(wrist);
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
     palm.lerp(wrist, 1 - fittedWeight*catchUp);
+    const from=lifting && actor.liftOrigin?.[i]?.hand;
+    if(from && f.age<6)palm.lerp(from,1-ease(f.age/6));
     pole
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
