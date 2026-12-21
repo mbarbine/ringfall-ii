@@ -9,7 +9,7 @@ import { sample } from "./initiative.js";
 import { easeInOut as ease } from "./rhythm.js";
 import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
-import { advanceFreeMount, freeMountReversalOpen } from "./free-mount.js";
+import { advanceFreeMount, freeMountReversalOpen, freeEscapeOpen } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
 import {groundMoves,groundChoice} from "./ground-move-catalog.js";
 
@@ -52,6 +52,10 @@ export function matKick(m,p) {
   if(t<contact-3 && p.stamina>=5)return "Roll";
   if(g.id==="hair_drag" && t>contact && t<46)return "Break";
   if(g.id!=="mount")return;
+  if(g.freestyle){
+    if(freeMountReversalOpen(p,g,t))return "Bridge";
+    return freeEscapeOpen(p,g,t)?"Kick off":undefined;
+  }
   if(bridgeOpen(m,p,t))return "Bridge";
   const beat=blows.find(n=>n>=t);
   if(g.landed && t>contact && beat-t>10 && p.stamina>=6)return "Kick off";
@@ -378,6 +382,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     if(move) {
       defense.act=move==="Roll"?"dodge":"grapple";
       if(move==="Bridge")defense.guard=true;
+      else if(freeMount && f.matPlay.freestyle && move==="Kick off")defense.guard=false;
     }
     p.inputFeedback={tick:m.tick,pressedAt:defense.pressedAt??m.tick,act:"kick",
       status:move?"started":"rejected",reason:move??"recovering"};
@@ -542,6 +547,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       if(f.rideInputs)f.rideInputs.length=0;
     }
     g.landed=!miss;
+    if(freeMount && mount && g.landed && !g.evade)g.freestyle=true;
     if(miss) {
       f.stamina=Math.max(0,f.stamina-7);
       f.duration=p.duration=t+32;

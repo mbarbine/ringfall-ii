@@ -2,6 +2,7 @@
 // Pelvis-relative arcs keep short and tall builds on the same canvas.
 // Solve the wrists only after the receiving skeleton has reached its pose.
 import {Vector3,Quaternion} from "three";
+import {mountedTiming} from "./free-mount.js";
 import {actions,blows} from "./mat-exchange.js";
 import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js";
 import {smooth} from "./motion.js";
@@ -49,7 +50,13 @@ export function matMotion(a,f) {
   const guardImpact=a.rules>=39 && !g.bridge
     ?Math.max(legacyGuard,contact?.screen??0):legacyGuard;
   const arch=g.bridge?Math.sin(Math.PI*smooth((t-g.bridge.t)/17)):0;
-  const punch=id==="mount" && (free?(g.freeStrike||g.freeCount):blows.includes(beat))?pulse(t-beat,brow?14:elbow?12:9):0;
+  // The local strike is only committed 6/10/12 ticks ahead of contact.
+  // Start its gather at zero, then return to the post by the next legal tap.
+  let punch=0;
+  if(free && (g.freeStrike||g.freeCount)){
+    const {windup,recovery}=mountedTiming(brow,elbow);
+    punch=pulse(t-beat,t<beat?windup:recovery);
+  }else if(!free && id==="mount" && blows.includes(beat))punch=pulse(t-beat,9);
   const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
   const accent=g.finale && t>=g.finale?1.42:1;
   const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
@@ -155,10 +162,20 @@ export function matMotion(a,f) {
       pitch+=.4*plant+(body?.30:.44)*punch;
       yaw=-(body?.65:.42)*punch*side;
       if(body)roll+=side*.15*punch;
-      if(elbow){height+=.065*punch;pitch+=.13*punch;yaw-=side*.18*punch;roll+=side*.11*punch;}
-      if(brow){height-=.16*punch;pitch+=.34*punch;yaw+=side*.14*punch;roll-=side*.07*punch;}
+      // Drop the striking shoulder over the ribs rather than rotating it
+      // away. A folded elbow has only the upper arm's reach.
+      if(elbow){height-=.06*punch;pitch+=.46*punch;yaw+=side*.56*punch;roll-=side*.65*punch;}
+      if(brow){height-=.16*punch;pitch+=.34*punch;yaw+=side*.36*punch;roll-=side*.07*punch;}
+      // The guard returns a short load through the striking shoulder.
+      // Never offset the contact target itself, or drive an unconfirmed hit.
+      if(free && guardImpact && g.freeCount && !g.freeStrike && !a.reducedMotion){
+        const recoil=guardImpact*smooth((t-g.impact)/3)*(brow||elbow?1:.72);
+        pitch-=.11*recoil;
+        yaw+=side*.09*recoil;
+        height+=.023*recoil;
+      }
       // A clean change of level comes over the top on the third beat.
-      if(a.rules>=31 && beat===87 && g.impacts?.length>=3 &&
+      if(!free && a.rules>=31 && beat===87 && g.impacts?.length>=3 &&
           !g.impacts[1].block && !g.impacts[2].block &&
           !!g.impacts[1].body===!!body && !!g.impacts[2].body!==!!body) {
         const draw=pulse(t-80,7),follow=pulse(t-90,7);
@@ -177,7 +194,9 @@ export function matMotion(a,f) {
       }
     }
   }
-  const holdLean=held?smooth((t-g.freeHold.at)/9):0;
+  const release=g.freeRelease;
+  const easeOut=release?smooth(release.heldFor/9)*(1-smooth((t-release.at)/9)):0;
+  const holdLean=Math.max(held?smooth((t-g.freeHold.at)/9):0,easeOut)*(1-punch);
   if(holdLean)anchor(a,height-.035*holdLean,z,pitch+.11*holdLean,roll,yaw);
   else anchor(a,height,z,pitch,roll,yaw);
   return {plant,arc,weight,hold,side,punch,locomotion,body,arch,smack,elbow,brow,holdLean,bridgeLift,bridgeCatch,guardImpact};
@@ -188,6 +207,8 @@ export function matLimbs(actor,f,partner,other) {
   if(!pose||!partner)return;
   if(actor.rules>=39 && !pose.receiver && !f.matPlay.evade)fitMatLoad(actor,f,partner,pose);
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
+  if(punch && (pose.brow || pose.elbow))
+    fitMountedLoad(actor,f,partner,other,pose);
   const t=f.age,id=f.action, pull=id==="pull_out",drag=id==="hair_drag";
   actor.root.getWorldQuaternion(q);
   const aim=(chain,x,y,z,px,py,pz,mix=1,target=null,surface=null)=>{
@@ -212,10 +233,21 @@ export function matLimbs(actor,f,partner,other) {
       const up=pose.stand??0;
       aim(arm,s*(.46-.31*brace-.16*up-.16*shield),.12+.26*brace+.17*Math.abs(shock)+.39*pose.tug+up*1.13+.23*shield,
         -1.07-.4*brace+1.28*up-.24*shield,s,.28,.35);
-      if(pose.guardImpact) {
-        const screen=s===-side?1:.54;
-        aim(arm,s*(pose.body?.28:.22),pose.body?.40:.48,
-          pose.body?-1.18:-1.38,s,.38,.37,screen*pose.guardImpact);
+      // Raise the correct forearm over the committed target before the
+      // block tick. Switching from the preceding hit at contact snaps both rigs.
+      const incoming=f.matPlay.freeStrike;
+      const protect=incoming && f.guard && f.stamina>=4 ? partner.matBeat?.punch??0 : 0;
+      const cover=Math.max(pose.guardImpact,protect);
+      if(cover) {
+        const screen=s===-(protect?incoming.side:side)?1:.54;
+        const body=protect?incoming.body:pose.body;
+        aim(arm,s*(body?.28:.22),body?.40:.48,
+          body?-1.18:-1.38,s,.38,.37,screen*cover);
+      }
+      if(partner.matBeat?.brow && partner.matBeat.punch && !f.matPlay.bridge &&
+          (f.matPlay.freeStrike?f.guard && f.stamina>=4:f.matPlay.block)){
+        actor.bones.head.getWorldPosition(markTarget);
+        aim(arm,s*.06,.17,.02,s,.28,.35,partner.matBeat.punch,markTarget);
       }
       if(pose.bridgeLift || pose.bridgeCatch) {
         const catchSide=s===(f.matPlay.bridge?.side??1);
@@ -338,35 +370,37 @@ export function matLimbs(actor,f,partner,other) {
         pole.set(s*.14,1,.1).applyQuaternion(q);
         solveChain(leg,stompTarget,pole);
       }
+      // Both arms start from the same fitted support every tick. Without
+      // this base the hand switch blends from an unrelated standing pose.
+      const seated=mount && f.matPlay.freestyle && !f.matPlay.bridge;
+      if(seated){
+        const settle=smooth((t-actions.mount.contact)/7);
+        const raised=s===f.matPlay.side?1:0;
+        const post=(!lead && !pose.brow)?punch:0;
+        const y=.21+.57*raised+(.33-.57*raised)*settle-.33*post;
+        const z=.44-.34*raised+(.34*raised-.16)*settle+.16*post;
+        aim(arm,s*.33,y,z,s,.5,-.45,k);
+      }
       if(mount&&pose.holdLean) {
         partner.bones.chest.getWorldPosition(markTarget);
         aim(arm,s*.24,.16,-.07,s,.6,-.35,pose.holdLean,markTarget);
-      } else if(mount&&punch&&pose.brow) {
+      }
+      if(mount&&punch&&pose.brow) {
         // Both hands brace the mat while the upper body performs the beat.
         // Do not reuse the punching-arm trajectory or change the match clock.
         const floor=actor.root.position.y;
         aim(arm,s*.43,.09,.31,s,.46,-.36,punch,null,{tip:floor+.075,bend:floor+.105});
       } else if(mount&&lead&&punch&&pose.elbow) {
         // Fold the forearm instead of driving a fist toward the chest.
-        const active=f.matPlay.freeStrike;
-        const covering=active&&other?.guard&&other.stamina>=4&&t<active.at
-          ?smooth((t-active.at+10)/10):pose.guardImpact;
-        partner.bones.chest.getWorldPosition(markTarget);
-        markTarget.add(v.set(.12*s,.16,-.035).applyQuaternion(q));
-        const shield=covering&&partner.contacts.find(c=>c.side===-side)?.arm;
-        if(shield){
-          shield.tip.getWorldPosition(guardCenter);
-          guardCenter.lerp(shield.lower.getWorldPosition(guardElbow),.4);
-          guardCenter.y+=.07;
-          markTarget.lerp(guardCenter,covering);
-        }
-        arm.lower.getWorldPosition(elbowPoint).lerp(markTarget,punch);
+        arm.tip.getWorldPosition(elbowHand);
+        arm.lower.getWorldPosition(elbowPoint).lerp(loadTarget,punch);
+        arm.middleFixed=actor.transition.tick;
         aimAt(arm.upper,arm.lower,elbowPoint);
         arm.lower.getWorldPosition(elbowPoint);
         arm.upper.getWorldPosition(markTarget);
         markTarget.sub(elbowPoint).normalize().multiplyScalar(arm.second*.82).add(elbowPoint);
         markTarget.add(v.set(.10*s,.13,-.09).applyQuaternion(q));
-        arm.tip.getWorldPosition(elbowHand).lerp(markTarget,punch);
+        elbowHand.lerp(markTarget,punch);
         aimAt(arm.lower,arm.tip,elbowHand);
       } else if(mount&&lead&&punch) {
         const active=f.matPlay.freestyle ? f.matPlay.freeStrike :
@@ -395,6 +429,8 @@ export function matLimbs(actor,f,partner,other) {
         }
       } else if(mount && pose.bridgeCatch) {
         aim(arm,s*(.43+.25*pose.bridgeCatch),.13,.16+s*.12,s,.48,-.33,pose.bridgeCatch);
+      } else if(seated) {
+        continue;
       } else if(mount) {
         aim(arm,s*(.33+.27*pose.arch),(lead?.78:.21)+.25*pose.arch,lead?.1:.44,s,.5,-.45,k);
       } else if(back && actor.rules>=23) {
@@ -449,5 +485,38 @@ function fitMatLoad(actor,f,partner,pose){
   }
   actor.root.getWorldQuaternion(inv).invert();
   actor.pivot.position.addScaledVector(adjust.applyQuaternion(inv),weight);
+  actor.pivot.updateWorldMatrix(true,true);
+}
+
+// Transfer weight before the leg solve, keeping the knees and boots on the
+// original floor. Reach is measured on the loaded rig, not a roster preset.
+function fitMountedLoad(actor,f,partner,other,pose){
+  const {side,punch,brow,guardImpact}=pose;
+  const strike=f.matPlay.freeStrike;
+  const covering=strike ? (other?.guard && other.stamina>=4 ? punch : 0) : guardImpact;
+  if(brow){
+    partner.bones.head.getWorldPosition(loadTarget);
+    loadTarget.y+=.205+.125*covering;
+    actor.bones.head.getWorldPosition(socket);
+    adjust.subVectors(loadTarget,socket).clampLength(0,.25);
+  }else{
+    const arm=actor.contacts.find(c=>c.side===side)?.arm;
+    partner.bones.chest.getWorldPosition(loadTarget);
+    loadTarget.add(v.set(.055*side,.135,0).applyQuaternion(actor.root.getWorldQuaternion(q)));
+    const shield=covering && partner.contacts.find(c=>c.side===-side)?.arm;
+    if(shield){
+      shield.tip.getWorldPosition(guardCenter).lerp(shield.lower.getWorldPosition(guardElbow),.36);
+      guardCenter.y+=.07;
+      loadTarget.lerp(guardCenter,covering);
+    }
+    if(!arm)return;
+    arm.upper.getWorldPosition(socket);
+    adjust.subVectors(loadTarget,socket);
+    const gap=adjust.length();
+    if(gap<.001)return;
+    adjust.multiplyScalar((gap-arm.first)/gap).clampLength(0,.155);
+  }
+  actor.root.getWorldQuaternion(inv).invert();
+  actor.pivot.position.addScaledVector(adjust.applyQuaternion(inv),punch*punch);
   actor.pivot.updateWorldMatrix(true,true);
 }

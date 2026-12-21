@@ -74,3 +74,63 @@ test("pinned Atlas and Nova catalog rigs retain finite Open Mat poses in both ro
     if(process.env.OPEN_MAT_RIG_REPORT)console.log(report);
   }
 });
+
+// Follow consecutive authored beats at their earliest legal cadence, then
+// release a sustained hold. Distances below are joint proxies in meters.
+const point=node=>node.getWorldPosition(new Vector3());
+function sequence(ids,guard,reduced){
+  const m=createMatch({rules:39,ids,mode:"training",drill:"mat",closeStart:true});
+  const actors=ids.map(id=>buildActor(id,scene.get(id)));
+  const [rider,receiver]=actors;
+  const commands={0:"punch",37:"punch",50:"kick",63:"smack",76:"slam",97:"headbutt",121:"grapple",139:"grapple"};
+  const events=[];
+  let previous,maxSwitch=0,maxStep=0,minHand=Infinity,minKnee=Infinity;
+  try {
+    for(let t=0;t<=150;t++){
+      const act=commands[t];
+      stepMountPractice(m,[{act,guard:t===0},{guard}]);
+      const state=JSON.stringify(m);
+      poseCard(actors,m,false,reduced);
+      assert.equal(JSON.stringify(m),state);
+      const hands=rider.contacts.map(c=>point(c.arm.tip));
+      if(t>=35){
+        for(const [i,c] of rider.contacts.entries()){
+          const delta=hands[i].distanceTo(previous[i]);
+          if(act)maxSwitch=Math.max(maxSwitch,delta);
+          maxStep=Math.max(maxStep,delta);
+          minHand=Math.min(minHand,hands[i].y-rider.root.position.y);
+          minKnee=Math.min(minKnee,point(c.leg.lower).y-rider.root.position.y);
+          assert.ok(Math.abs(point(c.arm.upper).distanceTo(point(c.arm.lower))-c.arm.first)<.001);
+        }
+      }
+      previous=hands;
+      const hit=m.events.findLast(e=>e.t===m.tick && e.outcome && e.move?.startsWith("mat_"));
+      if(!hit)continue;
+      const lead=rider.contacts.find(c=>c.side===hit.side).arm;
+      const shield=receiver.contacts.find(c=>c.side===-hit.side).arm;
+      const elbow=hit.move==="mat_elbow",brow=hit.move==="mat_headbutt";
+      const tool=point(brow?rider.bones.head:elbow?lead.lower:lead.tip);
+      const face=point(receiver.bones.head);
+      const target=guard?point(shield.tip).lerp(point(shield.lower),.36):
+        hit.zone==="body"?point(receiver.bones.chest):face;
+      events.push({t,move:hit.move,gap:tool.distanceTo(target),head:tool.distanceTo(face)});
+      assert.equal(hit.outcome,guard?"block":"hit");
+    }
+    return {events,maxSwitch,maxStep,minHand,minKnee};
+  } finally {for(const actor of actors)actor.release();}
+}
+test("mounted strikes change sides from a fitted post and release both wrists continuously",()=>{
+  for(const ids of [["atlas","nova"],["nova","atlas"]])for(const guard of [false,true]){
+    for(const reduced of [false,true]){
+      const report=sequence(ids,guard,reduced);
+      if(process.env.OPEN_MAT_RIG_REPORT)console.log(JSON.stringify({ids,guard,reduced,...report}));
+      assert.deepEqual(report.events.map(e=>e.t),[43,56,69,86,109]);
+      assert.ok(report.maxSwitch<.045 && report.maxStep<.28,JSON.stringify(report));
+      assert.ok(report.minHand>.07 && report.minKnee>.11,JSON.stringify(report));
+      const elbow=report.events[3],brow=report.events[4];
+      assert.ok(elbow.gap<.17,JSON.stringify(elbow));
+      assert.ok(brow.head>.18 && brow.head<.355,JSON.stringify(brow));
+      if(guard)assert.ok(brow.head>.28 && brow.gap<brow.head);
+    }
+  }
+});
