@@ -1,5 +1,7 @@
 # Complete fighting repertoire strategy and coverage contract
 
+[Adaptive move packs, character sizing and custom arena architecture](ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
+
 The goal is exhaustive **gameplay category coverage**, not every real-world combat technique or a list of moves that only exist in names. Existing 539 documented registry IDs (528 league + 11 mat) are the freeze closure obligation; the exact catalog must be regenerated on current SHA. Existing 660-distinct-move charter target is a future minimum planning target, not a cap or a claim that every row is playable. New families remain gated. Names below are virtual game categories and representative move labels, not real-world technique instructions.
 
 ## Proposed category census

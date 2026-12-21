@@ -1,5 +1,7 @@
 # FRWF2 documentation hub
 
+[Adaptive move packs, character sizing and custom arena architecture](ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
+
 ## Expanded cinematic simulation platform
 
 | Design area | New canonical guide |

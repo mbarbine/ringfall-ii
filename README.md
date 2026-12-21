@@ -1,5 +1,7 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+[Adaptive move packs, character sizing and custom arena architecture](docs/ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
+
 ## The expanded FRWF2 vision: cinematic combat simulation platform
 
 FRWF2 is the flagship of a proposed reusable combat simulation technology: original human performance capture, photoreal interactive fighting, living arenas and open worlds, deep melee and aerial traversal, fair AI, authoritative multiplayer and an optional virtual AR experience. The goal is to exceed the best comparable melee experiences, including GTA VI, in independently measured combat quality—not an assertion of present superiority.
