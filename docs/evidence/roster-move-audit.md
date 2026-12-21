@@ -53,3 +53,20 @@ strikes, chained/return strikes, running/flight, grabs/throws, clinch,
 ground and props. A catalog row never closes merely because it has a pose
 key. Do not ship a new input, a global timing change, or an archive behavior
 change to fill a row.
+
+## Browser visual receipts (Dec. 21)
+
+Run `FRWF_STATIC_PREVIEW=1 npm run test:gameplay-evidence -- --grep 'corner aerial'`
+with the original character and venue assets. The four tests use the match
+desk and the normal keyboard inputs. A receipt alone fails: there must be
+at least three increasing rendered pose ticks for the same move instance,
+pelvis travel, and a change in distances between bones. Pure translation
+or rotation of a frozen rig cannot satisfy the articulation check.
+The screenshot is a recovery checkpoint, not guaranteed impact timing.
+
+Chad's Neon Drop Elbow against Dale in the FRWF Arena passed the Chromium
+software-WebGL journey on the 29cc346 game source snapshot: one launch,
+one resolved hit, visible airborne motion in the trace, and recovery.
+Photo/trace checkpoints are not claims about a physical phone, a controller,
+or other fighters. Record each remaining browser outcome independently;
+do not promote the roster's simulation coverage to rendered coverage.
