@@ -76,3 +76,19 @@ test('lifetime receipt totals and latency survive eviction and duplicate renderi
  assert.equal(a.report(true).receiptTotals[0].missing,3);
  assert.equal(a.report(true).startedCount,11);a.reset();assert.deepEqual(a.report(true).receiptTotals,{});
 });
+
+test('contact evidence retains loss and participants, and lifetime totals survive eviction',()=>{
+ const a=createGameplayEvidence(1),m=match();
+ m.events=[{n:1,t:1,type:'kick',outcome:'hit',attacker:0,defender:1,loss:4.25}];
+ a.authority(m);a.authority(m);
+ assert.equal(a.report().events[0].loss,4.25);
+ assert.equal(a.report().events[0].attacker,0);
+ assert.equal(a.report().events[0].defender,1);
+ m.events=[{n:2,t:2,type:'block',outcome:'block',attacker:1,defender:0,loss:.25}];
+ a.authority(m);
+ assert.equal(a.report().events.length,1);
+ const r=a.report(true).impactIntegrity;
+ assert.equal(r.observed,2);assert.equal(r.hitLoss,4.25);assert.equal(r.blockLoss,.25);
+ assert.equal(r.missing,0);assert.equal(r.duplicates,0);
+ a.reset();assert.equal(a.report(true).impactIntegrity.observed,0);
+});

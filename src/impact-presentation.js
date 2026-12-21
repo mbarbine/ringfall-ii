@@ -1,7 +1,7 @@
 // Presentation-only response to authoritative match events. No audio clock,
 // random state, replay schema or simulation mutation is involved.
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-crash", "chain-slam"]);
+const slamTypes = new Set(["throw", "signature", "dive-hit", "corner-hit", "pad-crash"]);
 const finite = (n, fallback) => Number.isFinite(n) ? n : fallback;
 const coord = (x, z) => Number.isFinite(x) && Number.isFinite(z);
 
@@ -13,6 +13,8 @@ export function selectImpactWash(events, tick, players) {
     const age = tick - event.t;
     if (age >= 32) continue;
     if (!Number.isFinite(age) || age < 0 || event.pairRecovery || event.breakfall || (event.outcome != null && event.outcome !== "hit")) continue;
+    // Chain finishes announce the lift, not contact. The resolved throw supplies the wash.
+    if (event.type === "chain-slam") continue;
     const slam = slamTypes.has(event.type);
     const prop = event.type === "break" || event.type === "scenery-hit";
     const impulse = clamp(finite(event.slamPower, finite(event.impulse, finite(event.deck?.[2], .75))), 0, 1.75);
