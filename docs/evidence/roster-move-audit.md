@@ -255,3 +255,29 @@ Set `FRWF_CHROMIUM` if using a different Chromium executable.
 run's receipts to label the browser replay column. Real controller input,
 guard/miss variants, other cast, exact mesh intersection and physical
 device verification remain separate.
+
+## Next 50 standing strikes: Bending Reed through Reverse Crescent
+
+The separate `tools/standing-strike-audit-next50.json` manifest adds 50
+new move IDs without replacing the original 20. It records 61 exact
+clean-hit episodes from seeded Chad/Dale bouts. Eleven moves have a hit
+in each seat; 39 have a hit in one seat. The matrix uses the actual
+simulation paths, requires a matching attacker, receiver, move and hit
+tick, and measures the two rigs separately. All 61 new episodes also require
+the attacking limb to enter the existing contact solver on the hit
+tick. A hit cue, damage delta, or root translation alone does not pass. The complete move list and
+evidence scopes are in the exported move-status CSV.
+
+The browser runner selects one exact replay per move, verifies windup,
+hit and receiver frames in chronological order, and rejects an unknown
+batch or a filter with an unknown move instead of silently passing an
+empty run. The earlier first-frame knockdown regression also runs over
+this batch. This pass adds no attack, damage, timing or AI changes.
+
+Run the focused rig test as above. For browser evidence, start
+`npm run dev -- --port 4204`, then run
+`FRWF_STRIKE_BATCH=next50 node tools/check-standing-strike-browser.mjs test-results/standing-next50`.
+Use `FRWF_STRIKE_MOVES=reed_palm,heron_hook` for targeted runs.
+`ATLAS_STANDING_REPORT` accepts comma-separated receipts for combining
+browser batches in the CSV. The guard, miss, player-device and cross-roster
+claims remain unverified.
