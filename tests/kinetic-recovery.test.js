@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
+import {TurningPoints,resumeAt} from "../src/turning-point.js";
 import {kineticPolicy,staminaCap} from "../src/kinetic-recovery.js";
 import {cpuCommand} from "../src/cpu-brain.js";
 import {gripPolicy} from "../src/grip-policy.js";
@@ -204,4 +205,39 @@ test("only marked local cards opt in and serialized CPU matches reproduce",()=>{
   old.players[0].stamina=5;
   advance(old,60);
   near(old.players[0].stamina,17);
+});
+
+test("saved inputs reproduce a real handoff against a CPU with either recovery policy",()=>{
+  for(const policy of [undefined,kineticPolicy]){
+    const m=card({kineticPolicy:policy}),points=new TurningPoints(),changes=[];
+    let cmd={};
+    while(!points.samples.length && m.tick<1800){
+      const t=m.tick%200;
+      const input=t<22?{x:.6}:t===22?{act:"kick"}:t===57?{act:"punch"}:
+        t>66 && t<83?{guard:true}:t===94?{act:"jump"}:t>126 && t<153?{x:-1}:{};
+      if(JSON.stringify(cmd)!==JSON.stringify(input)){
+        cmd=input;
+        changes.push([m.tick,cmd]);
+      }
+      step(m,{0:cmd});
+      points.observe(m);
+    }
+    assert.ok(points.samples.length);
+    const saved=JSON.parse(JSON.stringify({options:m.options,changes,point:points.samples[0]}));
+    const replay=createMatch(saved.options);
+    resumeAt(replay,saved.point,saved.changes);
+    assert.deepEqual(replay,m);
+  }
+});
+
+test("a front Slam through the ringside table still breaks it once before impact",()=>{
+  const m=card(),[a,b]=m.players;
+  a.x=b.x=7.1;a.z=-3;b.z=-2;a.outside=b.outside=true;
+  for(let i=0;i<91;i++)advance(m,1,{act:i===0?"grapple":i===2?"slam":null});
+  const breaks=m.events.filter(e=>e.type==="break"),throws=m.events.filter(e=>e.type==="throw");
+  assert.equal(breaks.length,1);
+  assert.equal(throws.length,1);
+  assert.ok(m.table.broken && breaks[0].t<throws[0].t);
+  assert.equal(m.marks.length,1);
+  assert.equal(m.marks[0].t,throws[0].t);
 });

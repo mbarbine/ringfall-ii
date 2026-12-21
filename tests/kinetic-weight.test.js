@@ -3,6 +3,7 @@ import test from "node:test";
 import {Vector3} from "three";
 import {preload,fittedActor} from "../tools/grip-continuity.mjs";
 import {createMatch,step} from "../src/simulation.js";
+import {venues} from "../src/league.js";
 import {poseCard} from "../src/ensemble.js";
 import {throwStage} from "../src/performance.js";
 import {supportGrip} from "../src/grip-fit.js";
@@ -53,4 +54,34 @@ test("a heavier receiver needs a deeper pickup with the same planted boots and h
   const heavy=await lift(["chelsea","wrecking_ball"]);
   const light=await lift(["wrecking_ball","chelsea"]);
   assert.ok(light>.01 && heavy>light+.01 && heavy<.05);
+});
+
+test("ringside Slam clears the apron in flight without snapping outward on the landing tick",async()=>{
+  for(const slot of [0,1])for(const side of [-1,1]){
+    const ids=["chelsea","wrecking_ball"];
+    if(slot)ids.reverse();
+    await preload(ids);
+    const actors=ids.map(fittedActor);
+    const m=createMatch({ids,kineticPolicy,gripPolicy,spacing:"footwork-v3",directRoutes:"ring-v2"});
+    const a=m.players[slot],b=m.players[1-slot];
+    a.x=-.5*side;b.x=.5*side;a.z=b.z=side*5.52;a.outside=b.outside=true;
+    let last,frames=0;
+    try{
+      for(let i=0;i<90 && b.mode!=="down";i++){
+        step(m,{[slot]:{act:i===0?"grapple":i===2?"slam":null},[1-slot]:{}});
+        poseCard(actors,m);
+        const head=actors[b.slot].bones.head.getWorldPosition(new Vector3());
+        if(b.mode==="thrown" && head.y<.16){
+          assert.ok(head.z*side-venues.dome.z>.16);
+          frames++;
+        }
+        if(b.mode==="down")assert.ok(head.distanceTo(last)<.03);
+        last=head;
+      }
+      assert.ok(frames>=4);
+      assert.equal(b.mode,"down");
+      assert.equal(m.marks.length,1);
+      assert.ok(Math.abs(m.marks[0].z-b.z)<.001);
+    }finally{actors.forEach(actor=>actor.release());}
+  }
 });

@@ -40,7 +40,7 @@ import {crawlStep} from "./crawl.js";
 import {rushRoute,isSpecial} from "./breakneck.js";
 import { airChoice, flightPlan, profiles, fly, relative, sprintKick, canFlyGrab } from "./breakaway.js";
 import { runningPunch,leapingPunch } from "./run-choice.js";
-import {planRearLanding,clearancePairs,clearBodies} from "./body-clearance.js";
+import {planRearLanding,clearFloorDescent,clearancePairs,clearBodies} from "./body-clearance.js";
 import {contextualCommand,canContextCover} from "./context-command.js";
 import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
@@ -3135,6 +3135,9 @@ function advance(m, f, p, input, human=false) {
         victim.z += (victim.spillLanding.z - victim.z) * curve;
         if (u > 0.68) victim.outside = true;
       }
+      if(kinetic(m) && f.outside && victim.outside && !victim.spillLanding &&
+         !f.rear && !low && !f.rack && !f.releaseMove?.escape)
+        clearFloorDescent(victim,venues[m.options.venue],u);
       // Sample the same release curve as the receiver's rig. The top gives
       // way before the floor impact, including on faster shoulder releases.
       if (!f.releaseMove?.escape && m.version>=12 && !m.table.broken && f.age<f.duration &&

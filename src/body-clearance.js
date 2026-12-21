@@ -57,7 +57,7 @@ function boundsPoints(group,full=false) {
   });
 }
 
-function boundary(group,v,dx=0,dz=0,full=false) {
+function boundary(group,v,dx=0,dz=0,full=false,apronPad=0) {
   const points=boundsPoints(group,full), outside=group[0].outside;
   // The aisle ends at the standing root (also the authored pull exit).
   // Keep the entire prone silhouette within it and preserve inner clearance.
@@ -67,7 +67,7 @@ function boundary(group,v,dx=0,dz=0,full=false) {
   const minZ=Math.min(...points.map(p=>p.z-p.r)),maxZ=Math.max(...points.map(p=>p.z+p.r));
   dx=clamp(dx,-xLimit-minX,xLimit-maxX);
   dz=clamp(dz,-zLimit-minZ,zLimit-maxZ);
-  const gap=full?.025:.25;
+  const gap=full?.025+apronPad:.25;
   if(outside && points.some(p=>Math.abs(p.x+dx)<v.x+gap+p.r && Math.abs(p.z+dz)<v.z+gap+p.r)) {
     const choices=[{x:v.x+gap-minX,z:dz},{x:-v.x-gap-maxX,z:dz},
       {x:dx,z:v.z+gap-minZ},{x:dx,z:-v.z-gap-maxZ}];
@@ -168,6 +168,23 @@ function settle(m,group,v) {
     }
     if(best)translate(group,best);
   }
+}
+
+// On a front release the direction can still change after pickup. Blend
+// toward the same aisle constraint as the eventual prone pose, once the
+// hands have released. Only the real path can hit a table or loose prop.
+export function clearFloorDescent(victim,venue,progress){
+  if(progress<=.57 || !venue.ring)return;
+  const down={mode:"down",outside:true,landed:true,id:victim.id,
+    x:victim.x,z:victim.z,angle:victim.angle};
+  // The crown sweeps past the flat silhouette while the spine unrolls.
+  // Fade this clearance out before the final, fully supported sample.
+  const release=clamp((1-progress)/.1,0,1);
+  const pad=.09*release*release*(3-2*release);
+  const shift=boundary([down],venue,0,0,true,pad);
+  const t=clamp((progress-.57)/.32,0,1),weight=t*t*(3-2*t);
+  victim.x+=shift.x*weight;
+  victim.z+=shift.z*weight;
 }
 
 // Forecast the boot anchor AND the prone silhouette before the lift. Only
