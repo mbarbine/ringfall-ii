@@ -1,16 +1,7 @@
-import def50 from './standing-strike-defense-cases.json' with {type:'json'};
-import def24 from './standing-strike-defense-next24.json' with {type:'json'};
-import link50 from './standing-strike-linked-pairs.json' with {type:'json'};
-import link24 from './standing-strike-linked-next24.json' with {type:'json'};
 // tools/move-atlas.mjs
-import standingOriginal from './standing-strike-audit-cases.json' with {type:'json'};
-import standingNext from './standing-strike-audit-next50.json' with {type:'json'};
-import standing24 from './standing-strike-audit-next24.json' with {type:'json'};
-import standing4 from './standing-strike-audit-batch4.json' with {type:'json'};
-import defense4 from './standing-strike-defense-batch4.json' with {type:'json'};
-import linked4 from './standing-strike-linked-batch4.json' with {type:'json'};
-const standingCases={...standingOriginal,...standingNext,...standing24,...standing4};
-const defensiveCases={...def50,...def24,...defense4},linkedCases={...link50,...link24,...linked4};
+import {standingStrikeBatches,standingDefenseBatches,standingLinkCases as linkedCases} from './standing-strike-batch-index.mjs';
+const standingCases=Object.assign({},...Object.values(standingStrikeBatches));
+const defensiveCases=Object.assign({},...Object.values(standingDefenseBatches));
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3} from 'three';
