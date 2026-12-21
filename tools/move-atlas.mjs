@@ -89,16 +89,18 @@ function portableFixture(move,m){
  run(input);
  if(a.objectMove?.moveId!==move.id)throw Error('Held command did not select '+move.id);
  const duration=a.duration,start=m.tick,action=a.action,frames=[],ticks=[],objectStyle=a.objectMove.style;
+ let presentationStyle;
  for(let i=0;i<=10;i++){
   const t=start+Math.round(duration*i/10);
   while(m.tick<t)run();
   frames.push(sample(m));ticks.push(m.tick);
+  if(i===0)presentationStyle=actors[0].objectPose?.overhead?'named overhead':actors[0].objectPose?.style;
  }
  for(let i=0;i<100&&!m.events.some(e=>e.slot===0&&e.type==='gear-hit'&&(e.moveId??e.move)===move.id);i++)run();
  const impact=m.events.filter(e=>e.slot===0&&e.type==='gear-hit'&&(e.moveId??e.move)===move.id)
   .map(e=>({t:e.t,kind:e.type,outcome:e.outcome,loss:e.loss}));
  if(impact.length!==1)throw Error('Expected one matching prop contact');
- return {action,mode:'attack',duration,frames,ticks,impact,input,objectStyle,context:'Input fixture'};
+ return {action,mode:'attack',duration,frames,ticks,impact,input,objectStyle,presentationStyle,context:'Input fixture'};
 }
 function stage(move){
  for(const actor of actors)actor.transition.tick=-99;
@@ -216,12 +218,12 @@ for(let seed=1;seed<=runs;seed++){
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
 const csv=value=>'"'+String(value??'').replaceAll('"','""')+'"';
-const table=[['Move ID','Move','Category','First pose pass','Input','Authored prop style','Resolved event','CPU observed','Game browser pass','Outstanding']];
+const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Outstanding']];
 for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.error:r.context,
- r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle,
+ r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle, r.presentationStyle,
  r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
  r.browserSample?'Yes: Chad vs Dale, keyboard':'Not verified',
- r.id==='env_chair_overhead'?'Gameplay ID says overhead; authored swing is a thrust':
+ r.id==='env_chair_overhead'&&r.presentationStyle!=='named overhead'?'Gameplay ID says overhead; visual model requires review':
  r.browserSample?'Other rigs, opponent counters, physical device':
  r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
 await writeFile(out+'/Ringfall-Move-Status.csv',table.map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n');
