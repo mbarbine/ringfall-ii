@@ -3,14 +3,17 @@ import named from './standing-strike-named-combos.json' with {type:'json'};
 import firstPairs from './standing-strike-linked-pairs.json' with {type:'json'};
 import nextPairs from './standing-strike-linked-next24.json' with {type:'json'};
 import nextNamed from './standing-strike-named-next24.json' with {type:'json'};
-const pairMap={...firstPairs,...nextPairs};
+import fourthPairs from './standing-strike-linked-batch4.json' with {type:'json'};
+import fourthNamed from './standing-strike-named-batch4.json' with {type:'json'};
+const pairMap={...firstPairs,...nextPairs,...fourthPairs};
 
 export const namedChains=[
  ...named.map((c,i)=>({...c,batch:'next50',id:'named-'+(i+1)})),
  ...nextNamed.map((c,i)=>({...c,batch:'next24',id:'named-next24-'+(i+1)})),
+ ...fourthNamed.map((c,i)=>({...c,batch:'batch4',id:'named-batch4-'+(i+1)})),
 ];
 export function selectNamedChains(batch){
- if(!['next50','next24'].includes(batch))throw new RangeError('Unknown combo batch: '+batch);
+ if(!['next50','next24','batch4'].includes(batch))throw new RangeError('Unknown combo batch: '+batch);
  return namedChains.filter(c=>c.batch===batch);
 }
 export const linkedChains=[...new Map(Object.entries(pairMap).map(([move,c])=>
