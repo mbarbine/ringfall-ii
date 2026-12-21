@@ -1,5 +1,13 @@
 # FRWF2 documentation hub
 
+## Future-state architecture and recommendations
+
+[Full-scope recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [All 21 PNG diagrams](architecture/README.md) · [Offline searchable atlas](architecture/index.html) · [Machine-readable source](architecture/future-state.json) · [Integrity manifest](architecture/png-manifest.json).
+
+![Proposed repository and integration architecture](architecture/png/00-repository-integration.png)
+
+All future architecture is owner-gated. The current state and freeze requirements remain separate from proposals.
+
 **Current program: 0.5.1 stabilization → 1.0.0 Unleashed**. Review dated December 21, 2026. Source and test evidence are separate from deployment.
 
 ![Existing Ringfall II match desk capture](media/match-desk.jpg)

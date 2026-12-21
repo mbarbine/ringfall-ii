@@ -1,5 +1,18 @@
 # Tool catalog
 
+## Reproducible architecture atlas
+
+![Proposed agentic tooling and Fight Lab architecture](../docs/architecture/png/14-agentic-fight-lab.png)
+
+The [architecture specification](../docs/architecture/future-state.json) drives 21 deterministic PNGs with no external dependencies. From the repository root:
+
+```bash
+node tools/architecture-atlas.mjs
+node tools/architecture-atlas.mjs --check
+```
+
+Use the [atlas README](../docs/architecture/README.md) and [searchable gallery](../docs/architecture/index.html) for review. Regenerate after changing the spec; the check verifies PNG byte equality and SHA-256 manifest. [Full tooling and future gameplay recommendations](../docs/FUTURE-STATE-RECOMMENDATIONS.md).
+
 Run from full authorized repository root with original assets. Tools create evidence, not release authorization. [Testing](../docs/TESTING.md) / [coverage](../docs/GAMEPLAY-COVERAGE.md).
 
 | Goal | Current command or source |

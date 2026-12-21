@@ -1,5 +1,9 @@
 # Ringfall II production roadmap
 
+## Proposed future architecture across all 21 phases
+
+[Recommendations](docs/FUTURE-STATE-RECOMMENDATIONS.md) · [PNG architecture atlas](docs/architecture/README.md) · [Interactive offline gallery](docs/architecture/index.html). These are proposed design decisions, not milestone signoff or permission to expand features during freeze.
+
 ## Binding execution overlay · December 21, 2026
 
 [Full 1.0 schedule and freeze batches](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md) · [Phase 0–20 maturity and gaps](docs/CURRENT-STATE.md) · [Gameplay coverage](docs/GAMEPLAY-COVERAGE.md) · [Original FRWF capture production](docs/FRWF-CAPTURE-PRODUCTION.md).

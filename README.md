@@ -1,5 +1,15 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Future-state engineering atlas
+
+[Full gameplay and technology recommendations](docs/FUTURE-STATE-RECOMMENDATIONS.md) · [21-phase PNG architecture atlas](docs/architecture/README.md) · [Offline interactive gallery](docs/architecture/index.html) · [Regeneration and integrity tools](tools/README.md).
+
+![Proposed responsive combat and authority architecture](docs/architecture/png/01-combat-input.png)
+
+![Proposed 3D rendering and performance architecture](docs/architecture/png/04-rendering-3d.png)
+
+These are future-state recommendations, not shipped capabilities. The gallery, machine-readable specification, deterministic PNG generator and SHA-256 manifest demonstrate the artifact-driven engineering workflow. The current feature freeze remains binding.
+
 ## Current development: feature freeze and 1.0
 
 **Existing gameplay first.** [Documentation hub](docs/README.md) · [Current status / gaps](docs/CURRENT-STATE.md) · [26-week execution roadmap](docs/UNLEASHED-1.0-EXECUTION-ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Cloudflare diagrams](docs/CLOUDFLARE-ARCHITECTURE.md) · [Playwright and acceptance](docs/TESTING.md) · [Move coverage](docs/GAMEPLAY-COVERAGE.md) · [FRWF mocap and photography](docs/FRWF-CAPTURE-PRODUCTION.md) · [Visual review](docs/VISUAL-REVIEW.md) · [Contributing](CONTRIBUTING.md).

@@ -1,5 +1,13 @@
 # Original FRWF motion capture, photography and cinematic production
 
+## Proposed motion and asset architecture
+
+![Original FRWF motion capture integration flow](architecture/png/02-animation-mocap.png)
+
+![Original FRWF asset production flow](architecture/png/18-asset-production.png)
+
+[Future recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [Full atlas](architecture/README.md). Diagrams describe planned integration, not completed captures.
+
 Target: authentic FRWF performer movement and likeness, real venues/materials/light, original sound and camera language. Michael and FRWF team supply source footage and creative approval. No approved production mocap library or photoreal claim established by current review. Preproduction allowed during freeze; runtime integration follows explicit freeze exit. Reference video/photography is not automatically skeletal motion capture.
 
 ![Existing game exhibition screenshot](media/exhibition.jpg)
