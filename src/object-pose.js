@@ -13,7 +13,11 @@ function profile(f,gear) {
   if(!p && !gear)return null;
   if(!gear && !["pickup","attack"].includes(f.mode))return null;
   const kind=p?.kind??gear.kind??gear.id;
-  return {kind,side:p?.side??1,style:p?.style??"hold",release:p?.releaseAt??(kind==="bin"?11:9)};
+  // The named swing owns its path even when the carried prop changes.
+  const move=p?.moveId??f.action;
+  const style=move?.endsWith("_sweep")?"chair_sweep":move?.endsWith("_overhead")?"bin_overhead":
+    move?.endsWith("_thrust")?"chair_thrust":p?.style??"hold";
+  return {kind,side:p?.side??1,style,release:p?.releaseAt??(kind==="bin"?11:9)};
 }
 
 export function objectBody(actor,f,gear) {

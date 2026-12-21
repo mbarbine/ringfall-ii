@@ -38,6 +38,21 @@ export function exchangeCinema(m,live,phone=false){
     cue.kind='running';cue.trackX=Math.sin(strike.angle)*.22*arc;cue.trackZ=Math.cos(strike.angle)*.22*arc;
   }else if(latest?.outcome==='hit'&&live.some(f=>f.hp<=15)){cue.kind='near-ko';cue.dolly=.055*beat;cue.focusY=.07*beat;}
   else if(rapid){cue.kind='combination';cue.dolly=-.045;}
+  // Widen during travel, close on a committed clean hit, then release.
+  // Keep simultaneous attacks and fast strings on one stable lens.
+  if(!rapid && !lift && !grip && !live.some(f=>f.mode==='perched')){
+    const travel=live.find(f=>f.mode==='jump'||f.mode==='whipped'||
+      f.mode==='attack'&&(f.flight||f.airFrom||f.runTicks>=9));
+    if(travel && !['slam','miss','reversal'].includes(cue.kind)){
+      const progress=clamp((travel.age??0)/Math.max(1,travel.duration||36));
+      cue.dolly=-.135*Math.sin(Math.PI*progress);
+    }else if(latest?.outcome==='hit' && range<1.95 &&
+      ['neutral','uppercut','sweep','near-ko'].includes(cue.kind) &&
+      live.filter(f=>f.mode==='attack').length<=1){
+      const strength=cue.kind==='uppercut'||cue.kind==='near-ko' ? .095 : .055;
+      cue.dolly=strength*beat*clamp((1.95-range)/.72);
+    }
+  }
   if(rapid)cue.dolly=Math.min(0,cue.dolly);
   for(const k of ['focusY','eyeY','dolly','trackX','trackZ'])cue[k]*=scale;
   return cue;
