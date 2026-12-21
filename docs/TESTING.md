@@ -14,6 +14,14 @@ Qualify the actual game, not just selector arithmetic. Use a full authorized che
 
 ## Reproducible runbook
 
+`npm test` and every mode of `./cloudflare-deploy.sh` share an exclusive
+`.frwf-checkout.lock` directory. A second run exits before it can reinstall
+dependencies under an active test. The full deploy keeps the lock while it
+runs its own suite. Use separate worktrees for parallel runs. Standalone
+`npm ci` and direct `node --test` commands bypass the lock, so run them
+sequentially. If a process was killed, confirm no test or deploy is still
+running in this checkout before using `rmdir .frwf-checkout.lock`.
+
 ```bash
 git status --short
 git rev-parse HEAD
