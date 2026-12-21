@@ -1,9 +1,13 @@
-import defensiveCases from './standing-strike-defense-cases.json' with {type:'json'};
-import linkedCases from './standing-strike-linked-pairs.json' with {type:'json'};
+import def50 from './standing-strike-defense-cases.json' with {type:'json'};
+import def24 from './standing-strike-defense-next24.json' with {type:'json'};
+import link50 from './standing-strike-linked-pairs.json' with {type:'json'};
+import link24 from './standing-strike-linked-next24.json' with {type:'json'};
 // tools/move-atlas.mjs
 import standingOriginal from './standing-strike-audit-cases.json' with {type:'json'};
 import standingNext from './standing-strike-audit-next50.json' with {type:'json'};
-const standingCases={...standingOriginal,...standingNext};
+import standing24 from './standing-strike-audit-next24.json' with {type:'json'};
+const standingCases={...standingOriginal,...standingNext,...standing24};
+const defensiveCases={...def50,...def24},linkedCases={...link50,...link24};
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3} from 'three';
