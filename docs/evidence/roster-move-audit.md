@@ -167,3 +167,31 @@ engine commands. It captured load at age 14, one authoritative gear hit
 at age 23 (match tick 45), and recovery at age 48 without browser errors.
 This fixture confirms the visible load-to-downward swing, not player-device
 controls, mesh-to-body contact accuracy, or an entire live match.
+
+## Rail grip and opponent reaction
+
+The old dock put a generic model origin at the wrist midpoint. On the
+folding-chair asset that was not the grab rail. The rail now follows the
+centres of the final palms, with the hand bend oriented across the rail.
+Chair overhead now draws the chair behind the wrestler on load and
+brings the frame forward on the authored hit beat. There is no match
+authority or replay-state change.
+
+The move-status CSV records **opponent reaction evidence** separately
+from attacker animation, route evidence, and match-browser evidence.
+The fitted-rig test compares the actual recipient's joint shape against
+the same character, position, and clock in a no-attack run. For chair
+and bin sweep, overhead, and hurl, both seats produced the named hit
+and more than 40 mm of non-rigid receiver articulation. The chair dock
+stays within 4 mm of the mesh rail centreline in all sampled held
+frames, including the throw windup. Hurl detach is checked separately.
+
+This is a controlled clean-hit comparison on the Chad/Dale rigs, not
+screen verification for every wrestler. Guard, evade, additional rigs,
+and exact equipment-to-skin contact remain separate gates. A move
+without a matched reaction test is marked **Not verified**; the
+receiver appearing in an atlas diagram is not enough.
+
+Reproduce with `node --test tests/environment-overhead-rig.test.js
+tests/environment-overhead-presentation.test.js
+tests/environment-move-wiring-88.test.js tests/observed-move.test.js`.
