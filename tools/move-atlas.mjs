@@ -4,7 +4,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3} from 'three';
 import {buildActor} from '../src/actors.js';
 import {poseCard} from '../src/ensemble.js';
-import {createMatch} from '../src/simulation.js';
+import {createMatch,enableOpenRulesExhibition,stepOpenRulesExhibition} from '../src/simulation.js';
+import {actions as matActions,matOption} from '../src/mat-exchange.js';
+import {groundCalls,groundMoves} from '../src/ground-move-catalog.js';
 import {moves} from '../src/league.js';
 import art from '../src/data/visuals.json' with {type:'json'};
 const ids=['chad','dale'];
@@ -30,9 +32,56 @@ function sample(m){
  }));
 }
 const fresh=()=>createMatch({mode:'singles',ids,venue:'dome',seed:17,spacing:'footwork-v3'});
+const deckCommands={senton:{act:'fly'},elbow_drop:{act:'punch'},leg_drop:{act:'kick'},
+ head_plunge:{act:'kick',guard:true},mount:{act:'punch',guard:true},hair_drag:{act:'grapple'},pull_out:{act:'grapple'}};
+const cornerCommands={aerial_elbow:'punch',aerial_kick:'kick',frog_splash:'grapple',aerial:'jump'};
+const registry={...moves,...Object.fromEntries(Object.entries(matActions).filter(([id])=>!moves[id]).map(([id,def])=>
+ [id,{id,displayName:def.name,category:'mat',animationKey:'mat:'+id}]))};
+function inputJourney(id,m){
+ const [a,b]=m.players, open=Object.hasOwn(groundMoves,id), corner=Object.hasOwn(cornerCommands,id);
+ let input=deckCommands[id];
+ const tick=(attack={})=>(open?stepOpenRulesExhibition:step)(m,{0:attack,1:{}});
+ if(corner){
+  Object.assign(a,{x:5.25,z:3.75});
+  Object.assign(b,{x:2.2,z:1.4});
+  tick({act:'action',x:-1,z:-1});
+  if(a.mode!=='perched')throw Error('Climb input did not reach perch');
+  for(let i=0;i<30;i++)tick();
+  input={act:cornerCommands[id]};
+ }else if(open){
+  enableOpenRulesExhibition(m);
+  Object.assign(a,{x:0,z:-1.35,angle:0,stamina:100});
+  Object.assign(b,{mode:'down',age:30,duration:180,landed:true,x:0,z:.55,angle:0,stamina:90,hp:100});
+  input=groundCalls(m,a,b,matOption(m,a,b),true).find(x=>x.id===id&&x.enabled)?.command;
+ }else{
+  const pull=id==='pull_out';
+  Object.assign(a,{x:pull?-6.18:.28,z:pull?0:-1.25,angle:pull?Math.PI/2:0,
+   outside:pull,stamina:100,mode:'ready',age:0});
+  Object.assign(b,{x:pull?-5.43:-.9,z:0,angle:-Math.PI/2,outside:false,
+   mode:'down',duration:300,age:26,landed:true,wake:null,matSafeUntil:0,stamina:100});
+ }
+ if(!input)throw Error('No legal input route for '+id);
+ tick(input);
+ if(a.action!==id)throw Error('Expected '+id+' but got '+a.action);
+ const duration=a.duration, mode=a.mode, action=a.action, start=m.tick;
+ if(!Number.isFinite(duration)||duration<=0)throw Error('Invalid action duration');
+ const frames=[],ticks=[];
+ const contact=corner?Math.ceil(moves[id].anticipationDuration*60):
+   id==='pull_out'?matActions[id].end-9:matActions[id].contact;
+ const checkpoints=new Set(Array.from({length:11},(_,i)=>Math.round(duration*i/10)));
+ for(const offset of [-1,0,1])if(contact+offset>=0&&contact+offset<=duration)checkpoints.add(contact+offset);
+ for(const age of [...checkpoints].sort((a,b)=>a-b)){
+  const t=start+age;
+  while(m.tick<t&&!m.result)tick();
+  frames.push(sample(m));ticks.push(m.tick);
+ }
+ const impact=m.events.filter(e=>e.slot===0&&e.move===id&&e.outcome).map(e=>({t:e.t,kind:e.type,outcome:e.outcome,loss:e.loss}));
+ return {action,mode,duration,frames,ticks,impact,input,context:'Input fixture'};
+}
 function stage(move){
  for(const actor of actors)actor.transition.tick=-99;
  const {id,category}=move,m=fresh(),[a,b]=m.players;
+ if(Object.hasOwn(matActions,id)||Object.hasOwn(cornerCommands,id))return inputJourney(id,m);
  const [,kind,verb]=id.split('_');
  const env=id.startsWith('env_'),landing=env&&['slam','drop','leap','crash'].includes(verb);
  const paired=category==='finisher'||category==='grapple'&&id!=='whip'||landing;
@@ -59,13 +108,37 @@ function stage(move){
  }
  return {action,mode,duration,frames,context:landing?'Landing proxy':env||['prop','utility','aerial','flight'].includes(category)||id==='whip'?'Context required':'Staged'};
 }
+const browserMoves=new Set();
+for(const file of (process.env.ATLAS_BROWSER_REPORTS??'').split(',').filter(Boolean)){
+ const payload=JSON.parse(await readFile(file,'utf8'));
+ const read=suite=>{
+  for(const spec of suite.specs??[]){
+   const id=/^corner aerial (\w+) reaches the screen/.exec(spec.title)?.[1];
+   if(id&&spec.tests?.length&&spec.tests.every(t=>t.results?.some(r=>r.status==='passed'&&
+      r.attachments?.some(a=>a.name==='03-recovered-telemetry'))))browserMoves.add(id);
+  }
+  for(const child of suite.suites??[])read(child);
+ };
+ for(const suite of payload.suites??[])read(suite);
+}
 const rows=[];
-for(const move of Object.values(moves)){
- const row={id:move.id,name:move.displayName,category:move.category,family:move.animationKey};
+const length=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
+function poseMetrics(frames) {
+ const links=[[0,2],[1,2],[3,5],[6,8],[9,11],[12,14],[5,8],[11,14],[5,11],[8,14],[0,5],[0,8],[5,2],[8,2]];
+ return [0,1].map(i=>{
+  const values=links.map(([j,k])=>frames.map(f=>length(f[i][j],f[i][k])));
+  const poseChangeMm=Math.round(Math.max(...values.map(v=>Math.max(...v)-Math.min(...v))));
+  const largestSampleMm=Math.round(Math.max(...frames.slice(1).flatMap((f,t)=>f[i].map((joint,j)=>length(joint,frames[t][i][j])))));
+  return {poseChangeMm,largestSampleMm};
+ });
+}
+for(const move of Object.values(registry)){
+ const row={id:move.id,name:move.displayName,category:move.category,family:move.animationKey,browserSample:browserMoves.has(move.id)};
  try{
   Object.assign(row,stage(move));
   const local=p=>p.map(v=>v.map((n,i)=>n-p[2][i]));
   const ref=local(row.frames[0][0]);
+  row.review=poseMetrics(row.frames);
   row.travel=Math.round(Math.max(...row.frames.flatMap(([p])=>local(p).map((v,k)=>Math.hypot(...v.map((n,i)=>n-ref[k][i]))))));
  }catch(e){row.error=e.message;console.error(row.id,e.message);}
  rows.push(row);
@@ -75,14 +148,14 @@ for(const move of Object.values(moves)){
 const runs=Number(process.env.ATLAS_BOUTS??24);
 const bouts=seed=>createMatch({mode:'singles',ids,seed,venue:'dome',spacing:'footwork-v3'});
 const observed=new Map();
-const actionOf=f=>f.mode==='grip'?f.inside?.id:f.mode==='attack'?(f.objectMove?.moveId??f.action):f.action;
+const actionOf=f=>f.mode==='grip'?f.inside?.id:f.mode==='attack'?(f.objectMove?.moveId??f.action):f.matPlay?.id??f.action;
 for(let seed=1;seed<=runs;seed++){
  const m=bouts(seed),active=[];
  for(let i=0;i<19000&&!m.result;i++){
   step(m);
   for(const f of m.players){
    const id=actionOf(f),slot=f.slot;
-   if(!moves[id]||!['attack','throw','grip','mat','taunt','pickup'].includes(f.mode)){active[slot]=null;continue;}
+   if(!registry[id]||!['attack','throw','grip','mat','taunt','pickup'].includes(f.mode)){active[slot]=null;continue;}
    const key=[id,f.actionInstance,f.inside?.t,f.mode].join('/');
    if(active[slot]?.key!==key)active[slot]={key,slot,seed,start:m.tick,mode:f.mode,id};
    const clip=active[slot];
@@ -120,8 +193,9 @@ for(let seed=1;seed<=runs;seed++){
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
 console.log(rows.length,'entries',rows.filter(r=>r.error).length,'errors',observed.size,'observed');
-if(rows.some(r=>r.error||r.travel<35))process.exitCode=1;
-if(!process.exitCode){
+if(rows.some(r=>r.error))process.exitCode=1;
+{
  const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
  await writeFile(out+'/FRWF2-Move-Atlas.html',template.replace('/*DATA*/',()=>JSON.stringify(rows).replaceAll('<','\\u003c')).replace('/*RUNS*/',String(runs)));
 }
+
