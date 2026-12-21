@@ -26,7 +26,7 @@ let story=null;
 import {attachScore,scoreTable,rematchCue} from "./scoreboard.js";
 import {dailyCard,finishDaily,readDaily,stars,progressLine} from "./daily.js";
 import { TurningPoints, resumeAt } from "./turning-point.js";
-import { kickWindow } from "./pin.js";
+import { kickWindow, enteringCover } from "./pin.js";
 import { landings, landingPath } from "./carry.js";
 import { guidance, runwayAdvice, carryAdvice, touchAdvice, pinPrompt, parryAdvice } from "./controls.js";
 import { contextualChoice } from "./context-command.js";
@@ -435,7 +435,7 @@ function updatePresentation(m,p,heat){
   meter.classList.toggle("struggle",!!battle);
   meter.classList.toggle("spent",!!battle?.out);
   const involved=pin && (pin.defender===seat || pin.attacker===seat);
-  meter.hidden=!(lock||involved||counter)||!!m.result||!!(involved && pin.path && pin.entry < pin.path.duration);
+  meter.hidden=!(lock||involved||counter)||!!m.result||!!(involved && enteringCover(pin));
   meter.classList.toggle("pin-meter",!!involved);
   if(!meter.hidden){
     const rear=p.rear;
@@ -467,13 +467,14 @@ function updatePresentation(m,p,heat){
       if(m.version>=26 && !out) {
         const progress=lock?"Pressure "+lock.score+"%":early && battle.remaining?
           "Release in "+(battle.remaining/60).toFixed(1)+"s":battle.beat?"Bonus beat":"";
-        const cue=settings.paced?(m.tick-last>=6?"Tap now":"Release"):"Tap to escape";
+        const readyForTap=m.tick+1-last>=(settings.paced?6:3);
+        const cue=settings.paced?(readyForTap?"Tap now":"Release"):kind==="pin"&&!readyForTap?"Release":"Tap to escape";
         label($("pin-note"),[cue,progress].filter(Boolean).join(" · "));
       }
       $("needle").parentElement.hidden=early || out;
       meter.style.setProperty("--surge",Math.max(0,1-(m.tick-last)/8));
     }
-    meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || m.tick-battle.last<6):open);
+    meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || battle.kind!=="pin" && m.tick-battle.last<6):open);
   }
   padLabels.action.classList.toggle("on-target",!meter.hidden && (pin?.defender===seat || lock?.owner===seat));
   padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
@@ -1224,7 +1225,7 @@ function paintHud(m = match) {
   $("coach").textContent =
     m.version >= 6 && canFeint(p) && !gear
       ? "Punch now to break the taunt · Hold Guard for a body shot"
-      : m.pin?.path && m.pin.entry < m.pin.path.duration && [m.pin.attacker, m.pin.defender].includes(seat)
+      : enteringCover(m.pin) && [m.pin.attacker, m.pin.defender].includes(seat)
       ? "Lateral press · Watch for the count"
       : p.mode === "carrier"
       ? "Carry · steer to land on " +

@@ -65,6 +65,7 @@ export function enterPress(pin, a, d) {
 // use these thresholds, including the one-success-per-count rule.
 export const kickWindow = { start:39, end:54, period:60 };
 export const kicksRequired = defender => defender.hp > 35 ? 1 : 2;
+export const enteringCover=pin=>!!pin?.path && pin.entry<pin.path.duration;
 export function canKickOut(pin, version, age) {
   const {start,end,period} = kickWindow;
   const phase = age % period;

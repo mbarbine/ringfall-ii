@@ -1,4 +1,5 @@
 // src/context-command.js
+import {enteringCover} from "./pin.js";
 import {archivedCommands} from "./archive/commands.js";
 import {rushRoute} from "./breakneck.js";
 import {positionalInput} from "./continuations.js";
@@ -41,6 +42,7 @@ export function contextualChoice(m,f,p,input) {
   const choice=(command,word,urgent=false)=>({command,word,urgent});
   if(key!=="jump" && key!=="action")return choice(key,null);
   if(m.version<21)return choice(key,key==="jump"?"Jump":"Action");
+  if(m.pin?.defender===f.slot && enteringCover(m.pin))return choice("action","Wait");
   if(key==="jump") {
     if(m.pin?.defender===f.slot)return choice("action","Kick out",true);
     if(m.standCount?.defender===f.slot)return choice("action","Get up",true);

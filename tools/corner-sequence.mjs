@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import {createMatch,step,canSlip,canCheckRush} from '../src/simulation.js';
 
 // Only the initial spacing is arranged. Every transition uses a controller input.
-export function cornerSequence({slot=0,act='fly',outcome='hit',venue='dome',x=1,z=1,sample}={}){
+export function cornerSequence({slot=0,act='fly',outcome='hit',venue='dome',x=1,z=1,sample,finish,late=false}={}){
  const m=createMatch({mode:'singles',ids:['chad','dale'],venue,seed:17,spacing:'footwork-v3',directRoutes:'ring-v2'});
  const a=m.players[slot],b=m.players[1-slot];
  a.x=0;b.x=x;a.z=b.z=0;
  const tick=(attack={},defense={})=>step(m,{[slot]:attack,[1-slot]:defense});
+ if(late)for(let i=0;i<1800;i++)tick();
+ const origin=m.tick;
  tick({act:'drag'});
  assert.equal(a.mode,'grip');
- while(m.tick<25)tick();
+ while(m.tick-origin<25)tick();
  tick({act:'corner',x,z});
  assert.equal(b.mode,'whipped');
- while(m.tick<180&&b.mode==='whipped')tick();
+ while(m.tick-origin<180&&b.mode==='whipped')tick();
  assert.equal(b.mode,'cornered');
  const hp=b.hp,own=a.hp,hits=a.hits;
  tick({act});
@@ -50,6 +52,7 @@ export function cornerSequence({slot=0,act='fly',outcome='hit',venue='dome',x=1,
  assert.equal(contacts.length,1);
  const c=contacts[0].contact;
  assert.deepEqual([c.t,c.surface,c.outcome],[e.t,outcome==='miss'?'mat':'pad',outcome==='evade'?'slip':outcome]);
+ if(finish)return finish({m,a,b,tick});
  const after=b.hp;
  for(let i=1;i<=160;i++){
   tick();

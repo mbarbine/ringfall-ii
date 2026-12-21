@@ -1,4 +1,5 @@
 // src/struggle.js
+import {enteringCover,canKickOut} from "./pin.js";
 import {sample} from "./initiative.js";
 import {hasReserve,reserveTicks} from "./endurance.js";
 import {beatOpen,gripTicks} from "./chain.js";
@@ -69,12 +70,13 @@ export function breakoutCue(m,f) {
   if(!liveStruggle(m))return;
   const kind=f.mode==="held"?"grip":m.lock?.defender===f.slot?"lock":
     m.pin?.defender===f.slot?"pin":null;
-  if(!kind)return;
+  if(!kind || kind==="pin" && enteringCover(m.pin))return;
   const b=f.breakout??resistance(m,f,kind);
   const title=kind==="pin"?"Kick out":kind==="lock"?"Break hold":"Break grip";
   const owner=m.players[f.target];
   const remaining=kind==="grip" && owner?.claspAt!=null ?
     Math.max(0,owner.claspAt+gripTicks(m)-m.tick):null;
   return {...b,title,remaining,beat:kind==="lock"?beatOpen(m.lock.age+1):
-    kind==="pin" && (m.pin.age+1)%60>=39 && (m.pin.age+1)%60<54};
+    kind==="pin" && !b.out && m.tick+1-b.last>=3 &&
+    m.tick+1-(b.bonus??-99)>18 && canKickOut(m.pin,m.version,Math.floor(m.pin.age)+1)};
 }

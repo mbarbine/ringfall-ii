@@ -19,6 +19,7 @@ const fit=pair=>Promise.all(pair.map(async id=>{
  return buildActor(id,model.scene);
 }));
 let actors=await fit(ids);
+import {coverSequence} from './cover-sequence.mjs';
 import {cornerSequence} from './corner-sequence.mjs';
 import {step} from '../src/simulation.js';
 import {throwTicks} from '../src/movebook.js';
@@ -163,6 +164,16 @@ function poseMetrics(frames) {
   const largestSampleMm=Math.round(Math.max(...frames.slice(1).flatMap((f,t)=>f[i].map((joint,j)=>length(joint,frames[t][i][j])))));
   return {poseChangeMm,largestSampleMm};
  });
+}
+if(process.argv.includes('--covers')){
+ for(const [result,name] of [['escape','Early kick-out'],['reserve','Opening reserve'],['late escape','Shoulder up after two'],['pinfall','Three-count finish']]){
+  actors=await fit(ids);
+  const row=coverSequence(result,{sample});
+  rows.push({...row,name,review:poseMetrics(row.frames)});
+ }
+ const template=await readFile(new URL('./move-atlas.html',import.meta.url),'utf8');
+ await writeFile(out+'/FRWF2-Covers.html',template.replace('/*DATA*/',()=>JSON.stringify(rows)).replace('/*RUNS*/','0'));
+ process.exit(0);
 }
 const cornersOnly=process.argv.includes('--corners');
 if(cornersOnly){
