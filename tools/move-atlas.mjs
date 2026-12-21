@@ -1,4 +1,5 @@
 // tools/move-atlas.mjs
+import standingCases from './standing-strike-audit-cases.json' with {type:'json'};
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Vector3} from 'three';
@@ -219,18 +220,27 @@ for(let seed=1;seed<=runs;seed++){
 }
 await writeFile(out+'/poses.json',JSON.stringify(rows));
 const csv=value=>'"'+String(value??'').replaceAll('"','""')+'"';
+const standingReport=process.env.ATLAS_STANDING_REPORT?
+ JSON.parse(await readFile(process.env.ATLAS_STANDING_REPORT,'utf8')):[];
+const standingBrowser=new Map(standingReport.filter(r=>standingCases[r.move]?.some(
+ ([seed,tick,slot,zone,mode])=>r.seed===seed&&r.tick===tick&&r.actor===slot&&r.zone===zone&&r.receiverMode===mode)&&
+ r.frames?.length===3&&r.frames.every(f=>f.jpeg?.startsWith('data:image/jpeg;base64,'))&&
+ r.attackMm>=55&&r.receiveMm>=45&&(r.receiverMode!=='down'||r.fittedOnHit)).map(r=>[r.move,r]));
 const defenderPass=id=>/^env_(chair|bin)_(sweep|overhead|hurl)$/.test(id);
-const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Opponent reaction evidence','Outstanding']];
+const table=[['Move ID','Move','Category','First pose pass','Input','Recorded prop style','Rendered rig style','Resolved event','CPU observed','Game browser pass','Separate browser replay proof','Opponent reaction evidence','Outstanding']];
 for(const r of rows)table.push([r.id,r.name,r.category,r.error?'Blocked: '+r.error:r.context,
  r.input?[r.input.act,r.input.guard?'Guard':''].filter(Boolean).join(' + '):'', r.objectStyle, r.presentationStyle,
  r.impact?.map(e=>e.kind+' '+e.outcome+' @'+e.t).join('; '), r.clip?'Yes':'Not in sample',
  r.browserSample?'Yes: Chad vs Dale, keyboard':'Not verified',
+ standingBrowser.has(r.id)?'Windup, hit and receiver reaction: Chad vs Dale, seeded CPU match':'Not verified',
  Object.hasOwn(cornerCommands,r.id)?'Standing hit and movement evade: fitted receiver rigs, both seats, four corners, two venues':
- defenderPass(r.id)?'Clean hit: fitted receiver rig vs no-hit control, both seats':'Not verified',
+ defenderPass(r.id)?'Clean hit: fitted receiver rig vs no-hit control, both seats':
+ standingCases[r.id]?'Clean standing hit: fitted receiver articulation, '+(standingCases[r.id].length===2?'both seats':'seat '+(standingCases[r.id][0][2]+1)):'Not verified',
  r.id==='env_chair_overhead'&&r.presentationStyle!=='named overhead'?'Gameplay ID says overhead; visual model requires review':
  Object.hasOwn(cornerCommands,r.id)?'Guarded and grounded responses, other rigs, physical device':
  r.browserSample?'Opponent reaction, other rigs, physical device':
  defenderPass(r.id)?'Real match controls, guarded and missed variants, physical device':
+ standingCases[r.id]?'Human controls, other cast, guarded and missed variants, exact skin contact, physical device':
  r.context==='Landing proxy'?'Replace proxy with real prop contact and visible recovery':'Real match rendering, controls and physical device']);
 await writeFile(out+'/Ringfall-Move-Status.csv',table.map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n');
 console.log(rows.length,'entries',rows.filter(r=>r.error).length,'errors',observed.size,'observed');
