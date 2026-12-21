@@ -336,3 +336,21 @@ test("the archived standing move list retains every published catalog choice", (
     assert.ok(all.size >= 15, f.id);
   }
 });
+
+test("a broadcast fall scored in flight clears the launch before the next round",()=>{
+  const m=createMatch({rules:39,ids:["nova","atlas"],format:"best-of-three",
+    venue:"turkey_dome",seed:4189226897,difficulty:"hard"});
+  let airborneFall=false;
+  while(!m.result && m.tick<m.limit){
+    const airborne=m.players[1].flight;
+    step(m);
+    if(airborne && m.events.some(e=>e.t===m.tick && e.type==="round" && e.slot===1)){
+      airborneFall=true;
+      assert.equal(m.players[1].mode,"ready");
+      assert.equal(m.players[1].action,null);
+      assert.equal(m.players[1].flight,null);
+    }
+  }
+  assert.ok(airborneFall);
+  assert.ok(m.result);
+});

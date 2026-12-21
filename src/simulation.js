@@ -578,6 +578,9 @@ function awardFall(m, winner, method) {
     if(m.version>=5)Object.assign(p,{rear:false,switches:0,turnStart:null,sell:null,guardContact:null});
     if (p.coast) p.coast=0;
     if(p.downStrikeFall)delete p.downStrikeFall;
+    // A fresh fighter omits flight. Merging it into the airborne scorer
+    // would otherwise leave a launch path with no action on the next tick.
+    if(m.version>=39 && p.flight)p.flight=null;
     Object.assign(p, next, {
       scout: p.scout,
       hits: p.hits,
