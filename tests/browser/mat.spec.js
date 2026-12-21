@@ -100,3 +100,23 @@ test("a mounted body hook registers once from the visible Kick control",async({p
   await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
   expect(errors).toEqual([]);
 });
+
+test.describe("automatic contextual ground shortcuts",()=>{
+ test.use({hasTouch:true,viewport:{width:390,height:844}});
+ test("ground offense is visible and executable without opening More",async({page},info)=>{
+  const errors=observeErrors(page);
+  await training(page,"mat");
+  await expect(page.locator("#more-moves")).toHaveAttribute("aria-expanded","false");
+  const row=page.locator("#calls");
+  await expect(row).toBeVisible();
+  await expect(row.locator("button:visible")).toHaveText(["Elbow drop","Leg drop","Head plunge","Mount"]);
+  const elbow=row.getByRole("button",{name:"Elbow drop",exact:true});
+  await expect(elbow).toBeEnabled();
+  await info.attach("ground-shortcuts",{body:await page.screenshot(),contentType:"image/png"});
+  await elbow.tap();
+  await expect(page.locator("#feed")).toContainText("Jumping elbow drop",{timeout:20000});
+  await expect(page.locator("#fighters-hud .fighter-stats").nth(1)).not.toContainText("100 HP",{timeout:20000});
+  await expect(page.locator("#overlay-title")).toHaveText("Drill complete",{timeout:30000});
+  expect(errors).toEqual([]);
+ });
+});

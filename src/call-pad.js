@@ -15,6 +15,7 @@ import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
 import {groundCalls} from "./ground-move-catalog.js";
 import {matOption} from "./mat-exchange.js";
+import {groundDefenseCalls} from "./ground-defense-calls.js";
 
 // One button edge issues one existing command. Neither the room nor the
 // recording needs a shortcut opcode or a client-side combat clock.
@@ -71,7 +72,7 @@ function ownedGripCalls(m,f,p,guard) {
 }
 
 export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
-  if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear)return [];
+  if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || gear || m.version>=39 && (m.result || m.phase!=="live"))return [];
   if(m.version>=39&&localLanding&&m.options.mode==="singles"&&f.mode==="throw") {
     const left=f.duration-f.age;
     if(guard||p.eliminated||p.hp<=0||p.mode!=="thrown"||f.target!==p.slot||p.target!==f.slot||
@@ -109,6 +110,7 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
       return venues[m.options.venue].ring && !f.outside && m.options.mode!=="royale"?whips:[...whips.slice(0,2),...grip.slice(2)];
     return tip.tie?grip:[grip[2],grip[3]];
   }
+  if(f.mode==="grounded" && m.version>=39)return groundDefenseCalls(m,f);
   if(f.mode==="grounded" && bridgeOpen(m,f))return [call("Bridge out","grapple",0,0,true)];
   if(m.version>=39&&f.mode==="mat"&&f.action==="mount"&&f.matPlay?.freestyle&&!f.matPlay.bridge)return openRide;
   if(f.mode==="mat" && f.action==="mount" && !f.matPlay?.bridge && f.age<87)return ride;
@@ -142,7 +144,10 @@ export function attachCalls(root,input) {
       revision=selected;
       paint=selected?selected.attachCalls(root,input):attachCurrentCalls(root,input);
     }
-    return paint(...args);
+    const visible=paint(...args);
+    // Clear this presentation flag when returning to archived rules or watching.
+    root.toggleAttribute("data-live-context",args[0].version>=39&&!!visible);
+    return visible;
   };
 }
 

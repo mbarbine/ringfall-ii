@@ -74,8 +74,11 @@ test("phone and tablet retain reachable primaries through rotation and keep Dodg
     for(const [width,height] of [[390,844],[320,510],[844,390],[1024,768]]) {
       await page.setViewportSize({width,height});
       await expect(page.locator(".buttons button:visible")).toHaveCount(6);
+      await expect(page.locator("#more-moves")).toHaveAttribute("aria-expanded","false");
+      await expect(page.locator("#calls")).toBeVisible();
+      await expect(page.locator("#calls button:visible")).toHaveCount(4);
       const issues=await page.evaluate(()=>{
-        const nodes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock,#hardline,#rough button")]
+        const nodes=[...document.querySelectorAll(".buttons button,#stick,#pause,#more-moves,.fighter-ui,.clock,#hardline,#rough button,#calls button")]
           .filter(node=>node.getClientRects().length && getComputedStyle(node).visibility!=="hidden");
         const issues=[];
         for(const [i,node] of nodes.entries()) {
