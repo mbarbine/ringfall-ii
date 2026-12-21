@@ -65,6 +65,10 @@ test("ground drops, hair grips, mounted strikes and apron pulls keep contact on 
             const contact=id==="elbow_drop"?point(lead.arm.lower):
               id==="leg_drop"?point(lead.leg.tip):point(actors[0].bones.head);
             const gap=torso.closestPointToPoint(contact,true,new Vector3()).distanceTo(contact);
+            if(id==="leg_drop") {
+              const calf=point(lead.leg.lower).lerp(contact,.65);
+              assert.ok(torso.closestPointToPoint(calf,true,new Vector3()).distanceTo(calf)<.32,label+" calf misses torso");
+            }
             metrics.dropGap=Math.max(metrics.dropGap,gap);
             assert.ok(gap<.32,label+" misses torso: "+gap);
           }

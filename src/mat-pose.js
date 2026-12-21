@@ -332,8 +332,8 @@ export function matLimbs(actor,f,partner,other) {
         partner.bones.chest.getWorldPosition(markTarget);
         markTarget.lerp(partner.bones.pelvis.getWorldPosition(guardCenter),.29);
         // Carry the heel beyond the ribs so the calf, rather than the boot, lands first.
-        markTarget.add(v.set(0,0,.30).applyQuaternion(q));
-        markTarget.y+=.30;
+        markTarget.add(v.set(0,0,.22).applyQuaternion(q));
+        markTarget.y+=.22;
         leg.tip.getWorldPosition(stompTarget).lerp(markTarget,pose.shinFit);
         pole.set(s*.14,1,.1).applyQuaternion(q);
         solveChain(leg,stompTarget,pole);

@@ -1,9 +1,18 @@
-import {readFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
+import {build} from "vite";
+
+// A blob URL cannot resolve the audio module's relative imports.
+let source;
+test.beforeAll(async()=>{
+  const bundle=await build({configFile:false,logLevel:"silent",build:{
+    write:false,lib:{entry:"src/sound.js",formats:["es"]}
+  }});
+  source=bundle[0].output.find(chunk=>chunk.isEntry).code;
+});
+
 
 test("native Web Audio distinguishes room and impact, and cancels a scheduled cue on mute",async({page})=>{
   await page.goto("about:blank");
-  const source=await readFile(new URL("../../src/sound.js",import.meta.url),"utf8");
   const result=await page.evaluate(async code=>{
     const url=URL.createObjectURL(new Blob([code],{type:"application/javascript"}));
     try {
@@ -44,7 +53,6 @@ test("native Web Audio distinguishes room and impact, and cancels a scheduled cu
 
 test("native audio renders cabinet, rail, lamp and ring steps as spatially distinct prop contacts",async({page})=>{
   await page.goto("about:blank");
-  const source=await readFile(new URL("../../src/sound.js",import.meta.url),"utf8");
   const result=await page.evaluate(async code=>{
     const url=URL.createObjectURL(new Blob([code],{type:"application/javascript"}));
     try {
