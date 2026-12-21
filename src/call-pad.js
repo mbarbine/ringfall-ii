@@ -1,4 +1,5 @@
 import {mountBudget,mountCosts} from "./free-mount.js";
+import {rearControl} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {payableSlam} from "./simulation.js";
 // src/call-pad.js
@@ -57,6 +58,14 @@ function ownedGripCalls(m,f,p,guard) {
     const id=gripThrow(m,f,p,command);
     return {name:moves[id].displayName,command};
   };
+  // Named rear calls must survive the switch. World axes turn through
+  // half a circle before the queued choice can execute.
+  if(f.rear && rearControl(m))return [
+    call(moves.german_suplex.displayName,"smack"),
+    call(moves.full_nelson_slam.displayName,"kung"),
+    call("Lift","prop"),
+    call(moves.olympic_slam.displayName,"slam"),
+  ];
   if(f.rear)return [
     release(call("","throw").command),
     release(call("","throw",Math.sin(f.angle),Math.cos(f.angle)).command),

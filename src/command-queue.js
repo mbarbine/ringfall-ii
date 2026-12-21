@@ -20,8 +20,8 @@ const feedback=(f,tick,act,status,reason,pressedAt=tick)=>{
 
 // Rules 21 puts the startup queue in the authority. Local play, recorded
 // commands and room packets therefore share the same acceptance window.
-export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null,lifting=false) {
-  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting);
+export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false,prepare=null,lifting=false,gripEdges=false) {
+  if(rules>=39)return continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges);
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   const controls={...input,act:null};
   const direct=input.act?{...input,pressedAt:tick}:input;
@@ -210,8 +210,9 @@ export function cancelPresses(f,tick,reason="interrupted") {
   if(f.haul){delete f.haul;amendActionInstance(f);}
 }
 
-function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting) {
-  const attack=act=>offense(act)||(lifting && act==="action");
+function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,gripEdges) {
+  const attack=act=>offense(act)||(lifting && act==="action")||
+    (gripEdges && (act==="action" || act==="corner" || act==="prop" && f.rear && f.inside));
   if(input.neutral) {
     cancelPresses(f,tick,"ownership");f.inputGuard=false;
     return {x:0,z:0,guard:false,run:false,act:null,neutral:true};
@@ -283,7 +284,8 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting) 
     const special=replacesStrikeTail(direct) ||
       (f.actionPressId!=null &&
         directActions.includes(direct.requestedAct??direct.act));
-    if(special && queue.length>1 && taps.has(queue[0].command.act) &&
+    // A named rear release finishes an ordered string, including repeated hands.
+    if(special && !(gripEdges && f.rear) && queue.length>1 && taps.has(queue[0].command.act) &&
        queue.every(entry=>entry.command.act===queue[0].command.act)) {
       for(const entry of queue)inputReceipt(f,tick,entry.command,"canceled","changed-move");
       queue.length=0;

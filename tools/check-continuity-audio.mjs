@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {continuitySequence} from './continuity-sequence.js';
+import {rearMoves,rearSequence,scenery} from './rear-sequence.js';
 const browser=await chromium.launch();
 try{
  const page=await browser.newPage();
@@ -15,11 +16,13 @@ try{
   return route.abort();
  });
  await page.goto('http://localhost/');
- for(const id of ['table','rail','steps']){
+ for(const id of ['table','rail','steps',...Object.keys(scenery).map(o=>'rear-'+o)]){
   const events=[];
-  continuitySequence(id,{observe(m){
+  const observe=m=>{
    for(const e of m.events)if(e.t===m.tick&&['throw','break'].includes(e.type))events.push(e);
-  }});
+  };
+  if(id.startsWith('rear-'))rearSequence(rearMoves[0],{object:id.slice(5),observe});
+  else continuitySequence(id,{observe});
   assert.equal(events.length,2);
   const peaks=await page.evaluate(async events=>{
    const {soundEvents,muteEffects}=await import('/src/sound.js');

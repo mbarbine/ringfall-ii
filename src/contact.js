@@ -846,9 +846,19 @@ export function lockHands(actor, f, partner) {
       palm.lerp(shoulder,f.rear?1:ease((u-.03)/.29));
     }
     let fittedWeight=weight;
-    const german=actor.rules>=39 && lifting && f.rear && f.action==="german_suplex" && partner.bones.pelvis;
-    if(german) {
+    const rearSupport=actor.rules>=39 && lifting && f.rear && (f.action==="german_suplex" ||
+      actor.rearControl && (f.action==="full_nelson_slam" || f.action==="olympic_slam")) && partner.bones.pelvis;
+    if(rearSupport) {
       const waist=rearGermanWaist(u,contact.side,contact.side===actor.motion.lead);
+      // Start at the same waist contact as the switch. Both arms climb
+      // for a Nelson, while the Olympic keeps one hand under the hip.
+      const load=ease(u/.32);
+      if(f.action==="full_nelson_slam"){
+        waist.y+=.22*load;waist.x*=1+.18*load;waist.z-=.13*load;
+      } else if(f.action==="olympic_slam"){
+        waist.y+=(contact.side===actor.motion.lead?.20:-.16)*load;
+        waist.z-=.09*load;
+      }
       partner.bones.pelvis.getWorldPosition(cradle);
       partner.root.worldToLocal(cradle);
       cradle.x+=waist.x;cradle.y+=waist.y;cradle.z+=waist.z;
@@ -856,8 +866,8 @@ export function lockHands(actor, f, partner) {
       palm.copy(cradle);
       fittedWeight*=waist.weight;
     }
-    if(german && fittedWeight<=0)continue;
-    const curl=lifting&&!german?gripPoint(palm,actor,partner,f,i,u):0;
+    if(rearSupport && fittedWeight<=0)continue;
+    const curl=lifting&&!rearSupport?gripPoint(palm,actor,partner,f,i,u):0;
     arm.tip.getWorldPosition(wrist);
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
     palm.lerp(wrist, 1 - fittedWeight*catchUp);
@@ -868,7 +878,7 @@ export function lockHands(actor, f, partner) {
       .set(contact.side, -0.6, -0.3)
       .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
     solveChain(arm, palm, pole);
-    if(german && fittedWeight)cupHand(actor,i,fittedWeight,cradle);
+    if(rearSupport && fittedWeight)cupHand(actor,i,fittedWeight,cradle);
     else if(curl)cupHand(actor,i,curl*weight);
     else if (support) cupHand(actor,i,support*weight,cradle);
   }

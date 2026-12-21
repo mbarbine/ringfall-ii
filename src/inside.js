@@ -1,9 +1,9 @@
-import {engaged,gripSelection,linkedClinch} from "./grip-policy.js";
+import {rearControl,engaged,gripSelection,linkedClinch} from "./grip-policy.js";
 // src/inside.js
 import { stressKit,leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { moves } from "./league.js";
-import {inputReceipt} from "./command-queue.js";
+import {cancelPresses,inputReceipt} from "./command-queue.js";
 
 import { arcs, insideChoice, pressureInside, insideInput } from "./infighting.js";
 
@@ -117,7 +117,12 @@ export function resolveInside(m,inputs,emit,damage) {
     if(m.version>=30 && event.outcome!=="hit") {
       delete f.tieQueue;
       delete f.tieFinish;
-      if(m.version>=39 && f.pendingPresses)f.pendingPresses=f.pendingPresses.filter(entry=>{
+      if(rearControl(m)){
+        // Discard only the old sequence. A new press can start the next exchange.
+        cancelPresses(f,m.tick,out?"missed":"blocked");
+        f.gripLink=null;
+        f.insideLink=null;
+      } else if(m.version>=39 && f.pendingPresses)f.pendingPresses=f.pendingPresses.filter(entry=>{
         if((entry.command.requestedAct??entry.command.act)!=="slam")return true;
         inputReceipt(f,m.tick,entry.command,"canceled","blocked");return false;
       });

@@ -27,7 +27,7 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
     const queue=(fighter.pendingPresses??[]).map(r=>r.command);
     const pending=fighter.commit??queue[0];
     const time=Math.max(0,fighter.duration-fighter.age)/60;
-    const name=command=>({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
+    const name=command=>fighter.rear && command.releaseCall && moves[command.releaseCall]?moves[command.releaseCall].displayName:({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
       punch:"Punch",kick:"Knee",smack:"Smack",kung:"Kung",headbutt:"Headbutt",corner:"Corner",prop:"Lift"})[command.requestedAct??command.act]??"Move";
     if(liftPending(match,fighter)){
       const lane=bufferedLanding(fighter,queue[0]);
@@ -41,7 +41,7 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
     const release=labels.release;
     const link=fighter.inside??(fighter.insideLink?.until>=match.tick?fighter.insideLink:null);
     const position=fighter.rear?"REAR":link?"INSIDE "+Math.min(3,link.chain)+"/3":"GRIP";
-    const extra=fighter.gripLink==="inside"?"Chain finish ready · Throw or Slam":submission?"Guard + Action for hold":fighter.rear?"Steer to throw":"Punch or Kick inside";
+    const extra=fighter.gripLink==="inside"?"Chain finish ready · Throw or Slam":fighter.rear?"Throw · Neutral German · Forward Nelson · Side Olympic"+(submission?" · Guard + Action for hold":""):"Punch or Kick inside";
     return [position+" · "+time.toFixed(1)+"s · "+release,
       fighter.inside?.outcome==="block"?"Blocked · Watch for a reversal":extra+(whip?" · "+cornerChoice+" "+(touch?"in More":corner):""),labels.lift].filter(Boolean).join("\n");
   }

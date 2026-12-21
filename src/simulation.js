@@ -1,5 +1,5 @@
 import {carryRelease,bufferedLanding} from "./carry-release.js";
-import {linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
+import {rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
 import {reserveWeaveReply,releaseWeaveReply} from "./weave-command.js";
 import {captureAttackEntry,captureReturnEntry} from "./combat-entry.js";
 import {controlledHeading,rearTurnActive} from "./grip-movement-polish.js";
@@ -39,7 +39,7 @@ import {crawlStep} from "./crawl.js";
 import {rushRoute,isSpecial} from "./breakneck.js";
 import { airChoice, flightPlan, profiles, fly, relative, sprintKick, canFlyGrab } from "./breakaway.js";
 import { runningPunch,leapingPunch } from "./run-choice.js";
-import {clearancePairs,clearBodies} from "./body-clearance.js";
+import {planRearLanding,clearancePairs,clearBodies} from "./body-clearance.js";
 import {contextualCommand,canContextCover} from "./context-command.js";
 import {surfaceStep} from "./surface-response.js";
 import {sceneryImpact} from "./scenery-impact.js";
@@ -485,6 +485,7 @@ function state(f, mode, duration = 0, action = null, target = null) {
   if(f.airFrom?.call)f.airFrom=null;
   if(f.gripCarry)delete f.gripCarry;
   if(f.gripRelease)delete f.gripRelease;
+  if(f.rearLanding)delete f.rearLanding;
   if(f.flight)f.flight=null;
   if(f.jumpRun)f.jumpRun=false;
   if(f.spring)f.spring=null;
@@ -1911,7 +1912,7 @@ function performAction(m, f, p, input, human=false) {
         const id=called??(slam && !f.rear?chosen:gripThrow(m,f,receiver,
           slam?{...input,act:"throw",requestedAct:"throw"}:input)),cost=linked?0:moves[id].staminaCost;
         if(f.stamina<cost){f.actionRefusal={reason:"stamina",required:cost,available:f.stamina};return;}
-        const rear=f.rear,finish=!!f.gripLink && !f.rear && !input.guard,
+        const rear=f.rear,finish=!!f.gripLink && (!rear || rearControl(m) && f.gripLink==="inside") && !input.guard,
           insideFinish=finish && f.gripLink==="inside",signature=id.startsWith("signature_");
         f.stamina-=cost;f.throws++;
         f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
@@ -1921,7 +1922,10 @@ function performAction(m, f, p, input, human=false) {
         if(linked)f.gripRelease=true;
         if(slam && !rear && canChooseRelease(m) && ["sling","drive"].includes(input.branch))
           f.releaseMove={lane:input.branch,start:m.tick};
-        if(rear)f.rear=receiver.rear=true;
+        if(rear){
+          f.rear=receiver.rear=true;
+          if(rearControl(m))planRearLanding(m,f,receiver);
+        }
         if(lowThrow(id))f.dragSide=receiver.dragSide=Math.sign(input.x)||1;
         if(insideFinish)f.insideFinish=true;
         if(finish)f.hype=Math.min(100,f.hype+6);
@@ -3095,6 +3099,13 @@ function advance(m, f, p, input, human=false) {
         family === "drop" ? 0.65 + 0.3 * curve : 0.54 + 0.82 * curve;
       if (m.version >= 6 && !victim.takeoff)
         victim.takeoff = { x: victim.x, z: victim.z, angle: victim.angle };
+      const plan=f.rearLanding;
+      if(plan && !f.outside){
+        const pivot=easeInOut((u-.04)/.73);
+        f.angle=plan.angle+plan.turn*pivot;
+        f.x=plan.x+plan.dx*pivot;
+        f.z=plan.z+plan.dz*pivot;
+      }
       victim.x = f.x + Math.sin(f.angle + turn) * reach;
       victim.z = f.z + Math.cos(f.angle + turn) * reach;
       victim.angle=f.angle+turn+Math.PI*(f.rear?curve:1);
@@ -3109,6 +3120,11 @@ function advance(m, f, p, input, human=false) {
         victim.x=f.x+Math.sin(f.angle)*shift;
         victim.z=f.z+Math.cos(f.angle)*shift;
         victim.angle=f.angle;
+      }
+      if(plan && f.outside){
+        const settle=easeInOut((u-.33)/.63);
+        victim.x+=plan.dx*settle;
+        victim.z+=plan.dz*settle;
       }
       if (victim.takeoff && u < 0.27) {
         const start = victim.takeoff, gather = easeInOut(u / 0.27);
@@ -3181,7 +3197,7 @@ function advance(m, f, p, input, human=false) {
           finish.label+=" · Pursuit";
         }
         if(f.insideFinish) {
-          const finish=m.events.at(-1);
+          const finish=rearControl(m)?landed:m.events.at(-1);
           finish.label="Inside three · "+finish.label;
           finish.inside=4;
         }
@@ -4301,7 +4317,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const input=contextualCommand(m,f,p,raw);
     if(human)recordDecision(m,f,p,raw,input);
     const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
-      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f));
+      human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f),f.mode==="grip" && rearControl(m));
     const landing=landingInput(m,f,p,scheduled);
     return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });
@@ -4454,6 +4470,11 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
+    // A later seat would otherwise spend the first flight and landing
+    // tick twice, dropping rail support one frame before the break.
+    if(f.actionStartedAt===m.tick && rearControl(m) &&
+       (f.mode==="thrown" && f.rear || f.mode==="down" && f.landed &&
+        m.events.some(e=>e.t===m.tick && e.defender===f.slot && e.type==="throw" && e.rear)))continue;
     advance(m, f, nearest(m, f), inputs[f.slot],Object.hasOwn(commands,f.slot));
   }
   settleExchange(m,contactFrame,contact,terminal,(match,fatal)=>{
