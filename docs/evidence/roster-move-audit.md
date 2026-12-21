@@ -281,3 +281,36 @@ Use `FRWF_STRIKE_MOVES=reed_palm,heron_hook` for targeted runs.
 `ATLAS_STANDING_REPORT` accepts comma-separated receipts for combining
 browser batches in the CSV. The guard, miss, player-device and cross-roster
 claims remain unverified.
+
+## Follow-through: guard, miss, and links for the same 50
+
+- The guard and miss manifests each cover all 50 move IDs. A defense
+  branches from a real CPU bout after the original attacker has committed
+  to the exact move and action instance. Only the defender's normal
+  controls change before the outcome. The untreated branch still has
+  the matched clean hit. Reverse Crescent uses another qualifying seed
+  for its miss because the original receiver lacked dodge/jump stamina.
+- Guard evidence distinguishes **34 blocks and 16 parries**. Each reduces
+  health loss relative to its own clean-hit baseline and has a dated
+  guard reaction. Even on a guard break, the tested strike did not
+  reproduce the clean knockdown. Every miss has zero defender damage
+  and no false impact reaction, including short-range misses whose
+  movement recovery has already started when the game logs the miss.
+- Every one of the 50 moves appears in a confirmed two-move link.
+  There are 43 distinct paired routes, plus 12 named three- or four-move
+  sequences covering six input patterns. The rig tests measure the
+  attacker and defender for each step, verify receipt and action
+  instance continuity, and show that a guarded or evaded One-Two Boot
+  finisher does not complete the combo. This is verified linked gameplay,
+  not every possible combination or a new replay format.
+- Each defense case also uses the arena renderer in Chromium. The
+  representative miss image uses the relevant movement frame, which
+  can precede the final miss receipt. The table lists both the outcome
+  and its event tick. Human-device timing, other cast/venues, and
+  alternate guard/escape timings are still distinct gaps.
+
+With Vite running on localhost:4204, run
+`node tools/check-standing-strike-defense-browser.mjs test-results/standing-defense`
+and `node tools/check-standing-strike-chain-browser.mjs test-results/standing-combos`.
+Set `FRWF_CHROMIUM` for a local Chromium executable. To annotate the
+per-move CSV, point `ATLAS_DEFENSE_REPORT` to the defense receipts.
