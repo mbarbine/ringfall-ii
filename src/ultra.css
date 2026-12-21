@@ -93,7 +93,7 @@
 #live-audio[aria-pressed="false"] .audible,#live-audio[aria-pressed="true"] .silent{display:none}
 #game:has(#overlay:not([hidden])) :is(.pause,#director,#feed,#coach,#match-meter){visibility:hidden}
 @media(pointer:fine) and (min-width:751px) and (max-height:670px){
-  #game:not(.expanded) #calls{display:none}
+  #game:not(.expanded) #calls:not([data-live-context]):not([data-landing]){display:none}
   #game:not(.expanded) #guard-cue{display:none}
   #game:not(.expanded) #director{right:calc(var(--edge) + 50px)}
   #game #rough{bottom:calc(var(--bottom) + 38px)}

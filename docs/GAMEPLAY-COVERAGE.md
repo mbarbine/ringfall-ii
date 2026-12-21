@@ -56,3 +56,9 @@ Example (NOT RUN): GRIP-SLAM-01 at reciprocal settled grip with zero remaining s
 ## Human and release acceptance
 
 Ten deliberate eligible punch/kick edges = ten individually rendered attempts, not ten guaranteed hits. All authored animations preserved; unsupported input maps only to existing legal action or explicit refusal/recovery. Require 60 Hz, ordinary eligible press-to-start p95 ≤100 ms, no unexplained freezes/charges/drops/severe snaps, all existing modes and five venues. [Testing](TESTING.md), [visual review](VISUAL-REVIEW.md), [roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [gap ledger](CURRENT-STATE.md). Original 660 distinct moves / 1,000 approved clips targets remain after freeze; no count inflation.
+
+## Contextual action discovery — P0 acceptance
+
+A populated current-rules shortcut row must be visible with More closed. Assert actual browser visibility, reachability, minimum 44px touch targets, no overlap with primary controls and exact native dispatch; DOM text alone is insufficient. Ground defense uses reciprocal pair state and existing next-tick escape/clearance windows. Guard stays a held primary action. Do not promote a late roll, stale reversal or unaffordable escape as legal. The first repair covers the existing shortcut row and timed grounded defenses; it is not yet a universal eligibility model. Running, near/far, object, rope/post, carrying, air, pin, combinations of contexts and ordinary knockdown recovery require further real-input/browser qualification. New ground attack families remain limited to their existing approved modes.
+
+Run `node --test tests/ground-defense-calls.test.js` and `npm run test:browser -- tests/browser/mat.spec.js tests/browser/pad.spec.js tests/browser/gameplay-evidence.spec.js` in a full authorized checkout. No new authority, bindings, move families or archived rule changes.
