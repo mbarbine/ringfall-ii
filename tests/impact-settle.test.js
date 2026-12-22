@@ -32,3 +32,10 @@ test('only a current resolved attack generates delayed recoil, not a previous id
  for(const state of [{mode:'ready'},{guard:true},{flight:{}},{hit:false},{mode:'thrown'}])assert.deepEqual(impactSettle({...f,...state},[e],117),zero);
  assert.deepEqual(impactSettle(f,[e],130),zero);
 });
+test('only damage on the struck side amplifies a standing reaction',()=>{
+ const f={mode:'stun',reaction:{zone:'body',side:-1,duration:18,impulse:.8,t:100,mode:'reel'}};
+ const pose=body=>impactSettle({...f,damageMap:{body}},[],104);
+ assert.deepEqual(pose([0,1]),pose([0,0]));
+ assert.ok(Math.abs(pose([1,0]).chestX)>Math.abs(pose([0,0]).chestX));
+ assert.deepEqual(pose([1,0]),pose([7,0]));
+});

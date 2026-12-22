@@ -39,3 +39,34 @@ test('posed body and tabletop contact reach each layer and clear on break and re
     assert.equal(fields[0].frFloor.value,-10);
   }finally{actors.forEach(a=>a.release());}
 });
+
+test('surface history advances once per draw time and resets on cuts, rewinds and reduced motion',()=>{
+  const actors=['chad','dale'].map(fittedActor);
+  const m={version:39,options:{venue:'yard',traversal:meshPolicy},players:[{},{}],tick:1};
+  try{
+    actors[0].root.position.z=-5.9;
+    actors[1].root.position.z=-5;
+    const draw=(tick,reduced=false)=>{
+      actors.forEach(a=>a.root.updateMatrixWorld(true));
+      m.tick=tick;
+      surfaceContact(actors,m,reduced);
+    };
+    draw(1);
+    const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:''};
+    actors[0].ringwear.cloth.material.onBeforeCompile(shader);
+    const u=shader.uniforms;
+    assert.ok(u.frSolid.value.some(s=>s.w===31));
+    assert.equal(u.frMoving.value,false);
+    actors[1].root.position.x=.21;
+    draw(3);
+    assert.ok(u.frMoving.value&&u.frPair.value);
+    const first=u.frOld.value[0].clone();
+    draw(3);
+    assert.deepEqual(u.frOld.value[0],first);
+    assert.ok(Math.abs(first.x-u.frShell.value[0].x)>.2);
+    for(const tick of [2,10]){draw(tick);assert.equal(u.frMoving.value,false);}
+    draw(11,true);
+    draw(12);
+    assert.equal(u.frMoving.value,false);
+  }finally{actors.forEach(a=>a.release());}
+});

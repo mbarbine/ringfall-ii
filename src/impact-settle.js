@@ -32,8 +32,10 @@ export function impactSettle(f,events,tick,contactCompleteAt=null){
     // Palms turn the jaw across the shoulders. Brow contact drives back
     // through the centre. A body shot folds earlier than the neck reacts.
     const palm=hit.direct==="palm",brow=hit.direct==="brow";
-    const torso=spring(age,.5,end,hit.zone==="body"?22:28)*force;
-    const neck=spring(age,brow?1:palm?1.5:2.5,end,palm?36:31)*force;
+    const wear=f.damageMap?.[hit.zone]?.[side===1?1:0]??0;
+    const response=Math.min(1.6,force*(1+.18*clamp(wear,0,1)));
+    const torso=spring(age,.5,end,hit.zone==="body"?22:28)*response;
+    const neck=spring(age,brow?1:palm?1.5:2.5,end,palm?36:31)*response;
     if(!torso&&!neck)return zero();
     const head=hit.zone==='head',body=hit.zone==='body';
     const fold=body ? .17 : head ? (brow ? -.112 : -.064) : .045;

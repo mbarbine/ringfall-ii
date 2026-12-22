@@ -95,7 +95,7 @@ The pad follows the wrestler you control. Standing attacks, Jump, Headbutt and t
 ### Climb and attack from above
 
 - Walk into a turnbuckle and tap the gold **Climb corner** shortcut. Use **Exit ring** separately. If Cover is available, the climb shortcut can still select the post.
-- At the top, look for gold **Ringside** choices when the opponent is outside and in range. Punch launches an elbow, Kick a dive kick, Jump a crossbody and Grab a splash. Release the stick for the standard dive. Hold Guard for available flips. The opponent can still move or defend. **Action** climbs down.
+- In new local matches you can stay on the turnbuckle until you choose to leave or an opponent knocks or pulls you off. At the top, look for gold **Ringside** choices when the opponent is outside and in range. Punch launches an elbow, Kick a dive kick, Jump a crossbody and Grab a splash. Release the stick for the standard dive. Hold Guard for available flips. The opponent can still move or defend. **Action** climbs down.
 - Approach a marked wall, cage or tree from its accessible face, or step up to an intact supported object with empty hands and at least ten stamina. Look for **Climb** followed by the support name. When the primary Action button also reads **Climb**, it takes the same route. Occupied or broken supports cannot be mounted this way.
 
 ## Additional calls

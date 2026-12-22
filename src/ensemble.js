@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {groundRoll} from "./ground-roll.js";
 import {surfaceContact} from './surface-contact.js';
 import {supportBrokenTable} from './board-footing.js';
 import {climbPose} from "./climb-pose.js";
@@ -39,7 +40,7 @@ import {powerbombRecoil} from "./powerbomb-recoil.js";
 import {conditionBreath} from "./condition-presentation.js";
 import {impactSettle} from "./impact-settle.js";
 import {applySpineRecoil} from "./spine-recoil.js";
-import {fitCornerContacts} from "./corner-contact-fit.js";
+import {fitCornerContacts,seatCorner} from "./corner-contact-fit.js";
 import {fitCornerReach} from "./corner-reach-fit.js";
 import {venues} from "./league.js";
 import {contactEnd} from "./exchange.js";
@@ -84,6 +85,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.reducedMotion=reduced;
     actor.impactAccent=reduced?null:impactAccent(m,f);
     pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m),m);
+    if(m.version>=39)seatCorner(actor,f,venues[m.options.venue],m.tick);
     if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
     if(m.version>=39&&!reduced&&!gear){
       conditionBreath(actor,f,m.tick);
@@ -207,9 +209,11 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       releaseRail(actor,f,m);
       flightSupport(actor,f);
       finishContacts(actor,m.tick,f);
+      if(!reduced)groundRoll(actor,f);
       if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
       if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);
       if(extended(m)&&["throw","thrown","carried","carrier"].includes(f.mode))releaseTwist(actor);
+      if(extended(m)&&f.mode==="attack"&&moveAt(f.action,m.version)?.animationKey==="kick")releaseTwist(actor);
     }
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
     if(rigid){
@@ -241,5 +245,5 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones,true);
   }
   if(m.version>=39)resolveClothContact(actors,meshClimb(m),extended(m)&&!reduced?m.tick:null);
-  if(extended(m))surfaceContact(actors,m);
+  if(extended(m))surfaceContact(actors,m,reduced);
 }

@@ -308,7 +308,9 @@ export class ImpactFX {
         const size=!firstBell?(red?1.14:1)*(.006+(i%5)*.0023)*(1-(t/life)**2):red ? (.00135+.00395*radius**3)*(mist?.81:1)*(.84+.16*volume)*
           (1-(t/life)**4) : (mat?.004:mist?.0016:.0024)*(1+radius)*(1-(t/life)**2);
         const accent=sprayAccent(m.version,red,mist,guard,i,age);
-        const readability=m.version>=39&&red&&!guard?1.62:1;
+        // Help the first few visible droplets survive the compact stride.
+        const readability=m.version>=39&&red&&!guard?
+          1.62+.24*Math.max(0,1-age/.24)*strength:1;
         const visibleSize=(size*(1+1.55*accent)+.0026*accent)*standingMarkedScale(standing,red,hit.impulse,accent)*readability*sizeScale;
         const vertical=vy*(1-drag*travel)-9.81*travel;
         const horizontal=Math.hypot(vx,vz)*(1-drag*travel);

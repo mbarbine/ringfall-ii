@@ -38,3 +38,22 @@ export function fitCornerContacts(actor,f,venue){
   }
  }
 }
+
+// The grab zone is wider than a planted leg can reach. Transfer the
+// rendered stance onto both spans as the first boot leaves the canvas.
+export function seatCorner(actor,f,venue,tick){
+ if(!venue?.ring)return;
+ const flight=f.mode==='attack'&&f.airFrom?.lift&&!f.airFrom.support&&!f.airFrom.fromOutside?f.airFrom:null;
+ const exit=actor.cornerDismount;
+ const start=flight||f;
+ const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const weight=f.mode==='perched'&&!f.outside?ease(f.age/11):
+  flight?ease((flight.lift*20-3)/11)*(1-ease(f.age/10)):
+  exit?1-ease((tick-exit.start)/exit.duration):0;
+ if(!weight||Math.abs(Math.abs(start.x)-venue.x)>.85||Math.abs(Math.abs(start.z)-venue.z)>.85)return;
+ for(const k of ['x','z']){
+  const anchor=Math.sign(start[k])*(venue[k]-.22);
+  actor.root.position[k]+=(anchor-start[k])*weight;
+ }
+ actor.root.updateMatrixWorld(true);
+}

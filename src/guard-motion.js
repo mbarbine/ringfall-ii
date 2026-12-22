@@ -79,11 +79,10 @@ export function guardBody(actor,g,heightDelta){
     return;
   }
   // Settle into cover even before a threat selects a block lane.
-  if(lane==="guard"){
-    pivot.position.y-=.042;
-    chest?.rotateX(.085);
-    head?.rotateX(.063);
-  }
+  const cover=1-w;
+  pivot.position.y-=.055*cover;
+  chest?.rotateX(.10*cover);
+  head?.rotateX(.08*cover);
   const low=lane==="shin",body=lane==="ribs" || lane==="elbow";
   const wrap=lane==="shell" || lane==="temple";
   const turn=s*(((wrap?.235:body?.16:.085)+v*.058)*w+(.16+.09*v)*r-.26*brush);
@@ -109,11 +108,12 @@ export function guardHand(palm,g,side){
     palm.z-=(near?.056:.021)*w;
     return;
   }
-  if(lane==="guard"){
-    palm.y+=near?.066:.087;
-    palm.x-=side*.022;
-    palm.z-=.026;
-  }
+  // Maintain the shell until the active read takes its weight. A
+  // distant wind-up must not make the defender drop both hands.
+  const cover=1-w;
+  palm.y+=(near?.074:.092)*cover;
+  palm.x-=side*.025*cover;
+  palm.z-=.028*cover;
   palm.x+=.018*shift;
   palm.y+=side*.025*shift;
   palm.z+=side*.027*shift;

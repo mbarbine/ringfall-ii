@@ -287,6 +287,7 @@ export function createMatch(options = {}) {
     match.options.portableStrikes=portableStrikePolicy;
   if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
     match.options.equipmentPolicy=equipmentPolicy;
+    if(options.holdCorner===true)match.options.holdCorner=true;
     if([traversalPolicy,freePolicy,meshPolicy,originalMesh].includes(options.traversal))match.options.traversal=options.traversal;
     match.options.portableStrikes=portableStrikePolicy;
   }
@@ -2537,7 +2538,7 @@ function performAction(m, f, p, input, human=false) {
         return;
       }
       if (!f.outside && edgeX && edgeZ) {
-        state(f, "perched", m.version>=5?210:0, null, p.slot);
+        state(f, "perched", m.options.holdCorner && human ? Number.MAX_SAFE_INTEGER : m.version>=5?210:0, null, p.slot);
         emit(m, "climb", f, p, "Top rope");
         return;
       }

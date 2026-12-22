@@ -10,6 +10,8 @@ export function bindClothContact(pattern,cloth,body,bones){
   const {geometry:g,h,sourceIndex,inside}=pattern;
   const {position,skinIndex,skinWeight,clothPattern:cut,limbWeight:limb}=g.attributes;
   const count=position.count;
+  const lastCloth=new Float32BufferAttribute(new Float32Array(count*3),3).setUsage(DynamicDrawUsage);
+  g.setAttribute("frLastCloth",lastCloth);
   const rest=position.array.slice(),world=new Float32Array(rest.length),start=world.slice();
   const weights=skinWeight.array.slice(),indices=skinIndex.array.slice();
   const joints=cloth.skeleton.bones,matrices=joints.map(()=>new Matrix4());
@@ -152,6 +154,7 @@ export function bindClothContact(pattern,cloth,body,bones){
     skinIndex.needsUpdate=skinWeight.needsUpdate=true;
   }
   function commit(full=false){
+    if(full){lastCloth.array.set(mesh.sweep?.prior!=null?mesh.sweep.from:world);lastCloth.needsUpdate=true;}
     const p=position.array;
     clear();
     setFrame(full&&pelvis>=0);
@@ -190,7 +193,7 @@ export function bindClothContact(pattern,cloth,body,bones){
     }
     if(fitted)for(let i=0;i<twins.length;i+=2){
       const k=twins[i],j=twins[i+1];
-      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<.0005**2){
+      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<.00005**2){
         world[k]=world[j];world[k+1]=world[j+1];world[k+2]=world[j+2];
         p[k]=p[j];p[k+1]=p[j+1];p[k+2]=p[j+2];
       }

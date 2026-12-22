@@ -47,3 +47,31 @@ for(const id of ['atlas','chelsea','chad','wrecking_ball']){
   }
  });
 }
+
+test('outer edge of the climb zone plants both boots and releases smoothly into a dive',()=>{
+ const ids=['chad','dale'],v=venues.dome;
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const m=createMatch({mode:'singles',venue:'dome',seed:17,ids});
+  const [f,p]=m.players,rigs=ids.map(fittedActor),actor=rigs[0];
+  try{
+   Object.assign(f,{x:sx*(v.x-.63),z:sz*(v.z-.63),angle:Math.atan2(-sx,-sz)});
+   Object.assign(p,{x:0,z:0});
+   for(let tick=0;tick<=21;tick++){
+    step(m,{0:tick?{}:{act:'action'},1:{}});
+    poseCard(rigs,m);
+   }
+   assert.equal(f.mode,'perched');
+   const marks=cornerContactTargets(v,f,actor.motion.lead);
+   for(const c of actor.contacts){
+    const t=marks.find(m=>m.side===c.side).foot;
+    const goal=new Vector3(t.x,t.y+c.ankle.y,t.z);
+    assert.ok(c.leg.tip.getWorldPosition(new Vector3()).distanceTo(goal)<.04);
+   }
+   const last=actor.root.position.clone();
+   step(m,{0:{act:'kick'},1:{}});
+   assert.equal(f.mode,'attack');
+   poseCard(rigs,m);
+   assert.ok(actor.root.position.distanceTo(last)<.15);
+  }finally{rigs.forEach(a=>a.release());}
+ }
+});

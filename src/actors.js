@@ -1,3 +1,4 @@
+import {releaseHistory} from "./surface-history.js";
 import {freeClimb} from "./support-map.js";
 import {sparring} from "./sparring.js";
 import {browDelivery} from "./strike-delivery.js";
@@ -276,6 +277,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     },
     travel: new T.Vector3(),
     release() {
+      releaseHistory(this);
       if (released) return;
       released = true;
       for (const m of gear) {
