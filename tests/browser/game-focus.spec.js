@@ -1,8 +1,6 @@
 // tests/browser/game-focus.spec.js
 import {test,expect} from '@playwright/test';
-import {execFileSync} from 'node:child_process';
-import {realpathSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {readSourceIdentity} from './source-identity.mjs';
 
 const software=process.env.FRWF_SOFTWARE_COMPOSITOR==='1';
 const poll={timeout:software?45000:15000,intervals:[100,250,500]};
@@ -58,20 +56,7 @@ async function focusState(page,trace,stage){
 }
 
 async function capture(page,info,trace,log){
-  const projectRoot=realpathSync(fileURLToPath(new URL('../../',import.meta.url)));
-  let gitHead=null,dirty=null,gitError=null,gitTopLevel=null,ambientGitHead=null;
-  try{
-    const options={cwd:projectRoot,encoding:'utf8',stdio:['ignore','pipe','pipe']};
-    gitTopLevel=execFileSync('git',['rev-parse','--show-toplevel'],options).trim();
-    const observedHead=execFileSync('git',['rev-parse','HEAD'],options).trim();
-    if(realpathSync(gitTopLevel)===projectRoot){
-      gitHead=observedHead;
-      dirty=Boolean(execFileSync('git',['status','--porcelain'],options).trim());
-    }else ambientGitHead=observedHead;
-  }catch(error){gitError=error.stderr?.toString().trim()??error.message;}
-  const evidence={sourceRevision:process.env.FRWF_EVIDENCE_REVISION??(gitHead?gitHead+(dirty?'+dirty':''):null),
-    projectRoot,gitTopLevel,gitHead,ambientGitHead,dirty,gitError,
-    sourceManifest:process.env.FRWF_EVIDENCE_SOURCE_MANIFEST??null,
+  const evidence={...readSourceIdentity(),
     browser:page.context().browser()?.version(),viewport:page.viewportSize(),
     softwareCompositor:software,input:'ordinary clicks and native keyboard events',
     trace,...log,observers:await report(page,false).catch(error=>({readError:error.message})),

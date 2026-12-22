@@ -21,6 +21,26 @@ test('both seats, actual authority events, receipts and fitted render data are d
  r.frames[0].players[0].fit.cornerSupport[0].weight=9;actors[0].qualification.cornerSupport[0].weight=0;
  assert.equal(a.report().frames[0].players[0].fit.cornerSupport[0].weight,.8);
 });
+test('policy evidence follows the observed card without mutating or retaining its authority',()=>{
+ const evidence=createGameplayEvidence();
+ for(const policy of [undefined,'recovery-v1','response-v2','timing-v3',undefined]){
+  const options={rules:39,mode:'singles',venue:'dome',ids:['chad','dale'],seed:17};
+  if(policy!==undefined)options.kineticPolicy=policy;
+  const m=createMatch(options),before=structuredClone(m);
+  evidence.authority(m);
+  const snapshot=evidence.report();
+  assert.equal(snapshot.metadata.kineticPolicy,policy??null);
+  assert.equal(evidence.report(true).metadata.kineticPolicy,policy??null);
+  snapshot.metadata.kineticPolicy='changed-by-reader';
+  assert.equal(evidence.report().metadata.kineticPolicy,policy??null);
+  assert.deepEqual(m,before,'Reading or modifying evidence must not change match authority');
+ }
+ evidence.reset();
+ assert.equal(evidence.report().metadata,null);
+ const unmarked=createMatch({rules:39,mode:'singles',venue:'dome',ids:['chad','dale'],seed:83});
+ evidence.authority(unmarked);
+ assert.equal(evidence.report(true).metadata.kineticPolicy,null);
+});
 test('captures stalled authority, render gaps, missing rigs, invalid samples and runtime faults',()=>{
  const a=createGameplayEvidence(),m=match(),actors=[rig(),rig()];
  a.frame(m,m,actors,10,2);a.frame(m,m,actors,6010,3);

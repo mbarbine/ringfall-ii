@@ -1,7 +1,7 @@
 // tests/browser/full-speed-liveness.spec.js
 import {test,expect} from '@playwright/test';
-import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
+import {readSourceIdentity} from './source-identity.mjs';
 
 // Wall time alone cannot cover a trigger on the frozen 60 Hz authority clock.
 const activeMs=30_000,requiredAuthorityTicks=600,authorityHz=60,stallMs=5_000;
@@ -31,7 +31,7 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
   test.setTimeout(300_000);
   const errors=[],logs=[],assets=[],samples=[],inputs=[];
   let initial=null,latest=null,renderer=null,startedAt=null,screenshotError=null,renderedAfterOpening=[];
-  const gitHead=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  const source=readSourceIdentity();
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{
     if(/FRWF runtime fault|shader error|error compiling|validate_status/i.test(message.text()))logs.push(message.text());
@@ -53,7 +53,7 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
     await page.locator('#quick').click();
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
     await expect(page.locator('#pace')).toHaveText('1×');
-    // The first genuine input releases Quick Match's opening-input wait.
+    // Establish the first genuine strike before measuring active combat.
     await bounded(()=>page.keyboard.press('j'),'Opening Punch');
     await expect.poll(async()=>{
       initial=await read(page);
@@ -97,8 +97,8 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
       expect(r.invalid,JSON.stringify(r.issues)).toBe(0);
       expect(latest.visual.invalid).toBe(0);
       expect(r.faults).toEqual([]);expect(errors).toEqual([]);expect(logs).toEqual([]);expect(assets).toEqual([]);
-      // The all-card maximum includes the inactive opening-input wait. Preserve it
-      // in the artifact; active heartbeats and newly observed frames judge combat.
+      // Preserve all-card startup measurements in the artifact; active
+      // heartbeats and newly observed frames judge ongoing combat.
       if(observedFrame)expect(r.lastFrame.gapMs,'active observed frame gap').toBeLessThan(stallMs);
       expect(r.maxClockStallMs,'authority stalled').toBeLessThan(stallMs);
       for(const name of ['frame','input','authority','render']){
@@ -128,13 +128,13 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
       await info.attach('full-speed-match',{body:await page.screenshot({timeout:5000}),contentType:'image/png'});
     }catch(error){screenshotError=error.message;}
     await info.attach('full-speed-liveness',{
-      body:JSON.stringify({sourceRevision:process.env.FRWF_EVIDENCE_REVISION??gitHead,gitHead,
+      body:JSON.stringify({...source,
         browser:page.context().browser()?.version(),viewport:page.viewportSize(),renderer,requiredActiveMs:activeMs,
         requiredAuthorityTicks,authorityHz,observedWallMs:wallMs,
         startupFrameEvidence:{qualified:false,
           preObservationMaxFrameGapMs:initial?.gameplay?.maxFrameGapMs??null,
           preObservationMaxClockStallMs:initial?.gameplay?.maxClockStallMs??null,
-          scope:'All-card measurements include inactive opening-input wait. Retained separately without cold-start qualification.'},
+          scope:'All-card measurements include startup before the observation window. Retained separately without cold-start qualification.'},
         observedAuthorityTicks:ticks,observedSimulatedSeconds:ticks===null?null:ticks/authorityHz,
         observedTicksPerSecond:wallMs>0&&ticks!==null?ticks*1000/wallMs:null,
         observationGaps:distribution(samples.map(sample=>sample.sampleGapMs)),

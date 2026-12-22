@@ -34,7 +34,7 @@ export function createGameplayEvidence(limit=600){
  function authority(m){
   if(!m||!Array.isArray(m.players))return;
   for(const alert of pairMotion.sample(m))issue(alert.code,alert);
-  metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
+  metadata={rules:m.version,venue:m.options?.venue,seed:m.options?.seed,mode:m.options?.mode,drill:m.options?.drill,kineticPolicy:m.options?.kineticPolicy??null,movementTuning:m.options?.movementTuning?{...m.options.movementTuning}:null};
   latest={tick:m.tick,phase:m.phase,players:m.players.map(state),lock:m.lock?{...m.lock}:null,
     table:m.table?{x:m.table.x,z:m.table.z,broken:!!m.table.broken}:null,
     objects:(m.objects??[]).map(o=>({kind:o.kind,x:o.x,z:o.z,outside:!!o.outside,

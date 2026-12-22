@@ -1,5 +1,7 @@
 // tests/browser/match-entry-regression.spec.js
 import {test,expect} from "@playwright/test";
+// Slow software rendering gets more observation time, with the same clock target.
+const completionTimeout=process.env.FRWF_SOFTWARE_COMPOSITOR==="1"?60000:18000;
 
 for(const id of ["quick","start","first-exchange","gym","open-rules-exhibition"]){
   test("match launcher #"+id+" opens a real rendered card",async({page})=>{
@@ -23,7 +25,7 @@ for(const id of ["quick","start","first-exchange","gym","open-rules-exhibition"]
       await expect.poll(async()=>{
         const [min,sec]=(await page.locator("#clock").innerText()).split(":").map(Number);
         return min*60+sec;
-      },{timeout:18000}).toBeLessThan(294);
+      },{timeout:completionTimeout}).toBeLessThan(294);
       await expect(page.locator("#overlay")).toBeHidden();
     }
     expect(errors).toEqual([]);
