@@ -70,9 +70,14 @@ trap 'rmdir .frwf-checkout.lock' EXIT
     # test:rooms includes its own build when run standalone.
     node tests/rooms.integration.mjs
   fi
-  for asset in dist/index.html dist/exhibition.html dist/assets dist/characters dist/kit dist/audio; do
+  for asset in dist/index.html dist/exhibition.html dist/assets dist/characters dist/portraits dist/kit dist/audio; do
     [[ -s "$asset" ]] || { echo "Missing build output $asset" >&2; exit 1; }
   done
+  node --input-type=module -e '
+    import {readDeploymentAssets} from "./tools/release-evidence.mjs";
+    const manifest=await readDeploymentAssets("dist","public");
+    console.log("Build inventory ready for "+manifest.files.size+" static files.");
+  '
 )
 
 # The root configuration owns production, including AI, cron, Durable Objects,

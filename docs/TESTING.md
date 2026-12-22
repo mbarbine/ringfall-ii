@@ -119,7 +119,20 @@ No fabricated records or automatic approval. [Coverage](GAMEPLAY-COVERAGE.md), [
 
 `./cloudflare-deploy.sh --fast` checks frwf2.ja1.io first. Only an HTTP 403 with
 `cf-mitigated: challenge` permits a fresh check on plathorm-frwf-2.phear.workers.dev.
-That receipt verifies the production Worker ID, package, rules, both entry pages
-and referenced JS/CSS bytes. It reports `customDomainStatus: "unverified"`.
+That receipt verifies the production Worker ID, package, rules and the full static build on that origin. It reports `customDomainStatus: "unverified"`.
 Check the custom domain separately before claiming public availability.
 Ordinary 403s still fail. Full and skip-tests deployments require the custom domain.
+
+Every deploy mode compares the public files with their copies in `dist` before
+upload. After publication the verifier checks the type and SHA-256 of every
+served file, including the HTML, lazy modules, character models, portraits and
+audio. It checks the Worker version again after the last file. The `assets` list
+and `entryAssetDigest` cover entry dependencies as before. Use `staticFiles`,
+`staticBytes` and `staticDigest` for the complete inventory. Workers consumes
+`_headers` as configuration. The verifier ignores macOS `.DS_Store` files.
+
+Each complete check transfers roughly 128 MB before compression. Four requests
+can run concurrently. The check confirms delivery from the verifier’s location.
+Run `npm run test:browser -- tests/browser/desk-startup.spec.js` for the
+separate browser checks covering roster startup, a missing dependency,
+persistent HTTP 403, manual retry and match entry with restricted devices.

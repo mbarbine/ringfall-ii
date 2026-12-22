@@ -136,7 +136,7 @@ The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art
 | `--dry-run --skip-tests` | Shortest wrapper check. Still installs dependencies, rebuilds, checks required output and bundles |
 | `--help` | Prints usage |
 
-The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It requires the live ID, package version, rules, both HTML entry references and JavaScript response types. If it exits after upload, inspect production before repeating the command.
+The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It checks the Worker ID, package and rules before and after downloading the [complete static build](TESTING.md#fast-deployment-and-cloudflare-challenges). Check the origin and any custom domain warning alongside the file count, byte count and digest. If it exits after upload, inspect production before repeating the command.
 
 ### Settle and pin
 

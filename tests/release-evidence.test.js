@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtemp, mkdir, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {verifyDeployment,entryAssets,qualifyRollout,readReleaseAssets} from "../tools/release-evidence.mjs";
+import {readDeploymentAssets,verifyDeployment,entryAssets,qualifyRollout,readReleaseAssets} from "../tools/release-evidence.mjs";
 
 const main="/assets/index-AZ_01bcd.js",show="/assets/exhibition-Ab_c0123.js",
   shared="/assets/shared-ZX12_0ab.js",css="/assets/index-10abcdef.css";
@@ -32,7 +32,7 @@ async function fixture(t) {
     if (path==="/" || path==="/exhibition.html")return new Response(path==="/"?mainHtml:showHtml);
     return new Response(files[path],{headers:{"content-type":path.endsWith(".css")?"text/css":"text/javascript"}});
   };
-  return {options:{site,workerVersion,version,rules,manifest,fetchImpl},paths};
+  return {options:{site,workerVersion,version,rules,manifest,fetchImpl},paths,dist};
 }
 
 test("discovers browser modules, shared preload and CSS without treating comments as assets",()=>{
@@ -170,4 +170,50 @@ test("ordinary denials never switch origins",async t=>{
     return new Response(null,{status:403});
   };
   await assert.rejects(verifyDeployment(options,"fast"),/HTTP 403/);
+});
+
+test("the deploy inventory checks copied art, lazy code, and the served HTML body",async t=>{
+  const {options,dist,paths}=await fixture(t);
+  const source=await mkdtemp(join(tmpdir(),"frwf-source-"));
+  t.after(()=>rm(source,{recursive:true,force:true}));
+  const model="/characters/boots.glb",portrait="/portraits/king.webp",lazy="/assets/lazy-01234567.js";
+  const extras={[model]:["rig","model/gltf-binary"],[portrait]:["face","image/webp"],[lazy]:["export {}","text/javascript"]};
+  for(const root of [source,dist]){
+    await mkdir(join(root,"characters"));
+    await mkdir(join(root,"portraits"));
+    await writeFile(join(root,"_headers"),"/*");
+    await writeFile(join(root,model),"rig");
+  }
+  await writeFile(join(dist,lazy),extras[lazy][0]);
+  await writeFile(join(source,portrait),"face");
+  await assert.rejects(readDeploymentAssets(dist,source),/Missing or altered.*king.webp/);
+  await writeFile(join(dist,portrait),"face");
+  options.manifest=await readDeploymentAssets(dist,source);
+  const serve=options.fetchImpl;
+  let bad="";
+  options.fetchImpl=(url,opt)=>{
+    const path=url.pathname;
+    if(extras[path]){
+      paths.push(path);
+      const [data,type]=extras[path];
+      if(bad===path && path===lazy)return new Response("",{status:404});
+      return new Response(bad===path?"bad":data,{headers:{"content-type":type}});
+    }
+    if(["/","/exhibition.html"].includes(path))
+      return new Response((path==="/"?mainHtml:showHtml)+(bad===path?" ":""),{headers:{"content-type":"text/html"}});
+    return serve(url,opt);
+  };
+  const receipt=await verifyDeployment(options,"fast");
+  assert.equal(receipt.staticFiles,9);
+  assert.equal(receipt.assets.length,4);
+  assert.match(receipt.staticDigest,/^[0-9a-f]{64}$/);
+  assert.equal(receipt.staticBytes,[...options.manifest.files.values()].reduce((n,f)=>n+f.bytes,0));
+  for(const path of [...Object.keys(extras),...Object.keys(files)])
+    assert.equal(paths.filter(p=>p===path).length,1);
+  assert.ok(!paths.includes("/_headers"));
+  for (const [path,reason] of [[model,/digest mismatch.*boots.glb/],[portrait,/digest mismatch.*king.webp/],
+    [lazy,/lazy-01234567.js HTTP 404/],["/",/HTML mismatch/]]){
+    bad=path;
+    await assert.rejects(verifyDeployment(options,"fast"),reason);
+  }
 });
