@@ -571,7 +571,7 @@ export class Arena {
       m.showcase==null && !replayEvent && !tabletop && !this.minimizeMotion.matches;
     this.bellTime=atBell?(this.bellTime??0)+dt*60:0;
     const poseTick=atBell?this.bellTime:m.tick;
-    const house=atBell?{...m,tick:poseTick}:m;
+    const house=atBell?{...m,tick:poseTick,atBell:true}:m;
     Object.assign(this.presentationFrame??={}, {tick:m.tick,poseTick,seed:m.options.seed,
       venue:m.options.venue,rules:m.version,phase:m.phase,showcase:m.showcase??null,
       replay:!!replayEvent});

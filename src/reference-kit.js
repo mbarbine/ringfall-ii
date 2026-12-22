@@ -96,6 +96,11 @@ export const chadFace=`
     fade*=smoothstep(.102,.139,frLocal.z);
     float socket=length(vec2((abs(d.x)-frEyeCenter.x)/.018,d.y/.008));
     fade*=smoothstep(.78,1.37,socket);
+    // The publicity still contains teeth. Let the fitted lips and arch
+    // take over locally as the mouth opens, leaving the moustache intact.
+    vec2 mouthUV=vec2((1.-vMapUv.y)*1024.-528.7,vMapUv.x*1024.-857.6);
+    float lips=1.-smoothstep(.74,1.15,length((mouthUV-vec2(0.,78.))/vec2(26.,21.)));
+    fade*=1.-lips*smoothstep(.0,.15,frMouth.z);
     vec3 tone=pow(max(portrait,vec3(.001)),vec3(.72))*vec3(.84,.9,.96);
     diffuseColor.rgb=mix(diffuseColor.rgb,tone,.77*fade);
   }

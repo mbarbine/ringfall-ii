@@ -1,5 +1,7 @@
 // src/closeup.js
 import {arcs} from "./infighting.js";
+import {facePerformance} from "./face-performance.js";
+import {applyFace} from "./face-rig.js";
 import {facialEffort} from "./athletic-motion.js";
 import {fighterCondition} from "./condition-presentation.js";
 import {hairContacts,strandFields,strandContact} from "./filaments.js";
@@ -23,6 +25,14 @@ export const faceLayer = `
       float pores = fract(sin(dot(floor(face*1.9), vec2(24.3,71.5)))*438.32);
       float broken = sin(face.x*.53 + sin(face.y*.57))*sin(face.y*.77+face.x*.18);
       float rim = length((e-vec2(3.,6.))/vec2(21.,13.));
+      // Cheek compression and the outer eye crease follow the same lift
+      // as the actual skin. Let the injury pass cover them afterwards.
+      float joy=max(frMouth.x,0.)*frMouth.y;
+      float cheekPad=1.-smoothstep(.14,1.,length((e-vec2(3.,22.))/vec2(26.,21.)));
+      float crease=abs(e.y-3.-(e.x-14.)*.25);
+      float crinkle=(1.-smoothstep(.1,1.4+pixel,crease))*smoothstep(11.,17.,e.x)
+        *(1.-smoothstep(17.,30.,e.x));
+      diffuseColor.rgb*=1.+joy*(cheekPad*vec3(.102,.025,.015)-.14*crinkle);
       float bruise = (1.-smoothstep(.25,1.35,rim+.094*broken)) * smoothstep(.09,.76,max(wear,frModern*headDamage));
       float temple=length((e-vec2(16.,5.))/vec2(17.,22.));
       float contusion=frModern*smoothstep(.32,.94,headDamage)*(1.-smoothstep(.24,1.13,temple+.08*broken));
@@ -124,9 +134,17 @@ export const faceLayer = `
       vec3 lid = texture2D(map,vec2(.855,.485)).rgb * .82;
       float arch=1.-clamp(eye.x*eye.x/240.,0.,1.);
       float lidLine=(3.45*arch-.26+.045*eye.x*sign(frLocal.x))*(1.-closed)-4.*closed;
+      // During a held wince the lash must meet the lower lid in one arc.
+      // Match the skin around the socket instead of leaving a pale globe.
+      float shut=smoothstep(.16,.52,frLook.y)*smoothstep(.0,.05,frMouth.y);
+      float injury=frLocal.x<0.?max(frWear.x,frHeadInjury.x):max(frWear.y,frHeadInjury.y);
+      lid*=mix(vec3(1.),vec3(.45,.18,.25),shut*smoothstep(.10,.70,injury));
+      lid*=1.-shut*(.22+.23*smoothstep(.0,4.,eye.y));
+      lidLine=mix(lidLine,-.42-1.57*arch+.045*eye.x*sign(frLocal.x),shut);
+      closed=max(closed,shut);
       float top=smoothstep(lidLine-.6,lidLine+.35,eye.y);
-      float lowerLid=-4.25*arch-.92;
-      float bottom=1.-smoothstep(lowerLid,-3.72*arch-.21,eye.y);
+      float lowerLid=-4.25*arch-.92+arch*(1.-closed)*(1.62*frMouth.y+2.65*frEyes.y);
+      float bottom=1.-smoothstep(lowerLid,lowerLid+.53*arch+.71,eye.y);
       // Keep the lower wet line inside the eyelids as they close. The
       // corners are warmer and sit in the shadow of the socket.
       float corner=smoothstep(6.,14.,abs(eye.x));
@@ -153,7 +171,7 @@ export function faceUniforms(id = "chad") {
   const brow = new Vector2((seed%97)/49-1, ((seed>>>8)%89)/45-1);
   return { iris: {value:iris}, look:{value:new Vector2()}, brow:{value:brow} };
 }
-export function expression(surface, f, tick, partner, rules=0) {
+export function expression(surface, f, tick, partner, rules=0, card=null, reduced=false) {
   const t = (tick + 37*f.slot + f.id.length*11) % 221;
   const blink = Math.exp(-((t - 60)**2)/6);
   const since = f.reaction?.zone === "head" ? tick - f.reaction.t : Infinity;
@@ -178,10 +196,13 @@ export function expression(surface, f, tick, partner, rules=0) {
   surface.jaw.value = .22*breath + Math.max(.78*wince,.56*strain,.75*gasp,.84*tied) + (f.mode==="taunt" ? .64*Math.sin(Math.PI*f.age/f.duration)**2 : 0);
   if(rules>=39 && !f.exploring){
     const condition=fighterCondition(f),effort=facialEffort(f,tick,condition.reserve);
+    const cue=facePerformance(card,f,condition,reduced);
+    applyFace(surface.face,cue);
+    if(f.salute&&cue)surface.look.value.x*=1-.82*f.salute.amount;
     const soreness=.23*Math.max(0,(condition.regions.head??0)-.28)/.72;
     surface.look.value.y=Math.max(surface.look.value.y,effort.eyes,soreness);
     surface.jaw.value=Math.min(1,Math.max(surface.jaw.value,effort.jaw));
-  }
+  }else applyFace(surface.face,null);
 }
 
 export function groom(mesh, id) {

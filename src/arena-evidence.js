@@ -21,6 +21,12 @@ export function arenaEvidence(arena,m) {
     schema:1,tick:arena.presentationFrame?.tick??null,authorityTick:m.tick,
     frame:copy(arena.presentationFrame),rules:m.version,seed:m.options.seed,venue:m.options.venue,
     quality:arena.quality??'auto',reduced:!!arena.minimizeMotion?.matches,
+    faces:(arena.actors??[]).map(actor=>{
+      const face=actor.surfaces?.[0]?.face;
+      return {id:actor.id,family:face?.cue?.family??null,variant:face?.cue?.variant??null,
+        corners:face?.mouth.value.x??0,cheeks:face?.mouth.value.y??0,
+        opening:face?.mouth.value.z??0,arch:!!face?.teeth?.visible};
+    }),
     official,board:copy(arena.houseBoard?.userData.cue),apron:copy(arena.apronCue),
     ribbons:copy(arena.ribbonCue),ribbonPaints:arena.ribbonPaints??0,ribbonLines:copy(arena.ribbonLines),
     boardLine:arena.houseBoard?.userData.line??null,

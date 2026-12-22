@@ -33,6 +33,7 @@ import {cornerClimb,cornerTakeoffHeight} from "./paired-motion.js";
 import {beginCornerDismount,beginCornerInterruption,cornerDismountActive,cornerInterruptionHeight} from "./corner-dismount.js";
 import {cornerThreat,cornerThreatArm} from "./corner-threat.js";
 import { pressPhase, pressBody, pressLimb } from "./press-pose.js";
+import {fitTeeth} from "./face-rig.js";
 import { expression, groom } from "./closeup.js";
 import { articulate } from "./anatomy.js";
 import { fitPads } from "./ring-gear.js";
@@ -200,6 +201,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
     }
   }
   const gear = [];
+  fitTeeth(root,bones.head,surfaces[0],gear);
   fitCirclet(root,bones.head,surfaces[0],gear,creation);
   const fibres=typeof document==="undefined"?null:fitFibres(root,bones.head,hairMesh,surfaces[0],gear,id);
   if(id==="mondo" && !creation && surfaces[0])fitMondoWrap(root,bones.head,surfaces[0],gear);
@@ -296,7 +298,7 @@ function aim(actor, j, x, y, z) {
     .multiply(actor.rest.get(b));
   b.updateWorldMatrix(false, false);
 }
-export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil = 0) {
+export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil = 0, card = null) {
   configureJoints(a,a.rules);
   // Start every sample from the hand and boot bind rotations. Limiting a
   // fast tip on the previous frame must never change the next local pose.
@@ -623,7 +625,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   for (const surface of a.surfaces) {
     surface.modern.value=a.rules>=39?1:0;
     surface.firstBell.value=a.rules>=31?1:0;
-    expression(surface,f,tick,partner,a.rules);
+    expression(surface,f,tick,partner,a.rules,card,a.reducedMotion);
     updateAthlete(
       surface,
       f,

@@ -67,7 +67,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.diveReaction=reduced?null:diveResponse(m,f);
     actor.reducedMotion=reduced;
     actor.impactAccent=reduced?null:impactAccent(m,f);
-    pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m));
+    pose(actor,f,m.tick,partner,blood,gear,reduced?0:powerbombRecoil(f,m),m);
     if(actor.qualification&&actor.cornerDismount)actor.qualification.cornerDismount={...actor.cornerDismount};
     if(m.version>=39&&!reduced&&!gear){
       conditionBreath(actor,f,m.tick);
