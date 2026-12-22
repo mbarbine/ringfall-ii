@@ -8,7 +8,7 @@ import {prepareRagdoll,resolveRagdolls,rigidWindow} from './rigid-ragdoll.js';
 import {extended,freeClimb,meshClimb} from "./support-map.js";
 import {settleLanding} from "./landing-response.js";
 import {activeBody,support} from "./active-body.js";
-import {clearCarryArms,clearCarryLegs,clearThrow,releaseTwist,clearChamber,openStance} from './carry-clearance.js';
+import {clearCarryArms,clearCarryLegs,clearThrow,releaseTwist,clearChamber,limitDrive,openStance} from './carry-clearance.js';
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
@@ -151,6 +151,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
   if(extended(m))for(const f of m.players){
     if(f.mode==="carried"&&f.rack)clearCarryLegs(actors[f.slot],actors[f.target]);
     if(f.mode==="thrown")clearThrow(actors[f.slot],actors[f.target],f,m.players[f.target]);
+    // Body dives and held items have their own contact targets.
+    if(f.mode==="attack"&&!f.flight&&f.action!=="spear"&&!heldPiece(m,f.slot)&&
+        f.target!=null&&m.players[f.target]?.mode==="ready"&&f.outside===m.players[f.target].outside)
+      limitDrive(actors[f.slot],actors[f.target]);
   }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
@@ -213,8 +217,11 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
       if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);
       if(extended(m)&&["throw","thrown","carried","carrier"].includes(f.mode))releaseTwist(actor);
-      if(extended(m)&&f.mode==="attack"&&moveAt(f.action,m.version)?.animationKey==="kick"){
-        if(!/knee|wizard/.test(f.action)&&actor.bracedKnee!==m.tick)clearChamber(actor);
+      const attack=extended(m)&&f.mode==="attack"?moveAt(f.action,m.version):null;
+      if(attack?.animationKey==="kick"){
+        const knee=/knee|wizard/.test(f.action);
+        if(actor.bracedKnee!==m.tick&&(!knee||!f.hit))
+          clearChamber(actor);
         releaseTwist(actor);
       }
     }

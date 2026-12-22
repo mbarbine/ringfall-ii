@@ -3,6 +3,7 @@ import {Vector3,Quaternion} from 'three';
 import {aimAt,plantBoot} from './contact.js';
 import {supportGrip} from './grip-fit.js';
 import {choreography} from './movebook.js';
+import {throws} from './spotbook.js';
 import {throwStage} from './performance.js';
 import {lowThrow} from './chain.js';
 import {smooth} from './motion.js';
@@ -94,7 +95,11 @@ export function clearThrow(receiver,owner,f,carrier){
   if(!gain)return;
   const width=trunk(owner);
   const span=receiver.contacts[0].leg.first;
-  const spinning=choreography(f.action)==='helicopter';
+  const family=choreography(f.action);
+  const spinning=family==='helicopter',cast=throws[f.action];
+  // A waist grip or a low bridge routes the inverted rib cage past
+  // the carrier's shoulder. High arches already clear it on their own.
+  const bridge=family==='bridge'&&(cast?.grip==='waist'||(cast?.grip==='bridge'&&cast.lift<.18));
   if(spinning&&!f.rear){
     // During a full turn the root stays on the mat. Carry the load in
     // front of the turning shoulders so the wrists need not pass through
@@ -135,11 +140,13 @@ export function clearThrow(receiver,owner,f,carrier){
     for(const p of [left,right,base,other.copy(base).add(axis)]){
       const t=Math.max(0,Math.min(1,radial.subVectors(p,joint).dot(link)/reach));
       radial.copy(joint).addScaledVector(link,t).add(lift).sub(p);
-      const min=(p===left||p===right ? .63 : .81)*width;
+      const shoulder=p===left||p===right;
+      const min=width*(bridge ? (shoulder ? .83 : 1.18) : (shoulder ? .63 : .81));
       const distance=radial.length();
       if(distance<min)lift.addScaledVector(radial.normalize(),min-distance);
     }
-    lift.clampLength(0,.19).multiplyScalar(gain);
+    const travel=bridge ? (cast.grip==='waist' ? .41 : .40) : .19;
+    lift.clampLength(0,travel).multiplyScalar(gain);
     receiver.pivot.position.add(lift.applyQuaternion(receiver.root.getWorldQuaternion(relative).invert()));
     receiver.pivot.updateWorldMatrix(true,true);
   }
@@ -249,5 +256,31 @@ export function clearChamber(actor){
   const other=actor.contacts.find(o=>o!==c);
   other.leg.upper.getWorldPosition(right);
   side.subVectors(left,right).normalize();
-  swivel(leg,side,leg.first*(-.32+.62*smooth((rise+.35)/.65)));
+  // Rotate around the hip-to-ankle line. A confirmed knee hit opts out
+  // so that its impact point, rather than the boot, owns the final bend.
+  const minimum=leg.first*(-.32+.99*smooth((rise+.35)/.65));
+  swivel(leg,side,minimum);
+}
+
+// Absorb excess forward lean before wrist IK. Never push the pelvis
+// behind its starting line just because the opponent moved closer.
+export function limitDrive(actor,partner){
+  const width=trunk(actor);
+  actor.root.getWorldPosition(joint);
+  partner.root.getWorldPosition(other);
+  side.subVectors(other,joint);side.y=0;
+  if(side.lengthSq()<.01)return;
+  side.normalize();
+  const drive=base.dot(side)-joint.dot(side);
+  if(drive<=0)return;
+  partner.bones.pelvis.getWorldPosition(joint);
+  partner.bones.chest.getWorldPosition(other);
+  if(axis.y<.14||other.y-joint.y<.14)return;
+  const gap=Math.min(joint.dot(side),other.dot(side))-base.dot(side)-Math.max(0,axis.dot(side));
+  const shift=Math.min(drive,.49,1.06*width-gap);
+  if(shift<=0)return;
+  actor.pivot.position.add(side.multiplyScalar(-shift).applyQuaternion(actor.root.getWorldQuaternion(relative).invert()));
+  actor.pivot.updateWorldMatrix(true,true);
+  actor.root.getWorldQuaternion(orientation);
+  for(const foot of actor.contacts)if(foot.phase!=null)plantBoot(foot,orientation,foot.roll??0);
 }

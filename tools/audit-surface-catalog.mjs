@@ -7,11 +7,8 @@ import {probeRoutes,probeMatDefenses} from './combat-route-probes.mjs';
 import {routes,route,resolution} from './ringside-routes.mjs';
 import {preload,fittedActor} from './grip-continuity.mjs';
 import {measureCloth} from './cloth-intersections.mjs';
-import {createMatch} from '../src/simulation.js';
 import {poseCard} from '../src/ensemble.js';
-import {moves} from '../src/league.js';
-import {actions} from '../src/mat-exchange.js';
-import {meshPolicy} from '../src/support-map.js';
+import {stageContact} from './surface-poses.mjs';
 
 const probes=[...probeRoutes(),...probeMatDefenses()];
 for(const [kind,verb] of routes)for(const seat of [0,1]){
@@ -30,25 +27,16 @@ for(const id of selected)assert.ok(catalog.has(id),'Unknown move '+id);
 let index=0;
 for(const row of catalog.values()){
   if(index++%n!==shard)continue;
-  const {id,category,throwTicks}=row;
+  const {id,category}=row;
   if(process.argv.includes("--kicks")&&row.binding!=="kick")continue;
   if(selected.size&&!selected.has(id))continue;
-  const mat=actions[id],move=moves[id];
-  const mode=mat?'mat':throwTicks?'throw':'attack';
-  const contact=mat?.contact??(throwTicks?Math.round(.55*throwTicks):Math.ceil(move.anticipationDuration*60));
-  const duration=mat?.end??throwTicks??Math.ceil(60*(move.anticipationDuration+move.activeDuration+move.recoveryDuration));
-  assert.ok(Number.isFinite(contact+duration),id);
-  const m=createMatch({ids,mode:'singles',venue:'turkey_dome',seed:17,traversal:meshPolicy});
-  m.options.traversal=meshPolicy;
-  const [a,b]=m.players;
-  Object.assign(a,{mode,action:id,duration,target:1,x:0,z:0,angle:Math.PI/2,actionStartedAt:0});
-  Object.assign(b,{mode:mat?'grounded':throwTicks?'thrown':'ready',target:0,x:throwTicks?.6:.94,z:0,angle:-Math.PI/2,duration,action:mat||throwTicks?id:null});
+  const {mode,ages,sample}=stageContact(row,ids,process.argv.includes("--dense"));
   // Never let the preceding move influence a new match's pose history.
   const actors=ids.map(fittedActor);
   try{
     const samples=[];
-    for(const age of [Math.max(0,contact-3),contact,contact+3]){
-      m.tick=a.age=b.age=age;
+    for(const age of ages){
+      const m=sample(age);
       poseCard(actors,m);
       for(const actor of actors)for(const bone of Object.values(actor.bones))
         assert.ok(bone.matrixWorld.elements.every(Number.isFinite),id);

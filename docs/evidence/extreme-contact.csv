@@ -1,0 +1,37 @@
+id,category,previous_flagged_ticks,original_sample_ticks,original_recheck_flags,consecutive_ticks,self_crossings,waist_crossings,pair_crossings,input_slot0_tick,input_slot1_tick,input_flagged_poses
+arc_kick,heavy,21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,,,
+blue_ridge_kick,flight,13,13 16 19,0,13 14 15 16 17 18 19,0,0,0,,,
+butterfly_side_kick,flight,15,15 18 21,0,15 16 17 18 19 20 21,0,0,0,,,
+butterfly_suplex,grapple,34,28 31 34,0,28 29 30 31 32 33 34,0,0,0,,,
+cascade_kick,flight,13,13 16 19,0,13 14 15 16 17 18 19,0,0,0,,,
+env_bin_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_case_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_chair_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_door_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_ladder_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_pallet_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_rail_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_speaker_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+env_steps_sweep,prop,18 21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,40,40,0
+fan_crescent_kick,heavy,19 22,16 19 22,0,16 17 18 19 20 21 22,0,0,0,,,
+faultline_kick,flight,17,17 20 23,0,17 18 19 20 21 22 23,0,0,0,,,
+gate_axe_kick,heavy,23,23 26 29,0,23 24 25 26 27 28 29,0,0,0,,,
+jade_gutwrench,grapple,28,28 31 34,0,28 29 30 31 32 33 34,0,0,0,,,
+jumping_side_kick,heavy,12,12 15 18,0,12 13 14 15 16 17 18,0,0,0,,,
+lantern_axe_kick,heavy,10,10 13 16,0,10 11 12 13 14 15 16,0,0,0,,,
+lockdown_axe_kick,heavy,24,21 24 27,0,21 22 23 24 25 26 27,0,0,0,,,
+lua_high_kick,heavy,24,21 24 27,0,21 22 23 24 25 26 27,0,0,0,,,
+overhead_kick,heavy,13,13 16 19,0,13 14 15 16 17 18 19,0,0,0,,,
+pendulum_high_kick,heavy,21,15 18 21,0,15 16 17 18 19 20 21,0,0,0,,,
+queixada_crescent_kick,heavy,24,18 21 24,0,18 19 20 21 22 23 24,0,0,0,,,
+rolling_gutwrench,grapple,31,31 34 37,0,31 32 33 34 35 36 37,0,0,0,,,
+rolling_thunder_kick,heavy,14,14 17 20,0,14 15 16 17 18 19 20,0,0,0,,,
+scythe_sweep,flight,13,10 13 16,0,10 11 12 13 14 15 16,0,0,0,,,
+shining_wizard_kick,heavy,12,12 15 18,0,12 13 14 15 16 17 18,0,0,0,,,
+split_boot_kick,flight,13,13 16 19,0,13 14 15 16 17 18 19,0,0,0,,,
+spring_uppercut,flight,22,19 22 25,0,19 20 21 22 23 24 25,0,0,0,,,
+stampede_kick,flight,11,11 14 17,0,11 12 13 14 15 16 17,0,0,0,,,
+switch_air_kick,flight,9,9 12 15,0,9 10 11 12 13 14 15,0,0,0,,,
+thread_gutwrench,grapple,33,27 30 33,0,27 28 29 30 31 32 33,0,0,0,,,
+tie_headbutt,clinch,9 12,6 9 12,0,6 7 8 9 10 11 12,0,0,0,,,
+twisting_fly_kick,heavy,14,14 17 20,0,14 15 16 17 18 19 20,0,0,0,,,
