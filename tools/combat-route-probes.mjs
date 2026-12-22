@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import {createMatch, step, enableOpenRulesExhibition, stepOpenRulesExhibition, canCover} from '../src/simulation.js';
 import {localCombatCommand} from '../src/local-combat-context.js';
 import {rushRoute} from '../src/breakneck.js';
-import {legalLocalSenton} from '../src/mat-exchange.js';
+import {groundStrikePolicy,groundStrikes} from '../src/ground-strikes.js';
+import {legalLocalSenton,previewMatEntry} from '../src/mat-exchange.js';
 import {venues} from '../src/league.js';
 import {liftCounter} from '../src/signature-cue.js';
 import {canSlip} from '../src/rope-exchange.js';
@@ -20,7 +21,7 @@ import {callChoices} from '../src/call-pad.js';
 function fixture(seat, id='chad', distance=1, venue='dome', open=false) {
   const ids=[id,'dale'];
   if(seat) ids.reverse();
-  const m=createMatch({mode:'singles',venue,ids,seed:17,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,portableStrikes:portableStrikePolicy});
+  const m=createMatch({mode:'singles',venue,ids,seed:17,spacing:'footwork-v3',groundStrikes:groundStrikePolicy,directRoutes:'ring-v2',gripPolicy,portableStrikes:portableStrikePolicy});
   assert.equal(m.version,39);
   if(open) enableOpenRulesExhibition(m);
   const a=m.players[seat], b=m.players[1-seat];
@@ -268,14 +269,27 @@ function matFixture(seat,open){
   return f;
 }
 
+const leagueMat={
+  ground:{x:1,z:0,way:'Right'},ground_punch:{x:0,z:0,way:'Neutral'},ground_head_bop:{x:0,z:-1,way:'Up'}
+};
 const matBanks=[
   ['elbow_drop','leg_drop','head_plunge','mount'],
-  ['standing_stomp','knee_drop','seated_kick','rolling_elbow']
+  ['standing_stomp','knee_drop','seated_kick','rolling_elbow'],
+  Object.keys(leagueMat)
 ];
 
 function startMat(seat,open,index,id,observe){
   const f=matFixture(seat,open);
   const {a,b,m,tick}=f;
+  if(leagueMat[id]){
+    const {x,z,way}=leagueMat[id],cmd={act:'throw',x,z},hp=b.hp;
+    Object.assign(a,{x:-.93,z:-.65,angle:Math.PI/2});
+    assert.equal(previewMatEntry(m,a,b,cmd)?.id,id);
+    f.trace(observe,id);
+    tick(cmd);
+    assert.deepEqual([a.action,b.action,a.mode,b.mode],[id,id,'mat','grounded']);
+    return {...f,hp,path:'Singles · '+way+' + Throw · '+groundStrikes[id].label};
+  }
   const tip=guidance(m,a,{}, {},b);
   assert.ok(tip.mat);
   const call=callChoices(m,a,b,tip,false,null,false,open)[index];
@@ -292,10 +306,12 @@ function startMat(seat,open,index,id,observe){
 // roll as an extra hit, a new catalog route or an equivalent league ID.
 export function probeMatDefenses(observe){
   const results=[];
-  for(const seat of [0,1])for(const open of [false,true]){
-    for(const [i,id] of matBanks[Number(open)].entries())for(const outcome of ['block','evade']){
+  for(const seat of [0,1])for(const [bank,ids] of matBanks.entries()){
+    const open=bank===1;
+    for(const [i,id] of ids.entries())for(const outcome of ['block','evade']){
       const {a,b,m,wait,tick,hp,path}=startMat(seat,open,i,id,observe);
-      wait(5);
+      // Leave all 15 travel ticks for the shortest legal roll.
+      wait(leagueMat[id]?1:5);
       const guard=outcome==='block',inputTick=m.tick+1,blocks=b.blocks;
       const roll=callChoices(m,b,a,guidance(m,b,{}, {},a),false,null,false,open)
         .find(o=>o.name==='Roll away'&&o.enabled!==false);
@@ -320,12 +336,18 @@ export function probeMatDefenses(observe){
 }
 
 function ground(seat,record,observe){
-  for(const open of [false,true]){
-    for(const [i,id] of matBanks[Number(open)].entries()){
+  for(const [bank,ids] of matBanks.entries()){
+    const open=bank===1;
+    for(const [i,id] of ids.entries()){
       const f=startMat(seat,open,i,id,observe);
       f.wait(140);
       assert.equal(f.a.mode,'ready',id);
-      record(id,'alternative',f.path,contact(f,id,1,f.hp));
+      const t=contact(f,id,1,f.hp);
+      if(leagueMat[id]){
+        assert.equal(t,1+groundStrikes[id].contact);
+        assert.equal(f.m.events.find(e=>e.t===t&&e.move===id)?.zone,groundStrikes[id].zone);
+      }
+      record(id,leagueMat[id]?'mat':'alternative',f.path,t);
     }
   }
   for(const [act,id] of [['punch','mat_right'],['headbutt','mat_headbutt'],['slam','mat_elbow']]){

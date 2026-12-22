@@ -1282,9 +1282,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const objectCurl=a.rules>=39 && a.objectPose ?
     f.action==="prop_throw" && f.age>=a.objectPose.release ? .18 :
     f.mode==="pickup" ? .18+.52*smooth(f.age/15) : .7 : null;
-  applyFingerCurl(
-    a.fingers,
-    objectCurl??(f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
+  const matHand=a.matBeat?.groundBeat;
+  const hammer=matHand?.kind==="hammer",doubleFist=matHand?.kind==="double";
+  const grip=objectCurl??(f.flight?.finish ? .16+.29*swing : throws[f.action] ? .27+.42*Math.sin(Math.PI*smooth(throwStage(f)/.85))
       : attack && strikes[f.action] && /palm|slap/.test(f.action) ? .24-.18*swing
       : a.handStyle===0 && !attack ? .22
       : a.handStyle===2 && !attack ? .41
@@ -1297,9 +1297,12 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
           ? 0.14
           : style.gesture === "claw"
             ? Math.max(fist, 0.4 + 0.22 * style.accent)
-            : Math.max(fist, 0.79 + 0.14 * style.guard)),
-    q, phrase,
-  );
+            : Math.max(fist, 0.79 + 0.14 * style.guard));
+  // Fold the striking fingers during the windup. Only the single hammer
+  // posts an open hand on the canvas. Both fists close for the smash.
+  const closure=hammer||doubleFist?matHand.load:0;
+  applyFingerCurl(a.fingers,closure?grip+(1-grip)*closure:grip,q,
+    hammer?{side:-a.matBeat.side,check:closure}:phrase);
   a.root.updateMatrixWorld(true);
   for (const j of a.limb) {
     const s = j.side === "left" ? -1 : 1,

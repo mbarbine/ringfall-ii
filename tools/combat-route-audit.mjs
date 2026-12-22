@@ -9,11 +9,7 @@ import {envFamilies,envImpactMove,envSwingMove,envThrustMove,envThrowMove} from 
 import {applyThrowAccent,strikeShape,throwTicks} from '../src/movebook.js';
 import {probeRoutes} from './combat-route-probes.mjs';
 
-const groundComparisons={
-  ground:['standing_stomp','leg_drop'],
-  ground_head_bop:['head_plunge','mat_headbutt','mat_elbow'],
-  ground_punch:['elbow_drop','mount','mat_right']
-};
+import {groundStrikes} from '../src/ground-strikes.js';
 const byVerb={
   thrust:'This piece has no portable thrust selector.',
   drop:'The landing selector reads family and breakage only. There is no separate drop result.',
@@ -84,14 +80,13 @@ export function routeAudit(rows,observations=probeRoutes()){
     const replies=trials(id).filter(o=>o.type==='defense');
     let result, task, detail='', evidence=exact, component='';
     let disposition='', comparisons=[];
-    if(groundComparisons[id]){
-      disposition='other-ground-action';
-      comparisons=groundComparisons[id];
-      result='different-mat-id';
-      evidence=groundComparisons[id].flatMap(other=>trials(other));
-      assert.ok(groundComparisons[id].every(other=>trials(other).length===2));
-      detail='The move strip resolves other mat actions. Keep their event IDs separate from this league entry.';
-      task='Find a command that starts and resolves '+id+' or request an explicit catalog disposition.';
+    if(Object.hasOwn(groundStrikes,id)){
+      const def=groundStrikes[id];
+      assert.deepEqual(exact.map(o=>o.seat).sort(),[0,1],id);
+      assert.ok(exact.every(o=>o.type==='mat' && o.tick===def.contact+1 && !o.comparison),id);
+      result='observed-mat';
+      detail='Local singles · downed target · '+def.zone+' contact · '+def.end+' action ticks.';
+      task='Inspect support, contact and recovery for each size pairing. Compare hold Guard and roll away.';
     }else if(move.environment){
       const {kind,verb}=move.environment;
       assert.equal(selected.has(id),row.route!=='unmapped',id);
@@ -181,7 +176,7 @@ export function routeAudit(rows,observations=probeRoutes()){
       assert.deepEqual(new Set(evidence.map(o=>o.comparison??o.id)),new Set(comparisons),id);
     }
     if(row.status==='Route unclear'){
-      if(result!=='observed-held')assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
+      if(result!=='observed-held' && result!=='observed-mat')assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
       assert.equal(cleanInput({act:id}).act,null,id);
     }
     if(result==='observed-action'){

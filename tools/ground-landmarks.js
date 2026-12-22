@@ -9,6 +9,15 @@ export function landmarks(owner,receiver,id){
  let tip;
  if(lead){
   switch(id){
+   case 'ground':tip=point(lead.leg.tip);break;
+   case 'ground_punch':tip=point(lead.arm.tip);target.y+=.035;break;
+   case 'ground_head_bop':{
+    // Report the worse hand. A single fitted fist cannot qualify a double strike.
+    target.copy(head);target.y+=.025;
+    const hands=owner.contacts.map(c=>point(c.arm.tip));
+    tip=hands.sort((a,b)=>b.distanceTo(target)-a.distanceTo(target))[0];
+    break;
+   }
    case 'knee_drop':tip=point(lead.leg.lower);break;
    case 'standing_stomp':case 'seated_kick':tip=point(lead.leg.tip);break;
    case 'rolling_elbow':case 'elbow_drop':tip=point(lead.arm.lower);break;

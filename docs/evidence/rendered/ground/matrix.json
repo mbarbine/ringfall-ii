@@ -1,4 +1,250 @@
 {
+ "ground": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.783,
+    0.87
+   ],
+   "outcomes": {
+    "ground/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 92,
+   "latest": 92
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 104,
+   "latest": 104
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.042,
+    2.271
+   ],
+   "outcomes": {
+    "ground/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 92,
+   "latest": 92
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.783,
+    0.87
+   ],
+   "outcomes": {
+    "ground/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 92,
+   "latest": 92
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 92,
+   "latest": 92
+  }
+ },
+ "ground_punch": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.587,
+    0.653
+   ],
+   "outcomes": {
+    "ground_punch/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 103,
+   "latest": 103
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground_punch/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 106,
+   "latest": 106
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    1.532,
+    1.704
+   ],
+   "outcomes": {
+    "ground_punch/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 103,
+   "latest": 103
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.587,
+    0.653
+   ],
+   "outcomes": {
+    "ground_punch/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 103,
+   "latest": 103
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground_punch/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 103,
+   "latest": 103
+  }
+ },
+ "ground_head_bop": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.783,
+    0.871
+   ],
+   "outcomes": {
+    "ground_head_bop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 107,
+   "latest": 107
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground_head_bop/evade": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 111,
+   "latest": 111
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    2.043,
+    2.273
+   ],
+   "outcomes": {
+    "ground_head_bop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 107,
+   "latest": 107
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 44,
+   "damageRange": [
+    0.783,
+    0.871
+   ],
+   "outcomes": {
+    "ground_head_bop/hit": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 107,
+   "latest": 107
+  },
+  "guard": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "ground_head_bop/block": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 107,
+   "latest": 107
+  }
+ },
  "standing_stomp": {
   "clean": {
    "attempts": 44,

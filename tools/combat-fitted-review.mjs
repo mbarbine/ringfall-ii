@@ -25,7 +25,7 @@ async function collect(){
     runs.push({id,seat,start,frames});
     return m=>{frames.push(m)};
   };
-  const observations=probeRoutes(observe).filter(o=>['action','impact','held','alternative','other','apron'].includes(o.type));
+  const observations=probeRoutes(observe).filter(o=>['action','impact','held','mat','alternative','other','apron'].includes(o.type));
   observations.push(...probeMatDefenses(observe));
   assert.equal(observations.length,runs.length);
   const fitted=[];

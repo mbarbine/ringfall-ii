@@ -12,7 +12,8 @@ try{
  p.on('pageerror',e=>errors.push(e.message));
  const index=readFileSync('index.html','utf8');
  const controls=index.match(/<div id="calls"[\s\S]*?<\/div>/)[0];
- const html='<div id="game"><div id="stick"></div><div id="moves-tray" hidden></div><button id="more-moves">More</button>'+controls+'</div>';
+ const tray=index.match(/<div id="moves-tray"[\s\S]*?<\/div>/)[0];
+ const html='<div id="game"><div id="stick" style="width:120px;height:120px;touch-action:none"></div><button id="more-moves">More</button>'+tray+controls+'</div>';
  await p.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin!=='http://frwf.test')return route.abort();
@@ -26,11 +27,13 @@ try{
  await p.evaluate(async()=>{
   const [{Input},{attachCalls},sim,{gripPolicy}]=await Promise.all(['/src/input.js','/src/call-pad.js','/src/simulation.js','/src/grip-policy.js'].map(f=>import(f)));
   const {venues}=await import('/src/league.js');
+  const {groundStrikePolicy}=await import('/src/ground-strikes.js');
   const input=new Input(()=>true);
+  Object.defineProperty(navigator,'getGamepads',{value:()=>window.pad?[window.pad]:[]});
   const paint=attachCalls(document.getElementById('calls'),input);
   window.init=(kind,s)=>{
     const ids=s?['dale','chad']:['chad','dale'];
-    const m=sim.createMatch({ids,mode:'singles',venue:'dome',seed:17,gripPolicy,
+    const m=sim.createMatch({ids,mode:'singles',venue:'dome',seed:17,gripPolicy,groundStrikes:groundStrikePolicy,
       ...(kind==='brawl'?{format:'brawl'}:{})}),f=m.players[s],other=m.players[1-s];
     const open=kind==='open';
     if(open)sim.enableOpenRulesExhibition(m);
@@ -52,6 +55,7 @@ try{
       Object.assign(f,{x:0,z:-1.35,angle:0});
       Object.assign(other,{x:0,z:.55,mode:'down',age:30,duration:180,landed:true,angle:0});
     }
+    if(kind==='league')Object.assign(f,{x:-.93,z:-.65,angle:Math.PI/2});
     if(kind==='tired')f.stamina=12;
     if(kind==='edge'){f.z=-3.86;other.z=-3.37}
     // Simulate a state change between painting and the next physical press.
@@ -66,6 +70,26 @@ try{
     draw();
   }
  });
+ const touch=await p.context().newCDPSession(p);
+ const steerAndThrow=async direction=>{
+   await p.locator('#more-moves').tap();
+   const stick=await p.locator('#stick').boundingBox();
+   const button=await p.locator('#moves-tray [data-control="throw"]').boundingBox();
+   const points=[];
+   const send=type=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   if(direction){
+     points.push({id:0,x:stick.x+60,y:stick.y+60});
+     await send('touchStart');
+     // Steer inside the walking band. The outer edge is a sprint.
+     if(direction==='KeyD')points[0].x+=36;
+     else points[0].y-=36;
+     await send('touchMove');
+   }
+   points.push({id:1,x:button.x+button.width/2,y:button.y+button.height/2});
+   await send('touchStart');
+   points.length=0;
+   await send('touchEnd');
+ };
  const press=async(label,seat)=>{
    const button=p.getByRole('button',{name:label,exact:true});
    await button.waitFor();
@@ -93,6 +117,25 @@ try{
     assert.deepEqual(await advance(1),[]);
     assert.equal((await p.evaluate(()=>state())).mode,'ready');
   };
+  for(const [direction,id] of [['','ground_punch'],['KeyD','ground'],['KeyW','ground_head_bop']]){
+   await start('league');
+   if(s){
+    if(direction)await p.keyboard.down(direction);
+    await p.keyboard.press('KeyY');
+    if(direction)await p.keyboard.up(direction);
+   }else await steerAndThrow(direction);
+   assert.deepEqual(await advance(85),[id]);
+   assert.equal((await p.evaluate(()=>state())).mode,'ready');
+   await start('league');
+   await p.evaluate(key=>{
+     window.pad={axes:[Number(key==='KeyD'),-Number(key==='KeyW')],
+       buttons:Array.from({length:16},(_,i)=>({pressed:i===5||i===8}))};
+   },direction);
+   assert.deepEqual(await advance(1),[]);
+   await p.evaluate(()=>window.pad=null);
+   assert.deepEqual(await advance(85),[id]);
+   assert.equal((await p.evaluate(()=>state())).mode,'ready');
+  }
   await start('tired');
   for(const i of [1,2,3,4])await rejected(i,/Needs [0-9]+ stamina/);
   await start('standard');
@@ -192,5 +235,5 @@ try{
   }
  }
  assert.deepEqual(errors,[]);
- console.log('38/38 touch/keyboard command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
+ console.log('50/50 touch, keyboard and virtual controller command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
 }finally{await b.close()}

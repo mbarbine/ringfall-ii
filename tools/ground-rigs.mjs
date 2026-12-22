@@ -9,7 +9,7 @@ import {pairs} from './ground-matrix.mjs';
 import {actions} from '../src/mat-exchange.js';
 import assert from 'node:assert/strict';
 
-export async function auditRig(ids,slot,id,light=false,side=1){
+export async function auditRig(ids,slot,id,light=false,side=1,scenario='clean'){
  await preload(ids);
  const actors=ids.map(fittedActor);
  actors.forEach(a=>a.lightRig=light);
@@ -18,7 +18,7 @@ export async function auditRig(ids,slot,id,light=false,side=1){
  let activeLimbs=0;
  const contact=id==='pull_out'?actions[id].end-9:actions[id].contact;
  try{
-  const run=groundSequence(id,{ids,slot,side,observe(m,a,b){
+  const run=groundSequence(id,{ids,slot,side,scenario,observe(m,a,b){
    if(m.tick>contact+9)return;
    poseCard(actors,m);
    activeLimbs=Math.max(activeLimbs,receiver.qualification.matLimbs??0);

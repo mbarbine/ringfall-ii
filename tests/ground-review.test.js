@@ -7,6 +7,7 @@ import {groundMatrix,pairs,checkRun} from '../tools/ground-matrix.mjs';
 import {auditRig} from '../tools/ground-rigs.mjs';
 import {fighters} from '../src/league.js';
 import {actions} from '../src/mat-exchange.js';
+import {groundStrikes} from '../src/ground-strikes.js';
 import {groundMoves} from '../src/ground-move-catalog.js';
 import {groundedDefenseCue} from '../src/grounded-defense-cue.js';
 import {groundContactResponse,groundFollow} from '../src/ground-contact-response.js';
@@ -23,7 +24,7 @@ test('every dedicated ground route reaches both seats and reproduces the review 
 });
 
 test('Open Rules cue stops offering Kick exactly when a roll can no longer clear',()=>{
- for(const id of Object.keys(groundMoves)){
+ for(const id of Object.keys({...groundMoves,...groundStrikes})){
   for(const scenario of ['lastRoll','lateRoll']){
    const cues={};
    const r=groundSequence(id,{scenario,observe(m,a,b){
@@ -60,7 +61,7 @@ test('only landed blows acquire secondary motion, delayed legs, mass and surface
   patterns.push(groundFollow(r,100));
  }
  assert.ok(patterns.every(p=>Object.values(p).every(Number.isFinite)));
- assert.equal(new Set(patterns.map(p=>JSON.stringify(p))).size,15);
+ assert.equal(new Set(patterns.map(p=>JSON.stringify(p))).size,18);
 });
 
 test('leg drops respect venue material without a phantom ring impact',()=>{
@@ -75,11 +76,21 @@ test('leg drops respect venue material without a phantom ring impact',()=>{
 });
 
 test('drop contact survives the final full and performance rig passes',async()=>{
- for(const light of [true,false])for(const id of ['rolling_elbow','knee_drop','leg_drop','head_plunge']){
+ for(const light of [true,false])for(const id of ['rolling_elbow','knee_drop','leg_drop','head_plunge',...Object.keys(groundStrikes)]){
   const row=await auditRig(['chad','dale'],0,id,light);
   assert.equal(row.activeLimbs,light?0:3);
   assert.ok(row.gap!==null&&row.gap<100,JSON.stringify(row));
   assert.ok(row.headRise>0&&row.headRise<350,JSON.stringify(row));
+ }
+});
+
+test('a late roll still meets the original strike, a timely roll is never tracked',async()=>{
+ for(const id of Object.keys(groundStrikes)){
+  const pair=['chelsea','atlas'];
+  const late=await auditRig(pair,0,id,false,1,'lateRoll');
+  const clear=await auditRig(pair,0,id,false,1,'lastRoll');
+  assert.ok(Number.isFinite(late.gap)&&late.gap<100,JSON.stringify(late));
+  assert.ok(clear.gap>200,JSON.stringify(clear));
  }
 });
 

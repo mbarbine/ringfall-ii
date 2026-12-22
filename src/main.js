@@ -119,6 +119,8 @@ import {localCombatCommand,localCombatAdvice} from "./local-combat-context.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
 import {legalLocalSenton,actions as matActions} from "./mat-exchange.js";
+import {groundStrikePolicy,groundStrikes} from "./ground-strikes.js";
+import {previewMatEntry} from "./mat-exchange.js";
 import {groundRow} from "./ground-control-preview.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -316,6 +318,7 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
+const trayThrow=document.querySelector('#moves-tray [data-control="throw"]');
 const trayHeadbutt=document.querySelector('#moves-tray [data-control="headbutt"]');
 const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
@@ -777,6 +780,7 @@ function showMovebook() {
     ["Punch",effort("elbow_drop")],["Kick",effort("leg_drop")],
     ["Guard + Kick",effort("head_plunge")],["Guard + Punch",effort("mount","Mount (pounce)")],
     ["Mounted Punch / Kick","Head strike / body hook on the next beat"],
+    ["Local singles · Throw beside a downed rival","Neutral for hammerfist, left or right for heel stomp, up or down for double fist"],
     ["Local Open Rules · Slam beside a downed opponent","Stomp, knee drop, seated kick or rolling elbow by direction"],
     ["Open Rules · mounted Slam / Headbutt","Elbow / headbutt when the strike is available"],
     ["Guard + Grab after a mounted block","Bridge to your feet for 9 stamina"],
@@ -1459,6 +1463,9 @@ function paintHud(m = match) {
   const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
   label(padLabels.headbutt,objectGuide?.headbutt??localControls?.headbutt??rush.headbutt??row[4]);
   label(trayHeadbutt,objectGuide?.headbutt??"Headbutt");
+  const matThrow=!ws&&!replay&&rowTarget?.mode==="down"&&m.options.groundStrikes===groundStrikePolicy
+    ?previewMatEntry(m,p,rowTarget,{...input.aim,act:"throw"}):null;
+  label(trayThrow,groundStrikes[matThrow?.id]?.label??"Throw");
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
@@ -1487,7 +1494,9 @@ function paintHud(m = match) {
   if(padLabels.guard.getAttribute("aria-pressed")!==pressed)padLabels.guard.setAttribute("aria-pressed",pressed);
   const groundDefense=!replay && !ws ? groundedDefenseCue(m,p,input.aim.guard||p.guard):null;
   if(groundDefense && groundDefense.kind!=="roll" && tip.kick==="Roll")label(padLabels.kick,"Kick");
-  label($("guard-cue"),groundDefense?.label??(tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense));
+  const throwCue=matThrow && !p.guard && tip.mat
+    ?((mobile.matches?"More":hintKey("throw")||"Throw")+" · ")+groundStrikes[matThrow.id].label+" · steer to vary":null;
+  label($("guard-cue"),groundDefense?.label??throwCue??(tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense));
   $("guard-cue").classList.toggle("blocking",!!p.guard);
   if(m.options.mode==="training" && m.options.drill==="airborne" && p.mode==="ready")
     label($("coach"),m.progress?"1/2 · Jump then Kick":"0/2 · Jump then Punch");
@@ -1852,6 +1861,8 @@ async function play(
         gameOptions.portableStrikes=portableStrikePolicy;
       if(!saved && !branch && (!options.gymId || openRules) && ["singles","training"].includes(gameOptions.mode))
         gameOptions.guardPolicy=guardPolicy;
+      if(!saved && !branch && (!options.gymId || openRules) && gameOptions.mode==="singles")
+        gameOptions.groundStrikes=groundStrikePolicy;
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;

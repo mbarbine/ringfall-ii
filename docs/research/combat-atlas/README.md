@@ -6,7 +6,7 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 
 ## What the command tests established
 
-[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [c2dfc44e baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/c2dfc44ebd30566c0ac928600838c534b55b3581) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
+[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [0c571dad baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/0c571dade487240cf82b579182fe208a219443ee) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
 
 | Audit result | IDs | What to inspect |
 |---|---:|---|
@@ -14,7 +14,7 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 | Held thrust | 2 | Pick up the chair or bin and press **H** or tap **Thrust**. Both seats produced the named attack and contact. |
 | Observed impact | 10 | Seven break tags and three nonbreaking scenery tags. The throw or kick owns the initiating command. |
 | Different move or event | 3 | Slam selected `dockyard_powerslam` in this setup. Drag and the rear hold produced drag and pressure events. None establishes `slam`, `leg_drag` or `clutch` as a resolved ID. |
-| Different mat ID | 3 | The nearby controls resolved mat actions and mounted follow-ups. The original league entries remain untraced. |
+| Ground strikes | 3 | Directional Throw reached the three original league IDs. Both seats have hit, guard and roll recordings. |
 | No selector | 27 | Seven thrust, ten drop and ten leap entries are absent from the tested selectors. Check any additional dispatch path against the precise ID. |
 | No held fixture | 21 | A selector exists but the current preset and held-profile combination is unavailable. |
 | No impact fixture | 6 | Ladder, case and door have no matching physical piece in the five tested inventories. |
@@ -22,7 +22,7 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 
 ### What remains open
 
-In **All open control and motion gaps**, 64 of the 97 IDs still lack a direct recording. This combines 30 unresolved controls with 61 shared entries lacking a direct run, counting the 27 common IDs once. The viewer separates 24 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
+In **All open control and motion gaps**, 61 of the 97 IDs still lack a direct recording. All 27 unresolved controls are among those 61 shared entries. The viewer separates 21 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
 
 | Reason | IDs | Evidence needed to close the gap |
 |---|---:|---|
@@ -30,7 +30,6 @@ In **All open control and motion gaps**, 64 of the 97 IDs still lack a direct re
 | Fixed piece | 16 | Rail, steps, speakers and pallet each lack pickup for sweep, overhead, hurl and thrust. Keep these controls hidden. |
 | Break only | 4 | A chair, bin, table or pallet crash cannot confirm the intact slam. Look for a distinct intact event. |
 | Surface comparison | 14 | Establish a separate drop or leap selector and its actual contact. |
-| Different ground action | 3 | Check the three league IDs against the mat IDs below. |
 | Different move or event | 3 | Compare the commands below and resolve the catalog identities before assigning credit. |
 
 The [preset tests](../../../tests/combat-preset-routes.test.js) check pickup offers and simulation ownership in both seats of all five venues. A separate synthetic stagger calls the scenery resolver directly. Rails, speakers and available steps provide intact contact controls. These isolated checks establish eligibility only.
@@ -45,11 +44,11 @@ The viewer prefixes events without a move ID with `event:`. The guarded rear sho
 
 ### What the 32 disputed controls do
 
-The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. Two of the 32 now have exact-ID recordings. Another 17 have a comparison and 13 lack a fixture or pickup.
+The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. Five of the 32 now have exact-ID recordings. Another 14 have a comparison and 13 lack a fixture or pickup.
 
 | Situation | IDs | What the current build can demonstrate |
 |---|---:|---|
-| Ground actions | 3 | Select the actual mat action or mounted follow-up below. |
+| Ground actions | 3 | Use Throw with a settled, downed opponent in reach. See the command table below. |
 | Portable thrust | 2 | Press **H** or tap **Thrust** at close range on new local singles or training cards. Guard + Punch still selects overhead. |
 | Drop or leap with a matching surface | 14 | Inspect a powerbomb into one of seven surfaces. The break belongs to the throw. No leap or drop command is inferred. |
 | Nonportable thrust | 4 | Rail, steps, pallet and speaker have no supported pickup and held profile in these presets. |
@@ -57,13 +56,24 @@ The quality CSV retains its original status. The audit adds `controlDisposition`
 
 A guarded chair swing has the presentation style `chair_thrust` and resolves `env_chair_overhead`. The Drop and Set commands release equipment. They do not execute a drop attack. The tests exercise the displayed pickup and release commands with chair and bin in five venues and both slots. They verify 80 attack cases and 40 placement cases. The latter check ownership, placement, unchanged HP and the absence of a gear hit.
 
-| League ID | Nearby observations under test |
-|---|---|
-| `ground` | Open Rules Stomp starts `standing_stomp`. The standard Kick starts `leg_drop`. |
-| `ground_punch` | Punch starts `elbow_drop`. Guard + Punch enters `mount`. The tested follow-up produced `mat_right`. |
-| `ground_head_bop` | Guard + Kick starts `head_plunge`. After Mount, Headbutt and Slam produced `mat_headbutt` and `mat_elbow`. |
+### Directional ground strikes
 
-These are controlled comparisons. No alias, new command or damage path has been added. A missing selector in these tests cannot rule out every other dispatch path.
+New local singles cards, including Open Rules exhibitions, record the `throw-mat-v1` option. At a settled knockdown use **Throw** (default **Y**, **More** on touch or **RB + View** on a controller). The control shows the selected move when its landing is legal. Direction uses the movement axes. Release Guard and Run. The attacker needs the standard 12 stamina to enter mat combat and pays the listed cost once.
+
+| Direction with Throw | League ID | Cost | Contact / ready in ticks after entry | Other controls preserved |
+|---|---|---:|---:|---|
+| Neutral | `ground_punch` · Hammerfist | 7 | 19 / 48 | Punch drops an elbow. Guard + Punch mounts. |
+| Left or right | `ground` · Heel stomp | 10 | 17 / 37 | Open Rules Slam still selects `standing_stomp`. Kick drops the leg. |
+| Up or down | `ground_head_bop` · Double fist | 9 | 24 / 52 | Guard + Kick plunges. Mounted Headbutt and Slam keep their own IDs. |
+
+Guard absorbs the strike. An early Kick rolls clear if the floor allows it. A successful roll leaves the attacker recovering for 32 ticks after the miss. Each strike commits to its landing before the defender moves. Older recordings, rooms and standing throws retain their previous routes.
+
+The [ground matrix](../../evidence/rendered/ground/matrix.json) checks the 14 ground actions against size pairs covering the roster. Run the [contact checks](../../../tools/check-ground-strikes.mjs) in both configurations. Each checks 44 pairings per league strike after the final pose pass, including the farther wrist on the double fist. These distances measure joint landmarks, not mesh penetration.
+
+```sh
+node tools/check-ground-strikes.mjs full
+node tools/check-ground-strikes.mjs light
+```
 
 ### Ground controls and defended takes
 
@@ -78,7 +88,7 @@ At a settled knockdown the numbered buttons now check each move's cost and landi
 
 At 12 stamina with the head in reach, Grab can still drag. Hold Guard to see the drag and lift shortcuts. The lift requires a clear path within 1.55 m of the opponent's origin. The guarded primary Grab can bring a rival to their feet when space, stamina and match rules allow.
 
-In [paired motion](motion.html#ground,ground_punch), select the same entry and seat on each card. Set one motion source to **Hold Guard** or **Roll away** and keep the other on the hit. The defense begins at tick 7. Compare the outcome tick and first ready frame. All eight entries have both defenses from both seats. Each defended take resolves once with zero health loss.
+In [paired motion](motion.html#ground,ground_punch), select the same entry and seat on each card. Set one motion source to **Hold Guard** or **Roll away** and keep the other on the hit. The defense begins at tick 3 for the three short ground strikes and tick 7 for the eight longer entries. Compare the outcome tick and first ready frame. All eleven entries have both defenses from both seats. Each defended take resolves once with zero health loss.
 
 The [fitted test](../../../tools/tests/combat-route-audit.test.mjs) compares receiver joints at the same tick. A completed roll shifts the pelvis about 920 mm. A block moves at least one hand by more than 150 mm relative to the hit in this Chad and Dale fixture. These checks detect copied poses. They do not certify hand contact, cloth clearance or final motion quality. The comparisons leave all 66 disputed IDs open.
 
@@ -141,10 +151,11 @@ The [viewer](motion.html) opens on a fitted command run where one exists. Select
 | 24 | 10 surface tags in both seats, including both speakers |
 | 16 | Eight chair and bin attacks in both seats |
 | 22 | Eight mat entries and three mounted follow-up events in both seats |
-| 32 | Hold Guard and Roll away against each of the eight mat entries in both seats |
+| 6 | Three league ground strikes in both seats |
+| 44 | Hold Guard and Roll away against all eleven entries in both seats |
 | 8 | Dockyard Powerslam, standing Drag, Riverbend clutch and the apron pull-out in both seats |
 
-These 144 runs contain 2,886 paired samples and include 49 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 32 now have a direct action or surface run. The remaining 61 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. The retained samples include event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
+These 162 runs contain 3,236 paired samples and include 52 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 32 now have a direct action or surface run. The remaining 61 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. The retained samples include event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -277,7 +288,7 @@ node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 154 route observations and 32 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 38 DOM-to-simulation scenarios through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
+The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 160 route observations and 44 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The shortcut harness exercised 50 scenarios through the input queue. Ground strikes use a simulated two-thumb stick and tray in the first seat, keyboard in the second and a virtual controller in both. Keep the stick inside the sprint threshold when steering on touch. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
 The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 

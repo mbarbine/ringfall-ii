@@ -30,15 +30,15 @@ try{
   await a.locator('.track').selectOption('archive');
   assert.equal(await a.locator('.events button').count(),0);
   assert.match(await a.locator('.sample').innerText(),/suplex/);
-  for(const [queue,count] of [['fitted',49],['gaps',64],['no-preset-piece',24],['not-portable',16],
-      ['break-only',4],['surface-comparison',14],['observed-held',2],['nearby',24],['blocked',40],['unclear',32],['shared',93]]){
+  for(const [queue,count] of [['fitted',52],['gaps',61],['no-preset-piece',24],['not-portable',16],
+      ['break-only',4],['surface-comparison',14],['observed-held',2],['observed-mat',3],['nearby',21],['blocked',40],['unclear',32],['shared',93]]){
     await page.selectOption('#queue',queue);
     assert.equal(await page.innerText('#count'),count+' / 539 entries');
   }
   await page.selectOption('#queue','gaps');
   const selector=a.locator('select').first();
   const gaps=await selector.locator('option').evaluateAll(items=>items.map(item=>item.value));
-  assert.equal(new Set(gaps).size,64);
+  assert.equal(new Set(gaps).size,61);
   let comparisons=0;
   for(const id of gaps){
     await selector.selectOption(id);
@@ -56,7 +56,7 @@ try{
     }
     assert.doesNotMatch(await a.locator('svg').evaluate(el=>el.outerHTML),/Infinity|undefined|NaN/);
   }
-  assert.equal(comparisons,24);
+  assert.equal(comparisons,21);
   await page.selectOption('#queue','shared');
   await page.fill('#search','exploder_suplex');
   await page.click('#compare');
@@ -77,22 +77,22 @@ try{
       assert.ok((await text(a)).endsWith('tick '+button.split(' ').at(-1)));
     }
   }
-  // A comparison can show a real escape or block without making the
-  // disputed catalog entry selectable or counting the defense as a hit.
-  for(const [id,move] of [['ground','standing_stomp'],['ground_punch','elbow_drop'],['ground_head_bop','head_plunge']]){
-    await selector.selectOption(id);
+  // Check direct and comparison tracks independently, including the original
+  // elbow, plunge and stomp recordings in their own registry entries.
+  for(const move of ['ground','ground_punch','ground_head_bop','standing_stomp','elbow_drop','head_plunge']){
+    await selector.selectOption(move);
     const track=a.locator('.track');
     const options=await track.locator('option').allTextContents();
     for(const seat of [1,2])for(const [command,input,result] of [
       ['Hold Guard','Guard','Blocked'],['Roll away','Roll','Evaded']
     ]){
-      const label=options.find(s=>s.startsWith('Comparison · P'+seat+' · '+move+' · ')&&s.endsWith(command));
-      assert.ok(label,id+' '+command);
+      const label=options.find(s=>s.startsWith('P'+seat+' · '+move+' · ')&&s.endsWith(command));
+      assert.ok(label,move+' '+command);
       await track.selectOption({label});
-      assert.match(await a.locator('.restriction').innerText(),/No verified match/);
+      assert.equal(await a.locator('.restriction').innerText(),'');
       const buttons=await a.locator('.events button').allTextContents();
       assert.equal(buttons.length,3);
-      assert.equal(buttons[0],input+' · 7');
+      assert.equal(buttons[0],input+' · '+(move.startsWith('ground')?3:7));
       assert.ok(buttons[1].startsWith(result+' · '));
       assert.ok(buttons[2].startsWith('Ready · '));
       for(const button of buttons){

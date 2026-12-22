@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentRules, moves, moveAt } from '../src/league.js';
+import {groundStrikes} from '../src/ground-strikes.js';
 import { actions } from '../src/mat-exchange.js';
 import { choreography, throwTicks } from '../src/movebook.js';
 import { routeAudit, auditCSV } from './combat-route-audit.mjs';
@@ -42,6 +43,8 @@ export function currentCatalog() {
     catalog.set(id, row);
   }
   for (const [id, action] of Object.entries(actions)) {
+    // These mat performances implement existing league IDs, each counted once.
+    if (action===groundStrikes[id] && catalog.get(id)?.category==='ground') continue;
     if (catalog.has(id)) fail('Ambiguous mat/league ID ' + id);
     catalog.set(id, { id, name: action.name, category: 'mat', registry: 'mat',
       binding: 'mat:' + id, contact: action.contact, end: action.end });

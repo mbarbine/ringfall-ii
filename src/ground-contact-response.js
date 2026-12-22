@@ -1,9 +1,10 @@
 // src/ground-contact-response.js
 // Sample only an actual recorded mat contact. A missed drop cannot animate
 // the receiver as though struck. Nonnegative recoil avoids a reverse dip.
+import {groundStrikes} from "./ground-strikes.js";
 import {groundMoves} from "./ground-move-catalog.js";
 const profiles=Object.freeze({
-  ...Object.fromEntries(Object.entries(groundMoves).map(([id,move])=>[id,move.receiver])),
+  ...Object.fromEntries(Object.entries({...groundMoves,...groundStrikes}).map(([id,move])=>[id,move.receiver])),
   senton:[1.10,5,22,.25,.70],
   elbow_drop:[.88,3,15,.44,.48],
   leg_drop:[.99,4,19,.20,.65],
@@ -33,13 +34,16 @@ export function groundContactResponse(g,t,contactTick,detail=false){
   // The recorded guard must be in place at the contact tick, not two ticks later.
   const screen=blocked?1-smooth(age/9):0;
   return {...(detail?{kind,age,end,blocked}:{}),shock,side:side===-1?-1:1,across:blocked?0:shock*twist,
-    torso:blocked?0:shock*fold,screen,body:!follow||!!last.body};
+    torso:blocked?0:shock*fold,screen,body:follow?!!last.body:groundStrikes[kind]?.zone!=="head"};
 }
 
 // Secondary motion stays on the recorded clock. A direct load folds the
 // trunk, a glancing one rolls a shoulder, then the feet and hands follow.
 // Ordered values are fold, roll, near boot, far boot, and forearm protection.
 const reactions={
+  ground:[.58,.21,.12,.08,.34],
+  ground_punch:[.23,.52,.07,.03,.64],
+  ground_head_bop:[.15,.74,.06,.12,.84],
   standing_stomp:[.54,.16,.10,.05,.32],
   knee_drop:[.62,.24,.19,.07,.57],
   seated_kick:[.33,.58,.07,.16,.29],

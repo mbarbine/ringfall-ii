@@ -48,6 +48,9 @@ const feedback=(crack,low,tail,particles,spread,lift,life,haptic)=>Object.freeze
  crack,low,tail,particles,spread,lift,life,haptic:Object.freeze(haptic)
 });
 const groundEffects=Object.freeze({
+ ground:feedback(.86,1.13,.92,18,1.8,.72,.35,[46,.58,.33]),
+ ground_punch:feedback(1.04,.93,.84,14,1.6,.62,.31,[38,.47,.41]),
+ ground_head_bop:feedback(1.10,1.16,1.04,21,2.1,.73,.40,[67,.68,.51]),
  standing_stomp:feedback(.83,1.18,1.12,23,2.1,.78,.42,[54,.63,.40]),
  knee_drop:feedback(.93,1.27,1.18,27,2.8,1.12,.46,[83,.81,.45]),
  seated_kick:feedback(1.12,.94,.90,19,1.55,.65,.36,[47,.51,.45]),

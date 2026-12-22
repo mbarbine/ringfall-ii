@@ -1,3 +1,4 @@
+import {groundStrikePolicy} from "./ground-strikes.js";
 import {guardPolicy,readsGuard,coverTap,guardEvasion,slipTravel} from "./guard-response.js";
 import {kineticMode,kinetic,knownKineticPolicy,responsive,timing,canGuard,standingReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
@@ -281,6 +282,8 @@ export function createMatch(options = {}) {
     match.options.portableStrikes=portableStrikePolicy;
   if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)
     match.options.guardPolicy=guardPolicy;
+  if(mode==="singles" && options.groundStrikes===groundStrikePolicy)
+    match.options.groundStrikes=groundStrikePolicy;
   if(kineticMode(mode) && knownKineticPolicy(options.kineticPolicy))match.options.kineticPolicy=options.kineticPolicy;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);

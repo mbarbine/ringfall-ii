@@ -1,12 +1,11 @@
 // Live grounded-defense readout. The same mat clock and clearance query
 // drive the authority; this supplies words, never a command.
-import {easeInOut} from "./rhythm.js";
-import {actions,matKick,sweptMat} from "./mat-exchange.js";
+import {actions,matKick,sweptMat,clearsMatContact as clears} from "./mat-exchange.js";
+import {groundStrikes} from "./ground-strikes.js";
 import {groundMoves} from "./ground-move-catalog.js";
 // Roll travels .92m over 15 ticks with smoothstep; the contact test
 // needs more than .28m. Five ticks (~.193m) are short; six clear it.
-const clears=ticks=>.92*easeInOut(ticks/15)>.28;
-const drops=new Set([...Object.keys(groundMoves),"elbow_drop","leg_drop","head_plunge","senton","mount"]);
+const drops=new Set([...Object.keys(groundMoves),...Object.keys(groundStrikes),"elbow_drop","leg_drop","head_plunge","senton","mount"]);
 
 export function groundedDefenseCue(m,p,holdingGuard=false) {
   if(m?.version<39 || m?.phase!=="live" || m.pin || m.lock || m.standCount ||

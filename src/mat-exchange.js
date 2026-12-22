@@ -11,10 +11,12 @@ import { stressKit, leaveMark } from "./wear.js";
 import { resolveStrike } from "./exchange.js";
 import { advanceFreeMount, freeMountReversalOpen, freeEscapeOpen } from "./free-mount.js";
 import { inputReceipt } from "./command-queue.js";
+import {groundStrikes,groundStrikeChoice} from "./ground-strikes.js";
 import {groundMoves,groundChoice} from "./ground-move-catalog.js";
 
 export const actions = {
   ...groundMoves,
+  ...groundStrikes,
   senton:{name:"Blue Ridge Senton",cost:18,contact:36,end:79,damage:19,reach:-.17},
   elbow_drop: {name:"Jumping elbow drop", cost:13, contact:28, end:65, damage:14, reach:.35},
   leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
@@ -27,6 +29,9 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const along=(p,n)=>({x:p.x+n*Math.sin(p.angle),z:p.z+n*Math.cos(p.angle)});
 const mix=(a,b,t)=>a+(b-a)*t;
 export const blows=[45,66,87];
+// Use the committed roll trajectory for advance cues and fitting. Only the
+// actual distance at the impact tick can award an evade.
+export const clearsMatContact=ticks=>.92*ease(ticks/15)>.28;
 const bodyPress=press=>typeof press==="boolean"?press:press.body;
 function matReceipt(m,f,press,status,reason,details={}) {
   return inputReceipt(f,m.tick,press,status,reason,details);
@@ -245,7 +250,7 @@ function entryPlan(m,f,p,cmd,id) {
   if(f.stamina<def.cost)return false;
   const opt=matOption(m,f,p),pull=id==="pull_out",drag=id==="hair_drag";
   if(!opt)return false;
-  const spot=pull?p:drag?opt.head:opt.body;
+  const spot=pull?p:drag||def.zone==="head"?opt.head:opt.body;
   if(!spot)return false;
   const {angle,arrival}=matArrival(f,spot,def);
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
@@ -259,7 +264,7 @@ function entryPlan(m,f,p,cmd,id) {
     plan.finish={...opt.end,[opt.axis]:opt.end[opt.axis]+opt.sign*.18};
   } else {
     if(!inside(m,f,arrival))return false;
-    if(Object.hasOwn(groundMoves,id)&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
+    if((Object.hasOwn(groundMoves,id)||Object.hasOwn(groundStrikes,id))&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
     if(drag) {
       const mag=Math.hypot(cmd.x,cmd.z);
       const x=mag>.32?cmd.x/mag:-Math.sin(angle), z=mag>.32?cmd.z/mag:-Math.cos(angle);
@@ -286,6 +291,7 @@ function entryPlan(m,f,p,cmd,id) {
 }
 
 function entryId(m,f,p,cmd,freeMount) {
+  if(cmd.act==="throw" && p?.mode==="down")return groundStrikeChoice(m,f,p,cmd,matOption(m,f,p));
   const local=freeMount&&cmd.act==="slam"&&groundChoice(m,f,p,cmd,matOption(m,f,p),freeMount);
   return local||matChoice(m,f,p,cmd);
 }
@@ -554,7 +560,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
     const body=follow && g.body;
     const finale=burst && follow && t===blows[2] && g.impacts?.length===3 &&
       g.impacts.slice(1).every(hit=>!hit.block) && !!g.impacts[1].body===!!body && !!g.impacts[2].body!==!!body;
-    const name=finale?(body?"Rib Rattler":"Thunder Roll"):body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":"body";
+    const name=finale?(body?"Rib Rattler":"Thunder Roll"):body?"Mounted body hook":follow?"Mounted strike":def.name,zone=follow&&!body?"head":def.zone??"body";
     const before=p.hp,guard=defense.guard && p.stamina>=4;
     if(follow){f.stamina-=body?5:4;g.queued=null;}
     const miss=!!g.evade && distance(p,g.origin)>.28;
@@ -592,7 +598,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       event.flight="crash";
       if(event.deck)event.deck=[g.arrival.x,g.arrival.z,1.23];
     }
-    if(result==="hit")stampSurfaceImpact(m,event,p,follow?"ground-strike":"ground-landing");
+    if(result==="hit")stampSurfaceImpact(m,event,p,follow||def.zone?"ground-strike":"ground-landing");
     if(!miss) {
       if(finale && !guard) {
         event.pressure=3;

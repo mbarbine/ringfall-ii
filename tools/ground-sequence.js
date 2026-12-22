@@ -5,12 +5,14 @@ import {damageFactor} from '../src/endurance.js';
 import {venues} from '../src/league.js';
 import {createMatch,canCover,step,stepOpenRulesExhibition,enableOpenRulesExhibition} from '../src/simulation.js';
 import {actions,matTargets,legalLocalSenton} from '../src/mat-exchange.js';
+import {groundStrikePolicy,groundStrikes} from '../src/ground-strikes.js';
 import {groundMoves} from '../src/ground-move-catalog.js';
 import {surfaceImpactPolicy} from '../src/surface-impact.js';
 import {crowdHeat} from '../src/crowd.js';
 import {slamRate} from '../src/wear.js';
 
 export const routes={
+ ground:{act:'throw',x:1},ground_punch:{act:'throw'},ground_head_bop:{act:'throw',z:-1},
  standing_stomp:{act:'slam'},knee_drop:{act:'slam',z:1},seated_kick:{act:'slam',z:-1},
  rolling_elbow:{act:'slam',x:-1},senton:{act:'fly'},elbow_drop:{act:'punch'},
  leg_drop:{act:'kick'},head_plunge:{act:'kick',guard:true},mount:{act:'punch',guard:true},
@@ -20,7 +22,7 @@ export const routes={
 export function groundSequence(id,{slot=0,ids=['chad','dale'],scenario='clean',observe,venue='dome',side=1}={}){
  const def=actions[id],pull=id==='pull_out',drag=id==='hair_drag',mount=id==='mount';
  const open=Object.hasOwn(groundMoves,id)||scenario==='freestyle';
- const m=createMatch({mode:'singles',venue,ids,seed:17,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2'});
+ const m=createMatch({mode:'singles',groundStrikes:groundStrikePolicy,venue,ids,seed:17,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2'});
  if(open)enableOpenRulesExhibition(m);
  const a=m.players[slot],b=m.players[1-slot];
  if(scenario==='worn')Object.assign(b,{hp:45,poise:42,damageMap:{body:[.62,.62],t:-30}});
@@ -39,7 +41,7 @@ export function groundSequence(id,{slot=0,ids=['chad','dale'],scenario='clean',o
  for(let t=0;t<=320;t++){
   const cmd=t===0?{...routes[id],...(scenario==='rise'?{guard:true}:{})}:{},defense={};
   if(scenario==='guard'&&t===contact)defense.guard=true;
-  if(scenario==='escape'&&t===12)defense.act='dodge';
+  if(scenario==='escape'&&t===(groundStrikes[id]?Math.min(12,contact-6):12))defense.act='dodge';
   if((scenario==='lastRoll'&&t===contact-6)||(scenario==='lateRoll'&&t===contact-5))defense.act='kick';
   if(chain&&[3,5,7].includes(t))cmd.act=(scenario==='body'?['kick','punch','kick']:['punch','kick','punch'])[(t-3)/2];
   if(scenario==='bridge'&&t===45)defense.guard=true;

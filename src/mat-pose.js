@@ -3,11 +3,12 @@
 // Solve the wrists only after the receiving skeleton has reached its pose.
 import {Vector3,Quaternion} from "three";
 import {mountedTiming} from "./free-mount.js";
-import {actions,blows} from "./mat-exchange.js";
+import {actions,blows,clearsMatContact} from "./mat-exchange.js";
 import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js";
 import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
 import {cupHand} from "./grip-fit.js";
+import {groundStrikes} from "./ground-strikes.js";
 import {groundPose} from "./local-ground-stomp.js";
 import {groundContactResponse,groundFollow} from "./ground-contact-response.js";
 
@@ -89,9 +90,17 @@ export function matMotion(a,f) {
     const across=modern?responseSide*(follow?.roll??0)*.53:mountContact && !mountContact.block && !mountContact.body ?
       responseSide*response*(mountContact.smack ? .37 : .26) : 0;
     const torso=modern?(follow?.fold??0):mountContact && !mountContact.block && mountContact.body ? response : 0;
+    // Roll around the prone spine. A world yaw here swings the head back
+    // across the attacking limb even when the pelvis has cleared the strike.
+    const rollAxis=turn && groundStrikes[id] ? turn : 0;
     anchor(a,.152+.105*response+.078*Math.abs(turn)+.05*tug+bob+.12*dip+.032*torso,
       -a.hipBind.y*.998+.12*tug,-Math.PI/2+.62*tug+.22*dip+.12*response+.14*torso,
-      .12*responseSide*response+.15*tug+across,turn*1.32+.44*across);
+      .12*responseSide*response+.15*tug+across,(turn-rollAxis)*1.32+.44*across);
+    if(rollAxis){
+      a.pivot.position.add(v.copy(a.hipBind).applyQuaternion(a.pivot.quaternion));
+      a.pivot.rotateY(rollAxis*1.32);
+      a.pivot.position.sub(v.copy(a.hipBind).applyQuaternion(a.pivot.quaternion));
+    }
     if(load){
       a.pivot.rotation.z+=.085*load*g.side;
       a.pivot.position.y-=.014*load;
@@ -126,7 +135,11 @@ export function matMotion(a,f) {
   const groundBeat=groundPose(id,t,impact,f.duration);
   if(groundBeat){
     const {kind,load,height,pitch,bank}=groundBeat;
-    if(kind==="stomp")anchor(a,1-.09*load,-.035*load,.10+.15*load,-side*.10*load,side*.06*load);
+    if(kind==="double"||kind==="hammer"){
+      const turn=kind==="double"?0:side*(.36*load-.56*groundBeat.reach);
+      anchor(a,height,.085*groundBeat.sink,pitch,side*bank,turn);
+    }else if(kind==="heel")anchor(a,height,-.05*load,pitch,-side*bank,side*(.24*load-.33*groundBeat.reach));
+    else if(kind==="stomp")anchor(a,1-.09*load,-.035*load,.10+.15*load,-side*.10*load,side*.06*load);
     else anchor(a,height,(kind==="seat"?-.12:.08)*load,pitch,side*bank,side*.12*load);
     return {groundBeat,side,guardImpact};
   }
@@ -220,7 +233,13 @@ export function matMotion(a,f) {
 export function matLimbs(actor,f,partner,other) {
   const pose=actor.matBeat;
   if(!pose||!partner)return;
-  if(actor.rules>=39 && !pose.receiver && !f.matPlay.evade)fitMatLoad(actor,f,partner,pose);
+  // A late roll can still be caught. Keep the fitted contact for that
+  // beat, then release it promptly as the defender continues across the mat.
+  const roll=f.matPlay.evade, strike=groundStrikes[f.action];
+  const clear=roll && (!strike || (f.matPlay.landed==null
+    ?clearsMatContact(strike.contact-roll):!f.matPlay.landed));
+  const fitWeight=clear?0:(pose.groundBeat?.fit??0)*(roll?1-smooth((f.age-strike.contact)/3):1);
+  if(actor.rules>=39 && !pose.receiver && !clear)fitMatLoad(actor,f,partner,pose,fitWeight);
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
   if(punch && (pose.brow || pose.elbow))
     fitMountedLoad(actor,f,partner,other,pose);
@@ -252,11 +271,18 @@ export function matLimbs(actor,f,partner,other) {
       // block tick. Switching from the preceding hit at contact snaps both rigs.
       const incoming=f.matPlay.freeStrike;
       const protect=incoming && f.guard && f.stamina>=4 ? partner.matBeat?.punch??0 : 0;
-      const cover=Math.max(pose.guardImpact,protect);
+      const incomingMat=groundStrikes[id];
+      const braceMat=incomingMat && !clear && f.guard && f.stamina>=4
+        ?smooth((t-incomingMat.contact+9)/8)*(1-smooth((t-incomingMat.contact)/6)):0;
+      const cover=Math.max(pose.guardImpact,protect,braceMat);
       if(cover) {
         const screen=s===-(protect?incoming.side:side)?1:.54;
-        const body=protect?incoming.body:pose.body;
-        aim(arm,s*(body?.28:.22),body?.40:.48,
+        const body=incomingMat?incomingMat.zone==="body":protect?incoming.body:pose.body;
+        if(incomingMat){
+          // Close both forearms over the fitted rib cage or brow before impact.
+          (body?actor.bones.chest:actor.bones.head).getWorldPosition(markTarget);
+          aim(arm,s*.07,body?.23:.20,body?.06:.04,s,.35,.16,cover,markTarget);
+        }else aim(arm,s*(body?.28:.22),body?.40:.48,
           body?-1.18:-1.38,s,.38,.37,screen*cover);
       }
       if(partner.matBeat?.brow && partner.matBeat.punch && !f.matPlay.bridge &&
@@ -273,16 +299,64 @@ export function matLimbs(actor,f,partner,other) {
       continue;
     }
     if(pose.groundBeat){
-      const {kind,lift,reach,load,fit}=pose.groundBeat;
+      const {kind,lift,reach,load}=pose.groundBeat;
       const ankle=c.ankle.y,floor=actor.root.position.y;
       const footFloor={tip:floor+ankle,bend:floor+.12},handFloor={tip:floor+.075,bend:floor+.105};
-      const fitWeight=f.matPlay.evade?0:fit;
       const targetBody=()=>{
         partner.bones.chest.getWorldPosition(markTarget);
         const shield=(pose.guardImpact||other?.guard&&other.stamina>=4)&&partner.contacts.find(c=>c.side===-side)?.arm;
         if(shield){shield.lower.getWorldPosition(guardCenter);markTarget.lerp(guardCenter,.75);}
         markTarget.y=Math.max(floor+.16,markTarget.y+.10);
       };
+      if(kind==="hammer" || kind==="double"){
+        const both=kind==="double",sink=pose.groundBeat.sink;
+        aim(leg,s*(.21+.09*sink),ankle,(lead?.24:-.42)*sink,s*.38,.18,1,1,null,footFloor);
+        if(!both && !lead){
+          // Post the off hand beside the shoulder while the striking arm reloads.
+          aim(arm,s*(.33+.13*sink),1.10-.98*sink,.24+.30*sink,s,.22,-.4,1,null,handFloor);
+          continue;
+        }
+        const high=both?1.06+.60*load:1.06+.22*load;
+        aim(arm,s*(both?.31-.23*load:.31+.12*load-.32*reach),
+          high*(1-reach)+.28*reach,.28+.10*load+.32*reach,s,.22,-.52,1,null,handFloor);
+        if(fitWeight){
+          const shield=(pose.guardImpact||other?.guard&&other.stamina>=4)&&partner.contacts.find(c=>c.side===-side)?.arm;
+          (both?partner.bones.head:partner.bones.chest).getWorldPosition(markTarget);
+          if(shield){
+            shield.lower.getWorldPosition(guardCenter);
+            shield.tip.getWorldPosition(elbowHand);
+            markTarget.copy(guardCenter).lerp(elbowHand,.66);
+          }
+          markTarget.y+=shield?.085:both?.125:.135;
+          if(both)markTarget.add(v.set(.073*s,0,0).applyQuaternion(q));
+          arm.tip.getWorldPosition(elbowHand).lerp(markTarget,fitWeight);
+          pole.set(s,.24,-.54).applyQuaternion(q);
+          solveChain(arm,elbowHand,pole,handFloor);
+        }
+        continue;
+      }
+      if(kind==="heel"){
+        // The league kick animation key also arms standing-kick easing.
+        // Preserve this authored ankle trajectory on either side of the mat.
+        actor.kickTarget=actor.transition.tick;
+        if(lead){
+          aim(leg,s*(.18+.19*(load-reach)),ankle+lift,.08+.32*load+.19*reach,s*.45,.25,1,1,null,footFloor);
+          if(fitWeight){
+            targetBody();
+            if(pose.guardImpact||other?.guard&&other.stamina>=4){
+              const shield=partner.contacts.find(c=>c.side===-side).arm;
+              shield.lower.getWorldPosition(guardCenter);
+              shield.tip.getWorldPosition(markTarget).lerp(guardCenter,.32);
+              markTarget.y+=.10;
+            }
+            leg.tip.getWorldPosition(stompTarget).lerp(markTarget,fitWeight);
+            pole.set(s*.32,.25,1).applyQuaternion(q);
+            solveChain(leg,stompTarget,pole,footFloor);
+          }
+        }else aim(leg,s*.24,ankle,-.12*load,s*.21,.24,1,1,null,footFloor);
+        aim(arm,s*(.31+(lead?.12:.29)*load),1.06+(lead?.32:-.13)*load,.24+(lead?-.25:.14)*load,s,.4,-.42);
+        continue;
+      }
       if(kind==="roll"){
         aim(leg,s*(.23+.18*load),ankle+lift,.14-.28*load,s*.30,.25,1,1,null,footFloor);
         aim(arm,s*(.32+.12*load),1.02-.75*load,.24+.25*load,s,.42,-.40,1,null,handFloor);
@@ -470,8 +544,34 @@ const markTarget=new Vector3(),guardElbow=new Vector3(),guardCenter=new Vector3(
 // Bring the attacking shoulder or hip within reach before the limb solve.
 // The posted foot is fitted separately in root space and stays on the mat.
 const socket=new Vector3(),loadTarget=new Vector3(),adjust=new Vector3(),inv=new Quaternion();
-function fitMatLoad(actor,f,partner,pose){
+function fitMatLoad(actor,f,partner,pose,fitWeight){
   const id=f.action,kind=pose.groundBeat?.kind;
+  if(kind==="hammer" || kind==="double"){
+    // A shorter striker needs a deeper hip hinge to land both wrists. Move
+    // the pelvis just enough for the less reachable hand, never scale bones.
+    const both=kind==="double";
+    if(!fitWeight||pose.guardImpact||partner.matBeat?.guardImpact)return;
+    (both?partner.bones.head:partner.bones.chest).getWorldPosition(loadTarget);
+    loadTarget.y+=both?.125:.135;
+    let excess=0;
+    for(const {side,arm} of actor.contacts){
+      if(!both && side!==pose.side)continue;
+      arm.upper.getWorldPosition(socket);
+      v.set(both?.073*side:0,0,0).applyQuaternion(actor.root.quaternion).add(loadTarget).sub(socket);
+      const over=v.length()-arm.first-arm.second+.015;
+      if(over>excess){
+        excess=over;
+        adjust.copy(v).normalize().multiplyScalar(Math.min(.17,over));
+        adjust.y=Math.max(-.09,adjust.y);
+      }
+    }
+    if(excess>0){
+      actor.root.getWorldQuaternion(inv).invert();
+      actor.pivot.position.addScaledVector(adjust.applyQuaternion(inv),fitWeight);
+      actor.pivot.updateWorldMatrix(true,true);
+    }
+    return;
+  }
   if(!kind && id!=="elbow_drop" && id!=="leg_drop")return;
   const elapsed=f.age-actions[id].contact;
   const weight=smooth((elapsed+7)/7)*(1-smooth((elapsed-1)/8));
