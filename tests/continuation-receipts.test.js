@@ -41,16 +41,25 @@ test("a booked aerial follow-up waits for the launch to land and begins once",()
   assert.equal(f.inputReceiptSeq,seq);
 });
 
-test("a fresh direct choice cancels only the homogeneous waiting strike tail with terminal receipts",()=>{
-  const m=createMatch({rules:currentRules,closeStart:true,seed:424}),f=m.players[0];
-  for(let id=1;id<=3;id++)step(m,[{act:"punch",pressId:id},{guard:true}]);
-  assert.equal(f.pendingPresses.length,2);
-  step(m,[{act:"fly",x:-1,pressId:4},{guard:true}]);
-  for(const id of [2,3])assert.deepEqual(closed(f,id).map(r=>[r.status,r.reason]),[["canceled","changed-move"]]);
-  while(!closed(f,4).length && m.tick<80)step(m,[{},{guard:true}]);
-  assert.deepEqual(closed(f,1).map(r=>r.status),["started"]);
-  assert.deepEqual(closed(f,4).map(r=>[r.act,r.status,r.move]),[["fly","started","comet_high_elbow"]]);
-  assert.equal(f.pendingPresses.length,0);
+// The previous expectation deliberately canceled two accepted hand strikes on Fly.
+// It contradicts the Dec 19 physical-edge contract; preserve the old behavior in
+// the outgoing epoch rather than silently re-baselining published recordings.
+test("a fresh direct strike retains the waiting physical strike tail",()=>{
+  for(const seat of [0,1]) {
+    const m=createMatch({rules:currentRules,closeStart:true,seed:424}),f=m.players[seat];
+    const play=input=>step(m,{[seat]:input,[1-seat]:{guard:true}});
+    for(let id=1;id<=3;id++)play({act:"punch",pressId:id});
+    assert.deepEqual(f.pendingPresses.map(e=>e.command.pressId),[2,3]);
+    play({act:"fly",x:-1,pressId:4});
+    assert.deepEqual(f.pendingPresses.map(e=>e.command.pressId),[2,3,4]);
+    while(!closed(f,4).length && m.tick<200)play({});
+    for(const id of [1,2,3,4])assert.deepEqual(closed(f,id).map(r=>r.status),["started"],"seat "+seat+" press "+id);
+    assert.deepEqual(closed(f,4).map(r=>[r.act,r.status,r.move]),[["fly","started","comet_high_elbow"]]);
+    const rows=[1,2,3,4].map(id=>closed(f,id)[0]);
+    for(let i=1;i<rows.length;i++)assert.ok(rows[i].tick>rows[i-1].tick);
+    assert.equal(new Set(rows.map(r=>r.actionInstance)).size,4);
+    assert.equal(f.pendingPresses.length,0);
+  }
 });
 
 test("late landing calls retain their physical identity through the fall and reject unavailable Drag explicitly",()=>{
