@@ -13,6 +13,18 @@ function spring(age,delay,end,frequency){
 export function impactSettle(f,events,tick,contactCompleteAt=null){
   if(!Number.isFinite(tick)||f.eliminated||f.guard||f.wire||f.flight||f.airFrom||f.rack||f.matPlay||f.launch)return zero();
   if(f.mode==='stun'){
+    // A broken guard has a block record instead of a fresh hit.
+    // Rock back through the forearms, then let the head follow.
+    const block=f.guardContact;
+    if(block?.brokenGuard && block.t===f.actionStartedAt && !(f.reaction?.t>=block.t)){
+      const age=tick-block.t,end=Math.min(16,f.duration);
+      const force=clamp(block.force??0,0,1);
+      const torso=spring(age,.5,end,24)*force;
+      const neck=spring(age,2,end,29)*force;
+      const side=block.side===-1?-1:1;
+      return {chestX:-.18*torso||0,chestZ:side*.13*torso||0,
+        headX:-.12*neck||0,headY:side*.095*neck||0};
+    }
     const hit=f.reaction,age=tick-hit?.t;
     if(!hit||hit.mode==='fall'||!['head','body','leg'].includes(hit.zone)||
        !Number.isFinite(age)||!Number.isFinite(hit.duration)||hit.duration<=0)return zero();

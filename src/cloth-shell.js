@@ -3,7 +3,7 @@
 // all nine edge pairs as separating axes. An edge can pierce a fold even
 // when neither endpoint is within the point/face search radius.
 const scale=28,margin=.00016;
-const refits=[0,5,8,14,18,26,48];
+const refits=[0,5,8,14,18,26,48,5,9];
 const hash=(i,j,k)=>(i+41*j+1681*k)&65535;
 
 export function shellContacts(mesh,geometry){
@@ -60,7 +60,7 @@ export function shellContacts(mesh,geometry){
   // Reject an unstable solve before a tightly folded panel drags the
   // neighbouring faces along with it. Limit travel relative to the fitted
   // drape for this sample, independently of the number of contacts.
-  const initial=p.slice(),seed=p.slice();
+  const initial=p.slice(),seed=p.slice(),best=p.slice();
   let budget;
   let escaped=false;
   function push(i,t){
@@ -145,7 +145,7 @@ export function shellContacts(mesh,geometry){
     return contacts;
   }
   return function resolve(passes=3,refit){
-    let count=0;
+    let count=0,least=Infinity;
     initial.set(p);
     // A crease can need a smoother starting shape. Roll back the first
     // attempt entirely before trying that shape. Never propagate a failed
@@ -154,7 +154,7 @@ export function shellContacts(mesh,geometry){
     for(let attempt=0;attempt<=retries;attempt++){
       // Deeper fits re-establish limb support before the last few
       // relaxation passes. Bound each attempt relative to that clean fit.
-      if(attempt)refit(refits[attempt],attempt>=4,attempt===4);
+      if(attempt)refit(refits[attempt],attempt>=4,attempt===4||attempt>6,attempt>6);
       budget=attempt<3?.03**2:.05**2;
       seed.set(p);
       escaped=false;
@@ -163,12 +163,19 @@ export function shellContacts(mesh,geometry){
         // insert. Verify the whole grid before accepting convergence.
         const hits=pass(i%10)||(i%10!==0?pass(0):0);
         if(!hits)return count;
+        // Compare full-grid passes only. A nearly untangled panel is
+        // preferable to rolling every section back to a folded seed.
+        if(refit&&!escaped&&i%10===0&&hits<least){
+          least=hits;
+          best.set(p);
+        }
         count+=hits;
         if(escaped||(attempt===0&&refit&&count>192))break;
       }
       if(!escaped&&attempt===retries)break;
       p.set(attempt===retries?seed:initial);
     }
+    if(least<Infinity)p.set(best);
     return count;
   };
 }

@@ -1,4 +1,5 @@
 // src/guard-motion.js
+import {strikeApproach} from "./strike-approach.js";
 import {moveAt} from "./league.js";
 import {contactZone} from "./impact.js";
 import {sample} from "./initiative.js";
@@ -49,14 +50,16 @@ export function guardMotion(m,f,p,style,reduced=false){
   const due=contact?age:p.age-Math.ceil(60*move.anticipationDuration);
   const raised=f.guardStart??f.lastGuard;
   const opening=Number.isFinite(raised)?ease((t-raised+1)/3):1;
-  const load=opening*ease((due+8)/7)*(1-ease((due-3)/12));
+  const tracking=contact?1:strikeApproach(move,p,f);
+  if(!tracking)return cover;
+  const load=tracking*opening*ease((due+8)/7)*(1-ease((due-3)/12));
   // Fix the variation for this entire strike, including the recovery after
   // the attacker resets. This never advances the simulation's RNG.
   const start=contact?.start??p.actionStartedAt;
   const variation=reduced?0:sample(m,f,start,7321)*2-1;
   const recoil=contact?ease(age/3)*(1-ease((age-3)/10))*c.force:0;
   const brush=contact && c.parry && !c.check?ease(age/4)*(1-ease((age-4)/10)):0;
-  return {lane:lane(id,zone,kick),side:-side,load,recoil,brush,variation,shift:shift*(1-load)};
+  return {settle:f.guard?1:1-ease((age-4)/11),lane:lane(id,zone,kick),side:-side,load,recoil,brush,variation,shift:shift*(1-load)};
 }
 
 // Fit the trunk before the foot solver. The support leg takes the load
@@ -79,7 +82,7 @@ export function guardBody(actor,g,heightDelta){
     return;
   }
   // Settle into cover even before a threat selects a block lane.
-  const cover=1-w;
+  const cover=(1-w)*(g.settle??1);
   pivot.position.y-=.055*cover;
   chest?.rotateX(.10*cover);
   head?.rotateX(.08*cover);
@@ -110,7 +113,7 @@ export function guardHand(palm,g,side){
   }
   // Maintain the shell until the active read takes its weight. A
   // distant wind-up must not make the defender drop both hands.
-  const cover=1-w;
+  const cover=(1-w)*(g.settle??1);
   palm.y+=(near?.074:.092)*cover;
   palm.x-=side*.025*cover;
   palm.z-=.028*cover;

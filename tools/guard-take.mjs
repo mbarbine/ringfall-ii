@@ -22,11 +22,11 @@ export const guardCases=[
 ];
 
 export function setupGuardTake(row,{seat=0,ids=["chad","dale"],seed=17,policy=guardPolicy,
-    range=1,rotation=Math.PI/2,origin={x:0,z:0},before=16}={}){
+    options={},range=1,rotation=Math.PI/2,origin={x:0,z:0},before=16}={}){
   const [,kind,act,x=0,z=0,guard=false]=row;
   const m=createMatch({ids:seat?[...ids].reverse():ids,mode:"singles",venue:"dome",seed,
     kineticPolicy,spacing:"footwork-v3",directRoutes:"ring-v2",strikeFalls:true,
-    strikeContact:floorStrikePolicy,guardPolicy:policy});
+    strikeContact:floorStrikePolicy,guardPolicy:policy,...options});
   const a=m.players[seat],b=m.players[1-seat];
   Object.assign(a,{...origin,angle:rotation});
   Object.assign(b,{x:a.x+Math.sin(rotation)*range,z:a.z+Math.cos(rotation)*range,angle:rotation-Math.PI});

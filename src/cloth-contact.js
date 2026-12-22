@@ -79,12 +79,24 @@ export function bindClothContact(pattern,cloth,body,bones){
   const mesh={frame:bones.pelvis.matrixWorld,graph,against,anchors,groups,world,section,count,start,inside,rest,h,
     prepare,inherit,commit,clear,refit,bounds:new Float32Array(6)};
   mesh.folds=foldConstraints(mesh,g);
-  function refit(passes,support,freeBand){
+  function refit(passes,support,freeBand,restart){
+    // A deep crease can survive every relaxation of the compressed seed.
+    if(restart){
+      // Alternate smoothing and renewed limb support instead of allowing
+      // one long smoothing pass to draw the waistband through a raised knee.
+      world.set(start);
+      for(let i=0;i<5;i++){
+        relax(mesh,passes,true);
+        project(mesh);
+      }
+      passes=9;
+    }
     if(support){
       relax(mesh,passes-4,freeBand);
       project(mesh);
       relax(mesh,4,freeBand);
     }else relax(mesh,passes);
+    if(restart&&mesh.opponents)separateOutfits(mesh,mesh.opponents);
     inherit();
   }
   function prepare(){
@@ -291,7 +303,7 @@ function project(mesh,other,final=false){
     const d2=dx*dx+dy*dy+dz*dz;
     if(d2<.00004)continue;
     const penetration=((a.point.x-x)*dx+(a.point.y-y)*dy+(a.point.z-z)*dz-.5*(d2+a.r2-b.r2));
-    const slack=final ? .012 : other ? .008 : s<3 ? .012 : .004;
+    const slack=final ? .032 : other ? .008 : s<3 ? .012 : .004;
     if(penetration<0&&penetration*penetration>slack*slack*d2)continue;
     const d=Math.sqrt(d2);
     const depth=penetration/d+slack;
@@ -314,6 +326,16 @@ function partners(m,actors,final=false){
     if(other&&other!==m&&overlaps(m.bounds,other.bounds)&&project(m,other,final))displaced=true;
   }
   return displaced;
+}
+
+// A newly visible pair has no swept history. Separate those poses too,
+// including after a deep local refit that restored the uncompressed drape.
+function separateOutfits(m,actors){
+  for(let pass=0;pass<3;pass++){
+    if(!partners(m,actors,true))return;
+    relax(m,1);
+  }
+  partners(m,actors,true);
 }
 
 // Both fits must be available before either outfit is converted back to
@@ -354,11 +376,7 @@ function between(actors){
     relax(m,2);
     // All outfit sections must agree on the final side of the contact.
     // At a shoulder or waistband the nearest support may have changed.
-    for(let pass=0;pass<3;pass++){
-      if(!partners(m,actors,true))break;
-      relax(m,1);
-    }
-    partners(m,actors,true);
+    separateOutfits(m,actors);
     m.inherit();
     m.selfContacts+=m.shell(40,m.refit);
   }
@@ -385,11 +403,13 @@ export function resolveClothContact(actors,full=false,tick=null){
     relax(m,passes);
     project(m);
     const compressed=partners(m,actors);
+    m.opponents=full&&compressed?actors:null;
     // Unmarked cards keep the original performance shortcut.
     if((full||!actor.lightRig) && !free)m.folds();
     relax(m,passes);
     // Smoothing can pull a compressed surface back across the other fighter.
     if(compressed&&partners(m,actors))relax(m,1);
+    if(full&&compressed)separateOutfits(m,actors);
     m.inherit();
     if(full&&(!free||Number.isFinite(tick))){
       m.shell??=shellContacts(m,garment.cloth.geometry);
@@ -408,6 +428,7 @@ export function resolveClothContact(actors,full=false,tick=null){
   for(const actor of actors){
     const garment=actor.ringwear,m=garment?.contact;
     if(!m)continue;
+    m.opponents=null;
     m.commit(full);
     if(m.sweep?.last)m.sweep.last.set(m.world);
     garment.finish();

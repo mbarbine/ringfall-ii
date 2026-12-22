@@ -8,7 +8,7 @@ import {prepareRagdoll,resolveRagdolls,rigidWindow} from './rigid-ragdoll.js';
 import {extended,freeClimb,meshClimb} from "./support-map.js";
 import {settleLanding} from "./landing-response.js";
 import {activeBody,support} from "./active-body.js";
-import {clearCarryArms,clearCarryLegs,clearThrow,releaseTwist,openStance} from './carry-clearance.js';
+import {clearCarryArms,clearCarryLegs,clearThrow,releaseTwist,clearChamber,openStance} from './carry-clearance.js';
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
@@ -213,7 +213,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
       if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);
       if(extended(m)&&["throw","thrown","carried","carrier"].includes(f.mode))releaseTwist(actor);
-      if(extended(m)&&f.mode==="attack"&&moveAt(f.action,m.version)?.animationKey==="kick")releaseTwist(actor);
+      if(extended(m)&&f.mode==="attack"&&moveAt(f.action,m.version)?.animationKey==="kick"){
+        if(!/knee|wizard/.test(f.action)&&actor.bracedKnee!==m.tick)clearChamber(actor);
+        releaseTwist(actor);
+      }
     }
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
     if(rigid){

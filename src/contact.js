@@ -1,3 +1,4 @@
+import {strikeApproach} from "./strike-approach.js";
 import {fitForearm} from "./forearm-roll.js";
 import {fitKnee} from "./knee-hinge.js";
 import {sparringHand} from "./sparring.js";
@@ -1296,7 +1297,9 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const since = f.hit && touched != null ? Math.min(time,(actor.transition.tick-touched)/60) : time;
   // Finish the rotation before locking a wrist or ankle to the target.
   const approach=f.flight && launches[f.action]?ease(1+time/(move.anticipationDuration*(f.action==="comet_high_elbow"?.62:.42))):actor.turning ? ease(1+time/(move.anticipationDuration*.61)) : ease((time+lead)/lead);
-  const weight = approach*(1-ease((since-.021)/release));
+  const tracking=actor.rules>=39 && actor.planted && !actor.runningStrike && !f.hit ?
+    strikeApproach(move,f,opponent):1;
+  const weight = tracking*approach*(1-ease((since-.021)/release));
   if (!weight) return;
   const dx = opponent.x - f.x,
     dz = opponent.z - f.z;
@@ -1421,7 +1424,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const kneeStrike = /knee|wizard/.test(f.action);
   if (actor.planted || f.flight || (!guarded && (actor.kickingSide || f.action==="heavy" || line))) {
     const reach = Math.min(reachLimit(move),
-      strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,false));
+      strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,actor.rules>=39 && guarded));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.
     const available = f.hit ? 1 : ease((reach+.13-Math.hypot(dx,dz))/.15);
     if(frontBlock && actor.planted && chain.upper.getWorldPosition(hip).distanceTo(palm)<.80){

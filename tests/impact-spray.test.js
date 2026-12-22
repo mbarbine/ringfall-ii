@@ -65,3 +65,16 @@ test("misses and blocks cannot produce marked particles; replay uses saved conta
   fx.root.position.x=7;
   assert.deepEqual(fx.draw(126),before);
 });
+
+test("a checked low kick emits at the braced shin, even after the source changes sides",()=>{
+  const fx=new ImpactFX(new T.Scene());
+  const joint=y=>{const p=new T.Object3D();p.position.y=y;return p;};
+  const leg={lower:joint(.8),tip:joint(.3)};
+  const target={contacts:[{leg}],bones:{leftShin:leg.lower,rightShin:joint(.49)}};
+  const m={version:39,players:[{angle:0},{guardContact:{side:1,t:20}}]};
+  const hit={outcome:"block",move:"low_kick",t:20,attacker:0,defender:1};
+  const sample=()=>fx.capture(m,[{strikeSide:-1},target],hit,target).origin.y;
+  assert.ok(Math.abs(sample()-.61)<1e-6);
+  m.players[1].guardContact.t=19;
+  assert.equal(sample(),.49);
+});

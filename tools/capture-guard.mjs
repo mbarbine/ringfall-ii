@@ -30,6 +30,10 @@ try{
     const {poseCard}=await import("/src/ensemble.js");
     const {Input}=await import("/src/input.js");
     const {setupGuardTake}=await import("/tools/guard-take.mjs");
+    const {ImpactFX}=await import("/src/ringside.js");
+    const {defenseBadge}=await import("/src/guard-response.js");
+    const {meshPolicy}=await import("/src/support-map.js");
+    const {equipmentPolicy}=await import("/src/held-combat.js");
     const input=new Input(()=>true);
     // Exercise the actual RB polling path without requiring physical hardware.
     Object.defineProperty(navigator,"getGamepads",{value:()=>window.pad?[window.pad]:[]});
@@ -58,8 +62,12 @@ try{
       while(m.tick<impact)advance(input.sample(b,m.version));
       return {first,status:status(),outcome:m.events.at(-1)?.outcome};
     };
-    window.film=async({row,seat,reverse,mode,quick})=>{
-      const {m,a,b,respond,impact,status}=setupGuardTake(row,{seat});
+    const fx=new ImpactFX(scene);
+    window.film=async({row,seat,reverse,mode,quick,contrast})=>{
+      const {m,a,b,advance,respond,impact,status}=setupGuardTake(row,{seat,
+        range:contrast==="short"?1.85:1,
+        options:contrast?{equipmentPolicy,traversal:meshPolicy}:{}
+      });
       if(a.action!==row[0])throw Error("Unexpected move "+a.action);
       const actors=await Promise.all(m.players.map(p=>loadActor(p.id)));
       for(const actor of actors)actor.lightRig=mode==="light";
@@ -74,15 +82,19 @@ try{
         while(m.tick<=impact+24){
           const t=m.tick-impact,before=JSON.stringify(m);
           poseCard(actors,m,true,mode==="reduced");
+          if(contrast)fx.draw(m,actors,true,true,mode==="light");
           if(JSON.stringify(m)!==before)throw Error("Pose mutated authority");
-          if(t===0)result={move:a.action,status:status(),event:m.events.at(-1),lane:actors[b.slot].guardRead?.lane};
+          if(t===0)result={move:a.action,status:contrast?defenseBadge(m,b):status(),event:m.events.at(-1),lane:actors[b.slot].guardRead?.lane};
           if(!quick || [-5,0,3,10,20].includes(t)){
             renderer.render(scene,camera);
             if(renderer.getContext().getError()!==0 || renderer.info.render.triangles<5000)throw Error("Bad WebGL draw");
             frames.push({t,image:renderer.domElement.toDataURL("image/webp",.91)});
           }
-          respond();
+          if(contrast==="break"&&t===-1)b.stamina=5;
+          if(contrast)advance({guard:contrast!=="hit"});
+          else respond();
         }
+        if(contrast)result={...result,resolved:m.events.filter(e=>e.outcome)};
         return {row,seat,reverse,mode,impact,result,frames};
       }finally{
         for(const actor of actors){scene.remove(actor.root);actor.release()}
@@ -128,8 +140,20 @@ try{
   }
   console.log(inputs.length,"Guard input cases passed");
   const summary=[];
+  if(process.env.FRWF_COMPARE){
+    for(const contrast of ["hit","block","break","short"]){
+      const row=["left_hook",contrast==="hit"?"open":"cover","punch",-1];
+      const shot=await page.evaluate(opts=>window.film(opts),{row,contrast,seat:0,mode:"full",quick:true});
+      const {resolved,status}=shot.result;
+      assert.equal(resolved.length,1,contrast);
+      assert.equal(resolved[0].outcome,contrast==="break"?"block":contrast);
+      if(contrast==="break")assert.equal(status,"Guard broken");
+      await writeFile(resolve(dir,contrast+".json"),JSON.stringify(shot));
+      console.log(contrast,resolved[0].move,status);
+    }
+  }
   for(const [i,row] of guardCases.entries()){
-    if(process.env.FRWF_INPUT_ONLY)break;
+    if(process.env.FRWF_INPUT_ONLY||process.env.FRWF_COMPARE)break;
     if(process.env.FRWF_GUARD_CASES && !process.env.FRWF_GUARD_CASES.split(",").includes(String(i)))continue;
     const mode=process.env.FRWF_RIG??"full",seat=i%2,reverse=process.env.FRWF_REVERSE==="1";
     assert.ok(["full","light","reduced"].includes(mode));

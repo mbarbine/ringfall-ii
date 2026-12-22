@@ -2,6 +2,7 @@ import {studio} from "./ultra.js";
 import * as T from "three";
 import { clearDebris } from "./canvas-marks.js";
 import {tableFragment} from "./table-fragments.js";
+import {checkedShinTarget} from "./checked-shin-target.js";
 import { contactZone } from "./impact.js";
 import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
@@ -167,13 +168,20 @@ export class ImpactFX {
     const axis=hit.landingAxis??hit.axis??m.players[hit.attacker??hit.slot]?.angle??0;
     // Alternating inside strikes and airborne contacts can use a different
     // limb than the last standing pose. Prefer the recorded contacting side.
-    const side = hit.side ?? source?.strikeSide ?? 1;
-    const limb = source?.contacts[side>0?1:0];
+    const block=guard&&m.version>=39?m.players[hit.defender??hit.target]?.guardContact:null;
+    const side = hit.side ?? (block?.t===hit.t?block?.side:null) ?? source?.strikeSide ?? 1;
+    const limb = source?.contacts?.[side>0?1:0];
     const shield = (side>0 ? "left" : "right") +
       (contactZone(hit.move)==="leg" ? "Shin" : "Hand");
     const bone = mat ? "pelvis" : guard ? shield :
       hit.zone==="leg"?(hit.legSide>0?"rightShin":"leftShin"):hit.zone==="body"?"chest":"head";
-    (victim.bones[bone]??victim.root).getWorldPosition(point);
+    // The shin joint sits at the knee. Use the same braced segment as
+    // the kick solver so the flash and spray meet the raised boot.
+    const check=guard&&!mat&&m.version>=39&&contactZone(hit.move)==="leg";
+    if(!check||!checkedShinTarget(point,contactPoint,victim.contacts?.[side>0?0:1]?.leg,
+      {rules:m.version,kick:true,guarded:true,zone:"leg"})){
+      (victim.bones[bone]??victim.root).getWorldPosition(point);
+    }
     if (mat) point.y = victim.root.position.y+.055;
     else {
       // Start the spray at the surface between the two posed rigs.

@@ -233,3 +233,21 @@ export function openStance(actor,f){
     swivel(b,side.negate(),minimum);
   }
 }
+
+// Keep the chamber on the striking side without moving a planted boot.
+export function clearChamber(actor){
+  const c=actor.contacts.find(c=>c.side===actor.kickingSide);
+  if(!c)return;
+  const leg=c.leg;
+  leg.upper.getWorldPosition(left);
+  leg.lower.getWorldPosition(right);
+  actor.bones.chest.getWorldPosition(axis);
+  actor.bones.pelvis.getWorldPosition(base);
+  axis.sub(base).normalize();
+  const rise=link.subVectors(right,left).dot(axis)/leg.first;
+  if(rise<=-.35)return;
+  const other=actor.contacts.find(o=>o!==c);
+  other.leg.upper.getWorldPosition(right);
+  side.subVectors(left,right).normalize();
+  swivel(leg,side,leg.first*(-.32+.62*smooth((rise+.35)/.65)));
+}
