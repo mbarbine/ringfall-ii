@@ -36,3 +36,24 @@ test('broken diagnostics cannot propagate and returned summary is detached', () 
   assert.deepEqual(feedback.summary(), {audio: 'not available'});
   assert.equal(feedback.run('haptics', () => {}), true);
 });
+
+test('unprintable feedback failures stay isolated from later combat work', () => {
+  for (const error of [
+    {get message() { throw Error('unreadable message'); }},
+    {toString() { throw Error('unreadable value'); }},
+  ]) {
+    const reports = [], feedback = createOptionalFeedback((channel, value) => {
+      reports.push([channel, value]);
+      throw Error('unavailable reporter');
+    });
+    let calls = 0;
+    assert.equal(feedback.run('audio', () => { calls++; throw error; }), false);
+    assert.equal(feedback.run('audio', () => { calls++; }), false);
+    assert.equal(calls, 1);
+    assert.deepEqual(feedback.summary(), {audio: 'Unprintable feedback error'});
+    assert.deepEqual(reports, [['audio', error]]);
+    assert.equal(feedback.run('haptics', () => {}), true);
+    feedback.reset();
+    assert.equal(feedback.run('audio', () => {}), true);
+  }
+});
