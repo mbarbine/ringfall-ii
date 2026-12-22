@@ -9,6 +9,11 @@ Each section records its own release. Controls, eligibility and test claims belo
 The coach shows when a Dodge can take a follow-up and when an exhausted Guard drops. Vex stays planted through the rear release and guides the front landing into a smoother arc. Dale braces under the thigh during the lift. Both wrestlers lean apart as they recover from a close reversal. Performance mode uses lighter filtering on arena surfaces. See the [matched frames and test results](evidence/kinetic-follow-through.md).
 
 Fresh local matches accept [one late strike after a dodge](controls.md#striking-after-a-dodge). Exhausted wrestlers recover a little faster while resting, and held Guard waits for enough reserve to stay up. Opponents can read a visible wind-up before deciding to defend. Front throws now share a flight clock and ease the receiver away from the ropes before landing. Performance mode reduces rendering resolution during sustained stalls and restores it as frame times recover. See [qualification and remaining checks](evidence/kinetic-response.md).
+## Arena life pass · 0.5.1 · rules 39
+
+December 21, 2026. The owner-directed referee, crowd and signage pass gives the existing arena distinct event-driven reactions. The official distinguishes registered counts, shoulder-up, rope escapes, interruptions and results; fans retain booking-specific preferences and support tag partners; handheld signs keep five voices while the house board, apron and ribbons agree on the recorded outcome. Repeated attacks reduce novelty and a reversal after pressure can earn a rally. Reduced motion retains useful calls and text.
+
+Rear posters/walls and low ribbon screens now clear the audience, lettering uses measured widths, and unchanged text avoids repeated texture uploads. These are presentation changes under existing rules. The [evidence record](evidence/arena-life-2026-12-21.md) identifies source, checks, browser inputs, review cameras and remaining device/production limits; this note alone is not deployment or release qualification.
 
 ## Contact Repair · 0.5.1 · rules 39
 

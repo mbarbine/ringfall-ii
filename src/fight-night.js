@@ -1,9 +1,10 @@
 // src/fight-night.js
 import * as T from "three";
-import {displayName} from "./creations.js";
 import {fighters} from "./league.js";
 import {kickLane} from "./footwork.js";
 import {kickCameraCue} from "./kick-performance.js";
+import {arenaSignage} from "./arena-signage.js";
+import {fitSignageLine} from "./signage-type.js";
 
 // All four panels face inward and share the same live broadcast texture.
 // Steel rails, housings, lamp lenses and screen panels batch independently.
@@ -45,8 +46,12 @@ export function hangRig(arena,v,id) {
       }
     }
     const width=3.66;
-    arena.box(sign*4.42,2.53,rear+.24,width+.12,1.035,.14,black);
-    arena.mesh(new T.PlaneGeometry(width,.91),panels,sign*4.42,2.53,rear+.33);
+    // Clear the rear spectators' heads and the main screen's lower corners.
+    const screenX=sign*5.9,screenY=3.05;
+    arena.bar([x,screenY+.43,rear],[screenX,screenY+.43,rear+.24],.041,steel);
+    arena.bar([x,screenY-.43,rear],[screenX,screenY-.43,rear+.24],.041,steel);
+    arena.box(screenX,screenY,rear+.24,width+.12,1.035,.14,black);
+    arena.mesh(new T.PlaneGeometry(width,.91),panels,screenX,screenY,rear+.33);
   }
   for(const y of [5.12,5.5])arena.bar([-6.6,y,rear],[6.6,y,rear],.057,steel);
   for(let i=0;i<24;i++) {
@@ -55,19 +60,20 @@ export function hangRig(arena,v,id) {
   }
   const color=new T.Color(),warm=new T.Color(0xffe9ca);
   let previous;
+  arena.ribbonPaints=0;
+  arena.ribbonCue=null;
   return (m,reduced)=>{
-    const event=m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<65 &&
-      (e.branch || e.breakfall || e.flurry || e.wire || e.counter || e.type==="throw" || e.type==="rally" || e.mountFinish));
-    const lead=m.players[event?.attacker??event?.slot??0];
-    if(!lead)return;
-    const heat=event && !reduced?Math.sin(Math.PI*Math.min(1,(m.tick-event.t)/50)):0;
-    const primary=lead.design?.color??fighters[lead.id]?.palette?.primary??v.color;
+    const cue=arenaSignage(m),lead=m.players[cue.slot];
+    const heat=cue.t!=null&&cue.priority>0&&!reduced?Math.sin(Math.PI*Math.min(1,Math.max(0,m.tick-cue.t)/50)):0;
+    const primary=lead?.design?.color??fighters[lead?.id]?.palette?.primary??v.color;
     lens.color.copy(warm).lerp(color.set(primary),.15+.58*heat);
-    const name=event?displayName(lead):"FRONT ROYAL";
-    const line=event?.label??v.name??"RINGFALL II";
-    const key=name+line+primary;
+    const title=cue.title,sub=cue.sub+(cue.score&&cue.kind!=="score"?" · "+cue.score:"");
+    const category=cue.kind==="result"?"FRWF / FINAL":cue.count!=null?"FRWF / OFFICIAL COUNT":"FRWF / "+cue.venue;
+    const key=[title,sub,category,primary].join("|");
+    arena.ribbonCue={kind:cue.kind,title,short:cue.short,sub,slot:cue.slot,team:cue.team,count:cue.count,t:cue.t,event:cue.event?.n??null,priority:cue.priority};
     if(key===previous)return;
     previous=key;
+    arena.ribbonPaints++;
     const ink="#"+color.getHexString();
     g.fillStyle="#0b1019";g.fillRect(0,0,1024,256);
     const gradient=g.createLinearGradient(0,0,1024,0);
@@ -78,12 +84,13 @@ export function hangRig(arena,v,id) {
       g.strokeStyle=j===2?"#ffd79b":"#151620";g.lineWidth=j===2?5:19;
       g.beginPath();g.moveTo(x,0);g.lineTo(x-side*82,128);g.lineTo(x,256);g.stroke();
     }
-    g.textAlign="center";g.fillStyle="#ffd19e";g.font="bold 41px monospace";
-    g.fillText(name.toUpperCase(),512,64,610);
-    g.fillStyle="#fff4db";g.font="italic 1000 102px Arial Black,sans-serif";
-    g.fillText(line.toUpperCase(),512,171,640);
-    g.font="bold 27px monospace";g.fillStyle="#fff3ce";
-    g.fillText("F R W F     /     R I N G F A L L    I I",512,220,585);
+    g.fillStyle="#ffd19e";
+    fitSignageLine(g,category,512,56,706,{size:31,minSize:24,weight:"800",align:"center"});
+    g.fillStyle=cue.count!=null?"#ffe6a5":cue.kind==="miss"||cue.kind==="block"?"#bbd7e7":"#fff4db";
+    const headline=fitSignageLine(g,title,512,159,718,{size:93,minSize:45,weight:"italic 1000",align:"center"});
+    g.fillStyle="#fff3ce";
+    const subtitle=fitSignageLine(g,sub,512,215,704,{size:29,minSize:21,weight:"700",align:"center"});
+    arena.ribbonLines={headline,subtitle};
     g.fillStyle="#09081066";
     for(let y=0;y<256;y+=4)g.fillRect(0,y,1024,1);
     map.needsUpdate=true;

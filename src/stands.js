@@ -1,18 +1,15 @@
 // src/stands.js
 import * as T from "three";
-import {displayName} from "./creations.js";
 import {smooth} from "./motion.js";
+import {arenaSignage,fanSignage} from "./arena-signage.js";
+import {fitSignageLine} from "./signage-type.js";
+import {studio} from "./ultra.js";
 
 const ink=["#151729","#83182c","#133969","#191515","#321c42"];
 const stock=["#ffe26b","#ffefcb","#c2f6fe","#ea8a76","#b9f589"];
 const home=["FRONT ROYAL","HELLTOWN","THE VALLEY","FIGHT NIGHT","FRWF"];
 const pull=["BRING IT!","GET UP!","ONE MORE!","LET'S GO","NO MERCY!"];
-const reaction={
-  "grip-contest":"STAND YOUR GROUND!", "gear-clang":"CLANG!", "gear-stop":"WHAT A SAVE!",
-  "near-fall":"TWO?!",escape:"STILL IN!",signature:"FINISH IT!",reversal:"OH SNAP!",
-  throw:"BOOM!",break:"SPLINTERS!",cover:"COUNT IT!",combo:"AGAIN!", "dive-hit":"AIR TIME!",
-  "fan-in":"WHO IS THAT?", "fan-out":"GOODBYE!", "fan-ko":"LIGHTS OUT!", "fan-aid":"WE GOT YOU!"
-};
+const photoKinds=new Set(["break","gear-break","signature","throw","dive-hit","corner-hit","team-finish","near-fall","reversal"]);
 
 function card() {
   const c=document.createElement("canvas");
@@ -29,16 +26,18 @@ function paint(panel,i,top,bottom) {
   const key=top+"\n"+bottom;
   if(panel.userData.key===key) return;
   panel.userData.key=key;
+  panel.userData.signagePaints=(panel.userData.signagePaints??0)+1;
   const map=panel.material.map,ctx=map.image.getContext("2d");
   ctx.fillStyle=stock[i];ctx.fillRect(0,0,512,288);
   ctx.save();
   ctx.translate(256,144);ctx.rotate((i-2)*.026);
   ctx.fillStyle=ink[i];ctx.fillRect(-239,-121,478,84);
   ctx.textAlign="center";
-  ctx.font="bold 59px monospace";
-  ctx.fillStyle=stock[i];ctx.fillText(top,0,-58,451);
-  ctx.font="italic 1000 112px sans-serif";
-  ctx.fillStyle=ink[i];ctx.fillText(bottom,0,68,462);
+  ctx.fillStyle=stock[i];
+  const heading=fitSignageLine(ctx,top,0,-58,451,{size:59,minSize:34,weight:"900",family:"monospace",align:"center"});
+  ctx.fillStyle=ink[i];
+  const slogan=fitSignageLine(ctx,bottom,0,68,462,{size:101,minSize:43,weight:"italic 1000",align:"center"});
+  panel.userData.signageLines={heading,slogan};
   ctx.strokeStyle=ink[i];ctx.lineWidth=8;
   ctx.beginPath();ctx.moveTo(-195,97);ctx.lineTo(210,86);ctx.lineTo(-112,107);ctx.stroke();
   ctx.restore();
@@ -89,30 +88,29 @@ export function equipStands(group,fans) {
 }
 export function playStands(set,m,heat,reduced) {
   if(!set.stands) return;
+  const still=reduced||studio.crowd<=0;
   const {fans,stands:{bulb}}=set;
-  const event=m.events.findLast(e=>e.t<=m.tick && Object.hasOwn(reaction,e.type));
+  const cue=arenaSignage(m),event=cue.event;
   const age=event?m.tick-event.t:Infinity;
-  const seed=m.options.seed??0;
-  const focus=event && m.players[event.slot];
+  const seed=(m.options.seed??0)>>>0;
   for(const f of fans) {
     if(!f.sign) continue;
     const {index:i,panel}=f.sign;
-    const fav=m.players[(i+(seed%3))%m.players.length];
-    const respond=age<123 && age>i*2 && focus && (i+event.n)%3!==0;
-    const chant=respond && (i+event.n)%3===1 ? reaction[event.type] : pull[(i+(seed%5))%5];
-    const name=displayName(respond?focus:fav).toUpperCase();
-    paint(panel,i,i===2&&!respond?home[seed%5]:name,chant);
-    const stage=respond?smooth((age-i*2)/16)*(1-smooth((age-86)/36)):0;
-    f.signAction.time=1.5*(reduced?.25:Math.min(1,.15+.22*heat+.14*Math.sin(.05*m.tick+i)+stage*.82));
+    const read=fanSignage(m,i,cue);
+    paint(panel,i,read.top,read.bottom);
+    panel.userData.cue={kind:read.kind,title:read.top,sub:read.bottom,short:read.bottom,
+      favorite:read.favorite,voice:read.voice,response:read.response,team:cue.team,t:cue.t,event:cue.event?.n??null};
+    f.signAction.time=1.5*(still?.25:Math.min(1,.15+.22*heat+.10*Math.sin(.035*m.tick+read.phase)+smooth(read.lift)*.82));
     f.signMixer.update(0);
-    panel.rotation.z=reduced?0:.08*Math.sin(m.tick*.04+i*3);
+    panel.rotation.z=still?0:.055*Math.sin(m.tick*.028+read.phase);
   }
   // One small, depth-tested bulb at a real seat. Never a screen flash.
-  const photo=event && age>=0 && age<54 && !reduced && heat>.14;
-  const dt=photo?age-((event.n+seed)%10)-Math.floor(age/29)*29:100;
+  const photo=event&&photoKinds.has(cue.kind)&&fans.length>0&&age>=0&&age<54&&!still&&heat>.14;
+  const eventId=Number.isSafeInteger(event?.n)?event.n:0;
+  const dt=photo?age-((eventId+seed)%10)-Math.floor(age/29)*29:100;
   bulb.visible=dt>=0 && dt<8;
   if(bulb.visible) {
-    const who=fans[(event.n*5+seed+7*Math.floor(age/29))%fans.length];
+    const who=fans[(eventId*5+seed+7*Math.floor(age/29))%fans.length];
     bulb.position.copy(who.group.position);
     bulb.position.y+=1.26;
     bulb.position.z+=.38;

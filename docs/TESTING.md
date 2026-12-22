@@ -49,6 +49,8 @@ Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, ex
 
 ## Playwright and actual gameplay
 
+[Arena life](evidence/arena-life-2026-12-21.md) separates `arena-life.spec.js` (ordinary desktop/touch throw-drill input), `arena-referee.spec.js` (ordinary Quick Match) and `venue-audio.spec.js` (native offline audio). The loopback evidence flag also exposes detached `window.frwfArenaEvidence()` snapshots. `tools/arena-life-native.mjs` and `tools/arena-life-browser.mjs` record seeded CPU bouts with selected review cameras; those captures are not normal-input journeys or frame-rate benchmarks.
+
 [Kinetic recovery checks](evidence/kinetic-recovery.md) use `node --test tests/kinetic-recovery.test.js tests/kinetic-weight.test.js` for fixed-clock behavior, input recordings and fitted bodies. Run `node tools/kinetic-balance.mjs` separately for matched CPU openings and full singles bouts.
 
 [Contextual action discovery](evidence/contextual-actions-2026-12-21.md) covers the object, carry, rope, aerial and responsive-control pass. Its committed specs are `object-context-actions.spec.js`, `arena-context-actions.spec.js` and `context-layout.spec.js`. They use normal application entry, actual inputs and read-only evidence; the existing table-carry and phone/tablet rotation cases provide integration regressions.

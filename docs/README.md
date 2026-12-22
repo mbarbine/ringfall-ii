@@ -54,6 +54,7 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 [Kinetic signature releases and control cues](evidence/kinetic-follow-through.md) compares matched frames of Vex, John and Dale, checks recorded match states and measures Performance mode in Chromium.
 
 [Kinetic dodge replies and landings](evidence/kinetic-response.md) records mirrored throw checks, fatigue and CPU comparisons, replay compatibility and rendering measurements.
+[Referee, crowd and signage](evidence/arena-life-2026-12-21.md) records the owner-directed arena pass: truthful official calls, individual and team allegiance, local sign voices, legible boards, native bout parity and separately labeled browser/visual evidence.
 
 [Kinetic recovery and standing combat](evidence/kinetic-recovery.md) tracks reserve rates, CPU spacing and counters, throw support, jump landings and replay compatibility.
 

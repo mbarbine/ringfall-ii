@@ -1,5 +1,6 @@
 // src/official.js
 import {refereeBeat} from "./referee-beats.js";
+import {refereeLane} from "./referee-space.js";
 import {applyFingerCurl} from "./heritage/handPose.js";
 import { Vector3, Quaternion } from "three";
 import { loadActor } from "./actors.js";
@@ -79,7 +80,7 @@ export function fitOfficial(rig) {
     g.computeVertexNormals();
   });
   root.name="Ringside official";
-  return {referee:root,rig,travel:0,crouch:0,release:()=>rig.release()};
+  return {referee:root,rig,travel:0,crouch:0,presentation:{},lane:{},release:()=>rig.release()};
 }
 
 export async function createOfficial() {
@@ -93,6 +94,34 @@ function ankleGoal(c,weight,step,pace) {
   return dest.set(c.side*(.165+.063*weight),
     c.ankle.y+.085*walk*Math.max(0,running)+.079*weight,
     .265*running*walk-(c.side>0?.29:.39)*weight);
+}
+
+function gestureHand(kind,right,out) {
+  const side=right?1:-1;
+  switch(kind) {
+    case "two":return out.set(side*(right?.34:.46),right?1.52:1.06,.25);
+    case "rope":return out.set(side*.55,1.28,.34);
+    case "release":return out.set(side*.53,1.10,.32);
+    case "caution":return out.set(side*(right?.28:.40),right?1.28:.91,right?.49:.18);
+    case "stop":return out.set(side*.32,1.42,.41);
+    case "decision":return out.set(side*(right?.39:.38),right?1.68:.91,right?.18:.17);
+    default:return null;
+  }
+}
+
+function gestureFingers(rig,b,weight) {
+  if(!b?.call || !b.gesture || weight>=1)return;
+  const gain=(1-weight)*b.gesture;
+  for(const finger of rig.fingers) {
+    const name=finger.bone.name,right=finger.side>0;
+    const two=b.call==="two" && right;
+    const point=b.call==="caution" && right;
+    const extended=two?/Index|Middle/.test(name):point?/Index/.test(name):true;
+    const amount=extended?.06:.9;
+    inverse.setFromAxisAngle(finger.curlAxis,finger.closedAngle*amount);
+    inverse.premultiply(finger.rest);
+    finger.bone.quaternion.slerp(inverse,gain);
+  }
 }
 
 export function officialPose(ref,clock,weight,step,pace,beatPose) {
@@ -113,10 +142,11 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
     const b=beatPose;
     pivot.position.y-=beatGain*(.07*b.check+.081*b.recoil+.029*pace*Math.abs(step)+.011*(1+b.breath));
     pivot.position.x+=beatGain*(b.drift*.047+.038*step*pace);
-    bones.head.rotateY(beatGain*(b.scan-.15*b.signal));
+    bones.head.rotateY(beatGain*(b.scan-.15*b.signal+(b.gaze??0)));
     bones.head.rotateX(beatGain*(.11*b.check+.16*b.recoil-.08*b.warn));
     bones.chest.rotateY(beatGain*(.09*b.drift+.25*b.signal+.16*step*pace));
     applyFingerCurl(rig.fingers,.31-.19*Math.max(b.signal,b.warn),inverse);
+    gestureFingers(rig,b,weight);
   }
   root.updateMatrixWorld(true);
   // Fit the stance to the actual leg lengths before solving either leg.
@@ -149,10 +179,12 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
     dest.set(side*.32,.913+.035*running*walk,.13-.245*running*walk);
     if(beatGain) {
       const {recoil,signal,warn,check,breath,drift}=beatPose;
-      dest.x+=side*beatGain*(-.025+.09*recoil+.29*signal+.036*drift*side);
-      dest.y+=beatGain*(.108+.032*breath+.26*recoil+.26*warn+
-        (right?.69:.19)*signal-.28*check);
-      dest.z+=beatGain*(.16+.34*warn+.15*check+.075*drift*side);
+      const wave=beatPose.call?0:signal,caution=beatPose.call?0:warn;
+      dest.x+=side*beatGain*(-.025+.09*recoil+.29*wave+.036*drift*side);
+      dest.y+=beatGain*(.108+.032*breath+.26*recoil+.26*caution+
+        (right?.69:.19)*wave-.28*check);
+      dest.z+=beatGain*(.16+.34*caution+.15*check+.075*drift*side);
+      if(gestureHand(beatPose.call,right,lead))dest.lerp(lead,beatGain*beatPose.gesture);
     }
     lead.set(side*(right?.235+.19*raise:.32),.089+(right?.94*raise:0),right?.56-.31*raise:.485);
     dest.lerp(lead,weight);
@@ -167,6 +199,12 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
         const signal=Math.max(beatPose.signal,beatPose.warn);
         point.y+=beatGain*(.48+1.44*signal);
         point.z+=beatGain*(.42+.19*signal);
+        if(beatPose.call && beatPose.gesture) {
+          if(beatPose.call==="caution" && right)lead.set(0,-.08,1);
+          else if(beatPose.call==="release")lead.set(side*.55,-.08,.5);
+          else lead.set(0,right || ["rope","stop"].includes(beatPose.call)?1:-.5,.22);
+          point.lerp(lead,beatGain*beatPose.gesture);
+        }
       }
       point.applyQuaternion(yaw);
       aimAt(arm.tip,finger,dest.add(point));
@@ -177,11 +215,8 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
 export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const r=ref.referee;
   r.visible=!m.showground&&(m.options.mode!=="training" || !!pin || ref.crouch>.04)&&m.options.format!=="brawl";
-  if(!r.visible)return;
+  if(!r.visible){ref.presentation={visible:false,call:null,tick:m.tick};return;}
   const b=refereeBeat(m,reduced,pin);
-  const gaze=Math.atan2((b?.watch?.x??cx)-r.position.x,(b?.watch?.z??cz)-r.position.z)-r.rotation.y;
-  const blink=Math.exp(-(((m.tick+67)%247-120)**2)/6);
-  for(const surface of ref.rig.surfaces)surface.look.value.set(Math.sin(gaze)*.86,blink);
   const d=m.players[pin?.defender??m.lock?.defender];
   let tx=d?.x??cx,tz=d?.z??cz;
   // Trail the exchange from the inside of the barricades. Waiting at
@@ -223,6 +258,8 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   mark.x=clamp(mark.x,-v.x+.55,v.x-.55);
   mark.z=clamp(mark.z,-v.z+.55,v.z-.55);
   clearOfficial(mark,m);
+  const lane=refereeLane(m,mark,ref.lane);
+  if(lane.yielding && !pin){mark.x=lane.x;mark.z=lane.z;clearOfficial(mark,m);}
   if(m.version>=26 && !snap && !pin) {
     // Look a stride ahead. Route round the closest obstruction on the side
     // with most clearance before the hard collision constraint has to act.
@@ -240,6 +277,7 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
       if(!v.ring && !m.table.broken)check(m.table,1.38);
       for(const o of m.objects??[])if(!o.outside && o.owner==null && !o.flight && o.brokenAt==null)
         check(o,.43+Math.max(equipment[o.kind].rx,equipment[o.kind].rz));
+      if(m.version>=39)for(const f of m.players)if(!f.outside && !f.eliminated)check(f,.83);
       if(turn){
         mark.x=r.position.x+(dx*first+dz*turn)/length;
         mark.z=r.position.z+(dz*first-dx*turn)/length;
@@ -258,6 +296,11 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const target=Math.atan2(tx-r.position.x,tz-r.position.z);
   const diff=target-r.rotation.y;
   r.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(snap?1:1-Math.exp(-dt*13));
+  const gaze=Math.atan2((b?.watch?.x??tx)-r.position.x,(b?.watch?.z??tz)-r.position.z)-r.rotation.y;
+  const headTurn=m.version>=39?clamp(Math.atan2(Math.sin(gaze),Math.cos(gaze)),-.46,.46):0;
+  const blink=Math.exp(-(((m.tick+67)%247-120)**2)/6);
+  for(const surface of ref.rig.surfaces)surface.look.value.set(Math.sin(gaze-headTurn)*.86,blink);
+  if(b?.call)b.gaze=headTurn;
   const lower=pin?smooth(((pin.entry??36)-6)/29) *
     (1-smooth((r.position.distanceTo(mark)-.08)/.85)):0;
   ref.crouch=snap?lower:ref.crouch+(lower-ref.crouch)*Math.min(1,dt*15);
@@ -266,4 +309,11 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const weight=Math.max(ref.crouch,pin ? smooth((pin.age-22)/27) : 0);
   ref.crouch=weight;
   officialPose(ref,pin?.age??0,weight,Math.sin(ref.travel*6.35),reduced?0:Math.min(1,ds/Math.max(.001,dt*2)),b);
+  // Read-only renderer evidence: these calls describe the pose, never a new
+  // official rule or a command that can change the match.
+  Object.assign(ref.presentation,{visible:true,tick:m.tick,call:pin?"count":b?.call??"watch",
+    label:pin?"Official count":b?.label??"Watching the exchange",count:pin?Math.floor(pin.age/60):null,
+    event:pin?null:b?.event??null,gesture:pin?weight:b?.gesture??0,
+    watch:pin?pin.defender:b?.watchKind==="visitor"?null:b?.watch?.slot??null,
+    watchKind:pin?"fighter":b?.watchKind??null,yielding:!pin&&lane.yielding,reduced:!!reduced});
 }

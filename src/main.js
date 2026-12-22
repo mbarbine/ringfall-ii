@@ -8,6 +8,7 @@ import {payableSlam} from "./simulation.js";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
+import {arenaEvidence} from "./arena-evidence.js";
 import {createCombatLiveness} from "./combat-liveness.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
@@ -161,6 +162,7 @@ let mode = "singles",
   lastHudAt = 0,
   epoch = 0,
   eventsSeen = 0;
+if(gameplayEvidence)Object.defineProperty(window,"frwfArenaEvidence",{value:()=>arenaEvidence(arena,match)});
 import {releaseHint} from "./breakfall.js";
 import {deal,targets,rivalNames} from "./wild-card.js";
 import {sequences} from "./gym-card.js";
