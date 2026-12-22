@@ -1,0 +1,207 @@
+<!doctype html>
+<!-- tools/impact-review.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRWF II · Impact review</title>
+<style>
+:root{color-scheme:dark;--mint:#90edcf;--muted:#b5c1cc;--rule:#324153;--gold:#ffc581}
+*{box-sizing:border-box}
+body{background:#0b1017;color:#faf6ee;font:16px/1.5 system-ui;margin:auto;width:min(1180px,92%);padding-bottom:40px}
+a{color:var(--mint)}h1,h2{letter-spacing:-.045em;line-height:1.07;margin:.3em 0}
+h1{font-size:clamp(34px,5vw,60px)}h2{font-size:clamp(24px,3vw,36px)}
+nav,.bar,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+nav{border-bottom:1px solid var(--rule);gap:8px 24px;padding:20px 0;margin-bottom:20px}
+nav strong{margin-right:auto}small,b,.tag,output{color:var(--mint);font:600 13px/1.6 ui-monospace,monospace}
+b{color:var(--gold)}p,figcaption{color:var(--muted);margin:6px 0 12px}
+button,select,summary{cursor:pointer}button,select{background:#15212e;border:1px solid #425064;color:inherit;border-radius:6px;font:600 15px system-ui;padding:10px;max-width:100%;min-height:44px}
+button:disabled{opacity:.45;cursor:default}button:not(:disabled):hover,button[aria-pressed=true]{color:#071410;background:var(--mint)}
+select{min-width:0;flex:1 1 260px}select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+.bar{margin:18px 0}.bar output{margin-left:auto}
+#stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;align-items:start}
+#prior[hidden]+figure{grid-column:1/-1;max-width:780px;width:100%;justify-self:center}figure{margin:0;min-width:0}figcaption{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:14px}
+img{width:100%;display:block;aspect-ratio:16/9;background:#101a22;object-fit:contain}
+
+#stage img{cursor:zoom-in}#strip{overflow-x:auto;display:flex;gap:7px;padding:8px 3px 12px;margin-bottom:10px}
+#strip button{flex:0 0 110px;padding:3px;font:600 12px/1.7 ui-monospace,monospace}
+#strip button.match{border-color:var(--gold)}
+input{accent-color:var(--mint);width:100%;height:30px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:14px;margin:15px 0}
+.metrics div,details{padding:14px;background:#131e2a;border:1px solid var(--rule);border-radius:6px}
+.metrics div strong{display:block;font:600 21px/1.5 ui-monospace,monospace}
+#photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+#photos img{aspect-ratio:auto;max-height:75vh}details{margin:14px 0}
+dialog{background:#0b1017;color:inherit;width:min(98%,1340px);border:1px solid var(--rule);padding:12px}
+dialog::backdrop{background:#05090eea}dialog img{max-height:80vh}dialog button{margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:600px){nav{font-size:14px}nav strong{width:100%}select{flex-basis:100%;order:-1}.metrics{grid-template-columns:1fr 1fr}.metrics div{padding:8px;font-size:14px}.metrics div strong{font-size:16px}}
+</style>
+<nav><strong>FRWF II　 /　 REPLAY LAB</strong><a href="index.html">Library</a><a href="quality.html">Move register</a><a id="other"></a></nav>
+<h1 id="heading"></h1>
+<p id="stats"></p>
+<div class="bar"><button id="previous">← Case</button><select id="cases" aria-label="Move and situation"></select><button id="next">Case →</button></div>
+<small id="pair"></small>
+<h2 id="move"></h2>
+<p id="summary"></p>
+<div id="stage">
+ <figure id="prior" hidden><img id="old" alt="Earlier pose" tabindex="0" role="button"><figcaption><b>BEFORE</b><span id="oldStats"></span></figcaption></figure>
+ <figure><img id="now" alt="Current pose" tabindex="0" role="button"><figcaption><small id="label"></small><span id="newStats"></span></figcaption></figure>
+</div>
+<div class="controls" id="angles"></div>
+<input id="timeline" aria-label="Sampled tick" type="range" min="0" value="0">
+<div class="controls"><button id="back">←</button><button id="forward">→</button><button id="start"></button><button id="impact">Impact</button><button id="ready">Both ready</button><button id="inspect">Inspect</button><button id="compare">Compare</button></div>
+<div id="strip"></div>
+<p id="tip"></p>
+<h2>Motion checks</h2>
+<p id="scope"></p>
+<div class="metrics" id="metrics"></div>
+<div id="notes"></div>
+<details id="mobile" hidden><summary>Phone controls · 390 × 844 · real inputs</summary><div id="photos"></div></details>
+<p>Sampled WebGL frames at 480 × 270. Use the arrows to step through captures. Ticks are 1/60 second apart in the simulation. Samples can skip ticks. Select an image to enlarge it.</p>
+<dialog><button id="close">Close</button><img id="zoom" alt="Enlarged frame"></dialog>
+<script>const data={"kind":"landings","signature":false,"moves":{"aerial":{"name":"Domefall Dive","metrics":[["Lowest sole estimate",0,0],["Lowest knee",164,164],["Closest head bones",103,256],["Peak wrist step",380,235]],"notes":["44 guards · 0.413–0.46 chip HP · 44 clean evades, no defender damage · 44 airborne interruptions with no second hit","44 concrete · 44 breaks each for rail, chair and pallet · 25/44 table breaks · 19 concrete landings beyond table","Watch the hip release and contact across the legs of the shortest defender. Check prop alignment and limb overlap through recovery."]},"aerial_kick":{"name":"Top-Rope Missile Kick","metrics":[["Lowest sole estimate",0,0],["Lowest knee",321,321],["Closest head bones",346,346],["Peak wrist step",422,255]],"notes":["44 guards · 0.433–0.482 chip HP · 44 clean evades, no defender damage · 44 airborne interruptions with no second hit","44 concrete · 44 breaks each for rail, chair and pallet · 26/44 table breaks · 18 concrete landings beyond table","Inspect the short boot-to-shin distance on low targets for overlap. Check prop alignment and limb overlap through recovery."]},"aerial_elbow":{"name":"Neon Drop Elbow","metrics":[["Lowest sole estimate",-227,0],["Lowest knee",9,65],["Closest head bones",276,276],["Peak wrist step",652,293]],"notes":["44 guards · 0.374–0.416 chip HP · 44 clean evades, no defender damage · 44 airborne interruptions with no second hit","44 concrete · 44 breaks each for rail, chair and pallet · 44/44 table breaks · 0 concrete landings beyond table","Inspect the final elbow approach on the mat and the rope crossing after a guard. Check prop alignment and limb overlap through recovery."]},"frog_splash":{"name":"Skyline Frog Splash","metrics":[["Lowest sole estimate",-341,0],["Lowest knee",-97,65],["Closest head bones",51,250],["Peak wrist step",448,235]],"notes":["44 guards · 0.473–0.526 chip HP · 44 clean evades, no defender damage · 44 airborne interruptions with no second hit","44 concrete · 44 breaks each for rail, chair and pallet · 44/44 table breaks · 0 concrete landings beyond table","Check deep chest overlap on smaller standing receivers and verify arm clearance. Check prop alignment and limb overlap through recovery."]}},"count":26,"old":[0,3,8,12,14,18,19,20,22,23],"focus":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,96,66],"trials":1584,"rigs":880,"frames":660,"baseline":183},landings=[],phones=[];</script>
+<script src="rendered/landings/view-0.js"></script>
+<script src="rendered/landings/view-1.js"></script>
+<script src="rendered/landings/view-2.js"></script>
+<script src="rendered/landings/view-3.js"></script>
+<script src="rendered/landings/view-4.js"></script>
+<script src="rendered/landings/view-5.js"></script>
+<script src="rendered/landings/view-6.js"></script>
+<script src="rendered/landings/view-7.js"></script>
+<script src="rendered/landings/view-8.js"></script>
+<script src="rendered/landings/view-9.js"></script>
+<script src="rendered/landings/view-10.js"></script>
+<script src="rendered/landings/view-11.js"></script>
+<script src="rendered/landings/view-12.js"></script>
+<script src="rendered/landings/view-13.js"></script>
+<script src="rendered/landings/view-14.js"></script>
+<script src="rendered/landings/view-15.js"></script>
+<script src="rendered/landings/view-16.js"></script>
+<script src="rendered/landings/view-17.js"></script>
+<script src="rendered/landings/view-18.js"></script>
+<script src="rendered/landings/view-19.js"></script>
+<script src="rendered/landings/view-20.js"></script>
+<script src="rendered/landings/view-21.js"></script>
+<script src="rendered/landings/view-22.js"></script>
+<script src="rendered/landings/view-23.js"></script>
+<script src="rendered/landings/view-24.js"></script>
+<script src="rendered/landings/view-25.js"></script>
+<script src="rendered/landings/old-0.js"></script>
+<script src="rendered/landings/old-3.js"></script>
+<script src="rendered/landings/old-8.js"></script>
+<script src="rendered/landings/old-12.js"></script>
+<script src="rendered/landings/old-14.js"></script>
+<script src="rendered/landings/old-18.js"></script>
+<script src="rendered/landings/old-19.js"></script>
+<script src="rendered/landings/old-20.js"></script>
+<script src="rendered/landings/old-22.js"></script>
+<script src="rendered/landings/old-23.js"></script>
+<script src="rendered/landings/phone-0.js"></script>
+<script src="rendered/landings/phone-1.js"></script>
+<script src="rendered/landings/phone-2.js"></script>
+<script src="rendered/landings/phone-3.js"></script>
+<script src="rendered/landings/phone-4.js"></script>
+<script src="rendered/landings/phone-5.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+const {signature,count,moves}=data,views=landings.slice(0,count);
+const baseline=new Map(data.old.map((i,j)=>[i,landings[count+j]]));
+const format=s=>s.replaceAll('_',' ');
+const label=r=>format(r.test)+' · P'+(r.slot+1)+' · '+format(r.ids[1-r.slot]);
+const surface=r=>r.events.find(e=>e.type==='break')?.prop??r.events.find(e=>e.surface)?.surface;
+let selected,run,frames,ticks,at,old,angle,compare=true;
+$('heading').textContent=signature?'Signature finishers':'Aerial landings';
+document.title='FRWF II · '+$('heading').textContent;
+$('other').textContent=signature?'Aerial landings':'Signature finishers';
+$('other').href=signature?'landings.html':'signatures.html';
+$('stats').textContent=[count+' cases',data.trials+' attempts',data.rigs+' joint traces',data.frames+' frames',data.baseline+' matched earlier frames'].join(' · ');
+$('scope').textContent='Before → current in mm across '+(signature?'20 matched traces per finisher. Front support is measured only during loaded contact.':'20 matched traces per dive. Heights are relative to the floor.')+' Distances between head bones and estimated joint heights cannot rule out mesh overlap.';
+views.forEach(({run:r},i)=>$('cases').add(new Option((i+1)+' · '+moves[r.id].name+' · '+label(r)+(data.focus[i]?' · Inspect':'')+(baseline.has(i)?' · Compare':''),i)));
+function seek(t,a='Auto'){
+ const f=frames.find(f=>f.tick===t&&f.angle===a);
+ if(!f)return;
+ at=ticks.indexOf(t);angle=a;
+ $('timeline').value=at;
+ $('back').disabled=!at;$('forward').disabled=at===ticks.length-1;
+ const pair=old.find(o=>o.tick===t&&o.angle===angle),show=compare&&!!pair;
+ $('prior').hidden=!show;
+ if(show)$('old').src=pair.src;else $('old').removeAttribute('src');
+ const details=f=>'Head gap '+f.head+' mm · sole '+f.sole+' mm';
+ $('oldStats').textContent=show?details(pair):'';
+ $('now').src=f.src;$('newStats').textContent=details(f);
+ $('label').textContent='T'+t+' · '+angle+' · '+f.diver+' / '+f.rival;
+ $('angles').replaceChildren(...frames.filter(x=>x.tick===t).map(x=>{
+  const b=make('button',x.angle);b.onclick=()=>seek(t,x.angle);
+  b.setAttribute('aria-pressed',String(angle===x.angle));return b;
+ }));
+ $('angles').append(make('output',(at+1)+' / '+ticks.length+' samples'));
+ $('compare').disabled=!old.length;
+ $('compare').textContent=show?'Hide before':'Compare';
+ $('tip').textContent=old.length?'Gold borders mark ticks with an earlier capture. Comparisons use identical ticks and angles.':'This case has current frames only. Choose a case marked Compare to see both revisions.';
+ [...$('strip').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===at)));
+ const child=$('strip').children[at];
+ $('strip').scrollLeft=child.offsetLeft-$('strip').children[0].offsetLeft-child.parentNode.clientWidth/2+child.offsetWidth/2;
+}
+function loadCase(i){
+ selected=(i+count)%count;
+ $('cases').value=selected;
+ ({run,frames}=views[selected]);
+ old=baseline.get(selected)?.frames??[];
+ ticks=frames.filter(f=>f.angle==='Auto').map(f=>f.tick);
+ $('timeline').max=ticks.length-1;
+ const row=moves[run.id],start=run.lift?.t??run.launch,focus=data.focus[selected];
+ $('pair').textContent=[format(run.ids[run.slot]),'vs',format(run.ids[1-run.slot]),'·',label(run).split(' · ').slice(0,2).join(' · ')].join(' ').toUpperCase();
+ $('move').textContent=row.name;
+ $('summary').textContent=[run.outcome,surface(run),'result at '+run.impact,'both ready at '+run.done,'rival loss '+run.damage+' HP','attacker loss '+run.self+' HP'].filter(Boolean).join(' · ');
+ $('start').textContent=run.lift?'Lift':signature?'Start':'Takeoff';
+ $('start').onclick=()=>seek(start);
+ $('impact').textContent=run.outcome==='hit'?'Impact':'Outcome';
+ $('inspect').hidden=!focus;
+ $('inspect').onclick=()=>seek(focus);
+ $('strip').replaceChildren(...frames.filter(f=>f.angle==='Auto').map(f=>{
+  const b=make('button',''),img=make('img','');img.alt='';img.src=f.src;
+  b.append(img,(f.tick===run.impact?'◆ ':'')+'T'+f.tick);b.onclick=()=>seek(f.tick);
+  if(old.some(o=>o.tick===f.tick))b.className='match';return b;
+ }));
+ $('metrics').replaceChildren(...row.metrics.map(([k,a,b])=>{const d=make('div',k);d.append(make('strong',a+' → '+b));return d}));
+ $('notes').replaceChildren(...row.notes.map(note=>make('p',note)));
+ const samples=phones.filter(p=>p.detail.started.move===run.id);
+ $('mobile').hidden=!samples.length;
+ $('photos').replaceChildren(...samples.map(p=>{
+  const img=make('img',''),fig=make('figure',''),d=p.detail;
+  img.src=p.src;img.alt=p.name;
+  fig.append(make('p',(p.name.includes('flip')?'Guard + flip':'Direct shortcut')+' · start '+d.started.tick+' · '+d.outcome.type+' '+d.outcome.t+' · '+d.frames+' pose samples'),img);return fig;
+ }));
+ history.replaceState(null,'','#'+run.id+'/'+selected);
+ seek(focus??start);
+}
+$('cases').onchange=e=>loadCase(Number(e.target.value));
+$('previous').onclick=()=>loadCase(selected-1);$('next').onclick=()=>loadCase(selected+1);
+$('timeline').oninput=e=>seek(ticks[+e.target.value]);
+$('back').onclick=()=>seek(ticks[at-1]);$('forward').onclick=()=>seek(ticks[at+1]);
+$('impact').onclick=()=>seek(run.impact);$('ready').onclick=()=>seek(run.done);
+$('compare').onclick=()=>{
+ if(!$('prior').hidden){compare=false;seek(ticks[at],angle);return}
+ compare=true;
+ const m=old.find(f=>f.tick===ticks[at]&&f.angle===angle)??old.find(f=>f.tick>=ticks[at])??old[0];
+ if(m)seek(m.tick,m.angle);
+};
+const dialog=document.querySelector('dialog');
+for(const id of ['old','now']){
+ $(id).onclick=()=>{$('zoom').src=$(id).src;dialog.showModal()};
+ $(id).onkeydown=e=>{if(e.key==='Enter')$(id).click()};
+}
+$('close').onclick=()=>dialog.close();
+document.addEventListener('keydown',e=>{
+ if(dialog.open||['INPUT','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft')$('back').click();
+ if(e.key==='ArrowRight')$('forward').click();
+});
+function route(){
+ const [id,n]=location.hash.slice(1).split('/');
+ const i=views.findIndex(v=>v.run.id===id);
+ loadCase(i<0?0:views[n]?.run.id===id?Number(n):i);
+}
+addEventListener('hashchange',route);route();
+</script></html>

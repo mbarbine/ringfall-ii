@@ -1,5 +1,6 @@
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
+import {signatureCue,liftCounter} from './signature-cue.js';
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
@@ -1339,10 +1340,8 @@ function paintHud(m = match) {
                                             ? m.version>=39 ? "Tie-up · Punch or Kick inside · Action to throw · Run + Grab for ropes" : m.version>=30 ?
                                               p.claspAt!=null && m.tick-p.claspAt<gripTicks(m) ? "Clasping · One neutral Punch/Kick books a throw; two quick taps queue inside strikes" :
                                                 "Tie-up · Guard + Punch/Kick inside · Neutral Punch/Kick to throw · Run + Grab for ropes" : "Tie-up · Direction + attack to throw · Run + Grab for ropes · R for corner"
-                                            : p.mode === "thrown" &&
-                                                p.duration >= 55 &&
-                                                p.age >= 4 &&
-                                                p.age <= 12
+                                            : (m.version>=39?liftCounter(m,p)==="open":
+                                                p.mode==="thrown" && p.duration>=55 && p.age>=4 && p.age<=12)
                                               ? "Counter the lift · Grapple"
                                               : p.mode === "held"
                                                 ? "Grab to escape · Guard + Grab to take control"
@@ -1356,7 +1355,8 @@ function paintHud(m = match) {
                                                     ? "Brawl · give them room, watch the recovery"
                                                     : "Action near a downed opponent to cover"
                                                   : p.hype >= 75
-                                                    ? "Signature ready · Action at close range"
+                                                    ? m.version>=39 && p.mode==="ready" && !signatureCue(m,p)?
+                                                      "Recover stamina before the finish":"Signature ready · Action at close range"
                                                     : m.tick < 300
                                                       ? "Move with WASD · "+hintKey("punch")+" punch · "+hintKey("kick")+" kick · "+hintKey("grapple")+" grapple · I guard · "+hintKey("action")+" action"
                                                       : "";

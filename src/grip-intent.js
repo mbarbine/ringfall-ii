@@ -1,3 +1,4 @@
+import {bookedPower} from './signature-cue.js';
 import {gripSelection} from "./grip-policy.js";
 // src/grip-intent.js
 // Throw previews and commitment use the same explicit release grammar.
@@ -20,7 +21,7 @@ export function gripThrow(m,f,p,input) {
   // A confirmed standing string books its power release at acquisition.
   // Explicit Throw and Action keep that earned route after the hand grammar
   // changes; inside strikes and a deliberate takedown keep their own choices.
-  if(m.version>=39 && !f.rear && f.gripLink && f.gripLink!=="inside") {
+  if(bookedPower(m,f)) {
     const power=fighters[f.id].style.powerMoves;
     return power[(f.chain+f.kicks)%power.length];
   }

@@ -1,0 +1,208 @@
+<!doctype html>
+<!-- tools/impact-review.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRWF II · Impact review</title>
+<style>
+:root{color-scheme:dark;--mint:#90edcf;--muted:#b5c1cc;--rule:#324153;--gold:#ffc581}
+*{box-sizing:border-box}
+body{background:#0b1017;color:#faf6ee;font:16px/1.5 system-ui;margin:auto;width:min(1180px,92%);padding-bottom:40px}
+a{color:var(--mint)}h1,h2{letter-spacing:-.045em;line-height:1.07;margin:.3em 0}
+h1{font-size:clamp(34px,5vw,60px)}h2{font-size:clamp(24px,3vw,36px)}
+nav,.bar,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+nav{border-bottom:1px solid var(--rule);gap:8px 24px;padding:20px 0;margin-bottom:20px}
+nav strong{margin-right:auto}small,b,.tag,output{color:var(--mint);font:600 13px/1.6 ui-monospace,monospace}
+b{color:var(--gold)}p,figcaption{color:var(--muted);margin:6px 0 12px}
+button,select,summary{cursor:pointer}button,select{background:#15212e;border:1px solid #425064;color:inherit;border-radius:6px;font:600 15px system-ui;padding:10px;max-width:100%;min-height:44px}
+button:disabled{opacity:.45;cursor:default}button:not(:disabled):hover,button[aria-pressed=true]{color:#071410;background:var(--mint)}
+select{min-width:0;flex:1 1 260px}select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+.bar{margin:18px 0}.bar output{margin-left:auto}
+#stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;align-items:start}
+#prior[hidden]+figure{grid-column:1/-1;max-width:780px;width:100%;justify-self:center}figure{margin:0;min-width:0}figcaption{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:14px}
+img{width:100%;display:block;aspect-ratio:16/9;background:#101a22;object-fit:contain}
+
+#stage img{cursor:zoom-in}#strip{overflow-x:auto;display:flex;gap:7px;padding:8px 3px 12px;margin-bottom:10px}
+#strip button{flex:0 0 110px;padding:3px;font:600 12px/1.7 ui-monospace,monospace}
+#strip button.match{border-color:var(--gold)}
+input{accent-color:var(--mint);width:100%;height:30px;margin:0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:14px;margin:15px 0}
+.metrics div,details{padding:14px;background:#131e2a;border:1px solid var(--rule);border-radius:6px}
+.metrics div strong{display:block;font:600 21px/1.5 ui-monospace,monospace}
+#photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+#photos img{aspect-ratio:auto;max-height:75vh}details{margin:14px 0}
+dialog{background:#0b1017;color:inherit;width:min(98%,1340px);border:1px solid var(--rule);padding:12px}
+dialog::backdrop{background:#05090eea}dialog img{max-height:80vh}dialog button{margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:600px){nav{font-size:14px}nav strong{width:100%}select{flex-basis:100%;order:-1}.metrics{grid-template-columns:1fr 1fr}.metrics div{padding:8px;font-size:14px}.metrics div strong{font-size:16px}}
+</style>
+<nav><strong>FRWF II　 /　 REPLAY LAB</strong><a href="index.html">Library</a><a href="quality.html">Move register</a><a id="other"></a></nav>
+<h1 id="heading"></h1>
+<p id="stats"></p>
+<div class="bar"><button id="previous">← Case</button><select id="cases" aria-label="Move and situation"></select><button id="next">Case →</button></div>
+<small id="pair"></small>
+<h2 id="move"></h2>
+<p id="summary"></p>
+<div id="stage">
+ <figure id="prior" hidden><img id="old" alt="Earlier pose" tabindex="0" role="button"><figcaption><b>BEFORE</b><span id="oldStats"></span></figcaption></figure>
+ <figure><img id="now" alt="Current pose" tabindex="0" role="button"><figcaption><small id="label"></small><span id="newStats"></span></figcaption></figure>
+</div>
+<div class="controls" id="angles"></div>
+<input id="timeline" aria-label="Sampled tick" type="range" min="0" value="0">
+<div class="controls"><button id="back">←</button><button id="forward">→</button><button id="start"></button><button id="impact">Impact</button><button id="ready">Both ready</button><button id="inspect">Inspect</button><button id="compare">Compare</button></div>
+<div id="strip"></div>
+<p id="tip"></p>
+<h2>Motion checks</h2>
+<p id="scope"></p>
+<div class="metrics" id="metrics"></div>
+<div id="notes"></div>
+<details id="mobile" hidden><summary>Phone controls · 390 × 844 · real inputs</summary><div id="photos"></div></details>
+<p>Sampled WebGL frames at 480 × 270. Use the arrows to step through captures. Ticks are 1/60 second apart in the simulation. Samples can skip ticks. Select an image to enlarge it.</p>
+<dialog><button id="close">Close</button><img id="zoom" alt="Enlarged frame"></dialog>
+<script>const data={"kind":"signatures","signature":true,"moves":{"signature_chad":{"name":"CLAW HAMMER","metrics":[["Peak wrist step",477,188],["Front grip error",0,0],["Closest head bones",132,212]],"notes":["4 guards · 0.676 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_holly_claw":{"name":"CLAWQUAKE","metrics":[["Peak wrist step",642,212],["Front grip error",0,0],["Closest head bones",137,183]],"notes":["4 guards · 0.7 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 1 for head overlap. Check speed across release."]},"signature_chad_young":{"name":"CLAW HAMMER","metrics":[["Peak wrist step",519,175],["Front grip error",0,0],["Closest head bones",190,253]],"notes":["4 guards · 0.676 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_dale":{"name":"WELCOME TO THE JUNGLE","metrics":[["Peak wrist step",443,211],["Front grip error",89,89],["Closest head bones",219,253]],"notes":["4 guards · 0.699 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_dale_young":{"name":"WELCOME TO THE JUNGLE","metrics":[["Peak wrist step",385,212],["Front grip error",51,51],["Closest head bones",222,253]],"notes":["4 guards · 0.699 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_thomas":{"name":"SPINE BUSTER","metrics":[["Peak wrist step",506,225],["Front grip error",0,0],["Closest head bones",166,243]],"notes":["4 guards · 0.685 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_atlas":{"name":"CROWN BREAKER","metrics":[["Peak wrist step",493,204],["Front grip error",0,0],["Closest head bones",141,176]],"notes":["4 guards · 0.692 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect rear vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_sonny":{"name":"SIXXSHOT FALLOUT","metrics":[["Peak wrist step",336,192],["Front grip error",253,0],["Closest head bones",209,237]],"notes":["4 guards · 0.636 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_sonny_young":{"name":"SIXXSHOT FALLOUT","metrics":[["Peak wrist step",481,163],["Front grip error",122,0],["Closest head bones",125,224]],"notes":["4 guards · 0.636 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 1 for head overlap. Check speed across release."]},"signature_wrecking_ball":{"name":"WRECKING BALL CRUSH","metrics":[["Peak wrist step",482,221],["Front grip error",0,0],["Closest head bones",169,253]],"notes":["4 guards · 0.699 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_steve":{"name":"LIGHTNING DRIVER","metrics":[["Peak wrist step",435,187],["Front grip error",0,0],["Closest head bones",166,214]],"notes":["4 guards · 0.658 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect rear vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_vex":{"name":"VOLT FALLOUT","metrics":[["Peak wrist step",362,244],["Front grip error",0,0],["Closest head bones",258,258]],"notes":["4 guards · 0.628 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect front vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_john":{"name":"THUNDER RAIL","metrics":[["Peak wrist step",594,163],["Front grip error",0,0],["Closest head bones",114,151]],"notes":["4 guards · 0.678 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_justin":{"name":"THE MAIN COURSE","metrics":[["Peak wrist step",434,204],["Front grip error",0,0],["Closest head bones",246,253]],"notes":["4 guards · 0.653 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect standing vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_mondo":{"name":"MONDO MELTDOWN","metrics":[["Peak wrist step",512,160],["Front grip error",0,0],["Closest head bones",154,208]],"notes":["4 guards · 0.671 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_nova":{"name":"EVENT HORIZON","metrics":[["Peak wrist step",550,152],["Front grip error",0,0],["Closest head bones",160,193]],"notes":["4 guards · 0.637 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect rear vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_gil":{"name":"FIELD MANEUVER","metrics":[["Peak wrist step",428,199],["Front grip error",0,0],["Closest head bones",210,241]],"notes":["4 guards · 0.64 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_josh":{"name":"ENFORCER SLAM","metrics":[["Peak wrist step",524,233],["Front grip error",0,0],["Closest head bones",207,231]],"notes":["4 guards · 0.656 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_chelsea":{"name":"WHIPLASH REVERSAL","metrics":[["Peak wrist step",389,188],["Front grip error",0,0],["Closest head bones",271,271]],"notes":["4 guards · 0.636 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect front vs wrecking_ball in seat 1 for head overlap. Check speed across release."]},"signature_brick":{"name":"MERCY DROP","metrics":[["Peak wrist step",401,156],["Front grip error",0,0],["Closest head bones",230,281]],"notes":["4 guards · 0.665 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect front vs wrecking_ball in seat 1 for head overlap. Check speed across release."]},"signature_britt":{"name":"BASH LANDING","metrics":[["Peak wrist step",488,149],["Front grip error",0,0],["Closest head bones",232,232]],"notes":["4 guards · 0.682 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect reverse vs wrecking_ball in seat 2 for head overlap. Check speed across release."]},"signature_beer_bandit_bill":{"name":"GREEN LIGHT HEIST","metrics":[["Peak wrist step",321,171],["Front grip error",0,0],["Closest head bones",201,251]],"notes":["4 guards · 0.637 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect rear vs chelsea in seat 1 for head overlap. Check speed across release."]},"signature_beer_bandit_ted":{"name":"LAST CALL DRIVER","metrics":[["Peak wrist step",439,149],["Front grip error",0,0],["Closest head bones",183,231]],"notes":["4 guards · 0.637 chip HP · 4 run-outs · 4 reversals · 4 punch interruptions","16 canvas · 4 concrete · 4 single rail breaks","Inspect rear vs chelsea in seat 1 for head overlap. Check speed across release."]}},"count":36,"old":[0,1,7,8,12,23,24],"focus":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,60,61,55,66],"trials":1196,"rigs":460,"frames":709,"baseline":70},landings=[],phones=[];</script>
+<script src="rendered/signatures/view-0.js"></script>
+<script src="rendered/signatures/view-1.js"></script>
+<script src="rendered/signatures/view-2.js"></script>
+<script src="rendered/signatures/view-3.js"></script>
+<script src="rendered/signatures/view-4.js"></script>
+<script src="rendered/signatures/view-5.js"></script>
+<script src="rendered/signatures/view-6.js"></script>
+<script src="rendered/signatures/view-7.js"></script>
+<script src="rendered/signatures/view-8.js"></script>
+<script src="rendered/signatures/view-9.js"></script>
+<script src="rendered/signatures/view-10.js"></script>
+<script src="rendered/signatures/view-11.js"></script>
+<script src="rendered/signatures/view-12.js"></script>
+<script src="rendered/signatures/view-13.js"></script>
+<script src="rendered/signatures/view-14.js"></script>
+<script src="rendered/signatures/view-15.js"></script>
+<script src="rendered/signatures/view-16.js"></script>
+<script src="rendered/signatures/view-17.js"></script>
+<script src="rendered/signatures/view-18.js"></script>
+<script src="rendered/signatures/view-19.js"></script>
+<script src="rendered/signatures/view-20.js"></script>
+<script src="rendered/signatures/view-21.js"></script>
+<script src="rendered/signatures/view-22.js"></script>
+<script src="rendered/signatures/view-23.js"></script>
+<script src="rendered/signatures/view-24.js"></script>
+<script src="rendered/signatures/view-25.js"></script>
+<script src="rendered/signatures/view-26.js"></script>
+<script src="rendered/signatures/view-27.js"></script>
+<script src="rendered/signatures/view-28.js"></script>
+<script src="rendered/signatures/view-29.js"></script>
+<script src="rendered/signatures/view-30.js"></script>
+<script src="rendered/signatures/view-31.js"></script>
+<script src="rendered/signatures/view-32.js"></script>
+<script src="rendered/signatures/view-33.js"></script>
+<script src="rendered/signatures/view-34.js"></script>
+<script src="rendered/signatures/view-35.js"></script>
+<script src="rendered/signatures/old-0.js"></script>
+<script src="rendered/signatures/old-1.js"></script>
+<script src="rendered/signatures/old-7.js"></script>
+<script src="rendered/signatures/old-8.js"></script>
+<script src="rendered/signatures/old-12.js"></script>
+<script src="rendered/signatures/old-23.js"></script>
+<script src="rendered/signatures/old-24.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+const {signature,count,moves}=data,views=landings.slice(0,count);
+const baseline=new Map(data.old.map((i,j)=>[i,landings[count+j]]));
+const format=s=>s.replaceAll('_',' ');
+const label=r=>format(r.test)+' · P'+(r.slot+1)+' · '+format(r.ids[1-r.slot]);
+const surface=r=>r.events.find(e=>e.type==='break')?.prop??r.events.find(e=>e.surface)?.surface;
+let selected,run,frames,ticks,at,old,angle,compare=true;
+$('heading').textContent=signature?'Signature finishers':'Aerial landings';
+document.title='FRWF II · '+$('heading').textContent;
+$('other').textContent=signature?'Aerial landings':'Signature finishers';
+$('other').href=signature?'landings.html':'signatures.html';
+$('stats').textContent=[count+' cases',data.trials+' attempts',data.rigs+' joint traces',data.frames+' frames',data.baseline+' matched earlier frames'].join(' · ');
+$('scope').textContent='Before → current in mm across '+(signature?'20 matched traces per finisher. Front support is measured only during loaded contact.':'20 matched traces per dive. Heights are relative to the floor.')+' Distances between head bones and estimated joint heights cannot rule out mesh overlap.';
+views.forEach(({run:r},i)=>$('cases').add(new Option((i+1)+' · '+moves[r.id].name+' · '+label(r)+(data.focus[i]?' · Inspect':'')+(baseline.has(i)?' · Compare':''),i)));
+function seek(t,a='Auto'){
+ const f=frames.find(f=>f.tick===t&&f.angle===a);
+ if(!f)return;
+ at=ticks.indexOf(t);angle=a;
+ $('timeline').value=at;
+ $('back').disabled=!at;$('forward').disabled=at===ticks.length-1;
+ const pair=old.find(o=>o.tick===t&&o.angle===angle),show=compare&&!!pair;
+ $('prior').hidden=!show;
+ if(show)$('old').src=pair.src;else $('old').removeAttribute('src');
+ const details=f=>'Head gap '+f.head+' mm · sole '+f.sole+' mm';
+ $('oldStats').textContent=show?details(pair):'';
+ $('now').src=f.src;$('newStats').textContent=details(f);
+ $('label').textContent='T'+t+' · '+angle+' · '+f.diver+' / '+f.rival;
+ $('angles').replaceChildren(...frames.filter(x=>x.tick===t).map(x=>{
+  const b=make('button',x.angle);b.onclick=()=>seek(t,x.angle);
+  b.setAttribute('aria-pressed',String(angle===x.angle));return b;
+ }));
+ $('angles').append(make('output',(at+1)+' / '+ticks.length+' samples'));
+ $('compare').disabled=!old.length;
+ $('compare').textContent=show?'Hide before':'Compare';
+ $('tip').textContent=old.length?'Gold borders mark ticks with an earlier capture. Comparisons use identical ticks and angles.':'This case has current frames only. Choose a case marked Compare to see both revisions.';
+ [...$('strip').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===at)));
+ const child=$('strip').children[at];
+ $('strip').scrollLeft=child.offsetLeft-$('strip').children[0].offsetLeft-child.parentNode.clientWidth/2+child.offsetWidth/2;
+}
+function loadCase(i){
+ selected=(i+count)%count;
+ $('cases').value=selected;
+ ({run,frames}=views[selected]);
+ old=baseline.get(selected)?.frames??[];
+ ticks=frames.filter(f=>f.angle==='Auto').map(f=>f.tick);
+ $('timeline').max=ticks.length-1;
+ const row=moves[run.id],start=run.lift?.t??run.launch,focus=data.focus[selected];
+ $('pair').textContent=[format(run.ids[run.slot]),'vs',format(run.ids[1-run.slot]),'·',label(run).split(' · ').slice(0,2).join(' · ')].join(' ').toUpperCase();
+ $('move').textContent=row.name;
+ $('summary').textContent=[run.outcome,surface(run),'result at '+run.impact,'both ready at '+run.done,'rival loss '+run.damage+' HP','attacker loss '+run.self+' HP'].filter(Boolean).join(' · ');
+ $('start').textContent=run.lift?'Lift':signature?'Start':'Takeoff';
+ $('start').onclick=()=>seek(start);
+ $('impact').textContent=run.outcome==='hit'?'Impact':'Outcome';
+ $('inspect').hidden=!focus;
+ $('inspect').onclick=()=>seek(focus);
+ $('strip').replaceChildren(...frames.filter(f=>f.angle==='Auto').map(f=>{
+  const b=make('button',''),img=make('img','');img.alt='';img.src=f.src;
+  b.append(img,(f.tick===run.impact?'◆ ':'')+'T'+f.tick);b.onclick=()=>seek(f.tick);
+  if(old.some(o=>o.tick===f.tick))b.className='match';return b;
+ }));
+ $('metrics').replaceChildren(...row.metrics.map(([k,a,b])=>{const d=make('div',k);d.append(make('strong',a+' → '+b));return d}));
+ $('notes').replaceChildren(...row.notes.map(note=>make('p',note)));
+ const samples=phones.filter(p=>p.detail.started.move===run.id);
+ $('mobile').hidden=!samples.length;
+ $('photos').replaceChildren(...samples.map(p=>{
+  const img=make('img',''),fig=make('figure',''),d=p.detail;
+  img.src=p.src;img.alt=p.name;
+  fig.append(make('p',(p.name.includes('flip')?'Guard + flip':'Direct shortcut')+' · start '+d.started.tick+' · '+d.outcome.type+' '+d.outcome.t+' · '+d.frames+' pose samples'),img);return fig;
+ }));
+ history.replaceState(null,'','#'+run.id+'/'+selected);
+ seek(focus??start);
+}
+$('cases').onchange=e=>loadCase(Number(e.target.value));
+$('previous').onclick=()=>loadCase(selected-1);$('next').onclick=()=>loadCase(selected+1);
+$('timeline').oninput=e=>seek(ticks[+e.target.value]);
+$('back').onclick=()=>seek(ticks[at-1]);$('forward').onclick=()=>seek(ticks[at+1]);
+$('impact').onclick=()=>seek(run.impact);$('ready').onclick=()=>seek(run.done);
+$('compare').onclick=()=>{
+ if(!$('prior').hidden){compare=false;seek(ticks[at],angle);return}
+ compare=true;
+ const m=old.find(f=>f.tick===ticks[at]&&f.angle===angle)??old.find(f=>f.tick>=ticks[at])??old[0];
+ if(m)seek(m.tick,m.angle);
+};
+const dialog=document.querySelector('dialog');
+for(const id of ['old','now']){
+ $(id).onclick=()=>{$('zoom').src=$(id).src;dialog.showModal()};
+ $(id).onkeydown=e=>{if(e.key==='Enter')$(id).click()};
+}
+$('close').onclick=()=>dialog.close();
+document.addEventListener('keydown',e=>{
+ if(dialog.open||['INPUT','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft')$('back').click();
+ if(e.key==='ArrowRight')$('forward').click();
+});
+function route(){
+ const [id,n]=location.hash.slice(1).split('/');
+ const i=views.findIndex(v=>v.run.id===id);
+ loadCase(i<0?0:views[n]?.run.id===id?Number(n):i);
+}
+addEventListener('hashchange',route);route();
+</script></html>

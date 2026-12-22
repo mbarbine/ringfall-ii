@@ -1,3 +1,4 @@
+import {liftCounter,signatureCue} from './signature-cue.js';
 import {freeMountCue,recoveryLink,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
 // src/controls.js
 import {ropeAdvice} from "./rope-exchange.js";
@@ -100,6 +101,12 @@ export function guidance(m, f, keys, aim={},target) {
   const button = action => Object.keys(keys).find(code=>keys[code]===action)?.replace(/^(Key|Digit)/,"");
   const action = button("action"), grab = button("grapple"), punch = button("punch");
   const other = target??nearest(m,f);
+  const window=liftCounter(m,f);
+  if(window){
+    const counter=window==="open";
+    return {action:"Action",grab:counter?"Counter":"Wait",counter,guard:"Guard",
+      punch:"Punch",kick:"Kick",defense:"Grab",cue:counter?"Grab now to reverse the lift":"Watch for the lift counter"};
+  }
   // In the corner lesson the objective is the pin. A second route opens
   // after the receiver settles, but must not overwrite the live cover cue.
   const finishCorner=m.options.mode==="training" && m.options.drill==="corner" &&
@@ -182,9 +189,10 @@ export function guidance(m, f, keys, aim={},target) {
       drill==="inside"?"Link three hits with Punch or Kick":
       f.rear?"Throw · Neutral German · Forward Nelson · Side Olympic":
       "Punch hand · Kick knee · Throw or Action · Grab releases · Dodge switches";
+    const finish=signatureCue(m,f,aim.guard??f.guard);
     const cue=held?defense.cue:
-      stage+" · "+instruction;
-    return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
+      stage+" · "+instruction+(finish&&!lesson?" · Action for "+finish.displayName:"");
+    return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":finish?"Finish":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
       grab:held?(counter||defense.reverse?"Counter":"Escape"):"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,guardCue:!!(defense?.guard||defense?.reverse),
       punch:"Punch",kick:"Knee"};
   }
@@ -306,7 +314,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
   const urgent = (word,cue)=>({word,cue,urgent:true});
   if (waiting) return {word:"Jump",command:"jump",cue:"Move or tap a button to start"};
   if(tip.rope)return {word:tip.rope.name??"Action",command:tip.rope.act,cue:tip.rope.cue,urgent:!!tip.rope.act};
-  if(tip.tie)return {word:"Action",cue:tip.cue};
+  if(tip.tie)return {word:tip.action==="Finish"?"Finish":"Action",cue:tip.cue};
   if(tip.mat)return {word:tip.action,cue:tip.cue,urgent:tip.open};
   if (m.standCount?.defender===p.slot) return urgent("Get up",coach.replace("ACTION NOW","GET UP NOW"));
   if (m.pin?.defender===p.slot) return urgent("Kick out",coach.replace(" · Action",""));
@@ -325,7 +333,10 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};
   if (p.mode==="ready") {
     if (tip.grab==="Grab feet") return urgent("Return","Grab feet at the apron or tap Return");
-    if (p.hype>=75 && near && other.outside===p.outside) return urgent("Finish","Release stick · Tap Finish");
+    if (p.hype>=75 && near && other.outside===p.outside){
+      if(m.version>=39&&!signatureCue(m,p))return {word:"Recover",cue:"Recover stamina before the finish"};
+      return urgent("Finish","Release stick · Tap Finish");
+    }
     if (p.outside) return {word:"Return",cue:"Move to the apron to return"};
     if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
     if (tip.action==="Climb") return {word:"Climb",cue:"Release stick · Tap Climb"};

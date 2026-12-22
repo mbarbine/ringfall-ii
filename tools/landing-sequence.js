@@ -27,6 +27,9 @@ export const scenes=Object.keys(calls).flatMap((id,i)=>[
  {id,test:'counter',slot:1},
  {id,test:Object.keys(objects)[i]},
  {id,test:'concrete',ids:['chelsea','wrecking_ball'],slot:i%2}
+]).concat([
+ {id:'frog_splash',test:'concrete',ids:['britt','wrecking_ball'],slot:0,focus:96,inspect:[94,95,96,97,98]},
+ {id:'aerial_elbow',test:'concrete',ids:['atlas','chelsea'],slot:0,focus:66,inspect:[64,65,66,67,68]}
 ]);
 export function landingSequence({id,test,ids=['chad','dale'],slot=0,observe,flip=false}){
  const venue='dome',v=venues[venue];

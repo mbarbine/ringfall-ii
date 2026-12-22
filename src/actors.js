@@ -376,8 +376,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     !press && !f.flight && !f.airFrom && !f.launch && !f.rack && !f.stepIn?.drive &&
     groundedStrike(moveAt(f.action,a.rules)) && !turningKick(f.action) && !runningLine(f.action) &&
     !risingKnee(f.action) && !flyingPunch(f.action) && f.action!=="spear";
-  const liftEntry=(f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action)) &&
-    ["grip","carrier"].includes(previous.mode) && previous.target===f.target &&
+  const signatureEntry=f.mode==="throw" && f.action?.startsWith("signature_") &&
+    (previous.mode==="grip" || previous.mode==="attack" && previous.action===f.action);
+  const liftEntry=(signatureEntry || (f.mode==="carrier" || f.mode==="throw" && !f.rear && !lowThrow(f.action)) &&
+    ["grip","carrier"].includes(previous.mode)) && previous.target===f.target &&
     previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=4 && f.age<=4;
   const interruptedRun=f.mode==="stun" && previous.mode==="attack" && previous.action==="stampede_kick" &&
     f.reaction && !f.guard && !f.wire && tick-f.reaction.t<6 && previous.outside===f.outside &&
@@ -952,6 +954,14 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   }
   if(entry){pivot.position.y-=entry.drop;pivot.rotation.x+=entry.pitch;pivot.rotation.z+=entry.roll;pivot.rotation.y+=entry.yaw;}
   if(brokenGuard){pivot.position.y-=brokenGuard.drop;pivot.rotation.x+=brokenGuard.pitch;pivot.rotation.z+=brokenGuard.roll;}
+  // Enter beside the rival's shoulder instead of driving the two
+  // faces together. A missed approach unwinds on the recovery clock.
+  if(a.rules>=39 && attack && move?.category==="finisher" && partner){
+    const close=smooth((1.33-range)/.58);
+    const slip=close*smooth((phase/wind-.53)/.45)*(1-smooth((phase-wind)/.24));
+    pivot.rotation.z+=style.lead*.153*slip;
+    pivot.rotation.x-=.069*slip;
+  }
   if(plantIn) {
     pivot.position.y-=.092*plantIn;
     pivot.rotation.y+=style.lead*.136*plantIn;
