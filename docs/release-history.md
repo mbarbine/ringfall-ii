@@ -6,6 +6,8 @@ Each section records its own release. Controls, eligibility and test claims belo
 
 ## 0.7 Kinetic candidate · unreleased
 
+The coach shows when a Dodge can take a follow-up and when an exhausted Guard drops. Vex stays planted through the rear release and guides the front landing into a smoother arc. Dale braces under the thigh during the lift. Both wrestlers lean apart as they recover from a close reversal. Performance mode uses lighter filtering on arena surfaces. See the [matched frames and test results](evidence/kinetic-follow-through.md).
+
 Fresh local matches accept [one late strike after a dodge](controls.md#striking-after-a-dodge). Exhausted wrestlers recover a little faster while resting, and held Guard waits for enough reserve to stay up. Opponents can read a visible wind-up before deciding to defend. Front throws now share a flight clock and ease the receiver away from the ropes before landing. Performance mode reduces rendering resolution during sustained stalls and restores it as frame times recover. See [qualification and remaining checks](evidence/kinetic-response.md).
 
 ## Contact Repair · 0.5.1 · rules 39

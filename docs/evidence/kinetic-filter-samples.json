@@ -1,0 +1,68 @@
+{
+  "width": 624,
+  "height": 351,
+  "maps": 12,
+  "blocks": [
+    {
+      "anisotropy": 8,
+      "drawCalls": 206,
+      "triangles": 269381,
+      "elapsedMs": [
+        581,
+        511,
+        506,
+        522,
+        508,
+        515,
+        551,
+        510
+      ]
+    },
+    {
+      "anisotropy": 1,
+      "drawCalls": 206,
+      "triangles": 269381,
+      "elapsedMs": [
+        437,
+        429,
+        480,
+        459,
+        432,
+        416,
+        466,
+        424
+      ]
+    },
+    {
+      "anisotropy": 1,
+      "drawCalls": 206,
+      "triangles": 269381,
+      "elapsedMs": [
+        413,
+        414,
+        486,
+        513,
+        492,
+        447,
+        412,
+        430
+      ]
+    },
+    {
+      "anisotropy": 8,
+      "drawCalls": 206,
+      "triangles": 269381,
+      "elapsedMs": [
+        528,
+        551,
+        530,
+        596,
+        598,
+        609,
+        605,
+        603
+      ]
+    }
+  ],
+  "revision": "029d20dafc2827fb5104afaad9d903cb07dcb2ca"
+}

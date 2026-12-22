@@ -51,6 +51,8 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 
 ## Existing implementation archive
 
+[Kinetic signature releases and control cues](evidence/kinetic-follow-through.md) compares matched frames of Vex, John and Dale, checks recorded match states and measures Performance mode in Chromium.
+
 [Kinetic dodge replies and landings](evidence/kinetic-response.md) records mirrored throw checks, fatigue and CPU comparisons, replay compatibility and rendering measurements.
 
 [Kinetic recovery and standing combat](evidence/kinetic-recovery.md) tracks reserve rates, CPU spacing and counters, throw support, jump landings and replay compatibility.

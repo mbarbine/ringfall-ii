@@ -32,6 +32,8 @@ The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats aga
 
 ## 0.7 Kinetic candidate · dodge replies and landings
 
+[Signature release review](docs/evidence/kinetic-follow-through.md) covers hand placement, reversal clearance, Dodge and Guard feedback, and venue rendering. Review the short input cue on touch screens and check the fast release and distant surface detail on physical devices before release.
+
 [Reply controls](docs/controls.md#striking-after-a-dodge) and [measured results](docs/evidence/kinetic-response.md) cover one late attack after a dodge, reserve at guard break, delayed CPU defense, paired release timing, rope clearance and rendering under load. Review sustained pressure and frame pacing on physical devices before release. The candidate uses the existing rules and archive.
 
 ## 0.7 Kinetic candidate · recovery and standing combat
