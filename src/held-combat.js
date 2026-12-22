@@ -55,6 +55,8 @@ export function advanceSeat(m,inputs,api){
     if(f.mode==="seating")api.state(f,"stun",15);
     if(p.mode==="seated")api.ready(p);
     if(escape){
+      // Both seats are consumed by the escape mask; account for the owner edge too.
+      if(inputs[f.slot].act)api.inputReceipt(f,m.tick,inputs[f.slot],"rejected","busy");
       api.inputReceipt(p,m.tick,inputs[p.slot],"started","escape");
       api.emit(m,"escape",p,f,"Slipped the chair");
     }
