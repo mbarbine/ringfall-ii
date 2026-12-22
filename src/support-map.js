@@ -1,9 +1,12 @@
 // src/support-map.js
+import {deckSite,rimAt,surfaceAt,hasSurface} from './mesh-surface.js';
 import {venues} from './league.js';
 import {tableSize} from './table.js';
 
 export const freePolicy='climb-v2';
-export const freeClimb=m=>m?.version>=39 && m.options?.traversal===freePolicy;
+export const meshPolicy='climb-v3';
+export const meshClimb=m=>m?.version>=39 && m.options?.traversal===meshPolicy;
+export const freeClimb=m=>meshClimb(m)||m?.version>=39 && m.options?.traversal===freePolicy;
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export const smooth=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -36,15 +39,19 @@ export function supports(m){
   const out=fixtures(m.options.venue).map(s=>reach(s.kind,s.x,s.z,s.size,.36,s.height,s.ticks,s.name,true));
   function add(o){
     const [name,rx,rz,h,t]=shapes[o.kind];
-    out.push(reach(o.kind,o.x,o.z,rx,rz,h,t,name));
+    const s=reach(o.kind,o.x,o.z,rx,rz,h,t,name);
+    if(meshClimb(m)&&hasSurface(o.kind))s.mesh=o.kind;
+    out.push(s);
   }
+  const deck=meshClimb(m)&&deckSite(m.options.venue);
+  if(deck)out.push(deck);
   if(m.table&&!m.table.broken)add({...m.table,kind:'table'});
   for(const o of m.objects??[])if(o.brokenAt==null && o.owner==null && !o.flight && !o.pickup && o.restTilt==null &&
     Object.hasOwn(shapes,o.kind) && o.outside===venues[m.options.venue].ring)add(o);
   return out;
 }
 export const claimed=(m,f,kind)=>m.players.find(p=>p!==f&&!p.eliminated&&p.climb?.kind===kind);
-export const intact=(m,s)=>s.front || (s.kind==='table'?!m.table.broken:
+export const intact=(m,s)=>s.front || s.mesh==='ramp' || (s.kind==='table'?!m.table.broken:
   m.objects.some(o=>o.kind===s.kind&&o.brokenAt==null&&o.owner==null&&!o.flight&&o.restTilt==null&&!o.pickup));
 
 export function inside(m,x,z){
@@ -70,6 +77,10 @@ export function lane(m,a,b){
   return lo>hi;
 }
 export function edge(s,from){
+  if(s.mesh){
+    const {edgeX,edgeZ,face}=rimAt(s,from)??s;
+    return {edgeX,edgeZ,face};
+  }
   const dx=from.x-s.cx,dz=from.z-s.cz;
   if(!s.front && Math.abs(dx)-s.rx>Math.abs(dz)-s.rz){
     return {face:-Math.sign(dx)*Math.PI/2,edgeX:s.cx+Math.sign(dx)*(s.rx+.39),
@@ -80,6 +91,12 @@ export function edge(s,from){
     edgeZ:s.cz+sign*(s.rz+.39)};
 }
 export function atPoint(s,from){
+  if(s.mesh){
+    const rim=rimAt(s,from);
+    if(!rim)return;
+    const top=surfaceAt(s,from.x,from.z);
+    return top?{...s,...rim,...top,x:from.x,z:from.z}:{...s,...rim};
+  }
   const x=clamp(from.x,s.cx-s.spanX,s.cx+s.spanX),z=clamp(from.z,s.cz-s.spanZ,s.cz+s.spanZ);
   return {...s,x,z,...edge(s,from)};
 }
@@ -87,16 +104,25 @@ export function approach(m,f){
   let nearest=null,score=Infinity;
   for(const s of supports(m)){
     if(claimed(m,f,s.kind))continue;
-    const point=atPoint(s,f),lip={x:point.edgeX,z:point.edgeZ};
+    const point=s.mesh?rimAt(s,f,(x,z)=>lane(m,f,{x,z})):atPoint(s,f);
+    if(!point)continue;
+    const lip={x:point.edgeX,z:point.edgeZ};
     const gap=distance(f,lip);
     if(gap>.81 || gap>=score || !lane(m,f,lip)||!inside(m,point.x,point.z))continue;
-    nearest=point;score=gap;
+    nearest=s.mesh?{...s,...point,ticks:Math.max(14,Math.ceil(15+13*point.height))}:point;score=gap;
   }
   return nearest;
 }
 
 export function arcHeight(q,u){
   return q.h0+(q.h1-q.h0)*u+q.arc*u*(1-u);
+}
+function obstruction(o,x,z,padding){
+  if(!o.mesh)return Math.abs(x-o.cx)<o.rx+padding&&Math.abs(z-o.cz)<o.rz+padding?o.height:-Infinity;
+  let h=-Infinity;
+  for(const [dx,dz] of [[0,0],[padding,0],[-padding,0],[0,padding],[0,-padding]])
+    h=Math.max(h,surfaceAt(o,x+dx,z+dz)?.height??-Infinity);
+  return h;
 }
 // Project the feet onto the actual top, then solve time of flight at 60 Hz.
 // Higher ledges require a shorter horizontal approach. The aim stays fixed
@@ -114,17 +140,19 @@ function plan(m,f,s,all,h,aim){
   if(align<.77)return;
   // Project a steered ray onto the deck. Different aim points on a long
   // cage or rail produce different landings, including a contested edge.
-  const rise=s.height-h,limit=6.04-Math.max(0,rise)*.33;
   const point=aim?{x:f.x+aim.x*d,z:f.z+aim.z*d}:{x,z};
   let dest=atPoint(s,occupant??point);
-  if(!occupant && distance(f,dest)>limit)dest=atPoint(s,f);
+  if(!dest)return;
+  if(!occupant && distance(f,dest)>6.04-Math.max(0,dest.height-h)*.33)dest=atPoint(s,f);
+  if(!dest)return;
+  const rise=dest.height-h,limit=6.04-Math.max(0,rise)*.33;
   const travel=distance(f,dest);
   if(travel<.54||travel>limit||rise>1.58||!lane(m,f,dest))return;
-  const peak=Math.max(h,s.height)+.39+.068*travel;
-  const time=Math.sqrt(2*(peak-h)/9.81)+Math.sqrt(2*(peak-s.height)/9.81);
+  const peak=Math.max(h,dest.height)+.39+.068*travel;
+  const time=Math.sqrt(2*(peak-h)/9.81)+Math.sqrt(2*(peak-dest.height)/9.81);
   const ticks=Math.ceil(time*60);
   if(travel*60/ticks>7.65)return;
-  const q={x:f.x,z:f.z,h0:h,h1:s.height,ticks,arc:4.905*(ticks/60)**2,
+  const q={x:f.x,z:f.z,h0:h,h1:dest.height,ticks,arc:4.905*(ticks/60)**2,
     dx:dest.x-f.x,dz:dest.z-f.z,from:f.climb.kind,heading:f.angle};
   // Stop the torso at shoulder range. The occupied deck is the follow-
   // through point only after a successful check or a vacated landing.
@@ -139,8 +167,7 @@ function plan(m,f,s,all,h,aim){
     if(other.kind===s.kind||other.kind===q.from)continue;
     for(let i=1;i<ticks;i++){
       const u=i/ticks;
-      if(Math.abs(q.x+u*q.dx-other.cx)<other.rx+.11 && Math.abs(q.z+u*q.dz-other.cz)<other.rz+.11 &&
-         arcHeight(q,u)<other.height+.08)return;
+      if(arcHeight(q,u)<obstruction(other,q.x+u*q.dx,q.z+u*q.dz,.11)+.08)return;
     }
   }
   return {dest,q,occupant,align,travel,x:dx/d,z:dz/d};
@@ -175,12 +202,11 @@ export function floorJump(m,f,input){
   const q={x:f.x,z:f.z,h0:s.height,h1:0,arc:4.905*(ticks/60)**2,ticks,
     dx:dest.x-f.x,dz:dest.z-f.z,from:s.kind,heading:f.angle};
   for(const o of supports(m)){
-    if(Math.abs(o.cx-dest.x)<o.rx+.43 && Math.abs(o.cz-dest.z)<o.rz+.43)return;
+    if(obstruction(o,dest.x,dest.z,.43)>0)return;
     if(o.kind===s.kind)continue;
     for(let i=1;i<ticks;i++){
       const u=i/ticks;
-      if(Math.abs(q.x+u*q.dx-o.cx)<o.rx+.1 && Math.abs(q.z+u*q.dz-o.cz)<o.rz+.1 &&
-         arcHeight(q,u)<o.height+.08)return;
+      if(arcHeight(q,u)<obstruction(o,q.x+u*q.dx,q.z+u*q.dz,.1)+.08)return;
     }
   }
   return {q,dest};

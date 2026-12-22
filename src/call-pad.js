@@ -1,5 +1,5 @@
 // src/call-pad.js
-import {jumps} from "./support-map.js";
+import {jumps,meshClimb} from "./support-map.js";
 import {riseAt,climbOffer,canPull,launchClear} from "./climb.js";
 import {canDiveRoll} from "./crawl.js";
 import {equipped,escapeBy,canTurnChair} from "./held-combat.js";
@@ -104,14 +104,26 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
     if(f.climb){
       if(f.climb.down||f.climb.flight)return [];
       const down=call("Climb down","action");
-      const hops=jumps(m,f).sort((a,b)=>Number(!!b.occupant)-Number(!!a.occupant)).slice(0,3).map(({dest,x,z})=>call("Hop "+dest.name,"jump",x,z));
-      if(!launchClear(m,f,p))return [...hops,down];
+      // A fingertip can be in flight when the mantle finishes. Keep the
+      // bearings in fixed slots, ranked from the support rather than the
+      // moving torso. A dive must not replace the tap target for a hop.
+      const stable=meshClimb(m);
+      const range=({dest})=>Math.hypot(dest.cx-f.climb.cx,dest.cz-f.climb.cz);
+      const routes=jumps(m,f).sort((a,b)=>Number(!!b.occupant)-Number(!!a.occupant)||
+        (stable?range(a)-range(b):0)).slice(0,3);
+      const hops=routes.map(({dest,x,z})=>call("Hop "+dest.name,"jump",x,z));
+      const bank=stable?hops.slice(0,2):hops;
+      if(!launchClear(m,f,p))return [...bank,down];
       const possible=[
         [moves.aerial_elbow,call("Elbow","punch")],
         [moves.frog_splash,call("Splash","grapple")],
         p.mode==="down"?[moves.aerial,call("Crossbody","jump")]:[moves.aerial_kick,call("Dive kick","kick")]
       ];
       const dives=possible.filter(([move])=>f.stamina>=move.staminaCost).map(([,opt])=>opt);
+      if(stable&&bank.length){
+        const dive=dives.find(o=>o.command.act==='grapple')??dives[0];
+        return [...bank,...(bank.length===2?[dive].filter(Boolean):dives.slice(0,2)),down];
+      }
       const shown=dives.slice(0,hops.length?2:3);
       return [...shown,...hops.slice(0,3-shown.length),down];
     }

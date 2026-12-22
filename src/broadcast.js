@@ -413,6 +413,7 @@ export function sampleFrame(a, b, t) {
       if(sameInstance && f.climb?.progress!=null && next.climb?.progress!=null &&
          !f.climb.flight && !next.climb.flight && f.climb.kind===next.climb.kind){
         p.climb={...f.climb};
+        if(f.climb.mesh)p.climb.height+=k*(next.climb.height-f.climb.height);
         for(const key of ["progress","stride","x","z","edgeX","edgeZ"])
           p.climb[key]=f.climb[key]+(next.climb[key]-f.climb[key])*k;
       }

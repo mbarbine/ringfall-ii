@@ -1,7 +1,8 @@
 // src/climb.js
+import {clearDeck,deckSite} from './mesh-surface.js';
 import {gripSurface,releaseFrom,startDescent,stepSurface} from './free-climb.js';
-import {fixtures,freeClimb,arcHeight,approach,jumps} from './support-map.js';
-export {fixtures,freePolicy,freeClimb} from './support-map.js';
+import {fixtures,meshClimb,freeClimb,arcHeight,approach,jumps} from './support-map.js';
+export {fixtures,freePolicy,meshPolicy,freeClimb} from './support-map.js';
 import {venues,moves} from './league.js';
 import {heldPiece,recordLanding} from './environment.js';
 import {tableOnFloor,tableSize,tableGap,cutsTable} from './table.js';
@@ -17,6 +18,10 @@ const smooth=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
 const standing=new Set(['ready','stun','attack','dodge','pickup','taunt']);
 export function clearSupports(m,f){
   if(!standing.has(f.mode)||f.airFrom||f.outside!==venues[m.options.venue].ring)return;
+  if(meshClimb(m)){
+    const site=deckSite(m.options.venue);
+    if(site)clearDeck(site,f);
+  }
   for(const s of fixtures(m.options.venue)){
     if(Math.abs(f.x-s.x)<s.size+.16 && f.z<s.z+.71){
       f.z=s.z+.71;

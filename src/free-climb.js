@@ -1,5 +1,6 @@
 // src/free-climb.js
 // Match-clock traversal. A recording contains inputs, never client positions.
+import {moveOnMesh,rimAt} from './mesh-surface.js';
 import {arcHeight,clamp,claimed,distance,edge,floorJump,inside,intact,jumpCost,jumps,smooth} from './support-map.js';
 import {fighters,venues} from './league.js';
 import {surfaceTraction,touchdown,landingRetention} from './movement-dynamics.js';
@@ -100,7 +101,12 @@ export function stepSurface(m,f,p,input,api){
     if(s.progress>=1-1e-8)s.progress=1;
     // Traverse the face instead of sliding to a prescribed centre point.
     if(s.progress>.14&&!input.guard&&!jumping){
-      if(Math.abs(Math.cos(s.face))>.5){
+      if(s.mesh){
+        const target={x:s.edgeX+.39*Math.sin(s.face)-x*.034*Math.cos(s.face),
+          z:s.edgeZ+.39*Math.cos(s.face)+x*.034*Math.sin(s.face),height:s.height};
+        const e=rimAt(s,target,(x,z)=>inside(m,x,z));
+        if(e&&distance(e,s)<.1)Object.assign(s,e);
+      }else if(Math.abs(Math.cos(s.face))>.5){
         const delta=-x*.034*Math.sign(Math.cos(s.face));
         s.edgeX=s.x=clamp(s.x+delta,s.cx-s.spanX,s.cx+s.spanX);
       }else{
@@ -113,9 +119,12 @@ export function stepSurface(m,f,p,input,api){
     }
   }else if(!input.act && !input.guard){
     const speed=(input.run?.049:.029)/Math.max(1,Math.hypot(x,z));
-    const tx=clamp(s.x+x*speed,s.cx-s.spanX,s.cx+s.spanX);
-    const tz=clamp(s.z+z*speed,s.cz-s.spanZ,s.cz+s.spanZ);
-    if(inside(m,tx,tz)){s.x=tx;s.z=tz;}
+    const tx=s.mesh?s.x+x*speed:clamp(s.x+x*speed,s.cx-s.spanX,s.cx+s.spanX);
+    const tz=s.mesh?s.z+z*speed:clamp(s.z+z*speed,s.cz-s.spanZ,s.cz+s.spanZ);
+    if(inside(m,tx,tz)){
+      if(s.mesh)moveOnMesh(s,tx,tz);
+      else{s.x=tx;s.z=tz;}
+    }
   }
   const u=s.progress,approach=smooth(u/.26);
   const step=s.height<1?smooth((u-.52)/.4):smooth((u-.68)/.26);
@@ -146,8 +155,9 @@ export function startDescent(m,f,p,api){
   const s=f.climb;
   if(s.flight||s.down)return;
   if(s.top){
-    const e=edge(s,s);
-    if(inside(m,e.edgeX,e.edgeZ))Object.assign(s,e,{fromX:e.edgeX,fromZ:e.edgeZ,heading:f.angle});
+    const e=s.mesh?rimAt(s,s,(x,z)=>inside(m,x,z)):edge(s,s);
+    if(!e)return;
+    if(inside(m,e.edgeX,e.edgeZ))Object.assign(s,{edgeX:e.edgeX,edgeZ:e.edgeZ,face:e.face},{fromX:e.edgeX,fromZ:e.edgeZ,heading:f.angle});
   }
   s.down={at:f.age};s.top=false;
   api.amendActionInstance(f);

@@ -1,5 +1,7 @@
 # Testing, Playwright and release evidence
 
+[Mesh traversal, fitted bodies and garment intersection checks](evidence/mesh-physics.md#reproduce) cover the current rules 39 traversal policy.
+
 ## Expanded cinematic and platform evidence
 
 [Quality rubric and matched reference review](CINEMATIC-QUALITY-BAR.md) · [Cross-host conformance strategy](COMBAT-SIMULATION-PLATFORM.md) · [Spatial device acceptance](SPATIAL-AR-ARCHITECTURE.md). Future SDK tests must demonstrate same-tape deterministic parity across two host prototypes; optional AR requires actual supported-device, consent, tracking-loss/fallback and replay equality. Keep all original gates, record not-run, do not substitute comparative videos for real gameplay.

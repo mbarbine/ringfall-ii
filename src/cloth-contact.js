@@ -1,4 +1,5 @@
 // src/cloth-contact.js
+import {shellContacts} from './cloth-shell.js';
 import {foldConstraints} from './cloth-folds.js';
 import {DynamicDrawUsage,Float32BufferAttribute,Matrix4,Vector3} from 'three';
 
@@ -49,13 +50,24 @@ export function bindClothContact(pattern,cloth,body,bones){
   }
 
   const graph=connect(g,inside,h);
+  // Some UV splits have exactly the same skin basis and rest position.
+  // Snap sub-micron roundoff in bind space only for those copies.
+  const same=(array,n,i,j)=>{
+    for(let k=0;k<n;k++)if(array[n*i+k]!==array[n*j+k])return false;
+    return true;
+  };
+  const twins=graph.facing.filter(i=>{
+    const j=graph.rep[i];
+    return !inside[i]&&same(rest,3,i,j)&&same(flex,3,i,j)&&
+      same(skinIndex.array,4,i,j)&&same(skinWeight.array,4,i,j);
+  });
   const against=groups.map((_,s)=>anchors.filter(a=>a.group!==s&&(s>=3?a.group>=3:a.group!==3)));
   // A support query compares |v-a|²-r². Drop the common |v|² and
   // pack the four plane coefficients once per pose, not once per vertex.
   const banks=[...groups,...against,anchors];
   for(const bank of banks)bank.planes=new Float64Array(4*bank.length);
   const mesh={graph,against,anchors,groups,world,section,count,start,inside,rest,h,
-    prepare,commit,clear,bounds:new Float32Array(6)};
+    prepare,inherit,commit,clear,bounds:new Float32Array(6)};
   mesh.folds=foldConstraints(mesh,g);
   function prepare(){
     const bounds=mesh.bounds;
@@ -102,14 +114,15 @@ export function bindClothContact(pattern,cloth,body,bones){
   function clear(){
     under.array.fill(0);under.needsUpdate=true;
   }
-  // Invert just the linear skin blend for each affected vertex. The GPU
-  // still skins the garment normally, including depth and shadow passes.
-  function commit(){
-    const p=position.array;
+  function inherit(){
     for(const i of graph.facing){
       const a=i*3,b=graph.rep[i]*3;
       for(let k=0;k<3;k++)world[a+k]=start[a+k]+world[b+k]-start[b+k];
     }
+  }
+  // Invert the linear skin blend only for displaced vertices.
+  function commit(full=false){
+    const p=position.array;
     clear();
     for(let i=0;i<count;i++){
       const j=i*3,o=i*9;
@@ -126,6 +139,12 @@ export function bindClothContact(pattern,cloth,body,bones){
       const limit=Math.min(1,.07*h/Math.sqrt(u*u+v*v+w*w));
       p[j]+=u*limit;p[j+1]+=v*limit;p[j+2]+=w*limit;
       if(sourceIndex[i]>=0)under.setXYZ(sourceIndex[i],u*limit,v*limit,w*limit);
+    }
+    if(full)for(const i of twins){
+      const j=3*graph.rep[i],k=3*i;
+      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<1e-12){
+        p[k]=p[j];p[k+1]=p[j+1];p[k+2]=p[j+2];
+      }
     }
   }
   return mesh;
@@ -245,7 +264,7 @@ function partners(m,actors){
   return displaced;
 }
 
-export function resolveClothContact(actors){
+export function resolveClothContact(actors,full=false){
   for(const actor of actors){
     const m=actor.ringwear?.contact;
     if(!m)continue;
@@ -260,16 +279,23 @@ export function resolveClothContact(actors){
       const other=a.ringwear?.contact;
       return other && other!==m && overlaps(m.bounds,other.bounds);
     });
-    const passes=actor.lightRig?(free?1:2):5;
+    // Use the same relaxation in both new rigs. Cutting it short can leave
+    // a folded sleeve after a fighter returns to a separated ready stance.
+    const passes=actor.lightRig&&!full?(free?1:2):5;
     relax(m,passes);
     project(m);
     const compressed=partners(m,actors);
-    // Performance mode retains the panel and partner constraints.
-    if(!actor.lightRig && !free)m.folds();
+    // Unmarked cards keep the original performance shortcut.
+    if((full||!actor.lightRig) && !free)m.folds();
     relax(m,passes);
     // Smoothing can pull a compressed surface back across the other fighter.
     if(compressed&&partners(m,actors))relax(m,1);
-    m.commit();
+    m.inherit();
+    if(full&&!free){
+      m.shell??=shellContacts(m,garment.cloth.geometry);
+      m.selfContacts=m.shell(40);
+    }else m.selfContacts=0;
+    m.commit(full);
     garment.finish();
   }
 }

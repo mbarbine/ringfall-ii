@@ -1,4 +1,4 @@
-import {freePolicy,freeClimb,climbOffer,canPull,onTop,launchClear} from "./climb.js";
+import {meshPolicy,freeClimb,climbOffer,canPull,onTop,launchClear} from "./climb.js";
 import {ringsidePolicy} from "./ringside-kit.js";
 import {canDiveRoll} from "./crawl.js";
 import {equipmentPolicy,equipped,escapeBy,canTurnChair} from "./held-combat.js";
@@ -1910,7 +1910,7 @@ async function play(
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       // Fresh local cards opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
-      if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:freePolicy});
+      if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:meshPolicy});
       if(!saved && !branch && kineticMode(gameOptions.mode??"singles"))
         gameOptions.kineticPolicy=kineticPolicy;
       if(!saved && !branch && ["singles","training"].includes(gameOptions.mode))
@@ -3028,7 +3028,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
-  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:freePolicy});
+  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:meshPolicy});
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
   // Restarted ticks and action serials must not borrow the preceding card's evidence.
   visualAudit?.reset();

@@ -1,11 +1,26 @@
 // src/climb-pose.js
+import {surfaceAt} from './mesh-surface.js';
 import {clearance} from './landing-response.js';
-import {Vector3} from 'three';
+import {Quaternion,Vector3} from 'three';
 import {plantBoot,solveChain} from './contact.js';
 import {climbFraction,riseAt,pullAt} from './climb.js';
 import {smooth} from './motion.js';
 
 const goal=new Vector3(),elbow=new Vector3(),hand=new Vector3();
+const up=new Vector3(0,1,0),normal=new Vector3(),slope=new Quaternion();
+
+// Share the load across a tread change. The support under each foot is
+// discrete, while the hips travel through a stance-width neighbourhood.
+function stanceHeight(s,h){
+  if(s.mesh!=='steps')return h;
+  let total=h,n=1;
+  for(let j=-6;j<=6;j++){
+    if(!j)continue;
+    const contact=surfaceAt(s,s.x+j*.022,s.z,h);
+    if(contact){total+=contact.height;n++;}
+  }
+  return total/n;
+}
 export function climbPose(a,f,reduced,players,free=false){
   if(free && f.mode==='down' && f.dropHeight!=null){
     a.pivot.position.y+=clearance(f.dropHeight,f.age);
@@ -100,7 +115,8 @@ function balancePose(a,f,reduced){
   const brace=ready*.24;
   const check=(q?.check?smooth((u-.33)/.38):s.arrival?1-smooth(f.age/12):0);
   const shift=brace+check*(.20+.19*lift+.16*land);
-  a.pivot.position.set(.035*phase,h-.063-load,.04*load-shift);
+  const hips=q?h:stanceHeight(s,h);
+  a.pivot.position.set(.035*phase,hips-.063-load,.04*load-shift);
   a.pivot.rotation.set(.09+.26*lift+.12*ready+.24*land+.067*drive,.09*lead*lift-.21*lead*drive,.046*phase);
   a.pivot.updateWorldMatrix(true,true);
   for(const c of a.contacts){
@@ -109,8 +125,12 @@ function balancePose(a,f,reduced){
     const fore=(first?.075:-.075)+(first?.32:-.4)*lift+.09*phase*side;
     goal.set(side*(.162+.033*ready),h+c.ankle.y+(first?.42:.24)*lift+.091*step,fore);
     c.placed.copy(goal).applyQuaternion(turn).add(a.root.position);
+    const contact=!q&&s.mesh&&surfaceAt(s,c.placed.x,c.placed.z,h);
+    if(contact)c.placed.y+=contact.height-h;
+    const sole=base+(contact?.height??h);
     c.yaw=0;
-    plantBoot(c,turn,(first?-.11:.41)*lift,{tip:base+h+.057,bend:base+h+.09});
+    const orientation=contact?slope.setFromUnitVectors(up,normal.fromArray(contact.normal)).multiply(turn):turn;
+    plantBoot(c,orientation,(first?-.11:.41)*lift,{tip:sole+.057,bend:sole+.09});
     const reach=first?-.33:.42;
     goal.set(side*(.36+.25*lift-.17*ready),h+1.39+.17*ready+.13*lift-.12*land,
       .24+reach*lift+.14*ready).applyQuaternion(turn).add(a.root.position);

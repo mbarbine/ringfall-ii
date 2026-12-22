@@ -1,5 +1,7 @@
 # Evidence library
 
+[Mesh climbing, rigid bodies and cloth](mesh-physics.md) includes controls, reproducible geometry checks and the 383-pose comparison.
+
 [HTML review archive](reviews/README.md) · Offline combat films, character studies, motion atlases and standalone export instructions.
 
 [Turkey Dome equipment, chair escape and dive recovery](turkey-dome.md) covers both attackers, the held-object controls, replay checks and clothing measurements.

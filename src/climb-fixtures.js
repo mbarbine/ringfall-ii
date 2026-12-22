@@ -1,5 +1,7 @@
 // src/climb-fixtures.js
-import {inUse} from './support-map.js';
+import {loadingRamp} from './loading-ramp.js';
+import {deckSite} from './mesh-surface.js';
+import {inUse,meshClimb} from './support-map.js';
 import * as T from 'three';
 import {fixtures,traversal} from './climb.js';
 
@@ -61,8 +63,15 @@ export function stageClimbs(id,v,group,oak){
     root.visible=false;group.add(root);
     fixtures3D.push({root,batch,kind});
   }
+  const site=deckSite(id),ramp=site&&loadingRamp();
+  if(ramp){
+    ramp.position.set(site.cx,0,site.cz);
+    group.add(ramp);
+  }
   return {
     update(m,eye){
+      if(ramp)ramp.visible=meshClimb(m)&&!m.showground&&
+        (inUse(m,'ramp')||eye.z>site.cz||Math.abs(eye.x-site.cx)>3);
       for(const {root,kind} of fixtures3D){
         // Avoid an opaque wall between the reverse camera and the action.
         root.visible=traversal(m)&&!m.showground&&
@@ -71,6 +80,7 @@ export function stageClimbs(id,v,group,oak){
     },
     dispose(){
       for(const {batch} of fixtures3D)batch.dispose();
+      if(ramp){ramp.geometry.dispose();ramp.material.dispose();}
       box.dispose();metal.dispose();
     }
   };

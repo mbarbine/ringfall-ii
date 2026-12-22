@@ -338,3 +338,24 @@ test('the Yard table keyboard route hangs on Guard and aims Space onto the palle
   expect(landed.faults).toEqual([]);
   await page.screenshot({path:info.outputPath('keyboard.png')});
 });
+
+
+test('the Yard table touch hop lands on the loading ramp and can descend',async({page},info)=>{
+  test.setTimeout(software?360000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,0,-2.55,.22);
+  await call(page,'Climb table').tap({timeout:uiTimeout});
+  await expect(call(page,'Hop Pallet')).toBeVisible({timeout:uiTimeout});
+  await call(page,'Hop Ramp').tap({timeout:uiTimeout});
+  await expect.poll(async()=>count(await report(page),'land-support'),{...poll,timeout:uiTimeout}).toBe(1);
+  const landing=await report(page,false);
+  expect(actor(landing).climb).toMatchObject({kind:'ramp',top:true,airborne:false,chain:1});
+  expect(count(landing,'transfer')).toBe(1);
+  expect(count(landing,'takeoff')).toBe(0);
+  await page.screenshot({path:info.outputPath('ramp.png')});
+  await call(page,'Climb down').tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
+  expect(log.errors).toEqual([]);
+  expect((await report(page,false)).faults).toEqual([]);
+});

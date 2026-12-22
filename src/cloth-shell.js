@@ -1,0 +1,137 @@
+// src/cloth-shell.js
+// Exterior triangle shells in skinned metres. Use the face normals and
+// all nine edge pairs as separating axes. An edge can pierce a fold even
+// when neither endpoint is within the point/face search radius.
+const scale=28,margin=.00016;
+const hash=(i,j,k)=>(i+41*j+1681*k)&65535;
+
+export function shellContacts(mesh,geometry){
+  const {world:p,inside,graph:{rep},rest}=mesh;
+  const ix=geometry.index.array,faces=[];
+  for(let k=0;k<ix.length;k+=3){
+    const a=ix[k],b=ix[k+1],c=ix[k+2];
+    if(inside[a]||inside[b]||inside[c])continue;
+    faces.push(a*3,b*3,c*3);
+  }
+  const tri=Uint32Array.from(faces),count=tri.length/3;
+  const bounds=new Float32Array(count*6),stamp=new Uint32Array(count);
+  const head=new Int32Array(65536);
+  let next=new Int32Array(count*8),id=next.slice(),generation=0;
+  const edges=new Float64Array(21);
+  let a,b,c,d,e,f,nx,ny,nz,depth,local;
+  const dot=(i,x,y,z)=>p[i]*x+p[i+1]*y+p[i+2]*z;
+  function axis(i,j){
+    const x=edges[i+1]*edges[j+2]-edges[i+2]*edges[j+1];
+    const y=edges[i+2]*edges[j]-edges[i]*edges[j+2];
+    const z=edges[i]*edges[j+1]-edges[i+1]*edges[j];
+    const sq=x*x+y*y+z*z;
+    if(sq<1e-22)return true;
+    const A=dot(a,x,y,z),B=dot(b,x,y,z),C=dot(c,x,y,z);
+    const D=dot(d,x,y,z),E=dot(e,x,y,z),F=dot(f,x,y,z);
+    const minus=Math.max(A,B,C)-Math.min(D,E,F),plus=Math.max(D,E,F)-Math.min(A,B,C);
+    const gap=Math.min(minus,plus);
+    if(gap<0&&(local||gap*gap>=margin*margin*sq))return false;
+    if(gap<=0||gap*gap<depth*depth*sq){
+      const inv=1/Math.sqrt(sq);
+      if(gap*inv<depth){
+        const factor=minus<plus?-inv:inv;
+        nx=x*factor;ny=y*factor;nz=z*factor;depth=gap*inv;
+      }
+    }
+    return true;
+  }
+  function vector(i,j,k){
+    edges[k]=p[j]-p[i];edges[k+1]=p[j+1]-p[i+1];edges[k+2]=p[j+2]-p[i+2];
+  }
+  const near=(i,j)=>(rest[i]-rest[j])**2+(rest[i+1]-rest[j+1])**2+(rest[i+2]-rest[j+2])**2<.000144;
+  // UV duplicates retain their own fitted offsets. Use their actual
+  // positions for narrow phase, including at the shared shoulder seam.
+  const {list,row}=mesh.graph;
+  function diffuse(i,t){
+    if(!row)return;
+    const j=rep[i/3];
+    for(let k=row[j];k<row[j+1];k++)push(list[k],t);
+  }
+  function push(i,t){
+    p[i]+=nx*t;p[i+1]+=ny*t;p[i+2]+=nz*t;
+  }
+  function test(k,l,iteration){
+    a=tri[k];b=tri[k+1];c=tri[k+2];d=tri[l];e=tri[l+1];f=tri[l+2];
+    if(a===d||a===e||a===f||b===d||b===e||b===f||c===d||c===e||c===f)return false;
+    // Thin adjacent details have no spare shell thickness. Only untangle
+    // them after penetration, otherwise a stitched hem would inflate.
+    local=near(a,d)||near(a,e)||near(a,f)||near(b,d)||near(b,e)||near(b,f)||near(c,d)||near(c,e)||near(c,f);
+    vector(a,b,0);vector(b,c,3);vector(c,a,6);
+    vector(d,e,9);vector(e,f,12);vector(f,d,15);
+    depth=Infinity;
+    if(!axis(0,3)||!axis(9,12))return false;
+    for(let i=0;i<9;i+=3)for(let j=9;j<18;j+=3)if(!axis(i,j))return false;
+    if(!Number.isFinite(depth)||local&&depth<1e-10)return false;
+    // Parallel coplanar panels need the in-plane edge normals as well.
+    if(depth<1e-8){
+      const x=nx,y=ny,z=nz;
+      edges[18]=x;edges[19]=y;edges[20]=z;
+      for(let i=0;i<18;i+=3)if(!axis(i,18))return false;
+    }
+    const move=Math.min(.004,(depth+(local?.00019:margin))*.501);
+    if(move<1e-6)return false;
+    if(iteration>=2){
+      for(const j of [a,b,c])diffuse(j,move*.33);
+      for(const j of [d,e,f])diffuse(j,-move*.33);
+    }
+    push(a,move);push(b,move);push(c,move);
+    push(d,-move);push(e,-move);push(f,-move);
+    return true;
+  }
+  // Traverse the full grid once. Revisit the small contact neighbourhood
+  // until clear, rebuilding every ten passes for deep folds that change cells.
+  const changed=new Int32Array(p.length);
+  function pass(iteration){
+    if(!iteration){head.fill(-1);changed.fill(-1);}
+    let used=0,contacts=0;
+    for(let i=0;i<count;i++){
+      const k=3*i,A=tri[k],B=tri[k+1],C=tri[k+2],t=k*2;
+      if(iteration&&Math.max(changed[A],changed[B],changed[C])<iteration-1)continue;
+      const x=bounds[t]=Math.min(p[A],p[B],p[C])-margin;
+      const y=bounds[t+1]=Math.min(p[A+1],p[B+1],p[C+1])-margin;
+      const z=bounds[t+2]=Math.min(p[A+2],p[B+2],p[C+2])-margin;
+      const X=bounds[t+3]=Math.max(p[A],p[B],p[C]);
+      const Y=bounds[t+4]=Math.max(p[A+1],p[B+1],p[C+1]);
+      const Z=bounds[t+5]=Math.max(p[A+2],p[B+2],p[C+2]);
+      const bx=Math.floor(X*scale),by=Math.floor(Y*scale),bz=Math.floor(Z*scale);
+      generation=(generation+1)>>>0;
+      if(!generation){stamp.fill(0);generation=1;}
+      stamp[i]=generation;
+      for(let r=Math.floor(z*scale);r<=bz;r++)for(let s=Math.floor(y*scale);s<=by;s++)
+        for(let u=Math.floor(x*scale);u<=bx;u++){
+          const bin=hash(u,s,r);
+          for(let n=head[bin];n!==-1;n=next[n]){
+            const j=id[n],q=6*j;
+            if(stamp[j]===generation)continue;
+            stamp[j]=generation;
+            if(X<bounds[q]||x>bounds[q+3]||Y<bounds[q+1]||y>bounds[q+4]||Z<bounds[q+2]||z>bounds[q+5])continue;
+            if(test(k,j*3,iteration)){
+              changed[a]=changed[b]=changed[c]=changed[d]=changed[e]=changed[f]=iteration;
+              contacts++;
+            }
+          }
+          if(iteration)continue;
+          if(used===next.length){
+            const links=new Int32Array(used*2),ids=links.slice();
+            links.set(next);ids.set(id);next=links;id=ids;
+          }
+          next[used]=head[bin];head[bin]=used;id[used++]=i;
+        }
+    }
+    return contacts;
+  }
+  return function resolve(passes=3){
+    let count=0;
+    for(let i=0;i<passes;i++){
+      const hits=pass(i%10);
+      if(!hits)break;
+      count+=hits;
+    }
+    return count;
+  };
+}

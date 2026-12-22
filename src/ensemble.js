@@ -1,7 +1,8 @@
 // src/ensemble.js
 import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
-import {freeClimb} from "./support-map.js";
+import {ragdoll,rigidWindow} from './rigid-ragdoll.js';
+import {freeClimb,meshClimb} from "./support-map.js";
 import {settleLanding} from "./landing-response.js";
 import {activeBody,support} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
@@ -184,9 +185,11 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     const settling=f.mode==="down" && f.age<(f.landed?5:24);
     if(m.version<39 || actor.lightRig && (settling || f.mode==="thrown"))followThrough(actor,m.tick);
     if(m.version>=39 && f.mode==="thrown")anticipateRail(actor,f,m);
-    if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
+    const rigid=!reduced&&meshClimb(m)&&rigidWindow(actor,f,m);
+    if(rigid)actor.articulatedContacts=0;
+    else if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
     else if(m.version>=22)fallMotion(actor,f,m);
-    if(m.version>=39 && !reduced)activeBody(actor,f,m);
+    if(m.version>=39 && !reduced && !rigid)activeBody(actor,f,m);
     if(m.version>=39 && f.mode==="grounded"){
       const limbs=articulatedMatReaction(actor,f,m);
       if(actor.qualification)actor.qualification.matLimbs=limbs;
@@ -197,7 +200,8 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       finishContacts(actor,m.tick,f);
     }
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
-    if(!reduced && freeClimb(m) && settleLanding(actor,f,m))support(actor);
+    if(rigid)ragdoll(actor,f,m,rigid);
+    else if(!reduced && freeClimb(m) && settleLanding(actor,f,m))support(actor);
     fitGroom(actor,actors[f?.target]);
   }
   if(m.version>=39){
@@ -211,5 +215,5 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     const actor=actors[f.slot];
     actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones,true);
   }
-  if(m.version>=39)resolveClothContact(actors);
+  if(m.version>=39)resolveClothContact(actors,meshClimb(m));
 }

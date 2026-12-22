@@ -5,10 +5,12 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {take,slamTake,comboTake,reboundTake} from './climb-sequence.mjs';
 
+import {physicsTake} from './physics-sequence.mjs';
 import {freeTake} from './free-sequence.mjs';
 
-const free=process.env.FRWF_FREE==='1';
-const dir=process.env.FRWF_CAPTURE_DIR||(free?'test-results/vault':'test-results/climbs');
+const physics=process.env.FRWF_PHYSICS==='1';
+const free=physics||process.env.FRWF_FREE==='1';
+const dir=process.env.FRWF_CAPTURE_DIR||(physics?'test-results/physics':free?'test-results/vault':'test-results/climbs');
 await mkdir(dir,{recursive:true});
 const server=await createServer({cacheDir:dir+'/.vite',server:{host:'127.0.0.1',port:0,hmr:false,watch:null},logLevel:'error'});
 let browser;
@@ -36,10 +38,10 @@ try{
       arena.draw(m,1/60,{freeze:true});
       if(view!=='live'){
         const a=m.players[slot],b=m.players[1-slot];
-        const side=slot?-1:1,slam=kind==='slam',ring=kind==='table'||kind==='apron';
+        const side=slot?-1:1,slam=kind==='slam'||kind==='fold',ring=kind==='table'||kind==='apron'||kind==='steps';
         const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=kind==='takeover'?2:slam?1.22:ring?.56:kind==='chain'?.97:kind==='rebound'?1.02:kind==='cage'?1.88:1.56;
         arena.target.set(x,y,z);
-        arena.camera.position.set(x+(slam?side*1.7:ring?6.15:kind==='yard'?side*3.75:side*5.48),y+(slam?1:1.4),z+(slam?5:ring?side*1.8:kind==='yard'?5:3.6));
+        arena.camera.position.set(x+(slam?side*1.7:kind==='steps'?-5.15:ring?6.15:kind==='yard'?side*3.75:side*5.48),y+(slam?1:1.4),z+(slam?5:kind==='steps'?side*3.4:ring?side*1.8:kind==='yard'?5:3.6));
         arena.camera.fov=40;arena.camera.updateProjectionMatrix();arena.camera.lookAt(arena.target);
         arena.camera.updateMatrixWorld(true);
         if(arena.scene.fog?.isFog){arena.scene.fog.near=8;arena.scene.fog.far=22;}
@@ -67,14 +69,16 @@ try{
     };
   });
   const summary=[];
-  const scenes=free?[['yard','yard','punch'],['turkey_dome','apron','kick'],
+  const scenes=physics?[['yard','ramp','punch'],['turkey_dome','steps','corner'],
+    ['turkey_dome','slam','slam'],['turkey_dome','fold','powerbomb']]:free?[['yard','yard','punch'],['turkey_dome','apron','kick'],
     ['yard','takeover','grapple'],['yard','check','check'],['yard','brace','brace'],['turkey_dome','slam','slam']]:[['yard','tree','jump'],['underground','cage','grapple'],
       ['backstage','wall','kick'],['turkey_dome','table','pull'],['turkey_dome','slam','slam'],['yard','chain','headbutt'],['backstage','rebound','grapple']];
   for(const [venue,kind,key] of scenes){
     for(const slot of [0,1]){
       if(process.env.SCENE&&!new RegExp(process.env.SCENE).test(kind+slot))continue;
       let s,ticks;
-      if(free)({s,ticks}=freeTake(kind,slot));
+      if(physics)({s,ticks}=physicsTake(kind,slot));
+      else if(free)({s,ticks}=freeTake(kind,slot));
       else{
         const chain=kind==='chain',slam=kind==='slam';
         s=kind==='rebound'?reboundTake(venue,'wall',slot):chain?comboTake(slot,slot?'punch':'none'):slam?slamTake(slot):take(venue,kind,slot,key);
