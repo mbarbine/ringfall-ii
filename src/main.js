@@ -1,6 +1,7 @@
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {signatureCue,liftCounter} from './signature-cue.js';
+import {guardPolicy} from "./guard-response.js";
 import {portableStrikePolicy} from "./environment-moves.js";
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
@@ -1849,6 +1850,8 @@ async function play(
         gameOptions.kineticPolicy=kineticPolicy;
       if(!saved && !branch && ["singles","training"].includes(gameOptions.mode))
         gameOptions.portableStrikes=portableStrikePolicy;
+      if(!saved && !branch && (!options.gymId || openRules) && ["singles","training"].includes(gameOptions.mode))
+        gameOptions.guardPolicy=guardPolicy;
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;

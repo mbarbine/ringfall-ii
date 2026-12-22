@@ -16,7 +16,7 @@ export function captureReturnEntry(f,p,c){
  if(!f||!p||!(f.rules>=39)||!c||c.attacker!==p?.slot||f.outside!==p.outside||
     !(c.parry||c.weave&&c.evaded)||![-1,1].includes(c.side))return null;
  const side=!c.weave&&[-1,1].includes(c.redirect)?c.redirect:c.side;
- return {kind:c.weave?'weave':'parry',forward:.14,lateral:side*(c.weave?.42:c.redirect?.24:.12)};
+ return {kind:c.weave?'weave':'parry',forward:.14,lateral:c.duck?0:side*(c.weave?.42:c.redirect?.24:.12)};
 }
 export function attackEntryPose(f,wind){
  const r=f.attackEntry;

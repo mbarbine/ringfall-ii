@@ -163,7 +163,9 @@ export function facingGuard(actor,f,p,tick) {
   // Returning from an elbow or splash starts with the palms near the
   // floor. Ease back to guard instead of snapping directly to the cheek.
   const hands=actor.transition?.diveReturn?smooth((tick-actor.transition.since)/8):1;
-  const weight=hands*recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5);
+  // Retain face clearance at rest. Yield to the incoming shield only as
+  // the visible wind-up loads it, before fitting the attacking limb.
+  const weight=hands*recover*smooth((1.55-Math.hypot(f.x-p.x,f.z-p.z))/.5)*(1-(actor.guardRead?.load??0));
   actor.root.getWorldQuaternion(turn);
   for(const {arm,side} of actor.contacts) {
     const lead=side===actor.motion.lead, guard=f.guard?1:actor.motion.guard;

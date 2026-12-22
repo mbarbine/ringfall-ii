@@ -100,10 +100,12 @@ export function chamberHeight(height,floor,target,phase,profile){
 // reverse the knee when the boot crosses hip height. Rotate a bend plane
 // from forward onto the ray, then ease back to the authored impact pose.
 // The ray is a normalized vector in the original facing plane.
-export function guideKnee(pole,side,phase,ray,profile){
-  const weight=smooth((phase-.03)/.22)*smooth((1-phase)/.20);
+export function guideKnee(pole,side,phase,ray,profile,frontBlock=false){
+  // Against a close body guard keep the knee above the ankle line through
+  // impact and the first beat of recoil, even when the shin folds tightly.
+  const weight=frontBlock?smooth((phase-.10)/.27):smooth((phase-.03)/.22)*smooth((1-phase)/.20);
   if(!weight || ray.z<-.75)return;
-  const angle=.23+(1.42+profile.knee)*smooth((phase-.35)/.51);
+  const angle=frontBlock?.18+.7*smooth((phase-.31)/.57):.23+(1.42+profile.knee)*smooth((phase-.35)/.51);
   const x=side*Math.sin(angle),y=Math.cos(angle);
   const dot=ray.x*x+ray.y*y;
   const shift=dot/(1+ray.z);

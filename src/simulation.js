@@ -1,3 +1,4 @@
+import {guardPolicy,readsGuard,coverTap,guardEvasion,slipTravel} from "./guard-response.js";
 import {kineticMode,kinetic,knownKineticPolicy,responsive,timing,canGuard,standingReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
@@ -278,6 +279,8 @@ export function createMatch(options = {}) {
   if(movementTuning)match.options.movementTuning=movementTuning;
   if(["singles","training"].includes(mode) && options.portableStrikes===portableStrikePolicy)
     match.options.portableStrikes=portableStrikePolicy;
+  if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)
+    match.options.guardPolicy=guardPolicy;
   if(kineticMode(mode) && knownKineticPolicy(options.kineticPolicy))match.options.kineticPolicy=options.kineticPolicy;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
@@ -945,6 +948,9 @@ function contactFrame(m, f, p) {
       !heldPiece(m,p.slot) && (deflectable(f) || m.version>=26 && p.guardStep?.low &&
         f.strikeKey==="K" && contactZone(f.action)==="leg"),dodge:p.mode==="dodge"};
 }
+function guardRead(f){
+  return {move:f.action,zone:contactZone(f.action),start:f.actionStartedAt};
+}
 function contact(m,f,p,prepared=null) {
   if(!prepared){
     // Reject impossible contacts before creating a reciprocal batch entry.
@@ -974,6 +980,7 @@ function contact(m,f,p,prepared=null) {
     const event=emit(m,"miss",f,p,a.displayName);
     resolveStrike(event,f,p,"evade",p.hp);
     event.weave=true;
+    if(c.duck)event.duck=true;
     return;
   }
   f.hit = true;
@@ -981,6 +988,7 @@ function contact(m,f,p,prepared=null) {
   if (heldGear) spendPiece(m, f, heldGear.kind);
   if (guarding && parry) {
     catchStrike(m,p,f);
+    if(readsGuard(m))p.guardContact.read=guardRead(f);
     if(m.version>=26)redirect(m,p,f);
     if(m.version>=31)cancelPresses(f,m.tick,"defended");
     else if(m.version>=25 && f.pendingPresses?.length) {
@@ -1021,6 +1029,7 @@ function contact(m,f,p,prepared=null) {
           (f.strikeKey==="K"?f.kicks:f.chain)%2?1:-1,
         force: Math.min(1, 0.32 + a.damage * 0.026),
       };
+      if(readsGuard(m))p.guardContact.read=guardRead(f);
       blocked.zone = "guard";
     }
     if(m.version>=26 && m.options.mode!=="training" && slowGuard(m,p,a)) {
@@ -3293,7 +3302,7 @@ function advance(m, f, p, input, human=false) {
   }
   if (f.mode==="dodge" && f.guardContact?.weave) {
     const c=f.guardContact, elapsed=m.tick-c.impact;
-    const shift=.43*c.side*(easeInOut(elapsed/9)-easeInOut((elapsed-1)/9));
+    const shift=c.duck?0:slipTravel*c.side*(easeInOut(elapsed/9)-easeInOut((elapsed-1)/9));
     f.x+=Math.cos(c.angle)*shift;
     f.z-=Math.sin(c.angle)*shift;
     if(p)f.angle=Math.atan2(p.x-f.x,p.z-f.z);
@@ -4454,7 +4463,12 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     }
   }
   for (const p of m.players) {
-    guardEdge(m,p,inputs[p.slot]);
+    const cmd=inputs[p.slot];
+    const localGuard=readsGuard(m) && m.options.mode==="singles" &&
+      Object.hasOwn(commands,p.slot) && !heldPiece(m,p.slot);
+    if(localGuard)coverTap(m,p,cmd);
+    guardEdge(m,p,cmd);
+    if(localGuard && p.coverUntil>=m.tick)cmd.guard=true;
     if(p.guardStart!=null || p.guardStep)captureGuard(m,p,inputs[p.slot],nearest(m,p));
     if(p.mode==="ready")p.guard=inputs[p.slot].guard && canGuard(m,p);
   }
@@ -4486,8 +4500,11 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   // Commit before either seat advances so last-tick dodges are symmetric.
   if(!m.intermission && m.phase==="live")for(const f of m.players) {
     const input=inputs[f.slot];
-    if(input.act!=="dodge" || heldPiece(m,f.slot))continue;
-    const p=nearest(m,f), side=weaveSide(m,f,p,input);
+    const pressing=readsGuard(m) && f.guardStart===m.tick && Object.hasOwn(commands,f.slot);
+    if((input.act!=="dodge" && !pressing) || heldPiece(m,f.slot))continue;
+    const p=nearest(m,f);
+    const read=pressing && guardEvasion(m,f,p,input);
+    const side=read?.side ?? weaveSide(m,f,p,input);
     if(!side)continue;
     const left=Math.ceil(moveAt(p.action,m.version).anticipationDuration*HZ)-p.age;
     f.stamina-=7;
@@ -4495,9 +4512,15 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     state(f,"dodge",left+9);
     f.guardContact={weave:true,side,attacker:p.slot,angle:Math.atan2(p.x-f.x,p.z-f.z),
       t:m.tick,impact:m.tick+left-1,force:0};
+    if(read){
+      f.guardContact.duck=read.duck;
+      delete f.coverUntil;
+      delete f.guardStep;
+      input.guard=false;
+    }
     if(m.version>=39){
       completeTransition(f);
-      inputReceipt(f,m.tick,input,"started","weave",{move:null,target:p.slot,actionInstance:f.actionInstance});
+      if(!read)inputReceipt(f,m.tick,input,"started","weave",{move:null,target:p.slot,actionInstance:f.actionInstance});
       f.activePressId=null;
     }
     input.act=null;

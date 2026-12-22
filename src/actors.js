@@ -25,6 +25,7 @@ import {matMotion} from "./mat-pose.js";
 import { matBody, matPhase, matSupport, reachBody, elbowBody, splashBody } from "./matwork.js";
 import { tieUp, lowPose, fallLimb } from "./grappling.js";
 import { lowThrow } from "./chain.js";
+import {guardMotion,guardBody} from "./guard-motion.js";
 import {shoulderLine,guardPhrase} from "./fight-performance.js";
 import { strikeRhythm } from "./rhythm.js";
 import { crossing, crossingHeight } from "./running.js";
@@ -320,8 +321,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     f.gaitPhase,
     a.kinetic && f.mode==="ready" && !f.launch && !f.wire && !f.exploring ? f : null,
   );
+  a.guardRead=!gear?guardMotion(card,f,partner,style,a.reducedMotion):null;
   // Keep the compact resting base while preserving the travelling stride.
-  if(a.rules>=33 && f.mode==="ready" && !f.exploring) {
+  if(a.rules>=33 && (f.mode==="ready" || a.guardRead?.evade) && !f.exploring) {
     const still=1-style.travel;
     style.width*=1-(a.rules>=39?.55:.32)*still;
     style.stagger*=1-.14*still;
@@ -604,7 +606,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     f.guard && guardAge >= 0 && guardAge < 13
       ? Math.sin(Math.min(1, guardAge / 3) * Math.PI * 0.5) *
         Math.exp(-guardAge / 5.7) *
-        f.guardContact.force
+        f.guardContact.force * (a.guardRead ? .63 : 1)
       : 0;
   if (a.hairMotion) {
     const load = Math.min(1, (f.speed ?? 0) / 3 + Math.abs(swing) + (held ? .5 : 0));
@@ -871,14 +873,17 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.y = kineticJump?.height??0.72*arc;
     if(kineticJump)pivot.rotation.x=kineticJump.pitch;
   } else if (f.mode === "dodge") {
-    if(f.guardContact?.weave) {
+    if(a.guardRead?.evade) {
+      // Timed slips and ducks follow the contact tick after transition blending.
+      pivot.rotation.x=0;
+    } else if(f.guardContact?.weave) {
       // Lead the lateral step with the shoulders, even on a late input.
       const lean=f.guardContact.side*Math.sin(Math.PI*Math.pow(u,.65));
       pivot.rotation.z=-.24*lean;
       pivot.rotation.y=.32*lean;
       pivot.rotation.x=.13*arc;
     } else pivot.rotation.x = -0.34 * arc;
-    pivot.position.y = -0.1 * arc;
+    pivot.position.y = a.guardRead?.evade ? 0 : -0.1 * arc;
   } else {
     pivot.position.y = style.height - level * 0.122 + reachUp * 0.056;
     pivot.position.x = style.sway * 0.32;
@@ -1749,9 +1754,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     a.pivot.position.y-=.064*slamRecoil;
     a.root.updateMatrixWorld(true);
   }
+  if(a.guardRead){
+    guardBody(a,a.guardRead,heightDelta);
+    a.root.updateMatrixWorld(true);
+  }
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
-  if (!gear && f.mode !== "taunt") shapeGuard(a, f, blend * (1 - sprint));
+  if (!gear && f.mode !== "taunt") shapeGuard(a, f, Math.max(blend * (1 - sprint),a.guardRead?.load??0));
   if(a.rules>=39)objectHands(a,f,gear);
   if(a.rules>=39 && f.ropeLine)anchorApron(a,f,u);
 }

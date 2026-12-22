@@ -1,3 +1,4 @@
+import {guardStatus} from "./guard-response.js";
 import {responsive,canGuard,standingReplyWindow} from "./kinetic-recovery.js";
 import {standingReplyTarget} from "./command-queue.js";
 import {liftCounter,signatureCue} from './signature-cue.js';
@@ -52,6 +53,10 @@ export function parryAdvice(m,f,keys,mobile,axes) {
       mobile?"Counter · "+punch.label+", "+kick.label+(drag?" or Drag":""):
       button("punch")+" / A "+punch.label+" · "+button("kick")+" / B "+kick.label+(drag?" · "+button("grapple")+" / X Drag":"");
     return {cue,stage:"reply",caught,drag,slam,punch:punch.label,kick:kick.label,fill:(f.guardContact.until-m.tick)/returnTicks};
+  }
+  if(m.options.mode==="singles" && f.mode==="dodge" && f.guardContact?.evaded){
+    const status=guardStatus(m,f);
+    if(status)return {cue:status+" · Queue Punch, Kick or Grab"};
   }
   if(!rehearsing(m) || !rival)return;
   if(weaving(m) && !f.returning) {
@@ -282,7 +287,7 @@ export function guidance(m, f, keys, aim={},target) {
   else if (sprint && !f.launch) cue = punch+" / A "+(running==="rebound"?"Clothesline":running==="diving_forearm"?"Diving Forearm":"Flying Uppercut")+" · Hold I / RB to guard";
   else if (ready && !f.outside && !cover && !m.pin && !m.lock && !m.standCount &&
       m.options.mode!=="training" && m.version>=8 && f.guard)
-    cue = "Guard up · "+grab+" / X Headbutt · Release Guard to run";
+    cue = (guardStatus(m,f)??"Guard up")+" · "+grab+" / X Headbutt · Release Guard to run";
   return {
     cue, ...(rope?{rope}:{}),
     action: up ? "Get up" : m.pin?.defender===f.slot ? "Kick out" : cover ? "Cover" :
@@ -293,7 +298,7 @@ export function guidance(m, f, keys, aim={},target) {
     kick: rope?.strike?rope.name:leap?airName("kick","Air kick"):spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
     ...(tiredGuard?{tiredGuard:true}:{}),
-    defense: f.guard ? "Guard up" : tiredGuard ? "Guard down" : "I / RB Guard"
+    defense: guardStatus(m,f) ?? (f.guard ? "Guard up" : tiredGuard ? "Guard down" : "I / RB Guard")
   };
 }
 
@@ -363,7 +368,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     if (inStride(p)) return {word:"Action",cue:"Line · Knee · "+tip.grab+"   /   Guard to brake"};
     if (tip.action==="Climb") return {word:"Climb",cue:"Release stick · Tap Climb"};
     if (coach.startsWith("At the ropes")) return {word:"Exit",cue:"Push to the rim to rebound"};
-    if (p.guard) return {word:"Action",cue:"Blocking · Slide to Grab for a headbutt"};
+    if (p.guard) return {word:"Action",cue:(guardStatus(m,p)??"Blocking")+" · Slide to Grab for a headbutt"};
     if (gear) return {word:"Drop",command:"prop",cue:"Punch to swing · Kick to throw"};
     if (near && other.mode==="down") return {word:"Lift",command:"prop",cue:"Move in close and tap Lift"};
     if (loose && !near) return {word:"Pick up",command:"prop",cue:"Pick up "+equipment[loose.kind].name};

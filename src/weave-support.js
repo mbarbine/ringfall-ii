@@ -1,4 +1,5 @@
 // src/weave-support.js
+import {slipTravel} from './guard-response.js';
 import {easeInOut} from './rhythm.js';
 const clamp=t=>Math.max(0,Math.min(1,t));
 function contact(f,tick){
@@ -12,9 +13,10 @@ function contact(f,tick){
 export function weaveStep(f,tick,side){
  const c=contact(f,tick);
  if(!c||![-1,1].includes(side))return null;
+ if(c.duck)return {kind:'duck',x:0,z:0,y:0,roll:0,yaw:0,phase:0,swing:false};
  const t=clamp((tick-c.impact)/9),phase=clamp(side===c.side?t*2:t*2-1);
  const swing=phase>0&&phase<1,arc=swing?Math.sin(Math.PI*phase)**2:0;
- const shift=.43*c.side*(easeInOut(phase)-easeInOut(t));
+ const shift=slipTravel*c.side*(easeInOut(phase)-easeInOut(t));
  return {kind:'weave',x:Math.cos(c.angle)*shift,z:-Math.sin(c.angle)*shift,y:.06*arc,
   roll:.12*arc,yaw:side*.05*arc,phase,swing};
 }

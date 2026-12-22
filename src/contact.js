@@ -9,6 +9,7 @@ import {risingReleaseMove,risingUppercutRelease} from "./uppercut-release.js";
 import {headbuttOffset} from "./headbutt-contact.js";
 import {checkedShinTarget} from "./checked-shin-target.js";
 import {rearGermanWaist} from "./rear-german-waist.js";
+import {guardHand} from "./guard-motion.js";
 import {posture,guardWrist} from "./fight-performance.js";
 import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
@@ -188,7 +189,8 @@ export function plantFeet(actor, f, tick) {
   const stance=style?.duty??.53;
   const continuousGait=Number.isFinite(f.gaitPhase);
   const circling=actor.rules>=23 && !f.rear && (f.mode==="grip" || f.mode==="held");
-  const moving = f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
+  const bracing=actor.guardRead?.load>0 && f.guardStep && f.speed<.75;
+  const moving = !bracing && f.speed > 0.1 && (circling || ["ready", "carrier", "whipped"].includes(f.mode));
   const backstep=actor.rules>=39?defensiveStep(f,style.lead,style.lead):null;
   const weave=actor.rules>=39?weaveStep(f,tick,style.lead):null;
   const guardMove=actor.rules>=39?guardFoot(f,tick,style.lead):null;
@@ -1223,6 +1225,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const zone = contactZone(f.action);
   // The two rigs face one another. A right hook meets the defender's left hand.
   const guarded = deflected || (opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1);
+  const frontBlock=guarded && f.action==="front_kick" && partner.guardRead?.lane==="ribs";
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
   // Block along the strike's own line. A low check lifts a shin while
   // a body guard drops the facing arm, leaving the other hand at the brow.
@@ -1232,12 +1235,17 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     const low = zone === "leg";
     const shield = low ? brace?.leg : brace?.arm;
     if (shield) {
-      shield.tip.getWorldPosition(wrist);
+      // The speed limiter can retain last frame's fitted shield. Starting
+      // from that position adds the same lift/drop again on every draw.
+      if(partner.guardRead && low && brace.phase!=null)wrist.copy(brace.placed);
+      else if(partner.guardRead && !low && shield.coverTick===actor.transition.tick)wrist.copy(shield.coverTip);
+      else shield.tip.getWorldPosition(wrist);
       partner.root.worldToLocal(wrist);
       const load = ease((time+lead)/(.81*lead))*(1-ease((since-.045)/.18));
-      wrist.y += (low ? .21 : -.345)*load;
-      wrist.z += (low ? .17 : .031)*load;
-      wrist.x += brace.side*(low ? .065 : .02)*load;
+      const fit=partner.guardRead?load*partner.guardRead.load:load;
+      wrist.y += (low ? .21 : -.345)*fit;
+      wrist.z += (low ? .17 : .031)*fit;
+      wrist.x += brace.side*(low ? .065 : .02)*fit;
       partner.root.localToWorld(wrist);
       pole.set(brace.side*.32,low?.04:-1,low?1:-.35).applyQuaternion(partner.root.quaternion);
       solveChain(shield,wrist,pole);
@@ -1299,6 +1307,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
         actor.transition.tick<saved.tick || saved.target!==f.target) {
       actor.impactMark={action:f.action,start:key,tick:actor.transition.tick,target:f.target,range:Math.hypot(dx,dz),point:palm.clone()};
       const profile=kick && standingDetail(actor,f);
+      if(frontBlock)actor.impactMark.frontBlock=true;
       if(profile)actor.impactMark.fold={profile,remaining:f.duration-f.age,blocked:guarded};
     } else {
       // The glove and boot check at the first point of contact. The rival
@@ -1324,7 +1333,12 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
       strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,false));
     // Fold out the correction on a whiff instead of snapping forward on the last windup tick.
     const available = f.hit ? 1 : ease((reach+.13-Math.hypot(dx,dz))/.15);
-    shiftWeight(actor,contact,chain,palm,kneeStrike || elbow,weight*available);
+    if(frontBlock && actor.planted && chain.upper.getWorldPosition(hip).distanceTo(palm)<.80){
+      // Make room for the shin against a close body shield. Leave the
+      // support boot in place and keep the fitted boot on the forearm.
+      const room=clamp(.80-hip.distanceTo(palm),0,.16);
+      moveBase(actor,transfer.set(0,0,-room*weight*available));
+    }else shiftWeight(actor,contact,chain,palm,kneeStrike || elbow,weight*available);
   }
   if(elbow) {
     // Keep the forearm folded across the collar through impact.
@@ -1453,12 +1467,14 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     palm.z-=z*stop;
   }
   const chamberProfile=detail && zone!=="leg" && standingDetail(actor,f);
-  const phase=chamberProfile ? f.age/Math.ceil(move.anticipationDuration*60) : 0;
+  const phase=chamberProfile || frontBlock ? f.age/Math.ceil(move.anticipationDuration*60) : 0;
   const aimY=palm.y;
   palm.lerp(wrist, 1 - weight);
-  if(chamberProfile && zone==="head"){
+  if(chamberProfile && (zone==="head" || frontBlock)){
     const floor=actor.root.localToWorld(goal.copy(contact.ankle)).y;
-    palm.y=chamberHeight(palm.y,floor,aimY,phase,chamberProfile);
+    // Keep the heel tucked below the knee until the front push opens.
+    palm.y=frontBlock ? floor+(aimY-floor)*Math.pow(phase,1.46)
+      : chamberHeight(palm.y,floor,aimY,phase,chamberProfile);
   }
   // The elbow opens out on a hook but stays under the fist on the
   // rising blows. Lead a round kick with the knee, then snap the shin
@@ -1473,7 +1489,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const rise = kick ? .56 : line ? .19 : f.action==="diving_forearm" ? -.12 :
     curling ? -.62+.76*weight : uppercut ? -.98 : -.62;
   pole.set(contact.side*lateral+(detail?.poleX??0),rise+(detail?.poleY??0),(kick?1:-.3)+(detail?.poleZ??0));
-  if(chamberProfile)chamberPole(actor,chain,palm,contact.side,phase,chamberProfile);
+  if(chamberProfile || frontBlock)chamberPole(actor,chain,palm,contact.side,phase,chamberProfile,frontBlock);
   pole.applyQuaternion(actor.root.getWorldQuaternion(rootQ));
   if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)||actor.rules>=39 && f.action==="runway_kick") {
     // Both soles arrive in the same body plane, a boot width apart.
@@ -1580,7 +1596,12 @@ export function shapeGuard(actor, f, weight) {
     }
     return;
   }
-  if ((!f.guard && !["ready", "attack", "taunt"].includes(f.mode)) ||
+  const read=actor.guardRead;
+  // A released tap can finish brushing the wrist without extending the
+  // simulation's block window. Fade back to the fighter's own stance.
+  const covering=f.guard || read?.evade;
+  const release=covering?0:read?.load??0;
+  if ((!covering && !["ready", "attack", "taunt"].includes(f.mode)) ||
       f.salute || f.exploring || !actor.bones.head || weight <= 0) return;
   const style = actor.motion;
   const attack = f.mode === "attack";
@@ -1596,18 +1617,23 @@ export function shapeGuard(actor, f, weight) {
       ease((f.age/60-moveAt(f.action,actor.rules).anticipationDuration-.126)/.182) : 0;
     if (returning && !tuck) continue;
     const lead = side === style.lead;
-    const guard = f.guard ? 1 : style.guard;
+    const guard = covering ? 1 : style.guard+(1-style.guard)*release;
     const recoil = f.guard && side === -f.guardContact?.side && block >= 0 && block < 13
       ? Math.sin(Math.PI * block / 13) * 0.11 * f.guardContact.force : 0;
     const reach = arm.first + arm.second;
     actor.bones.head.getWorldPosition(palm);
     actor.root.worldToLocal(palm);
-    palm.x += side * (f.guard ? 0.118 : 0.158 + style.width * 0.23);
+    palm.x += side * (covering ? 0.118 : 0.158 + style.width * 0.23);
     palm.y += (-0.34 + guard * 0.245 + (lead ? 0.035 : -0.018) +
       0.024 * style.breath + 0.041 * style.pulse * side) * reach;
-    palm.z += (f.guard ? 0.295 : lead ? 0.225 + 0.055 * style.accent : 0.185) * reach - recoil;
+    palm.z += (covering ? 0.295 : lead ? 0.225 + 0.055 * style.accent : 0.185) * reach - recoil;
     if(!returning && !f.guard && actor.handStyle!=null)
       posture(palm,actor.handStyle,side,lead,actor.transition.tick,actor.effort??0);
+    if(release){
+      palm.x-=side*(.04+style.width*.23)*release;
+      palm.z+=(lead?.07-.055*style.accent:.11)*reach*release;
+    }
+    if(read)guardHand(palm,read,side);
     if(actor.guardPhrase)guardWrist(palm,actor.guardPhrase,side);
     if(attack && !returning){
       const detail=standingDetail(actor,f);
@@ -1628,18 +1654,26 @@ export function shapeGuard(actor, f, weight) {
     }
     actor.root.localToWorld(palm);
     arm.tip.getWorldPosition(wrist);
-    palm.lerp(wrist, 1 - weight * (returning ? tuck*.93 : f.guard ? 1 : attack ? 0.89 : 0.93));
+    palm.lerp(wrist, 1 - weight * (returning ? tuck*.93 : covering ? 1 : attack ? 0.89 : 0.93));
     pole.set(side * (0.28 + style.width), -1, -0.34);
+    if(read && read.side===side){
+      if(["shell","temple","roof"].includes(read.lane))pole.x+=side*.58*read.load;
+      if(["ribs","elbow"].includes(read.lane))pole.x-=side*.24*read.load;
+    }
     if(actor.turning)pole.applyAxisAngle(UP,actor.supportYaw);
     pole.applyQuaternion(rootQ);
     solveChain(arm, palm, pole);
+    if(read && (read.lane==="ribs" || read.lane==="elbow")){
+      arm.coverTick=actor.transition.tick;
+      arm.tip.getWorldPosition(arm.coverTip??=new Vector3());
+    }
   }
 }
 
-function chamberPole(actor,chain,tip,side,phase,profile){
+function chamberPole(actor,chain,tip,side,phase,profile,frontBlock=false){
   chain.upper.getWorldPosition(hip);
   direction.subVectors(tip,hip).normalize().applyQuaternion(inverse.copy(actor.root.quaternion).invert());
-  guideKnee(pole,side,phase,direction,profile);
+  guideKnee(pole,side,phase,direction,profile,frontBlock);
 }
 
 // Fold back from the actual point of contact. Blending straight into the
@@ -1683,7 +1717,7 @@ function recoverKick(actor,tick) {
   if (!actor.turning && goal.y>=ideal.y && !land && !(mark && fold)) return;
   goal.y=Math.max(ideal.y,goal.y);
   if(mark?.fold && contactZone(action)!=="leg" && fold && land<1){
-    chamberPole(actor,leg,goal,foot.side,1-(tick-mark.tick-2)/14,mark.fold.profile);
+    chamberPole(actor,leg,goal,foot.side,1-(tick-mark.tick-2)/14,mark.fold.profile,mark.frontBlock);
   }
   if (actor.turning) {
     // The bend plane follows the hip around the pivot. A fixed forward

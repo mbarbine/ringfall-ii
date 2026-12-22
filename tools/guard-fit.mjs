@@ -5,6 +5,7 @@ import {Vector3} from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {createMatch,step,currentRules} from "../src/simulation.js";
 import {buildActor} from "../src/actors.js";
+import {guardPolicy} from "../src/guard-response.js";
 import {poseCard} from "../src/ensemble.js";
 import art from "../src/data/visuals.json" with {type:"json"};
 import assert from "node:assert/strict";
@@ -17,13 +18,15 @@ for(const id of ids){
   rigs.set(id,buildActor(id,scene));
 }
 import {palmCenter} from "../src/contact-patches.js";
-for(const [rules,afterBlock] of [...new Set([29,30,31,32,currentRules])].flatMap(rules=>
-  rules>=30?[[rules,false],[rules,true]]:[[rules,false]])){
+const checks=[...new Set([29,30,31,32,currentRules])].flatMap(rules=>
+  rules>=30?[[rules,false],[rules,true]]:[[rules,false]]);
+checks.push([currentRules,false,guardPolicy],[currentRules,true,guardPolicy]);
+for(const [rules,afterBlock,policy] of checks){
   const palms=[],knuckles=[],faces=[];
   for(const id of ids)for(const other of ids)if(id!==other) {
     const actors=[rigs.get(id),rigs.get(other)];
     for(const angle of [0,1.28])for(const gap of [.65,.81,.97]) {
-      const m=createMatch({rules,ids:[id,other],venue:"dome",seed:424});
+      const m=createMatch({rules,ids:[id,other],venue:"dome",seed:424,guardPolicy:policy});
       for(const [index,p] of m.players.entries()) {
         if(afterBlock)p.guardContact={t:-20,side:index?1:-1,force:.72};
         const off=gap*(index-.5);
@@ -46,6 +49,6 @@ for(const [rules,afterBlock] of [...new Set([29,30,31,32,currentRules])].flatMap
     v.sort((a,b)=>a-b);
     assert.ok(v.every(Number.isFinite));
     if(rules>=30)assert.ok(v[0]>.10,key+" guard clearance");
-    console.log(rules,afterBlock?"after block":"fresh",key,v.length,"mm min/p05/median",...[0,.05,.5].map(p=>Math.round(1000*v[Math.floor(p*(v.length-1))])),"below 90 mm",v.filter(x=>x<.09).length);
+    console.log(rules,policy??"classic",afterBlock?"after block":"fresh",key,v.length,"mm min/p05/median",...[0,.05,.5].map(p=>Math.round(1000*v[Math.floor(p*(v.length-1))])),"below 90 mm",v.filter(x=>x<.09).length);
   }
 }

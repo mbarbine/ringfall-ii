@@ -61,6 +61,22 @@ Run `node tools/standing-strike-review.mjs > strikes.json` to export the main fi
 
 Review the active wrist or ankle, opposite guard, knee bend and return to stance. The fixture checks joint travel and timing. Use the rendered gameplay tests for mesh clearance, silhouette and real control delivery. Run `npm run test:timing` separately for the roster combo and block checks.
 
+### Guard, block, slip and duck
+
+Fresh local singles store `guardPolicy=read-v1`. Unmarked recordings and online rooms retain their controls. Training can show the new reactions while keeping each drill's inputs. Angles below are relative to the line between the two fighters.
+
+| Input in local singles | Expected response |
+| --- | --- |
+| Hold Guard or tap repeatedly | Ordinary cover costs stamina and balance. A short tap covers five ticks even while the timed catch is on cooldown. Attacks and running cancel that short buffer. |
+| Tap Guard without a direction before contact | Catch an eligible strike during the eight-tick window. Release and press again after the 30-tick cooldown to rearm. |
+| Tap Guard with a sideways push | A strong lateral input with three to six ticks left slips a deflectable strike in open space. A softer or earlier sideways catch can redirect. |
+| Tap Guard while pushing away | Duck under a high swing on the same timing. Rising punches and descending heels still require a block. Against a low kick, away or down can check the shin. |
+| After a confirmed slip or duck | Queue one Punch, Kick or Grab after the strike passes. The ordinary Dodge button keeps its independent action. |
+
+Run `node --test tests/guard-response.test.js tests/guard-motion.test.js` to check both seats, rotated exchanges, returns, stamina, old cards, varied body sizes and world-space joint travel. These tests use fixed 60 Hz command sequences. They check wrist and boot landmarks and do not measure every mesh or clothing contact.
+
+Run `node tools/capture-guard.mjs` with Playwright Chromium installed. Set `FRWF_CHROMIUM` to select a local binary. The input fixtures deliver keyboard, two-finger touch and simulated RB commands to the browser input adapter. Separate WebGL takes replay scripted commands from staged stances through the match stepper and fitted actors. The tool writes per-tick WebP data and event records in `test-results/guard`. Inspect the retracting fist as well as initial clearance. Use `FRWF_REVERSE=1` for the opposite camera, `FRWF_RIG=reduced` or `FRWF_RIG=light` for alternate rendering, and `FRWF_QUICK=1` for five landmarks per take. Physical devices and full match entry require their own checks.
+
 ### Ground entries and Quick Match touch delivery
 
 Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.js tests/primary-touch.test.js` to check both seats, stamina boundaries, invalidated shortcuts, rope clearance, guarded lifts, apron alignment, local ground choices and the touch deadline. The combat review command also replays [32 defended takes](research/combat-atlas/README.md#ground-controls-and-defended-takes) and checks receiver joints against the original eight attacks. Keep the 66 unresolved catalog IDs separate from the recorded comparisons.
