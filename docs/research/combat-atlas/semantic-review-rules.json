@@ -1397,5 +1397,1513 @@
       ],
       "reason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior."
     }
+  ],
+  "reviewGroups": [
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "strikeContact",
+      "existingIds": [],
+      "next": "Identify the contacting surface and shoulder line. Compare reach with a guarded hand exchange before assigning a strike family.",
+      "candidates": [
+        "research-bajiquan-shoulder-line-strike-silhouette",
+        "research-panantukan-shoulder-line-hand-exchange"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/strikes.js",
+      "symbol": "strikeLimb",
+      "existingIds": [
+        "bridge_palm",
+        "frame_palm"
+      ],
+      "next": "Compare extended arm silhouettes, guard return and contact height. Require independent confirmation of the school terminology.",
+      "candidates": [
+        "research-hung-gar-long-bridge-hand-silhouette"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/movebook.js",
+      "symbol": "standingStrike",
+      "existingIds": [
+        "low_punch",
+        "gut_punch"
+      ],
+      "next": "Check whether the low stance persists before and after the hand exchange. A low target alone does not establish the stance.",
+      "candidates": [
+        "research-hung-gar-low-stance-hand-exchange"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/movebook.js",
+      "symbol": "standingStrike",
+      "existingIds": [],
+      "next": "Request a named exchange, intended guard and partner response. Do not infer technique from a style label.",
+      "candidates": [
+        "research-dambe-dambe-inspired-guarded-hand-exchange",
+        "research-panantukan-panantukan-inspired-hand-exchange"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/defensive-step.js",
+      "symbol": "captureGuard",
+      "existingIds": [],
+      "next": "Distinguish a defensive check from an attacking forearm. Record the incoming strike, guard window and any return input.",
+      "candidates": [
+        "research-panantukan-forearm-checking-exchange"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/movebook.js",
+      "symbol": "strikeShape",
+      "existingIds": [
+        "twisting_fly_kick",
+        "spin_side_kick"
+      ],
+      "next": "Compare the kick arc to the cited twist term. Separate trunk rotation from jumping or spinning travel.",
+      "candidates": [
+        "research-taekwondo-bitureo-chagi"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/movebook.js",
+      "symbol": "strikeShape",
+      "existingIds": [],
+      "next": "Verify the spelling and whether the reference requires two distinct contacts before comparing the kick bank.",
+      "candidates": [
+        "research-taekwondo-narae-chagi"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/movebook.js",
+      "symbol": "strikeShape",
+      "existingIds": [
+        "crescent_kick",
+        "roundhouse"
+      ],
+      "next": "Compare the circular path and balance reset. Obtain a named reference before assigning a particular tradition.",
+      "candidates": [
+        "research-taekkyeon-taekkyeon-inspired-circular-kick"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/infighting.js",
+      "symbol": "steerTie",
+      "existingIds": [],
+      "next": "Inspect ownership during rotation or a change of inside control. Record whether the tie survives the turn.",
+      "candidates": [
+        "research-muay-thai-clinch-body-turn",
+        "research-greco-upper-body-pummel"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/infighting.js",
+      "symbol": "insideChoice",
+      "existingIds": [],
+      "next": "Specify the intended close exchange and source rules before selecting a clinch strike or a performance cue.",
+      "candidates": [
+        "research-lethwei-lethwei-inspired-clinch-exchange",
+        "research-muay-boran-close-range-ritualized-exchange"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/strikes.js",
+      "symbol": "strikeLimb",
+      "existingIds": [],
+      "next": "Require an elbow-specific contact marker and stance reference. Do not substitute a moving forearm.",
+      "candidates": [
+        "research-muay-boran-traditional-stance-elbow-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "releaseReceiver",
+      "existingIds": [],
+      "next": "Compare the approach, paired rotation and release orientation. A generic head-control label cannot identify the descent.",
+      "candidates": [
+        "research-pro-wrestling-running-bulldog",
+        "research-pro-wrestling-running-neckbreaker",
+        "research-pro-wrestling-swinging-neckbreaker-silhouette"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/rope-exchange.js",
+      "symbol": "canSplash",
+      "existingIds": [
+        "corner_smash"
+      ],
+      "next": "The corner rush provides a running splash comparison. Separate pad support from an open-floor target.",
+      "candidates": [
+        "research-pro-wrestling-running-splash"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/run-choice.js",
+      "symbol": "runningPunch",
+      "existingIds": [],
+      "next": "Require a lateral hip-contact sample and recovery. The running hand selector is only a control comparison.",
+      "candidates": [
+        "research-pro-wrestling-running-hip-attack"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/run-choice.js",
+      "symbol": "runningPunch",
+      "existingIds": [
+        "rush_punch",
+        "running_uppercut"
+      ],
+      "next": "Compare approach speed, striking side and recovery between contacts. Verify whether the second press keeps forward motion.",
+      "candidates": [
+        "research-sanda-moving-punch-exchange"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/grip-intent.js",
+      "symbol": "gripThrow",
+      "existingIds": [
+        "running_powerslam",
+        "takedown"
+      ],
+      "next": "Compare moving capture with a carry release. Verify the instant that both roles become owned.",
+      "candidates": [
+        "research-sanda-approach-then-throw-transition"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/breakaway.js",
+      "symbol": "flightPlan",
+      "existingIds": [
+        "aerial",
+        "rail_crossbody"
+      ],
+      "next": "Compare cross-boundary travel and receiver placement. Distinguish rotation and launch surface before linking a dive.",
+      "candidates": [
+        "research-lucha-tope-con-giro",
+        "research-lucha-tope-suicida-silhouette",
+        "research-lucha-corkscrew-plancha"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/direct-routes.js",
+      "symbol": "perchedDive",
+      "existingIds": [
+        "frog_splash",
+        "aerial"
+      ],
+      "next": "Inspect takeoff direction, inversion and landing orientation separately. A perched launch cannot establish springboard support.",
+      "candidates": [
+        "research-lucha-springboard-moonsault",
+        "research-pro-wrestling-moonsault"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "flightSupport",
+      "existingIds": [],
+      "next": "Look for paired leg support during the airborne turn and a separate receiver trajectory. A flying grip alone is insufficient.",
+      "candidates": [
+        "research-lucha-diving-hurricanrana-silhouette",
+        "research-pro-wrestling-diving-head-scissors-silhouette"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/breakaway.js",
+      "symbol": "airChoice",
+      "existingIds": [
+        "split_boot_kick",
+        "dropkick"
+      ],
+      "next": "Compare simultaneous and successive foot contacts and whether the landing is supported.",
+      "candidates": [
+        "research-taekwondo-jumping-double-kick"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/breakaway.js",
+      "symbol": "flightPlan",
+      "existingIds": [],
+      "next": "Check the source name and whether a hand-supported transition, airborne strike or nonattack movement is intended.",
+      "candidates": [
+        "research-capoeira-au-batido-silhouette",
+        "research-capoeira-parafuso-silhouette",
+        "research-capoeira-macaco-movement-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-fit.js",
+      "symbol": "gripPoint",
+      "existingIds": [],
+      "next": "Record which hands own each wrist, which role initiates and whether the tie persists or ends on entry.",
+      "candidates": [
+        "research-freestyle-wrist-tie",
+        "research-freestyle-two-on-one-tie",
+        "research-freestyle-rear-wrist-ride-entry",
+        "research-pro-wrestling-standing-wristlock-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/contact.js",
+      "symbol": "lockHands",
+      "existingIds": [],
+      "next": "Inspect inside and outside arm ownership on both sides. Repeat with unequal shoulder widths and reversed roles.",
+      "candidates": [
+        "research-freestyle-underhook-position",
+        "research-freestyle-overhook-position",
+        "research-freestyle-double-underhook-position",
+        "research-greco-over-under-grip"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-fit.js",
+      "symbol": "supportGrip",
+      "existingIds": [],
+      "next": "Require a head-control anchor and facing sample. Check that escape releases both actors before comparing a throw.",
+      "candidates": [
+        "research-freestyle-front-headlock-position",
+        "research-pro-wrestling-side-headlock-position"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-policy.js",
+      "symbol": "engaged",
+      "existingIds": [],
+      "next": "Confirm front waist ownership, entry distance and a legal release without inferring a slam.",
+      "candidates": [
+        "research-freestyle-body-lock-entry",
+        "research-greco-front-waist-control"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/grip-intent.js",
+      "symbol": "gripThrow",
+      "existingIds": [
+        "takedown"
+      ],
+      "next": "Inspect the low capture and defensive window. Distinguish targeted limbs, level changes and angle of entry from the generic finish.",
+      "candidates": [
+        "research-freestyle-single-leg-entry-silhouette",
+        "research-freestyle-double-leg-entry-silhouette",
+        "research-freestyle-duck-under-takedown",
+        "research-freestyle-snapdown-transition"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grip-fit.js",
+      "symbol": "gripPoint",
+      "existingIds": [],
+      "next": "Identify garment-specific hand anchors and test clearance with both roles swapped. A bare-body grip cannot validate fabric control.",
+      "candidates": [
+        "research-judo-sleeve-lapel-grip",
+        "research-judo-cross-grip-exchange",
+        "research-judo-double-sleeve-grip",
+        "research-judo-high-collar-grip",
+        "research-kurash-jacket-grip-exchange",
+        "research-kurash-jacket-stance-transition",
+        "research-chidaoba-chokha-grip-exchange"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "lockHands",
+      "existingIds": [],
+      "next": "Require the correct belt or sash reference and two role-specific grip locations. Verify continuity while the stance changes.",
+      "candidates": [
+        "research-ssireum-satba-grip-exchange",
+        "research-ssireum-belt-grip-balance-exchange",
+        "research-alysh-fixed-belt-grip",
+        "research-alysh-fixed-belt-stance-transition",
+        "research-koresh-koresh-belt-grip-exchange"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/grip-policy.js",
+      "symbol": "engaged",
+      "existingIds": [],
+      "next": "Request the paired stance name, facing and contact points. Verify whether side control is standing or grounded.",
+      "candidates": [
+        "research-silat-silat-inspired-paired-stance",
+        "research-jujutsu-jujutsu-inspired-side-control-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-movement-polish.js",
+      "symbol": "rearTurnActive",
+      "existingIds": [],
+      "next": "Inspect the change in facing, waist ownership and escape timing through the side or rear switch.",
+      "candidates": [
+        "research-freestyle-side-waist-control",
+        "research-greco-side-upper-body-lock",
+        "research-bjj-standing-back-control"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/grip-fit.js",
+      "symbol": "gripPoint",
+      "existingIds": [
+        "hammerlock_ddt"
+      ],
+      "next": "Inspect the arm-control entry only. A finishing release cannot certify a sustained hammerlock position.",
+      "candidates": [
+        "research-pro-wrestling-hammerlock-position"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/carry.js",
+      "symbol": "carryPlan",
+      "existingIds": [
+        "death_valley_driver",
+        "muscle_buster"
+      ],
+      "next": "Compare the shoulder-supported carry before release, including the receiver orientation and ability to exit.",
+      "candidates": [
+        "research-pro-wrestling-argentine-rack-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "carryReceiver",
+      "existingIds": [],
+      "next": "Record the receiver support polygon and limb orientation at full elevation. The carry lane does not establish this pose.",
+      "candidates": [
+        "research-pro-wrestling-crucifix-carry-silhouette",
+        "research-pro-wrestling-electric-chair-position"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/carry.js",
+      "symbol": "selectLanding",
+      "existingIds": [
+        "gorilla_press_slam",
+        "jackhammer"
+      ],
+      "next": "Compare the elevated pause and release heights. Separate a sustained carry from a brief lift in a throw.",
+      "candidates": [
+        "research-pro-wrestling-high-angle-carry"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/carry.js",
+      "symbol": "carryPlan",
+      "existingIds": [],
+      "next": "Specify two lifters and one receiver. Require simultaneous ownership and an interruption that safely unwinds all three roles.",
+      "candidates": [
+        "research-pro-wrestling-two-person-lift-assist",
+        "research-pro-wrestling-two-person-carry-release"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/carry.js",
+      "symbol": "canWriggle",
+      "existingIds": [],
+      "next": "Compare escape availability while carried with reversal after release. Record who regains control first.",
+      "candidates": [
+        "research-pro-wrestling-carry-escape-transition"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "carryReceiver",
+      "existingIds": [],
+      "next": "Identify the support side and elevation before loading. A high-crotch entry is insufficient evidence of a completed lift.",
+      "candidates": [
+        "research-freestyle-high-crotch-lift-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grip-fit.js",
+      "symbol": "supportGrip",
+      "existingIds": [],
+      "next": "Use the indexed hand-technique entry to compare the support hand and turning path. Require a paired reference before linking an arm drag.",
+      "candidates": [
+        "research-judo-tai-otoshi",
+        "research-judo-sukui-nage",
+        "research-judo-obi-otoshi",
+        "research-judo-uki-otoshi",
+        "research-judo-sumi-otoshi",
+        "research-judo-yama-arashi"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-intent.js",
+      "symbol": "gripContest",
+      "existingIds": [],
+      "next": "Use the individual index entry to identify the initiating action and the defender response. A contest outcome alone cannot identify a counter-throw.",
+      "candidates": [
+        "research-judo-obi-tori-gaeshi",
+        "research-judo-uchi-mata-sukashi",
+        "research-judo-ko-uchi-gaeshi",
+        "research-judo-tsubame-gaeshi",
+        "research-judo-o-soto-gaeshi",
+        "research-judo-o-uchi-gaeshi",
+        "research-judo-hane-goshi-gaeshi",
+        "research-judo-harai-goshi-gaeshi",
+        "research-judo-uchi-mata-gaeshi"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/contact.js",
+      "symbol": "carryReceiver",
+      "existingIds": [
+        "hip_side_toss",
+        "side_toss"
+      ],
+      "next": "Compare the indexed hip family against hip-supported side releases. Check receiver load, direction and garment dependency independently.",
+      "candidates": [
+        "research-judo-uki-goshi",
+        "research-judo-o-goshi",
+        "research-judo-koshi-guruma",
+        "research-judo-tsurikomi-goshi",
+        "research-judo-sode-tsurikomi-goshi",
+        "research-judo-harai-goshi",
+        "research-judo-tsuri-goshi",
+        "research-judo-hane-goshi",
+        "research-judo-utsuri-goshi",
+        "research-judo-ushiro-goshi"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "plantFeet",
+      "existingIds": [],
+      "next": "Use the indexed leg family to inspect stance, support loss and linked receiver movement. A standalone kick does not establish paired control.",
+      "candidates": [
+        "research-judo-hiza-guruma",
+        "research-judo-sasae-tsurikomi-ashi",
+        "research-judo-uchi-mata",
+        "research-judo-ko-soto-gake",
+        "research-judo-ashi-guruma",
+        "research-judo-harai-tsurikomi-ashi",
+        "research-judo-o-guruma",
+        "research-judo-o-soto-guruma",
+        "research-judo-o-soto-otoshi"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/breakfall.js",
+      "symbol": "landingArc",
+      "existingIds": [],
+      "next": "Compare the initiating fall with receiver flight using the indexed rear sacrifice reference. Require distinct support-loss and landing markers for both actors.",
+      "candidates": [
+        "research-judo-tomoe-nage",
+        "research-judo-sumi-gaeshi",
+        "research-judo-hikikomi-gaeshi",
+        "research-judo-tawara-gaeshi"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "releaseReceiver",
+      "existingIds": [],
+      "next": "Use the indexed side sacrifice reference. Record lateral support loss, paired rotation and who lands first before considering an existing release.",
+      "candidates": [
+        "research-judo-yoko-otoshi",
+        "research-judo-tani-otoshi",
+        "research-judo-hane-makikomi",
+        "research-judo-soto-makikomi",
+        "research-judo-uchi-makikomi",
+        "research-judo-uki-waza",
+        "research-judo-yoko-wakare",
+        "research-judo-yoko-guruma",
+        "research-judo-yoko-gake",
+        "research-judo-daki-wakare",
+        "research-judo-o-soto-makikomi",
+        "research-judo-uchi-mata-makikomi",
+        "research-judo-harai-makikomi",
+        "research-judo-ko-uchi-makikomi",
+        "research-judo-kani-basami-silhouette",
+        "research-judo-kawazu-gake-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/simulation.js",
+      "symbol": "apronStep",
+      "existingIds": [],
+      "next": "Separate a boundary result from a fall. Compare the cited sumo result to a boundary crossing without assuming an apron or wrestling pin.",
+      "candidates": [
+        "research-sumo-yorikiri",
+        "research-sumo-oshidashi",
+        "research-sumo-yoritaoshi",
+        "research-sumo-oshitaoshi"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grip-fit.js",
+      "symbol": "supportGrip",
+      "existingIds": [],
+      "next": "Check the indexed winning technique against the grip side, belt requirement and axis of rotation. Keep similarly named judo and sumo entries distinct.",
+      "candidates": [
+        "research-sumo-uwatenage",
+        "research-sumo-shitatenage",
+        "research-sumo-sukuinage",
+        "research-sumo-kotenage",
+        "research-sumo-kubinage"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/impact.js",
+      "symbol": "hitBalance",
+      "existingIds": [],
+      "next": "Inspect the direction of balance loss and whether contact persists through the result. A strike reaction cannot certify the sumo entry.",
+      "candidates": [
+        "research-sumo-hatakikomi",
+        "research-sumo-hikiotoshi",
+        "research-sumo-tsukiotoshi"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-movement-polish.js",
+      "symbol": "rearTurnActive",
+      "existingIds": [],
+      "next": "Verify rear control and the cited outcome separately. An existing switch behind does not establish the finish.",
+      "candidates": [
+        "research-sumo-okurinage"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/infighting.js",
+      "symbol": "steerTie",
+      "existingIds": [],
+      "next": "Resolve the local name and distinguish a standing turn from a committed throw before mapping a landing.",
+      "candidates": [
+        "research-freestyle-low-amplitude-body-turn",
+        "research-bokh-bokh-standing-turn",
+        "research-pehlwani-kushti-inspired-standing-turn",
+        "research-glima-glima-standing-turn",
+        "research-laamb-laamb-inspired-standing-turn",
+        "research-jujutsu-jujutsu-inspired-turning-throw-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grip-fit.js",
+      "symbol": "supportGrip",
+      "existingIds": [],
+      "next": "Obtain a garment-specific entry and release reference. Verify support on the approved rig at lift and rotation.",
+      "candidates": [
+        "research-shuai-jiao-shuai-jiao-inspired-jacket-throw",
+        "research-sambo-sambo-inspired-jacket-throw",
+        "research-kurash-kurash-inspired-jacket-turn",
+        "research-chidaoba-chidaoba-inspired-standing-lift",
+        "research-schwingen-schwingen-inspired-grip-turn",
+        "research-cornish-cornish-jacket-throw-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/parry.js",
+      "symbol": "returnOpen",
+      "existingIds": [],
+      "next": "Identify the initiating limb or grip, legal response window and retained ownership. A strike return may not support a partnered turn.",
+      "candidates": [
+        "research-sanda-sanda-inspired-catch-and-return",
+        "research-chidaoba-chidaoba-counter-turn"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/breakfall.js",
+      "symbol": "landingArc",
+      "existingIds": [],
+      "next": "Require platform bounds, valid landing surface and an interrupted edge case before comparing releases.",
+      "candidates": [
+        "research-sanda-platform-throw-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/breakfall.js",
+      "symbol": "releasePose",
+      "existingIds": [],
+      "next": "Identify whether the initiator rolls through contact and which actor regains footing. Do not merge by throw name alone.",
+      "candidates": [
+        "research-sambo-sambo-rolling-throw-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "lockHands",
+      "existingIds": [],
+      "next": "Check the belt or sash support throughout rotation. Preserve a separate style reference even if the landing paths match.",
+      "candidates": [
+        "research-ssireum-ssireum-inspired-belt-turn",
+        "research-alysh-alysh-inspired-belt-turn"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/grip-intent.js",
+      "symbol": "gripThrow",
+      "existingIds": [
+        "takedown"
+      ],
+      "next": "Compare paired balance loss and the support-foot path. Keep the grip, scoring condition and sweep or trip distinct pending review.",
+      "candidates": [
+        "research-bokh-bokh-inspired-standing-trip",
+        "research-alysh-alysh-standing-trip",
+        "research-glima-glima-inspired-trip",
+        "research-schwingen-schwingen-standing-sweep",
+        "research-backhold-backhold-trip-silhouette",
+        "research-canaria-lucha-canaria-standing-trip"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/grip-intent.js",
+      "symbol": "gripContest",
+      "existingIds": [],
+      "next": "Identify the local balance or victory condition first. The generic tie contest does not supply a named technique.",
+      "candidates": [
+        "research-pehlwani-kushti-balance-exchange",
+        "research-canaria-lucha-canaria-inspired-balance-exchange",
+        "research-laamb-laamb-balance-exchange",
+        "research-nuba-nuba-inspired-standing-balance-contest",
+        "research-yagli-gures-oil-wrestling-inspired-balance-exchange"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/contact.js",
+      "symbol": "carryReceiver",
+      "existingIds": [
+        "hip_side_toss"
+      ],
+      "next": "Compare the hip turn while retaining backhold contact. The existing release does not certify the opening grip.",
+      "candidates": [
+        "research-backhold-backhold-hip-turn"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/grip-fit.js",
+      "symbol": "gripPoint",
+      "existingIds": [],
+      "next": "Check whether the indexed control belongs in the throw category. Require an explicit terminal position.",
+      "candidates": [
+        "research-aikido-ikkyo-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "releaseReceiver",
+      "existingIds": [],
+      "next": "Compare the named paired practice, direction of rotation and release. Verify the school-specific reference before mapping an action.",
+      "candidates": [
+        "research-aikido-iriminage-silhouette",
+        "research-aikido-kaitennage-silhouette",
+        "research-aikido-kokyunage-silhouette"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/mat-exchange.js",
+      "symbol": "matChoice",
+      "existingIds": [
+        "senton"
+      ],
+      "next": "Compare seated body contact, takeoff and the recovery after a defended landing.",
+      "candidates": [
+        "research-pro-wrestling-seated-body-press"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/pin.js",
+      "symbol": "planPress",
+      "existingIds": [],
+      "next": "Distinguish a press or roll-in from the cover clock. Inspect entry orientation, shoulder support and the kick-out window.",
+      "candidates": [
+        "research-pro-wrestling-grounded-shoulder-press",
+        "research-pro-wrestling-grounded-transition-to-cover",
+        "research-pro-wrestling-schoolboy-pin"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/impact.js",
+      "symbol": "recoverBalance",
+      "existingIds": [],
+      "next": "Compare support on one or both knees, transition timing and renewed movement. Record whether the actor was struck or moved voluntarily.",
+      "candidates": [
+        "research-pro-wrestling-standing-to-kneeling-transition",
+        "research-pro-wrestling-stagger-to-knee-recovery",
+        "research-pro-wrestling-two-knee-recovery",
+        "research-game-design-kneel-transition"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/mat-exchange.js",
+      "symbol": "advanceMat",
+      "existingIds": [],
+      "next": "Check relative torso orientation and whether control can persist without an attack. Require a reversible grounded ownership state.",
+      "candidates": [
+        "research-bjj-north-south-position",
+        "research-folkstyle-cross-body-ride",
+        "research-bjj-crucifix-control-position",
+        "research-bjj-north-south-game-hold"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/mat-exchange.js",
+      "symbol": "matOption",
+      "existingIds": [],
+      "next": "Separate passing an active guard from attacking a downed target. Require starting guard, transition, stabilization and escape evidence.",
+      "candidates": [
+        "research-bjj-toreando-pass",
+        "research-bjj-knee-cut-pass",
+        "research-bjj-over-under-pass",
+        "research-bjj-stack-pass-silhouette",
+        "research-luta-livre-no-gi-guard-pass"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/mat-exchange.js",
+      "symbol": "advanceMat",
+      "existingIds": [],
+      "next": "Record top and bottom ownership and the controlling contact through a ride or tilt. Separate these states from a counted cover.",
+      "candidates": [
+        "research-folkstyle-spiral-ride-position",
+        "research-folkstyle-wrist-ride-position",
+        "research-folkstyle-mat-tilt"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/ground-defense-calls.js",
+      "symbol": "groundDefenseCalls",
+      "existingIds": [],
+      "next": "Require the named guard or seated position at entry and recovery. A successful block or dodge alone is insufficient.",
+      "candidates": [
+        "research-bjj-closed-guard-recovery",
+        "research-bjj-open-guard-recovery",
+        "research-bjj-half-guard-recovery",
+        "research-bjj-butterfly-guard",
+        "research-bjj-de-la-riva-guard-silhouette",
+        "research-bjj-reverse-de-la-riva-silhouette",
+        "research-bjj-x-guard-silhouette",
+        "research-bjj-single-leg-x-silhouette",
+        "research-bjj-seated-guard-reset"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grounded-defense-cue.js",
+      "symbol": "groundedDefenseCue",
+      "existingIds": [],
+      "next": "Identify the original grounded position, shoulder or hip support through rotation and the ending role. Compare against the actual roll window.",
+      "candidates": [
+        "research-bjj-hip-escape-silhouette",
+        "research-bjj-granby-roll-silhouette",
+        "research-bjj-inversion-transition",
+        "research-folkstyle-peterson-roll-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/free-mount.js",
+      "symbol": "freeEscapeOpen",
+      "existingIds": [],
+      "next": "Trace the start position, legal escape opportunity and final ownership. Verify whether the actor rises, switches roles or stays down.",
+      "candidates": [
+        "research-bjj-turtle-recovery",
+        "research-folkstyle-stand-up-escape",
+        "research-folkstyle-sit-out-escape",
+        "research-folkstyle-switch-escape",
+        "research-folkstyle-mat-return-defense",
+        "research-catch-catch-inspired-seated-escape"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/crawl.js",
+      "symbol": "crawlStep",
+      "existingIds": [],
+      "next": "Inspect grounded travel to the rope boundary and whether contact changes the referee or hold state. Keep movement separate from release.",
+      "candidates": [
+        "research-pro-wrestling-rope-crawl",
+        "research-pro-wrestling-rope-assisted-escape"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/parry.js",
+      "symbol": "weaveSide",
+      "existingIds": [],
+      "next": "Inspect the evasive step, attack alignment and return window. Separate a successful evasion from an automatic counter.",
+      "candidates": [
+        "research-boxing-roll-under-reset",
+        "research-taekwondo-step-away-counter-silhouette",
+        "research-silat-silat-inspired-evasion-silhouette",
+        "research-boxing-shoulder-roll-silhouette",
+        "research-boxing-neutral-weave",
+        "research-capoeira-esquiva-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/impact.js",
+      "symbol": "recoverBalance",
+      "existingIds": [],
+      "next": "Compare deliberate cancellation to a natural miss. Record the first accepted recovery input and any remaining momentum.",
+      "candidates": [
+        "research-boxing-double-feint-reset",
+        "research-taekwondo-spin-abort-recovery",
+        "research-pro-wrestling-missed-running-attack-reset"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/parry.js",
+      "symbol": "returnOptions",
+      "existingIds": [
+        "return_sweep_kick"
+      ],
+      "next": "Compare the kick reply after a defensive read and verify that the reset remains optional.",
+      "candidates": [
+        "research-taekwondo-check-and-reset-kick"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/controls.js",
+      "symbol": "catchPreview",
+      "existingIds": [],
+      "next": "Trace when a catch can become a release. Preserve the input deadline and receiver identity across the handoff.",
+      "candidates": [
+        "research-sanda-catch-and-release-silhouette"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/arena-context-calls.js",
+      "symbol": "arenaContextCalls",
+      "existingIds": [],
+      "next": "Require both a supported route and a refused route. Check clearance, safe recovery and absence of unintended contact when support is missing.",
+      "candidates": [
+        "research-sanda-platform-boundary-reset",
+        "research-game-design-vertical-surface-refusal",
+        "research-game-design-low-clearance-dismount",
+        "research-game-design-surface-obstruction-refusal",
+        "research-game-design-ring-boundary-refusal",
+        "research-game-design-custom-arena-route-reset"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-intent.js",
+      "symbol": "gripContest",
+      "existingIds": [],
+      "next": "Check the original entry, failed capture and renewed attack separately. Tie resolution alone does not prove a named takedown defense.",
+      "candidates": [
+        "research-freestyle-sprawl-recovery",
+        "research-freestyle-whizzer-position",
+        "research-freestyle-re-shot-transition"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/grip-movement-polish.js",
+      "symbol": "rearTurnActive",
+      "existingIds": [],
+      "next": "Compare a defensive go-behind with an owner-initiated rear switch. Check which actor owns the tie afterward.",
+      "candidates": [
+        "research-freestyle-go-behind-counter"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/chain.js",
+      "symbol": "counterOpen",
+      "existingIds": [],
+      "next": "Verify who holds the tie, when the defender may act and whether a released grip also frees the held actor.",
+      "candidates": [
+        "research-freestyle-grip-break-transition",
+        "research-freestyle-headlock-escape-silhouette",
+        "research-jujutsu-jujutsu-inspired-paired-release-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/simulation.js",
+      "symbol": "canCover",
+      "existingIds": [],
+      "next": "Trace the transition from a successful counter to cover eligibility. Confirm control remains with the correct player.",
+      "candidates": [
+        "research-pro-wrestling-counter-to-cover"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/kinetic-recovery.js",
+      "symbol": "canGuard",
+      "existingIds": [],
+      "next": "Check guard admission at rest, after a break and under stamina pressure. Identify the first tick at which blocking resumes.",
+      "candidates": [
+        "research-pro-wrestling-guard-break-recovery",
+        "research-boxing-guard-reset",
+        "research-game-design-idle-to-guard"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/kinetic-recovery.js",
+      "symbol": "plantWeight",
+      "existingIds": [],
+      "next": "Inspect the centre of mass and planted foot during the change of level. Verify return to a controllable stance.",
+      "candidates": [
+        "research-silat-low-stance-recovery",
+        "research-mma-open-stance-level-change-reset"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/pin.js",
+      "symbol": "planPress",
+      "existingIds": [],
+      "next": "Compare the indexed hold-down position with cover entry geometry. Separate sustained control from a wrestling count and check both escape directions.",
+      "candidates": [
+        "research-judo-kesa-gatame",
+        "research-judo-kuzure-kesa-gatame",
+        "research-judo-ushiro-kesa-gatame",
+        "research-judo-kata-gatame",
+        "research-judo-kami-shiho-gatame",
+        "research-judo-kuzure-kami-shiho-gatame",
+        "research-judo-yoko-shiho-gatame",
+        "research-judo-tate-shiho-gatame",
+        "research-judo-uki-gatame",
+        "research-judo-ura-gatame"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/simulation.js",
+      "symbol": "resolveLock",
+      "existingIds": [],
+      "next": "Record the individually indexed joint-control name and a safe virtual release state. The existing hold clock provides no limb-specific evidence.",
+      "candidates": [
+        "research-judo-ude-garami-silhouette",
+        "research-judo-juji-gatame-silhouette",
+        "research-judo-ude-gatame-silhouette",
+        "research-judo-hiza-gatame-silhouette",
+        "research-judo-waki-gatame-silhouette",
+        "research-judo-hara-gatame-silhouette",
+        "research-judo-ashi-gatame-silhouette",
+        "research-judo-te-gatame-silhouette",
+        "research-judo-sankaku-gatame-silhouette",
+        "research-judo-ashi-garami-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "lockHands",
+      "existingIds": [],
+      "next": "Review the arm-control silhouette and immediate release in an approved staged reference. Keep the game hold separate from practitioner terminology.",
+      "candidates": [
+        "research-bjj-armbar-game-hold",
+        "research-bjj-kimura-game-hold",
+        "research-bjj-americana-game-hold",
+        "research-bjj-omoplata-game-hold"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/grip-fit.js",
+      "symbol": "gripPoint",
+      "existingIds": [],
+      "next": "Request a non-contact performance reference, an explicit cancellation and any garment dependency. Do not infer the hold from submission scoring.",
+      "candidates": [
+        "research-bjj-triangle-game-hold",
+        "research-bjj-guillotine-game-hold",
+        "research-bjj-bow-and-arrow-game-hold"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/simulation.js",
+      "symbol": "applyLock",
+      "existingIds": [],
+      "next": "Compare the rear control state and the defender escape prompt separately from the named game hold.",
+      "candidates": [
+        "research-bjj-rear-control-game-hold"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/free-mount.js",
+      "symbol": "holdPhase",
+      "existingIds": [],
+      "next": "Identify the lower-body control silhouette, entry orientation and safe release pose. A mounted hold timer cannot establish a leg-control animation.",
+      "candidates": [
+        "research-bjj-straight-ankle-game-hold",
+        "research-bjj-kneebar-game-hold",
+        "research-pro-wrestling-figure-four-game-hold",
+        "research-pro-wrestling-sharpshooter-game-hold",
+        "research-pro-wrestling-boston-crab-game-hold",
+        "research-pro-wrestling-single-leg-crab-game-hold",
+        "research-pro-wrestling-cloverleaf-game-hold"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/simulation.js",
+      "symbol": "resolveLock",
+      "existingIds": [],
+      "next": "Inspect torso orientation, support and the release silhouette. A pressure event or matching word in a move title is insufficient.",
+      "candidates": [
+        "research-pro-wrestling-camel-clutch-game-hold",
+        "research-pro-wrestling-crossface-game-hold",
+        "research-pro-wrestling-stretch-hold-silhouette"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/simulation.js",
+      "symbol": "resolveLock",
+      "existingIds": [],
+      "next": "Check that a rope-triggered release has independent evidence of the boundary, referee decision and both players regaining control.",
+      "candidates": [
+        "research-pro-wrestling-rope-break-release"
+      ]
+    },
+    {
+      "work": "family",
+      "source": "src/direct-routes.js",
+      "symbol": "perchedDive",
+      "existingIds": [
+        "aerial",
+        "frog_splash"
+      ],
+      "next": "Compare the airborne press and landing. Require a separate rope or apron support event before assigning a launch route.",
+      "candidates": [
+        "research-pro-wrestling-rope-assisted-body-press",
+        "research-pro-wrestling-apron-drop-silhouette"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/simulation.js",
+      "symbol": "apronStep",
+      "existingIds": [],
+      "next": "Verify start and end surfaces, crossing direction and the first legal input after the transition. Distinguish a step from a vault or slide.",
+      "candidates": [
+        "research-pro-wrestling-apron-step-through",
+        "research-pro-wrestling-apron-turn",
+        "research-pro-wrestling-ring-to-apron-transfer",
+        "research-pro-wrestling-under-rope-slide",
+        "research-pro-wrestling-through-rope-exit",
+        "research-pro-wrestling-over-rope-entry"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/arena-context-calls.js",
+      "symbol": "arenaContextCalls",
+      "existingIds": [],
+      "next": "Require the stated rope or apron launch surface, transfer timing and a failed launch path. A corner perch is a separate support.",
+      "candidates": [
+        "research-pro-wrestling-apron-to-ring-springboard",
+        "research-lucha-springboard-transfer",
+        "research-lucha-slingshot-entry",
+        "research-lucha-apron-springboard-reset",
+        "research-lucha-lucha-inspired-springboard-signature"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/rope-exchange.js",
+      "symbol": "ropeAdvice",
+      "existingIds": [],
+      "next": "Compare the rope contact, redirection and release phases. Check that a canceled interaction ends without a rebound strike.",
+      "candidates": [
+        "research-pro-wrestling-rope-braced-recovery",
+        "research-pro-wrestling-rope-catch-and-release",
+        "research-lucha-rope-assisted-spin-silhouette"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/paired-motion.js",
+      "symbol": "cornerClimb",
+      "existingIds": [],
+      "next": "Compare stationary perch support with continuous travel. Require explicit support for each foot before allowing a balance claim.",
+      "candidates": [
+        "research-lucha-rope-walk-balance",
+        "research-game-design-corner-perch-balance"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/arena-context-calls.js",
+      "symbol": "arenaContextCalls",
+      "existingIds": [],
+      "next": "Trace the corner approach and ascent or descent. Verify the actual final surface and distinguish cancellation from an apron transfer.",
+      "candidates": [
+        "research-game-design-post-ascent",
+        "research-game-design-post-descent",
+        "research-game-design-post-to-apron-descent"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/environment.js",
+      "symbol": "setPieces",
+      "existingIds": [],
+      "next": "Require a load-bearing ladder fixture, rung identifiers, clear space and an exit route. A catalog object family supplies none of these checks.",
+      "candidates": [
+        "research-game-design-ladder-ascent",
+        "research-game-design-ladder-descent",
+        "research-game-design-ladder-lateral-transfer"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/body-clearance.js",
+      "symbol": "clearFloorDescent",
+      "existingIds": [],
+      "next": "Require an authored support surface, hand and foot anchors, a transfer or drop destination and an interrupted path. Check floor clearance separately.",
+      "candidates": [
+        "research-game-design-ledge-climb",
+        "research-game-design-ledge-descent",
+        "research-game-design-platform-vault",
+        "research-game-design-platform-to-platform-transfer",
+        "research-game-design-low-obstacle-step-over",
+        "research-game-design-high-ledge-hang",
+        "research-game-design-hang-to-safe-drop",
+        "research-game-design-wall-support-transfer"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/perch-reach.js",
+      "symbol": "beginPerchReach",
+      "existingIds": [],
+      "next": "Compare the challenger timing and the climber response. Confirm who owns recovery if the attempt misses or is interrupted.",
+      "candidates": [
+        "research-game-design-interrupted-climb-recovery",
+        "research-game-design-contested-perch-recovery"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/kinetic-movement.js",
+      "symbol": "kineticJumpPose",
+      "existingIds": [],
+      "next": "Inspect airborne descent, first support, roll and recovery. Require the platform height and floor before assessing the landing.",
+      "candidates": [
+        "research-game-design-platform-landing-roll"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/scenery-impact.js",
+      "symbol": "sceneryImpact",
+      "existingIds": [],
+      "next": "Compare passive barricade collision with deliberate support. Establish anchor and clearance evidence before treating a rail as traversable.",
+      "candidates": [
+        "research-game-design-barrier-brace",
+        "research-game-design-barrier-vault"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/environment.js",
+      "symbol": "recordLanding",
+      "existingIds": [],
+      "next": "Inspect breakage state, ownership release and the next accepted input. Exclude a second impact on destroyed gear.",
+      "candidates": [
+        "research-game-design-broken-prop-recovery"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/simulation.js",
+      "symbol": "tagAction",
+      "existingIds": [],
+      "next": "Inspect eligible partners, corner distance, the active-player handoff and which inputs remain legal during the switch.",
+      "candidates": [
+        "research-pro-wrestling-tag-entry",
+        "research-pro-wrestling-tag-exit",
+        "research-pro-wrestling-corner-partner-handoff"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/simulation.js",
+      "symbol": "partnerSpot",
+      "existingIds": [],
+      "next": "Verify the requesting player, partner eligibility, target ownership and return to the correct team after the intervention.",
+      "candidates": [
+        "research-pro-wrestling-partner-assist",
+        "research-pro-wrestling-partner-save",
+        "research-pro-wrestling-partner-recovery-support"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/body-clearance.js",
+      "symbol": "clearancePairs",
+      "existingIds": [],
+      "next": "Record each occupied pair, resolve competing ownership and ensure a third actor cannot leave a partner locked.",
+      "candidates": [
+        "research-pro-wrestling-double-team-pose",
+        "research-pro-wrestling-three-actor-interruption",
+        "research-pro-wrestling-independent-opposing-pairs"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/symmetric-exchange.js",
+      "symbol": "settleExchange",
+      "existingIds": [],
+      "next": "Compare both seat orders with simultaneous commands. Check that legal contacts settle only once for each participant.",
+      "candidates": [
+        "research-pro-wrestling-simultaneous-legal-strike-exchange"
+      ]
+    },
+    {
+      "work": "roles",
+      "source": "src/simulation.js",
+      "symbol": "secureCover",
+      "existingIds": [],
+      "next": "Trace cover ownership and the interruption tick. Confirm whether a partner may invalidate the count and how both wrestlers recover.",
+      "candidates": [
+        "research-pro-wrestling-cover-interruption"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/signature-cue.js",
+      "symbol": "signatureCue",
+      "existingIds": [],
+      "next": "Request original performer intent and a distinct start or finish pose. Style association does not establish a roster signature.",
+      "candidates": [
+        "research-lucha-lucha-inspired-theatrical-signature",
+        "research-puroresu-puroresu-inspired-finishing-pose",
+        "research-brazilian-wrestling-brazilian-wrestling-inspired-theatrical-signature"
+      ]
+    },
+    {
+      "work": "terminology",
+      "source": "src/infighting.js",
+      "symbol": "insideChoice",
+      "existingIds": [],
+      "next": "Establish the intended exchange and response beats. A style description cannot stand in for a sequence of inputs.",
+      "candidates": [
+        "research-puroresu-puroresu-inspired-strong-style-exchange"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/locomotion.js",
+      "symbol": "gaitProfile",
+      "existingIds": [],
+      "next": "Identify the intended stance, support changes and rhythm against a neutral gait. Verify the tradition and transition separately from walking speed.",
+      "candidates": [
+        "research-boxing-boxing-stance-bounce",
+        "research-boxing-switch-stance",
+        "research-capoeira-ginga",
+        "research-capoeira-capoeira-rhythm-reset",
+        "research-taekkyeon-pumbalbgi-footwork",
+        "research-taekkyeon-taekkyeon-rhythm-reset",
+        "research-wushu-low-horse-stance",
+        "research-wushu-bow-stance",
+        "research-wushu-empty-stance",
+        "research-wushu-crane-balance",
+        "research-wushu-circular-stance-transition",
+        "research-kalaripayattu-kalari-inspired-low-stance",
+        "research-kalaripayattu-kalari-inspired-flowing-step",
+        "research-kalaripayattu-kalari-inspired-balance-transition",
+        "research-silat-silat-inspired-low-stance",
+        "research-silat-silat-inspired-circular-step",
+        "research-silat-silat-inspired-transition-to-stand"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/locomotion.js",
+      "symbol": "advanceGait",
+      "existingIds": [],
+      "next": "Compare heading, lateral velocity and foot phase while approaching or retreating. Separate locomotion from the attack register.",
+      "candidates": [
+        "research-boxing-lateral-shuffle",
+        "research-boxing-step-and-pivot",
+        "research-boxing-backstep",
+        "research-boxing-pressure-walk",
+        "research-boxing-retreat-reset"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/contact.js",
+      "symbol": "plantFeet",
+      "existingIds": [],
+      "next": "Check which hands or feet supply support through the transition. Require a nonattack exit before treating this as an evasive move.",
+      "candidates": [
+        "research-capoeira-negativa",
+        "research-capoeira-role",
+        "research-capoeira-au",
+        "research-capoeira-queda-de-rins-silhouette",
+        "research-capoeira-cocorinha"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/kinetic-movement.js",
+      "symbol": "brakeVelocity",
+      "existingIds": [],
+      "next": "Record the input edge, acceleration or stop distance and pivot direction. Test different traction values independently of the strike system.",
+      "candidates": [
+        "research-game-design-acceleration-step",
+        "research-game-design-braking-step",
+        "research-game-design-controlled-pivot"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/kinetic-movement.js",
+      "symbol": "releaseSkid",
+      "existingIds": [],
+      "next": "Record skid onset, release and the first legal turn or attack. Reject a pose that persists after movement resumes.",
+      "candidates": [
+        "research-game-design-skid-recovery"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/kinetic-movement.js",
+      "symbol": "jumpTakeoff",
+      "existingIds": [],
+      "next": "Compare takeoff speed and height, airborne drift, touchdown and braking. Verify the movement settings before assigning a separate jump.",
+      "candidates": [
+        "research-game-design-airborne-drift",
+        "research-game-design-variable-jump",
+        "research-game-design-short-hop-landing",
+        "research-game-design-long-jump-landing"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/crawl.js",
+      "symbol": "crawlStep",
+      "existingIds": [],
+      "next": "Check when grounded movement is admitted, whether the recovery timer advances and how the player leaves the crawl.",
+      "candidates": [
+        "research-game-design-crawl-transition"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/impact.js",
+      "symbol": "recoverBalance",
+      "existingIds": [],
+      "next": "Compare stagger duration and steering after impact. Record when a new action becomes legal without prematurely clearing recoil.",
+      "candidates": [
+        "research-game-design-stumble-recovery"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/kinetic-recovery.js",
+      "symbol": "recoveryRate",
+      "existingIds": [],
+      "next": "Compare visible torso cadence with stamina recovery under matched movement. A regeneration rate provides no breathing animation evidence.",
+      "candidates": [
+        "research-game-design-fatigue-breathing"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/kinetic-recovery.js",
+      "symbol": "canGuard",
+      "existingIds": [],
+      "next": "Inspect guard and sprint priority in both directions, including deceleration and the first legal input after the switch.",
+      "candidates": [
+        "research-game-design-guard-to-run",
+        "research-game-design-run-to-guard"
+      ]
+    },
+    {
+      "work": "scene",
+      "source": "src/infighting.js",
+      "symbol": "steerTie",
+      "existingIds": [],
+      "next": "Require a cage surface, collision constraint and legal separation path. An open-floor clinch does not establish cage support.",
+      "candidates": [
+        "research-mma-cage-clinch-exchange-silhouette"
+      ]
+    },
+    {
+      "work": "motion",
+      "source": "src/kinetic-recovery.js",
+      "symbol": "plantWeight",
+      "existingIds": [],
+      "next": "Inspect moving stance depth, supporting foot and velocity during the change of level before classifying the entry.",
+      "candidates": [
+        "research-mma-moving-level-change-silhouette"
+      ]
+    },
+    {
+      "work": "state",
+      "source": "src/mat-exchange.js",
+      "symbol": "advanceMat",
+      "existingIds": [],
+      "next": "Identify start and end positions, who owns the transition and which escape windows remain legal.",
+      "candidates": [
+        "research-mma-ground-transition-exchange"
+      ]
+    }
   ]
 }

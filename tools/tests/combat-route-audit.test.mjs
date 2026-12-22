@@ -1,0 +1,166 @@
+// tools/tests/combat-route-audit.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext, Script} from 'node:vm';
+import {auditCSV, routeAudit} from '../combat-route-audit.mjs';
+import {probeRoutes} from '../combat-route-probes.mjs';
+import {parseCSV, reconcile, verifyReviewSources} from '../combat-research-reconcile.mjs';
+import {envFamilies,envImpactMove,envSwingMove,envThrowMove} from '../../src/environment-moves.js';
+import {setPieces} from '../../src/environment.js';
+import {venues} from '../../src/league.js';
+
+const read=name=>readFileSync(new URL('../../docs/research/combat-atlas/'+name,import.meta.url),'utf8');
+const json=name=>JSON.parse(read(name));
+const rows=JSON.parse(runInNewContext(read('motion-data.js')+'\nJSON.stringify(catalogRows)'));
+const observations=probeRoutes();
+const checks=routeAudit(rows,observations);
+const spec=json('spec.json'),config=json('semantic-review-rules.json'),report=json('semantic-review.json');
+const csv=read('../../evidence/move-quality.csv');
+const reviewed=report.items.filter(x=>x.review);
+const ids=result=>[...checks].filter(([,a])=>a.result===result).map(([id])=>id);
+
+test('all routes and shared sequences are covered once, including the one distinct bin thrust',()=>{
+  const ambiguous=rows.filter(r=>r.status==='Route unclear');
+  const shared=rows.filter(r=>r.shared.length);
+  assert.equal(ambiguous.length,32);
+  assert.equal(shared.length,93);
+  assert.equal(ambiguous.filter(r=>r.shared.length).length,28);
+  assert.equal(checks.size,97);
+  assert.deepEqual(new Set(checks.keys()),new Set([...ambiguous,...shared].map(r=>r.id)));
+  assert.equal(checks.get('env_bin_thrust').result,'no-selector');
+  assert.equal(auditCSV(rows,checks),read('route-audit.csv'));
+  for(const r of rows)assert.deepEqual(r.audit,checks.get(r.id));
+});
+
+test('thrust, drop and leap stay distinct from held and breakage selectors',()=>{
+  const missing=ids('no-selector');
+  assert.equal(missing.length,29);
+  const outputs=new Set();
+  for(const family of [...envFamilies,'table','speakerLeft','speakerRight']){
+    outputs.add(envThrowMove(family));
+    for(const flag of [true,false]){
+      outputs.add(envSwingMove(family,flag));
+      outputs.add(envImpactMove(family,flag));
+    }
+  }
+  for(const id of missing){
+    assert.match(id,/_(thrust|drop|leap)$/);
+    assert.equal(outputs.has(id),false);
+    assert.equal(checks.get(id).steps,'');
+  }
+  assert.equal(envSwingMove('chair',true),'env_chair_overhead');
+  assert.equal(ids('no-held-fixture').length,21);
+  for(const id of ids('no-impact-fixture')){
+    const family=id.split('_')[1];
+    for(const venue of Object.keys(venues))
+      assert.ok(!setPieces(venue).some(p=>p.kind===family));
+  }
+});
+
+test('ground controls identify exact alternate mat entries with no league credit',()=>{
+  assert.deepEqual(ids('different-mat-id').sort(),['ground','ground_head_bop','ground_punch']);
+  const alternatives=observations.filter(x=>x.type==='alternative');
+  assert.equal(alternatives.length,22);
+  assert.equal(new Set(alternatives.map(x=>x.id)).size,11);
+  assert.match(checks.get('ground').steps,/standing_stomp/);
+  assert.match(checks.get('ground_punch').steps,/mat_right/);
+  assert.match(checks.get('ground_head_bop').steps,/mat_headbutt/);
+  for(const {id} of alternatives)assert.ok(!ids('different-mat-id').includes(id));
+});
+
+test('commands land 21 exact actions and exercise defense from a fresh setup in both seats',()=>{
+  const actions=ids('observed-action');
+  assert.equal(actions.length,21);
+  for(const id of actions){
+    for(const type of ['action','defense'])
+      assert.deepEqual(observations.filter(o=>o.id===id&&o.type===type).map(x=>x.seat),[0,1]);
+  }
+  const matching=term=>actions.filter(id=>checks.get(id).defense.includes(term)).length;
+  assert.equal(matching('reversed'),9);
+  assert.equal(matching('No lift window'),9);
+  assert.equal(matching('reduced damage'),2);
+  assert.equal(matching('evaded'),1);
+  assert.deepEqual(ids('different-event').sort(),['clutch','leg_drag','slam']);
+  assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='michi_driver'||o.seat!==1)));
+});
+
+test('a surface event never counts as the initiating action',()=>{
+  const tags=ids('observed-impact');
+  assert.equal(tags.filter(id=>id.endsWith('_crash')).length,7);
+  assert.equal(tags.filter(id=>id.endsWith('_slam')).length,3);
+  assert.equal(observations.filter(o=>o.type==='impact').length,24);
+  assert.equal(ids('no-impact-fixture').length,6);
+  assert.equal(ids('impact-unobserved').length,4);
+  const table=observations.filter(o=>o.id==='env_table_crash');
+  assert.deepEqual(table.map(o=>o.lag),[14,14]);
+  for(const o of table)assert.match(checks.get(o.id).detail,new RegExp(o.material));
+  assert.ok(observations.filter(o=>o.material&&o.id!=='env_table_crash').every(o=>o.material!=='unmatched'));
+});
+
+test('only observed throws and kicks receive component comparisons within their own group',()=>{
+  const samples=rows.filter(r=>r.audit?.component);
+  assert.equal(samples.length,20);
+  assert.equal(new Set(samples.map(r=>r.audit.component)).size,8);
+  for(const r of samples){
+    assert.equal(r.audit.result,'observed-action');
+    assert.ok(r.audit.peers.length>0);
+    for(const id of r.audit.peers){
+      assert.ok(r.shared.includes(id));
+      assert.equal(checks.get(id).component,r.audit.component);
+      assert.ok(checks.get(id).peers.includes(r.id));
+    }
+  }
+  assert.deepEqual(checks.get('corner_smash').peers,[]);
+});
+
+test('all 382 previously unlinked candidates get an inspection target, only 41 get family anchors',async()=>{
+  const prior=reconcile(spec,csv,{...config,reviewGroups:[]},report.source);
+  const previous=prior.items.filter(r=>r.classification==='unresolved-semantic-gap');
+  assert.equal(previous.length,382);
+  assert.deepEqual(previous.map(x=>x.id),reviewed.map(x=>x.id));
+  assert.deepEqual(report.comparison.workCounts,{family:41,state:125,motion:131,scene:46,roles:13,terminology:26});
+  assert.equal(await verifyReviewSources(config.reviewGroups),37);
+  for(const item of reviewed){
+    assert.equal(item.inspectionPaths[0],item.review.source);
+    assert.equal(item.relatedFamilyReferences.length>0,item.review.work==='family');
+    assert.equal(item.mechanicStatus,'not-established');
+    assert.equal(item.promotionStatus,'research-only');
+  }
+  const terms=new Set(json('provenance.json').terms.map(t=>t.id));
+  assert.equal(reviewed.filter(r=>terms.has(r.id)).length,136);
+  assert.equal(parseCSV(read('semantic-review.csv')).length,669);
+});
+
+test('duplicate targets, orphan anchors and invented declarations cannot qualify',async()=>{
+  for(const change of [g=>g.candidates.push(g.candidates[0]),g=>g.candidates.push('unknown-id'),
+    g=>g.existingIds.push('ground'),g=>g.work='approved',g=>g.source='../simulation.js',
+    g=>{g.work='family';g.existingIds=['invented-action']}]){
+    const copy=structuredClone(config);
+    change(copy.reviewGroups[0]);
+    assert.throws(()=>reconcile(spec,csv,copy,report.source));
+  }
+  await assert.rejects(verifyReviewSources([{source:'src/environment.js',symbol:'unregisteredMove'}]),/declaration/);
+});
+
+test('both offline galleries expose the review queues and retain existing deep links',()=>{
+  const script=read('motion.js'),html=read('motion.html');
+  new Script(script);
+  const matches=runInNewContext(script.slice(0,script.indexOf('function start()'))+'\ninQueue');
+  for(const [key,count] of Object.entries({audited:97,component:20,shared:93,unclear:32,unseen:10,
+    'observed-action':21,'observed-impact':10,'different-event':3,'different-mat-id':3})){
+    assert.ok(html.includes('value="'+key+'"'));
+    assert.equal(rows.filter(row=>matches(row,key)).length,count,key);
+  }
+  const gallery=read('index.html');
+  const engine=gallery.split('<script>').at(-1).split('</script>')[0];
+  new Script(engine);
+  const reviewById=new Map(report.items.map(x=>[x.id,x]));
+  const filter=runInNewContext(engine.slice(engine.indexOf('function matchesWork('),engine.indexOf('function filter(){const q='))+'\nmatchesWork',{reviewById});
+  assert.equal(spec.moves.filter(m=>filter(m,'assigned')).length,382);
+  for(const [key,count] of Object.entries(report.comparison.workCounts)){
+    assert.ok(gallery.includes('value="'+key+'"'));
+    assert.equal(spec.moves.filter(m=>filter(m,key)).length,count);
+  }
+  assert.ok(gallery.includes("id('work').value=''"));
+});

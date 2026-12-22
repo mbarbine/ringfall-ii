@@ -467,6 +467,61 @@
       "id": "bjj-score",
       "publisher": "IBJJF · Atlanta results",
       "url": "https://ibjjf.com/news/2023-atlanta-winter-international-open-results-ronaldo-j"
+    },
+    {
+      "id": "usa-olympic-1",
+      "publisher": "USA Wrestling · Olympic Styles Level 1",
+      "url": "https://www.usawmembership.com/usa_wrestling_core_curriculum/4"
+    },
+    {
+      "id": "usa-greco-2",
+      "publisher": "USA Wrestling · Greco-Roman Level 2",
+      "url": "https://www.usawmembership.com/usa_wrestling_core_curriculum/6"
+    },
+    {
+      "id": "usa-folk-1",
+      "publisher": "USA Wrestling · Folkstyle Level 1",
+      "url": "https://www.usawmembership.com/usa_wrestling_core_curriculum/1"
+    },
+    {
+      "id": "usa-folk-2",
+      "publisher": "USA Wrestling · Folkstyle Level 2",
+      "url": "https://www.usawmembership.com/usa_wrestling_core_curriculum/2/download_pdf"
+    },
+    {
+      "id": "usa-folk-3",
+      "publisher": "USA Wrestling · Folkstyle Level 3",
+      "url": "https://www.usawmembership.com/usa_wrestling_core_curriculum/3"
+    },
+    {
+      "id": "aikikai-grades",
+      "publisher": "Aikikai Foundation · examination guidelines",
+      "url": "https://aikikai.or.jp/eng/hombudojo/grading/"
+    },
+    {
+      "id": "ibjjf-austin",
+      "publisher": "IBJJF · Austin Grand Prix recap",
+      "url": "https://ibjjf.com/news/ibjjf-flograppling-grand-prix-recap-janaina-and-isaque-c"
+    },
+    {
+      "id": "ibjjf-absolute",
+      "publisher": "IBJJF · Absolute Grand Prix recap",
+      "url": "https://ibjjf.com/news/ibjjf-absolute-gp-recap-kaynan-wins-gp-as-atos-goes-unde"
+    },
+    {
+      "id": "wwe-holds",
+      "publisher": "WWE · submission hold names in professional wrestling",
+      "url": "https://www.wwe.com/classics/top-25-submission-holds"
+    },
+    {
+      "id": "wwe-hip",
+      "publisher": "WWE · Dallas match report",
+      "url": "https://www.wwe.com/shows/wwenxt/nxt-takeover-dallas-2016-04-01/article/bayley-asuka-results"
+    },
+    {
+      "id": "wwe-aerial",
+      "publisher": "WWE · professional wrestling move names",
+      "url": "https://www.wwe.com/classics/classic-lists/the-50-coolest-maneuvers-of-all-time"
     }
   ],
   "terms": [
@@ -1421,6 +1476,300 @@
       "term": "Satba",
       "locator": "Equipment only",
       "kind": "equipment"
+    },
+    {
+      "id": "research-freestyle-wrist-tie",
+      "source": "usa-olympic-1",
+      "term": "Wrist tie",
+      "locator": "Offense · control ties",
+      "kind": "name"
+    },
+    {
+      "id": "research-freestyle-two-on-one-tie",
+      "source": "usa-olympic-1",
+      "term": "2 on 1",
+      "locator": "Offense · control ties",
+      "kind": "usage"
+    },
+    {
+      "id": "research-freestyle-front-headlock-position",
+      "source": "usa-olympic-1",
+      "term": "Front headlock",
+      "locator": "Offense · take downs",
+      "kind": "usage"
+    },
+    {
+      "id": "research-freestyle-single-leg-entry-silhouette",
+      "source": "usa-olympic-1",
+      "term": "Single leg",
+      "locator": "Offense · take downs",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-double-leg-entry-silhouette",
+      "source": "usa-olympic-1",
+      "term": "Double leg",
+      "locator": "Offense · take downs",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-duck-under-takedown",
+      "source": "usa-olympic-1",
+      "term": "Duck under",
+      "locator": "Offense · 2 on 1",
+      "kind": "usage"
+    },
+    {
+      "id": "research-freestyle-snapdown-transition",
+      "source": "usa-olympic-1",
+      "term": "Snap down",
+      "locator": "Offense · front headlock",
+      "kind": "usage"
+    },
+    {
+      "id": "research-freestyle-sprawl-recovery",
+      "source": "usa-olympic-1",
+      "term": "Sprawl",
+      "locator": "Counter offense · down block",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-underhook-position",
+      "source": "usa-greco-2",
+      "term": "Single underhook",
+      "locator": "Offense · comparison across rule sets",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-double-underhook-position",
+      "source": "usa-greco-2",
+      "term": "Double underhooks",
+      "locator": "Pummel drills",
+      "kind": "usage"
+    },
+    {
+      "id": "research-greco-upper-body-pummel",
+      "source": "usa-greco-2",
+      "term": "Pummeling",
+      "locator": "Pummel drills",
+      "kind": "usage"
+    },
+    {
+      "id": "research-folkstyle-spiral-ride-position",
+      "source": "usa-folk-1",
+      "term": "Spiral ride",
+      "locator": "Top position",
+      "kind": "usage"
+    },
+    {
+      "id": "research-folkstyle-stand-up-escape",
+      "source": "usa-folk-1",
+      "term": "Stand up",
+      "locator": "Referee position",
+      "kind": "usage"
+    },
+    {
+      "id": "research-folkstyle-switch-escape",
+      "source": "usa-folk-1",
+      "term": "Switch",
+      "locator": "Referee position",
+      "kind": "usage"
+    },
+    {
+      "id": "research-freestyle-high-crotch-lift-silhouette",
+      "source": "usa-folk-2",
+      "term": "High crotch",
+      "locator": "§2b · entry family only, cross-style comparison",
+      "kind": "family"
+    },
+    {
+      "id": "research-folkstyle-mat-tilt",
+      "source": "usa-folk-2",
+      "term": "Tilt",
+      "locator": "§5 · near wrist",
+      "kind": "family"
+    },
+    {
+      "id": "research-folkstyle-sit-out-escape",
+      "source": "usa-folk-2",
+      "term": "Short sit",
+      "locator": "§4b · compare starting position only",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-go-behind-counter",
+      "source": "usa-folk-2",
+      "term": "Go behind",
+      "locator": "§3a · front headlock counter, cross-style comparison",
+      "kind": "family"
+    },
+    {
+      "id": "research-freestyle-whizzer-position",
+      "source": "usa-folk-3",
+      "term": "Whizzer",
+      "locator": "Neutral offense · compare folkstyle terminology only",
+      "kind": "family"
+    },
+    {
+      "id": "research-aikido-ikkyo-silhouette",
+      "source": "aikikai-grades",
+      "term": "Ikkyo",
+      "locator": "Examination content · column heading",
+      "kind": "name"
+    },
+    {
+      "id": "research-aikido-iriminage-silhouette",
+      "source": "aikikai-grades",
+      "term": "Irimi-nage",
+      "locator": "Examination content · column heading",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-aikido-kaitennage-silhouette",
+      "source": "aikikai-grades",
+      "term": "Kaiten-nage",
+      "locator": "Examination content · column heading",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-bjj-closed-guard-recovery",
+      "source": "ibjjf-austin",
+      "term": "Closed guard",
+      "locator": "Middleweight final · recovery",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-de-la-riva-guard-silhouette",
+      "source": "ibjjf-austin",
+      "term": "De la Riva",
+      "locator": "Medium-heavy semifinal",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-single-leg-x-silhouette",
+      "source": "ibjjf-austin",
+      "term": "Single leg X",
+      "locator": "Medium-heavy semifinal",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-turtle-recovery",
+      "source": "ibjjf-austin",
+      "term": "Turtle",
+      "locator": "Medium-heavy final · position only",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-armbar-game-hold",
+      "source": "ibjjf-austin",
+      "term": "Armbar",
+      "locator": "Results · Dalpra",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-kimura-game-hold",
+      "source": "ibjjf-austin",
+      "term": "Kimura",
+      "locator": "Results · Bahiense",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-triangle-game-hold",
+      "source": "ibjjf-austin",
+      "term": "Triangle",
+      "locator": "Dalpra match · attempted",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-straight-ankle-game-hold",
+      "source": "ibjjf-austin",
+      "term": "Straight ankle lock",
+      "locator": "Medium-heavy semifinal · attempted",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-kneebar-game-hold",
+      "source": "ibjjf-austin",
+      "term": "Kneebar",
+      "locator": "Opening match · counter",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-half-guard-recovery",
+      "source": "ibjjf-absolute",
+      "term": "Half guard",
+      "locator": "Sousa vs Alves · recovery",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-reverse-de-la-riva-silhouette",
+      "source": "ibjjf-absolute",
+      "term": "Reverse de la Riva",
+      "locator": "Semifinal · Cyborg",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-omoplata-game-hold",
+      "source": "ibjjf-absolute",
+      "term": "Omoplata",
+      "locator": "Sousa vs Alves · attempted",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-figure-four-game-hold",
+      "source": "wwe-holds",
+      "term": "Figure-four leglock",
+      "locator": "Figure-four entry",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-sharpshooter-game-hold",
+      "source": "wwe-holds",
+      "term": "Sharpshooter",
+      "locator": "Sharpshooter entry",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-boston-crab-game-hold",
+      "source": "wwe-holds",
+      "term": "Boston crab",
+      "locator": "Brock Lock entry · modified variant",
+      "kind": "family"
+    },
+    {
+      "id": "research-pro-wrestling-camel-clutch-game-hold",
+      "source": "wwe-holds",
+      "term": "Camel clutch",
+      "locator": "Camel clutch entry",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-cloverleaf-game-hold",
+      "source": "wwe-holds",
+      "term": "Texas cloverleaf",
+      "locator": "Cloverleaf entry",
+      "kind": "family"
+    },
+    {
+      "id": "research-pro-wrestling-crossface-game-hold",
+      "source": "wwe-holds",
+      "term": "Crossface",
+      "locator": "Yes Lock entry · modified variant",
+      "kind": "family"
+    },
+    {
+      "id": "research-pro-wrestling-running-hip-attack",
+      "source": "wwe-hip",
+      "term": "Hip attack",
+      "locator": "Match report · approach unspecified",
+      "kind": "family"
+    },
+    {
+      "id": "research-pro-wrestling-moonsault",
+      "source": "wwe-aerial",
+      "term": "Moonsault",
+      "locator": "Triple jump entry · variant",
+      "kind": "family"
     }
   ],
   "indexChecks": [

@@ -8,14 +8,19 @@ From the repository root:
 
 ```bash
 node tools/combat-research-atlas.mjs --check
-node --test tools/tests/combat-research-atlas.test.mjs tools/tests/combat-motion-review.test.mjs \
-  tests/environment-move-wiring-88.test.js tests/ground-catalog-paired.test.js tests/throw-reachability.test.js
+node --test \
+  tools/tests/combat-research-atlas.test.mjs tools/tests/combat-motion-review.test.mjs \
+  tools/tests/combat-route-audit.test.mjs tests/environment-moves.test.js \
+  tests/environment-move-wiring-88.test.js tests/environment-overhead-presentation.test.js \
+  tests/object-context-boundaries.test.js tests/object-context-calls.test.js \
+  tests/context-call-revalidation.test.js tests/grip-sequence.test.js \
+  tests/throw-reachability.test.js tests/ground-catalog-paired.test.js
 node tools/combat-research-reconcile.mjs --check e851ddd61febfa30aa1b16b210bf2c268e6c064f
 ```
 
 The final command checks the ledger against the recorded quality CSV blob. After an evidence change, run `node tools/combat-research-reconcile.mjs --write <verified-quality-commit-sha>` then `node tools/combat-research-atlas.mjs`. Review the diff and update the verification revision. Use `--cases` on the atlas generator for JSONL export.
 
-[Paired motion review](../docs/research/combat-atlas/motion.html) and [source coverage](../docs/research/combat-atlas/provenance.json) are offline research tools. The atlas check includes the current registry, historical samples, semantic links and preset route classifications. Use `node tools/combat-motion-review.mjs --check` to check the motion data alone. See the [review method and limitations](../docs/research/combat-atlas/README.md).
+[Paired motion review](../docs/research/combat-atlas/motion.html) and [source coverage](../docs/research/combat-atlas/provenance.json) are offline research tools. The atlas check includes the current registry, historical samples, semantic links and preset route classifications. Run `node tools/combat-motion-review.mjs --check` for the paired samples, current command probes and [97-entry route audit](../docs/research/combat-atlas/route-audit.csv). The semantic check validates review source declarations and the ledger. Neither command modifies the quality register. See the [review method and limitations](../docs/research/combat-atlas/README.md).
 
 ## Supplemental platform architecture tools
 

@@ -10,6 +10,7 @@ import { validateExtensionFixture, probeExtensionCompatibility } from '../combat
 import { environmentalRoutes } from '../combat-research-routes.mjs';
 import { createMatch, step } from '../../src/simulation.js';
 import { heldPiece } from '../../src/environment.js';
+import { callChoices } from '../../src/call-pad.js';
 import { venues } from '../../src/league.js';
 
 const read = path => readFileSync(new URL('../../docs/research/combat-atlas/'+path,import.meta.url),'utf8');
@@ -80,7 +81,7 @@ test('invalid actor, coordinate, timing or identity cannot create a motion refer
 
 test('term citations carry bounded scope and cover each exact overlap',()=>{
   const input = json('provenance.json');
-  assert.deepEqual(validateSources(spec,input),{styles:53, terms:136, backlog:5});
+  assert.deepEqual(validateSources(spec,input),{styles:53, terms:178, backlog:5});
   for(const move of spec.moves.filter(x=>x.nameMatch.length)) assert.ok(input.terms.some(t=>t.id===move.id));
   for(const modify of [x=>x.styles.pop(),x=>x.styles[0].url='javascript:bad',x=>x.terms.push(x.terms[0]),
     x=>x.terms[0].source='sumo',x=>x.terms[0].id='unknown',x=>x.indexChecks[0].referenceCount++]) {
@@ -140,25 +141,52 @@ test('environment mappings distinguish selectors, fixture availability and landi
   assert.equal(lookup('env_table_crash').route,'impact');
 });
 
-const inputs={'Swing':{act:'punch'},'Guarded swing':{act:'punch',guard:true},'Hurl':{act:'throw'}};
+function pickup(venue,seat,kind){
+  const m=createMatch({mode:'singles',ids:['chad','dale'],venue,seed:17});
+  const p=m.objects.find(x=>x.kind===kind);
+  const a=m.players[seat],b=m.players[1-seat];
+  Object.assign(a,{x:p.x,z:p.z-.5,outside:p.outside,angle:0,stamina:100});
+  Object.assign(b,{x:p.x,z:p.z+1,outside:p.outside,angle:Math.PI,stamina:100});
+  const tick=(cmd={})=>step(m,{[seat]:cmd,[1-seat]:{}});
+  const choose=(id,guard=false)=>{
+    const call=callChoices(m,a,b,{},guard).find(c=>c.id===id);
+    assert.ok(call&&call.enabled!==false,venue+' '+id);
+    return call.command;
+  };
+  tick(choose('pickup:'+kind));
+  assert.equal(a.mode,'pickup');
+  for(let i=0;i<20;i++)tick();
+  assert.equal(heldPiece(m,seat)?.kind,kind);
+  return {m,a,b,tick,choose};
+}
+
+test('Drop and Set release gear without an attack, landing ID or damage',()=>{
+  for(const kind of ['chair','bin'])for(const venue of Object.keys(venues))
+    for(const seat of [0,1])for(const guard of [true,false]){
+      const {m,a,b,tick,choose}=pickup(venue,seat,kind);
+      const hp=b.hp,verb=guard?'set':'drop';
+      tick(choose('object:'+kind+':'+verb,guard));
+      assert.ok(!heldPiece(m,seat));
+      assert.equal(m.objects.find(x=>x.kind===kind).braced,guard);
+      assert.equal(m.events.filter(e=>e.type==='gear-'+verb&&e.slot===seat).length,1);
+      for(let i=0;i<30;i++)tick();
+      assert.equal(b.hp,hp);
+      assert.equal(a.mode,'ready');
+      assert.ok(!m.events.some(e=>e.moveId||e.type==='gear-hit'||e.move==='env_'+kind+'_drop'));
+    }
+});
+
+const actions={'Swing':'sweep','Guarded swing':'close','Hurl':'throw'};
 for(const [id, route] of environmentalRoutes()){
   if(route.route!=='held')continue;
   const kind=id.split('_')[1];
   test(id+' resolves from pickup through one contact and recovery in both seats in all presets',()=>{
     assert.deepEqual(route.heldVenues,Object.keys(venues));
     for(const venue of route.heldVenues)for(const seat of [0,1]){
-      const m=createMatch({mode:'singles',ids:['chad','dale'],venue,seed:17});
-      const p=m.objects.find(x=>x.kind===kind);
-      const a=m.players[seat],b=m.players[1-seat];
-      Object.assign(a,{x:p.x,z:p.z-.5,outside:p.outside,angle:0,stamina:100});
-      Object.assign(b,{x:p.x,z:p.z+1,outside:p.outside,angle:Math.PI,stamina:100});
-      const tick=(cmd={})=>step(m,{[seat]:cmd,[1-seat]:{}});
-      tick({act:'prop'});
-      assert.equal(a.mode,'pickup');
-      for(let i=0;i<20;i++)tick();
-      assert.equal(heldPiece(m,seat)?.kind,kind);
+      const {m,a,b,tick,choose}=pickup(venue,seat,kind);
       const hp=b.hp;
-      tick(inputs[route.selector]);
+      tick(choose('object:'+kind+':'+actions[route.selector],route.selector==='Guarded swing'));
+      if(id==='env_chair_overhead')assert.equal(a.objectMove.style,'chair_thrust');
       const start=m.tick;
       assert.equal(a.mode,'attack');
       assert.equal(a.objectMove?.moveId,id);

@@ -69,6 +69,24 @@ function draw(row, at, view) {
   return svg;
 }
 
+function inQueue(row,queue) {
+  const finding=row.audit?.result;
+  switch(queue){
+    case '': return true;
+    case 'audited': return !!finding;
+    case 'component': return !!row.audit?.peers.length;
+    case 'unseen': return ['no-impact-fixture','impact-unobserved'].includes(finding);
+    case 'unmapped': return row.route==='unmapped';
+    case 'absent': return row.route==='no-portable-fixture';
+    case 'held': case 'impact': return row.route===queue;
+    case 'shared': return row.shared.length>0;
+    case 'unclear': return row.status==='Route unclear';
+    case 'proxy': return row.sampledAction!==row.id;
+    case 'name': return row.references.some(r=>r[2]==='name');
+    default: return finding===queue;
+  }
+}
+
 function start() {
   const map = new Map(catalogRows.map(row => [row.id,row]));
   for (const [key,label] of [['entries','registry IDs'],['samples','paired poses'],['sequences','coordinate sequences'],
@@ -77,7 +95,7 @@ function start() {
     item.append(tag('strong',motionReview[key].toLocaleString('en-US')), ' '+label);
     byId('summary').append(item);
   }
-  byId('scope').textContent = 'Rules ' + motionReview.rules + ' · Evidence ' + motionReview.source.revision.slice(0,12) +
+  byId('scope').textContent = 'Rules ' + motionReview.rules + ' · Quality CSV ' + motionReview.source.revision.slice(0,12) +
     ' · Historical roster SHA-256 ' + motionReview.archiveSha256.slice(0,12);
   const option = row => new Option(row.name+' · '+row.id,row.id);
   const [a,b] = ['A · Filtered inventory','B · Full inventory'].map(title => {
@@ -119,11 +137,21 @@ function start() {
     const info = card.querySelector('dl');
     info.replaceChildren();
     function add(label,value) { info.append(tag('dt',label),tag('dd',value)); }
+    if(row.audit){
+      const audit=row.audit;
+      add('Route audit',audit.result.replaceAll('-',' '));
+      add('Finding',audit.detail);
+      if(audit.steps)add('Probe',audit.steps);
+      if(audit.ticks)add('Event ticks',audit.ticks);
+      if(audit.defense)add('Defense',audit.defense);
+      if(audit.peers.length)add('Same component',audit.peers.join(', '));
+      add('Next check',audit.task);
+    }
     add('Registry',row.registry+' · '+row.binding);
     if (row.route) {
       const label = {
         held: 'Portable in ' + row.heldVenues.length + ' venues',
-        impact: 'Landing event only. Check scene support separately.',
+        impact: 'Scenery or break event on another action.',
         unmapped: 'Review thrust, drop or leap routing.',
         'no-portable-fixture': 'No matching portable preset and held profile'
       }[row.route];
@@ -132,9 +160,9 @@ function start() {
     if (row.throwFamily) add('Throw lookup',row.throwFamily+' · '+row.throwTicks+' ticks');
     if (row.contact !== undefined) add('Mat definition','Contact '+row.contact+' · end '+row.end+' ticks');
     if (row.fixtureEvents?.length) add('Fixture events',row.fixtureEvents.map(e=>[e.kind,e.outcome,'@'+e.t].filter(Boolean).join(' ')).join(' · '));
-    add('Evidence',row.status);
+    add('Register',row.status);
     add('Input record',row.input);
-    add('Review next',row.next);
+    add('Register task',row.next);
     add('Signoff',row.signoff);
     card.querySelector('summary').textContent = row.references.length+' atlas references';
     const refs = card.querySelector('.refs');
@@ -163,10 +191,8 @@ function start() {
     const value = preferred ?? a.value;
     const text = byId('search').value.trim().toLowerCase(), origin = byId('origin').value;
     const rows = catalogRows.filter(row => (!origin || row.source===origin) &&
-      (!text || [row.name,row.id,row.category,row.binding,...row.references.flat()].join(' ').toLowerCase().includes(text)) &&
-      ({unmapped:row.route==='unmapped',absent:row.route==='no-portable-fixture',held:row.route==='held',impact:row.route==='impact',
-        shared:row.shared.length,unclear:row.status==='Route unclear',proxy:row.sampledAction!==row.id,
-        name:row.references.some(r=>r[2]==='name'),'':true})[byId('queue').value]);
+      (!text || [row.name,row.id,row.category,row.binding,row.audit?.steps,row.audit?.result,...row.references.flat()].join(' ').toLowerCase().includes(text)) &&
+      inQueue(row,byId('queue').value));
     a.replaceChildren(...rows.map(option));
     if (rows.some(row=>row.id===value)) a.value = value;
     byId('count').textContent = rows.length+' / '+catalogRows.length+' entries';

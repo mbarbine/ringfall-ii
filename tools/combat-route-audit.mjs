@@ -1,0 +1,164 @@
+// tools/combat-route-audit.mjs
+// Distinguish an action from a tag on another action and from a nearby control.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {setPieces} from '../src/environment.js';
+import {cleanInput} from '../src/simulation.js';
+import {currentRules,moveAt,venues} from '../src/league.js';
+import {envFamilies,envImpactMove,envSwingMove,envThrowMove} from '../src/environment-moves.js';
+import {applyThrowAccent,strikeShape,throwTicks} from '../src/movebook.js';
+import {probeRoutes} from './combat-route-probes.mjs';
+
+const groundComparisons={
+  ground:['standing_stomp','leg_drop'],
+  ground_head_bop:['head_plunge','mat_headbutt','mat_elbow'],
+  ground_punch:['elbow_drop','mount','mat_right']
+};
+const byVerb={
+  thrust:'Neither guard state selects thrust. A prop pose name cannot supply the missing ID.',
+  drop:'The landing selector reads family and breakage only. There is no separate drop result.',
+  leap:'The impact event has no aerial discriminator. A spinebuster proxy provides no launch evidence.'
+};
+const watch={
+  drive:'Compare the supported lift, peak height and direction of the drive.',
+  bomb:'Compare grip, seated versus standing release and receiver deceleration.',
+  inverted:'Check inversion, support on descent and clearance at the landing.',
+  stall:'Check time at the apex and the change of direction into the release.',
+  bridge:'Compare the entry grip, hip arc, back support and end position.',
+  rack:'Inspect shoulder support and the side of the release.',
+  somersault:'Check both centres of rotation and the order of floor contacts.'
+};
+
+// Secondary comparison of one current procedural component. Never hash move
+// names or ratings into geometry, and never treat this as a fitted rig capture.
+export function componentKey(id) {
+  const move=moveAt(id,currentRules);
+  const kick=move.category==='heavy';
+  const frames=[];
+  const ticks=kick?Math.round(60*(move.anticipationDuration+move.activeDuration+move.recoveryDuration)):throwTicks(id);
+  for(let i=0;i<=ticks;i++){
+    if(kick)frames.push(strikeShape(id,i/60,move));
+    else frames.push([false,true].map(receiver=>{
+      const pivot={position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
+      applyThrowAccent(pivot,id,i/ticks,receiver);
+      return pivot;
+    }));
+  }
+  const encoded=JSON.stringify(frames,(_,value)=>{
+    if(typeof value==='number'){
+      assert.ok(Number.isFinite(value),id);
+      return Math.round(value*1e6);
+    }
+    return value;
+  });
+  return createHash('sha256').update(encoded).digest('hex');
+}
+
+function selectorDomain(){
+  const selected=new Set();
+  for(const kind of [...envFamilies,'speakerLeft','speakerRight','table']){
+    selected.add(envThrowMove(kind));
+    for(const value of [false,true]){
+      selected.add(envSwingMove(kind,value));
+      selected.add(envImpactMove(kind,value));
+    }
+  }
+  selected.delete(null);
+  return selected;
+}
+
+export function routeAudit(rows,observations=probeRoutes()){
+  const selected=selectorDomain();
+  const fixtures=new Set(['table',...Object.keys(venues).flatMap(v=>
+    setPieces(v).map(o=>o.kind.replace(/(Left|Right)$/,'')))]);
+
+  const checks=new Map();
+  const trials=id=>observations.filter(x=>x.id===id);
+  for(const row of rows){
+    if(!row.shared.length && row.status!=='Route unclear')continue;
+    const {id}=row;
+    const move=moveAt(id,currentRules);
+    assert.ok(move,id);
+    const exact=trials(id).filter(o=>o.type!=='defense');
+    const replies=trials(id).filter(o=>o.type==='defense');
+    let result, task, detail='', evidence=exact, component='';
+    if(groundComparisons[id]){
+      result='different-mat-id';
+      evidence=groundComparisons[id].flatMap(other=>trials(other));
+      assert.ok(groundComparisons[id].every(other=>trials(other).length===2));
+      detail='Nearby controls resolved other IDs. The league entry remains untraced.';
+      task='Find a command that starts and resolves '+id+' or request an explicit catalog disposition.';
+    }else if(move.environment){
+      const {kind,verb}=move.environment;
+      assert.equal(selected.has(id),row.route!=='unmapped',id);
+      if(row.route==='unmapped'){
+        result='no-selector';
+        assert.ok(byVerb[verb],id);
+        const actual=[envSwingMove(kind,false),envSwingMove(kind,true),envThrowMove(kind),
+          envImpactMove(kind,false),envImpactMove(kind,true)].filter(Boolean);
+        detail=byVerb[verb]+' Selector outputs for this family include '+actual.join(', ')+'.';
+        task=verb==='thrust'?'Review held-object input, portability and actual swing identity.':
+          'Trace the initiating action, surface, breakage and impact identity independently.';
+      }else if(row.route==='no-portable-fixture'){
+        result='no-held-fixture';
+        detail='The selector names this action but none of the five presets supplies the portable piece and held profile together.';
+        task='Confirm that '+kind+' should be portable before planning a pickup and release take.';
+      }else if(exact.length){
+        assert.ok(exact.every(o=>o.type==='impact'));
+        result='observed-impact';
+        detail=exact[0].material?'Break precedes landing by '+exact[0].lag+' ticks. Material lookup = '+exact[0].material+'.':
+          'Scenery-hit tag on a side kick. The fixture stays intact.';
+        task=exact[0].material==='unmatched'?'Review the break-to-landing lookup window in src/material-impact.js.':
+          'Capture the initiating action, surface event and recovery in a single shot.';
+      }else{
+        result=fixtures.has(kind)?'impact-unobserved':'no-impact-fixture';
+        detail=result==='no-impact-fixture'?'No matching piece in the tested preset inventories.':
+          'No unbroken tag in the tested paths. Landings break the object and stagger excludes loose props, pallets and the table.';
+        task='Check the receiver trajectory and the actual surface event before scheduling a capture.';
+      }
+    }else{
+      assert.ok(exact.length,id);
+      result=exact[0].type==='action'?'observed-action':'different-event';
+      if(result==='different-event'){
+        detail='The tested control produced a different move or an event without this move ID.';
+        task='Resolve the catalog identity before treating the shared throw fixture as a performance.';
+      }else if(id==='corner_smash'){
+        detail='The command entered rush and resolved a corner hit. The staged throw is a misleading surrogate.';
+        task='Capture whip, buckle, charge and splash with the pad in view.';
+      }else{
+        component=componentKey(id);
+        detail=row.category==='heavy'?'Current strikeShape samples at 60 Hz.':'Current paired throw accents at 60 Hz.';
+        task=watch[row.throwFamily]??'Check support foot, leading leg, contact elevation and recoil.';
+      }
+    }
+    if(row.status==='Route unclear')assert.equal(cleanInput({act:id}).act,null,id);
+    if(result==='observed-action'){
+      assert.deepEqual(replies.map(o=>o.seat).sort(),[0,1],id);
+      assert.equal(replies[0].path,replies[1].path,id);
+    }
+    for(const sample of evidence){
+      const seats=evidence.filter(o=>o.id===sample.id&&o.path===sample.path).map(o=>o.seat).sort();
+      assert.deepEqual(seats,[0,1],id);
+    }
+    const defense=replies.length?replies[0].path+' · input '+replies.map(o=>'P'+(o.seat+1)+'@'+o.tick).join(' '):'';
+    const steps=[...new Set(evidence.map(x=>x.id+' · '+x.path))].join(' | ');
+    const ticks=evidence.map(x=>(evidence.length>2?x.id+' ':'')+'P'+(x.seat+1)+'@'+x.tick).join(' ');
+    checks.set(id,{result,detail,steps,ticks,defense,component,peers:[],task});
+  }
+  for(const row of rows){
+    const entry=checks.get(row.id);
+    if(entry?.component)entry.peers=row.shared.filter(id=>checks.get(id)?.component===entry.component);
+  }
+  return checks;
+}
+
+export function auditCSV(rows,audits){
+  const quote=x=>'"'+String(x).replaceAll('"','""')+'"';
+  const lines=['id,qualityStatus,archiveSource,sampledAction,archiveGroup,result,detail,observations,ticks,defense,componentSHA256,sameComponentInGroup,reviewNext'];
+  for(const r of rows){
+    const a=audits.get(r.id);
+    if(a)lines.push([r.id,r.status,r.source,r.sampledAction,r.shared.length?r.key:'',a.result,a.detail,
+      a.steps,a.ticks,a.defense,a.component,a.peers.join('|'),a.task].map(quote).join(','));
+  }
+  return lines.join('\n')+'\n';
+}
