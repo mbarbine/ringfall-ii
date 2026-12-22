@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>FRWF II · Ringwear study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101318;color:#f7f3e9;font:15px/1.45 system-ui,sans-serif;--accent:#a5efd7;--line:#3e464e}
+main{width:min(1140px,95%);margin:0 auto;padding:clamp(14px,3vh,32px) 0}
+header,.toolbar,.controls,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:16px}
+.brand,figcaption,.meta,small{font:700 12px/1.35 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase}
+.brand,b{color:var(--accent)}
+.meta,small{color:#bbc4cc}
+h1{font:italic 900 clamp(30px,4vw,50px)/1.03 Arial,sans-serif;letter-spacing:-.045em;margin:6px 0 0}
+button,select{min-height:40px;background:#1c222a;color:inherit;border:1px solid #47505c;font:inherit;border-radius:6px;padding:7px 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed="true"],#play{color:#0e2422;background:var(--accent);border-color:var(--accent);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffbe6e;outline-offset:3px}
+select{max-width:100%;min-width:0;width:min(350px,100%);font-weight:bold}
+.toolbar{justify-content:space-between;margin:16px 0}
+.row{gap:6px}
+.controls{padding:0 0 14px;gap:7px}
+.controls button{min-height:34px;font-size:14px;padding:5px 12px}
+.controls button[aria-pressed="true"]{background:#f4dfb6;border-color:transparent}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+figure{margin:0;overflow:hidden;background:#242932;border-radius:7px}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:10px 14px;background:#353b44;color:#f1f3f5}
+figure+figure figcaption{color:var(--accent);background:#1f423f}
+img{width:100%;height:clamp(320px,57vh,600px);object-fit:contain;display:block}
+.wide img{height:auto}
+footer{margin:15px 0 0;justify-content:space-between}
+p{margin:4px 0;color:#d4dbe1;max-width:80ch}
+input{flex:1;min-width:90px;accent-color:var(--accent)}
+#readout{font-variant-numeric:tabular-nums}
+#reverse{margin-left:auto}
+[hidden]{display:none}
+@media(max-width:800px){.wide{grid-template-columns:1fr}img{height:auto}.pair{gap:4px}.meta{display:none}figcaption{font-size:10px;padding:7px}.toolbar{margin:10px 0}.row{width:100%}.row button{flex:1;font-size:13px;padding:6px}select{width:100%}.controls button{font-size:13px;padding:4px 9px}#reverse{margin:0}footer{gap:3px}}
+</style></head>
+<body><main>
+<header><div><div class="brand">FRWF II &nbsp; / &nbsp; Wardrobe</div>
+<h1>Ringwear in motion</h1></div>
+<div class="meta" id="count"></div></header>
+<div class="toolbar"><nav class="row" aria-label="Study">
+<button data-mode="pose">Roster</button><button data-mode="motion">Kick</button><button data-mode="slam">Slam</button><button data-mode="arena">Arena</button></nav>
+<select id="who" aria-label="Wrestler"></select></div>
+<div id="choose" class="controls"></div>
+<div id="scrub" class="controls" hidden><button id="play">Play at ¼ speed</button>
+<input type="range" min="0" max="19" value="6" id="tick" aria-label="Kick frame"><span id="readout"></span></div>
+<div class="pair" id="pair">
+<figure><figcaption>Before <span class="meta">Base kit</span></figcaption><img id="base" alt="Previous gear"></figure>
+<figure><figcaption>After <span>Fitted cloth</span></figcaption><img id="cloth" alt="Fitted cloth"></figure>
+</div>
+<footer><div><b id="focus"></b><p id="note"></p></div><small>Playwright · WebGL<br>Matched cameras</small></footer>
+<noscript>Open this file in a browser with JavaScript enabled to view the captured frames.</noscript>
+</main>
+<script>
+const {frames,names}=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const labels={
+ pose:{ready:'Ready',salute:'Entrance',back:'Back',kick:'High kick'},
+ slam:{tie:'Tie-up',load:'Load',lift:'Lift',release:'Release',fall:'Fall',impact:'Impact',recover:'Recovery'},
+ arena:{entrance:'Entrance',ready:'Bell',finish:'Pinfall',reduced:'Reduced motion'}
+};
+const notes={
+ ready:'Look along the shirt hem and the waistband. Small folds bridge the abdomen and sit away from the tights.',
+ salute:'Follow the pull from each shoulder to the hem. The stretched side straightens as the arm rises.',
+ back:'Check the shoulder blades, back print and side seams as the wrestler raises their guard.',
+ kick:'The near hip shortens the front panel. Folds gather above the thigh and the opposite side pulls taut.',
+ motion:'Drag through the kick to watch the hem shift against the waistband. Each step advances two game ticks.',
+ slam:'Inspect the fabric where the bodies meet and then separate. Switch angles to check the receiver’s back and waist.',
+ arena:'Beer Bandit Bill and Thomas “Double H” Morse at Turkey Dome. The last view uses the performance setting with blood off.'
+};
+let mode='pose',id='thomas',view='ready',reverse=false,timer;
+$('count').textContent=Object.keys(names).length+' wrestlers   /   '+Object.keys(frames).length+' paired views';
+function stop(){
+ clearInterval(timer);timer=undefined;$('play').textContent='Play at ¼ speed';
+}
+function paint(){
+ const shot=mode==='motion'?'motion-'+(2*Number($('tick').value)):view+(reverse?'-reverse':'');
+ const name=mode==='arena'?'Bill / Morse':names[id];
+ const key=(mode==='arena'?'bout':id)+'-'+shot;
+ const [before,after]=frames[key];
+ $('base').src='data:image/webp;base64,'+before;
+ $('cloth').src='data:image/webp;base64,'+after;
+ $('base').alt=name+' · '+shot+' · before';
+ $('cloth').alt=name+' · '+shot+' · fitted cloth';
+ $('readout').textContent='Tick '+(1+2*Number($('tick').value))+' / 39';
+ $('focus').textContent=mode==='slam'?name+' vs. '+names[id==='thomas'?'beer_bandit_bill':'thomas']:name;
+ $('note').textContent=notes[mode]||notes[view];
+ for(const b of document.querySelectorAll('[data-shot]'))b.setAttribute('aria-pressed',b.dataset.shot===view);
+}
+function select(next){
+ stop();mode=next;reverse=false;
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ $('pair').classList.toggle('wide',mode==='slam'||mode==='arena');
+ const choose=$('choose'),who=$('who');
+ who.replaceChildren();who.hidden=mode==='arena';
+ if(!who.hidden){
+   const key=mode==='slam'?'load':mode==='motion'?'motion-0':'ready';
+   for(const [value,title] of Object.entries(names))if(frames[value+'-'+key])who.add(new Option(title,value));
+   if(!frames[id+'-'+key])id='thomas';
+   who.value=id;
+ }
+ choose.replaceChildren();choose.hidden=mode==='motion';$('scrub').hidden=!choose.hidden;
+ if(!choose.hidden){
+   view=Object.keys(labels[mode])[0];
+   for(const [shot,title] of Object.entries(labels[mode])){
+     const b=document.createElement('button');b.dataset.shot=shot;b.textContent=title;
+     b.onclick=()=>{view=shot;paint()};choose.append(b);
+   }
+   if(mode==='slam'){
+     const b=document.createElement('button');b.id='reverse';b.textContent='Reverse angle';b.setAttribute('aria-pressed','false');
+     b.onclick=()=>{reverse=!reverse;b.setAttribute('aria-pressed',reverse);paint()};choose.append(b);
+   }
+ }
+ paint();
+}
+$('who').onchange=()=>{stop();id=$('who').value;paint()};
+$('tick').oninput=()=>{stop();paint()};
+$('play').onclick=()=>{
+ if(timer)return stop();
+ $('play').textContent='Pause';
+ timer=setInterval(()=>{$('tick').value=(Number($('tick').value)+1)%20;paint()},1000/7.5);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>select(b.dataset.mode);
+select(mode);
+</script></body></html>

@@ -1,5 +1,7 @@
 # Evidence library
 
+[Ringwear in motion](ringwear.md) compares fitted clothing across 23 wrestlers, slow-motion kicks, paired slams and the Turkey Dome finish.
+
 [Kinetic pickups and portrait camera](kinetic-pickups.md) shows the paired releases, the phone landing fix and the crowd rendering measurements.
 
 [Wrestler expressions from the bell to the finish](face-performance.md) covers opening comparisons, 1,000 facial studies, seeded rematches and the FRWF1 archive.

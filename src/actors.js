@@ -39,6 +39,7 @@ import { articulate } from "./anatomy.js";
 import { fitPads } from "./ring-gear.js";
 import { bindAthlete, updateAthlete } from "./athlete.js";
 import { prepareGarment } from "./garment.js";
+import {fitRingwear} from "./ringwear.js";
 import { landingSoreness } from "./house.js";
 import {variationPose} from "./variation-pose.js";
 import {blendFor,strikes,throws} from "./spotbook.js";
@@ -239,8 +240,9 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
       );
     }
   }
+  const ringwear=fitRingwear(surfaces[0],bones,id,creation);
   return {
-    root,
+    root,ringwear,
     pivot,
     bones,
     rest,
@@ -276,6 +278,7 @@ export function buildActor(id, source, { skin = null, hair = null, creation = nu
         m.geometry.dispose();
         m.material.dispose();
       }
+      ringwear?.dispose();
       removeBoots();
       removePads();
       owned.forEach((g) => g.dispose());
