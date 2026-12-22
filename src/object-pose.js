@@ -1,5 +1,5 @@
-import {sections} from "./ringside-kit.js";
 // src/object-pose.js
+import {sections} from "./ringside-kit.js";
 // Both palms carry a heavy prop. The environment renderer docks its actual
 // handle between these contacts; the authority decides pickup and release.
 import {Vector3,Quaternion} from "three";
@@ -34,13 +34,16 @@ function profile(f,gear,rules) {
   return {kind,side:p?.side??1,style,thrust:thrustPresentation(f,moves[move],rules),overhead:overheadPresentation(f,moves[move],rules),release:p?.releaseAt??(kind==="bin"?11:9)};
 }
 
-export function objectBody(actor,f,gear) {
+export function objectBody(actor,f,gear,occupied=false) {
   const p=profile(f,gear,actor.rules);actor.objectPose=p;
   if(!p)return;
   const pivot=actor.pivot;
   if(f.mode==="pickup") {
     const bend=Math.sin(Math.PI*smooth(f.age/30));
     pivot.rotation.x=.46*bend;pivot.position.y=-.21*bend;
+    // Rotate into the pickup from the hips. A bend about the boot origin
+    // would advance the whole torso past the handle as the chair rises.
+    if(occupied && p.kind==="chair")pivot.position.z-=actor.hipBind.y*Math.sin(pivot.rotation.x);
     return;
   }
   if(f.mode!=="attack")return;
@@ -89,12 +92,15 @@ function sectionStroke(p,f,center){
   center.z+=(target-center.z)*strike;
 }
 
-export function objectHands(actor,f,gear) {
+export function objectHands(actor,f,gear,clearance=Infinity) {
   const p=actor.objectPose;
   if(!p)return;
   actor.root.getWorldQuaternion(turn);
   actor.bones.chest.getWorldPosition(center);actor.root.worldToLocal(center);
   center.y-=.17;center.z+=.41;
+  // A deep pickup bends the chest forward. Limit the rail in root space
+  // so the seat has room to swing up between the two sets of knees.
+  if(f.mode==="ready" && p.kind==="chair")center.z=Math.min(center.z,Math.max(.46,clearance-.52));
   const span=p.kind==="bin"?.24:chairGrip.span;
   let weight=1;
   if(f.mode==="pickup" && f.objectMove) {

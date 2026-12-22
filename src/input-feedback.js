@@ -6,6 +6,7 @@ export function inputCaption(f,tick,lastEventTick=-1) {
   const decision=f.inputFeedback;
   if(!decision || decision.tick<=lastEventTick || tick<decision.tick || tick-decision.tick>24)return "";
   const name=names[decision.act]??"Move";
+  if(decision.reason==="hands-full")return "Drop the object to wrestle";
   if(decision.reason==="pursuit")return "Pursuit · Step committed";
   if(decision.reason==="knockdown")return "Rival down · Tap for a ground attack";
   if(decision.reason==="target-changed")return "Target moved · Reset";

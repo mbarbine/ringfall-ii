@@ -1,4 +1,5 @@
 // src/object-context-calls.js
+import {equipped,seatAvailable} from "./held-combat.js";
 // Describe existing object commands without changing ownership, cost or contact.
 import {equipment,heldPiece,loosePiece,landingAt} from './environment.js';
 import {envSwingMove,heldThrust} from './environment-moves.js';
@@ -134,6 +135,18 @@ export function objectContext(m,f,p,guard=false,aim={}){
     if(f.mode!=='ready')return {calls:[],cue:f.mode==='attack'&&f.objectMove?.kind===held.kind?
       name+(f.objectMove.style==='throw'?' throw committed':' strike committed')+' · Recover before the next action':null};
     const sweep=envSwingMove(held.kind,false),close=envSwingMove(held.kind,true);
+    if(equipped(m)){
+      const drive=p && f.outside===p.outside && heldThrust(m,held),seat=seatAvailable(m,f,p,held);
+      const shove=seat?'Seat & break':'Shove';
+      const calls=[
+        affordable(m,option(guard?'Overhead swing':'Swing','punch',guard,{id:key+':swing'}),f,moves[guard?close:sweep].staminaCost),
+        affordable(m,option('Throw','throw',false,{id:key+':throw'}),f,moves.prop_throw.staminaCost),
+        ...(drive?[affordable(m,option(shove,'headbutt',false,{id:key+':drive'}),f,moves[drive].staminaCost)]:[]),
+        option(guard?'Set down':'Drop','prop',guard,{id:key+':drop'})
+      ];
+      return {calls,punch:calls[0].name,kick:'Throw',headbutt:drive?shove:null,
+        cue:name+' · '+held.uses+' left · '+(seat?'Shove from behind to seat them':drive?'Swing, throw or shove':'Swing or throw')+' · Drop to wrestle'};
+    }
     const calls=[
       affordable(m,option(name+' sweep','punch',false,{id:key+':sweep',hint:moves[sweep].displayName}),f,moves[sweep].staminaCost),
       affordable(m,option(name+' overhead','punch',true,

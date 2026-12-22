@@ -85,7 +85,7 @@ export function clearSightlines(set,eye,actors,m,tabletop=false,camera=null){
   for(const [kind,model] of stage.props){
     if(!model.visible)continue;
     const obj=m.objects?.find(o=>o.kind===kind);
-    if(obj?.owner!=null || obj?.flight || obj?.brokenAt!=null)continue;
+    if(obj?.seat || obj?.owner!=null || obj?.flight || obj?.brokenAt!=null)continue;
     // Fitted meshes have cached geometry bounds. Use the current rotation
     // and scale rather than gameplay collision radii for thin fixtures.
     bounds.setFromObject(model).expandByScalar(.12);

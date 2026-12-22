@@ -159,6 +159,10 @@ export function fitRingwear(surface,bones,id,design){
       partner.chest.getWorldPosition(chest).applyMatrix4(relative).divideScalar(h);
     }
     const elapsed=tick-(f.reaction?.t??-Infinity);
+    // A separated standing guard needs no compressed-fold search. Keep
+    // the full solve through strikes, holds, falls and moving transitions.
+    contact.relaxed=f.mode==="ready" && !touching && elapsed>=36 && f.age>=12 &&
+      !f.guard && !f.launch && !f.wire && !f.salute && !f.exploring && f.speed<.3;
     const shock=elapsed>=0&&elapsed<36?Math.sin(elapsed*.38)*Math.exp(-elapsed*.09):0;
     const swing=reduced||light?0:.003*shock+.0016*clamp((f.speed??0)/4)*Math.sin((f.distance??0)*5);
     const ease=cut.ease*(1-.24*surface.wet.value);

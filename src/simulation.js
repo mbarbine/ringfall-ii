@@ -1,4 +1,5 @@
 import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
+import {equipmentPolicy,equipped,lockedOut,seatAvailable,beginSeat,advanceSeat,rearHit} from "./held-combat.js";
 import {groundStrikePolicy} from "./ground-strikes.js";
 import {guardPolicy,readsGuard,coverTap,guardEvasion,slipTravel} from "./guard-response.js";
 import {kineticMode,kinetic,knownKineticPolicy,responsive,timing,canGuard,standingReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
@@ -40,7 +41,7 @@ import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js"
 import {liveStruggle,resistance,struggle,struggleBot} from "./struggle.js";
 import {directRoute,perchedDive} from "./direct-routes.js";
 import {landingThrow} from "./first-bell.js";
-import {crawlStep} from "./crawl.js";
+import {crawlStep,diveRollStep,bookDiveRoll} from "./crawl.js";
 import {rushRoute,isSpecial} from "./breakneck.js";
 import { airChoice, flightPlan, profiles, fly, relative, sprintKick, canFlyGrab } from "./breakaway.js";
 import { runningPunch,leapingPunch } from "./run-choice.js";
@@ -281,6 +282,10 @@ export function createMatch(options = {}) {
   if(movementTuning)match.options.movementTuning=movementTuning;
   if(["singles","training"].includes(mode) && options.portableStrikes===portableStrikePolicy)
     match.options.portableStrikes=portableStrikePolicy;
+  if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
+    match.options.equipmentPolicy=equipmentPolicy;
+    match.options.portableStrikes=portableStrikePolicy;
+  }
   if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)
     match.options.guardPolicy=guardPolicy;
   if(mode==="singles" && options.groundStrikes===groundStrikePolicy)
@@ -999,7 +1004,9 @@ function contact(m,f,p,prepared=null) {
   }
   f.hit = true;
   const heldGear = (f.action === "prop" || (m.version>=39 && isEnvMove(f.action))) && heldPiece(m, f.slot);
-  if (heldGear) spendPiece(m, f, heldGear.kind);
+  const rear=heldGear && equipped(m) && !guarding && rearHit(p,Math.atan2(dx,dz));
+  const seat=rear && a.environment?.verb==="thrust" && seatAvailable(m,f,p,heldGear);
+  if (heldGear && !seat) spendPiece(m, f, heldGear.kind);
   if (guarding && parry) {
     catchStrike(m,p,f);
     if(readsGuard(m))p.guardContact.read=guardRead(f);
@@ -1185,6 +1192,15 @@ function contact(m,f,p,prepared=null) {
         p.wear = wear;
         hit.mark = wear[index] >= 0.48;
         if (m.version>=11 && hit.mark) leaveMark(m,p,side,wear[index]);
+      }
+    }
+    if(rear){
+      hit.rear=true;
+      p.reaction.rearGear=a.environment?.verb==="thrust"?"drive":"spin";
+      p.reaction.angle=f.angle;
+      if(seat){
+        if(p.hp>0){beginSeat(m,f,p,hit,objectAPI);return;}
+        spendPiece(m,f,heldGear.kind);
       }
     }
     if (m.version>=8 && f.action==="spear") {
@@ -1811,6 +1827,11 @@ function repairPairs(m) {
 function performAction(m, f, p, input, human=false) {
   let key = input.act;
   if (!key || !p) return;
+  if(equipped(m) && heldPiece(m,f.slot)){
+    if(lockedOut(m,f,key))f.actionRefusal={reason:"hands-full"};
+    else objectAction(m,f,p,input,objectAPI);
+    return;
+  }
   // Rules 39: a dodge press mid-rush checks the rush (the miss-both
   // resolution) while there is still room to stop — see canCheckRush.
   // The press is dead input in every earlier state, so no tape holds it.
@@ -2653,8 +2674,11 @@ function advance(m, f, p, input, human=false) {
   if(m.version>=31 && input.continuation && f.mode==="attack")ready(f);
   if (m.version >= 8) {
     if (f.mode === "down") {
-      scramble(f,input);
-      if(m.version>=38) crawlStep(m,f,p,input,human);
+      if(f.crawl?.roll)diveRollStep(m,f);
+      else {
+        scramble(f,input);
+        if(m.version>=38) crawlStep(m,f,p,input,human);
+      }
       if(kinetic(m) && !m.pin && !m.lock && f.stamina<staminaCap(f))
         f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input,0,responsive(m),timing(m)));
     }
@@ -3589,9 +3613,11 @@ function separate(m) {
       // Ease bent knees apart in neutral without widening committed strikes.
       const neutral=(m.options.spacing==="footwork-v1" || m.options.spacing==="footwork-v2" || m.options.spacing==="footwork-v3") && a.mode==="ready" && b.mode==="ready" &&
         !a.runTicks && !b.runTicks && !a.launch && !b.launch;
-      const clearance=neutral ? .92 : .74;
+      const carrying=equipped(m) && a.mode==="ready" && b.mode==="ready" &&
+        (heldPiece(m,a.slot) || heldPiece(m,b.slot));
+      const clearance=carrying?1.08:neutral ? .92 : .74;
       if (r >= clearance) continue;
-      const gap = Math.max((.74-r)*.5,Math.min(.012,(clearance-r)*.5)),
+      const gap = Math.max((.74-r)*.5,Math.min(carrying?.025:.012,(clearance-r)*.5)),
         ux = r ? dx / r : 1,
         uz = r ? dz / r : 0;
       a.x -= ux * gap;
@@ -4377,7 +4403,7 @@ function pairedMat(m,inputs,freeMount){
 }
 
 const matAPI={nearest,emit,state,ready,terminal,damage:strikeDamage,qualify};
-const objectAPI={state,ready,startMove,emit,terminal,damage:strikeDamage,observeHit,knockdown};
+const objectAPI={state,ready,inputReceipt,cancelPresses,startMove,emit,terminal,damage:strikeDamage,observeHit,knockdown};
 const liveMatAPI={advanceMat,matAPI,inputReceipt};
 // Local training is an explicit entry, never inferred from a tape or room.
 export function stepMountPractice(m,commands={}) {
@@ -4443,6 +4469,20 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
           const d=dist(f,p)||1;
           Object.assign(raw,{act:null,x:(f.x-p.x)/d*.48,z:(f.z-p.z)/d*.48});
         }
+      }
+    }
+    if(equipped(m) && f.mode==="down" && p?.airFrom && !f.crawl?.roll &&
+       (raw.act==="dodge" || !human && p.age===6 && sample(m,f,m.tick,817)<.34) &&
+       bookDiveRoll(m,f,p,raw)){
+      inputReceipt(f,m.tick,raw,"started","dive-roll",{move:"roll"});
+      emit(m,"dive-roll",f,p,"Rolled clear");
+      raw.act=null;
+    }
+    if(equipped(m) && heldPiece(m,f.slot)){
+      if(!human && f.mode==="ready" && p && seatAvailable(m,f,p,heldPiece(m,f.slot)))raw.act="headbutt";
+      if(lockedOut(m,f,raw.act)){
+        inputReceipt(f,m.tick,raw,"rejected","hands-full");
+        raw.act=null;
       }
     }
     if(m.options.mode!=="training")readApproach(m,f,p,raw);
@@ -4525,7 +4565,17 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   gearFlight(m);
   objectTick(m,objectAPI);
   if (m.phase !== "live") return;
-  if (!m.intermission) handlePin(m, inputs);
+  // Pickup can finish on this very tick. Recheck buffered and contextual
+  // commands before the pin, pursuit, mat or grapple schedulers see them.
+  if(equipped(m))for(const f of m.players){
+    const cmd=inputs[f.slot];
+    if(lockedOut(m,f,cmd.act)){
+      inputReceipt(f,m.tick,cmd,"rejected","hands-full");
+      cmd.act=null;
+    }
+  }
+  const seatPair=equipped(m)?advanceSeat(m,inputs,objectAPI):0;
+  if (!m.intermission && !seatPair) handlePin(m, inputs);
   // Read both seats before movement. A second Action cannot be buffered
   // as a new signature or spend stamina twice during one approach.
   if(!m.intermission && m.phase==="live")for(const f of m.players) {
@@ -4610,7 +4660,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     emit(m,"reversal",f,owner,"Fought out of the grip");
   }
   initialGripContests(m,inputs,commands);
-  const matPair=pairedMat(m,inputs,freeMount);
+  const matPair=seatPair || pairedMat(m,inputs,freeMount);
   const paired=matPair | ((!matPair || m.players.length>2) &&
     !m.intermission && m.phase==="live" ? advanceCarries(m,inputs) : 0);
   beginExchange(m);

@@ -1,4 +1,5 @@
 // src/context-command.js
+import {equipped} from "./held-combat.js";
 import {ringside} from "./ringside-kit.js";
 import {previewMatEntry} from "./mat-exchange.js";
 import {canRearHold} from "./grip-control-labels.js";
@@ -44,6 +45,7 @@ export function contextualChoice(m,f,p,input) {
   if(archived)return archived.contextualChoice(m,f,p,input);
   const key=input?.act;
   const choice=(command,word,urgent=false)=>({command,word,urgent});
+  if(key==="action" && equipped(m) && heldPiece(m,f.slot))return choice("prop",input.guard?"Set down":"Drop");
   if(key!=="jump" && key!=="action")return choice(key,null);
   if(m.version<21)return choice(key,key==="jump"?"Jump":"Action");
   if(m.pin?.defender===f.slot && enteringCover(m.pin))return choice("action","Wait");
@@ -100,6 +102,8 @@ export function contextualChoice(m,f,p,input) {
 export function contextualCommand(m,f,p,input) {
   const archived=archivedCommands(m.version);
   if(archived)return archived.contextualCommand(m,f,p,input);
+  if(equipped(m)&&heldPiece(m,f.slot))
+    return input.act==="action"?{...input,act:"prop",requestedAct:"action"}:input;
   if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {
     if(rushRoute(m,f,p,input) && !heldPiece(m,f.slot))return input;
     if(ringside(m)){

@@ -1569,3 +1569,8 @@ dialog p {
     top:var(--context-director-top,calc(var(--top) + 96px));
   }
 }
+
+/* Match the authority while a prop occupies both hands. */
+#game.armed :is(#rough,[data-control="grapple"],[data-control="jump"],
+  [data-control="slam"],[data-control="corner"],[data-control="taunt"],
+  [data-control="dodge"]) {display:none !important}

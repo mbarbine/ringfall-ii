@@ -1,4 +1,6 @@
 // src/ensemble.js
+import {chairPose} from "./chair-spot.js";
+import {activeBody} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
@@ -181,6 +183,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version>=39 && f.mode==="thrown")anticipateRail(actor,f,m);
     if(m.version>=39 && !actor.lightRig)articulatedFall(actor,f,m,reduced);
     else if(m.version>=22)fallMotion(actor,f,m);
+    if(m.version>=39 && !reduced)activeBody(actor,f,m);
     if(m.version>=39 && f.mode==="grounded"){
       const limbs=articulatedMatReaction(actor,f,m);
       if(actor.qualification)actor.qualification.matLimbs=limbs;
@@ -191,6 +194,12 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       finishContacts(actor,m.tick,f);
     }
     fitGroom(actor,actors[f?.target]);
+  }
+  if(m.version>=39){
+    // Solve the seated partner first in either player order.
+    for(const f of m.players)if(f.mode==="seated" || f.mode==="down"&&f.reaction?.seatFall)
+      chairPose(actors[f.slot],f,actors,reduced);
+    for(const f of m.players)if(f.mode==="seating")chairPose(actors[f.slot],f,actors,reduced);
   }
   // Both partners must have finished their pose before mapping palm pressure.
   if(m.version>=39)for(const f of m.players){

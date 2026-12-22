@@ -171,7 +171,7 @@ const sole=new Quaternion(),acrossAxis=new Vector3(1,0,0);
 const pitchBoot=new Quaternion();
 const kneeSurface={tip:0,bend:0};
 const bootLocal=new Quaternion();
-function plantBoot(foot, turn, roll=0, surface=null, orientationWeight=1) {
+export function plantBoot(foot, turn, roll=0, surface=null, orientationWeight=1) {
   if (foot.yaw) turn=sole.setFromAxisAngle(UP,foot.yaw).premultiply(turn);
   pole.set(.09*foot.side,0,1).applyQuaternion(turn);
   solveChain(foot.leg,foot.placed,pole,surface);

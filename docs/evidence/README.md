@@ -1,5 +1,7 @@
 # Evidence library
 
+[Turkey Dome equipment, chair escape and dive recovery](turkey-dome.md) covers both attackers, the held-object controls, replay checks and clothing measurements.
+
 [Cloth contact in deep holds](cloth-contact.md) compares 383 posed frames, including rear holds, powerbomb pickups and two different slam pairings.
 
 [Arena polish](arena-polish-2026-12-22.md) records the current referee, crowd-count and signage corrections, native/GLB regressions, matched views and ordinary-input browser checks.

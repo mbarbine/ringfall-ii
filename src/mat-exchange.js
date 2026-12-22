@@ -1,5 +1,5 @@
-import {stampSurfaceImpact} from "./surface-impact.js";
 // src/mat-exchange.js
+import {stampSurfaceImpact} from "./surface-impact.js";
 // A downed wrestler's simulation origin is at their boots. Project the
 // shoulders from that point and commit to a landing before the opponent rolls.
 import {ringside} from "./ringside-kit.js";
@@ -406,6 +406,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
   const f=m.players.find(a=>a.mode==="mat");
   if(!f) {
     for(const a of m.players) {
+      if(m.options.equipmentPolicy && heldPiece(m,a.slot))continue;
       const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
       if(onTheWayDown(m,a,p,cmd,api))return (1<<a.slot)|(1<<p.slot);
       // Local-only opt-in; ordinary match authority never selects this ID.

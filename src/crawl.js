@@ -1,4 +1,5 @@
 // src/crawl.js
+import {moves} from "./league.js";
 import {bodyOnTable} from "./table.js";
 import {sweptMat} from "./mat-exchange.js";
 
@@ -27,4 +28,33 @@ export function crawlStep(m,f,p,input,human) {
   const to={x:f.x+travel*x/size,z:f.z+travel*z/size};
   if(!sweptMat(m,f,f,to))return;
   f.x=to.x;f.z=to.z;f.distance+=travel;f.stamina=Math.max(0,f.stamina-.036);
+}
+
+// Roll perpendicular to the prone body. A dive keeps its original aim.
+// No immunity window: clearance at the landing tick decides the contact.
+export const rollTicks=22;
+export function canDiveRoll(m,f,p){
+  return f.mode==="down" && !f.wake && !f.cornerLanding && !f.matPlay && !f.crawl?.roll &&
+    !m.pin && !m.lock && !m.standCount && !m.intermission && f.hp>0 && f.stamina>=9 &&
+    f.age>=(f.landed?18:32) && f.duration-f.age>rollTicks+15 && p?.mode==="attack" &&
+    p.target===f.slot && p.airFrom && !p.airFrom.miss && !p.hit &&
+    p.age+8<Math.ceil(moves[p.action]?.anticipationDuration*60) && !bodyOnTable(m,f);
+}
+export function bookDiveRoll(m,f,p,cmd){
+  if(!canDiveRoll(m,f,p))return false;
+  const x=Math.cos(f.angle),z=-Math.sin(f.angle);
+  const stick=x*cmd.x+z*cmd.z;
+  const side=Math.sign(Math.abs(stick)>.2?stick:x*(p.x-f.x)+z*(p.z-f.z))||1;
+  const dx=1.52*side*x,dz=1.52*side*z;
+  if(!sweptMat(m,f,f,{x:f.x+dx,z:f.z+dz}))return false;
+  f.crawl={t:m.tick,phase:0,weight:0,roll:{side,dx,dz,x:f.x,z:f.z}};
+  f.stamina-=9;
+  return true;
+}
+export function diveRollStep(m,f){
+  const r=f.crawl.roll,u=Math.min(1,(m.tick-f.crawl.t+1)/rollTicks);
+  const travel=u*u*(3-2*u);
+  f.x=r.x+r.dx*travel;
+  f.z=r.z+r.dz*travel;
+  if(u>=1)delete f.crawl;
 }

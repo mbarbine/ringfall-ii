@@ -50,6 +50,10 @@ export function bindClothContact(pattern,cloth,body,bones){
 
   const graph=connect(g,inside,h);
   const against=groups.map((_,s)=>anchors.filter(a=>a.group!==s&&(s>=3?a.group>=3:a.group!==3)));
+  // A support query compares |v-a|²-r². Drop the common |v|² and
+  // pack the four plane coefficients once per pose, not once per vertex.
+  const banks=[...groups,...against,anchors];
+  for(const bank of banks)bank.planes=new Float64Array(4*bank.length);
   const mesh={graph,against,anchors,groups,world,section,count,start,inside,rest,h,
     prepare,commit,clear,bounds:new Float32Array(6)};
   mesh.folds=foldConstraints(mesh,g);
@@ -64,6 +68,13 @@ export function bindClothContact(pattern,cloth,body,bones){
     for(const a of anchors){
       a.point.copy(a.local).applyMatrix4(a.bone.matrixWorld);
       a.r2=(a.radius*scale)**2;
+    }
+    for(const bank of banks){
+      const c=bank.planes;
+      for(let i=0;i<bank.length;i++){
+        const {point:{x,y,z},r2}=bank[i],j=4*i;
+        c[j]=x;c[j+1]=y;c[j+2]=z;c[j+3]=.5*(x*x+y*y+z*z-r2);
+      }
     }
     const weight=cloth.morphTargetInfluences[0],p=position.array;
     for(let i=0;i<count;i++){
@@ -147,40 +158,49 @@ function connect(g,inside,h){
       joins[a].add(b);joins[b].add(a);
     }
   }
-  const row=new Uint32Array(joins.length+1),list=[];
+  const row=new Uint32Array(joins.length+1),list=[],active=[];
   for(let i=0;i<joins.length;i++){
+    if(joins[i].size)active.push(i);
     for(const b of joins[i])list.push(3*b);
     row[i+1]=list.length;
   }
-  return {row,list:Uint16Array.from(list),blend,rep,facing,tmp:new Float32Array(3*cut.count)};
+  return {row,active:Uint16Array.from(active),list:Uint16Array.from(list),blend,rep,facing,tmp:new Float32Array(3*cut.count)};
 }
 
 // Jacobi passes spread compression across the welded fabric. Every vertex
 // samples the same buffer, independent of the order of the mesh indices.
 function relax(m,passes){
-  const {row,list,blend,tmp}=m.graph,p=m.world;
+  const {row,list,active,blend,tmp}=m.graph;
+  // Welded neighbours are all active. Ping-pong the two scratch buffers
+  // and leave seam copies to commit(), which follows the exterior vertex.
   for(let pass=0;pass<passes;pass++){
-    tmp.set(p);
-    for(let i=0;i<m.count;i++){
-      const end=row[i+1],n=end-row[i];if(!n)continue;
+    const src=pass%2?tmp:m.world,p=pass%2?m.world:tmp;
+    for(let k=0;k<active.length;k++){
+      const i=active[k],end=row[i+1],n=end-row[i];
       let x=0,y=0,z=0;
       for(let j=row[i];j<end;j++){
-        const b=list[j];x+=tmp[b];y+=tmp[b+1];z+=tmp[b+2];
+        const b=list[j];x+=src[b];y+=src[b+1];z+=src[b+2];
       }
       const a=3*i,w=blend[i];
-      p[a]+=w*(x/n-p[a]);p[a+1]+=w*(y/n-p[a+1]);p[a+2]+=w*(z/n-p[a+2]);
+      p[a]=src[a]+w*(x/n-src[a]);
+      p[a+1]=src[a+1]+w*(y/n-src[a+1]);
+      p[a+2]=src[a+2]+w*(z/n-src[a+2]);
     }
+  }
+  if(passes%2)for(let k=0;k<active.length;k++){
+    const a=3*active[k];
+    m.world[a]=tmp[a];m.world[a+1]=tmp[a+1];m.world[a+2]=tmp[a+2];
   }
 }
 
 function closest(group,x,y,z){
-  let winner,score=Infinity;
-  for(let i=0;i<group.length;i++){
-    const a=group[i],p=a.point;
-    const gap=(p.x-x)**2+(p.y-y)**2+(p.z-z)**2-a.r2;
-    if(gap<score){score=gap;winner=a;}
+  let winner=0,score=-Infinity;
+  const c=group.planes;
+  for(let i=0;i<c.length;i+=4){
+    const value=c[i]*x+c[i+1]*y+c[i+2]*z-c[i+3];
+    if(value>score){score=value;winner=i;}
   }
-  return winner;
+  return group[winner>>2];
 }
 
 // A vertex can be buried too deeply for a local triangle test after a seek.
@@ -236,12 +256,16 @@ export function resolveClothContact(actors){
   for(const actor of actors){
     const garment=actor.ringwear,m=garment?.contact;
     if(!m)continue;
-    const passes=actor.lightRig?2:5;
+    const free=m.relaxed && !actors.some(a=>{
+      const other=a.ringwear?.contact;
+      return other && other!==m && overlaps(m.bounds,other.bounds);
+    });
+    const passes=actor.lightRig?(free?1:2):5;
     relax(m,passes);
     project(m);
     const compressed=partners(m,actors);
     // Performance mode retains the panel and partner constraints.
-    if(!actor.lightRig)m.folds();
+    if(!actor.lightRig && !free)m.folds();
     relax(m,passes);
     // Smoothing can pull a compressed surface back across the other fighter.
     if(compressed&&partners(m,actors))relax(m,1);

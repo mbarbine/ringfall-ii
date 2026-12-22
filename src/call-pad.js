@@ -1,4 +1,6 @@
 // src/call-pad.js
+import {canDiveRoll} from "./crawl.js";
+import {equipped,escapeBy} from "./held-combat.js";
 import {ropeAdvice} from "./rope-exchange.js";
 import {mountBudget,mountCosts} from "./free-mount.js";
 import {canRearHold} from "./grip-control-labels.js";
@@ -96,6 +98,12 @@ function ownedGripCalls(m,f,p,guard) {
 
 export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || m.version>=39 && (m.result || m.phase!=="live"))return [];
+  if(equipped(m)){
+    if(f.mode==="seated")return f.age<escapeBy?[call("Slip chair","dodge")]:[];
+    if(f.mode==="seating")return [];
+    if(canDiveRoll(m,f,p))return [call("Roll clear","dodge")];
+    if(gear)return objectContext(m,f,p,guard)?.calls??[];
+  }
   const arena=arenaContextCalls(m,f,p,guard);
   // A retained prop does not disable native dives or rope recovery. The
   // committed arena state takes over until the wrestler returns to ready.

@@ -1129,7 +1129,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const air=f.flight?flightPose(a,f,a.rules>=39 && partner && f.flight.jumpHandoff ?
     Math.max(0,ringHeight(f)-ringHeight(partner)):0):null;
   if(f.spring)springPose(a,f,wind);
-  if(a.rules>=39)objectBody(a,f,gear);
+  if(a.rules>=39)objectBody(a,f,gear,!!card?.options?.equipmentPolicy);
   const strikeSide = air ? air.side :
     f.action === "right_hook"
       ? 1
@@ -1778,7 +1778,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, Math.max(blend * (1 - sprint),a.guardRead?.load??0));
-  if(a.rules>=39)objectHands(a,f,gear);
+  if(a.rules>=39)objectHands(a,f,gear,card?.options?.equipmentPolicy?range:Infinity);
   if(a.rules>=39 && f.ropeLine)anchorApron(a,f,u);
 }
 

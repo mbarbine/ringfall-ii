@@ -1,4 +1,5 @@
 // src/gallery.js
+import {ringsideImpact,recoilFromSeat} from "./front-row.js";
 import {tourShirts} from "./band-shirts.js";
 import {blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
@@ -141,6 +142,8 @@ export function buildGallery(group,scene,v,id) {
       // Sample the shared observed-event timeline once for this gallery.
       const directed=m.version>=39&&studio.crowd>0;
       if(directed)crowdAttention(m,attentionFrame);
+      const impact=directed && !reduced && ringsideImpact(m);
+      review.retreating=0;
       review.tick=m.tick;review.seed=m.options.seed;review.activeInstances=review.reacting=0;
       review.compact=!!compact;review.reduced=!!reduced;review.samples.length=0;
       for(const kind of Object.keys(review.moods))review.moods[kind]=0;
@@ -265,11 +268,16 @@ export function buildGallery(group,scene,v,id) {
           let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           if(!settle && !watchLift && !flight)
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
-          body.setXYZW(slot,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
+          const scatter=recoilFromSeat(s,impact,m.tick);
+          if(!cut && scatter>.04)review.retreating++;
+          body.setXYZW(slot,gesture.lean-.23*scatter,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
-          const retreat=settle?0:.27*near*Math.max(reaction,watchLift?.64:0);
-          const stepX=-Math.sin(s.yaw)*retreat;
-          const stepZ=-Math.cos(s.yaw)*retreat;
+          // Stay on the riser. Split laterally away from the impact as
+          // the front fans draw back. Adjacent seats keep their ordering.
+          const retreat=settle?0:Math.max(.27*near*Math.max(reaction,watchLift?.64:0),.32*scatter);
+          const side=scatter?.28*scatter*Math.tanh((s.x-impact.x)*Math.cos(s.yaw)-(s.z-impact.z)*Math.sin(s.yaw)):0;
+          const stepX=-Math.sin(s.yaw)*retreat+Math.cos(s.yaw)*side;
+          const stepZ=-Math.cos(s.yaw)*retreat-Math.sin(s.yaw)*side;
           s.renderY=s.level-y*height;
           dummy.position.set(s.x+stepX,s.renderY,s.z+stepZ);
           dummy.rotation.set(0,yaw,0,"YXZ");

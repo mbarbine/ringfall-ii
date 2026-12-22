@@ -2,7 +2,7 @@
 // Vertex against face contacts on the posed outer fabric. A welded seam is
 // one particle. The turned edge follows its matching rim in the final pass.
 // Metres. Deep overlaps are handled by the panel constraints before this pass.
-const reach=.009,gap=.004,cellsPerMetre=25;
+const reach=.009,gap=.004,cellsPerMetre=30;
 const hash=(x,y,z)=>(x+37*y+1369*z)&32767;
 export function foldConstraints(mesh,g){
   const {world:p,rest,graph,inside,count,h}=mesh;

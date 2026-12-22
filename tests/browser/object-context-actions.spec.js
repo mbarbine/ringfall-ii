@@ -157,12 +157,23 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
   const log=monitor(page),journey=[];
   try{
     const initial=await start(page);await acquire(page,kind,journey);
-    const name=kind==='chair'?'Chair':'Bin';
+    await expect(page.locator('#game')).toHaveClass(/armed/);
+    await expect(page.locator('.buttons [data-control=grapple]:visible')).toHaveCount(0);
+    await expect(page.locator('#rough')).toBeHidden();
+    if(kind==='chair' && verb==='sweep'){
+      for(const [key,act] of [['l','grapple'],['n','slam']]){
+        await page.keyboard.press(key);
+        await expect.poll(async()=>(await report(page,false)).receipts.some(r=>
+          r.slot===0 && r.act===act && r.status==='rejected' && r.reason==='hands-full'),poll).toBe(true);
+      }
+      expect(prop(await report(page),kind).owner).toBe(0);
+      expect(actor(await report(page)).mode).toBe('ready');
+    }
     await expect(page.locator('#calls button:visible')).toHaveCount(4);
-    await expect(page.locator('.buttons [data-primary][data-control=kick]')).toHaveText('Throw '+kind);
+    await expect(page.locator('.buttons [data-primary][data-control=kick]')).toHaveText('Throw');
     await capture(page,info,'01-'+kind+'-choices',log,{journey});
     const uses=prop(await report(page),kind).uses;
-    const dropped=await tapCall(page,'Drop '+kind,'prop');
+    const dropped=await tapCall(page,'Drop','prop');
     await expect.poll(async()=>prop(await report(page),kind).owner,poll).toBe(null);
     expect(prop(await report(page),kind).uses).toBe(uses);
     expect(count(await report(page),'gear-drop')).toBe(count(dropped.before,'gear-drop')+1);
@@ -170,7 +181,7 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
     await acquire(page,kind,journey);
     await page.keyboard.down('i');
     let placed;
-    try{placed=await tapCall(page,'Set '+kind,'prop');}
+    try{placed=await tapCall(page,'Set down','prop');}
     finally{await page.keyboard.up('i');}
     await expect.poll(async()=>prop(await report(page),kind).braced,poll).toBe(true);
     expect(prop(await report(page),kind).owner).toBe(null);
@@ -197,10 +208,14 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
     let strike;
     if(verb==='thrust'){
       const primary=page.locator('#hardline');
-      await expect(primary).toHaveText('Thrust');
-      await expect(page.locator('#moves-tray [data-control=headbutt]')).toHaveText('Thrust');
-      strike=await tapCall(page,'Thrust','headbutt',move,primary,kind==='chair'?'h':null);
-    }else strike=await tapCall(page,name+' '+verb,'punch',move);
+      await expect(primary).toHaveText('Shove');
+      await expect(page.locator('#moves-tray [data-control=headbutt]')).toHaveText('Shove');
+      strike=await tapCall(page,'Shove','headbutt',move,primary,kind==='chair'?'h':null);
+    }else if(verb==='overhead'){
+      await page.keyboard.down('i');
+      try{strike=await tapCall(page,'Overhead swing','punch',move);}
+      finally{await page.keyboard.up('i');}
+    }else strike=await tapCall(page,'Swing','punch',move);
     const strikeVisual=await visualMove(page,move,strike.started);
     await expect.poll(async()=>count(await report(page),'gear-hit'),poll).toBe(count(strike.before,'gear-hit')+1);
     await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
@@ -214,7 +229,7 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
 
     const rival=(await report(page)).latest.players[1];
     await walkTo(page,rival.x-3.1,rival.z,.2);
-    const thrown=await tapCall(page,'Throw '+kind,'throw','prop_throw');
+    const thrown=await tapCall(page,'Throw','throw','prop_throw');
     const throwVisual=await visualMove(page,'prop_throw',thrown.started);
     await expect.poll(async()=>count(await report(page),'gear-throw'),poll).toBe(count(thrown.before,'gear-throw')+1);
     await expect.poll(async()=>count(await report(page),'gear-hit'),poll).toBe(count(thrown.before,'gear-hit')+1);
@@ -228,7 +243,7 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
     expect(r.receipts.filter(e=>e.slot===0&&e.pressId===thrown.started.pressId&&e.status==='started')).toHaveLength(1);
     expect(r.latest.players[1].hp).toBeLessThan(thrown.before.latest.players[1].hp);
     expect(prop(r,kind).owner).toBe(null);expect(prop(r,kind).uses).toBe(uses-2);
-    await expect(page.locator('#hardline')).not.toHaveText('Thrust');
+    await expect(page.locator('#hardline')).not.toHaveText('Shove');
     expect(r.metadata.seed).toBe(initial.metadata.seed);
     expect(count(r,'cover')).toBe(0);expect(count(r,'round')).toBe(0);
     expect(r.receiptTotals[0].started).toBe(7);

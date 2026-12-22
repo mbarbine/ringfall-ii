@@ -111,7 +111,7 @@ export function loosePiece(m, f, radius = 1.25) {
   for (const o of m.objects ?? []) {
     if (
       !equipment[o.kind].portable ||
-      o.pickup ||
+      o.seat || o.pickup ||
       o.flight ||
       o.brokenAt != null ||
       o.owner != null ||

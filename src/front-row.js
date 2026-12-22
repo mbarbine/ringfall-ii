@@ -36,14 +36,36 @@ function joints(fan) {
   }).filter(Boolean);
 }
 
+// The front row backs out of the splash zone, then returns to the same
+// assigned seats. Event coordinates survive camera cuts and replay seeks.
+export function recoilFromSeat(seat,impact,tick){
+  if(!impact)return 0;
+  const distance=Math.hypot(seat.x-impact.x,seat.z-impact.z);
+  const age=tick-impact.t-1.4*distance;
+  if(distance>=8||age<0||age>102)return 0;
+  const approach=clamp(age/13),returning=clamp((age-32)/70);
+  return clamp((8-distance)/5)*(1-(1-approach)**2)*(1-returning*returning*(3-2*returning));
+}
+
+export function ringsideImpact(m){
+  if(m.version<39)return;
+  const e=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<116 &&
+    (e.type==="dive-miss" && e.contact?.surface==="floor" ||
+      e.type==="gear-break" && e.prop==="chair" && Number.isFinite(e.x) ||
+      e.type==="break" && m.table?.broken));
+  if(!e)return;
+  return e.type==="break"?{x:m.table.x,z:m.table.z,t:e.t}:e.contact??e;
+}
+
 export function drawFrontRow(set,m,heat,reduced) {
   const frame=crowdAttention(m,set.frontAttention??={});
   const settled=reduced||studio.crowd===0;
+  const location=!settled && ringsideImpact(m);
   for(const [index,f] of set.fans.entries()) {
     const seed=m.options.seed,count=m.players.length;
     if(f.bookingSeed!==seed || f.bookingCount!==count) {
       f.bookingSeed=seed;f.bookingCount=count;
-      f.seat={x:f.group.position.x,z:f.group.position.z,level:f.base,row:0,index:1000+index};
+      f.seat={x:f.seat?.x??f.group.position.x,z:f.seat?.z??f.group.position.z,level:f.base,row:0,index:1000+index};
       f.seat.fan=crowdIdentity(seed,f.seat.index,count,f.seat);
     }
     const fan=f.seat.fan;
@@ -77,7 +99,12 @@ export function drawFrontRow(set,m,heat,reduced) {
     const focus=read.cue??frame;
     const direction=Math.atan2(focus.x-f.seat.x,focus.z-f.seat.z)-f.angle;
     const turn=Math.atan2(Math.sin(direction),Math.cos(direction));
-    f.group.rotation.x=pose.lean;
+    const step=recoilFromSeat(f.seat,location,m.tick);
+    const away=step?Math.atan2(f.seat.x-location.x,f.seat.z-location.z):0;
+    f.group.position.x=f.seat.x+.64*step*Math.sin(away);
+    f.group.position.z=f.seat.z+.64*step*Math.cos(away);
+    f.retreat=step;
+    f.group.rotation.x=pose.lean-.22*step;
     f.group.rotation.y=f.angle+clamp(turn,-.44,.44)*(settled?0:.22+.52*read.strength)+pose.turn;
     f.group.scale.y=1;
     f.group.position.y=f.base+pose.lift;

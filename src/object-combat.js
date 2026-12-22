@@ -1,5 +1,6 @@
-import {sections} from "./ringside-kit.js";
 // src/object-combat.js
+import {sections} from "./ringside-kit.js";
+import {equipped,rearHit} from "./held-combat.js";
 // The authority owns acquisition, release, swept contact and the resting prop.
 // Presentation samples these trajectories; it never manufactures a hit.
 import {equipment, heldPiece, loosePiece, updatePiece, releasePiece} from "./environment.js";
@@ -185,6 +186,10 @@ function impact(m,obj,air,point,target,hooks) {
     else hooks.state(target,"stun",26);
     target.reaction={t:m.tick,duration:24,angle:air.angle,travel:.32,impulse:.96,
       mode:prone?"ground":"reel",side:air.side??1,zone:e.zone,settle:18};
+    if(equipped(m) && !prone && rearHit(target,air.angle)){
+      e.rear=true;
+      target.reaction.rearGear="drive";
+    }
     hooks.terminal(m,source,target);
   }
   return guard;
@@ -212,6 +217,7 @@ export function objectTick(m,hooks,{damage=true}={}) {
       } else if(m.tick>=obj.pickup.at) {
         updatePiece(m,obj.kind,{owner:f.slot,pickup:null,braced:false,settle:null,
           releasedAt:null,releasedFrom:null,releasedFlight:null});
+        if(equipped(m))hooks.cancelPresses(f,m.tick,"hands-full");
         hooks.emit(m,"pickup",f,null,equipment[obj.kind].name);
       }
       continue;
@@ -328,6 +334,7 @@ export function sampleObjectFrames(previous,next,tick,k) {
         return {...obj,owner:null,flight:obj.releasedFlight,settle:null,brokenAt:null};
       return obj;
     }
+    if(old.seat && !obj.seat)return tick>=(obj.brokenAt??obj.releasedAt)?obj:old;
     // A settling record persists over many room packets. Its original tick
     // is not a new transition; interpolate the authority positions instead.
     // A new bounce, apron crossing, acquisition or fracture stays discrete.
@@ -340,7 +347,7 @@ export function sampleObjectFrames(previous,next,tick,k) {
       const fraction=clamp(k,0,1);
       return {...(finished?obj:old),x:old.x+(obj.x-old.x)*fraction,z:old.z+(obj.z-old.z)*fraction};
     }
-    const boundary=obj.brokenAt??obj.settle?.t??obj.flight?.t??obj.windup?.t??
+    const boundary=obj.brokenAt??obj.seat?.t??obj.settle?.t??obj.flight?.t??obj.windup?.t??
       (old.pickup && obj.owner===old.pickup.slot?old.pickup.at:obj.pickup?.t);
     if(Number.isFinite(boundary))return tick>=boundary?obj:old;
     if(old.owner===obj.owner && !old.flight && !obj.flight && old.outside===obj.outside)

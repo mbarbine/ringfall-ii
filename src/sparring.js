@@ -39,6 +39,10 @@ export function sparring(actor,f,partner,tick,range,venue){
   const weight=room*smooth((range-1.07)/.63)*(1-smooth(actor.motion.travel/.68));
   if(!weight || !profile)return null;
   const [high,wide,measure,load,blade,beat]=profile;
+  // Measure and load already belong to the inherited motion. Vary the
+  // planted base with the same profile, without sliding either foot on a beat.
+  actor.motion.stagger+=weight*(measure-.065)*.7;
+  actor.motion.width+=weight*wide*.44;
   const t=tick*2*Math.PI/beat+f.slot*2.13+beat*.39;
   const scale=actor.reducedMotion?0:1;
   const rock=Math.sin(t)*scale, weave=Math.sin(.53*t+.7)*scale;

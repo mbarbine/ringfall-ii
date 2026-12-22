@@ -133,6 +133,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
   };
 }
 const wood = new T.Color(0x936439),
+  seatPad = new T.Color(0x26272c),
   metal = new T.Color(0x787e83);
 export function drawEquipment(set, m, actors, reduced=false) {
   if (!set) return;
@@ -157,6 +158,14 @@ export function drawEquipment(set, m, actors, reduced=false) {
     model.scale.set(1, 1, 1);
     model.rotation.set(0, model.userData.baseAngle ?? 0, 0,"XYZ");
     model.position.set(obj.x, ground, obj.z);
+    if(obj.seat){
+      const u=reduced?1:Math.min(1,Math.max(0,(m.tick-obj.seat.t)/12));
+      model.rotation.set(.24*(1-u),obj.restAngle,0,"YXZ");
+      model.position.y+=.39*(1-u)**2;
+      model.position.x-=.27*Math.sin(obj.restAngle)*(1-u);
+      model.position.z-=.27*Math.cos(obj.restAngle)*(1-u);
+      continue;
+    }
     if(m.version>=31 && obj.owner==null && !obj.flight && obj.brokenAt==null && obj.restTilt!=null) {
       if(m.version>=39 && model.userData.supportBounds){
         const pose=settlePresentation(obj,m.tick,ground,reduced);
@@ -186,6 +195,28 @@ export function drawEquipment(set, m, actors, reduced=false) {
     if (broken) {
       const u = reduced&&m.version>=39?1:Math.min(1,Math.max(0,(m.tick-obj.brokenAt)/27)),
         pallet = obj.kind === "pallet";
+      if(obj.shattered){
+        // Reuse the shared debris pool. Seat, back, crossbars, four legs.
+        model.visible=false;
+        const progress=1-(1-u)**2;
+        for(let i=0;i<8 && k<fragments.instanceMatrix.count;i++){
+          const dir=obj.restAngle+i*2.399,side=i%2?1:-1;
+          const radius=.13+progress*(.56+.14*(i%4));
+          const height=i===0?.46:i===1?.76:i<4?.41:.24;
+          const pitch=(i===1||i>=4?Math.PI/2:0)*(1-progress)+side*.76*Math.sin(Math.PI*u);
+          const length=i===0?.4:i===1?.24:i>=4?.54:.04;
+          dummy.position.set(obj.x+Math.sin(dir)*radius,
+            ground+.035+height*(1-u)+.32*Math.sin(Math.PI*u)+.5*length*Math.abs(Math.sin(pitch)),
+            obj.z+Math.cos(dir)*radius);
+          dummy.rotation.set(pitch,dir+side*progress*1.4,0,"YXZ");
+          dummy.scale.set(i<4?.43:.032,i<2?.052:.034,length);
+          if(u>.48)clearDebris(dummy.position,actors,m.players,.24);
+          dummy.updateMatrix();
+          fragments.setMatrixAt(k,dummy.matrix);
+          fragments.setColorAt(k++,i<2?seatPad:metal);
+        }
+        continue;
+      }
       model.visible = !pallet;
       if (obj.kind==="bin") {
         // A crushed can slides out of the landing area. Reconstruct its
@@ -303,6 +334,16 @@ export function drawEquipment(set, m, actors, reduced=false) {
         // so a tilted pair stays attached through turns and follow-through.
         // The seat projects beyond the rail. Tip the feet back around both
         // palms when the fitted torso leans into the drive. Never add reach.
+        if(!section && p.mode==="ready" && m.options?.equipmentPolicy){
+          // Roll the projecting seat back around the rail in close quarters.
+          const axisX=Math.sin(p.angle),axisZ=Math.cos(p.angle);
+          for(const rival of m.players){
+            if(rival===p||rival.outside!==p.outside||rival.eliminated)continue;
+            const x=rival.x-p.x,z=rival.z-p.z,d=x*axisX+z*axisZ;
+            if(d>0 && Math.abs(x*axisZ-z*axisX)<.55)
+              model.rotation.x=Math.max(model.rotation.x,Math.min(.51,.15+1.35*(1.27-d)));
+          }
+        }
         const chest=!section && thrust && actors[p.target]?.bones?.chest;
         if(chest && thrust.reach>0){
           chest.getWorldPosition(grip);
