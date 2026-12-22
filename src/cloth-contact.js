@@ -190,7 +190,7 @@ export function bindClothContact(pattern,cloth,body,bones){
     }
     if(fitted)for(let i=0;i<twins.length;i+=2){
       const k=twins[i],j=twins[i+1];
-      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<.00005**2){
+      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<.0005**2){
         world[k]=world[j];world[k+1]=world[j+1];world[k+2]=world[j+2];
         p[k]=p[j];p[k+1]=p[j+1];p[k+2]=p[j+2];
       }

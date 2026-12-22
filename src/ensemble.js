@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {surfaceContact} from './surface-contact.js';
 import {supportBrokenTable} from './board-footing.js';
 import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
@@ -52,6 +53,7 @@ import { heldPiece } from "./environment.js";
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true, reduced = false) {
+  if(!extended(m))surfaceContact(actors,m);
   if(m.version<39)for(const actor of actors)if(actor?.ringwear?.cloth.visible){
     actor.ringwear.cloth.visible=false;
     actor.ringwear.contact.clear();
@@ -239,4 +241,5 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones,true);
   }
   if(m.version>=39)resolveClothContact(actors,meshClimb(m),extended(m)&&!reduced?m.tick:null);
+  if(extended(m))surfaceContact(actors,m);
 }
