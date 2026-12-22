@@ -39,7 +39,10 @@ export function matPhase(f, style) {
   const recoil = impact < 0 || impact > 18 ? 0 : Math.sin(impact*Math.PI/18)*Math.exp(-impact/10);
   const sit = smooth(rise/.43), kneel = smooth((rise-.27)/.43), drive = smooth((rise-.6)/.4);
   const lift = Math.sin(Math.PI*smooth(rise));
-  const protect=catchFall || f.wake ? 0 : smooth((impact-4)/17)*(1-smooth(rise/.35))*
+  // Keep the protecting hand through the first rolling get-up frame.
+  // Clearing it on the input tick sends the wrist straight across the ribs.
+  const rolling=f.rules>=39 && f.wake && (f.wake.x||f.wake.z);
+  const protect=catchFall || f.wake && !rolling ? 0 : smooth((impact-4)/17)*(1-smooth(rise/.35))*
     (.81+.13*Math.sin(impact*.179)+.06*Math.cos(impact*.27));
   // The sit-up takes over the lift already supplied by the crawl. Otherwise
   // both poses pitch the trunk forward while the last stroke winds down.

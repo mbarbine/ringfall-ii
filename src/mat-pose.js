@@ -11,6 +11,7 @@ import {fitKnee} from "./knee-hinge.js";
 import {cupHand} from "./grip-fit.js";
 import {groundStrikes} from "./ground-strikes.js";
 import {groundPose} from "./local-ground-stomp.js";
+import {clearsDrop} from "./ground-roll.js";
 import {groundContactResponse,groundFollow} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
@@ -74,7 +75,8 @@ export function matMotion(a,f) {
   const side=free?g.freeStrike?.side??last?.side??g.side:beat===66?-g.side:g.side;
   const accent=g.finale && t>=g.finale?1.42:1;
   const shock=t>=g.impact?accent*Math.exp(-(t-g.impact)/7)*Math.sin((t-g.impact)*.46):0;
-  const turn=g.evade && (a.rules<39||a.reducedMotion) ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
+  const turn=g.evade && (a.rules<39||a.reducedMotion||!clearsDrop(g))
+    ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
   if(f.mode==="grounded") {
     const tug=drag?smooth((t-9)/13)*(1-smooth((t-55)/18)):0;
     const slide=id==="pull_out"?smooth((t-35)/19):0;

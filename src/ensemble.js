@@ -209,7 +209,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       releaseRail(actor,f,m);
       flightSupport(actor,f);
       finishContacts(actor,m.tick,f);
-      if(!reduced)groundRoll(actor,f);
+      if(!reduced)groundRoll(actor,f,m.tick);
       if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
       if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);
       if(extended(m)&&["throw","thrown","carried","carrier"].includes(f.mode))releaseTwist(actor);

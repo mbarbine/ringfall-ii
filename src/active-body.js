@@ -3,7 +3,6 @@ import {Vector3} from "three";
 import {smooth} from "./motion.js";
 import {fallTicks} from "./landing-response.js";
 import {freeClimb} from "./support-map.js";
-import {rollTicks} from "./crawl.js";
 
 // A driven pelvis/torso/head chain. Reintegrate from the original impulse
 // rather than the preceding render, so scrubbing and frame drops are safe.
@@ -29,7 +28,7 @@ export function bodyResponse(age,mass,impulse,ground,drive){
   }
   return {hip,chest,head,h};
 }
-const point=new Vector3(),anchor=new Vector3(),axis=new Vector3(0,0,1);
+const point=new Vector3();
 export function support(a){
   const floor=a.root.position.y;
   let lift=0;
@@ -43,17 +42,8 @@ export function support(a){
 
 export function activeBody(a,f,m){
   const ground=f.mode==="down",r=f.reaction;
-  if(ground&&f.crawl?.roll){
-    const u=smooth((m.tick-f.crawl.t+1)/rollTicks);
-    // Rotate about the long axis through the pelvis, not the boot origin.
-    a.bones.pelvis.getWorldPosition(anchor);
-    a.pivot.rotateOnWorldAxis(axis,-2*Math.PI*f.crawl.roll.side*u);
-    a.bones.pelvis.getWorldPosition(point);
-    a.pivot.position.y+=anchor.y-point.y;
-    a.pivot.position.x+=(anchor.x-point.x)*Math.cos(a.root.rotation.y)-(anchor.z-point.z)*Math.sin(a.root.rotation.y);
-    support(a);
-    return;
-  }
+  // groundRoll fits all rolling recoveries after secondary motion.
+  if(ground&&f.crawl?.roll)return;
   if(!ground && (f.mode!=="stun"||!r||r.t!==f.actionStartedAt))return;
   if(ground&&(f.wake||f.matPlay||m.pin||f.cornerLanding))return;
   const contact=f.dropHeight!=null && freeClimb(m)?fallTicks(f.dropHeight):f.landed?0:24;

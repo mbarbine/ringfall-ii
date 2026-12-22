@@ -2,16 +2,32 @@
 import {Vector3,Quaternion} from 'three';
 import {solveChain} from './contact.js';
 import {smooth} from './motion.js';
+import {rollTicks} from './crawl.js';
+import {actions,clearsMatContact} from './mat-exchange.js';
 
 const hip=new Vector3(),after=new Vector3(),tip=new Vector3(),goal=new Vector3();
 const pole=new Vector3(),localHip=new Vector3(),rotation=new Quaternion();
+const originalPole=new Vector3(),origin=new Vector3();
 const surface={tip:0,bend:0};
+
+// A late roll can be caught. Keep that contact on the original fitted
+// body instead of moving the defender a second time after the strike fit.
+export function clearsDrop(g){
+  return !!g?.evade && (g.landed==null
+    ? clearsMatContact(actions[g.id]?.contact-g.evade) : !g.landed);
+}
 
 // Evades cross the mat in fifteen ticks. A steered get-up covers less
 // ground and transfers weight onto a posting elbow before the knee rises.
-export function rollPhase(f){
+export function rollPhase(f,tick){
+  if(f.mode==='down'&&f.crawl?.roll&&Number.isFinite(tick)){
+    // The dive dodge travels 1.52 m over the authority's whole roll.
+    const t=(tick-f.crawl.t+1)/rollTicks;
+    if(t<=0||t>=1)return;
+    return {side:f.crawl.roll.side,angle:2*Math.PI*smooth(t),load:Math.sin(Math.PI*t),evade:true};
+  }
   const g=f.matPlay;
-  if(f.mode==='grounded'&&g?.evade){
+  if(f.mode==='grounded'&&clearsDrop(g)){
     const t=(f.age-g.evade)/15;
     if(t<=0||t>=1)return;
     return {side:g.roll,angle:2*Math.PI*smooth(t),load:Math.sin(Math.PI*t),evade:true};
@@ -28,8 +44,8 @@ export function rollPhase(f){
   return {side,angle:1.52*load,load,evade:false};
 }
 
-export function groundRoll(actor,f){
-  const phase=rollPhase(f);
+export function groundRoll(actor,f,tick){
+  const phase=rollPhase(f,tick);
   if(!phase||actor.reducedMotion)return;
   const {side,angle,load,evade}=phase;
   const {pivot,bones,root}=actor;
@@ -64,6 +80,12 @@ export function groundRoll(actor,f){
       goal.lerp(tip,1-load);
       goal.y=Math.max(surface.tip,goal.y);
       pole.set(lateral*(arm?.6:.35),arm?.15:1,arm?1:-.35).applyQuaternion(rotation);
+      // Release the bend plane together with the hand and foot targets.
+      // Otherwise the trailing knee flips when the get-up takes over.
+      if(!evade){
+        chain.lower.getWorldPosition(originalPole).sub(chain.upper.getWorldPosition(origin)).normalize();
+        pole.normalize().lerp(originalPole,1-smooth(load/.55));
+      }
       solveChain(chain,goal,pole,surface);
     }
   }
