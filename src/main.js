@@ -973,6 +973,8 @@ function switchPage(page) {
   $("desk").hidden = page !== "desk";
   $("archive").hidden = page !== "archive";
   $("game").hidden = page !== "game";
+  // Keep covered navigation out of keyboard and assistive-technology focus.
+  document.querySelector(".mast").inert = page === "game";
   document
     .querySelectorAll("[data-page]")
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
