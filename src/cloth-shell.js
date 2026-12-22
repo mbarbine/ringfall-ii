@@ -3,6 +3,7 @@
 // all nine edge pairs as separating axes. An edge can pierce a fold even
 // when neither endpoint is within the point/face search radius.
 const scale=28,margin=.00016;
+const refits=[0,5,8,14,18,26,48];
 const hash=(i,j,k)=>(i+41*j+1681*k)&65535;
 
 export function shellContacts(mesh,geometry){
@@ -59,11 +60,12 @@ export function shellContacts(mesh,geometry){
   // Reject an unstable solve before a tightly folded panel drags the
   // neighbouring faces along with it. Limit travel relative to the fitted
   // drape for this sample, independently of the number of contacts.
-  const initial=p.slice();
+  const initial=p.slice(),seed=p.slice();
+  let budget;
   let escaped=false;
   function push(i,t){
     p[i]+=nx*t;p[i+1]+=ny*t;p[i+2]+=nz*t;
-    if((p[i]-initial[i])**2+(p[i+1]-initial[i+1])**2+(p[i+2]-initial[i+2])**2>.03**2)escaped=true;
+    if((p[i]-seed[i])**2+(p[i+1]-seed[i+1])**2+(p[i+2]-seed[i+2])**2>budget)escaped=true;
   }
   function shares(i){
     const j=rep[i/3];
@@ -148,9 +150,13 @@ export function shellContacts(mesh,geometry){
     // A crease can need a smoother starting shape. Roll back the first
     // attempt entirely before trying that shape. Never propagate a failed
     // correction into the skin or into the next display sample.
-    const retries=refit?2:0;
+    const retries=refit?refits.length-1:0;
     for(let attempt=0;attempt<=retries;attempt++){
-      if(attempt)refit(attempt===1?5:8);
+      // Deeper fits re-establish limb support before the last few
+      // relaxation passes. Bound each attempt relative to that clean fit.
+      if(attempt)refit(refits[attempt],attempt>=4,attempt===4);
+      budget=attempt<3?.03**2:.05**2;
+      seed.set(p);
       escaped=false;
       for(let i=0;i<passes;i++){
         // Local neighbours can move into another cell after the initial
@@ -160,8 +166,8 @@ export function shellContacts(mesh,geometry){
         count+=hits;
         if(escaped||(attempt===0&&refit&&count>192))break;
       }
-      if(!escaped&&(attempt>0||!refit))break;
-      p.set(initial);
+      if(!escaped&&attempt===retries)break;
+      p.set(attempt===retries?seed:initial);
     }
     return count;
   };

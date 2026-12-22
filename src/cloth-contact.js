@@ -1,5 +1,5 @@
 // src/cloth-contact.js
-import {sweepShell} from './cloth-sweep.js';
+import {sweepPair,sweepShell} from './cloth-sweep.js';
 import {shellContacts} from './cloth-shell.js';
 import {foldConstraints} from './cloth-folds.js';
 import {DynamicDrawUsage,Float32BufferAttribute,Matrix4,Vector3} from 'three';
@@ -11,7 +11,10 @@ export function bindClothContact(pattern,cloth,body,bones){
   const {position,skinIndex,skinWeight,clothPattern:cut,limbWeight:limb}=g.attributes;
   const count=position.count;
   const rest=position.array.slice(),world=new Float32Array(rest.length),start=world.slice();
+  const weights=skinWeight.array.slice(),indices=skinIndex.array.slice();
   const joints=cloth.skeleton.bones,matrices=joints.map(()=>new Matrix4());
+  const pelvis=joints.indexOf(bones.pelvis),local=new Matrix4(),point=new Vector3();
+  let fitted=false;
   const basis=new Float32Array(count*9),section=new Uint8Array(count);
   const flex=g.morphAttributes.position[0].array;
   const anchors=[];
@@ -51,25 +54,37 @@ export function bindClothContact(pattern,cloth,body,bones){
   }
 
   const graph=connect(g,inside,h);
-  // Some UV splits have exactly the same skin basis and rest position.
-  // Snap sub-micron roundoff in bind space only for those copies.
-  const same=(array,n,i,j)=>{
-    for(let k=0;k<n;k++)if(array[n*i+k]!==array[n*j+k])return false;
-    return true;
-  };
-  const twins=graph.facing.filter(i=>{
-    const j=graph.rep[i];
-    return !inside[i]&&same(rest,3,i,j)&&same(flex,3,i,j)&&
-      same(skinIndex.array,4,i,j)&&same(skinWeight.array,4,i,j);
-  });
+  // A seam can have more than two UV copies. Compare against each
+  // earlier exterior copy, since a wider fitted offset on the first
+  // vertex should not leave a crack between two later, coincident ones.
+  const twins=[],previous=new Map();
+  for(let i=0;i<count;i++){
+    if(inside[i])continue;
+    const key=graph.rep[i];
+    if(!previous.has(key))previous.set(key,[]);
+    const copies=previous.get(key);
+    for(const j of copies){
+      const a=3*i,b=3*j;
+      if(flex[a]===flex[b]&&flex[a+1]===flex[b+1]&&flex[a+2]===flex[b+2])twins.push(a,b);
+    }
+    copies.push(i);
+  }
   const against=groups.map((_,s)=>anchors.filter(a=>a.group!==s&&(s>=3?a.group>=3:a.group!==3)));
   // A support query compares |v-a|²-r². Drop the common |v|² and
   // pack the four plane coefficients once per pose, not once per vertex.
   const banks=[...groups,...against,anchors];
   for(const bank of banks)bank.planes=new Float64Array(4*bank.length);
   const mesh={frame:bones.pelvis.matrixWorld,graph,against,anchors,groups,world,section,count,start,inside,rest,h,
-    prepare,inherit,commit,clear,bounds:new Float32Array(6)};
+    prepare,inherit,commit,clear,refit,bounds:new Float32Array(6)};
   mesh.folds=foldConstraints(mesh,g);
+  function refit(passes,support,freeBand){
+    if(support){
+      relax(mesh,passes-4,freeBand);
+      project(mesh);
+      relax(mesh,4,freeBand);
+    }else relax(mesh,passes);
+    inherit();
+  }
   function prepare(){
     const bounds=mesh.bounds;
     bounds.fill(Infinity,0,3);bounds.fill(-Infinity,3);
@@ -94,8 +109,8 @@ export function bindClothContact(pattern,cloth,body,bones){
       const j=i*3,o=i*9;
       let a=0,b=0,c=0,d=0,e=0,f=0,k=0,l=0,m=0,X=0,Y=0,Z=0;
       for(let q=i*4;q<i*4+4;q++){
-        const w=skinWeight.array[q];if(!w)continue;
-        const v=matrices[skinIndex.array[q]].elements;
+        const w=weights[q];if(!w)continue;
+        const v=matrices[indices[q]].elements;
         a+=w*v[0];b+=w*v[4];c+=w*v[8];X+=w*v[12];
         d+=w*v[1];e+=w*v[5];f+=w*v[9];Y+=w*v[13];
         k+=w*v[2];l+=w*v[6];m+=w*v[10];Z+=w*v[14];
@@ -121,31 +136,62 @@ export function bindClothContact(pattern,cloth,body,bones){
       for(let k=0;k<3;k++)world[a+k]=start[a+k]+world[b+k]-start[b+k];
     }
   }
-  // Invert the linear skin blend only for displaced vertices.
+  // A blended skin matrix can lose a whole axis as the shoulder twists.
+  // Keep the original four weights for fitting. Stream the finished surface
+  // through one rigid frame so even a singular joint preserves the solution.
+  // Update the existing attributes only when switching playback policies.
+  function setFrame(usePelvis){
+    if(usePelvis===fitted)return;
+    fitted=usePelvis;
+    if(fitted){
+      skinIndex.array.fill(pelvis);skinWeight.array.fill(0);
+      for(let i=0;i<count;i++)skinWeight.array[i*4]=1;
+    }else{
+      skinIndex.array.set(indices);skinWeight.array.set(weights);
+    }
+    skinIndex.needsUpdate=skinWeight.needsUpdate=true;
+  }
   function commit(full=false){
     const p=position.array;
     clear();
+    setFrame(full&&pelvis>=0);
+    const transform=inverse.copy(body.matrixWorld).invert().elements;
+    if(fitted)local.copy(matrices[pelvis]).invert();
+    const weight=cloth.morphTargetInfluences[0];
     for(let i=0;i<count;i++){
       const j=i*3,o=i*9;
       const x=world[j]-start[j],y=world[j+1]-start[j+1],z=world[j+2]-start[j+2];
-      if(x===0&&y===0&&z===0)continue;
-      const a=basis[o],b=basis[o+1],c=basis[o+2];
-      const d=basis[o+3],e=basis[o+4],f=basis[o+5];
-      const k=basis[o+6],l=basis[o+7],m=basis[o+8];
-      const det=a*(e*m-f*l)+b*(f*k-d*m)+c*(d*l-e*k);
-      if(Math.abs(det)<1e-5)continue;
-      const u=((e*m-f*l)*x+(c*l-b*m)*y+(b*f-c*e)*z)/det;
-      const v=((f*k-d*m)*x+(a*m-c*k)*y+(c*d-a*f)*z)/det;
-      const w=((d*l-e*k)*x+(b*k-a*l)*y+(a*e-b*d)*z)/det;
-      // Leave room for the shell to follow a folded hip. Clamping it to
-      // the old panel limit can undo the last few millimetres of clearance.
-      const limit=Math.min(1,(full?.085:.07)*h/Math.sqrt(u*u+v*v+w*w));
-      p[j]+=u*limit;p[j+1]+=v*limit;p[j+2]+=w*limit;
-      if(sourceIndex[i]>=0)under.setXYZ(sourceIndex[i],u*limit,v*limit,w*limit);
+      let limit=1;
+      if(fitted){
+        limit=Math.min(1,.179/Math.sqrt(x*x+y*y+z*z));
+        if(limit<1){
+          world[j]=start[j]+limit*x;world[j+1]=start[j+1]+limit*y;world[j+2]=start[j+2]+limit*z;
+        }
+        point.fromArray(world,j).applyMatrix4(local);
+        p[j]=point.x-weight*flex[j];p[j+1]=point.y-weight*flex[j+1];p[j+2]=point.z-weight*flex[j+2];
+      }else{
+        if(x===0&&y===0&&z===0)continue;
+        const a=basis[o],b=basis[o+1],c=basis[o+2];
+        const d=basis[o+3],e=basis[o+4],f=basis[o+5];
+        const k=basis[o+6],l=basis[o+7],m=basis[o+8];
+        const det=a*(e*m-f*l)+b*(f*k-d*m)+c*(d*l-e*k);
+        if(Math.abs(det)<1e-5)continue;
+        const u=((e*m-f*l)*x+(c*l-b*m)*y+(b*f-c*e)*z)/det;
+        const v=((f*k-d*m)*x+(a*m-c*k)*y+(c*d-a*f)*z)/det;
+        const w=((d*l-e*k)*x+(b*k-a*l)*y+(a*e-b*d)*z)/det;
+        limit=Math.min(1,.07*h/Math.sqrt(u*u+v*v+w*w));
+        p[j]+=u*limit;p[j+1]+=v*limit;p[j+2]+=w*limit;
+      }
+      // Match the covered skin after skinning, also in a non-singular frame.
+      if(sourceIndex[i]>=0)under.setXYZ(sourceIndex[i],
+        (transform[0]*x+transform[4]*y+transform[8]*z)*limit,
+        (transform[1]*x+transform[5]*y+transform[9]*z)*limit,
+        (transform[2]*x+transform[6]*y+transform[10]*z)*limit);
     }
-    if(full)for(const i of twins){
-      const j=3*graph.rep[i],k=3*i;
-      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<1e-12){
+    if(fitted)for(let i=0;i<twins.length;i+=2){
+      const k=twins[i],j=twins[i+1];
+      if((p[k]-p[j])**2+(p[k+1]-p[j+1])**2+(p[k+2]-p[j+2])**2<.00005**2){
+        world[k]=world[j];world[k+1]=world[j+1];world[k+2]=world[j+2];
         p[k]=p[j];p[k+1]=p[j+1];p[k+2]=p[j+2];
       }
     }
@@ -191,7 +237,7 @@ function connect(g,inside,h){
 
 // Jacobi passes spread compression across the welded fabric. Every vertex
 // samples the same buffer, independent of the order of the mesh indices.
-function relax(m,passes){
+function relax(m,passes,freeBand=false){
   const {row,list,active,blend,tmp}=m.graph;
   // Welded neighbours are all active. Ping-pong the two scratch buffers
   // and leave seam copies to commit(), which follows the exterior vertex.
@@ -203,7 +249,7 @@ function relax(m,passes){
       for(let j=row[i];j<end;j++){
         const b=list[j];x+=src[b];y+=src[b+1];z+=src[b+2];
       }
-      const a=3*i,w=blend[i];
+      const a=3*i,w=freeBand?Math.max(.65,blend[i]):blend[i];
       p[a]=src[a]+w*(x/n-src[a]);
       p[a+1]=src[a+1]+w*(y/n-src[a+1]);
       p[a+2]=src[a+2]+w*(z/n-src[a+2]);
@@ -228,7 +274,7 @@ function closest(group,x,y,z){
 // A vertex can be buried too deeply for a local triangle test after a seek.
 // Project it back onto its side of the weighted bisector of the two nearest
 // supports. The radii give a larger wrestler more space at the same distance.
-function project(mesh,other){
+function project(mesh,other,final=false){
   const {world:p,groups,section,count}=mesh;
   const box=other?.bounds;
   let displaced=false;
@@ -236,13 +282,13 @@ function project(mesh,other){
     if(mesh.graph.rep[i]!==i)continue;
     const j=i*3,s=section[i],x=p[j],y=p[j+1],z=p[j+2];
     if(box&&(x<box[0]-.08||x>box[3]+.08||y<box[1]-.08||y>box[4]+.08||z<box[2]-.08||z>box[5]+.08))continue;
-    const a=closest(groups[s],x,y,z);
+    const a=closest(final?mesh.anchors:groups[s],x,y,z);
     const b=other?closest(other.anchors,x,y,z):closest(mesh.against[s],x,y,z);
     const dx=a.point.x-b.point.x,dy=a.point.y-b.point.y,dz=a.point.z-b.point.z;
     const d2=dx*dx+dy*dy+dz*dz;
     if(d2<.00004)continue;
     const penetration=((a.point.x-x)*dx+(a.point.y-y)*dy+(a.point.z-z)*dz-.5*(d2+a.r2-b.r2));
-    const slack=other ? .008 : s<3 ? .012 : .004;
+    const slack=final ? .012 : other ? .008 : s<3 ? .012 : .004;
     if(penetration<0&&penetration*penetration>slack*slack*d2)continue;
     const d=Math.sqrt(d2);
     const depth=penetration/d+slack;
@@ -258,13 +304,61 @@ function overlaps(a,b){
   for(let k=0;k<3;k++)if(a[k]>b[k+3]+.03||b[k]>a[k+3]+.03)return false;
   return true;
 }
-function partners(m,actors){
+function partners(m,actors,final=false){
   let displaced=false;
   for(const actor of actors){
     const other=actor.ringwear?.contact;
-    if(other&&other!==m&&overlaps(m.bounds,other.bounds)&&project(m,other))displaced=true;
+    if(other&&other!==m&&overlaps(m.bounds,other.bounds)&&project(m,other,final))displaced=true;
   }
   return displaced;
+}
+
+// Both fits must be available before either outfit is converted back to
+// bind space. Union the two endpoint bounds so fast passes are eligible
+// even if the wrestlers have already separated at the sampled pose.
+function between(actors){
+  for(const actor of actors){
+    const m=actor.ringwear?.contact;
+    if(!m?.sweep?.tree)continue;
+    m.pairContacts=0;
+    const {from,prior}=m.sweep;
+    if(prior==null)continue;
+    const box=m.interval??=new Float32Array(6);
+    box.fill(Infinity,0,3);box.fill(-Infinity,3);
+    for(let i=0;i<m.world.length;i+=3)for(let k=0;k<3;k++){
+      box[k]=Math.min(box[k],m.world[i+k],from[i+k]);
+      box[k+3]=Math.max(box[k+3],m.world[i+k],from[i+k]);
+    }
+  }
+  for(let i=0;i<actors.length;i++){
+    const a=actors[i].ringwear?.contact;
+    if(a?.sweep?.prior==null)continue;
+    for(let j=i+1;j<actors.length;j++){
+      const b=actors[j].ringwear?.contact;
+      if(a.sweep.prior!==b?.sweep?.prior||!overlaps(a.interval,b.interval))continue;
+      const pairs=a.sweep.pairs??=new WeakMap();
+      if(!pairs.has(b.sweep))pairs.set(b.sweep,sweepPair(a,b));
+      const hits=pairs.get(b.sweep)();
+      a.pairContacts+=hits;b.pairContacts+=hits;
+    }
+  }
+  for(const actor of actors){
+    const m=actor.ringwear?.contact;
+    if(!m?.pairContacts)continue;
+    relax(m,3);
+    project(m);
+    partners(m,actors);
+    relax(m,2);
+    // All outfit sections must agree on the final side of the contact.
+    // At a shoulder or waistband the nearest support may have changed.
+    for(let pass=0;pass<3;pass++){
+      if(!partners(m,actors,true))break;
+      relax(m,1);
+    }
+    partners(m,actors,true);
+    m.inherit();
+    m.selfContacts+=m.shell(40,m.refit);
+  }
 }
 
 export function resolveClothContact(actors,full=false,tick=null){
@@ -296,17 +390,23 @@ export function resolveClothContact(actors,full=false,tick=null){
     m.inherit();
     if(full&&(!free||Number.isFinite(tick))){
       m.shell??=shellContacts(m,garment.cloth.geometry);
-      m.selfContacts=m.shell(40,passes=>{relax(m,passes);m.inherit();});
+      m.selfContacts=m.shell(40,m.refit);
     }else m.selfContacts=0;
     if(Number.isFinite(tick)){
       m.sweep??=sweepShell(m,garment.cloth.geometry);
       m.sweeps=m.sweep(tick,free,()=>{
         m.inherit();
         m.shell??=shellContacts(m,garment.cloth.geometry);
-        m.selfContacts+=m.shell(40,passes=>{relax(m,passes);m.inherit();});
+        m.selfContacts+=m.shell(40,m.refit);
       });
-    }else{m.sweep=null;m.sweeps=0;}
+    }else{m.sweep=null;m.sweeps=0;m.pairContacts=0;}
+  }
+  if(full&&Number.isFinite(tick))between(actors);
+  for(const actor of actors){
+    const garment=actor.ringwear,m=garment?.contact;
+    if(!m)continue;
     m.commit(full);
+    if(m.sweep?.last)m.sweep.last.set(m.world);
     garment.finish();
   }
 }

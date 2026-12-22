@@ -227,7 +227,6 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         "#include <begin_vertex>",
         `#include <begin_vertex>
         frLimb=limbWeight; frKit=kitWeight; frMask=athleteSurface; frLocal=position;
-        ${compress?"transformed+=kitCompression;":""}
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
         // A moving lip seam already supplies most of the opening. Avoid
@@ -240,6 +239,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         transformed.x += frMask.z*.0072*frFirstBell*smoothstep(.21,.91,cheekSide);
         transformed.z += abs(frMask.z)*.005*frFirstBell*smoothstep(.21,.91,cheekSide);`,
       )
+      .replace("#include <skinning_vertex>",`#include <skinning_vertex>
+        ${compress?"transformed+=kitCompression;":""}`)
       .replace("#include <project_vertex>",`#include <project_vertex>
         // Soft occlusion from the other posed body. Evaluate after skinning
         // so a gripping hand casts its shade where the wrist really landed.
@@ -350,7 +351,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-22-"+(g.attributes.kitCompression?"fit-":"")+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-23-"+(g.attributes.kitCompression?"fit-":"")+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, face, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {

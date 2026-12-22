@@ -6,6 +6,7 @@ import {prepareRagdoll,resolveRagdolls,rigidWindow} from './rigid-ragdoll.js';
 import {extended,freeClimb,meshClimb} from "./support-map.js";
 import {settleLanding} from "./landing-response.js";
 import {activeBody,support} from "./active-body.js";
+import {clearCarryArms,clearCarryLegs,clearThrow,releaseTwist,openStance} from './carry-clearance.js';
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
@@ -143,6 +144,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     releaseReceiver(actors[f.slot],actors[f.target],f);
     supportFlight(actors[f.slot],f,m);
   }
+  if(extended(m))for(const f of m.players){
+    if(f.mode==="carried"&&f.rack)clearCarryLegs(actors[f.slot],actors[f.target]);
+    if(f.mode==="thrown")clearThrow(actors[f.slot],actors[f.target],f,m.players[f.target]);
+  }
   for (const [i, actor] of actors.entries()) {
     const f = m.players[i];
     if (f?.target == null) continue;
@@ -200,6 +205,9 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       releaseRail(actor,f,m);
       flightSupport(actor,f);
       finishContacts(actor,m.tick,f);
+      if(extended(m)&&f.mode==="carried"&&f.rack)clearCarryArms(actor);
+      if(extended(m)&&f.mode==="throw"&&!f.rack)openStance(actor,f);
+      if(extended(m)&&["throw","thrown","carried","carrier"].includes(f.mode))releaseTwist(actor);
     }
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
     if(rigid){

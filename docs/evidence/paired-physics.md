@@ -37,6 +37,8 @@ The [barricade check](../../tests/paired-ragdoll.test.js) tests both attacking s
 
 ## Cloth between poses
 
+For the subsequent cross-wrestler solver, deep folds and turning lifts, see [garment contact during lifts and turns](garment-pairs.md). The measurements below describe the original self-contact pass.
+
 The [continuous solver](../../src/cloth-sweep.js) works on exterior triangles in a frame moving with the pelvis. This avoids sweeping every point through the torso when the wrestler turns. Bounds at both ends of an interval prune pairs that cannot share a time of contact. For each remaining vertex/face or edge/edge candidate the signed volume is a cubic in time. The solver brackets roots between stationary points, checks the feature coordinates there and cancels relative travel through the surface. Coplanar motion uses moving point/edge tests.
 
 Corrections share displacement across the contacting features, then the existing static solver checks the final drape. Motion history resets on rewind, on jumps of more than six ticks and in reduced motion. Two quiet, separated ready poses skip the sweep but retain the final surface check. A local correction can move a triangle into another grid cell, so the solver rechecks the grid before accepting local convergence. The solve excludes sewn neighbours and inward linings. It uses linear trajectories between displayed samples and at most three passes with a 30 mm per-vertex correction bound. It does not guarantee separation in arbitrary deep folds, continuous inter-wrestler garment collision or rigid-body collision with every decorative mesh.

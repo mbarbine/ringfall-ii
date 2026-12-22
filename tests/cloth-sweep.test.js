@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Matrix4} from 'three';
-import {sweepShell,volumeRoots} from '../src/cloth-sweep.js';
+import {sweepShell,sweepPair,volumeRoots} from '../src/cloth-sweep.js';
 import {shellContacts} from '../src/cloth-shell.js';
 
 function pair(a,b,{lining=false,seam=false,frame}={}){
@@ -72,4 +72,57 @@ test('coplanar cloth edges meet during a sideways pass with clear endpoints',()=
   const {world,sweep}=pair([-.014,0,0,-.01,0,.004,-.006,0,0],[.006,0,.003,.014,0,.003,.01,0,-.001]);
   for(let k=0;k<18;k+=3)world[k]*=-1;
   assert.ok(sweep(8)>0);
+});
+
+// Both garments start their own vertex and seam numbering at zero.
+function outfit(vertices){
+  const world=Float32Array.from(vertices);
+  const mesh={world,rest:world.slice(),frame:new Matrix4(),inside:new Uint8Array(3),graph:{rep:[0,1,2]}};
+  mesh.sweep=sweepShell(mesh,{index:{array:[0,1,2]}});
+  mesh.sweep(7);
+  return mesh;
+}
+test('two moving outfits share an impact even when both finish clear in their own frames',()=>{
+  const x=outfit(a),y=outfit(b),solve=sweepPair(x,y);
+  function draw(time){
+    for(const [mesh,vertices,dy] of [[x,a,.044],[y,b,-.044]]){
+      mesh.frame.makeTranslation(0,dy,0);
+      mesh.world.set(vertices);
+      for(let i=1;i<9;i+=3)mesh.world[i]+=dy;
+      mesh.sweep(time,true);
+    }
+    return solve();
+  }
+  assert.ok(draw(7.5)>0);
+  for(const i of [0,3,6]){
+    const u=(y.world[i+2]+.06)/.12,v=(y.world[i]+.06-.06*u)/.12;
+    const surface=(1-u-v)*x.world[1]+v*x.world[4]+u*x.world[7];
+    assert.ok(y.world[i+1]>=surface-1e-6);
+    assert.ok(x.world[i+1]<.033&&y.world[i+1]>-.033);
+  }
+  const first=[x.world.slice(),y.world.slice()];
+  assert.ok(draw(7.5)>0);
+  assert.deepEqual([x.world,y.world],first);
+  assert.equal(draw(6),0);
+  assert.equal(draw(15),0);
+});
+
+test('different outfits catch edge crossings, ignore common travel and require a shared interval',()=>{
+  const x=outfit([-.08,-.01,-.006,.08,-.01,-.006,.065,-.01,.006]);
+  const y=outfit([-.006,.01,-.08,-.006,.01,.08,.006,.01,.065]);
+  const solve=sweepPair(x,y);
+  for(const m of [x,y]){
+    for(let k=1;k<9;k+=3)m.world[k]+=.1;
+    m.sweep(8);
+  }
+  assert.equal(solve(),0);
+  for(const m of [x,y]){
+    for(let k=1;k<9;k+=3)m.world[k]=.2-m.world[k];
+    m.sweep(9);
+  }
+  assert.ok(solve()>0);
+  assert.ok(x.world[1]+x.world[4]<y.world[1]+y.world[4]);
+  x.sweep(9.5);
+  x.sweep(10);y.sweep(10);
+  assert.equal(solve(),0);
 });

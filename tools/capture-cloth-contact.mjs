@@ -6,12 +6,22 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {gripSequence} from './grip-sequence.mjs';
+import {meshPolicy} from '../src/support-map.js';
 import {batches} from './cloth-scenes.mjs';
 
-const flags=process.argv.slice(2);
-const dir='test-results/cloth-contact';
+const pairs=process.argv.includes('--pairs');
+const flags=process.argv.slice(2).filter(x=>x!=='--pairs');
+const dir=pairs?'test-results/cloth-pairs':'test-results/cloth-contact';
+const stress=[
+  ['power','Powerbomb',['wrecking_ball','chelsea'],{22:'grip',34:'rise',37:'load',46:'lift',61:'top',94:'release',109:'fall'}],
+  ['turn','Throw',['britt','justin'],{43:'grip',49:'lift',55:'pivot',64:'roll',73:'release'}],
+  ['rear','Switch → Slam',['chad','holly_claw'],{43:'catch',52:'up',55:'turn',64:'release',85:'floor'},1],
+  ['wheel','Throw',['gil','vex'],{61:'up',64:'rotate',70:'roll',73:'release'},1],
+  ['drive','Throw',['chad','holly_claw'],{46:'up',58:'down'}],
+  ['knee','Throw',['mondo','chelsea'],{28:'load',31:'fold',34:'release'},1]
+];
 await mkdir(dir,{recursive:true});
-const server=await createServer({cacheDir:'test-results/.vite-contacts',server:{host:'127.0.0.1',port:0},logLevel:'error'});
+const server=await createServer({optimizeDeps:{noDiscovery:true,include:[]},cacheDir:'test-results/.vite-contacts',server:{host:'127.0.0.1',port:0},logLevel:'error'});
 let browser;
 try{
   await server.listen();
@@ -25,6 +35,7 @@ try{
   await page.evaluate(async()=>{
     const T=await import('/node_modules/three/build/three.module.js');
     const {loadActor}=await import('/src/actors.js');
+    const {measureCloth}=await import('/tools/cloth-intersections.mjs');
     const {poseCard}=await import('/src/ensemble.js');
     const {fighters}=await import('/src/league.js');
     const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -38,7 +49,7 @@ try{
       const actors=await Promise.all(ids.map(fid=>loadActor(fid)));
       const [actor,partner]=actors;
       scene.add(...actors.map(a=>a.root));
-      const shots={},stats=[];
+      const shots={},stats=[],checks=[];
       const height=fighters[id].physics.standingHeightM;
       const draw=(name,angle,wide)=>{
         const center=actor.bones.pelvis.getWorldPosition(new T.Vector3());
@@ -63,26 +74,32 @@ try{
         for(const {m,label,wide} of frames){
           poseCard(actors,m);
           if(label){
+            checks.push({tick:m.tick,...measureCloth(actors)});
             draw(slug+'-'+label,.27,wide);
             draw(slug+'-'+label+'-back',3.44,wide);
           }
         }
-        return {shots,stats};
+        return {shots,stats,checks};
       }finally{for(const a of actors){scene.remove(a.root);a.release();}}
     };
   });
   const stats=[];
-  for(const [slug,move,ids,labels] of batches){
+  for(const [slug,move,ids,labels,slot=0] of pairs?stress:batches){
     if(flags.length&&!flags.includes(slug))continue;
     const frames=[];
-    gripSequence(move,{ids,until:Math.max(...Object.keys(labels))-1,observe(i,m){
-      const wide=move!=='Rear hold'&&i>=29;
-      frames.push({m:structuredClone(m),label:labels[m.tick],wide});
+    gripSequence(move,{ids,slot,until:Math.max(...Object.keys(labels))-1,observe(i,m){
+      if(pairs&&i%3)return;
+      const wide=pairs?i>65||slot===1:move!=='Rear hold'&&i>=29;
+      const frame=structuredClone(m);
+      if(pairs)frame.options.traversal=meshPolicy;
+      frames.push({m:frame,label:labels[m.tick],wide});
     }});
     const result=await page.evaluate(args=>window.contact(...args),[ids,frames,slug]);
     assert.equal(result.stats.length,2*Object.keys(labels).length,slug);
     for(const [key,b64] of Object.entries(result.shots))
       await writeFile(dir+'/'+key+'.webp',Buffer.from(b64,'base64'));
+    if(pairs)for(const row of result.checks)
+      assert.equal(row.self+row.waist+row.pair,0,slug+' '+JSON.stringify(row));
     stats.push(...result.stats);
     console.log(slug,result.stats.length);
   }

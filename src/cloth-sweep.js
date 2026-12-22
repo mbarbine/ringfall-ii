@@ -117,16 +117,13 @@ function movingFeatures(previous,current,accept){
 
 // Refit one persistent hierarchy in reverse order. Each node stores a
 // box at each endpoint. Interpolating those bounds encloses linear motion.
-export function sweepShell(mesh,geometry){
-  const {world,rest,inside,graph:{rep}}=mesh;
+function hierarchy(mesh,geometry){
+  const {rest,inside}=mesh;
   const index=geometry.index.array,faces=[];
   for(let i=0;i<index.length;i+=3)if(!inside[index[i]]&&!inside[index[i+1]]&&!inside[index[i+2]])faces.push(i);
   const n=faces.length*2-1;
-  if(n<1)return ()=>0;
+  if(n<1)return null;
   const tree=new Int32Array(n*2),boxes=new Float64Array(n*12);
-  const from=world.slice(),previous=world.slice(),proposal=world.slice(),last=world.slice(),start=world.slice();
-  const motion=new Matrix4(),priorFrame=new Matrix4(),lastFrame=new Matrix4();
-  const sums=new Float64Array(world.length),hits=new Uint32Array(rep.length);
   const centre=(i,k)=>rest[index[i]*3+k]+rest[index[i+1]*3+k]+rest[index[i+2]*3+k];
   let nodes=0;
   function build(ids){
@@ -149,11 +146,11 @@ export function sweepShell(mesh,geometry){
     return r;
   }
   build(faces);
-  function refit(){
+  function refit(previous,proposal,offset=0){
     for(let i=n-1;i>=0;i--){
       const j=tree[2*i],o=12*i;
       if(j<0){
-        const a=3*index[~j],b=3*index[~j+1],c=3*index[~j+2];
+        const a=offset+3*index[~j],b=offset+3*index[~j+1],c=offset+3*index[~j+2];
         for(let k=0;k<3;k++){
           boxes[o+k]=Math.min(previous[a+k],previous[b+k],previous[c+k]);
           boxes[o+k+3]=Math.max(previous[a+k],previous[b+k],previous[c+k]);
@@ -169,6 +166,19 @@ export function sweepShell(mesh,geometry){
       }
     }
   }
+  return {tree,boxes,index,refit};
+}
+
+// The two trees can share scratch boxes because all solvers run serially.
+// Only scratch positions and weld IDs are combined for a cross-body pass.
+function constraints(left,right,previous,world,rep,inside){
+  const paired=left!==right;
+  const {tree,boxes,index}=left;
+  const other=right.tree,second=right.boxes;
+  const split=paired?left.size:0;
+  const indices=paired?Uint32Array.from(right.index,i=>i+split/3):index;
+  const sums=new Float64Array(world.length),hits=new Uint32Array(rep.length);
+  const proposal=world.slice(),start=world.slice();
   let collisions=0;
   function add(i,w,x,y,z){
     if(Math.abs(w)<1e-9)return;
@@ -191,20 +201,20 @@ export function sweepShell(mesh,geometry){
   }
   const feature=movingFeatures(previous,proposal,accept);
   function check(i,j){
-    const a=index[i],b=index[i+1],c=index[i+2],d=index[j],e=index[j+1],f=index[j+2];
+    const a=index[i],b=index[i+1],c=index[i+2],d=indices[j],e=indices[j+1],f=indices[j+2];
     if(rep[a]===rep[d]||rep[a]===rep[e]||rep[a]===rep[f]||
        rep[b]===rep[d]||rep[b]===rep[e]||rep[b]===rep[f]||
        rep[c]===rep[d]||rep[c]===rep[e]||rep[c]===rep[f])return;
     for(let k=0;k<3;k++){
       const x=3*index[i+k],y=3*index[i+(k+1)%3];
       feature(3*d,3*e,3*f,x,false);
-      feature(3*a,3*b,3*c,3*index[j+k],false);
-      for(let l=0;l<3;l++)feature(x,y,3*index[j+l],3*index[j+(l+1)%3],true);
+      feature(3*a,3*b,3*c,3*indices[j+k],false);
+      for(let l=0;l<3;l++)feature(x,y,3*indices[j+l],3*indices[j+(l+1)%3],true);
     }
   }
   function visit(i,j){
-    const a=tree[2*i],b=tree[2*j];
-    if(i===j){
+    const a=tree[2*i],b=other[2*j];
+    if(!paired&&i===j){
       if(a<0)return;
       const c=tree[2*i+1];
       visit(a,a);visit(c,c);visit(a,c);
@@ -216,12 +226,12 @@ export function sweepShell(mesh,geometry){
     let lo=0,hi=1;
     for(let k=0;k<3;k++){
       const r=x+k,s=y+k;
-      const a0=boxes[r+3]-boxes[s],a1=boxes[r+9]-boxes[s+6];
+      const a0=boxes[r+3]-second[s],a1=boxes[r+9]-second[s+6];
       if(a0<0){
         if(a1<0)return;
         lo=Math.max(lo,a0/(a0-a1));
       }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
-      const b0=boxes[s+3]-boxes[r],b1=boxes[s+9]-boxes[r+6];
+      const b0=second[s+3]-boxes[r],b1=second[s+9]-boxes[r+6];
       if(b0<0){
         if(b1<0)return;
         lo=Math.max(lo,b0/(b0-b1));
@@ -229,19 +239,58 @@ export function sweepShell(mesh,geometry){
       if(lo>hi+eps)return;
     }
     if(a<0&&b<0)check(~a,~b);
-    else if(b<0||a>=0&&tree[2*i+1]-i>=tree[2*j+1]-j){
+    else if(b<0||a>=0&&tree[2*i+1]-i>=other[2*j+1]-j){
       visit(a,j);visit(tree[2*i+1],j);
     }else{
-      visit(i,b);visit(i,tree[2*j+1]);
+      visit(i,b);visit(i,other[2*j+1]);
     }
   }
+  return function project(){
+    let total=0;
+    start.set(world);
+    for(let pass=0;pass<(paired?5:3);pass++){
+      hits.fill(0);sums.fill(0);collisions=0;
+      proposal.set(world);
+      left.refit(previous,proposal);
+      if(paired)right.refit(previous,proposal,split);
+      visit(0,0);
+      if(!collisions)break;
+      total+=collisions;
+      // Isolated hits can spend the full travel budget. In a broad
+      // compression distribute contact through the panel fit instead
+      // of projecting many contradictory normals over a whole sleeve.
+      const budget=Math.min(paired?.065:.03,Math.max(.012,.30/Math.sqrt(collisions)));
+      for(let i=0;i<rep.length;i++){
+        const j=rep[i],k=i*3;
+        if(!hits[j]||inside[i])continue;
+        const x=world[k]-start[k]+sums[3*j]/hits[j];
+        const y=world[k+1]-start[k+1]+sums[3*j+1]/hits[j];
+        const z=world[k+2]-start[k+2]+sums[3*j+2]/hits[j];
+        const scale=Math.min(1,budget/Math.sqrt(x*x+y*y+z*z));
+        world[k]=start[k]+x*scale;world[k+1]=start[k+1]+y*scale;world[k+2]=start[k+2]+z*scale;
+      }
+      if(collisions>2048)break;
+    }
+    return total;
+  };
+}
+
+export function sweepShell(mesh,geometry){
+  const {world,inside,graph:{rep}}=mesh;
+  const from=world.slice(),previous=world.slice(),last=world.slice();
+  const motion=new Matrix4(),priorFrame=new Matrix4(),lastFrame=new Matrix4();
+  const tree=hierarchy(mesh,geometry);
+  if(!tree)return ()=>0;
+  tree.size=world.length;
+  const project=constraints(tree,tree,previous,world,rep,inside);
   let tick=-Infinity,prior=-Infinity,quiet=false,wasQuiet=false;
-  return function resolve(time,free=false,refitStatic){
+  function resolve(time,free=false,refitStatic){
     if(time!==tick){
       from.set(last);priorFrame.copy(lastFrame);wasQuiet=quiet;
       prior=tick;tick=time;
     }
     const moving=time>prior&&time-prior<=6;
+    resolve.prior=moving?prior:null;
     let total=0;
     if(moving&&!(free&&wasQuiet)){
       // Remove the common rigid motion first. A half-turn at a landing
@@ -256,27 +305,33 @@ export function sweepShell(mesh,geometry){
           previous[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
         }
       }
-      start.set(world);
-      for(let pass=0;pass<3;pass++){
-        hits.fill(0);sums.fill(0);collisions=0;
-        proposal.set(world);
-        refit();visit(0,0);
-        if(!collisions)break;
-        total+=collisions;
-        for(let i=0;i<rep.length;i++){
-          const j=rep[i],k=i*3;
-          if(!hits[j]||inside[i])continue;
-          const x=world[k]-start[k]+sums[3*j]/hits[j];
-          const y=world[k+1]-start[k+1]+sums[3*j+1]/hits[j];
-          const z=world[k+2]-start[k+2]+sums[3*j+2]/hits[j];
-          const scale=Math.min(1,.03/Math.sqrt(x*x+y*y+z*z));
-          world[k]=start[k]+x*scale;world[k+1]=start[k+1]+y*scale;world[k+2]=start[k+2]+z*scale;
-        }
-      }
+      total=project();
       if(total)refitStatic?.();
     }
     if(mesh.frame)lastFrame.copy(mesh.frame).invert();
     last.set(world);quiet=free;
     return total;
+  };
+  return Object.assign(resolve,{tree,from,last});
+}
+
+// Test both outfits in the same world coordinates. Subtracting each
+// pelvis separately would discard precisely the motion we want to catch.
+export function sweepPair(a,b){
+  const split=a.world.length,n=split+b.world.length;
+  const world=new Float32Array(n),previous=world.slice();
+  const rep=new Uint32Array(n/3),inside=new Uint8Array(n/3);
+  rep.set(a.graph.rep);
+  for(let i=0;i<b.graph.rep.length;i++)rep[split/3+i]=split/3+b.graph.rep[i];
+  inside.set(a.inside);inside.set(b.inside,split/3);
+  const project=constraints(a.sweep.tree,b.sweep.tree,previous,world,rep,inside);
+  const first=world.subarray(0,split),second=world.subarray(split);
+  return function resolve(){
+    if(a.sweep.prior==null||a.sweep.prior!==b.sweep.prior)return 0;
+    previous.set(a.sweep.from);previous.set(b.sweep.from,split);
+    first.set(a.world);second.set(b.world);
+    const hits=project();
+    if(hits){a.world.set(first);b.world.set(second);}
+    return hits;
   };
 }
