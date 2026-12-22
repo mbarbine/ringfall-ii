@@ -4,6 +4,7 @@ Open the [visual index](../index.html) or a review in a local checkout. Keep the
 
 | Review | What to inspect | Source or companion |
 | --- | --- | --- |
+| [FRWF2-Free-Climb.html](FRWF2-Free-Climb.html) | 112 Playwright frames across six sequences, three control checks and four before-and-after comparisons | [9cb3fbd1](https://github.com/mbarbine/plathorm-FRWF-2/commit/9cb3fbd1d40be6f8b7672b1a5c5fabe0f29c5050) · [Controls and test routes](../free-climb.md) |
 | [FRWF2-Strike-Mechanics.html](FRWF2-Strike-Mechanics.html) | Compare 10 standing strikes and search 341 open research comparisons | [dd8bd21f](https://github.com/mbarbine/plathorm-FRWF-2/commit/dd8bd21f0fae8c327c1ee09e2a47f0fc5ae7871b) · [Reproduce the takes](../../TESTING.md#strike-mechanics-and-headbutt-fit) |
 | [FRWF2-Climb-Chains.html](FRWF2-Climb-Chains.html) | 106 Playwright frames across seven sequences, both wrestler slots and the touch pad | [ce610302](https://github.com/mbarbine/plathorm-FRWF-2/commit/ce6103022d186c0685908a16bc73daa981c0081a) · [Controls and test routes](../environmental-chains.md) |
 | [FRWF2-Turkey-Dome.html](FRWF2-Turkey-Dome.html) | 40 Playwright frames of the table break, dive escape and rear chair finish in both player slots | [62f3fcd0](https://github.com/mbarbine/plathorm-FRWF-2/commit/62f3fcd0156ffca63247dcbaa8c56a42ba6fd34e) · [Input and timing notes](../turkey-dome.md) |
