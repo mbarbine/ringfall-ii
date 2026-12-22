@@ -62,5 +62,10 @@ export const scenes=[
   target:i===1?'chelsea':'wrecking_ball',slot:i%2,test
  })),
  {owner:"dale",target:"wrecking_ball",slot:1,test:"floor"},
- {owner:"holly_claw",target:"wrecking_ball",slot:0,test:"pursuit"}
+ {owner:"holly_claw",target:"wrecking_ball",slot:0,test:"pursuit"},
+ // Revisit the tightest separations, largest steps and support error in the rig sweep.
+ {owner:'john',target:'wrecking_ball',slot:1,test:'reverse',focus:60,inspect:[51,52,59,60,61,62,63,64,65,66,67,68]},
+ {owner:'vex',target:'wrecking_ball',slot:1,test:'front',focus:61,inspect:[53,54,55,56,60,61,62,63]},
+ {owner:'dale',target:'wrecking_ball',slot:0,test:'front',focus:55,inspect:[53,54,55,56,57]},
+ {owner:'vex',target:'chelsea',slot:0,test:'rear',focus:66,inspect:[64,65,66,67,68]}
 ];
