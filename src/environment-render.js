@@ -1,3 +1,5 @@
+import {sectionMesh} from "./section-mesh.js";
+import {sections} from "./ringside-kit.js";
 import {chairGrip,chairPalm} from "./object-pose.js";
 import {moves} from "./league.js";
 import {debrisCount,debrisPose} from "./debris-pose.js";
@@ -88,7 +90,7 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
   const fragments = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
     new T.MeshStandardMaterial({ roughness: 0.78 }),
-    36,
+    72,
   );
   scars.frustumCulled = fragments.frustumCulled = false;
   scars.count = fragments.count = 0;
@@ -108,12 +110,19 @@ export async function stageEquipment(get, fit, group, ring, fixtures) {
     model.userData.baseAngle = model.rotation.y;
   }
   return {
-    models: { ...Object.fromEntries(pairs), ...fixtures },
+    group,models: { ...Object.fromEntries(pairs), ...fixtures },
     scars,
     stains,
     fragments,
     dispose() {
       stains.release();
+      for(const kind of Object.keys(sections)){
+        const model=this.models[kind];
+        if(!model)continue;
+        model.removeFromParent();
+        model.geometry.dispose();
+        model.material.dispose();
+      }
       for (const material of steel) material.dispose();
       scars.material.map.dispose();
       for (const m of [scars, fragments]) {
@@ -138,6 +147,8 @@ export function drawEquipment(set, m, actors, reduced=false) {
     }
   }
   for (const obj of m.objects ?? []) {
+    if(!models[obj.kind] && Object.hasOwn(sections,obj.kind) && set.group)
+      set.group.add(models[obj.kind]=sectionMesh(sections[obj.kind]));
     const model = models[obj.kind];
     if (!model) continue;
     const ground = obj.outside ? -0.67 : 0;
@@ -168,9 +179,9 @@ export function drawEquipment(set, m, actors, reduced=false) {
     }
     if(obj.struck!=null && !broken) {
       const t=(m.tick-obj.struck)/60;
-      const bend=t>=0?.24*Math.sin(21*t)*Math.exp(-t*6.8):0;
-      model.rotation.x=bend*Math.cos(obj.bend);
-      model.rotation.z=-bend*Math.sin(obj.bend);
+      const bend=t>=0 && !reduced?.24*Math.sin(21*t)*Math.exp(-t*6.8):0;
+      model.rotation.x+=bend*Math.cos(obj.bend);
+      model.rotation.z-=bend*Math.sin(obj.bend);
     }
     if (broken) {
       const u = reduced&&m.version>=39?1:Math.min(1,Math.max(0,(m.tick-obj.brokenAt)/27)),
@@ -285,13 +296,14 @@ export function drawEquipment(set, m, actors, reduced=false) {
         model.rotation.z=0;
         if(obj.kind==="bin")model.rotation.x-=.32*binSweepReach(p,moves[p.action],m.version);
       }
-      if(m.version>=39 && obj.kind==="chair" && paired &&
+      const section=sections[obj.kind];
+      if(m.version>=39 && (obj.kind==="chair" || section) && paired &&
          chairPalm(actor,-1,leftWrist) && chairPalm(actor,1,rightWrist)){
         // Dock the actual top rail in the final palm poses. Align in 3D
         // so a tilted pair stays attached through turns and follow-through.
         // The seat projects beyond the rail. Tip the feet back around both
         // palms when the fitted torso leans into the drive. Never add reach.
-        const chest=thrust && actors[p.target]?.bones?.chest;
+        const chest=!section && thrust && actors[p.target]?.bones?.chest;
         if(chest && thrust.reach>0){
           chest.getWorldPosition(grip);
           point.copy(leftWrist).lerp(rightWrist,.5);
@@ -307,7 +319,7 @@ export function drawEquipment(set, m, actors, reduced=false) {
           model.quaternion.premultiply(railRotation);
         }
         point.copy(leftWrist).lerp(rightWrist,.5);
-        grip.set(0,chairGrip.y,chairGrip.z).applyQuaternion(model.quaternion);
+        grip.set(0,section?.profile.grip??chairGrip.y,section?-section.rz:chairGrip.z).applyQuaternion(model.quaternion);
         model.position.copy(point).sub(grip);
         continue;
       }

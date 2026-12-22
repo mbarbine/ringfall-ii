@@ -1,5 +1,6 @@
 // src/material-impact.js
 // Sample recorded landings without mutating authority or using render history.
+import {gearFamily} from "./ringside-kit.js";
 import {envImpactMove} from "./environment-moves.js";
 
 const profiles={
@@ -77,7 +78,8 @@ const collisions={
   table:[.76,.83,8.2,.06], pallet:[.85,.94,7.8,.08],
   chair:[.91,1.04,7.5,.11], bin:[.8,.96,7.7,.09],
   rail:[1.22,1.16,5.4,.21], steps:[1.12,1.3,6.8,.14],
-  speaker:[.93,1.13,7.4,.1]
+  speaker:[.93,1.13,7.4,.1],ladder:[1.06,1.14,6.1,.17],
+  door:[.86,.91,8.4,.08],case:[.95,1.08,7.1,.12]
 };
 export function landingObstacle(events,hit){
   if(hit?.type!=="throw" || hit.outcome!=="hit" || !Number.isSafeInteger(hit.t) ||
@@ -94,8 +96,11 @@ export function landingObstacle(events,hit){
     if(e.t<hit.t && (e.type==="lift" || e.type==="throw") && (e.defender??e.target)===hit.defender)break;
     if(e.type!=="break" || e.slot!==hit.attacker || e.target!==hit.defender ||
       (e.prop!=="table" && e.t!==hit.t) || typeof e.prop!=="string" ||
-      !e.moveId || e.moveId!==envImpactMove(e.prop,true))continue;
-    const kind=e.prop.replace(/(Left|Right)$/,"");
+      !e.moveId)continue;
+    const crash=envImpactMove(e.prop,true);
+    if(e.moveId!==crash && !(crash && ["takedown","arm_drag"].includes(hit.move) &&
+      e.moveId===crash.replace(/_crash$/,"_drop")))continue;
+    const kind=gearFamily(e.prop).replace(/(Left|Right)$/,"");
     if(!Object.hasOwn(collisions,kind))continue;
     const [lift,coupling,damping,restitution]=collisions[kind];
     return {kind,lift,coupling,damping,restitution};

@@ -1,3 +1,5 @@
+import {fitKnee} from "./knee-hinge.js";
+import {sparringHand} from "./sparring.js";
 import {guardFoot} from "./combat-entry.js";
 import {defensiveStep} from "./defensive-step.js";
 import {weaveStep,weaveReturnSource,weaveReturnEligible} from "./weave-support.js";
@@ -819,6 +821,12 @@ export function lockHands(actor, f, partner) {
       shoulder.x+=contact.side*.175;
       shoulder.y+=f.mode==="lock"?.36:.17;
       shoulder.z+=.065;
+      if(f.action==="clutch"){
+        const squeeze=ease(f.age/14)*(1-ease((f.age-84)/31));
+        shoulder.x-=contact.side*.084*squeeze;
+        shoulder.y+=(i?.143:.045)*squeeze;
+        shoulder.z+=.052*squeeze;
+      }
       partner.root.localToWorld(shoulder);
       palm.lerp(shoulder,f.mode==="lock"?1:ease((f.age-3)/14));
     }
@@ -1060,11 +1068,58 @@ function braceSurface(chain,tip,bend){
   goal.y=Math.max(tip,goal.y);
   solveChain(chain,goal,pole,{tip,bend});
 }
+const airVector=new Vector3(),airDestination=new Vector3(),airTurn=new Quaternion();
+function returnBoot(actor,c,f,weight){
+  c.leg.tip.getWorldPosition(goal);
+  const mark=actor.impactMark;
+  const pair=["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick","runway_kick"].includes(f.action);
+  if(!actor.kickingSide || !pair && c.side!==f.flight.side ||
+    !f.hit || mark?.action!==f.action || mark.target!==f.target ||
+    Math.abs(mark.start+f.age-actor.transition.tick)>.5){
+    goal.lerp(ideal,weight);
+    return;
+  }
+  // A straight chord from a high contact to the floor cuts through the
+  // hip. Sweep the leg through the forward quadrant while the heel folds.
+  c.leg.upper.getWorldPosition(hip);
+  airVector.subVectors(mark.point,hip);
+  if(pair)airVector.addScaledVector(offset.set(1,0,0).applyQuaternion(actor.root.quaternion),c.side*.105);
+  airDestination.subVectors(ideal,hip);
+  const start=Math.min(airVector.length(),c.leg.first+c.leg.second);
+  const end=airDestination.length();
+  if(start<.01 || end<.01){goal.lerp(ideal,weight);return;}
+  airVector.normalize();airDestination.normalize();
+  airTurn.setFromUnitVectors(airVector,airDestination);
+  const rotationAmount=airTurn.angleTo(rotation.identity());
+  airTurn.rotateTowards(rotation,rotationAmount*(1-weight));
+  const reach=start+(end-start)*weight-.11*Math.sin(Math.PI*weight);
+  const toGround=airVector.applyQuaternion(airTurn).multiplyScalar(reach).add(hip);
+  goal.lerp(toGround,ease(weight*5));
+}
 export function flightSupport(actor,f) {
   if(f.mode!=="attack"||(!f.flight && !f.airFrom))return;
   const floor=actor.root.position.y;
   for(const c of actor.contacts){
     if(f.airFrom)braceSurface(c.arm,floor+.072,floor+.068);
+    if(f.flight && !f.flight.finish && !bodyFlight(f.action)){
+      // The original kicking foot was excluded from plantFeet even after
+      // landing. Unfold each leg on the descent, trail boot touching first.
+      const wind=flightProfile(f.action).wind;
+      const lead=c.side===f.flight.side;
+      const mark=actor.impactMark;
+      const active=f.hit && mark?.action===f.action && Math.abs(mark.start+f.age-actor.transition.tick)<.5;
+      const start=Math.max(wind+(lead?2:1),active?mark.tick-mark.start+1:0);
+      const weight=ease((f.age-start)/Math.max(1,f.duration-start-(lead?2:4)));
+      if(weight){
+        ideal.copy(c.ankle);
+        ideal.x+=c.side*actor.motion.width;
+        ideal.z+=c.side*actor.motion.stagger;
+        actor.root.localToWorld(ideal);
+        returnBoot(actor,c,f,weight);
+        pole.set(c.side*.1,0,1).applyQuaternion(actor.root.quaternion);
+        solveChain(c.leg,goal,pole);
+      }
+    }
     braceSurface(c.leg,floor+c.ankle.y,floor+.065);
   }
 }
@@ -1226,6 +1281,7 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   // The two rigs face one another. A right hook meets the defender's left hand.
   const guarded = deflected || (opponent.guard && Math.cos(opponent.angle - Math.atan2(-dx, -dz)) > 0.1);
   const frontBlock=guarded && f.action==="front_kick" && partner.guardRead?.lane==="ribs";
+  if(frontBlock)actor.bracedKnee=actor.transition.tick;
   const guardSide = actor.strikeSide < 0 ? "right" : "left";
   // Block along the strike's own line. A low check lifts a shin while
   // a body guard drops the facing arm, leaving the other hand at the brow.
@@ -1634,6 +1690,7 @@ export function shapeGuard(actor, f, weight) {
       palm.z+=(lead?.07-.055*style.accent:.11)*reach*release;
     }
     if(read)guardHand(palm,read,side);
+    if(actor.sparring)sparringHand(palm,actor.sparring,lead,side);
     if(actor.guardPhrase)guardWrist(palm,actor.guardPhrase,side);
     if(attack && !returning){
       const detail=standingDetail(actor,f);
@@ -1812,7 +1869,7 @@ export function followThrough(actor, tick) {
 
 // Final contacts win over transition smoothing. Clamp the remaining authored
 // limbs anatomically, then remember the solved tips for the next frame.
-export function finishContacts(actor,tick) {
+export function finishContacts(actor,tick,f) {
   for(const c of actor.contacts)for(const chain of [c.arm,c.leg]) {
     if(!chain)continue;
     chain.tip.getWorldPosition(goal);
@@ -1871,9 +1928,14 @@ export function finishContacts(actor,tick) {
     }
     chain.tip.getWorldPosition(chain.tipPosition??=new Vector3());
   }
-  // Recovery and the final anatomical fit run after followKick. Use the
-  // actual finished leg as the reference for the next presentation sample.
-  if(actor.rules>=39)for(const foot of actor.contacts)rememberSolvedLeg(foot);
+  // The next endpoint must still follow the authored IK path. Feeding a
+  // corrected axial rotation back into followKick changes duck clearance.
+  if(actor.rules>=39)for(const foot of actor.contacts){
+    rememberSolvedLeg(foot);
+    if(foot.leg && f?.mode==="attack" &&
+      (f.flight && !f.flight.finish || actor.kickingSide===foot.side && !f.airFrom))
+      fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock || standingDetail(actor,f));
+  }
   actor.tipTick=tick;
 }
 const turnTip = new Quaternion();

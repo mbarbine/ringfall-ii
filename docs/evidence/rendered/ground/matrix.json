@@ -1062,6 +1062,72 @@
    "latest": 177
   }
  },
+ "leg_drag": {
+  "clean": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 128,
+   "latest": 128
+  },
+  "escape": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drag/escape": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 56,
+   "latest": 56
+  },
+  "worn": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 128,
+   "latest": 128
+  },
+  "ringside": {
+   "attempts": 44,
+   "started": 44,
+   "hits": 0,
+   "damageRange": [
+    0,
+    0
+   ],
+   "outcomes": {
+    "leg_drag/grip": 44
+   },
+   "recovered": 44,
+   "failures": [],
+   "earliest": 128,
+   "latest": 128
+  }
+ },
  "hair_drag": {
   "clean": {
    "attempts": 44,

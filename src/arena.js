@@ -566,8 +566,20 @@ export class Arena {
       const next=this.immersiveLook?immersivePixelRatio(w,h,devicePixelRatio,this.pixelCap,this.quality,this.touchDisplay.matches):Math.min(devicePixelRatio,this.pixelCap);
       if (Math.abs(next-before)>.0001) this.resize();
     }
-    if (this.decoration?.table)
-      this.decoration.table.visible = !m.table?.broken;
+    if (this.decoration?.table){
+      const board=this.decoration.table;
+      board.visible=!m.table?.broken;
+      const age=m.tick-m.table?.struck;
+      if(board.userData.braced || age>=0 && age<27){
+        const rest=board.userData.braced??=board.quaternion.clone();
+        board.quaternion.copy(rest);
+        if(age>=0 && age<27 && !this.minimizeMotion.matches){
+          const tilt=.054*Math.sin(age*.47)*Math.exp(-age*.13);
+          board.rotateX(tilt*Math.cos(m.table.bend));
+          board.rotateZ(-tilt*Math.sin(m.table.bend));
+        }else delete board.userData.braced;
+      }
+    }
     this.night?.(m,this.minimizeMotion.matches);
     this.apron?.(m,this.minimizeMotion.matches);
     this.glints?.(m,this.minimizeMotion.matches || this.quality==="performance" || !!tabletop);

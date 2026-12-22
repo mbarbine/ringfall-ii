@@ -1,3 +1,4 @@
+import {sparring} from "./sparring.js";
 import {attackEntryPose,guardBreakPose} from "./combat-entry.js";
 import {updatePivot,pivotPose} from "./pivot-support.js";
 import {landingPose} from "./movement-dynamics.js";
@@ -62,7 +63,7 @@ import { baseOfLift, releaseArms } from "./hoist.js";
 import { throwStage, finishPose, shoulderDescent, shoulderRelease } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
-import { fighters, moveAt } from "./league.js";
+import { fighters, moveAt, venues } from "./league.js";
 const heightOf=(role,base)=>role==="king"?2.14:role==="queen"?2.01:base;
 const ringHeight=f=>heightOf(royalRole(f.design),fighters[f.id].physics.standingHeightM);
 import { bindFingerPoses, applyFingerCurl } from "./heritage/handPose.js";
@@ -723,6 +724,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const spinTime=a.rules>=39 && !throwing && !f.rack && !f.fromCarry &&
       f.action?.endsWith("_side_toss") ? u : stage;
     applyThrowAccent(pivot, f.action, spinTime, !throwing);
+    if(f.action==="slam" && a.rules>=39 && f.duration===82){
+      const scoop=Math.sin(Math.PI*smooth(stage/.44));
+      const tilt=Math.sin(Math.PI*smooth((stage-.25)/.68));
+      pivot.position.y+=throwing?-.11*scoop:.115*tilt;
+      pivot.rotation.z+=throwing?-.14*tilt:.32*tilt;
+      pivot.rotation.y+=throwing?.18*tilt:-.23*tilt;
+    }
     finishPose(pivot,f.action,stage,!throwing);
     if (throwing && throwFamily(f.action) !== "arch") {
       const drive = smooth((stage - .72) / .23);
@@ -748,6 +756,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     }
   }else if(f.mode==="lock"||f.mode==="trapped"){
     const grip=f.mode==="lock",beat=Math.sin(2*Math.PI*f.age/42);
+    if(f.action==="clutch"){
+      const pressure=smooth(f.age/12)*(1-smooth((f.age-82)/33));
+      pivot.rotation.y+=(grip?-.15:.09)*pressure;
+      pivot.position.z+=grip?.034*pressure:0;
+    }
     pivot.position.y=grip?-.19-.055*beat:-.28-.04*beat;
     pivot.rotation.x=grip?.17-.08*beat:-.12+.16*beat;
     pivot.rotation.z=.07*Math.sin(f.age*.12)*(grip?1:-1);
@@ -1187,6 +1200,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     chest?.rotateZ(cast.side*.18*curl);
     head?.rotateY(-cast.side*.24*curl);
   }
+  a.sparring=gear||response?null:sparring(a,f,partner,tick,range,venues[card?.options?.venue]);
   const phrase=a.guardPhrase=a.rules>=39 && !gear && !response
     ? guardPhrase(f,style,tick,range) : null;
   if(phrase) {

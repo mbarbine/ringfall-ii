@@ -188,7 +188,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(m.version>=39){
       releaseRail(actor,f,m);
       flightSupport(actor,f);
-      finishContacts(actor,m.tick);
+      finishContacts(actor,m.tick,f);
     }
     fitGroom(actor,actors[f?.target]);
   }

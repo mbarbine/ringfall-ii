@@ -25,6 +25,7 @@ export function groundEntryAdvice(m,f,p,aim) {
     elbow&&"Punch elbow",leg&&"Kick leg",plunge&&"Guard + Kick plunge",
     mount&&"Guard + Punch mount",drag&&"Grab hair"
   ];
+  if(preview("drag",false))cues.unshift("Drag both ankles");
   const cue=cues.filter(Boolean).join(" · ")||
     (f.stamina<actions.elbow_drop.cost?"Recover stamina":"Move for a clear landing");
   return {cue,defense:cue,grab:drag?"Drag":"Grab",
@@ -44,7 +45,7 @@ export function groundRow(m,f,p,aim,local) {
     preview("kick")?"Leg drop":"—",
     preview("punch",true)?"Mount":"—",
     slam?actions[slam.id].label:canOfferGroundLift(m,f,p,aim)?"Lift bomb":"—",
-    grab?.id==="pull_out"?"Pull out":grab?.rise?"Stand behind":grab?"Hair drag":"—",
+    preview("drag")?"Leg drag":grab?.id==="pull_out"?"Pull out":grab?.rise?"Stand behind":grab?"Hair drag":"—",
     preview("kick",true)?"Plunge":"—"
   ];
 }

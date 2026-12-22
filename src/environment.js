@@ -1,3 +1,4 @@
+import {sections,ringside} from "./ringside-kit.js";
 import { bodyOnTable, tableGap } from "./table.js";
 import { stressKit } from "./wear.js";
 import { damageFactor } from "./endurance.js";
@@ -21,6 +22,7 @@ const speaker = {
     fixture: true,
   };
 export const equipment = {
+  ...sections,
   speakerLeft: speaker,
   speakerRight: speaker,
   lampLeft: lamp,
@@ -170,11 +172,16 @@ export function landingAt(m, x, z, outside, angle) {
 }
 // The board can fracture several ticks before the receiver settles.
 // Reserve its one impact bonus for this throw, even in a four-way exchange.
+function landingMove(m,f,kind){
+  const crash=envImpactMove(kind,true);
+  return crash && ringside(m) && f.mode==="throw" && ["arm_drag","takedown"].includes(f.action)
+    ? crash.replace(/_crash$/,"_drop") : crash;
+}
 export function breakOnDescent(m,f,victim,emit) {
   const {x,z,slot}=victim;
   m.table={...m.table,broken:true,brokeAt:m.tick,
     landingTick:m.tick+f.duration-f.age,landingSlot:slot};
-  Object.assign(emit(m,"break",f,victim,"Through the table"),{prop:"table",x,z,...(m.version>=39?{moveId:envImpactMove("table",true)}:{})});
+  Object.assign(emit(m,"break",f,victim,"Through the table"),{prop:"table",x,z,...(m.version>=39?{moveId:landingMove(m,f,"table")}:{})});
 }
 export function recordLanding(m, f, victim, force, emit) {
   const { x, z, outside } = victim;
@@ -223,7 +230,7 @@ export function recordLanding(m, f, victim, force, emit) {
             steps: "Steps collapse",
           }[kind] ?? equipment[kind].name + " comes down"),
     );
-    Object.assign(evt, { prop: kind, x, z, ...(m.version>=39?{moveId:envImpactMove(kind,true)}:{}) });
+    Object.assign(evt, { prop: kind, x, z, ...(m.version>=39?{moveId:landingMove(m,f,kind)}:{}) });
   }
   return kind;
 }

@@ -69,12 +69,14 @@ function draw(row, at, view) {
   return svg;
 }
 
-const runs = typeof fittedRuns==='undefined' ? [] : fittedRuns;
+const currentRuns=typeof ringsideRuns==='undefined'?[]:ringsideRuns.map(r=>({...r,ringside:true}));
+const runs=[...(typeof fittedRuns==='undefined'?[]:fittedRuns),...currentRuns];
 function inQueue(row,queue) {
   const finding=row.audit?.result;
   switch(queue){
     case '': return true;
     case 'fitted': return runs.some(r=>r.id===row.id);
+    case 'ringside': return currentRuns.some(r=>r.id===row.id);
     case 'gaps': return !!row.audit?.disposition;
     case 'nearby': return !!row.audit?.comparisons?.length;
     case 'blocked': return row.audit?.comparisons?.length===0;
@@ -124,14 +126,19 @@ function start() {
   });
   function current(select) {
     const row = map.get(select.value), track = select.closest('article').querySelector('.track');
-    if (track.dataset.id!==row.id) {
-      track.dataset.id=row.id;
+    const focus=byId('queue').value==='ringside';
+    const trackId=row.id+(focus?':ringside':'');
+    if (track.dataset.id!==trackId) {
+      track.dataset.id=trackId;
       const options=[];
       for(const [index,run] of runs.entries()){
         const comparison=row.audit?.comparisons?.includes(run.id);
-        if(run.id!==row.id && !comparison)continue;
-        const label=(comparison?'Comparison · ':'')+'P'+(run.seat+1)+' · '+run.id+' · '+run.command;
+        if(run.id!==row.id && (!comparison || run.ringside))continue;
+        const label=(comparison?'Comparison · ':run.ringside?'Ringside · ':'')+'P'+(run.seat+1)+' · '+run.id+' · '+run.command;
         options.push(new Option(label,'run-'+index));
+      }
+      if(focus || row.audit?.disposition){
+        options.sort((a,b)=>Number(b.text.startsWith('Ringside · '))-Number(a.text.startsWith('Ringside · ')));
       }
       track.replaceChildren(...options,new Option('Archive · '+row.source,'archive'));
       track.disabled=!options.length;
@@ -151,7 +158,8 @@ function start() {
     if (!updateText) return;
     card.querySelector('h2').textContent = row.name;
     card.querySelector('.restriction').textContent = row.audit?.disposition ?
-      'No verified match for the catalog ID '+row.id+'. '+(sample.data?'Showing a separate comparison.':'Archive pose only.') : '';
+      (sample.ringside?'Ringside run for catalog ID '+row.id+'.':sample.data?
+        'Showing a separate comparison for catalog ID '+row.id+'.':'Archive pose for catalog ID '+row.id+'.') : '';
     card.querySelector('output').textContent = sample.source+' / '+sample.pair.join(' → ');
     const events=card.querySelector('.events');
     events.replaceChildren();
@@ -168,7 +176,7 @@ function start() {
       if(sample.inputTick)jump(sample.outcome==='block'?'Guard':'Roll',sample.inputTick);
       const eventLabel=sample.outcome==='block'?'Blocked':sample.outcome==='evade'?'Evaded':
         sample.id==='event:pressure'?'Hold':sample.id==='event:drag'?'Drag':
-        sample.type==='impact'?'Surface':'Hit';
+        sample.type==='impact'?'Surface':sample.type==='grip'?'Grip':sample.type==='squeeze'?'Squeeze':'Hit';
       jump(eventLabel,sample.tick);
       if(sample.contact!==sample.tick)jump('Landing',sample.contact);
       jump('Ready',sample.ready);
@@ -188,14 +196,15 @@ function start() {
     function add(label,value) { info.append(tag('dt',label),tag('dd',value)); }
     if(row.audit){
       const audit=row.audit;
-      add('Route audit',audit.result.replaceAll('-',' '));
-      if(audit.disposition)add('Open gap',audit.disposition.replaceAll('-',' '));
-      add('Finding',audit.detail);
+      if(sample.ringside)add('Local singles',sample.command);
+      add('Baseline audit',audit.result.replaceAll('-',' '));
+      if(audit.disposition)add('Baseline gap',audit.disposition.replaceAll('-',' '));
+      add('Baseline finding',audit.detail);
       if(audit.steps)add(audit.disposition?'Comparison':'Probe',audit.steps);
       if(audit.ticks)add('Event ticks',audit.ticks);
       if(audit.defense)add('Defense',audit.defense);
       if(audit.peers.length)add('Same component',audit.peers.join(', '));
-      add('Next check',audit.task);
+      add('Baseline task',audit.task);
     }
     add('Registry',row.registry+' · '+row.binding);
     if (row.route) {

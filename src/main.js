@@ -1,3 +1,4 @@
+import {ringsidePolicy} from "./ringside-kit.js";
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {signatureCue,liftCounter} from './signature-cue.js';
@@ -1466,6 +1467,10 @@ function paintHud(m = match) {
   const matThrow=!ws&&!replay&&rowTarget?.mode==="down"&&m.options.groundStrikes===groundStrikePolicy
     ?previewMatEntry(m,p,rowTarget,{...input.aim,act:"throw"}):null;
   label(trayThrow,groundStrikes[matThrow?.id]?.label??"Throw");
+  const queuedSlam=p.commit??p.pendingPresses?.[0]?.command;
+  const slamAim=queuedSlam?.act==="slam"?queuedSlam:input.aim;
+  const guardedSlam=p.mode==="grip" && m.options.ringside===ringsidePolicy && !!slamAim.guard;
+  const slamOption=!replay?gripSlamOption(m,p,m.players[p.target],payableSlam,moves,guardedSlam):null;
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
@@ -1476,13 +1481,15 @@ function paintHud(m = match) {
         row[0]==="Leg drop" || p.mode==="attack" && rowTarget?.mode==="down");
       const route=directRoute(m,p,p.mode==="grip"?m.players[p.target]:rowTarget,{...input.aim,act});
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
-      label(padLabels[act],objectGuide?.[act]??route?.label??localControls?.[act]??rush[act]??baseName);
+      const name=act==="slam" && guardedSlam ? slamOption?.name??"—" :
+        objectGuide?.[act]??route?.label??localControls?.[act]??rush[act]??baseName;
+      label(padLabels[act],name);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
     padLabels.drag.classList.toggle("set",!!p.haul);
   }
-  const traySlam=$("tray-slam"),slamOption=!replay?gripSlamOption(m,p,m.players[p.target],payableSlam,moves):null;
+  const traySlam=$("tray-slam");
   traySlam.hidden=!slamOption;traySlam.disabled=slamOption?.enabled===false;
   if(slamOption)label(traySlam,slamOption.name);
   for(const button of document.querySelectorAll("#moves-tray [data-key]")) {
@@ -1688,15 +1695,22 @@ function paintHud(m = match) {
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
   const gripGuide=(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
     ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches,localControls?.grab==="Throw"):"";
-  if(gripGuide&&p.mode==="grip"&&!p.rear){
-    const queued=p.commit??p.pendingPresses?.[0]?.command;
-    const chosen=payableSlam(m,p,queued?.act==="slam"?queued:input.aim);
+  if(gripGuide&&p.mode==="grip"&&!p.rear&&!guardedSlam){
+    const chosen=payableSlam(m,p,slamAim);
     label(padLabels.slam,chosen?"Slam · "+moves[chosen].displayName:"Slam · Low stamina");
   }
   // Keep the drill objective visible while preserving queued command feedback.
   const lessonCue=gripGuide && tip.gripLesson && !p.commit && !p.pendingPresses?.length;
   coach.classList.toggle("grip-action-guide",!!gripGuide && !lessonCue);
   if(gripGuide)label(coach,lessonCue?tip.cue:gripGuide);
+  if(m.options.ringside===ringsidePolicy && !replay && !lessonCue){
+    if(gripGuide && p.mode==="grip" && !p.commit && !p.inside && !p.pendingPresses?.length){
+      if(!p.rear)label(coach,gripGuide+" · Guard + Slam for Voltage");
+      else if(!p.outside && m.options.format!=="brawl")label(coach,gripGuide+" · Guard + Slam for Claw");
+    }
+    if(m.lock?.move==="clutch" && m.lock.age<=78)
+      label(coach,m.lock.owner===p.slot?"Claw choke · Action on both beats":"Claw choke · Struggle to escape");
+  }
   const contextGuide=p.mode!=='ready'&&p.mode!=='carrier'&&arenaGuide?.cue?arenaGuide:
     objectGuide?.cue?objectGuide:arenaGuide;
   if(!replay&&contextGuide?.cue&&(!response||p.mode==='carrier')&&!fightOut&&!timing?.cue&&
@@ -1861,8 +1875,10 @@ async function play(
         gameOptions.portableStrikes=portableStrikePolicy;
       if(!saved && !branch && (!options.gymId || openRules) && ["singles","training"].includes(gameOptions.mode))
         gameOptions.guardPolicy=guardPolicy;
-      if(!saved && !branch && (!options.gymId || openRules) && gameOptions.mode==="singles")
+      if(!saved && !branch && (!options.gymId || openRules) && gameOptions.mode==="singles"){
         gameOptions.groundStrikes=groundStrikePolicy;
+        gameOptions.ringside=ringsidePolicy;
+      }
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;

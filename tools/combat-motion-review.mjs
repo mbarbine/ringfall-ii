@@ -45,6 +45,9 @@ export function currentCatalog() {
   for (const [id, action] of Object.entries(actions)) {
     // These mat performances implement existing league IDs, each counted once.
     if (action===groundStrikes[id] && catalog.get(id)?.category==='ground') continue;
+    if (id==='leg_drag' && catalog.get(id)?.category==='grapple' &&
+        action.name===moves[id].displayName && action.cost===moves[id].staminaCost &&
+        action.damage===moves[id].damage) continue;
     if (catalog.has(id)) fail('Ambiguous mat/league ID ' + id);
     catalog.set(id, { id, name: action.name, category: 'mat', registry: 'mat',
       binding: 'mat:' + id, contact: action.contact, end: action.end });

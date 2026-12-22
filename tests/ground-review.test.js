@@ -52,7 +52,7 @@ test('only landed blows acquire secondary motion, delayed legs, mass and surface
  assert.ok(groundFollow(c,80).fold>groundFollow(c,160).fold);
  assert.ok(groundFollow(c,80).roll>groundFollow(c,80,true).roll);
  assert.equal(follow('seated_kick',{},c.end),null);
- const patterns=Object.keys(routes).filter(id=>id!=='hair_drag').map(id=>follow(id));
+ const patterns=Object.keys(routes).filter(id=>!['hair_drag','leg_drag'].includes(id)).map(id=>follow(id));
  for(const flag of ['body','smack','elbow','brow','head']){
   const hit={t:45,side:1,[flag]:true};
   const r=groundContactResponse({id:'mount',impact:45,impacts:[hit],side:-1},50,25,true);
@@ -108,7 +108,7 @@ test('worn side protects the injured region without changing a clean opposite-si
    const worn=groundSequence(id,{side,scenario:'worn'});
    checkRun(worn);
    assert.equal(worn.ready,clean.ready);
-   if(id!=='hair_drag')assert.ok(worn.damage>clean.damage);
+   if(!['hair_drag','leg_drag'].includes(id))assert.ok(worn.damage>clean.damage);
    else assert.equal(worn.damage,0);
   }
  }
@@ -125,7 +125,7 @@ test('all ground routes respect a ringless floor and the table blocks an apron p
    if(id==='pull_out'){assert.equal(r.started,false);continue}
    checkRun(r);
    assert.ok(r.events.every(e=>!e.deck));
-   if(id!=='hair_drag')assert.equal(r.events.at(-1).surface,surface);
+   if(!['hair_drag','leg_drag'].includes(id))assert.equal(r.events.at(-1).surface,surface);
   }
  }
 });

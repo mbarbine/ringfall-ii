@@ -41,14 +41,15 @@ footer{padding-top:20px}
 </head>
 <body><main>
 <header><span class="eyebrow">FRWF2 &nbsp; / &nbsp; RESEARCH &nbsp; / &nbsp; MOTION</span>
-<nav><a href="index.html">Global atlas</a><a href="route-audit.csv">Route audit CSV</a><a href="motion-index.csv">Motion CSV</a><a href="../../evidence/FRWF2-Roster-Atlas.html">Original archive</a></nav></header>
+<nav><a href="index.html">Global atlas</a><a href="ringside-routes.csv">Ringside CSV</a><a href="route-audit.csv">Baseline CSV</a><a href="motion-index.csv">Motion CSV</a><a href="../../evidence/FRWF2-Roster-Atlas.html">Original archive</a></nav></header>
 <h1>Paired motion review</h1>
 <p>Compare command runs with the original archive. Each card can show a different seat or source. The slider matches sample position across both cards. Event buttons jump to a recorded tick. Joint paths alone cannot establish contact quality.</p>
+<p>Select <strong>Ringside</strong> for local singles. The 61 baseline gaps retain their original comparison tracks. Command runs show two skeletons. Use the game to review prop surfaces and grips.</p>
 <div id="summary"></div>
 <div class="filters">
 <label>Find a move for A<input type="search" id="search" placeholder="Name, ID, category or research reference"></label>
 <label>Archived evidence<select id="origin"><option value="">All sources</option></select></label>
-<label>Review queue<select id="queue"><option value="">All entries</option><option value="fitted">Recorded command runs</option><option value="gaps">All open control and motion gaps</option><option value="nearby">Comparison only</option><option value="blocked">No matching fixture or pickup</option><optgroup label="Environment gaps">
+<label>Review queue<select id="queue"><option value="">All entries</option><option value="fitted">Recorded command runs</option><option value="ringside">Ringside · 79 routes</option><option value="gaps">Baseline · 61 gaps</option><option value="nearby">Baseline · comparison only</option><option value="blocked">Baseline · missing fixtures</option><optgroup label="Environment gaps">
 <option value="no-preset-piece">Prop absent from all presets</option>
 <option value="not-portable">Fixed prop with no pickup</option>
 <option value="break-only">Break observed, intact slam unverified</option>
@@ -80,5 +81,5 @@ footer{padding-top:20px}
 <details><summary></summary><div class="refs"></div></details>
 </section></article>
 </template>
-<script src="motion-data.js"></script><script src="fitted-data.js"></script><script src="motion.js"></script>
+<script src="motion-data.js"></script><script src="fitted-data.js"></script><script src="ringside-data.js"></script><script src="motion.js"></script>
 </body></html>

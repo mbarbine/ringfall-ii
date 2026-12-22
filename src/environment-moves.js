@@ -1,12 +1,8 @@
+import {gearFamily,sections,ringside} from "./ringside-kit.js";
 // src/environment-moves.js
 // Environmental attacks as first-class catalogue moves (rules >= 39).
 //
-// The book describes 76 variants. A definition alone grants no command.
-// Rules 39 exposes sweep, overhead and hurl on portable chair/bin fixtures.
-// Landing and scenery contacts can attach crash or slam to another action.
-// New local cards also expose thrust. Drop and leap remain catalog-only.
-// The recorded chair_thrust style is the guarded overhead. Gear placement
-// releases ownership without starting an attack.
+// Selection requires a compatible held piece or a resolved scene contact.
 import { objectFamilies } from "./object-families.js";
 
 export const envFamilies = ["chair", "bin", "ladder", "rail", "steps", "case", "pallet", "door", "speaker"];
@@ -79,6 +75,7 @@ export function environmentMoves(base) {
 
 // The held profile and venue determine whether the piece can be acquired.
 export function envSwingMove(kind, guard) {
+  kind=gearFamily(kind);
   if (!envFamilies.includes(kind)) return null;
   return guard ? `env_${kind}_overhead` : `env_${kind}_sweep`;
 }
@@ -91,13 +88,15 @@ export function envThrustMove(kind) {
 export function heldThrust(m, piece) {
   return m.version >= 39 && m.options?.portableStrikes === portableStrikePolicy &&
     piece?.uses > 0 && piece.brokenAt == null && !piece.flight && !piece.windup
-    ? envThrustMove(piece.kind) : null;
+    ? ringside(m) && Object.hasOwn(sections,piece.kind)
+      ? "env_"+gearFamily(piece.kind)+"_thrust" : envThrustMove(piece.kind) : null;
 }
 export function envThrowMove(kind) {
+  kind=gearFamily(kind);
   return envFamilies.includes(kind) ? `env_${kind}_hurl` : null;
 }
 export function envImpactMove(kind, broke) {
-  const base = String(kind ?? "").replace(/(Left|Right)$/, "");
+  const base = String(gearFamily(kind) ?? "").replace(/(Left|Right)$/, "");
   const family = base === "table" ? "table" : envFamilies.includes(base) ? base : null;
   if (!family) return null;
   return `env_${family}_${broke ? "crash" : "slam"}`;

@@ -1,4 +1,6 @@
 // src/context-command.js
+import {ringside} from "./ringside-kit.js";
+import {previewMatEntry} from "./mat-exchange.js";
 import {canRearHold} from "./grip-control-labels.js";
 import {signatureCue} from './signature-cue.js';
 import {enteringCover} from "./pin.js";
@@ -100,6 +102,11 @@ export function contextualCommand(m,f,p,input) {
   if(archived)return archived.contextualCommand(m,f,p,input);
   if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {
     if(rushRoute(m,f,p,input) && !heldPiece(m,f.slot))return input;
+    if(ringside(m)){
+      if(f.mode==="grip" && input.act==="slam" && input.guard)return input;
+      if(input.act==="drag" && p?.mode==="down" && previewMatEntry(m,f,p,input)?.id==="leg_drag")
+        return input;
+    }
     const named=positionalInput(f,p,input);
     if(named)return {...named,...(m.version>=39?{requestedAct:input.requestedAct??input.act}:{})};
   }

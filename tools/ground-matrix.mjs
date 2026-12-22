@@ -27,16 +27,16 @@ export function checkRun(r){
  if(path)assert.deepEqual(events.map(e=>e.id).filter(Boolean),path,label);
  if(scenario==='ringside'){
   assert.ok(r.outside&&events.every(e=>!e.deck),label);
-  if(id!=='hair_drag')assert.equal(events.at(-1).surface,'concrete',label);
+  if(!['hair_drag','leg_drag'].includes(id))assert.equal(events.at(-1).surface,'concrete',label);
  }
  const hits=events.filter(e=>e.outcome==='hit');
  assert.ok(hits.every(e=>e.marked&&e.loss>0),label);
  assert.ok(Math.abs(damage-hits.reduce((n,e)=>n+e.loss+(e.canvas??0),0))<.04,label);
  if(scenario==='escape'||scenario==='guard'){
-  const expected=scenario==='guard'?'block':['pull_out','hair_drag'].includes(id)?'escape':'evade';
+  const expected=scenario==='guard'?'block':['pull_out','hair_drag','leg_drag'].includes(id)?'escape':'evade';
   assert.ok(events.some(e=>e.id===id&&(e.outcome??e.type)===expected),label);
   assert.ok(!damage&&events.every(e=>!e.marked),label);
- }else if(id==='hair_drag'){
+ }else if(['hair_drag','leg_drag'].includes(id)){
   assert.ok(events.some(e=>e.id===id&&e.type==='grip'),label);
   if(scenario==='rise')assert.ok(events.some(e=>e.type==='switch')&&hits.length===1,label);
   else assert.equal(damage,0,label);
@@ -54,7 +54,7 @@ export function groundMatrix(){
  for(const id of Object.keys(routes)){
   const list=['clean','escape','worn'];
   if(id!=='pull_out')list.push('ringside');
-  if(id!=='hair_drag')list.push('guard');
+  if(!['hair_drag','leg_drag'].includes(id))list.push('guard');
   if(id==='mount')list.push('combo','body','bridge','freestyle');
   if(id==='hair_drag')list.push('rise');
   matrix[id]={};

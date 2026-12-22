@@ -30,7 +30,7 @@ try{
   await a.locator('.track').selectOption('archive');
   assert.equal(await a.locator('.events button').count(),0);
   assert.match(await a.locator('.sample').innerText(),/suplex/);
-  for(const [queue,count] of [['fitted',52],['gaps',61],['no-preset-piece',24],['not-portable',16],
+  for(const [queue,count] of [['fitted',113],['ringside',79],['gaps',61],['no-preset-piece',24],['not-portable',16],
       ['break-only',4],['surface-comparison',14],['observed-held',2],['observed-mat',3],['nearby',21],['blocked',40],['unclear',32],['shared',93]]){
     await page.selectOption('#queue',queue);
     assert.equal(await page.innerText('#count'),count+' / 539 entries');
@@ -43,14 +43,22 @@ try{
   for(const id of gaps){
     await selector.selectOption(id);
     assert.ok((await a.locator('.restriction').innerText()).includes('catalog ID '+id+'.'));
-    const archive=await a.locator('.track').isDisabled();
+    assert.equal(await a.locator('.track').isDisabled(),false,id);
     const labels=await a.locator('.track option').allTextContents();
     assert.ok(labels.at(-1).startsWith('Archive'));
-    if(archive){
-      assert.equal(labels.length,1,id);
-      assert.equal(await a.locator('.events button').count(),0,id);
-    }else{
-      assert.ok(labels.length>=3 && labels.slice(0,-1).every(s=>
+    for(const seat of [1,2]){
+      const name=labels[seat-1];
+      assert.ok(name.startsWith('Ringside · P'+seat+' · '+id+' · '),name);
+      await a.locator('.track').selectOption({label:name});
+      assert.ok((await a.locator('.sample').innerText()).endsWith('recorded '+id),id);
+      const buttons=await a.locator('.events button').allTextContents();
+      assert.equal(buttons.length,2,id);
+      assert.match(buttons[0],/^(Hit|Surface|Grip|Squeeze) · [0-9]+$/);
+      assert.match(buttons[1],/^Ready · [0-9]+$/);
+    }
+    const other=labels.slice(2,-1);
+    if(other.length){
+      assert.ok(other.length>=2 && other.every(s=>
         s.startsWith('Comparison · ')&&!s.includes(' · '+id+' · ')),id);
       comparisons++;
     }
@@ -107,7 +115,7 @@ try{
       await page.fill('#search',id);
       await a.locator('select').first().selectOption(id);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,id);
-      assert.equal(await a.locator('.track').isDisabled(),id==='env_ladder_leap');
+      assert.equal(await a.locator('.track').isDisabled(),false,id);
       for(const view of ['side','reverse','oblique','top','front']){
         await page.selectOption('#angle',view);
         assert.doesNotMatch(await a.locator('svg').evaluate(el=>el.outerHTML),/Infinity|undefined|NaN/);

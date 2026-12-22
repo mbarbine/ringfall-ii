@@ -28,6 +28,8 @@ test('current registry, CSV, archive and reverse links agree without promoting r
   assert.equal(data.rows.filter(r=>r.registry==='mat').length,11);
   assert.equal(data.rows.filter(r=>r.registry==='league').length,528);
   assert.equal(lookup('ground').registry,'league');
+  assert.equal(lookup('leg_drag').registry,'league');
+  assert.equal(lookup('leg_drag').category,'grapple');
   assert.equal(lookup('standing_stomp').contact,24);
   assert.equal(lookup('standing_stomp').end,49);
   assert.deepEqual(parseCSV(motionCSV(data.rows)),parseCSV(read('motion-index.csv')));

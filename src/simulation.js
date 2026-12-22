@@ -1,3 +1,4 @@
+import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
 import {groundStrikePolicy} from "./ground-strikes.js";
 import {guardPolicy,readsGuard,coverTap,guardEvasion,slipTravel} from "./guard-response.js";
 import {kineticMode,kinetic,knownKineticPolicy,responsive,timing,canGuard,standingReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
@@ -345,6 +346,11 @@ export function createMatch(options = {}) {
     match.players[1].x=.52;
   }
   match.objects = setPieces(venue);
+  if(mode==="singles" && options.ringside===ringsidePolicy){
+    match.options.ringside=ringsidePolicy;
+    match.options.portableStrikes=portableStrikePolicy;
+    stageSections(match);
+  }
   match.marks = [];
   if(mode==="training" && options.drill==="escape") {
     match.players[0].x=-.48;
@@ -921,6 +927,11 @@ function contactFrame(m, f, p) {
     range = Math.hypot(dx, dz);
   const forward = dx * Math.sin(f.angle) + dz * Math.cos(f.angle);
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
+  // Compact two-handed sections have less reach than an unfolded chair.
+  // The receiver must still be in the stroke lane when the face arrives.
+  const section=a.environment && sections[f.objectMove?.kind];
+  if(section && (heldPiece(m,f.slot)?.kind!==f.objectMove.kind ||
+     range>Math.min(1.5,1.31+section.rz) || lateral>section.rx+.15))return;
   // A straight two-hand drive cannot sweep sideways or connect after disarm.
   if(a.environment?.verb==="thrust" && (range>thrustRange || lateral>.38 ||
      heldThrust(m,heldPiece(m,f.slot))!==f.action))return;
@@ -1639,17 +1650,21 @@ function turnBehind(f,p){
   p.angle=a.facing+Math.atan2(Math.sin(f.angle-a.facing),Math.cos(f.angle-a.facing))*u;
   f.distance+=Math.abs(Math.sin(Math.PI*t))*.17;
 }
-function applyLock(m,f,p){
+function applyLock(m,f,p,claw=false){
   releasePiece(m,f);releasePiece(m,p);
   const linked=engaged(m,f,p);
-  if(!linked)f.stamina=Math.max(0,f.stamina-10);
+  if(!linked)f.stamina=Math.max(0,f.stamina-(claw?moves.clutch.staminaCost:10));
   const score=Math.round(20+(100-p.hp)*.32+(100-p.poise)*.16+(f.stats.technique-p.stats.technique)*.15);
-  state(f,"lock",252,null,p.slot);state(p,"trapped",252,null,f.slot);
+  const id=claw?"clutch":null,end=claw?118:252;
+  state(f,"lock",end,id,p.slot);state(p,"trapped",end,id,f.slot);
   p.angle=f.angle;
   f.x=p.x-Math.sin(p.angle)*.48;f.z=p.z-Math.cos(p.angle)*.48;
   m.lock={...(linked?{linked:true}:{}),owner:f.slot,defender:p.slot,age:0,score,attack:-1,escape:-1};
   if(m.version>=26 && liveStruggle(m))p.breakout=resistance(m,p,"lock");
-  emit(m,"pressure",f,p,"Riverbend clutch");
+  if(claw){
+    m.lock.move=id;
+    emit(m,"pressure",f,p,moves[id].displayName+" · time two Action beats").move=id;
+  }else emit(m,"pressure",f,p,"Riverbend clutch");
 }
 function resolveLock(m,inputs){
   const lock=m.lock,f=m.players[lock.owner],p=m.players[lock.defender];
@@ -1662,6 +1677,14 @@ function resolveLock(m,inputs){
     p.hype=Math.min(100,p.hype+7);
     emit(m,"escape",p,f,"Broke the clutch");
     if(m.options.drill==="clutch")qualify(m,p,"break-lock");
+    return;
+  }
+  if(lock.move==="clutch" && lock.age>78){
+    if(lock.age>=f.duration){
+      m.lock=null;
+      ready(f);ready(p);
+      emit(m,"release",f,p,"Claw released").move="clutch";
+    }
     return;
   }
   const open=beatOpen(lock.age),already=lock.attack===beat;
@@ -1681,6 +1704,27 @@ function resolveLock(m,inputs){
   lock.score=clamp(lock.score+(hit?17:-5)-(escaped?23:0),0,100);
   if(!lock.linked)f.stamina=Math.max(0,f.stamina-(hit?2:3));
   p.stamina=Math.max(0,p.stamina-(escaped?2:4));
+  if(lock.move==="clutch"){
+    // The short grip needs two successful beats. Escapes and lost timing
+    // release both seats without charging the ordinary submission damage.
+    if(!hit || escaped){
+      m.lock=null;
+      state(f,"stun",21);ready(p);
+      emit(m,"escape",p,f,"Slipped the claw").move="clutch";
+    }else if(!beat){
+      emit(m,"squeeze",f,p,"Claw secured · Action again").move="clutch";
+    }else{
+      const before=p.hp;
+      const event=observeHit(m,f,p,moves.clutch,"squeeze");
+      p.poise=Math.max(0,p.poise-8);
+      Object.assign(resolveStrike(event,f,p,"hit",before),{zone:"body",impulse:.72});
+      if(p.hp<=0){
+        m.lock=null;ready(f);ready(p);
+        terminal(m,f,p);
+      }
+    }
+    return;
+  }
   if (regulation(m) && hit && !escaped) {
     p.hp = Math.max(1,p.hp-2.6);
     p.poise = Math.max(0,p.poise-5);
@@ -1838,7 +1882,8 @@ function performAction(m, f, p, input, human=false) {
   }
   if(slam || drag) {
     if(!["ready","grip"].includes(f.mode) || heldPiece(m,f.slot) || f.outside!==p.outside)return;
-    input={...input,requestedAct:input.requestedAct??key,guard:false,run:false};
+    const named=slam && f.mode==="grip" && input.guard && ringside(m);
+    input={...input,requestedAct:input.requestedAct??key,guard:!!named,run:false};
     if(m.version>=33 && slam && p.mode==="down") {
       if(f.mode!=="ready" || p.wake || p.hp<=0 || m.tick<(p.matSafeUntil??0) ||
          !carryTarget(m,f,p) || f.stamina<12 || m.pin || m.lock || m.standCount)return;
@@ -1911,15 +1956,17 @@ function performAction(m, f, p, input, human=false) {
           if(f.commit?.pressId!=null)inputReceipt(f,m.tick,f.commit,"canceled","replaced");
           f.commit={...input,...(m.version>=39&&slam?{act:"slam"}:{})};return;
         }
-        if(f.rear && key==="action" && input.guard) {
+        const named=slam && input.guard && ringside(m);
+        if(f.rear && (key==="action" && input.guard || named)) {
           if(m.players.length!==2 || m.options.format==="brawl" || f.outside) {
             f.actionRefusal={reason:"format"};return;
           }
-          if(!linked && f.stamina<10){f.actionRefusal={reason:"stamina",required:10,available:f.stamina};return;}
-          applyLock(m,f,receiver);return;
+          const cost=named?moves.clutch.staminaCost:10;
+          if(!linked && f.stamina<cost){f.actionRefusal={reason:"stamina",required:cost,available:f.stamina};return;}
+          applyLock(m,f,receiver,named);return;
         }
         const called=direct?.id??(f.rear && ["full_nelson_slam","german_suplex","olympic_slam"].includes(input.releaseCall)?input.releaseCall:null);
-        const chosen=slam && !f.rear?(m.version>=39?payableSlam(m,f,input):slamCall(m,f,input)):null;
+        const chosen=named?"slam":slam && !f.rear?(m.version>=39?payableSlam(m,f,input):slamCall(m,f,input)):null;
         if(slam&&!f.rear&&!chosen){f.actionRefusal={reason:"stamina",required:moves[slamCall(m,f,input)].staminaCost,available:f.stamina};return;}
         const id=called??(slam && !f.rear?chosen:gripThrow(m,f,receiver,
           slam?{...input,act:"throw",requestedAct:"throw"}:input)),cost=linked?0:moves[id].staminaCost;
@@ -1929,10 +1976,10 @@ function performAction(m, f, p, input, human=false) {
         f.stamina-=cost;f.throws++;
         f.recentThrows=[...(f.recentThrows??[]).slice(-2),id];
         if(signature)f.hype=0;
-        const duration=lowThrow(id)?id==="arm_drag"?56:59:throwTicks(id);
+        const duration=named?82:lowThrow(id)?id==="arm_drag"?56:59:throwTicks(id);
         state(f,"throw",duration,id,receiver.slot);state(receiver,"thrown",duration,id,f.slot);
         if(linked)f.gripRelease=true;
-        if(slam && !rear && canChooseRelease(m) && ["sling","drive"].includes(input.branch))
+        if(!named && slam && !rear && canChooseRelease(m) && ["sling","drive"].includes(input.branch))
           f.releaseMove={lane:input.branch,start:m.tick};
         if(rear){
           f.rear=receiver.rear=true;

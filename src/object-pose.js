@@ -1,3 +1,4 @@
+import {sections} from "./ringside-kit.js";
 // src/object-pose.js
 // Both palms carry a heavy prop. The environment renderer docks its actual
 // handle between these contacts; the authority decides pickup and release.
@@ -73,6 +74,21 @@ export function objectBody(actor,f,gear) {
   if(p.kind==="bin")pivot.position.z+=.28*binSweepReach(f,moves[f.action],actor.rules);
 }
 
+// Reserve the actual projected depth in front of both palms. Measure
+// distance on admission, so the prop cannot follow a dodge or a miss.
+function sectionStroke(p,f,center){
+  const spec=sections[p.kind],range=f.objectMove?.range;
+  if(!spec || !Number.isFinite(range))return;
+  const wind=p.overhead?.contact??Math.ceil(moves[f.action].anticipationDuration*60);
+  const strike=p.thrust?.reach??(p.overhead?p.overhead.strike*p.overhead.active:
+    smooth(f.age/wind)*(1-smooth((f.age-wind-3)/17)));
+  const pitch=p.thrust?.pitch??p.overhead?.pitch??.15;
+  const edge=pitch<0?spec.profile.grip:spec.height-spec.profile.grip;
+  const depth=2*spec.rz*Math.cos(pitch)+edge*Math.abs(Math.sin(pitch));
+  const target=Math.max(.32,Math.min(.91,range-depth-.14));
+  center.z+=(target-center.z)*strike;
+}
+
 export function objectHands(actor,f,gear) {
   const p=actor.objectPose;
   if(!p)return;
@@ -82,7 +98,7 @@ export function objectHands(actor,f,gear) {
   const span=p.kind==="bin"?.24:chairGrip.span;
   let weight=1;
   if(f.mode==="pickup" && f.objectMove) {
-    center.set(f.objectMove.x,actor.root.position.y+(p.kind==="bin"?.52:chairGrip.y),f.objectMove.z);
+    center.set(f.objectMove.x,actor.root.position.y+(sections[p.kind]?.profile.grip??(p.kind==="bin"?.52:chairGrip.y)),f.objectMove.z);
     actor.root.worldToLocal(center);weight=smooth((f.age+1)/11);
   } else if(f.mode==="attack") {
     const throwing=f.action==="prop_throw",wind=throwing?p.release:19.2;
@@ -110,6 +126,7 @@ export function objectHands(actor,f,gear) {
       center.z+=(-.14*load+.39*strike)*active;
       center.y+=(.10*load-.08*strike)*active;
     }
+    sectionStroke(p,f,center);
   }
   actor.root.localToWorld(center);
   // Preserve the handle width while fitting its centre to the intersection
@@ -126,7 +143,7 @@ export function objectHands(actor,f,gear) {
     c.arm.tip.getWorldPosition(current);target.lerp(current,1-weight);
     pole.set(c.side*.72,-.9,-.18).applyQuaternion(turn);
     solveChain(c.arm,target,pole);
-    if(p.kind==="chair"){
+    if(p.kind==="chair" || sections[p.kind]){
       const finger=actor.bones[c.side<0?"leftMiddle1":"rightMiddle1"];
       if(!finger)continue;
       // Face the fingers across the rail, not along it. Keep the bend in

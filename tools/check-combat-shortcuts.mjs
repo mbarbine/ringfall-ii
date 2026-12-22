@@ -19,12 +19,13 @@ try{
   if(url.origin!=='http://frwf.test')return route.abort();
   const path=url.pathname;
   if(path==='/')return route.fulfill({contentType:'text/html',body:html});
+  if(path==='/tools/ringside-routes.mjs')return route.fulfill({contentType:'text/javascript',body:readFileSync('.'+path)});
   if(!/^\/src\/[a-zA-Z0-9_./-]+\.(?:js|json)$/.test(path))return route.abort();
   try{await route.fulfill({contentType:path.endsWith('.json')?'application/json':'text/javascript',body:readFileSync('.'+path)})}
   catch(e){errors.push(e.message);await route.abort()}
  });
  await p.goto('http://frwf.test/');
- await p.evaluate(async()=>{
+ const scenarios=await p.evaluate(async()=>{
   const [{Input},{attachCalls},sim,{gripPolicy}]=await Promise.all(['/src/input.js','/src/call-pad.js','/src/simulation.js','/src/grip-policy.js'].map(f=>import(f)));
   const {venues}=await import('/src/league.js');
   const {groundStrikePolicy}=await import('/src/ground-strikes.js');
@@ -69,6 +70,27 @@ try{
     };
     draw();
   }
+   const {localCombatCommand}=await import('/src/local-combat-context.js');
+   const {rushRoute}=await import('/src/breakneck.js');
+   const {legalLocalSenton}=await import('/src/mat-exchange.js');
+   const {routes,opening,resolution}=await import('/tools/ringside-routes.mjs');
+   window.startRingside=(kind,verb,seat)=>{
+     const run=opening(kind,verb,seat);
+     const {m,a,b}=run;
+     input.clear();
+     window.pad=null;
+     window.advanceRingside=n=>{
+       for(let i=0;i<n;i++){
+         const cmd=input.sample(a,m.version);
+         const edge=localCombatCommand(m,a,b,cmd,venues[m.options.venue],rushRoute,sim.canCover,legalLocalSenton);
+         sim.step(m,{[seat]:edge,[1-seat]:{}});
+       }
+     };
+     window.ringsideResult=()=>({id:run.id,ticks:resolution({...run,
+       events:m.events.filter(e=>(e.moveId??e.move)===run.id)}).map(e=>e.t),
+       ready:a.mode==='ready'&&!m.lock});
+   };
+   return routes;
  });
  const touch=await p.context().newCDPSession(p);
  const steerAndThrow=async direction=>{
@@ -234,6 +256,42 @@ try{
    assert.deepEqual(await p.evaluate(()=>play(40)),[id]);
   }
  }
+ const ledger=readFileSync('docs/research/combat-atlas/ringside-routes.csv','utf8').trim().split('\n').slice(1);
+ assert.equal(scenarios.length,79);
+ const advance=n=>p.evaluate(n=>advanceRingside(n),n);
+ const key=async(code,modifier)=>{
+   if(modifier)await p.keyboard.down('Key'+modifier);
+   await p.keyboard.press('Key'+code);
+   await advance(1);
+   if(modifier)await p.keyboard.up('Key'+modifier);
+ };
+ for(const [i,[kind,verb]] of scenarios.entries())for(const seat of [0,1]){
+   await p.evaluate(args=>startRingside(...args),[kind,verb,seat]);
+   if(['sweep','overhead','thrust','hurl'].includes(verb)){
+     await key('F');await advance(20);
+     await key(({sweep:'J',overhead:'J',thrust:'H',hurl:'Y'})[verb],verb==='overhead'?'I':null);
+   }else if(kind && verb==='slam')await key('K','D');
+   else if(verb==='leap')await key('U','D');
+   else if(verb==='leg_drag')await key('M');
+   else{
+     await key('L');
+     if(verb==='crash'){
+       await advance(2);await key('F');await advance(28);await key('J');
+     }else{
+       await advance(24);
+       if(verb==='clutch'){await key('Q');await advance(28)}
+       await key(verb==='drop'?'Y':'N','I');
+       if(verb==='clutch'){
+         await advance(22);await key('E');await advance(41);await key('E');
+       }
+     }
+   }
+   await advance(150);
+   const row=ledger[i].split(',');
+   assert.deepEqual(await p.evaluate(()=>ringsideResult()),
+     {id:row[0],ticks:[Number(row[6+seat])],ready:true},row[0]+' seat '+seat);
+ }
+ console.log('158/158 local ringside keyboard runs matched ledger identity, event tick and recovery');
  assert.deepEqual(errors,[]);
  console.log('50/50 touch, keyboard and virtual controller command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
 }finally{await b.close()}

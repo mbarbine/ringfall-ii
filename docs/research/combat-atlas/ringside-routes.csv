@@ -1,0 +1,80 @@
+id,venue,piece,command,result,initiatingMove,seat1Tick,seat2Tick
+leg_drag,yard,,Drag at boots on open floor,grip,leg_drag,44,44
+clutch,dome,,Grab > Dodge > Guard + Slam > Action on both beats,squeeze,clutch,133,133
+slam,dome,,Grab > Guard + Slam,throw,slam,108,108
+env_chair_slam,yard,chair,Right + Kick into fixture,scenery-hit,side_kick,15,15
+env_chair_drop,yard,chair,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_chair_leap,yard,chair,Right + Fly into fixture,scenery-hit,split_boot_kick,20,20
+env_chair_crash,yard,chair,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_bin_slam,yard,bin,Right + Kick into fixture,scenery-hit,side_kick,14,14
+env_bin_drop,yard,bin,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_bin_leap,yard,bin,Right + Fly into fixture,scenery-hit,split_boot_kick,18,18
+env_bin_crash,yard,bin,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_ladder_slam,yard,ladder,Right + Kick into fixture,scenery-hit,side_kick,16,16
+env_ladder_drop,yard,ladder,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_ladder_leap,yard,ladder,Right + Fly into fixture,scenery-hit,split_boot_kick,21,21
+env_ladder_crash,yard,ladder,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_door_slam,yard,door,Right + Kick into fixture,scenery-hit,side_kick,16,16
+env_door_drop,yard,door,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_door_leap,yard,door,Right + Fly into fixture,scenery-hit,split_boot_kick,21,21
+env_door_crash,yard,door,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_case_slam,yard,case,Right + Kick into fixture,scenery-hit,side_kick,16,16
+env_case_drop,yard,case,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_case_leap,yard,case,Right + Fly into fixture,scenery-hit,split_boot_kick,21,21
+env_case_crash,yard,case,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_pallet_slam,yard,pallet,Right + Kick into fixture,scenery-hit,side_kick,13,13
+env_pallet_drop,yard,pallet,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_pallet_leap,yard,pallet,Right + Fly into fixture,scenery-hit,split_boot_kick,17,17
+env_pallet_crash,yard,pallet,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_rail_slam,yard,rail,Right + Kick into fixture,scenery-hit,side_kick,13,13
+env_rail_drop,yard,rail,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_rail_leap,yard,rail,Right + Fly into fixture,scenery-hit,split_boot_kick,17,17
+env_rail_crash,yard,rail,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_table_slam,yard,table,Right + Kick into fixture,scenery-hit,side_kick,13,13
+env_table_drop,yard,table,Grab > Guard + Throw onto fixture,break,takedown,64,64
+env_table_leap,yard,table,Right + Fly into fixture,scenery-hit,split_boot_kick,17,17
+env_table_crash,yard,table,Grab > Gear > Punch onto fixture,break,powerbomb,97,97
+env_steps_slam,dome,steps,Right + Kick into fixture,scenery-hit,side_kick,13,13
+env_steps_drop,dome,steps,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_steps_leap,dome,steps,Right + Fly into fixture,scenery-hit,split_boot_kick,17,17
+env_steps_crash,dome,steps,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_speaker_slam,yard,speakerLeft,Right + Kick into fixture,scenery-hit,side_kick,13,13
+env_speaker_drop,yard,speakerLeft,Grab > Guard + Throw onto fixture,break,takedown,85,85
+env_speaker_leap,yard,speakerLeft,Right + Fly into fixture,scenery-hit,split_boot_kick,17,17
+env_speaker_crash,yard,speakerLeft,Grab > Gear > Punch onto fixture,break,powerbomb,111,111
+env_chair_sweep,yard,chair,Gear > Punch,gear-hit,env_chair_sweep,40,40
+env_chair_overhead,yard,chair,Gear > Guard + Punch,gear-hit,env_chair_overhead,45,45
+env_chair_thrust,yard,chair,Gear > Headbutt,gear-hit,env_chair_thrust,37,37
+env_chair_hurl,yard,chair,Gear > Throw,gear-hit,env_chair_hurl,33,33
+env_bin_sweep,yard,bin,Gear > Punch,gear-hit,env_bin_sweep,40,40
+env_bin_overhead,yard,bin,Gear > Guard + Punch,gear-hit,env_bin_overhead,45,45
+env_bin_thrust,yard,bin,Gear > Headbutt,gear-hit,env_bin_thrust,37,37
+env_bin_hurl,yard,bin,Gear > Throw,gear-hit,env_bin_hurl,34,34
+env_ladder_sweep,yard,ladder,Gear > Punch,gear-hit,env_ladder_sweep,40,40
+env_ladder_overhead,yard,ladder,Gear > Guard + Punch,gear-hit,env_ladder_overhead,45,45
+env_ladder_thrust,yard,ladder,Gear > Headbutt,gear-hit,env_ladder_thrust,37,37
+env_ladder_hurl,yard,ladder,Gear > Throw,gear-hit,env_ladder_hurl,36,36
+env_case_sweep,yard,case,Gear > Punch,gear-hit,env_case_sweep,40,40
+env_case_overhead,yard,case,Gear > Guard + Punch,gear-hit,env_case_overhead,45,45
+env_case_thrust,yard,case,Gear > Headbutt,gear-hit,env_case_thrust,37,37
+env_case_hurl,yard,case,Gear > Throw,gear-hit,env_case_hurl,36,36
+env_door_sweep,yard,door,Gear > Punch,gear-hit,env_door_sweep,40,40
+env_door_overhead,yard,door,Gear > Guard + Punch,gear-hit,env_door_overhead,45,45
+env_door_thrust,yard,door,Gear > Headbutt,gear-hit,env_door_thrust,37,37
+env_door_hurl,yard,door,Gear > Throw,gear-hit,env_door_hurl,34,34
+env_rail_sweep,yard,railPanel,Gear > Punch,gear-hit,env_rail_sweep,40,40
+env_rail_overhead,yard,railPanel,Gear > Guard + Punch,gear-hit,env_rail_overhead,45,45
+env_rail_thrust,yard,railPanel,Gear > Headbutt,gear-hit,env_rail_thrust,37,37
+env_rail_hurl,yard,railPanel,Gear > Throw,gear-hit,env_rail_hurl,35,35
+env_steps_sweep,yard,stepTread,Gear > Punch,gear-hit,env_steps_sweep,40,40
+env_steps_overhead,yard,stepTread,Gear > Guard + Punch,gear-hit,env_steps_overhead,45,45
+env_steps_thrust,yard,stepTread,Gear > Headbutt,gear-hit,env_steps_thrust,37,37
+env_steps_hurl,yard,stepTread,Gear > Throw,gear-hit,env_steps_hurl,37,37
+env_speaker_sweep,yard,monitor,Gear > Punch,gear-hit,env_speaker_sweep,40,40
+env_speaker_overhead,yard,monitor,Gear > Guard + Punch,gear-hit,env_speaker_overhead,45,45
+env_speaker_thrust,yard,monitor,Gear > Headbutt,gear-hit,env_speaker_thrust,37,37
+env_speaker_hurl,yard,monitor,Gear > Throw,gear-hit,env_speaker_hurl,35,35
+env_pallet_sweep,yard,slats,Gear > Punch,gear-hit,env_pallet_sweep,40,40
+env_pallet_overhead,yard,slats,Gear > Guard + Punch,gear-hit,env_pallet_overhead,45,45
+env_pallet_thrust,yard,slats,Gear > Headbutt,gear-hit,env_pallet_thrust,37,37
+env_pallet_hurl,yard,slats,Gear > Throw,gear-hit,env_pallet_hurl,33,33

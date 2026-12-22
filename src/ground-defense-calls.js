@@ -29,7 +29,7 @@ export function groundDefenseCalls(m,f){
  const calls=[];
  // Drag and apron grips release immediately before contact; unlike a
  // rolling drop defense they do not need lateral floor clearance.
- if(['hair_drag','pull_out'].includes(g.id)&&next<def.contact-3&&f.stamina>=5)
+ if(['hair_drag','pull_out','leg_drag'].includes(g.id)&&next<def.contact-3&&f.stamina>=5)
   calls.push(call('Slip free','dodge'));
  if(bridgeOpen(m,f,next))calls.push(call('Bridge out','grapple',true));
  const kick=matKick(m,f);

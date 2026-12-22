@@ -1,12 +1,14 @@
 // src/prop-clearance.js
 // A loose prop gives way before it can split a paired pose. The owner,
 // durability, landing checks and all wrestler positions stay with the match.
+import {sections} from "./ringside-kit.js";
 import { equipment, updatePiece } from "./environment.js";
 import { venues } from "./league.js";
 import { tableGap } from "./table.js";
 
 // Circumscribed floor radii of the fitted assets, including lid and chair feet.
-export const looseRadius = { bin: .29, chair: .38 };
+export const looseRadius = {bin:.29,chair:.38,
+  ...Object.fromEntries(Object.entries(sections).map(([id,s])=>[id,Math.hypot(s.rx,s.rz)]))};
 export const loose = o => !!looseRadius[o.kind] && !o.flight && !o.pickup && o.owner == null && o.brokenAt == null;
 const prone = new Set(["down","covered","grounded","caught","kickout","out"]);
 const rays = Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
@@ -34,6 +36,10 @@ function intrusion(f,x,z,r) {
   return {x:dx/d,z:dz/d,depth:clearance-d};
 }
 
+function recoiling(m,o,f){
+  return o.bracedBy===f.slot && o.struck!=null && m.tick-o.struck<9;
+}
+
 function open(m,o,x,z,r) {
   const v=venues[m.options.venue];
   const edge=o.outside?2.6:0;
@@ -49,7 +55,11 @@ function open(m,o,x,z,r) {
       if(Math.abs(x-p.x)<rx+r && Math.abs(z-p.z)<rz+r)return false;
     }
   }
-  for(const f of m.players)if(f.outside===o.outside && intrusion(f,x,z,r))return false;
+  for(const f of m.players){
+    if(f.outside!==o.outside)continue;
+    if(recoiling(m,o,f) && (x-o.x)*(o.x-f.x)+(z-o.z)*(o.z-f.z)>0)continue;
+    if(intrusion(f,x,z,r))return false;
+  }
   return true;
 }
 
@@ -63,7 +73,14 @@ export function clearLooseProps(m) {
     let hit;
     for(const f of m.players) {
       if(f.outside!==o.outside)continue;
+      // A committed recoil may enter boot clearance. Let the prop give
+      // way over the following frames, without moving it out of reach
+      // ahead of the collision or creating a one-frame teleport.
+      const reaction=f.reaction;
+      if(f.mode==="stun" && reaction?.brace===o.kind && m.tick-reaction.t<reaction.duration)continue;
       const next=intrusion(f,o.x,o.z,r);
+      if(next && recoiling(m,o,f))
+        next.depth=Math.min(next.depth,.015+.011*(m.tick-o.struck));
       if(next && (!hit || next.depth>hit.depth))hit=next;
     }
     if(!hit)continue;

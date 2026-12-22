@@ -16,13 +16,14 @@ export const routes={
  standing_stomp:{act:'slam'},knee_drop:{act:'slam',z:1},seated_kick:{act:'slam',z:-1},
  rolling_elbow:{act:'slam',x:-1},senton:{act:'fly'},elbow_drop:{act:'punch'},
  leg_drop:{act:'kick'},head_plunge:{act:'kick',guard:true},mount:{act:'punch',guard:true},
- hair_drag:{act:'grapple'},pull_out:{act:'grapple'}
+ leg_drag:{act:'drag'},hair_drag:{act:'grapple'},pull_out:{act:'grapple'}
 };
 
 export function groundSequence(id,{slot=0,ids=['chad','dale'],scenario='clean',observe,venue='dome',side=1}={}){
+ const legs=id==='leg_drag';
  const def=actions[id],pull=id==='pull_out',drag=id==='hair_drag',mount=id==='mount';
  const open=Object.hasOwn(groundMoves,id)||scenario==='freestyle';
- const m=createMatch({mode:'singles',groundStrikes:groundStrikePolicy,venue,ids,seed:17,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2'});
+ const m=createMatch({mode:'singles',...(legs?{ringside:'ringside-v1'}:{}),groundStrikes:groundStrikePolicy,venue,ids,seed:17,impactPolicy:surfaceImpactPolicy,spacing:'footwork-v3',directRoutes:'ring-v2'});
  if(open)enableOpenRulesExhibition(m);
  const a=m.players[slot],b=m.players[1-slot];
  if(scenario==='worn')Object.assign(b,{hp:45,poise:42,damageMap:{body:[.62,.62],t:-30}});
@@ -34,6 +35,11 @@ export function groundSequence(id,{slot=0,ids=['chad','dale'],scenario='clean',o
  Object.assign(b,{x:pull?-5.43*side:0,z:floor?-6.38:lane,outside:floor,angle:pull?-side*Math.PI/2:floor?Math.PI:0,mode:'down',age:30,duration:300,landed:true,stamina:100});
  const body=matTargets(b).body;
  Object.assign(a,{x:pull?-6.18*side:side*1.16,z:pull?lane:body.z,angle:side*-Math.PI/2,outside:pull||floor,stamina:100});
+ if(legs){
+  const outside=venues[venue].ring;
+  Object.assign(b,{x:0,z:outside?5.04:0,outside,angle:side*Math.PI/2});
+  Object.assign(a,{x:side*.92,z:b.z,angle:-side*Math.PI/2,outside});
+ }
  const events=[],contact=pull?def.end-9:def.contact;
  let started=false,ready=null,recovered=null,release=null;
  const follow={28:'punch',43:'kick',58:'smack',73:'slam',96:'headbutt',122:'dodge'};

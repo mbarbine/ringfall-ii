@@ -7,12 +7,14 @@ import {actions,blows,clearsMatContact} from "./mat-exchange.js";
 import {sentonRecoverySupport,supportHeight} from "./senton-recovery-support.js";
 import {smooth} from "./motion.js";
 import {solveChain,aimAt} from "./contact.js";
+import {fitKnee} from "./knee-hinge.js";
 import {cupHand} from "./grip-fit.js";
 import {groundStrikes} from "./ground-strikes.js";
 import {groundPose} from "./local-ground-stomp.js";
 import {groundContactResponse,groundFollow} from "./ground-contact-response.js";
 
 const v=new Vector3(),pole=new Vector3(),mark=new Vector3(),q=new Quaternion();
+const dragBoot=new Quaternion();
 const mountFloor={tip:0,bend:0};
 const pulse=(x,w)=>Math.abs(x)<w ? .5+.5*Math.cos(Math.PI*x/w) : 0;
 
@@ -36,7 +38,7 @@ export function holdResponse(g,t,reduced){
 export function matMotion(a,f) {
   const g=f.matPlay,t=f.age,id=g.id,impact=actions[id].contact;
   const lag=t-impact;
-  const pull=id==="pull_out",drag=id==="hair_drag",hold=pull||drag;
+  const pull=id==="pull_out"||id==="leg_drag",drag=id==="hair_drag",hold=pull||drag;
   const active=smooth(t/impact),rest=smooth((t-f.duration+26)/26);
   const weight=active*(1-(hold?smooth((t-f.duration+9)/9):rest));
   // Keep the last follow-through visible if the next button was tapped
@@ -75,8 +77,8 @@ export function matMotion(a,f) {
   const turn=g.evade ? g.roll*Math.sin(Math.PI*smooth((t-g.evade)/22)) : 0;
   if(f.mode==="grounded") {
     const tug=drag?smooth((t-9)/13)*(1-smooth((t-55)/18)):0;
-    const slide=pull?smooth((t-35)/19):0;
-    if(pull)a.root.position.y=-.67*slide;
+    const slide=id==="pull_out"?smooth((t-35)/19):0;
+    if(id==="pull_out")a.root.position.y=-.67*slide;
     const dip=Math.sin(Math.PI*slide);
     const bob=.025*Math.sin(t*.37)*tug;
     const mountContact=free && id==="mount" && g.freeCount && last?.t===g.impact ? last : null;
@@ -144,11 +146,11 @@ export function matMotion(a,f) {
     return {groundBeat,side,guardImpact};
   }
   if(hold) {
-    const lower=pull?smooth((t-30)/20):0;
+    const lower=id==="leg_drag"?1-.43*locomotion:pull?smooth((t-30)/20):0;
     height=1-weight*(pull?.30+.16*lower+.08*locomotion:.4+.09*locomotion);
     pitch=.14+weight*(pull?.45+.43*lower:.73)-(pull?.12:.33)*locomotion;
     yaw=.12*weight*Math.sin(t*.23);
-    z=-.13*weight;
+    z=(id==="leg_drag"?-.078:-.13)*weight;
   } else {
     const sink=.075*rebound;
     if(id==="senton") {
@@ -243,7 +245,7 @@ export function matLimbs(actor,f,partner,other) {
   const {receiver,side,punch,hold,arc,plant,weight,shock}=pose;
   if(punch && (pose.brow || pose.elbow))
     fitMountedLoad(actor,f,partner,other,pose);
-  const t=f.age,id=f.action, pull=id==="pull_out",drag=id==="hair_drag";
+  const t=f.age,id=f.action, pull=id==="pull_out"||id==="leg_drag",drag=id==="hair_drag";
   actor.root.getWorldQuaternion(q);
   const aim=(chain,x,y,z,px,py,pz,mix=1,target=null,surface=null)=>{
     v.set(x,y,z);
@@ -261,7 +263,7 @@ export function matLimbs(actor,f,partner,other) {
       const shield=(follow?.protect??0)*(lead?.65:1);
       const brace=drag?pose.tug:id==="mount"?Math.min(1,guard+.34*(pose.load??0)):Math.max(0,shock)*.85;
       const heel=pose.load ? pose.load*(lead ? .075 : .032) : follow?(lead?follow.near:follow.far):Math.max(0,shock)*(lead?.24:.13);
-      const lift=pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
+      const lift=id==="leg_drag"?.29*smooth((t-34)/12)*(1-smooth((t-60)/12)):pull?.19*smooth(t/17)*(1-smooth((t-40)/19)):0;
       aim(leg,s*(.18+.09*shock),.114+lift+heel,
         -.056-.12*brace-.11*pose.dip-.5*heel,s*.18,1,.14);
       const up=pose.stand??0;
@@ -399,6 +401,12 @@ export function matLimbs(actor,f,partner,other) {
     if(hold) {
       const step=Math.max(0,Math.sin((t-15)*.23+s*1.57))*pose.locomotion;
       aim(leg,s*.25,.115+.12*step,.15*s*Math.cos(t*.23)*pose.locomotion,s*.23,0,1);
+      if(id==="leg_drag"){
+        // The carrier steps back from a squat. Keep each sole level under
+        // load even though the torso and the upper legs are deeply flexed.
+        fitKnee(actor,c,t,true);
+        leg.tip.quaternion.copy(leg.lower.getWorldQuaternion(dragBoot).invert()).multiply(q).multiply(c.footRest);
+      }
       const target=pull ? partner.contacts[s>0?0:1].leg.tip : partner.bones.head;
       target.getWorldPosition(markTarget);
       if(drag && partner.headBind){

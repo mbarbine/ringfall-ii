@@ -2,7 +2,8 @@ import {stampSurfaceImpact} from "./surface-impact.js";
 // src/mat-exchange.js
 // A downed wrestler's simulation origin is at their boots. Project the
 // shoulders from that point and commit to a landing before the opponent rolls.
-import { fighters, venues } from "./league.js";
+import {ringside} from "./ringside-kit.js";
+import { fighters, venues, moves } from "./league.js";
 import { heldPiece } from "./environment.js";
 import { cutsTable, tableOnFloor } from "./table.js";
 import { sample } from "./initiative.js";
@@ -22,6 +23,7 @@ export const actions = {
   leg_drop: {name:"Jumping leg drop", cost:15, contact:32, end:75, damage:16, reach:.84},
   head_plunge: {name:"Flying head plunge", cost:18, contact:36, end:86, damage:19, reach:.67},
   mount: {name:"Pounce", cost:14, contact:25, end:104, damage:8, reach:.13},
+  leg_drag:{name:moves.leg_drag.displayName,cost:moves.leg_drag.staminaCost,contact:43,end:73,damage:0,reach:.43},
   hair_drag: {name:"Hair drag", cost:12, contact:20, end:74, damage:0, reach:.48},
   pull_out: {name:"Apron pull-out", cost:14, contact:17, end:68, damage:9, reach:.49}
 };
@@ -55,6 +57,7 @@ export function matKick(m,p) {
   if(m.version<38 || p.mode!=="grounded" || !g || g.bridge || g.evade)return;
   const t=Math.floor(p.age)+1,contact=actions[g.id].contact;
   if(t<contact-3 && p.stamina>=5)return "Roll";
+  if(g.id==="leg_drag" && t>contact && t<60)return "Break";
   if(g.id==="hair_drag" && t>contact && t<46)return "Break";
   if(g.id!=="mount")return;
   if(g.freestyle){
@@ -250,7 +253,8 @@ function entryPlan(m,f,p,cmd,id) {
   if(f.stamina<def.cost)return false;
   const opt=matOption(m,f,p),pull=id==="pull_out",drag=id==="hair_drag";
   if(!opt)return false;
-  const spot=pull?p:drag||def.zone==="head"?opt.head:opt.body;
+  const legs=id==="leg_drag";
+  const spot=pull||legs?p:drag||def.zone==="head"?opt.head:opt.body;
   if(!spot)return false;
   const {angle,arrival}=matArrival(f,spot,def);
   const plan={id,t:m.tick,from:{x:f.x,z:f.z},origin:{x:p.x,z:p.z},arrival,angle,
@@ -265,6 +269,21 @@ function entryPlan(m,f,p,cmd,id) {
   } else {
     if(!inside(m,f,arrival))return false;
     if((Object.hasOwn(groundMoves,id)||Object.hasOwn(groundStrikes,id))&&tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.32))return false;
+    if(legs){
+      // Only approach from the boot end, then backpedal along the grip
+      // line. Neither end of the pair may cross a rope, apron or table.
+      const gap=distance(f,p);
+      if(!opt.body || gap<.35 || gap>1.34 || Math.cos(angle-p.angle)>-.62 ||
+        p.duration-p.age<def.contact+4 || p.hp<=0 || f.groundPress ||
+        tableOnFloor(m,f)&&cutsTable(m.table,f,arrival,.31))return false;
+      for(let length=.94;length>.25;length-=.1){
+        const end=along({...p,angle},-length),finish=along({...arrival,angle},-length);
+        if(!inside(m,f,finish)||!sweptMat(m,p,p,end)||
+          tableOnFloor(m,f)&&cutsTable(m.table,arrival,finish,.32))continue;
+        plan.end=end;plan.finish=finish;break;
+      }
+      if(!plan.end)return false;
+    }
     if(drag) {
       const mag=Math.hypot(cmd.x,cmd.z);
       const x=mag>.32?cmd.x/mag:-Math.sin(angle), z=mag>.32?cmd.z/mag:-Math.cos(angle);
@@ -291,6 +310,8 @@ function entryPlan(m,f,p,cmd,id) {
 }
 
 function entryId(m,f,p,cmd,freeMount) {
+  if(cmd.act==="drag" && !cmd.neutral && ringside(m) && p?.mode==="down" &&
+     f.outside===p.outside && (f.outside || !venues[m.options.venue].ring))return "leg_drag";
   if(cmd.act==="throw" && p?.mode==="down")return groundStrikeChoice(m,f,p,cmd,matOption(m,f,p));
   const local=freeMount&&cmd.act==="slam"&&groundChoice(m,f,p,cmd,matOption(m,f,p),freeMount);
   return local||matChoice(m,f,p,cmd);
@@ -317,7 +338,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   state(p,"grounded",def.end,id,f.slot);
   f.activePressId=active;
   f.matPlay=p.matPlay=plan;
-  Object.assign(emit(m,id==="pull_out"||id==="hair_drag"||def.event==="kick"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  Object.assign(emit(m,id==="pull_out"||id==="leg_drag"||id==="hair_drag"||def.event==="kick"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
   matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
@@ -416,7 +437,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
   p.guard=!!defense.guard && p.stamina>1;
   const g={...f.matPlay},id=g.id;
   const pull=id==="pull_out", drag=id==="hair_drag", mount=id==="mount";
-  const drop=!pull&&!drag;
+  const legs=id==="leg_drag",drop=!pull&&!drag&&!legs;
   const release=(escape=false)=>{
     ready(f);
     state(p,"down",escape?43:54);
@@ -490,7 +511,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
   }
   position(f,g.from,g.arrival,ease((t-(drop?4:0))/(def.contact-(drop?4:0))));
   f.angle=g.angle+Math.atan2(Math.sin(g.facing-g.angle),Math.cos(g.facing-g.angle))*ease(t/def.contact);
-  if((drag||pull) && t>=def.contact) {
+  if((drag||pull||legs) && t>=def.contact) {
     const k=ease((t-def.contact)/(def.end-def.contact-9));
     position(p,g.origin,g.end,k);position(f,g.arrival,g.finish,k);
     if(g.rise && t>45) {
@@ -499,9 +520,10 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       p.angle=g.yaw+Math.atan2(Math.sin(g.angle-g.yaw),Math.cos(g.angle-g.yaw))*u;
     }
     if(pull && k>.42)p.outside=true;
-    if(drag && t>def.contact && t<46 && defense.act==="grapple") {
+    if((drag && t<46 || legs && t<60) && t>def.contact && defense.act==="grapple") {
       release(true);return mask;
     }
+    if(legs && t===def.contact)f.hype=Math.min(100,f.hype+moves.leg_drag.hypeValue);
     if(t===def.contact)Object.assign(emit(m,"grip",f,p,def.name),{mat:true,move:id});
   }
   // Store only intentional button edges, including taps during the pounce.

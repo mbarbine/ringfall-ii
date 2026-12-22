@@ -4,9 +4,27 @@
 
 Open `index.html` or `motion.html` from a checkout with the sibling scripts and sheets in place. GitHub displays the HTML source. Search by move, research ID or terminology and follow a registry link to compare two archived sequences. Step through samples, change the viewing angle or export an SVG for review. The HTML tools work offline except for external reference links.
 
-## What the command tests established
+## Local singles on ringside-v1
 
-[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [0c571dad baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/0c571dade487240cf82b579182fe208a219443ee) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
+Start a new local singles match. Saved cards and branches keep their recorded policies. Rooms, lessons and other formats retain the previous inventory. This pass uses the existing 539 IDs. The [current route ledger](ringside-routes.csv) records both seat orders, physical piece, command, initiating move and event tick. In [paired motion](motion.html) select **Ringside** to see the 79 routes, or **Baseline · 61 gaps** to review the original disputed set alongside the direct runs.
+
+| Original gap | IDs | What to try |
+|---|---:|---|
+| Missing piece or unsupported pickup | 40 | In Yard or Underground, find the folding ladder, road case or cabinet door. The other four pickups are a loose rail section, step unit, stage monitor and pallet section. Fixed structures stay fixed. Use Gear, then Punch, Guard + Punch, Headbutt or Throw. |
+| Impact or movement | 18 | Drive a standing kick into a supported surface for intact contact, or use Fly toward it for a leap. A guarded low throw onto the surface is a drop. A powerbomb produces a crash. Strength, direction, distance, surface condition and defense affect which event can occur. |
+| Grapple identity | 3 | Use Guard + Slam in a front tie for Voltage Slam. Switch behind with Dodge, then Guard + Slam and tap Action on both beats for Claw Choke. The defender can struggle free. At a downed rival’s boots, use Drag on open floor or outside the ring for Ringside Leg Drag. It changes position without damage. |
+
+The surface outcomes belong to the initiating action. They require a confirmed hit or landing. An upright loose prop can slide away after contact. A blocked launch cannot award a leap. Brawls and ringside ties exclude the rear hold. Unmodified Slam, standing Drag, the apron pull-out and Riverbend pressure remain separate commands.
+
+The [new samples](ringside-data.js) add 158 paired runs for all 76 environmental IDs and three grapples. Both seats start in controlled reachable positions. These include the 61 historical gaps and 18 regression cases. The [baseline data](fitted-data.js) remains available for comparison. Together they cover 113 registry IDs, including all 93 shared archive entries. A recorded route establishes command and event identity. Human review of contact, timing, equipment clearance and gameplay at normal speed remains separate. The historical CSV and quality signoffs are unchanged.
+
+**Movement review.** Steer Fly through six launch choices. The fitted knee follows a single hinge, the boot returns on an arc and the support foot settles first on applicable descents. Neutral opponents have 23 individual movement profiles with separate timing, hand position and weight shifts. The movement eases out for close contact, guard and corner work. Reduced motion removes the cyclic shifts.
+
+Run `node --test tests/ringside-routes.test.js tests/ringside-grip.test.js tests/flight-hinge.test.js` for the route, grip, stance and landing checks. Use `node tools/combat-fitted-review.mjs --check` to reproduce both sets of paired poses. The Playwright checks in `npm run test:combat-review` exercise the review queues and replay 158 keyboard sequences. Each sequence must match the move ID, event tick and return to ready in the ledger.
+
+## Baseline cards without ringside-v1
+
+[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The baseline probes use rules 39 on the [0c571dad baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/0c571dade487240cf82b579182fe208a219443ee) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
 
 | Audit result | IDs | What to inspect |
 |---|---:|---|
@@ -20,9 +38,9 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 | No impact fixture | 6 | Ladder, case and door have no matching physical piece in the five tested inventories. |
 | Impact unobserved | 4 | Chair, bin, pallet and table slam tags were absent from the tested unbroken scenery paths. |
 
-### What remains open
+### Original gaps on baseline cards
 
-In **All open control and motion gaps**, 61 of the 97 IDs still lack a direct recording. All 27 unresolved controls are among those 61 shared entries. The viewer separates 21 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
+On the baseline cards, 61 of the 97 IDs lacked a direct recording. All 27 unresolved controls are among those 61 shared entries. The viewer separates 21 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
 
 | Reason | IDs | Evidence needed to close the gap |
 |---|---:|---|
@@ -155,7 +173,7 @@ The [viewer](motion.html) opens on a fitted command run where one exists. Select
 | 44 | Hold Guard and Roll away against all eleven entries in both seats |
 | 8 | Dockyard Powerslam, standing Drag, Riverbend clutch and the apron pull-out in both seats |
 
-These 162 runs contain 3,236 paired samples and include 52 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 32 now have a direct action or surface run. The remaining 61 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. The retained samples include event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
+These 162 runs contain 3,236 paired samples and include 52 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 32 now have a direct action or surface run. The ringside runs above supply the other 61. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. The retained samples include event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -175,7 +193,7 @@ Across 5,941 paired samples, 462 coordinate sequences are distinct. **93 IDs sha
 
 Start with `exploder_suplex` and `northern_lights_suplex`. Both share staged coordinates and a 53-tick bridge family. The command probes reach both with Vex. Inspect both [command runs](motion.html#exploder_suplex,northern_lights_suplex) at contact. The earned combo and direct grip have different approaches. Match their starting geometry before judging the release. For a second comparison, the single Spinebuster research name links to two registry IDs with different CPU samples. Inspect the signature separately.
 
-## Environmental route review
+## Baseline environmental route review
 
 The [route probe](../../../tools/combat-research-routes.mjs) compares selector outputs with the equipment, object profiles and set pieces in the five venue presets.
 

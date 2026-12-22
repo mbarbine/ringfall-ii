@@ -1,3 +1,4 @@
+import {sections} from "./ringside-kit.js";
 // src/object-combat.js
 // The authority owns acquisition, release, swept contact and the resting prop.
 // Presentation samples these trajectories; it never manufactures a hit.
@@ -13,6 +14,7 @@ const floorAt=(m,x,z)=> {
   return v.ring && (Math.abs(x)>v.x || Math.abs(z)>v.z) ? -.67 : 0;
 };
 export const objectProfiles=Object.freeze({
+  ...Object.fromEntries(Object.entries(sections).map(([kind,s])=>[kind,s.profile])),
   chair:Object.freeze({mass:6,radius:.30,speed:8.7,release:9,grip:.76}),
   bin:Object.freeze({mass:4,radius:.33,speed:7.8,release:11,grip:.52}),
 });
@@ -75,7 +77,7 @@ export function objectAction(m,f,p,input,hooks) {
     const swingId=m.version>=39?envSwingMove(held.kind,!!input.guard):null;
     if(!hooks.startMove(f,swingId??"prop",p,m.version))return false;
     f.objectMove={kind:held.kind,style:objectStyle(held.kind,input.guard),moveId:swingId??"prop",
-      side:held.uses%2?1:-1,t:m.tick};
+      side:held.uses%2?1:-1,t:m.tick,...(sections[held.kind]?{range:distance(f,p)}:{})};
     const event=hooks.emit(m,"gear-swing",f,p,
       equipment[held.kind].name+(input.guard?" · close pressure":" · sweeping strike"));
     Object.assign(event,{prop:held.kind,side:f.objectMove.side});
