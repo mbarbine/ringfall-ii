@@ -1,4 +1,5 @@
-import {traversal} from "./climb.js";
+import {fallTicks} from "./landing-response.js";
+import {freeClimb,traversal} from "./climb.js";
 import {powerbombReceiverScale} from "./powerbomb-recoil.js";
 // src/articulated-response.js
 // A bounded articulated secondary layer: fixed-step joint particles, motors,
@@ -173,7 +174,7 @@ export function articulatedFall(actor,f,m,reduced=false) {
   if(f.wake || m.pin?.defender===f.slot || (actor.mat?.rise??0)>.14)return;
   const stage=airborne?throwStage(f):0;
   if(airborne && stage<.65)return;
-  const age=airborne?Math.max(0,(stage-.65)*f.duration):f.age-(f.landed?0:24);
+  const age=airborne?Math.max(0,(stage-.65)*f.duration):f.age-(f.dropHeight!=null&&freeClimb(m)?fallTicks(f.dropHeight):f.landed?0:24);
   // The window extends to 90 only so a rules 39 heavy landing can settle;
   // past 72 the fade below is already zero at every other version, so
   // entering the longer window changes nothing there.

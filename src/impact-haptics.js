@@ -10,6 +10,8 @@ function classify(e) {
   if(!e||rejected.has(e.outcome))return null;
   const force=fit(num(e.impulse,.78),.2,1);
   const load=fit(num(e.slamPower,num(e.deck?.[2],1.15))/1.6,.35,1);
+  if(e.type==="ledge-counter")return ["counter",4.3,54,.29,.65];
+  if(e.type==="ledge-check")return ["shoulder",4.2,64,.39,.53];
   if(e.type==="parry")return ["parry",4,27,.13,.82];
   if(e.type==="reversal")return ["reversal",4.3,52,.23,.67];
   if(e.outcome==="block"||e.type==="block")return ["guard",2.4,31,.10,.39+.09*force];

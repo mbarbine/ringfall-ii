@@ -1,4 +1,4 @@
-import {traversalPolicy,climbOffer,canPull,onTop,launchClear} from "./climb.js";
+import {freePolicy,freeClimb,climbOffer,canPull,onTop,launchClear} from "./climb.js";
 import {ringsidePolicy} from "./ringside-kit.js";
 import {canDiveRoll} from "./crawl.js";
 import {equipmentPolicy,equipped,escapeBy,canTurnChair} from "./held-combat.js";
@@ -695,7 +695,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. Shove with H. From behind, a chair shove can seat your rival. Use Climb near a table or a marked wall, cage or oak. Grab to pull down a climber. Dodge early to escape the chair or roll clear of an incoming dive. Drop with E or F to wrestle again. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown. From behind, look for Riverbend clutch before pressing Guard + Action. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. Shove with H. From behind, a chair shove can seat your rival. Climb with R at a table, pallet, stack, rail, steps or a marked wall, cage or oak. Steer up, down or sideways. Aim and Jump to transfer, hold Guard to defend the top, or centre the stick and Jump for a crossbody. Grab to pull down a climber. Dodge early to escape the chair or roll clear of an incoming dive. Drop with E or F to wrestle again. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown. From behind, look for Riverbend clutch before pressing Guard + Action. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1731,7 +1731,7 @@ function paintHud(m = match) {
   }
   if(!replay){
     const site=climbOffer(m,p);
-    if(site)label(coach,hintKey("corner")+" Climb "+site.kind+" · Attack from above or climb down");
+    if(site)label(coach,hintKey("corner")+" Climb "+site.name+" · Attack from above or climb down");
     if(canPull(m,p,contextualTarget)){
       label(padLabels.grapple,contextualTarget.climb.kind==="table"?"Tip table":"Pull down");
       label(coach,"Grab before takeoff to interrupt the climb");
@@ -1743,8 +1743,13 @@ function paintHud(m = match) {
       const clear=launchClear(m,p,contextualTarget);
       label(padLabels.action,"Down");
       label(padLabels.punch,"Elbow");label(padLabels.kick,"Dive kick");
-      label(padLabels.grapple,"Splash");label(padLabels.jump,"Crossbody");
-      label(coach,p.climb.name+" · "+(p.climb.down?"Climbing down":!onTop(p)?"Climbing · Action to return":
+      label(padLabels.grapple,"Splash");label(padLabels.jump,freeClimb(m)?"Hop / Dive":"Crossbody");
+      if(freeClimb(m)){
+        const s=p.climb;
+        label(coach,s.flight?"Jump to "+s.name:s.name+" · "+(s.down?"Climbing down":s.brace!=null?
+          "Bracing · Hold Guard to repel a jumper":!s.top?"Steer up, down or across · Release to hold":
+          "Aim + Jump to leap · Guard to brace"+(clear?" · Centre to dive":"")));
+      }else label(coach,p.climb.name+" · "+(p.climb.down?"Climbing down":!onTop(p)?"Climbing · Action to return":
         clear?"Choose a dive or climb down":"No clear landing · Action to climb down"));
     }
   }
@@ -1905,7 +1910,7 @@ async function play(
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       // Fresh local cards opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
-      if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:traversalPolicy});
+      if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:freePolicy});
       if(!saved && !branch && kineticMode(gameOptions.mode??"singles"))
         gameOptions.kineticPolicy=kineticPolicy;
       if(!saved && !branch && ["singles","training"].includes(gameOptions.mode))
@@ -3023,7 +3028,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
-  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:traversalPolicy});
+  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:freePolicy});
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
   // Restarted ticks and action serials must not borrow the preceding card's evidence.
   visualAudit?.reset();

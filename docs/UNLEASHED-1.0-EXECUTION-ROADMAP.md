@@ -1,6 +1,6 @@
 # FRWF2 RINGFALL — UNLEASHED · 1.0 execution overlay
 
-**December 22, 2026** · The [marked climb and combat pass](evidence/environmental-chains.md) covers four support types and two-sided interruption checks. Remaining traversal work includes surface transfers, crowded landings, physical controller tests and network playtesting.
+**December 22, 2026** · [Surface transfers and landing checks](evidence/free-climb.md) extend the [marked climb pass](evidence/environmental-chains.md). The next checks are simultaneous third-party interference, live room timing and physical controller use. Arbitrary mesh traversal, full cloth self-collision and a full rigid-body solver remain open.
 
 **Expanded north star companion:** [portable combat platform](COMBAT-SIMULATION-PLATFORM.md), [cinematic quality rubric](CINEMATIC-QUALITY-BAR.md), [complete fighting categories](COMBAT-REPERTOIRE-STRATEGY.md), [living world and vertical combat](LIVING-WORLD-AND-TRAVERSAL.md), [AR](SPATIAL-AR-ARCHITECTURE.md), [supplemental diagrams](architecture/platform/README.md). The 1.0 flagship schedule remains conditional; SDK, broader aerial/world expansion and AR have distinct future gates. No freeze expansion by implication.
 

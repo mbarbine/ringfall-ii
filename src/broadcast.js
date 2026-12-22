@@ -410,6 +410,12 @@ export function sampleFrame(a, b, t) {
         : Math.min(f.duration || Infinity, f.age + t - a.tick);
     if (b.version >= 39) {
       Object.assign(p, sampleAction(f, next, a.tick, t, b.tick));
+      if(sameInstance && f.climb?.progress!=null && next.climb?.progress!=null &&
+         !f.climb.flight && !next.climb.flight && f.climb.kind===next.climb.kind){
+        p.climb={...f.climb};
+        for(const key of ["progress","stride","x","z","edgeX","edgeZ"])
+          p.climb[key]=f.climb[key]+(next.climb[key]-f.climb[key])*k;
+      }
       // Pursuit amends the existing strike. Recover its dated commitment
       // even when one packet also includes that strike's start or lift.
       for(const event of next.actionTransitions??[]) {

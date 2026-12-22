@@ -14,6 +14,8 @@ const point=bone=>{
  return m?.length===16&&Array.from(m).every(finite)?[m[12],m[13],m[14]]:null;
 };
 const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.actionInstance??null,
+ ...(f.climb?.progress!=null?{climb:{kind:f.climb.kind,progress:f.climb.progress,top:f.climb.top,
+   airborne:!!f.climb.flight,braced:f.climb.brace!=null,chain:f.climb.chain}}:{}),
  age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,vx:f.vx,vz:f.vz,hp:f.hp,stamina:f.stamina,outside:!!f.outside,eliminated:!!f.eliminated,
  jumpMotion:f.jumpMotion?{...f.jumpMotion}:null,kineticBrake:f.kineticBrake?{...f.kineticBrake}:null,
  landingMotion:f.landingMotion?{...f.landingMotion}:null,target:f.target,turnSpent:f.tieTurnSpent??null});
@@ -46,6 +48,7 @@ export function createGameplayEvidence(limit=600){
    if(!Number.isSafeInteger(e.n)||e.n<=lastEvent)continue;
    lastEvent=e.n;
    tail(events,{n:e.n,t:e.t,type:e.type,slot:e.slot,target:e.target,move:e.move,moveId:e.moveId,prop:e.prop,
+    ...(e.chain?{chain:e.chain,from:e.from}:{}),...(e.transfers?{transfers:e.transfers,support:e.support}:{}),
     outcome:e.outcome,attacker:e.attacker,defender:e.defender,loss:e.loss,label:e.label,pairRecovery:!!e.pairRecovery,contact:e.contact?{...e.contact}:null},limit);
    counts[e.type]=(counts[e.type]??0)+1;
   }

@@ -1,11 +1,17 @@
 // src/climb-pose.js
+import {clearance} from './landing-response.js';
 import {Vector3} from 'three';
 import {plantBoot,solveChain} from './contact.js';
 import {climbFraction,riseAt,pullAt} from './climb.js';
 import {smooth} from './motion.js';
 
 const goal=new Vector3(),elbow=new Vector3(),hand=new Vector3();
-export function climbPose(a,f,reduced,players){
+export function climbPose(a,f,reduced,players,free=false){
+  if(free && f.mode==='down' && f.dropHeight!=null){
+    a.pivot.position.y+=clearance(f.dropHeight,f.age);
+    return;
+  }
+  if(f.climb?.flight || f.climb?.top)return balancePose(a,f,reduced);
   if(f.mode==='unseat'){
     const p=players[f.target],u=Math.max(0,(f.age-pullAt)/(f.duration-pullAt));
     const reach=smooth(f.age/pullAt)*(1-smooth((u-.26)/.64));
@@ -38,7 +44,7 @@ export function climbPose(a,f,reduced,players){
   }
   const s=f.climb;
   if(!s)return;
-  const u=climbFraction(f),floor=a.root.position.y,h=riseAt(f),table=s.kind==='table';
+  const u=climbFraction(f),floor=a.root.position.y,h=riseAt(f),table=s.kind==='table'||s.progress!=null&&!s.front;
   const load=Math.sin(Math.PI*u),setup=smooth(u/.14),release=smooth((u-.56)/.31);
   const reach=setup*(1-release),lead=a.motion.lead;
   const wave=reduced?0:Math.sin(Math.PI*u*(table?2:4))*load;
@@ -48,7 +54,7 @@ export function climbPose(a,f,reduced,players){
   for(const c of a.contacts){
     const side=c.side,first=side===lead;
     // Alternating footholds. The lead foot finds the next rung first.
-    const steps=table?1:2,phase=Math.max(0,Math.min(steps,(u-(first?.04:.19))*steps/.68));
+    const steps=s.progress!=null?s.height<1?1:2:table?1:2,phase=Math.max(0,Math.min(steps,(u-(first?.04:.19))*steps/.68));
     const t=phase%1,progress=(Math.floor(phase)+smooth(t))/steps;
     const plant=smooth((u-.65)/.25);
     goal.set(side*.176,0,.04+side*.074*plant).applyQuaternion(a.root.quaternion);
@@ -65,13 +71,54 @@ export function climbPose(a,f,reduced,players){
     goal.set(side*.31,1.22+h,.27).applyQuaternion(a.root.quaternion).add(a.root.position);
     if(table){
       const dir=s.face;
-      hand.set(s.edgeX+.4*Math.sin(dir)+.22*side*Math.cos(dir),floor+s.height+.05,
+      const y=s.progress!=null?Math.min(s.height+.05,1.14+h+.13*lift):s.height+.05;
+      hand.set(s.edgeX+.4*Math.sin(dir)+.22*side*Math.cos(dir),floor+y,
         s.edgeZ+.4*Math.cos(dir)-side*.22*Math.sin(dir));
     }else{
       hand.set(s.x-side*.28,floor+Math.min(s.height,1.19+.99*u+.14*lift),s.z+.35);
     }
     goal.lerp(hand,reach);
     elbow.set(side*.8,-.66,-.43).applyQuaternion(a.root.quaternion);
+    solveChain(c.arm,goal,elbow);
+  }
+}
+
+// Keep the feet relative to the moving centre of mass in flight. Bring
+// them back under the hips before contact, then load the forward knee.
+function balancePose(a,f,reduced){
+  const s=f.climb,q=s.flight,h=riseAt(f),turn=a.root.quaternion;
+  const u=q?Math.min(1,f.age/q.ticks):0;
+  const air=Math.sin(Math.PI*u),lift=air*(reduced?.46:1);
+  const phase=q?0:Math.sin(11*s.stride)*Math.min(1,s.travel/.026);
+  const ready=s.brace!=null?1:0;
+  const land=s.landed!=null&&!reduced?Math.sin(Math.PI*Math.min(1,f.age/14)):0;
+  const drive=q?.check?smooth((u-.66)/.3):s.arrival?1-smooth(f.age/10):0;
+  const load=.15*land+.095*ready+.045*lift;
+  const lead=a.motion.lead,base=a.root.position.y;
+  // Rotation is about the boot origin. Shift back under load to keep
+  // the two sets of ribs apart while the leading arm reaches across.
+  const brace=ready*.24;
+  const check=(q?.check?smooth((u-.33)/.38):s.arrival?1-smooth(f.age/12):0);
+  const shift=brace+check*(.20+.19*lift+.16*land);
+  a.pivot.position.set(.035*phase,h-.063-load,.04*load-shift);
+  a.pivot.rotation.set(.09+.26*lift+.12*ready+.24*land+.067*drive,.09*lead*lift-.21*lead*drive,.046*phase);
+  a.pivot.updateWorldMatrix(true,true);
+  for(const c of a.contacts){
+    const side=c.side,first=side===lead;
+    const step=Math.max(0,phase*side);
+    const fore=(first?.075:-.075)+(first?.32:-.4)*lift+.09*phase*side;
+    goal.set(side*(.162+.033*ready),h+c.ankle.y+(first?.42:.24)*lift+.091*step,fore);
+    c.placed.copy(goal).applyQuaternion(turn).add(a.root.position);
+    c.yaw=0;
+    plantBoot(c,turn,(first?-.11:.41)*lift,{tip:base+h+.057,bend:base+h+.09});
+    const reach=first?-.33:.42;
+    goal.set(side*(.36+.25*lift-.17*ready),h+1.39+.17*ready+.13*lift-.12*land,
+      .24+reach*lift+.14*ready).applyQuaternion(turn).add(a.root.position);
+    if(drive){
+      hand.set(side*.17,h+(first?1.37:1.28),first?.615:.38).applyQuaternion(turn).add(a.root.position);
+      goal.lerp(hand,drive);
+    }
+    elbow.set(side*.46,-.93,-.25).applyQuaternion(turn);
     solveChain(c.arm,goal,elbow);
   }
 }

@@ -1,4 +1,5 @@
 // src/sightlines.js
+import {inUse} from "./support-map.js";
 import {Box3,Ray,Vector3,Frustum,Matrix4,Sphere} from "three";
 import {blocksView} from "./audience.js";
 
@@ -83,7 +84,7 @@ export function clearSightlines(set,eye,actors,m,tabletop=false,camera=null){
   if(ref?.visible && !m.pin && set.ref.crouch<.1 &&
      blocksView(ref.position,eye,targets,.39,1.96))ref.visible=false;
   for(const [kind,model] of stage.props){
-    if(!model.visible)continue;
+    if(!model.visible||inUse(m,kind))continue;
     const obj=m.objects?.find(o=>o.kind===kind);
     if(obj?.seat || obj?.owner!=null || obj?.flight || obj?.brokenAt!=null)continue;
     // Fitted meshes have cached geometry bounds. Use the current rotation

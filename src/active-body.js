@@ -1,6 +1,8 @@
 // src/active-body.js
 import {Vector3} from "three";
 import {smooth} from "./motion.js";
+import {fallTicks} from "./landing-response.js";
+import {freeClimb} from "./support-map.js";
 import {rollTicks} from "./crawl.js";
 
 // A driven pelvis/torso/head chain. Reintegrate from the original impulse
@@ -28,7 +30,7 @@ export function bodyResponse(age,mass,impulse,ground,drive){
   return {hip,chest,head,h};
 }
 const point=new Vector3(),anchor=new Vector3(),axis=new Vector3(0,0,1);
-function support(a){
+export function support(a){
   const floor=a.root.position.y;
   let lift=0;
   for(const [key,r] of [['pelvis',.125],['chest',.15],['head',.12],['leftUpperArm',.08],
@@ -54,7 +56,8 @@ export function activeBody(a,f,m){
   }
   if(!ground && (f.mode!=="stun"||!r||r.t!==f.actionStartedAt))return;
   if(ground&&(f.wake||f.matPlay||m.pin||f.cornerLanding))return;
-  const age=ground?f.age-(f.landed?0:24):m.tick-r.t;
+  const contact=f.dropHeight!=null && freeClimb(m)?fallTicks(f.dropHeight):f.landed?0:24;
+  const age=ground?f.age-contact:m.tick-r.t;
   if(age<=0||age>=53)return;
   const hit=ground&&f.landed?f.sell:r;
   const side=hit?.side??a.motion.lead;

@@ -1,7 +1,9 @@
 // src/ensemble.js
 import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
-import {activeBody} from "./active-body.js";
+import {freeClimb} from "./support-map.js";
+import {settleLanding} from "./landing-response.js";
+import {activeBody,support} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
@@ -194,7 +196,8 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       flightSupport(actor,f);
       finishContacts(actor,m.tick,f);
     }
-    if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players);
+    if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
+    if(!reduced && freeClimb(m) && settleLanding(actor,f,m))support(actor);
     fitGroom(actor,actors[f?.target]);
   }
   if(m.version>=39){

@@ -41,8 +41,8 @@ export function take(venue,kind,slot=0,action='jump'){
   return s;
 }
 
-export function slamTake(slot=0,sequence={2:'slam'}){
-  const s=scene('turkey_dome','table',slot);
+export function slamTake(slot=0,sequence={2:'slam'},override={}){
+  const s=scene('turkey_dome','table',slot,false,override);
   Object.assign(s.a,{x:0,z:0,outside:false,angle:Math.PI/2});
   Object.assign(s.b,{x:1,z:0,outside:false,angle:-Math.PI/2});
   s.initial=structuredClone(s.m);

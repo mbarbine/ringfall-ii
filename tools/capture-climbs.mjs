@@ -5,7 +5,10 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {take,slamTake,comboTake,reboundTake} from './climb-sequence.mjs';
 
-const dir=process.env.FRWF_CAPTURE_DIR||'test-results/climbs';
+import {freeTake} from './free-sequence.mjs';
+
+const free=process.env.FRWF_FREE==='1';
+const dir=process.env.FRWF_CAPTURE_DIR||(free?'test-results/vault':'test-results/climbs');
 await mkdir(dir,{recursive:true});
 const server=await createServer({cacheDir:dir+'/.vite',server:{host:'127.0.0.1',port:0,hmr:false,watch:null},logLevel:'error'});
 let browser;
@@ -33,10 +36,10 @@ try{
       arena.draw(m,1/60,{freeze:true});
       if(view!=='live'){
         const a=m.players[slot],b=m.players[1-slot];
-        const side=slot?-1:1,slam=kind==='slam',ring=kind==='table';
-        const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=slam?1.22:ring?.56:kind==='chain'?.97:kind==='rebound'?1.02:kind==='cage'?1.88:1.56;
+        const side=slot?-1:1,slam=kind==='slam',ring=kind==='table'||kind==='apron';
+        const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=kind==='takeover'?2:slam?1.22:ring?.56:kind==='chain'?.97:kind==='rebound'?1.02:kind==='cage'?1.88:1.56;
         arena.target.set(x,y,z);
-        arena.camera.position.set(x+(slam?side*1.7:ring?6.15:side*5.48),y+(slam?1:1.4),z+(slam?5:ring?side*1.8:3.6));
+        arena.camera.position.set(x+(slam?side*1.7:ring?6.15:kind==='yard'?side*3.75:side*5.48),y+(slam?1:1.4),z+(slam?5:ring?side*1.8:kind==='yard'?5:3.6));
         arena.camera.fov=40;arena.camera.updateProjectionMatrix();arena.camera.lookAt(arena.target);
         arena.camera.updateMatrixWorld(true);
         if(arena.scene.fog?.isFog){arena.scene.fog.near=8;arena.scene.fog.far=22;}
@@ -64,21 +67,27 @@ try{
     };
   });
   const summary=[];
-  for(const [venue,kind,key] of [['yard','tree','jump'],['underground','cage','grapple'],
-      ['backstage','wall','kick'],['turkey_dome','table','pull'],['turkey_dome','slam','slam'],['yard','chain','headbutt'],['backstage','rebound','grapple']]){
+  const scenes=free?[['yard','yard','punch'],['turkey_dome','apron','kick'],
+    ['yard','takeover','grapple'],['yard','check','check'],['yard','brace','brace'],['turkey_dome','slam','slam']]:[['yard','tree','jump'],['underground','cage','grapple'],
+      ['backstage','wall','kick'],['turkey_dome','table','pull'],['turkey_dome','slam','slam'],['yard','chain','headbutt'],['backstage','rebound','grapple']];
+  for(const [venue,kind,key] of scenes){
     for(const slot of [0,1]){
       if(process.env.SCENE&&!new RegExp(process.env.SCENE).test(kind+slot))continue;
-      const chain=kind==='chain',slam=kind==='slam';
-      const s=kind==='rebound'?reboundTake(venue,'wall',slot):chain?comboTake(slot,slot?'punch':'none'):slam?slamTake(slot):take(venue,kind,slot,key);
-      const event=s.m.events.find(e=>e.type===(kind==='rebound'?'scenery-hit':chain?'gear-link':slam?'throw':key==='pull'?'climb-fall':'takeoff'));
-      const t=event.t;
-      const ticks=kind==='rebound'?[1,9,13,22,34,61,89,117,147]:chain?[16,32,40,50,57.5,65,79,100]:slam?[20,36,51,64.5,73,82,t+3,t+24]:key==='pull'?[1,13,t-10,t-1,t+11,t+30,t+84]:
-        [1,Math.floor(t*.42),t-3,t+5.5,t+16,s.m.events.find(e=>e.type==='dive-hit').t+2,t+65];
+      let s,ticks;
+      if(free)({s,ticks}=freeTake(kind,slot));
+      else{
+        const chain=kind==='chain',slam=kind==='slam';
+        s=kind==='rebound'?reboundTake(venue,'wall',slot):chain?comboTake(slot,slot?'punch':'none'):slam?slamTake(slot):take(venue,kind,slot,key);
+        const event=s.m.events.find(e=>e.type===(kind==='rebound'?'scenery-hit':chain?'gear-link':slam?'throw':key==='pull'?'climb-fall':'takeoff'));
+        const t=event.t;
+        ticks=kind==='rebound'?[1,9,13,22,34,61,89,117,147]:chain?[16,32,40,50,57.5,65,79,100]:slam?[20,36,51,64.5,73,82,t+3,t+24]:key==='pull'?[1,13,t-10,t-1,t+11,t+30,t+84]:
+          [1,Math.floor(t*.42),t-3,t+5.5,t+16,s.m.events.find(e=>e.type==='dive-hit').t+2,t+65];
+      }
       await page.evaluate(({ids,v})=>window.card(ids,v),{ids:s.m.options.ids,v:venue});
       for(const [i,tick] of ticks.entries()){
         if(process.env.SHOTS&&!new RegExp(process.env.SHOTS).test(String(i)))continue;
         if(process.env.FRAME&&!new RegExp(process.env.FRAME).test(kind+'-'+i))continue;
-        const view=i===0||i===2||i===ticks.length-1?'live':'side';
+        const view=(free?i===0||i===ticks.length-1:i===0||i===2||i===ticks.length-1)?'live':'side';
         const name=kind+'-'+slot+'-'+i;
         const frames=s.frames.slice(Math.max(0,Math.ceil(tick)-10),Math.ceil(tick));
         const {same,image,points}=await page.evaluate(p=>window.shot(p),{frames,tick,kind,slot,view});

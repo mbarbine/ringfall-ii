@@ -1,3 +1,4 @@
+import {freeClimb} from "./support-map.js";
 import {sparring} from "./sparring.js";
 import {browDelivery} from "./strike-delivery.js";
 import {attackEntryPose,guardBreakPose} from "./combat-entry.js";
@@ -472,7 +473,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if(diveCounter)previous.duration=Math.min(7,f.duration);
     previous.position.copy(a.pivot.position);
     previous.rotation.copy(a.pivot.quaternion);
-    if(directedDown){
+    const fromSupport=previous.mode==="scaling" && f.mode==="down" && f.dropHeight!=null && freeClimb(card);
+    // The outgoing pivot already includes the climb height. Blend only
+    // the local pose, then let the fall add its world clearance once.
+    if(fromSupport)previous.position.y-=f.dropHeight;
+    if(directedDown || fromSupport){
       // Keep the outgoing world pose when the root adopts the recorded mat axis.
       const rotate=fallYaw.setFromAxisAngle(fallYawAxis,a.root.rotation.y-f.angle);
       previous.position.applyQuaternion(rotate);

@@ -2,6 +2,7 @@
 // do not replay instructions, predict outcomes or modify the underlying tape.
 const CUES = Object.freeze({
   signature:[86,"Signature",96], throw:[70,"Throw",90], "chain-slam":[62,"Chain",90],
+  "ledge-check":[74,"Flight",92], "ledge-counter":[77,"Counter",92],
   "dive-hit":[78,"Flight",102], "corner-hit":[74,"Corner",92], "pad-crash":[82,"Collision",96],
   break:[76,"Break",82], "gear-break":[69,"Break",82], rope:[42,"Ropes",64],
   reversal:[72,"Counter",74], parry:[63,"Counter",65], feint:[34,"Setup",54],
@@ -88,12 +89,14 @@ export class HighlightDesk {
         event.riposte ? COUNTER : Object.hasOwn(CUES,event.type) ? CUES[event.type] : null;
       if (!cue) continue;
       const [base,kind,lead] = cue;
+      // Include the last transfer and dive within the shareable two-second lead.
+      const start=Math.max(0,at-(event.type==="dive-hit" && event.transfers>0?120:lead));
       const loss = Number.isFinite(event.loss) ? Math.min(24,Math.max(0,event.loss)) : 0;
       const score = base + (event.outcome === "hit" ? loss*.35 : 0);
       const nearby = next.filter(row=>Math.abs(row.tick-at)<CUT_SPACING);
       const subject = replaySubject(event) ?? (event.type==="finish" ?
         nearby.findLast(row=>row.subject)?.subject ?? null : null);
-      const mark = Object.freeze({tick:at,start:Math.max(0,at-lead),kind,label:event.label,
+      const mark = Object.freeze({tick:at,start,kind,label:event.label,
         serial:Number.isSafeInteger(event.n)?event.n:0,score,subject});
       // Never evict a stronger beat because a nearby setup happened later.
       // For equal ranks, keep the existing beat so the UI does not churn.

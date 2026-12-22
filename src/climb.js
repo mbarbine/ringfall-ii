@@ -1,26 +1,17 @@
 // src/climb.js
+import {gripSurface,releaseFrom,startDescent,stepSurface} from './free-climb.js';
+import {fixtures,freeClimb,arcHeight,approach,jumps} from './support-map.js';
+export {fixtures,freePolicy,freeClimb} from './support-map.js';
 import {venues,moves} from './league.js';
 import {heldPiece,recordLanding} from './environment.js';
 import {tableOnFloor,tableSize,tableGap,cutsTable} from './table.js';
 
 
 export const traversalPolicy='climb-v1';
-export const traversal=m=>m?.version>=39 && m.options?.traversal===traversalPolicy;
+export const traversal=m=>m?.version>=39 && (m.options?.traversal===traversalPolicy||freeClimb(m));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const smooth=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
-const names={tree:'Oak',cage:'Cage',wall:'Wall',table:'Table'};
-const height={tree:1.48,cage:1.92,wall:1.62};
-const mounts=Object.fromEntries(Object.entries(venues).map(([id,v])=>{
-  const back=-v.z-(v.ring?2.6:0);
-  const kinds=id==='yard'?['tree','wall']:id==='backstage'?['wall','cage']:['cage','wall'];
-  return [id,kinds.map((kind,i)=>Object.freeze({
-    kind,name:names[kind],x:(i?1:-1)*v.x*.53,z:back+.32,
-    size:kind==='tree'?.63:1.53,height:height[kind],ticks:kind==='cage'?50:43
-  }))];
-}));
-export const fixtures=id=>mounts[id]??[];
-
 // Keep standing bodies on the aisle side of the rungs. Paired throws,
 // flight and the mount own their own paths.
 const standing=new Set(['ready','stun','attack','dodge','pickup','taunt']);
@@ -38,6 +29,7 @@ export function climbOffer(m,f){
   if(!traversal(m)||!f||f.mode!=='ready'||f.eliminated||f.wire||f.launch||f.rack||f.surge||
      f.stamina<10||m.phase!=='live'||m.pin||m.lock||m.standCount||m.intermission||
      f.outside!==venues[m.options.venue].ring||heldPiece(m,f.slot))return null;
+  if(freeClimb(m))return approach(m,f);
   const free=k=>!m.players.some(a=>a.climb?.kind===k);
   if(tableOnFloor(m,f)&&tableGap(m.table,f)<.96&&free('table')){
     return {kind:'table',name:'Table',x:m.table.x,z:m.table.z,height:tableSize.height,ticks:26};
@@ -51,9 +43,9 @@ export function climbOffer(m,f){
   return null;
 }
 
-export const onTop=f=>!!f.climb && !f.climb.down && f.age>=f.climb.ticks;
+export const onTop=f=>!!f.climb && !f.climb.down && (f.climb.top??(f.age>=f.climb.ticks));
 export const canPull=(m,f,p)=>traversal(m)&&m.phase==='live'&&!m.pin&&!m.lock&&
-  !m.standCount&&!m.intermission&&!!p?.climb && !p.climb.down &&
+  !m.standCount&&!m.intermission&&!!p?.climb && !p.climb.down && !p.climb.flight &&
   f.mode==='ready'&&!f.wire&&!f.launch&&!f.eliminated&&!p.eliminated&&
   f.outside===p.outside&&f.stamina>=9&&!heldPiece(m,f.slot)&&distance(f,p)<=1.63 &&
   (p.climb.kind==='table'||!tableOnFloor(m,f)||!cutsTable(m.table,f,p));
@@ -70,11 +62,14 @@ export function launchClear(m,f,p){
 export function climbFraction(f){
   const s=f.climb;
   if(!s)return 0;
+  if(s.progress!=null)return s.progress;
   return s.down?s.down.start*(1-clamp((f.age-s.down.at)/s.down.time,0,1)):Math.min(1,f.age/s.ticks);
 }
-export const riseAt=f=>f.climb?f.climb.height*smooth((climbFraction(f)-.06)/.68):0;
+export const riseAt=f=>f.climb?.flight?arcHeight(f.climb.flight,clamp(f.age/f.climb.flight.ticks,0,1)):
+  f.climb?f.climb.height*smooth((climbFraction(f)-.06)/.68):0;
 function descend(m,f,p,api){
   const s=f.climb;
+  if(freeClimb(m))return startDescent(m,f,p,api);
   if(s.down)return;
   const start=climbFraction(f),time=Math.max(6,Math.round(s.ticks*start*.76));
   f.climb={...s,down:{at:f.age,time,start}};
@@ -87,6 +82,11 @@ export function mount(m,f,p,site,api){
   api.state(f,'scaling',0,null,p.slot);
   f.speed=f.runTicks=f.rebound=0;
   f.guard=false;
+  if(freeClimb(m)){
+    f.climb=gripSurface(site,f);
+    api.emit(m,'climb',f,p,'Climb '+site.name).prop=site.kind;
+    return;
+  }
   // Choose the nearest lip once. Reversing the climb retraces this path.
   let edgeX=site.x,edgeZ=site.z+.74,face=Math.PI;
   if(site.kind==='table'){
@@ -104,7 +104,8 @@ export function mount(m,f,p,site,api){
   f.climb={...site,fromX:x,fromZ:z,heading:f.angle,edgeX,edgeZ,face};
   api.emit(m,'climb',f,p,'Climb '+site.kind).prop=site.kind;
 }
-export function scaleStep(m,f,p,api){
+export function scaleStep(m,f,p,api,input){
+  if(freeClimb(m))return stepSurface(m,f,p,input,api);
   const s=f.climb;
   if(s.kind==='table'&&m.table.broken){
     dropFromSupport(m,f,p,api,false);
@@ -137,7 +138,7 @@ export function startPull(m,f,p,api){
 export function pullStep(m,f,api){
   if(f.age>pullAt)return;
   const p=m.players[f.target];
-  if(!p?.climb||p.climb.down||p.eliminated||f.outside!==p.outside||distance(f,p)>1.72||
+  if(!p?.climb||p.climb.flight||p.climb.down||p.eliminated||f.outside!==p.outside||distance(f,p)>1.72||
      p.climb.kind==='table'&&m.table.broken){
     api.state(f,'stun',11);
     api.emit(m,'climb-miss',f,p,'Slipped the reach');
@@ -156,6 +157,7 @@ export function dropFromSupport(m,victim,source,api,pulled){
   const s=victim.climb;
   if(!s)return;
   const height=riseAt(victim),table=s.kind==='table';
+  if(freeClimb(m))return releaseFrom(m,victim,source??victim,s,height,api,pulled);
   const angle=table?Math.atan2(source.x-victim.x,source.z-victim.z):Math.PI;
   api.knockdown(m,victim,1.18+.26*height);
   victim.angle=angle;
@@ -180,7 +182,22 @@ export function chooseClimb(m,f,p,roll,cmd){
     if(link&&roll<.07)cmd.act=distance(f,p)>1.55||roll<.015?'throw':link;
   }else if(f.climb){
     cmd.act=null;cmd.x=cmd.z=0;
-    if(onTop(f)&&f.age>=f.climb.ticks+8){
+    if(freeClimb(m)){
+      cmd.guard=false;
+      if(f.climb.flight||f.climb.down)return;
+      if(!onTop(f)){cmd.z=-1;return;}
+      const threatened=m.players.some(a=>a.climb?.flight&&a.climb.kind===f.climb.kind);
+      if(threatened && f.stamina>=8){cmd.guard=true;return;}
+      if(f.climb.rest<9)return;
+      if(f.climb.chain<2&&f.stamina>32){
+        const next=jumps(m,f).find(j=>j.occupant===p||distance(j.dest,p)<distance(f,p)-1);
+        if(next && (!launchClear(m,f,p)||roll<.28)){
+          Object.assign(cmd,{act:'jump',x:next.x,z:next.z,guard:false});
+          return;
+        }
+      }
+    }
+    if(onTop(f)&&(freeClimb(m)||f.age>=f.climb.ticks+8)){
       if(!launchClear(m,f,p)||f.stamina<22)cmd.act='action';
       else cmd.act=p.mode==='down'?'grapple':roll<.5?'kick':'jump';
     }

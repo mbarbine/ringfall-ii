@@ -1,6 +1,6 @@
 # FRWF2 current-state and gap ledger
 
-**December 22, 2026** · Fresh cards add marked climbs in all five match venues, interruptible equipment follow-ups, a chair counter and receiver motion through slams. See [controls and verification](evidence/environmental-chains.md). Older recordings retain the original card settings.
+**December 22, 2026** · Fresh rules 39 cards use [steerable climbing and transfer landings](evidence/free-climb.md). The five venues use measured support surfaces. The [earlier environmental pass](evidence/environmental-chains.md) covers equipment follow-ups and chair counters. Saved cards retain their own traversal policy.
 
 Documentation review: December 21, 2026. Detailed evidence baseline [1c5d328](https://github.com/mbarbine/plathorm-FRWF-2/commit/1c5d328a089a5ed3f636345bbf2fd68b3caa0c41). This docs commit integrates on 9599da681aef12dd69517adc2661341170e263d8; concurrent later runtime changes are not newly qualified by this review. Package 0.5.1, rules 39. Feature freeze: complete existing scope before adding features. No fresh full-suite, physical hardware, live production or owner playtest receipt established here.
 

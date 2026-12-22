@@ -1,4 +1,5 @@
 // src/call-pad.js
+import {jumps} from "./support-map.js";
 import {riseAt,climbOffer,canPull,launchClear} from "./climb.js";
 import {canDiveRoll} from "./crawl.js";
 import {equipped,escapeBy,canTurnChair} from "./held-combat.js";
@@ -101,19 +102,22 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || m.version>=39 && (m.result || m.phase!=="live"))return [];
   if(equipped(m)){
     if(f.climb){
-      if(f.climb.down)return [];
+      if(f.climb.down||f.climb.flight)return [];
       const down=call("Climb down","action");
-      if(!launchClear(m,f,p))return [down];
+      const hops=jumps(m,f).sort((a,b)=>Number(!!b.occupant)-Number(!!a.occupant)).slice(0,3).map(({dest,x,z})=>call("Hop "+dest.name,"jump",x,z));
+      if(!launchClear(m,f,p))return [...hops,down];
       const possible=[
         [moves.aerial_elbow,call("Elbow","punch")],
         [moves.frog_splash,call("Splash","grapple")],
         p.mode==="down"?[moves.aerial,call("Crossbody","jump")]:[moves.aerial_kick,call("Dive kick","kick")]
       ];
-      return [...possible.filter(([move])=>f.stamina>=move.staminaCost).map(([,opt])=>opt),down];
+      const dives=possible.filter(([move])=>f.stamina>=move.staminaCost).map(([,opt])=>opt);
+      const shown=dives.slice(0,hops.length?2:3);
+      return [...shown,...hops.slice(0,3-shown.length),down];
     }
     if(canPull(m,f,p))return [call(p.climb.kind==="table"?"Tip table":"Pull down","grapple"),...(riseAt(p)<=1.22?[call("Strike","punch")]:[])];
     const site=climbOffer(m,f);
-    if(site)return [call("Climb "+site.kind,"corner"),...(objectContext(m,f,p,guard)?.calls??[]).slice(0,3)];
+    if(site)return [call("Climb "+(site.kind.startsWith("speaker")?site.name:site.kind),"corner"),...(objectContext(m,f,p,guard)?.calls??[]).slice(0,3)];
     if(canTurnChair(m,f))return [call("Counter drive","grapple",0,0,true)];
     if(f.mode==="seated")return f.age<escapeBy?[call("Slip chair","dodge")]:[];
     if(f.mode==="seating")return [];

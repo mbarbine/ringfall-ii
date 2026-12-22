@@ -289,3 +289,52 @@ test('the Yard table offers a touch climb, a real launch choice and a safe desce
   expect(log.errors).toEqual([]);
   expect(end.faults).toEqual([]);
 });
+
+test('the Yard table touch hop transfers to the pallet without attacking',async({page},info)=>{
+  test.setTimeout(software?360000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,0,-2.55,.22);
+  await call(page,'Climb table').tap({timeout:uiTimeout});
+  await expect(call(page,'Splash')).toBeVisible({timeout:uiTimeout});
+  await call(page,'Hop Pallet').tap({timeout:uiTimeout});
+  await expect.poll(async()=>count(await report(page),'land-support'),{...poll,timeout:uiTimeout}).toBe(1);
+  const landing=await report(page,false);
+  expect(actor(landing).climb).toMatchObject({kind:'pallet',top:true,airborne:false,chain:1});
+  expect(count(landing,'transfer')).toBe(1);
+  expect(count(landing,'takeoff')).toBe(0);
+  expect(landing.receipts.filter(r=>r.slot===0&&r.act==='jump'&&r.status==='started')).toHaveLength(1);
+  await page.screenshot({path:info.outputPath('pallet.png')});
+  await call(page,'Climb down').tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
+  expect(log.errors).toEqual([]);
+  expect(landing.faults).toEqual([]);
+});
+
+test('the Yard table keyboard route hangs on Guard and aims Space onto the pallet',async({page},info)=>{
+  test.setTimeout(software?360000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,0,-2.55,.22);
+  await expect(call(page,'Climb table')).toBeVisible({timeout:uiTimeout});
+  await page.keyboard.down('i');
+  await page.keyboard.press('r');
+  await expect.poll(async()=>actor(await report(page)).climb?.kind,poll).toBe('table');
+  const held=await report(page);
+  await expect.poll(async()=>(await report(page)).latest.tick,poll).toBeGreaterThan(held.latest.tick+6);
+  expect(actor(await report(page)).climb.progress).toBe(actor(held).climb.progress);
+  await page.keyboard.up('i');
+  await page.keyboard.down('w');
+  await expect.poll(async()=>actor(await report(page)).climb?.top,poll).toBe(true);
+  await page.keyboard.up('w');
+  await page.keyboard.down('a');
+  await page.keyboard.press('Space');
+  await page.keyboard.up('a');
+  await expect.poll(async()=>count(await report(page),'land-support'),{...poll,timeout:uiTimeout}).toBe(1);
+  const landed=await report(page,false);
+  expect(actor(landed).climb).toMatchObject({kind:'pallet',top:true,chain:1});
+  expect(count(landed,'takeoff')).toBe(0);
+  expect(log.errors).toEqual([]);
+  expect(landed.faults).toEqual([]);
+  await page.screenshot({path:info.outputPath('keyboard.png')});
+});

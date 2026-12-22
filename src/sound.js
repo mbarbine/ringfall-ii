@@ -353,7 +353,14 @@ export function soundEvents(context, fresh, at = context.currentTime, venue) {
       cheer=true;
     } else if(type==="clash" || type==="grip-contest" || type==="gear-stop") {
       impactAt(context,false,"block",{...event,impulse:.62},cueAt);
-    } else if(type==="takeoff") {
+    } else if(type==="ledge-counter" || type==="ledge-check"){
+      impactAt(context,false,"block",{...event,impulse:type==="ledge-counter"?.79:.63},cueAt);
+      cheer=true;
+    } else if(type==="land-support" || type==="land-floor"){
+      const out=position(context,locationPan(event));
+      if(type==="land-floor" || event.prop==="wall")resonance(context,out,cueAt,112,62,.094,.135);
+      else hardware(context,out,cueAt,event.prop==="tree"?"pallet":event.prop,false,event.n??0);
+    } else if(type==="takeoff" || type==="transfer") {
       airAt(context,cueAt,event);
       if(event.arc==="turn")airAt(context,cueAt+.126,event);
     } else if(type==="gear-throw") {

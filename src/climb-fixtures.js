@@ -1,4 +1,5 @@
 // src/climb-fixtures.js
+import {inUse} from './support-map.js';
 import * as T from 'three';
 import {fixtures,traversal} from './climb.js';
 
@@ -58,14 +59,14 @@ export function stageClimbs(id,v,group,oak){
     root.add(batch);root.name='climb-'+kind;
     root.position.set(s.x,v.ring?-.67:0,s.z);
     root.visible=false;group.add(root);
-    fixtures3D.push({root,batch});
+    fixtures3D.push({root,batch,kind});
   }
   return {
     update(m,eye){
-      for(const {root} of fixtures3D){
+      for(const {root,kind} of fixtures3D){
         // Avoid an opaque wall between the reverse camera and the action.
         root.visible=traversal(m)&&!m.showground&&
-          (eye.z>=root.position.z-.1||Math.abs(eye.x-root.position.x)>Math.abs(eye.z-root.position.z)+2.5);
+          (inUse(m,kind)||eye.z>=root.position.z-.1||Math.abs(eye.x-root.position.x)>Math.abs(eye.z-root.position.z)+2.5);
       }
     },
     dispose(){

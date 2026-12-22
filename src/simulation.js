@@ -1,4 +1,6 @@
-import {startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
+import {jumpFrom} from "./free-climb.js";
+import {aiming} from "./support-map.js";
+import {freeClimb,freePolicy,startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
 import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
 import {equipmentPolicy,equipped,lockedOut,seatAvailable,beginSeat,advanceSeat,rearHit} from "./held-combat.js";
 import {groundStrikePolicy} from "./ground-strikes.js";
@@ -285,7 +287,7 @@ export function createMatch(options = {}) {
     match.options.portableStrikes=portableStrikePolicy;
   if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
     match.options.equipmentPolicy=equipmentPolicy;
-    if(options.traversal===traversalPolicy)match.options.traversal=traversalPolicy;
+    if([traversalPolicy,freePolicy].includes(options.traversal))match.options.traversal=options.traversal;
     match.options.portableStrikes=portableStrikePolicy;
   }
   if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)
@@ -1148,6 +1150,14 @@ function contact(m,f,p,prepared=null) {
     const landing=stampContact(emit(m, "dive-hit", f, p, a.displayName),
       { kind: "aerial", surface: f.outside ? "floor" : "mat", x: p.x, z: p.z, outcome: "hit" });
     if(m.version>=39)landing.move=a.id;
+    if(f.airFrom?.transfers){
+      landing.transfers=f.airFrom.transfers;
+      landing.support=f.airFrom.support;
+      f.hype=Math.min(100,f.hype+Math.min(9,3*landing.transfers));
+      landing.label=landing.transfers+(landing.transfers===1?" hop · ":" hops · ")+landing.label;
+      landing.impulse=hit.impulse??1.3;
+      if(hit.side)landing.side=hit.side;
+    }
     const prop=recordLanding(m, f, p, 1.3, emit);
     stampSurfaceImpact(m,landing,p,"aerial",prop);
     terminal(m, f, p);
@@ -1865,6 +1875,11 @@ function performAction(m, f, p, input, human=false) {
       return;
     }
     if(f.climb){
+      if(f.climb.flight||f.climb.down)return;
+      if(freeClimb(m) && key==="jump" && aiming(input)){
+        jumpFrom(m,f,p,input,objectAPI);
+        return;
+      }
       if(key==="fly")key="grapple";
       if(!["punch","kick","jump","grapple"].includes(key)||!launchClear(m,f,p)){
         climbInput(m,f,p,key,objectAPI);
@@ -2144,6 +2159,7 @@ function performAction(m, f, p, input, human=false) {
         toZ: p.z,
         lift,
         ...(site?{support:site.kind,launchHeight:site.height}:{}),
+        ...(site?.chain?{transfers:site.chain}:{}),
         fromOutside: f.outside,
         toOutside: p.outside,
       };
@@ -2717,7 +2733,7 @@ function advance(m, f, p, input, human=false) {
   }
   f.age++;
   if(f.climb){
-    scaleStep(m,f,p,objectAPI);
+    scaleStep(m,f,p,objectAPI,input);
     if(f.climb && input.act)act(m,f,p,input,human);
     return;
   }

@@ -6,7 +6,18 @@
 
 ## Environmental chains
 
-On fresh matches, look for a striped ledge at the far side of the arena or an intact table. Approach with empty hands. Press **R / LT** or tap **Climb**. Punch, Kick, Grab and Jump launch an elbow, diving kick, splash or crossbody. Action climbs back down. Grab beside a rival on a ledge pulls them off. A standing hit into the rails can set up a grab on the rebound.
+In a fresh match, approach an intact table, pallet, rail, stack, step unit or striped wall, cage or oak with empty hands. Leave the ring first in either Dome. [Routes and checks](evidence/free-climb.md)
+
+| Goal | Input |
+| --- | --- |
+| Get up | **R / LT** or **Climb**. A single press climbs automatically for 10 stamina. |
+| Control a climb | Up climbs, down reverses, left and right traverse the face. After steering, release to hang. Hold Guard to pause. On top, steer within the usable surface. Run speeds up the ascent or walk. |
+| Jump across | Aim and tap **Space / RT**, or tap a named **Hop**. Once high enough, you can leave mid-climb. A hop costs 9 stamina. From the top you can also jump into clear floor space. The destination is fixed at takeoff. |
+| Contest a ledge | Aim at the occupied support. A check can knock a rival off or collapse the surface. To defend, move away or hold **I / RB / Guard** on top at least five ticks before contact with 8 stamina. From the ground, use Grab to interrupt a nearby climb. |
+| Dive | Centre the stick and Jump for a crossbody. Punch, Kick and Grab launch an elbow, diving kick and splash. A confirmed hit after a transfer earns extra hype. |
+| Return to the floor | **E / Action** or **Climb down**. The automatic return starts after four seconds at rest or fifteen seconds on a single support. |
+
+A standing hit into the rails can set up a grab on the rebound.
 
 A clean object swing opens **Shove**. A clean shove opens **Swing**. Either can lead to **Throw**. Use a fresh press during recovery. The other wrestler can block, evade or interrupt. In a rear chair setup, Dodge early or use **Guard + Grab** when **Counter drive** appears. [Venue map, timing and tests](evidence/environmental-chains.md)
 

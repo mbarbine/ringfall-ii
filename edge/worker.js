@@ -1,4 +1,4 @@
-import {traversalPolicy} from "../src/climb.js";
+import {freePolicy} from "../src/climb.js";
 import {equipmentPolicy} from "../src/held-combat.js";
 // One fixed-step authority per match, including all four tag seats.
 export { FederationLadder } from "./ladder.js";
@@ -352,7 +352,7 @@ export class RingRoom {
       this.sentEvent=0;this.sentTick=0;this.sentObjects=this.sentMarks=null;
       this.sentHistory.clear();
       this.match=createMatch({
-        equipmentPolicy,traversal:traversalPolicy,
+        equipmentPolicy,traversal:freePolicy,
         mode:card.mode==="tag"?"tag":"online",
         ids: card.ids,
         format: card.format,
