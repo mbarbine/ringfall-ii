@@ -27,6 +27,10 @@ export function arenaEvidence(arena,m) {
         corners:face?.mouth.value.x??0,cheeks:face?.mouth.value.y??0,
         opening:face?.mouth.value.z??0,arch:!!face?.teeth?.visible};
     }),
+    fog:arena.scene?.fog?.isFog?{
+      near:arena.scene.fog.near,far:arena.scene.fog.far,
+      targetDistance:arena.camera.position.distanceTo(arena.target)
+    }:null,
     official,board:copy(arena.houseBoard?.userData.cue),apron:copy(arena.apronCue),
     ribbons:copy(arena.ribbonCue),ribbonPaints:arena.ribbonPaints??0,ribbonLines:copy(arena.ribbonLines),
     boardLine:arena.houseBoard?.userData.line??null,

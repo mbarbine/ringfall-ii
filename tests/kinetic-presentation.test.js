@@ -79,10 +79,14 @@ test("a camera reversal packs complete spectators and restores all original seat
   const camera=new PerspectiveCamera(43,16/9,.01,100);
   const m=createMatch({kineticPolicy,seed:17}),set={group,gallery};
   const meshes=group.children.filter(c=>c.isInstancedMesh && c.geometry.attributes.fanKit);
-  function seats(view){
-    gallery.draw(m,0,false,null,true);
+  function seats(view,compact=true){
+    gallery.draw(m,.6,false,{t:0,slot:1,target:0,type:"surface",slamPower:.8},compact,true);
     if(view){camera.position.set(0,3,view*9);camera.lookAt(0,1,0);}
     clearSightlines(set,camera.position,[],m,false,view?camera:null);
+    const review=gallery.review();
+    assert.equal(review.tick,m.tick);
+    assert.equal(review.activeInstances,meshes.reduce((sum,mesh)=>sum+mesh.count,0));
+    assert.equal(Object.values(review.moods).reduce((sum,n)=>sum+n,0),review.activeInstances);
     return meshes.flatMap(mesh=>{
       const g=mesh.geometry.attributes;
       const attrs=[mesh.instanceMatrix,g.fanBody,g.fanAngles,g.fanForward,g.fanKit];
@@ -97,5 +101,25 @@ test("a camera reversal packs complete spectators and restores all original seat
     assert.ok([...front,...reverse].every(row=>all.includes(row)));
     assert.deepEqual(seats(1),front);
     assert.deepEqual(seats(0),all);
+    // A cut must preserve seat-based timing while the crowd follows a lift.
+    m.tick=21;
+    Object.assign(m.players[0],{mode:"throw",age:8,target:1});
+    const lift=seats(0),view=seats(1);
+    assert.ok(view.every(row=>lift.includes(row)));
+    const versions=()=>meshes.map(mesh=>mesh.geometry.attributes.fanKit.version);
+    const initial=versions();
+    m.tick++;
+    assert.notDeepEqual(seats(1),view);
+    assert.deepEqual(versions(),initial);
+    // A different booking must recolor even when the camera never moved.
+    m.options.seed++;
+    const changed=seats(1);
+    assert.notDeepEqual(versions(),initial);
+    const wide=seats(0,false);
+    assert.ok(wide.length>all.length);
+    assert.deepEqual(seats(1),changed);
+    m.options.seed--;
+    m.tick--;
+    assert.deepEqual(seats(1),view);
   }finally{gallery.release();}
 });

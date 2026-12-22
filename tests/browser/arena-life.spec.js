@@ -74,6 +74,10 @@ for(const mobile of [false,true])test.describe(mobile?'phone training arena life
       expect(rows.some(r=>r.gallery.reacting>0)).toBe(true);
       for(const r of rows){
         expect(r.rules).toBe(39);
+        // The portrait camera pulls back to fit both bodies after a slam.
+        // The action must stay in front of the fog after that adjustment.
+        expect(r.fog.near).toBeGreaterThan(r.fog.targetDistance);
+        expect(r.fog.far-r.fog.near).toBeCloseTo(13);
         for(const line of Object.values(r.boardLines??{}))expect(line.width).toBeLessThanOrEqual(803);
         expect(r.signs).toHaveLength(5);
         expect(r.frame.seed).toBe(r.seed);

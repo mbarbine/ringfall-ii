@@ -1040,14 +1040,8 @@ export class Arena {
         }else this.camera.position.x+=.037*pulse*Math.sin(hit.axis);
       }
     }
-    // Track the depth of the back row behind the combatants, even as the
-    // camera closes for a lift. Keep the whole ring clear on wider cards.
-    if(this.scene.fog?.isFog) {
-      const widest=m.players.reduce((r,p)=>p.eliminated?r:Math.max(r,
-        Math.hypot(p.x-this.target.x,p.z-this.target.z)),0);
-      this.scene.fog.near=this.camera.position.distanceTo(this.target)+widest+.25;
-      this.scene.fog.far=this.scene.fog.near+(m.showground?29:this.venueId==="yard"?18:13);
-    }
+    // Older recordings placed the haze before the final framing pass.
+    const legacyDepth=m.version<39 && this.scene.fog?.isFog ? this.camera.position.distanceTo(this.target) : null;
     this.camera.lookAt(this.target);
     if(!fixed && !tabletop && !this.minimizeMotion.matches) {
       const hit=m.events.findLast(e=>e.slamPower && e.t<=m.tick && m.tick-e.t<=29);
@@ -1062,6 +1056,14 @@ export class Arena {
     if(faces)frameFaces(this.camera,faces);
     if (!m.showground && m.showcase == null && pair !== null)
       this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
+    // A portrait view may back up several metres to fit a prone wrestler.
+    // Start the haze beyond the ring action from the final eye position.
+    if(this.scene.fog?.isFog) {
+      const widest=m.players.reduce((r,p)=>p.eliminated?r:Math.max(r,
+        Math.hypot(p.x-this.target.x,p.z-this.target.z)),0);
+      this.scene.fog.near=(legacyDepth??this.camera.position.distanceTo(this.target))+widest+.25;
+      this.scene.fog.far=this.scene.fog.near+(m.showground?29:this.venueId==="yard"?18:13);
+    }
     if(m.version>=39)for(const rope of this.ropes??[]){
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const clear=(this.camera.position[edge]-plane)*(this.target[edge]-plane)>=0;

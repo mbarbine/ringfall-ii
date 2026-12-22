@@ -28,12 +28,15 @@ export function signaturePhase(action,u){
   }
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }
-export const cutterRelease=(actor,f)=>actor.responsive && f.action==="signature_vex" && !f.rack;
+// The front Mountain Drop and the cutter both pivot off a loaded shoulder.
+// Rear Mountain Drop and rack releases retain their own support paths.
+export const shoulderRelease=(actor,f)=>actor.responsive && !f.rack &&
+  (f.action==="signature_vex" || !f.rear && f.action==="signature_wrecking_ball");
 
-// A short cutter turns around the shoulder before the support hands
+// The receiver turns around the shoulder before the support hands
 // open. Start unwinding at the apex and ease back to the authored mat pose.
 // The clock in throwStage still owns pickup, release cues and contact.
-export function cutterDescent(stage){
+export function shoulderDescent(stage){
   if(stage<=.51 || stage>=1)return stage;
   const fall=(stage-.51)/.49;
   return stage+.85*fall*fall*(1-fall)*(1-fall);

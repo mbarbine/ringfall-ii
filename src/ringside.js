@@ -378,7 +378,8 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   const focus = impact && (m.players[impact.target] ?? m.players[impact.slot]);
   const buzz = crowdHeat(m.events, m.tick) / 100;
   playStands(decoration,m,buzz,reduced);
-  decoration.gallery?.draw(m,buzz,reduced,impact,compact);
+  // Defer terrace poses until clearSightlines has the final camera.
+  decoration.gallery?.draw(m,buzz,reduced,impact,compact,true);
   showVisitor(decoration,m,reduced);
   if(m.version>=39) {
     drawFrontRow(decoration,m,buzz,reduced);

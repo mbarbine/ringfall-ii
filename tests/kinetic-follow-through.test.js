@@ -5,7 +5,7 @@ import {Arena} from "../src/arena.js";
 import {guidance,touchAdvice} from "../src/controls.js";
 import {createMatch,step} from "../src/simulation.js";
 import {kineticPolicy} from "../src/kinetic-recovery.js";
-import {cutterDescent} from "../src/performance.js";
+import {shoulderDescent,shoulderRelease} from "../src/performance.js";
 import {signatureRig} from "../tools/signature-rigs.mjs";
 
 const card=(policy=kineticPolicy)=>createMatch({ids:["chad","dale"],kineticPolicy:policy});
@@ -90,10 +90,20 @@ test("Performance changes venue filtering on both new and cached maps without re
   }
 });
 
-test("cutter descent moves forward between the unchanged shoulder apex and mat contact",()=>{
+test("the front drive uses the shoulder path only on responsive, non-rack releases",()=>{
+  const owner={responsive:true},f={action:"signature_wrecking_ball"};
+  assert.ok(shoulderRelease(owner,f));
+  assert.ok(!shoulderRelease({},f));
+  assert.ok(!shoulderRelease(owner,{...f,rack:{id:"press"}}));
+  assert.ok(!shoulderRelease(owner,{...f,rear:true}));
+  assert.ok(shoulderRelease(owner,{action:"signature_vex",rear:true}));
+  assert.ok(!shoulderRelease(owner,{action:"signature_atlas"}));
+});
+
+test("shoulder descent moves forward between the unchanged shoulder apex and mat contact",()=>{
   let last=0;
   for(let i=1;i<=1000;i++){
-    const u=i/1000,stage=cutterDescent(u);
+    const u=i/1000,stage=shoulderDescent(u);
     if(u<=.51||u===1)assert.equal(stage,u);
     assert.ok(stage>last && stage<=1 && stage>=u);
     last=stage;
@@ -103,6 +113,14 @@ test("cutter descent moves forward between the unchanged shoulder apex and mat c
 for(const slot of [0,1])for(const light of [false,true]){
   test(`release and reversal stay continuous in slot ${slot}, light and reduced ${light}`,async()=>{
     const rig=(owner,target,test)=>signatureRig({owner,target,test,slot},{light,reduced:light});
+    const drive=await rig("wrecking_ball","atlas","front");
+    assert.deepEqual([drive.at,drive.impact],[30,75]);
+    assert.ok(drive.head<320 && drive.hip<230 && drive.hand<215 && drive.settle<22,JSON.stringify(drive));
+    assert.ok(drive.samples>0 && drive.support<5);
+    const inverted=await rig("atlas","chelsea","rear");
+    assert.deepEqual([inverted.at,inverted.impact],[44,103]);
+    assert.ok(inverted.low>=260 && inverted.head<240 && inverted.hip<220 && inverted.hand<200,
+      JSON.stringify(inverted));
     const seat=await rig("dale","wrecking_ball","front");
     assert.deepEqual([seat.at,seat.impact],[30,83]);
     assert.ok(seat.samples>0 && seat.support<5 && seat.hand<180,JSON.stringify(seat));

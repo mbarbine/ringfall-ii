@@ -76,7 +76,7 @@ export function buildGallery(group,scene,v,id) {
   }
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
-  const attentionFrame={},fanCue={};
+  const attentionFrame={},fanCue={},frame={};
   const review={tick:0,activeInstances:0,reacting:0,compact:false,reduced:false,moods:{},samples:[]};
   const sampleSeats=new Set(Array.from({length:8},(_,i)=>Math.floor(i*seats.length/8)));
   const samplePool=Array.from({length:8},()=>({}));
@@ -99,10 +99,6 @@ export function buildGallery(group,scene,v,id) {
     const forward=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     const body=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
     const kit=new T.InstancedBufferAttribute(new Float32Array(members.length*4),4);
-    members.forEach((s,n)=>{
-      const c=colors[(i*5+n*7+s.row*3)%colors.length];
-      kit.setXYZ(n,c.r,c.g,c.b);
-    });
     geometry.setAttribute("fanBody",body);geometry.setAttribute("fanKit",kit);
     geometry.setAttribute("fanAngles",angles);geometry.setAttribute("fanForward",forward);
     attachCrowdDeformation(material,{left:elbow(data.left),right:elbow(data.right)});
@@ -110,57 +106,37 @@ export function buildGallery(group,scene,v,id) {
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
-    batches.push({members,angles,forward,body,mesh,kit,i,scale,y:min.y,
-      attributes:[mesh.instanceMatrix,angles,forward,body,kit],dyes:kit.array.slice()});
+    batches.push({members,angles,forward,body,mesh,kit,scale,y:min.y,
+      sourceSeat:new Int32Array(members.length).fill(-1)});
   }
   return {
-    clear(eye,targets,inView){
-      for(const batch of batches){
-        const {members,mesh,attributes,kit}=batch;
-        let visible=0;
-        for(let n=0;n<members.length;n++){
-          const seat=members[n];
-          const cut=n>=mesh.count || (inView && !inView(seat)) || blocksView(seat,eye,targets);
-          showInstance(shadows.pool,seat.index,seat.level+.004,!cut);
-          if(!inView){
-            if(n<mesh.count)showInstance(mesh,n,seat.renderY,!cut);
-            continue;
-          }
-          if(cut)continue;
-          // Pack after animation so the original seat order, timing and
-          // allegiance survive a reverse angle. Never overwrite unread data.
-          if(visible!==n){
-            for(const {array,itemSize:k} of attributes)
-              array.copyWithin(visible*k,n*k,(n+1)*k);
-            batch.packed=true;
-          }
-          visible++;
-        }
-        if(inView)mesh.count=visible;
-        if(batch.packed)kit.needsUpdate=true;
-      }
-    },
-    draw(m,heat,reduced,event,compact) {
+    draw(m,heat,reduced,event,compact,defer=false) {
+      // The camera still has to follow the action and apply recoil. Save the
+      // cue now and pose only the spectators visible in the final view.
+      frame.match=m;
+      frame.heat=heat;
+      frame.reduced=reduced;
+      frame.event=event;
+      frame.compact=compact;
       if(lastSeed!==m.options.seed || lastCount!==m.players.length){
         lastSeed=m.options.seed;lastCount=m.players.length;
-        for(const {members,kit,dyes} of batches){
-          members.forEach((s,n)=>{
+        for(const {members,sourceSeat} of batches){
+          sourceSeat.fill(-1);
+          for(const s of members){
             const fan=s.fan=crowdIdentity(lastSeed,s.index,lastCount,s);
             const dye=colors[Math.floor(fan.tint*colors.length)];
             // Old tour shirts vary from charcoal to washed burgundy.
             const wash=fan.outfit<.67?.13+.29*fan.look:1;
-            kit.setXYZW(n,.018+dye.r*wash,.017+dye.g*wash,.023+dye.b*wash,fan.outfit);
-          });
-          dyes.set(kit.array);
-          kit.needsUpdate=true;
+            s.shirt=[.018+dye.r*wash,.017+dye.g*wash,.023+dye.b*wash,fan.outfit];
+          }
         }
       }
-      // The other four attributes are rewritten in seat order every frame.
-      for(const batch of batches)if(batch.packed){
-        batch.kit.array.set(batch.dyes);
-        batch.kit.needsUpdate=true;
-        batch.packed=false;
-      }
+      // Standalone draws have no camera pass to finish the frame.
+      if(!defer)this.clear(null);
+    },
+    clear(eye,targets,inView){
+      const {match:m,heat,reduced,event,compact}=frame;
+      if(!m)return;
       const who=event && (m.players[event.target]??m.players[event.slot]);
       // Sample the shared observed-event timeline once for this gallery.
       const directed=m.version>=39&&studio.crowd>0;
@@ -177,10 +153,22 @@ export function buildGallery(group,scene,v,id) {
       const attention=m.players[m.result?.winner]??(flight||watchLift||who||m.players[0]);
       const count=m.pin?1-(m.pin.age%60)/60:0;
       const cheer=!reduced?(directed?attentionFrame.celebrate:m.result?Math.min(1,Math.max(0,(m.tick-m.result.tick)/23)):0):0;
-      for(const {members,angles,forward,body,mesh,i,scale,y} of batches) {
-        let n=0;
-        for(const s of members) {
-          if(compact && s.row>0)break;
+      for(const {members,angles,forward,body,mesh,kit,sourceSeat,scale,y} of batches) {
+        let visible=0,recolor=false;
+        for(let n=0;n<members.length;n++) {
+          const s=members[n];
+          const distant=compact && s.row>0;
+          const cut=distant || (inView && !inView(s)) || (eye && blocksView(s,eye,targets));
+          showInstance(shadows.pool,s.index,s.level+.004,!cut);
+          if(distant || (inView && cut))continue;
+          // Use the original seat for every timing offset. Only the output
+          // index changes on a cut. Shadow and multi-view passes keep order.
+          const slot=visible++;
+          if(sourceSeat[slot]!==n){
+            kit.array.set(s.shirt,slot*4);
+            sourceSeat[slot]=n;
+            recolor=true;
+          }
           const fan=s.fan,phase=fan.phase;
           const read=directed ? fanResponse(attentionFrame,s,phase,fanCue) : undefined;
           const cue=read ? read.cue : event;
@@ -268,8 +256,8 @@ export function buildGallery(group,scene,v,id) {
               review.samples.push(sample);
             }
           }
-          angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
-          forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
+          angles.setXYZW(slot,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
+          forward.setXYZW(slot,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*fan.stature;
           const observed=directed && read.strength>.08?(read.cue??attentionFrame):attentionFrame;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
@@ -277,7 +265,7 @@ export function buildGallery(group,scene,v,id) {
           let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           if(!settle && !watchLift && !flight)
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
-          body.setXYZW(n,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
+          body.setXYZW(slot,gesture.lean,gesture.rock,.49*Math.sin(look),gesture.crouch);
           const yaw=s.yaw+.31*Math.sin(look)+.11*Math.sin(phase);
           const retreat=settle?0:.27*near*Math.max(reaction,watchLift?.64:0);
           const stepX=-Math.sin(s.yaw)*retreat;
@@ -287,9 +275,11 @@ export function buildGallery(group,scene,v,id) {
           dummy.rotation.set(0,yaw,0,"YXZ");
           const width=scale*fan.width;
           dummy.scale.set(width,height,width);dummy.updateMatrix();
-          mesh.setMatrixAt(n++,dummy.matrix);
+          mesh.setMatrixAt(slot,dummy.matrix);
+          if(cut)showInstance(mesh,slot,s.renderY,false);
         }
-        mesh.count=n;
+        mesh.count=visible;
+        if(recolor)kit.needsUpdate=true;
         body.needsUpdate=angles.needsUpdate=forward.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
       }
     },
