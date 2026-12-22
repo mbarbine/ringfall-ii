@@ -1,6 +1,7 @@
+import {traversalPolicy,climbOffer,canPull,onTop,launchClear} from "./climb.js";
 import {ringsidePolicy} from "./ringside-kit.js";
 import {canDiveRoll} from "./crawl.js";
-import {equipmentPolicy,equipped,escapeBy} from "./held-combat.js";
+import {equipmentPolicy,equipped,escapeBy,canTurnChair} from "./held-combat.js";
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {signatureCue,liftCounter} from './signature-cue.js';
@@ -694,7 +695,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. Shove with H. From behind, a chair shove can seat your rival. Dodge early to escape the chair or roll clear of an incoming dive. Drop with E or F to wrestle again. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown. From behind, look for Riverbend clutch before pressing Guard + Action. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. Shove with H. From behind, a chair shove can seat your rival. Use Climb near a table or a marked wall, cage or oak. Grab to pull down a climber. Dodge early to escape the chair or roll clear of an incoming dive. Drop with E or F to wrestle again. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown. From behind, look for Riverbend clutch before pressing Guard + Action. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -1460,8 +1461,8 @@ function paintHud(m = match) {
   padLabels.jump.classList.toggle("urgent",!!(localControls?.jump==="Senton" || jump?.urgent));
   label(padLabels.grapple,localControls?.grab??carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
-  padLabels.headbutt.hidden=m.version<31 || !!replay;
-  $("rough").hidden=m.version<32 || !!replay;
+  padLabels.headbutt.hidden=m.version<31 || !!replay || !!p.climb;
+  $("rough").hidden=m.version<32 || !!replay || !!p.climb;
   const rowTarget=nearest(m,p);
   const grounded=!gear&&groundRow(m,p,rowTarget,input.aim,localGround);
   const row=grounded||(m.version>=33?moveRow(p,rowTarget):["Kung kick","Smack","Slam","Drag","Headbutt"]);
@@ -1728,7 +1729,26 @@ function paintHud(m = match) {
     label(padLabels.action,input.aim.guard?"Set down":"Drop");
     if(objectGuide?.cue)label(coach,objectGuide.cue);
   }
-  if(p.mode==="seated")label(coach,p.age<escapeBy?"Dodge now to slip the chair":"Brace for the fall");
+  if(!replay){
+    const site=climbOffer(m,p);
+    if(site)label(coach,hintKey("corner")+" Climb "+site.kind+" · Attack from above or climb down");
+    if(canPull(m,p,contextualTarget)){
+      label(padLabels.grapple,contextualTarget.climb.kind==="table"?"Tip table":"Pull down");
+      label(coach,"Grab before takeoff to interrupt the climb");
+    }
+    if(contextualTarget?.mode==="stun" && contextualTarget.reaction?.support?.source===p.slot &&
+       contextualTarget.reaction.t+contextualTarget.age===m.tick && !heldPiece(m,p.slot))
+      label(coach,"Off the "+contextualTarget.reaction.support.kind+" · Grab on the rebound");
+    if(p.climb){
+      const clear=launchClear(m,p,contextualTarget);
+      label(padLabels.action,"Down");
+      label(padLabels.punch,"Elbow");label(padLabels.kick,"Dive kick");
+      label(padLabels.grapple,"Splash");label(padLabels.jump,"Crossbody");
+      label(coach,p.climb.name+" · "+(p.climb.down?"Climbing down":!onTop(p)?"Climbing · Action to return":
+        clear?"Choose a dive or climb down":"No clear landing · Action to climb down"));
+    }
+  }
+  if(p.mode==="seated")label(coach,canTurnChair(m,p)?"Guard + Grab to counter the drive":p.age<escapeBy?"Dodge now to slip the chair":"Brace for the fall");
   if(p.mode==="seating")label(coach,p.age<23?"Take a seat":"Shoulder drive");
   if(equipped(m) && canDiveRoll(m,p,contextualTarget))
     label(coach,"Incoming dive · Dodge to roll clear");
@@ -1885,7 +1905,7 @@ async function play(
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
       // Fresh local cards opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
-      if(!saved && !branch)gameOptions.equipmentPolicy=equipmentPolicy;
+      if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:traversalPolicy});
       if(!saved && !branch && kineticMode(gameOptions.mode??"singles"))
         gameOptions.kineticPolicy=kineticPolicy;
       if(!saved && !branch && ["singles","training"].includes(gameOptions.mode))
@@ -3003,7 +3023,7 @@ function resetGym(practice,keepPress=false) {
   strokeTimes.clear();
   poseLatencies.reset();
   const {localMat:_,...gameOptions}=gymOptions(gym.lesson,{cast:gym.matCast,mode:gym.matMode,rate:gym.rate});
-  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy});
+  match=createMatch(gym.openRulesCard??{...gameOptions,equipmentPolicy,traversal:traversalPolicy});
   if(gym.openRulesCard)enableOpenRulesExhibition(match);
   // Restarted ticks and action serials must not borrow the preceding card's evidence.
   visualAudit?.reset();

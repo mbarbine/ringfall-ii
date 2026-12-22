@@ -1,5 +1,6 @@
 // src/context-command.js
-import {equipped} from "./held-combat.js";
+import {climbOffer,canPull} from "./climb.js";
+import {canTurnChair,equipped} from "./held-combat.js";
 import {ringside} from "./ringside-kit.js";
 import {previewMatEntry} from "./mat-exchange.js";
 import {canRearHold} from "./grip-control-labels.js";
@@ -102,6 +103,7 @@ export function contextualChoice(m,f,p,input) {
 export function contextualCommand(m,f,p,input) {
   const archived=archivedCommands(m.version);
   if(archived)return archived.contextualCommand(m,f,p,input);
+  if(f?.climb || canTurnChair(m,f) || input.act==="corner" && climbOffer(m,f) || input.act==="grapple" && canPull(m,f,p))return input;
   if(equipped(m)&&heldPiece(m,f.slot))
     return input.act==="action"?{...input,act:"prop",requestedAct:"action"}:input;
   if(m.version>=33 && !m.pin && !m.lock && !m.standCount && !m.intermission && input.act) {

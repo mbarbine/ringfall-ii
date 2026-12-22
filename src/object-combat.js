@@ -1,4 +1,5 @@
 // src/object-combat.js
+import {riseAt} from "./climb.js";
 import {sections} from "./ringside-kit.js";
 import {equipped,rearHit} from "./held-combat.js";
 // The authority owns acquisition, release, swept contact and the resting prop.
@@ -103,7 +104,7 @@ export function objectAction(m,f,p,input,hooks) {
 export function sweptObjectContact(a,b,f,radius) {
   const prone=["down","covered","grounded","out"].includes(f.mode);
   const jump=f.mode==="jump"?.72*Math.sin(Math.PI*clamp(f.age/34,0,1)):0;
-  const floor=f.outside?-.67:0;
+  const floor=(f.outside?-.67:0)+riseAt(f);
   const center={x:f.x-(prone?.9:0)*Math.sin(f.angle),z:f.z-(prone?.9:0)*Math.cos(f.angle)};
   const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,den=dx*dx+dz*dz;
   const reach=radius+(prone?.58:.30);
@@ -172,10 +173,14 @@ function impact(m,obj,air,point,target,hooks) {
     releasePiece(m,target);
     const e=hooks.observeHit(m,source,target,move,"gear-hit");
     Object.assign(e,{attacker:source.slot,defender:target.slot,move:"prop_throw",outcome:"hit",moveId:move.id,
-      zone:point.y>(target.outside?-.67:0)+1.34?"head":"body",
+      zone:point.y>(target.outside?-.67:0)+riseAt(target)+1.34?"head":"body",
       side:air.side??1,axis:air.angle,impulse:.96,prop:obj.kind,damage:before-target.hp,
       label:equipment[obj.kind].name+" · Air Mail"});
     target.poise=Math.max(0,target.poise-20);
+    if(target.climb){
+      hooks.dropFromSupport(m,target,source,hooks,false);
+      return guard;
+    }
     if(prone) {
       target.wake=null;
       if(target.mode!=="down") {

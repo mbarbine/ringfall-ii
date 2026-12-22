@@ -10,6 +10,7 @@ import {followExchange,hangRig} from "./fight-night.js";
 import {federationPrint} from "./canvas-print.js";
 import {flightProfile,launches} from "./breakaway.js";
 import {dressCorners,apronLights,cameras,ropeWrap} from "./arena-dress.js";
+import {riseAt} from "./climb.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { adapt, frameBudget } from "./frame-budget.js";
@@ -973,6 +974,15 @@ export class Arena {
     }
     if(kinetic(m) && !m.pin && !m.result && !tabletop && !m.showground && m.showcase==null)
       clearApronView(this.camPos,this.toward,live,venues[this.venueId]);
+    if(!m.result && !m.showground && !fixed && !tabletop){
+      const height=Math.max(0,...live.map(f=>f.climb?riseAt(f):
+        f.airFrom?.launchHeight?f.airFrom.launchHeight*Math.max(0,1-f.age/30):0));
+      if(height){
+        this.toward.y+=.46*height;
+        this.camPos.y+=.52*height;
+        this.camPos.lerp(this.toward,-.115*height);
+      }
+    }
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;
@@ -1061,6 +1071,7 @@ export class Arena {
       }
     }
     // Older recordings placed the haze before the final framing pass.
+    this.decoration?.climbs?.update(m,this.camera.position);
     const legacyDepth=m.version<39 && this.scene.fog?.isFog ? this.camera.position.distanceTo(this.target) : null;
     this.camera.lookAt(this.target);
     if(!fixed && !tabletop && !this.minimizeMotion.matches) {

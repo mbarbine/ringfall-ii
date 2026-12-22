@@ -1,4 +1,5 @@
 // src/held-combat.js
+import {traversal} from "./climb.js";
 import {heldPiece,releasePiece,updatePiece} from "./environment.js";
 import {venues} from "./league.js";
 import {tableGap} from "./table.js";
@@ -9,6 +10,8 @@ const allowed=new Set(["punch","kick","throw","headbutt","prop","action"]);
 export const lockedOut=(m,f,key)=>key && equipped(m) && !allowed.has(key) && !!heldPiece(m,f.slot);
 export const chairBreak=68;
 export const escapeBy=18;
+// Inputs are sampled before the next seat tick advances.
+export const canTurnChair=(m,p)=>traversal(m)&&p?.mode==="seated"&&p.age>=30&&p.age<43&&p.stamina>=8;
 export const rearHit=(p,axis)=>Math.cos(p.angle-axis)>.55;
 
 // The seat is between the two wrestlers. Leave space on the floor for
@@ -49,11 +52,19 @@ export function advanceSeat(m,inputs,api){
   const valid=f.mode==="seating" && p.mode==="seated" && !m.intermission &&
     chair.brokenAt==null && f.outside===p.outside;
   const escape=valid && age<=escapeBy && inputs[p.slot].act==="dodge";
+  const counter=valid && canTurnChair(m,p) && inputs[p.slot].act==="grapple" && inputs[p.slot].guard;
   const mask=(1<<s.owner)|(1<<s.rider);
-  if(!valid||escape){
+  if(!valid||escape||counter){
     updatePiece(m,"chair",{seat:null,restTilt:Math.PI/2,releasedAt:m.tick});
-    if(f.mode==="seating")api.state(f,"stun",15);
-    if(p.mode==="seated")api.ready(p);
+    if(f.mode==="seating")api.state(f,"stun",counter?27:15);
+    if(!counter && p.mode==="seated")api.ready(p);
+    if(counter){
+      p.stamina-=8;
+      api.state(p,"chair-turn",16,null,f.slot);
+      api.inputReceipt(p,m.tick,inputs[p.slot],"started","chair-counter");
+      api.emit(m,"chair-counter",p,f,"Turned the chair drive").prop="chair";
+      return mask;
+    }
     if(escape){
       api.inputReceipt(p,m.tick,inputs[p.slot],"started","escape");
       api.emit(m,"escape",p,f,"Slipped the chair");

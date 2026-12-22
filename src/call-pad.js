@@ -1,6 +1,7 @@
 // src/call-pad.js
+import {riseAt,climbOffer,canPull,launchClear} from "./climb.js";
 import {canDiveRoll} from "./crawl.js";
-import {equipped,escapeBy} from "./held-combat.js";
+import {equipped,escapeBy,canTurnChair} from "./held-combat.js";
 import {ropeAdvice} from "./rope-exchange.js";
 import {mountBudget,mountCosts} from "./free-mount.js";
 import {canRearHold} from "./grip-control-labels.js";
@@ -99,6 +100,21 @@ function ownedGripCalls(m,f,p,guard) {
 export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || m.version>=39 && (m.result || m.phase!=="live"))return [];
   if(equipped(m)){
+    if(f.climb){
+      if(f.climb.down)return [];
+      const down=call("Climb down","action");
+      if(!launchClear(m,f,p))return [down];
+      const possible=[
+        [moves.aerial_elbow,call("Elbow","punch")],
+        [moves.frog_splash,call("Splash","grapple")],
+        p.mode==="down"?[moves.aerial,call("Crossbody","jump")]:[moves.aerial_kick,call("Dive kick","kick")]
+      ];
+      return [...possible.filter(([move])=>f.stamina>=move.staminaCost).map(([,opt])=>opt),down];
+    }
+    if(canPull(m,f,p))return [call(p.climb.kind==="table"?"Tip table":"Pull down","grapple"),...(riseAt(p)<=1.22?[call("Strike","punch")]:[])];
+    const site=climbOffer(m,f);
+    if(site)return [call("Climb "+site.kind,"corner"),...(objectContext(m,f,p,guard)?.calls??[]).slice(0,3)];
+    if(canTurnChair(m,f))return [call("Counter drive","grapple",0,0,true)];
     if(f.mode==="seated")return f.age<escapeBy?[call("Slip chair","dodge")]:[];
     if(f.mode==="seating")return [];
     if(canDiveRoll(m,f,p))return [call("Roll clear","dodge")];

@@ -1,3 +1,4 @@
+import {traversal} from "./climb.js";
 import {powerbombReceiverScale} from "./powerbomb-recoil.js";
 // src/articulated-response.js
 // A bounded articulated secondary layer: fixed-step joint particles, motors,
@@ -200,6 +201,10 @@ export function articulatedFall(actor,f,m,reduced=false) {
     smooth((f.duration-f.age)/4):1;
   const weight=(airborne?smooth((stage-.65)/.16)*release:smooth(age/3))*fade;
   if(!weight)return;
+  // The authored throw clock can reach its flat pose before physical
+  // contact. Let the free legs trail until the last few authority samples.
+  const drop=airborne&&!reduced&&traversal(m)?f.age/f.duration:0;
+  const flex=smooth((drop-.73)/.15)*smooth((1-drop)/.135);
   const time=Math.min(age/60,.9);
   if(down) {
     // Rules 39 landmark support is computed from the pose this call was
@@ -282,11 +287,18 @@ export function articulatedFall(actor,f,m,reduced=false) {
     const solved=integrateLimb(origin,knee,tip,{time,impulse,floor:actor.root.position.y,
       first:chain.first,second:chain.second,arm,body,outward,material:down&&!reduced?material:defaultSurface});
     const target=solved.end.lerp(tip,1-weight);
+    const tuck=arm?0:flex*(near?.52:1)*Math.min(1.12,Math.sqrt(108/actor.mass));
+    if(tuck){
+      target.lerp(origin,.22*tuck);
+      target.y+=.205*tuck;
+      target.addScaledVector(outward,.07*tuck);
+    }
     target.y=Math.max(actor.root.position.y+(arm?.052:c.ankle.y),target.y);
     // Preserve the released baseline's rail/table/solid-object projection.
     // The old oscillation solver does not run on top of this joint solve.
     supportTip(m,f,target,actor.root.position.y,arm?.052:c.ankle.y);
     pole.subVectors(solved.joint,origin).lerp(knee.sub(origin),1-weight);
+    if(tuck)pole.y+=.54*tuck;
     solveChain(chain,target,pole,arm?null:{tip:actor.root.position.y+c.ankle.y,bend:actor.root.position.y+.091});
     actor.articulatedContacts+=solved.contacts;
   }

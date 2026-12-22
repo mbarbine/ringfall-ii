@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
 import {activeBody} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
@@ -193,11 +194,12 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       flightSupport(actor,f);
       finishContacts(actor,m.tick,f);
     }
+    if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players);
     fitGroom(actor,actors[f?.target]);
   }
   if(m.version>=39){
     // Solve the seated partner first in either player order.
-    for(const f of m.players)if(f.mode==="seated" || f.mode==="down"&&f.reaction?.seatFall)
+    for(const f of m.players)if(f.mode==="seated" || f.mode==="chair-turn" || f.mode==="down"&&f.reaction?.seatFall)
       chairPose(actors[f.slot],f,actors,reduced);
     for(const f of m.players)if(f.mode==="seating")chairPose(actors[f.slot],f,actors,reduced);
   }

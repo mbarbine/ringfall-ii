@@ -60,6 +60,7 @@ import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
 import { releasePose, groundGather } from "./rack-pose.js";
 import { baseOfLift, releaseArms } from "./hoist.js";
+import {slamMotion,yieldSpine,breakfallLimb} from "./slam-motion.js";
 import { throwStage, finishPose, shoulderDescent, shoulderRelease } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
@@ -591,6 +592,8 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   const reachUp = drive * smooth((heightDelta + 0.03) / 0.38);
   const flightTime = f.mode === "thrown" ? throwStage(f) : 0;
   const low = (throwing || f.mode === "thrown") && lowThrow(f.action);
+  const slamBeat=card?.options?.traversal && !low && !a.reducedMotion &&
+    slamMotion(f,flightTime,a.mass,style.lead);
   const carried =
     !low && f.mode === "thrown" && throwFamily(f.action) === "lift"
       ? smooth((flightTime - 0.08) / 0.36) * (1 - smooth((flightTime - 0.66) / 0.33))
@@ -877,7 +880,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     const flight = Math.sin(Math.PI * fly),
       takeoff = f.airFrom?.lift ?? 1;
     pivot.position.y =
-      (a.rules>=39?cornerTakeoffHeight(takeoff):1.12*takeoff) * (1 - fly) + (0.83 + style.lift) * flight;
+      (a.rules>=39?(f.airFrom?.launchHeight??cornerTakeoffHeight(takeoff)):1.12*takeoff) * (1 - fly) + (0.83 + style.lift) * flight;
     pivot.rotation.x =
       (f.action === "aerial" ? 1.24 : .56) * flight;
     pivot.rotation.z =
@@ -1246,6 +1249,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       head?.rotateZ(-hurtSide*.14*wince);
     }
   }
+  if(slamBeat)yieldSpine(a.bones,slamBeat);
   if (low) head?.rotateX(throwing ? -.21 * arc : .35 * arc);
   if (press) {
     if(press.owner && a.rules>=23) {
@@ -1674,6 +1678,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       z+=(j.parent==="Thigh"?.63:-.76)*tuck*(s===side?1:.64);
       y+=j.parent==="Thigh"?.39*tuck:.44*snap;
     }
+    if(slamBeat)[x,y,z]=breakfallLimb(slamBeat,s,j.parent,x,y,z);
     if(f.releaseMove?.escape && f.mode==="thrown") {
       const r=f.releaseMove;
       const start=Math.max(.53,r.escape/f.duration);

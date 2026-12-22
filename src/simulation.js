@@ -1,3 +1,4 @@
+import {startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
 import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
 import {equipmentPolicy,equipped,lockedOut,seatAvailable,beginSeat,advanceSeat,rearHit} from "./held-combat.js";
 import {groundStrikePolicy} from "./ground-strikes.js";
@@ -34,7 +35,7 @@ import {
   recordLanding,
   breakOnDescent,
 } from "./environment.js";
-import {isEnvMove,heldThrust,portableStrikePolicy,thrustRange} from "./environment-moves.js";
+import {envSwingMove,isEnvMove,heldThrust,portableStrikePolicy,thrustRange} from "./environment-moves.js";
 import {variation} from "./variations.js";
 import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
@@ -284,6 +285,7 @@ export function createMatch(options = {}) {
     match.options.portableStrikes=portableStrikePolicy;
   if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
     match.options.equipmentPolicy=equipmentPolicy;
+    if(options.traversal===traversalPolicy)match.options.traversal=traversalPolicy;
     match.options.portableStrikes=portableStrikePolicy;
   }
   if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)
@@ -484,6 +486,8 @@ function state(f, mode, duration = 0, action = null, target = null) {
         f.rideInputs || f.mode==="mat" && f.matPlay?.press)))
       cancelPresses(f,f.clock,"interrupted");
   }
+  if(f.climb)delete f.climb;
+  if(f.dropHeight!=null)delete f.dropHeight;
   if(f.attackEntry)delete f.attackEntry;
   if(f.tieTurnSpent!=null)delete f.tieTurnSpent;
   if(f.landingMotion)delete f.landingMotion;
@@ -925,6 +929,7 @@ function contactFrame(m, f, p) {
     ].includes(p.mode)
   )
     return;
+  if(p.climb && riseAt(p)>1.22 && a.category!=="aerial")return;
   const elbow = m.version>=8 && matDive(f.action) && f.airFrom;
   const down = elbow && p.mode==="down";
   const dx = p.x - f.x - (down ? Math.sin(p.angle)*1.2 : 0),
@@ -1127,6 +1132,10 @@ function contact(m,f,p,prepared=null) {
     if(hit.contactQuality==="glancing")hit.label+=" · Glancing";
   }
   if (heldGear) hit.label = equipment[heldGear.kind].name + " · Hardware Check";
+  if(p.climb){
+    dropFromSupport(m,p,f,objectAPI,false);
+    return;
+  }
   if (m.version >= 4 && a.category === "aerial") {
     if (elbow) f.airFrom = {...f.airFrom, connected:true,
       dx:dx-1.2*Math.sin(p.angle)*(down?0:1),dz:dz-1.2*Math.cos(p.angle)*(down?0:1)};
@@ -1265,6 +1274,7 @@ function contact(m,f,p,prepared=null) {
         if(plan.zone==="leg")p.reaction.travel*=plan.kind==="knee"||plan.kind==="knees"?.36:.58;
         hit.balance=plan.kind;
       }
+      if(!wire)loadSupport(m,f,p,hit);
     }
     terminal(m, f, p);
     return;
@@ -1829,8 +1839,38 @@ function performAction(m, f, p, input, human=false) {
   if (!key || !p) return;
   if(equipped(m) && heldPiece(m,f.slot)){
     if(lockedOut(m,f,key))f.actionRefusal={reason:"hands-full"};
-    else objectAction(m,f,p,input,objectAPI);
+    else {
+      const gear=heldPiece(m,f.slot),link=chainOptions(m,f,p,gear);
+      const follow=key===link || key==="kick" || key==="throw";
+      const cost=key==="punch"?moves[envSwingMove(gear.kind,input.guard)].staminaCost:
+        key==="headbutt"?moves[heldThrust(m,gear)]?.staminaCost:moves.prop_throw.staminaCost;
+      if(link && follow && f.stamina>=cost){
+        ready(f);
+        objectAction(m,f,p,input,objectAPI);
+        if(f.mode==="attack"){
+          f.objectMove={...f.objectMove,linked:true};
+          emit(m,"gear-link",f,p,"Follow through").prop=gear.kind;
+        }
+      }else objectAction(m,f,p,input,objectAPI);
+    }
     return;
+  }
+  if(traversal(m)){
+    if(key==="corner" && f.mode==="ready"){
+      const site=climbOffer(m,f);
+      if(site){mount(m,f,p,site,objectAPI);return;}
+    }
+    if(key==="grapple" && canPull(m,f,p)){
+      startPull(m,f,p,objectAPI);
+      return;
+    }
+    if(f.climb){
+      if(key==="fly")key="grapple";
+      if(!["punch","kick","jump","grapple"].includes(key)||!launchClear(m,f,p)){
+        climbInput(m,f,p,key,objectAPI);
+        return;
+      }
+    }
   }
   // Rules 39: a dodge press mid-rush checks the rush (the miss-both
   // resolution) while there is still room to stop — see canCheckRush.
@@ -2084,7 +2124,7 @@ function performAction(m, f, p, input, human=false) {
       ready(f);
   }
   if (
-    f.mode === "perched" &&
+    (f.mode === "perched" || f.climb) &&
     (["punch", "kick", "jump", "action"].includes(key) || (m.version>=9 && key==="grapple"))
   ) {
     if (key === "action") {
@@ -2092,6 +2132,7 @@ function performAction(m, f, p, input, human=false) {
       return;
     }
     const {across,drive,twist,id:dive}=perchedDive(m.version,f,p,{...input,act:key});
+    const site=f.climb;
     const lift = clamp((f.age + 3) / 20, 0.18, 1);
     if (startMove(f, dive, p)) {
       if(twist)f.spring={side:Math.sign(across)||1,flip:input.guard || drive<-.55};
@@ -2102,6 +2143,7 @@ function performAction(m, f, p, input, human=false) {
         toX: p.x,
         toZ: p.z,
         lift,
+        ...(site?{support:site.kind,launchHeight:site.height}:{}),
         fromOutside: f.outside,
         toOutside: p.outside,
       };
@@ -2119,7 +2161,10 @@ function performAction(m, f, p, input, human=false) {
           f.angle = Math.atan2(f.airFrom.toX-f.x,f.airFrom.toZ-f.z);
         }
       }
-      if (m.version >= 4) emit(m, "takeoff", f, p, (twist?(f.spring.flip?"Somersault · ":"Corkscrew · "):"")+moves[dive].displayName);
+      if(m.version>=4){
+        const e=emit(m,"takeoff",f,p,(twist?(f.spring.flip?"Somersault · ":"Corkscrew · "):"")+moves[dive].displayName);
+        if(site)e.prop=site.kind;
+      }
     }
     return;
   }
@@ -2671,6 +2716,11 @@ function advance(m, f, p, input, human=false) {
     return;
   }
   f.age++;
+  if(f.climb){
+    scaleStep(m,f,p,objectAPI);
+    if(f.climb && input.act)act(m,f,p,input,human);
+    return;
+  }
   if(m.version>=31 && input.continuation && f.mode==="attack")ready(f);
   if (m.version >= 8) {
     if (f.mode === "down") {
@@ -2977,13 +3027,19 @@ function advance(m, f, p, input, human=false) {
   }
   if (f.mode === "down" && f.cornerLanding) {
     const landing = f.cornerLanding,
-      u = clamp(f.age / (m.version>=9?28:21), 0, 1),
+      u = clamp(f.age / (landing.clearBy??(m.version>=9?28:21)), 0, 1),
       ease = u * u * (3 - 2 * u);
     f.x = landing.x + landing.dx * ease;
     f.z = landing.z + landing.dz * ease;
     f.angle = landing.angle + landing.turn * ease;
     if (u === 1) f.cornerLanding = null;
   }
+  if(f.mode==="unseat")pullStep(m,f,objectAPI);
+  if(f.mode==="chair-turn"){
+    const attacker=m.players[f.target],u=Math.min(1,f.age/f.duration);
+    f.angle=Math.atan2(attacker.x-f.x,attacker.z-f.z)+Math.PI*(1-u*u*(3-2*u));
+  }
+  if(f.mode==="stun" && f.reaction?.support)recoilStep(m,f,emit);
   if(f.mode==="stun" && f.padRecoil){
     const p=f.padRecoil,u=Math.min(1,f.age/18),ease=u*u*(3-2*u);
     f.x=p.x+p.dx*ease;
@@ -3593,6 +3649,7 @@ function contain(m) {
     f.z = z;
   }
   clearBodies(m,pairs);
+  if(traversal(m))for(const f of m.players)clearSupports(m,f);
 }
 function separate(m) {
   for (let i = 0; i < m.players.length; i++)
@@ -4403,7 +4460,7 @@ function pairedMat(m,inputs,freeMount){
 }
 
 const matAPI={nearest,emit,state,ready,terminal,damage:strikeDamage,qualify};
-const objectAPI={state,ready,inputReceipt,cancelPresses,startMove,emit,terminal,damage:strikeDamage,observeHit,knockdown};
+const objectAPI={state,ready,dropFromSupport,amendActionInstance,inputReceipt,cancelPresses,startMove,emit,terminal,damage:strikeDamage,observeHit,knockdown};
 const liveMatAPI={advanceMat,matAPI,inputReceipt};
 // Local training is an explicit entry, never inferred from a tape or room.
 export function stepMountPractice(m,commands={}) {
@@ -4471,6 +4528,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
         }
       }
     }
+    if(!human && traversal(m))chooseClimb(m,f,p,sample(m,f,m.tick,1031),raw);
     if(equipped(m) && f.mode==="down" && p?.airFrom && !f.crawl?.roll &&
        (raw.act==="dodge" || !human && p.age===6 && sample(m,f,m.tick,817)<.34) &&
        bookDiveRoll(m,f,p,raw)){
@@ -4667,6 +4725,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   for (const f of m.players) {
     if(paired & (1<<f.slot))continue;
     if (m.phase !== "live" || m.intermission) break;
+    if(f.actionStartedAt===m.tick && f.dropHeight!=null)continue;
     if(f.actionStartedAt===m.tick && ropeControl(m) &&
        (f.mode==="whipped" || f.mode==="down" && f.cornerLanding))continue;
     // A later seat would otherwise spend the first flight and landing

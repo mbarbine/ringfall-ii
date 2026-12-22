@@ -1,4 +1,5 @@
 // src/object-context-calls.js
+import {chainOptions} from "./climb.js";
 import {equipped,seatAvailable} from "./held-combat.js";
 // Describe existing object commands without changing ownership, cost or contact.
 import {equipment,heldPiece,loosePiece,landingAt} from './environment.js';
@@ -132,6 +133,15 @@ export function objectContext(m,f,p,guard=false,aim={}){
     const name=shortName(held.kind),key='object:'+held.kind;
     // Only the actually portable runtime objects have a release trajectory.
     if(!equipment[held.kind]?.portable||!objectProfiles[held.kind])return {calls:[]};
+    const link=chainOptions(m,f,p,held);
+    if(link){
+      const move=link==='punch'?envSwingMove(held.kind,guard):heldThrust(m,held);
+      const label=link==='punch'?(guard?'Overhead':'Swing'):'Shove';
+      if(!moves[move])return {calls:[]};
+      return {cue:name+' · Chain '+label.toLowerCase()+' or throw',calls:[
+        affordable(m,option(label,link,guard,{id:key+':link'}),f,moves[move].staminaCost),
+        affordable(m,option('Throw','throw',false,{id:key+':finish'}),f,moves.prop_throw.staminaCost)]};
+    }
     if(f.mode!=='ready')return {calls:[],cue:f.mode==='attack'&&f.objectMove?.kind===held.kind?
       name+(f.objectMove.style==='throw'?' throw committed':' strike committed')+' · Recover before the next action':null};
     const sweep=envSwingMove(held.kind,false),close=envSwingMove(held.kind,true);

@@ -4,6 +4,12 @@
 
 **Rules 39. Physical device testing remains open.** This guide follows the current input map and authority contract. The [validation record](evidence/0.5.1-validation.md) separates tested scenarios from remaining work. Published replays and old invitations retain their own rules; the [Ultra](ultra.md), [Breakneck](breakneck.md) and older release guides describe their original releases.
 
+## Environmental chains
+
+On fresh matches, look for a striped ledge at the far side of the arena or an intact table. Approach with empty hands. Press **R / LT** or tap **Climb**. Punch, Kick, Grab and Jump launch an elbow, diving kick, splash or crossbody. Action climbs back down. Grab beside a rival on a ledge pulls them off. A standing hit into the rails can set up a grab on the rebound.
+
+A clean object swing opens **Shove**. A clean shove opens **Swing**. Either can lead to **Throw**. Use a fresh press during recovery. The other wrestler can block, evade or interrupt. In a rear chair setup, Dodge early or use **Guard + Grab** when **Counter drive** appears. [Venue map, timing and tests](evidence/environmental-chains.md)
+
 ## Reviewing a combination
 
 In Controls, enable **Show frame time, input queue and press to pose**. In a local match, tap Punch five times. **Last taps** shows up to five presses from the last five seconds in order. A move name means that move started. A guard or miss can still prevent damage. Stopped presses include a reason when available. Room inputs stay unconfirmed without a local decision.

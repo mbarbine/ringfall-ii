@@ -54,7 +54,7 @@ export function fitAerialElbow(actor,f,receiver,p) {
     // Preserve the airborne arc while bringing the landing point into line.
     // Pulling directly toward the mat early would cut the jump short.
     const flight=Math.min(1,f.age/(moves.aerial_elbow.anticipationDuration*60));
-    target.y+=(actor.rules>=39?cornerTakeoffHeight(f.airFrom.lift):1.12*(f.airFrom.lift??1))*(1-flight)+.84*Math.sin(Math.PI*flight)+
+    target.y+=(actor.rules>=39?(f.airFrom?.launchHeight??cornerTakeoffHeight(f.airFrom.lift)):1.12*(f.airFrom.lift??1))*(1-flight)+.84*Math.sin(Math.PI*flight)+
       .55*actor.hipBind.y*(1-smooth(flight));
   }
   arm.lower.getWorldPosition(point);

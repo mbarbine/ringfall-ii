@@ -104,15 +104,18 @@ const fields = [
   "inputReceipts","inputReceiptSeq","objectMove",
   "actionStart","haul","vx","vz",
   "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch",
-  "crawl","damageMap","perchReach","jumpMotion","kineticBrake","landingMotion","attackEntry",
+  "crawl","damageMap","perchReach","jumpMotion","kineticBrake","landingMotion","attackEntry","climb","dropHeight",
 ];
 
+// Ordinary frames retain the established 91-field row. A missing tail
+// clears support state on the first frame after landing.
+const groundFields=fields.slice(0,-2);
 const poseFields = ["mode","action","target","duration","guard","hit","strikeKey","chain",
   "stepIn","gripLink","airFrom","flight","jumpRun","spring","inside","rear","kicks","switches",
   "turnStart","takeoff","pressSide","dragSide","guardContact","reaction","returning",
   "landed","fromCarry","rack","spillLanding","matPlay","objectMove","wake","claspAt","commit",
   "actionInstance","actionStartedAt","actionPressId","actionStart","haul","vx","vz",
-  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding","jumpMotion","kineticBrake","landingMotion","attackEntry"];
+  "afterThrow","tieFinish","releaseMove","missedLift","wire","cornerStyle","aerialCatch","perchReach","cornerLanding","jumpMotion","kineticBrake","landingMotion","attackEntry","climb","dropHeight"];
 
 // Action identity is independent of move name. Two consecutive jabs are two
 // motions; blending their ages can erase the second punch or run time backward.
@@ -266,7 +269,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks, sinceTic
     marks: previousMarks === m.marks ? undefined : m.marks,
     // The HUD only needs to know a release is booked. Keep the actual
     // buffered direction and modifiers on the authority.
-    p: m.players.map((f) => fields.map((k) => m.version>=39?frameField(f,k,sinceTick,viewer,sentHistory):
+    p: m.players.map((f) => (f.climb||f.dropHeight!=null?fields:groundFields).map((k) => m.version>=39?frameField(f,k,sinceTick,viewer,sentHistory):
       k==="commit" && f.commit?true:f[k])),
     houseSpots: m.houseSpots,
     e: m.events.filter((e) => e.n > since),

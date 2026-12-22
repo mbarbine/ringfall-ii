@@ -257,3 +257,34 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
     await info.attach(kind+'-telemetry',{path:saved.path,contentType:'application/json'});
   }
 });
+
+test('the Yard table offers a touch climb, a real launch choice and a safe descent',async({page},info)=>{
+  test.setTimeout(software?360000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,0,-2.55,.22);
+  // Read the complete pad in one browser round trip. The 168-tick
+  // automatic descent keeps running during software screenshots.
+  await call(page,'Climb table').tap({timeout:uiTimeout});
+  const button=await page.waitForFunction(()=>{
+    const pad=[...document.querySelectorAll('#calls button')].filter(b=>!b.disabled&&b.offsetWidth);
+    const down=pad.find(b=>b.getAttribute('aria-label')==='Climb down');
+    if(!down||!pad.some(b=>b.getAttribute('aria-label')==='Splash'))return null;
+    const {left,top,width,height}=down.getBoundingClientRect();
+    return {x:left+width/2,y:top+height/2,mode:window.frwfGameplayEvidence(true).latest.players[0].mode,
+      extra:!!document.querySelector('#rough').offsetWidth};
+  },null,{timeout:uiTimeout});
+  const point=await button.jsonValue();
+  expect(point.mode).toBe('scaling');
+  expect(point.extra).toBe(false);
+  await page.screenshot({path:info.outputPath('tabletop.png')});
+  await page.touchscreen.tap(point.x,point.y);
+  await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
+  const end=await report(page,false);
+  expect(count(end,'climb')).toBe(1);
+  expect(count(end,'climb-down')).toBe(1);
+  expect(end.receipts.some(r=>r.slot===0&&r.act==='action'&&r.status==='started')).toBe(true);
+  expect(count(end,'takeoff')).toBe(0);
+  expect(log.errors).toEqual([]);
+  expect(end.faults).toEqual([]);
+});

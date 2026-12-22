@@ -1,5 +1,6 @@
 // src/scenery.js
 // Stage the preserved show equipment and audience at the scale of each venue.
+import {stageClimbs} from "./climb-fixtures.js";
 import {buildGallery} from "./gallery.js";
 import { createOfficial } from "./official.js";
 import { splitTop, tableSize } from "./table.js";
@@ -54,11 +55,11 @@ export async function stageVenue(id, v) {
     fans = [],
     skeletons = new Set();
   let released = false;
-  const [audience,feature,ref,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
+  const [audience,feature,ref,oak,stand, speaker, lamp, wall, table, venueProp, ...crowd] =
     await Promise.all([get("/characters/crowd.611818cc7545.glb"),
       id==="backstage"?get("/venue/completion/backstage-locker.fbcd81bc00ed.glb"):
         id==="underground"?get("/venue/completion/gate-9b2daa4a13ac.glb"):null,
-      createOfficial(), ...[
+      createOfficial(), id==="yard"?get("/kit/oak-tree-a.glb"):null, ...[
         ...Object.values(assets),
         v.ring
           ? "/kit/ring-entry-steps.glb"
@@ -83,6 +84,7 @@ export async function stageVenue(id, v) {
     place(...args).userData.sightline = true;
   };
   const rear = -v.z - (v.ring?6.75:4.5);
+  const climbs=stageClimbs(id,v,group,oak?fit(oak.scene.clone(),5.65):null);
   const gallery=buildGallery(group,audience.scene,v,id);
   if(id==="backstage")for(let j=-3;j<=3;j++)
     backdrop(fit(feature.scene.clone(),2.08),-v.x-.64,-.04,j*1.015,Math.PI/2);
@@ -201,7 +203,7 @@ export async function stageVenue(id, v) {
   debris.frustumCulled = false;
   group.add(debris);
   const equipment = await stageEquipment(get, fit, group, v.ring, fixtures);
-  return { group, mixers, fans, gallery, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
+  return { group, mixers, fans, gallery, climbs, table: tableMesh, fold:splitTop(tableMesh,group), debris, equipment,ref,stands,guest,
     release() {
       if(released)return;
       released=true;
@@ -210,7 +212,7 @@ export async function stageVenue(id, v) {
       // Crowd clones borrow source meshes and maps, but own the bone
       // textures allocated when those independent poses are rendered.
       for(const skeleton of skeletons)skeleton.dispose();
-      gallery.release();equipment.dispose();ref.release();stands.release();guest?.release();
+      climbs.dispose();gallery.release();equipment.dispose();ref.release();stands.release();guest?.release();
       debris.geometry.dispose();debris.material.dispose();debris.dispose();
     }
   };

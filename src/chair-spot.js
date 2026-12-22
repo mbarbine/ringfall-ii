@@ -22,10 +22,11 @@ function reach(a,chain,side,x,y,z,weight,foot){
 // Dock the pelvis to the actual chair cushion. The legs are fitted to the
 // floor independently of height and the hands follow the moving shoulders.
 export function chairPose(a,f,actors,reduced){
+  const counter=f.mode==="chair-turn";
   const fall=f.mode==="down" && f.reaction?.seatFall && f.age<15 && f.reaction.t===f.actionStartedAt;
-  if(!fall && f.mode!=="seated" && f.mode!=="seating")return;
+  if(!fall && !counter && f.mode!=="seated" && f.mode!=="seating")return;
   const age=fall?chairBreak:f.age;
-  const load=fall?1-smooth(f.age/15):smooth(age/20);
+  const load=counter?1-smooth(f.age/f.duration):fall?1-smooth(f.age/15):smooth(age/20);
   const press=reduced?0:smooth((age-32)/12)*(1-smooth((age-46)/12))+.8*smooth((age-58)/10);
   if(f.mode==="seating"){
     const other=actors[f.target];
@@ -43,6 +44,11 @@ export function chairPose(a,f,actors,reduced){
       reach(a,c.arm,s,s*.18,.92+(y-.87)*handoff,.53+(z-.6)*handoff,forward,false);
     }
   }else{
+    const shove=counter&&!reduced?Math.sin(Math.PI*f.age/f.duration):0;
+    if(shove){
+      a.bones.chest.rotateY(.35*shove);
+      a.bones.head.rotateY(.24*shove);
+    }
     // At collapse the boot marker has already advanced. Hold the hips
     // back over the old seat and blend into the normal breakfall.
     turn.setFromAxisAngle(pole.set(1,0,0),.10+press*.2);
@@ -53,7 +59,7 @@ export function chairPose(a,f,actors,reduced){
     for(const c of a.contacts){
       const s=c.side;
       reach(a,c.leg,s,s*.2,c.ankle.y,fall?-.26:.30,load,c);
-      reach(a,c.arm,s,s*(.32+.13*press),.79+.14*press,fall?-.25:.30,load,false);
+      reach(a,c.arm,s,s*(.32+.13*press),.79+.14*press+.39*shove,fall?-.25:.30+.34*shove,Math.max(load,shove),false);
     }
   }
   a.pivot.updateWorldMatrix(true,true);
