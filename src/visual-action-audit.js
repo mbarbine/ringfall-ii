@@ -62,6 +62,8 @@ export function createVisualActionAudit(limit=512){
     const points=local?names.map(name=>local(actor.bones[name]?.matrixWorld?.elements)):null;
     if(!points||points.some(p=>!p||!p.every(Number.isFinite))){invalid++;if(row)delete row.last;return;}
     if(!row||f.action!==row.move){if(row)delete row.last;return;}
+    // The sampled pose must belong to the physical edge, not just the move and instance.
+    if(f.actionPressId!==row.pressId){invalid++;delete row.last;return;}
     row.frames++;
     row.kind=f.strikeKey??null;
     const indices=/headbutt|head_bop/.test(row.move)?[4]:row.kind==='P'?[0,1]:row.kind==='K'?[2,3]:[0,1,2,3,4,5];
