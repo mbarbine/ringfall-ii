@@ -108,8 +108,20 @@ export class Arena {
     this.observer.observe(canvas);
     this.resize();
   }
+  venueAnisotropy(){
+    return this.quality==="performance"?1:Math.max(1,Math.min(8,this.renderer.capabilities.getMaxAnisotropy()));
+  }
   configure(quality,reduced){
-    this.quality=quality;
+    if(this.quality!==quality){
+      this.quality=quality;
+      // Only the venue owns these maps. Leave shared gear and hair alone.
+      const filtering=this.venueAnisotropy();
+      for(const texture of this.textures.values()){
+        if(texture.anisotropy===filtering)continue;
+        texture.anisotropy=filtering;
+        texture.needsUpdate=true;
+      }
+    }
     this.budget = frameBudget(this.touchDisplay.matches,quality==="performance");
     this.pixelCap = quality === "cinema" ? 2 : this.budget.cap;
     this.renderer.shadowMap.enabled = quality !== "performance";
@@ -145,7 +157,7 @@ export class Arena {
     if (this.textures.has(k)) return this.textures.get(k);
     const t = this.textureLoader.load(url);
     t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = this.venueAnisotropy();
     if (repeat !== 1) {
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set(repeat, repeat);

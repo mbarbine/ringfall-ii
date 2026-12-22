@@ -36,7 +36,7 @@ import { freeSwing } from "./swing.js";
 import { strikeEnvelope } from "./rhythm.js";
 import { contactZone } from "./impact.js";
 import { choreography } from "./movebook.js";
-import { throwStage } from "./performance.js";
+import { throwStage, cutterRelease } from "./performance.js";
 import { throws } from "./spotbook.js";
 import { Euler, Quaternion, Vector3 } from "three";
 
@@ -553,7 +553,9 @@ export function carryReceiver(receiver, owner, f, family) {
   const load = carrying ? ease(f.age / 18) : ease(u / 0.22),
     lift = ease((u - 0.13) / 0.42);
   const bridge=f.rear&&f.action==="german_suplex";
-  const attached=load*(1-ease(bridge?(u-.69)/.3:(u-.61)/.37));
+  // Peel off the shoulder over the full descent, including rear pickups.
+  const cutter=cutterRelease(receiver,f);
+  const attached=load*(1-ease(bridge?(u-.69)/.3:cutter?(u-.55)/.45:(u-.61)/.37));
   if (!attached && !released) return;
   owner.bones.chest.getWorldPosition(saddle);
   owner.root.worldToLocal(saddle);
@@ -707,7 +709,10 @@ export function clearLiftCrown(receiver,owner,f,u=throwStage(f),transfer=1,relea
       // release, keep the anchor forward until the trunk clears the crown.
       const forward=pelvisRelease(f,receiver.rules) ? ease(along/.15) : 1;
       const turningSignature=shape==="helicopter" && f.action?.startsWith("signature_");
-      const around=receiver.rules>=39 && (turningSignature || throws[f.action]?.grip==="rack" || f.action?.endsWith("_side_toss"))?
+      // Turn the clearance vector with the cutter instead of pushing the
+      // descending receiver straight out in front of the owner.
+      const around=cutterRelease(receiver,f) ? ease((u-.49)/.14) :
+        receiver.rules>=39 && (turningSignature || throws[f.action]?.grip==="rack" || f.action?.endsWith("_side_toss"))?
         forward*ease((u-.12)/.16)*(1-ease((u-.54)/.16)):0;
       let push=Math.min(fitted?.58:.36,offset)*edge;
       if(around){
@@ -785,7 +790,10 @@ export function lockHands(actor, f, partner) {
     lifting || receiving
       ? ease(((low ? (receiving ? .48 : .74) : f.rear ? 0.92 : jungle(f.action) && lifting ? .85 : seat ? 0.89 : receiving ? 0.52 : 0.81) - u) / (lifting && !low && !f.rear ? .19 : .23))
       : actor.tie ? actor.tie.release : clamp((f.age + 1) / 6, 0, 1);
-  if(actor.rules>=39 && lifting && !low && !f.rear)weight*=1-ease((u-.56)/.18);
+  // Fade hand IK from the apex before the falling shoulders pull on it.
+  if(lifting && cutterRelease(actor,f))
+    weight=1-ease((u-.50)/.32);
+  else if(actor.rules>=39 && lifting && !low && !f.rear)weight*=1-ease((u-.56)/.18);
   if (!weight) return;
   for (const [i, contact] of actor.contacts.entries()) {
     const arm = contact.arm,

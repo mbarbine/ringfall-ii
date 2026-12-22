@@ -15,7 +15,7 @@ import { poseCard as poseRules36 } from "./legacy/rules36/src/ensemble.js";
 import { poseCard as poseRules37 } from "./legacy/rules37/src/ensemble.js";
 import { poseCard as poseRules38 } from "./legacy/rules38/src/ensemble.js";
 import { fallMotion } from "./fall-motion.js";
-import {fitLiftSupport,braceLiftReceiver,separateSignatureHeads} from "./lift-support.js";
+import {fitLiftSupport,braceLiftReceiver,separateSignatureHeads,clearRecoveryHeads} from "./lift-support.js";
 import {anticipateRail,releaseRail,articulatedFall,articulatedMatReaction} from "./articulated-response.js";
 import {fitGroom} from "./closeup.js";
 import { reactingGuard, clearGuards, facingGuard, poseTie, poseClutch, poseInside, redirectVisitor } from "./tie-pose.js";
@@ -93,9 +93,14 @@ export function poseCard(actors, m, blood = true, reduced = false) {
   if(m.version>=39)for(const a of m.players) {
     if(a.mode!=="ready" || a.eliminated || reactingGuard(a,m.tick) || a.salute || a.exploring || heldPiece(m,a.slot))continue;
     for(const b of m.players) {
+      if(actors[a.slot]?.responsive && b.mode==="stun" && !b.reaction && !b.eliminated &&
+         b.outside===a.outside && actors[b.slot] && Math.hypot(a.x-b.x,a.z-b.z)<=1.15 && !heldPiece(m,b.slot) &&
+         m.events.findLast(e=>e.t===b.actionStartedAt && e.type==="reversal" && e.slot===a.slot && e.target===b.slot))
+        clearRecoveryHeads(actors[a.slot],actors[b.slot]);
       if(a.slot>=b.slot || b.mode!=="ready" || b.eliminated || reactingGuard(b,m.tick) || b.salute ||
           b.exploring || b.outside!==a.outside || Math.hypot(a.x-b.x,a.z-b.z)>1.15 ||
           heldPiece(m,b.slot) || !actors[a.slot] || !actors[b.slot])continue;
+      if(actors[a.slot].responsive)clearRecoveryHeads(actors[a.slot],actors[b.slot]);
       clearGuards(actors[a.slot],actors[b.slot]);
     }
   }

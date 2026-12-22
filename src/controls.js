@@ -1,3 +1,5 @@
+import {responsive,canGuard,dodgeReplyWindow} from "./kinetic-recovery.js";
+import {standingReplyTarget} from "./command-queue.js";
 import {liftCounter,signatureCue} from './signature-cue.js';
 import {freeMountCue,recoveryLink,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
 // src/controls.js
@@ -245,7 +247,17 @@ export function guidance(m, f, keys, aim={},target) {
   };
   const rope=ropeAdvice(m,f,other);
   const catchable=canFlyGrab(m,f,other) && !heldPiece(m,f.slot);
+  const live=m.phase==="live" && !m.intermission && !m.pin && !m.lock && !m.standCount && !m.result && !f.eliminated;
+  const tiredGuard=live && ready && responsive(m) && !f.guard && (aim.guard??f.guardHeld) &&
+    !canGuard(m,f) && !f.launch && !f.wire && !f.rebound;
   if(rope)cue=rope.cue;
+  else if(tiredGuard)cue=aim.run?"Guard down · Release Run to recover":"Guard down · Stand or walk to recover";
+  else if(live && dodgeReplyWindow(m,f) && !aim.guard && !aim.run && standingReplyTarget(f,other)){
+    const waiting=f.pendingPresses?.[0];
+    if(!waiting)cue="Queue Punch or Kick";
+    else if(waiting.target===other.slot)
+      cue=(waiting.command.act==="punch"?"Punch":"Kick")+" queued · Guard cancels";
+  }
   else if(catchable)cue="Punch or Kick in flight · Grab for a flying throw";
   else if(leap)cue="Punch or Kick in the air · Steer across to turn";
   else if(up && m.version>=38 && !f.wake && !m.standCount && !m.pin && m.options.mode!=="training")
@@ -272,7 +284,8 @@ export function guidance(m, f, keys, aim={},target) {
     punch: rope?.strike?rope.name:leap?airName("punch","Air fist"):spring?"Rise":f.mode==="perched" ? "Elbow" : sprint ? runLabel[running] : "Punch",
     kick: rope?.strike?rope.name:leap?airName("kick","Air kick"):spring?"Sweep":f.mode==="perched"?"Flying kick":runningKick==="runway_kick"?"Dropkick":runningKick==="pendulum_sweep"?"Sweep":sprint && m.version>=8 ? "Knee" : "Kick",
     guard: f.mode==="caught" ? "Escape" : "Guard",
-    defense: f.guard ? "Guard up" : "I / RB Guard"
+    ...(tiredGuard?{tiredGuard:true}:{}),
+    defense: f.guard ? "Guard up" : tiredGuard ? "Guard down" : "I / RB Guard"
   };
 }
 
@@ -328,6 +341,7 @@ export function touchAdvice(m,p,tip,{gear,loose,spot,coach,waiting,guard}) {
     return {word:"Lift",command:"prop",cue:"Punch or Kick to throw · Lift to carry"};
   if (p.mode==="grip" && m.options.mode!=="training")
     return {word:"Throw",cue:p.rear?"Punch to suplex · Kick to slam":m.version>=37?"Punch or Knee · Grab or Slam to throw":"Punch or Kick to throw · Dodge to switch"};
+  if(tip.tiredGuard)return {word:tip.action,cue:tip.cue};
   if (tip.action==="Cover") return urgent("Cover",hasReserve(m,other)?"Cover drains stamina · Rival can escape":"Tap Cover to start the count");
   if (m.options.mode==="training")
     return {word:tip.action,cue:coach.replace(/ \(F or R3\)| \(R or LT\)/g,"").replace("Lift / Gear","More → Gear")};

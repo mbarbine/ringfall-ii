@@ -56,7 +56,7 @@ import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
 import { releasePose, groundGather } from "./rack-pose.js";
 import { baseOfLift, releaseArms } from "./hoist.js";
-import { throwStage, finishPose } from "./performance.js";
+import { throwStage, finishPose, cutterDescent, cutterRelease } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
 import { throwFamily } from "./simulation.js";
 import { fighters, moveAt } from "./league.js";
@@ -704,7 +704,9 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   } else if (low) {
     lowPose(pivot, f, u, throwing);
   } else if (f.mode === "thrown" || throwing) {
-    const stage = throwStage(f);
+    const flightStage=throwStage(f);
+    const stage=!throwing && cutterRelease(a,f)
+      ?cutterDescent(flightStage):flightStage;
     throwPose(pivot, throwFamily(f.action), stage, !throwing);
     // Spend the rotation over the physical flight. The authored lift clock
     // accelerates into the shoulder, which used to concentrate most of the
@@ -720,7 +722,7 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       pivot.rotation.x += .39 * drive;
     }
     if(f.rack?.id) releasePose(pivot,f,u,!throwing);
-    if (throwing && !f.rear) {
+    if (throwing && (!f.rear || cutterRelease(a,f))) {
       const loaded=a.kinetic && !a.reducedMotion && partner?.mode==="thrown" &&
         partner.target===f.slot && f.target===partner.slot;
       const ratio=loaded?fighters[partner.id].physics.massKg/fighters[f.id].physics.massKg:0;

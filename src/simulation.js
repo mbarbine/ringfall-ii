@@ -1,4 +1,4 @@
-import {kineticMode,kinetic,knownKineticPolicy,responsive,canGuard,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
+import {kineticMode,kinetic,knownKineticPolicy,responsive,canGuard,dodgeReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
 import {ropeControl,rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
@@ -4381,7 +4381,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     if(human)recordDecision(m,f,p,raw,input);
     const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
       human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f),f.mode==="grip" && rearControl(m),
-      human && f.mode==="dodge" && !f.guardContact?.weave && f.duration-f.age<=6 && responsive(m));
+      human && dodgeReplyWindow(m,f));
     const landing=landingInput(m,f,p,scheduled);
     return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });

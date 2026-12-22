@@ -9,6 +9,9 @@ export const kineticMode=mode=>["singles","gauntlet","tag","royale"].includes(mo
 export const kinetic=m=>m.version===39 && knownKineticPolicy(m.options?.kineticPolicy);
 export const responsive=m=>m.version===39 && m.options?.kineticPolicy===kineticPolicy;
 
+export const dodgeReplyWindow=(m,f)=>f.mode==="dodge" && !f.guardContact?.weave &&
+  f.duration-f.age<=6 && responsive(m);
+
 // Leave enough reserve for a sustained block. Once raised it can drain to
 // the old cutoff. Recharging a held guard never creates a new parry edge.
 export function canGuard(m,f){

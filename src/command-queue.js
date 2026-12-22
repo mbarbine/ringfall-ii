@@ -61,6 +61,8 @@ export function commandFor(f,input,tick,rules=21,target=null,releaseChoice=false
 export const captureLimit=6;
 const taps=new Set(["punch","kick"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
+export const standingReplyTarget=(f,target)=>!!target && !target.eliminated &&
+  target.outside===f.outside && upright.has(target.mode);
 const glyph={punch:"P",kick:"K",grapple:"L",headbutt:"H",kung:"V",smack:"B",slam:"N",drag:"M",fly:"U"};
 export const beatLabels=f=>f.pendingPresses?.map(e=>glyph[e.command.requestedAct??e.command.act]??"·").join("");
 export function sequence(m,f,p,input) {
@@ -256,7 +258,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
   // Only one plain follow-up can wait behind a retreat. Keep the press
   // identity and target, and relinquish it immediately on a new defense.
   if(dodgeReply && (direct.guard || direct.run || direct.act && !taps.has(direct.act) ||
-      !target || target.eliminated || target.outside!==f.outside || !upright.has(target.mode))){
+      !standingReplyTarget(f,target))){
     if(queue.length)cancelPresses(f,tick,direct.guard || direct.run?"defense":"target-changed");
     return direct;
   }
