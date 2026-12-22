@@ -1,7 +1,7 @@
 // src/object-context-calls.js
 // Describe existing object commands without changing ownership, cost or contact.
 import {equipment,heldPiece,loosePiece,landingAt} from './environment.js';
-import {envSwingMove} from './environment-moves.js';
+import {envSwingMove,heldThrust} from './environment-moves.js';
 import {objectProfiles} from './object-combat.js';
 import {bodyOnTable,tableOnFloor,cutsTable} from './table.js';
 import {landings,landingPath,selectLanding,releaseTick} from './carry.js';
@@ -145,10 +145,12 @@ export function objectContext(m,f,p,guard=false,aim={}){
         hint:guard?'Set down the prop for a possible landing · No attack':'Release the prop · No attack or stamina cost'})
     ];
     const primaryReserve=readyStamina(m,f,guard,aim);
-    return {calls,punch:primaryReserve>=moves[guard?close:sweep].staminaCost?calls[guard?1:0].name:name+' strike · tired',
+    const thrust=f.outside===p.outside && heldThrust(m,held);
+    return {calls,...(thrust?{headbutt:primaryReserve>=moves[thrust].staminaCost?'Thrust':'Thrust · tired'}:{}),
+      punch:primaryReserve>=moves[guard?close:sweep].staminaCost?calls[guard?1:0].name:name+' strike · tired',
       kick:primaryReserve>=moves.prop_throw.staminaCost?'Throw '+name.toLowerCase():'Throw · tired',
       cue:equipment[held.kind].name+' · '+held.uses+' use'+(held.uses===1?'':'s')+
-      ' left · Choose a strike or throw · Hold Guard to set it down'};
+      (thrust?' left · Thrust up close · Hold Guard to set it down':' left · Choose a strike or throw · Hold Guard to set it down')};
   }
   if(f.mode==='pickup'){
     const item=m.objects?.find(o=>o.pickup?.slot===f.slot);

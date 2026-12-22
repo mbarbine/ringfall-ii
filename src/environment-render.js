@@ -1,7 +1,7 @@
 import {chairGrip,chairPalm} from "./object-pose.js";
 import {moves} from "./league.js";
 import {debrisCount,debrisPose} from "./debris-pose.js";
-import {settlePresentation,gripYaw,supportHeight,overheadPresentation,binSweepReach} from "./prop-presentation.js";
+import {settlePresentation,gripYaw,supportHeight,overheadPresentation,thrustPresentation,binSweepReach} from "./prop-presentation.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
@@ -268,12 +268,13 @@ export function drawEquipment(set, m, actors, reduced=false) {
         -0.45,
         "YXZ",
       );
+      const thrust=thrustPresentation(p,moves[p.action],m.version);
       if(m.version>=31) {
         const style=p.objectMove?.style,side=p.objectMove?.side??1;
         const wind=Math.min(1,p.age/19.2),follow=Math.max(0,Math.min(1,(p.age-19.2)/25.2));
         const wave=Math.sin(Math.PI*wind)*(1-follow);
         const overhead=overheadPresentation(p,moves[p.action],m.version);
-        model.rotation.set((overhead && obj.kind==="chair" ? .15+(.82*overhead.load-.90*overhead.strike)*overhead.active : overhead?.pitch)??(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave),
+        model.rotation.set(thrust?.pitch??(overhead && obj.kind==="chair" ? .15+(.82*overhead.load-.90*overhead.strike)*overhead.active : overhead?.pitch)??(style==="bin_overhead"?-.5+1.5*wave:.15+.35*wave),
           p.angle+(style==="chair_sweep"?side*(.7-1.4*wind)*(1-follow):.08),
           style==="chair_sweep"?side*.22:0,"YXZ");
       }
@@ -288,6 +289,16 @@ export function drawEquipment(set, m, actors, reduced=false) {
          chairPalm(actor,-1,leftWrist) && chairPalm(actor,1,rightWrist)){
         // Dock the actual top rail in the final palm poses. Align in 3D
         // so a tilted pair stays attached through turns and follow-through.
+        // The seat projects beyond the rail. Tip the feet back around both
+        // palms when the fitted torso leans into the drive. Never add reach.
+        const chest=thrust && actors[p.target]?.bones?.chest;
+        if(chest && thrust.reach>0){
+          chest.getWorldPosition(grip);
+          point.copy(leftWrist).lerp(rightWrist,.5);
+          const clearance=(grip.x-point.x)*Math.sin(p.angle)+(grip.z-point.z)*Math.cos(p.angle);
+          const safePitch=Math.min(.52,Math.atan2(.455-clearance,.50));
+          model.rotation.x+=Math.max(0,safePitch-model.rotation.x)*thrust.reach;
+        }
         railAxis.set(1,0,0).applyQuaternion(model.quaternion);
         palmLine.subVectors(rightWrist,leftWrist).normalize();
         if(palmLine.lengthSq()>.5){

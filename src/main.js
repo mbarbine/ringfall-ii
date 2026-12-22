@@ -1,6 +1,7 @@
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {signatureCue,liftCounter} from './signature-cue.js';
+import {portableStrikePolicy} from "./environment-moves.js";
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
@@ -314,6 +315,7 @@ input.bind($("bindings"),$("reset-keys"),storage);
 let pace = storage.get("pace",1);
 if (!rates.includes(pace)) pace = 1;
 const mobile = matchMedia("(pointer:coarse),(max-width:750px)");
+const trayHeadbutt=document.querySelector('#moves-tray [data-control="headbutt"]');
 const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
 // Acknowledge physical input independently of the authority's hit result.
@@ -1454,7 +1456,8 @@ function paintHud(m = match) {
   const grounded=!gear&&groundRow(m,p,rowTarget,input.aim,localGround);
   const row=grounded||(m.version>=33?moveRow(p,rowTarget):["Kung kick","Smack","Slam","Drag","Headbutt"]);
   const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
-  label(padLabels.headbutt,localControls?.headbutt??rush.headbutt??row[4]);
+  label(padLabels.headbutt,objectGuide?.headbutt??localControls?.headbutt??rush.headbutt??row[4]);
+  label(trayHeadbutt,objectGuide?.headbutt??"Headbutt");
   if(!$("rough").hidden) {
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
@@ -1465,7 +1468,7 @@ function paintHud(m = match) {
         row[0]==="Leg drop" || p.mode==="attack" && rowTarget?.mode==="down");
       const route=directRoute(m,p,p.mode==="grip"?m.players[p.target]:rowTarget,{...input.aim,act});
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
-      label(padLabels[act],route?.label??localControls?.[act]??rush[act]??baseName);
+      label(padLabels[act],objectGuide?.[act]??route?.label??localControls?.[act]??rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");
@@ -1844,6 +1847,8 @@ async function play(
       // saved on their own match card, not the current game's default.
       if(!saved && !branch && kineticMode(gameOptions.mode??"singles"))
         gameOptions.kineticPolicy=kineticPolicy;
+      if(!saved && !branch && ["singles","training"].includes(gameOptions.mode))
+        gameOptions.portableStrikes=portableStrikePolicy;
       if(!saved && !branch && gameOptions.mode==="singles"){
         gameOptions.strikeFalls=true;
         gameOptions.strikeContact=floorStrikePolicy;

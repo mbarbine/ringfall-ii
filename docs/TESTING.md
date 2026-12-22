@@ -69,6 +69,18 @@ Run `npm run test:browser -- tests/browser/quick-match-opening.spec.js` to exerc
 
 A software Chromium run at 390 × 844 recorded a trusted down and up on Kick while the original locator call timed out waiting for completion. The direct touchscreen path still requires the 32 ordered trusted pairs, matching pointer IDs, zero cancellations, no retained pointers, four clock advances and the final clock target. These observations measure delivery and clock progress. A landed attack needs its own match receipt and contact evidence.
 
+### Chair and bin thrusts
+
+On fresh local singles and training cards, pick up the chair or bin and
+press **H** or tap **Thrust** within 1.5 m. Check each held action separately.
+Guard + Punch still selects overhead. The old chair style name alone cannot
+identify the contact.
+
+- Run `node --test tests/object-context-calls.test.js tests/portable-next-command.test.js tests/object-strike-contact.test.js` for refusal, replay, both seats, response, grip and mesh checks.
+- Run `npm run test:browser -- tests/browser/object-context-actions.spec.js --grep thrust` for the keyboard chair and touch bin journeys. Each must show one named strike, an articulated pair, health loss, recovery and a separate throw.
+- Run `FRWF_CAPTURE_VERB=thrust node tools/capture-portable-contact.mjs test-results/thrust-p1` and repeat with `FRWF_CAPTURE_SEAT=1` and a different output directory. The isolated views use the native command clock. The middle frame for a dodge records the miss event.
+- Review [the current coverage and limits](research/combat-atlas/README.md#portable-thrust-controls). The 32 historical route labels remain intact.
+
 ### December 22 bin contact and native touch evidence
 
 [Bin sweep contact qualification](evidence/bin-contact-2026-12-22.md) records the

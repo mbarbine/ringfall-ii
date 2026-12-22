@@ -34,6 +34,25 @@ export function supportHeight(bounds,rx,ry,rz){
 }
 
 
+// Pull the handles in before driving both hands through the body lane.
+// Keep full extension across the active window, including late contacts.
+export function thrustPresentation(f,move,rules=f?.rules){
+ if(!(rules>=39)||f?.mode!=="attack"||move?.environment?.verb!=="thrust"||
+    move.id!==f.action||!Number.isFinite(f.age))return null;
+ const contact=Math.ceil(move.anticipationDuration*60);
+ const end=Math.ceil((move.anticipationDuration+move.activeDuration)*60);
+ const ease=t=>{const u=clamp(t);return u*u*(3-2*u);};
+ const draw=ease(f.age/(contact*.31));
+ const drive=ease((f.age/contact-.31)/.69);
+ const release=ease((f.age-end)/(move.recoveryDuration*60-1));
+ const load=draw*(1-drive),reach=drive*(1-release);
+ // Lock the stroke length at admission. Shorten the arms and stand the
+ // prop upright in tight quarters instead of tracking a retreating opponent.
+ const extension=clamp(((f.objectMove?.range??1.5)-.8)/.7);
+ const pitch=.15-(move.environment.kind==="bin"?.26+1.22*extension:.19+.32*extension)*(.35*load+reach);
+ return {load,reach,pitch,extension};
+}
+
 // Named overheads share one render-only envelope across hand IK and the mesh.
 // Use the authority's startup, not a generic 19.2-tick swing. The recorded
 // style is intentionally unchanged so archived state and receipts are stable.

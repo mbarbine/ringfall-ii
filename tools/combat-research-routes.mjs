@@ -1,7 +1,7 @@
 // tools/combat-research-routes.mjs
 // Compare selector outputs with actual preset inventories. No commands run here.
 import { moves, venues } from '../src/league.js';
-import { envSwingMove, envThrowMove, envImpactMove } from '../src/environment-moves.js';
+import { envSwingMove, envThrustMove, envThrowMove, envImpactMove } from '../src/environment-moves.js';
 import { equipment, setPieces } from '../src/environment.js';
 import { objectProfiles } from '../src/object-combat.js';
 
@@ -15,6 +15,7 @@ export function environmentalRoutes() {
     const held = [
       [envSwingMove(kind, false), 'Swing'],
       [envSwingMove(kind, true), 'Guarded swing'],
+      [envThrustMove(kind), 'Thrust'],
       [envThrowMove(kind), 'Hurl']
     ].find(([candidate]) => candidate === id);
     const landing = [envImpactMove(kind, false), envImpactMove(kind, true)].includes(id);

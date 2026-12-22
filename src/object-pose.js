@@ -5,7 +5,7 @@ import {Vector3,Quaternion} from "three";
 import {aimAt,solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
 import {moves} from "./league.js";
-import {overheadPresentation,binSweepReach} from "./prop-presentation.js";
+import {overheadPresentation,thrustPresentation,binSweepReach} from "./prop-presentation.js";
 
 const target=new Vector3(),current=new Vector3(),center=new Vector3(),pole=new Vector3();
 const handle=new Vector3(),reachDelta=new Vector3();
@@ -30,7 +30,7 @@ function profile(f,gear,rules) {
   const move=p?.moveId??f.action;
   const style=move?.endsWith("_sweep")?"chair_sweep":move?.endsWith("_overhead")?"bin_overhead":
     move?.endsWith("_thrust")?"chair_thrust":p?.style??"hold";
-  return {kind,side:p?.side??1,style,overhead:overheadPresentation(f,moves[move],rules),release:p?.releaseAt??(kind==="bin"?11:9)};
+  return {kind,side:p?.side??1,style,thrust:thrustPresentation(f,moves[move],rules),overhead:overheadPresentation(f,moves[move],rules),release:p?.releaseAt??(kind==="bin"?11:9)};
 }
 
 export function objectBody(actor,f,gear) {
@@ -45,6 +45,14 @@ export function objectBody(actor,f,gear) {
   if(f.mode!=="attack")return;
   const throwing=f.action==="prop_throw",wind=throwing?p.release:19.2;
   const load=smooth(f.age/wind),follow=smooth((f.age-wind)/14),recover=smooth((f.age-wind-17)/20);
+  if(p.thrust){
+    const {load,reach,extension}=p.thrust;
+    pivot.rotation.x=-.06*load+(.025+.085*extension)*reach;
+    pivot.rotation.y=p.side*.08*load;
+    pivot.position.y-=.07*load+.035*reach;
+    pivot.position.z+=.11*extension*reach-.035*load;
+    return;
+  }
   if(p.overhead){
     const {load,strike,active}=p.overhead;
     pivot.rotation.x=(-.12*load+.39*strike)*active;
@@ -83,6 +91,10 @@ export function objectHands(actor,f,gear) {
     if(throwing) {
       center.y+=(.53*load-.38*strike)*active;
       center.z+=(-.15*load+.48*strike)*active;
+    } else if(p.thrust) {
+      const {load,reach,extension}=p.thrust;
+      center.y+=.05*load+(p.kind==="chair"?.40:.09)*reach;
+      center.z+=-.12*load+(-.06+(p.kind==="chair"?.19:.28)*extension)*reach;
     } else if(p.overhead) {
       const {load,strike,active}=p.overhead;
       center.y+=(.80*load-(p.kind==="chair"?.55:.91)*strike)*active;

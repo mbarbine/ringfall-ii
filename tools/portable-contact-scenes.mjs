@@ -2,12 +2,14 @@
 // Native input after an explicit starting formation; no contact state is injected.
 import {createMatch,step} from '../src/simulation.js';
 import {moves} from '../src/league.js';
+import {portableStrikePolicy} from '../src/environment-moves.js';
 
-export function portableContactScene({kind='chair',seat=0,outcome='hit',verb='sweep',venue='dome',kineticPolicy='timing-v3',ids=['chad','dale']}={}){
- const m=createMatch({mode:'singles',ids,venue,seed:17,kineticPolicy});
+export function portableContactScene({kind='chair',seat=0,outcome='hit',verb='sweep',spacing=1.5,venue='dome',kineticPolicy='timing-v3',ids=['chad','dale']}={}){
+ const m=createMatch({mode:'singles',ids,venue,seed:17,kineticPolicy,
+  portableStrikes:verb==='thrust'?portableStrikePolicy:undefined});
  const a=m.players[seat],b=m.players[1-seat],piece=m.objects.find(o=>o.kind===kind),sign=seat?-1:1;
  Object.assign(a,{x:piece.x,z:piece.z-.5*sign,outside:piece.outside,angle:seat?Math.PI:0,stamina:100});
- Object.assign(b,{x:piece.x,z:piece.z+(outcome==='interrupt'?.45:1)*sign,outside:piece.outside,angle:seat?0:Math.PI,stamina:100});
+ Object.assign(b,{x:piece.x,z:piece.z+(outcome==='interrupt'?.45:spacing-.5)*sign,outside:piece.outside,angle:seat?0:Math.PI,stamina:100});
  const frames=[],press=[0,0];
  const play=(attack={},defense={guard:outcome==='guard'})=>{
   const input={[seat]:attack,[1-seat]:defense};
@@ -17,7 +19,7 @@ export function portableContactScene({kind='chair',seat=0,outcome='hit',verb='sw
  play({act:'prop'});
  while(a.mode!=='ready'&&m.tick<80)play();
  if(a.mode!=='ready'||m.objects.find(o=>o.kind===kind)?.owner!==seat)throw Error('Native pickup did not finish');
- const command=verb==='hurl'?{act:'kick',...(outcome==='miss'?{x:1,z:0}:{})}:{act:'punch',guard:verb==='overhead'};
+ const command=verb==='thrust'?{act:'headbutt'}:verb==='hurl'?{act:'kick',...(outcome==='miss'?{x:1,z:0}:{})}:{act:'punch',guard:verb==='overhead'};
  play(command,outcome==='interrupt'?{act:'headbutt'}:{guard:outcome==='guard'});
  const started=m.tick,expected=started+Math.ceil(moves[a.action].anticipationDuration*60);
  for(let i=0;i<180&&a.mode!=='ready';i++)play({},outcome==='miss'&&verb!=='hurl'&&i===expected-started-6?{act:'dodge'}:{guard:outcome==='guard'});

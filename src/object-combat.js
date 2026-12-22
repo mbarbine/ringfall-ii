@@ -3,7 +3,7 @@
 // Presentation samples these trajectories; it never manufactures a hit.
 import {equipment, heldPiece, loosePiece, updatePiece, releasePiece} from "./environment.js";
 import {moves, moveAt, venues} from "./league.js";
-import {envSwingMove, envThrowMove} from "./environment-moves.js";
+import {envSwingMove, envThrowMove, heldThrust} from "./environment-moves.js";
 import {bodyOnTable, tableOnFloor, cutsTable, tableSize} from "./table.js";
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -60,6 +60,14 @@ export function objectAction(m,f,p,input,hooks) {
     return true;
   }
   if(!held || !p)return false;
+  const thrust=key==="headbutt" && f.outside===p.outside && heldThrust(m,held);
+  if(thrust) {
+    if(!hooks.startMove(f,thrust,p,m.version))return true;
+    f.objectMove={kind:held.kind,style:held.kind+"_drive",moveId:thrust,range:distance(f,p),t:m.tick};
+    const event=hooks.emit(m,"gear-swing",f,p,moves[thrust].displayName);
+    Object.assign(event,{prop:held.kind,side:f.objectMove.side});
+    return true;
+  }
   if(key==="punch") {
     // At rules >= 39 a held-piece swing resolves as its named
     // environmental move (chair sweep / overhead, bin sweep / overhead);

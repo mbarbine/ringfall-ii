@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {venues} from '../src/league.js';
 import {portableContactScene} from '../tools/portable-contact-scenes.mjs';
 
-for(const kind of ['chair','bin'])for(const verb of ['sweep','overhead','hurl'])
+for(const kind of ['chair','bin'])for(const verb of ['sweep','overhead','thrust','hurl'])
 test(kind+' '+verb+' completes native outcomes and accepts the next command',()=>{
  for(const venue of Object.keys(venues))for(const seat of [0,1])for(const outcome of ['hit','guard','miss','interrupt']){
   const label=[venue,seat,kind,verb,outcome].join(' / ');
@@ -18,7 +18,11 @@ test(kind+' '+verb+' completes native outcomes and accepts the next command',()=
    if(verb==='hurl'&&outcome==='guard')assert.equal(p.hp,100,label+' physical Guard absorbs the throw');
    else assert.ok(p.hp<100,label+' native contact damage');
   }else{
-   assert.equal(contacts.length,0,label+' cannot receive contact credit');
+   if(verb==='thrust'&&outcome==='miss'){
+    assert.equal(contacts.length,1,label);
+    assert.equal(contacts[0].type,'miss',label);
+    assert.equal(contacts[0].outcome,'evade',label);
+   }else assert.equal(contacts.length,0,label+' cannot receive contact credit');
    assert.equal(p.hp,100,label+' receiver stays undamaged');
   }
   if(outcome==='interrupt'){

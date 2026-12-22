@@ -7,7 +7,7 @@ import {runInNewContext, Script} from 'node:vm';
 import {auditCSV, routeAudit} from '../combat-route-audit.mjs';
 import {probeRoutes,probeMatDefenses} from '../combat-route-probes.mjs';
 import {parseCSV, reconcile, verifyReviewSources} from '../combat-research-reconcile.mjs';
-import {envFamilies,envImpactMove,envSwingMove,envThrowMove} from '../../src/environment-moves.js';
+import {envFamilies,envImpactMove,envSwingMove,envThrustMove,envThrowMove} from '../../src/environment-moves.js';
 import {setPieces} from '../../src/environment.js';
 import {venues} from '../../src/league.js';
 
@@ -29,16 +29,17 @@ test('all routes and shared sequences are covered once, including the one distin
   assert.equal(ambiguous.filter(r=>r.shared.length).length,28);
   assert.equal(checks.size,97);
   assert.deepEqual(new Set(checks.keys()),new Set([...ambiguous,...shared].map(r=>r.id)));
-  assert.equal(checks.get('env_bin_thrust').result,'no-selector');
+  assert.deepEqual(ids('observed-held').sort(),['env_bin_thrust','env_chair_thrust']);
   assert.equal(auditCSV(rows,checks),read('route-audit.csv'));
   for(const r of rows)assert.deepEqual(r.audit,checks.get(r.id));
 });
 
 test('thrust, drop and leap stay distinct from held and breakage selectors',()=>{
   const missing=ids('no-selector');
-  assert.equal(missing.length,29);
+  assert.equal(missing.length,27);
   const outputs=new Set();
   for(const family of [...envFamilies,'table','speakerLeft','speakerRight']){
+    outputs.add(envThrustMove(family));
     outputs.add(envThrowMove(family));
     for(const flag of [true,false]){
       outputs.add(envSwingMove(family,flag));
@@ -61,30 +62,34 @@ test('thrust, drop and leap stay distinct from held and breakage selectors',()=>
   }
 });
 
-test('the 32 catalog-only entries distinguish alternate actions, surface comparisons and unsupported props',()=>{
+test('the 32 archived uncertainties separate two proven thrusts from 30 open routes',()=>{
   const entries=rows.filter(r=>r.status==='Route unclear').map(r=>[r.id,checks.get(r.id)]);
   assert.equal(entries.length,32);
   const count=key=>entries.filter(([,a])=>a.disposition===key).length;
-  assert.deepEqual(['other-ground-action','other-held-action','surface-comparison','not-portable','no-preset-piece'].map(count),
-    [3,2,14,4,9]);
+  assert.deepEqual(['other-ground-action','surface-comparison','not-portable','no-preset-piece'].map(count),
+    [3,14,4,9]);
   for(const [id,a] of entries){
+    if(a.result==='observed-held'){
+      assert.deepEqual(observations.filter(o=>o.id===id&&o.type==='held').map(o=>o.seat),[0,1]);
+      assert.ok(!a.disposition);
+      continue;
+    }
     assert.ok(!observations.some(o=>o.id===id));
     for(const other of a.comparisons){
       const matches=observations.filter(o=>o.id===other);
       assert.deepEqual(new Set(matches.map(o=>o.seat)),new Set([0,1]));
       if(a.disposition==='surface-comparison')assert.ok(matches.every(o=>o.action==='powerbomb' && o.type==='impact'));
-      if(a.disposition==='other-held-action')assert.match(other,/_overhead$/);
     }
   }
-  assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='env_chair_overhead')));
+  assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='env_chair_thrust')));
 });
 
 test('every remaining gap has either a distinct comparison or a tested fixture limit',()=>{
   const gaps=[...checks].filter(([,a])=>a.disposition);
-  assert.equal(gaps.length,66);
+  assert.equal(gaps.length,64);
   assert.deepEqual(new Set(gaps.map(([id])=>id)),new Set(rows.filter(r=>
-    r.status==='Route unclear' || r.shared.length && !observations.some(o=>
-      o.id===r.id && ['action','impact'].includes(o.type))).map(r=>r.id)));
+    (r.status==='Route unclear' || r.shared.length) && !observations.some(o=>
+      o.id===r.id && ['action','impact','held'].includes(o.type))).map(r=>r.id)));
   const count=key=>gaps.filter(([,a])=>a.disposition===key).length;
   assert.deepEqual(['no-preset-piece','not-portable','break-only','different-event'].map(count),[24,16,4,3]);
   for(const [id,a] of gaps){
@@ -188,8 +193,8 @@ test('both offline galleries expose the review queues and retain existing deep l
   const script=read('motion.js'),html=read('motion.html');
   new Script(script);
   const matches=runInNewContext(script.slice(0,script.indexOf('function start()'))+'\ninQueue');
-  for(const [key,count] of Object.entries({audited:97,component:20,shared:93,unclear:32,unseen:10,gaps:66,nearby:26,blocked:40,
-    'no-preset-piece':24,'not-portable':16,'break-only':4,'surface-comparison':14,'other-held-action':2,
+  for(const [key,count] of Object.entries({audited:97,component:20,shared:93,unclear:32,unseen:10,gaps:64,nearby:24,blocked:40,
+    'no-preset-piece':24,'not-portable':16,'break-only':4,'surface-comparison':14,'observed-held':2,
     'observed-action':21,'observed-impact':10,'different-event':3,'different-mat-id':3})){
     assert.ok(html.includes('value="'+key+'"'));
     assert.equal(rows.filter(row=>matches(row,key)).length,count,key);
@@ -219,18 +224,18 @@ function receiverDelta(hit,defense,joint){
   return Math.hypot(...a.map((v,i)=>v-b[i]));
 }
 
-test('fitted sources preserve initiator, event and recovery across the 140 command runs',()=>{
+test('fitted sources preserve initiator, event and recovery across the 144 command runs',()=>{
   const runs=JSON.parse(runInNewContext(read('fitted-data.js')+'\nJSON.stringify(fittedRuns)'));
   const wanted=observations.filter(o=>['action','held','alternative','impact','other','apron'].includes(o.type));
-  assert.equal(wanted.length,108);
+  assert.equal(wanted.length,112);
   const defenses=probeMatDefenses();
   assert.equal(defenses.length,32);
   wanted.push(...defenses);
-  assert.equal(runs.length,140);
-  assert.equal(runs.filter(r=>!['other','apron','defended'].includes(r.type)).length,100);
+  assert.equal(runs.length,144);
+  assert.equal(runs.filter(r=>!['other','apron','defended'].includes(r.type)).length,104);
   assert.equal(runs.length,wanted.length);
-  assert.equal(new Set(runs.map(r=>r.id)).size,52);
-  assert.equal(rows.filter(row=>row.shared.length&&runs.some(r=>r.id===row.id)).length,31);
+  assert.equal(new Set(runs.map(r=>r.id)).size,54);
+  assert.equal(rows.filter(row=>row.shared.length&&runs.some(r=>r.id===row.id)).length,32);
   for(const [i,run] of runs.entries()){
     const o=wanted[i];
     assert.deepEqual([run.id,run.type,run.seat,run.command,run.tick,run.action,run.contact],

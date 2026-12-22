@@ -6,22 +6,23 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 
 ## What the command tests established
 
-[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [712126f8 baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/712126f8e7372a895ccfb894714a15b642298397) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
+[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [c2dfc44e baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/c2dfc44ebd30566c0ac928600838c534b55b3581) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
 
 | Audit result | IDs | What to inspect |
 |---|---:|---|
 | Exact action hit | 21 | 18 throws, two kicks and a corner splash reached their own IDs in both player slots. Check the paired performance next. |
+| Held thrust | 2 | Pick up the chair or bin and press **H** or tap **Thrust**. Both seats produced the named attack and contact. |
 | Observed impact | 10 | Seven break tags and three nonbreaking scenery tags. The throw or kick owns the initiating command. |
 | Different move or event | 3 | Slam selected `dockyard_powerslam` in this setup. Drag and the rear hold produced drag and pressure events. None establishes `slam`, `leg_drag` or `clutch` as a resolved ID. |
 | Different mat ID | 3 | The nearby controls resolved mat actions and mounted follow-ups. The original league entries remain untraced. |
-| No selector | 29 | Nine thrust, ten drop and ten leap entries are absent from the tested selectors. Check any additional dispatch path against the precise ID. |
+| No selector | 27 | Seven thrust, ten drop and ten leap entries are absent from the tested selectors. Check any additional dispatch path against the precise ID. |
 | No held fixture | 21 | A selector exists but the current preset and held-profile combination is unavailable. |
 | No impact fixture | 6 | Ladder, case and door have no matching physical piece in the five tested inventories. |
 | Impact unobserved | 4 | Chair, bin, pallet and table slam tags were absent from the tested unbroken scenery paths. |
 
 ### What remains open
 
-In **All open control and motion gaps**, 66 of the 97 IDs still lack a direct recording. This combines 32 unclear controls with 62 shared entries lacking a direct run, counting the 28 common IDs once. The viewer separates 26 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
+In **All open control and motion gaps**, 64 of the 97 IDs still lack a direct recording. This combines 30 unresolved controls with 61 shared entries lacking a direct run, counting the 27 common IDs once. The viewer separates 24 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
 
 | Reason | IDs | Evidence needed to close the gap |
 |---|---:|---|
@@ -29,7 +30,6 @@ In **All open control and motion gaps**, 66 of the 97 IDs still lack a direct re
 | Fixed piece | 16 | Rail, steps, speakers and pallet each lack pickup for sweep, overhead, hurl and thrust. Keep these controls hidden. |
 | Break only | 4 | A chair, bin, table or pallet crash cannot confirm the intact slam. Look for a distinct intact event. |
 | Surface comparison | 14 | Establish a separate drop or leap selector and its actual contact. |
-| Different held attack | 2 | Confirm a thrust independent of the overhead action. |
 | Different ground action | 3 | Check the three league IDs against the mat IDs below. |
 | Different move or event | 3 | Compare the commands below and resolve the catalog identities before assigning credit. |
 
@@ -45,17 +45,17 @@ The viewer prefixes events without a move ID with `event:`. The guarded rear sho
 
 ### What the 32 disputed controls do
 
-The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. None of the 32 has earned exact-ID credit. Within these 32, 19 have a comparison and 13 lack a fixture or pickup.
+The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. Two of the 32 now have exact-ID recordings. Another 17 have a comparison and 13 lack a fixture or pickup.
 
 | Situation | IDs | What the current build can demonstrate |
 |---|---:|---|
 | Ground actions | 3 | Select the actual mat action or mounted follow-up below. |
-| Portable thrust | 2 | The chair and bin shortcuts say **Overhead**. Guard + Punch selects that move. |
+| Portable thrust | 2 | Press **H** or tap **Thrust** at close range on new local singles or training cards. Guard + Punch still selects overhead. |
 | Drop or leap with a matching surface | 14 | Inspect a powerbomb into one of seven surfaces. The break belongs to the throw. No leap or drop command is inferred. |
 | Nonportable thrust | 4 | Rail, steps, pallet and speaker have no supported pickup and held profile in these presets. |
 | Missing piece | 9 | Ladder, case and door have no fixture for any of the three disputed verbs. |
 
-A guarded chair swing has the presentation style `chair_thrust` and resolves `env_chair_overhead`. The Drop and Set commands release equipment. They do not execute a drop attack. The tests exercise the displayed pickup and release commands with chair and bin in five venues and both slots. They verify 60 attack cases and 40 placement cases. The latter check ownership, placement, unchanged HP and the absence of a gear hit.
+A guarded chair swing has the presentation style `chair_thrust` and resolves `env_chair_overhead`. The Drop and Set commands release equipment. They do not execute a drop attack. The tests exercise the displayed pickup and release commands with chair and bin in five venues and both slots. They verify 80 attack cases and 40 placement cases. The latter check ownership, placement, unchanged HP and the absence of a gear hit.
 
 | League ID | Nearby observations under test |
 |---|---|
@@ -109,9 +109,27 @@ sequences; their inherited release discontinuity still needs work.
 
 The earlier bin update changed only the two `env_bin_sweep` pose rows; the other
 106 rows stayed byte-identical. It preserved all 108 runs, 52 IDs, 2,170 paired
-samples and their command/contact/recovery metadata. All **66 exact-ID gaps**
-retain their existing status. The new native follow-through and ordinary Bin
-sweep browser checks improve evidence for an existing route.
+samples and their command/contact/recovery metadata. That pass kept the 66 gaps open.
+
+### Portable thrust controls
+
+New local singles and training cards record `portableStrikes: "thrust-v1"`.
+The Headbutt control becomes **Thrust** while a fighter carries a chair or bin
+on the opponent’s surface. Unmarked cards preserve the old refusal. Drop, Set,
+sweep, overhead and throw keep their controls. A thrust costs the listed stamina
+at admission. Only contact consumes a use. The drive commits to the starting
+distance and angle. Its reach is capped at 1.5 m with 0.38 m lateral tolerance.
+
+[Command tests](../../../tests/portable-next-command.test.js) exercise both seats,
+five venues, hit, block, evade, interruption and a first-frame follow-up.
+[Mesh tests](../../../tests/object-strike-contact.test.js) check both grips
+through recovery and measure the closest prop triangle to the responding
+pelvis-to-chest or forearm segment on the contact tick. The 90 mm limit
+applies to the Chad and Dale fixture. At 0.9, 1.3 and 1.5 m, the chair check
+also limits the leading edge to 65 mm beyond the chest plane at contact.
+This catches frame penetration that a nearest-triangle check can miss.
+Skin penetration, other body pairs,
+physical touch devices and human motion approval still need separate review.
 
 ### Fitted command runs
 
@@ -121,12 +139,12 @@ The [viewer](motion.html) opens on a fitted command run where one exists. Select
 |---:|---|
 | 42 | 21 attacks with a confirmed hit in both seats |
 | 24 | 10 surface tags in both seats, including both speakers |
-| 12 | Six chair and bin attacks in both seats |
+| 16 | Eight chair and bin attacks in both seats |
 | 22 | Eight mat entries and three mounted follow-up events in both seats |
 | 32 | Hold Guard and Roll away against each of the eight mat entries in both seats |
 | 8 | Dockyard Powerslam, standing Drag, Riverbend clutch and the apron pull-out in both seats |
 
-These 140 runs contain 2,814 paired samples and include 47 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,170 paired samples from 7,956 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
+These 144 runs contain 2,886 paired samples and include 49 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 32 now have a direct action or surface run. The remaining 61 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. The retained samples include event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -152,12 +170,12 @@ The [route probe](../../../tools/combat-research-routes.mjs) compares selector o
 
 | Classification | IDs | Evidence and next check |
 |---|---:|---|
-| Held action | 6 | Chair and bin sweep, overhead and hurl. The controlled stepper tests exercise pickup, move identity, one contact, target, ownership and recovery in both seats across all presets. |
+| Held action | 8 | Chair and bin sweep, overhead, thrust and hurl. The controlled stepper tests exercise pickup, move identity, one contact, target, ownership and recovery in both seats across all presets. |
 | Impact tag | 20 | A landing selector can name the ID. Verify the specific collision and venue separately. |
 | No portable fixture | 21 | The selector returns the ID but the presets lack a matching portable piece and profile together. Inspect equipment support before assuming a player route. |
-| No matching selector | 29 | Nine thrust, ten drop and ten leap entries are absent from the tested swing, throw and impact outputs. Check other dispatch paths before classifying them. |
+| No matching selector | 27 | Seven thrust, ten drop and ten leap entries are absent from the tested swing, throw and impact outputs. Check other dispatch paths before classifying them. |
 
-Those 29 and three league entries (`ground_head_bop`, `ground`, `ground_punch`) account for all 32 rows marked **Route unclear**. Keep the three separate from the 11 mat IDs. No quality status changes follow automatically from these probes.
+Those 27, the two newly recorded thrusts and three league entries (`ground_head_bop`, `ground`, `ground_punch`) account for all 32 rows marked **Route unclear**. Keep the three separate from the 11 mat IDs. No quality status changes follow automatically from these probes.
 
 ## Current semantic reconciliation
 
@@ -259,7 +277,7 @@ node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 150 route observations and 32 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 38 DOM-to-simulation scenarios through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
+The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 154 route observations and 32 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 38 DOM-to-simulation scenarios through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
 The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 
