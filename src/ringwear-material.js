@@ -7,7 +7,7 @@ export function ringwearMaterial(source){
   material.roughness=.88;
   material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-fabric-1';
   material.onBeforeCompile=(shader,renderer)=>{
-    source.onBeforeCompile(shader,renderer);
+    source.onBeforeCompile(shader,renderer,true);
     const varying='varying vec4 frDrape;\n';
     shader.vertexShader=varying+'attribute vec4 clothPattern; attribute vec3 clothLoad;\n'+shader.vertexShader
       .replace('frLocal=position;','frLocal=clothPattern.xyz; frDrape=vec4(clothLoad,clothPattern.w);');

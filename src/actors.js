@@ -749,6 +749,13 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     pivot.position.y=grip?-.19-.055*beat:-.28-.04*beat;
     pivot.rotation.x=grip?.17-.08*beat:-.12+.16*beat;
     pivot.rotation.z=.07*Math.sin(f.age*.12)*(grip?1:-1);
+    if(a.rules>=39){
+      // Bend about the hips. Opposing pitches around the feet used to
+      // put the two rib cages on the wrong sides of the lock at peak effort.
+      pivot.rotation.x=grip?.14-.04*beat:.056+.035*beat;
+      const hips=v.copy(a.hipBind).applyQuaternion(pivot.quaternion);
+      pivot.position.z=(grip?.077:-.037)-hips.z;
+    }
   } else if (f.mode === "assist") {
     pivot.position.y = -0.11 * arc;
     pivot.rotation.x = 0.17 + 0.25 * arc;

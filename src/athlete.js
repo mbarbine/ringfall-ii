@@ -186,7 +186,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   if(regalia==="queen")iris.value.set(0x345044);
   let print;
   mesh.material.addEventListener("dispose",()=>print?.dispose());
-  mesh.material.onBeforeCompile = (shader) => {
+  mesh.material.onBeforeCompile = (shader, renderer, outer=false) => {
+    const compress=!outer&&!!g.attributes.kitCompression;
     print??=printKit(id,creation,fighters[id]??fighters.chad,number);
     if(photo)shader.uniforms.frReference={value:reference};
     shader.uniforms.frRegalia={value:regalia==="king"?1:regalia==="queen"?2:0};
@@ -217,7 +218,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.uniforms.frLook = look;
     shader.uniforms.frWear = wear;
     shader.uniforms.frFresh = fresh;
-    shader.vertexShader = expressionUniforms+"\n"+shader.vertexShader
+    shader.vertexShader = (compress?"attribute vec3 kitCompression;\n":"")+expressionUniforms+"\n"+shader.vertexShader
       .replace(
         "#include <common>",
         "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform float frFirstBell; uniform vec2 frWear; varying float frShade; attribute vec4 limbWeight; varying vec4 frLimb; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
@@ -226,6 +227,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         "#include <begin_vertex>",
         `#include <begin_vertex>
         frLimb=limbWeight; frKit=kitWeight; frMask=athleteSurface; frLocal=position;
+        ${compress?"transformed+=kitCompression;":""}
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
         // A moving lip seam already supplies most of the opening. Avoid
@@ -348,7 +350,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-21-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-22-"+(g.attributes.kitCompression?"fit-":"")+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
   return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, face, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
