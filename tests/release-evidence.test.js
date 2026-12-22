@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtemp, mkdir, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {entryAssets,qualifyRollout,readReleaseAssets} from "../tools/release-evidence.mjs";
+import {verifyDeployment,entryAssets,qualifyRollout,readReleaseAssets} from "../tools/release-evidence.mjs";
 
 const main="/assets/index-AZ_01bcd.js",show="/assets/exhibition-Ab_c0123.js",
   shared="/assets/shared-ZX12_0ab.js",css="/assets/index-10abcdef.css";
@@ -138,4 +138,36 @@ test("rejects changing build timestamps and produces a stable digest for the sam
     return stableFetch(url,opt);
   };
   await assert.rejects(qualifyRollout(options),/Release metadata changed/);
+});
+
+test("fast challenge fallback rechecks the entire production Worker and reports the domain gap",async t=>{
+  const {options,paths}=await fixture(t);
+  const serve=options.fetchImpl;
+  const worker="https://plathorm-frwf-2.phear.workers.dev";
+  options.fetchImpl=(url,opt)=>{
+    if (url.origin===site && url.pathname==="/")
+      return new Response(null,{status:403,headers:{"cf-mitigated":"challenge"}});
+    if (paths.length) assert.equal(url.origin,worker);
+    return serve(new URL(url.pathname,site),opt);
+  };
+  await assert.rejects(verifyDeployment(options,"full"),/Cloudflare challenge/);
+  paths.length=0;
+  const result=await verifyDeployment(options,"fast");
+  assert.equal(result.origin,worker);
+  assert.equal(result.customDomainStatus,"unverified");
+  assert.equal(result.assets.length,4);
+  assert.equal(paths.filter(p=>p==="/api/release").length,3);
+  paths.length=0;
+  await assert.rejects(verifyDeployment({...options,fetchImpl:(url,opt)=>
+    url.origin===worker ? Response.json({},{headers:{"cache-control":"no-store"}}) : options.fetchImpl(url,opt)
+  },"fast"),/not the requested release/);
+});
+
+test("ordinary denials never switch origins",async t=>{
+  const {options}=await fixture(t);
+  options.fetchImpl=url=>{
+    assert.equal(url.origin,site);
+    return new Response(null,{status:403});
+  };
+  await assert.rejects(verifyDeployment(options,"fast"),/HTTP 403/);
 });

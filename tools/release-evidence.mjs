@@ -63,6 +63,20 @@ async function hashBody(response, expected, path) {
     throw Error("Asset digest mismatch for "+path);
 }
 
+class CloudflareChallenge extends Error {}
+
+export async function verifyDeployment(options, checks) {
+  try {
+    return await qualifyRollout(options);
+  } catch (error) {
+    if (checks !== "fast" || options.site !== "https://frwf2.ja1.io" ||
+        !(error instanceof CloudflareChallenge)) throw error;
+    // Restart the entire receipt on the same production Worker. Never mix origins.
+    const receipt = await qualifyRollout({...options, site:"https://plathorm-frwf-2.phear.workers.dev"});
+    return {...receipt, customDomainStatus:"unverified", customDomainError:error.message};
+  }
+}
+
 export async function qualifyRollout({site,workerVersion,version,rules,manifest,fetchImpl=fetch}) {
   const origin = new URL(site).origin;
   async function get(path) {
@@ -80,7 +94,12 @@ export async function qualifyRollout({site,workerVersion,version,rules,manifest,
       url=canonical;
       response=await fetchImpl(url,options);
     }
-    if (response.status!==200) throw Error(path+" HTTP "+response.status);
+    if (response.status!==200) {
+      await response.body?.cancel();
+      if (response.status===403 && response.headers.get("cf-mitigated")==="challenge")
+        throw new CloudflareChallenge(path+" HTTP 403 (Cloudflare challenge)");
+      throw Error(path+" HTTP "+response.status);
+    }
     if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
     return response;
   }

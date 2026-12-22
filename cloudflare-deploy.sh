@@ -63,7 +63,7 @@ trap 'rmdir .frwf-checkout.lock' EXIT
     FRWF_DEPLOY_LOCK=held npm test
   elif [[ "$checks" == fast ]]; then
     node --test tests/edge-limits.test.js tests/first-bell-receipts.test.js \
-      tests/pointer-input.test.js tests/film-timing.test.js tests/frame-budget.test.js
+      tests/pointer-input.test.js tests/film-timing.test.js tests/frame-budget.test.js tests/release-evidence.test.js
   fi
   npm run build
   if [[ "$checks" == full ]]; then
@@ -87,4 +87,4 @@ log=$(mktemp)
 trap 'rm -f -- "$log"; rmdir .frwf-checkout.lock' EXIT
 "${deploy[@]}" </dev/null 2>&1 | tee "$log"
 unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-node tools/confirm-cloudflare.mjs "$log"
+node tools/confirm-cloudflare.mjs "$log" "$checks"

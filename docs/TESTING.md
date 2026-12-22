@@ -114,3 +114,12 @@ node tools/check-unleashed-gates.mjs --revision "$(git rev-parse HEAD)" --receip
 ```
 
 No fabricated records or automatic approval. [Coverage](GAMEPLAY-COVERAGE.md), [gap ledger](CURRENT-STATE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md).
+
+### Fast deployment and Cloudflare challenges
+
+`./cloudflare-deploy.sh --fast` checks frwf2.ja1.io first. Only an HTTP 403 with
+`cf-mitigated: challenge` permits a fresh check on plathorm-frwf-2.phear.workers.dev.
+That receipt verifies the production Worker ID, package, rules, both entry pages
+and referenced JS/CSS bytes. It reports `customDomainStatus: "unverified"`.
+Check the custom domain separately before claiming public availability.
+Ordinary 403s still fail. Full and skip-tests deployments require the custom domain.

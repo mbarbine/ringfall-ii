@@ -3,7 +3,7 @@ import {readFile} from "node:fs/promises";
 import {setTimeout as delay} from "node:timers/promises";
 import {currentRules} from "../src/league.js";
 import pkg from "../package.json" with {type:"json"};
-import {qualifyRollout,readReleaseAssets} from "./release-evidence.mjs";
+import {verifyDeployment,readReleaseAssets} from "./release-evidence.mjs";
 
 const log=await readFile(process.argv[2],"utf8");
 const id=log.replace(/\x1b\[[\d;]*m/g,"").match(/(?:Current )?Version ID:\s*([0-9a-f-]{36})/i)?.[1];
@@ -13,8 +13,10 @@ const manifest=await readReleaseAssets("dist");
 let reason;
 for(let i=0;i<24;i++) {
   try {
-    const receipt=await qualifyRollout({site,workerVersion:id,version:pkg.version,rules:currentRules,manifest});
-    console.log("Verified "+site+" · "+pkg.version+" · rules "+currentRules+" · Worker "+id);
+    const receipt=await verifyDeployment({site,workerVersion:id,version:pkg.version,rules:currentRules,manifest},process.argv[3]);
+    if (receipt.customDomainStatus==="unverified")
+      console.warn("WARNING: "+site+" unverified: "+receipt.customDomainError+"; verified Worker via workers.dev only.");
+    console.log("Verified "+receipt.origin+" · "+pkg.version+" · rules "+currentRules+" · Worker "+id);
     console.log(JSON.stringify(receipt));
     process.exit(0);
   } catch(error) {
