@@ -32,7 +32,7 @@ The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats aga
 
 ## 0.7 Kinetic candidate · dodge replies and landings
 
-[Pickup and crowd review](docs/evidence/kinetic-pickups.md) covers Atlas’s rear lift, Wrecking Ball’s front release and camera visibility on phones and in crowded matches. The next motion checks are Nova’s rear lift of Chelsea and Britt’s front release against Wrecking Ball. Check camera cuts and frame pacing on a physical GPU before release.
+[Pickup and crowd review](docs/evidence/kinetic-pickups.md) covers Atlas’s rear lift, Wrecking Ball’s front release and camera visibility on phones and in crowded matches. [Timing and startup checks](docs/evidence/kinetic-timing.md) cover Nova’s rear lift of Chelsea, Britt’s front release against Wrecking Ball and the follow-up after a missed Grab. Next, inspect Steve’s rear lift of Chelsea and Holly Claw’s ringside release against Wrecking Ball. Check camera cuts and frame pacing on a physical GPU before release.
 
 [Signature release review](docs/evidence/kinetic-follow-through.md) covers hand placement, reversal clearance, Dodge and Guard feedback, and venue rendering. Review the short input cue on touch screens and check the fast release and distant surface detail on physical devices before release.
 

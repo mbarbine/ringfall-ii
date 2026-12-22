@@ -1,5 +1,7 @@
 # Evidence library
 
+[Match desk recovery and Kinetic timing](kinetic-timing.md) covers static asset delivery, missed grabs, stamina, counterplay, rope sampling and two paired motions.
+
 [Ringwear in motion](ringwear.md) compares fitted clothing across 23 wrestlers, slow-motion kicks, paired slams and the Turkey Dome finish.
 
 [Kinetic pickups and portrait camera](kinetic-pickups.md) shows the paired releases, the phone landing fix and the crowd rendering measurements.
