@@ -21,7 +21,7 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:15px}th,td{p
 dialog{width:min(94vw,1100px);background:#0b1219;border:1px solid var(--line);color:var(--ink);padding:15px}dialog::backdrop{background:#03090fe8}dialog img{max-height:78vh;object-fit:contain;margin-top:12px}dialog output{margin-right:auto}
 @media(max-width:770px){#film{grid-template-columns:1fr;gap:8px}body{padding:14px}summary .tag{float:none;display:block;margin:0}summary code{display:block;margin:4px 0}#filters{position:static}.bar{gap:6px}button,select{font-size:14px}#film h3{margin-top:4px}}
 </style>
-<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="ride.html">Mounted combat</a><a href="ropes.html">Rope exchanges</a><a href="rear.html">Rear releases</a><a href="clinch.html">Inside the grip</a><a href="continuity.html">Throw and collision review</a><a href="exchange.html">Reversals and combos</a><a href="flight.html">Running and flight</a><a href="aerial.html">Aerial films</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
+<nav><small>FRWF II　 /　 Replay lab</small><a href="index.html">Library</a><a href="ride.html">Mounted combat</a><a href="signatures.html">Signatures</a><a href="landings.html">Landings</a><a href="ropes.html">Rope exchanges</a><a href="rear.html">Rear releases</a><a href="clinch.html">Inside the grip</a><a href="continuity.html">Throw and collision review</a><a href="exchange.html">Reversals and combos</a><a href="flight.html">Running and flight</a><a href="aerial.html">Aerial films</a><a href="roster.html">Grapple review</a><a href="FRWF2-Roster-Atlas.html">3D poses</a><a href="ground-review.md">Methods</a><a download href="move-quality.csv">CSV ↓</a></nav>
 <h1>Combat review</h1>
 <p id="intro"></p>
 <header><button id="watch" aria-pressed="true">Ground footage</button><button id="all" aria-pressed="false">All moves</button><button id="chains" aria-pressed="false">Mounted follow-ups</button></header>
@@ -39,18 +39,18 @@ dialog{width:min(94vw,1100px);background:#0b1219;border:1px solid var(--line);co
 </section>
 <section id="moves" hidden>
 <h2>Move register</h2>
-<p>Each ID appears once. Groups overlap. Select a row to inspect its evidence and remaining checks. A recorded CPU use or a staged pose leaves the player input route open. A fixture records one tested situation.</p>
-<div class="bar" id="filters"><input id="query" type="search" aria-label="Find move" placeholder="Name, ID or combo path"><select id="group" aria-label="Move group"></select><select id="status" aria-label="Evidence type"></select><select id="focus" aria-label="Review category"></select><button id="reset">Reset</button><output id="count"></output></div>
+<p>Each ID appears once. Groups overlap. Select a row to inspect its evidence and remaining checks. A recorded CPU use or a staged pose leaves the player input route open. A fixture records one tested situation. Filter by measurement to separate attempts with both a start and an impact record from the remaining queue. Final visual signoff is tracked separately.</p>
+<div class="bar" id="filters"><input id="query" type="search" aria-label="Find move" placeholder="Name, ID or combo path"><select id="coverage" aria-label="Start and impact measurements"><option value="">All measurements</option><option value="open">Awaiting measurement</option><option value="measured">Measured</option></select><select id="group" aria-label="Move group"></select><select id="status" aria-label="Evidence type"></select><select id="focus" aria-label="Review category"></select><button id="reset">Reset</button><output id="count"></output></div>
 <main></main>
 </section>
 <section id="mounted" hidden><h2>Inside the mount</h2>
 <p>These seven events resolve within a ground action. They have their own evidence and do not increase the 539 registered move count. Each sequence ran 44 times. Left and right swap with the approach side and the middle strike switches hands.</p>
 <div id="events"></div></section>
 <details><summary>How to read the measurements</summary>
-<p>Starts and impacts use the same 44 prepared, undefended attempts for each dedicated action. A drag is a grip. The injured fixture begins at 45 HP, 42 poise and 0.62 wear on each side of the body. Its damage difference reflects the entire starting condition. Blocks and escapes are separate attempts. The selected pair uses seed 17 in the Dome. Ticks count from the first command, with the attacker listed first for recovery. Each simulation continues beyond the sampled images until both players are ready.</p>
+<p>Ground starts and impacts use the same 44 prepared, undefended attempts for each dedicated action. A drag is a grip. The injured fixture begins at 45 HP, 42 poise and 0.62 wear on each side of the body. Its damage difference reflects the entire starting condition. Blocks and escapes are separate attempts. The selected pair uses seed 17 in the Dome. Ticks count from the first command, with the attacker listed first for recovery. Each simulation continues beyond the sampled images until both players are ready.</p>
 <p>Position is the worst distance from a bone or calf segment to the intended body landmark at the hit tick across 44 full rigs. Surface thickness, clipping and hand contact need inspection. The head measurement is vertical travel from hit through eight ticks later. The three simulated limbs are the free arm and both legs.</p>
 <p>Wear is a shader input. Heat is the isolated event contribution. Contact rate is the local slow motion setting at that tick. Check bruise visibility, crowd motion, lighting, shading, audio and actual pacing during a live match. Catalog timings are windup, active and recovery in seconds. Recipe alternatives describe possible finishers. Paths describe observed sequences.</p>
-<p>The running and flight review includes 43 moves. The reversal review adds 11 replies and links overlapping combinations. Three rear releases have directional, interrupted and ringside samples. The 13 clinch strikes have separate clean and guarded evidence. Roster counts follow the move selected by each wrestler’s style. Other standing, prop, signature and grapple records retain earlier observations. Unmeasured means there is no comparable attempt denominator. The mounted reversal is separate from standing returns. Outside includes the apron, ringside floor and flight cases. Additional moves still need ringside eligibility and collision tests.</p>
+<p>The running and flight review includes 43 moves. The reversal review adds 11 replies and links overlapping combinations. Three rear releases have directional, interrupted and ringside samples. The 13 clinch strikes have separate clean and guarded evidence. Roster counts follow the move selected by each wrestler’s style. All 23 named finishes have two-seat trials. Four corner dives have landing and counter comparisons. Open signoff includes live pacing and hardware review. Unmeasured means there is no comparable attempt denominator. The mounted reversal is separate from standing returns. Outside includes the apron, ringside floor and flight cases. Additional moves still need ringside eligibility and collision tests.</p>
 </details>
 <dialog><div class="bar"><output></output><button id="back">←</button><button id="forward">→</button><button id="close">Close</button></div><img alt="Selected frame"></dialog>
 <script>
@@ -63,7 +63,11 @@ const make=(kind,text)=>{const n=document.createElement(kind);n.textContent=text
 const btn=(text,fn)=>{const b=make('button',text);b.onclick=fn;return b};
 const video=document.querySelector('video'),dialog=document.querySelector('dialog');
 const rows=data.rows,ground=rows.filter(r=>r.Status==='Ground batch');
-$('intro').textContent=rows.length+' registered moves · '+ground.length+' ground routes · '+data.attempts.toLocaleString('en-US')+' ground attempts · '+data.frames+' ground frames · 2 ground clips · 4 corner films · 43 running and flight routes';
+const pending=r=>r.Starts==='Unmeasured'||r.Impact==='Unmeasured';
+const unmeasured=rows.filter(pending).length;
+$('coverage').options[1].text+=' · '+unmeasured;
+$('coverage').options[2].text+=' · '+(rows.length-unmeasured);
+$('intro').textContent=rows.length+' registered moves · '+(rows.length-unmeasured)+' measured starts and impacts · '+unmeasured+' awaiting measurement · '+ground.length+' ground routes · '+data.attempts.toLocaleString('en-US')+' ground attempts · '+data.frames+' ground frames · 2 ground clips · 4 corner films · 43 running and flight routes';
 const labels={clean:'Clean',worn:'Injured defender',ringside:'Ringside floor',guard:'Guard',escape:'Roll away',rise:'Lift into Olympic slam',combo:'Head → body → head',body:'Body → head → body',bridge:'Block → bridge',freestyle:'Open Rules · five strikes'};
 const fields={Diversity:'Reaction diversity',Cinematic:'Cinematic realism',Physics:'Joint physics',Impact:'Undefended impact',Starts:'Attack starts',Recovery:'Recovery',Position:'Positioning',Animation:'Animation',Reactions:'Reactions',Sequences:'Combos and situations',Recipes:'Recipe candidates',Injury:'Injury',Crowd:'Crowd',Lighting:'Lighting',Shading:'Shading',Camera:'Camera angle',SlowMotion:'Slow motion',Environment:'Environment',Defense:'Defense',Timing:'Timing',Next:'Next check',Signoff:'Sign-off'};
 function card(row,keys){
@@ -155,7 +159,8 @@ for(const [key,map,title] of [['group',data.groups,'All groups'],['status',data.
 for(const [k,label] of Object.entries(fields))$('focus').add(new Option(label,k));
 function list(){
  const group=$('group').value,status=$('status').value,q=$('query').value.trim().toLowerCase(),key=$('focus').value;
- const hits=rows.filter(r=>(!group||r.Groups.split(' · ').includes(group))&&(!status||r.Status===status)&&[r.Move,r.ID,r.Sequences,r.Recipes].join(' ').toLowerCase().includes(q));
+ const coverage=$('coverage').value;
+ const hits=rows.filter(r=>(!coverage||pending(r)===(coverage==='open'))&&(!group||r.Groups.split(' · ').includes(group))&&(!status||r.Status===status)&&[r.Move,r.ID,r.Sequences,r.Recipes].join(' ').toLowerCase().includes(q));
  // Prefer the matching action over recipes that only reference it.
  const exact=hits.findIndex(r=>r.ID===q||r.Move.toLowerCase()===q);
  if(exact>0)hits.unshift(...hits.splice(exact,1));
@@ -169,6 +174,8 @@ function list(){
    if(!d.open||d.childElementCount>1)return;
    if(row.Status==='Flight batch')d.append(btn('View running and flight sequence',()=>location.href='flight.html#'+row.ID));
    if(row.Status==='Aerial batch')d.append(btn('View aerial sequence',()=>location.href='aerial.html#'+row.ID));
+   if(row.Status==='Signature batch')d.append(btn('Review finisher',()=>location.href='signatures.html#'+row.ID));
+   if(row.Status==='Aerial batch')d.append(btn('Review landing',()=>location.href='landings.html#'+row.ID));
    if(row.Status==='Ground batch')d.append(btn('View sequence',()=>go(row.ID)));
    if(['whip','corner_smash','rebound'].includes(row.ID))d.append(btn('Review rope exchange',()=>location.href='ropes.html#'+row.ID));
    if(row.ID==='mount')d.append(btn('Review mounted combat',()=>location.href='ride.html#mount'));
@@ -183,7 +190,7 @@ function list(){
  }
  if(!hits.length)main.append(make('p','No matching moves. Reset filters or try another name.'));
 }
-for(const id of ['query','group','status','focus'])$(id).oninput=list;
-$('reset').onclick=()=>{for(const id of ['query','group','status'])$(id).value='';list()};
+for(const id of ['query','coverage','group','status','focus'])$(id).oninput=list;
+$('reset').onclick=()=>{for(const id of ['query','coverage','group','status'])$(id).value='';list()};
 select('rolling_elbow');
 </script></html>
