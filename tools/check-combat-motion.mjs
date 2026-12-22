@@ -77,6 +77,30 @@ try{
       assert.ok((await text(a)).endsWith('tick '+button.split(' ').at(-1)));
     }
   }
+  // A comparison can show a real escape or block without making the
+  // disputed catalog entry selectable or counting the defense as a hit.
+  for(const [id,move] of [['ground','standing_stomp'],['ground_punch','elbow_drop'],['ground_head_bop','head_plunge']]){
+    await selector.selectOption(id);
+    const track=a.locator('.track');
+    const options=await track.locator('option').allTextContents();
+    for(const seat of [1,2])for(const [command,input,result] of [
+      ['Hold Guard','Guard','Blocked'],['Roll away','Roll','Evaded']
+    ]){
+      const label=options.find(s=>s.startsWith('Comparison · P'+seat+' · '+move+' · ')&&s.endsWith(command));
+      assert.ok(label,id+' '+command);
+      await track.selectOption({label});
+      assert.match(await a.locator('.restriction').innerText(),/No verified match/);
+      const buttons=await a.locator('.events button').allTextContents();
+      assert.equal(buttons.length,3);
+      assert.equal(buttons[0],input+' · 7');
+      assert.ok(buttons[1].startsWith(result+' · '));
+      assert.ok(buttons[2].startsWith('Ready · '));
+      for(const button of buttons){
+        await jump(a,button);
+        assert.ok((await text(a)).endsWith('tick '+button.split(' ').at(-1)));
+      }
+    }
+  }
   for(const width of [1366,390]){
     await page.setViewportSize({width,height:844});
     for(const id of ['env_table_crash','env_ladder_leap','ground_head_bop','env_speaker_crash']){

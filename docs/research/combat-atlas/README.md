@@ -65,6 +65,23 @@ A guarded chair swing has the presentation style `chair_thrust` and resolves `en
 
 These are controlled comparisons. No alias, new command or damage path has been added. A missing selector in these tests cannot rule out every other dispatch path.
 
+### Ground controls and defended takes
+
+At a settled knockdown the numbered buttons now check each move's cost and landing space. The checks run again at press time. The buttons keep their positions when a move becomes unavailable. A disabled shortcut cannot send a replacement standing attack. Ordinary Punch and Kick still follow the match rules.
+
+| Shortcut | Command | Stamina |
+|---|---|---:|
+| Elbow drop | Punch | 13 |
+| Leg drop | Kick | 15 |
+| Head plunge | Guard + Kick | 18 |
+| Mount | Guard + Punch | 14 |
+
+At 12 stamina with the head in reach, Grab can still drag. Hold Guard to see the drag and lift shortcuts. The lift requires a clear path within 1.55 m of the opponent's origin. The guarded primary Grab can bring a rival to their feet when space, stamina and match rules allow.
+
+In [paired motion](motion.html#ground,ground_punch), select the same entry and seat on each card. Set one motion source to **Hold Guard** or **Roll away** and keep the other on the hit. The defense begins at tick 7. Compare the outcome tick and first ready frame. All eight entries have both defenses from both seats. Each defended take resolves once with zero health loss.
+
+The [fitted test](../../../tools/tests/combat-route-audit.test.mjs) compares receiver joints at the same tick. A completed roll shifts the pelvis about 920 mm. A block moves at least one hand by more than 150 mm relative to the hit in this Chad and Dale fixture. These checks detect copied poses. They do not certify hand contact, cloth clearance or final motion quality. The comparisons leave all 66 disputed IDs open.
+
 ### How to read the motion findings
 
 Of the 93 shared entries, 69 are environmental placeholders or landing proxies. The remaining 24 are staged. The [command probes](../../../tools/combat-route-probes.mjs) reproduce 21 of those staged actions and identify the three different-event cases above. They use ordinary command edges after setting up the initial positions or downed state. Earned throws use missed strikes to advance the fighter's move selection, followed by a confirmed two-punch exchange. The resulting sequences are test fixtures, not recommended player combos.
@@ -90,8 +107,8 @@ high-arm Guard response remain open. The subsequent positive-side sweep and
 break branch retain their upstream presentation, verified by native two-use
 sequences; their inherited release discontinuity still needs work.
 
-The fitted update changes only the two `env_bin_sweep` pose rows; the other
-106 rows remain byte-identical. It preserves all 108 runs, 52 IDs, 2,170 paired
+The earlier bin update changed only the two `env_bin_sweep` pose rows; the other
+106 rows stayed byte-identical. It preserved all 108 runs, 52 IDs, 2,170 paired
 samples and their command/contact/recovery metadata. All **66 exact-ID gaps**
 retain their existing status. The new native follow-through and ordinary Bin
 sweep browser checks improve evidence for an existing route.
@@ -106,9 +123,10 @@ The [viewer](motion.html) opens on a fitted command run where one exists. Select
 | 24 | 10 surface tags in both seats, including both speakers |
 | 12 | Six chair and bin attacks in both seats |
 | 22 | Eight mat entries and three mounted follow-up events in both seats |
+| 32 | Hold Guard and Roll away against each of the eight mat entries in both seats |
 | 8 | Dockyard Powerslam, standing Drag, Riverbend clutch and the apron pull-out in both seats |
 
-These 108 runs include 47 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,170 paired samples from 7,956 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
+These 140 runs contain 2,814 paired samples and include 47 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,170 paired samples from 7,956 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -226,6 +244,7 @@ node --test \
   tools/tests/combat-route-audit.test.mjs tests/combat-preset-routes.test.js tests/environment-moves.test.js \
   tests/environment-move-wiring-88.test.js tests/environment-overhead-presentation.test.js \
   tests/object-context-boundaries.test.js tests/object-context-calls.test.js \
+  tests/ground-control-preview.test.js tests/primary-touch.test.js \
   tests/context-call-revalidation.test.js tests/grip-sequence.test.js \
   tests/throw-reachability.test.js tests/ground-catalog-paired.test.js \
   tests/table-material.test.js tests/continuity-review.test.js \
@@ -240,7 +259,7 @@ node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused `npm run test:combat-review` gate includes 82 tests and checks the generated evidence before both browser runs. The probes recorded 150 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 30 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
+The focused `npm run test:combat-review` gate checks the generated evidence before both browser runs. The probes recorded 150 route observations and 32 additional defenses across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 38 DOM-to-simulation scenarios through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
 The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 

@@ -56,6 +56,16 @@ function liftBoundary(m,f,p,travel){
     z:p.z+(f.z-p.z)*1.54/(gap||1)},p);
 }
 
+// The ready step can move both seats before Gear or Slam selects a carry.
+// Withhold the shortcut at an unstable boundary where Gear could pick up a prop.
+export function canOfferGroundLift(m,f,p,aim={}){
+  if(f.mode!=='ready'||!objectLiftPriority(m,f,p)||p.wake||p.hp<=0||
+     p.eliminated||p.age+1>=p.duration||m.tick<(p.matSafeUntil??0)||
+     heldPiece(m,f.slot)||readyStamina(m,f,false,aim)<12)return false;
+  const target=downedRecoveryTarget(m,f,p);
+  return objectLiftPriority(m,f,target)&&!liftBoundary(m,f,target,readyTravel(m,f,aim));
+}
+
 function movingPickupOverlap(m,f,piece,travel=neutralReadyTravel(f)){
   // Reserve reach and the same closest object through the ready-step
   // movement bound; a nearby second prop must not inherit this label.

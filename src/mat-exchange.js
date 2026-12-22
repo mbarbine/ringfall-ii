@@ -238,7 +238,9 @@ export function legalLocalSenton(m,f,p,cmd){
   return !!spot && inside(m,f,matArrival(f,spot,actions.senton).arrival);
 }
 
-function start(m,f,p,cmd,id,{state,emit}) {
+// Keep the complete route test side-effect free. A named shortcut needs the
+// same landing, swept drag path and cost checks as the next simulation step.
+function entryPlan(m,f,p,cmd,id) {
   const def=actions[id];
   if(f.stamina<def.cost)return false;
   const opt=matOption(m,f,p),pull=id==="pull_out",drag=id==="hair_drag";
@@ -278,12 +280,29 @@ function start(m,f,p,cmd,id,{state,emit}) {
     if(inside(m,p,stand) && sweptMat(m,p,plan.end,stand)) {
       plan.rise=stand;
       plan.yaw=p.angle;
-      f.stamina-=7;
     }
   }
+  return plan;
+}
+
+function entryId(m,f,p,cmd,freeMount) {
+  const local=freeMount&&cmd.act==="slam"&&groundChoice(m,f,p,cmd,matOption(m,f,p),freeMount);
+  return local||matChoice(m,f,p,cmd);
+}
+
+export function previewMatEntry(m,f,p,cmd,freeMount=false) {
+  const id=entryId(m,f,p,cmd,freeMount);
+  return id && entryPlan(m,f,p,cmd,id);
+}
+
+function start(m,f,p,cmd,id,{state,emit}) {
+  const plan=entryPlan(m,f,p,cmd,id);
+  if(!plan)return false;
+  const def=actions[id];
+  if(plan.rise)f.stamina-=7;
   f.stamina-=def.cost;
   f.matHistory=[...(f.matHistory??[]).slice(-1),id];
-  f.angle=angle;
+  f.angle=plan.angle;
   f.buffer=p.buffer=f.combo=p.combo=null;
   f.runTicks=f.rebound=0;
   const active=f.activePressId;
@@ -292,7 +311,7 @@ function start(m,f,p,cmd,id,{state,emit}) {
   state(p,"grounded",def.end,id,f.slot);
   f.activePressId=active;
   f.matPlay=p.matPlay=plan;
-  Object.assign(emit(m,pull||drag||def.event==="kick"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
+  Object.assign(emit(m,id==="pull_out"||id==="hair_drag"||def.event==="kick"?"clutch":"takeoff",f,p,def.name),{mat:true,move:id});
   matReceipt(m,f,cmd,"started",undefined,{move:id,actionInstance:f.actionInstance});
   return true;
 }
@@ -363,8 +382,7 @@ export function advanceMat(m,inputs,api,freeMount=false) {
       const p=m.players.length===2?m.players[1-a.slot]:api.nearest(m,a),cmd=inputs[a.slot];
       if(onTheWayDown(m,a,p,cmd,api))return (1<<a.slot)|(1<<p.slot);
       // Local-only opt-in; ordinary match authority never selects this ID.
-      const local=freeMount&&cmd.act==="slam"&&groundChoice(m,a,p,cmd,matOption(m,a,p),freeMount);
-      const id=local||matChoice(m,a,p,cmd);
+      const id=entryId(m,a,p,cmd,freeMount);
       if(id && start(m,a,p,cmd,id,api))return (1<<a.slot)|(1<<p.slot);
     }
     return 0;

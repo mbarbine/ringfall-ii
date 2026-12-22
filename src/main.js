@@ -116,8 +116,8 @@ import {surgeInput,surgeHint} from "./surge.js";
 import {localCombatCommand,localCombatAdvice} from "./local-combat-context.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
 import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
-import {legalLocalSenton,matOption as localMatOption} from "./mat-exchange.js";
-import {groundChoice,groundMoves} from "./ground-move-catalog.js";
+import {legalLocalSenton,actions as matActions} from "./mat-exchange.js";
+import {groundRow} from "./ground-control-preview.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
 import {royals,blockParty,royalRole} from "./royal-card.js";
@@ -685,7 +685,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown. From behind, look for Riverbend clutch before pressing Guard + Action. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -743,7 +743,7 @@ function showMovebook() {
     row.insertCell().textContent = moves[throwChoice(f.id, {x,z,guard:false,act:"action"})].displayName;
   });
   const throwNote = document.createElement("p");
-  throwNote.textContent = "These are the front-grip starting routes. Position, nearby objects and recent moves can select a better legal throw. Action uses the signature when hype is ready; Throw keeps a normal release. Guard + Throw selects a takedown, or an arm drag when steering across the opponent. From behind, Throw uses a German suplex with a neutral or retreating stick, a full nelson slam toward the opponent, or an Olympic slam across them. Guard + Action from behind starts a submission. Punch and Kick remain inside strikes.";
+  throwNote.textContent = "These are the front-grip starting routes. Position, nearby objects and recent moves can select a better legal throw. Action uses the signature when hype is ready; Throw keeps a normal release. Guard + Throw selects a takedown, or an arm drag when steering across the opponent. From behind, Throw uses a German suplex with a neutral or retreating stick, a full nelson slam toward the opponent, or an Olympic slam across them. In a two-person match inside the ring, use Guard + Action from behind when Riverbend clutch is available. Brawls exclude the hold. Punch and Kick remain inside strikes.";
   book.append(throws,throwNote);
   const rack=document.createElement("table");
   rack.createCaption().textContent="Shoulder carry · Lift from a tie-up (F / R3)";
@@ -769,19 +769,20 @@ function showMovebook() {
     const cell=document.createElement("th");cell.textContent=label;groundHead.append(cell);
   }
   const groundRows=groundBook.createTBody();
+  const effort=(id,label=matActions[id].name)=>label+" · "+matActions[id].cost+" stamina";
   for(const [button,move] of [
-    ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
-    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Mount (pounce)"],
+    ["Punch",effort("elbow_drop")],["Kick",effort("leg_drop")],
+    ["Guard + Kick",effort("head_plunge")],["Guard + Punch",effort("mount","Mount (pounce)")],
     ["Mounted Punch / Kick","Head strike / body hook on the next beat"],
     ["Local Open Rules · Slam beside a downed opponent","Stomp, knee drop, seated kick or rolling elbow by direction"],
     ["Open Rules · mounted Slam / Headbutt","Elbow / headbutt when the strike is available"],
     ["Guard + Grab after a mounted block","Bridge to your feet for 9 stamina"],
-    ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
+    ["Grab near their head",effort("hair_drag")],["Ringside Grab beside their boots",effort("pull_out")]
   ]) {
     const row=groundRows.insertRow();row.insertCell().textContent=button;row.insertCell().textContent=move;
   }
   const groundNote=document.createElement("p");
-  groundNote.textContent="Jump / Pin covers when a pin is legal. Otherwise Jump can mount from the same ground position. Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Dodge is in More on the on-screen pad. Play On the mat or Under the ropes in Training camp.";
+  groundNote.textContent="Wait for a clear landing and enough stamina. Step close for a lift. Jump / Pin covers when a pin is legal. Otherwise Jump can mount from the same ground position. Dodge or Action early to roll clear. Hold Guard against an impact. Grab during a drag, or between mounted punches, to escape. Dodge is in More on the on-screen pad. Play On the mat or Under the ropes in Training camp.";
   book.append(groundBook,groundNote);
   const list = document.createElement("p");
   list.textContent =
@@ -1449,24 +1450,22 @@ function paintHud(m = match) {
   label(padLabels.guard,tip.guard);
   padLabels.headbutt.hidden=m.version<31 || !!replay;
   $("rough").hidden=m.version<32 || !!replay;
-  const row=m.version>=33?moveRow(p,nearest(m,p)):["Kung kick","Smack","Slam","Drag","Headbutt"];
+  const rowTarget=nearest(m,p);
+  const grounded=!gear&&groundRow(m,p,rowTarget,input.aim,localGround);
+  const row=grounded||(m.version>=33?moveRow(p,rowTarget):["Kung kick","Smack","Slam","Drag","Headbutt"]);
   const rush=m.version>=38 && !gear?rushLabels(m,p,nearest(m,p),input.aim):{};
-  const stompTarget=localGround&&!gear&&p.mode==="ready"?nearest(m,p):null;
-  const stompAvailable=stompTarget&&groundChoice(m,p,stompTarget,{...input.aim,act:"slam"},localMatOption(m,p,stompTarget),localGround);
   label(padLabels.headbutt,localControls?.headbutt??rush.headbutt??row[4]);
   if(!$("rough").hidden) {
-    const gripTargetForRow=nearest(m,p);
     let i=0;
     for(const [code,act] of Object.entries(extraKeys)) {
       const assigned=Object.keys(input.keys).find(k=>input.keys[k]===act);
       const key=(assigned ?? (input.keys[code]?"":code)).replace(/^(Key|Digit)/,"");
       if(act==="fly")padLabels.fly.hidden=m.version<34;
-      const diving=act==="fly" && (row[0]==="Leg drop" ||
-        p.mode==="attack" && nearest(m,p)?.mode==="down");
-      const route=directRoute(m,p,p.mode==="grip"?m.players[p.target]:gripTargetForRow,{...input.aim,act});
+      const diving=act==="fly" && (grounded?legalLocalSenton(m,p,rowTarget,{...input.aim,act}):
+        row[0]==="Leg drop" || p.mode==="attack" && rowTarget?.mode==="down");
+      const route=directRoute(m,p,p.mode==="grip"?m.players[p.target]:rowTarget,{...input.aim,act});
       const baseName=act==="fly"?(diving?"Senton":"Fly"):row[i++];
-      const localStomp=act==="slam"&&stompAvailable;
-      label(padLabels[act],route?.label??(localStomp?groundMoves[stompAvailable].label:localControls?.[act]??rush[act]??baseName));
+      label(padLabels[act],route?.label??localControls?.[act]??rush[act]??baseName);
       if(padLabels[act].dataset.key!==key)padLabels[act].dataset.key=key;
     }
     padLabels.slam.classList.toggle("set",p.mode==="grip");

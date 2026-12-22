@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext, Script} from 'node:vm';
 import {auditCSV, routeAudit} from '../combat-route-audit.mjs';
-import {probeRoutes} from '../combat-route-probes.mjs';
+import {probeRoutes,probeMatDefenses} from '../combat-route-probes.mjs';
 import {parseCSV, reconcile, verifyReviewSources} from '../combat-research-reconcile.mjs';
 import {envFamilies,envImpactMove,envSwingMove,envThrowMove} from '../../src/environment-moves.js';
 import {setPieces} from '../../src/environment.js';
@@ -207,11 +207,27 @@ test('both offline galleries expose the review queues and retain existing deep l
   assert.ok(gallery.includes("id('work').value=''"));
 });
 
-test('fitted sources preserve initiator, event and recovery across the 108 command runs',()=>{
+// Packed samples put the receiver second. Compare the same joint at the
+// outcome tick, independent of the number of frames in either recovery.
+function receiverDelta(hit,defense,joint){
+  const point=run=>{
+    const bytes=Buffer.from(run.data,'base64');
+    const offset=(run.ticks.indexOf(run.tick)*30+15+joint)*6;
+    return [0,2,4].map(i=>bytes.readInt16LE(offset+i));
+  };
+  const a=point(hit),b=point(defense);
+  return Math.hypot(...a.map((v,i)=>v-b[i]));
+}
+
+test('fitted sources preserve initiator, event and recovery across the 140 command runs',()=>{
   const runs=JSON.parse(runInNewContext(read('fitted-data.js')+'\nJSON.stringify(fittedRuns)'));
   const wanted=observations.filter(o=>['action','held','alternative','impact','other','apron'].includes(o.type));
-  assert.equal(runs.length,108);
-  assert.equal(runs.filter(r=>!['other','apron'].includes(r.type)).length,100);
+  assert.equal(wanted.length,108);
+  const defenses=probeMatDefenses();
+  assert.equal(defenses.length,32);
+  wanted.push(...defenses);
+  assert.equal(runs.length,140);
+  assert.equal(runs.filter(r=>!['other','apron','defended'].includes(r.type)).length,100);
   assert.equal(runs.length,wanted.length);
   assert.equal(new Set(runs.map(r=>r.id)).size,52);
   assert.equal(rows.filter(row=>row.shared.length&&runs.some(r=>r.id===row.id)).length,31);
@@ -219,6 +235,21 @@ test('fitted sources preserve initiator, event and recovery across the 108 comma
     const o=wanted[i];
     assert.deepEqual([run.id,run.type,run.seat,run.command,run.tick,run.action,run.contact],
       [o.comparison??o.id,o.type,o.seat,o.path,o.tick,o.action??o.comparison??o.id,o.tick+(o.lag??0)]);
+    if(o.type==='defended'){
+      assert.deepEqual([run.inputTick,run.outcome],[o.inputTick,o.outcome]);
+      assert.ok(run.inputTick<run.tick && run.ticks.includes(run.inputTick));
+      const takes=runs.filter(r=>r.id===run.id && r.seat===run.seat);
+      assert.deepEqual(takes.map(t=>t.outcome??'hit'),['hit','block','evade']);
+      assert.ok(takes.every(t=>t.tick===run.tick));
+      assert.equal(new Set(takes.map(t=>t.key)).size,3);
+      const [hit]=takes;
+      if(run.outcome==='evade'){
+        // The full lateral roll is 920 mm, allowing joint quantization.
+        assert.ok(Math.abs(receiverDelta(hit,run,2)-920)<=2,run.id+' pelvis');
+      }else{
+        assert.ok(Math.max(receiverDelta(hit,run,5),receiverDelta(hit,run,8))>150,run.id+' guard');
+      }
+    }
     if(o.type==='other'){
       assert.equal(run.comparedFor,o.id);
       assert.notEqual(run.id,o.id);

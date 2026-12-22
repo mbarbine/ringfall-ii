@@ -53,6 +53,14 @@ After installing dependencies and Playwright Chromium, run `npm run test:combat-
 
 The isolated browser fixtures use the shortcut DOM, simulated starting positions and the normal match stepper. Full match entry, live rooms, real devices and visual signoff remain separate checks.
 
+### Ground entries and Quick Match touch delivery
+
+Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.js tests/primary-touch.test.js` to check both seats, stamina boundaries, invalidated shortcuts, rope clearance, guarded lifts, apron alignment, local ground choices and the touch deadline. The combat review command also replays [32 defended takes](research/combat-atlas/README.md#ground-controls-and-defended-takes) and checks receiver joints against the original eight attacks. Keep the 66 unresolved catalog IDs separate from the recorded comparisons.
+
+Run `npm run test:browser -- tests/browser/quick-match-opening.spec.js` to exercise the real Quick Match entry path. The touch test reads the center of the visible, enabled primary button at every press and checks the topmost element there before sending one native touchscreen tap. The target read and tap share five seconds. A hidden or covered control, a slow target read or a missed deadline fails the run. The harness never retries a press.
+
+A software Chromium run at 390 × 844 recorded a trusted down and up on Kick while the original locator call timed out waiting for completion. The direct touchscreen path still requires the 32 ordered trusted pairs, matching pointer IDs, zero cancellations, no retained pointers, four clock advances and the final clock target. These observations measure delivery and clock progress. A landed attack needs its own match receipt and contact evidence.
+
 ### December 22 bin contact and native touch evidence
 
 [Bin sweep contact qualification](evidence/bin-contact-2026-12-22.md) records the

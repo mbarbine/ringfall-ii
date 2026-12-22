@@ -264,26 +264,64 @@ function matFixture(seat,open){
   return f;
 }
 
+const matBanks=[
+  ['elbow_drop','leg_drop','head_plunge','mount'],
+  ['standing_stomp','knee_drop','seated_kick','rolling_elbow']
+];
+
+function startMat(seat,open,index,id,observe){
+  const f=matFixture(seat,open);
+  const {a,b,m,tick}=f;
+  const tip=guidance(m,a,{}, {},b);
+  assert.ok(tip.mat);
+  const call=callChoices(m,a,b,tip,false,null,false,open)[index];
+  assert.notEqual(call.enabled,false);
+  const hp=b.hp;
+  f.trace(observe,id);
+  tick(call.command);
+  assert.equal(a.action,id);
+  assert.equal(b.action,id);
+  return {...f,hp,path:(open?'Open Rules':'Singles')+' · '+call.name};
+}
+
+// Defended takes supplement the fitted viewer only. Never credit a block or
+// roll as an extra hit, a new catalog route or an equivalent league ID.
+export function probeMatDefenses(observe){
+  const results=[];
+  for(const seat of [0,1])for(const open of [false,true]){
+    for(const [i,id] of matBanks[Number(open)].entries())for(const outcome of ['block','evade']){
+      const {a,b,m,wait,tick,hp,path}=startMat(seat,open,i,id,observe);
+      wait(5);
+      const guard=outcome==='block',inputTick=m.tick+1,blocks=b.blocks;
+      const roll=callChoices(m,b,a,guidance(m,b,{}, {},a),false,null,false,open)
+        .find(o=>o.name==='Roll away'&&o.enabled!==false);
+      assert.ok(roll,id+' has an early escape');
+      tick({},guard?{guard:true}:roll.command);
+      for(let j=0;j<135 && a.mode==='mat';j++)tick({},guard?{guard:true}:{});
+      assert.equal(a.mode,'ready',id);
+      assert.notEqual(b.mode,'grounded',id);
+      assert.equal(b.hp,hp,id);
+      assert.equal(b.blocks,blocks+Number(guard),id);
+      const events=m.events.filter(e=>e.mat && e.outcome);
+      assert.equal(events.length,1,id);
+      const [e]=events;
+      assert.deepEqual([e.move,e.outcome,e.attacker??e.slot,e.defender??e.target],[id,outcome,seat,1-seat]);
+      assert.ok(e.t>inputTick);
+      assert.equal(e.impulse,guard?.36:0);
+      results.push({id,type:'defended',seat,path:path+' · '+(guard?'Hold Guard':roll.name),
+        tick:e.t,inputTick,outcome});
+    }
+  }
+  return results;
+}
+
 function ground(seat,record,observe){
   for(const open of [false,true]){
-    const expected=open?['standing_stomp','knee_drop','seated_kick','rolling_elbow']:
-      ['elbow_drop','leg_drop','head_plunge','mount'];
-    for(const [i,id] of expected.entries()){
-      const f=matFixture(seat,open);
-      const {a,b,m,tick,wait}=f;
-      const tip=guidance(m,a,{}, {},b);
-      assert.ok(tip.mat);
-      const choices=callChoices(m,a,b,tip,false,null,false,open);
-      const call=choices[i];
-      assert.notEqual(call.enabled,false);
-      const hp=b.hp;
-      f.trace(observe,id);
-      tick(call.command);
-      assert.equal(a.action,id);
-      assert.equal(b.action,id);
-      wait(140);
-      assert.equal(a.mode,'ready',id);
-      record(id,'alternative',(open?'Open Rules':'Singles')+' · '+call.name,contact(f,id,1,hp));
+    for(const [i,id] of matBanks[Number(open)].entries()){
+      const f=startMat(seat,open,i,id,observe);
+      f.wait(140);
+      assert.equal(f.a.mode,'ready',id);
+      record(id,'alternative',f.path,contact(f,id,1,f.hp));
     }
   }
   for(const [act,id] of [['punch','mat_right'],['headbutt','mat_headbutt'],['slam','mat_elbow']]){

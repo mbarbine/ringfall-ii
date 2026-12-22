@@ -6,7 +6,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {Vector3} from 'three';
 import {poseCard} from '../src/ensemble.js';
 import {preload,fittedActor} from './grip-continuity.mjs';
-import {probeRoutes} from './combat-route-probes.mjs';
+import {probeRoutes,probeMatDefenses} from './combat-route-probes.mjs';
 import {packSample} from './combat-motion-review.mjs';
 
 const path=new URL('../docs/research/combat-atlas/fitted-data.js',import.meta.url);
@@ -20,15 +20,17 @@ async function collect(){
   // Run authority first, before loading rigs. No rendering or match mutation
   // can supply an event, change seat order or choose the end of a fixture.
   const runs=[];
-  const observations=probeRoutes((id,seat,start)=>{
+  const observe=(id,seat,start)=>{
     const frames=[];
     runs.push({id,seat,start,frames});
     return m=>{frames.push(m)};
-  }).filter(o=>['action','impact','held','alternative','other','apron'].includes(o.type));
+  };
+  const observations=probeRoutes(observe).filter(o=>['action','impact','held','alternative','other','apron'].includes(o.type));
+  observations.push(...probeMatDefenses(observe));
   assert.equal(observations.length,runs.length);
   const fitted=[];
   for(const [index,{id:requested,seat,start,frames}] of runs.entries()){
-    const {tick,path:command,type,comparison:id=requested,action=id,lag=0}=observations[index];
+    const {tick,path:command,type,comparison:id=requested,action=id,lag=0,inputTick,outcome}=observations[index];
     assert.deepEqual([requested,seat],[observations[index].id,observations[index].seat]);
     const contact=tick+lag;
     const actors=frames[0].players.map(f=>f.id);
@@ -46,14 +48,14 @@ async function collect(){
         if(m.tick>end)break;
         poseCard(rigs,m);
         if((m.tick-start)%stride && Math.abs(m.tick-tick)>1 && Math.abs(m.tick-contact)>1 &&
-           m.tick!==ready && m.tick!==end)continue;
+           m.tick!==inputTick && m.tick!==ready && m.tick!==end)continue;
         poses.push([joints(rigs[seat]),joints(rigs[1-seat])]);
         ticks.push(m.tick);
       }
       assert.equal(ticks.at(-1),end,id);
       assert.ok(ticks.includes(tick)&&ticks.includes(contact));
       const packed=packSample({id,context:'Input fixture',ticks,frames:poses});
-      fitted.push({id,seat,pair:[actors[seat],actors[1-seat]],type,...(type==='other'?{comparedFor:requested}:{}),command,action,tick,contact,ready,ticks,...packed});
+      fitted.push({id,seat,pair:[actors[seat],actors[1-seat]],type,...(type==='other'?{comparedFor:requested}:{}),command,action,tick,contact,ready,...(outcome?{inputTick,outcome}:{}),ticks,...packed});
     }finally{for(const rig of rigs)rig.release()}
     frames.length=0;
   }

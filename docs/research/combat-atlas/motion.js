@@ -138,7 +138,8 @@ function start() {
     }
     if(track.value==='archive')return row;
     const run=runs[Number(track.value.slice(4))];
-    return {...run,name:map.get(run.id)?.name??run.id,source:run.type==='impact'?'Surface event':'Command run'};
+    return {...run,name:map.get(run.id)?.name??run.id,source:run.outcome==='block'?'Blocked':run.outcome==='evade'?'Evaded':
+      run.type==='impact'?'Surface event':'Command run'};
   }
   function paint(select, updateText) {
     const card = select.closest('article'), row = map.get(select.value), sample=current(select);
@@ -164,7 +165,9 @@ function start() {
         };
         events.append(button);
       };
-      const eventLabel=sample.id==='event:pressure'?'Hold':sample.id==='event:drag'?'Drag':
+      if(sample.inputTick)jump(sample.outcome==='block'?'Guard':'Roll',sample.inputTick);
+      const eventLabel=sample.outcome==='block'?'Blocked':sample.outcome==='evade'?'Evaded':
+        sample.id==='event:pressure'?'Hold':sample.id==='event:drag'?'Drag':
         sample.type==='impact'?'Surface':'Hit';
       jump(eventLabel,sample.tick);
       if(sample.contact!==sample.tick)jump('Landing',sample.contact);

@@ -23,7 +23,8 @@ import {gripDefense} from "./grip-defense.js";
 import {groundDefenseCalls} from "./ground-defense-calls.js";
 import {heldPiece} from "./environment.js";
 import {guidance} from "./controls.js";
-import {objectContext} from "./object-context-calls.js";
+import {groundShortcut} from "./ground-control-preview.js";
+import {objectContext,canOfferGroundLift} from "./object-context-calls.js";
 import {arenaContextCalls,arenaGripCalls} from "./arena-context-calls.js";
 import {previewContextTarget} from "./context-target.js";
 
@@ -42,6 +43,7 @@ const mat=[
   call("Elbow drop","punch"),call("Leg drop","kick"),
   call("Head plunge","kick",0,0,true),call("Mount","punch",0,0,true)
 ];
+const matIds=["elbow_drop","leg_drop","head_plunge","mount"];
 const landingCalls=[
   ["leg_drop",call("Leg drop","kung")],
   ["mount",call("Mount","smack")],
@@ -160,16 +162,25 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   if(f.mode==="mat" && f.action==="mount" && !f.matPlay?.bridge && f.age<87)return ride;
   if(tip.mat) {
     if(f.mode!=="ready")return [];
-    if(tip.grab==="Pull out")return [call("Pull feet","grapple"),...(arena??[])].slice(0,4);
+    if(tip.grab==="Pull out")return [groundShortcut(m,f,p,call("Pull feet","grapple"),"pull_out"),...(arena??[])].slice(0,4);
     const climb=arena?.find(option=>option.name==="Climb corner");
     // Preserve the primary ground buttons while exposing the explicit inward
     // climb that can coexist with Cover at a turnbuckle.
-    if(guard && tip.grab==="Drag")return [call("Hair drag","grapple"),call("Lift","prop"),mat[2],climb??mat[3]];
+    const drop=i=>groundShortcut(m,f,p,mat[i],matIds[i]);
+    if(guard && tip.grab==="Drag"){
+      const lift=call("Lift","prop");
+      if(m.version>=39 && !canOfferGroundLift(m,f,p)){
+        lift.enabled=false;
+        lift.reason="Move closer to lift";
+      }
+      return [groundShortcut(m,f,p,call("Hair drag","grapple"),"hair_drag"),lift,drop(2),climb??drop(3)];
+    }
     if(localGround&&!guard){
-      const choices=groundCalls(m,f,p,matOption(m,f,p),localGround);
+      const choices=groundCalls(m,f,p,matOption(m,f,p),localGround)
+        .map(o=>groundShortcut(m,f,p,o,o.id,localGround));
       if(choices.some(o=>o.enabled))return choices;
     }
-    return climb?[climb,...mat.slice(1)]:mat;
+    return [climb??drop(0),drop(1),drop(2),drop(3)];
   }
   if(arena)return arena;
   if(!["ready","attack"].includes(f.mode) || f.flight || f.airFrom ||

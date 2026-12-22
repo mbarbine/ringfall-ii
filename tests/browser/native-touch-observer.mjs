@@ -47,3 +47,31 @@ export async function withinTouchDeadline(operation,label,timeoutMs=3000){
 
 export const readNativeTouch=page=>withinTouchDeadline(
   ()=>page.evaluate(()=>window.frwfNativeTouchEvidence?.()??null),'Native-touch observation');
+
+// Read the actual hit target on every press. A locator tap can spend the
+// deadline on scrolling and compositor round trips after trusted delivery.
+// Use one native gesture, with no retry, synthetic dispatch or forced click.
+export function primaryTouchPoint(action){
+  const buttons=document.querySelectorAll('#game .buttons [data-control="'+action+'"]');
+  if(buttons.length!==1)throw Error('Expected one primary '+action+' control');
+  const button=buttons[0];
+  if(button.matches(':disabled')||button.closest('[inert],[aria-disabled="true"]')||
+      !button.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))
+    throw Error('Unavailable primary '+action+' control');
+  const rect=button.getBoundingClientRect();
+  const x=Math.round(rect.x+rect.width/2),y=Math.round(rect.y+rect.height/2);
+  const hit=document.elementFromPoint(x,y);
+  if(!rect.width||!rect.height||!hit||!button.contains(hit))
+    throw Error('Obstructed primary '+action+' control');
+  return {x,y};
+}
+
+export async function tapPrimary(page,action,timeoutMs=5000){
+  const deadline=performance.now()+timeoutMs;
+  const {x,y}=await withinTouchDeadline(()=>page.evaluate(primaryTouchPoint,action),
+    'Primary '+action+' target',timeoutMs);
+  const remaining=deadline-performance.now();
+  if(remaining<=0)throw Error('Touch target read exceeded '+timeoutMs+'ms');
+  await withinTouchDeadline(()=>page.touchscreen.tap(x,y),'Primary '+action+' tap',remaining);
+  return {x,y};
+}

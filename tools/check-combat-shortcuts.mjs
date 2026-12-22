@@ -52,6 +52,10 @@ try{
       Object.assign(f,{x:0,z:-1.35,angle:0});
       Object.assign(other,{x:0,z:.55,mode:'down',age:30,duration:180,landed:true,angle:0});
     }
+    if(kind==='tired')f.stamina=12;
+    if(kind==='edge'){f.z=-3.86;other.z=-3.37}
+    // Simulate a state change between painting and the next physical press.
+    window.exhaust=()=>{f.stamina=12};
     const draw=()=>paint(m,f,other,{},null,false,false,open);
     window.play=n=>{
       const min=m.tick;
@@ -73,6 +77,46 @@ try{
  };
  for(const s of [0,1]){
   const advance=n=>p.evaluate(n=>play(n),n);
+  const start=kind=>p.evaluate(([k,s])=>init(k,s),[kind,s]);
+  const rejected=async(index,reason)=>{
+    const button=p.locator('#calls button').nth(index-1);
+    if(reason){
+      assert.ok(await button.isDisabled());
+      assert.match(await button.getAttribute('aria-label'),reason);
+    }else assert.ok(await button.isEnabled());
+    if(s)await p.keyboard.press('Digit'+index);
+    else {
+      // A real tap on the disabled surface must not leak a standing attack.
+      const box=await button.boundingBox();
+      await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+    }
+    assert.deepEqual(await advance(1),[]);
+    assert.equal((await p.evaluate(()=>state())).mode,'ready');
+  };
+  await start('tired');
+  for(const i of [1,2,3,4])await rejected(i,/Needs [0-9]+ stamina/);
+  await start('standard');
+  await p.evaluate(()=>exhaust());
+  await rejected(3);
+  await start('edge');
+  await rejected(1,/clear landing/);
+  // Recreate the exact edge before each press. One tick separates the pair.
+  await start('edge');
+  await rejected(4,/clear landing/);
+  await start('edge');
+  await press('Leg drop',s);
+  assert.deepEqual(await advance(110),['leg_drop']);
+  await start('standard');
+  await p.keyboard.down('KeyI');
+  await advance(1);
+  await rejected(2,/closer to lift/);
+  await press('Hair drag',s);
+  await advance(1);
+  await p.keyboard.up('KeyI');
+  const hair=await p.evaluate(()=>state());
+  assert.equal(hair.mode,'mat');
+  assert.ok(hair.events.some(([type,id])=>type==='clutch'&&id==='hair_drag'));
+  await advance(90);
   const grip=async(kind='grip')=>{
     await p.evaluate(([k,s])=>init(k,s),[kind,s]);
     await p.keyboard.press('KeyL');
@@ -148,5 +192,5 @@ try{
   }
  }
  assert.deepEqual(errors,[]);
- console.log('30/30 touch/keyboard command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
+ console.log('38/38 touch/keyboard command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
 }finally{await b.close()}

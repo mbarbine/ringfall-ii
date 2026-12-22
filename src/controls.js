@@ -97,6 +97,7 @@ export function runwayAdvice(m,p,keys,mobile) {
 
 // Use the same eligibility checks for the prompt and the resulting action.
 import {groundedDefenseCue} from "./grounded-defense-cue.js";
+import {groundEntryAdvice} from "./ground-control-preview.js";
 import {matKick} from "./mat-exchange.js";
 export function guidance(m, f, keys, aim={},target) {
   const archived=archivedGuidance(m.version);
@@ -116,6 +117,10 @@ export function guidance(m, f, keys, aim={},target) {
     canCover(m,f,other);
   const opt=finishCorner?undefined:matOption(m,f,other);
   if(opt || f.matPlay) {
+    if(m.version>=39 && opt?.body && !f.matPlay)return {
+      mat:true,action:canCover(m,f,other)?"Cover":"Action",guard:"Guard",open:false,
+      ...groundEntryAdvice(m,f,other,aim)
+    };
     const defend=f.mode==="grounded", play=f.matPlay;
     if(m.version===39 && play?.id==="mount" && play.freestyle){
       const cue=freeMountCue(m,f.slot,defend),tick=Math.floor(f.age)+1;

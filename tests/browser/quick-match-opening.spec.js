@@ -3,11 +3,12 @@ import {test,expect} from "@playwright/test";
 import {appendFile,writeFile} from 'node:fs/promises';
 import {readSourceIdentity} from './source-identity.mjs';
 import {openingCard,pinQuickOpeningSeed,readQuickOpeningBooking} from './quick-opening-booking.mjs';
-import {observeNativeTouch,readNativeTouch,withinTouchDeadline} from './native-touch-observer.mjs';
+import {observeNativeTouch,readNativeTouch,withinTouchDeadline,tapPrimary} from './native-touch-observer.mjs';
 
 // Native timing evidence must not include per-action capture load.
 test.use({trace:{mode:'on',screenshots:false,snapshots:false,sources:true,attachments:true}});
 
+const tapTimeoutMs=5000;
 const software=process.env.FRWF_SOFTWARE_COMPOSITOR==='1';
 const describeError=error=>({name:error?.name??'Error',message:error?.message??String(error),stack:error?.stack??null});
 
@@ -62,7 +63,7 @@ for(const device of ["keyboard","touch"]){
     try{
       await writeFile(progressPath,'');
       await record('started',{...source,browser:browser.version(),device,softwareCompositor:software,
-        overallTimeoutMs:180000,tapTimeoutMs:5000,clockTimeoutMs:18000});
+        overallTimeoutMs:180000,tapTimeoutMs,clockTimeoutMs:18000});
       context=await browser.newContext({baseURL,hasTouch:touch,isMobile:touch,
         viewport:touch?{width:390,height:844}:{width:960,height:540}});
       page=await context.newPage();
@@ -103,11 +104,12 @@ for(const device of ["keyboard","touch"]){
           stage=`batch ${batch} input ${i}`;
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
-          // Persist the request before actionability can wait on a hidden result-screen control.
+          // Record the attempt before reading the target, even on an early result screen.
           await record('native-input-requested');
-          if(touch)await page.locator('.buttons [data-control="'+(i%2?"punch":"kick")+'"]').tap({timeout:5000});
+          let point;
+          if(touch)point=await tapPrimary(page,action,tapTimeoutMs);
           else await page.keyboard.press(i%2?"j":"k");
-          const completed={action,requestedAtMs,completedAtMs:performance.now()-began};
+          const completed={action,requestedAtMs,completedAtMs:performance.now()-began,...(point?{point}:{})};
           batchRecord.inputs.push(completed);completedNativeInputs++;pendingInput=null;
           await record('native-input-completed',{batch,index:i,...completed});
           await page.waitForTimeout(250);
