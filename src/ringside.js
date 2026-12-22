@@ -6,6 +6,7 @@ import { contactZone } from "./impact.js";
 import { playStands,showVisitor } from "./stands.js";
 import { ContactLight } from "./contact-light.js";
 import { crowdHeat } from "./crowd.js";
+import { drawFrontRow } from "./front-row.js";
 import { cinematicSpray, compactSprayStride, sprayAccent, standingContactCue, standingMarkedScale } from "./impact-spray.js";
 
 const fragmentSteel=new T.Color(0x87909a),fragmentWood=[0x99673b,0xc09158,0x76502c].map(c=>new T.Color(c));
@@ -379,6 +380,10 @@ export function crowdReaction(decoration, m, reduced, actors=[],compact=false) {
   playStands(decoration,m,buzz,reduced);
   decoration.gallery?.draw(m,buzz,reduced,impact,compact);
   showVisitor(decoration,m,reduced);
+  if(m.version>=39) {
+    drawFrontRow(decoration,m,buzz,reduced);
+    return;
+  }
   decoration.fans.forEach(({ group, base, angle, idle, cheer }, i) => {
     const delayed =
       age -

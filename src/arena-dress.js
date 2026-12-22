@@ -1,8 +1,9 @@
 // src/arena-dress.js
-import {targets} from "./wild-card.js";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {displayName} from "./creations.js";
+import {arenaSignage,signageText} from "./arena-signage.js";
+import {fitSignageLine} from "./signage-type.js";
 
 const color=value=>"#"+value.toString(16).padStart(6,"0");
 const compact=arena=>arena.quality==="performance" || arena.touchDisplay.matches;
@@ -135,7 +136,8 @@ export function dressCorners(arena,v,steel,leather) {
   }
 }
 
-// All four strips share a single canvas upload. No per-frame text raster.
+// All four strips share a single canvas upload. The registered count and
+// broadcast call agree with the house board; no frame-rate flashing raster.
 export function apronLights(arena,v) {
   const texture=canvasMap(1024,96),g=texture.image.getContext("2d");
   const led=new T.MeshBasicMaterial({map:texture,toneMapped:false});
@@ -146,34 +148,37 @@ export function apronLights(arena,v) {
     board.rotation.y=i*Math.PI/2;
   }
   let previous;
+  arena.apronPaints=0;
+  arena.apronCue=null;
   return (m,reduced)=>{
-    const contact=m.events.findLast(e=>m.tick>=e.t && m.tick-e.t<55 &&
-      (["throw","signature","break","dive-hit"].includes(e.type) || e.flight || e.flurry || e.wire || e.mountFinish || e.pressure===3));
     const a=m.players[0],b=m.players[1];
     if(!a || !b)return;
-    const race=m.race && targets[m.options.contract];
-    const center=contact?.label??(race?m.race.scores[0]+"  /  "+race.name+"  /  "+m.race.scores[1]:"FRWF   /   RINGFALL II");
-    const step=contact && !reduced ? Math.floor((m.tick-contact.t)/6) : -1;
-    const left=displayName(a),right=displayName(b);
-    const line=[left,center,right,step,Math.ceil(a.hp),Math.ceil(b.hp)].join("|");
+    const cue=arenaSignage(m),center=cue.short;
+    const caption=cue.score||(cue.kind==="result"?"MATCH RESULT":cue.count!=null?"OFFICIAL COUNT":cue.priority?"LIVE FROM FRONT ROYAL":"FRONT ROYAL / VIRGINIA");
+    const left=signageText(displayName(a),40),right=signageText(displayName(b),40);
+    const line=[left,center,right,caption,Math.ceil(a.hp),Math.ceil(b.hp)].join("|");
+    arena.apronCue={kind:cue.kind,title:cue.title,short:center,sub:caption,slot:cue.slot,team:cue.team,count:cue.count,t:cue.t,event:cue.event?.n??null,priority:cue.priority};
     if(previous===line)return;
     previous=line;
-    g.fillStyle="#121316";g.fillRect(0,0,1024,96);
+    arena.apronPaints++;
+    g.fillStyle="#10141b";g.fillRect(0,0,1024,96);
     g.fillStyle=color(v.color);g.fillRect(0,0,1024,4);
     g.fillStyle=color(v.accent);g.fillRect(512,0,512,4);
     for(let i=0;i<2;i++) {
       const w=Math.max(0,Math.min(1,(i?b:a).hp/100))*273;
       g.fillStyle=i?color(v.accent):color(v.color);
-      g.fillRect(i?1002-w:22,75,w,7);
+      g.fillRect(i?1002-w:22,79,w,6);
     }
-    if(step>=0)for(let i=-1;i<=1;i+=2) {
-      g.fillStyle="#f9c894";g.fillRect(507+i*(step+1)*55,0,10,6);
-    }
-    g.textAlign="center";g.fillStyle=contact?"#ffb571":"#f3e7ce";
-    g.font="italic 900 44px sans-serif";g.fillText(center.toUpperCase(),512,63,395);
-    g.font="800 32px sans-serif";g.fillStyle="#ffefe3";
-    g.fillText(left.toUpperCase(),157,56,267);g.fillText(right.toUpperCase(),867,56,267);
-    g.fillStyle="#05050744";for(let y=0;y<96;y+=4)g.fillRect(0,y,1024,1);
+    g.fillStyle="#56616d";g.fillRect(307,20,1,59);g.fillRect(716,20,1,59);
+    g.fillStyle=cue.count!=null?"#ffe6a5":cue.kind==="miss"||cue.kind==="block"?"#bbd7e7":cue.priority?"#ffbd83":"#f3e7ce";
+    const headline=fitSignageLine(g,center,512,62,383,{size:43,minSize:27,weight:"italic 900",align:"center"});
+    g.fillStyle="#b8c0c8";
+    fitSignageLine(g,caption,512,23,381,{size:15,minSize:12,weight:"800",align:"center"});
+    g.fillStyle="#ffefe3";
+    const names=[fitSignageLine(g,left,157,54,268,{size:32,minSize:23,weight:"800",align:"center"}),
+      fitSignageLine(g,right,867,54,268,{size:32,minSize:23,weight:"800",align:"center"})];
+    g.fillStyle="#05050730";for(let y=0;y<96;y+=4)g.fillRect(0,y,1024,1);
+    arena.apronLines={headline,names};
     texture.needsUpdate=true;
   };
 }

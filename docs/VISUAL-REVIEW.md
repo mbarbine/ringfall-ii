@@ -24,6 +24,8 @@ Open HTML from full extracted checkout with companion rendered data; GitHub may 
 
 ## Review rubric
 
+The [referee, crowd and signage review](evidence/arena-life-2026-12-21.md) adds actual native-bout stills, silent frame sequences, matched baseline cameras and ordinary-input journeys to the saved visual review package. Its page labels compact/full crowd density separately from motion and records native versus post-result presentation ticks.
+
 - Normal-speed actual play first: input continuity, no frozen pose, unnatural loop, snap or obstruction.
 - Then multi-angle phase review: approach, anticipation, grip/load, contact/release, receiver recoil/fall, recovery. Inspect both performers.
 - Geometry: final bone positions relative to body, boot plant, slide, palm grip, floor clearance and head, mesh/cloth/hair/props. Solver residual not skin contact proof.

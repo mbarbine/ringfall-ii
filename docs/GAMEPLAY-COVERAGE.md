@@ -55,6 +55,8 @@ Example (NOT RUN): GRIP-SLAM-01 at reciprocal settled grip with zero remaining s
 
 ## Human and release acceptance
 
+[Arena life coverage](evidence/arena-life-2026-12-21.md) covers existing official calls, individual/team spectator reactions, sign ownership and board outcomes. Native seeded bouts, component/rig checks, normal-input browser journeys and selected-camera stills remain separate denominators; the pass does not add reviewed combat-move IDs or qualify physical devices.
+
 Ten deliberate eligible punch/kick edges = ten individually rendered attempts, not ten guaranteed hits. All authored animations preserved; unsupported input maps only to existing legal action or explicit refusal/recovery. Require 60 Hz, ordinary eligible press-to-start p95 ≤100 ms, no unexplained freezes/charges/drops/severe snaps, all existing modes and five venues. [Testing](TESTING.md), [visual review](VISUAL-REVIEW.md), [roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [gap ledger](CURRENT-STATE.md). Original 660 distinct moves / 1,000 approved clips targets remain after freeze; no count inflation.
 
 ## Contextual action discovery — P0 acceptance

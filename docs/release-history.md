@@ -4,6 +4,12 @@
 
 Each section records its own release. Controls, eligibility and test claims below are historical. Use the current guides above when playing, validating or deploying. The original [match desk](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/match-desk.jpg), [exhibition frame](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.jpg), [exhibition film](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/exhibition.mp4) and [Dome Powerbomb](https://github.com/mbarbine/plathorm-FRWF-2/blob/865e93bc765072eff39ed38477cc478ae14c7976/docs/media/dome-powerbomb.mp4) document earlier builds.
 
+## Arena life pass · 0.5.1 · rules 39
+
+December 21, 2026. The owner-directed referee, crowd and signage pass gives the existing arena distinct event-driven reactions. The official distinguishes registered counts, shoulder-up, rope escapes, interruptions and results; fans retain booking-specific preferences and support tag partners; handheld signs keep five voices while the house board, apron and ribbons agree on the recorded outcome. Repeated attacks reduce novelty and a reversal after pressure can earn a rally. Reduced motion retains useful calls and text.
+
+Rear posters/walls and low ribbon screens now clear the audience, lettering uses measured widths, and unchanged text avoids repeated texture uploads. These are presentation changes under existing rules. The [evidence record](evidence/arena-life-2026-12-21.md) identifies source, checks, browser inputs, review cameras and remaining device/production limits; this note alone is not deployment or release qualification.
+
 ## Contact Repair · 0.5.1 · rules 39
 
 This revision combines [main through `75a5a692`](https://github.com/mbarbine/plathorm-FRWF-2/commit/75a5a69279adc0535ffa30df0b7cf814a897bfd6) with Contact Repair `d9b9a70` and separately captured room changes. See the [source review](branch-review.md) for provenance and the [0.5.1 validation record](evidence/0.5.1-validation.md) for checks, remaining gaps and publication status.

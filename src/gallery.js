@@ -1,8 +1,9 @@
 // src/gallery.js
 import {tourShirts} from "./band-shirts.js";
-import {spectator,blocksView} from "./audience.js";
+import {blocksView} from "./audience.js";
 import {studio} from "./ultra.js";
 import {crowdAttention,fanResponse} from "./crowd.js";
+import {crowdIdentity,applyFanEmotion} from "./crowd-personality.js";
 import * as T from "three";
 import anchors from "./data/crowd-anchors.json" with {type:"json"};
 import {dressStand,seatShadows,terracePose,showInstance,reactToPlay} from "./terrace.js";
@@ -76,6 +77,9 @@ export function buildGallery(group,scene,v,id) {
   seats.forEach((seat,index)=>seat.index=index);
   let lastSeed,lastCount;
   const attentionFrame={},fanCue={};
+  const review={tick:0,activeInstances:0,reacting:0,compact:false,reduced:false,moods:{},samples:[]};
+  const sampleSeats=new Set(Array.from({length:8},(_,i)=>Math.floor(i*seats.length/8)));
+  const samplePool=Array.from({length:8},()=>({}));
   const merch=tourShirts();
   const washLight={value:new T.Vector3()};
   const shadows=seatShadows(group,seats);
@@ -124,7 +128,7 @@ export function buildGallery(group,scene,v,id) {
         lastSeed=m.options.seed;lastCount=m.players.length;
         for(const {members,kit} of batches){
           members.forEach((s,n)=>{
-            const fan=s.fan=spectator(lastSeed,s.index,lastCount);
+            const fan=s.fan=crowdIdentity(lastSeed,s.index,lastCount,s);
             const dye=colors[Math.floor(fan.tint*colors.length)];
             // Old tour shirts vary from charcoal to washed burgundy.
             const wash=fan.outfit<.67?.13+.29*fan.look:1;
@@ -135,8 +139,11 @@ export function buildGallery(group,scene,v,id) {
       }
       const who=event && (m.players[event.target]??m.players[event.slot]);
       // Sample the shared observed-event timeline once for this gallery.
-      const directed=m.version>=39&&!reduced&&!compact&&studio.crowd>0;
+      const directed=m.version>=39&&studio.crowd>0;
       if(directed)crowdAttention(m,attentionFrame);
+      review.tick=m.tick;review.seed=m.options.seed;review.activeInstances=review.reacting=0;
+      review.compact=!!compact;review.reduced=!!reduced;review.samples.length=0;
+      for(const kind of Object.keys(review.moods))review.moods[kind]=0;
       const t=m.tick/60;
       const pulse=event?.slamPower?event.slamPower*Math.exp(-Math.max(0,m.tick-event.t)/24):0;
       washLight.value.set(reduced?0:t,reduced?0:heat,reduced?0:pulse);
@@ -145,7 +152,7 @@ export function buildGallery(group,scene,v,id) {
         p.mode==="throw" || p.mode==="carrier" || p.inside || p.stepIn?.drive);
       const attention=m.players[m.result?.winner]??(flight||watchLift||who||m.players[0]);
       const count=m.pin?1-(m.pin.age%60)/60:0;
-      const cheer=m.result && !reduced?Math.min(1,(m.tick-m.result.tick)/23):0;
+      const cheer=!reduced?(directed?attentionFrame.celebrate:m.result?Math.min(1,Math.max(0,(m.tick-m.result.tick)/23)):0):0;
       for(const {members,angles,forward,body,mesh,i,scale,y} of batches) {
         let n=0;
         for(const s of members) {
@@ -153,21 +160,21 @@ export function buildGallery(group,scene,v,id) {
           const fan=s.fan,phase=fan.phase;
           const read=directed ? fanResponse(attentionFrame,s,phase,fanCue) : undefined;
           const cue=read ? read.cue : event;
-          const support=cue && (cue.attacker??cue.slot)===fan.favorite && cue.kind!=="miss";
+          const support=read?read.support:cue && (cue.attacker??cue.slot)===fan.favorite && cue.kind!=="miss";
           const energy=fan.energy*studio.crowd;
           const near=attention?Math.max(0,1-Math.hypot(s.x-attention.x,s.z-attention.z)/3.8):0;
           const dt=who?t-event.t/60-.029*Math.hypot(s.x-who.x,s.z-who.z)-.071*s.row-fan.delay:-1;
           const reaction=read ? Math.min(1,read.strength*1.65) : dt>0?Math.min(1,dt*7)*Math.exp(-Math.max(0,dt-.42)*2):0;
           const ahead=flight?Math.min(1,Math.max(0,(flight.age-s.row*3-(n%6))/11)):0;
           const wave=!read && event?.type==="surface" && dt>0?Math.max(0,1-dt*1.45)*near:0;
-          const cheerFor=m.result?.winner===fan.favorite?1:.12;
+          const cheerFor=directed?(read.support?1:.12):m.result?.winner===fan.favorite?1:.12;
           const enthusiasm=fan.quiet?.52:1;
           const settle=reduced || studio.crowd===0;
           // Keep the selected cue, allegiance and reaction from main; scale only the added terrace envelope.
           if(read){const gain=Math.min(1,Math.max(0,energy*enthusiasm));read.strength*=gain;read.anticipation*=gain;}
-          terracePose(t*fan.tempo,phase,Math.min(1,(heat+ahead*.34)*energy*enthusiasm),
+          terracePose(t*fan.tempo,phase,Math.min(1,(heat*(read?.engagement??1)+ahead*.34)*energy*enthusiasm),
             Math.min(1,Math.max(reaction,wave)*energy*(support?1.2:.55)),near,
-            cheer*cheerFor,settle?0:count,settle,gesture,read);
+            cheer*cheerFor,settle?0:read?(read.kind==="count"?read.strength*(support?1:.3):0):count,settle,gesture,read);
           if(!settle){
             // Anticipation is personal. The different timing offsets keep
             // adjacent rows from accidentally forming a synchronized wave.
@@ -225,11 +232,24 @@ export function buildGallery(group,scene,v,id) {
             else reactToPlay(gesture,cue?.type,Math.min(1,reaction*energy*enthusiasm),
               near,support,t*fan.tempo+phase);
           }
+          applyFanEmotion(gesture,read,1,settle);
+          if(directed) {
+            review.activeInstances++;if(read.strength>.08)review.reacting++;
+            review.moods[read.mood]=(review.moods[read.mood]??0)+1;
+            if(sampleSeats.has(s.index)) {
+              const sample=samplePool[review.samples.length];
+              Object.assign(sample,{seat:s.index,section:fan.section,favorite:fan.favorite,
+                x:s.x,z:s.z,mood:read.mood,kind:read.kind,strength:read.strength,event:read.event,
+                novelty:cue?.novelty??1,comeback:read.comeback});
+              review.samples.push(sample);
+            }
+          }
           angles.setXYZW(n,gesture.left,gesture.right,-gesture.leftElbow,-gesture.rightElbow);
           forward.setXYZW(n,gesture.leftForward,gesture.rightForward,gesture.leftYaw,gesture.rightYaw);
           const height=scale*fan.stature;
+          const observed=directed && read.strength>.08?(read.cue??attentionFrame):attentionFrame;
           const watch=(m.version>=26 && n%4===0 && attention?.target!=null?
-            m.players[attention.target]:null)??(directed && !flight && !watchLift ? attentionFrame : attention);
+            m.players[attention.target]:null)??(directed && !flight && !watchLift ? observed : attention);
           let look=watch?Math.atan2(watch.x-s.x,watch.z-s.z)-s.yaw:0;
           if(!settle && !watchLift && !flight)
             look+=Math.sign(fan.look-.5)*.88*(1-reaction)*Math.max(0,Math.sin(t*.83+phase))**12;
@@ -248,6 +268,11 @@ export function buildGallery(group,scene,v,id) {
         mesh.count=n;
         body.needsUpdate=angles.needsUpdate=forward.needsUpdate=mesh.instanceMatrix.needsUpdate=true;
       }
+    },
+    review(){
+      const snapshot=structuredClone(review);
+      for(const [mood,count] of Object.entries(snapshot.moods))if(!count)delete snapshot.moods[mood];
+      return snapshot;
     },
     release(){
       merch?.dispose();shadows.release();platform.dispose();base.dispose();trim.dispose();

@@ -338,7 +338,9 @@ export class Arena {
         id === "turkey_dome" ? art.surfaces.timber : art.surfaces.concrete,
         7,
       );
-      this.box(0, 2.7, rear - 1.2, 36, 7.2, 0.26, back).userData.sightline=true;
+      // The rear terrace reaches beyond the truss. Put its backdrop behind
+      // the people so a reverse angle cannot slice through their heads.
+      this.box(0, 2.7, rear - (v.ring?1.85:1.2), 36, 7.2, 0.26, back).userData.sightline=true;
       for (const side of [-1, 1])
         this.box(side * (x + (v.ring?8.05:5.7)), 2.4, -2, 0.23, 6.5, 27, back).userData.sightline=true;
     }
@@ -391,7 +393,7 @@ export class Arena {
         screen,
         (i - 2.5) * 2.1,
         2.08,
-        rear + 0.04,
+        rear + (v.ring?-1.6:.04),
       );
     }
     if (id==="yard") {
@@ -406,7 +408,7 @@ export class Arena {
     }
     if (id === "turkey_dome" || id === "yard") {
       for (let i = -5; i <= 5; i++) {
-        this.box(i * 1.7, 1.35, rear - 0.3, 1.6, 4, 0.25, wood).userData.sightline=true;
+        this.box(i * 1.7, 1.35, rear - (v.ring?1.85:.3), 1.6, 4, 0.25, wood).userData.sightline=true;
       }
       if (id === "turkey_dome")
         for (const side of [-1, 1])
@@ -556,6 +558,9 @@ export class Arena {
     this.bellTime=atBell?(this.bellTime??0)+dt*60:0;
     const poseTick=atBell?this.bellTime:m.tick;
     const house=atBell?{...m,tick:poseTick}:m;
+    Object.assign(this.presentationFrame??={}, {tick:m.tick,poseTick,seed:m.options.seed,
+      venue:m.options.venue,rules:m.version,phase:m.phase,showcase:m.showcase??null,
+      replay:!!replayEvent});
     if(m.royalArrival!=null)this.arrival??=royalArrival(this.scene);
     this.arrival?.(this.actors,m.players,m.royalArrival,this.minimizeMotion.matches);
     if (this.poseTick !== poseTick) {

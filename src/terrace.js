@@ -50,6 +50,13 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
       out.crouch+=recoil*.07;
       out.leftForward+=recoil*.75;out.rightForward+=recoil*.68;
       out.leftElbow+=recoil*.45;out.rightElbow+=recoil*.42;
+    } else if((cue.kind==="nearfall" || cue.kind==="miss") && cue.mood==="relief") {
+      // The escaping wrestler's own section exhales and applauds while the
+      // pinning wrestler's supporters retain the hands-to-head reaction.
+      out.leftForward+=amount*.38;out.rightForward+=amount*.42;
+      out.leftYaw+=amount*.19;out.rightYaw-=amount*.19;
+      out.leftElbow+=amount*.22;out.rightElbow+=amount*.25;
+      out.lean+=amount*.07;
     } else if(cue.kind==="nearfall" || cue.kind==="miss") {
       // Disbelief brings hands toward the face; it is visibly distinct from
       // a successful slam or an automatic arm raise on every contact.
