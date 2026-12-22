@@ -5,7 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -23,7 +23,7 @@ jobs:
       - run: npm run test:rooms
   node24-parity:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -48,6 +48,9 @@ jobs:
       - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Verify combat routes and motion evidence
+        if: matrix.shard == 1
+        run: npm run test:combat-review
       - run: npm run test:browser -- --fully-parallel --workers=1 --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v7.0.2
         if: always()

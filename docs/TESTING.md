@@ -53,6 +53,41 @@ After installing dependencies and Playwright Chromium, run `npm run test:combat-
 
 The isolated browser fixtures use the shortcut DOM, simulated starting positions and the normal match stepper. Full match entry, live rooms, real devices and visual signoff remain separate checks.
 
+### December 22 bin contact and native touch evidence
+
+[Bin sweep contact qualification](evidence/bin-contact-2026-12-22.md) records the
+matched baseline/candidate geometry, continuity and full-input evidence. Run
+`node --test tests/object-strike-contact.test.js tests/bin-final-use-presentation.test.js tests/portable-next-command.test.js tests/segment-triangle-distance.test.js tests/prop-presentation.test.js`
+for the exact selected-leg triangle distance, unchanged chair controls, shared
+clock envelope and first legal follow-through command. The 120 mm centreline
+limit is separate from skin/cloth separation and a convincing low Guard.
+
+`tools/capture-portable-contact.mjs` captures both shipping props through native
+pickup, hit/Guard/miss and recovery frames. Use `FRWF_CAPTURE_SEAT=1` for the
+other attacking seat and `FRWF_CHROMIUM` for an installed Chromium. The
+`object-context-actions.spec.js` journey now includes the actual **Bin sweep**
+shortcut alongside chair sweep and bin overhead. It retains native pickup,
+placement, strike, recovery and subsequent throw assertions.
+
+The Quick Match opening test requires all 32 native inputs and the original
+clock checks. Its passive touch observer records trusted pointer/touch order,
+matching pointer identities, cancellation, held pointers and event timing.
+The opening tests retain action traces, sources, attachments and ordinary
+test screenshots, with per-action trace screenshots and DOM snapshots
+disabled to reduce capture load during input measurement. Diagnostic reads,
+attachment work and cleanup have deadlines. A legitimate
+match result before input 32 remains a failed opening gate. Quick Match uses
+its default singles/standard/normal/Dome settings; advanced desk selections do
+not change that entry path. Software Chromium is not physical-device or
+normal-frame-rate acceptance.
+
+The hosted Game acceptance workflow runs `npm run test:combat-review` once on
+browser shard 1, after the existing Chromium install. The gate still stops on
+failure and does not regenerate evidence.
+Both native jobs have a 90-minute budget after the full local baseline took
+more than 63 minutes including its 252-match fight card. Browser jobs retain
+15 minutes; all existing test commands and individual deadlines remain.
+
 ### December 22 control and motion checks
 
 The local Node 24.24.0 pass used the [712126f8 baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/712126f8e7372a895ccfb894714a15b642298397) and the accompanying changes. Chromium 158 ran the built match desk at 960 × 540 with software rendering. Run the same scenarios from a checkout with the standard dependencies and Chromium installed.

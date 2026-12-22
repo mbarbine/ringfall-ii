@@ -152,7 +152,8 @@ async function healthy(page,log){
   return r;
 }
 
-for(const kind of ['chair','bin'])test(kind+' pickup, drop, placement, strike and throw remain discoverable with More closed',async({page},info)=>{
+for(const [kind,verb] of [['chair','sweep'],['bin','overhead'],['bin','sweep']])
+test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverable with More closed',async({page},info)=>{
   test.setTimeout(software?600000:300000);
   const log=monitor(page),journey=[];
   try{
@@ -182,8 +183,8 @@ for(const kind of ['chair','bin'])test(kind+' pickup, drop, placement, strike an
 
     const target=(await report(page)).latest.players[1];
     await walkTo(page,target.x-1.28,target.z,.15);
-    const move='env_'+kind+'_'+(kind==='chair'?'sweep':'overhead');
-    const strike=await tapCall(page,name+(kind==='chair'?' sweep':' overhead'),'punch',move);
+    const move='env_'+kind+'_'+verb;
+    const strike=await tapCall(page,name+' '+verb,'punch',move);
     const strikeVisual=await visualMove(page,move,strike.started);
     await expect.poll(async()=>count(await report(page),'gear-hit'),poll).toBe(count(strike.before,'gear-hit')+1);
     await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');

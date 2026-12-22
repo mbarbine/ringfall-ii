@@ -51,3 +51,17 @@ export function overheadPresentation(f,move,rules=f?.rules){
  const active=1-recover;
  return {contact,load,strike,active,pitch:.15+(-1.02*load+1.54*strike)*active};
 }
+
+// The recorded negative sweep direction has a qualified low-contact curve.
+// Keep the positive direction's existing final-use break handoff unchanged.
+// Sample one bounded envelope for body transfer and the two-wrist dock.
+export function binSweepReach(f,move,rules=f?.rules){
+ if(!(rules>=39)||f?.mode!=="attack"||!move||move.id!==f.action||
+    move.environment?.kind!=="bin"||move.environment?.verb!=="sweep"||
+     f.objectMove?.side!==-1||
+    !Number.isFinite(f.age)||!Number.isFinite(move.anticipationDuration)||!Number.isFinite(move.recoveryDuration)||
+    !(move.anticipationDuration>0)||!(move.recoveryDuration>0))return 0;
+ const contact=Math.ceil(move.anticipationDuration*60);
+ const ease=t=>{const u=clamp(t);return u*u*(3-2*u);};
+ return ease(f.age/contact)*(1-ease((f.age-contact-3)/(move.recoveryDuration*60)));
+}

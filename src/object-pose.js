@@ -5,7 +5,7 @@ import {Vector3,Quaternion} from "three";
 import {aimAt,solveChain} from "./contact.js";
 import {smooth} from "./motion.js";
 import {moves} from "./league.js";
-import {overheadPresentation} from "./prop-presentation.js";
+import {overheadPresentation,binSweepReach} from "./prop-presentation.js";
 
 const target=new Vector3(),current=new Vector3(),center=new Vector3(),pole=new Vector3();
 const handle=new Vector3(),reachDelta=new Vector3();
@@ -59,6 +59,10 @@ export function objectBody(actor,f,gear) {
   pivot.position.y-=.12*drive;
   pivot.position.x+=p.side*.057*drive;
   pivot.position.z+=.085*follow*(1-recover);
+  // The named bin sweep reaches the recorded low-contact lane with its
+  // weight behind both handles. Author this before planted-foot and hand IK,
+  // from the native clock, so misses and replay seeks keep the same arc.
+  if(p.kind==="bin")pivot.position.z+=.28*binSweepReach(f,moves[f.action],actor.rules);
 }
 
 export function objectHands(actor,f,gear) {

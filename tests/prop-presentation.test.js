@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Box3, Euler, Vector3} from "three";
-import {settlePresentation,gripYaw,supportHeight} from "../src/prop-presentation.js";
+import {settlePresentation,gripYaw,supportHeight,binSweepReach} from "../src/prop-presentation.js";
+import {moves} from '../src/league.js';
 
 test("dropped prop support uses actual rotated bounds and is seekable",()=>{
  const bounds=new Box3(new Vector3(-.4,0,-.3),new Vector3(.4,.9,.3));
@@ -25,4 +26,31 @@ test("held prop yaw tracks the wrist span in either facing direction",()=>{
    assert.ok(Math.abs(gripYaw(right,left,facing)-facing)<1e-9);
  }
  assert.equal(gripYaw({x:0,z:0},{x:0,z:0},.7),.7);
+});
+
+test('bin low-sweep support is bounded, continuous and sampled without history',()=>{
+ const f={mode:'attack',action:'env_bin_sweep',age:0,objectMove:{side:-1}},move=moves.env_bin_sweep;
+ const samples=Array.from({length:53},(_,age)=>binSweepReach({...f,age},move,39));
+ assert.equal(samples[0],0);assert.equal(samples[Math.ceil(move.anticipationDuration*60)],1);
+ assert.equal(samples.at(-1),0);
+ assert.ok(samples.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+ assert.ok(samples.slice(1).every((v,i)=>Math.abs(v-samples[i])<.084));
+ assert.deepEqual(samples,Array.from({length:53},(_,i)=>binSweepReach({...f,age:52-i},move,39)).reverse());
+ for(const rules of [30,31,38])assert.equal(binSweepReach({...f,age:18},move,rules),0);
+ for(const id of ['env_chair_sweep','env_bin_overhead','prop_throw'])
+  assert.equal(binSweepReach({...f,action:id,age:18},moves[id],39),0);
+ for(const age of [NaN,Infinity,-Infinity])assert.equal(binSweepReach({...f,age},move,39),0);
+ for(const key of ['anticipationDuration','recoveryDuration'])for(const value of [0,-1,NaN,Infinity])
+  assert.equal(binSweepReach({...f,age:18},{...move,[key]:value},39),0);
+ assert.equal(binSweepReach({mode:'attack',age:18},undefined,39),0);
+ assert.equal(binSweepReach({...f,mode:'ready',age:18},move,39),0);
+});
+
+test('bin low-sweep support preserves unqualified or missing recorded directions',()=>{
+ const f={mode:'attack',action:'env_bin_sweep',age:18},move=moves.env_bin_sweep;
+ assert.equal(binSweepReach(f,move,39),0);
+ assert.equal(binSweepReach({...f,objectMove:null},move,39),0);
+ for(const side of [1,0,2,undefined,null,NaN,Infinity,-Infinity,'-1'])
+  assert.equal(binSweepReach({...f,objectMove:{side}},move,39),0);
+ assert.equal(binSweepReach({...f,objectMove:{side:-1}},move,39),1);
 });

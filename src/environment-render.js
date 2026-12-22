@@ -1,7 +1,7 @@
 import {chairGrip,chairPalm} from "./object-pose.js";
 import {moves} from "./league.js";
 import {debrisCount,debrisPose} from "./debris-pose.js";
-import {settlePresentation,gripYaw,supportHeight,overheadPresentation} from "./prop-presentation.js";
+import {settlePresentation,gripYaw,supportHeight,overheadPresentation,binSweepReach} from "./prop-presentation.js";
 import * as T from "three";
 import { clearDebris, canvasMarks } from "./canvas-marks.js";
 import { equipment } from "./environment.js";
@@ -282,6 +282,7 @@ export function drawEquipment(set, m, actors, reduced=false) {
         // The existing action-specific pitch still gives the prop its swing.
         model.rotation.y=gripYaw(leftWrist,rightWrist,p.angle);
         model.rotation.z=0;
+        if(obj.kind==="bin")model.rotation.x-=.32*binSweepReach(p,moves[p.action],m.version);
       }
       if(m.version>=39 && obj.kind==="chair" && paired &&
          chairPalm(actor,-1,leftWrist) && chairPalm(actor,1,rightWrist)){

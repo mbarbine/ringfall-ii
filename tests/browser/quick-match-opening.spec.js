@@ -2,6 +2,10 @@
 import {test,expect} from "@playwright/test";
 import {appendFile,writeFile} from 'node:fs/promises';
 import {readSourceIdentity} from './source-identity.mjs';
+import {observeNativeTouch,readNativeTouch,withinTouchDeadline} from './native-touch-observer.mjs';
+
+// Native timing evidence must not include per-action capture load.
+test.use({trace:{mode:'on',screenshots:false,snapshots:false,sources:true,attachments:true}});
 
 const software=process.env.FRWF_SOFTWARE_COMPOSITOR==='1';
 const describeError=error=>({name:error?.name??'Error',message:error?.message??String(error),stack:error?.stack??null});
@@ -26,6 +30,7 @@ async function readFailureState(page){
               insideTarget:element.contains(hit)}:null};
         };
         return {clock:document.querySelector('#clock')?.textContent??null,
+          nativeTouch:window.frwfNativeTouchEvidence?.()??null,
           overlay:{hidden:overlay?.hidden??null,title:document.querySelector('#overlay-title')?.textContent??null,
             kicker:document.querySelector('#overlay-kicker')?.textContent??null,
             description:document.querySelector('#overlay-text')?.textContent??null},
@@ -45,7 +50,7 @@ for(const device of ["keyboard","touch"]){
     const progressPath=info.outputPath('quick-opening-progress.ndjson');
     const errors=[],progress=[],secondaryErrors=[],began=performance.now();
     let context=null,page=null,stage='setup',failure=null,primaryFailed=false,secondaryFailure=null;
-    let finalClock=null,diagnostic=null,pendingInput=null,completedNativeInputs=0;
+    let finalClock=null,diagnostic=null,nativeTouch=null,pendingInput=null,completedNativeInputs=0;
     const retainSecondary=(operation,error)=>{
       secondaryErrors.push({operation,...describeError(error)});
       secondaryFailure??=error;
@@ -60,6 +65,7 @@ for(const device of ["keyboard","touch"]){
       context=await browser.newContext({baseURL,hasTouch:touch,isMobile:touch,
         viewport:touch?{width:390,height:844}:{width:960,height:540}});
       page=await context.newPage();
+      if(touch)await page.addInitScript(observeNativeTouch);
       page.on("pageerror",e=>errors.push(e.message));
       await page.goto("/");
       await expect(page.locator(".hero-actions").getByRole("button")).toHaveCount(1);
@@ -108,6 +114,21 @@ for(const device of ["keyboard","touch"]){
       }
       stage='final clock progress';await record('stage');
       await expect.poll(async()=>finalClock=await seconds(),{timeout:18000}).toBeLessThan(294);
+      if(touch){
+        nativeTouch=await readNativeTouch(page);
+        const down=nativeTouch.events.filter(event=>event.type==='pointerdown'&&event.trusted);
+        const up=nativeTouch.events.filter(event=>event.type==='pointerup'&&event.trusted);
+        const actions=Array.from({length:32},(_,index)=>index%2?'punch':'kick');
+        const phases=nativeTouch.events.filter(event=>event.trusted&&
+          (event.type==='pointerdown'||event.type==='pointerup'));
+        expect(phases.map(event=>[event.type,event.action])).toEqual(actions.flatMap(action=>
+          [['pointerdown',action],['pointerup',action]]));
+        expect(down.map(event=>event.action)).toEqual(actions);
+        expect(up.map(event=>event.action)).toEqual(actions);
+        expect(up.map(event=>event.pointerId)).toEqual(down.map(event=>event.pointerId));
+        expect(nativeTouch.events.filter(event=>event.type==='pointercancel'||event.type==='touchcancel')).toEqual([]);
+        expect(nativeTouch.activePointers).toEqual([]);
+      }
       expect(errors).toEqual([]);
       stage='complete';await record('complete',{finalClock,errors});
     }catch(error){
@@ -115,20 +136,23 @@ for(const device of ["keyboard","touch"]){
       try{await record('failure',{error:describeError(error)});}catch(secondary){retainSecondary('failure log',secondary);}
       try{diagnostic=page?await readFailureState(page):{unavailable:'Page was not created'};}
       catch(secondary){diagnostic={unavailable:describeError(secondary)};retainSecondary('failure diagnosis',secondary);}
+      nativeTouch??=diagnostic?.nativeTouch??null;
       try{await record('failure-state',{diagnostic});}catch(secondary){retainSecondary('diagnostic log',secondary);}
       throw error;
     }finally{
       // The incremental file survives even if a global timeout prevents these attachments.
       try{
-        await info.attach('quick-opening-progress-log',{path:progressPath,contentType:'application/x-ndjson'});
-        await info.attach('quick-opening-progress',{body:JSON.stringify({
+        await withinTouchDeadline(()=>info.attach('quick-opening-progress-log',{
+          path:progressPath,contentType:'application/x-ndjson'}),'Progress-log attachment');
+        await withinTouchDeadline(()=>info.attach('quick-opening-progress',{body:JSON.stringify({
           ...source,browser:browser.version(),device,softwareCompositor:software,
           durationMs:performance.now()-began,stage,progress,finalClock,errors,pendingInput,completedNativeInputs,
-          failure:failure?describeError(failure):null,diagnostic,secondaryErrors,
-          scope:'32 native inputs with four 18-second batch clock checks and the original final clock target. Native tap completion does not prove attack acceptance. An early result is not a passing substitute.'
-        },null,2),contentType:'application/json'});
+          failure:failure?describeError(failure):null,diagnostic,nativeTouch,secondaryErrors,
+          scope:'32 native inputs with four 18-second batch clock checks and the original final clock target. Touch requires 32 trusted down/up pairs without cancellation or a held pointer. Delivery and native call completion do not prove attack acceptance. An early result is not a passing substitute.'
+        },null,2),contentType:'application/json'}),'Progress-summary attachment');
       }catch(error){retainSecondary('progress attachment',error);}
-      try{await context?.close();}catch(error){retainSecondary('context close',error);}
+      try{await withinTouchDeadline(()=>context?.close(),'Touch context close',5000);}
+      catch(error){retainSecondary('context close',error);}
       if(secondaryErrors.length){
         try{await record('secondary-errors',{secondaryErrors});}catch{}
       }

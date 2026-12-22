@@ -79,6 +79,23 @@ In the [Yard table replay](motion.html#env_table_crash,env_chair_crash), choose 
 
 [Carry regressions](../../../tests/table-material.test.js) run the eight releases from each seat. Running powerslam, powerbomb, Death Valley driver, gorilla press slam and jackhammer break the table 13, 14, 17, 19 and 22 ticks before landing in this setup. Side toss, Olympic slam and suplex miss the board. For the powerbomb, hiding just the break ID in a presentation copy changes the measured recoil in both seats. With reduced motion the same four receiver landmarks match throughout the test window.
 
+### Bin sweep contact follow-through
+
+The [December 22 contact pass](../../evidence/bin-contact-2026-12-22.md) refines
+the already reachable negative-side bin sweep with one authored native-clock envelope.
+Exact finite selected-leg segment-to-prop-triangle checks cover both seats of
+two body pairs, with hit and Guard outcomes. The 120 mm centreline limit,
+command IDs and authority remain unchanged. Skin/cloth separation and the
+high-arm Guard response remain open. The subsequent positive-side sweep and
+break branch retain their upstream presentation, verified by native two-use
+sequences; their inherited release discontinuity still needs work.
+
+The fitted update changes only the two `env_bin_sweep` pose rows; the other
+106 rows remain byte-identical. It preserves all 108 runs, 52 IDs, 2,170 paired
+samples and their command/contact/recovery metadata. All **66 exact-ID gaps**
+retain their existing status. The new native follow-through and ordinary Bin
+sweep browser checks improve evidence for an existing route.
+
 ### Fitted command runs
 
 The [viewer](motion.html) opens on a fitted command run where one exists. Select **Motion source** on either card to change seats or return to the archive. A disputed ID shows a warning and identifies the comparison by its real event ID. **Compare shared archive** restores the historical samples on both sides. The slider synchronizes sample indices by percentage. Use each card’s event buttons for exact ticks.
@@ -223,7 +240,7 @@ node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused `npm run test:combat-review` gate includes 77 tests and checks the generated evidence before both browser runs. The probes recorded 150 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 30 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
+The focused `npm run test:combat-review` gate includes 82 tests and checks the generated evidence before both browser runs. The probes recorded 150 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 30 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
 The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 
