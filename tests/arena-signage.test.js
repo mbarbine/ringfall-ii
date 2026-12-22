@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
+import {venues} from "../src/league.js";
 import {arenaSignage,fanSignage,signIdentity,signageText,signageEventLimit} from "../src/arena-signage.js";
 
 const match=(extra={})=>createMatch({ids:["chad","dale"],rules:39,seed:17,...extra});
@@ -12,6 +13,27 @@ function freeze(value){
     Object.freeze(value);for(const item of Object.values(value))freeze(item);
   }
   return value;
+}
+
+function nativeAerial(seat,act,id,outcome){
+  const m=match({mode:"singles",spacing:"footwork-v3",directRoutes:"ring-v1"});
+  const a=m.players[seat],b=m.players[1-seat];
+  const run=(attack={},defense={})=>step(m,{[seat]:attack,[1-seat]:defense});
+  Object.assign(a,{x:venues.dome.x-.35,z:venues.dome.z-.35});
+  Object.assign(b,{x:2.2,z:1.4});
+  run({act:"action",x:-1,z:-1});
+  assert.equal(a.mode,"perched");
+  for(let i=0;i<30;i++)run();
+  run({act});
+  assert.equal(a.action,id);
+  let event;
+  for(let i=0;i<140&&!event;i++){
+    run({},outcome==="miss"?{x:-1,z:1,run:true}:outcome==="block"?{guard:true}:{});
+    event=m.events.find(e=>e.move===id&&e.outcome);
+  }
+  assert.ok(event,"The ordinary launch and defense inputs resolved a native aerial");
+  assert.equal(event.outcome,outcome);
+  return {m,event};
 }
 
 test("native cover calls display only registered counts and clear the same-tick practice retry",()=>{
@@ -101,6 +123,44 @@ test("blocked, missed and incomplete spectacle contacts never get a landed headl
   assert.equal(arenaSignage(m).kind,"venue");
   m.events=[hit()];
   assert.equal(arenaSignage(m).kind,"signature");
+});
+
+for(const seat of [0,1])test(`native aerial hit, miss and guard records reach the board for seat ${seat+1}`,()=>{
+  for(const [act,id] of [["kick","aerial_kick"],["punch","aerial_elbow"],["grapple","frog_splash"],["jump","aerial"]]){
+    for(const outcome of ["hit","miss","block"]){
+      const {m,event}=nativeAerial(seat,act,id,outcome),before=structuredClone(m);
+      const cue=arenaSignage(m);
+      assert.equal(cue.kind,outcome==="hit"?"dive-hit":outcome,id+" / "+outcome);
+      assert.equal(cue.slot,outcome==="block"?1-seat:seat);
+      assert.equal(cue.t,event.t);
+      assert.equal(cue.short,outcome==="hit"?"AIR TIME":outcome==="block"?"BLOCKED":"MISSED");
+      assert.deepEqual(m,before,"Reading the recorded contact leaves match authority untouched");
+      m.tick=event.t-1;
+      assert.equal(arenaSignage(m).kind,"venue","Future contact must not appear while seeking backward");
+      m.tick=event.t;
+      assert.deepEqual(arenaSignage(m),cue);
+      m.tick=event.t+(outcome==="hit"?120:96);
+      assert.equal(arenaSignage(m).kind,"venue","The completed call expires without another event");
+    }
+  }
+});
+
+test("failed aerial calls preserve official priority while ordinary strike failures stay quiet",()=>{
+  for(const outcome of ["miss","block"]){
+    const {m,event}=nativeAerial(0,"kick","aerial_kick",outcome);
+    m.events.unshift({n:-2,t:event.t-21,type:"count",slot:0,target:1,label:"2"},
+      {n:-1,t:event.t-20,type:"near-fall",slot:1,target:0});
+    assert.equal(arenaSignage(m).short,"STILL TWO","A newer failed aerial cannot erase the near-fall");
+    m.pin={attacker:1,defender:0,age:61};
+    m.events.push({n:100,t:event.t-1,type:"count",slot:1,target:0,label:"1"});
+    assert.equal(arenaSignage(m).short,"ONE","An active registered count has priority over both highlights");
+  }
+  const m=match();m.tick=120;
+  for(const outcome of ["miss","block"]){
+    m.events=[{n:1,t:100,type:outcome,slot:outcome==="block"?1:0,target:outcome==="block"?0:1,
+      attacker:0,defender:1,move:"jab",outcome}];
+    assert.equal(arenaSignage(m).kind,"venue","A routine jab does not headline the arena");
+  }
 });
 
 test("results and scored falls have priority and keep the recorded contract score visible",()=>{

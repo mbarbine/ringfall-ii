@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {Vector3} from "three";
+import {Vector3,ShaderLib} from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {buildActor} from "../src/actors.js";
 import {createMatch,step} from "../src/simulation.js";
@@ -278,4 +278,87 @@ test("snap, rewind and reduced motion retain the rendered call and matched bone 
     sample({...m,options:{...m.options,format:"brawl"}});
     assert.equal(ref.presentation.visible,false);
   } finally {ref.release();}
+});
+
+test("a fresh training snap cannot inherit count visibility while an ordinary release still eases upright",async()=>{
+  const ref=await official(),m=cover();
+  try {
+    for(let i=0;i<130 && (m.pin?.age??0)<60;i++)step(m,[i===0?{act:"action"}:{},{}]);
+    assert.equal(m.pin?.age,60);
+    const counted=freeze(structuredClone(m));
+    followOfficial(ref,m,0,0,1/60,true,false);
+    assert.equal(ref.referee.visible,true);assert.equal(ref.crouch,1);
+    while(m.pin)step(m,[{},{}]);
+    const before=structuredClone(m);
+    followOfficial(ref,m,0,0,1/60,false,false);
+    assert.equal(ref.referee.visible,true,"continuous release retains its visible rise");
+    assert.ok(ref.crouch>0 && ref.crouch<1);
+    const practice=createMatch({mode:"training",drill:"throw",seed:17});
+    const practiceBefore=structuredClone(practice);
+    followOfficial(ref,counted,0,0,1/60,true,false);
+    followOfficial(ref,practice,0,0,1/60,true,false);
+    assert.equal(ref.referee.visible,false,"a new scene cannot show the prior count posture");
+    assert.equal(ref.presentation.visible,false);assert.equal(ref.crouch,0);
+    followOfficial(ref,practice,0,0,1/60,false,false);
+    assert.equal(ref.referee.visible,false);
+    // Archive presentation keeps its previous visibility transition.
+    followOfficial(ref,counted,0,0,1/60,true,false);
+    followOfficial(ref,{...practice,version:38},0,0,1/60,true,false);
+    assert.equal(ref.referee.visible,true);
+    assert.deepEqual(m,before);assert.deepEqual(practice,practiceBefore);
+  } finally {ref.release();}
+});
+
+test("idle, count and rising eyes compensate only for the head turn applied by the fitted pose",async()=>{
+  const ref=await official(),m=cover();
+  try {
+    for(let i=0;i<130 && (m.pin?.age??0)<60;i++)step(m,[i===0?{act:"action"}:{},{}]);
+    assert.equal(m.pin?.age,60);
+    const idle=createMatch({seed:17}),called=at(createMatch({seed:17}),"rope-save");
+    for(const [match,reduced,crouch] of [[idle,true,0],[idle,false,0],[m,false,0],[m,true,0],[called,false,.6]]) {
+      ref.referee.position.set(-1,0,-1);ref.referee.rotation.y=Math.PI/2;ref.crouch=crouch;
+      const before=structuredClone(match),b=refereeBeat(match,reduced,match.pin);
+      followOfficial(ref,match,0,0,0,false,reduced);
+      const d=match.players[match.pin?.defender];
+      const tx=d?d.x-Math.sin(d.angle)*1.43:b?.watch?.x??0;
+      const tz=d?d.z-Math.cos(d.angle)*1.43:b?.watch?.z??0;
+      const gaze=Math.atan2(tx-ref.referee.position.x,tz-ref.referee.position.z)-ref.referee.rotation.y;
+      const head=b?.call?Math.max(-.46,Math.min(.46,Math.atan2(Math.sin(gaze),Math.cos(gaze))))*(1-ref.crouch):0;
+      const expected=Math.sin(gaze-head)*.86;
+      for(const surface of ref.rig.surfaces)assert.ok(Math.abs(surface.look.value.x-expected)<1e-10,
+        JSON.stringify({reduced,pin:!!match.pin,crouch,actual:surface.look.value.x,expected}));
+      assert.deepEqual(match,before);
+    }
+  } finally {ref.release();}
+});
+
+test("the fitted official's exposed cuffs use neutral kit while Vex and live irises keep their own materials",async()=>{
+  const bytes=await readFile(new URL("../public"+art.fighters.vex.model,import.meta.url));
+  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),"");
+  const athlete=buildActor("vex",scene),ref=fitOfficial(buildActor("vex",scene));
+  const compile=surface=>{
+    const shader={...ShaderLib.standard,uniforms:{}};
+    surface.mesh.material.onBeforeCompile(shader);
+    return shader;
+  };
+  try {
+    const base=compile(athlete.surfaces[0]),surface=ref.rig.surfaces[0];
+    const before=surface.mesh.geometry.attributes.position.array.slice();
+    const fitted=compile(surface);
+    // The original green/cyan sportswear must not leak below a striped cuff.
+    for(const name of ["frTeam","frTrim"]){
+      assert.ok(fitted.uniforms[name].value.toArray().every(value=>value<=.04),name+" stays charcoal");
+      assert.notDeepEqual(fitted.uniforms[name].value.toArray(),base.uniforms[name].value.toArray());
+    }
+    assert.equal(fitted.uniforms.frLook,surface.look);
+    assert.equal(fitted.uniforms.frIris,surface.iris);
+    assert.match(fitted.fragmentShader,/stripe/);
+    assert.match(fitted.fragmentShader,/frIris/);
+    assert.deepEqual(surface.mesh.geometry.attributes.position.array,before);
+    const again=compile(athlete.surfaces[0]);
+    for(const name of ["frTeam","frTrim"])
+      assert.deepEqual(again.uniforms[name].value.toArray(),base.uniforms[name].value.toArray());
+    assert.ok(base.uniforms.frTeam.value.g>.9);
+    assert.notEqual(athlete.surfaces[0].mesh.material,surface.mesh.material);
+  } finally {ref.release();athlete.release();}
 });

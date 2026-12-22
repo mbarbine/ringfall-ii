@@ -53,6 +53,8 @@ The owner-directed freeze and execution overlay govern sequencing. The adopted [
 
 ## Existing implementation archive
 
+[Arena polish](evidence/arena-polish-2026-12-22.md) closes referee uniform/gaze/reset defects, count-allegiance poses, native aerial failure signs and explicit apron results on the latest integrated main.
+
 [Match desk recovery and Kinetic timing](evidence/kinetic-timing.md) covers the complete Worker asset check, missed grabs, CPU reactions, landing traction and paired motion.
 
 [Kinetic pickups and crowd rendering](evidence/kinetic-pickups.md) compares Atlas and Wrecking Ball in matched replays and measures how much work the crowd renderer saves after camera cuts.

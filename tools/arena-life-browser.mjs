@@ -26,8 +26,23 @@ try {
   await page.goto('http://127.0.0.1:4197/tools/arena-life-lab.html');
   await page.waitForFunction(()=>window.reviewReady,null,{timeout:90000});
   const reports=[];
-  const picks=JSON.parse(await fs.readFile('test-results/arena-life/native-bouts.json','utf8'));
-  const plan=process.env.FRWF_REVIEW_CONFIRM==='1'?
+  const picks=JSON.parse(await fs.readFile(path.join(root,'test-results/arena-life/native-bouts.json'),'utf8'));
+  const bookingFor=(venue,seed)=>{
+    const bout=picks.find(b=>b.options.venue===venue&&b.options.seed===seed);
+    assert.ok(bout,'Record the native booking before rendering: '+venue+'/'+seed);
+    return bout;
+  };
+  const momentTick=(bout,kind)=>{
+    const tick=kind==='result'?bout.tick:bout.picks[kind]?.t;
+    assert.ok(Number.isFinite(tick),'The recorded booking has no '+kind+': '+bout.options.venue+'/'+bout.options.seed);
+    return tick;
+  };
+  const plan=process.env.FRWF_REVIEW_POLISH==='1'?
+    [{venue:'dome',seed:89,kind:'count',offset:30,views:['crowd','referee','board']},
+      {venue:'dome',seed:89,kind:'count',offset:30,quality:'cinema',views:['crowd']},
+      {venue:'dome',seed:89,kind:'count',offset:30,reduced:true,views:['crowd','referee']},
+      {venue:'dome',seed:89,kind:'near-fall',offset:30,views:['wide','referee','board']},
+      {venue:'dome',seed:89,kind:'result',offset:48,views:['wide','referee']}]:process.env.FRWF_REVIEW_CONFIRM==='1'?
     [{venue:'dome',seed:89,kind:'near-fall',offset:30,views:['board','reverse']},
       {venue:'dome',seed:89,kind:'count',offset:12,views:['reverse']}]:process.env.FRWF_REVIEW_BASELINE==='1'?
     [{venue:'dome',seed:89,kind:'near-fall',offset:30,views:['wide','referee','crowd','board']}]:
@@ -44,8 +59,8 @@ try {
   for(const item of plan) {
     const booking=JSON.stringify({ids:['chad','dale'],venue:item.venue,seed:item.seed,reduced:!!item.reduced,quality:item.quality??'performance'});
     if(booking!==previous){await page.evaluate(o=>window.arenaLifeReview.load(o),JSON.parse(booking));previous=booking;}
-    const bout=picks.find(b=>b.options.venue===item.venue&&b.options.seed===item.seed);
-    const tick=(item.kind==='result'?bout.tick:bout.picks[item.kind].t)+item.offset;
+    const bout=bookingFor(item.venue,item.seed);
+    const tick=momentTick(bout,item.kind)+item.offset;
     for(const view of item.views) {
       const report=await page.evaluate(({tick,view})=>window.arenaLifeReview.seek(tick,view),{tick,view});
       assert.equal(report.authorityUnchanged,true,'Arena presentation mutated native match');
@@ -66,12 +81,15 @@ try {
   }
   const films=[];
   if(process.env.FRWF_REVIEW_FILM==='1'){
+    // Recenter the film on this source's observed shoulder-up. A later
+    // simulation revision may move the same booking to a different tick.
+    const startTick=Math.max(0,momentTick(bookingFor('dome',89),'near-fall')-60);
     for(const view of ['referee','crowd']){
       await page.evaluate(()=>window.arenaLifeReview.load({ids:['chad','dale'],venue:'dome',seed:89,quality:'performance'}));
       const folder=path.join(out,'film-'+view),frames=[];
       await fs.mkdir(folder,{recursive:true});
       for(let frame=0;frame<45;frame++){
-        const state=await page.evaluate(({frame,view})=>frame===0?window.arenaLifeReview.seek(4544,view):window.arenaLifeReview.advance(4,view),{frame,view});
+        const state=await page.evaluate(({frame,view,startTick})=>frame===0?window.arenaLifeReview.seek(startTick,view):window.arenaLifeReview.advance(4,view),{frame,view,startTick});
         assert.equal(state.authorityUnchanged,true);
         await page.screenshot({path:path.join(folder,'frame-'+String(frame).padStart(3,'0')+'.png'),timeout:30000});
         frames.push(state);

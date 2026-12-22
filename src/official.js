@@ -35,6 +35,9 @@ export function fitOfficial(rig) {
     mat.roughness=.73;
     mat.onBeforeCompile=(shader,renderer)=>{
       athleteShader.call(mat,shader,renderer);
+      // The skin shader also supplies sportswear below the stripe cuffs.
+      // Keep that lining neutral without recoloring the source athlete.
+      for(const name of ["frTeam","frTrim"])shader.uniforms[name].value.setRGB(.010,.013,.021);
       shader.uniforms.stature={value:size};
       shader.vertexShader="varying vec3 suit; uniform float stature;\n"+shader.vertexShader.replace(
         "#include <begin_vertex>",`#include <begin_vertex>
@@ -214,6 +217,9 @@ export function officialPose(ref,clock,weight,step,pace,beatPose) {
 
 export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const r=ref.referee;
+  // A seek or new match owns its visibility before any previous count can
+  // keep the official on screen. Continuous releases still ease upright.
+  if(m.version>=39 && snap && !pin)ref.crouch=0;
   r.visible=!m.showground&&(m.options.mode!=="training" || !!pin || ref.crouch>.04)&&m.options.format!=="brawl";
   if(!r.visible){ref.presentation={visible:false,call:null,tick:m.tick};return;}
   const b=refereeBeat(m,reduced,pin);
@@ -297,9 +303,8 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   const diff=target-r.rotation.y;
   r.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(snap?1:1-Math.exp(-dt*13));
   const gaze=Math.atan2((b?.watch?.x??tx)-r.position.x,(b?.watch?.z??tz)-r.position.z)-r.rotation.y;
-  const headTurn=m.version>=39?clamp(Math.atan2(Math.sin(gaze),Math.cos(gaze)),-.46,.46):0;
+  const headTurn=m.version>=39 && b?.call?clamp(Math.atan2(Math.sin(gaze),Math.cos(gaze)),-.46,.46):0;
   const blink=Math.exp(-(((m.tick+67)%247-120)**2)/6);
-  for(const surface of ref.rig.surfaces)surface.look.value.set(Math.sin(gaze-headTurn)*.86,blink);
   if(b?.call)b.gaze=headTurn;
   const lower=pin?smooth(((pin.entry??36)-6)/29) *
     (1-smooth((r.position.distanceTo(mark)-.08)/.85)):0;
@@ -308,6 +313,10 @@ export function followOfficial(ref,m,cx,cz,dt,snap,reduced,pin=m.pin) {
   // A slow renderer still shows the palm touching on the first count.
   const weight=Math.max(ref.crouch,pin ? smooth((pin.age-22)/27) : 0);
   ref.crouch=weight;
+  // Count and reduced-idle poses have no head turn. During the rise, only
+  // the applied fraction of that turn should be removed from the iris aim.
+  const appliedHeadTurn=headTurn*(1-weight);
+  for(const surface of ref.rig.surfaces)surface.look.value.set(Math.sin(gaze-appliedHeadTurn)*.86,blink);
   officialPose(ref,pin?.age??0,weight,Math.sin(ref.travel*6.35),reduced?0:Math.min(1,ds/Math.max(.001,dt*2)),b);
   // Read-only renderer evidence: these calls describe the pose, never a new
   // official rule or a command that can change the match.

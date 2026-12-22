@@ -6,6 +6,10 @@ import {smooth} from "./motion.js";
 // Match-clock gestures. A spectator follows a nearby fall before reacting
 // to the rest of the stand. The same seek always reaches the same pose.
 export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out={},cue) {
+  // A count receipt makes the covered wrestler's section anxious. Keep the
+  // counting stroke with the fans whose observed response is to count along.
+  const countAlong=cue?.mood==null || cue.mood==="count";
+  const countBeat=countAlong?count:0;
   const tribe=Math.floor(phase*5.17)%7;
   const side=Math.sin(phase)>.1?1:-1;
   const clock=reduced?0:t;
@@ -21,7 +25,7 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
   const gather=tribe===1 || tribe===6;
   const lift=roar*(.69+.31*Math.cos(phase));
   const shout=tense?.24+.65*cycle+.11*heat:0;
-  const rhythm=gather?Math.min(1,.42+.4*heat+.29*cycle+count):0;
+  const rhythm=gather?Math.min(1,.42+.4*heat+.29*cycle+countBeat):0;
   const brace=Math.max(shout,flinch);
   const up=tribe===3?lift*.94:0;
   const call=pump?Math.max(lift,cycle*.61):0;
@@ -37,8 +41,8 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
   out.rightForward=swing+.04-sway+up*2.42+(side>0?call*2.13:0);
   out.leftYaw=inward-.18*up;
   out.rightYaw=-inward+.18*up;
-  out.lean=lean+.13*count+.11*rhythm-.34*flinch-.10*lift;
-  out.crouch=.035+.022*Math.sin(phase)+.065*count+.078*flinch-.025*lift;
+  out.lean=lean+.13*countBeat+.11*rhythm-.34*flinch-.10*lift;
+  out.crouch=.035+.022*Math.sin(phase)+.065*countBeat+.078*flinch-.025*lift;
   out.rock=sway+side*.043*call;
   if(cue && !reduced) {
     const amount=cue.strength,anticipation=cue.anticipation;
@@ -64,7 +68,7 @@ export function terracePose(t,phase,heat,shock,near,celebrate,count,reduced,out=
       out.leftElbow+=amount*.65;out.rightElbow+=amount*.62;
       out.leftYaw+=amount*.14;out.rightYaw-=amount*.14;
       out.lean-=amount*.15;out.rock+=side*amount*.05;
-    } else if(cue.kind==="count") {
+    } else if(cue.kind==="count" && countAlong) {
       out.rightForward+=amount*1.15;out.rightElbow+=amount*.36;
       out.lean+=amount*.12;out.crouch+=amount*.035;
     } else if(cue.kind==="rally") {

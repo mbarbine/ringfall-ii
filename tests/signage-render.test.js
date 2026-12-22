@@ -26,7 +26,7 @@ function localDocument(fn){
   const saved=globalThis.document;globalThis.document={createElement:canvas};
   try{return fn();}finally{if(saved===undefined)delete globalThis.document;else globalThis.document=saved;}
 }
-const match=()=>createMatch({rules:39,ids:["chad","dale"],seed:17});
+const match=(extra={})=>createMatch({rules:39,ids:["chad","dale"],seed:17,...extra});
 function boardArena(){
   const map={image:canvas()};
   return {venueId:"dome",houseBoard:{material:{map},userData:{}},key:{},rim:{},minimizeMotion:{matches:false}};
@@ -74,6 +74,49 @@ test("the shared apron shows the same honest call with no per-frame scan animati
   assert.equal(arena.apronPaints,1);
   assert.ok(arena.apronLines.headline.width<=383);
   assert.ok(arena.apronLines.names.every(n=>n.width<=268));
+}));
+
+test("the apron identifies third and fourth-seat winners, actual tag teams, draws and practice",()=>localDocument(()=>{
+  const ids=["chad","dale","mondo","thomas"];
+  const cases=[
+    {mode:"tag",ids,winner:2,team:0,title:"TEAM 1 WINS",short:"WINNER"},
+    {mode:"tag",ids,winner:3,team:1,title:"TEAM 2 WINS",short:"WINNER"},
+    {mode:"royale",ids,winner:2,title:"NORTH BANK WINS",short:"WINNER"},
+    {mode:"royale",ids,winner:3,title:"RIVER BEND WINS",short:"WINNER"},
+    {mode:"singles",winner:null,title:"MATCH DRAWN",short:"DRAW"},
+    {mode:"training",winner:0,title:"CLEARED",short:"PRACTICE"},
+  ];
+  for(const example of cases){
+    const arena={mesh:(geometry,material)=>new T.Mesh(geometry,material)};
+    const draw=apronLights(arena,venues.dome);
+    const m=match({mode:example.mode,...(example.ids?{ids:example.ids}:{})});
+    if(m.players[2])m.players[2].design={name:"North Bank"};
+    if(m.players[3])m.players[3].design={name:"River Bend"};
+    m.tick=200;m.result={winner:example.winner,team:example.team,tick:180,
+      method:example.mode==="training"?"Cleared":"Pinfall"};
+    draw(m,false);
+    assert.equal(arena.apronLines.headline.text,example.short);
+    assert.equal(arena.apronLines.caption.text,example.title);
+    assert.equal(arena.apronCue.slot,example.winner);
+    assert.ok(arena.apronLines.caption.width<=381);
+    draw(m,true);
+    assert.equal(arena.apronPaints,1,"Reduced motion preserves the readable result without another upload");
+  }
+}));
+
+test("a long winning name cannot displace the apron result or contract score",()=>localDocument(()=>{
+  const arena={mesh:(geometry,material)=>new T.Mesh(geometry,material)};
+  const draw=apronLights(arena,venues.dome),m=match({closeStart:true,contract:"flight"});
+  m.players[1].design={name:"W".repeat(80)};
+  m.race.scores=[1,2];m.tick=200;m.result={winner:1,tick:180,method:"Air show"};
+  draw(m,false);
+  assert.equal(arena.apronLines.headline.text,"WINNER");
+  assert.match(arena.apronLines.caption.text,/^W+…$/);
+  assert.match(arena.apronLines.score.text,/AIR SHOW.*1 – 2/);
+  assert.ok(arena.apronLines.caption.width<=381);
+  assert.ok(arena.apronLines.score.width<=381);
+  assert.match(arena.apronCue.score,/Air show.*1 – 2/);
+  assert.equal(arena.apronPaints,1);
 }));
 
 test("five actual sign meshes preserve text while reduced motion holds pose and disables the bulb",()=>localDocument(()=>{

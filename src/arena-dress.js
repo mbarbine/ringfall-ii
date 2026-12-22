@@ -154,10 +154,14 @@ export function apronLights(arena,v) {
     const a=m.players[0],b=m.players[1];
     if(!a || !b)return;
     const cue=arenaSignage(m),center=cue.short;
-    const caption=cue.score||(cue.kind==="result"?"MATCH RESULT":cue.count!=null?"OFFICIAL COUNT":cue.priority?"LIVE FROM FRONT ROYAL":"FRONT ROYAL / VIRGINIA");
+    // A four-player winner may not be on either fixed side nameplate. Name the
+    // official result above WINNER, with any contract score below it.
+    const final=cue.kind==="result";
+    const caption=final?cue.title:cue.score||(cue.count!=null?"OFFICIAL COUNT":cue.priority?"LIVE FROM FRONT ROYAL":"FRONT ROYAL / VIRGINIA");
+    const footer=final?cue.score:"";
     const left=signageText(displayName(a),40),right=signageText(displayName(b),40);
-    const line=[left,center,right,caption,Math.ceil(a.hp),Math.ceil(b.hp)].join("|");
-    arena.apronCue={kind:cue.kind,title:cue.title,short:center,sub:caption,slot:cue.slot,team:cue.team,count:cue.count,t:cue.t,event:cue.event?.n??null,priority:cue.priority};
+    const line=[left,center,right,caption,footer,Math.ceil(a.hp),Math.ceil(b.hp)].join("|");
+    arena.apronCue={kind:cue.kind,title:cue.title,short:center,sub:caption,score:cue.score,slot:cue.slot,team:cue.team,count:cue.count,t:cue.t,event:cue.event?.n??null,priority:cue.priority};
     if(previous===line)return;
     previous=line;
     arena.apronPaints++;
@@ -173,12 +177,13 @@ export function apronLights(arena,v) {
     g.fillStyle=cue.count!=null?"#ffe6a5":cue.kind==="miss"||cue.kind==="block"?"#bbd7e7":cue.priority?"#ffbd83":"#f3e7ce";
     const headline=fitSignageLine(g,center,512,62,383,{size:43,minSize:27,weight:"italic 900",align:"center"});
     g.fillStyle="#b8c0c8";
-    fitSignageLine(g,caption,512,23,381,{size:15,minSize:12,weight:"800",align:"center"});
+    const captionLine=fitSignageLine(g,caption,512,23,381,{size:15,minSize:12,weight:"800",align:"center"});
+    const score=footer?fitSignageLine(g,footer,512,86,381,{size:13,minSize:11,weight:"800",align:"center"}):null;
     g.fillStyle="#ffefe3";
     const names=[fitSignageLine(g,left,157,54,268,{size:32,minSize:23,weight:"800",align:"center"}),
       fitSignageLine(g,right,867,54,268,{size:32,minSize:23,weight:"800",align:"center"})];
     g.fillStyle="#05050730";for(let y=0;y<96;y+=4)g.fillRect(0,y,1024,1);
-    arena.apronLines={headline,names};
+    arena.apronLines={headline,names,caption:captionLine,score};
     texture.needsUpdate=true;
   };
 }

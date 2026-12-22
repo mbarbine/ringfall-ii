@@ -1,7 +1,7 @@
 // src/arena-signage.js
 // Arena displays read completed calls and public match state. They never book
 // an outcome, advance a count, or draw from the match's random stream.
-import {fighters,venues} from "./league.js";
+import {fighters,moves,venues} from "./league.js";
 import {targets} from "./wild-card.js";
 import {spectator} from "./audience.js";
 import {cueOutcome} from "./phase-maturity.js";
@@ -43,7 +43,8 @@ const moments={
   "fan-aid":["HELP FROM RINGSIDE","RINGSIDE HELP",63,120],
   "fan-ko":["RINGSIDE INTERRUPTION ENDS","BACK TO THE MATCH",65,120],
 };
-const impactKinds=new Set(["signature","throw","dive-hit","corner-hit","chain-slam","team-finish","punch","kick"]);
+const spectacleKinds=new Set(["signature","throw","dive-hit","corner-hit","chain-slam","team-finish"]);
+const impactKinds=new Set([...spectacleKinds,"punch","kick"]);
 
 export function signageText(value,limit=60){
   if(typeof value!=="string")return "";
@@ -95,16 +96,14 @@ function eventCue(m,event,eventIndex){
   const attacker=event.attacker??event.slot,defender=event.defender??event.target;
   if(outcome){
     // Ordinary jabs do not constantly replace the feature board. A failed
-    // spectacle still receives its truthful, quieter call.
-    if(!impactKinds.has(event.type)||!["signature","throw","dive-hit","corner-hit","chain-slam","team-finish"].includes(event.type))return null;
+    // spectacle records its failure type, not its successful hit type.
+    const category=moves[event.move]?.category;
+    if(!spectacleKinds.has(event.type)&&event.type!=="dive-miss"&&
+      category!=="aerial"&&category!=="finisher")return null;
     if(age>=96)return null;
     return output(m,{kind:outcome,priority:outcome==="block"?63:59,
       title:outcome==="block"?"THE ATTACK IS BLOCKED":"NO CONTACT",short:outcome==="block"?"BLOCKED":"MISSED",
       sub:name(m,outcome==="block"?defender:attacker),slot:outcome==="block"?defender:attacker,event,t:event.t});
-  }
-  if(event.type==="dive-miss"||event.type==="miss"){
-    if(age>=96)return null;
-    return output(m,{kind:"miss",priority:59,title:"NO CONTACT",short:"MISSED",sub:name(m,attacker),slot:attacker,event,t:event.t});
   }
   if(event.type==="round"){
     if(age>=156)return null;
