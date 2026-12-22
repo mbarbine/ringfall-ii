@@ -129,3 +129,50 @@ test("timed training shows one accepted escape per green window",()=>{
   assert.equal(layout().clutch.spent,true);
   assert.equal(layout().clutch.ready,false);
 });
+
+
+// Stage the release tail after establishing real reciprocal hold ownership.
+for(const seat of [0,1])for(const act of ["punch","kick"])
+test("seat "+seat+" "+act+" during claw release retains its terminal receipt",()=>{
+  const {m,f,p,play}=enterHold(seat);
+  m.lock.move="clutch";
+  f.duration=p.duration=118;
+  for(const age of [78,117]){
+    m.lock.age=f.age=p.age=age;
+    const hp=p.hp,stamina=f.stamina;
+    const [id]=play({act});
+    const receipts=terminal(f,id);
+    assert.equal(receipts.length,1);
+    assert.equal(receipts[0].status,"rejected");
+    assert.equal(receipts[0].reason,"busy");
+    assert.equal(p.hp,hp);
+    assert.equal(f.stamina,stamina);
+    assert.equal(m.lock===null,age===117);
+  }
+});
+
+test("timed training escape accounts for early, accepted, repeated and unrelated physical presses",()=>{
+  const m=createMatch({rules:39,mode:"training",drill:"iron",ids:["chad","dale"]});
+  const p=m.players[m.lock.defender];
+  const play=(act,pressId)=>step(m,{0:{},1:{},[p.slot]:{act,pressId}});
+  const check=(id,status,reason)=>{
+    const receipts=terminal(p,id);
+    assert.equal(receipts.length,1);
+    assert.equal(receipts[0].status,status);
+    assert.equal(receipts[0].reason,reason);
+  };
+  play("grapple",1);
+  check(1,"rejected","timing");
+  while(m.lock.age<19)step(m,{0:{},1:{}});
+  play("punch",2);
+  check(2,"rejected","unavailable");
+  play("kick",3);
+  check(3,"rejected","unavailable");
+  assert.equal(m.lock.escape,-1);
+  play("grapple",4);
+  check(4,"started","hold-escape");
+  assert.equal(m.lock.escape,0);
+  play("grapple",5);
+  check(5,"rejected","beat-taken");
+  assert.equal(m.lock.escape,0);
+});
