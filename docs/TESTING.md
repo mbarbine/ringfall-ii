@@ -61,6 +61,21 @@ Run `node tools/standing-strike-review.mjs > strikes.json` to export the main fi
 
 Review the active wrist or ankle, opposite guard, knee bend and return to stance. The fixture checks joint travel and timing. Use the rendered gameplay tests for mesh clearance, silhouette and real control delivery. Run `npm run test:timing` separately for the roster combo and block checks.
 
+### Strike mechanics and headbutt fit
+
+Open the [matched strike review](evidence/reviews/FRWF2-Strike-Mechanics.html) offline. Compare the Chad–Dale roundhouse at contact on tick 15 and during recovery on ticks 22 and 24. The two takes use the same keyboard route, 1.38 m start and fixed camera. The research queue reflects unresolved comparisons in [the semantic review](research/combat-atlas/semantic-review.csv) at capture time.
+
+```sh
+node --test tests/strike-delivery.test.js tests/presentation-lifecycle.test.js
+node tools/headbutt-fit.mjs
+node tools/capture-strike-mechanics.mjs test-results/strike-mechanics
+FRWF_REVERSE=1 node tools/capture-strike-mechanics.mjs test-results/reverse high,other,tall
+```
+
+The roster check plays the existing headbutt at 1.10 m in both directions for every distinct pairing. It measures joint spacing and boot support at first damage. The boot check accounts for sole pitch around an estimated forefoot pivot. It cannot certify mesh clearance. The focused tests also cover guards, misses, wrist roll, kick recovery, limb lengths and replayed impact particles.
+
+The capture tool uses the checkout in the working directory. To capture a baseline, run the same script by absolute path from a checkout of [80f9659d](https://github.com/mbarbine/plathorm-FRWF-2/commit/80f9659d247e87726423a16d96d4522bffd1d026) with dependencies installed. Use a separate output directory. Compare equal action IDs, contact ticks and camera sides. Each JSON file holds WebGL frames every second simulation tick and at first contact. Keep raw captures in test-results. Full-speed device review and the full geometry sweeps remain separate.
+
 ### Guard, block, slip and duck
 
 Fresh local singles store `guardPolicy=read-v1`. Unmarked recordings and online rooms retain their controls. Training can show the new reactions while keeping each drill's inputs. Angles below are relative to the line between the two fighters.
