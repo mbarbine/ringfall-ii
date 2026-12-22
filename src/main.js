@@ -2836,7 +2836,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape" && !$("help").open) {
-    if (screen === "game") pause();
+    // One physical Escape press owns one pause transition.
+    if (screen === "game" && !e.repeat) pause();
     return;
   }
   if (screen==="game" && !e.repeat && !paused && !showing && !intro && !$("help").open &&
