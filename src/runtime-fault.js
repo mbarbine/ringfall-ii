@@ -15,7 +15,11 @@ export function createRuntimeBoundary(report){
   clear(){failure=null;owner=null;stageFailure=null;},
   stage(stage,operation){
    if(!owner)return operation();
-   try{return operation();}
+   // A sibling operation may throw the same value after a recovered fault.
+   // Restore prior attribution on success for cleanup during propagation.
+   const previous=stageFailure;
+   stageFailure=null;
+   try{const value=operation();stageFailure=previous;return value;}
    catch(error){
     // Keep the innermost stage for this exception, including primitive throws.
     if(!stageFailure||!Object.is(stageFailure.error,error))stageFailure={stage,error};

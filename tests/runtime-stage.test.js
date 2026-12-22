@@ -54,3 +54,24 @@ test('unprintable exception and diagnostic errors still latch the original stage
  assert.equal(b.failure.reportError,'Unprintable runtime error');
  assert.equal(b.run('frame',state,()=>assert.fail('must remain latched')),false);
 });
+
+for(const [name,error] of [['primitive',null],['shared error',Error('shared')]]){
+  test(`a recovered ${name} from input cannot misattribute a later render failure`,()=>{
+    const b=createRuntimeBoundary(()=>{});
+    assert.equal(b.run('frame',()=>({tick:301}),()=>{
+      try{b.stage('input',()=>{throw error;});}catch{}
+      b.stage('presentation',()=>b.stage('render',()=>{throw error;}));
+    }),false);
+    assert.equal(b.failure.stage,'render');
+    assert.equal(b.failure.tick,301);
+  });
+}
+
+test('a successful cleanup stage cannot erase the still-propagating simulation failure',()=>{
+  const b=createRuntimeBoundary(()=>{});
+  assert.equal(b.run('frame',()=>({tick:301}),()=>{
+    try{b.stage('simulation',()=>{throw Error('contact');});}
+    finally{b.stage('diagnostics',()=>{});}
+  }),false);
+  assert.equal(b.failure.stage,'simulation');
+});
