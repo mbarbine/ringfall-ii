@@ -4,6 +4,7 @@ Open the [visual index](../index.html) or a review in a local checkout. Keep the
 
 | Review | What to inspect | Source or companion |
 | --- | --- | --- |
+| [FRWF2-Ringside-Fit.html](FRWF2-Ringside-Fit.html) | Scrub two suplexes and six punches from both sides. Compare 412 matched skeleton frames. | [Before](https://github.com/mbarbine/plathorm-FRWF-2/commit/787b9d55f5b6959c6f80db474b09f1160f946715) · [Updated](https://github.com/mbarbine/plathorm-FRWF-2/commit/cde8676ae677fca6595613023d9001269b0d620e) · [Rig checks](../../../tests/paired-posture.test.js) |
 | [FRWF2-Mesh-Physics.html](FRWF2-Mesh-Physics.html) | 70 Playwright frames across four sequences and a 383-pose cloth audit | [4c470aa5](https://github.com/mbarbine/plathorm-FRWF-2/commit/4c470aa59beb7074cef361aa8a87cb8c4790d2e2) · [Controls and test routes](../mesh-physics.md) |
 | [FRWF2-Free-Climb.html](FRWF2-Free-Climb.html) | 112 Playwright frames across six sequences, three control checks and four before-and-after comparisons | [9cb3fbd1](https://github.com/mbarbine/plathorm-FRWF-2/commit/9cb3fbd1d40be6f8b7672b1a5c5fabe0f29c5050) · [Controls and test routes](../free-climb.md) |
 | [FRWF2-Strike-Mechanics.html](FRWF2-Strike-Mechanics.html) | Compare 10 standing strikes and search 341 open research comparisons | [dd8bd21f](https://github.com/mbarbine/plathorm-FRWF-2/commit/dd8bd21f0fae8c327c1ee09e2a47f0fc5ae7871b) · [Reproduce the takes](../../TESTING.md#strike-mechanics-and-headbutt-fit) |
