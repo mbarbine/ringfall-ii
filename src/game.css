@@ -1606,3 +1606,32 @@ dialog p {
 #game[data-floor] [data-resting] {visibility:hidden!important;pointer-events:none}
 #game[data-floor] .buttons button {white-space:normal;line-height:1.12}
 #game[data-floor] #stick span {letter-spacing:0}
+
+/* Keep the only legal hold command directly under the timing meter. */
+#game[data-clutch] :is(#coach,#guard-cue,#stick,.buttons [data-resting]) {display:none!important}
+#game[data-clutch] .touch {background:linear-gradient(transparent 70%,#090a0ca8)}
+#game[data-clutch] .buttons {
+  position:absolute;left:50%;transform:translateX(-50%);bottom:var(--bottom);
+  display:flex;width:min(240px,70vw);height:52px;
+}
+#game[data-clutch] .buttons button {
+  background:#85ebcf;color:#0b2520;border-color:#b8ffe9 #5eceb4 #388570;
+  padding:0 18px;font-size:16px;border-radius:9px;
+}
+#game[data-clutch] .buttons button:disabled {
+  background:#292f36;color:#cdd4db;border-color:#65717f;opacity:1;cursor:default;
+}
+#game[data-clutch] .buttons button::after {font-size:12px;right:12px;top:calc(50% - 6px)}
+#game[data-clutch] #match-meter {
+  bottom:calc(var(--bottom) + 60px);left:50%;width:min(320px,85vw);
+  padding:8px 12px;transform:translateX(-50%);text-align:center;
+}
+#game[data-clutch] #meter-name {margin:0 0 4px}
+#game[data-clutch] #pin-note {font-size:12px;line-height:16px}
+#game[data-clutch] #match-meter.beat-spent .window {opacity:.45}
+@media(max-width:1040px) {
+  #game[data-clutch] #director {bottom:var(--bottom);right:var(--edge)}
+}
+@media(max-width:740px) {
+  #game[data-clutch] #director {display:none}
+}

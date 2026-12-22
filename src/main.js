@@ -485,7 +485,7 @@ function measureFrame(dt,newPose){
     mean.toFixed(1) + " ms · p95 " + Math.ceil(p95) +
     " ms" + queue + poseNote + inputSummary + (Object.keys(optionalFeedback.summary()).length?" · Feedback disabled: "+Object.keys(optionalFeedback.summary()).join(", "):"");
 }
-function updatePresentation(m,p,heat){
+function updatePresentation(m,p,heat,clutch){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
   const battle=breakoutCue(m,p);
   const counter=m.version>=5&&p.mode==="held";
@@ -499,7 +499,7 @@ function updatePresentation(m,p,heat){
     const prompt=involved && pinPrompt(m,seat,input.keys,mobile.matches);
     const [age,period,lo,hi]=lock?[lock.age,42,20,36]:prompt?
       [pin.age,kickWindow.period,kickWindow.start-1,kickWindow.end-1]:[p.age,32,rear?10:5,rear?25:22];
-    const mark=counter?Math.min(period,age):age%period;
+    const mark=counter?Math.min(period,age):(clutch?.next??age)%period;
     const open=lock?beatOpen(age):prompt?prompt.open:mark>=lo&&mark<hi;
     $("pin-count").hidden=!prompt;
     label($("pin-count"),prompt ? "Count "+prompt.count+" / 3" : "");
@@ -531,7 +531,13 @@ function updatePresentation(m,p,heat){
       $("needle").parentElement.hidden=early || out;
       meter.style.setProperty("--surge",Math.max(0,1-(m.tick-last)/8));
     }
-    meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || battle.kind!=="pin" && m.tick-battle.last<6):open);
+    if(clutch){
+      const progress=battle&&!battle.out?" · "+battle.points+" / "+battle.need:"";
+      label($("meter-name"),clutch.title+progress);
+      label($("pin-note"),clutch.note);
+      meter.classList.toggle("beat-spent",clutch.spent);
+      meter.classList.toggle("on-beat",clutch.ready && (!battle||battle.beat));
+    }else meter.classList.toggle("on-beat",battle?!battle.out && (battle.beat || battle.kind!=="pin" && m.tick-battle.last<6):open);
   }
   padLabels.action.classList.toggle("on-target",!meter.hidden && (pin?.defender===seat || lock?.owner===seat));
   padLabels.jump.classList.toggle("on-target",!meter.hidden && pin?.defender===seat);
@@ -1483,8 +1489,8 @@ function paintHud(m = match) {
   padLabels.jump.classList.toggle("urgent",!!(localControls?.jump==="Senton" || jump?.urgent));
   label(padLabels.grapple,localControls?.grab??carry?.grab??(reply?"Drag":tip.grab));
   label(padLabels.guard,tip.guard);
-  padLabels.headbutt.hidden=m.version<31 || !!replay || !!p.climb;
-  $("rough").hidden=m.version<32 || !!replay || !!p.climb;
+  padLabels.headbutt.hidden=m.version<31 || !!replay || !!p.climb || !!m.lock;
+  $("rough").hidden=m.version<32 || !!replay || !!p.climb || !!m.lock;
   const rowTarget=nearest(m,p);
   const grounded=!gear&&groundRow(m,p,rowTarget,input.aim,localGround);
   const row=grounded||(m.version>=33?moveRow(p,rowTarget):["Kung kick","Smack","Slam","Drag","Headbutt"]);
@@ -1718,7 +1724,8 @@ function paintHud(m = match) {
   $("director").classList.toggle("practice",!!timing && !ws);
   $("pace").hidden = !!ws || (training && !timing);
   if (!$("pace").hidden) label($("pace"),(timing?.pace ?? pace)+"×");
-  updatePresentation(m,p,heat);
+  const floor=!replay&&floorLayout(m,p,contextualTarget,input.aim,fightOut);
+  updatePresentation(m,p,heat,floor?.clutch);
   if (m.intermission) label($("coach"), "Next fall · Get ready");
   const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
   if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
@@ -1803,7 +1810,6 @@ function paintHud(m = match) {
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
   // Apply the defender's context last, after standing, object and chase cues.
-  const floor=!replay&&floorLayout(m,p,contextualTarget,input.aim,fightOut);
   showFloorPad(floor);
   if(floor?.cue&&!gym&&!timing)label(coach,floor.cue);
   if(floor&&!m.pin&&!m.standCount)label($("guard-cue"),floor.cue??floor.buttons.guard??"");

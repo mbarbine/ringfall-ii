@@ -83,6 +83,13 @@ Hold **Guard**, **I** or **RB** for sustained cover. A quick tap of the on-scree
 
 Look beside each wrestler's name. **Guard up** means the wrestler has raised a defense. A green response identifies a block, parry or evasion. **Guard broken** means the defense gave way. The Guard button lights up when your standing cover is active. You can still take chip damage. A committed attack, low stamina or hit stun can prevent cover.
 
+### Riverbend clutch and Claw choke
+
+The row of standing attacks clears during the hold. The button under the meter follows your role and lights up when a press can count.
+
+- **Break hold** uses Grab. In a live struggle, tap repeatedly and release between taps. A well-timed press in green earns a bonus. In the **Beat the hold** timing drill, tap once in each green window.
+- **Tighten hold** uses Action. Tap once in green to apply pressure. The button waits for the next beat after a successful input.
+
 ### After a knockdown
 
 The pad follows the wrestler you control. Standing attacks, Jump, Headbutt and the More tray disappear on the floor. The standing player keeps the existing ground attack menu.

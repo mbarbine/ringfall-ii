@@ -170,7 +170,8 @@ export class Input {
     for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
-        if (!active() || this.touches.has(e.pointerId) || (e.button ?? 0)!==0) return;
+        if (!active() || el.disabled || el.dataset.resting!==undefined ||
+            this.touches.has(e.pointerId) || (e.button ?? 0)!==0) return;
         e.preventDefault();
         // Capture can fail if the pointer ended while WebGL was drawing.
         // The press still belongs to the fighter.
@@ -189,7 +190,7 @@ export class Input {
       // Assistive technology and keyboard activation can send a click
       // with no preceding pointerdown. A mouse click has already fired.
       el.addEventListener("click",e=>{
-        if(!active() || e.detail!==0 || e.pointerType)return;
+        if(!active() || el.disabled || el.dataset.resting!==undefined || e.detail!==0 || e.pointerType)return;
         const k=el.dataset.command || el.dataset.control;
         // Click-only Guard has its own hold; keyboard and touch remain independent.
         if(k==="guard"){

@@ -2,6 +2,7 @@
 // Project the next legal input from the fallen player's perspective.
 // Use native commands so the same recording still works in a room.
 import {moves} from './league.js';
+import {clutchLayout} from './clutch-controls.js';
 import {flightProfile} from './breakaway.js';
 import {reachLimit} from './exchange.js';
 import {enteringCover} from './pin.js';
@@ -63,7 +64,8 @@ export function proneCalls(m,f,p){
 }
 
 export function floorLayout(m,f,target,aim={},fight){
-  if(m.version<39||f.eliminated||m.lock)return;
+  if(m.version<39||f.eliminated)return;
+  if(m.lock)return clutchLayout(m,f,fight);
   // Neither wrestler can start an attack between kick-out and release.
   if(f.mode==='kickout'||f.mode==='peel')return {buttons:{},cue:'Recovering from the cover'};
   if(m.phase!=='live'||m.result||m.intermission)
@@ -115,6 +117,7 @@ export function bindFloorPad(game,pad,input){
     if(!active)input.openTray(false);
     active=!!layout;
     game.toggleAttribute('data-floor',active);
+    game.toggleAttribute('data-clutch',!!layout?.clutch);
     const stickLabel=layout?.stick;
     stick.toggleAttribute('data-resting',active&&!stickLabel);
     if(caption.textContent!==(stickLabel??'Move'))caption.textContent=stickLabel??'Move';
@@ -122,6 +125,11 @@ export function bindFloorPad(game,pad,input){
     for(const key of controls){
       const el=pad[key],name=layout?.buttons[key];
       el.toggleAttribute('data-resting',active&&!name);
+      if(el.hasAttribute('data-beat-wait') || layout?.clutch){
+        const waiting=!!(layout?.clutch&&name&&!layout.clutch.ready);
+        el.toggleAttribute('data-beat-wait',waiting);
+        if(el.disabled!==waiting)el.disabled=waiting;
+      }
       if(!name)continue;
       if(el.textContent!==name)el.textContent=name;
       el.setAttribute('aria-label',name);

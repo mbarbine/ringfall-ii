@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
 
+import {floorLayout} from "../src/prone-controls.js";
+
 function enterHold(seat) {
   const m=createMatch({rules:39,mode:"singles",ids:["chad","dale"],closeStart:true,seed:77});
   const f=m.players[seat],p=m.players[1-seat];
@@ -89,4 +91,41 @@ for(const seat of [0,1])test("seat "+seat+" orphaned submission is recovered bef
   play();
   assert.equal(m.lock,null);assert.notEqual(f.mode,"lock");assert.notEqual(p.mode,"trapped");
   assert.equal(p.hp,hp);assert.ok(m.events.some(e=>e.type==="release"&&e.pairRecovery));
+});
+
+for(const seat of [0,1])test("clutch controls follow the accepted inputs on seat "+seat,()=>{
+  const {m,f,p,play,until}=enterHold(seat);
+  const pressure=()=>floorLayout(m,f,p),escape=()=>floorLayout(m,p,f);
+  assert.deepEqual(pressure().buttons,{action:"Tighten hold"});
+  assert.deepEqual(escape().buttons,{grapple:"Break hold"});
+  assert.equal(pressure().clutch.ready,false);
+  until(()=>m.lock.age===19);
+  assert.ok(pressure().clutch.ready && escape().clutch.ready);
+  play({act:"action"},{act:"grapple"});
+  assert.equal(m.lock.attack,0);
+  assert.equal(p.breakout.points,2);
+  assert.equal(pressure().clutch.spent,true);
+  assert.equal(escape().clutch.ready,false);
+  play();play();
+  assert.equal(escape().clutch.ready,true);
+  assert.equal(pressure().clutch.ready,false);
+  p.breakout.out=true;
+  assert.deepEqual(escape().buttons,{});
+  m.lock.move="clutch";m.lock.age=78;
+  assert.deepEqual(pressure().buttons,{});
+  p.breakout.out=false;
+  assert.equal(escape().clutch.ready,true);
+  m.result={winner:seat};
+  assert.deepEqual(escape().buttons,{});
+});
+test("timed training shows one accepted escape per green window",()=>{
+  const m=createMatch({mode:"training",drill:"iron",ids:["chad","dale"]});
+  const layout=()=>floorLayout(m,...m.players);
+  assert.equal(layout().clutch.ready,false);
+  for(let i=0;i<19;i++)step(m,{});
+  assert.equal(layout().clutch.ready,true);
+  step(m,{0:{act:"grapple"}});
+  assert.equal(m.lock.escape,0);
+  assert.equal(layout().clutch.spent,true);
+  assert.equal(layout().clutch.ready,false);
 });
