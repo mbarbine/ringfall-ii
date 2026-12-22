@@ -30,19 +30,23 @@ test("standing and walking refill both seats at fixed rates up to individual cap
 });
 
 test("sprinting and actions do not earn idle stamina or fund their own start",()=>{
-  const m=card(),[a]=m.players;
-  a.stamina=10;
-  advance(m,20,{x:-1,run:true});
-  near(a.stamina,9);
-  a.stamina=4.9;
-  advance(m,1,{act:"jump"});
-  assert.equal(a.mode,"ready");
-  near(a.stamina,4.9);
-  advance(m,1);
-  near(a.stamina,5.2);
-  advance(m,1,{act:"jump"});
-  assert.equal(a.mode,"jump");
-  near(a.stamina,.2);
+  // The rejected Jump still cannot pay for itself. The next free tick
+  // earns the recorded policy's recovery rate before another attempt.
+  for(const [policy,rested] of [["response-v2",5.2],[kineticPolicy,5.219375]]){
+    const m=card({kineticPolicy:policy}),[a]=m.players;
+    a.stamina=10;
+    advance(m,20,{x:-1,run:true});
+    near(a.stamina,9);
+    a.stamina=4.9;
+    advance(m,1,{act:"jump"});
+    assert.equal(a.mode,"ready");
+    near(a.stamina,4.9);
+    advance(m,1);
+    near(a.stamina,rested);
+    advance(m,1,{act:"jump"});
+    assert.equal(a.mode,"jump");
+    near(a.stamina,rested-5);
+  }
 });
 
 test("a fall must land first, crawling spends energy and a wake ends recovery",()=>{
