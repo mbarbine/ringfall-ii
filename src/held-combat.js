@@ -58,6 +58,8 @@ export function advanceSeat(m,inputs,api){
     updatePiece(m,"chair",{seat:null,restTilt:Math.PI/2,releasedAt:m.tick});
     if(f.mode==="seating")api.state(f,"stun",counter?27:15);
     if(!counter && p.mode==="seated")api.ready(p);
+    // Both seats are consumed by a successful escape or counter.
+    if((escape||counter) && inputs[f.slot].act)api.inputReceipt(f,m.tick,inputs[f.slot],"rejected","busy");
     if(counter){
       p.stamina-=8;
       api.state(p,"chair-turn",16,null,f.slot);
@@ -66,8 +68,6 @@ export function advanceSeat(m,inputs,api){
       return mask;
     }
     if(escape){
-      // Both seats are consumed by the escape mask; account for the owner edge too.
-      if(inputs[f.slot].act)api.inputReceipt(f,m.tick,inputs[f.slot],"rejected","busy");
       api.inputReceipt(p,m.tick,inputs[p.slot],"started","escape");
       api.emit(m,"escape",p,f,"Slipped the chair");
     }
