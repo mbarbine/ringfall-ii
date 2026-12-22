@@ -89,8 +89,8 @@ The pad follows the wrestler you control. Standing attacks, Jump, Headbutt and t
 
 - **Get up** uses Action. The game remembers an early press through the fall. Steer with Action to choose your direction or tap **Roll + rise** for a clear route away from the opponent. Hold **Guard on rise** to cover as you get back to your feet.
 - **Crawl** appears on the stick when movement is available. Steer without pressing an action. The training drills keep their scripted positioning.
-- **Rise punch** and **Scissor kick** use Punch and Kick. They open after the initial fall when an upright opponent is on the same floor within 1.56 metres. They need 12 and 11 stamina respectively. Starting a normal get-up closes those attacks. The original numbered and direct shortcuts still work.
-- **Roll clear** is a Dodge against an incoming dive with enough room. Against a drop, tap **Roll away** early or hold **Block**. During a drag or mount, look for the timed grip break, escape, kick off, bridge or reversal. The pad returns to normal when you regain your footing.
+- **Rise punch** and **Scissor kick** use Punch and Kick. After the initial fall, look for an upright opponent on the same floor. Rise punch reaches up to 1.44 metres and costs 12 stamina. Scissor kick opens below 1.56 metres and costs 11. An opponent who moves away can still make the attack miss. Starting a normal get-up closes those attacks. The original numbered and direct shortcuts still work.
+- **Roll clear** is a Dodge against an incoming dive with enough room. Against a drop, tap **Roll away** early or hold **Block**. During a drag or mount, look for the timed grip break, escape, kick off, bridge or reversal. During a cover, wait for the escape controls to appear, then tap to fight the pin. The pad returns to normal when you regain your footing.
 
 ### Climb and attack from above
 

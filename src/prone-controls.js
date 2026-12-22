@@ -2,6 +2,9 @@
 // Project the next legal input from the fallen player's perspective.
 // Use native commands so the same recording still works in a room.
 import {moves} from './league.js';
+import {flightProfile} from './breakaway.js';
+import {reachLimit} from './exchange.js';
+import {enteringCover} from './pin.js';
 import {canDiveRoll,bookDiveRoll} from './crawl.js';
 import {bodyOnTable,cutsTable,tableOnFloor} from './table.js';
 import {equipped} from './held-combat.js';
@@ -14,11 +17,19 @@ const call=(name,act,x=0,z=0)=>({name,command:{act,x,z,guard:false,run:false}});
 const answers=new Set(['ready','taunt','attack','stun']);
 const riseMoves={punch:'spring_uppercut',kick:'backspin_sweep'};
 
-function riseAttack(m,f,p,act){
-  if(!p||p.eliminated||p.hp<=0||!answers.has(p.mode)||f.outside!==p.outside||
-     f.hp<=5||f.age+1<26||Math.hypot(f.x-p.x,f.z-p.z)>=1.56||
-     heldPiece(m,f.slot)||f.stamina<moves[riseMoves[act]].staminaCost)return false;
-  return !tableOnFloor(m,f)||!cutsTable(m.table,f,p);
+function riseRange(m,f,p){
+  if(p.eliminated||p.hp<=0||!answers.has(p.mode)||f.outside!==p.outside||
+     f.hp<=5||f.age+1<26||heldPiece(m,f.slot)||
+     (tableOnFloor(m,f)&&cutsTable(m.table,f,p)))return Infinity;
+  return Math.hypot(f.x-p.x,f.z-p.z);
+}
+
+// The shared booking window is wider than the uppercut's step plus reach.
+// Offer a credible strike now. A rival can still move or defend after launch.
+function riseAttack(f,gap,act){
+  const id=riseMoves[act],move=moves[id];
+  return gap<1.56 && f.stamina>=move.staminaCost &&
+    gap<=flightProfile(id).travel+Math.min(move.maximumRange,reachLimit(move));
 }
 
 // Keep the numbered rise attacks in slots one and two even when one is
@@ -29,8 +40,9 @@ export function proneCalls(m,f,p){
      f.duration-f.age<=1||f.hp<=0||bodyOnTable(m,f)||m.pin||m.standCount||m.lock||m.intermission||
      m.result||m.phase!=='live'||f.eliminated)return [];
   const calls=[];
-  if(riseAttack(m,f,p,'punch'))calls[0]=call('Spring upper','punch');
-  if(riseAttack(m,f,p,'kick'))calls[1]=call('Scissor','kick');
+  const gap=riseRange(m,f,p);
+  if(riseAttack(f,gap,'punch'))calls[0]=call('Spring upper','punch');
+  if(riseAttack(f,gap,'kick'))calls[1]=call('Scissor','kick');
   if(equipped(m)&&canDiveRoll(m,f,p)){
     for(const side of [1,-1]){
       const option=call('Roll clear','dodge',side*Math.cos(f.angle),-side*Math.sin(f.angle));
@@ -52,10 +64,14 @@ export function proneCalls(m,f,p){
 
 export function floorLayout(m,f,target,aim={},fight){
   if(m.version<39||f.eliminated||m.lock)return;
+  // Neither wrestler can start an attack between kick-out and release.
+  if(f.mode==='kickout'||f.mode==='peel')return {buttons:{},cue:'Recovering from the cover'};
   if(m.phase!=='live'||m.result||m.intermission)
-    return f.mode==='down'||f.mode==='grounded'?{buttons:{}}:undefined;
+    return f.mode==='down'||f.mode==='grounded'||f.mode==='cover'||f.mode==='covered'?{buttons:{}}:undefined;
   if(m.pin){
+    if(m.pin.attacker===f.slot)return {buttons:{}};
     if(m.pin.defender!==f.slot)return;
+    if(enteringCover(m.pin)||fight?.out)return {buttons:{}};
     return {buttons:fight?{punch:'Fight pin',kick:'Kick out',grapple:'Break free',action:'Escape'}:{action:'Kick out'}};
   }
   if(m.standCount)return m.standCount.defender===f.slot?{buttons:{action:'Get up'}}:undefined;

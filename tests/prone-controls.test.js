@@ -6,6 +6,8 @@ import {equipmentPolicy} from '../src/held-combat.js';
 import {floorLayout,proneCalls} from '../src/prone-controls.js';
 import {defenseBadge} from '../src/guard-response.js';
 import {actions} from '../src/mat-exchange.js';
+import {breakoutCue} from '../src/struggle.js';
+import {enteringCover} from '../src/pin.js';
 import {attachCalls} from '../src/call-pad.js';
 import {callPanel} from './call-pad-fixture.js';
 
@@ -64,6 +66,62 @@ for(const slot of [0,1]){
    assert.equal(f.inputReceipts.at(-1).status,'started');
    assert.equal(floorLayout(m,f,p),undefined);
   }
+ });
+
+ test('each rise button stops at its own reach and never borrows the other slot in seat '+slot,()=>{
+  const {p,layout,input,paint}=fall(slot,1.44);
+  paint();
+  assert.equal(input.resolveCall('call1').act,'punch');
+  assert.equal(layout().buttons.punch,'Rise punch');
+  p.x=1.441;
+  assert.equal(input.resolveCall('call1'),undefined);
+  assert.equal(layout().buttons.punch,undefined);
+  p.x=1.55;
+  paint();
+  assert.equal(layout().buttons.kick,'Scissor kick');
+  assert.equal(input.resolveCall('call2').act,'kick');
+  p.x=1.56;
+  assert.equal(layout().buttons.kick,undefined);
+  assert.equal(input.resolveCall('call2'),undefined);
+  assert.equal(input.resolveCall('call3').act,'action');
+ });
+
+ test('rise attacks reach a still target, respect a block and miss a retreat in seat '+slot,()=>{
+  for(const [act,range,id] of [['punch',1.44,'spring_uppercut'],['kick',1.55,'backspin_sweep']]){
+   for(const [outcome,other] of [['hit',{}],['block',{guard:true}],['short',{x:1,run:true}]]){
+    const {m,f,p,tick,layout}=fall(slot,range);
+    assert.ok(layout().buttons[act]);
+    // Commit first so seat order cannot move the target out of the booking window.
+    tick({act,pressId:21});
+    assert.equal(f.action,id);
+    for(let i=0;i<80;i++)tick({},other);
+    const events=m.events.filter(e=>e.move===id&&e.outcome);
+    assert.deepEqual(events.map(e=>e.outcome),[outcome],id);
+    assert.equal(p.hp===100,outcome==='short');
+    assert.equal(f.mode,'ready');
+    assert.equal(f.inputReceipts.filter(r=>r.pressId===21).length,1);
+   }
+  }
+ });
+
+ test('the cover has an entry, an active escape and a clean release in seat '+slot,()=>{
+  const {m,f,p,tick}=fall(slot);
+  const pad=(a,b)=>floorLayout(m,a,b,{},breakoutCue(m,a));
+  tick({},{act:'action'});
+  assert.ok(enteringCover(m.pin));
+  assert.deepEqual(pad(f,p).buttons,{});
+  assert.deepEqual(pad(p,f).buttons,{});
+  for(let i=0;i<100&&enteringCover(m.pin);i++)tick();
+  assert.equal(pad(f,p).buttons.kick,'Kick out');
+  assert.deepEqual(floorLayout(m,f,p,{},{out:true}).buttons,{});
+  for(let i=0;i<90&&m.pin;i++)tick(i%4?{}:{act:'kick'});
+  assert.equal(f.mode,'kickout');
+  assert.equal(p.mode,'peel');
+  assert.deepEqual(pad(f,p).buttons,{});
+  assert.deepEqual(pad(p,f).buttons,{});
+  for(let i=0;i<35;i++)tick();
+  assert.equal(pad(f,p),undefined);
+  assert.equal(pad(p,f),undefined);
  });
 
  test('a diving rival opens the real rolling dodge with its own cost in seat '+slot,()=>{
