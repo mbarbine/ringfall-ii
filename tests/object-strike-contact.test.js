@@ -167,3 +167,50 @@ test('bin sweep preserves grips, frame continuity and replay samples · seat '+(
   }finally{actors.forEach(actor=>actor.release())}
  }
 });
+
+for(const kind of ['chair','bin'])for(const seat of [0,1])for(const outcome of ['hit','guard'])
+for(const spacing of kind==='chair'?[.9,1.3,1.5]:[1.5])
+test(kind+' thrust keeps both handles and reaches the body lane · seat '+(seat+1)+' '+outcome+' at '+spacing+' m',async t=>{
+ const scene=portableContactScene({kind,seat,outcome,verb:'thrust',spacing});
+ await preload(scene.ids);
+ const actors=scene.ids.map(fittedActor),prop=await propRig(kind);
+ const attacker=actors[seat],receiver=actors[1-seat];
+ let previous,maxStep=0,measured;
+ try{
+  for(const {m} of scene.frames){
+   if(m.tick<scene.started-1||m.tick>scene.recovery)continue;
+   const before=JSON.stringify(m);
+   poseCard(actors,m);drawEquipment(prop.set,m,actors);
+   assert.equal(JSON.stringify(m),before);
+   for(const side of [-1,1]){
+    const hand=new Vector3();
+    if(kind==='chair'){
+     assert.ok(chairPalm(attacker,side,hand));prop.model.worldToLocal(hand);
+     assert.ok(Math.hypot(hand.y-chairGrip.y,hand.z-chairGrip.z)<1e-6);
+    }else{
+     attacker.bones[side<0?'leftHand':'rightHand'].getWorldPosition(hand);prop.model.worldToLocal(hand);
+     assert.ok(hand.distanceTo(new Vector3(side*.24,.52,0))<1e-6);
+    }
+   }
+   if(previous)maxStep=Math.max(maxStep,previous.distanceTo(prop.model.position));
+   previous=prop.model.position.clone();
+   if(m.tick!==scene.impact)continue;
+   const point=bone=>bone.getWorldPosition(new Vector3());
+   assert.equal(scene.contact.zone,outcome==='hit'?'body':'guard');
+   const torso=prop.segmentDistance(point(receiver.bones.pelvis),point(receiver.bones.chest)).distance;
+   const guard=Math.min(...receiver.contacts.map(c=>prop.segmentDistance(point(c.arm.lower),point(c.arm.tip)).distance));
+   // A nearby seat triangle can hide a chair leg passing through the
+   // receiver. These fixtures face along +/-Z, so test the far edge too.
+   if(kind==='chair'){
+    const bounds=new Box3().setFromObject(prop.model,true);
+    const chest=point(receiver.bones.chest);
+    const beyond=seat?chest.z-bounds.min.z:bounds.max.z-chest.z;
+    assert.ok(beyond<.065,'Chair extends past the chest plane by '+beyond+' m');
+   }
+   measured=outcome==='hit'?torso:guard;
+   t.diagnostic(JSON.stringify({kind,seat,outcome,torso,guard,zone:scene.contact?.zone}));
+  }
+  assert.ok(maxStep<.23,'Unexpected prop jump at startup, contact or recovery');
+  assert.ok(measured<.09,'Distance from the mesh to the responding body or guard segment in metres '+measured);
+ }finally{actors.forEach(actor=>actor.release())}
+});

@@ -30,7 +30,7 @@ import {
   recordLanding,
   breakOnDescent,
 } from "./environment.js";
-import {isEnvMove} from "./environment-moves.js";
+import {isEnvMove,heldThrust,portableStrikePolicy,thrustRange} from "./environment-moves.js";
 import {variation} from "./variations.js";
 import {gripTicks} from "./chain.js";
 import {captureGuard,redirect,redirectStep,slowGuard} from "./defensive-step.js";
@@ -276,6 +276,8 @@ export function createMatch(options = {}) {
   };
   const movementTuning=["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
   if(movementTuning)match.options.movementTuning=movementTuning;
+  if(["singles","training"].includes(mode) && options.portableStrikes===portableStrikePolicy)
+    match.options.portableStrikes=portableStrikePolicy;
   if(kineticMode(mode) && knownKineticPolicy(options.kineticPolicy))match.options.kineticPolicy=options.kineticPolicy;
   if(mode==="singles" && options.closeStart===true && options.intent!=="classic") {
     startCard(match,options.contract);
@@ -844,7 +846,7 @@ function resolvePerchTakedown(m, f, climber) {
 }
 function tryStrike(m,f,p) {
   const move = moveAt(f.action,m.version);
-  if (m.version < 9 || !move || (!f.strikeKey && f.action !== "grapple_miss" && move.category!=="finisher")) {
+  if (m.version < 9 || !move || (!f.strikeKey && move.environment?.verb!=="thrust" && f.action !== "grapple_miss" && move.category!=="finisher")) {
     contact(m,f,p);
     return;
   }
@@ -864,6 +866,7 @@ function tryStrike(m,f,p) {
   }
   const evaded = ["dodge","jump","sidestep"].includes(p.mode);
   const short = f.outside !== p.outside || dist(f,p) > (f.action==="grapple_miss" ? 1.4 :
+    move.environment?.verb==="thrust" ? thrustRange :
     Math.min(reachLimit(move),strikeEnvelope(move,move.anticipationDuration,fighters[f.id].physics,f.feint,p.guard)));
   const event = emit(m,"miss",f,p,move.displayName);
   resolveStrike(event,f,p,evaded?"evade":short?"short":"miss",p.hp);
@@ -912,6 +915,9 @@ function contactFrame(m, f, p) {
     range = Math.hypot(dx, dz);
   const forward = dx * Math.sin(f.angle) + dz * Math.cos(f.angle);
   const lateral = Math.abs(dx * Math.cos(f.angle) - dz * Math.sin(f.angle));
+  // A straight two-hand drive cannot sweep sideways or connect after disarm.
+  if(a.environment?.verb==="thrust" && (range>thrustRange || lateral>.38 ||
+     heldThrust(m,heldPiece(m,f.slot))!==f.action))return;
   const limit=Math.min(a.maximumRange,elbow?1.02:2.65,
     m.version>=9 && f.strikeKey?reachLimit(a):Infinity);
   if(range>limit || forward<(elbow?-.21:.12) || lateral>.62 ||

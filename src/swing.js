@@ -1,6 +1,7 @@
 // src/swing.js
 // The unassisted path is the same for a whiff and a hit. Contact IK adds
 // the final adjustment only while the limb is in reach of the opponent.
+import {standingDetail,handPath} from "./standing-strike-detail.js";
 import {strikes} from "./spotbook.js";
 import {traceKick,kickLane} from "./footwork.js";
 import {kickChoreography} from "./kick-choreography.js";
@@ -122,9 +123,10 @@ export function freeSwing(actor,f,move,solve) {
     local.x+=side*(hook?.245:.041)*bend*(out<0?1:-.44);
     if (rising) local.y-=.17*bend*(out<0?1:-.6);
     if (over) local.y+=.18*bend;
+    pole.set(side*(hook?1.18:.61),hook?-.24:-1,-.30);
+    handPath(local,pole,standingDetail(actor,f),f,Math.ceil(wind*60),side,reach,actor.motion?.width??0,hook);
     actor.root.localToWorld(local);
     hand.lerp(local,rise*(1-ease((out-.195)/(actor.planted?.116:.19))));
-    pole.set(side*(hook?1.18:.61),hook?-.24:-1,-.30);
   }
   const accent=strikes[f.action];
   if(accent) {

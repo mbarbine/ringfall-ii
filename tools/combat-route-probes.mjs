@@ -13,12 +13,14 @@ import {landingObstacle} from '../src/material-impact.js';
 import {gripPolicy} from '../src/grip-policy.js';
 import {equipment,heldPiece} from '../src/environment.js';
 import {guidance} from '../src/controls.js';
+import {portableStrikePolicy} from '../src/environment-moves.js';
+import {objectContext} from '../src/object-context-calls.js';
 import {callChoices} from '../src/call-pad.js';
 
 function fixture(seat, id='chad', distance=1, venue='dome', open=false) {
   const ids=[id,'dale'];
   if(seat) ids.reverse();
-  const m=createMatch({mode:'singles',venue,ids,seed:17,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy});
+  const m=createMatch({mode:'singles',venue,ids,seed:17,spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,portableStrikes:portableStrikePolicy});
   assert.equal(m.version,39);
   if(open) enableOpenRulesExhibition(m);
   const a=m.players[seat], b=m.players[1-seat];
@@ -177,7 +179,7 @@ function kickSequence(seat,record,defenseTarget,observe){
 }
 
 function heldGear(seat,record,observe){
-  for(const kind of ['chair','bin'])for(const [key,verb] of [['sweep','sweep'],['close','overhead'],['throw','hurl']]){
+  for(const kind of ['chair','bin'])for(const [key,verb] of [['sweep','sweep'],['close','overhead'],['thrust','thrust'],['throw','hurl']]){
     const f=fixture(seat),{m,a,b,tick,wait}=f;
     const gear=m.objects.find(o=>o.kind===kind);
     Object.assign(a,{x:gear.x,z:gear.z-.5,outside:gear.outside,angle:0});
@@ -190,7 +192,9 @@ function heldGear(seat,record,observe){
     tick(choose('pickup:'+kind).command);
     wait(20);
     assert.equal(heldPiece(m,seat)?.kind,kind);
-    const call=choose('object:'+kind+':'+key,key==='close');
+    const call=key==='thrust'?{name:objectContext(m,a,b).headbutt,command:{act:'headbutt'}}:
+      choose('object:'+kind+':'+key,key==='close');
+    if(key==='thrust')assert.equal(call.name,'Thrust');
     const id='env_'+kind+'_'+verb,hp=b.hp;
     f.trace(observe,id);
     tick(call.command);

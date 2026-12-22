@@ -22,23 +22,23 @@ try{
   assert.match(await text(a),/tick 110$/);
   await page.click('#next');
   assert.match(await text(a),/tick 111$/);
-  assert.match(await b.locator('.restriction').innerText(),/No verified match/);
-  assert.match(await b.locator('.sample').innerText(),/Chair overhead/);
-  assert.match(await b.locator('svg title').textContent(),/^env_chair_overhead /);
+  assert.equal(await b.locator('.restriction').innerText(),'');
+  assert.match(await b.locator('.sample').innerText(),/Thrust · env_chair_thrust/);
+  assert.match(await b.locator('svg title').textContent(),/^env_chair_thrust /);
   await b.locator('.track').selectOption({index:1});
   assert.match(await b.locator('svg').textContent(),/P2 RUN/);
   await a.locator('.track').selectOption('archive');
   assert.equal(await a.locator('.events button').count(),0);
   assert.match(await a.locator('.sample').innerText(),/suplex/);
-  for(const [queue,count] of [['fitted',47],['gaps',66],['no-preset-piece',24],['not-portable',16],
-      ['break-only',4],['surface-comparison',14],['other-held-action',2],['nearby',26],['blocked',40],['unclear',32],['shared',93]]){
+  for(const [queue,count] of [['fitted',49],['gaps',64],['no-preset-piece',24],['not-portable',16],
+      ['break-only',4],['surface-comparison',14],['observed-held',2],['nearby',24],['blocked',40],['unclear',32],['shared',93]]){
     await page.selectOption('#queue',queue);
     assert.equal(await page.innerText('#count'),count+' / 539 entries');
   }
   await page.selectOption('#queue','gaps');
   const selector=a.locator('select').first();
   const gaps=await selector.locator('option').evaluateAll(items=>items.map(item=>item.value));
-  assert.equal(new Set(gaps).size,66);
+  assert.equal(new Set(gaps).size,64);
   let comparisons=0;
   for(const id of gaps){
     await selector.selectOption(id);
@@ -56,7 +56,7 @@ try{
     }
     assert.doesNotMatch(await a.locator('svg').evaluate(el=>el.outerHTML),/Infinity|undefined|NaN/);
   }
-  assert.equal(comparisons,26);
+  assert.equal(comparisons,24);
   await page.selectOption('#queue','shared');
   await page.fill('#search','exploder_suplex');
   await page.click('#compare');

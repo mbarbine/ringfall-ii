@@ -5,13 +5,13 @@ import {createMatch,step} from '../src/simulation.js';
 import {objectContext,objectLiftPriority} from '../src/object-context-calls.js';
 import {heldPiece,updatePiece} from '../src/environment.js';
 import {moves,venues,balance} from '../src/league.js';
-import {envSwingMove} from '../src/environment-moves.js';
+import {envSwingMove,portableStrikePolicy} from '../src/environment-moves.js';
 import {landings,landingPath,selectLanding,releaseTick} from '../src/carry.js';
 import {previewContextTarget} from '../src/context-target.js';
 import {contextualChoice} from '../src/context-command.js';
 
-function fixture({venue='yard',kind='chair',seat=0,held=true}={}){
-  const m=createMatch({rules:39,mode:'singles',venue,ids:['chad','dale'],seed:921,closeStart:true});
+function fixture({venue='yard',kind='chair',seat=0,held=true,portableStrikes}={}){
+  const m=createMatch({rules:39,mode:'singles',venue,ids:['chad','dale'],seed:921,closeStart:true,portableStrikes});
   const f=m.players[seat],p=m.players[1-seat],outside=venues[venue].ring;
   const x=outside?venues[venue].x+1.1:0;
   Object.assign(f,{x,z:0,angle:0,mode:'ready',stamina:100,outside});
@@ -234,3 +234,52 @@ test('running primary throws include movement drain while the neutral shortcut s
     if(starts)assert.equal(f.stamina,0);
   }
 });
+
+for(const kind of ['chair','bin']){
+  const options={kind,portableStrikes:portableStrikePolicy};
+  const move='env_'+kind+'_thrust';
+  test(kind+' thrust preserves unmarked cards and refuses unavailable contexts without spending a use',()=>{
+    for(const reason of ['hands-full','surface','stamina']){
+      const {m,f,p,play}=fixture(reason==='hands-full'?{kind}:options);
+      if(reason==='surface')p.outside=!f.outside;
+      if(reason==='stamina')f.stamina=0;
+      assert.equal(objectContext(m,f,p).headbutt,reason==='stamina'?'Thrust · tired':undefined);
+      const uses=heldPiece(m,0).uses;
+      play({act:'headbutt'});
+      assert.equal(f.inputReceipts.at(-1).status,'rejected');
+      assert.equal(f.inputReceipts.at(-1).reason,reason);
+      assert.equal(f.mode,'ready');assert.equal(heldPiece(m,0).uses,uses);
+      assert.equal(m.events.some(e=>e.type==='gear-swing'),false);
+    }
+    for(const mode of ['singles','training','royale']){
+      const card=createMatch({...options,mode}).options;
+      assert.equal(card.portableStrikes,mode==='royale'?undefined:portableStrikePolicy);
+      assert.equal(createMatch(JSON.parse(JSON.stringify(card))).options.portableStrikes,card.portableStrikes);
+    }
+  });
+
+  test(kind+' thrust pays once, commits to the starting distance and cannot claim a short hit',()=>{
+    for(const z of [.9,1.45,1.79]){
+      const {m,f,p,play}=fixture(options);
+      p.z=z;
+      const uses=heldPiece(m,0).uses,before=idleStamina(m,0);
+      assert.equal(objectContext(m,f,p).headbutt,'Thrust');
+      play({act:'headbutt'});
+      assert.equal(f.action,move);
+      assert.equal(f.objectMove.range,z);
+      assert.equal(f.stamina,before-moves[move].staminaCost);
+      const replay=structuredClone(m);
+      until(play,()=>f.mode==='ready');
+      while(replay.tick<m.tick)step(replay,{0:{},1:{}});
+      assert.deepEqual(replay,m);
+      const events=m.events.filter(e=>e.move===move);
+      assert.equal(events.length,1);
+      const hit=z<1.5;
+      assert.equal(events[0].outcome,hit?'hit':'short');
+      assert.equal(events[0].loss>0,hit);
+      assert.equal(p.hp<100,hit);
+      assert.equal(heldPiece(m,0).uses,uses-Number(hit));
+      assert.equal(f.inputReceipts.filter(e=>e.status==='started'&&e.move===move).length,1);
+    }
+  });
+}

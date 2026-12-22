@@ -9,12 +9,14 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {portableContactScene} from './portable-contact-scenes.mjs';
 
-const dir=resolve(process.argv[2]??'test-results/portable-contact');
+const verb=process.env.FRWF_CAPTURE_VERB??'sweep';
+assert.ok(['sweep','thrust'].includes(verb),'Select sweep or thrust');
+const dir=resolve(process.argv[2]??(verb==='sweep'?'test-results/portable-contact':'test-results/portable-thrust'));
 await mkdir(dir,{recursive:true});
 const root=process.env.FRWF_CAPTURE_ROOT??process.cwd();
 const {readSourceIdentity}=await import(pathToFileURL(resolve(root,'tests/browser/source-identity.mjs')).href);
 const identity={...readSourceIdentity(),renderRoot:root,files:await Promise.all(['src/object-pose.js','src/prop-presentation.js','src/environment-render.js',
- 'src/actors.js','src/ensemble.js','src/simulation.js','public/kit/folding-chair.glb','public/kit/galvanized-trash-bin.glb'].map(async path=>
+ 'src/actors.js','src/ensemble.js','src/simulation.js','src/environment-moves.js','src/object-combat.js','public/kit/folding-chair.glb','public/kit/galvanized-trash-bin.glb'].map(async path=>
  ({path,sha256:createHash('sha256').update(await readFile(resolve(root,path))).digest('hex')})))};
 const filters=new Set((process.env.FRWF_CAPTURE_CASES??'').split(',').filter(Boolean));
 const seat=Number(process.env.FRWF_CAPTURE_SEAT??0);
@@ -75,8 +77,10 @@ try{
  });
  const stats=[],receipts=[];
  for(const kind of ['bin','chair'])for(const outcome of ['hit','guard','miss']){
-  const scene=portableContactScene({kind,outcome,seat});
-  assert.equal(scene.contact?.outcome??'miss',outcome==='guard'?'block':outcome);
+  const scene=portableContactScene({kind,outcome,seat,verb});
+  const expected=outcome==='guard'?'block':outcome==='miss'&&verb==='thrust'?'evade':outcome;
+  assert.equal(scene.contact?.outcome??'miss',expected);
+  if(outcome==='miss')assert.equal(scene.final.players[1-seat].hp,100);
   assert.equal(scene.nextMode,'dodge');
   receipts.push({kind,seat,outcome,started:scene.started,impact:scene.impact,recovery:scene.recovery,nextMode:scene.nextMode,contact:scene.contact});
   for(const mode of ['normal','light','reduced']){
@@ -88,5 +92,5 @@ try{
   }
  }
  assert.deepEqual(errors,[]);
- await writeFile(dir+'/run.json',JSON.stringify({identity,browser:browser.version(),scope:'Fitted-pair isolated browser evidence; timing-v3 native commands, real shipping models. Not human/device or whole-arena acceptance.',stats,receipts},null,2)+'\n');
+ await writeFile(dir+'/run.json',JSON.stringify({identity,verb,browser:browser.version(),scope:'Fitted-pair isolated browser evidence; timing-v3 native commands, real shipping models. Not human/device or whole-arena acceptance.',stats,receipts},null,2)+'\n');
 }finally{await browser?.close();await server.close()}

@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {setPieces} from '../src/environment.js';
 import {cleanInput} from '../src/simulation.js';
 import {currentRules,moveAt,venues} from '../src/league.js';
-import {envFamilies,envImpactMove,envSwingMove,envThrowMove} from '../src/environment-moves.js';
+import {envFamilies,envImpactMove,envSwingMove,envThrustMove,envThrowMove} from '../src/environment-moves.js';
 import {applyThrowAccent,strikeShape,throwTicks} from '../src/movebook.js';
 import {probeRoutes} from './combat-route-probes.mjs';
 
@@ -15,7 +15,7 @@ const groundComparisons={
   ground_punch:['elbow_drop','mount','mat_right']
 };
 const byVerb={
-  thrust:'Neither guard state selects thrust. A prop pose name cannot supply the missing ID.',
+  thrust:'This piece has no portable thrust selector.',
   drop:'The landing selector reads family and breakage only. There is no separate drop result.',
   leap:'The impact selector has no aerial input. A ground throw does not establish an aerial route.'
 };
@@ -58,6 +58,7 @@ function selectorDomain(){
   const selected=new Set();
   for(const kind of [...envFamilies,'speakerLeft','speakerRight','table']){
     selected.add(envThrowMove(kind));
+    selected.add(envThrustMove(kind));
     for(const value of [false,true]){
       selected.add(envSwingMove(kind,value));
       selected.add(envImpactMove(kind,value));
@@ -98,22 +99,28 @@ export function routeAudit(rows,observations=probeRoutes()){
         result='no-selector';
         assert.ok(byVerb[verb],id);
         const held=verb==='thrust';
-        const nearby=held?envSwingMove(kind,true):envImpactMove(kind,true);
+        const nearby=envImpactMove(kind,true);
         detail=byVerb[verb];
         if(!fixtures.has(kind)){
           disposition='no-preset-piece';
           task='No '+kind+' piece in the preset inventories. Do not offer a command.';
-        }else if(held && !rows.find(r=>r.id===nearby)?.heldVenues.length){
+        }else if(held){
           disposition='not-portable';
           task='The '+kind+' has no held profile and pickup route in these venues.';
         }else{
-          disposition=held?'other-held-action':'surface-comparison';
+          disposition='surface-comparison';
           comparisons=[nearby];
           evidence=trials(nearby);
-          assert.ok(evidence.length && evidence.every(o=>o.type===(held?'held':'impact')),id);
-          task=held?'Guard + Punch selects overhead. Keep the recorded style separate from the command.':
-            'The comparison shows a powerbomb landing. The crash is a surface event only.';
+          assert.ok(evidence.length && evidence.every(o=>o.type==='impact'),id);
+          task='The comparison shows a powerbomb landing. The crash is a surface event only.';
         }
+      }else if(row.route==='held'){
+        assert.equal(id,envThrustMove(kind));
+        assert.deepEqual(exact.map(o=>o.seat).sort(),[0,1],id);
+        assert.ok(exact.every(o=>o.type==='held'),id);
+        result='observed-held';
+        detail='On new local singles and training cards, pick up the '+kind+' and press H or tap Thrust at close range.';
+        task='Review handle contact and recovery in both seats. Guard + Punch remains overhead.';
       }else if(row.route==='no-portable-fixture'){
         result='no-held-fixture';
         disposition=fixtures.has(kind)?'not-portable':'no-preset-piece';
@@ -174,7 +181,7 @@ export function routeAudit(rows,observations=probeRoutes()){
       assert.deepEqual(new Set(evidence.map(o=>o.comparison??o.id)),new Set(comparisons),id);
     }
     if(row.status==='Route unclear'){
-      assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
+      if(result!=='observed-held')assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
       assert.equal(cleanInput({act:id}).act,null,id);
     }
     if(result==='observed-action'){

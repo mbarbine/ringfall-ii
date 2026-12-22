@@ -53,6 +53,14 @@ After installing dependencies and Playwright Chromium, run `npm run test:combat-
 
 The isolated browser fixtures use the shortcut DOM, simulated starting positions and the normal match stepper. Full match entry, live rooms, real devices and visual signoff remain separate checks.
 
+### Standing hand strikes and kicks
+
+Run `node --test tests/standing-strike-detail.test.js` to check the 60 Hz pose solver against the contact landmarks recorded on [31c255fe](https://github.com/mbarbine/plathorm-FRWF-2/commit/31c255feb5c926caf8d242321d7afc91f26e6a38). The main fixture uses Chad and Dale in the Dome, seed 17. It sends 10 hand and 11 kick commands through local input and records clean, guarded and out-of-range outcomes. A further 18 takes exercise seat two with Wrecking Ball and Chelsea on light rigs.
+
+Run `node tools/standing-strike-review.mjs > strikes.json` to export the main fixture. Each take includes the input, selected action, match event, first ready frame and both sets of world-space joints in millimetres. Frame zero is the input tick. Subtract `started` from the event tick to locate the resolution. At 2.8 m three inputs select a different kick, so compare the actual `action` and outcome before matching poses.
+
+Review the active wrist or ankle, opposite guard, knee bend and return to stance. The fixture checks joint travel and timing. Use the rendered gameplay tests for mesh clearance, silhouette and real control delivery. Run `npm run test:timing` separately for the roster combo and block checks.
+
 ### Ground entries and Quick Match touch delivery
 
 Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.js tests/primary-touch.test.js` to check both seats, stamina boundaries, invalidated shortcuts, rope clearance, guarded lifts, apron alignment, local ground choices and the touch deadline. The combat review command also replays [32 defended takes](research/combat-atlas/README.md#ground-controls-and-defended-takes) and checks receiver joints against the original eight attacks. Keep the 66 unresolved catalog IDs separate from the recorded comparisons.
@@ -60,6 +68,18 @@ Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.j
 Run `npm run test:browser -- tests/browser/quick-match-opening.spec.js` to exercise the real Quick Match entry path. The touch test reads the center of the visible, enabled primary button at every press and checks the topmost element there before sending one native touchscreen tap. The target read and tap share five seconds. A hidden or covered control, a slow target read or a missed deadline fails the run. The harness never retries a press.
 
 A software Chromium run at 390 × 844 recorded a trusted down and up on Kick while the original locator call timed out waiting for completion. The direct touchscreen path still requires the 32 ordered trusted pairs, matching pointer IDs, zero cancellations, no retained pointers, four clock advances and the final clock target. These observations measure delivery and clock progress. A landed attack needs its own match receipt and contact evidence.
+
+### Chair and bin thrusts
+
+On fresh local singles and training cards, pick up the chair or bin and
+press **H** or tap **Thrust** within 1.5 m. Check each held action separately.
+Guard + Punch still selects overhead. The old chair style name alone cannot
+identify the contact.
+
+- Run `node --test tests/object-context-calls.test.js tests/portable-next-command.test.js tests/object-strike-contact.test.js` for refusal, replay, both seats, response, grip and mesh checks.
+- Run `npm run test:browser -- tests/browser/object-context-actions.spec.js --grep thrust` for the keyboard chair and touch bin journeys. Each must show one named strike, an articulated pair, health loss, recovery and a separate throw.
+- Run `FRWF_CAPTURE_VERB=thrust node tools/capture-portable-contact.mjs test-results/thrust-p1` and repeat with `FRWF_CAPTURE_SEAT=1` and a different output directory. The isolated views use the native command clock. The middle frame for a dodge records the miss event.
+- Review [the current coverage and limits](research/combat-atlas/README.md#portable-thrust-controls). The 32 historical route labels remain intact.
 
 ### December 22 bin contact and native touch evidence
 

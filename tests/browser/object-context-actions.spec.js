@@ -1,6 +1,6 @@
 // tests/browser/object-context-actions.spec.js
 import {test,expect} from '@playwright/test';
-import {execFileSync} from 'node:child_process';
+import {readSourceIdentity} from './source-identity.mjs';
 import {writeFile} from 'node:fs/promises';
 import {observedMove} from './observed-move.mjs';
 import {walkTo} from './context-navigation.mjs';
@@ -46,11 +46,10 @@ async function evidence(page,info,name,log,detail){
       vendor:gl?.getParameter(debug?debug.UNMASKED_VENDOR_WEBGL:gl.VENDOR)??null,
       canvasWidth:canvas?.width,canvasHeight:canvas?.height,devicePixelRatio:window.devicePixelRatio};
   }).catch(error=>({error:error.message}));
-  const localHead=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-  const dirty=Boolean(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim());
-  const payload={revision:process.env.FRWF_EVIDENCE_REVISION??localHead+(dirty?'+dirty':''),
-    localHead,dirty,sourceManifest:process.env.FRWF_EVIDENCE_SOURCE_MANIFEST??null,
-    name,settings:{viewport:page.viewportSize(),input:'touch shortcuts, keyboard movement and pointer-driven analog stick corrections',
+  const {sourceRevision:revision,gitHead:localHead,dirty,sourceManifest}=readSourceIdentity();
+  if(!revision)throw Error('Set FRWF_EVIDENCE_REVISION when testing an exported source tree');
+  const payload={revision,localHead,dirty,sourceManifest,
+    name,settings:{viewport:page.viewportSize(),input:'touch shortcuts, keyboard controls and pointer-driven analog stick corrections',
       browser:page.context().browser()?.version(),graphics:'performance',
       softwareCompositor:process.env.FRWF_SOFTWARE_COMPOSITOR==='1',...graphics},
     beforeTick:snapshot?.latest?.tick??null,afterTick:null,screenshotError:null,
@@ -91,13 +90,13 @@ async function start(page){
   expect(initial.latest.phase).toBe('live');
   return initial;
 }
-async function tapCall(page,name,act,move){
-  const button=call(page,name);
+async function tapCall(page,name,act,move,button=call(page,name),key=null){
   await expect(button).toBeVisible({timeout:uiTimeout});
   await expect(button).toBeEnabled();
   await expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false');
   const before=await report(page,false),seq=Math.max(0,...before.receipts.filter(r=>r.slot===0).map(r=>r.seq));
-  await button.tap({timeout:uiTimeout});
+  if(key)await page.keyboard.press(key);
+  else await button.tap({timeout:uiTimeout});
   const starts=r=>r.receipts.filter(e=>e.slot===0&&e.seq>seq&&e.status==='started');
   await expect.poll(async()=>starts(await report(page,false)).length,poll).toBe(1);
   const [started]=starts(await report(page,false));
@@ -152,7 +151,7 @@ async function healthy(page,log){
   return r;
 }
 
-for(const [kind,verb] of [['chair','sweep'],['bin','overhead'],['bin','sweep']])
+for(const [kind,verb] of [['chair','sweep'],['bin','overhead'],['bin','sweep'],['chair','thrust'],['bin','thrust']])
 test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverable with More closed',async({page},info)=>{
   test.setTimeout(software?600000:300000);
   const log=monitor(page),journey=[];
@@ -183,8 +182,25 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
 
     const target=(await report(page)).latest.players[1];
     await walkTo(page,target.x-1.28,target.z,.15);
+    // Braking after an overshoot can displace the partner. Reacquire the
+    // actual target using movement input before testing a close contact.
+    if(verb==='thrust'){
+      const distance=([a,b])=>Math.hypot(a.x-b.x,a.z-b.z);
+      for(let i=0;i<3;i++){
+        const pair=(await report(page)).latest.players;
+        if(distance(pair)<=1.45)break;
+        await walkTo(page,pair[1].x-1.24,pair[1].z,.15);
+      }
+      expect(distance((await report(page)).latest.players)).toBeLessThanOrEqual(1.45);
+    }
     const move='env_'+kind+'_'+verb;
-    const strike=await tapCall(page,name+' '+verb,'punch',move);
+    let strike;
+    if(verb==='thrust'){
+      const primary=page.locator('#hardline');
+      await expect(primary).toHaveText('Thrust');
+      await expect(page.locator('#moves-tray [data-control=headbutt]')).toHaveText('Thrust');
+      strike=await tapCall(page,'Thrust','headbutt',move,primary,kind==='chair'?'h':null);
+    }else strike=await tapCall(page,name+' '+verb,'punch',move);
     const strikeVisual=await visualMove(page,move,strike.started);
     await expect.poll(async()=>count(await report(page),'gear-hit'),poll).toBe(count(strike.before,'gear-hit')+1);
     await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
@@ -212,6 +228,7 @@ test(kind+' '+verb+' pickup, drop, placement, strike and throw remain discoverab
     expect(r.receipts.filter(e=>e.slot===0&&e.pressId===thrown.started.pressId&&e.status==='started')).toHaveLength(1);
     expect(r.latest.players[1].hp).toBeLessThan(thrown.before.latest.players[1].hp);
     expect(prop(r,kind).owner).toBe(null);expect(prop(r,kind).uses).toBe(uses-2);
+    await expect(page.locator('#hardline')).not.toHaveText('Thrust');
     expect(r.metadata.seed).toBe(initial.metadata.seed);
     expect(count(r,'cover')).toBe(0);expect(count(r,'round')).toBe(0);
     expect(r.receiptTotals[0].started).toBe(7);

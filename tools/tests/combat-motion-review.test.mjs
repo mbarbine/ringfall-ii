@@ -9,6 +9,7 @@ import { validateSources } from '../combat-research-sources.mjs';
 import { validateExtensionFixture, probeExtensionCompatibility } from '../combat-extension-research.mjs';
 import { environmentalRoutes } from '../combat-research-routes.mjs';
 import { createMatch, step } from '../../src/simulation.js';
+import { portableStrikePolicy } from '../../src/environment-moves.js';
 import { heldPiece } from '../../src/environment.js';
 import { callChoices } from '../../src/call-pad.js';
 import { venues } from '../../src/league.js';
@@ -133,16 +134,16 @@ test('archive display code parses and projects recorded coordinates in all five 
 });
 
 test('environment mappings distinguish selectors, fixture availability and landing tags',()=>{
-  assert.deepEqual(data.summary.environment,{held:6,unmapped:29,impact:20,'no-portable-fixture':21});
+  assert.deepEqual(data.summary.environment,{held:8,unmapped:27,impact:20,'no-portable-fixture':21});
   assert.deepEqual(data.rows.filter(r=>r.status==='Route unclear'&&r.route!=='unmapped').map(r=>r.id),
-    ['ground_head_bop','ground','ground_punch']);
-  assert.equal(lookup('env_chair_thrust').route,'unmapped');
+    ['ground_head_bop','ground','ground_punch','env_chair_thrust','env_bin_thrust']);
+  assert.equal(lookup('env_chair_thrust').route,'held');
   assert.equal(lookup('env_case_hurl').route,'no-portable-fixture');
   assert.equal(lookup('env_table_crash').route,'impact');
 });
 
 function pickup(venue,seat,kind){
-  const m=createMatch({mode:'singles',ids:['chad','dale'],venue,seed:17});
+  const m=createMatch({mode:'singles',ids:['chad','dale'],venue,seed:17,portableStrikes:portableStrikePolicy});
   const p=m.objects.find(x=>x.kind===kind);
   const a=m.players[seat],b=m.players[1-seat];
   Object.assign(a,{x:p.x,z:p.z-.5,outside:p.outside,angle:0,stamina:100});
@@ -185,7 +186,7 @@ for(const [id, route] of environmentalRoutes()){
     for(const venue of route.heldVenues)for(const seat of [0,1]){
       const {m,a,b,tick,choose}=pickup(venue,seat,kind);
       const hp=b.hp;
-      tick(choose('object:'+kind+':'+actions[route.selector],route.selector==='Guarded swing'));
+      tick(route.selector==='Thrust'?{act:'headbutt'}:choose('object:'+kind+':'+actions[route.selector],route.selector==='Guarded swing'));
       if(id==='env_chair_overhead')assert.equal(a.objectMove.style,'chair_thrust');
       const start=m.tick;
       assert.equal(a.mode,'attack');
