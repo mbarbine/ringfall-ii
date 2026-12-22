@@ -3,14 +3,21 @@
 import {balance} from "./league.js";
 import {strikeFallContactAge} from "./fall-surface.js";
 
-export const kineticPolicy="response-v2";
-export const knownKineticPolicy=value=>value==="recovery-v1" || value===kineticPolicy;
+export const kineticPolicy="timing-v3";
+export const knownKineticPolicy=value=>value==="recovery-v1" || value==="response-v2" || value===kineticPolicy;
 export const kineticMode=mode=>["singles","gauntlet","tag","royale"].includes(mode);
 export const kinetic=m=>m.version===39 && knownKineticPolicy(m.options?.kineticPolicy);
-export const responsive=m=>m.version===39 && m.options?.kineticPolicy===kineticPolicy;
+export const timing=m=>m.version===39 && m.options?.kineticPolicy===kineticPolicy;
+export const responsive=m=>timing(m) || m.version===39 && m.options?.kineticPolicy==="response-v2";
 
-export const dodgeReplyWindow=(m,f)=>f.mode==="dodge" && !f.guardContact?.weave &&
-  f.duration-f.age<=6 && responsive(m);
+// A missed collar reach has a long recovery. Keep the full commitment,
+// but let a late tap wait for the original opponent on the same floor.
+export function standingReplyWindow(m,f,target){
+  if(f.duration-f.age>6)return false;
+  if(f.mode==="dodge")return !f.guardContact?.weave && responsive(m);
+  return f.mode==="attack" && f.action==="grapple_miss" && !f.perchReach &&
+    !f.strikeKey && f.target===target?.slot && timing(m);
+}
 
 // Leave enough reserve for a sustained block. Once raised it can drain to
 // the old cutoff. Recharging a held guard never creates a new parry edge.
@@ -21,9 +28,11 @@ export const staminaCap=f=>balance.stamina.baseCap+f.stats.stamina*balance.stami
 
 // Rates are points per simulation second. Analog walking interpolates from
 // standing. A new action cannot fund itself on the tick it is requested.
-export function recoveryRate(f,input,length,boost=false){
-  // Ease out of exhaustion. No bonus at four points or during exertion.
-  const rest=boost && f.stamina<4 ? 3*(1-f.stamina/4) : 0;
+export function recoveryRate(f,input,length,boost=false,extended=false){
+  // The first points still arrive fastest. Taper through the cost of a
+  // basic reply on new cards, retaining the old four-point guard threshold.
+  const reserve=extended?8:4;
+  const rest=boost && f.stamina<reserve ? 3*(1-f.stamina/reserve) : 0;
   if(f.mode==="down"){
     // Thrown bodies enter down at contact. A standing knockdown still has
     // the full fall to play even when no directional fall was recorded.

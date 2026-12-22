@@ -1,4 +1,4 @@
-// Compare the same bookings across the three recorded recovery policies.
+// Compare the same bookings across the recorded recovery policies.
 // Run separately from npm test. Counts are observations, not tuning targets.
 import assert from "node:assert/strict";
 import {createMatch,step,HZ} from "../src/simulation.js";
@@ -32,7 +32,7 @@ function opening(m,stats){
   }
   stats.bouts++;
 }
-for(const policy of [undefined,"recovery-v1",kineticPolicy]){
+for(const policy of [undefined,"recovery-v1","response-v2",kineticPolicy]){
   const stats={bouts:0,ticks:0,underTen:0,attacks:0,hits:0,blocks:0,misses:0,ripostes:0,grips:0,longestNeutral:0};
   const finishes=[];
   for(const pair of cards)for(const difficulty of ["rookie","normal","hard"])

@@ -10,7 +10,7 @@ const samples=[["pelvis",.25],["chest",.29],["head",.19],
 // Share fitted samples across all spans of a single draw.
 export const createRopeSamples=()=>createRopeSampleCache(()=>new Vector3());
 
-export function bowRope(rope,actors,m,reduced,sampleBone=createRopeSamples()) {
+export function bowRope(rope,actors,m,reduced,sampleBone=createRopeSamples(),rebound) {
   const mesh=rope.geometry,pos=mesh.attributes.position;
   const edge=rope.position.x?"x":"z",index=edge==="x"?0:2,along=2-index;
   const plane=rope.position[edge],sign=Math.sign(plane);
@@ -42,7 +42,8 @@ export function bowRope(rope,actors,m,reduced,sampleBone=createRopeSamples()) {
   // wrestler leaves it: one decaying spot at the recorded position,
   // deeper for a square load than a glancing touch. The record is
   // the simulation's; this only reads it.
-  const contact=m.version>=39?ropeReboundContact(m,edge,plane):latestContact(m,["rebound"]);
+  const contact=m.version<39?latestContact(m,["rebound"]):
+    rebound===undefined?ropeReboundContact(m,edge,plane):rebound;
   if(contact && m.tick-contact.t<=14 && Math.abs(contact[edge]-plane)<.6) {
     const spot=spots[count++]??={};
     spot.along=index?contact.x:contact.z;

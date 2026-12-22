@@ -28,10 +28,10 @@ export function signaturePhase(action,u){
   }
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }
-// The front Mountain Drop and the cutter both pivot off a loaded shoulder.
-// Rear Mountain Drop and rack releases retain their own support paths.
+// The front Mountain Drop, Bash Landing and cutter pivot off a loaded
+// shoulder. Keep the rear drives and rack releases on their support paths.
 export const shoulderRelease=(actor,f)=>actor.responsive && !f.rack &&
-  (f.action==="signature_vex" || !f.rear && f.action==="signature_wrecking_ball");
+  (f.action==="signature_vex" || !f.rear && (f.action==="signature_wrecking_ball" || f.action==="signature_britt"));
 
 // The receiver turns around the shoulder before the support hands
 // open. Start unwinding at the apex and ease back to the authored mat pose.

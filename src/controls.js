@@ -1,4 +1,4 @@
-import {responsive,canGuard,dodgeReplyWindow} from "./kinetic-recovery.js";
+import {responsive,canGuard,standingReplyWindow} from "./kinetic-recovery.js";
 import {standingReplyTarget} from "./command-queue.js";
 import {liftCounter,signatureCue} from './signature-cue.js';
 import {freeMountCue,recoveryLink,mountBudget,mountCosts,freeEscapeOpen,freeMountReversalOpen} from "./free-mount.js";
@@ -252,7 +252,7 @@ export function guidance(m, f, keys, aim={},target) {
     !canGuard(m,f) && !f.launch && !f.wire && !f.rebound;
   if(rope)cue=rope.cue;
   else if(tiredGuard)cue=aim.run?"Guard down · Release Run to recover":"Guard down · Stand or walk to recover";
-  else if(live && dodgeReplyWindow(m,f) && !aim.guard && !aim.run && standingReplyTarget(f,other)){
+  else if(live && standingReplyWindow(m,f,other) && !aim.guard && !aim.run && standingReplyTarget(f,other)){
     const waiting=f.pendingPresses?.[0];
     if(!waiting)cue="Queue Punch or Kick";
     else if(waiting.target===other.slot)

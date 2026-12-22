@@ -1,6 +1,6 @@
-import {kinetic,responsive} from "./kinetic-recovery.js";
+import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {opening as counterWindow} from "./crossfire.js";
-import {paceFootwork} from "./kinetic-footwork.js";
+import {paceFootwork,exitLane} from "./kinetic-footwork.js";
 // src/cpu-brain.js
 // The personality decision layer for CPU seats (docs/ai-combat-pass.md).
 // It post-processes the classic policy's proposal at the step() seam:
@@ -146,15 +146,27 @@ export function cpuCommand(m, f, cmd) {
   if(kinetic(m) && !holding && !opening) {
     const step=paceFootwork(m,f,rival,cmd,brain,dist,dx,dz,persona,desperate);
     if(step)return issue(step);
+    const canReact=responsive(m) && !desperate && rival.mode==="attack" && rival.target===f.slot &&
+      !rival.flight && !rival.airFrom && !rival.launch && f.mode==="ready" && !brain.lastAct &&
+      !f.pendingPresses?.length && !f.combo?.code && !f.commit && !f.buffer && !f.launch &&
+      !f.wire && !f.rebound && !f.runTicks && !f.reserveGoal && !cmd.run && !cmd.guard &&
+      (!cmd.act || STRIKES.has(cmd.act)) && !m.pin && !m.lock && !m.standCount && !f.outside && !rival.outside;
+    // The block or miss must belong to this swing. A previous exchange
+    // cannot let the CPU anticipate a new attack.
+    if(canReact && timing(m) && dist<1.9 && rival.age>=delay && rival.duration>rival.age &&
+       (f.stamina<6 || !cmd.act && f.stamina>=12 && dist>1.35 && rival.duration-rival.age>=10)){
+      const window=counterWindow(m,f,rival);
+      if(window && 26-window.ticks>=delay && 26-window.ticks<=rival.age){
+        if(f.stamina<6)
+          return issue(exitLane(m,f,dx,dz,dist,sample(m,f,rival.actionStartedAt,9203)<.5?-1:1));
+        if((cmd.x??0)*dx+(cmd.z??0)*dz>=0)
+          return issue({x:-dx*.68,z:-dz*.68});
+      }
+    }
     // Read one visible wind-up once, never reroll every frame until it
     // succeeds. Respect the existing delay, move ownership and stamina.
-    if(responsive(m) && !desperate && rival.mode==="attack" && rival.target===f.slot &&
-       rival.strikeKey && !rival.flight && !rival.airFrom && !rival.launch && !rival.hit &&
+    if(canReact && dist<1.47 && rival.strikeKey && !rival.hit &&
        rival.age>=Math.max(2,delay) && rival.age<Math.ceil(60*moves[rival.action]?.anticipationDuration) &&
-       f.mode==="ready" && !brain.lastAct && !f.pendingPresses?.length && !f.combo?.code &&
-       !f.commit && !f.buffer && !f.launch && !f.wire && !f.rebound && !f.runTicks && !f.reserveGoal &&
-       !cmd.run && !cmd.guard && (!cmd.act || STRIKES.has(cmd.act)) &&
-       !m.pin && !m.lock && !m.standCount && !f.outside && !rival.outside && dist<1.47 &&
        f.stamina>=8 && sample(m,f,rival.actionStartedAt??m.tick-rival.age,9197)<
          Math.min(.46,.38*params.adaptationRate*persona.adapt))
       return issue({guard:true,x:dx*.21,z:dz*.21});
@@ -249,7 +261,6 @@ export function cpuCommand(m, f, cmd) {
   // swing for improviser personalities — the env move is the spot.
   if (holding && persona.env >= .5) return issue(cmd);
 
-  const read = delayedRead(m, rival, delay);
   const rivalFamily = rival.mode === "attack"
     ? (moves[rival.action]?.animationKey === "kick" ? "kick" : "punch") : null;
 
@@ -259,8 +270,8 @@ export function cpuCommand(m, f, cmd) {
   const threat=!kinetic(m) ? rival.age>=2 : rival.age>=Math.max(2,delay) &&
     rival.target===f.slot && !rival.hit &&
     rival.age<=Math.ceil(60*moves[rival.action]?.anticipationDuration);
-  if (!desperate && rivalFamily && threat && dist < 1.6 &&
-      read.lastFamily === rivalFamily &&
+  const read=!desperate && rivalFamily && threat && dist<1.6 ? delayedRead(m,rival,delay) : null;
+  if (read && read.lastFamily === rivalFamily &&
       (read.topMove >= 2.2 || read.topFamily >= 3.4) &&
       sample(m, f, m.tick, 9107) < clamp(params.adaptationRate * persona.adapt * .5, 0, .6)) {
     return issue({ guard: true, x: dx * .3, z: dz * .3 });

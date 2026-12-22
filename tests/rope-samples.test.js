@@ -1,7 +1,7 @@
 // tests/rope-samples.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRopeSampleCache,ropeReboundContact} from '../src/rope-samples.js';
+import {createRopeSampleCache,ropeReboundContact,sampleRebounds} from '../src/rope-samples.js';
 const point=()=>({x:0,y:0,z:0});
 test('one paint shares rig samples across rope spans; a same-tick repaint reads fresh positions',()=>{
   let x=1,reads=0;
@@ -26,4 +26,21 @@ test('replay seeks reject future and expired contacts and select the newest vali
   assert.equal(ropeReboundContact({tick:100,events},'x',4),events[2].contact);
   assert.equal(ropeReboundContact({tick:90,events},'x',4),events[1].contact);
   assert.equal(ropeReboundContact({tick:115,events},'x',4),null);
+});
+
+test("one event scan per draw handles idle spans, opposed loads and a same-tick seek",()=>{
+  let reads=0;
+  const m={tick:100,events:Array.from({length:24},()=>({get contact(){reads++;return null;}}))};
+  const sample=sampleRebounds(m);
+  for(const [edge,plane] of [["x",-4],["x",4],["z",-3],["z",3]])
+    for(let height=0;height<3;height++)assert.equal(sample(edge,plane),null);
+  assert.equal(reads,24);
+  const corner={kind:"rebound",t:94,x:4,z:-3},opposite={kind:"rebound",t:98,x:-4,z:1};
+  m.events=[{contact:corner},{contact:opposite}];
+  const seek=sampleRebounds(m);
+  assert.equal(seek("x",4),corner);
+  assert.equal(seek("z",-3),corner);
+  assert.equal(seek("x",-4),opposite);
+  assert.equal(seek("z",3),null);
+  assert.equal(sample("x",4),null);
 });

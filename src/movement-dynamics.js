@@ -46,8 +46,15 @@ export function touchdown(jump,tick,traction,vx,vz,massKg){
  record.load=clamp(record.load*clamp(Math.sqrt(massKg/100),.85,1.3),.12,1);
  return record;
 }
-export function landingRetention(record){
- return clamp(.93-.29*record.traction-.28*record.load,.18,.68);
+export function landingRetention(record,input){
+ const retain=clamp(.93-.29*record.traction-.28*record.load,.18,.68);
+ // Bracing against the slide spends part of the remaining momentum.
+ // Never reverse the velocity or add travel to a blocked landing.
+ if(!input || input.act || input.guard || !Number.isFinite(input.x) || !Number.isFinite(input.z))return retain;
+ const speed=Math.hypot(record.vx,record.vz);
+ if(!(speed>.1))return retain;
+ const oppose=clamp(-(input.x*record.vx+input.z*record.vz)/speed,0,1);
+ return retain*(1-.25*oppose*record.traction);
 }
 export function landingPose(record,tick){
  if(!record||![record.t,record.load,record.traction,tick].every(Number.isFinite))return null;

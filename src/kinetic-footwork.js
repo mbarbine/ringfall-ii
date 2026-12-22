@@ -3,7 +3,7 @@
 import {sample} from "./initiative.js";
 import {venues} from "./league.js";
 
-function exitLane(m,f,dx,dz,dist,side){
+export function exitLane(m,f,dx,dz,dist,side){
   const v=venues[m.options.venue], nearX=Math.abs(f.x)>v.x-.85, nearZ=Math.abs(f.z)>v.z-.85;
   const radial=dist<1.18?.62:dist<1.65?.31:dist>2.05?-.36:0;
   const lateral=dist<1.8?.48:.24;

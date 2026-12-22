@@ -592,6 +592,10 @@ export function carryReceiver(receiver, owner, f, family) {
   // shoulder before inverting. Return to the centreline before the apex.
   if(receiver.responsive && f.rear && !f.rack && f.action==="signature_atlas")
     saddle.x-=.20*ease((u-.13)/.105)*(1-ease((u-.235)/.14));
+  // Event Horizon needs a longer sweep around the shoulder as the
+  // receiver rotates into the stall. Centre the load before the hold.
+  if(receiver.responsive && f.rear && f.action==="signature_nova")
+    saddle.x-=.16*ease((u-.11)/.13)*(1-ease((u-.25)/.16));
   if(bridge){saddle.z+=.2*lift;saddle.y+=.14*lift;}
   if (shape === "rack") saddle.x += 0.17 * lift;
   saddle.x += (family === "turn" ? 0.29 : 0) * lift;

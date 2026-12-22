@@ -440,9 +440,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
           turningKick(f.action)||runningLine(f.action)||risingKnee(f.action)||flyingPunch(f.action)||f.action==="spear")
       });
     }
-    // Carry the last retreat pose through the plant. Spend the transition
+    // Carry the last retreat or reaching pose through the plant. Spend the transition
     // from the actual action boundary even when the first sample is late.
-    if(a.responsive && previous.mode==="dodge" && standingStrike && !f.returning &&
+    const plant=previous.mode==="dodge" || a.timing && previous.mode==="attack" &&
+      previous.action==="grapple_miss" && previous.target===f.target;
+    if(a.responsive && plant && standingStrike && !f.returning &&
        previous.outside===f.outside && tick>previous.tick && tick-previous.tick<=6){
       previous.since=tick-elapsed;
       previous.duration=Math.min(4,moveAt(f.action,a.rules).anticipationDuration*30);

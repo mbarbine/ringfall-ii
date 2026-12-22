@@ -1,4 +1,4 @@
-import {kineticMode,kinetic,knownKineticPolicy,responsive,canGuard,dodgeReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
+import {kineticMode,kinetic,knownKineticPolicy,responsive,timing,canGuard,standingReplyWindow,recoveryRate,staminaCap,plantWeight,plantedTravel} from "./kinetic-recovery.js";
 import {cornerLanes,canSlip,canCheckRush,returnAvailable,returnStart,returnWindow,returnTicks as whipBufferTicks} from "./rope-exchange.js";
 import {carryRelease,bufferedLanding} from "./carry-release.js";
 import {ropeControl,rearControl,linkedClinch,carryTransfer,entryOnly,engaged,gripSelection,liftPending} from "./grip-policy.js";
@@ -2591,7 +2591,7 @@ function advance(m, f, p, input, human=false) {
       scramble(f,input);
       if(m.version>=38) crawlStep(m,f,p,input,human);
       if(kinetic(m) && !m.pin && !m.lock && f.stamina<staminaCap(f))
-        f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input,0,responsive(m)));
+        f.stamina=Math.min(staminaCap(f),f.stamina+DT*recoveryRate(f,input,0,responsive(m),timing(m)));
     }
     if (m.version<24 && longForm(m) && f.mode === "held" && ["punch","kick"].includes(input.act) &&
         counterOpen(f) && f.stamina >= 22 && !f.struggled && f.hp > 45) {
@@ -2696,6 +2696,10 @@ function advance(m, f, p, input, human=false) {
       length = Math.min(1, mag);
     const tuning=m.options.movementTuning,kineticV2=tuning?.version===2;
     const recovery=kinetic(m);
+    // Below the run threshold the stick is steering a walk. Use that
+    // same threshold for speed and fatigue, including a held trigger.
+    if(input.run && length<=.3 && !input.act && !input.guard && !f.launch && !f.wire && !f.rebound && timing(m))
+      input={...input,run:false};
     const traction=kineticV2||recovery?surfaceTraction(venues[m.options.venue],f.outside,tuning?.tractionScale):1;
     const heading=m.version>=6&&input.run&&!input.guard&&!input.act&&length>.3?Math.atan2(input.x,input.z):
       p?Math.atan2(p.x-f.x,p.z-f.z):f.angle;
@@ -2705,7 +2709,7 @@ function advance(m, f, p, input, human=false) {
       controlledHeading(f.angle,heading,Math.hypot(f.vx,f.vz),traction,DT):heading;
     f.guard = input.guard && canGuard(m,f);
     const stats=f.stats;
-    const rate=recovery?recoveryRate(f,input,length,responsive(m)):
+    const rate=recovery?recoveryRate(f,input,length,responsive(m),timing(m)):
       f.guard?-balance.block.holdDrainPerSecond:input.run && mag?-3:12;
     f.stamina=clamp(f.stamina+DT*rate,0,staminaCap(f));
     if(f.landingMotion&&m.tick-f.landingMotion.t>=12)delete f.landingMotion;
@@ -3341,7 +3345,7 @@ function advance(m, f, p, input, human=false) {
     }
     ready(f);
     if(landing){
-      const retain=kinetic(m)?landingRetention(landing):.55;
+      const retain=kinetic(m)?landingRetention(landing,timing(m)?input:null):.55;
       f.landingMotion=landing;
       f.vx=landing.vx*retain;f.vz=landing.vz*retain;f.speed=Math.hypot(f.vx,f.vz);
     }
@@ -4381,7 +4385,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     if(human)recordDecision(m,f,p,raw,input);
     const scheduled=commandFor(f,human?raw:input,m.tick,m.version,p,human && canChooseRelease(m),
       human?command=>contextualCommand(m,f,p,surgeCommand(m,f,p,command)):null,liftPending(m,f),f.mode==="grip" && rearControl(m),
-      human && dodgeReplyWindow(m,f));
+      human && standingReplyWindow(m,f,p));
     const landing=landingInput(m,f,p,scheduled);
     return landing===scheduled?scheduled:contextualCommand(m,f,p,landing);
   });

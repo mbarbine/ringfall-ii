@@ -18,7 +18,7 @@ import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
 import { Portrait } from "./portrait.js";
 import { contactShadows } from "./contact-shadows.js";
-import {ropeReboundContact} from "./rope-samples.js";
+import {sampleRebounds} from "./rope-samples.js";
 import {bowRope,createRopeSamples} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
 import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame, clearApronView } from "./framing.js";
@@ -993,11 +993,13 @@ export class Arena {
     const showForeground=!phone && !fixed && !shot && !replayEvent &&
       !count && spread>1.58 && !live.some(f=>f.outside);
     const sampleRopeBone=createRopeSamples();
+    const rebound=m.version>=39 && this.ropes?.length ? sampleRebounds(m) : null;
     for (const rope of this.ropes ?? []) {
       const edge=rope.position.x?"x":"z",plane=rope.position[edge];
       const catchEdge = live.some(f=>f.mode==="caught" && Math.abs(f[edge]-plane)<1.23);
       // Only the loaded edge must survive foreground occlusion culling.
-      const loaded=m.version>=39 && !!ropeReboundContact(m,edge,plane) || live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
+      const contact=rebound?.(edge,plane);
+      const loaded=!!contact || live.some(f=>f.ropeLine && (edge==="x"?f.ropeLine.nx:f.ropeLine.nz)===Math.sign(plane) &&
         (f.mode!=="spilling" || f.age<8));
       if(m.version>=39){
         rope.loadedEdge=loaded;
@@ -1014,7 +1016,7 @@ export class Arena {
         if (age > 0 && age < 0.8)
           response = Math.exp(-age * 6.8 - distance * 0.33) * Math.sin(age * (34 + rope.position.y * 3));
       }
-      bowRope(rope,this.actors,m,this.minimizeMotion.matches,sampleRopeBone);
+      bowRope(rope,this.actors,m,this.minimizeMotion.matches,sampleRopeBone,contact);
       rope.morphTargetInfluences[0] = response;
       rope.morphTargetInfluences[1] = landing?.edge ? response * (rope.position.y < 0.6 ? 0.42 : 1) : 0;
     }
