@@ -31,13 +31,20 @@ test("real low-reserve breathing is seekable, keeps boots planted, and obeys red
   const q=()=>a.bones.chest.getWorldQuaternion(new Quaternion());
   const feet=()=>a.contacts.map(c=>c.leg.tip.getWorldPosition(new Vector3()));
   try {
+    // Reduced motion suppresses the independent sparring rhythm. Measure
+    // fatigue against a fresh pose at the same tick in each motion mode.
+    poseCard(actors,m,true,true);
+    const reducedFresh=q(),reducedFeet=feet();
     poseCard(actors,m);const fresh=q(),planted=feet();p.stamina=9;
     poseCard(actors,m);const tired=q();assert.ok(tired.angleTo(fresh)>.02);
     feet().forEach((boot,i)=>assert.ok(boot.distanceTo(planted[i])<.01));
     m.tick+=16;poseCard(actors,m);m.tick-=16;a.transition.tick=-99;poseCard(actors,m);
     assert.ok(tired.angleTo(q())<.001);
     poseCard(actors,m,true,true);
-    assert.ok(q().angleTo(fresh)<.001);
+    assert.ok(q().angleTo(reducedFresh)<.001);
+    feet().forEach((boot,i)=>assert.ok(boot.distanceTo(reducedFeet[i])<.01));
+    poseCard(actors,m);
+    assert.ok(q().angleTo(tired)<.001);
   } finally { actors.forEach(a=>a.release()); }
 });
 

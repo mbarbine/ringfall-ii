@@ -30,6 +30,21 @@ function reach(chain,x,y,z,s,weight,floor,arm){
  solveChain(chain,tip,pole,{tip:min,bend:floor+(arm?.075:.095)});
 }
 
+// At ringside the apron can stop a roll early. Measure both heads after
+// the receiver's articulated fall and recoil, independent of roster order.
+// Preserve the original fall window and move only the diver, vertically.
+export function supportSplash(actor,f,receiver,p,tick){
+ if(!f.airFrom?.connected || !receiver || p?.mode!=='down' || p.wake ||
+    f.outside!==p.outside)return;
+ const age=f.age-Math.ceil(moves.frog_splash.anticipationDuration*60);
+ if(age<=9 || age>=42 || p.actionStartedAt!==tick-age)return;
+ const gap=point(actor.bones.head,delta).sub(point(receiver.bones.head,target));
+ const lateral=Math.hypot(gap.x,gap.z);
+ const cushion=smooth((age-9)/6)*(1-smooth((age-33)/9))*(1-smooth((lateral-.16)/.11));
+ actor.pivot.position.y+=cushion*Math.max(0,Math.min(.21,.235-gap.y));
+ actor.pivot.updateWorldMatrix(false,true);
+}
+
 // Keep the closing path tied to the takeoff line. Only confirmed contacts
 // borrow a receiver landmark. Release before a wake, new action or sidestep.
 export function fitDive(actor,f,receiver,p,m){
@@ -49,16 +64,6 @@ export function fitDive(actor,f,receiver,p,m){
   const age=f.age-Math.ceil(moves[id].anticipationDuration*60);
   const braced=age>=0 && f.hit && !air.connected && !air.miss;
   shoulderLanding(actor,age,true,air.grounded,braced);
-  // At ringside the apron can stop the receiver's roll early. Support
-  // the diver above the actual body only while that same fall is live.
-  if(air.connected && age>9 && age<42 && p.mode==='down' && !p.wake &&
-     f.outside===p.outside && p.actionStartedAt===m.tick-age){
-   const gap=point(actor.bones.head,delta).sub(point(receiver.bones.head,target));
-   const lateral=Math.hypot(gap.x,gap.z);
-   const cushion=smooth((age-9)/6)*(1-smooth((age-33)/9))*(1-smooth((lateral-.16)/.11));
-   actor.pivot.position.y+=cushion*Math.max(0,Math.min(.21,.235-gap.y));
-   actor.pivot.updateWorldMatrix(false,true);
-  }
   return;
  }
  if(!['aerial','aerial_kick','aerial_elbow'].includes(id))return;

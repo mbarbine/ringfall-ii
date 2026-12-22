@@ -15,6 +15,7 @@ import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
 import {arenaEvidence} from "./arena-evidence.js";
+import {waitForOpeningFrame,createTouchFrameYield} from "./opening-frame.js";
 import {createCombatLiveness} from "./combat-liveness.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
@@ -22,11 +23,13 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
 const combatLiveness=gameplayEvidence?createCombatLiveness():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
- ...gameplayEvidence.report(compact===true),liveness:combatLiveness.report(performance.now())
+ ...gameplayEvidence.report(compact===true),
+ graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null},
+ liveness:combatLiveness.report(performance.now())
 })});
 function syncCombatLiveness(){
  if(!combatLiveness)return;
- combatLiveness.activity(screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
+ combatLiveness.activity(!graphicsBlocked && screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
   match.tick>0 && !paused && !intro && !showing && !document.hidden && !ws && !replay && !ground,performance.now());
 }
 function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now());}
@@ -229,7 +232,9 @@ let updateAt = performance.now(), frameAt = updateAt,
   sound = storage.get("sound", false),
   audioCtx;
 let inputFocused=true;
-const input = new Input(() => inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
+let graphicsBlocked=false,restorePending=false,graphicsLosses=0,graphicsRestores=0;
+const touchFrames=createTouchFrameYield();
+const input = new Input(() => !graphicsBlocked && inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
 const noteReservation=(cmd,status,reason)=>input.noteReservation(cmd,status,reason);
 function closeLocalReservations(){
   clearLocalLandingCall(match);
@@ -259,7 +264,7 @@ function paintAudio(){
   }
 }
 function startAudio(){
-  if(!sound)return;
+  if(!sound || graphicsBlocked)return;
   try {
     audioCtx ??= new AudioContext();
     setImpactVolume(audioCtx,studio.hitMix);
@@ -290,7 +295,7 @@ window.addEventListener("keydown",resumeAudio,true);
 window.addEventListener("pointerdown",resumeAudio,true);
 window.addEventListener("pointerup",resumeAudio,true);
 function tone(freq, len) {
-  if (audioCtx && sound) toneAt(audioCtx, freq, len);
+  if (!graphicsBlocked && audioCtx && sound) toneAt(audioCtx, freq, len);
 }
 const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -988,6 +993,7 @@ function overlay(kicker, title, description, actions = []) {
 }
 function switchPage(page) {
   screen = page;
+  updateGraphicsNotice();
   if (page !== "game") {
     $("game").classList.remove("clean-feed");
     showing = null;
@@ -1778,7 +1784,7 @@ function paintHud(m = match) {
 }
 async function getArena(rules = currentRules) {
   arenaRuntime ??= new ArenaRuntime($("arena"));
-  const next = await arenaRuntime.get(rules);
+  const next = await arenaRuntime.get(rules,settings.graphics);
   if (arena !== next) {
     arena = next;
     const angle = new URLSearchParams(location.search).get("cam")==="live"?"Auto":storage.get("angle","Auto");
@@ -1940,6 +1946,13 @@ async function play(
         game.options.designs,
       );
       if (token !== epoch) return;
+      // Keep local controls and the clock off until the real arena and
+      // equipped fighters have made their first trip through the GPU.
+      if(!branch && !saved && game.version===currentRules){
+        a.draw(game,1/60);
+        await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch);
+        if(token!==epoch)return;
+      }
       if(branch) {
         resumeAt(game,branch.point,branch.changes);
         eventsSeen=captionEvent=game.serial;
@@ -1968,9 +1981,6 @@ async function play(
       paintHud();
       replayIndex = 0;
       replayInput = {};
-      // Submit the initial pose while loading is still visible; start the
-      // local combat clock only once that frame is ready.
-      if(quickOpening)arena.draw(game,1/60);
       if(branch) {
         const [a,b]=game.players;
         arena.draw(game,1/60);
@@ -2175,7 +2185,7 @@ function finish() {
     openImpact();
 }
 function pause() {
-  if(runtimeBoundary.failure)return;
+  if(graphicsBlocked || runtimeBoundary.failure)return;
   suspendCombatLiveness();
   releaseRoomInput();
   if(intro){skipEntrance();return;}
@@ -2536,7 +2546,73 @@ function releaseRoomInput() {
   pendingNeutral=false;
 }
 
+// WebGL can silently discard a render while timers, audio and rAF continue.
+// Keep this separate from pause, fault recovery and the remote room clock.
+const recovery=$("graphics-recovery");
+recovery.addEventListener("cancel",event=>event.preventDefault());
+$("graphics-exit").onclick=leave;
+function updateGraphicsNotice(){
+  if(!graphicsBlocked || screen!=="game"){
+    if(recovery.open)recovery.close();
+    return;
+  }
+  recovery.querySelector("p").textContent=ws
+    ?"Controls released. The room clock continues while graphics recover."
+    :"Play is suspended. It will return when graphics recover.";
+  if(!recovery.open)recovery.showModal();
+}
+function loseGraphics(){
+  restorePending=false;
+  if(graphicsBlocked)return;
+  graphicsBlocked=true;
+  graphicsLosses++;
+  suspendCombatLiveness();
+  updateGraphicsNotice();
+  credit=0;
+  localPrevious=null;
+  music.pause();
+  crowd.pause();
+  if(sound)muteEffects(audioCtx);
+  releaseRoomInput();
+}
+$("arena").addEventListener("webglcontextlost",event=>{
+  event.preventDefault();
+  loseGraphics();
+});
+$("arena").addEventListener("webglcontextrestored",()=>{
+  // Three rebuilds its state in the same event. Wait for the next frame.
+  if(graphicsBlocked)restorePending=true;
+});
+function graphicsLost(){
+  if(arena?.renderer.getContext().isContextLost())loseGraphics();
+  return graphicsBlocked;
+}
+function restoreGraphics(){
+  if(!restorePending || document.hidden || arena?.renderer.getContext().isContextLost())return;
+  restorePending=false;
+  if(!runtimeBoundary.failure && arena && !arena.disposed){
+    runtimeBoundary.run("graphics-restore",()=>match??ground?.m,()=>{
+      arena.restoreGraphics?.();
+      resetShot();
+      arena.resize();
+      // Re-submit the held pose before any tick can spend the outage time.
+      const held=ground?.m??match;
+      if(screen==="game" && held && !intro && !showing && !celebration){
+        arena.draw(held,0);
+        pendingImpact=null;
+      }
+    });
+    if(arena.renderer.getContext().isContextLost())return;
+  }
+  input.clear();
+  frameAt=updateAt=performance.now();
+  graphicsBlocked=false;
+  graphicsRestores++;
+  updateGraphicsNotice();
+  if(screen==="game" && !paused && !runtimeBoundary.failure)startAudio();
+}
 function serviceInput(){
+  if(graphicsBlocked)return;
   syncCombatLiveness();
   if(runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork))
     combatLiveness?.sample("input",performance.now());
@@ -2544,7 +2620,7 @@ function serviceInput(){
 function serviceInputWork() {
   // Capture short pad presses between frames, including the entrance.
   runtimeBoundary.stage("input",()=>input.pollGamepad(true));
-  if(!input.active() || !match || paused)return;
+  if(!input.active() || !match || paused || graphicsLost())return;
   const now = performance.now();
   const pending=input.pendingAction||input.pendingMovement;
   // Let advancePlay account for fractional credit and the actual lesson
@@ -2563,6 +2639,12 @@ function drawFrame() {
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
+  const touchCard=mobile.matches && settings.graphics==="performance" && screen==="game" &&
+    !paused && !intro && !celebration && !showing && !replay && !ws && !ground &&
+    match?.version===currentRules && match.phase==="live" && match.options.mode!=="training"
+    ?match:null;
+  // Leave frameAt untouched so the stalled-input policy stays in force.
+  if(touchFrames.defer(touchCard,now))return;
   frameAt=now;
   if(screen==="game"&&intro){
     intro.time+=dt;
@@ -2613,6 +2695,8 @@ function drawFrame() {
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
       const drawAt=evidenceActive?performance.now():0;
       runtimeBoundary.stage("render",()=>arena.draw(visual, dt));
+      if(graphicsLost())return;
+      if(touchCard)touchFrames.submitted(touchCard,elapsed);
       if(evidenceActive){
         const done=performance.now();
         combatLiveness.sample("render",done,visual.tick);
@@ -2653,6 +2737,8 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
+  if(graphicsBlocked){restoreGraphics();return;}
+  if(screen==="game" && graphicsLost())return;
   syncCombatLiveness();
   combatLiveness?.sample("frame",performance.now());
   runtimeBoundary.run("animation-frame",()=>match??ground?.m,drawFrame);

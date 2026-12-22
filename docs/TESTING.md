@@ -90,6 +90,17 @@ FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern='^different heights' tests
 
 The close sweep checks the selected high kicks at 0.74 m. The 1.10 m sweep covers eligible quick and heavy strikes. The spear uses a separate torso contact check. Each sweep reports its expected pair and strike counts at startup and progress after complete pairings. Require a successful exit with the full contact count before recording a pass. Run browser timing checks separately from these CPU-intensive sweeps.
 
+For parallel bone measurements with restartable checkpoints, run both commands below. Use the full-gear tests above for cloth behavior.
+
+```sh
+node --test tests/rig-geometry.test.js
+FRWF_SWEEP_WORKERS=4 node tools/rig-sweeps.mjs
+```
+
+The parallel runner selects the live mesh traversal policy. It uses the original fitted GLBs and the same warmup, simulation steps, poses, hit windows, joint lengths and gap checks. It omits final garment deformation. The parity test compares every named bone matrix at every sampled tick, then exercises known close-arm and knee failures with garments enabled. Neither the sweep nor that sample qualifies fabric or skin clearance across the entire cast.
+
+Each completed ordered pair gets a checkpoint in `test-results/rig-sweeps/<digest>/`. The digest covers source, runner, locked dependencies, Node environment and fighter models. A failed pair produces no checkpoint. Repeating the command validates earlier results and retries missing pairs. Require exit 0 and a summary covering 506 ordered pairs at **each** distance, 19,734 close contacts and 127,512 standard contacts. Delete the matching result directory to force a fresh run.
+
 ### Guard, block, slip and duck
 
 Fresh local singles store `guardPolicy=read-v1`. Unmarked recordings and online rooms retain their controls. Training can show the new reactions while keeping each drill's inputs. Angles below are relative to the line between the two fighters.
@@ -193,6 +204,7 @@ npm run test:gameplay-evidence
 FRWF_STATIC_PREVIEW=1 npm run test:gameplay-evidence -- --grep 'corner aerial'
 npm run test:browser -- tests/browser/visual-action-qualification.spec.js
 npm run test:browser -- tests/browser/gamepad-stall.spec.js
+npm run test:browser -- tests/browser/graphics-recovery.spec.js
 npm run test:browser -- tests/browser/match-entry-regression.spec.js
 npm run test:browser -- tests/browser/showground-route.spec.js
 npm run test:browser -- tests/browser/venue-audio.spec.js
@@ -226,6 +238,14 @@ CI shards three ways; verify current workflow rather than assume job success. Te
 | Physical | Real keyboard, controller, multi-touch, remap/focus, iOS Safari/Android and desktop engines, native GPU/fallback and thermal |
 | Human | Normal-speed FRWF creative/playability review, sample size, device, scores, adverse observations |
 | Network/ops | WAN, ordering, reconnect, leases, room/show soak, exact production and rollback |
+
+Fresh local cards submit the equipped arena while the loading screen still offers Match desk. A nonblocking GPU fence lets the browser finish first-use uploads and shader work before starting play. Polling stops on cancellation, context loss, a failed wait or a 12-second deadline. The deadline is a fallback for unresponsive drivers. Replays, takeover branches and live rooms retain their existing clock paths. Run `node --test tests/opening-frame.test.js` for cancellation and fallback checks.
+
+The graphics recovery check forces real WebGL context loss in Quick Match for over five seconds. It checks that the local clock, damage timeline and rendered-frame counter stay held across input, that restoration resumes play, and that a second loss preserves a manual pause. A lost room client releases input while the server remains authoritative. Local evidence includes graphics loss and restoration counts. Forced loss distinguishes a silent renderer failure from a delayed animation callback. It cannot identify the cause of an uninstrumented player report.
+
+On local mobile Performance cards, a frame interval over 250 ms leaves a 45 ms input window starting on the next frame callback. The game keeps polling controls and uses its existing stalled-input policy during this window. A different card, pause, lesson, replay or room cancels the yield. Ordinary frame intervals do not trigger it.
+
+Performance mode requests a single-sample framebuffer when the game first creates the WebGL context. Select the preset before entering the arena to measure this path. Browser context attributes persist through subsequent settings changes until a reload. Adaptive, high-detail and spectator starts retain antialiasing.
 
 Freeze protocol: reproduce the original ~5-second stall; separate simulation progress, render progress, frame callbacks, input-service completion, UI/audio exceptions. If the browser cannot report, use external timeout/trace. Same-tick render heartbeat is not articulation evidence. Capture CPU/GPU, settings, exact rig and input history. Root cause and fix required, not merely containment. Verify 10-minute active match and 30-minute repeated rematch; hosted 24-hour exhibition separately. Measure 60 Hz authority, eligible ordinary press-to-start p95 ≤100 ms, queue/capture and pose/display/device latency separately; 60 FPS desktop balanced and 30+ mobile targets are not currently verified.
 

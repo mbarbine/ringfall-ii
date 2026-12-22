@@ -47,14 +47,16 @@ const posters = [
   "mondo-vs-karate-kyle",
 ];
 export class Arena {
-  constructor(canvas, spectator = false) {
+  constructor(canvas, spectator = false, initialQuality) {
     this.spectator = spectator;
     this.touchDisplay = matchMedia("(pointer:coarse),(max-width:750px)");
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({
       canvas,
       alpha: spectator,
-      antialias: true,
+      // Default-framebuffer MSAA is fixed when WebGL creates the context.
+      // Avoid sampling every triangle repeatedly on the low-cost preset.
+      antialias: spectator || initialQuality!=="performance",
       powerPreference: "high-performance",
     });
     this.expose=spectator?null:cinemaLens(this.renderer);
@@ -139,6 +141,14 @@ export class Arena {
     }
     this.minimizeMotion={matches:reduced};
     this.resize();
+  }
+  restoreGraphics(){
+    // Render targets have no CPU copy. Regenerate the room reflections and
+    // the cinema buffers instead of sampling a stale pre-loss texture.
+    this.expose?.releaseTarget();
+    this.venueProbe.dispose();
+    this.venueProbe=venueProbe(this.renderer,this.scene);
+    this.renderer.shadowMap.needsUpdate=true;
   }
   resize() {
     if (this.renderer.xr.isPresenting) return;

@@ -34,7 +34,7 @@ import {cornerDismountPlant} from "./corner-dismount.js";
 import { athleticStep, ordinaryGait, regionalLegLoad } from "./athletic-motion.js";
 import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import {supportBoot} from "./strike-fall.js";
-import { risingKnee } from "./drive-pose.js";
+import { flyingPunch, risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
 import { standingDetail, balanceHand, foldHeel, chamberHeight, guideKnee } from "./standing-strike-detail.js";
 import { freeSwing } from "./swing.js";
@@ -987,11 +987,16 @@ function shiftWeight(actor, contact, chain, target, knee, weight) {
     transfer.y = 0;
     shortfall = transfer.length()-horizontal + Math.min(.035,shortfall*.34);
   }
-  const budget = actor.rules>=38 ? actor.planted ? (kick?.33:.375) : kick?.4:knee?.46:.246 : kick?.33:.246;
+  // A flying knee has just the thigh to cover the remaining distance.
+  // Carry the hips into a high target through the existing speed-limited
+  // arc. Grounded kicks and the stance leg retain their normal limits.
+  const flyingKnee=actor.rules>=39 && !actor.planted && kick && knee &&
+    actor.transition.action==="shining_wizard_kick";
+  const budget = flyingKnee?.49:actor.rules>=38 ? actor.planted ? (kick?.33:.375) : kick?.4:knee?.46:.246 : kick?.33:.246;
   const step = Math.min(shortfall-.005,budget) * weight;
   actor.root.getWorldQuaternion(rootQ);
   transfer.setLength(step).applyQuaternion(inverse.copy(rootQ).invert());
-  transfer.y = clamp(transfer.y, -.11, kick ? .26 : .06);
+  transfer.y = clamp(transfer.y, -.11, flyingKnee ? .35 : kick ? .26 : .06);
   moveBase(actor,transfer);
 }
 
@@ -1226,6 +1231,25 @@ function meetHead(actor,partner,f,opponent,move) {
   moveBase(actor,transfer);
 }
 
+// Intersect the limb's reach sphere with the target surface. Preserve the
+// authored bend plane and save the fitted point only at first contact.
+function meetSurface(actor,contact,bone,origin,reach,radius){
+  bone.getWorldPosition(goal);
+  direction.subVectors(goal,origin);
+  const distance=direction.length();
+  if(distance<=1e-6)return;
+  direction.multiplyScalar(1/distance);
+  const along=clamp((reach*reach+distance*distance-radius*radius)/(2*distance),-reach,reach);
+  bend.subVectors(palm,origin).addScaledVector(direction,-bend.dot(direction));
+  if(bend.lengthSq()<1e-8){
+    bend.set(contact.side,0,0).applyQuaternion(actor.root.quaternion);
+    bend.addScaledVector(direction,-bend.dot(direction));
+  }
+  palm.copy(origin).addScaledVector(direction,along)
+    .addScaledVector(bend.normalize(),Math.sqrt(Math.max(0,reach*reach-along*along)));
+  if(actor.impactMark?.tick===actor.transition.tick)actor.impactMark.point.copy(palm);
+}
+
 function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   if (
     f.mode !== "attack" ||
@@ -1411,32 +1435,19 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     if(actor.rules>=39)chain.middleFixed=actor.transition.tick;
     return;
   }
-  if(actor.rules>=39 && guarded && !kick && since<=.021) {
+  const insideStrike=flyingPunch(f.action) && f.hit && f.confirmed;
+  if(actor.rules>=39 && (guarded || insideStrike) && !kick && since<=.021) {
     chain.upper.getWorldPosition(shoulder);
     const inner=jointReach(chain,0);
     if(shoulder.distanceTo(palm)<inner) {
-      // A close block can place the wrist target behind the shoulder. Keep
-      // the elbow's flex limit, meeting the nearest point on the guard's
-      // contact shell instead of folding the forearm through the upper arm.
-      bone.getWorldPosition(goal);
-      direction.subVectors(goal,shoulder);
-      const distance=direction.length();
-      if(distance>1e-6) {
-        direction.multiplyScalar(1/distance);
-        const along=clamp((inner*inner+distance*distance-front*front)/(2*distance),-inner,inner);
-        bend.subVectors(palm,shoulder).addScaledVector(direction,-bend.dot(direction));
-        if(bend.lengthSq()<1e-8) {
-          bend.set(contact.side,0,0).applyQuaternion(actor.root.quaternion);
-          bend.addScaledVector(direction,-bend.dot(direction));
-        }
-        palm.copy(shoulder).addScaledVector(direction,along)
-          .addScaledVector(bend.normalize(),Math.sqrt(Math.max(0,inner*inner-along*along)));
-        if(actor.impactMark?.tick===actor.transition.tick)actor.impactMark.point.copy(palm);
-      }
+      // A rushing strike can close inside the minimum elbow radius.
+      // Keep the fold limit even when the receiver is already recoiling.
+      meetSurface(actor,contact,bone,shoulder,inner,guarded?front:.195);
     }
   }
-  if(actor.rules>=39 && (hook || f.action==="check_hook" && f.returning) && !guarded && f.hit && since<=.021) {
-    // A sidestep changes the near cheek surface. At full extension, use its
+  const highReach=f.action==="high_punch" && f.confirmed;
+  if(actor.rules>=39 && (highReach || hook || f.action==="check_hook" && f.returning) && !guarded && f.hit && since<=.021) {
+    // A height mismatch or sidestep changes the near cheek. At full extension use its
     // measured normal rather than reaching for a fixed facing-plane offset.
     // This leaves the support boots and anatomical arm length unchanged.
     chain.upper.getWorldPosition(shoulder);
@@ -1471,6 +1482,15 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     }
   }
   if (kneeStrike) {
+    if(actor.rules>=39 && kneeDrive && !guarded && f.hit && f.confirmed && since<=.021){
+      // A short thigh meets the ribs on an oblique normal. Rotate toward
+      // the chest only enough to put the knee on its contact surface.
+      chain.upper.getWorldPosition(hip);
+      bone.getWorldPosition(goal);
+      direction.subVectors(palm,hip).setLength(chain.first);
+      if(wrist.copy(hip).add(direction).distanceTo(goal)>front)
+        meetSurface(actor,contact,bone,hip,chain.first,front);
+    }
     chain.lower.getWorldPosition(wrist);
     palm.lerp(wrist,1-weight);
     aimAt(chain.upper,chain.lower,palm);

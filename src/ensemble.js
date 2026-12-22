@@ -9,7 +9,7 @@ import {activeBody,support} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
-import {fitDive} from "./dive-pose.js";
+import {fitDive,supportSplash} from "./dive-pose.js";
 import {diveResponse} from "./aerial-response.js";
 import {impactAccent} from "./impact-accent.js";
 import {sellRelease} from "./release-weight.js";
@@ -207,6 +207,8 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     fitGroom(actor,actors[f?.target]);
   }
   if(m.version>=39){
+    for(const f of m.players)if(f.mode==="attack" && f.action==="frog_splash" && f.target!=null)
+      supportSplash(actors[f.slot],f,actors[f.target],m.players[f.target],m.tick);
     // Solve the seated partner first in either player order.
     for(const f of m.players)if(f.mode==="seated" || f.mode==="chair-turn" || f.mode==="down"&&f.reaction?.seatFall)
       chairPose(actors[f.slot],f,actors,reduced);

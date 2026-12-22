@@ -31,9 +31,9 @@ export const scenes=Object.keys(calls).flatMap((id,i)=>[
  {id:'frog_splash',test:'concrete',ids:['britt','wrecking_ball'],slot:0,focus:96,inspect:[94,95,96,97,98]},
  {id:'aerial_elbow',test:'concrete',ids:['atlas','chelsea'],slot:0,focus:66,inspect:[64,65,66,67,68]}
 ]);
-export function landingSequence({id,test,ids=['chad','dale'],slot=0,observe,flip=false}){
+export function landingSequence({id,test,ids=['chad','dale'],slot=0,observe,flip=false,traversal}){
  const venue='dome',v=venues[venue];
- const m=createMatch({ids,venue,kineticPolicy,seed:17,mode:'singles',spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,
+ const m=createMatch({ids,venue,traversal,kineticPolicy,seed:17,mode:'singles',spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,
   movementTuning:movementV2Defaults,impactPolicy:surfaceImpactPolicy,strikeContact:floorStrikePolicy,strikeFalls:true});
  const a=m.players[slot],b=m.players[1-slot];
  const [sx,sz,x,z]=objects[test]??[1,1,2.2,test==='concrete'?5.9:1.4];

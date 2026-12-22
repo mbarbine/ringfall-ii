@@ -61,7 +61,7 @@ export class ArenaRuntime {
     this.arena = null;
     this.revision = null;
   }
-  get(rules) {
+  get(rules,quality) {
     const request = this.pending.catch(() => {}).then(async () => {
       const revision = arenaRevision(rules);
       if (this.arena && this.revision === revision) return this.arena;
@@ -69,7 +69,7 @@ export class ArenaRuntime {
       disposeArena(this.arena);
       this.arena = null;
       this.revision = null;
-      const arena = new Arena(this.canvas, this.spectator);
+      const arena = new Arena(this.canvas, this.spectator,quality);
       this.arena = arena;
       this.revision = revision;
       return arena;
