@@ -8,6 +8,7 @@ import {printKit,embroidery} from "./fight-kit.js";
 import { clawInk } from "./claw-gear.js";
 import {sportswear,perspiration} from "./sportswear.js";
 import { textile } from "./textile.js";
+import {bindFace,expressionUniforms,facialShape} from "./face-rig.js";
 import { faceLayer, faceUniforms } from "./closeup.js";
 import {fitHairContacts} from "./filaments.js";
 import { contour } from "./anatomy.js";
@@ -166,6 +167,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
   const { iris, look, brow } = faceUniforms(id);
   const jaw = { value: 0 };
   const eyeCenter = sockets.getCenter(new Vector3());
+  const face=bindFace(g,eyeCenter);
+  const lip=new Vector3(face.fit?.y??0,face.fit?.z??0,face.fit?.unit??0);
   const time={value:0},modern={value:0},firstBell={value:0};
   const contact={value:Array.from({length:7},()=>new Vector3(0,-50,0))};
   const overlap={value:false};
@@ -207,11 +210,14 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
     shader.uniforms.frEyeCenter = { value: eyeCenter };
     shader.uniforms.frIris = iris;
     shader.uniforms.frBrow = brow;
+    shader.uniforms.frMouth=face.mouth;
+    shader.uniforms.frEyes=face.eyes;
+    shader.uniforms.frLip={value:lip};
     shader.uniforms.frJaw = jaw;
     shader.uniforms.frLook = look;
     shader.uniforms.frWear = wear;
     shader.uniforms.frFresh = fresh;
-    shader.vertexShader = shader.vertexShader
+    shader.vertexShader = expressionUniforms+"\n"+shader.vertexShader
       .replace(
         "#include <common>",
         "#include <common>\nuniform vec3 frContact[7]; uniform bool frOverlap; uniform float frFirstBell; uniform vec2 frWear; varying float frShade; attribute vec4 limbWeight; varying vec4 frLimb; attribute float kitWeight; varying float frKit; attribute vec3 athleteSurface; uniform float frJaw; uniform vec3 frEyeCenter; varying vec3 frMask; varying vec3 frLocal;",
@@ -222,8 +228,12 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         frLimb=limbWeight; frKit=kitWeight; frMask=athleteSurface; frLocal=position;
         float lowerFace = smoothstep(.045,.09,frEyeCenter.y-position.y)
           * smoothstep(-.067,-.011,position.z-frEyeCenter.z)*(1.-smoothstep(.17,.24,frEyeCenter.y-position.y))*min(1.,frMask.x);
+        // A moving lip seam already supplies most of the opening. Avoid
+        // sliding the whole upper lip down over the fixed teeth on exertion.
+        lowerFace*=1.-.8*smoothstep(.02,.45,frMouth.z);
         transformed.y -= .015 * lowerFace * frJaw;
         transformed.z -= .005 * lowerFace * frJaw;
+        ${facialShape}
         float cheekSide = frMask.z < 0. ? frWear.x : frWear.y;
         transformed.x += frMask.z*.0072*frFirstBell*smoothstep(.21,.91,cheekSide);
         transformed.z += abs(frMask.z)*.005*frFirstBell*smoothstep(.21,.91,cheekSide);`,
@@ -242,7 +252,7 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
           }
         }`);
     if(photo)shader.fragmentShader="uniform sampler2D frReference;\n"+shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = expressionUniforms+"\n"+shader.fragmentShader
       .replace(
         "#include <common>",
         "#include <common>\nvarying vec4 frLimb; uniform vec4 frFinish,frGroom; uniform float frRegalia; varying float frShade; uniform vec3 frTeam,frTrim; uniform sampler2D frPrint; uniform float frLayout; uniform float frTime,frModern,frFirstBell; varying float frKit; uniform vec3 frIris; uniform vec2 frBrow; uniform vec3 frEyeCenter; uniform vec2 frLook; uniform float frWet,frHeight,frFabric; uniform vec4 frBruises; uniform vec2 frWear,frFresh,frHeadInjury; varying vec3 frMask; varying vec3 frLocal;",
@@ -338,8 +348,8 @@ export function bindAthlete(mesh, physics, build, original, id, creation, refere
         #include <opaque_fragment>`
       );
   };
-  mesh.material.customProgramCacheKey = () => "frwf-athlete-20-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
-  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, eyeCenter };
+  mesh.material.customProgramCacheKey = () => "frwf-athlete-21-"+(mondo?"mondo":photo?id+"-photo":chad?"chad":id==="holly_claw"?"claw":"base");
+  return { mesh, finish, grooming, canFlex, wet, time, modern, firstBell, contact, overlap, wear, fresh, fabric, bruises, headInjury, iris, look, jaw, face, eyeCenter };
 }
 export function updateAthlete(surface, f, tension, blood, tick=0) {
   if (!surface) return;
