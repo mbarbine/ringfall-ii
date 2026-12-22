@@ -1,6 +1,6 @@
 # Garment contact during lifts and turns
 
-Tested against [bb51f017](https://github.com/mbarbine/plathorm-FRWF-2/commit/bb51f017f91e82acd64b2497702f7e758e8f075a) on December 22, 2026. The original measurements used [c3fa6ee4](https://github.com/mbarbine/plathorm-FRWF-2/commit/c3fa6ee43fb2f8d8f9f1b62ef8689be8235b8a05). The intervening input timer changes left these fixtures and cloth code unchanged.
+The current implementation is in [787b9d55](https://github.com/mbarbine/plathorm-FRWF-2/commit/787b9d55f5b6959c6f80db474b09f1160f946715). The earlier baseline used [c3fa6ee4](https://github.com/mbarbine/plathorm-FRWF-2/commit/c3fa6ee43fb2f8d8f9f1b62ef8689be8235b8a05).
 
 ## What to look for
 
@@ -19,6 +19,12 @@ The [pair solver](../../src/cloth-sweep.js) uses the two fitted triangle hierarc
 The [shell solver](../../src/cloth-shell.js) restores the original fit between failed attempts. Later attempts re-seat the garment on the limb and temporarily relax tight bands. The correction limit is 30 mm for the early fits and 50 mm relative to each deeper fit. Total travel is bounded below 180 mm from the original drape. The [render path](../../src/cloth-contact.js) still fits each vertex using the original rig weights. It streams the solved outer layer through a single rigid coordinate frame, so a twisted shoulder cannot undo the correction through a nearly singular skin matrix. The covered skin receives its compression after skinning.
 
 [Carry clearance](../../src/carry-clearance.js) addresses cases where the skeleton itself left no space for the fabric. Free limbs clear the torso, the turning load follows a curved path, and the carrier alternates the planted boot during full spins. Wrist and ankle positions are preserved when swivelling the elbow or knee. This changes presentation only on current traversal cards.
+
+## Coverage added on December 22
+
+The move catalog has 528 entries across quick, ground, heavy, grapple, aerial, prop, finisher and utility categories. `audit-cloth-pairs.mjs` currently exercises 13 representative grapple and throw sequences across 10 wrestler pairings. That is a stress suite for shared carry, turn, fall and release behavior. It does not simulate all 528 named entries. Catalog consistency checks are separate from visual contact coverage.
+
+The all-tick standard sweep found four self-intersection poses for Holly Claw versus Mondo during `Rear hold` when sampled every three ticks. Replaying that same sequence every tick cleared the intersection at all 120 poses. This indicates a temporal sampling gap in the coarse audit. It does not establish that a player cannot see clipping between rendered poses. Browser close-ups also exposed residual hand, forearm and hair overlap during extreme compression. The new surface fitting pass projects skinned meshes around opponent joint samples and arena support boxes. It is a bounded rendering correction, not continuous triangle-level rigid collision for the body, hair or objects.
 
 ## Measured results
 
@@ -43,6 +49,7 @@ Run from the repository root with the game assets and Chromium available.
 
 ```sh
 node tools/audit-cloth-pairs.mjs --strict
+node tools/audit-cloth-pairs.mjs --strict --all
 node tools/audit-cloth-pairs.mjs --strict --performance
 node tools/audit-cloth-contact.mjs --shell --subframes
 node tools/audit-cloth-contact.mjs --shell --subframes --performance
@@ -55,4 +62,4 @@ The stress audit uses ten pairings, four inputs per pairing and 40 displayed pos
 
 ## Limits
 
-Collision detection follows straight vertex paths between displayed samples. The solver uses bounded corrections and does not guarantee separation under arbitrary compression. A rewind, a cut longer than six ticks, mismatched history or reduced motion skips the temporal response. The current-pose fit still runs. The audit excludes inward seam returns, hair, fingers, boots, uncovered skin and arena props. Passing a sampled sequence cannot establish that every match is free of clipping or that frame time is acceptable on physical phones.
+Collision detection follows straight vertex paths between displayed samples. The solver uses bounded corrections and does not guarantee separation under arbitrary compression. A rewind, a cut longer than six ticks, mismatched history or reduced motion skips the temporal response. The current-pose fit still runs. The independent triangle measurement excludes inward seam returns, hair, fingers, boots, uncovered skin and arena props. Joint based render correction now covers some of those surfaces, but does not measure or continuously collide their triangles. Props are represented by support boxes. Passing representative sequences cannot establish that all 528 catalog moves or every match is free of clipping, or that frame time is acceptable on physical phones.
