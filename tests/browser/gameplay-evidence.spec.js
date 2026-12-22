@@ -342,10 +342,10 @@ test('timed guard answers with '+move+' from the keyboard',async({page},info)=>{
  try{
   await start(page,'parry',['chad','dale']);
   const finishDraws=move==='return_sweep_kick'?await sampleDraws(page,info,'sweep'):null;
-  await expect.poll(async()=>{
-   const {tick,players}= (await report(page,true)).latest;
-   return players[1].mode==='attack' && tick%120>=71 && tick%120<=76;
-  },{intervals:[12,16,20],timeout:24000}).toBe(true);
+  // Respond to the same eight-tick cue the player sees. Transferring a
+  // report on every poll could deliver the key after the catch had closed.
+  await page.waitForFunction(()=>document.getElementById('game')?.dataset.parry==='catch',
+    undefined,{polling:'raf',timeout:24000});
   await page.keyboard.down('i');
   try{await expect(page.locator('#game')).toHaveAttribute('data-parry','reply',{timeout:10000})}
   finally{await page.keyboard.up('i')}

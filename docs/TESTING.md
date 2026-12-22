@@ -53,6 +53,14 @@ After installing dependencies and Playwright Chromium, run `npm run test:combat-
 
 The isolated browser fixtures use the shortcut DOM, simulated starting positions and the normal match stepper. Full match entry, live rooms, real devices and visual signoff remain separate checks.
 
+### Standing hand strikes and kicks
+
+Run `node --test tests/standing-strike-detail.test.js` to check the 60 Hz pose solver against the contact landmarks recorded on [31c255fe](https://github.com/mbarbine/plathorm-FRWF-2/commit/31c255feb5c926caf8d242321d7afc91f26e6a38). The main fixture uses Chad and Dale in the Dome, seed 17. It sends 10 hand and 11 kick commands through local input and records clean, guarded and out-of-range outcomes. A further 18 takes exercise seat two with Wrecking Ball and Chelsea on light rigs.
+
+Run `node tools/standing-strike-review.mjs > strikes.json` to export the main fixture. Each take includes the input, selected action, match event, first ready frame and both sets of world-space joints in millimetres. Frame zero is the input tick. Subtract `started` from the event tick to locate the resolution. At 2.8 m three inputs select a different kick, so compare the actual `action` and outcome before matching poses.
+
+Review the active wrist or ankle, opposite guard, knee bend and return to stance. The fixture checks joint travel and timing. Use the rendered gameplay tests for mesh clearance, silhouette and real control delivery. Run `npm run test:timing` separately for the roster combo and block checks.
+
 ### Ground entries and Quick Match touch delivery
 
 Run `node --test tests/ground-control-preview.test.js tests/ground-review.test.js tests/primary-touch.test.js` to check both seats, stamina boundaries, invalidated shortcuts, rope clearance, guarded lifts, apron alignment, local ground choices and the touch deadline. The combat review command also replays [32 defended takes](research/combat-atlas/README.md#ground-controls-and-defended-takes) and checks receiver joints against the original eight attacks. Keep the 66 unresolved catalog IDs separate from the recorded comparisons.

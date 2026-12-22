@@ -32,6 +32,7 @@ import {recoveryStep,protectiveTarget} from "./contact-recovery.js";
 import {supportBoot} from "./strike-fall.js";
 import { risingKnee } from "./drive-pose.js";
 import { strikeStep, groundPelvis } from "./strike-base.js";
+import { standingDetail, balanceHand, foldHeel, chamberHeight, guideKnee } from "./standing-strike-detail.js";
 import { freeSwing } from "./swing.js";
 import { strikeEnvelope } from "./rhythm.js";
 import { contactZone } from "./impact.js";
@@ -1297,6 +1298,8 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     if(!saved || saved.action!==f.action || Math.abs(saved.start-key)>.5 ||
         actor.transition.tick<saved.tick || saved.target!==f.target) {
       actor.impactMark={action:f.action,start:key,tick:actor.transition.tick,target:f.target,range:Math.hypot(dx,dz),point:palm.clone()};
+      const profile=kick && standingDetail(actor,f);
+      if(profile)actor.impactMark.fold={profile,remaining:f.duration-f.age,blocked:guarded};
     } else {
       // The glove and boot check at the first point of contact. The rival
       // is free to recoil without dragging the limb or the hips along.
@@ -1449,7 +1452,14 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
     palm.x-=x*stop;
     palm.z-=z*stop;
   }
+  const chamberProfile=detail && zone!=="leg" && standingDetail(actor,f);
+  const phase=chamberProfile ? f.age/Math.ceil(move.anticipationDuration*60) : 0;
+  const aimY=palm.y;
   palm.lerp(wrist, 1 - weight);
+  if(chamberProfile && zone==="head"){
+    const floor=actor.root.localToWorld(goal.copy(contact.ankle)).y;
+    palm.y=chamberHeight(palm.y,floor,aimY,phase,chamberProfile);
+  }
   // The elbow opens out on a hook but stays under the fist on the
   // rising blows. Lead a round kick with the knee, then snap the shin
   // through to the fitted ankle target without changing its range.
@@ -1462,8 +1472,9 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const lateral = kick ? .42+opening*chamber : uppercut ? .48 : straight ? .72 : 1;
   const rise = kick ? .56 : line ? .19 : f.action==="diving_forearm" ? -.12 :
     curling ? -.62+.76*weight : uppercut ? -.98 : -.62;
-  pole.set(contact.side*lateral+(detail?.poleX??0),rise+(detail?.poleY??0),(kick?1:-.3)+(detail?.poleZ??0))
-    .applyQuaternion(actor.root.getWorldQuaternion(rootQ));
+  pole.set(contact.side*lateral+(detail?.poleX??0),rise+(detail?.poleY??0),(kick?1:-.3)+(detail?.poleZ??0));
+  if(chamberProfile)chamberPole(actor,chain,palm,contact.side,phase,chamberProfile);
+  pole.applyQuaternion(actor.root.getWorldQuaternion(rootQ));
   if(["split_boot_kick","blue_ridge_kick","cascade_kick","faultline_kick"].includes(f.action)||actor.rules>=39 && f.action==="runway_kick") {
     // Both soles arrive in the same body plane, a boot width apart.
     const pair=actor.contacts[actor.strikeSide<0?1:0]?.leg;
@@ -1598,6 +1609,11 @@ export function shapeGuard(actor, f, weight) {
     if(!returning && !f.guard && actor.handStyle!=null)
       posture(palm,actor.handStyle,side,lead,actor.transition.tick,actor.effort??0);
     if(actor.guardPhrase)guardWrist(palm,actor.guardPhrase,side);
+    if(attack && !returning){
+      const detail=standingDetail(actor,f);
+      if(detail)balanceHand(palm,detail,side,actor.strikeSide,f,
+        Math.ceil(moveAt(f.action,actor.rules).anticipationDuration*60),reach);
+    }
     if (actor.turning) {
       // Keep both hands on their own side of the ribs while the back
       // faces the opponent. World-facing guards used to cross the spine.
@@ -1618,6 +1634,12 @@ export function shapeGuard(actor, f, weight) {
     pole.applyQuaternion(rootQ);
     solveChain(arm, palm, pole);
   }
+}
+
+function chamberPole(actor,chain,tip,side,phase,profile){
+  chain.upper.getWorldPosition(hip);
+  direction.subVectors(tip,hip).normalize().applyQuaternion(inverse.copy(actor.root.quaternion).invert());
+  guideKnee(pole,side,phase,direction,profile);
 }
 
 // Fold back from the actual point of contact. Blending straight into the
@@ -1650,10 +1672,19 @@ function recoverKick(actor,tick) {
       goal.z-=sweep*Math.sin(actor.root.rotation.y);
     }
   }
+  pole.set(foot.side*(.36-.27*land),.54*(1-land),1);
+  if(mark?.fold && fold>0 && land<1){
+    const {profile,remaining,blocked}=mark.fold;
+    foldHeel(wrist.set(0,0,0),pole,profile,action,foot.side,tick-mark.tick,remaining,
+      leg.first+leg.second,blocked);
+    goal.add(wrist.applyQuaternion(rootQ));
+  }
   if (land>0) goal.lerp(ideal,land);
   if (!actor.turning && goal.y>=ideal.y && !land && !(mark && fold)) return;
   goal.y=Math.max(ideal.y,goal.y);
-  pole.set(foot.side*(.36-.27*land),.54*(1-land),1);
+  if(mark?.fold && contactZone(action)!=="leg" && fold && land<1){
+    chamberPole(actor,leg,goal,foot.side,1-(tick-mark.tick-2)/14,mark.fold.profile);
+  }
   if (actor.turning) {
     // The bend plane follows the hip around the pivot. A fixed forward
     // pole makes the heel fold toward the chest when the hips reverse.
