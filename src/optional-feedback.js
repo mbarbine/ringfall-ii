@@ -10,7 +10,8 @@ export function createOptionalFeedback(report = () => {}) {
         operation();
         return true;
       } catch (error) {
-        const message = String(error?.message ?? error);
+        let message = 'Unprintable feedback error';
+        try { message = String(error?.message ?? error); } catch { /* Preserve isolation even when formatting fails. */ }
         failures.set(channel, message);
         try { report(channel, error); } catch { /* Diagnostics are optional too. */ }
         return false;
