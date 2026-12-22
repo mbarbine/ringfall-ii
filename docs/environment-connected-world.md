@@ -43,8 +43,10 @@ combat path.
   plus 4 table specials. **Environmental catalogue: 4 → 80.** Each entry
   has distinct timing/damage/cost/knockback derived from family mass and
   the interaction (the C-1 generated-variant distinctness rule, same as
-  the spotbook books). Execution is wired into the existing authority,
-  not a parallel system:
+  the spotbook books). The five presets support six held actions across
+  chair and bin. Thrust, drop and leap account for 29 catalog entries
+  without an input or impact selector. See the [route evidence](research/combat-atlas/README.md)
+  for the distinction between held attacks, gear placement and surface events.
   - held-piece **swings** resolve as the named env move at ≥39
     (punch with a chair starts `env_chair_sweep`, guarded starts
     `env_chair_overhead`); `simulation.js`'s held-gear spend path accepts

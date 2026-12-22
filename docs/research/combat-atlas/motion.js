@@ -1,5 +1,5 @@
 // docs/research/combat-atlas/motion.js
-// Render the archived coordinates directly. Keep each camera fixed across its sample window.
+// Keep recorded command runs separate from archive groups. Keep each camera fixed across its sample window.
 'use strict';
 const byId = id => document.getElementById(id);
 const tag = (name, text) => {
@@ -16,7 +16,7 @@ function shape(parent, name, attrs, text) {
   return node;
 }
 function draw(row, at, view) {
-  const bytes = Uint8Array.from(atob(samples[row.key]), c => c.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(row.data ?? samples[row.key]), c => c.charCodeAt(0));
   const data = new DataView(bytes.buffer);
   if (bytes.length !== row.size * 180) throw Error('Truncated pose data for ' + row.id);
   const angle = {side:0, reverse:Math.PI, front:Math.PI/2, top:0, oblique:.53}[view];
@@ -33,7 +33,7 @@ function draw(row, at, view) {
   shape(svg,'rect',{width:640,height:425,fill:'#09141d'});
   const label = (x,y,str,fill='#bbced9',size=13) => shape(svg,'text',{x,y,fill,'font-size':size,'font-family':'monospace'},str);
   label(14,21,row.id + '  /  ' + view + '  /  ' + row.source);
-  label(14,321,'FRWF2   ·   ARCHIVE   /   ' + (row.ticks ? 'TICK ' + row.ticks[at] : 'SAMPLE ' + (at+1)) + '   /   NO CONTACT INFERENCE');
+  label(14,321,'FRWF2   ·   ' + (row.data?'P'+(row.seat+1)+' RUN':'ARCHIVE')+'   /   ' + (row.ticks ? 'TICK ' + row.ticks[at] : 'SAMPLE ' + (at+1)) + '   /   NO CONTACT INFERENCE');
   const limbs = [[0,1],[1,2],[3,9],[6,12],[1,3],[1,9],[2,6],[2,12],[3,4],[4,5],[6,7],[7,8],[9,10],[10,11],[12,13],[13,14]];
   function frame(index,x,y,ratio) {
     const group = shape(svg,'g',{transform:'translate('+x+' '+y+') scale('+ratio+')'});
@@ -69,10 +69,14 @@ function draw(row, at, view) {
   return svg;
 }
 
+const runs = typeof fittedRuns==='undefined' ? [] : fittedRuns;
 function inQueue(row,queue) {
   const finding=row.audit?.result;
   switch(queue){
     case '': return true;
+    case 'fitted': return runs.some(r=>r.id===row.id);
+    case 'nearby': return !!row.audit?.comparisons?.length;
+    case 'blocked': return row.audit?.comparisons?.length===0;
     case 'audited': return !!finding;
     case 'component': return !!row.audit?.peers.length;
     case 'unseen': return ['no-impact-fixture','impact-unobserved'].includes(finding);
@@ -89,12 +93,13 @@ function inQueue(row,queue) {
 
 function start() {
   const map = new Map(catalogRows.map(row => [row.id,row]));
-  for (const [key,label] of [['entries','registry IDs'],['samples','paired poses'],['sequences','coordinate sequences'],
-    ['sharedEntries','IDs sharing a sequence'],['routeUnclear','unclear routes']]) {
+  for (const [key,label] of [['entries','registry IDs'],['samples','archived poses'],['sequences','archive sequences'],
+    ['sharedEntries','sharing an archive sequence'],['routeUnclear','disputed routes']]) {
     const item = tag('span','');
     item.append(tag('strong',motionReview[key].toLocaleString('en-US')), ' '+label);
     byId('summary').append(item);
   }
+  byId('summary').append(tag('span',runs.length ? runs.length+' fitted command runs' : 'Archive only · fitted-data.js unavailable'));
   byId('scope').textContent = 'Rules ' + motionReview.rules + ' · Quality CSV ' + motionReview.source.revision.slice(0,12) +
     ' · Historical roster SHA-256 ' + motionReview.archiveSha256.slice(0,12);
   const option = row => new Option(row.name+' · '+row.id,row.id);
@@ -104,31 +109,69 @@ function start() {
     byId('cards').append(card);
     const select = card.querySelector('select');
     select.onchange = render;
-    card.querySelector('button').onclick = () => {
+    card.querySelector('.track').onchange = render;
+    card.querySelector('.save').onclick = () => {
       const svg = card.querySelector('svg');
       const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
       const link = document.createElement('a');
       link.href = url;
-      link.download = select.value+'-'+byId('angle').value+'-'+svg.dataset.sample+'.svg';
+      link.download = current(select).id+'-'+card.querySelector('.track').value+'-'+byId('angle').value+'-'+svg.dataset.sample+'.svg';
       link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
     return select;
   });
+  function current(select) {
+    const row = map.get(select.value), track = select.closest('article').querySelector('.track');
+    if (track.dataset.id!==row.id) {
+      track.dataset.id=row.id;
+      const options=[];
+      for(const [index,run] of runs.entries()){
+        const comparison=row.audit?.comparisons?.includes(run.id);
+        if(run.id!==row.id && !comparison)continue;
+        const label=(comparison?'Comparison · ':'')+'P'+(run.seat+1)+' · '+run.id+' · '+run.command;
+        options.push(new Option(label,'run-'+index));
+      }
+      track.replaceChildren(...options,new Option('Archive · '+row.source,'archive'));
+      track.disabled=!options.length;
+    }
+    if(track.value==='archive')return row;
+    const run=runs[Number(track.value.slice(4))];
+    return {...run,name:map.get(run.id)?.name??run.id,source:run.type==='impact'?'Surface event':'Command run'};
+  }
   function paint(select, updateText) {
-    const card = select.closest('article'), row = map.get(select.value);
-    const at = Math.round(+byId('position').value*(row.size-1)/100);
-    const svg = draw(row,at,byId('angle').value);
+    const card = select.closest('article'), row = map.get(select.value), sample=current(select);
+    const at = Math.round(+byId('position').value*(sample.size-1)/100);
+    const svg = draw(sample,at,byId('angle').value);
     svg.dataset.sample = at+1;
     card.querySelector('.stage').replaceChildren(svg);
-    card.querySelector('small').textContent = 'Sample '+(at+1)+' / '+row.size+(row.ticks?' · tick '+row.ticks[at]:' · untimed');
+    card.querySelector('small').textContent = 'Sample '+(at+1)+' / '+sample.size+(sample.ticks?' · tick '+sample.ticks[at]:' · untimed');
     if (!updateText) return;
     card.querySelector('h2').textContent = row.name;
-    card.querySelector('output').textContent = row.category+' / '+row.source+' / '+row.pair.join(' → ');
-    card.querySelector('.sample').textContent = (row.seed !== undefined?'Seed '+row.seed+' · seat '+(row.slot+1)+' · ':'') +
-      'Sampled action '+row.sampledAction+' · '+row.mode+(row.sampledAction!==row.id?' (different ID)':'');
+    card.querySelector('.restriction').textContent = row.audit?.disposition ?
+      'No verified command for '+row.id+'. '+(sample.data?'Showing a separate comparison.':'Archive pose only.') : '';
+    card.querySelector('output').textContent = sample.source+' / '+sample.pair.join(' → ');
+    const events=card.querySelector('.events');
+    events.replaceChildren();
+    if(sample.data){
+      card.querySelector('.sample').textContent = sample.command+' · '+sample.action+' · recorded '+sample.id;
+      const jump=(label,tick)=>{
+        const button=tag('button',label+' · '+tick);
+        button.onclick=()=>{
+          slider.value=Math.round(sample.ticks.indexOf(tick)*100/(sample.size-1));
+          render(false);
+        };
+        events.append(button);
+      };
+      jump(sample.type==='impact'?'Surface':'Hit',sample.tick);
+      if(sample.contact!==sample.tick)jump('Landing',sample.contact);
+      jump('Ready',sample.ready);
+    }else{
+      card.querySelector('.sample').textContent = (row.seed !== undefined?'Seed '+row.seed+' · seat '+(row.slot+1)+' · ':'') +
+        'Sampled action '+row.sampledAction+' · '+row.mode+(row.sampledAction!==row.id?' (different ID)':'');
+    }
     const shared = card.querySelector('.shared');
-    shared.replaceChildren(row.shared.length?'Same coordinates as ':'No other identical sequence in this sample.');
+    shared.replaceChildren(row.shared.length?'Archive coordinates shared with ':'Unique coordinates in the archive.');
     for (const id of row.shared) {
       const link = tag('a',id);
       link.href = '#'+row.id+','+id;
@@ -141,7 +184,7 @@ function start() {
       const audit=row.audit;
       add('Route audit',audit.result.replaceAll('-',' '));
       add('Finding',audit.detail);
-      if(audit.steps)add('Probe',audit.steps);
+      if(audit.steps)add(audit.disposition?'Comparison':'Probe',audit.steps);
       if(audit.ticks)add('Event ticks',audit.ticks);
       if(audit.defense)add('Defense',audit.defense);
       if(audit.peers.length)add('Same component',audit.peers.join(', '));
@@ -152,7 +195,7 @@ function start() {
       const label = {
         held: 'Portable in ' + row.heldVenues.length + ' venues',
         impact: 'Scenery or break event on another action.',
-        unmapped: 'Review thrust, drop or leap routing.',
+        unmapped: 'Unavailable from held and impact selectors.',
         'no-portable-fixture': 'No matching portable preset and held profile'
       }[row.route];
       add('Selector', row.selector + ' · ' + label);
@@ -178,8 +221,9 @@ function start() {
     if (!a.value || !b.value) return;
     const left = map.get(a.value), right = map.get(b.value);
     byId('compare').disabled = !left.shared.length;
-    byId('notice').textContent = left===right?'Same registry entry':left.key===right.key?
-      'Identical archived coordinates':'Different archived coordinates';
+    const x=current(a),y=current(b);
+    byId('notice').textContent = x.key===y.key?'Identical displayed coordinates':
+      left.key===right.key?'Shared archive · displayed samples differ':'Different displayed coordinates';
     byId('fraction').textContent = slider.value+'%';
     byId('back').disabled = +slider.value===0;
     byId('next').disabled = +slider.value===100;
@@ -191,7 +235,7 @@ function start() {
     const value = preferred ?? a.value;
     const text = byId('search').value.trim().toLowerCase(), origin = byId('origin').value;
     const rows = catalogRows.filter(row => (!origin || row.source===origin) &&
-      (!text || [row.name,row.id,row.category,row.binding,row.audit?.steps,row.audit?.result,...row.references.flat()].join(' ').toLowerCase().includes(text)) &&
+      (!text || [row.name,row.id,row.category,row.binding,row.audit?.steps,row.audit?.result,row.audit?.disposition,row.audit?.task,...row.references.flat()].join(' ').toLowerCase().includes(text)) &&
       inQueue(row,byId('queue').value));
     a.replaceChildren(...rows.map(option));
     if (rows.some(row=>row.id===value)) a.value = value;
@@ -215,10 +259,17 @@ function start() {
   for (const [source,n] of Object.entries(motionReview.sources)) byId('origin').add(new Option(source+' · '+n,source));
   for (const name of ['search','origin','queue']) byId(name).oninput = () => filter();
   byId('reset').onclick = () => reset();
-  byId('compare').onclick = () => { b.value = map.get(a.value).shared[0]; render(); };
+  byId('compare').onclick = () => {
+    b.value = map.get(a.value).shared[0];
+    for(const select of [a,b]){
+      current(select);
+      select.closest('article').querySelector('.track').value='archive';
+    }
+    render();
+  };
   slider.oninput = byId('angle').onchange = () => render(false);
   for (const [button,step] of [['back',-1],['next',1]]) byId(button).onclick = () => {
-    const max = map.get(a.value).size-1;
+    const max = current(a).size-1;
     slider.value = Math.round((Math.round(+slider.value*max/100)+step)*100/max);
     render(false);
   };

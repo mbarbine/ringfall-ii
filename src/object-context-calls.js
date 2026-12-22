@@ -126,13 +126,13 @@ export function objectContext(m,f,p,guard=false,aim={}){
     const sweep=envSwingMove(held.kind,false),close=envSwingMove(held.kind,true);
     const calls=[
       affordable(m,option(name+' sweep','punch',false,{id:key+':sweep',hint:moves[sweep].displayName}),f,moves[sweep].staminaCost),
-      affordable(m,option(name+(held.kind==='chair'?' close strike':' overhead'),'punch',true,
+      affordable(m,option(name+' overhead','punch',true,
         {id:key+':close',hint:moves[close].displayName}),f,moves[close].staminaCost),
       // The native throw admission pays prop_throw; its contact has an env ID.
       affordable(m,option('Throw '+name.toLowerCase(),'throw',false,{id:key+':throw',
         hint:'Throw toward your opponent; direction stays committed after release'}),f,moves.prop_throw.staminaCost),
       option((guard?'Set ':'Drop ')+name.toLowerCase(),'prop',guard,{id:key+(guard?':set':':drop'),
-        hint:guard?'Place the prop for a possible landing':'Release the prop without a stamina cost'})
+        hint:guard?'Set down the prop for a possible landing · No attack':'Release the prop · No attack or stamina cost'})
     ];
     const primaryReserve=readyStamina(m,f,guard,aim);
     return {calls,punch:primaryReserve>=moves[guard?close:sweep].staminaCost?calls[guard?1:0].name:name+' strike · tired',

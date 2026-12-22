@@ -6,7 +6,7 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 
 ## What the command tests established
 
-[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. Commands were tested against [`7f012184773c`](https://github.com/mbarbine/plathorm-FRWF-2/commit/7f012184773ce5db787ba3832cb221af29629162) using rules 39. The quality CSV and pose archive have separate evidence histories.
+[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. Commands were tested against the simulation at [`6faf754cf636`](https://github.com/mbarbine/plathorm-FRWF-2/commit/6faf754cf636c8d9d19180893850d39109f8d774) using rules 39. The quality CSV and pose archive have separate evidence histories.
 
 | Audit result | IDs | What to inspect |
 |---|---:|---|
@@ -19,7 +19,17 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 | No impact fixture | 6 | Ladder, case and door have no matching physical piece in the five tested inventories. |
 | Impact unobserved | 4 | Chair, bin, pallet and table slam tags were absent from the tested unbroken scenery paths. |
 
-### Why the 32 control routes stay open
+### What the 32 disputed controls do
+
+The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. None of the 32 has earned exact-ID credit. In the viewer, **Comparison only** shows 19 entries and **No matching fixture or pickup** shows 13.
+
+| Situation | IDs | What the current build can demonstrate |
+|---|---:|---|
+| Ground actions | 3 | Select the actual mat action or mounted follow-up below. |
+| Portable thrust | 2 | The chair and bin shortcuts say **Overhead**. Guard + Punch selects that move. |
+| Drop or leap with a matching surface | 14 | Inspect a powerbomb into one of seven surfaces. The break belongs to the throw. No leap or drop command is inferred. |
+| Nonportable thrust | 4 | Rail, steps, pallet and speaker have no supported pickup and held profile in these presets. |
+| Missing piece | 9 | Ladder, case and door have no fixture for any of the three disputed verbs. |
 
 A guarded chair swing has the presentation style `chair_thrust` and resolves `env_chair_overhead`. The Drop and Set commands release equipment. They do not execute a drop attack. The tests exercise the displayed pickup and release commands with chair and bin in five venues and both slots. They verify 60 attack cases and 40 placement cases. The latter check ownership, placement, unchanged HP and the absence of a gear hit.
 
@@ -37,10 +47,26 @@ Of the 93 shared entries, 69 are environmental placeholders or landing proxies. 
 
 - Nine throws allowed a lift reversal that prevented damage. Nine shorter throws had no late reversal window and still landed. This comparison concerns the lift window only.
 - Both kicks were blocked with reduced damage. A timed dodge avoided the corner hit without damage.
-- The [component check](../../../tools/combat-route-audit.mjs) compares the paired throw accent or strike shape each tick on a 60 Hz clock. It rounds numerical outputs to six decimal places before hashing. Twenty observed entries share eight component traces. These traces omit fitted bodies, contact correction, clothing and cameras. Capture both roles before judging visual duplication.
-- In the Yard table case the break occurs on tick 97 and the powerbomb lands on tick 111 in both slots. [The material lookup](../../../src/material-impact.js) searches at most 12 ticks back and returns no obstacle for that 14-tick interval. The recorded break and damage survive. Review the rendered recoil separately.
+- The [component check](../../../tools/combat-route-audit.mjs) compares the paired throw accent or strike shape each tick on a 60 Hz clock. It rounds numerical outputs to six decimal places before hashing. Twenty observed entries share eight component traces. These traces omit fitted bodies, contact correction, clothing and cameras. The fitted runs below include both roles. Different starting states and body sizes can still change the coordinates.
 
-The CSV uses `P1@tick` and `P2@tick` for initiator seats on separate seeded runs. Defense ticks mark the reply input. For an impact the tick identifies the surface event. Other-event rows identify the observed alternative. The viewer continues to display archived joints even alongside a new command result.
+### Table recoil and carry timing
+
+In the [Yard table replay](motion.html#env_table_crash,env_chair_crash), choose **Surface · 97** and then **Landing · 111**. The board gives way 14 ticks before floor contact. The former 12-tick lookup lost that association. [Material selection](../../../src/material-impact.js) now checks the latter half of the receiver’s recorded flight, the pair, the break ID and any intervening lift or throw involving that receiver. Other props still require a same-tick break. The simulation, scoring and event stream are unchanged.
+
+[Carry regressions](../../../tests/table-material.test.js) run the eight releases from each seat. Running powerslam, powerbomb, Death Valley driver, gorilla press slam and jackhammer break the table 13, 14, 17, 19 and 22 ticks before landing in this setup. Side toss, Olympic slam and suplex miss the board. For the powerbomb, hiding just the break ID in a presentation copy changes the measured recoil in both seats. With reduced motion the same four receiver landmarks match throughout the test window.
+
+### Fitted command runs
+
+The [viewer](motion.html) opens on a fitted command run where one exists. Select **Motion source** on either card to change seats or return to the archive. A disputed ID shows a warning and identifies the comparison by its real event ID. **Compare shared archive** restores the historical samples on both sides. The slider synchronizes sample indices by percentage. Use each card’s event buttons for exact ticks.
+
+| Runs | Source |
+|---:|---|
+| 42 | 21 attacks with a confirmed hit in both seats |
+| 24 | 10 surface tags in both seats, including both speakers |
+| 12 | Six chair and bin attacks in both seats |
+| 22 | Eight mat entries and three mounted follow-up events in both seats |
+
+These 100 runs include 45 registry IDs and three mounted event IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,004 paired samples from 7,222 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -58,7 +84,7 @@ The [generator](../../../tools/combat-motion-review.mjs) prefers a recorded CPU 
 
 Across 5,941 paired samples, 462 coordinate sequences are distinct. **93 IDs share 16 sequences**. The comparison hashes the ordered joint coordinates alone, excluding labels and ticks. Each frame stores the initiator then receiver, 15 joints each, XYZ in signed little-endian 16-bit millimetres. Different starting positions and rigs can change the hash. Identical staging can hide different gameplay.
 
-Start with `exploder_suplex` and `northern_lights_suplex`. Both share staged coordinates and a 53-tick bridge family. The command probes reach both with Vex. Capture the actual joint trajectories with matching starting positions and cameras before judging the release and landing. For a second comparison, the single Spinebuster research name links to two registry IDs with different CPU samples. Inspect the signature separately.
+Start with `exploder_suplex` and `northern_lights_suplex`. Both share staged coordinates and a 53-tick bridge family. The command probes reach both with Vex. Inspect both [command runs](motion.html#exploder_suplex,northern_lights_suplex) at contact. The earned combo and direct grip have different approaches. Match their starting geometry before judging the release. For a second comparison, the single Spinebuster research name links to two registry IDs with different CPU samples. Inspect the signature separately.
 
 ## Environmental route review
 
@@ -159,16 +185,24 @@ node --test \
   tests/environment-move-wiring-88.test.js tests/environment-overhead-presentation.test.js \
   tests/object-context-boundaries.test.js tests/object-context-calls.test.js \
   tests/context-call-revalidation.test.js tests/grip-sequence.test.js \
-  tests/throw-reachability.test.js tests/ground-catalog-paired.test.js
+  tests/throw-reachability.test.js tests/ground-catalog-paired.test.js \
+  tests/table-material.test.js tests/continuity-review.test.js \
+  tests/kinetic-recovery.test.js tests/kinetic-presentation.test.js \
+  tests/kinetic-timing.test.js tests/rope-samples.test.js
+node tools/combat-fitted-review.mjs --check
+node tools/check-combat-motion.mjs
+node tools/check-combat-shortcuts.mjs
 mkdir -p test-results
 node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 ```
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused run on Node 24.24.0 passed 246 tests with zero skips. The route audit recorded 136 observations across both player slots. Projection tests use a lightweight SVG test harness. Interactive browser, device, GPU and human motion qualification remain open.
+The focused run on Node 24.24.0 passed 301 tests with zero skips. The probes recorded 148 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 18 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. The full match desk, physical devices, GPU performance and human motion approval remain open.
 
-No external generator dependency. The 67 SVG sheets each group up to ten candidates and embed named SVG views; use the offline HTML viewer for an individual candidate and case. The viewer regenerates the selected schematic locally using the same renderer/spec, and also links the committed vector sheet. All SVG sheet bytes are recorded with SHA-256 and Git blob identity. The complete checkout is needed for the actual files. The generator supports appended moves and additional body/arena pairs within an explicit page budget; validate source before regenerating. Stale sheets are not automatically deleted.
+The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
+
+The 67 SVG sheets each group up to ten candidates and embed named SVG views; use the offline HTML viewer for an individual candidate and case. The viewer regenerates the selected schematic locally using the same renderer/spec, and also links the committed vector sheet. All SVG sheet bytes are recorded with SHA-256 and Git blob identity. The complete checkout is needed for the actual files. The generator supports appended moves and additional body/arena pairs within an explicit page budget; validate source before regenerating. Stale sheets are not automatically deleted.
 
 ## Future promotion path
 

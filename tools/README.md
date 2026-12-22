@@ -14,7 +14,13 @@ node --test \
   tests/environment-move-wiring-88.test.js tests/environment-overhead-presentation.test.js \
   tests/object-context-boundaries.test.js tests/object-context-calls.test.js \
   tests/context-call-revalidation.test.js tests/grip-sequence.test.js \
-  tests/throw-reachability.test.js tests/ground-catalog-paired.test.js
+  tests/throw-reachability.test.js tests/ground-catalog-paired.test.js \
+  tests/table-material.test.js tests/continuity-review.test.js \
+  tests/kinetic-recovery.test.js tests/kinetic-presentation.test.js \
+  tests/kinetic-timing.test.js tests/rope-samples.test.js
+node tools/combat-fitted-review.mjs --check
+node tools/check-combat-motion.mjs
+node tools/check-combat-shortcuts.mjs
 node tools/combat-research-reconcile.mjs --check e851ddd61febfa30aa1b16b210bf2c268e6c064f
 ```
 

@@ -1,23 +1,12 @@
 // src/environment-moves.js
 // Environmental attacks as first-class catalogue moves (rules >= 39).
 //
-// Before this book the whole environmental family was four generic prop
-// entries (prop, prop_throw, prop_pickup, prop_drop) against an 80-move
-// family target. This book adds 76 real entries: nine object families x
-// eight interactions, plus four table specials. Every entry carries its
-// own timing, damage, cost and knockback derived deterministically from
-// the family mass/material and the interaction, in the same generated-
-// variant sense the spotbook books are counted by (C-1 distinctness rule:
-// distinct id, distinct execution/tactical data).
-//
-// Execution paths (all pre-existing authority systems, no parallel toy):
-// - sweep / overhead / thrust: held-piece swings. object-combat selects
-//   these ids for the punch action at rules >= 39, by held kind + guard.
-// - hurl: held-piece throws. object-combat records this id on the throw
-//   and the projectile impact resolves damage with it.
-// - slam / drop / leap / crash: opponent-into-environment finishes. The
-//   landing and scenery systems resolve them and tag the event with this
-//   id (recordLanding / sceneryImpact at rules >= 39).
+// The book describes 76 variants. A definition alone grants no command.
+// Rules 39 exposes sweep, overhead and hurl on portable chair/bin fixtures.
+// Landing and scenery contacts can attach crash or slam to another action.
+// Thrust, drop and leap have catalog data but no matching selector below.
+// The recorded chair_thrust style is the guarded overhead. Gear placement
+// releases ownership without starting an attack.
 import { objectFamilies } from "./object-families.js";
 
 export const envFamilies = ["chair", "bin", "ladder", "rail", "steps", "case", "pallet", "door", "speaker"];
@@ -88,10 +77,7 @@ export function environmentMoves(base) {
   return book;
 }
 
-// Deterministic selection used by the authority. Guard held = the close,
-// heavier variant (overhead for chairs/bin pattern, thrust otherwise is
-// the unguarded close option) — kept as one pure function so live play,
-// CPU and replay all resolve the same id from the same inputs.
+// The held profile and venue determine whether the piece can be acquired.
 export function envSwingMove(kind, guard) {
   if (!envFamilies.includes(kind)) return null;
   return guard ? `env_${kind}_overhead` : `env_${kind}_sweep`;

@@ -46,6 +46,9 @@ for(const seat of [0,1])for(const kind of ['chair','bin']){
     for(const guarded of [false,true]){
       const {m,f,p,play,choice}=fixture({seat,kind});
       const move=envSwingMove(kind,guarded),call=choice(guarded?'close':'sweep'),before=idleStamina(m,seat,guarded);
+      assert.equal(call.name.toLowerCase(),kind+(guarded?' overhead':' sweep'));
+      assert.equal(call.hint,moves[move].displayName);
+      assert.equal(objectContext(m,f,p,guarded).punch,call.name);
       assert.equal(call.enabled,true);play(call.command);
       assert.equal(f.action,move);assert.equal(f.stamina,before-moves[move].staminaCost);
       assert.deepEqual(objectContext(m,f,p).calls,[]);

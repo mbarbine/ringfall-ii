@@ -80,14 +80,20 @@ const collisions={
   speaker:[.93,1.13,7.4,.1]
 };
 export function landingObstacle(events,hit){
-  if(hit?.type!=="throw" || hit.outcome!=="hit" || !Number.isFinite(hit.t) ||
+  if(hit?.type!=="throw" || hit.outcome!=="hit" || !Number.isSafeInteger(hit.t) ||
     !Number.isInteger(hit.attacker) || !Number.isInteger(hit.defender))return null;
-  const start=hit.t-Math.min(12,Math.max(0,hit.airTicks??0));
+  // A board can give way during descent, well before a long carry settles.
+  // Restrict that exception to the latter half of this recorded flight.
+  // Tapes without a usable duration can only establish same-tick contact.
+  const air=Number.isSafeInteger(hit.airTicks) && hit.airTicks>0 && hit.airTicks<=hit.t ? hit.airTicks : 0;
+  const start=hit.t-Math.floor(air/2);
   for(let i=events.length-1;i>=Math.max(0,events.length-96);i--){
     const e=events[i];
+    if(!Number.isSafeInteger(e.t) || e.t>hit.t)continue;
     if(e.t<start)break;
+    if(e.t<hit.t && (e.type==="lift" || e.type==="throw") && (e.defender??e.target)===hit.defender)break;
     if(e.type!=="break" || e.slot!==hit.attacker || e.target!==hit.defender ||
-      !Number.isFinite(e.t) || e.t>hit.t || (e.prop!=="table" && e.t!==hit.t) ||
+      (e.prop!=="table" && e.t!==hit.t) || typeof e.prop!=="string" ||
       !e.moveId || e.moveId!==envImpactMove(e.prop,true))continue;
     const kind=e.prop.replace(/(Left|Right)$/,"");
     if(!Object.hasOwn(collisions,kind))continue;

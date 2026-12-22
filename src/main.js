@@ -685,7 +685,7 @@ function showMovebook() {
     motion[selectedDesign("player")?.motion ?? f.id].name +
     " · " +
     f.archetype +
-    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch swings it, Guard + Punch uses a close strike, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
+    ". On a clean first hit, centre the stick and use Guard + Punch or Kick for a second attack. Punch opens a check hook or switch cut. Kick opens a corkscrew uppercut or pendulum kick. In a grapple, Punch keeps throwing hand strikes and Kick drives a knee. Throw or Action commits to a throw; steer to choose the route. Run + Grab whips toward the ropes. F (R3 or Lift / Gear) lifts a held or downed opponent. Steer, then Punch or Kick to release the carry. Land three inside strikes, then use Throw or Action for a chain finish. F beside loose gear starts a pickup. Punch sweeps, Guard + Punch swings overhead, and Kick or Throw releases it along your aim. R (LT or Corner) calls a turnbuckle whip. Punch or Kick commits to the rush. The attacker can Dodge early to stop short. The defender can Dodge late to slip the splash. Against a standing strike, steer perpendicular to the attack and Dodge just before impact, then Punch, Kick or Grab. When held, Guard + Grab reverses control up to twice. Dodge in your grip to switch behind. In local singles, tap Grab again to throw or use Guard + Grab to let go. Guard + Action chooses a front takedown or a rear submission. H or More → Headbutt calls a headbutt. At 75 hype, Action in a tie-up calls " +
     f.signature +
     ".";
   const book = $("move-tables");
@@ -771,8 +771,10 @@ function showMovebook() {
   const groundRows=groundBook.createTBody();
   for(const [button,move] of [
     ["Punch","Jumping elbow drop"],["Kick","Jumping leg drop"],
-    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Pounce"],
+    ["Guard + Kick","Flying head plunge"],["Guard + Punch","Mount (pounce)"],
     ["Mounted Punch / Kick","Head strike / body hook on the next beat"],
+    ["Local Open Rules · Slam beside a downed opponent","Stomp, knee drop, seated kick or rolling elbow by direction"],
+    ["Open Rules · mounted Slam / Headbutt","Elbow / headbutt when the strike is available"],
     ["Guard + Grab after a mounted block","Bridge to your feet for 9 stamina"],
     ["Grab near their head","Hair drag"],["Ringside Grab beside their boots","Apron pull-out"]
   ]) {
@@ -1290,7 +1292,7 @@ function paintHud(m = match) {
               ? "Lift / Gear (F or R3) · shoulder the opponent"
               : p.mode === "ready" && gear
                 ? equipment[gear.kind].name +
-                  " · Punch to swing · Guard + Punch for close pressure · Kick to throw · Guard + Gear to set down"
+                  " · Punch to sweep · Guard + Punch for overhead · Kick to throw · Guard + Gear to set down"
                 : loose && !spot && m.options.mode !== "training"
                   ? "Action or Gear · pick up " +
                     equipment[loose.kind].name

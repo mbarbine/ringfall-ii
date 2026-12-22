@@ -17,7 +17,7 @@ const groundComparisons={
 const byVerb={
   thrust:'Neither guard state selects thrust. A prop pose name cannot supply the missing ID.',
   drop:'The landing selector reads family and breakage only. There is no separate drop result.',
-  leap:'The impact event has no aerial discriminator. A spinebuster proxy provides no launch evidence.'
+  leap:'The impact selector has no aerial input. A ground throw does not establish an aerial route.'
 };
 const watch={
   drive:'Compare the supported lift, peak height and direction of the drive.',
@@ -82,11 +82,14 @@ export function routeAudit(rows,observations=probeRoutes()){
     const exact=trials(id).filter(o=>o.type!=='defense');
     const replies=trials(id).filter(o=>o.type==='defense');
     let result, task, detail='', evidence=exact, component='';
+    let disposition='', comparisons=[];
     if(groundComparisons[id]){
+      disposition='other-ground-action';
+      comparisons=groundComparisons[id];
       result='different-mat-id';
       evidence=groundComparisons[id].flatMap(other=>trials(other));
       assert.ok(groundComparisons[id].every(other=>trials(other).length===2));
-      detail='Nearby controls resolved other IDs. The league entry remains untraced.';
+      detail='The move strip resolves other mat actions. Keep their event IDs separate from this league entry.';
       task='Find a command that starts and resolves '+id+' or request an explicit catalog disposition.';
     }else if(move.environment){
       const {kind,verb}=move.environment;
@@ -94,11 +97,23 @@ export function routeAudit(rows,observations=probeRoutes()){
       if(row.route==='unmapped'){
         result='no-selector';
         assert.ok(byVerb[verb],id);
-        const actual=[envSwingMove(kind,false),envSwingMove(kind,true),envThrowMove(kind),
-          envImpactMove(kind,false),envImpactMove(kind,true)].filter(Boolean);
-        detail=byVerb[verb]+' Selector outputs for this family include '+actual.join(', ')+'.';
-        task=verb==='thrust'?'Review held-object input, portability and actual swing identity.':
-          'Trace the initiating action, surface, breakage and impact identity independently.';
+        const held=verb==='thrust';
+        const nearby=held?envSwingMove(kind,true):envImpactMove(kind,true);
+        detail=byVerb[verb];
+        if(!fixtures.has(kind)){
+          disposition='no-preset-piece';
+          task='No '+kind+' piece in the preset inventories. Do not offer a command.';
+        }else if(held && !rows.find(r=>r.id===nearby)?.heldVenues.length){
+          disposition='not-portable';
+          task='The '+kind+' has no held profile and pickup route in these venues.';
+        }else{
+          disposition=held?'other-held-action':'surface-comparison';
+          comparisons=[nearby];
+          evidence=trials(nearby);
+          assert.ok(evidence.length && evidence.every(o=>o.type===(held?'held':'impact')),id);
+          task=held?'Guard + Punch selects overhead. Keep the recorded style separate from the command.':
+            'The comparison shows a powerbomb landing. The crash is a surface event only.';
+        }
       }else if(row.route==='no-portable-fixture'){
         result='no-held-fixture';
         detail='The selector names this action but none of the five presets supplies the portable piece and held profile together.';
@@ -131,7 +146,10 @@ export function routeAudit(rows,observations=probeRoutes()){
         task=watch[row.throwFamily]??'Check support foot, leading leg, contact elevation and recoil.';
       }
     }
-    if(row.status==='Route unclear')assert.equal(cleanInput({act:id}).act,null,id);
+    if(row.status==='Route unclear'){
+      assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
+      assert.equal(cleanInput({act:id}).act,null,id);
+    }
     if(result==='observed-action'){
       assert.deepEqual(replies.map(o=>o.seat).sort(),[0,1],id);
       assert.equal(replies[0].path,replies[1].path,id);
@@ -143,7 +161,8 @@ export function routeAudit(rows,observations=probeRoutes()){
     const defense=replies.length?replies[0].path+' · input '+replies.map(o=>'P'+(o.seat+1)+'@'+o.tick).join(' '):'';
     const steps=[...new Set(evidence.map(x=>x.id+' · '+x.path))].join(' | ');
     const ticks=evidence.map(x=>(evidence.length>2?x.id+' ':'')+'P'+(x.seat+1)+'@'+x.tick).join(' ');
-    checks.set(id,{result,detail,steps,ticks,defense,component,peers:[],task});
+    checks.set(id,{result,detail,steps,ticks,defense,component,peers:[],task,
+      ...(disposition?{disposition,comparisons}:{})});
   }
   for(const row of rows){
     const entry=checks.get(row.id);
@@ -154,11 +173,11 @@ export function routeAudit(rows,observations=probeRoutes()){
 
 export function auditCSV(rows,audits){
   const quote=x=>'"'+String(x).replaceAll('"','""')+'"';
-  const lines=['id,qualityStatus,archiveSource,sampledAction,archiveGroup,result,detail,observations,ticks,defense,componentSHA256,sameComponentInGroup,reviewNext'];
+  const lines=['id,qualityStatus,archiveSource,sampledAction,archiveGroup,result,detail,observations,ticks,defense,componentSHA256,sameComponentInGroup,reviewNext,controlDisposition,comparisonOnly'];
   for(const r of rows){
     const a=audits.get(r.id);
     if(a)lines.push([r.id,r.status,r.source,r.sampledAction,r.shared.length?r.key:'',a.result,a.detail,
-      a.steps,a.ticks,a.defense,a.component,a.peers.join('|'),a.task].map(quote).join(','));
+      a.steps,a.ticks,a.defense,a.component,a.peers.join('|'),a.task,a.disposition??'',a.comparisons?.join('|')??''].map(quote).join(','));
   }
   return lines.join('\n')+'\n';
 }

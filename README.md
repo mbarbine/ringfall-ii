@@ -6,7 +6,7 @@
 
 ![Research atlas sample: one candidate across 40 arena and body-pair scenarios](docs/research/combat-atlas/preview.svg)
 
-The repository contains 26,720 individually identified schematic stick-figure scenario panels across 67 SVG sheets, 19 combat categories, 8 arena representations and 5 ordered body pairings. These are research references, not technique-specific authored motion or actual gameplay. The comparison against 539 existing registry entries distinguishes nine exact name references, 223 related-family candidates and 436 unresolved semantic gaps. No unapproved moves or customization mechanics were added to the live runtime. Open the viewer from a full checkout.
+The repository contains 26,720 individually identified schematic stick-figure scenario panels across 67 SVG sheets, 19 combat categories, 8 arena representations and 5 ordered body pairings. These are research references, not technique-specific authored motion or actual gameplay. The comparison against 539 existing registry entries distinguishes nine exact name references, 318 related-family candidates and 341 unresolved semantic gaps. No unapproved moves or customization mechanics were added to the live runtime. Open the [paired motion viewer](docs/research/combat-atlas/motion.html) from a full checkout to compare 100 fitted command runs with the archive. The [route audit](docs/research/combat-atlas/route-audit.csv) keeps tested comparisons separate from the 32 disputed catalog entries.
 
 [Adaptive move packs, character sizing and custom arena architecture](docs/ADAPTIVE-COMBAT-CONTENT.md). Design only; existing feature freeze remains binding.
 
@@ -302,7 +302,7 @@ Build 75 hype for a signature. Use Action at close range or from an eligible gri
 
 ### Chairs and bins
 
-Action or Gear starts a short pickup near loose gear. Contact can interrupt the reach. Punch swings it; Guard + Punch uses a different close strike. Kick or Throw keeps it in hand through a windup, then releases a ballistic projectile. Deliberate stick input sets the aim; neutral input uses the acquired opponent line. Objects can miss, be blocked, hit scenery and settle on the floor. Gear drops the item; Guard + Gear sets it down for a later landing. These are bounded game trajectories and swept collision tests, not a general rigid-body world.
+Action or Gear starts a short pickup near loose gear. Contact can interrupt the reach. Punch sweeps. Guard + Punch swings overhead. Kick or Throw keeps it in hand through a windup, then releases a ballistic projectile. Deliberate stick input sets the aim; neutral input uses the acquired opponent line. Objects can miss, be blocked, hit scenery and settle on the floor. Gear drops the item. Guard + Gear places it for a later landing. Both release the item without attacking. These are bounded game trajectories and swept collision tests, not a general rigid-body world.
 
 ### Contact and reactions
 

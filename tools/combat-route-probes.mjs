@@ -11,7 +11,7 @@ import {liftCounter} from '../src/signature-cue.js';
 import {canSlip} from '../src/rope-exchange.js';
 import {landingObstacle} from '../src/material-impact.js';
 import {gripPolicy} from '../src/grip-policy.js';
-import {equipment} from '../src/environment.js';
+import {equipment,heldPiece} from '../src/environment.js';
 import {guidance} from '../src/controls.js';
 import {callChoices} from '../src/call-pad.js';
 
@@ -25,16 +25,21 @@ function fixture(seat, id='chad', distance=1, venue='dome', open=false) {
   Object.assign(a,{x:0,z:0,angle:Math.PI/2});
   Object.assign(b,{x:distance,z:0,angle:-Math.PI/2});
   const gap=()=>Math.hypot(a.x-b.x,a.z-b.z);
+  // A review observer receives an isolated snapshot. It cannot affect step,
+  // advance the clock or turn a rendered pose into a match event.
+  let frame;
+  const trace=(observer,id)=>{frame=observer?.(id,seat,m.tick+1)};
   const tick=(command={},defense={})=>{
     const edge=localCombatCommand(m,a,b,{x:0,z:0,...command},venues[venue],rushRoute,canCover,legalLocalSenton);
     (open?stepOpenRulesExhibition:step)(m,{[seat]:edge,[1-seat]:defense});
+    if(frame && frame(structuredClone(m))===false)frame=undefined;
   };
   const wait=n=>{for(let i=0;i<n;i++)tick()};
   const until=(ready,limit)=>{
     for(let i=0;i<limit&&!ready();i++) tick();
     assert.ok(ready(),'Timed out in '+a.mode+' / '+b.mode);
   };
-  return {m,a,b,gap,tick,wait,until};
+  return {m,a,b,gap,tick,wait,until,trace};
 }
 
 function contact({m,a,b},id,since,hp) {
@@ -61,7 +66,7 @@ const earned={
   choke_powerbomb:['john',3],tombstone:['wrecking_ball',4],canadian_destroyer:['chelsea',6],
   steenalizer:['justin',7]
 };
-function staged(seat,record,defend=false) {
+function staged(seat,record,defend,observe) {
   for(const [id,[fighter,x,z]] of Object.entries({...directions,...earned})){
     const combo=Object.hasOwn(earned,id);
     const f=fixture(seat,fighter,combo?4:1);
@@ -84,6 +89,7 @@ function staged(seat,record,defend=false) {
     if(combo)assert.equal(a.gripLink,'PP');
     wait(combo?29:24);
     const hp=b.hp;
+    if(!defend)f.trace(observe,id);
     tick(combo?{act:'throw'}:{act:'throw',x,z});
     const start=m.tick;
     assert.equal(a.action,id);
@@ -118,6 +124,7 @@ function staged(seat,record,defend=false) {
   rush.tick({act:'grapple'});rush.wait(24);rush.tick({act:'corner'});
   rush.until(()=>rush.b.mode==='cornered'&&rush.a.mode==='ready',110);
   const hp=rush.b.hp;
+  if(!defend)rush.trace(observe,'corner_smash');
   rush.tick({act:'punch'});
   assert.equal(rush.a.action,'corner_smash');
   if(defend){
@@ -140,14 +147,15 @@ function staged(seat,record,defend=false) {
   if(defend){
     kickSequence(seat,record,'stomp_kick');
     kickSequence(seat,record,'mule_kick');
-  }else kickSequence(seat,record);
+  }else kickSequence(seat,record,null,observe);
 }
 
-function kickSequence(seat,record,defenseTarget){
+function kickSequence(seat,record,defenseTarget,observe){
   const kicks=fixture(seat,'wrecking_ball',1.15);
   for(const id of ['low_shin_kick','stomp_kick','mule_kick']){
     for(let i=0;i<60 && kicks.gap()>1.12;i++)kicks.tick({x:1});
     const hp=kicks.b.hp;
+    if(id!=='low_shin_kick')kicks.trace(observe,id);
     kicks.tick({act:'kick',run:true});
     assert.equal(kicks.a.action,id);
     const start=kicks.m.tick;
@@ -168,7 +176,38 @@ function kickSequence(seat,record,defenseTarget){
   }
 }
 
-function obstacles(seat,record) {
+function heldGear(seat,record,observe){
+  for(const kind of ['chair','bin'])for(const [key,verb] of [['sweep','sweep'],['close','overhead'],['throw','hurl']]){
+    const f=fixture(seat),{m,a,b,tick,wait}=f;
+    const gear=m.objects.find(o=>o.kind===kind);
+    Object.assign(a,{x:gear.x,z:gear.z-.5,outside:gear.outside,angle:0});
+    Object.assign(b,{x:gear.x,z:gear.z+1,outside:gear.outside,angle:Math.PI});
+    const choose=(id,guard=false)=>{
+      const call=callChoices(m,a,b,{},guard).find(c=>c.id===id);
+      assert.ok(call && call.enabled!==false,id);
+      return call;
+    };
+    tick(choose('pickup:'+kind).command);
+    wait(20);
+    assert.equal(heldPiece(m,seat)?.kind,kind);
+    const call=choose('object:'+kind+':'+key,key==='close');
+    const id='env_'+kind+'_'+verb,hp=b.hp;
+    f.trace(observe,id);
+    tick(call.command);
+    assert.equal(a.objectMove?.moveId,id);
+    wait(100);
+    const hits=m.events.filter(e=>e.type==='gear-hit'&&e.slot===seat);
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].moveId??hits[0].move,id);
+    assert.equal(hits[0].target,b.slot);
+    assert.equal(hits[0].outcome,'hit');
+    assert.ok(b.hp<hp);
+    assert.equal(a.mode,'ready');
+    record(id,'held','dome · Pick up '+kind+' → '+call.name,hits[0].t);
+  }
+}
+
+function obstacles(seat,record,observe) {
   for(const kind of ['chair','bin','pallet','table','rail','steps','speakerLeft','speakerRight']){
     const venue=kind==='steps'?'dome':'yard';
     const base=kind.replace(/(Left|Right)$/,'');
@@ -185,6 +224,8 @@ function obstacles(seat,record) {
           outside:prop.outside,angle:body===a?angle:angle+Math.PI});
       }
       const hp=b.hp;
+      const id='env_'+base+(soft?'_slam':'_crash');
+      f.trace(observe,id);
       if(soft){
         tick({act:'kick',x:1});
         assert.equal(a.action,'side_kick');
@@ -196,7 +237,6 @@ function obstacles(seat,record) {
       wait(150);
       const action=soft?'side_kick':'powerbomb';
       const actionTick=contact(f,action,1,hp);
-      const id='env_'+base+(soft?'_slam':'_crash');
       const events=m.events.filter(e=>e.moveId===id);
       assert.equal(events.length,1,kind+' '+id);
       const [e]=events;
@@ -209,9 +249,10 @@ function obstacles(seat,record) {
       assert.equal(lag,kind==='table'?14:0);
       const hit=m.events.find(x=>x.move===action && x.outcome==='hit');
       const material=soft?null:landingObstacle(m.events,hit)?.kind??'unmatched';
+      if(!soft)assert.equal(material,base,id);
       const broken=kind==='table'?m.table.broken:m.objects.find(o=>o.kind===kind).brokenAt!=null;
       assert.equal(broken,!soft);
-      record(id,'impact',venue+' · '+kind+' · '+(soft?'right + Kick → scenery-hit':'Grab, Lift, Punch → powerbomb → break'),e.t,{lag,material});
+      record(id,'impact',venue+' · '+kind+' · '+(soft?'right + Kick → scenery-hit':'Grab, Lift, Punch → powerbomb → break'),e.t,{lag,material,action});
     }
   }
 }
@@ -223,7 +264,7 @@ function matFixture(seat,open){
   return f;
 }
 
-function ground(seat,record){
+function ground(seat,record,observe){
   for(const open of [false,true]){
     const expected=open?['standing_stomp','knee_drop','seated_kick','rolling_elbow']:
       ['elbow_drop','leg_drop','head_plunge','mount'];
@@ -236,6 +277,7 @@ function ground(seat,record){
       const call=choices[i];
       assert.notEqual(call.enabled,false);
       const hp=b.hp;
+      f.trace(observe,id);
       tick(call.command);
       assert.equal(a.action,id);
       assert.equal(b.action,id);
@@ -249,9 +291,13 @@ function ground(seat,record){
     f.tick({act:'punch',guard:true});f.wait(39);
     assert.equal(f.a.action,'mount');
     const hp=f.b.hp;
-    f.tick({act});f.wait(44);f.tick({act:'dodge'});f.wait(45);
+    const tip=guidance(f.m,f.a,{}, {},f.b);
+    const call=callChoices(f.m,f.a,f.b,tip,false,null,false,true).find(c=>c.command.act===act);
+    assert.ok(call && call.enabled!==false,id);
+    f.trace(observe,id);
+    f.tick(call.command);f.wait(44);f.tick({act:'dodge'});f.wait(45);
     assert.equal(f.a.mode,'ready');
-    record(id,'alternative','Open Rules · Mount, '+act+', Dodge to release',contact(f,id,41,hp));
+    record(id,'alternative','Open Rules · Mount, '+call.name+' ('+act+'), Dodge to release',contact(f,id,41,hp));
   }
 }
 
@@ -270,17 +316,18 @@ function ambiguous(seat,record){
   }
 }
 
-export function probeRoutes() {
+export function probeRoutes(observe) {
   const observations=[];
   for(const seat of [0,1]){
     const record=(id,type,path,tick,detail={})=>{
       assert.ok(Number.isInteger(tick)&&tick>0);
       observations.push({id,type,path,seat,tick,...detail});
     };
-    staged(seat,record);
+    staged(seat,record,false,observe);
     staged(seat,record,true);
-    obstacles(seat,record);
-    ground(seat,record);
+    heldGear(seat,record,observe);
+    obstacles(seat,record,observe);
+    ground(seat,record,observe);
     ambiguous(seat,record);
   }
   for(const block of observations.filter(o=>o.type==='defense'&&o.damage!=null)){

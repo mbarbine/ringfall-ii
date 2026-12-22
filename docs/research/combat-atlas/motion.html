@@ -43,14 +43,14 @@ footer{padding-top:20px}
 <header><span class="eyebrow">FRWF2 &nbsp; / &nbsp; RESEARCH &nbsp; / &nbsp; MOTION</span>
 <nav><a href="index.html">Global atlas</a><a href="route-audit.csv">Route audit CSV</a><a href="motion-index.csv">Motion CSV</a><a href="../../evidence/FRWF2-Roster-Atlas.html">Original archive</a></nav></header>
 <h1>Paired motion review</h1>
-<p>Compare archived joint samples with current move definitions. Match the same fraction of each sequence and inspect the recorded ticks when available. These samples cannot establish contact, input latency or release readiness.</p>
+<p>Compare command runs with the original archive. Each card can show a different seat or source. The slider matches sample position across both cards. Event buttons jump to a recorded tick. Joint paths alone cannot establish contact quality.</p>
 <div id="summary"></div>
 <div class="filters">
 <label>Find a move for A<input type="search" id="search" placeholder="Name, ID, category or research reference"></label>
 <label>Archived evidence<select id="origin"><option value="">All sources</option></select></label>
-<label>Review queue<select id="queue"><option value="">All entries</option><option value="audited">All audited entries</option><option value="observed-action">Exact action hits</option><option value="observed-impact">Observed scenery tags</option><option value="different-mat-id">Other ground IDs</option><option value="different-event">Other moves or events</option><option value="component">Shared procedural component</option><option value="unseen">Impact tags pending</option><option value="shared">Identical pose sequences</option><option value="unclear">Route unclear</option><option value="proxy">Different sampled action</option><option value="unmapped">Environment · no selector</option><option value="absent">Environment · no portable fixture</option><option value="impact">Environment · impact tags</option><option value="held">Environment · held actions</option><option value="name">Exact research overlap</option></select></label>
+<label>Review queue<select id="queue"><option value="">All entries</option><option value="fitted">Recorded command runs</option><option value="nearby">Comparison only</option><option value="blocked">No matching fixture or pickup</option><option value="audited">All audited entries</option><option value="observed-action">Exact action hits</option><option value="observed-impact">Observed scenery tags</option><option value="different-mat-id">Other ground IDs</option><option value="different-event">Other moves or events</option><option value="component">Shared procedural component</option><option value="unseen">Impact tags pending</option><option value="shared">Shared archive coordinates</option><option value="unclear">Route unclear</option><option value="proxy">Different sampled action</option><option value="unmapped">Environment · no selector</option><option value="absent">Environment · no portable fixture</option><option value="impact">Environment · impact tags</option><option value="held">Environment · held actions</option><option value="name">Exact research overlap</option></select></label>
 </div>
-<div class="row"><output id="count" role="status"></output><button id="compare">Compare shared sample</button><button id="reset">Reset filters</button></div>
+<div class="row"><output id="count" role="status"></output><button id="compare">Compare shared archive</button><button id="reset">Reset filters</button></div>
 <div id="empty" hidden role="status">No matches. Change a filter or reset to the full inventory.</div>
 <div id="results">
 <div class="row controls">
@@ -66,12 +66,14 @@ footer{padding-top:20px}
 <noscript>JavaScript is required for comparison. The motion CSV lists every source and shared sequence.</noscript>
 </main>
 <template id="card">
-<article><section><label><span></span><select></select></label><h2></h2><output></output></section>
+<article><section><label><span></span><select></select></label><h2></h2><label>Motion source<select class="track"></select></label>
+<p class="restriction warn"></p><output></output></section>
 <div class="stage"></div><section>
-<div class="row"><small></small><button>Save SVG</button></div>
+<div class="row"><small></small><button class="save">Save SVG</button></div>
+<div class="row events"></div>
 <p class="sample"></p><p class="shared"></p><dl></dl>
 <details><summary></summary><div class="refs"></div></details>
 </section></article>
 </template>
-<script src="motion-data.js"></script><script src="motion.js"></script>
+<script src="motion-data.js"></script><script src="fitted-data.js"></script><script src="motion.js"></script>
 </body></html>
