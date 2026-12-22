@@ -41,7 +41,7 @@ export function cutPattern(mesh,bones,cut){
   if(source.attributes.color)attributes.push('color');
   for(const key of attributes)data[key]=[];
   const flex=source.morphAttributes.position?.[0],delta=[];
-  const pattern=[],triangles=[],returns=[];
+  const pattern=[],triangles=[],returns=[],sourceIndex=[];
   const distances=new Float32Array(p.count);
   function panel(upper){
     for(let i=0;i<p.count;i++){
@@ -67,6 +67,7 @@ export function cutPattern(mesh,bones,cut){
       const t=a===b?0:distances[a]/(distances[a]-distances[b]);
       const out=pattern.length/4;
       cache.set(key,out);
+      sourceIndex.push(a===b?a:-1);
       const interpolate=(attr,c)=>attr.getComponent(a,c)*(1-t)+attr.getComponent(b,c)*t;
       for(const k of attributes){
         if(k==='skinIndex'||k==='skinWeight')continue;
@@ -107,6 +108,7 @@ export function cutPattern(mesh,bones,cut){
       for(let c=0;c<3;c++)delta.push(delta[i*3+c]);
       pattern.push(pattern[i*4],pattern[i*4+1],pattern[i*4+2],pattern[i*4+3]);
       returns.push(j);
+      sourceIndex.push(-1);
       return j;
     }
     const poly=[];
@@ -145,5 +147,5 @@ export function cutPattern(mesh,bones,cut){
   g.morphAttributes.position=[new Float32BufferAttribute(delta,3)];
   const inside=new Uint8Array(pattern.length/4);
   for(const i of returns)inside[i]=1;
-  return {geometry:g,h,inside,shoulder,axis,waist};
+  return {geometry:g,h,inside,shoulder,axis,waist,sourceIndex:Int32Array.from(sourceIndex)};
 }

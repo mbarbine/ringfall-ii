@@ -1,5 +1,6 @@
 // src/ringwear.js
 import {DynamicDrawUsage,Float32BufferAttribute,Matrix4,Quaternion,SkinnedMesh,Vector3} from 'three';
+import {bindClothContact} from './cloth-contact.js';
 import {cutFor,cutPattern} from './ringwear-pattern.js';
 import {ringwearMaterial} from './ringwear-material.js';
 
@@ -122,6 +123,7 @@ export function fitRingwear(surface,bones,id,design){
   cloth.castShadow=cloth.receiveShadow=true;
   cloth.visible=false;
   body.parent.add(cloth);
+  const contact=bindClothContact(pattern,cloth,body,bones);
   const lines=[];
   for(const z of [-.049,.079])for(const x of [-.081,.081])
     lines.push(tensionLine(body,bones,x,z,shoulder.y-.03,h));
@@ -136,7 +138,7 @@ export function fitRingwear(surface,bones,id,design){
   const relative=new Matrix4();
   const bind=body.matrixWorld.clone().invert().multiply(bones.abdomen.matrixWorld);
   const palmL=new Vector3(),palmR=new Vector3(),chest=new Vector3();
-  function update(f,tick,reduced,light,partner){
+  function update(f,tick,reduced,light,partner,defer=false){
     cloth.visible=true;
     cloth.morphTargetInfluences[0]=body.morphTargetInfluences?.[0]??0;
     const left=clamp((stance(bones.leftUpperArm,bones.leftForearm,bones.chest)+.69)*.62);
@@ -190,16 +192,23 @@ export function fitRingwear(surface,bones,id,design){
       const clearance=slack+fields[k+8]+ridge*fold+edge*(upper?.0018:.0007)
         +free*(gravity*.007+swing);
       let out=clamp(clearance,upper?.0024:.0014,upper?.029:.0055)*(1-.60*clasp);
+      if(upper&&y<.62){
+        // Stand the bottom binding clear of the waistband.
+        out=Math.max(out,(1-smooth(.575,.62,y))*.012);
+      }
       let rise=upper?free*(lift*.018+down.y*.006+hip*front*.007+swing):0;
       if(!fields[k+9]){out=-.0006;rise*=.86;}
       position.setXYZ(i,h*(x+nx*out),h*(y+rise+fields[k+10]*out),h*(z+nz*out));
       load.setXYZ(i,stretch,pressure,fields[k+9]?fold*(upper?belt+.37*sleeve:belt*.3):-4);
     }
+    if(!defer)finish();
+  }
+  function finish(){
     position.needsUpdate=load.needsUpdate=true;
     surfaceNormals(g);
   }
   function dispose(){
     cloth.removeFromParent();g.dispose();material.dispose();
   }
-  return {cloth,cut,update,dispose};
+  return {cloth,cut,update,contact,finish,dispose};
 }

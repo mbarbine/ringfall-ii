@@ -1,6 +1,7 @@
+// src/ensemble.js
+import {resolveClothContact} from "./cloth-contact.js";
 import {kinetic,responsive,timing} from "./kinetic-recovery.js";
 import {ropeControl,rearControl} from "./grip-policy.js";
-// src/ensemble.js
 import {fitDive} from "./dive-pose.js";
 import {diveResponse} from "./aerial-response.js";
 import {impactAccent} from "./impact-accent.js";
@@ -43,7 +44,10 @@ import { heldPiece } from "./environment.js";
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true, reduced = false) {
-  if(m.version<39)for(const actor of actors)if(actor?.ringwear)actor.ringwear.cloth.visible=false;
+  if(m.version<39)for(const actor of actors)if(actor?.ringwear?.cloth.visible){
+    actor.ringwear.cloth.visible=false;
+    actor.ringwear.contact.clear();
+  }
   if (m.version === 30) return poseRules30(actors, m, blood);
   if (m.version === 31) return poseRules31(actors, m, blood);
   if (m.version === 32) return poseRules32(actors, m, blood);
@@ -191,6 +195,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
   // Both partners must have finished their pose before mapping palm pressure.
   if(m.version>=39)for(const f of m.players){
     const actor=actors[f.slot];
-    actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones);
+    actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones,true);
   }
+  if(m.version>=39)resolveClothContact(actors);
 }

@@ -892,6 +892,15 @@ export function lockHands(actor, f, partner) {
     arm.tip.getWorldPosition(wrist);
     const catchUp=actor.tie ? ease(i ? (f.age+1)/8 : f.age/10) : 1;
     palm.lerp(wrist, 1 - fittedWeight*catchUp);
+    if(actor.rules>=39 && f.mode==="grip" && f.rear){
+      // While switching sides the opposite shoulder temporarily sits behind
+      // the reaching arm. Route the wrist around its own chest on the way in.
+      actor.bones.chest.getWorldPosition(shoulder);
+      actor.root.worldToLocal(shoulder);actor.root.worldToLocal(palm);
+      palm.z=Math.max(palm.z,shoulder.z+.23);
+      palm.x=shoulder.x+contact.side*Math.max(.105,(palm.x-shoulder.x)*contact.side);
+      actor.root.localToWorld(palm);
+    }
     const from=lifting && actor.liftOrigin?.[i]?.hand;
     const acquire=from && choreography(f.action)==="lariat"?9:6;
     if(from && f.age<acquire)palm.lerp(from,1-ease(f.age/acquire));

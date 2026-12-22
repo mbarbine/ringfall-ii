@@ -1,5 +1,7 @@
 # Evidence library
 
+[Cloth contact in deep holds](cloth-contact.md) compares 383 posed frames, including rear holds, powerbomb pickups and two different slam pairings.
+
 [Arena polish](arena-polish-2026-12-22.md) records the current referee, crowd-count and signage corrections, native/GLB regressions, matched views and ordinary-input browser checks.
 
 [Match desk recovery and Kinetic timing](kinetic-timing.md) covers static asset delivery, missed grabs, stamina, counterplay, rope sampling and two paired motions.
