@@ -144,6 +144,7 @@ async function healthy(page,log){
   expect(r.faults).toEqual([]);expect(log.errors).toEqual([]);expect(log.assets).toEqual([]);
   expect(log.logs.filter(l=>/FRWF runtime fault|shader error|error compiling|validate_status/i.test(l.text))).toEqual([]);
   expect(r.impactIntegrity.duplicates).toBe(0);expect(r.impactIntegrity.missing).toBe(0);
+  expect(r.impactIntegrity.mutations,"an observed equipment event changed after presentation").toBe(0);
   expect(r.impactIntegrity.invalidLoss).toBe(0);expect(r.impactIntegrity.lossOnMiss).toBe(0);
   expect(r.maxFrameGapMs).toBeLessThan(5000);expect(r.maxClockStallMs).toBeLessThan(5000);
   await expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false');

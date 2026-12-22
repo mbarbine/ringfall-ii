@@ -6,6 +6,8 @@ import {preload,fittedActor} from '../tools/grip-continuity.mjs';
 import {venues,moveAt} from '../src/league.js';
 import {createMatch,step} from '../src/simulation.js';
 import {localCombatCommand} from '../src/local-combat-context.js';
+import {createImpactEvidence} from '../src/impact-evidence.js';
+import {createVisualActionAudit} from '../src/visual-action-audit.js';
 import {poseCard} from '../src/ensemble.js';
 import {browDelivery,strideDrive} from '../src/strike-delivery.js';
 
@@ -39,6 +41,25 @@ test('headbutt selection repeats on seek and yields to separate pursuit and flig
     assert.equal(browDelivery({...a,...change},8,0),null);
 });
 
+// Follow the same authority receipt, posed rig and repeated event page as the local HUD.
+function present(match,actors,slot,motion,impacts){
+  const fighter=match.players[slot];
+  motion.receipts(fighter);
+  impacts.observe(match.events);
+  poseCard(actors,match);
+  actors[slot].root.updateMatrixWorld(true);
+  motion.frame(fighter,actors[slot],match.tick*1000/60);
+  impacts.observe(match.events);
+}
+
+function integrity(impacts,match,name){
+  const totals=impacts.report();
+  for(const field of ['duplicates','mutations','missing','invalidLoss','lossOnMiss','unquantified'])
+    assert.equal(totals[field],0,name+' '+field);
+  assert.equal(totals.observed,match.events.length,name);
+  return totals;
+}
+
 async function take(ids,range,input,guard,inspect){
   await preload(ids);
   const actors=ids.map(fittedActor);
@@ -46,13 +67,15 @@ async function take(ids,range,input,guard,inspect){
   const [a,b]=m.players;
   Object.assign(a,{x:-range/2,z:0,angle:Math.PI/2,stamina:100});
   Object.assign(b,{x:range/2,z:0,angle:-Math.PI/2});
+  const motion=createVisualActionAudit(),impacts=createImpactEvidence();
+  const initialHP=b.hp;
   actors[0].qualification={};
   try{
     let name;
     for(let i=-12;i<62;i++){
       step(m,[localCombatCommand(m,a,b,i===0?{...input,pressId:1}:{},venues.dome),{guard}]);
       const before=JSON.stringify(m);
-      poseCard(actors,m);
+      present(m,actors,0,motion,impacts);
       assert.equal(JSON.stringify(m),before,'rendering must not write match state');
       if(i<0)continue;
       if(i===0)name=a.action;
@@ -63,6 +86,14 @@ async function take(ids,range,input,guard,inspect){
     assert.equal(a.mode,'ready');
     const events=m.events.filter(e=>e.move===name && e.outcome);
     assert.deepEqual(events.map(e=>e.outcome),[range>2?'short':guard?'block':'hit'],name);
+    const {invalid,rows}=motion.report();
+    assert.equal(invalid,0,name);
+    assert.deepEqual(rows.map(r=>[r.pressId,r.status,r.move]),[[1,'started',name]],name);
+    assert.ok(rows[0].frames>=3 && rows[0].motion>.04,name+' missing presented strike');
+    const totals=integrity(impacts,m,name);
+    const loss=Math.round((initialHP-b.hp)*100)/100;
+    assert.deepEqual([totals.hitLoss,totals.blockLoss,totals.otherLoss],
+      [guard?0:loss,guard?loss:0,0],name+' damage accounted once');
     return name;
   }finally{actors.forEach(a=>a.release())}
 }
@@ -135,5 +166,48 @@ test('a chop, slap, hook or heavy punch cannot flip the hand around the forearm'
       });
       assert.equal(name,id);
     }
+  }
+});
+
+test('ten deliberate punch presses earn ten distinct presented actions and outcomes in either seat',async()=>{
+  await preload(pair);
+  for(const slot of [0,1]){
+    const actors=pair.map(fittedActor);
+    const m=createMatch({ids:pair,mode:'singles',venue:'dome',seed:17,directRoutes:'ring-v2',ringside:'ringside-v1'});
+    const a=m.players[slot],b=m.players[1-slot];
+    Object.assign(a,{x:-.55,z:0,angle:Math.PI/2});
+    Object.assign(b,{x:.55,z:0,angle:-Math.PI/2});
+    const motion=createVisualActionAudit(),impacts=createImpactEvidence();
+    let presses=0,rest=0;
+    try{
+      // Keep the bout continuous. Waiting for both fighters to stand avoids
+      // switching the next press to the contextual ground-attack controls.
+      for(let i=-12;i<850;i++){
+        const send=i>=0 && presses<10 && rest>=4 && b.mode==='ready';
+        const command=localCombatCommand(m,a,b,send?{act:'punch',pressId:++presses}:{},venues.dome);
+        const defense={guard:presses%3===2};
+        step(m,slot?[defense,command]:[command,defense]);
+        present(m,actors,slot,motion,impacts);
+        rest=a.mode==='ready'?rest+1:0;
+        if(presses===10 && rest>=4)break;
+      }
+      assert.equal(presses,10);
+      assert.equal(a.mode,'ready');
+      const {rows,invalid}=motion.report();
+      assert.equal(invalid,0);
+      assert.deepEqual(rows.map(row=>row.pressId),Array.from({length:10},(_,i)=>i+1));
+      assert.equal(new Set(rows.map(row=>row.actionInstance)).size,10);
+      const hits=m.events.filter(event=>event.outcome);
+      assert.deepEqual(hits.map(e=>e.move),rows.map(row=>row.move));
+      for(const [i,row] of rows.entries()){
+        const label='slot '+slot+' press '+row.pressId+' '+row.move;
+        assert.equal(row.status,'started',label);
+        assert.ok(row.frames>=3 && row.motion>.04,label);
+        assert.equal(hits[i].outcome,i%3===1?'block':'hit',label);
+      }
+      const totals=integrity(impacts,m,'slot '+slot);
+      assert.ok(totals.hitLoss>0 && totals.blockLoss>0);
+      assert.ok(Math.abs(totals.hitLoss+totals.blockLoss-(100-b.hp))<=.05);
+    }finally{actors.forEach(actor=>actor.release())}
   }
 });

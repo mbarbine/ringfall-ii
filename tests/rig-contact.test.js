@@ -573,6 +573,8 @@ test("different heights keep short and long strikes in reach without stretching 
   const pairs=sweep ? roster.flatMap(a=>roster.filter(b=>b.id!==a.id).map(b=>[a.id,b.id])) :
     [["chelsea","atlas"],["atlas","chelsea"],["chad","dale"]];
   const ranges=close ? [.74] : sweep ? [1.1] : [.85,1.1,1.35,1.55,1.75];
+  let completed=0;
+  if(sweep)console.log("Geometry sweep at",ranges[0],"m:",pairs.length,"pairs ×",strikes.length,"strikes");
   for(const ids of pairs) {
     const actors=await Promise.all(ids.map(id=>rig(id)));
     const [actor,opponent]=actors;
@@ -609,7 +611,13 @@ test("different heights keep short and long strikes in reach without stretching 
     } finally {
       actors.forEach(a=>a.release());
     }
+    // Report only fully checked pairs. A terminated sweep still has a usable progress log.
+    completed++;
+    if(sweep && (completed===1 || completed%10===0 || completed===pairs.length)){
+      console.log("Geometry progress",completed,"of",pairs.length,"pairs,",distances.length,"contacts checked");
+    }
   }
+  if(sweep)assert.equal(distances.length,pairs.length*strikes.length);
   report(strikes.length+" strikes, "+pairs.length+" size pairings",distances);
 });
 

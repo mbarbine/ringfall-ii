@@ -76,6 +76,18 @@ The roster check plays the existing headbutt at 1.10 m in both directions for ev
 
 The capture tool uses the checkout in the working directory. To capture a baseline, run the same script by absolute path from a checkout of [80f9659d](https://github.com/mbarbine/plathorm-FRWF-2/commit/80f9659d247e87726423a16d96d4522bffd1d026) with dependencies installed. Use a separate output directory. Compare equal action IDs, contact ticks and camera sides. Each JSON file holds WebGL frames every second simulation tick and at first contact. Keep raw captures in test-results. Full-speed device review and the full geometry sweeps remain separate.
 
+### Strike identity and full geometry sweeps
+
+The strike delivery test also runs a continuous exchange from each seat. Ten discrete Punch commands must produce ten distinct presented action instances in order. The defender guards presses 2, 5 and 8. A repeated observation of the same event page must preserve identity and count health loss once. Both fighters get time to return to standing. This test does not measure rapid input buffering or browser frame rate.
+
+```sh
+node --test tests/strike-delivery.test.js tests/impact-evidence.test.js tests/visual-action-audit.test.js tests/visual-action-identity.test.js tests/turkey-dome.test.js
+FRWF_GEOMETRY_SWEEP=close node --test --test-name-pattern='^different heights' tests/rig-contact.test.js
+FRWF_GEOMETRY_SWEEP=1 node --test --test-name-pattern='^different heights' tests/rig-contact.test.js
+```
+
+The close sweep checks the selected high kicks at 0.74 m. The 1.10 m sweep covers eligible quick and heavy strikes. The spear uses a separate torso contact check. Each sweep reports its expected pair and strike counts at startup and progress after complete pairings. Require a successful exit with the full contact count before recording a pass. Run browser timing checks separately from these CPU-intensive sweeps.
+
 ### Guard, block, slip and duck
 
 Fresh local singles store `guardPolicy=read-v1`. Unmarked recordings and online rooms retain their controls. Training can show the new reactions while keeping each drill's inputs. Angles below are relative to the line between the two fighters.
