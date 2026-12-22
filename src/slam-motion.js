@@ -30,7 +30,10 @@ export function yieldSpine(bones,s){
 }
 export function breakfallLimb(s,side,segment,x,y,z){
   const lead=side===s.side,lag=lead?0:s.lag;
-  const knee=pulse(s.u,.19+lag,lead?.48:.61,lead?.79:.91)*(lead?.65:.43)*(s.arch?.66:1);
+  // The trailing boot folds later and opens last. Avoid two straight
+  // legs above the head at the apex of a back arch.
+  const trail=s.arch?pulse(s.u,.52+lag,lead?.71:.77,.94)*(lead?.28:.43):0;
+  const knee=pulse(s.u,.19+lag,lead?.48:.61,lead?.79:.91)*(lead?.65:.43)*(s.arch?.66:1)+trail;
   const open=pulse(s.u,.48+lag,.77+lag,.98);
   if(segment==='Thigh'){
     z+=knee+.16*open;y+=.43*knee;x+=side*.13*knee;

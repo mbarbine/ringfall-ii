@@ -381,3 +381,21 @@ test('Yard touring cases offer a touch transfer to the pallet',async({page},info
   expect(log.errors).toEqual([]);
   expect((await report(page,false)).faults).toEqual([]);
 });
+
+test('the Yard wall can be climbed from the visible touch row without More',async({page},info)=>{
+  test.setTimeout(software?360000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,4.77,-5.81,.31);
+  await expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false');
+  const up=call(page,'Climb wall');
+  await expect(up).toBeVisible({timeout:uiTimeout});
+  await page.screenshot({path:info.outputPath('wall-approach.png')});
+  await up.tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).climb?.kind,poll).toBe('wall');
+  await expect.poll(async()=>actor(await report(page)).climb?.top,{...poll,timeout:uiTimeout}).toBe(true);
+  await call(page,'Climb down').tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).mode,poll).toBe('ready');
+  expect(log.errors).toEqual([]);
+  expect((await report(page)).invalid).toBe(0);
+});

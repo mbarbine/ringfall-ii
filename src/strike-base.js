@@ -103,6 +103,15 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
     across=side*((hook?.055:rising?.049:.017)*load-(hook?.056:.022)*send);
     pitch=(rising?.06:.008)*load+((low?.132:rising?-.062:fast?.04:.061)+.046*stretch)*send;
     pitch-=.114*tight*send;
+    if(actor.rules>=39 && (id==="jab" || id==="low_punch" || id==="high_punch" || id==="heavy")){
+      // At boxing distance the advancing root already supplies the step.
+      // Keep the shoulder over the base so the fist, not the chest, covers
+      // the last part of the gap. Long lunges keep their full transfer.
+      const pocket=smooth((1.18-range)/.21)*send;
+      const room=id==="high_punch"?.032:id==="heavy"?.092:.122;
+      forward-=room*pocket;
+      pitch-=room*.39*pocket;
+    }
     lift=-(rising?.116:low?.10:fast?.014:.044)*load+
       (low?-.12:rising?.052:.015)*send+clamp(height*.2,-.08,.044)*send;
     roll=side*((rising?.13:hook?.09:.027)*load-(rising?.08:hook?.11:.035)*send);

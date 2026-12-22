@@ -13,7 +13,7 @@ const point=bone=>{
  const m=bone?.matrixWorld?.elements;
  return m?.length===16&&Array.from(m).every(finite)?[m[12],m[13],m[14]]:null;
 };
-const state=f=>({slot:f.slot,id:f.id,mode:f.mode,move:f.action??null,instance:f.actionInstance??null,
+const state=f=>({slot:f.slot,id:f.id,mode:f.mode,guard:!!f.guard,move:f.action??null,instance:f.actionInstance??null,
  ...(f.climb?.progress!=null?{climb:{kind:f.climb.kind,progress:f.climb.progress,top:f.climb.top,
    airborne:!!f.climb.flight,braced:f.climb.brace!=null,chain:f.climb.chain}}:{}),
  age:f.age,x:f.x,z:f.z,angle:f.angle,speed:f.speed,vx:f.vx,vz:f.vz,hp:f.hp,stamina:f.stamina,outside:!!f.outside,eliminated:!!f.eliminated,

@@ -140,9 +140,13 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   // A retained prop does not disable native dives or rope recovery. The
   // committed arena state takes over until the wrestler returns to ready.
   if(arena&&f.mode!=="ready")return arena;
+  // Keep the post selectable when another context owns the primary
+  // button. Retain the first three object/ground actions in their slots.
+  const climb=arena?.find(o=>o?.name==="Climb corner");
+  const withPost=bank=>climb?[...bank.slice(0,3),climb]:bank;
   if(m.version>=39){
     const objects=objectContext(m,f,p,guard);
-    if(objects?.calls)return objects.calls;
+    if(objects?.calls)return withPost(objects.calls);
   }
   if(gear)return [];
   const rope=ropeAdvice(m,f,p);
@@ -203,7 +207,6 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
   if(tip.mat) {
     if(f.mode!=="ready")return [];
     if(tip.grab==="Pull out")return [groundShortcut(m,f,p,call("Pull feet","grapple"),"pull_out"),...(arena??[])].slice(0,4);
-    const climb=arena?.find(option=>option.name==="Climb corner");
     // Preserve the primary ground buttons while exposing the explicit inward
     // climb that can coexist with Cover at a turnbuckle.
     const drop=i=>groundShortcut(m,f,p,mat[i],matIds[i]);
@@ -218,7 +221,7 @@ export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=
     if(localGround&&!guard){
       const choices=groundCalls(m,f,p,matOption(m,f,p),localGround)
         .map(o=>groundShortcut(m,f,p,o,o.id,localGround));
-      if(choices.some(o=>o.enabled))return choices;
+      if(choices.some(o=>o.enabled))return withPost(choices);
     }
     return [climb??drop(0),drop(1),drop(2),drop(3)];
   }
@@ -261,7 +264,7 @@ export function attachCalls(root,input) {
 
 function attachCurrentCalls(root,input) {
   const buttons=Array.from(root.querySelectorAll("button"));
-  let shown=[],targets=[],landingPanel=false,current=null,paintedContext;
+  let shown=[],targets=[],ringside=[],landingPanel=false,current=null,paintedContext;
   const context=(m,f)=>[m.version,f.slot,f.mode,f.actionInstance,f.target,heldPiece(m,f.slot)?.kind].join(':');
   const sameCommand=(a,b)=>{
     const keys=new Set([...Object.keys(a),...Object.keys(b)]);
@@ -278,6 +281,7 @@ function attachCurrentCalls(root,input) {
     if(match.version>=39){
       const target=previewContextTarget(match,fighter,option.command);
       if(watching||context(match,fighter)!==paintedContext||target?.slot!==targets[index])return;
+      if(fighter.mode==="perched" && !!target?.outside!==ringside[index])return;
       const fresh=currentChoices(match,fighter,target,localLanding,localGround);
       // Keep the advertised identity. A changing slot must never launch its replacement.
       if(!hasOption(fresh,option))return;
@@ -292,11 +296,13 @@ function attachCurrentCalls(root,input) {
     shown=watching?[]:match.version>=39?currentChoices(match,fighter,neutral,localLanding,localGround):
       callChoices(match,fighter,target,tip,input.aim.guard,gear,localLanding,localGround);
     targets=[];
+    ringside=[];
     if(match.version>=39&&!watching){
       shown=shown.map((option,index)=>{
         if(!option)return option;
         const selected=previewContextTarget(match,fighter,option.command);
         targets[index]=selected?.slot;
+        ringside[index]=fighter.mode==="perched" && !!selected?.outside;
         // Directional shortcuts can acquire a different rival from the neutral
         // bank. Only paint the label if that command retains its meaning there.
         return selected===neutral||option.enabled===false||
@@ -312,11 +318,15 @@ function attachCurrentCalls(root,input) {
       if(el.hidden!==!option)el.hidden=!option;
       const disabled=option?.enabled===false;
       if(el.disabled!==disabled)el.disabled=disabled;
+      const outside=ringside[i];
+      const mount=option?.name.startsWith("Climb ") && fighter.mode==="ready";
+      el.toggleAttribute("data-traversal",!!mount||outside);
       if(!option){el.removeAttribute("aria-pressed");return;}
-      if(el.textContent!==option.name)el.textContent=option.name;
-      const description=option.reason??option.hint??option.name;
+      const title=outside?"Ringside "+option.name.toLowerCase():option.name;
+      if(el.textContent!==title)el.textContent=title;
+      const description=option.reason??option.hint??title;
       if(el.title!==description)el.title=description;
-      el.setAttribute('aria-label',option.name+(option.reason?' · '+option.reason:''));
+      el.setAttribute('aria-label',title+(option.reason?' · '+option.reason:''));
       const queued=option.queued||((pendingLandingCall(match,fighter)??fighter.afterThrow?.cmd)?.act===option.command.act&&fighter.mode==="throw");
       if(queued&&!el.hasAttribute("aria-pressed"))el.setAttribute("aria-pressed","true");
       else if(!queued)el.removeAttribute("aria-pressed");

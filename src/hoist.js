@@ -52,3 +52,17 @@ export function releaseArms(stage, side, upper, x, y, z) {
   const front = upper ? .44-.39*fall : .76-.72*fall;
   return [x+(side*width-x)*drift,y+(high-y)*drift,z+(front-z)*drift];
 }
+
+// The waist lock rolls over the planted feet. Carry the hips through
+// the arch instead of rotating the entire body about the boot soles.
+export function bridgeBase(actor,u){
+  const {pivot,contacts:[left,right]}=actor;
+  if(!left.leg || !right.leg)return;
+  const load=Math.sin(Math.PI*smooth(u/.34));
+  const drop=smooth((u-.44)/.32)*(1-smooth((u-.79)/.21));
+  const drive=smooth((u-.18)/.26)*(1-smooth((u-.45)/.25));
+  const length=left.leg.first+left.leg.second;
+  center.lerpVectors(left.leg.socket,right.leg.socket,.5).applyQuaternion(pivot.quaternion);
+  pivot.position.y=left.ankle.y+length*(.83-.19*load+.06*drive-.21*drop)-center.y;
+  pivot.position.z=length*(-.08*load+.02*drive-.23*drop)-center.z;
+}

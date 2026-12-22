@@ -5,7 +5,7 @@ import {equipmentPolicy,equipped,escapeBy,canTurnChair} from "./held-combat.js";
 import {kineticMode,kineticPolicy} from "./kinetic-recovery.js";
 import {directedKickCue} from "./directed-kick.js";
 import {signatureCue,liftCounter} from './signature-cue.js';
-import {guardPolicy} from "./guard-response.js";
+import {guardPolicy,defenseBadge} from "./guard-response.js";
 import {portableStrikePolicy} from "./environment-moves.js";
 import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
@@ -38,7 +38,7 @@ const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRW
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
 import {surfaceImpactPolicy} from "./surface-impact.js";
 import {floorStrikePolicy} from "./strike-context.js";
-import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint} from "./combat-clock.js";
+import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,exchangePaint} from "./combat-clock.js";
 import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
@@ -333,6 +333,13 @@ const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick",
   [k,document.querySelector('[data-control="'+k+'"]')]));
 // Acknowledge physical input independently of the authority's hit result.
 const keyLights=new Map();
+// Mirror only the highlighted climb shortcut on keyboard and pad. All
+// other primary actions still use their native axes and modifiers.
+input.climbShortcut=()=>{
+  const key=padLabels.action.dataset.command;
+  return screen==="game" && match && !intro && !replay && match.version>=39 &&
+    !ground && !paused && /^call[1-4]$/.test(key) ? key : null;
+};
 input.onCapture=act=>{
   const button=padLabels[act];
   if(!button || screen!=="game")return;
@@ -1073,7 +1080,7 @@ function hud(m) {
     const box = document.createElement("div");
     box.className = "fighter-ui";
     box.innerHTML =
-      '<span class="hud-tag"></span><h3></h3><div class="meter"><b></b><i></i></div><div class="meter stam"><i></i></div><span class="fighter-stats"></span>';
+      '<span class="hud-tag"></span><span class="defense-badge" hidden></span><h3></h3><div class="meter"><b></b><i></i></div><div class="meter stam"><i></i></div><span class="fighter-stats"></span>';
     box.querySelector(".hud-tag").textContent =
       f.slot === seat
         ? "PLAYER " + (seat + 1)
@@ -1182,6 +1189,13 @@ function paintHud(m = match) {
     const el = $("fighters-hud").children[i];
     if (!el) return;
     lines[i]?.(p);
+    const defense=defenseBadge(m,p);
+    const badge=el.querySelector(".defense-badge");
+    if(badge.textContent!==defense){
+      badge.textContent=defense;
+      badge.hidden=!defense;
+      badge.dataset.state=defense==="Guard up"?"held":defense==="Guard broken"?"broken":"response";
+    }
     const meters = el.querySelectorAll("i");
     meters[0].style.transform = "scaleX(" + p.hp / 100 + ")";
     // A trailing white segment shows exactly the health spent on recent
@@ -1508,7 +1522,9 @@ function paintHud(m = match) {
     const key=code?.replace(/^(Key|Digit)/,"")??"";
     if(button.dataset.key!==key)button.dataset.key=key;
   }
-  const pressed=String(!!(input.aim.guard||p.guard));
+  const covering=p.mode==="ready" && !!p.guard;
+  padLabels.guard.classList.toggle("guard-active",covering);
+  const pressed=String(!!(input.aim.guard||covering));
   if(padLabels.guard.getAttribute("aria-pressed")!==pressed)padLabels.guard.setAttribute("aria-pressed",pressed);
   const groundDefense=!replay && !ws ? groundedDefenseCue(m,p,input.aim.guard||p.guard):null;
   if(groundDefense && groundDefense.kind!=="roll" && tip.kick==="Roll")label(padLabels.kick,"Kick");
@@ -1738,6 +1754,18 @@ function paintHud(m = match) {
   if(!replay){
     const site=climbOffer(m,p);
     if(site)label(coach,hintKey("corner")+" Climb "+site.name+" · Attack from above or climb down");
+    // A held direction at the post can mean Exit. Route the visible
+    // Climb button through the same revalidated shortcut as the numbered
+    // row, without stealing Pick up, Pin, Finish or a rope transition.
+    if(callsVisible && p.mode==="ready" && (site || actionWord==="Climb") &&
+       ["Action","Climb"].includes(action?.word) && !carry && !chase && !armed){
+      const mount=$("calls").querySelector("button[data-traversal]:not([hidden]):enabled");
+      if(mount){
+        label(padLabels.action,"Climb");
+        padLabels.action.dataset.command=mount.dataset.control;
+        padLabels.action.classList.add("urgent");
+      }
+    }
     if(canPull(m,p,contextualTarget)){
       label(padLabels.grapple,contextualTarget.climb.kind==="table"?"Tip table":"Pull down");
       label(coach,"Grab before takeoff to interrupt the climb");
@@ -2274,7 +2302,8 @@ function groundPrompt(venue) {
 // Share one monotonic clock with requestAnimationFrame and cap unseen local
 // play, so a blocked GPU cannot run a whole exchange behind a frozen screen.
 function preserveMovingStrike(now,painting,seat=0) {
-  const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat);
+  const pose=movingStrikePaint(match,replay,ws,now,painting,credit,DT,seat) ??
+    exchangePaint(match,replay,ws,moves,now,painting,credit,DT,seat);
   if(pose?.resetInterpolation)localPrevious=null;
   if(pose?.hold)pendingImpact=pose.hold;
 }

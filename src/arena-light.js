@@ -57,7 +57,16 @@ export function directLights(arena,m,venue,fill,heat,beat,wash) {
   }
   renderer.toneMappingExposure=exposure;
   fill.color.copy(tint.set(bounce)).lerp(key.color,.48);
-  fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);
+  // Shadow coverage pans only 38% of the distance in a wide shot, but
+  // follows the pair fully in Cinema. Track the actual exchange for fill
+  // so faces at ringside don't lose their light beyond the ropes.
+  if(m.version>=39 && !m.showground){
+    let x=0,z=0,count=0;
+    for(const f of m.players)if(!f.eliminated && Number.isFinite(f.x+f.z)){
+      x+=f.x;z+=f.z;count++;
+    }
+    fill.position.set(x/(count||1)+side*1.72,2.51,z/(count||1)+1.88);
+  }else fill.position.set(aim.x*2.58+side*1.72,2.51,aim.z*2.58+1.88);
   fill.intensity=6.8+heat*2.55+beat*3.5;
   if(m.version>=39 && wash && !performance && !arena.minimizeMotion.matches) {
     // Keep the key and exposure steady; only the localized fill and rim react.

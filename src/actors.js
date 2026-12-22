@@ -61,7 +61,7 @@ import { pivotKick, legLoad } from "./footwork.js";
 import { loadInside } from "./tie-pose.js";
 import { fitCrown } from "./landing-pose.js";
 import { releasePose, groundGather } from "./rack-pose.js";
-import { baseOfLift, releaseArms } from "./hoist.js";
+import { baseOfLift, bridgeBase, releaseArms } from "./hoist.js";
 import {slamMotion,yieldSpine,breakfallLimb} from "./slam-motion.js";
 import { throwStage, finishPose, shoulderDescent, shoulderRelease } from "./performance.js";
 import { applyThrowAccent, strikeShape } from "./movebook.js";
@@ -760,7 +760,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       const gather=Math.sin(Math.PI*smooth(stage/.32));
       pivot.rotation.set(throwing?.21*gather-.89*drive+.21*settle:
         .14*gather-2.46*drive+.97*settle,0,0);
-      if(throwing)pivot.position.y=-.15*gather-.08*drive;
+      if(throwing && a.rules>=39 && !f.rack){
+        pivot.rotation.x+=.48*settle;
+        bridgeBase(a,stage);
+      }else if(throwing)pivot.position.y=-.15*gather-.08*drive;
       else pivot.position.y+=.31*Math.sin(Math.PI*settle);
     }
   }else if(f.mode==="lock"||f.mode==="trapped"){

@@ -1574,3 +1574,26 @@ dialog p {
 #game.armed :is(#rough,[data-control="grapple"],[data-control="jump"],
   [data-control="slam"],[data-control="corner"],[data-control="taunt"],
   [data-control="dodge"]) {display:none !important}
+
+/* Keep the confirmed defense on the fighter's own name line, including
+   compact layouts where the coach and keyboard cue are hidden. */
+#fighters-hud .defense-badge:not([hidden]) {
+  float:right;position:relative;z-index:1;margin-inline-start:4px;
+  padding:3px 6px;border-radius:4px;font:800 12px/1 Arial,sans-serif;
+  letter-spacing:.015em;text-transform:uppercase;color:#082631;
+  background:#93e6ff;box-shadow:0 1px 4px #081729a6;
+}
+#fighters-hud .fighter-ui:nth-child(even) .defense-badge {float:left;margin:0 4px 0 0}
+#fighters-hud .defense-badge[data-state=response] {background:#a2ffcf;color:#083125}
+#fighters-hud .defense-badge[data-state=broken] {background:#ffad86;color:#390b04}
+#game .buttons [data-control=guard].guard-active {
+  color:#062430;background:#a0eaff;border-color:#effeff;box-shadow:inset 0 -4px #40a5c7;
+}
+#game #calls button[data-traversal]:not(:disabled):not(.pressed-edge) {
+  color:#251703;background:linear-gradient(160deg,#ffe6a1,#ffb54f);border-color:#fff0bd;
+  box-shadow:inset 0 -3px #cb732e,0 2px 8px #111a;
+}
+#game #calls button[data-traversal]::before {color:#58330a}
+@media (pointer:coarse),(max-width:750px),(max-height:480px) {
+  #fighters-hud .defense-badge:not([hidden]) {font-size:9px;letter-spacing:0;padding:2px 3px}
+}

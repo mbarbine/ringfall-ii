@@ -162,6 +162,8 @@ export function arenaContextAdvice(m,f,p,guard=false,aim={}){
   const target=previewContextTarget(m,f,{act:'punch',x:0,z:0,guard,run:false})??p;
   if(incomingPerchReach(m,f))return {action:'Climb down',urgent:true,
    cue:'Opponent reaching for you · '+(affordable?'Choose a dive or climb down':'Action to climb down')};
+  if(target.outside&&affordable)return {action:'Climb down',urgent:true,
+   cue:'Dive to ringside · '+offers.map(c=>c.name).join(' · ')+' · Action to climb down'};
   return {action:f.age+1>=f.duration?'Wait':'Climb down',cue:affordable?
    (f.age<20?'Climbing · Choose a dive or climb down · Hold Guard for flips':
     guard?'Top rope · '+offers.map(c=>c.name).join(' · ')+' · Action to climb down':

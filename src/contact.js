@@ -350,7 +350,8 @@ export function plantFeet(actor, f, tick) {
         foot.placed.y += (leg ? .155 : .086) * Math.sin(Math.PI * u) * force;
       } else foot.placed.y += (ideal.y-foot.placed.y)*u;
       foot.anchor.copy(foot.placed);
-    } else if(actor.rules>=39 && f.mode==="throw" && !f.rear) {
+    } else if(actor.rules>=39 && f.mode==="throw" &&
+              (!f.rear || f.action==="german_suplex" && !f.rack)) {
       // Put the lead boot under the combined load before the arms extend.
       // A separate back post remains planted through the receiver's release.
       const u=throwStage(f),load=ease(u/.24),recover=ease((u-.73)/.27);

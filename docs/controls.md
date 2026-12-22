@@ -77,6 +77,18 @@ A distinct press requests a distinct attempt. A held attack is one edge. A queue
 
 The intended ordinary exchange is: approach, tap Punch five times, see each accepted hand attack or its explicit terminal outcome, then recover or defend. Repeat against a guard, a retreat, inside a tie, during recovery and from both seats. The headless tests cover selected cases; physical phone/tablet/controller timing and the complete normal-input browser matrix remain pending.
 
+### Reading a defense
+
+Hold **Guard**, **I** or **RB** for sustained cover. A quick tap of the on-screen button or **I** requests ten ticks of cover on current rules. The controller keeps its single press for timing and chords. Repeated taps do not renew the timed catch during its cooldown. A follow-up attack uses the modifiers held when you press it.
+
+Look beside each wrestler's name. **Guard up** means the wrestler has raised a defense. A green response identifies a block, parry or evasion. **Guard broken** means the defense gave way. The Guard button lights up when your standing cover is active. You can still take chip damage. A committed attack, low stamina or hit stun can prevent cover.
+
+### Climb and attack from above
+
+- Walk into a turnbuckle and tap the gold **Climb corner** shortcut. Use **Exit ring** separately. If Cover is available, the climb shortcut can still select the post.
+- At the top, look for gold **Ringside** choices when the opponent is outside and in range. Punch launches an elbow, Kick a dive kick, Jump a crossbody and Grab a splash. Release the stick for the standard dive. Hold Guard for available flips. The opponent can still move or defend. **Action** climbs down.
+- Approach a marked wall, cage or tree from its accessible face, or step up to an intact supported object with empty hands and at least ten stamina. Look for **Climb** followed by the support name. When the primary Action button also reads **Climb**, it takes the same route. Occupied or broken supports cannot be mounted this way.
+
 ## Additional calls
 
 | Intent | Default keyboard | Controller / touch access |

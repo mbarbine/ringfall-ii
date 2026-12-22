@@ -78,6 +78,12 @@ export function guardBody(actor,g,heightDelta){
     head?.rotateY(-s*.24*w*g.roll);
     return;
   }
+  // Settle into cover even before a threat selects a block lane.
+  if(lane==="guard"){
+    pivot.position.y-=.042;
+    chest?.rotateX(.085);
+    head?.rotateX(.063);
+  }
   const low=lane==="shin",body=lane==="ribs" || lane==="elbow";
   const wrap=lane==="shell" || lane==="temple";
   const turn=s*(((wrap?.235:body?.16:.085)+v*.058)*w+(.16+.09*v)*r-.26*brush);
@@ -102,6 +108,11 @@ export function guardHand(palm,g,side){
     palm.y+=(near?.01:.048)*w;
     palm.z-=(near?.056:.021)*w;
     return;
+  }
+  if(lane==="guard"){
+    palm.y+=near?.066:.087;
+    palm.x-=side*.022;
+    palm.z-=.026;
   }
   palm.x+=.018*shift;
   palm.y+=side*.025*shift;

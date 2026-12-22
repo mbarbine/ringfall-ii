@@ -132,7 +132,7 @@ export class Input {
         e.preventDefault();
       // A quick brake can begin and end between two rendered frames.
       if (!e.repeat && e.code === "KeyI") {
-        this.captureGuard();
+        this.captureGuard((this.rules?.() ?? currentRules)>=39 ? 10 : 1);
         if(this.onPress)queueMicrotask(this.onPress);
       }
       if(!e.repeat&&this.keys[e.code])this.push(this.keys[e.code], e.timeStamp);
@@ -179,9 +179,10 @@ export class Input {
         this.touches.set(e.pointerId,{control:k,element:el});
         // Retain a short tap until the next simulation samples, even on a
         // frame that stalls while uploading a texture. Slides keep the chord.
-        this.guardTap = k==="guard" ? 10 : 0;
-        this.guardAfter = this.pressSerial ?? 0;
-        if(k==="guard" && this.onPress)queueMicrotask(this.onPress);
+        if(k==="guard"){
+          this.captureGuard(10);
+          if(this.onPress)queueMicrotask(this.onPress);
+        }
         if (Object.values(keys).includes(k) || Object.values(extraKeys).includes(k) || k.startsWith("call")) this.push(k, e.timeStamp);
         el.classList.add("held");
       });
@@ -194,6 +195,7 @@ export class Input {
         if(k==="guard"){
           this.clickGuard=!this.clickGuard;
           if(this.clickGuard)this.captureGuard();
+          else this.guardTap=0;
           if(this.onPress)queueMicrotask(this.onPress);
           return;
         }
@@ -240,7 +242,9 @@ export class Input {
     draw();
   }
   get pendingAction() {
-    return this.edges.length > 0 || this.guardTap>0;
+    // Service the edge during a stalled paint, never spend the whole tap
+    // in the input timer while the player is still looking at the old pose.
+    return this.edges.length > 0 || this.guardTap>0 && !this.guardSampled;
   }
   recentMovement() {
     let latest=this.moveCapture;
@@ -268,13 +272,17 @@ export class Input {
        edge || controls.guard || controls.x || controls.z)return;
     Object.assign(controls,{x:capture.x,z:capture.z,run:controls.run||capture.run});
   }
-  captureGuard() {
-    this.guardTap = Math.max(this.guardTap || 0, 1);
+  captureGuard(ticks=1) {
+    // Keyboard and pointer taps can span a short recovery. The pad keeps
+    // its single edge because RB also arms dedicated button chords.
+    this.guardTap = ticks;
+    this.guardSampled=false;
     this.guardAfter = this.pressSerial ?? 0;
   }
   // Preserve modifiers at press time, even if keyup precedes the next frame.
   push(act, at, controls) {
     if(this.active && !this.active())return;
+    if(act==="action")act=this.climbShortcut?.()??act;
     const command=act.startsWith("call")?this.resolveCall?.(act):{...(controls ?? this.controls(currentPad())),act};
     if(!command){
       // Use a local-only ID so an unavailable special never renumbers accepted presses.
@@ -290,6 +298,9 @@ export class Input {
       this.rejected={act,reason:"queue-full",at};
       return;
     }
+    // An explicit follow-up owns its recorded modifiers. A released tap
+    // must not come back after the follow-up as a second, phantom Guard.
+    if (this.guardTap && (this.rules?.() ?? currentRules)>=39) this.guardTap=0;
     captureReceipt(this,edge,"captured");
     this.onCapture?.(act);
     // Run after the keyboard/pointer handler has updated held state. Polling
@@ -455,6 +466,7 @@ export class Input {
       const first = this.edges[0];
       if (rules < 39 || !first || first.command.pressId > this.guardAfter) {
         this.guardTap--;
+        this.guardSampled=true;
         controls.guard = true;
       }
     }

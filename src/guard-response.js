@@ -64,3 +64,21 @@ export function guardStatus(m,f){
       c.read.zone==="leg"?"Low block":c.read.zone==="body"?"Body block":"High block";
   if(f.guard)return "Guard up";
 }
+
+// The HUD follows the defender on the painted tick, including seats we
+// don't control. Never infer a successful defense from a button being held.
+export function defenseBadge(m,f){
+  if(m.version<39 || m.phase!=="live" || f.eliminated)return "";
+  const contact=f.guardContact;
+  const age=m.tick-contact?.t;
+  if(age>=0 && age<16 && contact.brokenGuard)return "Guard broken";
+  if(f.mode==="dodge")return guardStatus(m,f)??"Dodging";
+  if(f.mode!=="ready")return "";
+  if(age>=0 && age<16){
+    if(contact.parry)return "Parried";
+    if(contact.evaded)return "Evaded";
+    if(contact.read && readsGuard(m))return guardStatus(m,f);
+    if(m.events.some(e=>e.t===contact.t && e.defender===f.slot && e.outcome==="block"))return "Blocked";
+  }
+  return f.guard?"Guard up":"";
+}

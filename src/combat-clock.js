@@ -32,10 +32,29 @@ export function localMovingStrike(match,replay,network,seat=0){
  return f?.mode==="attack" && f.age===1 && (f.strikeKey==="P" || f.strikeKey==="K");
 }
 
+function paintOnce(match,now,painting,credit,dt){
+ return {resetInterpolation:true,hold:!painting||credit>=dt?
+   {game:match,tick:match.tick,at:now,strikePose:true}:null};
+}
+
 // Standard and Open Rules use the same one-frame guarantee. When rAF is
 // already drawing the current tick and cannot advance again, no latch is due.
 export function movingStrikePaint(match,replay,network,now,painting,credit,dt,seat=0){
- if(!localMovingStrike(match,replay,network,seat))return null;
- return {resetInterpolation:true,hold:!painting||credit>=dt?
-   {game:match,tick:match.tick,at:now,strikePose:true}:null};
+ return localMovingStrike(match,replay,network,seat)?paintOnce(match,now,painting,credit,dt):null;
+}
+
+// A slow local paint can skip the entire straight-arm pose between the
+// wind-up and recovery. Submit contact on its actual tick, or the authored
+// apex on a miss. Never wait for the browser on behalf of a room or replay.
+export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,seat=0){
+ if(!match || match.version<39 || match.phase!=="live" || replay || network)return null;
+ const tick=match.tick;
+ const due=match.players.some(f=>{
+   if(f.mode==="ready" && f.slot===seat && f.guard && f.guardStart===tick-3)return true;
+   if(f.mode!=="attack" || f.strikeKey!=="P")return false;
+   if(f.hit)return match.events.some(e=>e.t===tick && (e.attacker??e.slot)===f.slot &&
+     (e.outcome==="hit" || e.outcome==="block"));
+   return f.age===Math.ceil(moves[f.action]?.anticipationDuration*60);
+ });
+ return due?paintOnce(match,now,painting,credit,dt):null;
 }

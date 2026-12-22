@@ -153,5 +153,8 @@ export function venueRadiance(venue,width=256,height=128){
 export function immersivePixelRatio(w,h,dpr,cap,quality,phone){
   if(![w,h,dpr,cap].every(Number.isFinite)||w<=0||h<=0||dpr<=0||cap<=0)return 1;
   const pixels=quality==="cinema"?8294400:quality==="performance"?1500000:phone?1600000:3500000;
-  return Math.min(dpr,cap,Math.sqrt(pixels/(w*h)));
+  // Supersample thin ropes and character outlines on 1x desktop displays
+  // when the player explicitly selects Cinema. Retain the 4K pixel ceiling.
+  const density=quality==="cinema"&&!phone?Math.max(1.25,dpr):dpr;
+  return Math.min(density,cap,Math.sqrt(pixels/(w*h)));
 }

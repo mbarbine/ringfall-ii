@@ -22,6 +22,11 @@ export function adapt(budget, dt, phone) {
     budget.shadows = shadows && (cap > 1 || floor > 1);
     budget.cap = Math.min(cap, Math.max(floor, cap - .25));
     budget.samples = 0;
+  } else if (!budget.performance && cap<1 && budget.samples>=100 && budget.average<.023) {
+    // A short compile or upload can drop Auto to .65. Recover native
+    // detail on a sustained 45–55 fps display before restoring shadows.
+    budget.cap=Math.min(1,cap+.1);
+    budget.samples=0;
   } else if (budget.samples >= 100 && budget.average < .018) {
     budget.cap = Math.min(budget.performance ? 1 : phone ? 1.65 : 2, cap + .1);
     if (!budget.performance && cap >= 1.25) budget.shadows = true;

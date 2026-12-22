@@ -15,6 +15,11 @@ export function spectator(seed,seat,count){
 export function blocksView(p,eye,targets,radius=.78,height=2.38){
   const x=p.x-eye.x,z=p.z-eye.z;
   const bottom=(p.level??p.y)-eye.y-.08,top=bottom+height+.16;
+  // Even just outside a landmark ray, a ringside fan a step from the
+  // lens can fill the foreground with a low-detail head or raised arm.
+  // Keep officials (smaller radius) and empty tabletop views untouched.
+  if(radius>=.75 && targets.length && bottom<.4 && top>-.4 &&
+     x*x+z*z<(radius+1.15)**2 && targets.some(t=>!t.eliminated))return true;
   for(const target of targets){
     if(target.eliminated)continue;
     const dx=target.x-eye.x,dz=target.z-eye.z;

@@ -119,7 +119,9 @@ test('normal climb and dismount exercise the real corner solver without a phanto
   }finally{await page.keyboard.up('d');await page.keyboard.up('s');}
   await expect.poll(async()=>(await report(page,true)).latest.players[0].speed,{timeout:10000}).toBeLessThan(.1);
   expect((await checkpoint(page,info,log,'01-corner-approach')).screenshotError).toBeNull();
-  await page.keyboard.press('e');
+  const climb=page.locator('#calls').getByRole('button',{name:'Climb corner',exact:true});
+  await expect(climb).toBeVisible();
+  await climb.click();
   await expect.poll(async()=>(await report(page,true)).eventCounts.climb??0,{timeout:15000}).toBe(1);
   await expect.poll(async()=>{const r=await report(page,true);return (r.fitCounts['cornerSupport:hand']??0)>0&&(r.fitCounts['cornerSupport:boot']??0)>0;},{timeout:15000}).toBe(true);
   expect((await checkpoint(page,info,log,'02-corner-support')).screenshotError).toBeNull();
@@ -371,4 +373,38 @@ test('timed guard answers with '+move+' from the keyboard',async({page},info)=>{
   expect(hits[0].outcome).toBe('hit');
   expect(hits[0].loss).toBeGreaterThan(0);
  }finally{await checkpoint(page,info,log,'99-final')}
+});
+
+test.describe('defense feedback',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('a tap, hold and release of Guard paint real defense on both seats',async({page},info)=>{
+  const log=monitor(page);
+  await start(page,'ten',['chad','dale']);
+  const guard=page.locator('.buttons [data-control=guard]');
+  const badges=page.locator('#fighters-hud .defense-badge');
+  await expect(badges.nth(1)).toHaveText('Guard up',{timeout:15000});
+  await expect(badges.nth(1)).toBeVisible();
+  const before=(await report(page,true)).latest.tick;
+  await guard.tap();
+  await expect.poll(async()=>(await report(page)).frames.some(row=>
+    row.tick>before&&row.players[0].guard),{timeout:15000}).toBe(true);
+  await expect.poll(async()=>(await report(page,true)).latest.players[0].guard,{timeout:15000}).toBe(false);
+  const rect=await guard.boundingBox();
+  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+  await page.mouse.down();
+  try{
+   await expect(guard).toHaveClass(/guard-active/,{timeout:15000});
+   await expect(badges.first()).toBeVisible();
+   const held=(await report(page,true)).latest.tick;
+   await expect.poll(async()=>(await report(page,true)).latest.tick,{timeout:20000}).toBeGreaterThan(held+15);
+   expect((await report(page,true)).latest.players.every(p=>p.guard)).toBe(true);
+   await page.screenshot({path:info.outputPath('both-guards.png')});
+  }finally{await page.mouse.up();}
+  await expect(badges.first()).toBeHidden({timeout:15000});
+  await expect(guard).toHaveAttribute('aria-pressed','false');
+  await page.locator('.buttons [data-control=punch]').tap();
+  await expect.poll(async()=>(await report(page)).events.some(e=>e.attacker===0&&e.outcome==='block'),
+    {timeout:20000}).toBe(true);
+  await healthy(page,log);
+ });
 });
