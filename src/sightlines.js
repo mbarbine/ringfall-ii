@@ -1,5 +1,5 @@
 // src/sightlines.js
-import {Box3,Ray,Vector3} from "three";
+import {Box3,Ray,Vector3,Frustum,Matrix4,Sphere} from "three";
 import {blocksView} from "./audience.js";
 
 // Reuse one segment per landmark across all the stand and prop tests. A
@@ -7,6 +7,15 @@ import {blocksView} from "./audience.js";
 const landmarks=["head","chest","pelvis","leftFoot","rightFoot","leftHand","rightHand"];
 const pool=[],targets=[],rays=[],hit=new Vector3(),bounds=new Box3();
 const stages=new WeakMap();
+const frustum=new Frustum(),projection=new Matrix4(),fanBounds=new Sphere();
+
+// Enclose a raised sign, a leaning torso and an entire step back. Test
+// against the final camera after recoil so a cut never uses stale bounds.
+function inView(seat){
+  fanBounds.center.set(seat.x,(seat.level??seat.y)+1.25,seat.z);
+  fanBounds.radius=2;
+  return frustum.intersectsSphere(fanBounds);
+}
 
 function frameTargets(actors,players,eye){
   let n=0;
@@ -53,15 +62,20 @@ function stageBounds(set){
 
 // Run after the final camera shake, dolly and clearance. Only presentation
 // objects are cut. Match state, shared materials and athlete roots stay intact.
-export function clearSightlines(set,eye,actors,m,tabletop=false){
+export function clearSightlines(set,eye,actors,m,tabletop=false,camera=null){
+  if(camera){
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  }
   const stage=stages.get(set)??stageBounds(set);
   if(tabletop)targets.length=0;
   else frameTargets(actors,m.players,eye);
   for(const {model,box} of stage.scenery)
     model.visible=!targets.length || !crosses(box,eye);
-  set.gallery?.clear(eye,targets);
+  set.gallery?.clear(eye,targets,camera?inView:null);
   for(const {group,sign} of set.fans??[])
-    group.visible=!blocksView(group.position,eye,targets,.83,sign?2.78:2.35);
+    group.visible=(!camera || inView(group.position)) &&
+      !blocksView(group.position,eye,targets,.83,sign?2.78:2.35);
   if(!targets.length)return;
   // followOfficial and drawEquipment establish the original visibility
   // every frame. Preserve the count and props in active play.

@@ -28,6 +28,17 @@ export function signaturePhase(action,u){
   }
   return u<peak?.51*u/peak:.51+.49*(u-peak)/(1-peak);
 }
+export const cutterRelease=(actor,f)=>actor.responsive && f.action==="signature_vex" && !f.rack;
+
+// A short cutter turns around the shoulder before the support hands
+// open. Start unwinding at the apex and ease back to the authored mat pose.
+// The clock in throwStage still owns pickup, release cues and contact.
+export function cutterDescent(stage){
+  if(stage<=.51 || stage>=1)return stage;
+  const fall=(stage-.51)/.49;
+  return stage+.85*fall*fall*(1-fall)*(1-fall);
+}
+
 // Sample the pose, hip support and hand release on the same performance clock.
 export function throwStage(f) {
   const t = f.duration ? Math.min(1, Math.max(0, f.age / f.duration)) : 0;

@@ -1182,9 +1182,9 @@ function paintHud(m = match) {
     const condition=m.version>=39&&!p.eliminated?fighterCondition(p).caption:"";
     const note=condition?" · "+condition:"";
     const stats=el.querySelector(".fighter-stats");
-    stats.title=condition;
+    if(stats.title!==condition)stats.title=condition;
     const compactCondition=condition.replace("Low reserve","Tired").replace("Left leg hurt","L leg hurt").replace("Right leg hurt","R leg hurt");
-    stats.textContent = p.eliminated
+    label(stats,p.eliminated
       ? "Eliminated"
       : mobile.matches ? hp+" HP · "+Math.floor(p.hype)+" HYPE"+(compactCondition?"\n"+compactCondition:"")
       : hp +
@@ -1192,19 +1192,18 @@ function paintHud(m = match) {
         Math.floor(p.hype) +
         " HYPE" +
         (m.version >= 2 ? " · " + Math.round(p.poise) + " BAL" : "") +
-        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS WON" : "") + note;
+        (countsFalls(m.options.format) ? " · " + m.score[i] + " FALLS WON" : "") + note);
   });
   const sec =
     m.options.format === "brawl"
       ? Math.floor(m.tick / 60)
       : Math.ceil(Math.max(0, m.limit - m.tick) / 60);
-  $("clock").textContent =
-    Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  label($("clock"),Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"));
   const heat = crowdHeat(m.events, m.tick);
-  $("crowd-call").textContent =
+  label($("crowd-call"),
     excursion && !excursion.cup && m.houseSpots?.includes(seat)
       ? "House spot earned · " + houseSpots[m.options.venue].name
-      : crowdCall(heat);
+      : crowdCall(heat));
   const event = m.events.at(-1);
   if (event && event.n > eventsSeen) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
@@ -1252,8 +1251,7 @@ function paintHud(m = match) {
       .filter((o) => o !== p && !o.eliminated)
       .map((o) => Math.hypot(p.x - o.x, p.z - o.z)),
   );
-  $("range").textContent =
-    m.options.mode === "training" ? range.toFixed(1) + " m" : "";
+  label($("range"),m.options.mode === "training" ? range.toFixed(1) + " m" : "");
   const spot = partnerSpot(m, p);
   const path = p.mode==="carrier" && landingPath(p);
   const carryLanding = path && landingAt(m,path.x,path.z,p.outside,path.angle);
@@ -1387,7 +1385,7 @@ function paintHud(m = match) {
     label($("coach"), next + "  " + m.progress + "/" + d.goal + " · " + timing.cue);
   }
   const holdCue=(archivedTraining(m.version)?.holdAdvice??holdAdvice)(m,p);
-  $("coach").textContent=holdCue||$("coach").textContent;
+  if(holdCue)label($("coach"),holdCue);
   if (timing && m.runway && !m.lock && !m.pin) {
     const advice=runwayAdvice(m,p,input.keys,mobile.matches);
     if (advice) label($("coach"),m.progress+"/"+d.goal+" · "+advice);
@@ -1473,7 +1471,8 @@ function paintHud(m = match) {
     const key=code?.replace(/^(Key|Digit)/,"")??"";
     if(button.dataset.key!==key)button.dataset.key=key;
   }
-  padLabels.guard.setAttribute("aria-pressed",String(!!(input.aim.guard||p.guard)));
+  const pressed=String(!!(input.aim.guard||p.guard));
+  if(padLabels.guard.getAttribute("aria-pressed")!==pressed)padLabels.guard.setAttribute("aria-pressed",pressed);
   const groundDefense=!replay && !ws ? groundedDefenseCue(m,p,input.aim.guard||p.guard):null;
   if(groundDefense && groundDefense.kind!=="roll" && tip.kick==="Roll")label(padLabels.kick,"Kick");
   label($("guard-cue"),groundDefense?.label??(tip.mat?(p.guard?"Guard up":"I / RB Guard"):tip.defense));

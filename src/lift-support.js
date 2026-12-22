@@ -13,6 +13,7 @@ import {liftSupportFade} from "./lift-support-envelope.js";
 
 const target=new Vector3(),shoulder=new Vector3(),delta=new Vector3(),shift=new Vector3();
 const inverse=new Quaternion();
+const normal=new Vector3(),axis=new Vector3(),arc=new Quaternion();
 export function fitLiftSupport(owner,receiver,f,p) {
   if(!owner || !receiver || !p || f.mode!=="throw" || p.mode!=="thrown" ||
     f.rack || lowThrow(f.action) || f.rear)return;
@@ -109,9 +110,37 @@ export function braceLiftReceiver(receiver,owner,f) {
   }
 }
 
+// After a reversal both fighters can be planted well inside ordinary
+// guard spacing. Split the remaining clearance over both spines. Rotating
+// about each abdomen leaves the pelvis and the two boot anchors intact.
+export function clearRecoveryHeads(a,b){
+  a.bones.head.getWorldPosition(shoulder);
+  b.bones.head.getWorldPosition(target);
+  normal.subVectors(target,shoulder);
+  const gap=normal.length();
+  if(gap>=.275 || gap<1e-5)return;
+  normal.divideScalar(gap);
+  const amount=(.275-gap)*.5;
+  leanAway(a,shoulder,-amount);
+  leanAway(b,target,amount);
+}
+
+function leanAway(actor,point,amount){
+  const joint=actor.bones.abdomen;
+  if(!joint?.parent)return;
+  joint.getWorldPosition(shift);
+  delta.subVectors(point,shift);
+  axis.crossVectors(delta,normal);
+  const gain=axis.length();
+  if(gain<1e-5)return;
+  axis.divideScalar(gain).applyQuaternion(joint.parent.getWorldQuaternion(inverse).invert());
+  const angle=Math.max(-.14,Math.min(.14,amount/Math.max(.25,gain)));
+  joint.quaternion.premultiply(arc.setFromAxisAngle(axis,angle));
+  joint.updateWorldMatrix(false,true);
+}
+
 // Preserve the fitted pelvis and sole positions. Turn the receiving
 // shoulder girdle away when the two head centres crowd during pickup.
-const normal=new Vector3(),axis=new Vector3(),arc=new Quaternion();
 export function separateSignatureHeads(owner,receiver,f){
   if(!f.action?.startsWith("signature_") || f.mode!=="throw" || f.age>f.duration*.67)return;
   const {head,chest}=receiver.bones;

@@ -110,23 +110,40 @@ export function buildGallery(group,scene,v,id) {
     const mesh=new T.InstancedMesh(geometry,material,members.length);
     mesh.frustumCulled=false;
     group.add(mesh);
-    batches.push({members,angles,forward,body,mesh,kit,i,scale,y:min.y});
+    batches.push({members,angles,forward,body,mesh,kit,i,scale,y:min.y,
+      attributes:[mesh.instanceMatrix,angles,forward,body,kit],dyes:kit.array.slice()});
   }
   return {
-    clear(eye,targets){
-      for(const {members,mesh} of batches){
+    clear(eye,targets,inView){
+      for(const batch of batches){
+        const {members,mesh,attributes,kit}=batch;
+        let visible=0;
         for(let n=0;n<members.length;n++){
           const seat=members[n];
-          const cut=n>=mesh.count || blocksView(seat,eye,targets);
-          if(n<mesh.count)showInstance(mesh,n,seat.renderY,!cut);
+          const cut=n>=mesh.count || (inView && !inView(seat)) || blocksView(seat,eye,targets);
           showInstance(shadows.pool,seat.index,seat.level+.004,!cut);
+          if(!inView){
+            if(n<mesh.count)showInstance(mesh,n,seat.renderY,!cut);
+            continue;
+          }
+          if(cut)continue;
+          // Pack after animation so the original seat order, timing and
+          // allegiance survive a reverse angle. Never overwrite unread data.
+          if(visible!==n){
+            for(const {array,itemSize:k} of attributes)
+              array.copyWithin(visible*k,n*k,(n+1)*k);
+            batch.packed=true;
+          }
+          visible++;
         }
+        if(inView)mesh.count=visible;
+        if(batch.packed)kit.needsUpdate=true;
       }
     },
     draw(m,heat,reduced,event,compact) {
       if(lastSeed!==m.options.seed || lastCount!==m.players.length){
         lastSeed=m.options.seed;lastCount=m.players.length;
-        for(const {members,kit} of batches){
+        for(const {members,kit,dyes} of batches){
           members.forEach((s,n)=>{
             const fan=s.fan=crowdIdentity(lastSeed,s.index,lastCount,s);
             const dye=colors[Math.floor(fan.tint*colors.length)];
@@ -134,8 +151,15 @@ export function buildGallery(group,scene,v,id) {
             const wash=fan.outfit<.67?.13+.29*fan.look:1;
             kit.setXYZW(n,.018+dye.r*wash,.017+dye.g*wash,.023+dye.b*wash,fan.outfit);
           });
+          dyes.set(kit.array);
           kit.needsUpdate=true;
         }
+      }
+      // The other four attributes are rewritten in seat order every frame.
+      for(const batch of batches)if(batch.packed){
+        batch.kit.array.set(batch.dyes);
+        batch.kit.needsUpdate=true;
+        batch.packed=false;
       }
       const who=event && (m.players[event.target]??m.players[event.slot]);
       // Sample the shared observed-event timeline once for this gallery.

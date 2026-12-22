@@ -22,9 +22,15 @@ In a new local singles, gauntlet, tag or battle royal match, release Guard and R
 | Hold Guard | −2.2 |
 | Run | −3 |
 
+Below four stamina, resting earns up to three extra points per second. The bonus fades as you reach four. Raising Guard takes at least four points. Once raised, you can hold it down to one. Keep holding through exhaustion and Guard returns at four without another parry attempt. If you see **Guard down**, the button can still be held while your wrestler is unable to block. Stand still or walk until **Guard up** returns.
+
 A light stick tilt recovers more than a full walk. Staying down lets you rest but leaves you open to a cover or ground attack. Crawling spends stamina. Starting a rise, a hold or an attack ends the rest. You cannot earn the cost of a move on the tick you press it.
 
 When you back away and punch, keep holding the direction to check an advancing opponent with a shorter step. After a block or miss, release Guard and tap Punch or Kick promptly. A neutral press favors a strike that can reach the opponent before recovery. You still need the distance and timing to connect. Training, online play and older recordings keep their recorded rules.
+
+## Striking after a dodge
+
+During the last six ticks of an ordinary backward dodge (100 ms), tap Punch or Kick once without Guard or Run. The strike starts as the dodge ends if your target is still upright and available on the same floor. You still have to be in range to hit. Guard or Run cancels a waiting strike. A second tap during the dodge cannot queue another one. A timed lateral weave keeps its own return controls. The coach shows **Queue Punch or Kick** during the opening, then names the waiting strike. A queued strike still needs enough stamina to start.
 
 ## Quick steering
 

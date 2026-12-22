@@ -30,6 +30,12 @@ Retain original phases 0–20, 0.5.1 freeze and conditional 1.0 schedule. First 
 
 The [five-press check](tests/keyboard-burst-trace.test.js) covers both seats against a guarding opponent with simulated keyboard, touch and gamepad input. [Frame stats](docs/controls.md#reviewing-a-combination) identify the selected moves and include buffered strike timing. The [timing follow-up](docs/evidence/responsive-controls.md) covers quick analog steering and pending commands between frames. Physical devices, room play and the wider context matrix remain open.
 
+## 0.7 Kinetic candidate · dodge replies and landings
+
+[Signature release review](docs/evidence/kinetic-follow-through.md) covers hand placement, reversal clearance, Dodge and Guard feedback, and venue rendering. Review the short input cue on touch screens and check the fast release and distant surface detail on physical devices before release.
+
+[Reply controls](docs/controls.md#striking-after-a-dodge) and [measured results](docs/evidence/kinetic-response.md) cover one late attack after a dodge, reserve at guard break, delayed CPU defense, paired release timing, rope clearance and rendering under load. Review sustained pressure and frame pacing on physical devices before release. The candidate uses the existing rules and archive.
+
 ## 0.7 Kinetic candidate · recovery and standing combat
 
 [Stamina and counter controls](docs/controls.md#catching-your-breath) and [simulation and motion checks](docs/evidence/kinetic-recovery.md) cover local recovery, changes of direction, retreating strikes, counter timing, CPU spacing, loaded pickups and jump landings. Keep the room and training policies unchanged. The next review should compare extended fatigue, corner pressure and throw transitions on physical devices before broader release qualification.
