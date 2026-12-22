@@ -24,7 +24,7 @@ export async function captureLandings(page,out,signatures=false){
   const picks=signatures?[1,run.launch,lift-1,lift,lift+1,lift+4,lift+8,
     lift+Math.round(run.lift?.duration*.33),lift+Math.round(run.lift?.duration*.5),
     lift+Math.round(run.lift?.duration*.72),t-4,t-1,t,t+1,t+8,t+18,ready,done]:[12,31,32,42,t-4,t-1,t,t+1,t+4,t+8,t+13,t+20,t+26,t+32,t+40,t+44,t+49,ready-1,ready,ready+3,done,planned];
-  const ticks=[...new Set(picks.filter(Number.isFinite))]
+  const ticks=[...new Set(picks.concat(opts.inspect??[]).filter(Number.isFinite))]
     .sort((a,b)=>a-b).filter(n=>n<=done+4&&n>=1&&(!prior||(signatures?n>=lift-1&&n<t-4:n>=t-1&&n<=ready)));
   const result=await page.evaluate(async({opts,ticks,t,signatures,lift})=>{
    const sequence=signatures?(await import('/tools/signature-sequence.js')).signatureSequence:
