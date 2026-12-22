@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {arenaContextAdvice} from '../src/arena-context-calls.js';
-import {meshPolicy} from '../src/support-map.js';
+import {meshPolicy,originalMesh} from '../src/support-map.js';
 import {calls} from '../tools/aerial-sequence.js';
 import {landingSequence,landingCases} from '../tools/landing-sequence.js';
 import {landingRig} from '../tools/landing-rigs.mjs';
@@ -34,6 +34,8 @@ test('floor support, counter continuity and guard recovery survive the last aeri
   ['frog_splash','guard',1,['nova','wrecking_ball']],['frog_splash','clean',0],
   ['frog_splash','concrete',0,['sonny_young','wrecking_ball']],
   ['frog_splash','concrete',1,['wrecking_ball','sonny_young']],
+  ['frog_splash','concrete',0,['sonny_young','wrecking_ball'],originalMesh],
+  ['frog_splash','concrete',1,['wrecking_ball','sonny_young'],originalMesh],
   ['frog_splash','concrete',0,['sonny_young','wrecking_ball'],meshPolicy],
   ['frog_splash','concrete',1,['wrecking_ball','sonny_young'],meshPolicy]
  ])for(const light of [false,true]){

@@ -1,10 +1,10 @@
 // tests/opening-frame.test.js
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {waitForOpeningFrame,createTouchFrameYield} from '../src/opening-frame.js';
+import {waitForOpeningFrame,createSlowFrameYield} from '../src/opening-frame.js';
 
-test('only slow touch draws yield once after presentation without delaying another card',()=>{
-  const gate=createTouchFrameYield(),card={};
+test('only slow draws yield once after presentation without delaying another card',()=>{
+  const gate=createSlowFrameYield(),card={};
   gate.submitted(card,.25);
   assert.equal(gate.defer(card,300),false);
   gate.submitted(card,1.2);

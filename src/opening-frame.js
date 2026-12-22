@@ -20,10 +20,10 @@ export async function waitForOpeningFrame(gl,current){
   }
 }
 
-// On a severely overloaded touch display, native input can wait behind
+// On a severely overloaded display, input timers and taps can wait behind
 // successive compositor submissions. Yield from the NEXT rAF, after the
 // browser has presented the slow frame. Never enqueue a timer or a draw.
-export function createTouchFrameYield(){
+export function createSlowFrameYield(){
   let pending=null,until=0;
   return {
     submitted(card,elapsedSeconds){

@@ -15,7 +15,7 @@ import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
 import {arenaEvidence} from "./arena-evidence.js";
-import {waitForOpeningFrame,createTouchFrameYield} from "./opening-frame.js";
+import {waitForOpeningFrame,createSlowFrameYield} from "./opening-frame.js";
 import {createCombatLiveness} from "./combat-liveness.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
@@ -233,7 +233,7 @@ let updateAt = performance.now(), frameAt = updateAt,
   audioCtx;
 let inputFocused=true;
 let graphicsBlocked=false,restorePending=false,graphicsLosses=0,graphicsRestores=0;
-const touchFrames=createTouchFrameYield();
+const slowFrames=createSlowFrameYield();
 const input = new Input(() => !graphicsBlocked && inputFocused && !document.hidden && screen === "game" && (!paused||!!intro) && !$("help").open && ($("overlay").hidden || !!intro), serviceInput, previewCounter, () => match?.version ?? currentRules);
 const noteReservation=(cmd,status,reason)=>input.noteReservation(cmd,status,reason);
 function closeLocalReservations(){
@@ -2639,12 +2639,12 @@ function drawFrame() {
   // Sample the same monotonic clock on the input and rendering paths.
   const now = performance.now();
   const elapsed=Math.max(0,(now-frameAt)/1000),dt=Math.min(.12,elapsed);
-  const touchCard=mobile.matches && settings.graphics==="performance" && screen==="game" &&
+  const slowCard=settings.graphics==="performance" && screen==="game" &&
     !paused && !intro && !celebration && !showing && !replay && !ws && !ground &&
     match?.version===currentRules && match.phase==="live" && match.options.mode!=="training"
     ?match:null;
   // Leave frameAt untouched so the stalled-input policy stays in force.
-  if(touchFrames.defer(touchCard,now))return;
+  if(slowFrames.defer(slowCard,now))return;
   frameAt=now;
   if(screen==="game"&&intro){
     intro.time+=dt;
@@ -2696,7 +2696,7 @@ function drawFrame() {
       const drawAt=evidenceActive?performance.now():0;
       runtimeBoundary.stage("render",()=>arena.draw(visual, dt));
       if(graphicsLost())return;
-      if(touchCard)touchFrames.submitted(touchCard,elapsed);
+      if(slowCard)slowFrames.submitted(slowCard,elapsed);
       if(evidenceActive){
         const done=performance.now();
         combatLiveness.sample("render",done,visual.tick);

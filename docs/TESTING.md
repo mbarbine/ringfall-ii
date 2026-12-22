@@ -243,7 +243,7 @@ Fresh local cards submit the equipped arena while the loading screen still offer
 
 The graphics recovery check forces real WebGL context loss in Quick Match for over five seconds. It checks that the local clock, damage timeline and rendered-frame counter stay held across input, that restoration resumes play, and that a second loss preserves a manual pause. A lost room client releases input while the server remains authoritative. Local evidence includes graphics loss and restoration counts. Forced loss distinguishes a silent renderer failure from a delayed animation callback. It cannot identify the cause of an uninstrumented player report.
 
-On local mobile Performance cards, a frame interval over 250 ms leaves a 45 ms input window starting on the next frame callback. The game keeps polling controls and uses its existing stalled-input policy during this window. A different card, pause, lesson, replay or room cancels the yield. Ordinary frame intervals do not trigger it.
+On local Performance cards, a frame interval over 250 ms leaves a 45 ms input window starting on the next frame callback. The game keeps polling controls and uses its existing stalled-input policy during this window. A different card, pause, lesson, replay or room cancels the yield. Ordinary frame intervals do not trigger it.
 
 Performance mode requests a single-sample framebuffer when the game first creates the WebGL context. Select the preset before entering the arena to measure this path. Browser context attributes persist through subsequent settings changes until a reload. Adaptive, high-detail and spectator starts retain antialiasing.
 

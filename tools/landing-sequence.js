@@ -1,5 +1,6 @@
 // tools/landing-sequence.js
 import {kineticPolicy} from '../src/kinetic-recovery.js';
+import {equipmentPolicy} from '../src/held-combat.js';
 // Only starting positions are staged. Use the visible shortcuts and ordinary
 // defender inputs through recovery, including a counter before the impact tick.
 import {createMatch,step,canCover} from '../src/simulation.js';
@@ -33,8 +34,10 @@ export const scenes=Object.keys(calls).flatMap((id,i)=>[
 ]);
 export function landingSequence({id,test,ids=['chad','dale'],slot=0,observe,flip=false,traversal}){
  const venue='dome',v=venues[venue];
- const m=createMatch({ids,venue,traversal,kineticPolicy,seed:17,mode:'singles',spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,
+ // The simulator only accepts traversal alongside its equipment contract.
+ const m=createMatch({ids,venue,...(traversal?{traversal,equipmentPolicy}:{}),kineticPolicy,seed:17,mode:'singles',spacing:'footwork-v3',directRoutes:'ring-v2',gripPolicy,
   movementTuning:movementV2Defaults,impactPolicy:surfaceImpactPolicy,strikeContact:floorStrikePolicy,strikeFalls:true});
+ if(traversal && m.options.traversal!==traversal)throw Error('Landing policy was not applied '+traversal);
  const a=m.players[slot],b=m.players[1-slot];
  const [sx,sz,x,z]=objects[test]??[1,1,2.2,test==='concrete'?5.9:1.4];
  Object.assign(a,{x:sx*(v.x-.35),z:sz*(v.z-.35)});
