@@ -1,3 +1,4 @@
+import {fitForearm} from "./forearm-roll.js";
 import {fitKnee} from "./knee-hinge.js";
 import {sparringHand} from "./sparring.js";
 import {guardFoot} from "./combat-entry.js";
@@ -1526,11 +1527,31 @@ function aimStrike(actor, f, partner, opponent, freshKnockdown) {
   const phase=chamberProfile || frontBlock ? f.age/Math.ceil(move.anticipationDuration*60) : 0;
   const aimY=palm.y;
   palm.lerp(wrist, 1 - weight);
-  if(chamberProfile && (zone==="head" || frontBlock)){
+  if(chamberProfile && (zone==="head" || frontBlock || f.action==="front_kick" || f.action==="side_kick")){
     const floor=actor.root.localToWorld(goal.copy(contact.ankle)).y;
+    const lane=kickLane(f.action);
+    if(zone==="head" && lane==="round"){
+      // Keep the heel inside the turning knee through the chamber.
+      actor.root.worldToLocal(palm);
+      const chamber=ease(phase/.58)*ease((1-phase)/.34);
+      palm.x*=1-.38*chamber;
+      palm.y-=.155*chamber;
+      palm.z+=.068*chamber;
+      actor.root.localToWorld(palm);
+    }
     // Keep the heel tucked below the knee until the front push opens.
     palm.y=frontBlock ? floor+(aimY-floor)*Math.pow(phase,1.46)
       : chamberHeight(palm.y,floor,aimY,phase,chamberProfile);
+    if(!frontBlock && lane!=="round"){
+      // A rising boot beside the hip forces the thigh up into the ribs.
+      // Keep the heel below the knee until the hip has space to open.
+      const bow=ease(phase/.49)*ease((1-phase)/.43)*(chain.first+chain.second);
+      actor.root.worldToLocal(palm);
+      palm.y-=bow*(lane==="drop"?.17:.245);
+      palm.z+=Math.min(.265*bow,Math.max(0,forward-.32-palm.z));
+      palm.y=Math.max(palm.y,contact.ankle.y);
+      actor.root.localToWorld(palm);
+    }
   }
   // The elbow opens out on a hook but stays under the fist on the
   // rising blows. Lead a round kick with the knee, then snap the shin
@@ -1768,6 +1789,16 @@ function recoverKick(actor,tick) {
     const {profile,remaining,blocked}=mark.fold;
     foldHeel(wrist.set(0,0,0),pole,profile,action,foot.side,tick-mark.tick,remaining,
       leg.first+leg.second,blocked);
+    // A straight line back through the hip folds the lower leg over
+    // the thigh. Drop the shin around the knee before drawing it in.
+    if(contactZone(action)==="head" || action==="front_kick" || action==="side_kick") {
+      const arc=Math.sin(Math.PI*ease((tick-mark.tick-2)/17));
+      const radius=(leg.first+leg.second)*(blocked?.24:.29)*arc;
+      const room=offset.subVectors(mark.boot??mark.point,goal).applyQuaternion(inverse.copy(rootQ).invert()).z;
+      wrist.z+=Math.min(radius,Math.max(0,room*.76));
+      wrist.y-=radius*.77;
+      wrist.x+=foot.side*radius*.38;
+    }
     goal.add(wrist.applyQuaternion(rootQ));
   }
   if (land>0) goal.lerp(ideal,land);
@@ -1870,6 +1901,8 @@ export function followThrough(actor, tick) {
 // Final contacts win over transition smoothing. Clamp the remaining authored
 // limbs anatomically, then remember the solved tips for the next frame.
 export function finishContacts(actor,tick,f) {
+  const profile=f && standingDetail(actor,f);
+  const punching=profile?.load && !/slap|chop/.test(f.action);
   for(const c of actor.contacts)for(const chain of [c.arm,c.leg]) {
     if(!chain)continue;
     chain.tip.getWorldPosition(goal);
@@ -1908,6 +1941,7 @@ export function finishContacts(actor,tick,f) {
       }
     } else solveChain(chain,goal,pole);
     if(chain===c.arm) {
+      if(profile?.load && c.side===actor.strikeSide && chain.middleFixed!==tick)fitForearm(chain,f,tick);
       // Bound flexion, retaining forearm pronation for a flat palm post.
       // A whole-quaternion cap incorrectly treated that twist as a bend.
       const finger=actor.bones[c.side<0?"leftMiddle1":"rightMiddle1"];
@@ -1916,11 +1950,15 @@ export function finishContacts(actor,tick,f) {
         direction.subVectors(ideal,chain.lower.getWorldPosition(goal)).normalize();
         finger.getWorldPosition(goal).sub(ideal).normalize();
         const angle=Math.acos(clamp(direction.dot(goal),-1,1));
-        if(angle>1.65) {
+        // A closed hand lines up with the forearm. Leave open palms free
+        // for posts, grips and slaps, and taper into the resting guard.
+        const limit=punching && actor.strikeSide===c.side ?
+          1.65-1.35*ease(f.age/4)*ease((f.duration-1-f.age)/6):1.65;
+        if(angle>limit) {
           floorTangent.set(c.side,-.6,-.3).applyQuaternion(actor.root.getWorldQuaternion(rootQ));
           if(projectBend(bend,direction,goal,floorTangent)){
-            goal.copy(ideal).addScaledVector(direction,Math.cos(1.65)*.1)
-              .addScaledVector(bend,Math.sin(1.65)*.1);
+            goal.copy(ideal).addScaledVector(direction,Math.cos(limit)*.1)
+              .addScaledVector(bend,Math.sin(limit)*.1);
             aimAt(chain.tip,finger,goal);
           }
         }
@@ -1934,7 +1972,7 @@ export function finishContacts(actor,tick,f) {
     rememberSolvedLeg(foot);
     if(foot.leg && f?.mode==="attack" &&
       (f.flight && !f.flight.finish || actor.kickingSide===foot.side && !f.airFrom))
-      fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock || standingDetail(actor,f));
+      fitKnee(actor,foot,tick,actor.bracedKnee===tick || actor.impactMark?.frontBlock || profile);
   }
   actor.tipTick=tick;
 }

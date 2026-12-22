@@ -1,4 +1,5 @@
 import {sparring} from "./sparring.js";
+import {browDelivery} from "./strike-delivery.js";
 import {attackEntryPose,guardBreakPose} from "./combat-entry.js";
 import {updatePivot,pivotPose} from "./pivot-support.js";
 import {landingPose} from "./movement-dynamics.js";
@@ -1222,6 +1223,24 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
   if(a.handStyle!=null && !f.flight && !f.airFrom && !a.turning && f.action!=="headbutt")
     shoulderLine(chest,head,a.handStyle,attack?strikeSide:style.lead,tick,a.effort,
       attack || response?0:neutral*(1-sprint));
+  const brow=a.rules>=39 && !gear && !press && extension && f.action==="headbutt"
+    ? browDelivery(f,Math.ceil(wind*60),heightDelta):null;
+  if(brow){
+    if(a.qualification)a.qualification.browDelivery=brow.kind;
+    const intensity=a.reducedMotion?.54:1;
+    pivot.position.y-=brow.drop*intensity;
+    // Hinge through the waist. Rotating about the floor alone sends
+    // the pelvis through the front boot and leaves both feet airborne.
+    const lift=smooth(heightDelta/.19);
+    const brace=(1-1.62*lift)*smooth(f.age/(60*wind))*smooth((f.duration-1-f.age)/14);
+    pivot.rotation.x+=.105*brace;
+    pivot.position.z-=.174*brace;
+    pivot.position.y+=.054*brace;
+    chest?.rotateY(brow.turn*intensity);
+    chest?.rotateZ(brow.roll*intensity);
+    head?.rotateX(brow.tilt*intensity);
+    head?.rotateY(-brow.turn*.65*intensity);
+  }
   if (attack && f.action==="headbutt" && extension) {
     head?.rotateX(.24*extension.reach-.15*extension.load);
     if(a.rules>=31) {
@@ -1652,6 +1671,19 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     if (attack && (extension || f.action==="aerial_elbow"))
       [x,y,z] = strikeLimb(f.action,j.parent,s,f.action==="aerial_elbow"?s===style.lead:lead,
         extension??rhythm,elbow,x,y,z);
+    if(brow && arm){
+      const cover=brow.cover+(s===brow.side?.24:-.17);
+      const amount=brow.weight*(a.reducedMotion?.48:1);
+      if(j.parent==="UpperArm"){
+        x+=s*(.13-.18*cover)*amount;
+        z+=cover*.30*amount-.24*extension.reach;
+      }else{
+        x-=s*cover*.19*amount;
+        y+=cover*.44*amount;
+        z-=cover*.21*amount+.37*extension.reach;
+        y+=.47*extension.reach;
+      }
+    }
     if (splash) [x,y,z] = splashLimb(splash,j.parent,s);
     if (mat && arm) {
       const recover = smooth((rise-.52)/.48);
@@ -1780,6 +1812,10 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
     guardBody(a,a.guardRead,heightDelta);
     a.root.updateMatrixWorld(true);
   }
+  // Keep the authored headbutt above the waist, but give the feet
+  // the same committed strike step as a standing hand attack.
+  a.browRise=brow?smooth(heightDelta/.19):0;
+  if(brow)a.planted=true;
   plantFeet(a, f, tick);
   matSupport(a,f,blend);
   if (!gear && f.mode !== "taunt") shapeGuard(a, f, Math.max(blend * (1 - sprint),a.guardRead?.load??0));

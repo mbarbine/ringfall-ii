@@ -1,4 +1,5 @@
 // src/strike-base.js
+import {strideDrive} from "./strike-delivery.js";
 import {strikes} from "./spotbook.js";
 import { turningKick, runningLine, risingKnee, flyingPunch, runPose, turnPose } from "./drive-pose.js";
 import { Vector3 } from "three";
@@ -202,6 +203,12 @@ export function strikeBase(actor,f,move,side,kick,range,height,rhythm) {
     roll-=coil*.22*load;
     pitch-=profile.arc*.17*send;
   }
+  const stride=actor.rules>=39 && f.strikeKey && !actor.objectPose && strideDrive(f,Math.ceil(60*wind),kick);
+  if(stride){
+    forward+=stride.forward;
+    lift-=stride.sink;
+    turn-=side*stride.shoulder;
+  }
   // A missed strike finishes around the stance instead of tipping forward.
   if(!f.hit)turn-=side*recover*(kick?.14:.115);
   pivot.rotation.x+=pitch;
@@ -225,23 +232,38 @@ export function strikeStep(actor,foot,f,wind,start) {
   const travel=f.stepIn?.travel??0;
   const angle=f.stepIn?.angle??f.angle;
   const t=f.age/wind;
+  const direct=actor.rules>=39 && f.strikeKey && !actor.turning && !actor.runningStrike &&
+    !actor.objectPose && !f.stepIn?.drive && !f.flight && !f.airFrom;
+  const carry=direct && f.attackEntry?.kind==='run'?clamp(f.attackEntry.forward,-1,1):0;
   const touchdown=actor.turning?.43:kick?.51:actor.runningStrike?.66:.60;
-  const u=front ? smooth(t/touchdown) :
+  const land=touchdown-(direct?(.055+.06*carry)*smooth(travel/.36):0);
+  const u=front ? smooth(t/land) :
     actor.runningStrike ? smooth((t-.185)/.71) : smooth((t-.41)/.59);
   if(start)foot.takeoff.copy(foot.placed);
-  if(start || u<1 || actor.lastGround.age<wind*(front?touchdown:1)) {
+  if(start || u<1 || actor.lastGround.age<wind*(front?land:1)) {
     const ahead=travel*(1-smooth(t));
     stepTarget.copy(foot.ankle);
     if(actor.turning) stepTarget.x*=.35;
-    stepTarget.x+=foot.side*actor.motion.width*(actor.turning?.28:kick?.48:.92);
-    stepTarget.z+=actor.turning?.033:kick?.105:front?.251:actor.runningStrike?.007:-.092;
+    // A wide lateral base blocks the rise on a short, forward strike.
+    const width=actor.turning?.28:kick?.48:f.action==="headbutt"?.62:.92;
+    stepTarget.x+=foot.side*actor.motion.width*width;
+    if(f.action==="headbutt")stepTarget.z+=front?.20:.014;
+    else stepTarget.z+=actor.turning?.033:kick?.105:front?.251:actor.runningStrike?.007:-.092;
     actor.root.localToWorld(stepTarget);
     stepTarget.x+=Math.sin(angle)*ahead;
     stepTarget.z+=Math.cos(angle)*ahead;
     const distance=stepTarget.distanceTo(foot.takeoff);
     foot.placed.lerpVectors(foot.takeoff,stepTarget,u);
-    foot.placed.y+=Math.sin(Math.PI*u)*Math.min(distance*.14,kick?.026:front?.047:.031);
+    foot.placed.y+=Math.sin(Math.PI*u)*Math.min(distance*.14,direct && kick?.012:kick?.026:front?.047:.031);
     foot.anchor.copy(foot.placed);
+  }
+  if(actor.browRise && f.action==="headbutt"){
+    // A shorter fighter extends onto the balls of the feet. Roll about
+    // the forefoot, keeping the original ground mark through recovery.
+    const rise=actor.browRise*smooth((t-.5)/.5)*(1-smooth((t-1)/.8));
+    foot.roll=.35*rise;
+    if(u===1)foot.placed.copy(foot.anchor);
+    foot.placed.y+=.17*Math.sin(foot.roll)+foot.ankle.y*(Math.cos(foot.roll)-1);
   }
   if (actor.runningStrike && (kick || flyingPunch(f.action))) {
     foot.placed.copy(foot.anchor);
