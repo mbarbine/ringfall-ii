@@ -14,12 +14,41 @@
       "roleCount": 2,
       "bodyFit": {
         "maxHeightRatio": 1.35,
-        "maxMassRatio": 2.1
+        "maxMassRatio": 2.1,
+        "roles": [
+          {
+            "upperArmRatio": [
+              0.78,
+              1.4
+            ],
+            "forearmRatio": [
+              0.8,
+              1.35
+            ]
+          },
+          {
+            "shoulderWidthRatio": [
+              0.7,
+              1.2
+            ],
+            "thighRatio": [
+              0.75,
+              1.35
+            ],
+            "shinRatio": [
+              0.75,
+              1.35
+            ]
+          }
+        ]
       },
       "sceneFit": {
         "minClearanceM": 2.6,
         "minWidthM": 3.4,
-        "minDepthM": 3.4
+        "minDepthM": 3.4,
+        "requiredAnchors": [
+          "anchor-floor"
+        ]
       },
       "phaseMarkers": {
         "start": 0,

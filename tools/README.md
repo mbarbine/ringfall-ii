@@ -8,11 +8,14 @@ From the repository root:
 
 ```bash
 node tools/combat-research-atlas.mjs --check
-node --test tools/tests/combat-research-atlas.test.mjs
-node tools/combat-research-reconcile.mjs --check 0b8a645686635cde7896fbf7ccd07b297398ea12
+node --test tools/tests/combat-research-atlas.test.mjs tools/tests/combat-motion-review.test.mjs \
+  tests/environment-move-wiring-88.test.js tests/ground-catalog-paired.test.js tests/throw-reachability.test.js
+node tools/combat-research-reconcile.mjs --check e851ddd61febfa30aa1b16b210bf2c268e6c064f
 ```
 
-The final command checks the ledger against the exact recorded quality CSV blob; after legitimate evidence changes use --write with the actual new source revision and review the diff. The atlas supports --cases for JSONL export and regeneration without external dependencies. These tools remain offline; no gameplay activation.
+The final command checks the ledger against the recorded quality CSV blob. After an evidence change, run `node tools/combat-research-reconcile.mjs --write <verified-quality-commit-sha>` then `node tools/combat-research-atlas.mjs`. Review the diff and update the verification revision. Use `--cases` on the atlas generator for JSONL export.
+
+[Paired motion review](../docs/research/combat-atlas/motion.html) and [source coverage](../docs/research/combat-atlas/provenance.json) are offline research tools. The atlas check includes the current registry, historical samples, semantic links and preset route classifications. Use `node tools/combat-motion-review.mjs --check` to check the motion data alone. See the [review method and limitations](../docs/research/combat-atlas/README.md).
 
 ## Supplemental platform architecture tools
 

@@ -2,6 +2,8 @@
 
 ## Worldwide combat research and extensibility
 
+[Compare paired motion](research/combat-atlas/motion.html) · [539-entry motion and route index](research/combat-atlas/motion-index.csv) · [Style and terminology sources](research/combat-atlas/provenance.json)
+
 [Research atlas](research/combat-atlas/README.md) · [Offline viewer](research/combat-atlas/index.html) · [Move index](research/combat-atlas/index.csv) · [Semantic review ledger](research/combat-atlas/semantic-review.csv) · [Style packs](research/combat-atlas/style-packs.json) · [Character and arena extension contract](COMBAT-EXTENSIBILITY.md).
 
 668 research candidates; 53 style profiles; 26,720 schematic scenario panels. The existing 539-move register remains the feature-freeze obligation. Research, semantic reconciliation, actual capture and qualification are independent gates.

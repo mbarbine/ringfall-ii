@@ -1,0 +1,1441 @@
+{
+  "schema": 1,
+  "reviewed": "2026-12-22",
+  "scope": "research-only",
+  "styles": [
+    {
+      "id": "boxing",
+      "publisher": "England Boxing · coaching handbook",
+      "url": "https://www.englandboxing.org/wp-content/uploads/2026/02/EB_Boxing-Coaching-Handbook-Part-1_09_02_26.pdf#page=97",
+      "scope": "sport",
+      "note": "Separate an individual punch from the timing and footwork of a combination."
+    },
+    {
+      "id": "kickboxing",
+      "publisher": "WAKO · sport overview",
+      "url": "https://www.wako.sport/kickboxing-today",
+      "scope": "sport",
+      "note": "Choose a rules discipline before comparing combinations."
+    },
+    {
+      "id": "muay-thai",
+      "publisher": "IFMA · rules",
+      "url": "https://muaythai.sport/about-muaythai/muaythai-rules/",
+      "scope": "sport",
+      "note": "Check which competition class the clinch reference belongs to."
+    },
+    {
+      "id": "muay-boran",
+      "publisher": "IFMA · disciplines",
+      "url": "https://muaythai.sport/about-muaythai/muaythai-disciplines/",
+      "scope": "sport",
+      "note": "Keep the umbrella term separate from any particular school."
+    },
+    {
+      "id": "lethwei",
+      "publisher": "UNESCO ICM · Lethwei",
+      "url": "https://www.unescoicm.org/en/global_arts/view/84?page=4&sc_category=Asia",
+      "scope": "context",
+      "note": "Confirm the intended ruleset with a practitioner before staging close exchanges."
+    },
+    {
+      "id": "savate",
+      "publisher": "FFSavate · training syllabus",
+      "url": "https://www.ffsavate.com/content/uploads/2023/11/Cahier-n1-Mise-a-jour-31.10.2025.pdf#page=68",
+      "scope": "sport",
+      "note": "Separate the kick family from its direction and height."
+    },
+    {
+      "id": "karate",
+      "publisher": "Japan Karate Association · instructor manual",
+      "url": "https://www.jka.or.jp/wp/wp-content/uploads/2017/04/tech_manual_instructor.pdf#page=27",
+      "scope": "sport",
+      "note": "Keep the school and the snap or thrust variant in the review."
+    },
+    {
+      "id": "taekwondo",
+      "publisher": "Kukkiwon · Chagi",
+      "url": "https://www.kukkiwon.or.kr/eng/board/read?boardManagementNo=56&boardNo=1368&menuLevel=3&menuNo=73",
+      "scope": "sport",
+      "note": "Keep romanization variants searchable. A translation alone cannot establish movement identity."
+    },
+    {
+      "id": "taekkyeon",
+      "publisher": "UNESCO · Taekkyeon",
+      "url": "https://ich.unesco.org/en/RL/taekkyon-a-traditional-korean-martial-art-00452",
+      "scope": "context",
+      "note": "Review rhythm and transitions separately from individual kicks."
+    },
+    {
+      "id": "judo",
+      "publisher": "Kodokan · technique index",
+      "url": "https://www.kodokan.org/en/techniques/names-of-judo-techniques/",
+      "scope": "sport",
+      "note": "Check the named family and entry number. Listing does not establish competition eligibility."
+    },
+    {
+      "id": "sumo",
+      "publisher": "Japan Sumo Association · kimarite",
+      "url": "https://www.sumo.or.jp/Kimarite/show",
+      "scope": "sport",
+      "note": "Distinguish boundary results from throws. The atlas uses a broad throw category."
+    },
+    {
+      "id": "aikido",
+      "publisher": "Aikikai · Aikido",
+      "url": "https://aikikai.or.jp/eng/aikido/",
+      "scope": "context",
+      "note": "Distinguish paired practice from competitive scoring."
+    },
+    {
+      "id": "jujutsu",
+      "publisher": "JJIF · sporting code",
+      "url": "https://jjif.sport/wp-content/uploads/2020/05/Organization_and_sporting_code_2019_10Mai.pdf#page=8",
+      "scope": "adjacent",
+      "note": "Sport ju-jitsu provides a comparison only. Verify the school of the proposed Japanese reference."
+    },
+    {
+      "id": "sanda",
+      "publisher": "IWUF · Sanda",
+      "url": "https://iwuf.org/en/sport-wushu/competitive-wushu/sanda/",
+      "scope": "sport",
+      "note": "Include the platform boundary in a separate scene study."
+    },
+    {
+      "id": "shuai-jiao",
+      "publisher": "Shuai-Jiao competition rules · ESJU",
+      "url": "https://esju.org/images/Shuai%20Jiao%20Rules%20and%20Regulations%202017.pdf#page=3",
+      "scope": "sport",
+      "note": "Identify jacket constraints separately from other throwing sports."
+    },
+    {
+      "id": "wing-chun",
+      "publisher": "Hong Kong heritage inventory · 3.70",
+      "url": "https://www.hkichdb.gov.hk/download/837d4c3c-0d08-4b08-883d-9cd1c67fe4ae#page=77",
+      "scope": "context",
+      "note": "Identify the branch before attributing a hand sequence."
+    },
+    {
+      "id": "wushu",
+      "publisher": "IWUF · Taolu",
+      "url": "https://www.iwuf.org/en/sport-wushu/competitive-wushu/taolu/",
+      "scope": "sport",
+      "note": "Study performance silhouettes independently of competitive contact."
+    },
+    {
+      "id": "bajiquan",
+      "publisher": "IWUF · World Kungfu Championships",
+      "url": "https://www.iwuf.org/xhimg/soft/241230/REGULATIONS-10th-WKFC.pdf#page=7",
+      "scope": "context",
+      "note": "Competition category evidence only. Verify individual movements with the school."
+    },
+    {
+      "id": "hung-gar",
+      "publisher": "Hong Kong heritage inventory · 3.67",
+      "url": "https://www.hkichdb.gov.hk/download/837d4c3c-0d08-4b08-883d-9cd1c67fe4ae#page=76",
+      "scope": "context",
+      "note": "Record the lineage before reviewing stance and bridge references."
+    },
+    {
+      "id": "silat",
+      "publisher": "UNESCO · Pencak Silat in Indonesia",
+      "url": "https://ich.unesco.org/en/RL/traditions-of-pencak-silat-01391",
+      "scope": "context",
+      "note": "Keep the Indonesian reference distinct from Malaysian and other traditions."
+    },
+    {
+      "id": "panantukan",
+      "publisher": "FMA Pulse · practitioner terminology",
+      "url": "https://fmapulse.com/fma-styles/suntukan/",
+      "scope": "community",
+      "note": "Confirm local terminology. A label in a school does not establish a universal taxonomy."
+    },
+    {
+      "id": "kalaripayattu",
+      "publisher": "Kerala Tourism · Kalaripayattu",
+      "url": "https://www.keralatourism.org/kalaripayattu",
+      "scope": "context",
+      "note": "Document the school before associating any low stance or transition."
+    },
+    {
+      "id": "pehlwani",
+      "publisher": "UNESCO ICM · Kushti",
+      "url": "https://www.unescoicm.org/en/global_arts/view/81",
+      "scope": "context",
+      "note": "Keep the Pehlwani alias separate from the older Malla-yuddha research topic."
+    },
+    {
+      "id": "freestyle",
+      "publisher": "United World Wrestling · Freestyle",
+      "url": "https://uww.org/disciplines",
+      "scope": "sport",
+      "note": "Check leg participation and how a takedown ends."
+    },
+    {
+      "id": "greco",
+      "publisher": "United World Wrestling · Greco-Roman",
+      "url": "https://uww.org/disciplines",
+      "scope": "sport",
+      "note": "Review upper-body control separately from freestyle leg involvement."
+    },
+    {
+      "id": "folkstyle",
+      "publisher": "USA Wrestling · Folkstyle",
+      "url": "https://www.usawmembership.com/usa_wrestling_rule_book.pdf#page=37",
+      "scope": "sport",
+      "note": "Specify the rule division before comparing riding and escapes."
+    },
+    {
+      "id": "catch",
+      "publisher": "United World Wrestling · grappling foreword",
+      "url": "https://cdn.uww.org/2025-05/grappling_rules_2025.pdf#page=2",
+      "scope": "adjacent",
+      "note": "The foreword names catch wrestling. It does not supply a catch syllabus."
+    },
+    {
+      "id": "pro-wrestling",
+      "publisher": "Nippon.com · international professional wrestling",
+      "url": "https://www.nippon.com/en/column/g00228/",
+      "scope": "context",
+      "note": "Record the performance, role and release separately from the broadcast move name."
+    },
+    {
+      "id": "lucha",
+      "publisher": "INAH · lucha libre",
+      "url": "https://inah.gob.mx/foto-del-dia/foto-del-dia-fotofilah-dos-de-tres-caidas-en-la-filah",
+      "scope": "context",
+      "note": "Document the promotion and performer rights before staging an aerial sequence."
+    },
+    {
+      "id": "puroresu",
+      "publisher": "Nippon.com · Japanese pro wrestling",
+      "url": "https://www.nippon.com/en/articles/-/17169",
+      "scope": "context",
+      "note": "Do not treat all Japanese wrestling as one performance style."
+    },
+    {
+      "id": "bjj",
+      "publisher": "IBJJF · rules resources",
+      "url": "https://ibjjf.com/books-videos/",
+      "scope": "sport",
+      "note": "Distinguish transition, stabilized position and scored outcome."
+    },
+    {
+      "id": "luta-livre",
+      "publisher": "IHGM em Revista · Luta livre esportiva",
+      "url": "https://www.ihgm.org.br/revistas/IHGM_EM_REVISTA_4_JANEIRO-JUNHO-2023.pdf#page=104",
+      "scope": "context",
+      "note": "Distinguish submission grappling from telecatch and Olympic freestyle."
+    },
+    {
+      "id": "capoeira",
+      "publisher": "UNESCO · Capoeira circle",
+      "url": "https://ich.unesco.org/en/RL/capoeira-circle-00892",
+      "scope": "context",
+      "note": "Preserve rhythm, interaction and the role of the roda in creative review."
+    },
+    {
+      "id": "sambo",
+      "publisher": "FIAS · Sambo",
+      "url": "https://www.sambo.sport/en/fias/about/",
+      "scope": "sport",
+      "note": "Record the discipline before comparing jacket and ground exchanges."
+    },
+    {
+      "id": "mma",
+      "publisher": "Association of Boxing Commissions · unified rules",
+      "url": "https://www.abcboxing.com/wp-content/uploads/2024/07/unified-mma-rules-rev-july-2024.pdf?cb=1735952002#page=1",
+      "scope": "sport",
+      "note": "Specify the applicable rules and venue before classifying a transition."
+    },
+    {
+      "id": "ssireum",
+      "publisher": "Cultural Heritage Administration · UNESCO nomination",
+      "url": "https://ich.unesco.org/doc/src/42128.pdf#page=18",
+      "scope": "context",
+      "note": "Record the satba and starting relationship separately from the outcome."
+    },
+    {
+      "id": "bokh",
+      "publisher": "UNESCO ICM · Bökh",
+      "url": "https://www.unescoicm.org/en/global_arts/view/56",
+      "scope": "context",
+      "note": "Check the regional format and festival context before classifying a trip."
+    },
+    {
+      "id": "kurash",
+      "publisher": "International Kurash Association · Yakhtak",
+      "url": "https://kurash-ika.org/2022/10/26/kurash-yakhtak/",
+      "scope": "sport",
+      "note": "Keep jacket design and motion assumptions separate."
+    },
+    {
+      "id": "alysh",
+      "publisher": "United World Wrestling · Alysh",
+      "url": "https://cdn.uww.org/2025-04/250422_alysh_rules_2025.pdf#page=4",
+      "scope": "sport",
+      "note": "Record the belt constraint and rules variant."
+    },
+    {
+      "id": "chidaoba",
+      "publisher": "UNESCO · Chidaoba",
+      "url": "https://ich.unesco.org/en/RL/chidaoba-wrestling-in-georgia-01371",
+      "scope": "context",
+      "note": "Verify garment terms and individual throws independently."
+    },
+    {
+      "id": "koresh",
+      "publisher": "United World Wrestling · Tatar wrestling",
+      "url": "https://uww.org/traditional/articles/discover-tatar-wrestling",
+      "scope": "context",
+      "note": "Keep Tatar belt wrestling distinct from similarly named styles."
+    },
+    {
+      "id": "yagli-gures",
+      "publisher": "UNESCO · Kırkpınar",
+      "url": "https://ich.unesco.org/en/RL/k-rkp-nar-oil-wrestling-festival-00386",
+      "scope": "context",
+      "note": "Flag garment and surface assumptions for review."
+    },
+    {
+      "id": "glima",
+      "publisher": "UNESCO ICM · Glíma",
+      "url": "https://www.unescoicm.org/en/global_arts/view/24",
+      "scope": "context",
+      "note": "Confirm the variant before defining the starting grip."
+    },
+    {
+      "id": "schwingen",
+      "publisher": "Eidgenössischer Schwingerverband · technique review",
+      "url": "https://esv.ch/downloads/Technik_Schwingen_Abnahme_Sportfachpruefungen_Stufen_1_-_4_Deutsch_Version_01012024%281%29.pdf#page=22",
+      "scope": "sport",
+      "note": "Review equipment and starting conditions with a specialist."
+    },
+    {
+      "id": "backhold",
+      "publisher": "UNESCO ICM · Scottish backhold",
+      "url": "https://www.unescoicm.org/en/global_arts/view/48",
+      "scope": "context",
+      "note": "Distinguish the backhold start from a generic rear grapple."
+    },
+    {
+      "id": "cornish",
+      "publisher": "Cornish Wrestling Association · rules",
+      "url": "https://www.cornishwrestling.co.uk/wp-content/uploads/2014/07/Cornish-Wrestling-Rule-Book.pdf#page=11",
+      "scope": "sport",
+      "note": "Verify the jacket and scoring context."
+    },
+    {
+      "id": "canaria",
+      "publisher": "Federación de Lucha Canaria · regulations",
+      "url": "https://fedluchacanaria.com/normativa",
+      "scope": "sport",
+      "note": "Check local names and the version of the rules."
+    },
+    {
+      "id": "collar-elbow",
+      "publisher": "UNESCO ICM · Irish collar and elbow",
+      "url": "https://www.unescoicm.org/en/global_arts/view/18",
+      "scope": "context",
+      "note": "Review historical terminology before equating a generic tie with this tradition."
+    },
+    {
+      "id": "dambe",
+      "publisher": "UNESCO ICM · Dambe",
+      "url": "https://www.unescoicm.org/en/global_arts/view/130",
+      "scope": "context",
+      "note": "Keep stance and equipment context attached to the study."
+    },
+    {
+      "id": "laamb",
+      "publisher": "INSEPS Dakar · arena and tradition",
+      "url": "https://www.beep.ird.fr/greenstone/collect/inseps/index/assoc/MI10-57.dir/MI10-57.pdf#page=11",
+      "scope": "context",
+      "note": "Distinguish local competition formats before interpreting a balance exchange."
+    },
+    {
+      "id": "nuba",
+      "publisher": "UNESCO ICM · Sudan program",
+      "url": "https://www.unescoicm.org/en/phvideo/view/127",
+      "scope": "context",
+      "note": "This program records a wrestling tradition. Individual movement names need local review."
+    },
+    {
+      "id": "brazilian-wrestling",
+      "publisher": "São Paulo sports department · Telecatch",
+      "url": "https://prefeitura.sp.gov.br/web/esportes/w/noticias/347522",
+      "scope": "context",
+      "note": "Review the theatrical performance separately from Luta Livre Esportiva."
+    },
+    {
+      "id": "game-design",
+      "publisher": "FRWF · original design",
+      "url": null,
+      "scope": "fictional",
+      "note": "These are fictional scene studies. Verify the game state and the actual route."
+    }
+  ],
+  "backlog": [
+    {
+      "name": "Hapkido",
+      "region": "Korea",
+      "publisher": "International Hapkido Federation",
+      "url": "https://hapkido.or.kr/bbs/board.php?bo_table=gym&page=2&sca=Europe",
+      "next": "Confirm the school and its terminology."
+    },
+    {
+      "name": "Shoot wrestling",
+      "region": "Japan",
+      "publisher": "Japan Shooto Association",
+      "url": "https://www.shooto-mma.com/about/",
+      "next": "Shooto is an adjacent historical lead. Establish the intended scope of shoot wrestling independently."
+    },
+    {
+      "name": "Kun Khmer",
+      "region": "Cambodia",
+      "publisher": "Agence Kampuchea Presse",
+      "url": "https://akp.gov.kh/index.php/post/detail/385653",
+      "next": "Identify the federation rules and local terminology."
+    },
+    {
+      "name": "Vovinam",
+      "region": "Vietnam",
+      "publisher": "Vietnam.vn · heritage record",
+      "url": "https://www.vietnam.vn/vovinam-duoc-ghi-danh-di-san-van-hoa-phi-vat-the-quoc-gia-2023",
+      "next": "Identify the competition or performance syllabus."
+    },
+    {
+      "name": "Malla-yuddha",
+      "region": "South Asia",
+      "publisher": "UNESCO ICM · Mallyuddha",
+      "url": "https://www.unescoicm.org/en/global_arts/view/85",
+      "next": "Review historical terms separately from modern Kushti."
+    }
+  ],
+  "sources": [
+    {
+      "id": "cap-school",
+      "publisher": "Santos · Capoeira na Escola",
+      "url": "https://www.santos.sp.gov.br/static/files_www/arquivos_seduc/capoeira_na_escola_movimentos.pdf#page=4"
+    },
+    {
+      "id": "cap-goias",
+      "publisher": "Goiás · physical education curriculum",
+      "url": "https://www.seduc.go.gov.br/imprensa/documentos/arquivos/15%20-%20Manual%20de%20Gest%C3%A3o%20Pedag%C3%B3gico%20e%20Administrativo/1.2%20Plano%20do%20Componente%20Curricular/Caderno%207.4%20-%20Ed%20F%C3%ADsica.pdf#page=33"
+    },
+    {
+      "id": "jab",
+      "publisher": "England Boxing · week eight",
+      "url": "https://www.englandboxing.org/news_articles/england-boxing-shadow-boxing-drills-week-eight/"
+    },
+    {
+      "id": "karate-side",
+      "publisher": "JKA · side kicks",
+      "url": "https://www.jka.or.jp/wp/wp-content/uploads/2017/04/tech_manual_instructor.pdf#page=34"
+    },
+    {
+      "id": "karate-back",
+      "publisher": "JKA · back kick terminology",
+      "url": "https://www.jka.or.jp/wp/wp-content/uploads/2017/04/tech_manual_instructor.pdf#page=22"
+    },
+    {
+      "id": "exploder",
+      "publisher": "WWE · event caption",
+      "url": "https://www.wwe.com/videos/tiffany-stratton-hits-thea-hail-with-an-exploder-suplex-into-the-turnbuckle-nxt-great-american-bash-2023-highlights"
+    },
+    {
+      "id": "sidewalk",
+      "publisher": "WWE · results",
+      "url": "https://www.wwe.com/shows/nxt-level-up/article/nxt-level-up-results-dec-6-2024"
+    },
+    {
+      "id": "arm-drag",
+      "publisher": "WWE · results",
+      "url": "https://www.wwe.com/shows/nxt-level-up/article/nxt-level-up-results-march-1-2024"
+    },
+    {
+      "id": "northern",
+      "publisher": "WWE · event report",
+      "url": "https://www.wwe.com/subscriptions/wweclassics/personalities/joeystyles/styles/072706mep"
+    },
+    {
+      "id": "spine",
+      "publisher": "WWE · results",
+      "url": "https://www.wwe.com/shows/nxt-level-up/nxt-level-up-sept-13-2024/article/results"
+    },
+    {
+      "id": "bjj-score",
+      "publisher": "IBJJF · Atlanta results",
+      "url": "https://ibjjf.com/news/2023-atlanta-winter-international-open-results-ronaldo-j"
+    }
+  ],
+  "terms": [
+    {
+      "id": "research-judo-seoi-nage",
+      "source": "judo",
+      "term": "Seoi-nage",
+      "locator": "Te-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ippon-seoi-nage",
+      "source": "judo",
+      "term": "Ippon-seoi-nage",
+      "locator": "Te-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-seoi-otoshi",
+      "source": "judo",
+      "term": "Seoi-otoshi",
+      "locator": "Te-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tai-otoshi",
+      "source": "judo",
+      "term": "Tai-otoshi",
+      "locator": "Te-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kata-guruma",
+      "source": "judo",
+      "term": "Kata-guruma",
+      "locator": "Te-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-sukui-nage",
+      "source": "judo",
+      "term": "Sukui-nage",
+      "locator": "Te-waza 6",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-obi-otoshi",
+      "source": "judo",
+      "term": "Obi-otoshi",
+      "locator": "Te-waza 7",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uki-otoshi",
+      "source": "judo",
+      "term": "Uki-otoshi",
+      "locator": "Te-waza 8",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-sumi-otoshi",
+      "source": "judo",
+      "term": "Sumi-otoshi",
+      "locator": "Te-waza 9",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yama-arashi",
+      "source": "judo",
+      "term": "Yama-arashi",
+      "locator": "Te-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-obi-tori-gaeshi",
+      "source": "judo",
+      "term": "Obi-tori-gaeshi",
+      "locator": "Te-waza 11",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-morote-gari",
+      "source": "judo",
+      "term": "Morote-gari",
+      "locator": "Te-waza 12",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kuchiki-taoshi",
+      "source": "judo",
+      "term": "Kuchiki-taoshi",
+      "locator": "Te-waza 13",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kibisu-gaeshi",
+      "source": "judo",
+      "term": "Kibisu-gaeshi",
+      "locator": "Te-waza 14",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uchi-mata-sukashi",
+      "source": "judo",
+      "term": "Uchi-mata-sukashi",
+      "locator": "Te-waza 15",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ko-uchi-gaeshi",
+      "source": "judo",
+      "term": "Ko-uchi-gaeshi",
+      "locator": "Te-waza 16",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uki-goshi",
+      "source": "judo",
+      "term": "Uki-goshi",
+      "locator": "Koshi-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-goshi",
+      "source": "judo",
+      "term": "O-goshi",
+      "locator": "Koshi-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-koshi-guruma",
+      "source": "judo",
+      "term": "Koshi-guruma",
+      "locator": "Koshi-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tsurikomi-goshi",
+      "source": "judo",
+      "term": "Tsurikomi-goshi",
+      "locator": "Koshi-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-sode-tsurikomi-goshi",
+      "source": "judo",
+      "term": "Sode-tsurikomi-goshi",
+      "locator": "Koshi-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-harai-goshi",
+      "source": "judo",
+      "term": "Harai-goshi",
+      "locator": "Koshi-waza 6",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tsuri-goshi",
+      "source": "judo",
+      "term": "Tsuri-goshi",
+      "locator": "Koshi-waza 7",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-hane-goshi",
+      "source": "judo",
+      "term": "Hane-goshi",
+      "locator": "Koshi-waza 8",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-utsuri-goshi",
+      "source": "judo",
+      "term": "Utsuri-goshi",
+      "locator": "Koshi-waza 9",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ushiro-goshi",
+      "source": "judo",
+      "term": "Ushiro-goshi",
+      "locator": "Koshi-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-de-ashi-harai",
+      "source": "judo",
+      "term": "De-ashi-harai",
+      "locator": "Ashi-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-hiza-guruma",
+      "source": "judo",
+      "term": "Hiza-guruma",
+      "locator": "Ashi-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-sasae-tsurikomi-ashi",
+      "source": "judo",
+      "term": "Sasae-tsurikomi-ashi",
+      "locator": "Ashi-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-soto-gari",
+      "source": "judo",
+      "term": "O-soto-gari",
+      "locator": "Ashi-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-uchi-gari",
+      "source": "judo",
+      "term": "O-uchi-gari",
+      "locator": "Ashi-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ko-soto-gari",
+      "source": "judo",
+      "term": "Ko-soto-gari",
+      "locator": "Ashi-waza 6",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ko-uchi-gari",
+      "source": "judo",
+      "term": "Ko-uchi-gari",
+      "locator": "Ashi-waza 7",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-okuri-ashi-harai",
+      "source": "judo",
+      "term": "Okuri-ashi-harai",
+      "locator": "Ashi-waza 8",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uchi-mata",
+      "source": "judo",
+      "term": "Uchi-mata",
+      "locator": "Ashi-waza 9",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ko-soto-gake",
+      "source": "judo",
+      "term": "Ko-soto-gake",
+      "locator": "Ashi-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ashi-guruma",
+      "source": "judo",
+      "term": "Ashi-guruma",
+      "locator": "Ashi-waza 11",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-harai-tsurikomi-ashi",
+      "source": "judo",
+      "term": "Harai-tsurikomi-ashi",
+      "locator": "Ashi-waza 12",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-guruma",
+      "source": "judo",
+      "term": "O-guruma",
+      "locator": "Ashi-waza 13",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-soto-guruma",
+      "source": "judo",
+      "term": "O-soto-guruma",
+      "locator": "Ashi-waza 14",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-soto-otoshi",
+      "source": "judo",
+      "term": "O-soto-otoshi",
+      "locator": "Ashi-waza 15",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tsubame-gaeshi",
+      "source": "judo",
+      "term": "Tsubame-gaeshi",
+      "locator": "Ashi-waza 16",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-soto-gaeshi",
+      "source": "judo",
+      "term": "O-soto-gaeshi",
+      "locator": "Ashi-waza 17",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-uchi-gaeshi",
+      "source": "judo",
+      "term": "O-uchi-gaeshi",
+      "locator": "Ashi-waza 18",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-hane-goshi-gaeshi",
+      "source": "judo",
+      "term": "Hane-goshi-gaeshi",
+      "locator": "Ashi-waza 19",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-harai-goshi-gaeshi",
+      "source": "judo",
+      "term": "Harai-goshi-gaeshi",
+      "locator": "Ashi-waza 20",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uchi-mata-gaeshi",
+      "source": "judo",
+      "term": "Uchi-mata-gaeshi",
+      "locator": "Ashi-waza 21",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tomoe-nage",
+      "source": "judo",
+      "term": "Tomoe-nage",
+      "locator": "Ma-sutemi-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-sumi-gaeshi",
+      "source": "judo",
+      "term": "Sumi-gaeshi",
+      "locator": "Ma-sutemi-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-hikikomi-gaeshi",
+      "source": "judo",
+      "term": "Hikikomi-gaeshi",
+      "locator": "Ma-sutemi-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tawara-gaeshi",
+      "source": "judo",
+      "term": "Tawara-gaeshi",
+      "locator": "Ma-sutemi-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ura-nage",
+      "source": "judo",
+      "term": "Ura-nage",
+      "locator": "Ma-sutemi-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yoko-otoshi",
+      "source": "judo",
+      "term": "Yoko-otoshi",
+      "locator": "Yoko-sutemi-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tani-otoshi",
+      "source": "judo",
+      "term": "Tani-otoshi",
+      "locator": "Yoko-sutemi-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-hane-makikomi",
+      "source": "judo",
+      "term": "Hane-makikomi",
+      "locator": "Yoko-sutemi-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-soto-makikomi",
+      "source": "judo",
+      "term": "Soto-makikomi",
+      "locator": "Yoko-sutemi-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uchi-makikomi",
+      "source": "judo",
+      "term": "Uchi-makikomi",
+      "locator": "Yoko-sutemi-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uki-waza",
+      "source": "judo",
+      "term": "Uki-waza",
+      "locator": "Yoko-sutemi-waza 6",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yoko-wakare",
+      "source": "judo",
+      "term": "Yoko-wakare",
+      "locator": "Yoko-sutemi-waza 7",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yoko-guruma",
+      "source": "judo",
+      "term": "Yoko-guruma",
+      "locator": "Yoko-sutemi-waza 8",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yoko-gake",
+      "source": "judo",
+      "term": "Yoko-gake",
+      "locator": "Yoko-sutemi-waza 9",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-daki-wakare",
+      "source": "judo",
+      "term": "Daki-wakare",
+      "locator": "Yoko-sutemi-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-o-soto-makikomi",
+      "source": "judo",
+      "term": "O-soto-makikomi",
+      "locator": "Yoko-sutemi-waza 11",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uchi-mata-makikomi",
+      "source": "judo",
+      "term": "Uchi-mata-makikomi",
+      "locator": "Yoko-sutemi-waza 12",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-harai-makikomi",
+      "source": "judo",
+      "term": "Harai-makikomi",
+      "locator": "Yoko-sutemi-waza 13",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ko-uchi-makikomi",
+      "source": "judo",
+      "term": "Ko-uchi-makikomi",
+      "locator": "Yoko-sutemi-waza 14",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kani-basami-silhouette",
+      "source": "judo",
+      "term": "Kani-basami",
+      "locator": "Yoko-sutemi-waza 15",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kawazu-gake-silhouette",
+      "source": "judo",
+      "term": "Kawazu-gake",
+      "locator": "Yoko-sutemi-waza 16",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kesa-gatame",
+      "source": "judo",
+      "term": "Kesa-gatame",
+      "locator": "Osaekomi-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kuzure-kesa-gatame",
+      "source": "judo",
+      "term": "Kuzure-kesa-gatame",
+      "locator": "Osaekomi-waza 2",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ushiro-kesa-gatame",
+      "source": "judo",
+      "term": "Ushiro-kesa-gatame",
+      "locator": "Osaekomi-waza 3",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kata-gatame",
+      "source": "judo",
+      "term": "Kata-gatame",
+      "locator": "Osaekomi-waza 4",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kami-shiho-gatame",
+      "source": "judo",
+      "term": "Kami-shiho-gatame",
+      "locator": "Osaekomi-waza 5",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-kuzure-kami-shiho-gatame",
+      "source": "judo",
+      "term": "Kuzure-kami-shiho-gatame",
+      "locator": "Osaekomi-waza 6",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-yoko-shiho-gatame",
+      "source": "judo",
+      "term": "Yoko-shiho-gatame",
+      "locator": "Osaekomi-waza 7",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-tate-shiho-gatame",
+      "source": "judo",
+      "term": "Tate-shiho-gatame",
+      "locator": "Osaekomi-waza 8",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-uki-gatame",
+      "source": "judo",
+      "term": "Uki-gatame",
+      "locator": "Osaekomi-waza 9",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ura-gatame",
+      "source": "judo",
+      "term": "Ura-gatame",
+      "locator": "Osaekomi-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-ude-garami-silhouette",
+      "source": "judo",
+      "term": "Ude-garami",
+      "locator": "Kansetsu-waza 1",
+      "kind": "name"
+    },
+    {
+      "id": "research-judo-juji-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-juji-gatame",
+      "locator": "Kansetsu-waza 2",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-ude-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-ude-gatame",
+      "locator": "Kansetsu-waza 3",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-hiza-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-hiza-gatame",
+      "locator": "Kansetsu-waza 4",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-waki-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-waki-gatame",
+      "locator": "Kansetsu-waza 5",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-hara-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-hara-gatame",
+      "locator": "Kansetsu-waza 6",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-ashi-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-ashi-gatame",
+      "locator": "Kansetsu-waza 7",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-te-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-te-gatame",
+      "locator": "Kansetsu-waza 8",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-sankaku-gatame-silhouette",
+      "source": "judo",
+      "term": "Ude-hishigi-sankaku-gatame",
+      "locator": "Kansetsu-waza 9",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-judo-ashi-garami-silhouette",
+      "source": "judo",
+      "term": "Ashi-garami",
+      "locator": "Kansetsu-waza 10",
+      "kind": "name"
+    },
+    {
+      "id": "research-sumo-yorikiri",
+      "source": "sumo",
+      "term": "寄り切り",
+      "locator": "基本技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-oshidashi",
+      "source": "sumo",
+      "term": "押し出し",
+      "locator": "基本技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-uwatenage",
+      "source": "sumo",
+      "term": "上手投げ",
+      "locator": "投げ手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-shitatenage",
+      "source": "sumo",
+      "term": "下手投げ",
+      "locator": "投げ手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-sukuinage",
+      "source": "sumo",
+      "term": "掬い投げ",
+      "locator": "投げ手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-kotenage",
+      "source": "sumo",
+      "term": "小手投げ",
+      "locator": "投げ手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-hatakikomi",
+      "source": "sumo",
+      "term": "叩き込み",
+      "locator": "特殊技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-hikiotoshi",
+      "source": "sumo",
+      "term": "引き落とし",
+      "locator": "特殊技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-tsukiotoshi",
+      "source": "sumo",
+      "term": "突き落とし",
+      "locator": "捻り手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-okurinage",
+      "source": "sumo",
+      "term": "送り投げ",
+      "locator": "特殊技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-kubinage",
+      "source": "sumo",
+      "term": "首投げ",
+      "locator": "投げ手",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-yoritaoshi",
+      "source": "sumo",
+      "term": "寄り倒し",
+      "locator": "基本技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-sumo-oshitaoshi",
+      "source": "sumo",
+      "term": "押し倒し",
+      "locator": "基本技",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-taekwondo-ap-chagi",
+      "source": "taekwondo",
+      "term": "Apchagi",
+      "locator": "Chagi",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-taekwondo-dollyo-chagi",
+      "source": "taekwondo",
+      "term": "Dollyeochagi",
+      "locator": "Chagi",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-taekwondo-yeop-chagi",
+      "source": "taekwondo",
+      "term": "Yeopchagi",
+      "locator": "Chagi",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-taekwondo-bitureo-chagi",
+      "source": "taekwondo",
+      "term": "Biteureochagi",
+      "locator": "Chagi",
+      "kind": "transliteration"
+    },
+    {
+      "id": "research-taekwondo-pushing-kick",
+      "source": "taekwondo",
+      "term": "Mireochagi",
+      "locator": "Chagi",
+      "kind": "translation"
+    },
+    {
+      "id": "research-capoeira-ginga",
+      "source": "cap-school",
+      "term": "Ginga",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-meia-lua-de-frente",
+      "source": "cap-school",
+      "term": "Meia lua de frente",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-meia-lua-de-compasso",
+      "source": "cap-school",
+      "term": "Meia lua de compasso",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-armada",
+      "source": "cap-school",
+      "term": "Armada",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-queixada",
+      "source": "cap-school",
+      "term": "Queixada",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-rasteira",
+      "source": "cap-school",
+      "term": "Rasteira",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-negativa",
+      "source": "cap-school",
+      "term": "Negativa",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-role",
+      "source": "cap-school",
+      "term": "Rolê",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-au",
+      "source": "cap-school",
+      "term": "Aú",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-esquiva-silhouette",
+      "source": "cap-school",
+      "term": "Esquiva",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-martelo",
+      "source": "cap-goias",
+      "term": "Martelo",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-capoeira-bencao",
+      "source": "cap-goias",
+      "term": "Bênção",
+      "locator": "Movement vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-pro-wrestling-northern-lights-suplex",
+      "source": "northern",
+      "term": "Northern lights suplex",
+      "locator": "Promotion usage",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-exploder-suplex",
+      "source": "exploder",
+      "term": "Exploder suplex",
+      "locator": "Promotion usage",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-arm-drag",
+      "source": "arm-drag",
+      "term": "Arm drag",
+      "locator": "Promotion usage",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-sidewalk-slam",
+      "source": "sidewalk",
+      "term": "Sidewalk slam",
+      "locator": "Promotion usage",
+      "kind": "usage"
+    },
+    {
+      "id": "research-pro-wrestling-spinebuster",
+      "source": "spine",
+      "term": "Spinebuster",
+      "locator": "Promotion usage",
+      "kind": "usage"
+    },
+    {
+      "id": "research-karate-yoko-geri-keage",
+      "source": "karate-side",
+      "term": "Yoko-keage",
+      "locator": "Kicking vocabulary",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-karate-yoko-geri-kekomi",
+      "source": "karate-side",
+      "term": "Yoko-kekomi",
+      "locator": "Kicking vocabulary",
+      "kind": "abbreviation"
+    },
+    {
+      "id": "research-karate-mae-geri",
+      "source": "karate",
+      "term": "Mae-geri",
+      "locator": "Kicking vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-karate-ushiro-geri",
+      "source": "karate-back",
+      "term": "Ushiro-geri",
+      "locator": "Kicking vocabulary",
+      "kind": "name"
+    },
+    {
+      "id": "research-savate-fouette",
+      "source": "savate",
+      "term": "Fouetté",
+      "locator": "Glove syllabus",
+      "kind": "name"
+    },
+    {
+      "id": "research-savate-chasse-frontal",
+      "source": "savate",
+      "term": "Chassé",
+      "locator": "Glove syllabus",
+      "kind": "family"
+    },
+    {
+      "id": "research-savate-chasse-lateral",
+      "source": "savate",
+      "term": "Chassé",
+      "locator": "Glove syllabus",
+      "kind": "family"
+    },
+    {
+      "id": "research-savate-revers-frontal",
+      "source": "savate",
+      "term": "Revers",
+      "locator": "Glove syllabus",
+      "kind": "family"
+    },
+    {
+      "id": "research-savate-revers-lateral",
+      "source": "savate",
+      "term": "Revers",
+      "locator": "Glove syllabus",
+      "kind": "family"
+    },
+    {
+      "id": "research-savate-coup-de-pied-bas",
+      "source": "savate",
+      "term": "Coup de pied bas",
+      "locator": "Glove syllabus",
+      "kind": "name"
+    },
+    {
+      "id": "research-boxing-double-jab",
+      "source": "jab",
+      "term": "Double jab",
+      "locator": "Week eight",
+      "kind": "usage"
+    },
+    {
+      "id": "research-bjj-knee-on-belly-position",
+      "source": "bjj-score",
+      "term": "Knee on belly",
+      "locator": "Results",
+      "kind": "usage"
+    },
+    {
+      "id": "research-ssireum-satba-grip-exchange",
+      "source": "ssireum",
+      "term": "Satba",
+      "locator": "Equipment only",
+      "kind": "equipment"
+    }
+  ],
+  "indexChecks": [
+    {
+      "style": "judo",
+      "referenceCount": 100,
+      "unmappedGroup": "Shime-waza",
+      "unmappedCount": 12,
+      "notes": "Only the seven mapped groups have candidate-level references. Four grip studies and a carry phase remain separate. Eight abbreviated labels require practitioner review."
+    },
+    {
+      "style": "sumo",
+      "referenceCount": 82,
+      "unmappedCount": 69,
+      "notes": "The index counts winning techniques. The five non-technique outcomes sit outside this denominator."
+    }
+  ]
+}

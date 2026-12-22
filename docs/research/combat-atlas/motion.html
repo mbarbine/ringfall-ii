@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRWF2 · Paired motion review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0b161d;--ink:#f1f6f6;--soft:#aec1ca;--line:#304650;--accent:#71e3cc;--warm:#ffbd75}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1440px;margin:auto;padding:24px 3vw 44px}
+header,nav,.row,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.eyebrow,small,output{font:600 12px/1.55 ui-monospace,monospace;letter-spacing:.05em}
+.eyebrow,a,.actor{color:var(--accent)}.receiver,.warn{color:var(--warm)}
+h1{font-size:clamp(27px,4vw,47px);letter-spacing:-.04em;margin:20px 0 0;line-height:1.12}
+h2{font-size:20px;margin:4px 0 0}p{margin:7px 0;color:var(--soft);max-width:90ch}
+a{text-underline-offset:3px}a:hover{color:white}
+label{display:grid;gap:5px;color:var(--soft);font-size:13px;font-weight:600;min-width:0}
+input,select,button{color:var(--ink);background:#132631;border:1px solid #45606d;border-radius:5px;padding:10px;font:500 15px system-ui;min-height:44px;min-width:0;max-width:100%}
+button{cursor:pointer}button:hover{background:#244351}button:disabled{cursor:auto;opacity:.6}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:22px 0 8px}
+#summary{display:flex;flex-wrap:wrap;gap:6px 26px;padding:14px 0;border-bottom:1px solid var(--line);color:var(--soft)}
+#summary strong{font-size:21px;color:var(--ink);font-weight:600}
+.controls{margin:14px 0}.slider{flex:1 0 160px}.slider input{padding:0;accent-color:var(--accent);width:100%;margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article{background:#12232d;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+section{padding:16px}section,footer,article{overflow-wrap:anywhere}
+svg{width:100%;height:auto;display:block;background:#0a141c}
+output{color:var(--soft);display:block}
+#notice{font-size:14px;min-height:25px}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+summary{cursor:pointer;color:var(--accent);padding:5px 0}
+dl{display:grid;grid-template-columns:100px 1fr;gap:7px;margin:12px 0;font-size:14px}
+dt{color:var(--soft)}dd{margin:0}
+footer{padding-top:20px}
+#empty{padding:26px 0}[hidden]{display:none!important}
+@media(max-width:780px){.pair,.filters{grid-template-columns:1fr}main{padding:16px}.row{gap:8px}section{padding:12px}.controls{background:var(--bg);position:sticky;top:0;padding:5px 0;z-index:1}.slider{flex-basis:125px}.controls button,.controls select{font-size:13px;padding:6px}}
+</style>
+</head>
+<body><main>
+<header><span class="eyebrow">FRWF2 &nbsp; / &nbsp; RESEARCH &nbsp; / &nbsp; MOTION</span>
+<nav><a href="index.html">Global atlas</a><a href="motion-index.csv">Motion CSV</a><a href="../../evidence/FRWF2-Roster-Atlas.html">Original archive</a></nav></header>
+<h1>Paired motion review</h1>
+<p>Compare archived joint samples with current move definitions. Match the same fraction of each sequence and inspect the recorded ticks when available. These samples cannot establish contact, input latency or release readiness.</p>
+<div id="summary"></div>
+<div class="filters">
+<label>Find a move for A<input type="search" id="search" placeholder="Name, ID, category or research reference"></label>
+<label>Archived evidence<select id="origin"><option value="">All sources</option></select></label>
+<label>Review queue<select id="queue"><option value="">All entries</option><option value="shared">Identical pose sequences</option><option value="unclear">Route unclear</option><option value="proxy">Different sampled action</option><option value="unmapped">Environment · no selector</option><option value="absent">Environment · no portable fixture</option><option value="impact">Environment · impact tags</option><option value="held">Environment · held actions</option><option value="name">Exact research overlap</option></select></label>
+</div>
+<div class="row"><output id="count" role="status"></output><button id="compare">Compare shared sample</button><button id="reset">Reset filters</button></div>
+<div id="empty" hidden role="status">No matches. Change a filter or reset to the full inventory.</div>
+<div id="results">
+<div class="row controls">
+<label>Angle<select id="angle"><option value="oblique">Oblique</option><option value="side">Side</option><option value="reverse">Reverse</option><option value="front">Front</option><option value="top">Overhead</option></select></label>
+<label class="slider">Sample position <output id="fraction"></output><input type="range" id="position" min="0" max="100" step="1" value="50"></label>
+<button id="back" aria-label="Previous sample in A">−1</button><button id="next" aria-label="Next sample in A">+1</button>
+</div>
+<div class="row"><span class="actor">● Initiator</span><span class="receiver">● Receiver</span><span id="notice" role="status"></span></div>
+<div class="pair" id="cards"></div>
+</div>
+<footer><span id="scope"></span><a href="README.md">Method and limits</a></footer>
+<p>Matching coordinates flag a review question. Distinct coordinates can come from different rigs or starting positions. Neither result proves that moves are equivalent or distinct in play.</p>
+<noscript>JavaScript is required for comparison. The motion CSV lists every source and shared sequence.</noscript>
+</main>
+<template id="card">
+<article><section><label><span></span><select></select></label><h2></h2><output></output></section>
+<div class="stage"></div><section>
+<div class="row"><small></small><button>Save SVG</button></div>
+<p class="sample"></p><p class="shared"></p><dl></dl>
+<details><summary></summary><div class="refs"></div></details>
+</section></article>
+</template>
+<script src="motion-data.js"></script><script src="motion.js"></script>
+</body></html>

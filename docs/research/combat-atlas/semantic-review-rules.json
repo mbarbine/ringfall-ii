@@ -1115,6 +1115,287 @@
         "taunt"
       ],
       "reason": "Existing taunt identity; recovery separate. Semantic equivalence not established."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Seoi-nage",
+        "Ippon-seoi-nage",
+        "Seoi-otoshi"
+      ],
+      "existingIds": [
+        "arm_drag",
+        "olympic_slam"
+      ],
+      "reason": "Compare the low release to the rotating lift. Check receiver height, shoulder support and the kneeling variant separately."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Morote-gari",
+        "Kuchiki-taoshi",
+        "Kibisu-gaeshi"
+      ],
+      "existingIds": [
+        "takedown"
+      ],
+      "reason": "Inspect the guarded takedown route. One common release does not demonstrate distinct grips or leg selection."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Kata-guruma"
+      ],
+      "existingIds": [
+        "olympic_slam",
+        "death_valley_driver"
+      ],
+      "reason": "Inspect the shoulder load across the rotating and rack families. Require a distinct finish and independent paired review."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Ura-nage"
+      ],
+      "existingIds": [
+        "german_suplex",
+        "suplex"
+      ],
+      "reason": "Compare arch and backward travel. Record initial facing and grip ownership separately."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "De-ashi-harai",
+        "Okuri-ashi-harai",
+        "Circular foot sweep",
+        "Kurash foot sweep",
+        "Satba sweep silhouette"
+      ],
+      "existingIds": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "reason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "O-soto-gari",
+        "O-uchi-gari",
+        "Ko-soto-gari",
+        "Ko-uchi-gari"
+      ],
+      "existingIds": [
+        "inside_reap_kick",
+        "takedown"
+      ],
+      "reason": "Contrast leg reaction with the guarded takedown. Require independent control, direction and support evidence for each reap."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Mat return",
+        "Mat-return silhouette"
+      ],
+      "existingIds": [
+        "german_suplex",
+        "full_nelson_slam"
+      ],
+      "reason": "Inspect established rear control and separation. Verify the direction and landing independently."
+    },
+    {
+      "category": "throw",
+      "titles": [
+        "Lateral drop",
+        "Standing body turn",
+        "Jacket hip turn"
+      ],
+      "existingIds": [
+        "side_toss",
+        "hip_side_toss"
+      ],
+      "reason": "Review the lateral release and receiver path. Garment support and the initial grip remain unverified."
+    },
+    {
+      "category": "rear-grip",
+      "titles": [
+        "Rear body lock",
+        "Rear waist control",
+        "Rear upper-body lock",
+        "Reverse waist grip",
+        "Rear grip release"
+      ],
+      "existingIds": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "reason": "These are releases after rear control. Inspect the setup and transition independently of the release."
+    },
+    {
+      "category": "ground-defense",
+      "titles": [
+        "Bridge recovery",
+        "Cover escape roll"
+      ],
+      "existingIds": [
+        "mount"
+      ],
+      "reason": "Inspect the receiver branch in mat-exchange.js and the independent cover state. A mounted bridge does not establish cover escape."
+    },
+    {
+      "category": "ground-offense",
+      "titles": [
+        "Knee-on-belly position",
+        "Side control transition",
+        "Turtle top control",
+        "Half-guard top position",
+        "No-gi top transition"
+      ],
+      "existingIds": [
+        "mount"
+      ],
+      "reason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Chair placement",
+        "Bin placement"
+      ],
+      "existingIds": [
+        "prop_drop"
+      ],
+      "reason": "Review released-object ownership and deterministic resting position. Dropping does not establish deliberate placement."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Prop release interruption",
+        "Prop collision miss"
+      ],
+      "existingIds": [
+        "prop_throw",
+        "prop_drop"
+      ],
+      "reason": "Trace launch, interruption and separated-object collision. Check whether the actor still owns the object."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Prop ownership contest",
+        "Prop carry transition"
+      ],
+      "existingIds": [
+        "prop_pickup",
+        "prop_drop"
+      ],
+      "reason": "Review acquisition, retained ownership and release with two competing requests."
+    },
+    {
+      "category": "object",
+      "titles": [
+        "Table placement",
+        "Table support transfer"
+      ],
+      "existingIds": [
+        "env_table_slam",
+        "env_table_drop"
+      ],
+      "reason": "Inspect the table landing fixture for support and occupancy only. It cannot establish object placement."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running corner forearm"
+      ],
+      "existingIds": [
+        "corner_smash",
+        "diving_forearm"
+      ],
+      "reason": "Compare corner state and forearm travel independently. Confirm approach and recovery at the boundary."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running back elbow"
+      ],
+      "existingIds": [
+        "comet_high_elbow",
+        "running_uppercut"
+      ],
+      "reason": "Compare arm articulation and run entry separately. A moving strike alone does not establish a reversed elbow."
+    },
+    {
+      "category": "running",
+      "titles": [
+        "Running side-kick silhouette"
+      ],
+      "existingIds": [
+        "side_kick",
+        "jumping_side_kick"
+      ],
+      "reason": "Review the leg path and retention of horizontal momentum before marking a running variation."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Diving shoulder block",
+        "Diving double axe handle"
+      ],
+      "existingIds": [
+        "diving_forearm",
+        "aerial"
+      ],
+      "reason": "Inspect launch and upper-body landing. Require independent arm and receiver contacts."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Aerial interrupted landing"
+      ],
+      "existingIds": [
+        "aerial_elbow",
+        "aerial_kick",
+        "frog_splash"
+      ],
+      "reason": "Compare takeoff with interrupted flight and landing ownership. Check cancellation separately from a missed dive."
+    },
+    {
+      "category": "aerial",
+      "titles": [
+        "Springboard arm drag"
+      ],
+      "existingIds": [
+        "arm_drag",
+        "aerial"
+      ],
+      "reason": "Inspect release and launch separately. No composed springboard action is established."
+    },
+    {
+      "category": "leg",
+      "titles": [
+        "Lead-rear kick combination"
+      ],
+      "existingIds": [
+        "switch_low_kick",
+        "roundhouse"
+      ],
+      "reason": "Inspect leg alternation and discrete contact ordinals across two starts."
+    },
+    {
+      "category": "close",
+      "titles": [
+        "Turning elbow silhouette",
+        "Horizontal elbow exchange",
+        "Diagonal elbow exchange",
+        "Reverse elbow silhouette"
+      ],
+      "existingIds": [
+        "comet_high_elbow"
+      ],
+      "reason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior."
     }
   ]
 }

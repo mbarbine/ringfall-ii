@@ -8,14 +8,19 @@ import {renderSheet,layoutFor,scenariosFor,buildIndex,indexCSV,metricsFor} from 
 import {validateResearchSpec} from './combat-research-atlas-validate.mjs';
 import {renderGallery} from './combat-research-atlas-gallery.mjs';
 import {buildStylePacks} from './combat-research-style-packs.mjs';
+import {validateSources} from './combat-research-sources.mjs';
+import {buildMotionReview} from './combat-motion-review.mjs';
 import {validateExtensionFixture} from './combat-extension-research.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),atlas=resolve(root,'docs/research/combat-atlas');
 const spec=JSON.parse(await readFile(resolve(atlas,'spec.json'),'utf8')),counts=validateResearchSpec(spec);
+const provenance=JSON.parse(await readFile(resolve(atlas,'provenance.json'),'utf8'));
+validateSources(spec,provenance);
 const mode=process.argv.slice(2);
 if(mode.length>1||mode.some(x=>!['--check','--cases'].includes(x)))throw Error('Usage: node tools/combat-research-atlas.mjs [--check|--cases]');
 if(mode[0]==='--cases'){
  for(const [i,m] of spec.moves.entries())for(const row of scenariosFor(spec,m,i))console.log(JSON.stringify(row));
 }else{
+ await buildMotionReview(mode[0]==='--check');
  const check=mode[0]==='--check',records=[],ids=new Set(),summary={planned:{},effective:{},situations:{},contexts:{},reasons:{},byCategory:{},byStyle:{},byArena:{},byPair:{}};
  const bump=(o,k)=>o[k]=(o[k]??0)+1;
  const save=async(path,content)=>{const bytes=Buffer.from(content);if(check){if(!(await readFile(resolve(atlas,path))).equals(bytes))throw Error('Atlas drift '+path);}else{await mkdir(dirname(resolve(atlas,path)),{recursive:true});await writeFile(resolve(atlas,path),bytes);}return bytes;};
@@ -42,6 +47,6 @@ if(mode[0]==='--cases'){
  validateExtensionFixture(JSON.parse(await readFile(resolve(atlas,'extension-fixture.json'),'utf8')),spec);
  const rendererSource=await readFile(resolve(root,'tools/combat-research-atlas-render.mjs'),'utf8');
  const semanticReview=JSON.parse(await readFile(resolve(atlas,'semantic-review.json'),'utf8'));
- await save('index.html',renderGallery(spec,rendererSource,semanticReview));
+ await save('index.html',renderGallery(spec,rendererSource,semanticReview,provenance));
  console.log((check?'Verified ':'Generated ')+records.length+' SVG sheets, '+ids.size+' scenario panels, move index, manifest and gallery.');
 }

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "source": {
-    "revision": "0b8a645686635cde7896fbf7ccd07b297398ea12",
-    "qualityRegisterBlob": "f98b6ac06af6a70824b8cade70033a87f18d1aa7"
+    "revision": "e851ddd61febfa30aa1b16b210bf2c268e6c064f",
+    "qualityRegisterBlob": "d8af8f236b52f554f93f41c7e527a39d751f98fb"
   },
   "atlasBaseline": "1c73221c0ab89800f2a67cdf93dcf005c4d35cda",
   "comparison": {
@@ -13,8 +13,8 @@
     "changed": [],
     "nameDrift": [],
     "counts": {
-      "related-family-review": 223,
-      "unresolved-semantic-gap": 436,
+      "related-family-review": 277,
+      "unresolved-semantic-gap": 382,
       "exact-name-reference": 9
     },
     "categoryCounts": {
@@ -23,46 +23,46 @@
         "unresolved-semantic-gap": 6
       },
       "leg": {
-        "related-family-review": 38,
-        "unresolved-semantic-gap": 4,
+        "related-family-review": 39,
+        "unresolved-semantic-gap": 3,
         "exact-name-reference": 4
       },
       "close": {
-        "related-family-review": 7,
-        "unresolved-semantic-gap": 10
+        "related-family-review": 11,
+        "unresolved-semantic-gap": 6
       },
       "running": {
-        "related-family-review": 8,
-        "unresolved-semantic-gap": 10
+        "related-family-review": 11,
+        "unresolved-semantic-gap": 7
       },
       "aerial": {
-        "related-family-review": 24,
-        "unresolved-semantic-gap": 15
+        "related-family-review": 28,
+        "unresolved-semantic-gap": 11
       },
       "front-grip": {
         "related-family-review": 7,
         "unresolved-semantic-gap": 25
       },
       "rear-grip": {
-        "unresolved-semantic-gap": 13,
-        "related-family-review": 5
+        "related-family-review": 10,
+        "unresolved-semantic-gap": 8
       },
       "carry": {
         "related-family-review": 11,
         "unresolved-semantic-gap": 7
       },
       "throw": {
-        "unresolved-semantic-gap": 126,
-        "related-family-review": 36,
+        "related-family-review": 58,
+        "unresolved-semantic-gap": 104,
         "exact-name-reference": 5
       },
       "ground-offense": {
-        "unresolved-semantic-gap": 20,
-        "related-family-review": 10
+        "unresolved-semantic-gap": 15,
+        "related-family-review": 15
       },
       "ground-defense": {
-        "unresolved-semantic-gap": 24,
-        "related-family-review": 3
+        "unresolved-semantic-gap": 22,
+        "related-family-review": 5
       },
       "counter": {
         "related-family-review": 13,
@@ -80,8 +80,8 @@
         "unresolved-semantic-gap": 20
       },
       "object": {
-        "related-family-review": 8,
-        "unresolved-semantic-gap": 12
+        "related-family-review": 16,
+        "unresolved-semantic-gap": 4
       },
       "multi": {
         "unresolved-semantic-gap": 12
@@ -98,16 +98,20 @@
     "existingStatus": {
       "Standing fixture": 136,
       "Route unclear": 32,
-      "Staged": 106,
-      "CPU observation": 103,
-      "Grapple sample": 15,
-      "Context required": 29,
+      "Staged": 98,
+      "CPU observation": 95,
+      "Grapple sample": 14,
+      "Rope batch": 2,
       "Reversal batch": 11,
+      "Rear batch": 3,
       "Flight batch": 43,
       "Aerial batch": 4,
-      "Signature fixture": 23,
+      "Context required": 28,
+      "Signature batch": 23,
       "Prop fixture": 6,
-      "Landing proxy": 20,
+      "Landing proxy": 13,
+      "Collision sample": 7,
+      "Clinch batch": 13,
       "Ground batch": 11
     }
   },
@@ -1130,10 +1134,10 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -1375,10 +1379,10 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -1467,10 +1471,10 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -3610,11 +3614,33 @@
       "title": "Lead-rear kick combination",
       "style": "kickboxing",
       "category": "leg",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "switch_low_kick",
+        "roundhouse"
+      ],
+      "relatedReason": "Inspect leg alternation and discrete contact ordinals across two starts.",
+      "existingEvidence": [
+        {
+          "id": "switch_low_kick",
+          "name": "Switch Cut",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior batch6 · seed 29, tick 1864, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "roundhouse",
+          "name": "Arc Roundhouse",
+          "category": "heavy",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/strikes.js",
         "tests/strike-fall-authority.test.js",
@@ -3622,7 +3648,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-muay-thai-clinch-knee-rhythm",
@@ -3641,19 +3667,19 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "clinching_knee",
           "name": "Rising Switch Knee",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kung (Knee) → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -3670,11 +3696,23 @@
       "title": "Turning elbow silhouette",
       "style": "muay-thai",
       "category": "close",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "comet_high_elbow"
+      ],
+      "relatedReason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior.",
+      "existingEvidence": [
+        {
+          "id": "comet_high_elbow",
+          "name": "Overcast Elbow",
+          "category": "flight",
+          "status": "Flight batch",
+          "input": "left + Fly",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/grip-intent.js",
@@ -3682,18 +3720,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-muay-thai-horizontal-elbow-exchange",
       "title": "Horizontal elbow exchange",
       "style": "muay-thai",
       "category": "close",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "comet_high_elbow"
+      ],
+      "relatedReason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior.",
+      "existingEvidence": [
+        {
+          "id": "comet_high_elbow",
+          "name": "Overcast Elbow",
+          "category": "flight",
+          "status": "Flight batch",
+          "input": "left + Fly",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/grip-intent.js",
@@ -3701,18 +3751,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-muay-thai-diagonal-elbow-exchange",
       "title": "Diagonal elbow exchange",
       "style": "muay-thai",
       "category": "close",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "comet_high_elbow"
+      ],
+      "relatedReason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior.",
+      "existingEvidence": [
+        {
+          "id": "comet_high_elbow",
+          "name": "Overcast Elbow",
+          "category": "flight",
+          "status": "Flight batch",
+          "input": "left + Fly",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/grip-intent.js",
@@ -3720,18 +3782,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-muay-thai-reverse-elbow-silhouette",
       "title": "Reverse elbow silhouette",
       "style": "muay-thai",
       "category": "close",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "comet_high_elbow"
+      ],
+      "relatedReason": "Compare elbow articulation only. An airborne move cannot establish short-range clinch behavior.",
+      "existingEvidence": [
+        {
+          "id": "comet_high_elbow",
+          "name": "Overcast Elbow",
+          "category": "flight",
+          "status": "Flight batch",
+          "input": "left + Fly",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/grip-intent.js",
@@ -3739,7 +3813,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-muay-thai-short-knee-exchange",
@@ -3758,19 +3832,19 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "clinching_knee",
           "name": "Rising Switch Knee",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kung (Knee) → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -3837,10 +3911,10 @@
           "id": "tie_headbutt",
           "name": "Collar-lock Headbutt",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Headbutt → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "headbutt",
@@ -3917,28 +3991,28 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "collar_slap",
           "name": "Collar Slap",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Smack → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "short_hook",
           "name": "Inside Hook",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -3968,28 +4042,28 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "collar_slap",
           "name": "Collar Slap",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Smack → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "short_hook",
           "name": "Inside Hook",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -4019,28 +4093,28 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "collar_slap",
           "name": "Collar Slap",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Smack → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "short_hook",
           "name": "Inside Hook",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -4070,28 +4144,28 @@
           "id": "gate_palm",
           "name": "Open Gate Palm",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Forward punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "collar_slap",
           "name": "Collar Slap",
           "category": "clinch",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Smack → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         },
         {
           "id": "short_hook",
           "name": "Inside Hook",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Punch → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -4230,11 +4304,33 @@
       "title": "Running back elbow",
       "style": "pro-wrestling",
       "category": "running",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "comet_high_elbow",
+        "running_uppercut"
+      ],
+      "relatedReason": "Compare arm articulation and run entry separately. A moving strike alone does not establish a reversed elbow.",
+      "existingEvidence": [
+        {
+          "id": "comet_high_elbow",
+          "name": "Overcast Elbow",
+          "category": "flight",
+          "status": "Flight batch",
+          "input": "left + Fly",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "running_uppercut",
+          "name": "Flying Uppercut",
+          "category": "heavy",
+          "status": "Flight batch",
+          "input": "Prior clothesline → Run → light forward (0.36 stick) + Punch",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/contextual-motion-input.js",
         "tests/running-strike-pose.test.js",
@@ -4242,18 +4338,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-running-corner-forearm",
       "title": "Running corner forearm",
       "style": "pro-wrestling",
       "category": "running",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "corner_smash",
+        "diving_forearm"
+      ],
+      "relatedReason": "Compare corner state and forearm travel independently. Confirm approach and recovery at the boundary.",
+      "existingEvidence": [
+        {
+          "id": "corner_smash",
+          "name": "Turnbuckle Rail Shot",
+          "category": "grapple",
+          "status": "Rope batch",
+          "input": "Corner whip → Punch or Kick at the pads",
+          "animation": "Dome · Auto, Corner and Crane contact samples",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "diving_forearm",
+          "name": "Diving Forearm",
+          "category": "heavy",
+          "status": "Flight batch",
+          "input": "Run → light forward (0.36 stick) + Punch",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/contextual-motion-input.js",
         "tests/running-strike-pose.test.js",
@@ -4261,7 +4379,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-running-shoulder-tackle",
@@ -4588,11 +4706,33 @@
       "title": "Running side-kick silhouette",
       "style": "sanda",
       "category": "running",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "side_kick",
+        "jumping_side_kick"
+      ],
+      "relatedReason": "Review the leg path and retention of horizontal momentum before marking a running variation.",
+      "existingEvidence": [
+        {
+          "id": "side_kick",
+          "name": "Prism Side Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior next24 · seed 18, tick 2021, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "jumping_side_kick",
+          "name": "Apex Flying Side Kick",
+          "category": "heavy",
+          "status": "Staged",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/contextual-motion-input.js",
         "tests/running-strike-pose.test.js",
@@ -4600,7 +4740,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-sanda-approach-then-throw-transition",
@@ -4640,7 +4780,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -4722,7 +4862,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -4750,11 +4890,33 @@
       "title": "Springboard arm drag",
       "style": "lucha",
       "category": "aerial",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "arm_drag",
+        "aerial"
+      ],
+      "relatedReason": "Inspect release and launch separately. No composed springboard action is established.",
+      "existingEvidence": [
+        {
+          "id": "arm_drag",
+          "name": "Prism Arm Drag",
+          "category": "grapple",
+          "status": "Reversal batch",
+          "input": "Parry the incoming kick → Grab within 26 ticks",
+          "animation": "32 frames · 3 recordings",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "aerial",
+          "name": "Domefall Dive",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → jump at perch",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/aerial-contact.js",
         "src/flight-pose.js",
@@ -4763,7 +4925,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-lucha-springboard-dropkick",
@@ -4784,7 +4946,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → kick or kung at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -4846,7 +5008,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -4855,7 +5017,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -4960,7 +5122,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -4988,11 +5150,33 @@
       "title": "Diving double axe handle",
       "style": "pro-wrestling",
       "category": "aerial",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "diving_forearm",
+        "aerial"
+      ],
+      "relatedReason": "Inspect launch and upper-body landing. Require independent arm and receiver contacts.",
+      "existingEvidence": [
+        {
+          "id": "diving_forearm",
+          "name": "Diving Forearm",
+          "category": "heavy",
+          "status": "Flight batch",
+          "input": "Run → light forward (0.36 stick) + Punch",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "aerial",
+          "name": "Domefall Dive",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → jump at perch",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/aerial-contact.js",
         "src/flight-pose.js",
@@ -5001,18 +5185,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-diving-shoulder-block",
       "title": "Diving shoulder block",
       "style": "pro-wrestling",
       "category": "aerial",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "diving_forearm",
+        "aerial"
+      ],
+      "relatedReason": "Inspect launch and upper-body landing. Require independent arm and receiver contacts.",
+      "existingEvidence": [
+        {
+          "id": "diving_forearm",
+          "name": "Diving Forearm",
+          "category": "heavy",
+          "status": "Flight batch",
+          "input": "Run → light forward (0.36 stick) + Punch",
+          "animation": "8 WebGL frames · sampled · 1 views",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "aerial",
+          "name": "Domefall Dive",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → jump at perch",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/aerial-contact.js",
         "src/flight-pose.js",
@@ -5021,7 +5227,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-diving-head-scissors-silhouette",
@@ -5126,7 +5332,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → punch or smack at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5168,7 +5374,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5177,7 +5383,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -5230,7 +5436,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5239,7 +5445,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -5272,7 +5478,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5281,7 +5487,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -5314,7 +5520,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5323,7 +5529,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -5388,7 +5594,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → jump at perch",
-          "animation": "94 stills and one continuous clip",
+          "animation": "94 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5458,11 +5664,43 @@
       "title": "Aerial interrupted landing",
       "style": "pro-wrestling",
       "category": "aerial",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "aerial_elbow",
+        "aerial_kick",
+        "frog_splash"
+      ],
+      "relatedReason": "Compare takeoff with interrupted flight and landing ownership. Check cancellation separately from a missed dive.",
+      "existingEvidence": [
+        {
+          "id": "aerial_elbow",
+          "name": "Neon Drop Elbow",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → punch or smack at perch",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "aerial_kick",
+          "name": "Top-Rope Missile Kick",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → kick or kung at perch",
+          "animation": "68 stills and one continuous clip · 6 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "frog_splash",
+          "name": "Skyline Frog Splash",
+          "category": "aerial",
+          "status": "Aerial batch",
+          "input": "Corner → grapple or fly at perch",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/aerial-contact.js",
         "src/flight-pose.js",
@@ -5471,7 +5709,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-taekwondo-jump-front-kick",
@@ -5524,7 +5762,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → kick or kung at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 6 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         },
         {
@@ -5885,10 +6123,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -5926,10 +6164,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -5967,10 +6205,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -6229,10 +6467,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -6536,10 +6774,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -6575,11 +6813,43 @@
       "title": "Rear body lock",
       "style": "freestyle",
       "category": "rear-grip",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "relatedReason": "These are releases after rear control. Inspect the setup and transition independently of the release.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/grip-intent.js",
         "src/paired-motion.js",
@@ -6587,18 +6857,50 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-freestyle-rear-waist-control",
       "title": "Rear waist control",
       "style": "freestyle",
       "category": "rear-grip",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "relatedReason": "These are releases after rear control. Inspect the setup and transition independently of the release.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/grip-intent.js",
         "src/paired-motion.js",
@@ -6606,7 +6908,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-freestyle-side-waist-control",
@@ -6733,11 +7035,43 @@
       "title": "Rear upper-body lock",
       "style": "greco",
       "category": "rear-grip",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "relatedReason": "These are releases after rear control. Inspect the setup and transition independently of the release.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/grip-intent.js",
         "src/paired-motion.js",
@@ -6745,7 +7079,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-greco-side-upper-body-lock",
@@ -6869,11 +7203,43 @@
       "title": "Rear grip release",
       "style": "pro-wrestling",
       "category": "rear-grip",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "relatedReason": "These are releases after rear control. Inspect the setup and transition independently of the release.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/grip-intent.js",
         "src/paired-motion.js",
@@ -6881,7 +7247,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-side-grip-switch",
@@ -6929,11 +7295,43 @@
       "title": "Reverse waist grip",
       "style": "pro-wrestling",
       "category": "rear-grip",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam",
+        "olympic_slam"
+      ],
+      "relatedReason": "These are releases after rear control. Inspect the setup and transition independently of the release.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/grip-intent.js",
         "src/paired-motion.js",
@@ -6941,7 +7339,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-standing-back-control",
@@ -7341,10 +7739,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -7382,10 +7780,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -7480,10 +7878,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -7582,11 +7980,33 @@
       "title": "Seoi-nage",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "arm_drag",
+        "olympic_slam"
+      ],
+      "relatedReason": "Compare the low release to the rotating lift. Check receiver height, shoulder support and the kneeling variant separately.",
+      "existingEvidence": [
+        {
+          "id": "arm_drag",
+          "name": "Prism Arm Drag",
+          "category": "grapple",
+          "status": "Reversal batch",
+          "input": "Parry the incoming kick → Grab within 26 ticks",
+          "animation": "32 frames · 3 recordings",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7595,18 +8015,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-ippon-seoi-nage",
       "title": "Ippon-seoi-nage",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "arm_drag",
+        "olympic_slam"
+      ],
+      "relatedReason": "Compare the low release to the rotating lift. Check receiver height, shoulder support and the kneeling variant separately.",
+      "existingEvidence": [
+        {
+          "id": "arm_drag",
+          "name": "Prism Arm Drag",
+          "category": "grapple",
+          "status": "Reversal batch",
+          "input": "Parry the incoming kick → Grab within 26 ticks",
+          "animation": "32 frames · 3 recordings",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7615,18 +8057,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-seoi-otoshi",
       "title": "Seoi-otoshi",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "arm_drag",
+        "olympic_slam"
+      ],
+      "relatedReason": "Compare the low release to the rotating lift. Check receiver height, shoulder support and the kneeling variant separately.",
+      "existingEvidence": [
+        {
+          "id": "arm_drag",
+          "name": "Prism Arm Drag",
+          "category": "grapple",
+          "status": "Reversal batch",
+          "input": "Parry the incoming kick → Grab within 26 ticks",
+          "animation": "32 frames · 3 recordings",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7635,7 +8099,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-tai-otoshi",
@@ -7662,11 +8126,33 @@
       "title": "Kata-guruma",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "olympic_slam",
+        "death_valley_driver"
+      ],
+      "relatedReason": "Inspect the shoulder load across the rotating and rack families. Require a distinct finish and independent paired review.",
+      "existingEvidence": [
+        {
+          "id": "olympic_slam",
+          "name": "Dome Olympic Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Left or right + Throw · or Slam",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "death_valley_driver",
+          "name": "Valley Driver",
+          "category": "grapple",
+          "status": "Grapple sample",
+          "input": "4 prior impact samples",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7675,7 +8161,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-sukui-nage",
@@ -7802,11 +8288,23 @@
       "title": "Morote-gari",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "takedown"
+      ],
+      "relatedReason": "Inspect the guarded takedown route. One common release does not demonstrate distinct grips or leg selection.",
+      "existingEvidence": [
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7815,18 +8313,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-kuchiki-taoshi",
       "title": "Kuchiki-taoshi",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "takedown"
+      ],
+      "relatedReason": "Inspect the guarded takedown route. One common release does not demonstrate distinct grips or leg selection.",
+      "existingEvidence": [
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7835,18 +8345,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-kibisu-gaeshi",
       "title": "Kibisu-gaeshi",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "takedown"
+      ],
+      "relatedReason": "Inspect the guarded takedown route. One common release does not demonstrate distinct grips or leg selection.",
+      "existingEvidence": [
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -7855,7 +8377,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-uchi-mata-sukashi",
@@ -8102,11 +8624,33 @@
       "title": "De-ashi-harai",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "relatedReason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep.",
+      "existingEvidence": [
+        {
+          "id": "sweep_kick",
+          "name": "Low Sweep Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior original · seed 4, tick 1769, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8115,7 +8659,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-hiza-guruma",
@@ -8162,11 +8706,33 @@
       "title": "O-soto-gari",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "inside_reap_kick",
+        "takedown"
+      ],
+      "relatedReason": "Contrast leg reaction with the guarded takedown. Require independent control, direction and support evidence for each reap.",
+      "existingEvidence": [
+        {
+          "id": "inside_reap_kick",
+          "name": "Inside Reap",
+          "category": "heavy",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8175,18 +8741,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-o-uchi-gari",
       "title": "O-uchi-gari",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "inside_reap_kick",
+        "takedown"
+      ],
+      "relatedReason": "Contrast leg reaction with the guarded takedown. Require independent control, direction and support evidence for each reap.",
+      "existingEvidence": [
+        {
+          "id": "inside_reap_kick",
+          "name": "Inside Reap",
+          "category": "heavy",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8195,18 +8783,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-ko-soto-gari",
       "title": "Ko-soto-gari",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "inside_reap_kick",
+        "takedown"
+      ],
+      "relatedReason": "Contrast leg reaction with the guarded takedown. Require independent control, direction and support evidence for each reap.",
+      "existingEvidence": [
+        {
+          "id": "inside_reap_kick",
+          "name": "Inside Reap",
+          "category": "heavy",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8215,18 +8825,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-ko-uchi-gari",
       "title": "Ko-uchi-gari",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "inside_reap_kick",
+        "takedown"
+      ],
+      "relatedReason": "Contrast leg reaction with the guarded takedown. Require independent control, direction and support evidence for each reap.",
+      "existingEvidence": [
+        {
+          "id": "inside_reap_kick",
+          "name": "Inside Reap",
+          "category": "heavy",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Staged",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8235,18 +8867,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-okuri-ashi-harai",
       "title": "Okuri-ashi-harai",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "relatedReason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep.",
+      "existingEvidence": [
+        {
+          "id": "sweep_kick",
+          "name": "Low Sweep Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior original · seed 4, tick 1769, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8255,7 +8909,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-uchi-mata",
@@ -8602,11 +9256,33 @@
       "title": "Ura-nage",
       "style": "judo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "suplex"
+      ],
+      "relatedReason": "Compare arch and backward travel. Record initial facing and grip ownership separately.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "suplex",
+          "name": "Arc Suplex",
+          "category": "grapple",
+          "status": "Grapple sample",
+          "input": "4 prior impact samples",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -8615,7 +9291,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-judo-yoko-otoshi",
@@ -9338,11 +10014,33 @@
       "title": "Mat return",
       "style": "freestyle",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam"
+      ],
+      "relatedReason": "Inspect established rear control and separation. Verify the direction and landing independently.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -9351,18 +10049,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-freestyle-lateral-drop",
       "title": "Lateral drop",
       "style": "freestyle",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "side_toss",
+        "hip_side_toss"
+      ],
+      "relatedReason": "Review the lateral release and receiver path. Garment support and the initial grip remain unverified.",
+      "existingEvidence": [
+        {
+          "id": "side_toss",
+          "name": "Sidewinder Toss",
+          "category": "grapple",
+          "status": "Grapple sample",
+          "input": "4 prior impact samples",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "hip_side_toss",
+          "name": "Hip Wheel",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -9371,7 +10091,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-freestyle-inside-trip",
@@ -9600,10 +10320,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         },
         {
           "id": "suplex",
@@ -9630,11 +10350,33 @@
       "title": "Standing body turn",
       "style": "greco",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "side_toss",
+        "hip_side_toss"
+      ],
+      "relatedReason": "Review the lateral release and receiver path. Garment support and the initial grip remain unverified.",
+      "existingEvidence": [
+        {
+          "id": "side_toss",
+          "name": "Sidewinder Toss",
+          "category": "grapple",
+          "status": "Grapple sample",
+          "input": "4 prior impact samples",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "hip_side_toss",
+          "name": "Hip Wheel",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -9643,7 +10385,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-belly-to-belly-suplex",
@@ -9681,10 +10423,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -9714,10 +10456,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         },
         {
           "id": "suplex",
@@ -9807,10 +10549,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -9859,10 +10601,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -9911,10 +10653,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -9995,10 +10737,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -10047,10 +10789,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -10099,10 +10841,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -10193,10 +10935,10 @@
           "id": "german_suplex",
           "name": "Impact German Suplex",
           "category": "grapple",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -10351,9 +11093,9 @@
           "id": "signature_thomas",
           "name": "SPINE BUSTER",
           "category": "finisher",
-          "status": "Signature fixture",
-          "input": "Prior owner Action · both seats",
-          "animation": "Prior catalog frame",
+          "status": "Signature batch",
+          "input": "Owner Action at 75 hype · both seats · front and rear grip at zero stamina",
+          "animation": "2 sequences · 30 WebGL stills · 20 joint traces",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -11032,11 +11774,33 @@
       "title": "Circular foot sweep",
       "style": "shuai-jiao",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "relatedReason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep.",
+      "existingEvidence": [
+        {
+          "id": "sweep_kick",
+          "name": "Low Sweep Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior original · seed 4, tick 1769, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -11045,18 +11809,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-shuai-jiao-jacket-hip-turn",
       "title": "Jacket hip turn",
       "style": "shuai-jiao",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "side_toss",
+        "hip_side_toss"
+      ],
+      "relatedReason": "Review the lateral release and receiver path. Garment support and the initial grip remain unverified.",
+      "existingEvidence": [
+        {
+          "id": "side_toss",
+          "name": "Sidewinder Toss",
+          "category": "grapple",
+          "status": "Grapple sample",
+          "input": "4 prior impact samples",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "hip_side_toss",
+          "name": "Hip Wheel",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -11065,7 +11851,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-sanda-sanda-inspired-catch-and-return",
@@ -11184,11 +11970,33 @@
       "title": "Mat-return silhouette",
       "style": "sambo",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "german_suplex",
+        "full_nelson_slam"
+      ],
+      "relatedReason": "Inspect established rear control and separation. Verify the direction and landing independently.",
+      "existingEvidence": [
+        {
+          "id": "german_suplex",
+          "name": "Impact German Suplex",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Neutral or back + Throw · or Smack",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        },
+        {
+          "id": "full_nelson_slam",
+          "name": "Titan Full Nelson Slam",
+          "category": "grapple",
+          "status": "Rear batch",
+          "input": "Grab → Dodge → Forward + Throw · or Kung",
+          "animation": "Dome · rendered Auto, Ringside and Hard cam",
+          "signoff": "Visual review open"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -11197,7 +12005,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-ssireum-ssireum-inspired-belt-turn",
@@ -11224,11 +12032,33 @@
       "title": "Satba sweep silhouette",
       "style": "ssireum",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "relatedReason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep.",
+      "existingEvidence": [
+        {
+          "id": "sweep_kick",
+          "name": "Low Sweep Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior original · seed 4, tick 1769, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -11237,7 +12067,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bokh-bokh-inspired-standing-trip",
@@ -11304,11 +12134,33 @@
       "title": "Kurash foot sweep",
       "style": "kurash",
       "category": "throw",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "sweep_kick",
+        "takedown"
+      ],
+      "relatedReason": "Check foot timing and paired balance against separate free strike and controlled takedown routes. A kick is insufficient evidence for a paired sweep.",
+      "existingEvidence": [
+        {
+          "id": "sweep_kick",
+          "name": "Low Sweep Kick",
+          "category": "heavy",
+          "status": "Standing fixture",
+          "input": "Prior original · seed 4, tick 1769, seat 0",
+          "animation": "Prior Chromium sample",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "takedown",
+          "name": "Circuit Trip",
+          "category": "grapple",
+          "status": "CPU observation",
+          "input": "Staged",
+          "animation": "Prior catalog frame",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/league.js",
         "src/paired-motion.js",
@@ -11317,7 +12169,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-chidaoba-chidaoba-inspired-standing-lift",
@@ -11857,7 +12709,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -11939,7 +12791,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -12100,7 +12952,7 @@
           "category": "aerial",
           "status": "Aerial batch",
           "input": "Corner → grapple or fly at perch",
-          "animation": "68 stills and one continuous clip",
+          "animation": "68 stills and one continuous clip · 7 additional WebGL sequences",
           "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
         }
       ],
@@ -12168,11 +13020,23 @@
       "title": "Knee-on-belly position",
       "style": "bjj",
       "category": "ground-offense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/ground-move-catalog.js",
         "src/mat-exchange.js",
@@ -12180,18 +13044,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-side-control-transition",
       "title": "Side control transition",
       "style": "bjj",
       "category": "ground-offense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/ground-move-catalog.js",
         "src/mat-exchange.js",
@@ -12199,7 +13075,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-north-south-position",
@@ -12266,11 +13142,23 @@
       "title": "Half-guard top position",
       "style": "bjj",
       "category": "ground-offense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/ground-move-catalog.js",
         "src/mat-exchange.js",
@@ -12278,18 +13166,30 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-turtle-top-control",
       "title": "Turtle top control",
       "style": "bjj",
       "category": "ground-offense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/ground-move-catalog.js",
         "src/mat-exchange.js",
@@ -12297,7 +13197,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-leg-drag-pass",
@@ -12430,11 +13330,23 @@
       "title": "No-gi top transition",
       "style": "luta-livre",
       "category": "ground-offense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Use the existing top-control exchange to inspect pair ownership. Resolve distinct positions and transitions separately.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/ground-move-catalog.js",
         "src/mat-exchange.js",
@@ -12442,7 +13354,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-folkstyle-spiral-ride-position",
@@ -12708,11 +13620,23 @@
       "title": "Bridge recovery",
       "style": "bjj",
       "category": "ground-defense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Inspect the receiver branch in mat-exchange.js and the independent cover state. A mounted bridge does not establish cover escape.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/grounded-defense-cue.js",
         "src/mat-exchange.js",
@@ -12720,7 +13644,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-bjj-hip-escape-silhouette",
@@ -12917,11 +13841,23 @@
       "title": "Cover escape roll",
       "style": "pro-wrestling",
       "category": "ground-defense",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "mount"
+      ],
+      "relatedReason": "Inspect the receiver branch in mat-exchange.js and the independent cover state. A mounted bridge does not establish cover escape.",
+      "existingEvidence": [
+        {
+          "id": "mount",
+          "name": "Pounce",
+          "category": "mat",
+          "status": "Ground batch",
+          "input": "Guard + punch · beside downed opponent",
+          "animation": "44 frames + continuous clip",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/grounded-defense-cue.js",
         "src/mat-exchange.js",
@@ -12929,7 +13865,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-pro-wrestling-rope-crawl",
@@ -15140,19 +16076,19 @@
           "id": "whip",
           "name": "Livewire Whip",
           "category": "grapple",
-          "status": "Context required",
-          "input": "Context required",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rope batch",
+          "input": "Front grip → Run + Grab or guarded shortcut 1",
+          "animation": "Dome · Auto, Corner and Crane contact samples",
+          "signoff": "Visual review open"
         },
         {
           "id": "corner_smash",
           "name": "Turnbuckle Rail Shot",
           "category": "grapple",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rope batch",
+          "input": "Corner whip → Punch or Kick at the pads",
+          "animation": "Dome · Auto, Corner and Crane contact samples",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -15248,19 +16184,19 @@
           "id": "whip",
           "name": "Livewire Whip",
           "category": "grapple",
-          "status": "Context required",
-          "input": "Context required",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rope batch",
+          "input": "Front grip → Run + Grab or guarded shortcut 1",
+          "animation": "Dome · Auto, Corner and Crane contact samples",
+          "signoff": "Visual review open"
         },
         {
           "id": "corner_smash",
           "name": "Turnbuckle Rail Shot",
           "category": "grapple",
-          "status": "Staged",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Rope batch",
+          "input": "Corner whip → Punch or Kick at the pads",
+          "animation": "Dome · Auto, Corner and Crane contact samples",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [
@@ -15822,11 +16758,23 @@
       "title": "Chair placement",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_drop"
+      ],
+      "relatedReason": "Review released-object ownership and deterministic resting position. Dropping does not establish deliberate placement.",
+      "existingEvidence": [
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -15834,7 +16782,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-chair-drop",
@@ -15985,11 +16933,23 @@
       "title": "Bin placement",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_drop"
+      ],
+      "relatedReason": "Review released-object ownership and deterministic resting position. Dropping does not establish deliberate placement.",
+      "existingEvidence": [
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -15997,7 +16957,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-bin-swing-silhouette",
@@ -16086,11 +17046,33 @@
       "title": "Table placement",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "env_table_slam",
+        "env_table_drop"
+      ],
+      "relatedReason": "Inspect the table landing fixture for support and occupancy only. It cannot establish object placement.",
+      "existingEvidence": [
+        {
+          "id": "env_table_slam",
+          "name": "Table Slam Into",
+          "category": "prop",
+          "status": "Landing proxy",
+          "input": "Landing proxy",
+          "animation": "Landing proxy",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "env_table_drop",
+          "name": "Table Drop Onto",
+          "category": "prop",
+          "status": "Route unclear",
+          "input": "Unconfirmed",
+          "animation": "Landing proxy",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16098,18 +17080,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-table-support-transfer",
       "title": "Table support transfer",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "env_table_slam",
+        "env_table_drop"
+      ],
+      "relatedReason": "Inspect the table landing fixture for support and occupancy only. It cannot establish object placement.",
+      "existingEvidence": [
+        {
+          "id": "env_table_slam",
+          "name": "Table Slam Into",
+          "category": "prop",
+          "status": "Landing proxy",
+          "input": "Landing proxy",
+          "animation": "Landing proxy",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "env_table_drop",
+          "name": "Table Drop Onto",
+          "category": "prop",
+          "status": "Route unclear",
+          "input": "Unconfirmed",
+          "animation": "Landing proxy",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16117,7 +17121,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-table-landing-silhouette",
@@ -16203,11 +17207,33 @@
       "title": "Prop release interruption",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_throw",
+        "prop_drop"
+      ],
+      "relatedReason": "Trace launch, interruption and separated-object collision. Check whether the actor still owns the object.",
+      "existingEvidence": [
+        {
+          "id": "prop_throw",
+          "name": "Air Mail",
+          "category": "prop",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16215,18 +17241,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-prop-collision-miss",
       "title": "Prop collision miss",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_throw",
+        "prop_drop"
+      ],
+      "relatedReason": "Trace launch, interruption and separated-object collision. Check whether the actor still owns the object.",
+      "existingEvidence": [
+        {
+          "id": "prop_throw",
+          "name": "Air Mail",
+          "category": "prop",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16234,18 +17282,40 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-prop-ownership-contest",
       "title": "Prop ownership contest",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_pickup",
+        "prop_drop"
+      ],
+      "relatedReason": "Review acquisition, retained ownership and release with two competing requests.",
+      "existingEvidence": [
+        {
+          "id": "prop_pickup",
+          "name": "Hardware Pickup",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16253,7 +17323,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-broken-prop-recovery",
@@ -16279,11 +17349,33 @@
       "title": "Prop carry transition",
       "style": "game-design",
       "category": "object",
-      "classification": "unresolved-semantic-gap",
+      "classification": "related-family-review",
       "exactNameReferences": [],
-      "relatedFamilyReferences": [],
-      "relatedReason": null,
-      "existingEvidence": [],
+      "relatedFamilyReferences": [
+        "prop_pickup",
+        "prop_drop"
+      ],
+      "relatedReason": "Review acquisition, retained ownership and release with two competing requests.",
+      "existingEvidence": [
+        {
+          "id": "prop_pickup",
+          "name": "Hardware Pickup",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        },
+        {
+          "id": "prop_drop",
+          "name": "Hardware Drop",
+          "category": "utility",
+          "status": "Context required",
+          "input": "Context required",
+          "animation": "Context required",
+          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+        }
+      ],
       "inspectionPaths": [
         "src/environment-moves.js",
         "src/prop-flight.js",
@@ -16291,7 +17383,7 @@
       ],
       "mechanicStatus": "not-established",
       "promotionStatus": "research-only",
-      "next": "Review terminology and existing category routes; determine equivalent, variant or distinct gap."
+      "next": "Compare related authority, input, pose and contact; classify equivalent, variant or distinct gap."
     },
     {
       "id": "research-game-design-surface-obstruction-refusal",
@@ -18156,10 +19248,10 @@
           "id": "tie_knee",
           "name": "Clinch Knee",
           "category": "clinch",
-          "status": "CPU observation",
-          "input": "Staged",
-          "animation": "Prior catalog frame",
-          "signoff": "Open · live pacing, input, replay, audio, GPU and device review"
+          "status": "Clinch batch",
+          "input": "Grab → Kick → Slam · facing relative · CHELSEA WHIPLASH",
+          "animation": "Playwright · windup, contact, reaction and release",
+          "signoff": "Visual review open"
         }
       ],
       "inspectionPaths": [

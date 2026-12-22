@@ -32,6 +32,10 @@ Research-only executable design examples:
 
 The probe does **not** decide actual contact, damage, collision, animation or reach. It demonstrates an explicit conservative preflight and refusal path. Its numerical limits are illustrative research validation ranges, not approved customization bounds.
 
+The optional `bodyFit.roles` array has one entry per participant in action order. Each entry can constrain shoulder width, upper arm, forearm, thigh and shin ratios independently with inclusive minimum and maximum values. Swap the same two bodies to check both directions. Optional `sceneFit.requiredAnchors` names the anchors the arena must supply in addition to its capabilities. A failed range identifies the role and dimension. A missing anchor identifies the required ID. A compatible result still requires a runtime fit test.
+
+Use the [paired motion index](research/combat-atlas/motion-index.csv) to flag reused samples and proxy actions before scheduling paired capture. The [research tests](../tools/tests/combat-motion-review.test.mjs) cover asymmetric fits, missing anchors, registry identity and selected equipment routes. Existing presets and player controls stay unchanged.
+
 ## 1. Data-driven move integration
 
 Each future move package needs a stable namespaced identifier, catalog version and rules epoch (independently versioned), original research ID, category, availability, native/contextual commands, role count, surface and capability requirements, phase markers, interruption and defense routes, per-contact ordinal, cost, recovery, rig/motion and asset references, rights and test evidence. Include explicit fallback or refusal. Avoid title-based semantics in runtime: the atlas uses lightweight name heuristics for illustration only; runtime must use authored capability and legal-context data. Alias and visual variant must point to canonical semantics rather than duplicate authority identity.
