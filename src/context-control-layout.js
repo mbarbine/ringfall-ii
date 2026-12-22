@@ -36,22 +36,22 @@ export function attachContextLayout(root) {
   const schedule=()=>{
     if(!closed&&!frame)frame=view.requestAnimationFrame(measure);
   };
-  const resize=new view.ResizeObserver(schedule);
-  for(const node of [root,fighters,clock,gym,tray,calls,director])if(node)resize.observe(node);
+  const resize=view.ResizeObserver && new view.ResizeObserver(schedule);
+  for(const node of [root,fighters,clock,gym,tray,calls,director])if(node)resize?.observe(node);
   const changes=new view.MutationObserver(records=>{
     if(records.some(record=>record.oldValue!==record.target.getAttribute(record.attributeName)))schedule();
   });
   changes.observe(root,{attributes:true,attributeFilter:['class','hidden'],attributeOldValue:true});
   for(const node of [gym,tray,calls,director])if(node)
     changes.observe(node,{attributes:true,attributeFilter:['hidden','class'],attributeOldValue:true});
-  compact.addEventListener('change',schedule);
+  compact.addEventListener?.('change',schedule);
   view.addEventListener('resize',schedule);
   schedule();
   return ()=>{
     closed=true;
     if(frame)view.cancelAnimationFrame(frame);
-    resize.disconnect();changes.disconnect();
-    compact.removeEventListener('change',schedule);
+    resize?.disconnect();changes.disconnect();
+    compact.removeEventListener?.('change',schedule);
     view.removeEventListener('resize',schedule);
   };
 }

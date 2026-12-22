@@ -39,6 +39,27 @@ a:focus-visible {
 [hidden] {
   display: none !important;
 }
+#desk-startup {
+  position: fixed;
+  inset: auto 5vw 5vh;
+  z-index: 1000;
+  margin: auto;
+  max-width: 34rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--gold);
+}
+#retry-desk {
+  color: var(--gold);
+  font-weight: bold;
+  padding: .6rem;
+}
 .mast {
   min-height: 62px;
   padding: 0 5vw;

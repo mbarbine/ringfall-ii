@@ -30,7 +30,9 @@ const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 const padThrow={button:8,since:39};
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 function currentPad() {
-  const pads = navigator.getGamepads?.();
+  let pads;
+  try { pads = navigator.getGamepads?.(); }
+  catch { return; } // A permissions policy can deny gamepads while keyboard and touch still work.
   if (!pads) return;
   for (let i = 0; i < pads.length; i++) {
     if (pads[i]) return pads[i];

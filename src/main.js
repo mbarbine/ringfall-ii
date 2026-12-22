@@ -230,10 +230,17 @@ function closeLocalReservations(){
 input.onClear=closeLocalReservations;
 const showCalls=attachCalls($("calls"),input);
 attachContextLayout($("game"));
-const music = new Audio("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
+// Keep background tracks off the critical path for a muted match desk.
+function track(url) {
+  const element = document.createElement("audio");
+  element.preload = "none";
+  element.src = url;
+  return element;
+}
+const music = track("/audio/hollow-point-ritual.ccd7b9b89eee.mp3");
 music.loop = true;
 music.volume = 0.1;
-const crowd = new Audio("/audio/frwf-crowd.ef8d497c5c43.mp3");
+const crowd = track("/audio/frwf-crowd.ef8d497c5c43.mp3");
 crowd.volume = 0.31;
 function paintAudio(){
   for(const id of ["audio","film-audio","live-audio"]){
@@ -3017,6 +3024,9 @@ $("gym-speed").onclick=()=>{
   if(gym){gym.rate=cycle([1,.5,.25],gym.rate);showGym();}
 };
 $("gym-exit").onclick=leave;
+$("desk").removeAttribute("inert");
+document.querySelector(".mast").removeAttribute("inert");
+$("desk-startup").hidden=true;
 const request=new URLSearchParams(location.search);
 const requestedQuick=request.get("quick");
 const requestedGym=gymLessons.find(l=>l.id===request.get("gym"));

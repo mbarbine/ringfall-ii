@@ -22,7 +22,12 @@
     <link rel="stylesheet" href="/src/seed-book.css" />
   </head>
   <body>
-    <header class="mast">
+    <aside id="desk-startup" role="status">
+      <span id="startup-message">Loading wrestlers and venues…</span>
+      <button type="button" id="retry-desk">Reload</button>
+      <noscript>Enable JavaScript to play Ringfall II.</noscript>
+    </aside>
+    <header class="mast" inert>
       <a href="#" id="home" aria-label="Ringfall II match desk"
         ><strong>FRWF</strong><span>RINGFALL <i>II</i></span></a
       >
@@ -34,7 +39,7 @@
       <button id="theme" data-theme-switch aria-label="Theme">◑ Fire</button>
       <button id="audio" aria-pressed="false">Sound off</button>
     </header>
-    <main id="desk">
+    <main id="desk" inert>
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow"><span></span> FRONT ROYAL WRESTLING FEDERATION</p>
@@ -575,6 +580,37 @@
       <button data-theme-switch aria-label="Theme">◑ Fire</button>
       <button class="primary" id="close-help">Back</button>
     </dialog>
+    <!-- Keep recovery independent of the game bundle. Static modules finish
+         before DOMContentLoaded, including when a dependency fails to load. -->
+    <script>
+      (() => {
+        const status = document.getElementById("desk-startup");
+        const retry = document.getElementById("retry-desk");
+        const url = new URL(location.href);
+        const retried = url.searchParams.has("_deskRetry");
+        retry.onclick = () => location.reload();
+        document.addEventListener("DOMContentLoaded", () => {
+          if (status.hidden) {
+            if (retried) {
+              url.searchParams.delete("_deskRetry");
+              history.replaceState(history.state, "", url);
+            }
+            return;
+          }
+          if (!retried && /^https?:$/.test(url.protocol)) {
+            url.searchParams.set("_deskRetry", "1");
+            location.replace(url);
+            return;
+          }
+          const blocked = performance.getEntriesByType("resource").some(entry =>
+            entry.responseStatus === 403 && /\.js(?:\?|$)/.test(entry.name));
+          status.setAttribute("role", "alert");
+          document.getElementById("startup-message").textContent = blocked
+            ? "A game script was blocked (403). Reload to try again."
+            : "The match desk couldn’t start. Check your connection and reload.";
+        }, { once: true });
+      })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

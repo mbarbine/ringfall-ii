@@ -104,8 +104,14 @@ export class Arena {
     this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
     this.budget = frameBudget(this.touchDisplay.matches);
     this.pixelCap = this.budget.cap;
-    this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(canvas);
+    const resize = () => this.resize();
+    if (typeof ResizeObserver === "function") {
+      this.observer = new ResizeObserver(resize);
+      this.observer.observe(canvas);
+    } else {
+      window.addEventListener("resize", resize);
+      this.observer = {disconnect: () => window.removeEventListener("resize", resize)};
+    }
     this.resize();
   }
   venueAnisotropy(){
