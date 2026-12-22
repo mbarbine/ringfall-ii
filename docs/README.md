@@ -45,7 +45,7 @@ All future architecture is owner-gated. The current state and freeze requirement
 | Product and leads | [1.0 execution roadmap](UNLEASHED-1.0-EXECUTION-ROADMAP.md), [current state / 0–20 gaps](CURRENT-STATE.md), [original roadmap](UNLEASHED-ROADMAP-0-20.md) |
 | Engineers | [Architecture](ARCHITECTURE.md), [Cloudflare](CLOUDFLARE-ARCHITECTURE.md), [contributing](../CONTRIBUTING.md) |
 | Development agents | [AGENTS](../AGENTS.md), [agentic development](AGENTIC-DEVELOPMENT.md) |
-| QA / creative reviewers | [Testing and Playwright](TESTING.md), [gameplay coverage](GAMEPLAY-COVERAGE.md), [visual review](VISUAL-REVIEW.md), [evidence](evidence/README.md) |
+| QA / creative reviewers | [Testing and Playwright](TESTING.md), [gameplay coverage](GAMEPLAY-COVERAGE.md), [visual review](VISUAL-REVIEW.md), [HTML review archive](evidence/reviews/README.md), [evidence](evidence/README.md) |
 | FRWF performers / art team | [Capture and photography](FRWF-CAPTURE-PRODUCTION.md), [cinema generator](../tools/cinema-assets/README.md) |
 | Operations / release | [Operations](operations.md), [qualification](UNLEASHED-QUALIFICATION.md), [tools](../tools/README.md) |
 

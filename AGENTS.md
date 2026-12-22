@@ -16,6 +16,7 @@ Read [docs hub](docs/README.md), [blockers](docs/CURRENT-STATE.md), [execution b
 
 The direction is superhuman wrestling in a believable Front Royal, Virginia. Keep gravity, balance, light, contact and human reactions legible, even on an exaggerated move. Preserve each wrestler's identity, gear coverage, familiar moves and local controls.
 
+- Archive finished HTML reviews in [the review archive](docs/evidence/reviews/README.md) with provenance, offline playback checks and checksums. Keep private links and raw captures out of the repository.
 - Use actual replay frames to evaluate motion. Check the approach, first contact, load, release, fall and recovery, from each side and at slow speed. Include prone, ringside and crowded angles.
 - Tie blood, bruises, sweat, fabric damage and venue reactions to match events. Keep the blood switch, reduced motion and performance choices effective. Keep simulation and room clocks independent of local camera, lighting and time controls.
 - Give spectators stable individual characteristics and varied responses. A replay should reproduce the same booking. Check that the audience never obscures a landing.

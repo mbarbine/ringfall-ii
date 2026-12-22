@@ -1,5 +1,7 @@
 # Visual quality review and picture library
 
+[Browse and export HTML reviews](evidence/reviews/README.md) covering strikes, defense, grapples, ringside and wrestler presentation.
+
 Existing repository images illustrate review workflow, not a fresh game capture or 1.0 proof.
 
 | Earlier archived frame | Subsequent archived frame |

@@ -1,0 +1,2 @@
+FRWF2-*.html -text -diff
+frames/*.js -text -diff

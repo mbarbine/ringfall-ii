@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>FRWF II · Ringwear study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101318;color:#f7f3e9;font:15px/1.45 system-ui,sans-serif;--accent:#a5efd7;--line:#3e464e}
+main{width:min(1140px,95%);margin:0 auto;padding:clamp(14px,3vh,32px) 0}
+header,.toolbar,.controls,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:16px}
+.brand,figcaption,.meta,small{font:700 12px/1.35 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase}
+.brand,b{color:var(--accent)}
+.meta,small{color:#bbc4cc}
+h1{font:italic 900 clamp(30px,4vw,50px)/1.03 Arial,sans-serif;letter-spacing:-.045em;margin:6px 0 0}
+button,select{min-height:40px;background:#1c222a;color:inherit;border:1px solid #47505c;font:inherit;border-radius:6px;padding:7px 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed="true"],#play{color:#0e2422;background:var(--accent);border-color:var(--accent);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffbe6e;outline-offset:3px}
+select{max-width:100%;min-width:0;width:min(350px,100%);font-weight:bold}
+.toolbar{justify-content:space-between;margin:16px 0}
+.row{gap:6px}
+.controls{padding:0 0 14px;gap:7px}
+.controls button{min-height:34px;font-size:14px;padding:5px 12px}
+.controls button[aria-pressed="true"]{background:#f4dfb6;border-color:transparent}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+figure{margin:0;overflow:hidden;background:#242932;border-radius:7px}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:10px 14px;background:#353b44;color:#f1f3f5}
+figure+figure figcaption{color:var(--accent);background:#1f423f}
+img{width:100%;height:clamp(320px,57vh,600px);object-fit:contain;display:block}
+.wide img{height:auto}
+footer{margin:15px 0 0;justify-content:space-between}
+p{margin:4px 0;color:#d4dbe1;max-width:80ch}
+input{flex:1;min-width:90px;accent-color:var(--accent)}
+#readout{font-variant-numeric:tabular-nums}
+#reverse{margin-left:auto}
+[hidden]{display:none}
+@media(max-width:800px){.wide{grid-template-columns:1fr}img{height:auto}.pair{gap:4px}.meta{display:none}figcaption{font-size:10px;padding:7px}.toolbar{margin:10px 0}.row{width:100%}.row button{flex:1;font-size:13px;padding:6px}select{width:100%}.controls button{font-size:13px;padding:4px 9px}#reverse{margin:0}footer{gap:3px}}
+</style></head>
+<body><main>
+<header><div><div class="brand">FRWF II &nbsp; / &nbsp; Wardrobe</div>
+<h1>Ringwear in motion</h1></div>
+<div class="meta" id="count"></div></header>
+<div class="toolbar"><nav class="row" aria-label="Study">
+<button data-mode="pose">Roster</button><button data-mode="motion">Kick</button><button data-mode="slam">Slam</button><button data-mode="arena">Arena</button></nav>
+<select id="who" aria-label="Wrestler"></select></div>
+<div id="choose" class="controls"></div>
+<div id="scrub" class="controls" hidden><button id="play">Play at ¼ speed</button>
+<input type="range" min="0" max="19" value="6" id="tick" aria-label="Kick frame"><span id="readout"></span></div>
+<div class="pair" id="pair">
+<figure><figcaption>Before <span class="meta">Base kit</span></figcaption><img id="base" alt="Previous gear"></figure>
+<figure><figcaption>After <span>Fitted cloth</span></figcaption><img id="cloth" alt="Fitted cloth"></figure>
+</div>
+<footer><div><b id="focus"></b><p id="note"></p></div><small>Playwright · WebGL<br>Matched cameras</small></footer>
+<noscript>Open this file in a browser with JavaScript enabled to view the captured frames.</noscript>
+</main>
+<script src="frames/FRWF2-Ringwear-1.js"></script>
+<script src="frames/FRWF2-Ringwear-2.js"></script>
+<script>
+const {frames,names}={"frames":{"chad-ready":[frwfFrames1[0],frwfFrames1[1]],"chad-back":[frwfFrames1[2],frwfFrames1[3]],"chad-salute":[frwfFrames1[4],frwfFrames1[5]],"chad-motion-0":[frwfFrames1[6],frwfFrames1[7]],"chad-motion-2":[frwfFrames1[8],frwfFrames1[9]],"chad-motion-4":[frwfFrames1[10],frwfFrames1[11]],"chad-motion-6":[frwfFrames1[12],frwfFrames1[13]],"chad-motion-8":[frwfFrames1[14],frwfFrames1[15]],"chad-motion-10":[frwfFrames1[16],frwfFrames1[17]],"chad-motion-12":[frwfFrames1[18],frwfFrames1[19]],"chad-kick":[frwfFrames1[20],frwfFrames1[21]],"chad-motion-14":[frwfFrames1[22],frwfFrames1[23]],"chad-motion-16":[frwfFrames1[24],frwfFrames1[25]],"chad-motion-18":[frwfFrames1[26],frwfFrames1[27]],"chad-motion-20":[frwfFrames1[28],frwfFrames1[29]],"chad-motion-22":[frwfFrames1[30],frwfFrames1[31]],"chad-motion-24":[frwfFrames1[32],frwfFrames1[33]],"chad-motion-26":[frwfFrames1[34],frwfFrames1[35]],"chad-motion-28":[frwfFrames1[36],frwfFrames1[37]],"chad-motion-30":[frwfFrames1[38],frwfFrames1[39]],"chad-motion-32":[frwfFrames1[40],frwfFrames1[41]],"chad-motion-34":[frwfFrames1[42],frwfFrames1[43]],"chad-motion-36":[frwfFrames1[44],frwfFrames1[45]],"chad-motion-38":[frwfFrames1[46],frwfFrames1[47]],"chad-tie":[frwfFrames1[48],frwfFrames1[49]],"chad-tie-reverse":[frwfFrames1[50],frwfFrames1[51]],"chad-load":[frwfFrames1[52],frwfFrames1[53]],"chad-load-reverse":[frwfFrames1[54],frwfFrames1[55]],"chad-lift":[frwfFrames1[56],frwfFrames1[57]],"chad-lift-reverse":[frwfFrames1[58],frwfFrames1[59]],"chad-release":[frwfFrames1[60],frwfFrames1[61]],"chad-release-reverse":[frwfFrames1[62],frwfFrames1[63]],"chad-fall":[frwfFrames1[64],frwfFrames1[65]],"chad-fall-reverse":[frwfFrames1[66],frwfFrames1[67]],"chad-impact":[frwfFrames1[68],frwfFrames1[69]],"chad-impact-reverse":[frwfFrames1[70],frwfFrames1[71]],"chad-recover":[frwfFrames1[72],frwfFrames1[73]],"chad-recover-reverse":[frwfFrames1[74],frwfFrames1[75]],"holly_claw-ready":[frwfFrames1[76],frwfFrames1[77]],"holly_claw-back":[frwfFrames1[78],frwfFrames1[79]],"holly_claw-salute":[frwfFrames1[80],frwfFrames1[81]],"holly_claw-kick":[frwfFrames1[82],frwfFrames1[83]],"chad_young-ready":[frwfFrames1[84],frwfFrames1[85]],"chad_young-back":[frwfFrames1[86],frwfFrames1[87]],"chad_young-salute":[frwfFrames1[88],frwfFrames1[89]],"chad_young-kick":[frwfFrames1[90],frwfFrames1[91]],"dale-ready":[frwfFrames1[92],frwfFrames1[93]],"dale-back":[frwfFrames1[94],frwfFrames1[95]],"dale-salute":[frwfFrames1[96],frwfFrames1[97]],"dale-kick":[frwfFrames1[98],frwfFrames1[99]],"dale_young-ready":[frwfFrames1[100],frwfFrames1[101]],"dale_young-back":[frwfFrames1[102],frwfFrames1[103]],"dale_young-salute":[frwfFrames1[104],frwfFrames1[105]],"dale_young-kick":[frwfFrames1[106],frwfFrames1[107]],"thomas-ready":[frwfFrames1[108],frwfFrames1[109]],"thomas-back":[frwfFrames1[110],frwfFrames1[111]],"thomas-salute":[frwfFrames1[112],frwfFrames1[113]],"thomas-motion-0":[frwfFrames1[114],frwfFrames1[115]],"thomas-motion-2":[frwfFrames1[116],frwfFrames1[117]],"thomas-motion-4":[frwfFrames1[118],frwfFrames1[119]],"thomas-motion-6":[frwfFrames1[120],frwfFrames1[121]],"thomas-motion-8":[frwfFrames1[122],frwfFrames1[123]],"thomas-motion-10":[frwfFrames1[124],frwfFrames1[125]],"thomas-motion-12":[frwfFrames1[126],frwfFrames1[127]],"thomas-kick":[frwfFrames1[128],frwfFrames1[129]],"thomas-motion-14":[frwfFrames1[130],frwfFrames1[131]],"thomas-motion-16":[frwfFrames1[132],frwfFrames1[133]],"thomas-motion-18":[frwfFrames1[134],frwfFrames1[135]],"thomas-motion-20":[frwfFrames1[136],frwfFrames1[137]],"thomas-motion-22":[frwfFrames1[138],frwfFrames1[139]],"thomas-motion-24":[frwfFrames1[140],frwfFrames1[141]],"thomas-motion-26":[frwfFrames1[142],frwfFrames1[143]],"thomas-motion-28":[frwfFrames1[144],frwfFrames1[145]],"thomas-motion-30":[frwfFrames1[146],frwfFrames1[147]],"thomas-motion-32":[frwfFrames1[148],frwfFrames1[149]],"thomas-motion-34":[frwfFrames1[150],frwfFrames1[151]],"thomas-motion-36":[frwfFrames1[152],frwfFrames1[153]],"thomas-motion-38":[frwfFrames1[154],frwfFrames1[155]],"thomas-tie":[frwfFrames1[156],frwfFrames1[157]],"thomas-tie-reverse":[frwfFrames1[158],frwfFrames1[159]],"thomas-load":[frwfFrames1[160],frwfFrames1[161]],"thomas-load-reverse":[frwfFrames1[162],frwfFrames1[163]],"thomas-lift":[frwfFrames1[164],frwfFrames1[165]],"thomas-lift-reverse":[frwfFrames1[166],frwfFrames1[167]],"thomas-release":[frwfFrames1[168],frwfFrames1[169]],"thomas-release-reverse":[frwfFrames1[170],frwfFrames1[171]],"thomas-fall":[frwfFrames1[172],frwfFrames1[173]],"thomas-fall-reverse":[frwfFrames1[174],frwfFrames1[175]],"thomas-impact":[frwfFrames1[176],frwfFrames1[177]],"thomas-impact-reverse":[frwfFrames1[178],frwfFrames1[179]],"thomas-recover":[frwfFrames1[180],frwfFrames1[181]],"thomas-recover-reverse":[frwfFrames1[182],frwfFrames1[183]],"atlas-ready":[frwfFrames1[184],frwfFrames1[185]],"atlas-back":[frwfFrames1[186],frwfFrames1[187]],"atlas-salute":[frwfFrames1[188],frwfFrames1[189]],"atlas-kick":[frwfFrames1[190],frwfFrames1[191]],"sonny-ready":[frwfFrames1[192],frwfFrames1[193]],"sonny-back":[frwfFrames1[194],frwfFrames1[195]],"sonny-salute":[frwfFrames1[196],frwfFrames1[197]],"sonny-kick":[frwfFrames1[198],frwfFrames1[199]],"sonny_young-ready":[frwfFrames1[200],frwfFrames1[201]],"sonny_young-back":[frwfFrames1[202],frwfFrames1[203]],"sonny_young-salute":[frwfFrames1[204],frwfFrames1[205]],"sonny_young-kick":[frwfFrames1[206],frwfFrames1[207]],"wrecking_ball-ready":[frwfFrames1[208],frwfFrames1[209]],"wrecking_ball-back":[frwfFrames1[210],frwfFrames1[211]],"wrecking_ball-salute":[frwfFrames1[212],frwfFrames1[213]],"wrecking_ball-kick":[frwfFrames1[214],frwfFrames1[215]],"steve-ready":[frwfFrames1[216],frwfFrames1[217]],"steve-back":[frwfFrames1[218],frwfFrames1[219]],"steve-salute":[frwfFrames1[220],frwfFrames1[221]],"steve-kick":[frwfFrames1[222],frwfFrames1[223]],"vex-ready":[frwfFrames1[224],frwfFrames1[225]],"vex-back":[frwfFrames1[226],frwfFrames1[227]],"vex-salute":[frwfFrames1[228],frwfFrames1[229]],"vex-kick":[frwfFrames1[230],frwfFrames1[231]],"john-ready":[frwfFrames1[232],frwfFrames1[233]],"john-back":[frwfFrames1[234],frwfFrames1[235]],"john-salute":[frwfFrames1[236],frwfFrames1[237]],"john-kick":[frwfFrames1[238],frwfFrames1[239]],"justin-ready":[frwfFrames1[240],frwfFrames1[241]],"justin-back":[frwfFrames1[242],frwfFrames1[243]],"justin-salute":[frwfFrames1[244],frwfFrames1[245]],"justin-kick":[frwfFrames1[246],frwfFrames1[247]],"mondo-ready":[frwfFrames1[248],frwfFrames1[249]],"mondo-back":[frwfFrames1[250],frwfFrames1[251]],"mondo-salute":[frwfFrames1[252],frwfFrames1[253]],"mondo-motion-0":[frwfFrames1[254],frwfFrames1[255]],"mondo-motion-2":[frwfFrames1[256],frwfFrames1[257]],"mondo-motion-4":[frwfFrames1[258],frwfFrames1[259]],"mondo-motion-6":[frwfFrames1[260],frwfFrames1[261]],"mondo-motion-8":[frwfFrames1[262],frwfFrames1[263]],"mondo-motion-10":[frwfFrames1[264],frwfFrames1[265]],"mondo-motion-12":[frwfFrames1[266],frwfFrames1[267]],"mondo-kick":[frwfFrames1[268],frwfFrames1[269]],"mondo-motion-14":[frwfFrames1[270],frwfFrames1[271]],"mondo-motion-16":[frwfFrames1[272],frwfFrames1[273]],"mondo-motion-18":[frwfFrames1[274],frwfFrames1[275]],"mondo-motion-20":[frwfFrames1[276],frwfFrames1[277]],"mondo-motion-22":[frwfFrames1[278],frwfFrames1[279]],"mondo-motion-24":[frwfFrames1[280],frwfFrames1[281]],"mondo-motion-26":[frwfFrames1[282],frwfFrames1[283]],"mondo-motion-28":[frwfFrames1[284],frwfFrames1[285]],"mondo-motion-30":[frwfFrames1[286],frwfFrames1[287]],"mondo-motion-32":[frwfFrames1[288],frwfFrames1[289]],"mondo-motion-34":[frwfFrames1[290],frwfFrames1[291]],"mondo-motion-36":[frwfFrames1[292],frwfFrames1[293]],"mondo-motion-38":[frwfFrames1[294],frwfFrames1[295]],"nova-ready":[frwfFrames1[296],frwfFrames2[0]],"nova-back":[frwfFrames2[1],frwfFrames2[2]],"nova-salute":[frwfFrames2[3],frwfFrames2[4]],"nova-kick":[frwfFrames2[5],frwfFrames2[6]],"gil-ready":[frwfFrames2[7],frwfFrames2[8]],"gil-back":[frwfFrames2[9],frwfFrames2[10]],"gil-salute":[frwfFrames2[11],frwfFrames2[12]],"gil-kick":[frwfFrames2[13],frwfFrames2[14]],"josh-ready":[frwfFrames2[15],frwfFrames2[16]],"josh-back":[frwfFrames2[17],frwfFrames2[18]],"josh-salute":[frwfFrames2[19],frwfFrames2[20]],"josh-kick":[frwfFrames2[21],frwfFrames2[22]],"chelsea-ready":[frwfFrames2[23],frwfFrames2[24]],"chelsea-back":[frwfFrames2[25],frwfFrames2[26]],"chelsea-salute":[frwfFrames2[27],frwfFrames2[28]],"chelsea-kick":[frwfFrames2[29],frwfFrames2[30]],"chelsea-tie":[frwfFrames2[31],frwfFrames2[32]],"chelsea-tie-reverse":[frwfFrames2[33],frwfFrames2[34]],"chelsea-load":[frwfFrames2[35],frwfFrames2[36]],"chelsea-load-reverse":[frwfFrames2[37],frwfFrames2[38]],"chelsea-lift":[frwfFrames2[39],frwfFrames2[40]],"chelsea-lift-reverse":[frwfFrames2[41],frwfFrames2[42]],"chelsea-release":[frwfFrames2[43],frwfFrames2[44]],"chelsea-release-reverse":[frwfFrames2[45],frwfFrames2[46]],"chelsea-fall":[frwfFrames2[47],frwfFrames2[48]],"chelsea-fall-reverse":[frwfFrames2[49],frwfFrames2[50]],"chelsea-impact":[frwfFrames2[51],frwfFrames2[52]],"chelsea-impact-reverse":[frwfFrames2[53],frwfFrames2[54]],"chelsea-recover":[frwfFrames2[55],frwfFrames2[56]],"chelsea-recover-reverse":[frwfFrames2[57],frwfFrames2[58]],"brick-ready":[frwfFrames2[59],frwfFrames2[60]],"brick-back":[frwfFrames2[61],frwfFrames2[62]],"brick-salute":[frwfFrames2[63],frwfFrames2[64]],"brick-kick":[frwfFrames2[65],frwfFrames2[66]],"britt-ready":[frwfFrames2[67],frwfFrames2[68]],"britt-back":[frwfFrames2[69],frwfFrames2[70]],"britt-salute":[frwfFrames2[71],frwfFrames2[72]],"britt-kick":[frwfFrames2[73],frwfFrames2[74]],"beer_bandit_bill-ready":[frwfFrames2[75],frwfFrames2[76]],"beer_bandit_bill-back":[frwfFrames2[77],frwfFrames2[78]],"beer_bandit_bill-salute":[frwfFrames2[79],frwfFrames2[80]],"beer_bandit_bill-motion-0":[frwfFrames2[81],frwfFrames2[82]],"beer_bandit_bill-motion-2":[frwfFrames2[83],frwfFrames2[84]],"beer_bandit_bill-motion-4":[frwfFrames2[85],frwfFrames2[86]],"beer_bandit_bill-motion-6":[frwfFrames2[87],frwfFrames2[88]],"beer_bandit_bill-motion-8":[frwfFrames2[89],frwfFrames2[90]],"beer_bandit_bill-motion-10":[frwfFrames2[91],frwfFrames2[92]],"beer_bandit_bill-motion-12":[frwfFrames2[93],frwfFrames2[94]],"beer_bandit_bill-kick":[frwfFrames2[95],frwfFrames2[96]],"beer_bandit_bill-motion-14":[frwfFrames2[97],frwfFrames2[98]],"beer_bandit_bill-motion-16":[frwfFrames2[99],frwfFrames2[100]],"beer_bandit_bill-motion-18":[frwfFrames2[101],frwfFrames2[102]],"beer_bandit_bill-motion-20":[frwfFrames2[103],frwfFrames2[104]],"beer_bandit_bill-motion-22":[frwfFrames2[105],frwfFrames2[106]],"beer_bandit_bill-motion-24":[frwfFrames2[107],frwfFrames2[108]],"beer_bandit_bill-motion-26":[frwfFrames2[109],frwfFrames2[110]],"beer_bandit_bill-motion-28":[frwfFrames2[111],frwfFrames2[112]],"beer_bandit_bill-motion-30":[frwfFrames2[113],frwfFrames2[114]],"beer_bandit_bill-motion-32":[frwfFrames2[115],frwfFrames2[116]],"beer_bandit_bill-motion-34":[frwfFrames2[117],frwfFrames2[118]],"beer_bandit_bill-motion-36":[frwfFrames2[119],frwfFrames2[120]],"beer_bandit_bill-motion-38":[frwfFrames2[121],frwfFrames2[122]],"beer_bandit_bill-tie":[frwfFrames2[123],frwfFrames2[124]],"beer_bandit_bill-tie-reverse":[frwfFrames2[125],frwfFrames2[126]],"beer_bandit_bill-load":[frwfFrames2[127],frwfFrames2[128]],"beer_bandit_bill-load-reverse":[frwfFrames2[129],frwfFrames2[130]],"beer_bandit_bill-lift":[frwfFrames2[131],frwfFrames2[132]],"beer_bandit_bill-lift-reverse":[frwfFrames2[133],frwfFrames2[134]],"beer_bandit_bill-release":[frwfFrames2[135],frwfFrames2[136]],"beer_bandit_bill-release-reverse":[frwfFrames2[137],frwfFrames2[138]],"beer_bandit_bill-fall":[frwfFrames2[139],frwfFrames2[140]],"beer_bandit_bill-fall-reverse":[frwfFrames2[141],frwfFrames2[142]],"beer_bandit_bill-impact":[frwfFrames2[143],frwfFrames2[144]],"beer_bandit_bill-impact-reverse":[frwfFrames2[145],frwfFrames2[146]],"beer_bandit_bill-recover":[frwfFrames2[147],frwfFrames2[148]],"beer_bandit_bill-recover-reverse":[frwfFrames2[149],frwfFrames2[150]],"beer_bandit_ted-ready":[frwfFrames2[151],frwfFrames2[152]],"beer_bandit_ted-back":[frwfFrames2[153],frwfFrames2[154]],"beer_bandit_ted-salute":[frwfFrames2[155],frwfFrames2[156]],"beer_bandit_ted-kick":[frwfFrames2[157],frwfFrames2[158]],"bout-entrance":[frwfFrames2[159],frwfFrames2[160]],"bout-ready":[frwfFrames2[161],frwfFrames2[162]],"bout-finish":[frwfFrames2[163],frwfFrames2[164]],"bout-reduced":[frwfFrames2[165],frwfFrames2[166]]},"names":{"chad":"CHAD “THE CLAW” KINSEY","holly_claw":"HOLLY CLAW","chad_young":"YOUNG CHAD “THE CLAW” KINSEY","dale":"DALE DAMAGE","dale_young":"YOUNG DALE DAMAGE","thomas":"THOMAS “DOUBLE H” MORSE","atlas":"UFO MARK","sonny":"SONNY SIXXSHOT","sonny_young":"YOUNG SONNY SIXXSHOT","wrecking_ball":"THE WRECKING BALL","steve":"STEVE “STRIKING LIGHTNING” LEWBALLIN","vex":"HUPMAN","john":"JOHN “THE TRAIN” THUNDAS","justin":"JUSTIN “THE CHEF” COOK","mondo":"MONDO","nova":"ROB RAGE","gil":"G.I. JIL","josh":"JOSH “THE ENFORCER”","chelsea":"CHELSEA WHIPLASH","brick":"MIKE MCMAHAN","britt":"ANASTASIA BRITT","beer_bandit_bill":"BEER BANDIT BILL","beer_bandit_ted":"BEER BANDIT TED"}};
+const $=id=>document.getElementById(id);
+const labels={
+ pose:{ready:'Ready',salute:'Entrance',back:'Back',kick:'High kick'},
+ slam:{tie:'Tie-up',load:'Load',lift:'Lift',release:'Release',fall:'Fall',impact:'Impact',recover:'Recovery'},
+ arena:{entrance:'Entrance',ready:'Bell',finish:'Pinfall',reduced:'Reduced motion'}
+};
+const notes={
+ ready:'Look along the shirt hem and the waistband. Small folds bridge the abdomen and sit away from the tights.',
+ salute:'Follow the pull from each shoulder to the hem. The stretched side straightens as the arm rises.',
+ back:'Check the shoulder blades, back print and side seams as the wrestler raises their guard.',
+ kick:'The near hip shortens the front panel. Folds gather above the thigh and the opposite side pulls taut.',
+ motion:'Drag through the kick to watch the hem shift against the waistband. Each step advances two game ticks.',
+ slam:'Inspect the fabric where the bodies meet and then separate. Switch angles to check the receiver’s back and waist.',
+ arena:'Beer Bandit Bill and Thomas “Double H” Morse at Turkey Dome. The last view uses the performance setting with blood off.'
+};
+let mode='pose',id='thomas',view='ready',reverse=false,timer;
+$('count').textContent=Object.keys(names).length+' wrestlers   /   '+Object.keys(frames).length+' paired views';
+function stop(){
+ clearInterval(timer);timer=undefined;$('play').textContent='Play at ¼ speed';
+}
+function paint(){
+ const shot=mode==='motion'?'motion-'+(2*Number($('tick').value)):view+(reverse?'-reverse':'');
+ const name=mode==='arena'?'Bill / Morse':names[id];
+ const key=(mode==='arena'?'bout':id)+'-'+shot;
+ const [before,after]=frames[key];
+ $('base').src='data:image/webp;base64,'+before;
+ $('cloth').src='data:image/webp;base64,'+after;
+ $('base').alt=name+' · '+shot+' · before';
+ $('cloth').alt=name+' · '+shot+' · fitted cloth';
+ $('readout').textContent='Tick '+(1+2*Number($('tick').value))+' / 39';
+ $('focus').textContent=mode==='slam'?name+' vs. '+names[id==='thomas'?'beer_bandit_bill':'thomas']:name;
+ $('note').textContent=notes[mode]||notes[view];
+ for(const b of document.querySelectorAll('[data-shot]'))b.setAttribute('aria-pressed',b.dataset.shot===view);
+}
+function select(next){
+ stop();mode=next;reverse=false;
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ $('pair').classList.toggle('wide',mode==='slam'||mode==='arena');
+ const choose=$('choose'),who=$('who');
+ who.replaceChildren();who.hidden=mode==='arena';
+ if(!who.hidden){
+   const key=mode==='slam'?'load':mode==='motion'?'motion-0':'ready';
+   for(const [value,title] of Object.entries(names))if(frames[value+'-'+key])who.add(new Option(title,value));
+   if(!frames[id+'-'+key])id='thomas';
+   who.value=id;
+ }
+ choose.replaceChildren();choose.hidden=mode==='motion';$('scrub').hidden=!choose.hidden;
+ if(!choose.hidden){
+   view=Object.keys(labels[mode])[0];
+   for(const [shot,title] of Object.entries(labels[mode])){
+     const b=document.createElement('button');b.dataset.shot=shot;b.textContent=title;
+     b.onclick=()=>{view=shot;paint()};choose.append(b);
+   }
+   if(mode==='slam'){
+     const b=document.createElement('button');b.id='reverse';b.textContent='Reverse angle';b.setAttribute('aria-pressed','false');
+     b.onclick=()=>{reverse=!reverse;b.setAttribute('aria-pressed',reverse);paint()};choose.append(b);
+   }
+ }
+ paint();
+}
+$('who').onchange=()=>{stop();id=$('who').value;paint()};
+$('tick').oninput=()=>{stop();paint()};
+$('play').onclick=()=>{
+ if(timer)return stop();
+ $('play').textContent='Pause';
+ timer=setInterval(()=>{$('tick').value=(Number($('tick').value)+1)%20;paint()},1000/7.5);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>select(b.dataset.mode);
+select(mode);
+</script></body></html>
