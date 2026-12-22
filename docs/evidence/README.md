@@ -1,5 +1,7 @@
 # Evidence library
 
+[Kinetic pickups and portrait camera](kinetic-pickups.md) shows the paired releases, the phone landing fix and the crowd rendering measurements.
+
 [Wrestler expressions from the bell to the finish](face-performance.md) covers opening comparisons, 1,000 facial studies, seeded rematches and the FRWF1 archive.
 
 [Visual index](index.html) · [Signature finishers](signatures.html) · [Aerial landings](landings.html) · [Impact methods and gaps](impact-review.md) · [Mounted combat](ride.html) · [Rope exchanges](ropes.html) · [Rope and mount methods](rope-review.md) · [Rear releases](rear.html) · [Rear methods](rear-review.md) · [Inside the grip](clinch.html) · [Clinch methods](clinch-review.md) · [Throw and collision review](continuity.html) · [Continuity methods](continuity-review.md) · [Reversals and combos](exchange.html) · [Exchange methods](exchange-review.md) · [Running and flight](flight.html) · [Flight methods](flight-review.md) · [Quality viewer](quality.html) · [Move quality CSV](move-quality.csv) · [Corner films](aerial.html) · [Aerial review](aerial-review.md) · [Ground review](ground-review.md) · [Contact review](contact-review.md) · [Roster move audit](roster-move-audit.md) · [Roster atlas](roster-atlas.md).

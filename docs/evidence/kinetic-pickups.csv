@@ -1,0 +1,17 @@
+action,receiver,owner_slot,route,lift_tick,event_tick,support_samples,head_before_mm,head_after_mm,hip_before_mm,hip_after_mm,hand_before_mm,hand_after_mm,support_before_mm,support_after_mm,low_before_mm,low_after_mm,settle_before_mm,settle_after_mm
+signature_atlas,chelsea,0,rear,44,103,0,229,229,209,209,190,190,0,0,176,275,17,17
+signature_atlas,chelsea,1,rear,44,103,0,229,229,209,209,190,190,0,0,176,275,17,17
+signature_atlas,wrecking_ball,0,rear,44,103,0,257,257,238,238,207,207,0,0,253,366,16,16
+signature_atlas,wrecking_ball,1,rear,44,103,0,257,257,238,238,202,202,0,0,253,366,16,16
+signature_wrecking_ball,chelsea,0,standing,63,118,22,269,224,204,158,216,216,0,0,253,253,14,14
+signature_wrecking_ball,chelsea,0,front,30,75,16,327,273,249,193,220,205,0,0,253,253,17,18
+signature_wrecking_ball,chelsea,0,floor,63,118,22,270,224,204,158,216,216,0,0,253,253,14,14
+signature_wrecking_ball,chelsea,1,standing,63,118,22,269,224,204,158,197,190,0,0,253,253,14,14
+signature_wrecking_ball,chelsea,1,front,30,75,16,327,273,249,193,220,205,0,0,253,253,17,18
+signature_wrecking_ball,chelsea,1,floor,63,118,22,270,224,204,158,193,193,0,0,253,253,15,14
+signature_wrecking_ball,atlas,0,standing,63,118,22,308,253,231,179,195,185,0,0,351,351,15,14
+signature_wrecking_ball,atlas,0,front,30,75,16,374,309,282,218,219,203,0,0,312,312,19,17
+signature_wrecking_ball,atlas,0,floor,63,118,22,308,253,231,179,192,192,0,0,347,347,15,14
+signature_wrecking_ball,atlas,1,standing,63,118,22,308,253,231,179,195,173,0,0,351,351,15,14
+signature_wrecking_ball,atlas,1,front,30,75,16,374,309,282,218,219,203,0,0,312,312,19,17
+signature_wrecking_ball,atlas,1,floor,63,118,22,308,253,231,179,177,177,0,0,347,347,15,14
