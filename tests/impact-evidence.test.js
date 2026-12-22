@@ -24,3 +24,21 @@ test('event gaps remain visible after rolling-page eviction and reset is indepen
  const r=a.report();assert.equal(r.missing,4);assert.equal(r.observed,3);assert.equal(r.hitLoss,6);
  r.hitLoss=200;assert.equal(a.report().hitLoss,6);a.reset();assert.equal(a.report().observed,0);assert.equal(a.report().missing,0);
 });
+test('a changed observed outcome or loss is counted once without rewriting damage totals',()=>{
+ const a=createImpactEvidence(),e=hit(1,5);a.observe([e]);
+ e.outcome='miss';a.observe([e]);a.observe([e]);e.loss=7;a.observe([e]);
+ const r=a.report();assert.equal(r.mutations,1);assert.equal(r.hitLoss,5);assert.equal(r.otherLoss,0);assert.equal(r.observed,1);
+});
+test('changed participant, move or invalid amount cannot hide behind a duplicate serial',()=>{
+ const a=createImpactEvidence(),first=hit(1,5),second=hit(2,NaN);
+ a.observe([first,{...first,defender:0},second]);
+ a.observe([{...first,move:'jab'},{...second,loss:null}]);
+ const r=a.report();assert.equal(r.mutations,2);assert.equal(r.duplicates,1);assert.equal(r.invalidLoss,1);
+});
+test('overlapping pages preserve original values with bounded retention and a clean rematch',()=>{
+ const a=createImpactEvidence();
+ for(let n=1;n<=100;n++)a.observe(Array.from({length:Math.min(n,24)},(_,i)=>hit(n-Math.min(n,24)+i+1,1)));
+ assert.equal(a.report().mutations,0);assert.equal(a.report().hitLoss,100);
+ a.observe([hit(1,2),hit(99,2),hit(100,1)]);assert.equal(a.report().mutations,1);
+ a.reset();a.observe([hit(1,2)]);assert.equal(a.report().mutations,0);assert.equal(a.report().hitLoss,2);
+});
