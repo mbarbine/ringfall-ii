@@ -301,18 +301,56 @@ function ground(seat,record,observe){
   }
 }
 
+// An apron pull has its own hit and crosses surfaces. Standing Drag does neither.
+function apron(seat,record,observe){
+  const f=fixture(seat);
+  const {m,a,b,tick,wait}=f, z=venues.dome.z;
+  Object.assign(a,{x:0,z:z+.5,angle:Math.PI,outside:true});
+  Object.assign(b,{x:0,z:z-.55,mode:'down',age:30,duration:180,landed:true,angle:0});
+  const tip=guidance(m,a,{}, {},b);
+  const call=callChoices(m,a,b,tip,false,null).find(c=>c.name==='Pull feet');
+  assert.ok(call && call.enabled!==false);
+  const hp=b.hp;
+  f.trace(observe,'pull_out');
+  tick(call.command);
+  assert.deepEqual([a.action,b.action],['pull_out','pull_out']);
+  wait(130);
+  assert.ok(b.outside && a.mode==='ready' && b.mode==='ready');
+  assert.ok(!m.events.some(e=>e.move==='leg_drag'||e.moveId==='leg_drag'));
+  record('pull_out','apron','Ringside · Pull feet → apron pull-out',contact(f,'pull_out',1,hp));
+}
+
 // A context label, an event type and a move ID are separate observations.
-function ambiguous(seat,record){
+function ambiguous(seat,record,observe){
   for(const [id,act,kind] of [['slam','slam','throw'],['leg_drag','drag','drag'],['clutch','dodge','pressure']]){
-    const {a,b,m,tick,wait}=fixture(seat);
-    tick({act:'grapple'});wait(24);tick({act});
-    if(id==='clutch'){wait(28);tick({act:'action',guard:true})}
+    const {a,b,m,tick,wait,trace}=fixture(seat);
+    trace(observe,id);
+    tick({act:'grapple'});wait(24);
+    const hp=b.hp, x=b.x;
+    tick({act});
+    if(id==='clutch'){
+      wait(28);tick({act:'action',guard:true});
+      assert.equal(m.lock?.owner,seat);
+      for(let i=0;i<160 && m.lock;i++)tick({},i%4?{}:{act:'grapple'});
+      assert.ok(!m.lock && m.events.some(e=>e.type==='escape' && e.slot===b.slot));
+    }else if(id==='leg_drag'){
+      wait(25);
+      assert.ok(b.x<x-.1 && b.mode==='held' && a.mode==='grip');
+    }
     wait(155);
+    assert.equal(a.mode,'ready',id);
+    if(id==='leg_drag')assert.equal(b.hp,hp);
     const event=m.events.find(e=>e.type===kind&&e.slot===a.slot&&e.target===b.slot);
     assert.ok(event,id);
     assert.ok(!m.events.some(e=>e.move===id||e.moveId===id),id);
+    const comparison=id==='slam'?event.move:'event:'+kind;
+    if(id==='slam'){
+      assert.equal(comparison,'dockyard_powerslam');
+      assert.equal(contact({m,a,b},comparison,26,hp),event.t);
+    }
     record(id,'other',id==='slam'?'Grab, Slam → '+event.move:
-      id==='clutch'?'Grab, Dodge, Guard + Action → pressure':'Grab, Drag → drag event',event.t);
+      id==='clutch'?'Grab, Dodge, Guard + Action → Riverbend clutch, opponent taps Grab to escape':
+      'Grab, Drag → steer the tie until grip expires',event.t,{comparison});
   }
 }
 
@@ -328,7 +366,8 @@ export function probeRoutes(observe) {
     heldGear(seat,record,observe);
     obstacles(seat,record,observe);
     ground(seat,record,observe);
-    ambiguous(seat,record);
+    ambiguous(seat,record,observe);
+    apron(seat,record,observe);
   }
   for(const block of observations.filter(o=>o.type==='defense'&&o.damage!=null)){
     const hit=observations.find(o=>o.type==='action'&&o.id===block.id&&o.seat===block.seat);

@@ -1,4 +1,5 @@
 // src/context-command.js
+import {canRearHold} from "./grip-control-labels.js";
 import {signatureCue} from './signature-cue.js';
 import {enteringCover} from "./pin.js";
 import {archivedCommands} from "./archive/commands.js";
@@ -61,7 +62,7 @@ export function contextualChoice(m,f,p,input) {
   if(f.mode==="perched")return choice("action","Down");
   if(f.mode==="grip") {
     const held=m.players[f.target];
-    if(m.version>=39)return choice("action",input.guard && f.rear?"Hold":
+    if(m.version>=39)return choice("action",input.guard && f.rear?(canRearHold(m,f,held)?"Hold":"Release Guard"):
       signatureCue(m,f,input.guard)?"Finish":input.guard?"Takedown":"Throw");
     if(!input.guard && !f.rear && !f.inside && f.stamina>=12 && f.hype<75 && !f.gripLink &&
         held?.mode==="held" && held.target===f.slot && held.outside===f.outside &&

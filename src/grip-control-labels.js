@@ -1,5 +1,13 @@
 // src/grip-control-labels.js
 import {engaged} from './grip-policy.js';
+// Match the rules-39 rear Guard + Action branch, including prepaid grips.
+export function canRearHold(m,f,p=m.players?.[f.target]){
+ return m.version>=39 && m.phase==='live' && !m.result && !m.intermission &&
+  !m.pin && !m.lock && !m.standCount && !f.tieFinish && m.players.length===2 &&
+  m.options.format!=='brawl' && f.mode==='grip' && !!f.rear && !f.outside &&
+  p?.mode==='held' && p.target===f.slot && p.slot===f.target && !p.outside &&
+  !p.eliminated && !f.eliminated && (engaged(m,f,p)||f.stamina>=10);
+}
 // Describe the existing physical controls without guessing the local adapter.
 export function gripControlLabels(m,f,keys,touch=false,grabThrows=false){
  const held=m.players?.[f.target];

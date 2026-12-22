@@ -1523,9 +1523,11 @@ export function pose(a, f, tick, partner, blood = true, gear = null, slamRecoil 
       const step=lead?pose.leadKnee:pose.trailKnee;
       if(arm){
         const upper=j.parent==="UpperArm";
-        x+=(s*(.40+.20*pose.spread)-x)*pose.reach;
-        y+=((upper?.48:.81)-y)*pose.reach;
-        z+=(.58-z)*pose.reach;
+        // The wrestler backs up the post facing the ring. Reach down and
+        // out along the two top cables before the hand fit takes over.
+        x+=(s*(upper?.62:.43)-x)*pose.reach;
+        y+=((upper?-.64:-.76)-y)*pose.reach;
+        z+=((upper?-.20:.44)-z)*pose.reach;
         x+=s*.13*pose.spread*(1-pose.reach);
         [x,y,z]=cornerThreatArm(threat,s,upper,x,y,z);
       }else if(j.parent==="Thigh"){

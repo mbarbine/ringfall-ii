@@ -2,7 +2,7 @@ import {signatureCue} from './signature-cue.js';
 import {bufferedLanding} from "./carry-release.js";
 import {moves} from "./league.js";
 import {engaged,liftPending,ropeControl} from "./grip-policy.js";
-import {gripControlLabels} from "./grip-control-labels.js";
+import {canRearHold,gripControlLabels} from "./grip-control-labels.js";
 // Presentation only: these are existing command bindings, not new commands.
 export function gripActionGuide(match, fighter, venue, keys, touch=false, grabThrows=false) {
   if(match?.phase!=="live" || match.version<39 || match.result || match.intermission ||
@@ -21,15 +21,15 @@ export function gripActionGuide(match, fighter, venue, keys, touch=false, grabTh
   const corner=binding("corner",null,"LT");
   const linked=engaged(match,fighter,held);
   const whip=venue?.ring && !fighter.outside && (linked||fighter.stamina>=8);
-  const submission=fighter.rear && match.players.length===2 &&
-    match.options.format!=="brawl" && !fighter.outside && (linked||fighter.stamina>=10);
+  const submission=canRearHold(match,fighter,held);
   const cornerChoice=match.options.mode==="royale"?"Over ropes (Corner)":"Corner";
   if(linked){
     const queue=(fighter.pendingPresses??[]).map(r=>r.command);
     const pending=fighter.commit??queue[0];
     const time=Math.max(0,fighter.duration-fighter.age)/60;
     const finish=signatureCue(match,fighter);
-    const name=command=>finish && !command.guard && (command.requestedAct??command.act)==="action"?
+    const name=command=>submission && command.guard && command.act==="action"?"Riverbend clutch":
+      finish && !command.guard && (command.requestedAct??command.act)==="action"?
       finish.displayName:fighter.rear && command.releaseCall && moves[command.releaseCall]?moves[command.releaseCall].displayName:({slam:"Slam",throw:"Throw",fly:"Fly",action:"Action",
       punch:"Punch",kick:"Knee",smack:"Smack",kung:"Kung",headbutt:"Headbutt",corner:"Corner",prop:"Lift"})[command.requestedAct??command.act]??"Move";
     if(liftPending(match,fighter)){

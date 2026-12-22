@@ -75,6 +75,7 @@ function inQueue(row,queue) {
   switch(queue){
     case '': return true;
     case 'fitted': return runs.some(r=>r.id===row.id);
+    case 'gaps': return !!row.audit?.disposition;
     case 'nearby': return !!row.audit?.comparisons?.length;
     case 'blocked': return row.audit?.comparisons?.length===0;
     case 'audited': return !!finding;
@@ -87,7 +88,7 @@ function inQueue(row,queue) {
     case 'unclear': return row.status==='Route unclear';
     case 'proxy': return row.sampledAction!==row.id;
     case 'name': return row.references.some(r=>r[2]==='name');
-    default: return finding===queue;
+    default: return finding===queue || row.audit?.disposition===queue;
   }
 }
 
@@ -149,7 +150,7 @@ function start() {
     if (!updateText) return;
     card.querySelector('h2').textContent = row.name;
     card.querySelector('.restriction').textContent = row.audit?.disposition ?
-      'No verified command for '+row.id+'. '+(sample.data?'Showing a separate comparison.':'Archive pose only.') : '';
+      'No verified match for the catalog ID '+row.id+'. '+(sample.data?'Showing a separate comparison.':'Archive pose only.') : '';
     card.querySelector('output').textContent = sample.source+' / '+sample.pair.join(' → ');
     const events=card.querySelector('.events');
     events.replaceChildren();
@@ -163,7 +164,9 @@ function start() {
         };
         events.append(button);
       };
-      jump(sample.type==='impact'?'Surface':'Hit',sample.tick);
+      const eventLabel=sample.id==='event:pressure'?'Hold':sample.id==='event:drag'?'Drag':
+        sample.type==='impact'?'Surface':'Hit';
+      jump(eventLabel,sample.tick);
       if(sample.contact!==sample.tick)jump('Landing',sample.contact);
       jump('Ready',sample.ready);
     }else{
@@ -183,6 +186,7 @@ function start() {
     if(row.audit){
       const audit=row.audit;
       add('Route audit',audit.result.replaceAll('-',' '));
+      if(audit.disposition)add('Open gap',audit.disposition.replaceAll('-',' '));
       add('Finding',audit.detail);
       if(audit.steps)add(audit.disposition?'Comparison':'Probe',audit.steps);
       if(audit.ticks)add('Event ticks',audit.ticks);

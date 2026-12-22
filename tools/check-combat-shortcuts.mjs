@@ -24,15 +24,28 @@ try{
  });
  await p.goto('http://frwf.test/');
  await p.evaluate(async()=>{
-  const [{Input},{attachCalls},sim]=await Promise.all(['/src/input.js','/src/call-pad.js','/src/simulation.js'].map(f=>import(f)));
+  const [{Input},{attachCalls},sim,{gripPolicy}]=await Promise.all(['/src/input.js','/src/call-pad.js','/src/simulation.js','/src/grip-policy.js'].map(f=>import(f)));
+  const {venues}=await import('/src/league.js');
   const input=new Input(()=>true);
   const paint=attachCalls(document.getElementById('calls'),input);
   window.init=(kind,s)=>{
-    const m=sim.createMatch({ids:['chad','dale'],mode:'singles',venue:'dome',seed:17}),f=m.players[s],other=m.players[1-s];
+    const ids=s?['dale','chad']:['chad','dale'];
+    const m=sim.createMatch({ids,mode:'singles',venue:'dome',seed:17,gripPolicy,
+      ...(kind==='brawl'?{format:'brawl'}:{})}),f=m.players[s],other=m.players[1-s];
     const open=kind==='open';
     if(open)sim.enableOpenRulesExhibition(m);
     const item=m.objects.find(o=>o.kind===kind);
-    if(item){
+    window.state=()=>({outside:other.outside,mode:f.mode,rear:f.rear,owner:m.lock?.owner,target:m.lock?.defender,
+      events:m.events.map(e=>[e.type,e.move??e.moveId])});
+    if(kind==='apron'){
+      const {z}=venues[m.options.venue];
+      Object.assign(f,{x:0,z:z+.5,angle:Math.PI,outside:true});
+      Object.assign(other,{x:0,z:z-.55,mode:'down',age:30,duration:180,landed:true,angle:0});
+    }else if(['grip','brawl','ringside'].includes(kind)){
+      const outside=kind==='ringside',z=outside?venues.dome.z+1.7:0;
+      Object.assign(f,{x:0,z,outside,angle:Math.PI/2});
+      Object.assign(other,{x:1,z,outside,angle:-Math.PI/2});
+    }else if(item){
       Object.assign(f,{x:item.x,z:item.z-.5,angle:0,outside:true});
       Object.assign(other,{x:item.x,z:item.z+1,angle:Math.PI,outside:true});
     }else{
@@ -59,6 +72,59 @@ try{
    else await button.tap();
  };
  for(const s of [0,1]){
+  const advance=n=>p.evaluate(n=>play(n),n);
+  const grip=async(kind='grip')=>{
+    await p.evaluate(([k,s])=>init(k,s),[kind,s]);
+    await p.keyboard.press('KeyL');
+    await advance(25);
+    assert.equal((await p.evaluate(()=>state())).mode,'grip');
+  };
+  await grip();
+  await p.keyboard.press('KeyN');
+  const slam=await advance(150);
+  assert.deepEqual(slam,['dockyard_powerslam']);
+  await grip();
+  await p.keyboard.press('KeyM');
+  assert.deepEqual(await advance(150),[]);
+  const drag=await p.evaluate(()=>state());
+  assert.ok(drag.events.some(([type])=>type==='drag'));
+  assert.equal(drag.mode,'ready');
+  assert.equal(drag.outside,false);
+  await p.evaluate(s=>init('apron',s),s);
+  await press('Pull feet',s);
+  assert.deepEqual(await advance(130),['pull_out']);
+  assert.equal((await p.evaluate(()=>state())).outside,true);
+  for(const kind of ['brawl','ringside']){
+    await grip(kind);
+    await p.keyboard.press('KeyQ');
+    await advance(29);
+    assert.equal((await p.evaluate(()=>state())).rear,true,kind);
+    await p.keyboard.down('KeyI');
+    await advance(1);
+    assert.equal(await p.getByRole('button',{name:'Riverbend clutch'}).count(),0,kind);
+    assert.equal(await p.getByRole('button',{name:'Lift',exact:true}).count(),1,kind);
+    await p.keyboard.press('KeyE');
+    await advance(2);
+    await p.keyboard.up('KeyI');
+    const blocked=await p.evaluate(()=>state());
+    assert.equal(blocked.owner,undefined,kind);
+    assert.ok(!blocked.events.some(([type])=>type==='pressure'),kind);
+    await advance(1);
+  }
+  await grip();
+  await p.keyboard.press('KeyQ');
+  await advance(29);
+  assert.equal((await p.evaluate(()=>state())).rear,true);
+  assert.equal(await p.getByRole('button',{name:'Riverbend clutch'}).count(),0);
+  await p.keyboard.down('KeyI');
+  await advance(1);
+  await press('Riverbend clutch',s);
+  await advance(1);
+  await p.keyboard.up('KeyI');
+  const lock=await p.evaluate(()=>state());
+  assert.deepEqual([lock.owner,lock.target],[s,1-s]);
+  assert.ok(lock.events.some(([type])=>type==='pressure'));
+  await advance(1);
   for(const kind of ['chair','bin']){
    await p.evaluate(([k,s])=>init(k,s),[kind,s]);
    await press('Pick up '+kind,s);
@@ -82,5 +148,5 @@ try{
   }
  }
  assert.deepEqual(errors,[]);
- console.log('18/18 touch/keyboard command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
+ console.log('30/30 touch/keyboard command fixtures passed with real Input, attachCalls, step and stepOpenRulesExhibition');
 }finally{await b.close()}

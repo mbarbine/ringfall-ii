@@ -116,8 +116,10 @@ export function routeAudit(rows,observations=probeRoutes()){
         }
       }else if(row.route==='no-portable-fixture'){
         result='no-held-fixture';
+        disposition=fixtures.has(kind)?'not-portable':'no-preset-piece';
         detail='The selector names this action but none of the five presets supplies the portable piece and held profile together.';
-        task='Confirm that '+kind+' should be portable before planning a pickup and release take.';
+        task=fixtures.has(kind)?'Keep pickup unavailable for this fixed piece.':
+          'No '+kind+' in the preset inventories. Review fixture and held profile together.';
       }else if(exact.length){
         assert.ok(exact.every(o=>o.type==='impact'));
         result='observed-impact';
@@ -129,13 +131,34 @@ export function routeAudit(rows,observations=probeRoutes()){
         result=fixtures.has(kind)?'impact-unobserved':'no-impact-fixture';
         detail=result==='no-impact-fixture'?'No matching piece in the tested preset inventories.':
           'No unbroken tag in the tested paths. Landings break the object and stagger excludes loose props, pallets and the table.';
-        task='Check the receiver trajectory and the actual surface event before scheduling a capture.';
+        if(fixtures.has(kind)){
+          assert.equal(verb,'slam',id);
+          disposition='break-only';
+          comparisons=[envImpactMove(kind,true)];
+          evidence=trials(comparisons[0]);
+          assert.ok(evidence.length && evidence.every(o=>o.type==='impact'&&o.action==='powerbomb'),id);
+          task='Check intact contact independently. A break cannot establish the intact slam tag.';
+        }else{
+          disposition='no-preset-piece';
+          task='No '+kind+' in the preset inventories. Leave the impact unassigned.';
+        }
       }
     }else{
       assert.ok(exact.length,id);
       result=exact[0].type==='action'?'observed-action':'different-event';
       if(result==='different-event'){
-        detail='The tested control produced a different move or an event without this move ID.';
+        disposition='different-event';
+        const other=exact[0].comparison;
+        assert.ok(other && exact.every(o=>o.type==='other' && o.comparison===other),id);
+        comparisons=[other];
+        detail='The tested control produced '+other+'. Keep the requested catalog identity unconfirmed.';
+        if(id==='leg_drag'){
+          const apron=trials('pull_out');
+          assert.ok(apron.length===2 && apron.every(o=>o.type==='apron'));
+          comparisons.push('pull_out');
+          evidence=[...exact,...apron];
+          detail='Standing Drag steers the grip. Pull feet at the apron crosses surfaces and resolves pull_out.';
+        }
         task='Resolve the catalog identity before treating the shared throw fixture as a performance.';
       }else if(id==='corner_smash'){
         detail='The command entered rush and resolved a corner hit. The staged throw is a misleading surrogate.';
@@ -145,6 +168,10 @@ export function routeAudit(rows,observations=probeRoutes()){
         detail=row.category==='heavy'?'Current strikeShape samples at 60 Hz.':'Current paired throw accents at 60 Hz.';
         task=watch[row.throwFamily]??'Check support foot, leading leg, contact elevation and recoil.';
       }
+    }
+    if(disposition){
+      assert.ok(!comparisons.includes(id),id);
+      assert.deepEqual(new Set(evidence.map(o=>o.comparison??o.id)),new Set(comparisons),id);
     }
     if(row.status==='Route unclear'){
       assert.ok(disposition && !exact.length && !comparisons.includes(id),id);
@@ -159,7 +186,7 @@ export function routeAudit(rows,observations=probeRoutes()){
       assert.deepEqual(seats,[0,1],id);
     }
     const defense=replies.length?replies[0].path+' · input '+replies.map(o=>'P'+(o.seat+1)+'@'+o.tick).join(' '):'';
-    const steps=[...new Set(evidence.map(x=>x.id+' · '+x.path))].join(' | ');
+    const steps=[...new Set(evidence.map(x=>(x.comparison??x.id)+' · '+x.path))].join(' | ');
     const ticks=evidence.map(x=>(evidence.length>2?x.id+' ':'')+'P'+(x.seat+1)+'@'+x.tick).join(' ');
     checks.set(id,{result,detail,steps,ticks,defense,component,peers:[],task,
       ...(disposition?{disposition,comparisons}:{})});

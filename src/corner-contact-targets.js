@@ -20,7 +20,7 @@ export function cornerContactTargets(venue,f,lead){
   const middle=leading?window(age,10,12,14,16):window(age,12,14,15,17);
   const top=smooth((age-(leading?16:17))/(leading?4:3));
   const [height,weight]=low>0?[.48,low]:middle>0?[.90,middle]:[1.33,top];
-  return {side,hand:{...anchor(side,.37,1.33),weight:handWeight},
+  return {side,hand:{...anchor(side,.76,1.33),weight:handWeight},
     foot:{...anchor(side,.53,height+.024),weight}};
  });
 }

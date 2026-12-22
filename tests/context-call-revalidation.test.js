@@ -11,6 +11,8 @@ import {actions} from '../src/mat-exchange.js';
 import {callPanel} from './call-pad-fixture.js';
 import {previewContextTarget} from '../src/context-target.js';
 import {gripPolicy} from '../src/grip-policy.js';
+import {contextualChoice} from '../src/context-command.js';
+import {gripActionGuide} from '../src/grip-action-guide.js';
 
 function fixture(seat=0,venue='dome'){
  const m=createMatch({rules:39,mode:'singles',ids:['chad','dale'],venue,closeStart:true,seed:418001});
@@ -283,4 +285,52 @@ for(const seat of [0,1])test('painted current-policy rear calls survive a rotati
    assert.equal(f.mode,'ready');assert.equal(p.mode,'ready');
   }
  }
+});
+
+for(const seat of [0,1])test('rear hold follows guard, ownership, format and entry payment on seat '+seat,()=>{
+ const {m,f,p,tick,run}=fixture(seat);
+ m.options.gripPolicy=gripPolicy;
+ p.z=1;
+ tick({act:'grapple'});run(24);
+ tick({act:'dodge'});run(27);
+ assert.ok(f.rear && f.mode==='grip' && p.mode==='held');
+ f.stamina=0;
+ const ui=panel(m,f,p);
+ const action={act:'action',guard:true};
+ const check=legal=>{
+  const tip=guidance(m,f,{},action,p);
+  const label=legal?'Hold':'Release Guard';
+  assert.equal(tip.action,label);
+  assert.equal(contextualChoice(m,f,p,action).word,label);
+  assert.equal(callChoices(m,f,p,tip,true).some(c=>c?.name==='Riverbend clutch'),legal);
+  assert.equal(gripActionGuide(m,f,{ring:true},{}).includes('Guard + Action'),legal);
+ };
+ assert.ok(ui.paint());
+ const lift=ui.key(c=>c.name==='Lift');
+ ui.input.aim.guard=true;
+ assert.equal(ui.input.resolveCall(lift),undefined);
+ assert.ok(ui.paint());
+ const hold=ui.key(c=>c.name==='Riverbend clutch');
+ check(true);
+ ui.input.aim.guard=false;
+ assert.equal(ui.input.resolveCall(hold),undefined);
+ ui.input.aim.guard=true;
+ for(const [target,key,value] of [[m.options,'format','brawl'],[m.options,'gripPolicy',undefined],
+     [p,'target',-1],[p,'eliminated',true],[f,'outside',true]]){
+  const old=target[key];
+  target[key]=value;
+  if(key==='outside')p.outside=true;
+  check(false);
+  assert.equal(ui.input.resolveCall(hold),undefined,key);
+  target[key]=old;
+  if(key==='outside')p.outside=old;
+ }
+ const cmd=ui.input.resolveCall(hold);
+ assert.equal(cmd?.act,'action');
+ assert.equal(cmd.guard,true);
+ tick(cmd);
+ assert.equal(m.lock?.owner,seat);
+ assert.equal(m.lock?.defender,1-seat);
+ assert.equal(m.events.filter(e=>e.type==='pressure').length,1);
+ assert.equal(ui.input.resolveCall(hold),undefined);
 });

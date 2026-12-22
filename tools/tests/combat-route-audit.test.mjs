@@ -62,7 +62,7 @@ test('thrust, drop and leap stay distinct from held and breakage selectors',()=>
 });
 
 test('the 32 catalog-only entries distinguish alternate actions, surface comparisons and unsupported props',()=>{
-  const entries=[...checks].filter(([,a])=>a.disposition);
+  const entries=rows.filter(r=>r.status==='Route unclear').map(r=>[r.id,checks.get(r.id)]);
   assert.equal(entries.length,32);
   const count=key=>entries.filter(([,a])=>a.disposition===key).length;
   assert.deepEqual(['other-ground-action','other-held-action','surface-comparison','not-portable','no-preset-piece'].map(count),
@@ -77,6 +77,25 @@ test('the 32 catalog-only entries distinguish alternate actions, surface compari
     }
   }
   assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='env_chair_overhead')));
+});
+
+test('every remaining gap has either a distinct comparison or a tested fixture limit',()=>{
+  const gaps=[...checks].filter(([,a])=>a.disposition);
+  assert.equal(gaps.length,66);
+  assert.deepEqual(new Set(gaps.map(([id])=>id)),new Set(rows.filter(r=>
+    r.status==='Route unclear' || r.shared.length && !observations.some(o=>
+      o.id===r.id && ['action','impact'].includes(o.type))).map(r=>r.id)));
+  const count=key=>gaps.filter(([,a])=>a.disposition===key).length;
+  assert.deepEqual(['no-preset-piece','not-portable','break-only','different-event'].map(count),[24,16,4,3]);
+  for(const [id,a] of gaps){
+    assert.equal(!a.comparisons.length,['no-preset-piece','not-portable'].includes(a.disposition),id);
+    assert.ok(!a.comparisons.includes(id));
+    if(a.disposition==='break-only')assert.deepEqual(a.comparisons,[id.replace(/_slam$/,'_crash')]);
+  }
+  assert.deepEqual(checks.get('leg_drag').comparisons,['event:drag','pull_out']);
+  assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='pull_out')));
+  assert.throws(()=>routeAudit(rows,observations.filter(o=>o.id!=='clutch'||o.seat!==1)));
+  assert.throws(()=>routeAudit(rows,observations.map(o=>o.id==='leg_drag'?{...o,comparison:'leg_drag'}:o)));
 });
 
 test('ground controls identify exact alternate mat entries with no league credit',()=>{
@@ -169,7 +188,8 @@ test('both offline galleries expose the review queues and retain existing deep l
   const script=read('motion.js'),html=read('motion.html');
   new Script(script);
   const matches=runInNewContext(script.slice(0,script.indexOf('function start()'))+'\ninQueue');
-  for(const [key,count] of Object.entries({audited:97,component:20,shared:93,unclear:32,unseen:10,
+  for(const [key,count] of Object.entries({audited:97,component:20,shared:93,unclear:32,unseen:10,gaps:66,nearby:26,blocked:40,
+    'no-preset-piece':24,'not-portable':16,'break-only':4,'surface-comparison':14,'other-held-action':2,
     'observed-action':21,'observed-impact':10,'different-event':3,'different-mat-id':3})){
     assert.ok(html.includes('value="'+key+'"'));
     assert.equal(rows.filter(row=>matches(row,key)).length,count,key);
@@ -187,17 +207,23 @@ test('both offline galleries expose the review queues and retain existing deep l
   assert.ok(gallery.includes("id('work').value=''"));
 });
 
-test('fitted sources preserve initiator, event and recovery across the 100 command runs',()=>{
+test('fitted sources preserve initiator, event and recovery across the 108 command runs',()=>{
   const runs=JSON.parse(runInNewContext(read('fitted-data.js')+'\nJSON.stringify(fittedRuns)'));
-  const wanted=observations.filter(o=>['action','held','alternative','impact'].includes(o.type));
-  assert.equal(runs.length,100);
+  const wanted=observations.filter(o=>['action','held','alternative','impact','other','apron'].includes(o.type));
+  assert.equal(runs.length,108);
+  assert.equal(runs.filter(r=>!['other','apron'].includes(r.type)).length,100);
   assert.equal(runs.length,wanted.length);
-  assert.equal(new Set(runs.map(r=>r.id)).size,48);
+  assert.equal(new Set(runs.map(r=>r.id)).size,52);
   assert.equal(rows.filter(row=>row.shared.length&&runs.some(r=>r.id===row.id)).length,31);
   for(const [i,run] of runs.entries()){
     const o=wanted[i];
     assert.deepEqual([run.id,run.type,run.seat,run.command,run.tick,run.action,run.contact],
-      [o.id,o.type,o.seat,o.path,o.tick,o.action??o.id,o.tick+(o.lag??0)]);
+      [o.comparison??o.id,o.type,o.seat,o.path,o.tick,o.action??o.comparison??o.id,o.tick+(o.lag??0)]);
+    if(o.type==='other'){
+      assert.equal(run.comparedFor,o.id);
+      assert.notEqual(run.id,o.id);
+      assert.equal(checks.get(o.id).comparisons[0],run.id);
+    }
     assert.equal(run.pair[1],'dale');
     assert.ok(run.ready>=run.contact);
     assert.equal(run.ticks.length,run.size);

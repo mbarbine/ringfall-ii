@@ -47,6 +47,26 @@ npm run audit:unleashed
 
 Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, exit code, duration, counts/skips, seeds, settings, raw artifact and reviewer. Failed/missing evidence blocks applicable acceptance. Collect unrelated safe evidence after failure without marking unrun stages pass. Full suite includes card. Run existing roster/ground/standing/grip tools per [tool catalog](../tools/README.md). No deployment implied.
 
+## Local combat review
+
+After installing dependencies and Playwright Chromium, run `npm run test:combat-review` from the repository root. Set `CHROMIUM_PATH` to use an existing compatible Chromium executable. The command checks the [audit](research/combat-atlas/README.md#what-remains-open), fixture limits, stale controls, generated sheets and fitted poses. The [corner test](../tests/corner-cable-contact.test.js) checks the wrist positions of four fitted wrestlers at all four posts against the cable coordinates, including a supported step and hand release. Then it exercises the offline viewer and real input queue in Chromium. It stops on the first failed stage and never rewrites evidence. Use `npm run test:controls` for the broader controls suite.
+
+The isolated browser fixtures use the shortcut DOM, simulated starting positions and the normal match stepper. Full match entry, live rooms, real devices and visual signoff remain separate checks.
+
+### December 22 control and motion checks
+
+The local Node 24.24.0 pass used the [712126f8 baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/712126f8e7372a895ccfb894714a15b642298397) and the accompanying changes. Chromium 158 ran the built match desk at 960 × 540 with software rendering. Run the same scenarios from a checkout with the standard dependencies and Chromium installed.
+
+```bash
+FRWF_STATIC_PREVIEW=1 FRWF_SOFTWARE_COMPOSITOR=1 npm run test:gameplay-evidence -- --grep 'real keyboard strikes|normal climb|real grapple'
+```
+
+- Four keyboard presses produced four distinct rendered actions in the timing drill.
+- The initial climb recorded boot support alone. Changing the arm pose and moving the hand targets farther along each cable restored hand and boot support in the climb test. A voluntary dismount reached ready with no takedown.
+- A serial screenshot and several reads consumed the live grip before the Slam click. The test now checks the label, visibility, closed tray, contact and screenshot concurrently before clicking once. In the throw drill the advertised Underhook Arch matched the `underhook_suplex` receipt at tick 356, eight pose samples and one impact at tick 409 with 17.12 HP loss. Move selection varies by matchup. The atlas uses a different opponent and setup.
+
+These runs check visible actions and recorded events. Software rendering introduced long frame gaps. Normal-speed motion, finger placement, physical devices and hosted acceptance remain open.
+
 ## Playwright and actual gameplay
 
 [Arena life](evidence/arena-life-2026-12-21.md) separates `arena-life.spec.js` (ordinary desktop/touch throw-drill input), `arena-referee.spec.js` (ordinary Quick Match) and `venue-audio.spec.js` (native offline audio). The loopback evidence flag also exposes detached `window.frwfArenaEvidence()` snapshots. `tools/arena-life-native.mjs` and `tools/arena-life-browser.mjs` record seeded CPU bouts with selected review cameras; those captures are not normal-input journeys or frame-rate benchmarks.

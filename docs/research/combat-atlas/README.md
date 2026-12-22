@@ -6,7 +6,7 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 
 ## What the command tests established
 
-[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. Commands were tested against the simulation at [`6faf754cf636`](https://github.com/mbarbine/plathorm-FRWF-2/commit/6faf754cf636c8d9d19180893850d39109f8d774) using rules 39. The quality CSV and pose archive have separate evidence histories.
+[Review all 97 entries](route-audit.csv) or choose a queue in [paired motion](motion.html). The 32 unclear routes and 93 shared-motion entries overlap on 28 IDs. The audit keeps one row per ID and preserves the original quality status. The latest probes use rules 39 on the [712126f8 baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/712126f8e7372a895ccfb894714a15b642298397) with the accompanying control changes. The quality CSV and pose archive have separate evidence histories.
 
 | Audit result | IDs | What to inspect |
 |---|---:|---|
@@ -19,9 +19,33 @@ Open `index.html` or `motion.html` from a checkout with the sibling scripts and 
 | No impact fixture | 6 | Ladder, case and door have no matching physical piece in the five tested inventories. |
 | Impact unobserved | 4 | Chair, bin, pallet and table slam tags were absent from the tested unbroken scenery paths. |
 
+### What remains open
+
+In **All open control and motion gaps**, 66 of the 97 IDs still lack a direct recording. This combines 32 unclear controls with 62 shared entries lacking a direct run, counting the 28 common IDs once. The viewer separates 26 comparisons from 40 entries without a usable prop or pickup. Use the environment filters to narrow the queue.
+
+| Reason | IDs | Evidence needed to close the gap |
+|---|---:|---|
+| No preset piece | 24 | Ladder, case and door each have eight catalog verbs. Establish a supported fixture and test the specific verb. |
+| Fixed piece | 16 | Rail, steps, speakers and pallet each lack pickup for sweep, overhead, hurl and thrust. Keep these controls hidden. |
+| Break only | 4 | A chair, bin, table or pallet crash cannot confirm the intact slam. Look for a distinct intact event. |
+| Surface comparison | 14 | Establish a separate drop or leap selector and its actual contact. |
+| Different held attack | 2 | Confirm a thrust independent of the overhead action. |
+| Different ground action | 3 | Check the three league IDs against the mat IDs below. |
+| Different move or event | 3 | Compare the commands below and resolve the catalog identities before assigning credit. |
+
+The [preset tests](../../../tests/combat-preset-routes.test.js) check pickup offers and simulation ownership in both seats of all five venues. A separate synthetic stagger calls the scenery resolver directly. Rails, speakers and available steps provide intact contact controls. These isolated checks establish eligibility only.
+
+| Requested ID | Reproducible control | Recorded result |
+|---|---|---|
+| `slam` | Grab then Slam with Chad against Dale in the fixture | `dockyard_powerslam` |
+| `leg_drag` | Grab then Drag in a standing tie | `event:drag` steers the pair without a hit. At the apron, **Pull feet** on a downed target instead resolves `pull_out` and moves the target ringside. |
+| `clutch` | Grab, Dodge behind, hold Guard and choose **Riverbend clutch** or press Action | `event:pressure` starts the hold. The defender taps Grab to escape. |
+
+The viewer prefixes events without a move ID with `event:`. The guarded rear shortcut replaces Lift while eligible. Releasing Guard restores Lift and invalidates the previous selection. Brawls, ringside and invalid pairs do not offer the hold. Current entry-paid grips retain the option at zero reserve.
+
 ### What the 32 disputed controls do
 
-The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. None of the 32 has earned exact-ID credit. In the viewer, **Comparison only** shows 19 entries and **No matching fixture or pickup** shows 13.
+The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. None of the 32 has earned exact-ID credit. Within these 32, 19 have a comparison and 13 lack a fixture or pickup.
 
 | Situation | IDs | What the current build can demonstrate |
 |---|---:|---|
@@ -65,8 +89,9 @@ The [viewer](motion.html) opens on a fitted command run where one exists. Select
 | 24 | 10 surface tags in both seats, including both speakers |
 | 12 | Six chair and bin attacks in both seats |
 | 22 | Eight mat entries and three mounted follow-up events in both seats |
+| 8 | Dockyard Powerslam, standing Drag, Riverbend clutch and the apron pull-out in both seats |
 
-These 100 runs include 45 registry IDs and three mounted event IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,004 paired samples from 7,222 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
+These 108 runs include 47 registry IDs, three mounted event IDs and two events without move IDs. Of the 93 entries with shared archive coordinates, 31 now have a direct action or surface run. The remaining 62 still lack one. The CSV identifies command events by seat and tick. Defense ticks mark the reply input. The [capture tool](../../../tools/combat-fitted-review.mjs) sends isolated match snapshots to the fitted rigs at 60 Hz. It retains 2,170 paired samples from 7,956 evaluated frames, including event boundaries, the first ready mode at or after contact and at least 12 ticks of response. **Ready** records the mode only. It does not certify acceptance of another command. The diagrams show joints only. Review skin, objects, grip, camera and pace separately.
 
 ## Motion review
 
@@ -181,7 +206,7 @@ node tools/combat-research-reconcile.mjs --check e851ddd61febfa30aa1b16b210bf2c2
 node tools/combat-research-atlas.mjs --check
 node --test \
   tools/tests/combat-research-atlas.test.mjs tools/tests/combat-motion-review.test.mjs \
-  tools/tests/combat-route-audit.test.mjs tests/environment-moves.test.js \
+  tools/tests/combat-route-audit.test.mjs tests/combat-preset-routes.test.js tests/environment-moves.test.js \
   tests/environment-move-wiring-88.test.js tests/environment-overhead-presentation.test.js \
   tests/object-context-boundaries.test.js tests/object-context-calls.test.js \
   tests/context-call-revalidation.test.js tests/grip-sequence.test.js \
@@ -198,7 +223,7 @@ node tools/combat-research-atlas.mjs --cases > test-results/research-cases.jsonl
 
 When the register changes, verify its commit and regenerate the semantic ledger first. Then run `node tools/combat-research-atlas.mjs` to rebuild the motion data, search gallery and sheets. Review the diff and rerun both checks with the recorded revision. The atlas check also detects stale motion and source associations.
 
-The focused run on Node 24.24.0 passed 301 tests with zero skips. The probes recorded 148 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 18 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. The full match desk, physical devices, GPU performance and human motion approval remain open.
+The focused `npm run test:combat-review` gate includes 77 tests and checks the generated evidence before both browser runs. The probes recorded 150 observations across both seats. Playwright with Chromium 158 checked the paired viewer at 1366 and 390 px. The isolated shortcut harness exercised 30 DOM-to-simulation paths through the real input queue, with touch emulation in the first seat and keyboard shortcuts in the second. This harness covers isolated inputs. Check full match entry separately. Physical devices, GPU performance and human motion approval remain open.
 
 The schematic generator uses Node built-ins. The fitted check needs the repository dependencies and character assets. Use `node tools/combat-fitted-review.mjs --write` to refresh the fitted data after an intentional change and inspect the changed commands. The browser checks use Playwright Chromium, optionally selected via `CHROMIUM_PATH`.
 

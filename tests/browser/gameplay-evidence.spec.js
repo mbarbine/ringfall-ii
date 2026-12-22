@@ -142,17 +142,25 @@ test('real grapple and advertised slam expose paired poses, impact and health ch
   await page.keyboard.press('l');
   const slam=page.locator('#calls [data-control=call3]').filter({hasText:'Slam ·'});
   await expect(slam).toContainText('Slam ·',{timeout:15000});
-  // The advertised live action must be reachable without opening More.
-  await expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false');
-  await expect(slam).toBeVisible();
-  await expect.poll(async()=>{const r=await report(page,true);return r.modes.includes('grip')&&r.modes.includes('held')&&(r.fitCounts['grip:contact']??0)>0;},{timeout:15000}).toBe(true);
-  expect((await checkpoint(page,info,log,'01-tie')).screenshotError).toBeNull();
-  const advertised=(await slam.innerText()).split('·').at(-1).trim();
-  const prior=await report(page);
+  // Read the advertised button, the fitted pair and the screenshot together.
+  // Serial compositor round trips can consume the entire live grip on software GL.
+  const [label,tie]=await Promise.all([
+   slam.innerText(),
+   checkpoint(page,info,log,'01-tie'),
+   expect(page.locator('#more-moves')).toHaveAttribute('aria-expanded','false'),
+   expect(slam).toBeVisible(),
+   expect.poll(async()=>{
+    const r=await report(page,true);
+    return r.modes.includes('grip')&&r.modes.includes('held')&&(r.fitCounts['grip:contact']??0)>0;
+   },{timeout:15000}).toBe(true)
+  ]);
+  expect(tie.screenshotError).toBeNull();
+  const advertised=label.split('·').at(-1).trim();
+  expect(tie.afterTick).toBeGreaterThan(0);
   // One click only. A slow compositor can acknowledge the click after
   // authority has started the move. Require its own receipt and pose.
   await slam.click({timeout:12000});
-  const afterTick=prior.latest.tick+1;
+  const afterTick=tie.afterTick+1;
   const starts=r=>r.receipts.filter(e=>e.slot===0&&e.tick>=afterTick&&e.act==='slam'&&e.status==='started');
   await expect.poll(async()=>starts(await report(page)).length,{timeout:10000}).toBe(1);
   const [receipt]=starts(await report(page));

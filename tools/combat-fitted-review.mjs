@@ -24,12 +24,12 @@ async function collect(){
     const frames=[];
     runs.push({id,seat,start,frames});
     return m=>{frames.push(m)};
-  }).filter(o=>['action','impact','held','alternative'].includes(o.type));
+  }).filter(o=>['action','impact','held','alternative','other','apron'].includes(o.type));
   assert.equal(observations.length,runs.length);
   const fitted=[];
-  for(const [index,{id,seat,start,frames}] of runs.entries()){
-    const {tick,path:command,type,action=id,lag=0}=observations[index];
-    assert.deepEqual([id,seat],[observations[index].id,observations[index].seat]);
+  for(const [index,{id:requested,seat,start,frames}] of runs.entries()){
+    const {tick,path:command,type,comparison:id=requested,action=id,lag=0}=observations[index];
+    assert.deepEqual([requested,seat],[observations[index].id,observations[index].seat]);
     const contact=tick+lag;
     const actors=frames[0].players.map(f=>f.id);
     await preload(actors);
@@ -53,7 +53,7 @@ async function collect(){
       assert.equal(ticks.at(-1),end,id);
       assert.ok(ticks.includes(tick)&&ticks.includes(contact));
       const packed=packSample({id,context:'Input fixture',ticks,frames:poses});
-      fitted.push({id,seat,pair:[actors[seat],actors[1-seat]],type,command,action,tick,contact,ready,ticks,...packed});
+      fitted.push({id,seat,pair:[actors[seat],actors[1-seat]],type,...(type==='other'?{comparedFor:requested}:{}),command,action,tick,contact,ready,ticks,...packed});
     }finally{for(const rig of rigs)rig.release()}
     frames.length=0;
   }

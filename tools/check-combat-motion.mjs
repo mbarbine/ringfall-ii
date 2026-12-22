@@ -22,7 +22,7 @@ try{
   assert.match(await text(a),/tick 110$/);
   await page.click('#next');
   assert.match(await text(a),/tick 111$/);
-  assert.match(await b.locator('.restriction').innerText(),/No verified command/);
+  assert.match(await b.locator('.restriction').innerText(),/No verified match/);
   assert.match(await b.locator('.sample').innerText(),/Chair overhead/);
   assert.match(await b.locator('svg title').textContent(),/^env_chair_overhead /);
   await b.locator('.track').selectOption({index:1});
@@ -30,14 +30,53 @@ try{
   await a.locator('.track').selectOption('archive');
   assert.equal(await a.locator('.events button').count(),0);
   assert.match(await a.locator('.sample').innerText(),/suplex/);
-  for(const [queue,count] of [['fitted',45],['nearby',19],['blocked',13],['unclear',32],['shared',93]]){
+  for(const [queue,count] of [['fitted',47],['gaps',66],['no-preset-piece',24],['not-portable',16],
+      ['break-only',4],['surface-comparison',14],['other-held-action',2],['nearby',26],['blocked',40],['unclear',32],['shared',93]]){
     await page.selectOption('#queue',queue);
     assert.equal(await page.innerText('#count'),count+' / 539 entries');
   }
+  await page.selectOption('#queue','gaps');
+  const selector=a.locator('select').first();
+  const gaps=await selector.locator('option').evaluateAll(items=>items.map(item=>item.value));
+  assert.equal(new Set(gaps).size,66);
+  let comparisons=0;
+  for(const id of gaps){
+    await selector.selectOption(id);
+    assert.ok((await a.locator('.restriction').innerText()).includes('catalog ID '+id+'.'));
+    const archive=await a.locator('.track').isDisabled();
+    const labels=await a.locator('.track option').allTextContents();
+    assert.ok(labels.at(-1).startsWith('Archive'));
+    if(archive){
+      assert.equal(labels.length,1,id);
+      assert.equal(await a.locator('.events button').count(),0,id);
+    }else{
+      assert.ok(labels.length>=3 && labels.slice(0,-1).every(s=>
+        s.startsWith('Comparison · ')&&!s.includes(' · '+id+' · ')),id);
+      comparisons++;
+    }
+    assert.doesNotMatch(await a.locator('svg').evaluate(el=>el.outerHTML),/Infinity|undefined|NaN/);
+  }
+  assert.equal(comparisons,26);
+  await page.selectOption('#queue','shared');
   await page.fill('#search','exploder_suplex');
   await page.click('#compare');
   assert.equal(await page.innerText('#notice'),'Identical displayed coordinates');
   await page.click('#reset');
+  for(const [id,source,button] of [['slam','dockyard_powerslam','Hit · 73'],
+    ['clutch','event:pressure','Hold · 55'],['leg_drag','event:drag','Drag · 26'],
+    ['leg_drag','pull_out','Hit · 60']]){
+    await a.locator('select').first().selectOption(id);
+    assert.ok((await a.locator('.restriction').innerText()).includes('catalog ID '+id+'.'));
+    const choices=await a.locator('.track option').allTextContents();
+    for(const seat of [1,2]){
+      const label=choices.find(name=>name.includes('P'+seat+' · '+source+' · '));
+      assert.ok(label,source);
+      await a.locator('.track').selectOption({label});
+      assert.ok((await a.locator('.sample').innerText()).endsWith('recorded '+source));
+      await jump(a,button);
+      assert.ok((await text(a)).endsWith('tick '+button.split(' ').at(-1)));
+    }
+  }
   for(const width of [1366,390]){
     await page.setViewportSize({width,height:844});
     for(const id of ['env_table_crash','env_ladder_leap','ground_head_bop','env_speaker_crash']){

@@ -7,6 +7,7 @@ import {ropeAdvice} from "./rope-exchange.js";
 import {archivedGuidance} from "./archive/guidance.js";
 import {airChoice,canFlyGrab,flightProfile,sprintKick} from "./breakaway.js";
 import {liveStruggle} from "./struggle.js";
+import {canRearHold} from "./grip-control-labels.js";
 import {gripDefense} from "./grip-defense.js";
 import { counterWindow } from "./infighting.js";
 import { canKickOut, kickWindow, kicksRequired } from "./pin.js";
@@ -191,10 +192,12 @@ export function guidance(m, f, keys, aim={},target) {
       drill==="inside"?"Link three hits with Punch or Kick":
       f.rear?"Throw · Neutral German · Forward Nelson · Side Olympic":
       "Punch hand · Kick knee · Throw or Action · Grab releases · Dodge switches";
-    const finish=signatureCue(m,f,aim.guard??f.guard);
+    const guarding=aim.guard??f.guard;
+    const finish=signatureCue(m,f,guarding);
     const cue=held?defense.cue:
       stage+" · "+instruction+(finish&&!lesson?" · Action for "+finish.displayName:"");
-    return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":finish?"Finish":f.rear && f.guard?"Hold":f.guard?"Takedown":"Throw",
+    return {tie:true,gripLesson:!held && (!!lesson || drill==="inside"),cue,action:held?"Escape":finish?"Finish":guarding && f.rear?
+      (canRearHold(m,f)?"Hold":"Release Guard"):guarding?"Takedown":"Throw",
       grab:held?(counter||defense.reverse?"Counter":"Escape"):"Release",guard:"Guard",defense:counter?"Counter now":"Guard",counter,guardCue:!!(defense?.guard||defense?.reverse),
       punch:"Punch",kick:"Knee"};
   }

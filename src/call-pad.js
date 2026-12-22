@@ -1,6 +1,7 @@
 // src/call-pad.js
 import {ropeAdvice} from "./rope-exchange.js";
 import {mountBudget,mountCosts} from "./free-mount.js";
+import {canRearHold} from "./grip-control-labels.js";
 import {rearControl} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {payableSlam} from "./simulation.js";
@@ -64,18 +65,20 @@ function ownedGripCalls(m,f,p,guard) {
     const id=gripThrow(m,f,p,command);
     return {name:moves[id].displayName,command};
   };
+  const rearOption=guard && canRearHold(m,f,p)?
+    call("Riverbend clutch","action",0,0,true):call("Lift","prop");
   // Named rear calls must survive the switch. World axes turn through
   // half a circle before the queued choice can execute.
   if(f.rear && rearControl(m))return [
     call(moves.german_suplex.displayName,"smack"),
     call(moves.full_nelson_slam.displayName,"kung"),
-    call("Lift","prop"),
+    rearOption,
     call(moves.olympic_slam.displayName,"slam"),
   ];
   if(f.rear)return [
     release(call("","throw").command),
     release(call("","throw",Math.sin(f.angle),Math.cos(f.angle)).command),
-    call("Lift","prop"),
+    rearOption,
     release(call("","throw",Math.cos(f.angle),-Math.sin(f.angle)).command),
   ];
   const slam=gripSlamOption(m,f,p,payableSlam,moves);
