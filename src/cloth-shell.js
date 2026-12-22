@@ -18,7 +18,11 @@ export function shellContacts(mesh,geometry){
   const head=new Int32Array(65536);
   let next=new Int32Array(count*8),id=next.slice(),generation=0;
   const edges=new Float64Array(21);
-  let a,b,c,d,e,f,nx,ny,nz,depth,local;
+  // The GPU skins float attributes after inverse projection. Reserve a
+  // submicron tolerance for that round trip between distinct nearby faces.
+  // A UV split on the same sewn edge must still be allowed to touch.
+  const rounding=5e-7;
+  let a,b,c,d,e,f,nx,ny,nz,depth,local,stitched;
   const dot=(i,x,y,z)=>p[i]*x+p[i+1]*y+p[i+2]*z;
   function axis(i,j){
     const x=edges[i+1]*edges[j+2]-edges[i+2]*edges[j+1];
@@ -30,7 +34,7 @@ export function shellContacts(mesh,geometry){
     const D=dot(d,x,y,z),E=dot(e,x,y,z),F=dot(f,x,y,z);
     const minus=Math.max(A,B,C)-Math.min(D,E,F),plus=Math.max(D,E,F)-Math.min(A,B,C);
     const gap=Math.min(minus,plus);
-    if(gap<0&&(local||gap*gap>=margin*margin*sq))return false;
+    if(gap<0&&(stitched||gap*gap>=(local?rounding*rounding:margin*margin)*sq))return false;
     if(gap<=0||gap*gap<depth*depth*sq){
       const inv=1/Math.sqrt(sq);
       if(gap*inv<depth){
@@ -52,8 +56,18 @@ export function shellContacts(mesh,geometry){
     const j=rep[i/3];
     for(let k=row[j];k<row[j+1];k++)push(list[k],t);
   }
+  // Reject an unstable solve before a tightly folded panel drags the
+  // neighbouring faces along with it. Limit travel relative to the fitted
+  // drape for this sample, independently of the number of contacts.
+  const initial=p.slice();
+  let escaped=false;
   function push(i,t){
     p[i]+=nx*t;p[i+1]+=ny*t;p[i+2]+=nz*t;
+    if((p[i]-initial[i])**2+(p[i+1]-initial[i+1])**2+(p[i+2]-initial[i+2])**2>.03**2)escaped=true;
+  }
+  function shares(i){
+    const j=rep[i/3];
+    return j===rep[d/3]||j===rep[e/3]||j===rep[f/3];
   }
   function test(k,l,iteration){
     a=tri[k];b=tri[k+1];c=tri[k+2];d=tri[l];e=tri[l+1];f=tri[l+2];
@@ -61,19 +75,21 @@ export function shellContacts(mesh,geometry){
     // Thin adjacent details have no spare shell thickness. Only untangle
     // them after penetration, otherwise a stitched hem would inflate.
     local=near(a,d)||near(a,e)||near(a,f)||near(b,d)||near(b,e)||near(b,f)||near(c,d)||near(c,e)||near(c,f);
+    stitched=local&&(shares(a)||shares(b)||shares(c));
     vector(a,b,0);vector(b,c,3);vector(c,a,6);
     vector(d,e,9);vector(e,f,12);vector(f,d,15);
     depth=Infinity;
     if(!axis(0,3)||!axis(9,12))return false;
     for(let i=0;i<9;i+=3)for(let j=9;j<18;j+=3)if(!axis(i,j))return false;
-    if(!Number.isFinite(depth)||local&&depth<1e-10)return false;
+    if(!Number.isFinite(depth)||stitched&&depth<1e-10)return false;
     // Parallel coplanar panels need the in-plane edge normals as well.
     if(depth<1e-8){
       const x=nx,y=ny,z=nz;
       edges[18]=x;edges[19]=y;edges[20]=z;
       for(let i=0;i<18;i+=3)if(!axis(i,18))return false;
     }
-    const move=Math.min(.004,(depth+(local?.00019:margin))*.501);
+    const padding=local?(depth<rounding?.000004:.00019):margin;
+    const move=Math.min(.004,(depth+padding)*.501);
     if(move<1e-6)return false;
     if(iteration>=2){
       for(const j of [a,b,c])diffuse(j,move*.33);
@@ -112,6 +128,7 @@ export function shellContacts(mesh,geometry){
             if(X<bounds[q]||x>bounds[q+3]||Y<bounds[q+1]||y>bounds[q+4]||Z<bounds[q+2]||z>bounds[q+5])continue;
             if(test(k,j*3,iteration)){
               changed[a]=changed[b]=changed[c]=changed[d]=changed[e]=changed[f]=iteration;
+              if(escaped)return contacts+1;
               contacts++;
             }
           }
@@ -125,12 +142,24 @@ export function shellContacts(mesh,geometry){
     }
     return contacts;
   }
-  return function resolve(passes=3){
+  return function resolve(passes=3,refit){
     let count=0;
-    for(let i=0;i<passes;i++){
-      const hits=pass(i%10);
-      if(!hits)break;
-      count+=hits;
+    initial.set(p);
+    // A crease can need a smoother starting shape. Roll back the first
+    // attempt entirely before trying that shape. Never propagate a failed
+    // correction into the skin or into the next display sample.
+    const retries=refit?2:0;
+    for(let attempt=0;attempt<=retries;attempt++){
+      if(attempt)refit(attempt===1?5:8);
+      escaped=false;
+      for(let i=0;i<passes;i++){
+        const hits=pass(i%10);
+        if(!hits)return count;
+        count+=hits;
+        if(escaped||(attempt===0&&refit&&count>192))break;
+      }
+      if(!escaped&&(attempt>0||!refit))break;
+      p.set(initial);
     }
     return count;
   };

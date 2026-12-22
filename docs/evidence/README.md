@@ -1,6 +1,6 @@
 # Evidence library
 
-[Mesh climbing, rigid bodies and cloth](mesh-physics.md) includes controls, reproducible geometry checks and the 383-pose comparison.
+[Mesh climbing, rigid bodies and cloth](mesh-physics.md) includes controls, reproducible geometry checks and the 383-pose comparison, plus half-tick and two-wrestler table checks.
 
 [HTML review archive](reviews/README.md) · Offline combat films, character studies, motion atlases and standalone export instructions.
 

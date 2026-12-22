@@ -4,6 +4,18 @@ import { venues } from "./league.js";
 // Dimensions of the fitted table in metres. The y axis points up.
 export const tableSize = { width:1.60, depth:.665, height:.679 };
 const halfX = tableSize.width/2, halfZ = tableSize.depth/2;
+// The same dimensions drive the rendered halves and post-break footing.
+const leafShape={lift:.085,split:.48,stagger:.13,yaw:.24,settle:.34};
+export function boardHeight(table,x,z,age){
+  if(!table?.broken||age<.22)return 0;
+  const side=x<table.x?-1:1,theta=side*leafShape.yaw;
+  const dx=x-table.x-side*(halfX/2+leafShape.split),dz=z-table.z-side*leafShape.stagger;
+  const u=Math.abs(dx*Math.cos(theta)-dz*Math.sin(theta))-halfX/2;
+  const v=Math.abs(dx*Math.sin(theta)+dz*Math.cos(theta))-halfZ;
+  // Feed the boot onto the top over its rounded edge as the slide ends.
+  const w=Math.max(0,Math.min(1,(age-.22)/(leafShape.settle-.22),1-Math.max(u,v)/.075));
+  return leafShape.lift*w*w*(3-2*w);
+}
 const standing = new Set(["ready","stun","attack","taunt","sidestep","dodge",
   "jump","carrier","grip","held","lock","trapped","assist","throw","pickup","whipped"]);
 
@@ -116,7 +128,7 @@ export function splitTop(table,group) {
     // the crack opens downwards and the two leaves settle with one rebound.
     const drop=Math.min(1,t/.15);
     const settle=1-Math.cos(drop*Math.PI/2);
-    const slide=1-(1-Math.min(1,t/.34))**2;
+    const slide=1-(1-Math.min(1,t/leafShape.settle))**2;
     const bounce=t<.15?0:.04*Math.sin(Math.PI*Math.min(1,(t-.15)/.18));
     const h=Math.max(.038,1-settle);
     base.matrix.set(1,0,0,x, 0,h,0,y, 0,-Math.sqrt(1-h*h),1,z, 0,0,0,1);
@@ -125,13 +137,13 @@ export function splitTop(table,group) {
     for(const side of [-1,1]) {
       const leaf=side<0?left:right;
       leaf.scale.x=.5;
-      leaf.rotation.set(0,side*slide*.24,side*tilt,"YXZ");
+      leaf.rotation.set(0,side*slide*leafShape.yaw,side*tilt,"YXZ");
       const span=halfX/2;
-      const top=height-(height-.085)*settle;
+      const top=height-(height-leafShape.lift)*settle;
       const center=Math.max(.077+span*Math.sin(tilt),top-span*Math.sin(tilt))+bounce;
-      const lateral=side*(span+.48*slide+height*Math.sin(tilt)*Math.cos(slide*.24));
+      const lateral=side*(span+leafShape.split*slide+height*Math.sin(tilt)*Math.cos(slide*leafShape.yaw));
       leaf.position.set(x+lateral,y+center-height*Math.cos(tilt),
-        z+side*slide*.13-height*Math.sin(tilt)*Math.sin(slide*.24));
+        z+side*slide*leafShape.stagger-height*Math.sin(tilt)*Math.sin(slide*leafShape.yaw));
     }
   };
 }

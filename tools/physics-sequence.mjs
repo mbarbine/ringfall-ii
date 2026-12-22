@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {meshPolicy,supports,jumps} from '../src/support-map.js';
 import {scene,slamTake} from './climb-sequence.mjs';
-import {wait,hop} from './free-sequence.mjs';
+import {wait,hop,contest} from './free-sequence.mjs';
 export const physics={traversal:meshPolicy};
 
 export function meshStart(kind,slot=0){
@@ -17,6 +17,14 @@ export function meshStart(kind,slot=0){
   return s;
 }
 export function physicsTake(kind,slot=0){
+  if(kind==='collapse'){
+    const s=contest(slot,false,physics);
+    assert.equal(s.m.events.filter(e=>e.type==='break').length,1);
+    const falls=s.m.events.filter(e=>e.type==='climb-fall');
+    assert.equal(falls.length,2);
+    const t=falls[0].t;
+    return {s,ticks:[t-2,t,t+1,t+11.5,t+23,t+34,t+53,t+63,t+64.5,t+65,t+76,t+83]};
+  }
   if(kind==='slam'||kind==='fold'){
     const s=kind==='slam'?slamTake(slot,{2:'slam'},physics):
       slamTake(slot,{2:'prop',4:'punch'},{...physics,ids:slot?['chad','chelsea']:['chelsea','chad']});

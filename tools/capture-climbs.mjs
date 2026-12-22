@@ -9,6 +9,7 @@ import {physicsTake} from './physics-sequence.mjs';
 import {freeTake} from './free-sequence.mjs';
 
 const physics=process.env.FRWF_PHYSICS==='1';
+const audit=process.env.FRWF_MEASURE_CLOTH==='1';
 const free=physics||process.env.FRWF_FREE==='1';
 const dir=process.env.FRWF_CAPTURE_DIR||(physics?'test-results/physics':free?'test-results/vault':'test-results/climbs');
 await mkdir(dir,{recursive:true});
@@ -23,7 +24,8 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/review.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><style>*{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>'}));
   await page.goto(server.resolvedUrls.local[0]+'review.html');
-  await page.evaluate(async()=>{
+  await page.evaluate(async audit=>{
+    const measure=audit?(await import('/tools/cloth-intersections.mjs')).measureCloth:null;
     const {Arena}=await import('/src/arena.js');
     const {sampleFrame}=await import('/src/broadcast.js');
     const {clearSightlines}=await import('/src/sightlines.js');
@@ -65,12 +67,13 @@ try{
         v.project(arena.camera);
         return [v.x,v.y,height];
       }));
-      return {same:before===JSON.stringify(m),points,image:canvas.toDataURL('image/jpeg',.89)};
+      const cloth=measure?.(arena.actors);
+      return {same:before===JSON.stringify(m),points,cloth,image:canvas.toDataURL('image/jpeg',.89)};
     };
-  });
+  },audit);
   const summary=[];
   const scenes=physics?[['yard','ramp','punch'],['turkey_dome','steps','corner'],
-    ['turkey_dome','slam','slam'],['turkey_dome','fold','powerbomb']]:free?[['yard','yard','punch'],['turkey_dome','apron','kick'],
+    ['turkey_dome','slam','slam'],['turkey_dome','fold','powerbomb'],['yard','collapse','check']]:free?[['yard','yard','punch'],['turkey_dome','apron','kick'],
     ['yard','takeover','grapple'],['yard','check','check'],['yard','brace','brace'],['turkey_dome','slam','slam']]:[['yard','tree','jump'],['underground','cage','grapple'],
       ['backstage','wall','kick'],['turkey_dome','table','pull'],['turkey_dome','slam','slam'],['yard','chain','headbutt'],['backstage','rebound','grapple']];
   for(const [venue,kind,key] of scenes){
@@ -87,6 +90,7 @@ try{
         ticks=kind==='rebound'?[1,9,13,22,34,61,89,117,147]:chain?[16,32,40,50,57.5,65,79,100]:slam?[20,36,51,64.5,73,82,t+3,t+24]:key==='pull'?[1,13,t-10,t-1,t+11,t+30,t+84]:
           [1,Math.floor(t*.42),t-3,t+5.5,t+16,s.m.events.find(e=>e.type==='dive-hit').t+2,t+65];
       }
+      if(audit&&physics&&kind==='fold')ticks=[12,33,35.5,36,62.5,111,149];
       await page.evaluate(({ids,v})=>window.card(ids,v),{ids:s.m.options.ids,v:venue});
       for(const [i,tick] of ticks.entries()){
         if(process.env.SHOTS&&!new RegExp(process.env.SHOTS).test(String(i)))continue;
@@ -94,17 +98,21 @@ try{
         const view=(free?i===0||i===ticks.length-1:i===0||i===2||i===ticks.length-1)?'live':'side';
         const name=kind+'-'+slot+'-'+i;
         const frames=s.frames.slice(Math.max(0,Math.ceil(tick)-10),Math.ceil(tick));
-        const {same,image,points}=await page.evaluate(p=>window.shot(p),{frames,tick,kind,slot,view});
+        const {same,image,points,cloth}=await page.evaluate(p=>window.shot(p),{frames,tick,kind,slot,view});
         assert.ok(same && points.flat(2).every(Number.isFinite),name);
         const extent=Math.max(...points.flat().flatMap(([x,y])=>[Math.abs(x),Math.abs(y)]));
         await writeFile(dir+'/'+name+'.jpg',Buffer.from(image.split(',')[1],'base64'));
-        summary.push({name,venue,kind,key,slot,tick,view,extent,points});
+        summary.push({name,venue,kind,key,slot,tick,view,extent,points,cloth});
         console.log(name,tick,extent.toFixed(2));
       }
     }
   }
   await writeFile(dir+'/results.json',JSON.stringify(summary,null,2));
   assert.deepEqual(errors,[]);
+  if(audit){
+    assert.ok(summary.length,'No matching captures');
+    for(const row of summary)assert.deepEqual(row.cloth,{self:0,pair:0,waist:0},row.name+' at '+row.tick);
+  }
   assert.deepEqual(summary.filter(q=>q.extent>=1).map(q=>q.name),[],'Cropped landmarks');
 }finally{
   await browser?.close();await server.close();

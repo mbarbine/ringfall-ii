@@ -44,10 +44,31 @@ The [original garment audit](cloth-contact.md) was rerun using the same four com
 
 The detailed pass tests posed exterior triangles after body and partner projection. It resolves edge crossings and face contacts, propagates corrections around persistent folds and reconciles tiny UV seam differences. The spatial hash is built on demand, revisits affected triangles and stops early when contacts clear. Standard and performance rigs both returned zero in each category at the specified ticks. Both use the detailed solver during contact. Relaxed, separated poses skip it. This adds CPU work to the performance setting during contact. Hardware frame budgets remain unverified. The measurement excludes the sewn lining, coplanar touches, skin and hair. It cannot detect collisions that begin and end between sampled poses.
 
+### Recovery and intermediate samples
+
+The [first review](reviews/FRWF2-Mesh-Physics.html) records the whole-tick comparison from [4c470aa5](https://github.com/mbarbine/plathorm-FRWF-2/commit/4c470aa59beb7074cef361aa8a87cb8c4790d2e2). A second pass on [70243a86](https://github.com/mbarbine/plathorm-FRWF-2/commit/70243a8696ca8b013fde6c424d15caef2df937eb) checked the broadcast poses between those ticks. The 379 extra poses exposed 98 triangle crossings across three half ticks. One occurred during the slam at 12.5. The powerbomb accounted for 55 at 35.5 and 42 at 62.5. These counts describe the additional samples only.
+
+The solver now keeps a copy of the fitted drape. If one correction sequence moves a vertex more than 30 mm, it restores the drape and retries with a smoother starting shape. A crowded first pass can also trigger a refit. The solver allows two retries at most. Nearby faces have a submicron allowance for skinning precision while welded seams can still touch. The hip correction has extra room before the bind-space limit clips it.
+
+| Check | Samples per mode | Standard crossings | Performance crossings |
+| --- | ---: | ---: | ---: |
+| Four holds and throws with half ticks, including the following whole ticks | 762 | 0 | 0 |
+| Contested Yard table, slot 1 jumping | 189 | 0 | 0 |
+| Contested Yard table, slot 2 jumping | 189 | 0 | 0 |
+
+The table sequence starts on the pallet against an occupied table. It checks one break and two falls. The measurement spans ten ticks before the break through 84 ticks after it, including half ticks. Both wrestlers use the 16-body response together during the fall. The check also bounds the displacement of garment vertices through the get-up. These sampled poses still leave gaps between measurements.
+
+The first browser run found a separate boot penetration on the broken top at tick 148. The two large tabletop halves settle 85 mm above the floor. Their rendered size, offset and yaw now define the support for the heel and toe samples. The leg solver retains the ankle orientation and segment lengths. Five get-up poses on both fitted defenders cleared the support within 3 mm with reduced motion on and off. This contact applies to recovery, grounded and ready poses. It excludes small loose splinters and the initial airborne debris.
+
+The Turkey Dome chair test exercises the owner and rider from pickup through the first and last legal counter ages. For either initiating slot, Punch or Kick on the same tick as Guard + Grab yields exactly one busy rejection for the owner and one counter start for the rider. Both room views receive those results. The chair survives and the interrupted drive deals no additional hit.
+
 ## Reproduce
 
 - Run `node --test tests/mesh-climb.test.js tests/rigid-ragdoll.test.js tests/cloth-shell.test.js tests/cloth-contact.test.js tests/free-climb.test.js`.
 - Compare `node tools/audit-cloth-contact.mjs --all` with `node tools/audit-cloth-contact.mjs --all --shell`. Add `--performance` to use the light rig. The two shell runs write to separate folders and fail on any measured crossing.
+- Run `node tools/audit-cloth-contact.mjs --shell --subframes` with and without `--performance` to include each interpolated pose and the subsequent state. Each run has a separate output folder.
+- Run `FRWF_CLOTH_SWEEP=1 node --test tests/cloth-shell.test.js tests/board-footing.test.js` to check both table approaches at both quality settings. Run `node --test tests/chair-counter-*.test.js tests/turkey-dome.test.js` for chair controls and room payloads.
+- Run `SCENE='^(collapse|fold)' FRWF_PHYSICS=1 FRWF_MEASURE_CLOTH=1 node tools/capture-climbs.mjs` for in-browser inspection of the powerbomb and table break. Each capture records independent measurements of the posed exterior alongside the camera bounds.
 - Run `npx playwright test tests/browser/object-context-actions.spec.js -g 'Yard table'` to check live touch and keyboard transitions.
 - Run `FRWF_PHYSICS=1 FRWF_CAPTURE_DIR=test-results/physics node tools/capture-climbs.mjs` to render both player slots from arranged openings with the ordinary command translator. The side camera is for review. Intermediate half ticks use the broadcast sampler.
 

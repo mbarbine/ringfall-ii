@@ -4,8 +4,8 @@ import {scene,slamTake} from './climb-sequence.mjs';
 import {freePolicy,jumps,supports} from '../src/support-map.js';
 const options={traversal:freePolicy};
 
-export function climbStart(venue,kind,slot=0,second=null){
-  const s=scene(venue,'table',slot,false,options);
+export function climbStart(venue,kind,slot=0,second=null,card=options){
+  const s=scene(venue,'table',slot,false,card);
   const stand=(f,name)=>{
     const p=supports(s.m).find(o=>o.kind===name);
     if(f.outside && name==='pallet')Object.assign(f,{x:p.cx-p.rx-.52,z:p.cz,angle:Math.PI/2});
@@ -42,8 +42,8 @@ export function tour(slot=0,ring=false){
   wait(s,91);
   return s;
 }
-export function contest(slot=0,guard=false){
-  const s=climbStart('yard','pallet',slot,'table');
+export function contest(slot=0,guard=false,card=options){
+  const s=climbStart('yard','pallet',slot,'table',card);
   s.play({act:'corner'},{act:'corner'});
   wait(s,35);
   hop(s,'table',guard);

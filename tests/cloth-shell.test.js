@@ -1,6 +1,8 @@
 // tests/cloth-shell.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {sampleFrame} from '../src/broadcast.js';
+import {physicsTake} from '../tools/physics-sequence.mjs';
 import {shellContacts} from '../src/cloth-shell.js';
 import {measureCloth} from '../tools/cloth-intersections.mjs';
 import {preload,fittedActor} from '../tools/grip-continuity.mjs';
@@ -51,6 +53,78 @@ for(const [slug,name,ids] of batches){
         assert.deepEqual(measureCloth(actors),{pair:0,waist:0,self:0},slug+' tick '+m.tick);
         for(const actor of actors)assert.ok(actor.ringwear.contact.world.every(Number.isFinite));
       }});
+    }finally{actors.forEach(a=>a.release());}
+  });
+}
+
+test('a failed correction rolls back before a bounded second fit',()=>{
+  const {resolve,world}=fixture(),original=world.slice();
+  const steps=[];
+  const contacts=resolve(1,passes=>{
+    assert.deepEqual(world,original);
+    steps.push(passes);
+    for(let j=10;j<world.length;j+=3)world[j]+=.0245;
+  });
+  assert.ok(contacts>0);
+  assert.deepEqual(steps,[5]);
+  assert.equal(resolve(1),0);
+});
+
+test('interpolated lift and its next authority sample both clear the tights',async()=>{
+  const ids=['chelsea','chad'];
+  await preload(ids);
+  const actors=ids.map(fittedActor);
+  try{
+    let previous,checked=0;
+    gripSequence('Powerbomb',{ids,until:36,observe(i,m){
+      const frame={...m,options:{...m.options,traversal:meshPolicy}};
+      if(previous){
+        poseCard(actors,sampleFrame(previous,frame,m.tick-.5));
+        if(m.tick===36){
+          assert.deepEqual(measureCloth(actors),{self:0,waist:0,pair:0});
+          checked++;
+        }
+      }
+      poseCard(actors,frame);
+      if(m.tick===36){
+        assert.deepEqual(measureCloth(actors),{self:0,waist:0,pair:0});
+        checked++;
+      }
+      previous=structuredClone(frame);
+    }});
+    assert.equal(checked,2);
+  }finally{actors.forEach(a=>a.release());}
+});
+
+const sweep=process.env.FRWF_CLOTH_SWEEP==='1';
+for(const slot of [0,1])for(const light of sweep?[false,true]:[Boolean(slot)]){
+  test('two-body table break and get-up · '+slot+' · '+(light?'performance':'standard'),async()=>{
+    const {s,ticks}=physicsTake('collapse',slot);
+    const start=s.m.events.find(e=>e.type==='break').t,ids=s.m.options.ids;
+    await preload(ids);
+    const actors=ids.map(fittedActor);
+    for(const a of actors){a.lightRig=light;a.qualification={};}
+    let count=0,paired=0;
+    try{
+      for(let i=start-11;i<s.frames.length;i++){
+        const current=s.frames[i],next=s.frames[i+1];
+        for(const pose of next?[current,sampleFrame(current,next,current.tick+.5)]:[current]){
+          if(!sweep&&!ticks.includes(pose.tick))continue;
+          poseCard(actors,pose);
+          if(actors.every(a=>a.qualification.rigid?.bodies===16))paired++;
+          assert.deepEqual(measureCloth(actors),{self:0,waist:0,pair:0},'tick '+pose.tick);
+          for(const a of actors){
+            const {world,start}=a.ringwear.contact;
+            for(let k=0;k<world.length;k+=3){
+              const d2=(world[k]-start[k])**2+(world[k+1]-start[k+1])**2+(world[k+2]-start[k+2])**2;
+              assert.ok(d2<.18**2,'unbounded cloth displacement at '+pose.tick);
+            }
+          }
+          count++;
+        }
+      }
+      assert.equal(count,sweep?189:ticks.length);
+      assert.ok(paired>0);
     }finally{actors.forEach(a=>a.release());}
   });
 }

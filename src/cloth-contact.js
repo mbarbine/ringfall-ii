@@ -136,7 +136,9 @@ export function bindClothContact(pattern,cloth,body,bones){
       const u=((e*m-f*l)*x+(c*l-b*m)*y+(b*f-c*e)*z)/det;
       const v=((f*k-d*m)*x+(a*m-c*k)*y+(c*d-a*f)*z)/det;
       const w=((d*l-e*k)*x+(b*k-a*l)*y+(a*e-b*d)*z)/det;
-      const limit=Math.min(1,.07*h/Math.sqrt(u*u+v*v+w*w));
+      // Leave room for the shell to follow a folded hip. Clamping it to
+      // the old panel limit can undo the last few millimetres of clearance.
+      const limit=Math.min(1,(full?.085:.07)*h/Math.sqrt(u*u+v*v+w*w));
       p[j]+=u*limit;p[j+1]+=v*limit;p[j+2]+=w*limit;
       if(sourceIndex[i]>=0)under.setXYZ(sourceIndex[i],u*limit,v*limit,w*limit);
     }
@@ -293,7 +295,7 @@ export function resolveClothContact(actors,full=false){
     m.inherit();
     if(full&&!free){
       m.shell??=shellContacts(m,garment.cloth.geometry);
-      m.selfContacts=m.shell(40);
+      m.selfContacts=m.shell(40,passes=>{relax(m,passes);m.inherit();});
     }else m.selfContacts=0;
     m.commit(full);
     garment.finish();

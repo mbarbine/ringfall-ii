@@ -1,4 +1,5 @@
 // src/ensemble.js
+import {supportBrokenTable} from './board-footing.js';
 import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
 import {ragdoll,rigidWindow} from './rigid-ragdoll.js';
@@ -202,6 +203,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
     if(rigid)ragdoll(actor,f,m,rigid);
     else if(!reduced && freeClimb(m) && settleLanding(actor,f,m))support(actor);
+    if(meshClimb(m)&&m.table?.broken)supportBrokenTable(actor,f,m,reduced);
     fitGroom(actor,actors[f?.target]);
   }
   if(m.version>=39){
