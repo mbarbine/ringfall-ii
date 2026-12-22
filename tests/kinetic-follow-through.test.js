@@ -103,6 +103,9 @@ test("cutter descent moves forward between the unchanged shoulder apex and mat c
 for(const slot of [0,1])for(const light of [false,true]){
   test(`release and reversal stay continuous in slot ${slot}, light and reduced ${light}`,async()=>{
     const rig=(owner,target,test)=>signatureRig({owner,target,test,slot},{light,reduced:light});
+    const seat=await rig("dale","wrecking_ball","front");
+    assert.deepEqual([seat.at,seat.impact],[30,83]);
+    assert.ok(seat.samples>0 && seat.support<5 && seat.hand<180,JSON.stringify(seat));
     const reverse=await rig("john","wrecking_ball","reverse");
     assert.deepEqual([reverse.at,reverse.impact],[52,60]);
     assert.ok(reverse.low>=260 && reverse.head<100 && reverse.hand<170);

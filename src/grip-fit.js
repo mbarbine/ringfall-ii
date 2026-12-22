@@ -76,7 +76,10 @@ export function supportGrip(out,actor,other,f,i) {
       grip==="rack"?.78:lead?.52:.12);
     c.arm.upper.getWorldPosition(offset).sub(out).normalize().multiplyScalar(grip==="rack"?.19:.183);
   }
-  if(actor.rules>=39 && (grip==="rack" || grip==="waist")){
+  // At the apex of Dale's lift the near thigh can be inside the minimum
+  // elbow reach. Keep the same surface radius as the grip rolls outward.
+  const thighSupport=actor.responsive && grip==="seat" && f.action==="signature_dale";
+  if(actor.rules>=39 && (grip==="rack" || grip==="waist" || thighSupport)){
     // A folded elbow cannot place a hand at its own shoulder. Rotate
     // the hold around the same padded surface toward the outer flank.
     const radius=offset.length(),minimum=jointReach(c.arm,0)+.008;
