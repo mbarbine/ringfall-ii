@@ -1,5 +1,7 @@
 # Climbing and impact physics
 
+This page records the original `climb-v3` pass. See [the follow-up](paired-physics.md) for the current routes, paired physics and sweep results.
+
 December 22, 2026 · [Source baseline](https://github.com/mbarbine/plathorm-FRWF-2/commit/b3baa70c92f1f9b075a1f1a4adce601f5dbe4616) · [Input map](../controls.md) · [Previous transfer checks](free-climb.md)
 
 ## Try these routes

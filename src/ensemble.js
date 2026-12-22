@@ -2,8 +2,8 @@
 import {supportBrokenTable} from './board-footing.js';
 import {climbPose} from "./climb-pose.js";
 import {chairPose} from "./chair-spot.js";
-import {ragdoll,rigidWindow} from './rigid-ragdoll.js';
-import {freeClimb,meshClimb} from "./support-map.js";
+import {prepareRagdoll,resolveRagdolls,rigidWindow} from './rigid-ragdoll.js';
+import {extended,freeClimb,meshClimb} from "./support-map.js";
 import {settleLanding} from "./landing-response.js";
 import {activeBody,support} from "./active-body.js";
 import {resolveClothContact} from "./cloth-contact.js";
@@ -178,6 +178,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(f.mode==="stun"||f.airFrom&&f.target!=null)fitDive(actors[f.slot],f,actors[f.target],m.players[f.target],m);
   }
   redirectVisitor(actors,m);
+  const bodies=[];
   for (const [i,actor] of actors.entries()) {
     followKick(actor, m.tick);
     const f=m.players[i];
@@ -201,8 +202,18 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       finishContacts(actor,m.tick,f);
     }
     if(f?.climb || f?.dropHeight || f?.mode==='unseat')climbPose(actor,f,reduced,m.players,freeClimb(m));
-    if(rigid)ragdoll(actor,f,m,rigid);
+    if(rigid){
+      const body=prepareRagdoll(actor,f,m,rigid);
+      if(body)bodies.push(body);
+    }
     else if(!reduced && freeClimb(m) && settleLanding(actor,f,m))support(actor);
+  }
+  if(bodies.length){
+    if(extended(m))resolveRagdolls(bodies);
+    else for(const body of bodies)resolveRagdolls([body]);
+  }
+  for(const [i,actor] of actors.entries()){
+    const f=m.players[i];
     if(meshClimb(m)&&m.table?.broken)supportBrokenTable(actor,f,m,reduced);
     fitGroom(actor,actors[f?.target]);
   }
@@ -219,5 +230,5 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     const actor=actors[f.slot];
     actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones,true);
   }
-  if(m.version>=39)resolveClothContact(actors,meshClimb(m));
+  if(m.version>=39)resolveClothContact(actors,meshClimb(m),extended(m)&&!reduced?m.tick:null);
 }

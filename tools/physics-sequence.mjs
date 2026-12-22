@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {meshPolicy,supports,jumps} from '../src/support-map.js';
 import {scene,slamTake} from './climb-sequence.mjs';
-import {wait,hop,contest} from './free-sequence.mjs';
+import {wait,hop,contest,climbStart} from './free-sequence.mjs';
 export const physics={traversal:meshPolicy};
 
 export function meshStart(kind,slot=0){
@@ -16,7 +16,33 @@ export function meshStart(kind,slot=0){
   s.play({act:'corner'});
   return s;
 }
+export function stageStart(venue,kind,slot=0){
+  const s=scene(venue,'table',slot,false,physics);
+  const site=supports(s.m).find(o=>o.kind===kind);
+  const sign=s.a.outside?-1:1;
+  Object.assign(s.a,{x:site.cx-(kind==='cases'?.58:0),z:site.cz+sign*(site.rz+.44),angle:sign>0?Math.PI:0});
+  Object.assign(s.b,s.a.outside?{x:-1.54,z:5.35}:{x:0,z:1.45});
+  s.initial=structuredClone(s.m);
+  assert.equal(s.offer()?.kind,kind);
+  return s;
+}
 export function physicsTake(kind,slot=0){
+  if(kind==='cases'||kind==='tower'){
+    const s=stageStart(kind==='cases'?'yard':'turkey_dome',kind,slot);
+    s.play({act:'corner'});wait(s,46);wait(s,kind==='cases'?37:12,{x:1});
+    const t=s.m.tick;
+    hop(s,kind==='cases'?'pallet':'rail');
+    const u=s.m.tick;
+    wait(s,10);s.play({act:'corner'});wait(s,43);
+    return {s,ticks:[1,13,30,47,Math.min(64,t-6),t,(t+u)/2,u,u+11,u+38]};
+  }
+  if(kind==='railFall'){
+    const s=climbStart('yard','table',slot,'rail',physics);
+    s.play({act:'corner'},{act:'corner'});wait(s,55);
+    hop(s,'rail');wait(s,88);
+    const t=s.m.events.find(e=>e.type==='climb-fall').t;
+    return {s,ticks:[t-6,t,t+9,t+16,t+21,t+24,t+28,t+33,t+37,t+45,t+62,t+84]};
+  }
   if(kind==='collapse'){
     const s=contest(slot,false,physics);
     assert.equal(s.m.events.filter(e=>e.type==='break').length,1);

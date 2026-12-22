@@ -1,4 +1,5 @@
 // src/cloth-contact.js
+import {sweepShell} from './cloth-sweep.js';
 import {shellContacts} from './cloth-shell.js';
 import {foldConstraints} from './cloth-folds.js';
 import {DynamicDrawUsage,Float32BufferAttribute,Matrix4,Vector3} from 'three';
@@ -66,7 +67,7 @@ export function bindClothContact(pattern,cloth,body,bones){
   // pack the four plane coefficients once per pose, not once per vertex.
   const banks=[...groups,...against,anchors];
   for(const bank of banks)bank.planes=new Float64Array(4*bank.length);
-  const mesh={graph,against,anchors,groups,world,section,count,start,inside,rest,h,
+  const mesh={frame:bones.pelvis.matrixWorld,graph,against,anchors,groups,world,section,count,start,inside,rest,h,
     prepare,inherit,commit,clear,bounds:new Float32Array(6)};
   mesh.folds=foldConstraints(mesh,g);
   function prepare(){
@@ -266,7 +267,7 @@ function partners(m,actors){
   return displaced;
 }
 
-export function resolveClothContact(actors,full=false){
+export function resolveClothContact(actors,full=false,tick=null){
   for(const actor of actors){
     const m=actor.ringwear?.contact;
     if(!m)continue;
@@ -293,10 +294,18 @@ export function resolveClothContact(actors,full=false){
     // Smoothing can pull a compressed surface back across the other fighter.
     if(compressed&&partners(m,actors))relax(m,1);
     m.inherit();
-    if(full&&!free){
+    if(full&&(!free||Number.isFinite(tick))){
       m.shell??=shellContacts(m,garment.cloth.geometry);
       m.selfContacts=m.shell(40,passes=>{relax(m,passes);m.inherit();});
     }else m.selfContacts=0;
+    if(Number.isFinite(tick)){
+      m.sweep??=sweepShell(m,garment.cloth.geometry);
+      m.sweeps=m.sweep(tick,free,()=>{
+        m.inherit();
+        m.shell??=shellContacts(m,garment.cloth.geometry);
+        m.selfContacts+=m.shell(40,passes=>{relax(m,passes);m.inherit();});
+      });
+    }else{m.sweep=null;m.sweeps=0;}
     m.commit(full);
     garment.finish();
   }

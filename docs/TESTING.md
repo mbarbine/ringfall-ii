@@ -99,7 +99,7 @@ FRWF_SWEEP_WORKERS=4 node tools/rig-sweeps.mjs
 
 The parallel runner selects the live mesh traversal policy. It uses the original fitted GLBs and the same warmup, simulation steps, poses, hit windows, joint lengths and gap checks. It omits final garment deformation. The parity test compares every named bone matrix at every sampled tick, then exercises known close-arm and knee failures with garments enabled. Neither the sweep nor that sample qualifies fabric or skin clearance across the entire cast.
 
-Each completed ordered pair gets a checkpoint in `test-results/rig-sweeps/<digest>/`. The digest covers source, runner, locked dependencies, Node environment and fighter models. A failed pair produces no checkpoint. Repeating the command validates earlier results and retries missing pairs. Require exit 0 and a summary covering 506 ordered pairs at **each** distance, 19,734 close contacts and 127,512 standard contacts. Delete the matching result directory to force a fresh run.
+Each completed ordered pair gets a checkpoint in `test-results/rig-sweeps/<digest>/`. The digest covers source, runner, locked dependencies, Node environment and fighter models. A failed pair produces no checkpoint. Repeating the command validates earlier results and retries missing pairs. Require exit 0 and a summary covering 506 ordered pairs at **each** distance, 19,734 close contacts and 127,512 standard contacts. Delete the matching result directory to force a fresh run. Each range also reports the worst pairing and strike. Its SHA-256 covers the range, roster-ordered pairs, strike IDs and row-major distances rounded to micrometres. See [the paired physics review](evidence/paired-physics.md) for the results.
 
 ### Guard, block, slip and duck
 

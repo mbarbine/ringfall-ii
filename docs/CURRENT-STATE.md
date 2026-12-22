@@ -1,6 +1,6 @@
 # FRWF2 current-state and gap ledger
 
-**December 22, 2026** · Fresh rules 39 cards use [mesh climbing, full-body impact response and garment contact](evidence/mesh-physics.md). [Earlier transfers](evidence/free-climb.md) and [environmental chains](evidence/environmental-chains.md) remain available on their own cards. Full strike sweep sign-off, physical devices and live room timing remain open.
+**December 22, 2026** · Both strike geometry sweeps passed across 506 ordered pairings. Fresh rules 39 cards use [paired falls, continuous cloth checks and new climbable scenery](evidence/paired-physics.md). [Earlier transfers](evidence/free-climb.md) and [environmental chains](evidence/environmental-chains.md) remain available on their own cards. Physical devices, live room timing and full visual sign-off remain open.
 
 Documentation review: December 21, 2026. Detailed evidence baseline [1c5d328](https://github.com/mbarbine/plathorm-FRWF-2/commit/1c5d328a089a5ed3f636345bbf2fd68b3caa0c41). This docs commit integrates on 9599da681aef12dd69517adc2661341170e263d8; concurrent later runtime changes are not newly qualified by this review. Package 0.5.1, rules 39. Feature freeze: complete existing scope before adding features. No fresh full-suite, physical hardware, live production or owner playtest receipt established here.
 

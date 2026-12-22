@@ -1,6 +1,6 @@
 # FRWF2 RINGFALL — UNLEASHED · 1.0 execution overlay
 
-**December 22, 2026** · [Mesh climbing and impact physics](evidence/mesh-physics.md) extend the [transfer pass](evidence/free-climb.md). Next checks cover third-party interference, simultaneous falling bodies, between-tick garment contact, live rooms and physical controllers.
+**December 22, 2026** · [Paired falls, garment sweeps and stage routes](evidence/paired-physics.md) extend [mesh climbing and impact physics](evidence/mesh-physics.md). Remaining checks include third-party interference, continuous contact between separate garments, live rooms and physical controllers.
 
 **Expanded north star companion:** [portable combat platform](COMBAT-SIMULATION-PLATFORM.md), [cinematic quality rubric](CINEMATIC-QUALITY-BAR.md), [complete fighting categories](COMBAT-REPERTOIRE-STRATEGY.md), [living world and vertical combat](LIVING-WORLD-AND-TRAVERSAL.md), [AR](SPATIAL-AR-ARCHITECTURE.md), [supplemental diagrams](architecture/platform/README.md). The 1.0 flagship schedule remains conditional; SDK, broader aerial/world expansion and AR have distinct future gates. No freeze expansion by implication.
 

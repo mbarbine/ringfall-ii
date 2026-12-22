@@ -1,6 +1,7 @@
 // src/mesh-surface.js
 // A trusted arena supplies local, Y-up triangles. Only small keys, points and
 // normals cross the recording boundary. No render objects on the room clock.
+import {platforms} from './stage-platforms.js';
 import props from './climb-data.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -93,7 +94,7 @@ for(let i=0,n=outline.length;i<n;i++){
   const j=(i+1)%n;
   indices.push(i,i+n,j,j,i+n,j+n);
 }
-const meshes=Object.fromEntries(Object.entries({...props,ramp:deck}).map(([key,mesh])=>[key,compileSurface(mesh)]));
+const meshes=Object.fromEntries(Object.entries({...props,...platforms,ramp:deck}).map(([key,mesh])=>[key,compileSurface(mesh)]));
 export const hasSurface=kind=>Object.hasOwn(meshes,kind);
 export const surfaceAt=(s,x,z,ref)=>meshes[s.mesh]?.sample(x-s.cx,z-s.cz,ref);
 export function rimAt(s,from,accept){

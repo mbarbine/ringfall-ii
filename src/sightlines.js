@@ -55,7 +55,7 @@ function stageBounds(set){
       scenery.push({model,box:new Box3().setFromObject(model).expandByScalar(.18)});
     }
   }
-  const props=Object.entries(set.equipment?.models??{});
+  const props=Object.entries({...set.equipment?.models,...set.climbs?.models});
   const stage={scenery,props};
   stages.set(set,stage);
   return stage;
@@ -91,5 +91,26 @@ export function clearSightlines(set,eye,actors,m,tabletop=false,camera=null){
     // and scale rather than gameplay collision radii for thin fixtures.
     bounds.setFromObject(model).expandByScalar(.12);
     if(crosses(bounds,eye))model.visible=false;
+  }
+}
+
+// Keep the clearance shot on the current side. Looking down over the
+// deck reveals the climber on the far rungs without a horizontal orbit.
+export function clearTowerView(eye,target,players){
+  for(const f of players){
+    const c=f.climb;
+    if(c?.kind!=='tower'||c.top||c.flight||c.progress>=.65)continue;
+    const x=eye.x-target.x,z=eye.z-target.z,r=Math.hypot(x,z);
+    const u=c.edgeX-c.x,v=c.edgeZ-c.z;
+    if(r<.1||!Number.isFinite(u+v))continue;
+    const facing=-(u*x+v*z)/(r*Math.max(.01,Math.hypot(u,v)));
+    if(facing<=.18)continue;
+    const mix=Math.min(1,(facing-.18)/.52)*Math.min(1,(.65-c.progress)/.48);
+    const h=eye.y-target.y,angle=Math.atan2(h,r);
+    const lift=angle+Math.max(0,1.06-angle)*mix*mix*(3-2*mix);
+    const distance=Math.hypot(h,r);
+    eye.set(target.x+x*distance*Math.cos(lift)/r,target.y+distance*Math.sin(lift),
+      target.z+z*distance*Math.cos(lift)/r);
+    return;
   }
 }

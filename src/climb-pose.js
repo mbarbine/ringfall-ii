@@ -12,7 +12,7 @@ const up=new Vector3(0,1,0),normal=new Vector3(),slope=new Quaternion();
 // Share the load across a tread change. The support under each foot is
 // discrete, while the hips travel through a stance-width neighbourhood.
 function stanceHeight(s,h){
-  if(s.mesh!=='steps')return h;
+  if(s.mesh!=='steps'&&s.mesh!=='cases')return h;
   let total=h,n=1;
   for(let j=-6;j<=6;j++){
     if(!j)continue;

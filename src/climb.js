@@ -1,8 +1,9 @@
 // src/climb.js
+import {stageSites} from './stage-platforms.js';
 import {clearDeck,deckSite} from './mesh-surface.js';
 import {gripSurface,releaseFrom,startDescent,stepSurface} from './free-climb.js';
-import {fixtures,meshClimb,freeClimb,arcHeight,approach,jumps} from './support-map.js';
-export {fixtures,freePolicy,meshPolicy,freeClimb} from './support-map.js';
+import {extended,fixtures,meshClimb,freeClimb,arcHeight,approach,jumps} from './support-map.js';
+export {fixtures,freePolicy,meshPolicy,originalMesh,freeClimb} from './support-map.js';
 import {venues,moves} from './league.js';
 import {heldPiece,recordLanding} from './environment.js';
 import {tableOnFloor,tableSize,tableGap,cutsTable} from './table.js';
@@ -21,6 +22,7 @@ export function clearSupports(m,f){
   if(meshClimb(m)){
     const site=deckSite(m.options.venue);
     if(site)clearDeck(site,f);
+    if(extended(m))for(const gear of stageSites(m.options.venue))clearDeck(gear,f);
   }
   for(const s of fixtures(m.options.venue)){
     if(Math.abs(f.x-s.x)<s.size+.16 && f.z<s.z+.71){

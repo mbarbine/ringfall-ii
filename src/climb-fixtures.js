@@ -1,7 +1,9 @@
 // src/climb-fixtures.js
 import {loadingRamp} from './loading-ramp.js';
 import {deckSite} from './mesh-surface.js';
-import {inUse,meshClimb} from './support-map.js';
+import {stageProp} from './stage-props.js';
+import {stageSites} from './stage-platforms.js';
+import {extended,inUse,meshClimb} from './support-map.js';
 import * as T from 'three';
 import {fixtures,traversal} from './climb.js';
 
@@ -63,13 +65,21 @@ export function stageClimbs(id,v,group,oak){
     root.visible=false;group.add(root);
     fixtures3D.push({root,batch,kind});
   }
+  const stage=stageSites(id).map(site=>{
+    const item=stageProp(site,box,metal);
+    item.root.position.set(site.cx,v.ring?-.67:0,site.cz);
+    group.add(item.root);
+    return item;
+  });
   const site=deckSite(id),ramp=site&&loadingRamp();
   if(ramp){
     ramp.position.set(site.cx,0,site.cz);
     group.add(ramp);
   }
   return {
+    models:Object.fromEntries(stage.map(o=>[o.kind,o.root])),
     update(m,eye){
+      for(const item of stage)item.root.visible=extended(m)&&!m.showground;
       if(ramp)ramp.visible=meshClimb(m)&&!m.showground&&
         (inUse(m,'ramp')||eye.z>site.cz||Math.abs(eye.x-site.cx)>3);
       for(const {root,kind} of fixtures3D){
@@ -79,6 +89,7 @@ export function stageClimbs(id,v,group,oak){
       }
     },
     dispose(){
+      for(const item of stage)item.dispose();
       for(const {batch} of fixtures3D)batch.dispose();
       if(ramp){ramp.geometry.dispose();ramp.material.dispose();}
       box.dispose();metal.dispose();

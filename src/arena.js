@@ -3,7 +3,7 @@ import {exchangeCinema} from "./exchange-cinema.js";
 import {cinemaLens} from "./cinema.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
-import {clearSightlines} from "./sightlines.js";
+import {clearSightlines,clearTowerView} from "./sightlines.js";
 import {royalArrival} from "./royal-arrival.js";
 import {studio,wardrobe} from "./ultra.js";
 import {followExchange,hangRig} from "./fight-night.js";
@@ -993,6 +993,8 @@ export class Arena {
         this.camPos.lerp(this.toward,-.115*height);
       }
     }
+    if(!fixed && !tabletop && !m.result && !m.showground && !shot && !replayEvent &&
+       !this.minimizeMotion.matches)clearTowerView(this.camPos,this.toward,live);
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     if (this.snap) this.retreat = 0;
     this.snap = false;

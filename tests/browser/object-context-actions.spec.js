@@ -359,3 +359,25 @@ test('the Yard table touch hop lands on the loading ramp and can descend',async(
   expect(log.errors).toEqual([]);
   expect((await report(page,false)).faults).toEqual([]);
 });
+
+test('Yard touring cases offer a touch transfer to the pallet',async({page},info)=>{
+  test.setTimeout(software?420000:180000);
+  const log=monitor(page);
+  await start(page);
+  await walkTo(page,-4.62,-.68,.28);
+  await call(page,'Climb cases').tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).climb?.top,{...poll,timeout:uiTimeout}).toBe(true);
+  expect(actor(await report(page)).climb.kind).toBe('cases');
+  await expect(call(page,'Hop Pallet')).toBeVisible({timeout:uiTimeout});
+  await page.screenshot({path:info.outputPath('cases.png')});
+  await call(page,'Hop Pallet').tap({timeout:uiTimeout});
+  await expect.poll(async()=>count(await report(page),'land-support'),{...poll,timeout:uiTimeout}).toBe(1);
+  const landing=await report(page,false);
+  expect(actor(landing).climb).toMatchObject({kind:'pallet',top:true,airborne:false,chain:1});
+  expect(count(landing,'transfer')).toBe(1);
+  expect(count(landing,'takeoff')).toBe(0);
+  await call(page,'Climb down').tap({timeout:uiTimeout});
+  await expect.poll(async()=>actor(await report(page)).mode,{...poll,timeout:uiTimeout}).toBe('ready');
+  expect(log.errors).toEqual([]);
+  expect((await report(page,false)).faults).toEqual([]);
+});

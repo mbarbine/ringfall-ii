@@ -6,7 +6,9 @@
 
 ## Environmental chains
 
-In a fresh match, approach an intact loading ramp, table, pallet, rail, stack, step unit or striped wall, cage or oak with empty hands. Leave the ring first in either Dome. [Routes and checks](evidence/free-climb.md) · [Mesh routes](evidence/mesh-physics.md)
+In a fresh match, approach the paired touring cases, lighting tower, intact loading ramp, table, pallet, rail, stack, step unit or striped wall, cage or oak with empty hands. Leave the ring first in either Dome. [Routes and checks](evidence/free-climb.md) · [Mesh routes](evidence/mesh-physics.md)
+
+In all five venues, climb the two touring cases or the lighting tower. In the Yard, walk across the two case lids and choose **Hop Pallet**. At ringside in Turkey Dome, jump from the tower to the rail. A checked defender can break the rail and bring both wrestlers down. [New routes and physics](evidence/paired-physics.md)
 
 In the Yard, choose **Hop Ramp** or **Hop Pallet** on the table. Punch still launches the elbow. Use the stick to walk along the slope and around the cutout. The loading ramp also appears backstage and underground. At ringside, approach a clear edge of the steps and walk across the treads.
 

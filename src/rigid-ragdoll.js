@@ -1,6 +1,6 @@
 // src/rigid-ragdoll.js
 import {Vector3,Quaternion} from 'three';
-import {integrateBody,rigidLink} from './rigid-solver.js';
+import {integrateBodies,rigidLink} from './rigid-solver.js';
 import {landingContact,landingObstacle,impactSurface} from './material-impact.js';
 import {venues} from './league.js';
 import {lowThrow} from './chain.js';
@@ -93,7 +93,7 @@ export function rigidWindow(a,f,m){
 // Reconstruct the short physical response on the fitted FK sample. Fixed
 // substeps give paused, skipped and fractional samples the same solve without
 // replaying a wall-clock physics world or serializing renderer state.
-export function ragdoll(a,f,m,window){
+export function prepareRagdoll(a,f,m,window){
   if(!window?.weight)return;
   const {age,air,weight}=window;
   const hit=landingContact(m.events,f.slot,m.tick,f.age);
@@ -114,9 +114,20 @@ export function ragdoll(a,f,m,window){
     b.spin.copy(right).multiplyScalar((sign?(leg?4.1:-3.4)*load:1.72)*force);
     b.spin.addScaledVector(forward,force*(sign||side)*material.coupling*(leg?1.2:2.9));
   }
-  const info=integrateBody(links,Math.min(age/60,.33),{
-    floor,material,gravity:air?0:9.81,passes:a.lightRig?3:5,drive:air?.74:1
-  });
-  applyBodies(a,links,weight,floor);
-  if(a.qualification)a.qualification.rigid={...info,air,weight,bodies:links.length};
+  return {actor:a,links,air,weight,layer:f.outside,seconds:Math.min(age/60,.33),
+    floor,material,gravity:air?0:9.81,passes:a.lightRig?3:5,drive:air?.74:1};
+}
+
+export function resolveRagdolls(bodies){
+  const results=integrateBodies(bodies);
+  for(const [i,{actor,links,weight,floor,air}] of bodies.entries()){
+    applyBodies(actor,links,weight,floor);
+    if(actor.qualification)actor.qualification.rigid={...results[i],air,weight,bodies:links.length};
+  }
+}
+
+// Single-character previews have no other body to couple.
+export function ragdoll(actor,fighter,match,window){
+  const body=prepareRagdoll(actor,fighter,match,window);
+  if(body)resolveRagdolls([body]);
 }

@@ -52,7 +52,7 @@ if(!isMainThread){
   const tasks=[],totals=sweeps.map(()=>({pairs:0,distances:[]}));
   const pairs=ids.flatMap(a=>ids.filter(b=>a!==b).map(b=>[a,b]));
   for(let i=0;i<pairs.length;i++)for(let index=0;index<sweeps.length;index++)
-    tasks.push({index,pair:pairs[i],file:join(dir,index+'-'+i+'.json')});
+    tasks.push({index,row:i,pair:pairs[i],file:join(dir,index+'-'+i+'.json')});
   const failures=[];
   let position=0;
   function record(task,data){
@@ -65,10 +65,11 @@ if(!isMainThread){
     assert.equal(distances.length,moves.length);
     assert.ok(distances.every((v,i)=>Number.isFinite(v)&&v>=0&&(moves[i].id==='headbutt'?v>.18&&v<.255:v<.225)));
     const result=totals[index];
-    result.distances.push(...distances);
+    // Place every sample in roster order, independent of worker completion.
+    for(let i=0;i<moves.length;i++)result.distances[task.row*moves.length+i]=distances[i];
     result.pairs++;
     if(result.pairs===1||result.pairs%10===0||result.pairs===pairs.length)
-      console.log(range,result.pairs,'/',pairs.length,'pairs',result.distances.length,'contacts');
+      console.log(range,result.pairs,'/',pairs.length,'pairs',result.pairs*moves.length,'contacts');
   }
   function run(){
     return new Promise((resolve,reject)=>{
@@ -108,8 +109,12 @@ if(!isMainThread){
     const {range,moves}=sweeps[index];
     assert.equal(count,pairs.length);
     assert.equal(distances.length,count*moves.length);
+    const worst=distances.reduce((i,d,j)=>d>distances[i]?j:i,0);
+    const receipt=JSON.stringify([range,pairs,moves.map(m=>m.id),distances.map(m=>Math.round(m*1e6))]);
+    const sha256=createHash('sha256').update(receipt).digest('hex');
     distances.sort((a,b)=>a-b);
     return {range,pairs:count,strikes:moves.length,contacts:distances.length,
+      sha256,worst:[...pairs[Math.floor(worst/moves.length)],moves[worst%moves.length].id],
       p95:distances[Math.ceil(.95*distances.length)-1],max:distances.at(-1)};
   });
   writeFileSync(join(dir,'summary.json'),JSON.stringify({digest,results},null,2)+'\n');

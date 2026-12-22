@@ -1,6 +1,6 @@
 import {jumpFrom} from "./free-climb.js";
 import {aiming} from "./support-map.js";
-import {freeClimb,freePolicy,meshPolicy,startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
+import {freeClimb,freePolicy,meshPolicy,originalMesh,startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
 import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
 import {equipmentPolicy,equipped,lockedOut,seatAvailable,beginSeat,advanceSeat,rearHit} from "./held-combat.js";
 import {groundStrikePolicy} from "./ground-strikes.js";
@@ -287,7 +287,7 @@ export function createMatch(options = {}) {
     match.options.portableStrikes=portableStrikePolicy;
   if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
     match.options.equipmentPolicy=equipmentPolicy;
-    if([traversalPolicy,freePolicy,meshPolicy].includes(options.traversal))match.options.traversal=options.traversal;
+    if([traversalPolicy,freePolicy,meshPolicy,originalMesh].includes(options.traversal))match.options.traversal=options.traversal;
     match.options.portableStrikes=portableStrikePolicy;
   }
   if(["singles","training"].includes(mode) && options.guardPolicy===guardPolicy)

@@ -1,0 +1,282 @@
+// src/cloth-sweep.js
+import {Matrix4} from 'three';
+
+// Linear vertex paths between two skinned shells. A point can pass right
+// through a triangle and finish clear. Candidate times are the roots of
+// the signed volume of the four moving vertices, including edge/edge pairs.
+const eps=1e-9;
+const dot=(x,y,z,a,b,c)=>x*a+y*b+z*c;
+
+// Split at both stationary points before bracketing. An endpoint sign
+// check alone misses a crossing followed by a second crossing in one step.
+export function volumeRoots(a,b,c,d,visit){
+  const f=t=>((a*t+b)*t+c)*t+d;
+  let lo=0,u=d;
+  function interval(hi){
+    if(hi<=lo||hi>1)return;
+    const v=f(hi);
+    if(u*v<0){
+      let x=lo,y=hi;
+      for(let k=0;k<30;k++){
+        const mid=(x+y)*.5;
+        if(u*f(mid)>0)x=mid;else y=mid;
+      }
+      visit((x+y)*.5);
+    }else if(Math.abs(v)<1e-16)visit(hi);
+    lo=hi;u=v;
+  }
+  const disc=b*b-3*a*c;
+  if(Math.abs(a)<1e-18){
+    if(Math.abs(b)>1e-18)interval(-c/(2*b));
+  }else if(disc>0){
+    const x=(-b-Math.sqrt(disc))/(3*a),y=(-b+Math.sqrt(disc))/(3*a);
+    interval(Math.min(x,y));interval(Math.max(x,y));
+  }
+  interval(1);
+}
+
+// The same world axis must separate the two features at both ends.
+// This rejects common translation even when their swept boxes overlap.
+function separated(p,q,a,b,c,d,edge){
+  for(let k=0;k<3;k++){
+    const i=a+k,j=b+k,l=c+k,m=d+k;
+    const r=edge?i:l,s=edge?l:m;
+    if(Math.max(p[i],p[j],p[r])<Math.min(p[s],p[m])&&Math.max(q[i],q[j],q[r])<Math.min(q[s],q[m])||
+       Math.min(p[i],p[j],p[r])>Math.max(p[s],p[m])&&Math.min(q[i],q[j],q[r])>Math.max(q[s],q[m]))return true;
+  }
+  return false;
+}
+
+function movingFeatures(previous,current,accept){
+  const p=previous,q=current;
+  const at=(i,t)=>p[i]+t*(q[i]-p[i]);
+  let a,b,c,d,edge;
+  function test(t){
+    if(t<=1e-8||t>1)return;
+    const x=at(a,t),y=at(a+1,t),z=at(a+2,t);
+    const ux=at(b,t)-x,uy=at(b+1,t)-y,uz=at(b+2,t)-z;
+    const vx=at(c,t)-x,vy=at(c+1,t)-y,vz=at(c+2,t)-z;
+    const dx=at(d,t)-x,dy=at(d+1,t)-y,dz=at(d+2,t)-z;
+    const wx=edge?dx-vx:vx,wy=edge?dy-vy:vy,wz=edge?dz-vz:vz;
+    const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+    const nn=nx*nx+ny*ny+nz*nz;
+    if(nn<1e-21)return;
+    const rx=edge?vx:dx,ry=edge?vy:dy,rz=edge?vz:dz;
+    const s=dot(ry*wz-rz*wy,rz*wx-rx*wz,rx*wy-ry*wx,nx,ny,nz)/nn;
+    const h=dot(uy*rz-uz*ry,uz*rx-ux*rz,ux*ry-uy*rx,nx,ny,nz)/nn;
+    const v=edge?-h:h;
+    if(s< -eps||v< -eps||s>1+eps||v>1+eps||!edge&&s+v>1+eps)return;
+    if(edge)accept(t,a,b,c,d,1-s,s,v-1,-v,nx,ny,nz);
+    else accept(t,a,b,c,d,s+v-1,-s,-v,1,nx,ny,nz);
+  }
+  // When the four points stay coplanar a zero volume polynomial carries
+  // no time information. Find the moving point/segment boundary instead.
+  function planar(i,j,k){
+    const ux=p[j]-p[i],uy=p[j+1]-p[i+1],uz=p[j+2]-p[i+2];
+    const vx=p[k]-p[i],vy=p[k+1]-p[i+1],vz=p[k+2]-p[i+2];
+    const ax=q[j]-q[i]-ux,ay=q[j+1]-q[i+1]-uy,az=q[j+2]-q[i+2]-uz;
+    const bx=q[k]-q[i]-vx,by=q[k+1]-q[i+1]-vy,bz=q[k+2]-q[i+2]-vz;
+    const A=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
+    const B=[ay*vz-az*vy+uy*bz-uz*by,az*vx-ax*vz+uz*bx-ux*bz,ax*vy-ay*vx+ux*by-uy*bx];
+    const C=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];
+    let axis=0;
+    for(let m=1;m<3;m++)if(Math.abs(A[m])+Math.abs(B[m])>Math.abs(A[axis])+Math.abs(B[axis]))axis=m;
+    if(Math.abs(A[axis])+Math.abs(B[axis])<1e-14)return;
+    volumeRoots(0,A[axis],B[axis],C[axis],t=>{
+      const x=ux+ax*t,y=uy+ay*t,z=uz+az*t,n=x*x+y*y+z*z;
+      if(n<1e-15)return;
+      const h=dot(x,y,z,vx+bx*t,vy+by*t,vz+bz*t)/n;
+      if(h<0||h>1||(vx+bx*t-h*x)**2+(vy+by*t-h*y)**2+(vz+bz*t-h*z)**2>1e-14)return;
+      accept(t,i,j,k,k,h-1,-h,1,0,bx-h*ax,by-h*ay,bz-h*az);
+    });
+  }
+  return (i,j,k,l,line)=>{
+    if(separated(p,q,i,j,k,l,line))return;
+    a=i;b=j;c=k;d=l;edge=line;
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    const X=q[b]-q[a],Y=q[b+1]-q[a+1],Z=q[b+2]-q[a+2];
+    const U=q[c]-q[a],V=q[c+1]-q[a+1],W=q[c+2]-q[a+2];
+    const h=p[d]-p[a],r=p[d+1]-p[a+1],s=p[d+2]-p[a+2];
+    const H=q[d]-q[a],R=q[d+1]-q[a+1],S=q[d+2]-q[a+2];
+    const i0=y*w-z*v,j0=z*u-x*w,k0=x*v-y*u;
+    const i1=Y*W-Z*V,j1=Z*U-X*W,k1=X*V-Y*U;
+    const ix=y*W-z*V+Y*w-Z*v,jx=z*U-x*W+Z*u-X*w,kx=x*V-y*U+X*v-Y*u;
+    const A=dot(i0,j0,k0,h,r,s),D=dot(i1,j1,k1,H,R,S);
+    const B=dot(ix,jx,kx,h,r,s)+dot(i0,j0,k0,H,R,S);
+    const C=dot(ix,jx,kx,H,R,S)+dot(i1,j1,k1,h,r,s);
+    // The convex hull of the cubic Bernstein coefficients bounds all roots.
+    if(Math.min(A,B,C,D)>0||Math.max(A,B,C,D)<0)return;
+    if(Math.max(Math.abs(A),Math.abs(B),Math.abs(C),Math.abs(D))<1e-16){
+      planar(a,b,d);
+      if(line){planar(a,b,c);planar(c,d,a);planar(c,d,b);}
+      else{planar(b,c,d);planar(c,a,d);}
+    }else volumeRoots(D-C+B-A,C-2*B+3*A,B-3*A,A,test);
+  };
+}
+
+// Refit one persistent hierarchy in reverse order. Each node stores a
+// box at each endpoint. Interpolating those bounds encloses linear motion.
+export function sweepShell(mesh,geometry){
+  const {world,rest,inside,graph:{rep}}=mesh;
+  const index=geometry.index.array,faces=[];
+  for(let i=0;i<index.length;i+=3)if(!inside[index[i]]&&!inside[index[i+1]]&&!inside[index[i+2]])faces.push(i);
+  const n=faces.length*2-1;
+  if(n<1)return ()=>0;
+  const tree=new Int32Array(n*2),boxes=new Float64Array(n*12);
+  const from=world.slice(),previous=world.slice(),proposal=world.slice(),last=world.slice(),start=world.slice();
+  const motion=new Matrix4(),priorFrame=new Matrix4(),lastFrame=new Matrix4();
+  const sums=new Float64Array(world.length),hits=new Uint32Array(rep.length);
+  const centre=(i,k)=>rest[index[i]*3+k]+rest[index[i+1]*3+k]+rest[index[i+2]*3+k];
+  let nodes=0;
+  function build(ids){
+    const r=nodes++;
+    if(ids.length===1)tree[2*r]=~ids[0];
+    else{
+      let span=-1,axis=0;
+      for(let k=0;k<3;k++){
+        let lo=Infinity,hi=-Infinity;
+        for(const i of ids){
+          const t=centre(i,k);lo=Math.min(t,lo);hi=Math.max(t,hi);
+        }
+        if(hi-lo>span){span=hi-lo;axis=k;}
+      }
+      ids.sort((i,j)=>centre(i,axis)-centre(j,axis));
+      const middle=ids.length>>1;
+      tree[2*r]=build(ids.slice(0,middle));
+      tree[2*r+1]=build(ids.slice(middle));
+    }
+    return r;
+  }
+  build(faces);
+  function refit(){
+    for(let i=n-1;i>=0;i--){
+      const j=tree[2*i],o=12*i;
+      if(j<0){
+        const a=3*index[~j],b=3*index[~j+1],c=3*index[~j+2];
+        for(let k=0;k<3;k++){
+          boxes[o+k]=Math.min(previous[a+k],previous[b+k],previous[c+k]);
+          boxes[o+k+3]=Math.max(previous[a+k],previous[b+k],previous[c+k]);
+          boxes[o+k+6]=Math.min(proposal[a+k],proposal[b+k],proposal[c+k]);
+          boxes[o+k+9]=Math.max(proposal[a+k],proposal[b+k],proposal[c+k]);
+        }
+      }else{
+        const a=12*j,b=12*tree[2*i+1];
+        for(let k=0;k<12;k+=6)for(let l=k;l<k+3;l++){
+          boxes[o+l]=Math.min(boxes[a+l],boxes[b+l]);
+          boxes[o+l+3]=Math.max(boxes[a+l+3],boxes[b+l+3]);
+        }
+      }
+    }
+  }
+  let collisions=0;
+  function add(i,w,x,y,z){
+    if(Math.abs(w)<1e-9)return;
+    const j=rep[i/3];
+    sums[3*j]+=w*x;sums[3*j+1]+=w*y;sums[3*j+2]+=w*z;hits[j]++;
+  }
+  function accept(t,a,b,c,d,u,v,w,r,x,y,z){
+    const p=proposal,nn=x*x+y*y+z*z;
+    if(nn<1e-23)return;
+    // Signed travel since the impact. Cancel just the normal component,
+    // sharing the correction by feature barycentrics on the two panels.
+    const amount=x*(u*p[a]+v*p[b]+w*p[c]+r*p[d])+
+      y*(u*p[a+1]+v*p[b+1]+w*p[c+1]+r*p[d+1])+
+      z*(u*p[a+2]+v*p[b+2]+w*p[c+2]+r*p[d+2]);
+    if(amount*amount<1e-12*nn)return;
+    const scale=-(amount+Math.sign(amount)*.00009*Math.sqrt(nn))/(nn*(u*u+v*v+w*w+r*r));
+    x*=scale;y*=scale;z*=scale;
+    add(a,u,x,y,z);add(b,v,x,y,z);add(c,w,x,y,z);add(d,r,x,y,z);
+    collisions++;
+  }
+  const feature=movingFeatures(previous,proposal,accept);
+  function check(i,j){
+    const a=index[i],b=index[i+1],c=index[i+2],d=index[j],e=index[j+1],f=index[j+2];
+    if(rep[a]===rep[d]||rep[a]===rep[e]||rep[a]===rep[f]||
+       rep[b]===rep[d]||rep[b]===rep[e]||rep[b]===rep[f]||
+       rep[c]===rep[d]||rep[c]===rep[e]||rep[c]===rep[f])return;
+    for(let k=0;k<3;k++){
+      const x=3*index[i+k],y=3*index[i+(k+1)%3];
+      feature(3*d,3*e,3*f,x,false);
+      feature(3*a,3*b,3*c,3*index[j+k],false);
+      for(let l=0;l<3;l++)feature(x,y,3*index[j+l],3*index[j+(l+1)%3],true);
+    }
+  }
+  function visit(i,j){
+    const a=tree[2*i],b=tree[2*j];
+    if(i===j){
+      if(a<0)return;
+      const c=tree[2*i+1];
+      visit(a,a);visit(c,c);visit(a,c);
+      return;
+    }
+    const x=12*i,y=12*j;
+    // Intersect each axis's interval of possible overlap. Two boxes may
+    // trade order along several axes without sharing any time in common.
+    let lo=0,hi=1;
+    for(let k=0;k<3;k++){
+      const r=x+k,s=y+k;
+      const a0=boxes[r+3]-boxes[s],a1=boxes[r+9]-boxes[s+6];
+      if(a0<0){
+        if(a1<0)return;
+        lo=Math.max(lo,a0/(a0-a1));
+      }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
+      const b0=boxes[s+3]-boxes[r],b1=boxes[s+9]-boxes[r+6];
+      if(b0<0){
+        if(b1<0)return;
+        lo=Math.max(lo,b0/(b0-b1));
+      }else if(b1<0)hi=Math.min(hi,b0/(b0-b1));
+      if(lo>hi+eps)return;
+    }
+    if(a<0&&b<0)check(~a,~b);
+    else if(b<0||a>=0&&tree[2*i+1]-i>=tree[2*j+1]-j){
+      visit(a,j);visit(tree[2*i+1],j);
+    }else{
+      visit(i,b);visit(i,tree[2*j+1]);
+    }
+  }
+  let tick=-Infinity,prior=-Infinity,quiet=false,wasQuiet=false;
+  return function resolve(time,free=false,refitStatic){
+    if(time!==tick){
+      from.set(last);priorFrame.copy(lastFrame);wasQuiet=quiet;
+      prior=tick;tick=time;
+    }
+    const moving=time>prior&&time-prior<=6;
+    let total=0;
+    if(moving&&!(free&&wasQuiet)){
+      // Remove the common rigid motion first. A half-turn at a landing
+      // must not interpolate every sleeve through the centre of the torso.
+      previous.set(from);
+      if(mesh.frame){
+        const m=motion.copy(mesh.frame).multiply(priorFrame).elements;
+        for(let i=0;i<previous.length;i+=3){
+          const x=previous[i],y=previous[i+1],z=previous[i+2];
+          previous[i]=m[0]*x+m[4]*y+m[8]*z+m[12];
+          previous[i+1]=m[1]*x+m[5]*y+m[9]*z+m[13];
+          previous[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
+        }
+      }
+      start.set(world);
+      for(let pass=0;pass<3;pass++){
+        hits.fill(0);sums.fill(0);collisions=0;
+        proposal.set(world);
+        refit();visit(0,0);
+        if(!collisions)break;
+        total+=collisions;
+        for(let i=0;i<rep.length;i++){
+          const j=rep[i],k=i*3;
+          if(!hits[j]||inside[i])continue;
+          const x=world[k]-start[k]+sums[3*j]/hits[j];
+          const y=world[k+1]-start[k+1]+sums[3*j+1]/hits[j];
+          const z=world[k+2]-start[k+2]+sums[3*j+2]/hits[j];
+          const scale=Math.min(1,.03/Math.sqrt(x*x+y*y+z*z));
+          world[k]=start[k]+x*scale;world[k+1]=start[k+1]+y*scale;world[k+2]=start[k+2]+z*scale;
+        }
+      }
+      if(total)refitStatic?.();
+    }
+    if(mesh.frame)lastFrame.copy(mesh.frame).invert();
+    last.set(world);quiet=free;
+    return total;
+  };
+}

@@ -77,7 +77,7 @@ function connect(b){
 
 const u=v(),w=v(),diff=v();
 // Closest points of two capsule axes, including parallel and point capsules.
-function collide(a,b){
+function collide(a,b,contact){
   const radius=a.radius+b.radius;
   if(a.center.distanceToSquared(b.center)>(a.bound+b.bound)**2)return;
   u.copy(a.axis).applyQuaternion(a.q);w.copy(b.axis).applyQuaternion(b.q);
@@ -92,7 +92,20 @@ function collide(a,b){
   if(d>=radius)return;
   if(d>1e-7)normal.divideScalar(d);
   else normal.subVectors(a.home,b.home).normalize();
-  const lambda=(radius-d)/(weight(a,ra,normal)+weight(b,rb,normal));
+  if(normal.lengthSq()<1e-10){
+    normal.subVectors(b.velocity,a.velocity).normalize();
+    if(!normal.lengthSq())normal.set(1,0,0);
+  }
+  if(contact && !contact.active){
+    contact.active=true;
+    contact.n.copy(normal);
+    contact.a.copy(ra).addScaledVector(normal,-a.radius);
+    contact.b.copy(rb).addScaledVector(normal,b.radius);
+    contact.speed=relative(a,b,contact).dot(normal);
+  }
+  // Split deep initial overlaps over iterations instead of ejecting a limb.
+  const depth=contact?Math.min(.018,radius-d):radius-d;
+  const lambda=depth/(weight(a,ra,normal)+weight(b,rb,normal));
   project(a,ra,normal,lambda);project(b,rb,normal,-lambda);
   return true;
 }
@@ -126,39 +139,122 @@ function contactImpulse(b,material){
   velocityImpulse(b,ra,normal,-Math.min(friction,speed/weight(b,ra,normal)));
 }
 
-export function integrateBody(links,seconds,{floor=0,material,gravity=9.81,drive=1,passes=5}){
+const dv=v(),other=v();
+function relative(a,b,c){
+  return dv.crossVectors(a.spin,c.a).add(a.velocity)
+    .sub(other.crossVectors(b.spin,c.b).add(b.velocity));
+}
+function exchange(c){
+  const {left:a,right:b,n}=c;
+  const mass=weight(a,c.a,n)+weight(b,c.b,n);
+  const bounce=c.speed<-.5?-c.speed*c.restitution:0;
+  // The position solve has already contributed velocity. Remove its
+  // artificial bounce before applying restitution and tangential friction.
+  const target=Math.max(bounce,c.speed,0);
+  const impulse=(target-relative(a,b,c).dot(n))/mass;
+  velocityImpulse(a,c.a,n,impulse);velocityImpulse(b,c.b,n,-impulse);
+  const tangent=relative(a,b,c);
+  tangent.addScaledVector(n,-tangent.dot(n));
+  const slip=tangent.length();
+  if(slip<1e-8)return;
+  tangent.divideScalar(slip);
+  const drag=Math.min(c.friction*Math.max(0,target-c.speed)/mass,
+    slip/(weight(a,c.a,tangent)+weight(b,c.b,tangent)));
+  velocityImpulse(a,c.a,tangent,-drag);velocityImpulse(b,c.b,tangent,drag);
+}
+
+function island({links,seconds,floor=0,material,gravity=9.81,drive=1,passes=5,layer}){
   const pairs=[];
   for(let i=0;i<links.length;i++)for(let j=0;j<i;j++){
     const a=links[i],b=links[j];
     if(a.parent!==b&&a.parent?.parent!==b&&b.parent!==a&&b.parent?.parent!==a)pairs.push(a,b);
   }
-  let contacts=0,self=0;
+  return {links,seconds,floor,material,gravity,drive,passes,layer,pairs,contacts:0,self:0,external:0};
+}
+function predict(g,h){
+  const decay=Math.exp(-g.material.damping*h);
+  for(const b of g.links){
+    b.old.copy(b.center);b.oldQ.copy(b.q);
+    b.velocity.y-=g.gravity*h;
+    b.velocity.addScaledVector(tmp.subVectors(b.home,b.center),h*g.drive*(b.parent?37:125));
+    b.velocity.multiplyScalar(decay);
+    b.spin.addScaledVector(tmp.set(b.q.x,b.q.y,b.q.z),-h*g.drive*135*Math.sign(b.q.w));
+    b.spin.multiplyScalar(decay);
+    b.incoming=b.velocity.y;b.touch=false;
+    b.center.addScaledVector(b.velocity,h);
+    rotate(b,b.spin,h);
+  }
+}
+
+// All active windows end at the same display time. A later fall must
+// never collide with the earlier one before it has actually begun.
+export function integrateBodies(bodies){
+  const groups=bodies.map(island),pairs=[];
+  let seconds=0,passes=0;
+  for(const [i,g] of groups.entries()){
+    seconds=Math.max(seconds,g.seconds);
+    passes=Math.max(passes,g.passes);
+    for(let j=0;j<i;j++){
+      const h=groups[j];
+      if(g.layer!==h.layer)continue;
+      const restitution=Math.min(g.material.restitution,h.material.restitution);
+      const friction=Math.sqrt(g.material.tipFriction*h.material.tipFriction);
+      for(const left of h.links)for(const right of g.links){
+        // Conservative travel bound over the short reconstruction window.
+        if(left.center.distanceToSquared(right.center)>(left.bound+right.bound+18*seconds+.1)**2)continue;
+        pairs.push({left,right,g,h,restitution,friction,active:false,n:v(),a:v(),b:v()});
+      }
+    }
+  }
   const dt=1/120;
-  for(let step=0;step*dt<seconds-1e-8;step++){
-    const h=Math.min(dt,seconds-step*dt),decay=Math.exp(-material.damping*h);
-    for(const b of links){
-      b.old.copy(b.center);b.oldQ.copy(b.q);
-      b.velocity.y-=gravity*h;
-      b.velocity.addScaledVector(tmp.subVectors(b.home,b.center),h*drive*(b.parent?37:125));
-      b.velocity.multiplyScalar(decay);
-      b.spin.addScaledVector(tmp.set(b.q.x,b.q.y,b.q.z),-h*drive*135*Math.sign(b.q.w));
-      b.spin.multiplyScalar(decay);
-      b.incoming=b.velocity.y;b.touch=false;
-      b.center.addScaledVector(b.velocity,h);
-      rotate(b,b.spin,h);
+  let elapsed=0,step=1;
+  while(elapsed<seconds-1e-8){
+    const boundary=step*dt;
+    let end=Math.min(seconds,boundary);
+    // Split a substep at a late release. Both members of a contact must
+    // reconstruct velocity over the same interval, or the positional
+    // correction alone changes the pair's linear momentum.
+    for(const g of groups){
+      const join=seconds-g.seconds;
+      if(join>elapsed+1e-8&&join<end-1e-8)end=join;
     }
+    for(const g of groups){
+      g.h=seconds-g.seconds<=elapsed+1e-8?end-elapsed:0;
+      if(g.h>1e-8)predict(g,g.h);
+    }
+    elapsed=end;
+    if(end===boundary)step++;
     for(let pass=0;pass<passes;pass++){
-      for(let j=0;j<links.length;j++)connect(links[pass%2?links.length-1-j:j]);
-      if(pass%2===0)for(let j=0;j<pairs.length;j+=2)if(collide(pairs[j],pairs[j+1]))self++;
-      if(floor!==-Infinity)for(const b of links)if(ground(b,floor))b.touch=true;
+      for(const g of groups){
+        if(g.h<=1e-8||pass>=g.passes)continue;
+        const {links,pairs}=g;
+        for(let j=0;j<links.length;j++)connect(links[pass%2?links.length-1-j:j]);
+        if(pass%2===0)for(let j=0;j<pairs.length;j+=2)if(collide(pairs[j],pairs[j+1]))g.self++;
+      }
+      if(pass%2===0)for(const c of pairs){
+        if(c.g.h<=1e-8||c.h.h<=1e-8)continue;
+        collide(c.left,c.right,c);
+      }
+      for(const g of groups)if(g.h>1e-8&&g.floor!==-Infinity&&pass<g.passes)
+        for(const b of g.links)if(ground(b,g.floor))b.touch=true;
     }
-    for(const b of links){
-      b.velocity.subVectors(b.center,b.old).divideScalar(h);
+    for(const g of groups)if(g.h>1e-8)for(const b of g.links){
+      b.velocity.subVectors(b.center,b.old).divideScalar(g.h);
       delta.copy(b.oldQ).invert().premultiply(b.q);
-      b.spin.set(delta.x,delta.y,delta.z).multiplyScalar(2*Math.sign(delta.w)/h);
-      if(b.touch){contactImpulse(b,material);contacts++;}
+      b.spin.set(delta.x,delta.y,delta.z).multiplyScalar(2*Math.sign(delta.w)/g.h);
+      if(b.touch){contactImpulse(b,g.material);g.contacts++;}
+    }
+    for(const c of pairs)if(c.active){
+      exchange(c);
+      c.g.external++;c.h.external++;c.active=false;
+    }
+    for(const g of groups)if(g.h>1e-8)for(const b of g.links){
       b.spin.clampLength(0,18);b.velocity.clampLength(0,9);
     }
   }
-  return {contacts,self};
+  return groups.map(({contacts,self,external})=>({contacts,self,external}));
+}
+
+export function integrateBody(links,seconds,options){
+  return integrateBodies([{links,seconds,...options}])[0];
 }

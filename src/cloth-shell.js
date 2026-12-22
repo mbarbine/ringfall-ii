@@ -153,7 +153,9 @@ export function shellContacts(mesh,geometry){
       if(attempt)refit(attempt===1?5:8);
       escaped=false;
       for(let i=0;i<passes;i++){
-        const hits=pass(i%10);
+        // Local neighbours can move into another cell after the initial
+        // insert. Verify the whole grid before accepting convergence.
+        const hits=pass(i%10)||(i%10!==0?pass(0):0);
         if(!hits)return count;
         count+=hits;
         if(escaped||(attempt===0&&refit&&count>192))break;

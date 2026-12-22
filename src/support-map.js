@@ -1,11 +1,14 @@
 // src/support-map.js
+import {stageSites} from './stage-platforms.js';
 import {deckSite,rimAt,surfaceAt,hasSurface} from './mesh-surface.js';
 import {venues} from './league.js';
 import {tableSize} from './table.js';
 
 export const freePolicy='climb-v2';
-export const meshPolicy='climb-v3';
-export const meshClimb=m=>m?.version>=39 && m.options?.traversal===meshPolicy;
+export const originalMesh='climb-v3';
+export const meshPolicy='climb-v4';
+export const extended=m=>m?.version>=39 && m.options?.traversal===meshPolicy;
+export const meshClimb=m=>extended(m)||m?.version>=39 && m.options?.traversal===originalMesh;
 export const freeClimb=m=>meshClimb(m)||m?.version>=39 && m.options?.traversal===freePolicy;
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 export const smooth=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
@@ -45,13 +48,15 @@ export function supports(m){
   }
   const deck=meshClimb(m)&&deckSite(m.options.venue);
   if(deck)out.push(deck);
+  if(extended(m))out.push(...stageSites(m.options.venue));
   if(m.table&&!m.table.broken)add({...m.table,kind:'table'});
   for(const o of m.objects??[])if(o.brokenAt==null && o.owner==null && !o.flight && !o.pickup && o.restTilt==null &&
     Object.hasOwn(shapes,o.kind) && o.outside===venues[m.options.venue].ring)add(o);
   return out;
 }
 export const claimed=(m,f,kind)=>m.players.find(p=>p!==f&&!p.eliminated&&p.climb?.kind===kind);
-export const intact=(m,s)=>s.front || s.mesh==='ramp' || (s.kind==='table'?!m.table.broken:
+export const intact=(m,s)=>s.front || s.mesh==='ramp' ||
+  extended(m)&&stageSites(m.options.venue).some(site=>site.kind===s.kind) || (s.kind==='table'?!m.table.broken:
   m.objects.some(o=>o.kind===s.kind&&o.brokenAt==null&&o.owner==null&&!o.flight&&o.restTilt==null&&!o.pickup));
 
 export function inside(m,x,z){

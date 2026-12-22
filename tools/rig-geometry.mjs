@@ -6,6 +6,7 @@ import {Vector3} from 'three';
 import {moves} from '../src/league.js';
 import {contactZone} from '../src/impact.js';
 import {poseCard} from '../src/ensemble.js';
+import {equipmentPolicy} from '../src/held-combat.js';
 import {createMatch,step} from '../src/simulation.js';
 
 const position=bone=>bone.getWorldPosition(new Vector3());
@@ -17,7 +18,10 @@ export function geometryStrikes(close){
 export function measurePair(ids,actors,strikes,ranges,draw=poseCard,traversal){
   const [actor,opponent]=actors,distances=[];
   for(const move of strikes)for(const range of ranges){
-    const m=createMatch({ids,traversal}),[a,b]=m.players;
+    // Match creation deliberately ignores traversal on cards without the
+    // equipment rules. Audit the same policy that the browser selects.
+    const m=createMatch(traversal?{ids,traversal,equipmentPolicy}:{ids}),[a,b]=m.players;
+    if(traversal)assert.equal(m.options.traversal,traversal);
     a.x=-range/2;b.x=range/2;
     for(let i=0;i<10;i++){
       step(m,[{},{}]);

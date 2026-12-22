@@ -1,7 +1,7 @@
 // src/free-climb.js
 // Match-clock traversal. A recording contains inputs, never client positions.
 import {moveOnMesh,rimAt} from './mesh-surface.js';
-import {arcHeight,clamp,claimed,distance,edge,floorJump,inside,intact,jumpCost,jumps,smooth} from './support-map.js';
+import {arcHeight,clamp,claimed,distance,edge,extended,floorJump,lane,inside,intact,jumpCost,jumps,smooth} from './support-map.js';
 import {fighters,venues} from './league.js';
 import {surfaceTraction,touchdown,landingRetention} from './movement-dynamics.js';
 import {recordLanding} from './environment.js';
@@ -185,16 +185,31 @@ export function releaseFrom(m,victim,source,s,height,api,pulled,drive){
     if(inside(m,x+lateral,z+.89)){dx=lateral;dz=.89;}
     else if(inside(m,x-lateral,z+.89)){dx=-lateral;dz=.89;}
   }
-  const angle=Math.atan2(-dx,-dz);
+  // A collapsing barricade carries a successful shoulder check forward.
+  // Follow the defender's actual exit, glancing off to the open side.
+  if(extended(m)&&s.kind==='rail'&&incoming?.check&&source?.cornerLanding&&!intact(m,s)){
+    const path=source.cornerLanding,len=Math.hypot(path.dx,path.dz);
+    if(len>.1)for(const side of [1,-1]){
+      const ux=path.dx/len,uz=path.dz/len;
+      const tx=ux*.98+side*uz*.49,tz=uz*.98-side*ux*.49;
+      if(!lane(m,victim,{x:x+tx,z:z+tz}))continue;
+      dx=tx;dz=tz;break;
+    }
+  }
+  const exit=Math.atan2(-dx,-dz);
+  // Spread the rotation onto the fall instead of flipping the launch pose
+  // at the instant the rail lets go.
+  const angle=extended(m)&&s.kind==='rail'?victim.angle:exit;
+  const spin=Math.atan2(Math.sin(exit-angle),Math.cos(exit-angle));
   api.knockdown(m,victim,1.25+.32*height);
   victim.angle=angle;victim.dropHeight=height;
-  victim.cornerLanding={x,z,angle,turn:0,dx,dz,clearBy:Math.max(10,Math.round(9+height*4))};
+  victim.cornerLanding={x,z,angle,turn:spin,dx,dz,clearBy:Math.max(10,Math.round(9+height*4))};
   const force=1+.38*height;
   if(!incoming && intact(m,s) && ['table','pallet','rail','steps','speakerLeft','speakerRight'].includes(s.kind) &&
       distance({x:s.cx,z:s.cz},victim)<Math.max(s.rx,s.rz)+.22){
     recordLanding(m,source,victim,force,api.emit);
   }else if(pulled)recordLanding(m,source,victim,force,api.emit);
   const e=api.emit(m,'climb-fall',source,victim,pulled?'Swept from '+s.name:'Lost footing');
-  Object.assign(e,{prop:s.kind,height,axis:angle,x,z,impulse:force});
+  Object.assign(e,{prop:s.kind,height,axis:exit,x,z,impulse:force});
   api.terminal(m,source,victim);
 }

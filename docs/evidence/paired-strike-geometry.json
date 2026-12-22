@@ -1,0 +1,33 @@
+{
+  "digest": "2cb0f3b3aacfa40dc84eb883f525b85de8946c8a6cad84918069b3804b277af5",
+  "results": [
+    {
+      "range": 0.74,
+      "pairs": 506,
+      "strikes": 39,
+      "contacts": 19734,
+      "sha256": "85a249fe8620eb71e986f5f5c593517f4f53380e0f19f5ba7733171437cb1210",
+      "worst": [
+        "chelsea",
+        "atlas",
+        "pendulum_high_kick"
+      ],
+      "p95": 0.15738455752061778,
+      "max": 0.22092422410472917
+    },
+    {
+      "range": 1.1,
+      "pairs": 506,
+      "strikes": 252,
+      "contacts": 127512,
+      "sha256": "934940c33a9703ca0ca5c4b3dcfde18020b6c6c9cdfb204f973b3cb11dd1be59",
+      "worst": [
+        "beer_bandit_ted",
+        "justin",
+        "headbutt"
+      ],
+      "p95": 0.1600000000000008,
+      "max": 0.2419879377082449
+    }
+  ]
+}
