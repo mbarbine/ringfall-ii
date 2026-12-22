@@ -61,13 +61,14 @@ export function sequence(slot,observe,rollAt=5){
 
 // Ringside start for a repeatable close-range pickup. Everything after
 // placement, including the approach angle, is produced by the controllers.
-export function chairSequence(slot,observe,escape=false){
+export function chairSequence(slot,observe,escape=false,escapeAttack=null){
   const {m,a,b,play}=dome(['thomas','beer_bandit_bill'],slot,observe);
   Object.assign(a,{x:7,z:1.76,outside:true});
   Object.assign(b,{x:7,z:2.75,outside:true});
   for(let i=0;i<245;i++){
-    const left=i===0?{act:'prop'}:i===18?{act:'grapple'}:i===19?{act:'slam'}:i===21?{act:'headbutt'}:{};
-    const right=escape && b.mode==='seated' && b.age===9?{act:'dodge'}:
+    const escaping=escape && b.mode==='seated' && b.age===9;
+    const left=escaping && escapeAttack?{act:escapeAttack}:i===0?{act:'prop'}:i===18?{act:'grapple'}:i===19?{act:'slam'}:i===21?{act:'headbutt'}:{};
+    const right=escaping?{act:'dodge'}:
       i>=24 && i<45?{run:true,z:.32}:{};
     play(left,right);
   }

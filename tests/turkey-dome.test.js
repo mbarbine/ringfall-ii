@@ -244,3 +244,27 @@ test('a shove across the apron is hidden and cannot become an unarmed strike',()
   assert.equal(a.mode,'ready');
   assert.equal(heldPiece(m,a.slot)?.uses,3);
 });
+
+for(const slot of [0,1])for(const attack of ['punch','kick']){
+  test('chair escape acknowledges a simultaneous '+attack+', seat '+slot,()=>{
+    let observed=0;
+    const m=chairSequence(slot,(m,commands,a,b)=>{
+      if(commands[b.slot].act!=='dodge')return;
+      observed++;
+      const owner=commands[a.slot],rider=commands[b.slot];
+      assert.equal(owner.act,attack);
+      assert.ok(owner.pressId!=null && rider.pressId!=null);
+      const terminal=f=>f.inputReceipts.filter(r=>r.pressId===commands[f.slot].pressId &&
+        ['started','rejected','canceled','expired'].includes(r.status));
+      assert.deepEqual(terminal(a).map(r=>[r.act,r.status,r.reason]),[[attack,'rejected','busy']]);
+      assert.deepEqual(terminal(b).map(r=>[r.act,r.status,r.reason]),[['dodge','started','escape']]);
+      assert.equal(a.mode,'stun');
+      assert.equal(b.mode,'ready');
+      assert.equal(m.objects.find(o=>o.kind==='chair').seat,null);
+    },true,attack);
+    assert.equal(observed,1);
+    assert.equal(m.events.filter(e=>e.type==='escape').length,1);
+    assert.ok(!m.events.some(e=>e.type==='gear-break'));
+    assert.ok(m.objects.find(o=>o.kind==='chair').uses>0);
+  });
+}
