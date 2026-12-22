@@ -67,3 +67,27 @@ test("a recovery strike dispatches on the exact legal transition tick",()=>{
  assert.equal(commandFor(f,{},103,39,p).act,null);
  assert.equal(f.inputReceipts.filter(r=>r.pressId===1&&r.status==="started").length,1);
 });
+
+test('a physical strike instance cannot erase earlier punches or kicks when a different strike follows',()=>{
+ for(const mode of ['attack','stun'])for(const waiting of ['punch','kick'])for(const act of ['kung','smack','fly','headbutt','slam','drag']){
+  const f={...fighter(),mode,action:'high_punch',actionPressId:1,
+    age:mode==='attack'?1:10,duration:mode==='attack'?40:25},p=opponent();
+  const contextOverride=['slam','drag'].includes(act),expected=contextOverride?[4]:[2,3,4];
+  for(const [i,requested] of [waiting,waiting,act].entries())
+    assert.equal(commandFor(f,{act:requested,pressId:i+2,x:1,run:true},i+2,39,p).act,null);
+  const label=[mode,waiting,act].join('/');
+  assert.deepEqual(f.pendingPresses.map(e=>e.command.pressId),expected,label);
+  assert.deepEqual(f.inputReceipts.filter(r=>r.status==='canceled').map(r=>r.pressId),contextOverride?[2,3]:[],label);
+  f.age=f.duration-1;
+  const dispatched=[];
+  for(let i=0;i<expected.length;i++){
+   const cmd=commandFor(f,{},10+i,39,p);
+   assert.equal(cmd.run,true,label);
+   assert.equal(cmd.x,1,label);
+   dispatched.push(cmd.pressId);
+   inputReceipt(f,10+i,cmd,'started');
+  }
+  assert.deepEqual(dispatched,expected,label);
+  assert.equal(f.pendingPresses.length,0,label);
+ }
+});

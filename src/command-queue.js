@@ -286,15 +286,10 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     tying && tick>=gripAt && (!f.rear || !f.turnStart || f.age+1>=19) &&
       (!f.inside || tick>=(f.inside.readyAt??Infinity)));
   if(direct.act && attack(direct.act)) {
-    // A fresh direct choice (the roughhouse direct actions) supersedes
-    // the homogeneous waiting tail of the strike the player is currently
-    // performing — a press-started move whose queued beats are that
-    // move's own continuation. A sequence booked behind a strike the
-    // press did not start is an ordered program: its direct actions are
-    // beats in the program, not a change of mind, and stay queued.
-    const special=replacesStrikeTail(direct) ||
-      (f.actionPressId!=null &&
-        directActions.includes(direct.requestedAct??direct.act));
+    // A different deliberate strike remains an ordered beat even when
+    // the current attack has a physical press identity. Only explicit
+    // contextual lift/drag choices may replace a homogeneous waiting tail.
+    const special=replacesStrikeTail(direct);
     // A named rear release finishes an ordered string, including repeated hands.
     if(special && !(gripEdges && f.rear) && queue.length>1 && taps.has(queue[0].command.act) &&
        queue.every(entry=>entry.command.act===queue[0].command.act)) {
