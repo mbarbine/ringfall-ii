@@ -43,6 +43,7 @@ import { heldPiece } from "./environment.js";
 // Shared by the broadcast view, the tabletop and headless rig measurements.
 // No match outcomes or random draws depend on rendering order.
 export function poseCard(actors, m, blood = true, reduced = false) {
+  if(m.version<39)for(const actor of actors)if(actor?.ringwear)actor.ringwear.cloth.visible=false;
   if (m.version === 30) return poseRules30(actors, m, blood);
   if (m.version === 31) return poseRules31(actors, m, blood);
   if (m.version === 32) return poseRules32(actors, m, blood);
@@ -186,5 +187,10 @@ export function poseCard(actors, m, blood = true, reduced = false) {
       finishContacts(actor,m.tick);
     }
     fitGroom(actor,actors[f?.target]);
+  }
+  // Both partners must have finished their pose before mapping palm pressure.
+  if(m.version>=39)for(const f of m.players){
+    const actor=actors[f.slot];
+    actor.ringwear?.update(f,m.tick,reduced,actor.lightRig,actors[f.target]?.bones);
   }
 }
