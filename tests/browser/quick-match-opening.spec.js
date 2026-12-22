@@ -102,6 +102,10 @@ for(const device of ["keyboard","touch"]){
         const batchRecord={batch,before,inputs:[],after:null};progress.push(batchRecord);
         for(let i=0;i<8;i++){
           stage=`batch ${batch} input ${i}`;
+          // The fallen player's pad intentionally retires the standing pair.
+          // Wait for recovery before requesting the tap. Keep all 32 native
+          // edges and the original tap, progress and overall deadlines.
+          if(touch)await page.locator('#game[data-floor]').waitFor({state:'detached',timeout:18000});
           const requestedAtMs=performance.now()-began,action=i%2?'punch':'kick';
           pendingInput={batch,index:i,action,requestedAtMs};
           // Record the attempt before reading the target, even on an early result screen.

@@ -83,6 +83,15 @@ Hold **Guard**, **I** or **RB** for sustained cover. A quick tap of the on-scree
 
 Look beside each wrestler's name. **Guard up** means the wrestler has raised a defense. A green response identifies a block, parry or evasion. **Guard broken** means the defense gave way. The Guard button lights up when your standing cover is active. You can still take chip damage. A committed attack, low stamina or hit stun can prevent cover.
 
+### After a knockdown
+
+The pad follows the wrestler you control. Standing attacks, Jump, Headbutt and the More tray disappear on the floor. The standing player keeps the existing ground attack menu.
+
+- **Get up** uses Action. The game remembers an early press through the fall. Steer with Action to choose your direction or tap **Roll + rise** for a clear route away from the opponent. Hold **Guard on rise** to cover as you get back to your feet.
+- **Crawl** appears on the stick when movement is available. Steer without pressing an action. The training drills keep their scripted positioning.
+- **Rise punch** and **Scissor kick** use Punch and Kick. They open after the initial fall when an upright opponent is on the same floor within 1.56 metres. They need 12 and 11 stamina respectively. Starting a normal get-up closes those attacks. The original numbered and direct shortcuts still work.
+- **Roll clear** is a Dodge against an incoming dive with enough room. Against a drop, tap **Roll away** early or hold **Block**. During a drag or mount, look for the timed grip break, escape, kick off, bridge or reversal. The pad returns to normal when you regain your footing.
+
 ### Climb and attack from above
 
 - Walk into a turnbuckle and tap the gold **Climb corner** shortcut. Use **Exit ring** separately. If Cover is available, the climb shortcut can still select the post.

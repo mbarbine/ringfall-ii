@@ -128,6 +128,7 @@ import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local
 import {legalLocalSenton,actions as matActions} from "./mat-exchange.js";
 import {groundStrikePolicy,groundStrikes} from "./ground-strikes.js";
 import {previewMatEntry} from "./mat-exchange.js";
+import {bindFloorPad,floorLayout} from "./prone-controls.js";
 import {groundRow} from "./ground-control-preview.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
@@ -331,6 +332,7 @@ const trayThrow=document.querySelector('#moves-tray [data-control="throw"]');
 const trayHeadbutt=document.querySelector('#moves-tray [data-control="headbutt"]');
 const padLabels = Object.fromEntries(["action","grapple","punch","guard","kick","jump","headbutt",...Object.values(extraKeys),"call1","call2","call3","call4"].map(k =>
   [k,document.querySelector('[data-control="'+k+'"]')]));
+const showFloorPad=bindFloorPad($("game"),padLabels,input);
 // Acknowledge physical input independently of the authority's hit result.
 const keyLights=new Map();
 // Mirror only the highlighted climb shortcut on keyboard and pad. All
@@ -1522,7 +1524,7 @@ function paintHud(m = match) {
     const key=code?.replace(/^(Key|Digit)/,"")??"";
     if(button.dataset.key!==key)button.dataset.key=key;
   }
-  const covering=p.mode==="ready" && !!p.guard;
+  const covering=(p.mode==="ready" || p.mode==="grounded") && !!p.guard;
   padLabels.guard.classList.toggle("guard-active",covering);
   const pressed=String(!!(input.aim.guard||covering));
   if(padLabels.guard.getAttribute("aria-pressed")!==pressed)padLabels.guard.setAttribute("aria-pressed",pressed);
@@ -1800,6 +1802,11 @@ function paintHud(m = match) {
     else if(gym.guide)label(coach,gymGuideCue(gym).label);
     else if(gym.practice && !m.tick)label(coach,"Your turn · "+gym.lesson.hint);
   }
+  // Apply the defender's context last, after standing, object and chase cues.
+  const floor=!replay&&floorLayout(m,p,contextualTarget,input.aim,fightOut);
+  showFloorPad(floor);
+  if(floor?.cue&&!gym&&!timing)label(coach,floor.cue);
+  if(floor&&!m.pin&&!m.standCount)label($("guard-cue"),floor.cue??floor.buttons.guard??"");
   const watching=Boolean(p.eliminated && m.options.mode==="royale" && !replay);
   $("game").classList.toggle("eliminated-seat",watching);
   if(watching){

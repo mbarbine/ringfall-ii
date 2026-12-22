@@ -2732,6 +2732,7 @@ function advance(m, f, p, input, human=false) {
     return;
   }
   f.age++;
+  let startedRise=false;
   if(f.climb){
     scaleStep(m,f,p,objectAPI,input);
     if(f.climb && input.act)act(m,f,p,input,human);
@@ -2742,7 +2743,10 @@ function advance(m, f, p, input, human=false) {
     if (f.mode === "down") {
       if(f.crawl?.roll)diveRollStep(m,f);
       else {
+        startedRise=m.version>=39 && !f.wake && input.act==="action";
         scramble(f,input);
+        if(startedRise && human)inputReceipt(f,m.tick,input,"started","recovery",
+          {move:f.wake.x||f.wake.z?"roll-rise":"get-up"});
         if(m.version>=38) crawlStep(m,f,p,input,human);
       }
       if(kinetic(m) && !m.pin && !m.lock && f.stamina<staminaCap(f))
@@ -3515,7 +3519,9 @@ function advance(m, f, p, input, human=false) {
       if (input.act === "action") return;
     }
   }
-  if (m.phase === "live") act(m, f, p, input,human);
+  // Scramble has already consumed this Action. Sending it a second time
+  // produces a false "busy" refusal while the wrestler is getting up.
+  if (m.phase === "live" && !startedRise) act(m, f, p, input,human);
 }
 function secureCover(m, f, p) {
   emit(m, "cover", f, p, "Cover");

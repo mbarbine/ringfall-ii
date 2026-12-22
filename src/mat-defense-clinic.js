@@ -6,9 +6,9 @@ export const matDefenseLesson=Object.freeze({
  hint:"Watch your partner's approach, then defend.",drill:"mat",seat:1,script:Object.freeze({}),
 });
 const cues=[
- "1/3 · Tap Dodge as the elbow drop starts. Roll clear before it lands.",
- "2/3 · Hold Guard through the mount's first impact.",
- "3/3 · Keep holding Guard and tap Grab now to bridge out.",
+ "1/3 · Tap Roll away as the elbow drop starts.",
+ "2/3 · Hold Block through the mount's first impact.",
+ "3/3 · Tap Bridge out or hold Guard and press Grab.",
  "Bridge landed. Finish getting back to your feet.",
  "Mat defense complete. Reset or try it in a Quick match.",
 ];

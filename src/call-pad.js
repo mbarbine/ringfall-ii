@@ -24,6 +24,7 @@ import { gripThrow } from "./grip-intent.js";
 import {groundCalls} from "./ground-move-catalog.js";
 import {matOption} from "./mat-exchange.js";
 import {gripDefense} from "./grip-defense.js";
+import {proneCalls} from "./prone-controls.js";
 import {groundDefenseCalls} from "./ground-defense-calls.js";
 import {heldPiece} from "./environment.js";
 import {guidance} from "./controls.js";
@@ -100,6 +101,7 @@ function ownedGripCalls(m,f,p,guard) {
 
 export function callChoices(m,f,p,tip,guard,gear,localLanding=false,localGround=false) {
   if(m.version<31 || !p || f.eliminated || m.pin || m.lock || m.standCount || m.intermission || m.version>=39 && (m.result || m.phase!=="live"))return [];
+  if(m.version>=39 && f.mode==="down")return proneCalls(m,f,p);
   if(equipped(m)){
     if(f.climb){
       if(f.climb.down||f.climb.flight)return [];
@@ -319,6 +321,11 @@ function attachCurrentCalls(root,input) {
       const disabled=option?.enabled===false;
       if(el.disabled!==disabled)el.disabled=disabled;
       const outside=ringside[i];
+      // Keep numeric shortcuts bound without painting the same escape
+      // twice. Guarded reversals and Dodge still get their own shortcut.
+      const mirrored=fighter.mode==="down"?i<2:fighter.mode==="grounded" &&
+        (option?.command.act==="kick" || option?.command.act==="grapple"&&!option.command.guard);
+      el.toggleAttribute("data-floor-alias",match.version>=39 && mirrored);
       const mount=option?.name.startsWith("Climb ") && fighter.mode==="ready";
       el.toggleAttribute("data-traversal",!!mount||outside);
       if(!option){el.removeAttribute("aria-pressed");return;}

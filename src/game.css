@@ -1597,3 +1597,12 @@ dialog p {
 @media (pointer:coarse),(max-width:750px),(max-height:480px) {
   #fighters-hud .defense-badge:not([hidden]) {font-size:9px;letter-spacing:0;padding:2px 3px}
 }
+
+/* Grounded controls keep the standing grid's physical positions without
+   showing inactive buttons or their standing names, even in the More tray. */
+#game[data-floor] :is(#rough,#hardline,#more-moves,#moves-tray),
+#game[data-floor] #calls button[data-floor-alias],
+#game[data-floor] .buttons button::before {display:none!important}
+#game[data-floor] [data-resting] {visibility:hidden!important;pointer-events:none}
+#game[data-floor] .buttons button {white-space:normal;line-height:1.12}
+#game[data-floor] #stick span {letter-spacing:0}

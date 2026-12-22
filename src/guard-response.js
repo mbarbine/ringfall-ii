@@ -69,6 +69,12 @@ export function guardStatus(m,f){
 // don't control. Never infer a successful defense from a button being held.
 export function defenseBadge(m,f){
   if(m.version<39 || m.phase!=="live" || f.eliminated)return "";
+  if(f.mode==="grounded"){
+    const g=f.matPlay;
+    if(g?.bridge||g?.evade)return "";
+    if(g?.block && f.age>=g.impact && f.age-g.impact<16)return "Blocked";
+    return f.guard && f.stamina>=4 && !["hair_drag","leg_drag","pull_out"].includes(g?.id)?"Guard up":"";
+  }
   const contact=f.guardContact;
   const age=m.tick-contact?.t;
   if(age>=0 && age<16 && contact.brokenGuard)return "Guard broken";
