@@ -245,3 +245,44 @@ test('pause Controls preserves the stopped clock and desk/archive restore mast k
     await expect(page.locator('#controls')).toBeFocused();
   });
 });
+
+test('held Escape owns one pause transition and never resumes after closing Controls',async({page},info)=>{
+  await journey(page,info,async trace=>{
+    await startQuick(page,trace);
+    const overlay=page.locator('#overlay');
+    const title=page.locator('#overlay-title');
+    const help=page.locator('#help');
+    await page.keyboard.down('Escape');
+    let paused;
+    try{
+      await expect(overlay).toBeVisible();
+      await expect(title).toHaveText('Paused');
+      paused=await focusState(page,trace,'initial Escape down');
+      expect(paused.livenessActive).toBe(false);
+      for(let i=0;i<3;i++){
+        await page.keyboard.down('Escape');
+        await expect(overlay).toBeVisible();
+        await expect(title).toHaveText('Paused');
+        const repeat=await focusState(page,trace,'held Escape repeat '+i);
+        expect(repeat.tick).toBe(paused.tick);
+        expect(repeat.livenessActive).toBe(false);
+      }
+    }finally{await page.keyboard.up('Escape');}
+    await page.locator('#overlay-actions').getByRole('button',{name:'Controls',exact:true}).click();
+    await expect(help).toBeVisible();
+    await page.keyboard.down('Escape');
+    try{
+      await expect(help).not.toBeVisible();
+      await page.keyboard.down('Escape');
+      await expect(overlay).toBeVisible();
+      await expect(title).toHaveText('Paused');
+      const closed=await focusState(page,trace,'held Escape after native dialog close');
+      expect(closed.tick).toBe(paused.tick);
+      expect(closed.livenessActive).toBe(false);
+    }finally{await page.keyboard.up('Escape');}
+    await page.keyboard.press('Escape');
+    await expect(overlay).toBeHidden();
+    await expect.poll(async()=>(await report(page)).gameplay.latest.tick,poll).toBeGreaterThan(paused.tick);
+    await focusState(page,trace,'new Escape press resumes');
+  });
+});
