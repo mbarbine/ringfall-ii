@@ -2,6 +2,7 @@
 import {test,expect} from "@playwright/test";
 import {appendFile,writeFile} from 'node:fs/promises';
 import {readSourceIdentity} from './source-identity.mjs';
+import {openingCard,pinQuickOpeningSeed,readQuickOpeningBooking} from './quick-opening-booking.mjs';
 import {observeNativeTouch,readNativeTouch,withinTouchDeadline} from './native-touch-observer.mjs';
 
 // Native timing evidence must not include per-action capture load.
@@ -50,7 +51,7 @@ for(const device of ["keyboard","touch"]){
     const progressPath=info.outputPath('quick-opening-progress.ndjson');
     const errors=[],progress=[],secondaryErrors=[],began=performance.now();
     let context=null,page=null,stage='setup',failure=null,primaryFailed=false,secondaryFailure=null;
-    let finalClock=null,diagnostic=null,nativeTouch=null,pendingInput=null,completedNativeInputs=0;
+    let finalClock=null,diagnostic=null,nativeTouch=null,pendingInput=null,completedNativeInputs=0,effectiveBooking=null;
     const retainSecondary=(operation,error)=>{
       secondaryErrors.push({operation,...describeError(error)});
       secondaryFailure??=error;
@@ -74,13 +75,18 @@ for(const device of ["keyboard","touch"]){
       await page.locator("#graphics").selectOption("performance");
       await page.locator("#entrances").uncheck();
       await page.locator("#close-help").click();
-      await page.locator("#format").selectOption("brawl");
-      await page.locator("#difficulty").selectOption("hard");
-      await page.locator("#venue").selectOption("backstage");
+      // Quick Match intentionally ignores advanced desk format, venue and difficulty.
+      await page.locator("#player").selectOption(openingCard.ids[0]);
+      await page.locator("#opponent").selectOption(openingCard.ids[1]);
+      await page.evaluate(pinQuickOpeningSeed,openingCard.seed);
       await page.locator("#quick").click();
       stage='opening';await record('stage');
       await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
       await expect(page.locator("#intro")).toBeHidden();
+      stage="opening configuration";
+      effectiveBooking=await page.evaluate(readQuickOpeningBooking);
+      await record("effective-booking",{expectedBooking:openingCard,effectiveBooking});
+      expect(effectiveBooking).toMatchObject(openingCard);
       const clock=page.locator("#clock");
       await expect(clock).not.toHaveText("5:00",{timeout:18000});
       await record('automatic-clock-start-passed');
@@ -147,6 +153,7 @@ for(const device of ["keyboard","touch"]){
         await withinTouchDeadline(()=>info.attach('quick-opening-progress',{body:JSON.stringify({
           ...source,browser:browser.version(),device,softwareCompositor:software,
           durationMs:performance.now()-began,stage,progress,finalClock,errors,pendingInput,completedNativeInputs,
+          expectedBooking:openingCard,effectiveBooking,
           failure:failure?describeError(failure):null,diagnostic,nativeTouch,secondaryErrors,
           scope:'32 native inputs with four 18-second batch clock checks and the original final clock target. Touch requires 32 trusted down/up pairs without cancellation or a held pointer. Delivery and native call completion do not prove attack acceptance. An early result is not a passing substitute.'
         },null,2),contentType:'application/json'}),'Progress-summary attachment');
