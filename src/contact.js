@@ -18,7 +18,7 @@ import {gripPoint,cupHand} from "./grip-fit.js";
 import {jointReach,clearArmPole} from "./joint-constraints.js";
 import {projectBend} from "./joint-bend.js";
 import { rackSupport } from "./rack-pose.js";
-import { jungle } from "./hoist.js";
+import { bridgeShoulder, jungle } from "./hoist.js";
 import { lowThrow } from "./chain.js";
 import { fighters, moves, moveAt } from "./league.js";
 import {bodyFlight} from "./flight-pose.js";
@@ -562,7 +562,10 @@ export function carryReceiver(receiver, owner, f, family) {
   const bridge=f.rear&&f.action==="german_suplex";
   // Peel off the shoulder over the full descent, including rear pickups.
   const shoulder=shoulderRelease(receiver,f);
-  const attached=load*(1-ease(bridge?(u-.69)/.3:shoulder?(u-.55)/.45:(u-.61)/.37));
+  // Start the descent as the second hand opens. Keep the last frame at
+  // the recorded landing so less travel piles up just before impact.
+  const bridgeFall=receiver.rules>=39?(u-.635)/.355:(u-.69)/.3;
+  const attached=load*(1-ease(bridge?bridgeFall:shoulder?(u-.55)/.45:(u-.61)/.37));
   if (!attached && !released) return;
   owner.bones.chest.getWorldPosition(saddle);
   owner.root.worldToLocal(saddle);
@@ -603,7 +606,13 @@ export function carryReceiver(receiver, owner, f, family) {
   // receiver rotates into the stall. Centre the load before the hold.
   if(receiver.responsive && f.rear && f.action==="signature_nova")
     saddle.x-=.16*ease((u-.11)/.13)*(1-ease((u-.25)/.16));
-  if(bridge){saddle.z+=.2*lift;saddle.y+=.14*lift;}
+  if(bridge){
+    saddle.z+=.2*lift;
+    saddle.y+=.14*lift;
+    // Carry the belt beside the head before turning it over the shoulder.
+    // The carrier leans away and the palms fit the resulting waist sockets.
+    if(receiver.rules>=39)saddle.x+=.305*bridgeShoulder(owner,u);
+  }
   if (shape === "rack") saddle.x += 0.17 * lift;
   saddle.x += (family === "turn" ? 0.29 : 0) * lift;
   if (carrying || transfer < 1) {
