@@ -126,7 +126,13 @@ for(const slot of [0,1]){
     const commands=[];
     const m=sequence(slot,(m,c,a,b)=>{
       commands.push(c);
-      if(a.airFrom && a.age===4)assert.equal(callChoices(m,b,a,{},false,null)[0].name,'Roll clear');
+      if(a.airFrom && a.age===4){
+        // Prone rise attacks keep slots one and two; the roll stays on three.
+        const roll=callChoices(m,b,a,{},false,null)[2];
+        assert.ok(roll,'the prone roll control must remain in slot three');
+        assert.equal(roll.name,'Roll clear');
+        assert.equal(roll.command.act,'dodge');
+      }
     });
     assert.equal(m.options.venue,'turkey_dome');
     const event=type=>m.events.find(e=>e.type===type);
