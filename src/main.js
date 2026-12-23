@@ -43,7 +43,7 @@ import {readVisits} from "./phase-maturity.js";
 import {chooseImpactHaptic} from "./impact-haptics.js";
 import {levelKick} from "./level-kick.js";
 import {attachCalls,nextCombo} from "./call-pad.js";
-import {attachContextLayout} from "./context-control-layout.js";
+import {attachContextLayout,liveControlFraming} from "./context-control-layout.js";
 import {objectContext,objectLiftPriority} from "./object-context-calls.js";
 import {previewContextTarget} from "./context-target.js";
 import {arenaContextAdvice} from "./arena-context-calls.js";
@@ -245,7 +245,11 @@ function closeLocalReservations(){
 }
 input.onClear=closeLocalReservations;
 const showCalls=attachCalls($("calls"),input);
-attachContextLayout($("game"));
+let controlLower=null;
+attachContextLayout($("game"),lower=>{
+  controlLower=lower;
+  if(arena?.controlFrame)arena.controlFrame.lower=lower;
+});
 // Keep background tracks off the critical path for a muted match desk.
 function track(url) {
   const element = document.createElement("audio");
@@ -918,7 +922,7 @@ function closeImpact() {
   $("replay-strip").hidden = true;
   arena.snap = true;
   arena.poseTick = null;
-  arena.draw(match, 1 / 60);
+  drawArena(match, 1 / 60);
   paintHud();
   restoreOverlay?.();
 }
@@ -1844,9 +1848,16 @@ async function getArena(rules = currentRules) {
     label($("view-angle"),"Cam · "+arena.angle);
     label($("pace"),pace+"×");
     arena.blood=blood;arena.configure(settings.graphics,settings.reduced);
+    if(arena.controlFrame)arena.controlFrame.lower=controlLower;
   }
   arena.resize();
   return arena;
+}
+function drawArena(...args){
+  // Ordinary tape playback is separate from Arena's highlight argument.
+  // Read presentation state here; control rectangles are cached by observers.
+  if(arena.controlFrame)arena.controlFrame.enabled=liveControlFraming({screen,paused,replay,showing,intro,celebration,ground});
+  arena.draw(...args);
 }
 function beginView() {
   closeLocalReservations();
@@ -2001,6 +2012,7 @@ async function play(
       // Keep local controls and the clock off until the real arena and
       // equipped fighters have made their first trip through the GPU.
       if(!branch && !saved && game.version===currentRules){
+        if(a.controlFrame)a.controlFrame.enabled=false;
         a.draw(game,1/60);
         await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch);
         if(token!==epoch)return;
@@ -2035,7 +2047,7 @@ async function play(
       replayInput = {};
       if(branch) {
         const [a,b]=game.players;
-        arena.draw(game,1/60);
+        drawArena(game,1/60);
         const seconds=Math.floor(game.tick/60);
         overlay("Change the finish · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" elapsed",
           "Take over as "+displayName(a),
@@ -2651,7 +2663,7 @@ function restoreGraphics(){
       // Re-submit the held pose before any tick can spend the outage time.
       const held=ground?.m??match;
       if(screen==="game" && held && !intro && !showing && !celebration){
-        arena.draw(held,0);
+        drawArena(held,0);
         pendingImpact=null;
       }
     });
@@ -2708,11 +2720,11 @@ function drawFrame() {
     else {
       const stage=stageMoment(match,intro.time*2.25/length,false);
       if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
-      runtimeBoundary.stage("render",()=>arena.draw(stage,dt));
+      runtimeBoundary.stage("render",()=>drawArena(stage,dt));
     }
   }
   if(screen==="game"&&celebration&&!showing){
-    celebration.time+=dt;runtimeBoundary.stage("render",()=>arena.draw(stageMoment(match,celebration.time,true),dt));
+    celebration.time+=dt;runtimeBoundary.stage("render",()=>drawArena(stageMoment(match,celebration.time,true),dt));
     if(celebration.time>=2.35)celebration=null;
   }
   let newPose=false;
@@ -2723,7 +2735,7 @@ function drawFrame() {
       if(showing.playing || !arena.reviewStill || arena.poseTick!==showing.tick) {
         const event={...clip.event,frames:clip.frames,reviewAngle:showing.angle,freeze:!showing.playing,scene:showing.scene};
         const frame=highlights.at(showing.tick);
-        runtimeBoundary.stage("render",()=>arena.draw(frame,dt,event));
+        runtimeBoundary.stage("render",()=>drawArena(frame,dt,event));
         if(sound && audioCtx && showing.playing && showing.tick>prior){
           const hits=frame.events.filter(e=>e.t>prior && e.t<=showing.tick);
           if(hits.length)runtimeBoundary.stage("audio",()=>soundEvents(audioCtx,hits,audioCtx.currentTime,frame.options?.venue ?? match.options.venue));
@@ -2733,7 +2745,7 @@ function drawFrame() {
   }
   if (screen === "game" && !paused) {
     advancePlay(now,false,true);
-    if (ground) runtimeBoundary.stage("render",()=>arena.draw(ground.m, dt));
+    if (ground) runtimeBoundary.stage("render",()=>drawArena(ground.m, dt));
     else if (match) {
       const previous = ws ? netPrevious : localPrevious;
       const visual =
@@ -2747,7 +2759,7 @@ function drawFrame() {
       const evidenceActive=gameplayEvidence&&!ws&&!replay&&visual.phase==="live";
       if(evidenceActive)for(const actor of arena.actors)actor.qualification??={};
       const drawAt=evidenceActive?performance.now():0;
-      runtimeBoundary.stage("render",()=>arena.draw(visual, dt));
+      runtimeBoundary.stage("render",()=>drawArena(visual, dt));
       if(graphicsLost())return;
       if(slowCard)slowFrames.submitted(slowCard,elapsed);
       if(evidenceActive){

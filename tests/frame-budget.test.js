@@ -1,28 +1,39 @@
 // tests/frame-budget.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import {adapt, frameBudget} from "../src/frame-budget.js";
+import {observeFrameBudget, frameBudget} from "../src/frame-budget.js";
 import {soundEvents} from "../src/sound.js";
 
-test("adaptive graphics survives isolated stalls and responds to sustained lag in four frames",()=>{
-  for (const phone of [true,false]) {
-    const budget=frameBudget(phone);
-    const cap=budget.cap;
-    adapt(budget,.12,phone);
-    for (let i=0;i<25;i++) adapt(budget,.016,phone);
-    assert.equal(cap,budget.cap);
-    for(let i=0;i<4;i++) adapt(budget,.12,phone);
-    assert.equal(budget.cap,.65);
-    assert.equal(budget.shadows,false);
-    for(let i=0;i<99;i++) adapt(budget,.015,phone);
-    assert.equal(budget.cap,.65);
-    for(let i=0;i<1500;i++)adapt(budget,.015,phone);
-    assert.equal(budget.shadows,true);
-    assert.equal(budget.cap,phone?1.65:2);
+test("selected quality survives isolated stalls, sustained pressure and recovery",()=>{
+  for (const phone of [true,false]) for(const performance of [false,true]) {
+    const budget=frameBudget(phone,performance);
+    const selected={cap:budget.cap,shadows:budget.shadows,performance:budget.performance};
+    const frames=[.12,...Array(25).fill(.016),...Array(100).fill(.12),
+      ...Array(1500).fill(.015),...Array(200).fill(1/30),...Array(200).fill(1/15)];
+    for(const dt of frames){
+      observeFrameBudget(budget,dt);
+      assert.deepEqual({cap:budget.cap,shadows:budget.shadows,performance:budget.performance},selected);
+    }
+    assert.equal(budget.samples,frames.length);
+    assert.ok(budget.average>1/60 && Number.isFinite(budget.average));
+    assert.equal(budget.slow,200);
   }
-  const stable=frameBudget(true);
-  for(let i=0;i<200;i++) adapt(stable,1/30,true);
-  assert.ok(stable.cap>=1 && stable.shadows);
+});
+
+test("suspension and invalid samples cannot alter quality or corrupt timing telemetry",()=>{
+  const budget=frameBudget(false);
+  observeFrameBudget(budget,.12);
+  const sample={average:budget.average,samples:budget.samples};
+  for(const dt of [2,5,Infinity,NaN,0,-1]){
+    observeFrameBudget(budget,dt);
+    assert.equal(budget.cap,2);assert.equal(budget.shadows,true);
+    assert.deepEqual({average:budget.average,samples:budget.samples},sample);
+    assert.equal(budget.slow,0);
+  }
+  budget.samples=budget.slow=Number.MAX_SAFE_INTEGER;
+  observeFrameBudget(budget,.12);
+  assert.equal(budget.samples,Number.MAX_SAFE_INTEGER);
+  assert.equal(budget.slow,Number.MAX_SAFE_INTEGER);
 });
 
 test("scheduled fall bells remain silent until their requested cue",()=>{

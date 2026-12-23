@@ -4,7 +4,7 @@ import {createMatch,step} from "../src/simulation.js";
 import {cpuCommand} from "../src/cpu-brain.js";
 import {kineticPolicy} from "../src/kinetic-recovery.js";
 import {gripPolicy} from "../src/grip-policy.js";
-import {adapt,frameBudget} from "../src/frame-budget.js";
+import {observeFrameBudget,frameBudget} from "../src/frame-budget.js";
 
 const card=(opts={})=>createMatch({kineticPolicy,gripPolicy,ids:["chad","dale"],...opts});
 const tick=(m,cmd={})=>step(m,[cmd,{}]);
@@ -128,14 +128,12 @@ test("the CPU reads a visible swing once after its delay and relinquishes it at 
   assert.ok(!cpuCommand(m,a,{}).guard);
 });
 
-test("Performance adapts only under sustained load and never restores shadows or supersampling",()=>{
+test("an explicit Performance choice stays fixed during load and recovery",()=>{
   const b=frameBudget(false,true);
-  for(const dt of [.12,.12,.12,2,.12,.12,.12])assert.equal(adapt(b,dt,false),false);
-  assert.ok(adapt(b,.12,false));
-  assert.equal(b.cap,.65);
-  for(let i=0;i<1500;i++){
-    adapt(b,.015,false);
-    assert.ok(b.cap<=1 && !b.shadows);
+  for(const dt of [.12,.12,.12,2,.12,.12,.12,.12,...Array(1500).fill(.015)]){
+    observeFrameBudget(b,dt);
+    assert.equal(b.cap,1);
+    assert.equal(b.shadows,false);
   }
   assert.equal(b.cap,1);
 });

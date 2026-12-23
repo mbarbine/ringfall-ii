@@ -7,6 +7,20 @@ export async function loadArena(rules){
  return (await load()).Arena;
 }
 
+// Keep the archived Auto detail branches while bypassing their adaptive
+// budget guard. The frozen classes and their shared prototypes stay intact.
+function preserveArchiveQuality(arena,quality) {
+  const configure=arena.configure;
+  arena.configure=function(requested,reduced) {
+    this.requestedQuality=requested||"auto";
+    return configure.call(this,this.requestedQuality==="auto"?"fixed-auto":this.requestedQuality,reduced);
+  };
+  // Constructor media remains live until a later explicit user configuration.
+  const motion=arena.minimizeMotion;
+  try { arena.configure(quality,motion?.matches); }
+  finally { arena.minimizeMotion=motion; }
+}
+
 // Actors and decoration borrow cached source assets. Release their owned
 // resources first and remove them before walking arena-owned scene resources.
 export function disposeArena(arena) {
@@ -70,6 +84,12 @@ export class ArenaRuntime {
       this.arena = null;
       this.revision = null;
       const arena = new Arena(this.canvas, this.spectator,quality);
+      try {
+        if(revision!=="current")preserveArchiveQuality(arena,quality);
+      } catch(error) {
+        disposeArena(arena);
+        throw error;
+      }
       this.arena = arena;
       this.revision = revision;
       return arena;

@@ -34,6 +34,7 @@ function fakeArena(revision,events) {
   scene.add(new Mesh(ownGeometry,ownMaterial));
   return {
     revision,scene,tokens:8,
+    configure(){},
     observer:{disconnect(){events.push([revision,"observer"]);}},
     actors:[{root,release(){events.push([revision,"actor"]);}}],
     decoration:{group:decor,release(){events.push([revision,"decoration"]);}},

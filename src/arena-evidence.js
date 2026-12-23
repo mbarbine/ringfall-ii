@@ -4,6 +4,28 @@ import {Vector3} from 'three';
 const point=new Vector3();
 const xyz=v=>[v.x,v.y,v.z].map(n=>Math.round(n*10000)/10000);
 const copy=value=>value==null?null:JSON.parse(JSON.stringify(value));
+const framingLandmarks=['head','pelvis','leftFoot','rightFoot','leftHand','rightHand'];
+
+// Project only on an explicit evidence request. CSS pixels and drawing-buffer
+// pixels are separate so overlay comparisons never mix coordinate spaces.
+export function cameraEvidence(arena){
+  const camera=arena?.camera;
+  if(!camera?.isPerspectiveCamera)return null;
+  return {
+    position:xyz(camera.position),quaternion:camera.quaternion.toArray(),fov:camera.fov,aspect:camera.aspect,
+    cssViewport:{width:arena.viewHeight*camera.aspect,height:arena.viewHeight},
+    drawingBuffer:{width:arena.canvas?.width??null,height:arena.canvas?.height??null},
+    controlFrame:copy(arena.controlFrame),
+    actors:(arena.actors??[]).map((actor,slot)=>({slot,id:actor.id,
+      landmarks:framingLandmarks.map(name=>{
+        actor.bones[name].getWorldPosition(point).applyMatrix4(camera.matrixWorldInverse);
+        const view=xyz(point);
+        point.applyMatrix4(camera.projectionMatrix);
+        return {name,view,ndc:xyz(point)};
+      })
+    }))
+  };
+}
 
 // A detached, bounded snapshot for the local review harness. Never return a
 // scene object, animation controller, match, material or mutable event array.
@@ -20,7 +42,9 @@ export function arenaEvidence(arena,m) {
   return {
     schema:1,tick:arena.presentationFrame?.tick??null,authorityTick:m.tick,
     frame:copy(arena.presentationFrame),rules:m.version,seed:m.options.seed,venue:m.options.venue,
-    quality:arena.quality??'auto',reduced:!!arena.minimizeMotion?.matches,
+    camera:cameraEvidence(arena),
+    quality:arena.requestedQuality??arena.quality??'auto',effectiveQuality:arena.quality??'auto',
+    reduced:!!arena.minimizeMotion?.matches,
     faces:(arena.actors??[]).map(actor=>{
       const face=actor.surfaces?.[0]?.face;
       return {id:actor.id,family:face?.cue?.family??null,variant:face?.cue?.variant??null,
@@ -48,7 +72,10 @@ export function arenaEvidence(arena,m) {
       strength:f.reaction?.strength??0,cheer:f.frontPose?.cheer??0
     })),
     gallery:copy(set.gallery?.review?.()),
-    render:{calls:arena.renderer.info.render.calls,triangles:arena.renderer.info.render.triangles,
+    render:{frame:arena.renderer.info.render.frame??null,calls:arena.renderer.info.render.calls,triangles:arena.renderer.info.render.triangles,
+      pixelRatio:arena.renderer.getPixelRatio?.()??null,shadows:arena.renderer.shadowMap?.enabled??null,
+      qualityCap:arena.pixelCap??null,
+      pressure:arena.budget?{samples:arena.budget.samples,slow:arena.budget.slow,average:arena.budget.average}:null,
       textures:arena.renderer.info.memory.textures,geometries:arena.renderer.info.memory.geometries}
   };
 }
