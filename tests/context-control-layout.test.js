@@ -1,4 +1,5 @@
 // tests/context-control-layout.test.js
+// tests/context-control-layout.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {attachContextLayout} from '../src/context-control-layout.js';
@@ -57,8 +58,8 @@ function fixture(){
       for(const [target,options] of observer.registrations){
         let inside=node===target;
         if(options.subtree)for(let p=node.parent;p;p=p.parent)if(p===target)inside=true;
-        if(inside&&options.attributeFilter.includes(name)){
-          observer.callback([{target:node,attributeName:name,oldValue}]);break;
+        if(inside&&options.attributes&&options.attributeFilter?.includes(name)){
+          observer.callback([{type:'attributes',target:node,attributeName:name,oldValue}]);break;
         }
       }
     }
@@ -70,10 +71,18 @@ function fixture(){
     else if(value==null)node.attrs.delete(name);else node.attrs.set(name,value);
     notify(node,name,oldValue);
   };
+  const text=(id,value,type='childList')=>{
+    const node=nodes.get(id);node.textContent=value;
+    for(const observer of mutations)for(const [target,options] of observer.registrations){
+      if(target===node&&options[type]&&(type!=='characterData'||options.subtree)){
+        observer.callback([{type,target:type==='characterData'?{parent:node}:node}]);break;
+      }
+    }
+  };
   const flush=()=>{const callbacks=[...frames.values()];frames.clear();for(const fn of callbacks)fn();};
   const settle=()=>{for(let n=0;frames.size&&n<10;n++)flush();assert.equal(frames.size,0,'observer must settle');};
   const resize=id=>{for(const observer of resizes)if(observer.nodes.has(nodes.get(id)))observer.callback([]);};
-  return {root,nodes,media,events,published,attr,flush,settle,resize,rect,
+  return {root,nodes,media,events,published,attr,text,flush,settle,resize,rect,
     start:()=>attachContextLayout(root,value=>published.push(value)),
     get reads(){return reads;},get pending(){return frames.size;},get current(){return published.at(-1);}};
 }
@@ -101,12 +110,26 @@ test('ordinary frames and non-layout button classes do not trigger layout reads'
 
 test('empty and class-hidden coach changes release space even with an identical saved box',()=>{
   const f=fixture(),dispose=f.start();f.settle();
-  const coach=f.nodes.get('coach');coach.box=f.rect(350,610,450,24);coach.textContent='Wait for recovery';
-  f.resize('coach');f.settle();near(f.current,.505);
+  const coach=f.nodes.get('coach');coach.box=f.rect(350,610,450,32);
+  f.text('coach','Wait for recovery');f.settle();near(f.current,.505);
   coach.visibility='hidden';f.attr('coach','class','context-hidden');f.settle();assert.equal(f.current,.5925);
   coach.visibility='visible';f.attr('coach','class','');f.settle();near(f.current,.505);
-  coach.textContent='';f.resize('coach');f.settle();assert.equal(f.current,.5925);
+  f.text('coach','');assert.equal(f.pending,1);f.settle();assert.equal(f.current,.5925);
   dispose();
+});
+
+test('coach text changes reserve only empty/nonempty transitions without polling or resize',()=>{
+  const f=fixture(),coach=f.nodes.get('coach');coach.box=f.rect(350,610,450,32);
+  coach.textContent='Wait for recovery';const dispose=f.start();f.settle();near(f.current,.505);
+  const reads=f.reads;
+  for(let i=0;i<60;i++)f.text('coach','Recovery cue '+i,i%2?'characterData':'childList');
+  f.flush();assert.equal(f.pending,0);assert.equal(f.reads,reads);
+  f.text('coach',' \n ','characterData');assert.equal(f.pending,1);
+  f.text('coach','\t');assert.equal(f.pending,1);f.settle();assert.equal(f.current,.5925);
+  f.text('coach','Counter the next kick','characterData');assert.equal(f.pending,1);
+  f.settle();near(f.current,.505);
+  dispose();const stopped=f.reads;f.text('coach','');f.flush();
+  assert.equal(f.pending,0);assert.equal(f.reads,stopped);
 });
 
 test('hidden and empty contextual rows release their reservation without polling',()=>{

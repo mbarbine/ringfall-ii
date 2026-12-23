@@ -29,6 +29,7 @@ export function attachContextLayout(root,onClearance=()=>{}) {
   const intro=find('intro'),replay=find('replay-strip'),overlay=find('overlay');
   const compact=view.matchMedia('(pointer:coarse), (max-width:750px)');
   let frame=0,closed=false,published;
+  let coachHasText=Boolean(coach?.textContent.trim());
   const shown=node=>{
     if(!node || !node.getClientRects().length)return false;
     const style=view.getComputedStyle(node);
@@ -87,11 +88,21 @@ export function attachContextLayout(root,onClearance=()=>{}) {
   for(const node of [root,canvas,fighters,clock,gym,tray,calls,director,rough,buttons,coach,stick,hardline,more,pause])
     if(node)resize?.observe(node);
   const changes=new view.MutationObserver(records=>{
-    if(records.some(record=>record.oldValue!==record.target.getAttribute(record.attributeName)))schedule();
+    let changed=records.some(record=>record.type==='attributes'&&
+      record.oldValue!==record.target.getAttribute(record.attributeName));
+    // Short desktop layouts retain an empty coach's fixed-height box. Only
+    // an empty/nonempty transition changes the space the camera must reserve.
+    if(records.some(record=>record.type==='childList'||record.type==='characterData')){
+      const occupied=Boolean(coach?.textContent.trim());
+      if(occupied!==coachHasText){coachHasText=occupied;changed=true;}
+    }
+    if(changed)schedule();
   });
   changes.observe(root,{attributes:true,attributeFilter:['class','hidden','data-floor','data-clutch'],attributeOldValue:true});
   for(const node of [gym,director,coach,hardline,more,pause,stick,meter,intro,replay,overlay])if(node)
     changes.observe(node,{attributes:true,attributeFilter:['hidden','class'],attributeOldValue:true});
+  if(coach)changes.observe(coach,{attributes:true,attributeFilter:['hidden','class'],attributeOldValue:true,
+    childList:true,characterData:true,subtree:true});
   for(const node of [tray,calls,rough,buttons])if(node)
     changes.observe(node,{attributes:true,subtree:true,attributeOldValue:true,
       attributeFilter:['hidden','data-resting','data-floor-alias','data-landing','data-live-context']});
