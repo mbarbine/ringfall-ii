@@ -43,6 +43,7 @@ export function arenaEvidence(arena,m) {
     schema:1,tick:arena.presentationFrame?.tick??null,authorityTick:m.tick,
     frame:copy(arena.presentationFrame),rules:m.version,seed:m.options.seed,venue:m.options.venue,
     camera:cameraEvidence(arena),
+    cinema:copy(arena.cinemaEvidence?.presented?arena.cinemaEvidence.visible:null),
     quality:arena.requestedQuality??arena.quality??'auto',effectiveQuality:arena.quality??'auto',
     reduced:!!arena.minimizeMotion?.matches,
     faces:(arena.actors??[]).map(actor=>{

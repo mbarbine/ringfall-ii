@@ -55,6 +55,11 @@ export function isComboFinish(code,base,id,modern){
 // published recipe. Each additional route has a dedicated authored finisher.
 const recipe=(name,move)=>Object.freeze({name,move});
 export const extensionRecipes=Object.freeze({
+ PKPKK:recipe("Lightning Hook Kick","hook_kick"),
+ PPPKK:recipe("Skyline Leaping Roundhouse","jumping_roundhouse"),
+ PPKKK:recipe("Rolling Thunder Boot","rolling_thunder_kick"),
+ PPPPKK:recipe("High Arc Roundhouse","roundhouse_high"),
+ PKPPP:recipe("Railway Clothesline","stiff_arm"),
  PPKP:recipe("Cross the Bridge","rail_cross"),
  PPKK:recipe("Double Piston","step_kick"),
  PKPPK:recipe("Rib Rattle Return","switch_low_kick"),

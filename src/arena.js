@@ -1,5 +1,6 @@
 import {kinetic} from "./kinetic-recovery.js";
 import {exchangeCinema} from "./exchange-cinema.js";
+import {createCinemaEvidence,clearCinemaEvidence,invalidateCinemaEvidence,beginCinemaEvidence,stageCinemaCue,stageAuthoredShot,commitCinemaEvidence} from "./cinema-evidence.js";
 import {cinemaLens} from "./cinema.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
@@ -49,6 +50,7 @@ const posters = [
 export class Arena {
   constructor(canvas, spectator = false, initialQuality) {
     this.spectator = spectator;
+    this.cinemaEvidence = createCinemaEvidence();
     this.touchDisplay = matchMedia("(pointer:coarse),(max-width:750px)");
     this.canvas = canvas;
     this.renderer = new T.WebGLRenderer({
@@ -492,6 +494,7 @@ export class Arena {
   }
   retireCard() {
     ++this.tokens;
+    clearCinemaEvidence(this.cinemaEvidence);
     for(const actor of this.actors) {
       this.scene.remove(actor.root);
       actor.release();
@@ -524,6 +527,7 @@ export class Arena {
       a.release();
     });
     this.lastShot = null;
+    clearCinemaEvidence(this.cinemaEvidence);
     this.poseTick = null;
     this.actors = actors;
     actors.forEach((a) => this.scene.add(a.root));
@@ -547,6 +551,7 @@ export class Arena {
   }
   draw(m, dt, replayEvent = null, tabletop = null) {
     if (!m || !this.actors.length) return;
+    invalidateCinemaEvidence(this.cinemaEvidence);
     const immersive=m.version>=39;
     if(immersive!==this.immersiveLook){this.immersiveLook=immersive;this.resize();}
     // A current arena can also play older cards. Keep their original haze
@@ -595,6 +600,7 @@ export class Arena {
     Object.assign(this.presentationFrame??={}, {tick:m.tick,poseTick,seed:m.options.seed,
       venue:m.options.venue,rules:m.version,phase:m.phase,showcase:m.showcase??null,
       replay:!!replayEvent});
+    beginCinemaEvidence(this.cinemaEvidence,this.presentationFrame,this.angle);
     if(m.royalArrival!=null)this.arrival??=royalArrival(this.scene);
     this.arrival?.(this.actors,m.players,m.royalArrival,this.minimizeMotion.matches);
     if (this.poseTick !== poseTick) {
@@ -858,6 +864,7 @@ export class Arena {
         this.camPos.z=cz+distance*.92*Math.cos(this.flightAxis);
       }
       this.lastShot={slot:shot.slot,name,releaseAxis};
+      stageAuthoredShot(this.cinemaEvidence,name,shot.slot);
     } else this.lastShot=null;
     if(m.version>=24 && !fixed && !tabletop && !replayEvent && !shot && !closePin &&
        !this.minimizeMotion.matches && !m.showground && m.showcase==null && live.length===2) {
@@ -937,7 +944,10 @@ export class Arena {
         this.camPos.lerp(this.toward,cue.dolly);
         if(cue.stable)closeHands=0;
       }
-    }
+      stageCinemaCue(this.cinemaEvidence,cue);
+    }else stageCinemaCue(this.cinemaEvidence,null,fixed?'fixed-camera':shot?'authored-shot':
+      closePin?'pin-camera':replayEvent?'replay':tabletop?'tabletop':m.showground?'showground':
+      m.showcase!=null?'showcase':'reduced-motion');
     // Leave room over the top hand before clearance backs the camera
     // away. Keep the authored angle and the automatic director's damping.
     if(rushLane && !fixed && !shot && !closePin && !m.result && !this.minimizeMotion.matches){
@@ -1113,11 +1123,18 @@ export class Arena {
       clearSightlines(this.decoration,this.camera.position,this.actors,m,!!tabletop,cull?this.camera:null);
     }
     this.drawShadows(this.actors,m,venues[this.venueId],this.deflection,this.decoration);
-    if (tabletop) tabletop.present(this);
+    this.renderPresentation(replayEvent,tabletop);
+  }
+  renderPresentation(replayEvent,tabletop) {
+    const before=this.renderer.info.render.frame;
+    let owner='arena';
+    if (tabletop) {owner='tabletop';tabletop.present(this);}
     else if (this.spectator && this.actors[this.inspect]) {
+      owner='portrait';
       this.portrait ??= new Portrait();
       this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
     } else if(this.expose)this.expose(this,!!replayEvent);
     else this.renderer.render(this.scene, this.camera);
+    commitCinemaEvidence(this.cinemaEvidence,before,this.renderer.info.render.frame,owner);
   }
 }

@@ -204,6 +204,63 @@ export function facingGuard(actor,f,p,tick) {
 // Split only the palm overlap. Re-solve from the current posed landmarks
 // so sparse packets and replay seeks cannot accumulate separation drift.
 export function clearGuards(a,b) {
+  clearGuardPalms(a,b);
+  if(!(a.rules>=39 && b.rules>=39))return;
+  clearGuardHeads(a,b);
+  clearGuardHeads(b,a);
+}
+
+// Exit overlapping exclusions along the hand's authored outward side. A
+// radial push away from one head can move the palm into the other head.
+function guardRayExit(origin,direction,actor,other) {
+  const radius=.113,count=2+other.contacts.length;
+  let travel=0;
+  // Each advancing round exits at least one fixed sphere interval. There
+  // are only two heads and the opposing palms, so the work is bounded.
+  for(let pass=0;pass<count;pass++) {
+    let next=travel;
+    for(let target=0;target<count;target++) {
+      if(target<2)(target?other:actor).bones.head.getWorldPosition(base);
+      else {
+        const arm=other.contacts[target-2].arm;
+        if(!arm)continue;
+        palmCenter(arm,base);
+      }
+      local.copy(origin).addScaledVector(direction,travel).sub(base);
+      if(local.lengthSq()>=radius*radius)continue;
+      local.subVectors(origin,base);
+      const along=local.dot(direction);
+      const exit=-along+Math.sqrt(Math.max(0,along*along-local.lengthSq()+radius*radius));
+      next=Math.max(next,exit);
+    }
+    if(next===travel)break;
+    travel=next;
+  }
+  return travel;
+}
+
+function clearGuardHeads(actor,other) {
+  for(const {arm,side} of actor.contacts) {
+    if(!arm)continue;
+    palmCenter(arm,surface);
+    actor.bones.head.getWorldPosition(base);
+    const own=surface.distanceToSquared(base);
+    other.bones.head.getWorldPosition(base);
+    if(own>=.113**2 && surface.distanceToSquared(base)>=.113**2)continue;
+    normal.set(side,0,0).applyQuaternion(actor.root.quaternion);
+    // Wrist-space feedback accounts for the actual palm offset after the
+    // existing anatomical solver, without changing head or root positions.
+    for(let pass=0;pass<2;pass++) {
+      palmCenter(arm,surface);
+      const travel=guardRayExit(surface,normal,actor,other);
+      if(!travel)break;
+      arm.tip.getWorldPosition(aim).addScaledVector(normal,travel);
+      reach(actor,arm,aim,side,1,side===actor.motion.lead?.62:.34);
+    }
+  }
+}
+
+function clearGuardPalms(a,b) {
   for(const left of a.contacts)for(const right of b.contacts) {
     if(!left.arm || !right.arm)continue;
     for(let pass=0;pass<2;pass++) {
