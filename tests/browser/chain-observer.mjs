@@ -6,7 +6,8 @@ export function installChainObserver({limit=6000}={}) {
   const initial=game();
   if(!initial?.metadata||!initial.latest)throw Error('The production evidence surface is not ready');
   const seed=initial.metadata.seed,inputs=[],frames=[],marks=[],issues=[],held=new Set();
-  let phase='setup',serial=0,lastIndex=0,lastRenderFrame=null,raf=null,stopped=false;
+  let phase='setup',serial=0,lastIndex=null,lastRenderFrame=null,raf=null,stopped=false;
+  let forwardGaps=0,missingFrames=0;
   const text=selector=>document.querySelector(selector)?.textContent.trim()??null;
   const visible=node=>!!node&&!node.hidden&&node.getClientRects().length>0&&
     getComputedStyle(node).visibility!=='hidden'&&getComputedStyle(node).display!=='none';
@@ -23,12 +24,12 @@ export function installChainObserver({limit=6000}={}) {
   const brief=f=>f?{slot:f.slot,id:f.id,mode:f.mode,age:f.age,move:f.move,instance:f.instance,
     guard:f.guard,x:f.x,z:f.z,speed:f.speed,vx:f.vx,vz:f.vz,stamina:f.stamina,hp:f.hp,
     outside:f.outside,eliminated:f.eliminated}:null;
-  const snapshot=()=>{
-    const evidence=game();
+  // Reuse an already detached report so a polling read has one authority view.
+  const snapshot=(evidence=game(),{includeGameplay=true}={})=>{
     return {at:performance.now(),seed:evidence?.metadata?.seed,phase,
       tick:evidence?.latest?.tick,players:evidence?.latest?.players.map(brief),
       controls:controls(),audit:window.frwfVisualAudit?.(),
-      arena:window.frwfArenaEvidence?.(),gameplay:evidence};
+      arena:window.frwfArenaEvidence?.(),...(includeGameplay?{gameplay:evidence}:{})};
   };
   const capture=event=>{
     const evidence=game(),audit=window.frwfVisualAudit?.(),before=[...held];
@@ -51,7 +52,11 @@ export function installChainObserver({limit=6000}={}) {
     if(document.querySelector('#graphics')?.value!=='cinema')issues.push('requested-quality-changed');
     if(document.querySelector('#motion-reduced')?.checked)issues.push('reduced-motion-enabled');
     if(current&&current.index!==lastIndex){
-      if(current.index<lastIndex)issues.push('presented-frame-index-reversed');
+      if(lastIndex!==null&&current.index<lastIndex)issues.push('presented-frame-index-reversed');
+      if(lastIndex!==null&&current.index>lastIndex+1){
+        forwardGaps++;missingFrames+=current.index-lastIndex-1;
+        issues.push('presented-frame-observation-gap');
+      }
       lastIndex=current.index;
       const arena=window.frwfArenaEvidence?.();
       if(arena?.quality!=='cinema'||arena?.effectiveQuality!=='cinema'||arena?.reduced||
@@ -94,8 +99,10 @@ export function installChainObserver({limit=6000}={}) {
     snapshot,
     deliveryCount:()=>serial,
     deliveriesSince:id=>structuredClone(inputs.filter(row=>row.captureId>id)),
-    report:()=>({seed,phase,stopped,frames:structuredClone(frames),inputs:structuredClone(inputs),
-      marks:structuredClone(marks),issues:[...new Set(issues)],snapshot:snapshot()}),
+    report:(evidence,options)=>({seed,phase,stopped,frames:structuredClone(frames),inputs:structuredClone(inputs),
+      marks:structuredClone(marks),issues:[...new Set(issues)],
+      frameCoverage:{sampled:frames.length,firstIndex:frames[0]?.index??null,lastIndex,forwardGaps,missingFrames},
+      snapshot:snapshot(evidence,options)}),
     stop,
   };
   raf=requestAnimationFrame(frame);

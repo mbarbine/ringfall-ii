@@ -44,7 +44,7 @@ function installPauseBoundaryObserver(){
     events.push({boundary,trusted:event.isTrusted,at:performance.now(),
       pointer:{button:event.button,detail:event.detail,x:event.clientX,y:event.clientY,
         pointerType:event.pointerType??null,targetId:button.id},
-      gameplay:window.frwfGameplayEvidence(),audit:window.frwfVisualAudit(),
+      gameplay:window.frwfGameplayEvidence('poll'),audit:window.frwfVisualAudit(),
       arena:window.frwfArenaEvidence()});
   };
   document.addEventListener('click',capture,true);
@@ -52,14 +52,17 @@ function installPauseBoundaryObserver(){
     stop:()=>document.removeEventListener('click',capture,true)};
 }
 
-const read=page=>page.evaluate(()=>({
-  sample:window.frwfExternalChainObserver.snapshot(),full:window.frwfGameplayEvidence(),
-  boundaries:window.frwfExternalPauseBoundary.report(),
-  gym:{visible:!document.querySelector('#gym-bar').hidden,
-    lesson:document.querySelector('#gym-choice').value,
-    practice:document.querySelector('#gym-try').getAttribute('aria-pressed'),
-    pace:document.querySelector('#gym-speed').textContent.trim()},
-}));
+const read=(page,{boundaries=false}={})=>page.evaluate(includeBoundaries=>{
+  // Retain receipts and faults on every poll; collect fitted history once at export.
+  const full=window.frwfGameplayEvidence('poll');
+  return {sample:window.frwfExternalChainObserver.snapshot(full,{includeGameplay:false}),full,
+    ...(includeBoundaries?{boundaries:window.frwfExternalPauseBoundary.report()}:{}),
+    gym:{visible:!document.querySelector('#gym-bar').hidden,
+      lesson:document.querySelector('#gym-choice').value,
+      practice:document.querySelector('#gym-try').getAttribute('aria-pressed'),
+      pace:document.querySelector('#gym-speed').textContent.trim()},
+  };
+},boundaries);
 
 function quality(observation,{paused=false}={}){
   const {sample,full}=observation;
@@ -271,8 +274,8 @@ async function finish(page,info,report){
     const final=await page.evaluate(()=>{
       const observer=window.frwfExternalChainObserver;
       try{
-        const observation=observer.report();
-        return {observation,final:{sample:observation.snapshot,full:window.frwfGameplayEvidence(),
+        const full=window.frwfGameplayEvidence(),observation=observer.report(full,{includeGameplay:false});
+        return {observation,final:{sample:observation.snapshot,full,
           boundaries:window.frwfExternalPauseBoundary.report(),
           gym:{visible:!document.querySelector('#gym-bar').hidden,
             lesson:document.querySelector('#gym-choice').value,
@@ -322,7 +325,7 @@ for(const route of ['ordinary-training','open-gym']){
       }catch(error){pointerFailure=error;throw error;}
       finally{await pausePointer.detach(pointerFailure);}
       await expect(page.locator('#overlay-title')).toHaveText('Paused');
-      report.paused=await read(page);quality(report.paused,{paused:true});
+      report.paused=await read(page,{boundaries:true});quality(report.paused,{paused:true});
       const captures=report.paused.boundaries.filter(row=>row.boundary==='pause');
       expect(captures).toHaveLength(1);expect(captures[0].trusted).toBe(true);
       expect(captures[0].pointer).toMatchObject({button:0,detail:1,targetId:'pause'});
