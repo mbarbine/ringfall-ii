@@ -1,7 +1,9 @@
+// src/render-lab.js
 import * as T from "three";
 import {fixture} from "./render-lab-scene.js";
 import {addFightFixture} from "./render-lab-fighters.js";
 import {qualifyWebGPU,runRenderSample,renderLabProfiles,compareRenderResults} from "./render-lab-benchmark.js";
+import {attachPwa} from "./pwa.js";
 const preview = document.querySelector("#preview");
 const output = document.querySelector("#results");
 const start = document.querySelector("#start");
@@ -11,7 +13,19 @@ const profileSelect=document.querySelector("#profile");
 const targetSelect=document.querySelector("#target");
 const fixtureSelect=document.querySelector("#fixture");
 const download=document.querySelector("#download");
-let lastReport;
+let lastReport,benchmarkController=null;
+let benchmarking=false,exporting=false;
+const labControls=document.getElementById("lab-controls");
+let pwa;
+pwa=attachPwa({mount:document.getElementById("pwa-settings"),production:import.meta.env.PROD,
+  isIdle:()=>!benchmarking&&!exporting,isPlaying:()=>benchmarking,
+  onUpdateLock:locked=>{labControls.inert=locked;},
+  onLaunch:url=>{if(pwa?.canNavigate())location.assign(url);},
+});
+document.addEventListener("click",event=>{
+  if(event.target.closest?.("a[href]")&&!pwa.canNavigate())event.preventDefault();
+},true);
+window.addEventListener("pagehide",()=>benchmarkController?.abort());
 
 
 async function measure(renderer,controller,width,height,targetHz,kind) {
@@ -41,18 +55,23 @@ async function measure(renderer,controller,width,height,targetHz,kind) {
 }
 
 download.addEventListener("click",()=>{
-  if(!lastReport)return;
-  const file=new Blob([JSON.stringify(lastReport,null,2)+"\n"],{type:"application/json"});
-  const link=document.createElement("a"),url=URL.createObjectURL(file);
-  link.href=url;link.download="ringfall-render-"+lastReport.profile+".json";
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(!lastReport||benchmarking||exporting||!pwa.canNavigate())return;
+  exporting=true;pwa.refresh();
+  try {
+    const file=new Blob([JSON.stringify(lastReport,null,2)+"\n"],{type:"application/json"});
+    const link=document.createElement("a"),url=URL.createObjectURL(file);
+    link.href=url;link.download="ringfall-render-"+lastReport.profile+".json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }finally {exporting=false;pwa.refresh();}
 });
 
 start.addEventListener("click",async()=>{
+  if(benchmarking||exporting||!pwa.canNavigate())return;
+  benchmarking=true;pwa.refresh();
   start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=fixtureSelect.disabled=download.disabled=true;
   stop.disabled=false;
-  const controller=new AbortController();
+  const controller=benchmarkController=new AbortController();
   const cancel=()=>controller.abort();
   const visibility=()=>{if(document.hidden)cancel();};
   stop.addEventListener("click",cancel);
@@ -105,5 +124,6 @@ start.addEventListener("click",async()=>{
     document.removeEventListener("visibilitychange",visibility);
     start.disabled=reverse.disabled=profileSelect.disabled=targetSelect.disabled=fixtureSelect.disabled=download.disabled=false;
     stop.disabled=true;
+    benchmarkController=null;benchmarking=false;pwa.refresh();
   }
 });

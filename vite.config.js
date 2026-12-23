@@ -1,7 +1,9 @@
 // vite.config.js
 import { defineConfig } from "vite";
+import {pwaBuild} from "./tools/pwa-build.mjs";
 
 export default defineConfig({
+  plugins:[pwaBuild()],
   build: {
     rolldownOptions: {
       input: ["index.html", "exhibition.html", "render-lab.html", "gpu-arena.html"],

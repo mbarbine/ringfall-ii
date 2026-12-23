@@ -1,5 +1,13 @@
 # FRWF2 current-state and gap ledger
 
+## December 23 PWA and native rendering pass
+
+[PR #123](https://github.com/mbarbine/plathorm-FRWF-2/pull/123) merged as [`e25e8366`](https://github.com/mbarbine/plathorm-FRWF-2/commit/e25e8366b48fe5c63b68a70d9bfbb6ffe2700ee5). This pass continues native rendering attribution and implements Michael's explicitly requested progressive web app capability. [The PWA guide](PROGRESSIVE-WEB-APP.md) describes installation, complete original-asset offline downloads, version-coherent caches, safe updates across windows, launch handling, storage, sharing, optional wake lock and feature-detected emerging APIs. [The pass receipt](evidence/pwa-2026-12-23.md) distinguishes exact candidate checks from earlier development attempts and physical-device work.
+
+The retained baseline [native trace](evidence/render-attribution-2026-12-23.md) places 12,675.900 ms of browser-native graphics readback wait inside a 12,923.151 ms marker window on SwiftShader/software composition. Nested events overlap and are not additive. This identifies a renderer-main-thread wait on graphics in that diagnostic configuration; it does not establish the cause on Michael's device, supply a native-GPU result or pass the existing unchanged recovery deadlines. Production renderer, quality, authority and timing remain unchanged by this pass.
+
+PWA qualification is part of F09/F10; [U18](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10) adds explicit future test expectations. Original-quality sustained play, physical installation/native GPU, live rooms, production identity and the complete F00–F10 handoff remain open. No full user-testing pass or release is invited by the addition.
+
 ## December 23 qualification polling batch
 
 Candidate [`5b22b891`](https://github.com/mbarbine/plathorm-FRWF-2/commit/5b22b8919238231d9ae1b8ce4d17048cc144e88e), based on merged `bc6e0cf7`, removes repeated fitted-history copies from qualification polling, preserves all event/receipt and integrity evidence, and reports missing observer samples explicitly. [The batch record](evidence/evidence-polling-2026-12-23.md) separates the measured report-construction improvement from actual browser performance. Its synthetic 600-frame report workload reduced repeated polling payloads from 1,199,722 to 28,183 bytes; it establishes no game FPS result.

@@ -1,0 +1,116 @@
+// tools/tests/pwa-build.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,mkdir,writeFile,readFile,rm,symlink} from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {createHash} from "node:crypto";
+import {createPwaInventory,pwaBuild} from "../pwa-build.mjs";
+
+async function fixture(t) {
+  const root=await mkdtemp(path.join(os.tmpdir(),"frwf-pwa-build-")),directory=path.join(root,"dist");
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const files={
+    "index.html":'<script type="module" src="/assets/main.js"></script><link rel="stylesheet" href="/assets/main.css"><link rel="apple-touch-icon" href="/icons/apple.png"><a href="/lab.html">Lab</a>',
+    "offline.html":"<h1>Offline</h1><a href=\"/\">Desk</a>",
+    "manifest.webmanifest":JSON.stringify({id:"/",icons:[{src:"/icons/game.png"}],screenshots:[{src:"/pwa/desk.png"}]}),
+    "assets/main.js":'import "./shared.js"; import("./lazy.js");',
+    "assets/shared.js":"export const start=1;",
+    "assets/main.css":'body { background: url("/art/original.png") }',
+    "assets/lazy.js":"export const ready=true;",
+    "assets/legacy.js":"export const archivedRules=15;",
+    "icons/apple.png":"apple bytes","icons/game.png":"game bytes",
+    "pwa/desk.png":"real screenshot","art/original.png":"original art",
+    "characters/chad.glb":"original model", "audio/theme.mp3":"original audio",
+    "lab.html":"<h1>Lab</h1>","_headers":"/api/*\n  Cache-Control: no-store",
+  };
+  for(const [file,content] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(directory,file)),{recursive:true});
+    await writeFile(path.join(directory,file),content);
+  }
+  const bundle={"assets/main.js":{imports:["assets/shared.js"],dynamicImports:["assets/lazy.js"]},
+    "assets/shared.js":{imports:[]}};
+  return {root,directory,bundle,files,workerSource:"// worker v1"};
+}
+
+test("fingerprints all original runtime, legacy and media bytes with deterministic inventory",async t=>{
+  const setup=await fixture(t),a=await createPwaInventory(setup),b=await createPwaInventory(setup);
+  assert.deepEqual(a,b);
+  assert.match(a.build,/^[0-9a-f]{24}$/);
+  assert.equal(a.assets.length,Object.keys(setup.files).length-1);
+  assert(a.assets.some(entry=>entry.url==="/characters/chad.glb"));
+  assert(a.assets.some(entry=>entry.url==="/assets/legacy.js"));
+  for(const entry of a.assets) {
+    const bytes=await readFile(path.join(setup.directory,entry.url));
+    assert.equal(entry.bytes,bytes.length);
+    assert.equal(entry.integrity,"sha256-"+createHash("sha256").update(bytes).digest("base64"));
+  }
+  assert.equal(a.totalBytes,a.assets.reduce((sum,entry)=>sum+entry.bytes,0));
+  assert.equal(await readFile(path.join(setup.directory,"characters/chad.glb"),"utf8"),"original model");
+});
+
+test("mandatory shell follows static code, CSS art and icons while full media and screenshots stay opt-in",async t=>{
+  const result=await createPwaInventory(await fixture(t));
+  for(const expected of ["/index.html","/offline.html","/manifest.webmanifest","/assets/main.js",
+    "/assets/shared.js","/assets/main.css","/art/original.png","/icons/apple.png","/icons/game.png"])
+    assert(result.shell.includes(expected),expected);
+  for(const optional of ["/assets/lazy.js","/assets/legacy.js","/pwa/desk.png","/characters/chad.glb","/audio/theme.mp3","/lab.html"])
+    assert(!result.shell.includes(optional),optional);
+  assert.equal(result.shellBytes,result.assets.filter(entry=>result.shell.includes(entry.url)).reduce((sum,entry)=>sum+entry.bytes,0));
+  assert.equal(result.documents["/"],"/index.html");
+  assert.equal(result.documents["/lab"],"/lab.html");
+  assert.equal(result.documents["/lab/"],"/lab.html");
+});
+
+test("changing either delivered bytes or worker policy produces a distinct build",async t=>{
+  const setup=await fixture(t),before=await createPwaInventory(setup);
+  const policy=await createPwaInventory({...setup,workerSource:"// worker v2"});
+  assert.notEqual(policy.build,before.build);
+  await writeFile(path.join(setup.directory,"characters/chad.glb"),"updated original model");
+  assert.notEqual((await createPwaInventory(setup)).build,before.build);
+});
+
+test("generated files and host routing configuration cannot recursively enter the cache inventory",async t=>{
+  const setup=await fixture(t),before=await createPwaInventory(setup);
+  await writeFile(path.join(setup.directory,"sw.js"),"old generated worker");
+  await writeFile(path.join(setup.directory,"pwa-assets.json"),"old inventory");
+  await writeFile(path.join(setup.directory,"_redirects"),"/old /new 301");
+  const after=await createPwaInventory(setup);
+  assert.deepEqual(after,before);
+});
+
+test("missing mandatory documents and unresolved static dependencies fail the build",async t=>{
+  const setup=await fixture(t);
+  await rm(path.join(setup.directory,"offline.html"));
+  await assert.rejects(createPwaInventory(setup),/Missing mandatory PWA asset: \/offline.html/);
+  await writeFile(path.join(setup.directory,"offline.html"),"offline");
+  await rm(path.join(setup.directory,"assets/shared.js"));
+  await assert.rejects(createPwaInventory(setup),/Missing PWA shell dependency: \/assets\/shared.js/);
+});
+
+test("output links are rejected and filenames are encoded as URL paths",async t=>{
+  const setup=await fixture(t);
+  await writeFile(path.join(setup.directory,"saved frame.txt"),"literal bytes");
+  assert((await createPwaInventory(setup)).assets.some(entry=>entry.url==="/saved%20frame.txt"));
+  await symlink(path.join(setup.directory,"index.html"),path.join(setup.directory,"linked.html"));
+  await assert.rejects(createPwaInventory(setup),/symbolic link/);
+});
+
+test("Vite write hook emits a self-contained worker and matching sidecar without modifying source art",async t=>{
+  const setup=await fixture(t);
+  await mkdir(path.join(setup.root,"src"));
+  await writeFile(path.join(setup.root,"src/pwa-worker.js"),setup.workerSource);
+  const log=[],plugin=pwaBuild();
+  plugin.configResolved({root:setup.root,base:"/",build:{outDir:"dist"},logger:{info:text=>log.push(text)}});
+  await plugin.writeBundle({},setup.bundle);
+  const manifest=JSON.parse(await readFile(path.join(setup.directory,"pwa-assets.json"),"utf8"));
+  const worker=await readFile(path.join(setup.directory,"sw.js"),"utf8");
+  assert(worker.includes("self.__FRWF_PWA_MANIFEST__="+JSON.stringify(manifest)));
+  assert(worker.endsWith(setup.workerSource));
+  assert(log[0].includes(String(manifest.totalBytes)));
+  assert.equal(await readFile(path.join(setup.directory,"art/original.png"),"utf8"),"original art");
+});
+
+test("an unsupported deployment base cannot silently widen PWA scope",()=>{
+  assert.throws(()=>pwaBuild().configResolved({base:"/nested/"}),/root deployment scope/);
+});

@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/src/pwa.css">
 <title>Ringfall II renderer lab</title>
 <style>
 body{max-width:62rem;margin:2rem auto;padding:0 1rem;background:#17171d;color:#f7f3e9;font:1rem/1.5 system-ui,sans-serif}
@@ -12,11 +15,13 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 </style>
 </head>
 <body>
+<div id="app-titlebar" aria-hidden="true">FRWF · RINGFALL II</div>
 <main>
 <h1>Renderer comparison lab</h1>
-<p><a href="/gpu-arena.html" style="color:#a9d2ff">Open playable GPU arena (experimental)</a></p>
+<p><a href="/" style="color:#a9d2ff">Return to Match desk</a> · <a href="/gpu-arena.html" style="color:#a9d2ff">Open playable GPU arena (experimental)</a></p>
 <p>Runs the same scene at three selectable resolutions with Ringfall’s ring canvas print, bending deck and arena lighting. The wrestler fixture adds two original skinned rigs animated by the current match simulation, with stock materials on both backends. Custom skin, hair and crowd shaders are not qualified by this test. It does not change the game renderer, device settings or save data.</p>
 <p>Keep the tab visible. Run both orders to spot warm-cache and thermal effects. Frame intervals include display pacing; CPU timings include scene updates and render submission, not GPU completion. The timing budget uses a small tolerance; matching geometry counts is not visual parity or a full-match test.</p>
+<div id="lab-controls" role="group" aria-label="Benchmark controls">
 <label>Scene <select id="fixture"><option value="deck">Ring deck</option><option value="fighters">Animated wrestlers · stock materials</option></select></label>
 <label>Resolution <select id="profile">
 <option value="handheld">640 × 360</option><option value="standard" selected>960 × 540</option><option value="desktop">1920 × 1080</option>
@@ -25,11 +30,14 @@ button,label{margin:0 .5rem 0 0} button{font:inherit} canvas{display:block;width
 <option value="30">30 fps</option><option value="60" selected>60 fps</option><option value="120">120 fps</option>
 </select></label>
 <button id="start">Run benchmark</button>
-<button id="stop" disabled>Cancel</button>
 <button id="download" disabled>Download JSON</button>
 <label><input type="checkbox" id="reverse"> Run WebGPU first</label>
+</div>
+<button id="stop" disabled>Cancel</button>
 <div id="preview" aria-hidden="true"></div>
 <pre id="results" aria-live="polite">Not run.</pre>
+<p>Offline downloads and updates wait until the benchmark and its cleanup finish. Cancel a running benchmark or <a href="/" style="color:#a9d2ff">return to the Match desk</a> first.</p>
+<section id="pwa-settings" aria-label="Install and offline game settings"></section>
 </main>
 <script type="module" src="/src/render-lab.js"></script>
 </body>
