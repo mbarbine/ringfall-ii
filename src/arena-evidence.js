@@ -43,7 +43,8 @@ export function arenaEvidence(arena,m) {
     schema:1,tick:arena.presentationFrame?.tick??null,authorityTick:m.tick,
     frame:copy(arena.presentationFrame),rules:m.version,seed:m.options.seed,venue:m.options.venue,
     camera:cameraEvidence(arena),
-    quality:arena.quality??'auto',reduced:!!arena.minimizeMotion?.matches,
+    quality:arena.requestedQuality??arena.quality??'auto',effectiveQuality:arena.quality??'auto',
+    reduced:!!arena.minimizeMotion?.matches,
     faces:(arena.actors??[]).map(actor=>{
       const face=actor.surfaces?.[0]?.face;
       return {id:actor.id,family:face?.cue?.family??null,variant:face?.cue?.variant??null,
