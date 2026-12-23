@@ -1,6 +1,7 @@
 // src/ground-roll.js
 import {Vector3,Quaternion} from 'three';
 import {solveChain} from './contact.js';
+import {jointReach} from './joint-constraints.js';
 import {smooth} from './motion.js';
 import {rollTicks} from './crawl.js';
 import {actions,clearsMatContact} from './mat-exchange.js';
@@ -8,6 +9,7 @@ import {actions,clearsMatContact} from './mat-exchange.js';
 const hip=new Vector3(),after=new Vector3(),tip=new Vector3(),goal=new Vector3();
 const pole=new Vector3(),localHip=new Vector3(),rotation=new Quaternion();
 const originalPole=new Vector3(),origin=new Vector3();
+const postTarget=new Vector3(),postElbow=new Vector3();
 const surface={tip:0,bend:0};
 
 // A late roll can be caught. Keep that contact on the original fitted
@@ -49,6 +51,12 @@ export function groundRoll(actor,f,tick){
   if(!phase||actor.reducedMotion)return;
   const {side,angle,load,evade}=phase;
   const {pivot,bones,root}=actor;
+  const recoveryPost=!evade && actor.contacts.find(c=>c.side!==actor.motion.lead);
+  if(recoveryPost){
+    // matSupport already fitted this contact before the shoulders rotate.
+    recoveryPost.arm.tip.getWorldPosition(postTarget);
+    recoveryPost.arm.lower.getWorldPosition(postElbow);
+  }
   bones.pelvis.getWorldPosition(hip);
   // The local Y axis follows the spine even during an angled fall.
   pivot.rotateY(side*angle);
@@ -70,11 +78,12 @@ export function groundRoll(actor,f,tick){
     for(const chain of [c.arm,c.leg]){
       const arm=chain===c.arm;
       chain.tip.getWorldPosition(tip);
-      // Gather the limbs toward the ribs. Let the leading hand carry
-      // the get-up, and tuck the trailing knee later in the rotation.
+      // Gather the limbs toward the ribs. Retain matSupport's trailing
+      // recovery hand, and tuck the trailing knee later in the rotation.
       const h=actor.hipBind.y;
       goal.set(lateral*(arm?.12:.17),0,arm?.18:.61).multiplyScalar(h).applyQuaternion(rotation).add(hip);
-      surface.tip=floor+(arm?.045:.078);
+      // This pass follows contact fitting, so retain each boot's fitted support floor.
+      surface.tip=floor+(arm?.045:Math.max(.078,c.ankle.y));
       surface.bend=floor+(arm?.073:.085);
       goal.y=surface.tip+(arm?(post&&!evade?0:.19):post?.055:.13)*h;
       goal.lerp(tip,1-load);
@@ -85,6 +94,20 @@ export function groundRoll(actor,f,tick){
       if(!evade){
         chain.lower.getWorldPosition(originalPole).sub(chain.upper.getWorldPosition(origin)).normalize();
         pole.normalize().lerp(originalPole,1-smooth(load/.55));
+      }
+      if(arm && c===recoveryPost){
+        goal.copy(postTarget);
+        chain.upper.getWorldPosition(origin);
+        // Keep the fitted height when the rotated shoulder needs a closer post.
+        const reach=jointReach(chain,chain.first+chain.second-.0001);
+        const dx=goal.x-origin.x,dz=goal.z-origin.z;
+        const distance=Math.hypot(dx,dz);
+        const span=Math.sqrt(Math.max(0,reach*reach-(goal.y-origin.y)**2));
+        if(distance>span){
+          goal.x=origin.x+dx*span/distance;
+          goal.z=origin.z+dz*span/distance;
+        }
+        pole.copy(postElbow).sub(origin).normalize();
       }
       solveChain(chain,goal,pole,surface);
     }

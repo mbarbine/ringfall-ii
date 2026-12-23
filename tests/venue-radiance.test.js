@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {venueRadiance,immersivePixelRatio} from "../src/venue-radiance.js";
-import {adapt,frameBudget} from "../src/frame-budget.js";
+import {observeFrameBudget,frameBudget} from "../src/frame-budget.js";
 
 test("venue reflection maps are deterministic, finite, linear HDR and venue-specific",()=>{
   const names=["dome","turkey_dome","yard","backstage","underground"];
@@ -35,16 +35,18 @@ test("render pixel budget respects display and quality caps",()=>{
   assert.equal(immersivePixelRatio(0,600,2,2,"auto",false),1);
 });
 
-test("repeated severe stalls lower render quality; a tab suspension is ignored",()=>{
+test("repeated severe stalls retain resolution and shadow-dependent venue detail",()=>{
   const b=frameBudget(false);
-  adapt(b,.5,false);
-  for(let i=0;i<24;i++)adapt(b,.016,false);
+  observeFrameBudget(b,.5);
+  for(let i=0;i<24;i++)observeFrameBudget(b,.016);
   assert.equal(b.cap,2);
-  for(let i=0;i<4;i++)adapt(b,.25,false);
-  assert.equal(b.cap,.65);
-  assert.equal(b.shadows,false);
+  for(let i=0;i<4;i++)observeFrameBudget(b,.25);
+  assert.equal(b.cap,2);
+  assert.equal(b.shadows,true);
+  assert.equal(b.slow,4);
   const fresh=frameBudget(false);
-  for(let i=0;i<8;i++)adapt(fresh,5,false);
+  for(let i=0;i<8;i++)observeFrameBudget(fresh,5);
   assert.equal(fresh.cap,2);
   assert.equal(fresh.shadows,true);
+  assert.equal(fresh.samples,0);
 });

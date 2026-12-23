@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Color,Vector3} from 'three';
 import {blocksView} from '../src/audience.js';
-import {adapt,frameBudget} from '../src/frame-budget.js';
+import {observeFrameBudget,frameBudget} from '../src/frame-budget.js';
 import {immersivePixelRatio} from '../src/venue-radiance.js';
 import {directLights} from '../src/arena-light.js';
 import {venues} from '../src/league.js';
@@ -29,14 +29,16 @@ test('a close spectator clears the foreground without cutting the referee or dis
  assert.ok(!blocksView({...fan,x:3},eye,actors));
  assert.ok(!blocksView(fan,eye,[]));
 });
-test('Cinema samples above 1x on desktop within the 4K limit and Adaptive can recover on a 50 Hz display',()=>{
+test('Cinema keeps its existing detail and Auto preserves pixels and shadows on a slow display',()=>{
  assert.equal(immersivePixelRatio(1280,720,1,2,'cinema',false),1.25);
  assert.equal(immersivePixelRatio(3840,2160,1,2,'cinema',false),1);
  assert.equal(immersivePixelRatio(1280,720,1,2,'cinema',true),1);
  const b=frameBudget();
- for(let i=0;i<4;i++)adapt(b,.11,false);
- assert.equal(b.cap,.65);
- for(let i=0;i<430;i++)adapt(b,.02,false);
- assert.equal(b.cap,1);
- assert.equal(b.shadows,false);
+ const ratio=immersivePixelRatio(1280,720,2,b.cap,'auto',false);
+ for(const dt of [...Array(4).fill(.11),...Array(430).fill(.02)]){
+  observeFrameBudget(b,dt);
+  assert.equal(immersivePixelRatio(1280,720,2,b.cap,'auto',false),ratio);
+  assert.equal(b.cap,2);
+  assert.equal(b.shadows,true);
+ }
 });

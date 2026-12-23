@@ -49,20 +49,50 @@ export function hudLimit(height,compact,team) {
   return Math.max(.51,Math.min(.83,1-2*pixels/Math.max(1,height)));
 }
 
-export function clearance(camera, actors, dt, prior, replay, upper=.83, closeHands=0) {
+export function controlFrameState(state,{spectator=false,replay=false,tabletop=false,result=false,snap=false}={}) {
+  if(snap)state.pan=0;
+  if(!state.enabled||spectator||replay||tabletop||result){state.pan=0;return null;}
+  return state;
+}
+
+export function clearance(camera, actors, dt, prior, replay, upper=.83, closeHands=0, controls=null) {
+  // When the overlay closes, return to the original shot and its original
+  // per-landmark allowances; an old constrained pan must not hold the lens.
+  const releasing=controls&&!replay&&controls.lower==null&&controls.pan;
+  if(releasing){
+    controls.pan*=Math.exp(-3.6*dt);
+    if(Math.abs(controls.pan)<1e-8)controls.pan=0;
+    camera.translateY(controls.pan);
+  }
   camera.updateMatrixWorld(true);
   const tan = Math.tan(camera.fov * Math.PI / 360);
   let retreat = prior * Math.exp(-3.6 * dt);
+  // Measured lower controls can leave an asymmetric viewing band. Shift the
+  // existing lens in its own vertical plane before adding any extra dolly.
+  const lower=controls?.lower??.79;
+  const panControls=controls && !replay && controls.lower!=null && upper+lower>0;
+  let panMin=-Infinity,panMax=Infinity;
   for (const actor of actors) {
     for (const name of landmarks) {
       actor.bones[name].getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
       const { x, y, z } = position;
       const pad = name === "head" ? 0.19 : name.endsWith("Foot") && y > 0 ? .235 : .11;
-      const limit = y < 0 ? (replay ? 0.63 : 0.79+(name.endsWith("Foot")?.52*closeHands:0)) : upper;
-      retreat = Math.max(retreat, z + (Math.abs(y) + pad) / (tan * limit),
-        z + (Math.abs(x) + pad) / (tan * camera.aspect * 0.89));
+      retreat=Math.max(retreat,z+(Math.abs(x)+pad)/(tan*camera.aspect*.89));
+      if(panControls){
+        panMin=Math.max(panMin,y+pad+z*tan*upper);
+        panMax=Math.min(panMax,y-pad-z*tan*lower);
+      }else{
+        const limit = y < 0 ? (replay ? 0.63 : 0.79+(name.endsWith("Foot")?.52*closeHands:0)) : upper;
+        retreat=Math.max(retreat,z+(Math.abs(y)+pad)/(tan*limit));
+      }
     }
   }
+  if(panControls && panMin!==-Infinity){
+    retreat=Math.max(retreat,(panMin-panMax)/(tan*(upper+lower)));
+    const release=(controls.pan??0)*Math.exp(-3.6*dt);
+    controls.pan=Math.max(panMin-retreat*tan*upper,Math.min(release,panMax+retreat*tan*lower));
+    camera.translateY(controls.pan);
+  }else if(controls&&!releasing)controls.pan=0;
   camera.position.addScaledVector(camera.getWorldDirection(direction), -retreat);
   return retreat;
 }

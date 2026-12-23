@@ -60,6 +60,7 @@ npm run test:contact
 npm run test:rooms
 npm run test:gameplay-evidence
 npm run test:browser
+npm run test:fight-lab
 npm run test:fight-lab -- --policy variety --gate
 npm run test:fight-lab:reciprocal -- --gate
 npm run test:show
@@ -69,6 +70,8 @@ npm run audit:unleashed
 Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, exit code, duration, counts/skips, seeds, settings, raw artifact and reviewer. Failed/missing evidence blocks applicable acceptance. Collect unrelated safe evidence after failure without marking unrun stages pass. Full suite includes card. Run existing roster/ground/standing/grip tools per [tool catalog](../tools/README.md). No deployment implied.
 
 The two Fight Lab gate commands above exercise the existing offline `variety` comparison. They do not activate that policy in production or certify the default live `brain-v1` behavior; that still requires its own integration journeys. Keep `--gate` so a failed comparison produces a failing process result.
+
+Also run the original `npm run test:fight-lab` diagnostic and preserve its full `pressure`, `variety`, and `counter` reports, including failed comparisons. That report does not replace either gated command.
 
 ## Local combat review
 
