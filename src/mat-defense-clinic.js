@@ -1,5 +1,6 @@
 // Private mat practice driven by ordinary match inputs and verified outcomes.
 import {bridgeOpen} from "./mat-exchange.js";
+import {groundedDefenseCue} from "./grounded-defense-cue.js";
 
 export const matDefenseLesson=Object.freeze({
  id:"mat-defense",title:"Mat defense",line:"Roll clear · Block the mount · Bridge out",
@@ -12,9 +13,28 @@ const cues=[
  "Bridge landed. Finish getting back to your feet.",
  "Mat defense complete. Reset or try it in a Quick match.",
 ];
+const goals=[
+ "Goal 1/3 · Evade a drop.",
+ "Goal 2/3 · Block the mount's first impact.",
+ "Goal 3/3 · Bridge out after the block.",
+ "Goal 3/3 · Return to your feet.",
+ "Mat defense complete.",
+];
 
 export function createMatDefense(m){return {stage:0,serial:m.serial,nextAttack:m.tick+30};}
-export function matDefenseCue(g){return {label:cues[g.stage],complete:g.stage===4};}
+export function matDefenseCue(g,m,holdingGuard=false){
+ let label=cues[g.stage];
+ const defender=m?.players[matDefenseLesson.seat];
+ // The lesson goal must never invite a defense after its real input window.
+ if(g.stage<2 && m?.phase==="live" && defender?.mode==="grounded"){
+  const cue=groundedDefenseCue(m,defender,holdingGuard),prefix=`${g.stage+1}/3 · `;
+  if(!cue)label=prefix+(defender.matPlay?.evade?"Rolling clear":"Impact committed")+" · Wait for recovery.";
+  else if(cue.kind==="rolling")label=prefix+"Rolling clear · Wait for recovery.";
+  else if(cue.kind==="guard"||cue.kind==="spent")label=prefix+cue.label.replace(/\bGuard\b/g,"Block");
+  else if(g.stage===0)label=prefix+"Tap Roll away now, or hold Block.";
+ }
+ return {label,goal:goals[g.stage],complete:g.stage===4};
+}
 export function matDefensePartner(g,m){
  const [top,bottom]=m.players;
  if(g.stage>1||m.phase!=="live"||m.tick<g.nextAttack||

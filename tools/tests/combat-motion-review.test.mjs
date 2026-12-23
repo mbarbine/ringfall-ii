@@ -17,7 +17,7 @@ import { venues } from '../../src/league.js';
 const read = path => readFileSync(new URL('../../docs/research/combat-atlas/'+path,import.meta.url),'utf8');
 const json = path => JSON.parse(read(path));
 const spec = json('spec.json'), review = json('semantic-review.json');
-const csv = read('../../evidence/move-quality.csv');
+const csv = read('quality-baseline.csv');
 const archive = readArchive(read('../../evidence/FRWF2-Roster-Atlas.html'));
 const registry = currentCatalog();
 const data = assemble(registry,archive,csv,review);

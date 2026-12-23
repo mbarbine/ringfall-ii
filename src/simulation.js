@@ -285,7 +285,7 @@ export function createMatch(options = {}) {
   if(movementTuning)match.options.movementTuning=movementTuning;
   if(["singles","training"].includes(mode) && options.portableStrikes===portableStrikePolicy)
     match.options.portableStrikes=portableStrikePolicy;
-  if(rules>=39 && options.equipmentPolicy===equipmentPolicy){
+  if(options.equipmentPolicy===equipmentPolicy){
     match.options.equipmentPolicy=equipmentPolicy;
     if(options.holdCorner===true)match.options.holdCorner=true;
     if([traversalPolicy,freePolicy,meshPolicy,originalMesh].includes(options.traversal))match.options.traversal=options.traversal;

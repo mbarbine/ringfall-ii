@@ -17,7 +17,7 @@ const rows=JSON.parse(runInNewContext(read('motion-data.js')+'\nJSON.stringify(c
 const observations=probeRoutes();
 const checks=routeAudit(rows,observations);
 const spec=json('spec.json'),config=json('semantic-review-rules.json'),report=json('semantic-review.json');
-const csv=read('../../evidence/move-quality.csv');
+const csv=read('quality-baseline.csv');
 const reviewed=report.items.filter(x=>x.review);
 const ids=result=>[...checks].filter(([,a])=>a.result===result).map(([id])=>id);
 

@@ -1,5 +1,11 @@
 # FRWF2 documentation hub
 
+## Required handoff before the full user test
+
+[Specific user testing expectations](USER-TESTING-EXPECTATIONS.md) · [Engineering acceptance contract](evidence/stabilization-batch-contract.json) · [Acceptance command and limits](TESTING.md#engineering-acceptance-before-user-testing).
+
+Every F00–F10 batch must be **accepted, pending user testing** before inviting Michael to the full pass. Complete implementation, integration, required checks, real browser journeys and agent visual review first. Record engineering acceptance, user results and release authorization separately. A missing or failed test remains open; neither this instruction nor the guide records a passing candidate. The existing 539 IDs remain the accounting obligation.
+
 ## Worldwide combat research and extensibility
 
 [97-entry route audit](research/combat-atlas/route-audit.csv) · [Compare paired motion](research/combat-atlas/motion.html) · [539-entry motion and route index](research/combat-atlas/motion-index.csv) · [Style and terminology sources](research/combat-atlas/provenance.json)
