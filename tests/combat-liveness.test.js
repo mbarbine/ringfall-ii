@@ -41,3 +41,48 @@ test('invalid samples, reset and report mutation do not poison evidence',()=>{
  const r=p.report(10);r.channels.frame.samples=100;assert.equal(p.report(10).channels.frame.samples,2);
  p.reset();assert.equal(p.report(100).channels.frame.samples,0);assert.equal(p.report(100).active,false);
 });
+
+test('input starvation is distinct from advancing authority and render, and survives recovery',()=>{
+ const p=start();
+ for(let i=1;i<=320;i++){
+  p.sample('frame',i*16);p.sample('authority',i*16,i+1);p.sample('render',i*16,i+1);
+ }
+ const stalled=p.report(5120).channels;
+ assert.equal(stalled.input.samples,1);
+ assert.equal(stalled.input.ageMs,5120);
+ assert.equal(stalled.input.maxGapMs,5120);
+ for(const name of ['frame','authority','render']){
+  assert.equal(stalled[name].samples,321);
+  assert.equal(stalled[name].ageMs,0);
+  assert.equal(stalled[name].maxGapMs,16);
+ }
+ for(const name of ['authority','render']){
+  assert.equal(stalled[name].advances,321);
+  assert.equal(stalled[name].maxProgressGapMs,16);
+ }
+ p.sample('input',5128);
+ const recovered=p.report(5128).channels;
+ assert.equal(recovered.input.ageMs,0);
+ assert.equal(recovered.input.maxGapMs,5128);
+ assert.equal(recovered.authority.maxProgressGapMs,16);
+ assert.equal(recovered.render.maxProgressGapMs,16);
+});
+
+test('pausing during isolated input starvation retains evidence until the next card reset',()=>{
+ const p=start();
+ for(let i=1;i<=320;i++){
+  p.sample('frame',i*16);p.sample('authority',i*16,i+1);p.sample('render',i*16,i+1);
+ }
+ p.activity(false,5120);
+ assert.equal(p.report(20000).channels.input.maxGapMs,5120);
+ assert.equal(p.report(20000).channels.input.ageMs,null);
+ p.activity(true,20000);
+ for(const n of ['frame','input','authority','render'])p.sample(n,20016,322);
+ const resumed=p.report(20016).channels;
+ assert.equal(resumed.input.maxGapMs,5120);
+ assert.equal(resumed.authority.maxProgressGapMs,16);
+ assert.equal(resumed.render.maxProgressGapMs,16);
+ p.reset();
+ assert.equal(p.report(20016).channels.input.maxGapMs,0);
+ assert.equal(p.report(20016).channels.input.samples,0);
+});
