@@ -152,7 +152,7 @@ export function poseCard(actors, m, blood = true, reduced = false) {
     if(f.mode==="carried"&&f.rack)clearCarryLegs(actors[f.slot],actors[f.target]);
     if(f.mode==="thrown")clearThrow(actors[f.slot],actors[f.target],f,m.players[f.target]);
     // Body dives and held items have their own contact targets.
-    if(f.mode==="attack"&&!f.flight&&f.action!=="spear"&&!heldPiece(m,f.slot)&&
+    if(f.mode==="attack"&&!f.flight&&!f.airFrom&&f.action!=="spear"&&!heldPiece(m,f.slot)&&
         f.target!=null&&m.players[f.target]?.mode==="ready"&&f.outside===m.players[f.target].outside)
       limitDrive(actors[f.slot],actors[f.target]);
   }
