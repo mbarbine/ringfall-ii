@@ -2,7 +2,7 @@
 
 ## Engineering acceptance before user testing
 
-The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U17. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.
+The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U18. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.
 
 Run the finite evidence-accounting check with the exact candidate and a detached receipt:
 
@@ -20,6 +20,36 @@ Do not invite user testing from aggregate counters, old screenshots, different g
 [Mesh traversal, fitted bodies and garment intersection checks](evidence/mesh-physics.md#reproduce) cover the current rules 39 traversal policy.
 
 [Extreme kicks and compressed grapples](evidence/extreme-contact.md) covers the 36 remaining garment flags and consecutive contact ticks.
+
+## Progressive web app qualification
+
+The [PWA guide](PROGRESSIVE-WEB-APP.md) defines current/emerging support, local versus connected features and update/storage ownership. [U18](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10) is an additional F09/F10 acceptance family. It does not replace the existing finite receipt, 539-move accounting or full-program gates.
+
+```sh
+# package.json — PWA component, worker and build contracts
+npm run test:pwa
+# tests/browser/pwa.spec.js, pwa-update.spec.js and pwa-secondary.spec.js
+FRWF_STATIC_PREVIEW=1 npm run test:pwa:browser
+```
+
+Use the actual production build because development serving intentionally does not register the worker. The normal Playwright configuration builds and starts its server. Run it in the same process/network environment as its browser; do not point an isolated browser at an unreachable preview started in another tool environment. Keep renderer diagnostics and CPU-heavy qualification suites out of the same measurement interval.
+
+| Layer | What the receipt must establish |
+|---|---|
+| Build | Deterministic complete asset inventory; actual original bytes/digests; required static shell closure; manifest/icon/screenshot references; missing dependencies fail the build; no source-art transformation |
+| Worker | Coherent documents/assets; no API/mutation/WebSocket caching; integrity/version rejection; media byte ranges; partial/quota/eviction recovery; cancellation; unrelated cache/save preservation; denied and failed activation release; concurrent clear/download/update ownership |
+| Client | User-gesture installation, dismissal without a second prompt, one-shot legacy fallback, rejected first-install retry, deferred launches, idle leases, explicit reload, persistence denial and wake-lock races |
+| Secondary entrypoints | Render Lab loading/cancel/disposal and GPU bout/end/export ownership; safe exit controls remain reachable under an unexpected lock; Exhibition promptly reports its active work; actual idle lab pages consent through the delivered worker |
+| Real browser | Visible/keyboard-usable desktop and narrow layouts, original-quality full download and offline reload, actual local input/render progress, API failure remaining an API failure, cache eviction/removal, and a two-release/multiwindow update journey |
+| Physical browser/OS | Actual Home Screen/Dock/Windows installation, native UI/share/launch behavior, WCO system controls, Safari/Firefox fallbacks, touch, power/visibility lifecycle and storage pressure |
+
+For every browser case retain the source SHA, inventory build ID, URL, browser version/backend, CSS viewport, drawing-buffer dimensions, graphics/effective-quality setting, normal/reduced motion, shadows, network state, worker controller/active/waiting state, cache inventory and exact pass/fail/not-run result. Keep page errors, failed critical assets, screenshots, trace or joined action receipts as applicable. The readonly loopback `frwfPwaEvidence()` snapshot supplements the ordinary gameplay/arena observers; it is not itself a passing result.
+
+The offline gameplay fixture downloads the real complete inventory, disconnects the browser, reloads the real page, verifies cached media ranges and API behavior, enters the existing Ten kicks drill, presses K and requires an actual started Kick receipt plus advancing fitted frames. It retains High detail (`cinema`), normal motion, shadows and the full 1600×1000 drawing buffer for its 1280×800 desktop setup. Its successful route does not establish full-duration smoothness or native-GPU/device performance.
+
+The update fixture serves two coherent versions of the real built app. Its second HTML includes an inert marker and updated inventory; simulation and graphics code remain identical. It must prove that an active game in another window blocks activation, a hidden idle page can consent, the Archive window can reach Match desk, no page reloads automatically, old documents cannot start a new game after activation, and an explicit reload obtains the new build. Record an absent, timed-out or failed branch honestly. Unit-only failure recovery and physical installed-window behavior remain separate evidence.
+
+Keep a first-install interruption, offline-pack cancellation/resume, failed download, cache eviction, and post-update incomplete-pack case in the acceptance set. A previously full old pack cannot certify new-build readiness. No notification permission, file handler, share-target import or queued combat delivery is expected; those workflows are not declared by this pass. Physical Safari/Android/Windows/Firefox/WCO and preview-API checks remain pending until performed on named devices. No full user test or release is invited from this section.
 
 ## Expanded cinematic and platform evidence
 

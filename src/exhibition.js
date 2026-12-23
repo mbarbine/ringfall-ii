@@ -18,6 +18,20 @@ import {recordCanvas,videoFilename,chooseVideoType} from "./clip-video.js";
 import { sampleFrame } from "./broadcast.js";
 import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel, replayChapters, replayChapterAt } from "./replay-controls.js";
 
+// A paused show still owns rendering, scouting, replay/export and possible XR work.
+// Participate promptly without granting an update a false idle state.
+function exhibitionPwaBusy(event) {
+  const data=event.data??{};
+  if(data.type!=="FRWF_PWA_IDLE_QUERY"||typeof data.token!=="string"||!data.token||data.token.length>=160)return;
+  try {
+    const worker=new URL(event.source?.scriptURL);
+    if(worker.origin!==location.origin||worker.pathname!=="/sw.js")return;
+    event.ports?.[0]?.postMessage({safe:false,token:data.token});
+    event.ports?.[0]?.close?.();
+  }catch{/* Unrecognized senders cannot control this active show. */}
+}
+navigator.serviceWorker?.addEventListener("message",exhibitionPwaBusy);
+
 const $ = id => document.getElementById(id);
 const chapterBar = $("replay-chapters");
 const chapterButtons = [...chapterBar.querySelectorAll("[data-replay-chapter]")];

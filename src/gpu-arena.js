@@ -16,15 +16,25 @@ import {stageGpuEquipment} from "./gpu-arena-equipment.js";
 import {pressTrace,traceSummary} from "./gpu-impact-samples.js";
 import {renderDimensions,resolutionDecision} from "./phase-maturity.js";
 import {fighterCondition} from "./condition-presentation.js";
+import {attachPwa} from "./pwa.js";
 const $=id=>document.getElementById(id);
 for(const id of ["player","rival"])for(const fighter of roster){
  const option=document.createElement("option");option.value=fighter.id;option.textContent=fighter.name;$(id).append(option);
 }
 $("player").value="chad";$("rival").value="dale";
 const clock=new FixedClock();
-let running=null,loading=false,paused=true,epoch=0,frameHandle=0,lastReport=null;
-const controls=arenaControls($("controls"),()=>!!running&&!paused&&!loading);
+let running=null,loading=false,paused=true,epoch=0,frameHandle=0,lastReport=null,exporting=false;
+let pwa;
+const controls=arenaControls($("controls"),()=>!!running&&!paused&&!loading&&!exporting&&(pwa?.canNavigate()??true));
 const media=matchMedia("(prefers-reduced-motion: reduce)");
+pwa=attachPwa({mount:$("pwa-settings"),production:import.meta.env.PROD,
+ isIdle:()=>!running&&!loading&&!exporting,isPlaying:()=>!!running&&!paused&&!loading,
+ onUpdateLock:locked=>{$("arena-settings").inert=locked;$("controls").inert=locked;controls.reset();},
+ onLaunch:url=>{if(pwa?.canNavigate())location.assign(url);},
+});
+document.addEventListener("click",event=>{
+ if(event.target.closest?.("a[href]")&&!pwa.canNavigate())event.preventDefault();
+},true);
 function report(state){
  const m=state.fight.match;
  return {schema:1,experimental:true,productionShaderParity:false,requested:state.requested,backend:state.backend,
@@ -35,11 +45,13 @@ function report(state){
 }
 function close(){
  const state=running;running=null;cancelAnimationFrame(frameHandle);controls.reset();paused=true;
- if(!state)return;
+ $("end").disabled=true;$("pause").disabled=true;
+ if(!state){pwa?.refresh();return;}
  lastReport=report(state);
  state.props.close();state.fx.close();state.fight.close();state.scene.close();state.ground.geometry.dispose();state.ground.material.dispose();
  state.renderer.domElement.remove();state.renderer.dispose();
  if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}
+ pwa?.refresh();
 }
 async function rendererFor(requested){
  let fallback;
@@ -150,15 +162,16 @@ function frame(now){
  }
 }
 function setPause(value){
- if(!running)return;
+ if(!running||!value&&!pwa.canNavigate())return;
  paused=value;controls.reset();cancelAnimationFrame(frameHandle);running.droppedMs+=clock.dropped;clock.reset();running.lastFrame=null;running.windowFrames.length=0;
  if(value){if(running.audio)muteEffects(running.audio);}
  else {$("view").focus({preventScroll:true});frameHandle=requestAnimationFrame(frame);}
  $("pause").textContent=value?"Resume":"Pause";
  $("pause").disabled=!!running.fight.match.result;
+ pwa.refresh();
 }
 $("start").onclick=async()=>{
- if(loading)return;loading=true;const token=++epoch;close();
+ if(loading||exporting||!pwa.canNavigate())return;loading=true;pwa.refresh();const token=++epoch;close();
  $("start").disabled=true;$("pause").disabled=true;$("status").textContent="Loading original wrestler rigs…";
  let audio;
  try{
@@ -177,13 +190,23 @@ $("start").onclick=async()=>{
   $("contact").textContent="No contact yet.";hud(state);
   $("export").disabled=false;setPause(false);
  }catch(error){close();$("status").textContent="Could not start: "+String(error.message??error);}
- finally{audio?.close().catch(()=>{});loading=false;$("start").disabled=false;}
+ finally{audio?.close().catch(()=>{});loading=false;$("start").disabled=false;$("end").disabled=!running;pwa.refresh();}
 };
 $("pause").onclick=()=>setPause(!paused);
+$("end").onclick=()=>{
+ // Ending is a safe exit even if a controller change locked a still-open bout.
+ if(loading||exporting)return;
+ epoch++;close();$("status").textContent="Bout ended. Diagnostics remain available to download.";
+ $("export").disabled=!lastReport;
+};
 $("export").onclick=()=>{
+ if(loading||exporting||!pwa.canNavigate())return;
  const data=running?report(running):lastReport;if(!data)return;
- const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");
- a.href=url;a.download="frwf2-gpu-arena-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ exporting=true;pwa.refresh();
+ try {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");
+  a.href=url;a.download="frwf2-gpu-arena-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }finally{exporting=false;pwa.refresh();}
 };
 window.addEventListener("resize",()=>{if(running){try{resize(running);if(paused)running.renderer.render(running.scene.scene,running.scene.camera);}catch(error){setPause(true);$("status").textContent="Resize failed: "+String(error.message??error);}}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){epoch++;setPause(true);}});

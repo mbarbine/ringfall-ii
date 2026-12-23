@@ -6,6 +6,12 @@
 
 Every F00–F10 batch must be **accepted, pending user testing** before inviting Michael to the full pass. Complete implementation, integration, required checks, real browser journeys and agent visual review first. Record engineering acceptance, user results and release authorization separately. A missing or failed test remains open; neither this instruction nor the guide records a passing candidate. The existing 539 IDs remain the accounting obligation.
 
+## Installation and offline play
+
+[Progressive web app capability guide](PROGRESSIVE-WEB-APP.md) · [PWA engineering checks](TESTING.md#progressive-web-app-qualification) · [U18 device and update expectations](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10).
+
+The owner-authorized December 23 platform pass adds installation, full original-asset offline download, safe multiwindow updates and detected browser integrations. Complete offline readiness, physical installation and whole-program qualification are separate results; the existing freeze and acceptance gates remain open.
+
 ## Worldwide combat research and extensibility
 
 [97-entry route audit](research/combat-atlas/route-audit.csv) · [Compare paired motion](research/combat-atlas/motion.html) · [539-entry motion and route index](research/combat-atlas/motion-index.csv) · [Style and terminology sources](research/combat-atlas/provenance.json)

@@ -95,6 +95,7 @@ import {
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
 import { ArenaRuntime, loadArena } from "./arena-runtime.js";
 import {createDeskPrefetch} from "./desk-prefetch.js";
+import {attachPwa} from "./pwa.js";
 import {archivedTraining} from "./archive/training.js";
 import { setVenuePlate } from "./venue-images.js";
 import { lessons, review } from "./corner.js";
@@ -170,6 +171,7 @@ let mode = "singles",
   arena,
   arenaRuntime,
   deskPrefetch=null,
+  pwa=null,
   match,
   ground,
   paused = false,
@@ -431,6 +433,7 @@ function stopPresentation(){
 }
 function showEntrance(royal=false){
   paused=true;intro={time:0,royal};input.clear();
+  pwa?.refresh();
   $("intro").classList.toggle("arrival",royal);
   $("billing").textContent=venues[match.options.venue].name+" · "+(campaign?.season?"Rivalry season":"Tonight’s card");
   $("billing-name").textContent=match.players.slice(0,2).map(displayName).join(" vs ");
@@ -443,6 +446,7 @@ function skipEntrance(first){
   // first simulation tick, retaining held modifiers and any later taps.
   openingPress=first?{command:first,at:input.lastEdgeAt}:null;
   intro=null;paused=false;credit=0;frameAt=updateAt=performance.now();
+  pwa?.refresh();
   $("intro").hidden=true;tone(780,.4);
 }
 $("skip-intro").onclick=()=>skipEntrance();
@@ -882,6 +886,7 @@ const rememberBooking=installSeedBook(storage,play);
 async function openReel(scene,shot){
   if(!scenes.includes(scene))return;
   const token=beginView();
+  if(token===null)return;
   try{
     const a=await getArena();
     if(token!==epoch)return;
@@ -899,6 +904,7 @@ function openImpact(scene,shot) {
   const clip = highlights.best;
   if (!clip || !restoreOverlay) return;
   paused = true;
+  pwa?.refresh();
   input.clear();
   $("game").classList.remove("clean-feed");
   showing = filmTools.start(clip,scene,shot);
@@ -927,6 +933,7 @@ function closeImpact() {
   restoreOverlay?.();
 }
 function runGauntlet() {
+  if(pwa && !pwa.canNavigate())return;
   const id = $("player").value,
     base = selectedBase("player"),
     run = readGauntlet(gauntlets[id]);
@@ -976,7 +983,7 @@ function runGauntlet() {
 function runSeason(){
   const id=$("player").value,base=selectedBase("player");
   const season=readSeason(seasons[id]);
-  beginView();
+  if(beginView()===null)return;
   $("hud").hidden=true;
   const choices=bookings(base,season).map(booking=>[bookingLabel(booking,season),()=>play({...card("singles"),...booking,designs:[selectedDesign("player"),null]},null,{id,season:true,booking})]);
   overlay("RIVALRY SEASON · BOUT "+(season.bouts+1),season.champion?"Defend your belt":season.points===6?"Championship match":"Choose your opponent",
@@ -1014,6 +1021,7 @@ function overlay(kicker, title, description, actions = []) {
   $("overlay").hidden = false;
 }
 function switchPage(page) {
+  if(pwa && !pwa.canNavigate()&&page!=="desk")return false;
   screen = page;
   updateGraphicsNotice();
   if (page !== "game") {
@@ -1029,6 +1037,8 @@ function switchPage(page) {
   document
     .querySelectorAll("[data-page]")
     .forEach((b) => b.classList.toggle("current", b.dataset.page === page));
+  pwa?.refresh();
+  return true;
 }
 function leave() {
   suspendCombatLiveness();
@@ -1860,6 +1870,8 @@ function drawArena(...args){
   arena.draw(...args);
 }
 function beginView() {
+  // A menu window must not start a match after consenting to an app update.
+  if(pwa && !pwa.canNavigate())return null;
   closeLocalReservations();
   $("game").classList.remove("eliminated-seat");
   runtimeBoundary.clear();
@@ -1939,6 +1951,7 @@ async function play(
   presentation = {},
 ) {
   const token = beginView();
+  if(token===null)return;
   quickOpening=!!presentation.quick && !saved && !branch;
   campaign = titleRun;
   excursion = outing;
@@ -2059,6 +2072,7 @@ async function play(
     }
     paused = false;
     $("overlay").hidden = true;
+    pwa?.refresh();
     frameAt = updateAt = performance.now();
     startAudio();
     const royal=match?.options.opening==="rush" && match.options.mode==="singles" &&
@@ -2073,6 +2087,7 @@ function finish() {
   suspendCombatLiveness();
   closeLocalReservations();
   paused = true;
+  pwa?.refresh();
   const m = match,
     replayed = !!replay,
     online=!!ws;
@@ -2278,6 +2293,7 @@ function pause() {
   }
   if (paused) {
     paused = false;
+    pwa?.refresh();
     startAudio();
     input.clear();
     $("overlay").hidden = true;
@@ -2286,6 +2302,7 @@ function pause() {
   }
   paused = true;
   music.pause();
+  pwa?.refresh();
   crowd.pause();
   input.clear();
   restoreOverlay = () =>
@@ -2439,6 +2456,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             preserveMovingStrike(now,painting,0);
             if(match.result){
               paused=true;
+              pwa?.refresh();
               credit=0;
               input.clear();
               const winner=match.players[match.result.winner];
@@ -2789,6 +2807,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   gameplayEvidence?.fault(failure);
   console.error("FRWF runtime fault",failure,error);
   paused=true;credit=0;pendingImpact=null;localPrevious=null;
+  pwa?.refresh();
   try{releaseRoomInput();}catch(e){console.warn("Release input failed",e);}
   try{music.pause();crowd.pause();if(sound)muteEffects(audioCtx);}catch(e){console.warn("Mute failed",e);}
   const details=JSON.stringify(failure,null,2);
@@ -2809,8 +2828,15 @@ function frame(){
   combatLiveness?.sample("frame",performance.now());
   runtimeBoundary.run("animation-frame",()=>match??ground?.m,drawFrame);
 }
+function networkAvailable(activity){
+  if(navigator.onLine!==false)return true;
+  $("setup-message").textContent=activity+" need a connection. Your downloaded local matches and practice remain available offline.";
+  return false;
+}
 async function rankedMatch(){
+  if(!networkAvailable("Ranked matches"))return;
   const token=beginView(),id=selectedBase("player");
+  if(token===null)return;
   $("hud").hidden=true;
   const cancel=()=>{ladder("cancel",id).catch(()=>{});leave();};
   try{
@@ -2828,7 +2854,9 @@ async function rankedMatch(){
   }catch(error){problem(error,token);}
 }
 async function online(existing,pass){
+  if(!networkAvailable("Online rooms"))return;
   const token=beginView();
+  if(token===null)return;
   let active=false,latest=null,loading=0,capacity=2,ranked=!!pass,disconnected=false;
   try{
     let code=existing,host=pass;
@@ -2849,6 +2877,7 @@ async function online(existing,pass){
     lobby(1,2);
     function reconnect(){
       paused=true;input.clear();
+      pwa?.refresh();
       overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
     }
     function onLost(retrying){
@@ -2856,6 +2885,7 @@ async function online(existing,pass){
       if(latest?.phase==="result"){$("rematch-vote")?.remove();return;}
       if(retrying){reconnect();return;}
       paused=true;
+      pwa?.refresh();
       overlay("Room closed","Connection ended","The booking expired or a player left.",[["Match desk",leave]]);
     }
     async function handle(msg){
@@ -2868,7 +2898,7 @@ async function online(existing,pass){
       if(msg.type==="connection"){
         disconnected=msg.waiting>0;
         if(disconnected)reconnect();
-        else if(active){$("overlay").hidden=true;paused=false;frameAt=updateAt=performance.now();lastInput="";}
+        else if(active){$("overlay").hidden=true;paused=false;pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";}
         return;
       }
       if(msg.type==="votes"&&latest?.result){
@@ -2888,6 +2918,7 @@ async function online(existing,pass){
       if(msg.type==="start"){
         const generation=++loading;
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        pwa?.refresh();
         optionalFeedback.reset();
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
         $("overlay-actions").replaceChildren();
@@ -2897,6 +2928,7 @@ async function online(existing,pass){
         if(token!==epoch||generation!==loading)return;
         match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
         $("overlay").hidden=true;paused=false;
+        pwa?.refresh();
         startAudio();tone(780,.3);
         if(match.result)finish();
         else if(disconnected)reconnect();
@@ -2912,7 +2944,7 @@ async function online(existing,pass){
   }catch(error){problem(error,token);}
 }
 async function openArchive() {
-  switchPage("archive");
+  if(!switchPage("archive"))return;
   if ($("gallery").childElementCount) return;
   try {
     const list = await (await fetch("/archive/manifest.json")).json();
@@ -3199,6 +3231,7 @@ function resetGym(practice,keepPress=false) {
   $("feed").textContent="";
   $("broadcast-call").hidden=true;
   paused=false;
+  pwa?.refresh();
   $("overlay").hidden=true;
   frameAt=updateAt=performance.now();
   showGym();
@@ -3258,6 +3291,14 @@ $("gym-exit").onclick=leave;
 $("desk").removeAttribute("inert");
 document.querySelector(".mast").removeAttribute("inert");
 $("desk-startup").hidden=true;
+pwa=attachPwa({
+  mount:$("pwa-panel"),
+  production:import.meta.env.PROD,
+  isIdle:()=>screen!=="game",
+  isPlaying:()=>screen==="game"&&!paused,
+  onLaunch:url=>location.assign(url),
+});
+if(gameplayEvidence)Object.defineProperty(window,"frwfPwaEvidence",{value:()=>pwa.snapshot()});
 const request=new URLSearchParams(location.search);
 const requestedQuick=request.get("quick");
 const requestedGym=gymLessons.find(l=>l.id===request.get("gym"));

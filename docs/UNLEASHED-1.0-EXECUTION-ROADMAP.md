@@ -10,6 +10,8 @@ December 21, 2026 to June 21, 2027; conditional six-month target. Supplements [a
 
 ## Binding freeze and north star
 
+**Explicit scope addition, December 23:** Michael requested complete PWA support, including current and pre-release browser capabilities, after PR #123 merged. [The PWA work](PROGRESSIVE-WEB-APP.md) is authorized within F09 integration and F10 delivery: installation, coherent original-asset offline play, safe multiwindow updates, app lifecycle and feature-detected emerging APIs. [U18](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10) defines its acceptance obligations. This addition does not waive the stabilization, original-quality, physical-device or release gates below.
+
 Complete every existing exposed control, move, mode, animation, interaction, option, device and asset. No new families, venues/modes/districts, major renderer replacement, R2 migration or experimental AI promotion until 0.5.1 qualifies and Michael explicitly approves. Do not shorten animations, guarantee hits, weaken gates or hide bugs by disabling existing features. Preserve blood/reduced motion, recorded commands, deterministic authority and frozen archives. Existing MakeHuman runtime dormant. Capture preproduction can proceed offline.
 
 Goal: a genuinely responsive backyard wrestling game with original FRWF performances, human likeness, materials, sound, believable physical contact and cinematic photography. Indistinguishability from live-action reference is an approved-shot creative target, not a current or universal device claim.

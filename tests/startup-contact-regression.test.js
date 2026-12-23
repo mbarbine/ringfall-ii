@@ -7,18 +7,24 @@ import {createOptionalFeedback} from '../src/optional-feedback.js';
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 const contact=readFileSync(new URL('../src/contact.js',import.meta.url),'utf8');
 
-test('match entry initializes feedback before the shared reset path',()=>{
+test('match entry initializes feedback before resetting and honors pending app updates',()=>{
   assert.match(main,/import\s*\{createOptionalFeedback\}\s*from\s*"\.\/optional-feedback\.js";/);
   const init=main.match(/^const optionalFeedback=createOptionalFeedback\([^\n]+\);$/m);
   assert.ok(init,'optionalFeedback must be initialized');
-  const opening=main.match(/function beginView\(\) \{\s*closeLocalReservations\(\);\s*(?:\$\("game"\)\.classList\.remove\("eliminated-seat"\);\s*)?runtimeBoundary\.clear\(\);\s*optionalFeedback\.reset\(\);/);
+  const opening=main.match(/function beginView\(\) \{[\s\S]*?optionalFeedback\.reset\(\);/);
   assert.ok(opening,'shared match reset path');
+  assert.match(opening[0],/closeLocalReservations\(\);\s*(?:\$\("game"\)\.classList\.remove\("eliminated-seat"\);\s*)?runtimeBoundary\.clear\(\);\s*optionalFeedback\.reset\(\);/);
   assert.ok(init.index<opening.index);
-  let clears=0;
-  runInNewContext(init[0]+'\n'+opening[0]+'}\nbeginView();',{
-    createOptionalFeedback,console,closeLocalReservations(){},$:()=>({classList:{remove(){}}}),runtimeBoundary:{clear(){clears++;}},
+  let clears=0,reservations=0,canNavigate=false;
+  const begin=runInNewContext(init[0]+'\n'+opening[0]+'}\nbeginView;',{
+    createOptionalFeedback,console,pwa:{canNavigate:()=>canNavigate},
+    closeLocalReservations(){reservations++;},$:()=>({classList:{remove(){}}}),runtimeBoundary:{clear(){clears++;}},
   });
+  assert.equal(begin(),null,'a leased document must not reset or start a new match');
+  assert.equal(clears,0);assert.equal(reservations,0);
+  canNavigate=true;begin();
   assert.equal(clears,1);
+  assert.equal(reservations,1);
 });
 
 test('edge-of-reach contact completes the weight transfer without a reference error',()=>{
