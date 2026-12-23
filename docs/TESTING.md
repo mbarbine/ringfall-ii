@@ -262,7 +262,34 @@ FRWF_STATIC_PREVIEW=1 npm run test:browser -- tests/browser/focus-queue-ownershi
 
 The public **Training camp → Ten kicks** and **Open Gym → Ten kicks → Your turn** routes use five separate native Punch edges, then the visible Pause and Resume controls. The fixture must observe at least two queued authority commands at the actual trusted Pause click, hold the paused tick, and retain one `canceled / ownership` terminal receipt per withdrawn press on the first resumed tick. It then verifies recovery, a fresh moving Punch with a new action instance, one guarded contact with reconciled chip loss, and no old command restarting through final capture. Keyboard and pointer delivery use Playwright and native CDP; there is no DOM-dispatched combat input or match-state assignment.
 
-Keep the existing **15-second recovery horizon**, High detail (`cinema`), **1×**, normal motion, shadows, **1280×800 CSS viewport** and **1600×1000 drawing buffer**. Record the actual renderer, source identity, native receipts, JSON attachment, screenshot frame interval and failures. The read-only observer performs work and the fixture makes no performance or physical-focus claim. These two controlled first-seat paths do not close physical-device, second-seat, real focus-return or broader endurance coverage. [Current scoped results](evidence/evidence-enhancements-2026-12-23.md) distinguish execution from remaining qualification.
+Keep the existing **15-second recovery horizon**, High detail (`cinema`), **1×**, normal motion, shadows, **1280×800 CSS viewport** and **1600×1000 drawing buffer**. Record the actual renderer, source identity, native receipts, JSON attachment, screenshot frame interval and failures. The read-only observer performs work and the fixture makes no performance or physical-focus claim. These two controlled first-seat paths do not close physical-device, second-seat, real focus-return or broader endurance coverage. [The polling-batch results](evidence/evidence-polling-2026-12-23.md) and [earlier enhancement results](evidence/evidence-enhancements-2026-12-23.md) distinguish execution from remaining qualification.
+
+### Polling without repeated fitted-history export
+
+The loopback-only gameplay evidence surface has three report modes. Each returns detached data and fresh authority, graphics and liveness observations; none can alter a match or drive its clock.
+
+| Call | Retained presentation data | Event and input history |
+|---|---|---|
+| `window.frwfGameplayEvidence()` | Complete bounded `frames` history | Complete bounded `events` and `receipts` |
+| `window.frwfGameplayEvidence(true)` | Latest fitted `lastFrame`, with lifetime counters | Existing compact behavior; event/receipt arrays omitted |
+| `window.frwfGameplayEvidence('poll')` | Same latest fitted frame and counters as compact | Complete bounded `events` and `receipts` added |
+
+All modes retain existing metadata, authority state, coverage, gap maxima, percentile values, audit summaries, warnings, faults, issues and integrity/missing-record totals. Polling omits historical fitted frames, not input identities or adverse outcomes. Frame/draw percentiles are recalculated after a valid frame append or reset; unchanged-frame reads reuse only those scalar values. Authority, receipts, faults and liveness must still change when no new frame has been presented. Full and compact calls keep their previous meaning.
+
+The ownership fixture reads one polling report and passes that detached value into the chain observer's `snapshot(report, {includeGameplay:false})`. Its artifact stores that report once under `full`; the field name is retained for existing fixture consumers, but repeated observations use the frame-free polling projection. Pause/Resume captures also use polling reports. The fixture copies boundary history for its actual Pause assertion and final export, and collects the complete original gameplay report at finalization. Final exports preserve every retained boundary. No report or percentile cache may conceal a new fault, a new receipt or increasing liveness age.
+
+The chain observer's `frameCoverage` identifies `sampled`, `firstIndex`, `lastIndex`, `forwardGaps` and `missingFrames`. The first captured index starts the observer's coverage; earlier indices are not claimed. A forward jump after that start increments the missing-sample count and records `presented-frame-observation-gap` in `issues`, which the ownership fixture's existing healthy-result assertion rejects. Repeated reads of one presented index do not create additional samples. Reversed indices and nonadvancing renderer frames retain their original failures.
+
+These are **observer coverage gaps**, not a measurement of game-dropped frames. Zero gaps means no sampled presentation index was skipped between the reported endpoints. A game can still progress too slowly while every produced frame is observed. Judge actual liveness and deadlines separately, retain the independent authority/render/input/frame channels, and keep screenshot frame intervals distinct from exact-frame evidence.
+
+Run the focused projection and observer contract checks with:
+
+```bash
+# tests/gameplay-evidence.test.js and tests/chain-observer.test.js
+node --test tests/gameplay-evidence.test.js tests/chain-observer.test.js
+```
+
+The observer tests use VM DOM/rAF doubles. They verify bookkeeping, detached data, identities, gap reporting and cleanup; they do not establish real input delivery or gameplay. Run the unchanged browser journey separately. When reproducing the recorded software-compositor pair, add `FRWF_SOFTWARE_COMPOSITOR=1` to the existing browser command and record that environment. Do not mix its results with a default-compositor capture as a before/after performance comparison. A report-construction benchmark is likewise separate from browser frame rate and responsiveness.
 
 ### Joining presented camera evidence
 

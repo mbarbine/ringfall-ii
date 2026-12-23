@@ -67,6 +67,123 @@ test('compact polling preserves lifetime fit coverage without copying frame hist
  a.reset();assert.deepEqual(a.report(true).fitCounts,{});
 });
 
+test('poll reports preserve compact summaries and complete bounded event and receipt windows',()=>{
+ const a=createGameplayEvidence(3),m=match(),actors=[rig(),rig()];
+ const empty=a.report('poll');
+ assert.equal(empty.lastFrame,null);assert.equal(empty.frames,undefined);
+ assert.deepEqual(empty.events,[]);assert.deepEqual(empty.receipts,[]);
+ assert.equal(empty.receiptCount,0);assert.equal(empty.startedCount,0);
+ for(let i=1;i<=8;i++){
+  m.tick=i;
+  m.events=[{n:i,t:i,type:'punch',outcome:'hit',attacker:0,defender:1,loss:.25}];
+  m.players[0].inputReceipts=[{seq:i,pressId:i,status:'started',tick:i,pressedAt:i-1}];
+  m.players[1].inputReceipts=[{seq:i,pressId:i,status:'rejected',tick:i,pressedAt:i}];
+  actors[0].qualification=i===1?{cornerSupport:[{kind:'hand',weight:.8}]}:{};
+  a.frame(m,m,actors,i*16,4);
+ }
+ const full=a.report(),compact=a.report(true),poll=a.report('poll');
+ assert.deepEqual(a.report(false),full);assert.deepEqual(a.report(undefined),full);
+ assert.deepEqual(poll,{...compact,events:full.events,receipts:full.receipts});
+ const {frames,events,receipts,...summary}=full;
+ const {lastFrame,receiptCount,startedCount,...compactSummary}=compact;
+ assert.deepEqual(compactSummary,summary);assert.deepEqual(lastFrame,frames.at(-1));
+ assert.equal(poll.frames,undefined);assert.equal(compact.events,undefined);assert.equal(compact.receipts,undefined);
+ assert.equal(frames.length,3);assert.deepEqual(poll.events.map(e=>e.n),[6,7,8]);
+ assert.equal(poll.receipts.length,3);assert.equal(receiptCount,16);assert.equal(startedCount,8);
+ assert.equal(poll.totalFrames,8);assert.equal(poll.eventCounts.punch,8);assert.equal(poll.impactIntegrity.hitLoss,2);
+ assert.equal(poll.fitCounts['cornerSupport:hand'],1);
+});
+
+test('frame percentiles refresh on new samples and eviction without changing report modes',()=>{
+ const a=createGameplayEvidence(3),m=match(),actors=[rig(),rig()];
+ for(const [tick,at,draw,frameP95,drawP95] of [
+  [1,10,8,null,8],[2,50,3,40,8],[3,60,6,40,8],[4,80,4,40,6],[5,85,2,20,6],
+ ]){
+  m.tick=tick;a.frame(m,m,actors,at,draw);
+  for(const mode of [false,true,'poll',false]){
+   const report=a.report(mode);
+   assert.equal(report.frameP95Ms,frameP95);assert.equal(report.drawP95Ms,drawP95);
+  }
+ }
+ assert.equal(a.report('poll').maxFrameGapMs,40,'Lifetime maximum survives window eviction');
+ const b=createGameplayEvidence(20),n=match();
+ b.frame(n,n,actors,0,0);let at=0;
+ for(let i=1;i<=20;i++){
+  n.tick++;at+=i===20?1000:i;b.frame(n,n,actors,at,i===20?999:i);
+ }
+ assert.equal(b.report('poll').frameP95Ms,19,'The 95th percentile is not the largest sample');
+ assert.equal(b.report(true).drawP95Ms,19);
+});
+
+test('poll summaries remain live after authority-only changes and faults with cached frame statistics',()=>{
+ const a=createGameplayEvidence(),m=match(),actors=[rig(),rig()];
+ a.frame(m,m,actors,100,7);const previous=a.report('poll');
+ m.tick=2;m.players[0].hp=91;m.options.movementTuning={walkSpeed:2};
+ m.events=[{n:1,t:2,type:'kick',outcome:'hit',attacker:1,defender:0,loss:9}];
+ m.players[0].inputReceipts=[{seq:1,pressId:3,status:'canceled',tick:2,act:'punch',reason:'input-reset'}];
+ a.authority(m);a.fault({stage:'render',tick:2,message:'failed final submission'});
+ const poll=a.report('poll');
+ assert.equal(poll.latest.tick,2);assert.equal(poll.latest.players[0].hp,91);
+ assert.deepEqual(poll.metadata.movementTuning,{walkSpeed:2});
+ assert.equal(poll.events[0].loss,9);assert.equal(poll.eventCounts.kick,1);
+ assert.equal(poll.impactIntegrity.hitLoss,9);assert.equal(poll.receipts[0].status,'canceled');
+ assert.equal(poll.receiptTotals[0].canceled,1);assert.equal(poll.receiptCount,1);
+ assert.equal(poll.faults[0].message,'failed final submission');
+ assert.equal(poll.lastFrame.tick,1);assert.equal(poll.totalFrames,1);
+ assert.equal(poll.frameP95Ms,null);assert.equal(poll.drawP95Ms,7);
+ assert.equal(previous.latest.tick,1);assert.deepEqual(previous.events,[]);assert.deepEqual(previous.faults,[]);
+ assert.deepEqual(poll,{...a.report(true),events:a.report().events,receipts:a.report().receipts});
+});
+
+test('invalid frames and reversed clocks remain visible after percentiles have been read',()=>{
+ const a=createGameplayEvidence(),m=match(),actors=[rig(),rig()];
+ a.frame(m,m,actors,100,7);a.report('poll');
+ m.tick=2;m.players[0].hp=90;
+ a.frame(m,{...m,tick:3},actors,200,9);
+ let poll=a.report('poll');
+ assert.equal(poll.invalid,1);assert.equal(poll.issues.at(-1).code,'invalid-frame');
+ assert.equal(poll.latest.tick,2);assert.equal(poll.latest.players[0].hp,90);
+ assert.equal(poll.lastFrame.tick,1);assert.equal(poll.totalFrames,1);assert.equal(poll.drawP95Ms,7);
+ m.tick=3;a.frame(m,m,actors,90,1);
+ poll=a.report('poll');
+ assert.equal(poll.invalid,2);assert.equal(poll.issues.at(-1).code,'clock-reversed');
+ assert.equal(poll.latest.tick,3);assert.equal(poll.frameP95Ms,null);assert.equal(poll.drawP95Ms,7);
+ m.tick=4;a.frame(m,m,actors,130,4);
+ poll=a.report('poll');
+ assert.equal(poll.totalFrames,2);assert.equal(poll.frameP95Ms,30);assert.equal(poll.drawP95Ms,7);
+ assert.equal(poll.invalid,2);assert.equal(poll.issues.length,2);
+});
+
+test('poll snapshots detach nested summaries, poses, contacts, receipts and faults',()=>{
+ const a=createGameplayEvidence(),m=match(),actors=[rig(),rig()];
+ m.options.movementTuning={walkSpeed:2};m.lock={slot:0,target:1};
+ m.events=[{n:1,t:1,type:'punch',outcome:'hit',loss:2,contact:{point:[.1,.2,.3]}}];
+ m.players[0].inputReceipts=[{seq:1,pressId:1,status:'started',tick:1,pressedAt:1}];
+ actors[0].qualification={cornerSupport:[{kind:'hand',weight:.8}]};
+ a.frame(m,m,actors,100,4);a.fault({stage:'render',tick:1,message:'diagnostic'});
+ const before=structuredClone(m),original=a.report('poll'),poll=a.report('poll');
+ poll.metadata.movementTuning.walkSpeed=99;poll.latest.players[0].hp=0;poll.latest.lock.slot=99;
+ poll.lastFrame.players[0].bones.head[0]=99;poll.lastFrame.players[0].fit.cornerSupport[0].weight=0;
+ poll.events[0].contact.point[0]=99;poll.events.push({n:999});poll.receipts[0].status='changed';
+ poll.receiptTotals[0].started=99;poll.impactIntegrity.hitLoss=99;poll.fitCounts['cornerSupport:hand']=99;
+ poll.faults[0].message='changed';poll.issues.push({code:'changed'});poll.drawP95Ms=99;
+ assert.deepEqual(a.report('poll'),original);assert.deepEqual(m,before);
+ assert.deepEqual(a.report().frames.at(-1),original.lastFrame);
+ assert.deepEqual(a.report(true).faults,original.faults);
+});
+
+test('reset clears cached percentiles and poll evidence before the next card',()=>{
+ const a=createGameplayEvidence(2),m=match(),actors=[rig(),rig()];
+ a.frame(m,m,actors,10,8);m.tick=2;a.frame(m,m,actors,50,4);a.report('poll');
+ a.fault({stage:'render',tick:2,message:'old card'});a.reset();
+ assert.deepEqual(a.report('poll'),createGameplayEvidence(2).report('poll'));
+ assert.deepEqual(a.report(),createGameplayEvidence(2).report());
+ m.tick=1;m.options.seed=83;a.frame(m,m,actors,5,2);
+ const poll=a.report('poll');
+ assert.equal(poll.metadata.seed,83);assert.equal(poll.frameP95Ms,null);assert.equal(poll.drawP95Ms,2);
+ assert.equal(poll.maxFrameGapMs,0);assert.equal(poll.totalFrames,1);assert.equal(poll.invalid,0);
+});
+
 test('final rig handoff warnings survive the rolling frame window and appear in compact reports',()=>{
  const a=createGameplayEvidence(2),m=match(),actors=[rig(),rig()];
  Object.assign(m.players[0],{mode:'jump',actionInstance:1,age:12});

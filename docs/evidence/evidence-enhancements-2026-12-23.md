@@ -1,6 +1,8 @@
 # Evidence-surfaced stabilization enhancements — December 23, 2026
 
-**Review status:** [draft PR #122](https://github.com/mbarbine/plathorm-FRWF-2/pull/122). The repository's `AGENTS.md` forbids merging unqualified runtime; the recorded browser/visual failures keep this candidate separate from main and release approval.
+**Merged-status update — December 23, 2026:** [PR #122](https://github.com/mbarbine/plathorm-FRWF-2/pull/122) merged as [`bc6e0cf7ea52e0401867d8ae92c7a5105b33f121`](https://github.com/mbarbine/plathorm-FRWF-2/commit/bc6e0cf7ea52e0401867d8ae92c7a5105b33f121). The draft/separate-from-main status at submission is superseded. The validation results below retain their original source attribution and failures; the merge supplies no missing qualification or release approval. The subsequent [polling batch](evidence-polling-2026-12-23.md) records candidate `5b22b891` and its separately executed checks.
+
+**Historical submission status:** PR #122 was submitted as a draft because its original browser/visual qualification was incomplete. The repository's `AGENTS.md` required qualified runtime before merge/deployment. This historical record does not relabel those failed or unrun cases as accepted.
 
 Runtime candidate: [`0a215aa874c558392172012a4fb76d6a1d048e35`](https://github.com/mbarbine/plathorm-FRWF-2/commit/0a215aa874c558392172012a4fb76d6a1d048e35), based on `8db1a4735285e61f1b13c84ad4c411278d6f1882`. Package 0.5.1, rules 39. This record covers four previously detached corrections from the saved qualification evidence. It does not mark a whole move, F00–F10 batch, user pass or release accepted.
 

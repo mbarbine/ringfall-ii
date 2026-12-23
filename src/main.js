@@ -23,7 +23,7 @@ if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualA
 const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
 const combatLiveness=gameplayEvidence?createCombatLiveness():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
- ...gameplayEvidence.report(compact===true),
+ ...gameplayEvidence.report(compact==='poll'?'poll':compact===true),
  graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null},
  liveness:combatLiveness.report(performance.now())
 })});

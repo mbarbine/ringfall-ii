@@ -24,12 +24,14 @@ export function createGameplayEvidence(limit=600){
  const pairMotion=createPairMotionAudit(),poseMotion=createPoseMotionAudit(),poseHandoff=createPoseHandoffAudit(),footSlide=createFootSlideAudit();
  const impacts=createImpactEvidence();
  let motionWarnings,receiptTotals;
+ let frameP95Ms,drawP95Ms,frameStatsDirty;
  let frames,events,receipts,faults,issues,counts,seq,lastEvent,lastAt,lastTick,progressAt,maxClockStallMs,maxFrameGapMs,total,invalid,latest,metadata,seenModes,seenMoves,fitCounts;
  function reset(){
   impacts.reset();pairMotion.reset();poseMotion.reset();poseHandoff.reset();footSlide.reset();motionWarnings=[];receiptTotals={};
   frames=[];events=[];receipts=[];faults=[];issues=[];counts={};seq=new Map();lastEvent=0;
   lastAt=lastTick=progressAt=null;maxClockStallMs=maxFrameGapMs=total=invalid=0;latest=metadata=null;
   seenModes=new Set();seenMoves=new Set();fitCounts={};
+  frameP95Ms=drawP95Ms=null;frameStatsDirty=true;
  }
  reset();
  function issue(code,detail){invalid++;tail(issues,{code,...detail},limit);}
@@ -104,11 +106,21 @@ export function createGameplayEvidence(limit=600){
   for(const warning of poseHandoff.sample(visual.tick,players))tail(motionWarnings,warning,limit);
   for(const warning of footSlide.sample(visual.tick,players))tail(motionWarnings,warning,limit);
   tail(frames,{index:total,at,tick:m.tick,poseTick:visual.tick,gapMs:gap,drawMs,players},limit);
+  frameStatsDirty=true;
  }
  function fault(f){tail(faults,{stage:f.stage,tick:f.tick,message:f.message,stack:f.stack},limit);}
- function report(compact=false){return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
-  frameP95Ms:p95(frames.map(f=>f.gapMs).filter(finite)),drawP95Ms:p95(frames.map(f=>f.drawMs)),
+ function report(compact=false){
+  // Repeated reads cannot change these scalars; authority and faults stay live.
+  if(frameStatsDirty){
+   frameP95Ms=p95(frames.map(f=>f.gapMs).filter(finite));
+   drawP95Ms=p95(frames.map(f=>f.drawMs));
+   frameStatsDirty=false;
+  }
+  // Polling keeps every bounded event and receipt without recopying old poses.
+  return structuredClone({schema:1,metadata,latest,totalFrames:total,invalid,maxFrameGapMs,maxClockStallMs,
+  frameP95Ms,drawP95Ms,
   modes:[...seenModes].sort(),moves:[...seenMoves].sort(),eventCounts:counts,fitCounts,pairMotion:pairMotion.report(),poseMotion:poseMotion.report(),poseHandoff:poseHandoff.report(),footSlide:footSlide.report(),motionWarnings,
-  impactIntegrity:impacts.report(),receiptTotals, ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:Object.values(receiptTotals).reduce((n,r)=>n+r.observed,0),startedCount:receiptTotals[0]?.started??0}:{frames,events,receipts}),faults,issues});}
+  impactIntegrity:impacts.report(),receiptTotals, ...(compact?{lastFrame:frames.at(-1)??null,receiptCount:Object.values(receiptTotals).reduce((n,r)=>n+r.observed,0),startedCount:receiptTotals[0]?.started??0,
+   ...(compact==='poll'?{events,receipts}:{})}:{frames,events,receipts}),faults,issues});}
  return {reset,authority,frame,fault,report};
 }
