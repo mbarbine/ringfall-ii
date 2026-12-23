@@ -28,7 +28,7 @@ The [PWA guide](PROGRESSIVE-WEB-APP.md) defines current/emerging support, local 
 ```sh
 # package.json — PWA component, worker and build contracts
 npm run test:pwa
-# tests/browser/pwa.spec.js and tests/browser/pwa-update.spec.js
+# tests/browser/pwa.spec.js, pwa-update.spec.js and pwa-secondary.spec.js
 FRWF_STATIC_PREVIEW=1 npm run test:pwa:browser
 ```
 
@@ -39,6 +39,7 @@ Use the actual production build because development serving intentionally does n
 | Build | Deterministic complete asset inventory; actual original bytes/digests; required static shell closure; manifest/icon/screenshot references; missing dependencies fail the build; no source-art transformation |
 | Worker | Coherent documents/assets; no API/mutation/WebSocket caching; integrity/version rejection; media byte ranges; partial/quota/eviction recovery; cancellation; unrelated cache/save preservation; denied and failed activation release; concurrent clear/download/update ownership |
 | Client | User-gesture installation, dismissal without a second prompt, one-shot legacy fallback, rejected first-install retry, deferred launches, idle leases, explicit reload, persistence denial and wake-lock races |
+| Secondary entrypoints | Render Lab loading/cancel/disposal and GPU bout/end/export ownership; safe exit controls remain reachable under an unexpected lock; Exhibition promptly reports its active work; actual idle lab pages consent through the delivered worker |
 | Real browser | Visible/keyboard-usable desktop and narrow layouts, original-quality full download and offline reload, actual local input/render progress, API failure remaining an API failure, cache eviction/removal, and a two-release/multiwindow update journey |
 | Physical browser/OS | Actual Home Screen/Dock/Windows installation, native UI/share/launch behavior, WCO system controls, Safari/Firefox fallbacks, touch, power/visibility lifecycle and storage pressure |
 
