@@ -4,6 +4,15 @@
 
 Open `index.html` or `motion.html` from a checkout with the sibling scripts and sheets in place. GitHub displays the HTML source. Search by move, research ID or terminology and follow a registry link to compare two archived sequences. Step through samples, change the viewing angle or export an SVG for review. The HTML tools work offline except for external reference links.
 
+The historical semantic and motion outputs reproduce from the exact
+[quality baseline](quality-baseline.csv), Git blob
+`d8af8f236b52f554f93f41c7e527a39d751f98fb`. The
+[current route reconciliation](../../evidence/move-route-reconciliation.md)
+updates three route-accounting columns for 32 existing IDs in the current
+quality register: three ground actions, nine held actions and 20 conditional
+surface outcomes. These historical research outputs and all quality signoffs
+remain unchanged.
+
 ## Local singles on ringside-v1
 
 Start a new local singles match. Saved cards and branches keep their recorded policies. Rooms, lessons and other formats retain the previous inventory. This pass uses the existing 539 IDs. The [current route ledger](ringside-routes.csv) records both seat orders, physical piece, command, initiating move and event tick. In [paired motion](motion.html) select **Ringside** to see the 79 routes, or **Baseline · 61 gaps** to review the original disputed set alongside the direct runs.
@@ -16,7 +25,7 @@ Start a new local singles match. Saved cards and branches keep their recorded po
 
 The surface outcomes belong to the initiating action. They require a confirmed hit or landing. An upright loose prop can slide away after contact. A blocked launch cannot award a leap. Brawls and ringside ties exclude the rear hold. Unmodified Slam, standing Drag, the apron pull-out and Riverbend pressure remain separate commands.
 
-The [new samples](ringside-data.js) add 158 paired runs for all 76 environmental IDs and three grapples. Both seats start in controlled reachable positions. These include the 61 historical gaps and 18 regression cases. The [baseline data](fitted-data.js) remains available for comparison. Together they cover 113 registry IDs, including all 93 shared archive entries. A recorded route establishes command and event identity. Human review of contact, timing, equipment clearance and gameplay at normal speed remains separate. The historical CSV and quality signoffs are unchanged.
+The [new samples](ringside-data.js) add 158 paired runs for all 76 environmental IDs and three grapples. Both seats start in controlled reachable positions. These include the 61 historical gaps and 18 regression cases. The [baseline data](fitted-data.js) remains available for comparison. Together they cover 113 registry IDs, including all 93 shared archive entries. A recorded route establishes command and event identity. Human review of contact, timing, equipment clearance and gameplay at normal speed remains separate. The pinned historical CSV and quality signoffs are unchanged.
 
 **Movement review.** Steer Fly through six launch choices. The fitted knee follows a single hinge, the boot returns on an arc and the support foot settles first on applicable descents. Neutral opponents have 23 individual movement profiles with separate timing, hand position and weight shifts. The movement eases out for close contact, guard and corner work. Reduced motion removes the cyclic shifts.
 
@@ -62,7 +71,7 @@ The viewer prefixes events without a move ID with `event:`. The guarded rear sho
 
 ### What the 32 disputed controls do
 
-The quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. Five of the 32 now have exact-ID recordings. Another 14 have a comparison and 13 lack a fixture or pickup.
+The pinned historical quality CSV retains its original status. The audit adds `controlDisposition` and `comparisonOnly` so that reviewers can select the right command, surface comparison or missing fixture. In these baseline-card recordings, five of the 32 have exact-ID recordings. Another 14 have a comparison and 13 lack a fixture or pickup. Current local-singles route accounting is described in the reconciliation linked above.
 
 | Situation | IDs | What the current build can demonstrate |
 |---|---:|---|

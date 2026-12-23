@@ -1,19 +1,32 @@
 // src/asset-scheduler.js
 // Bound concurrent top-level asset loads; existing source caches own sharing/lifetime.
 export class AssetScheduler {
-  #active=0;#pending=[];#sequence=0;#completed=0;#failed=0;#peak=0;
+  #active=0;#pending=[];#sequence=0;#completed=0;#failed=0;#peak=0;#queued=new WeakMap();
   constructor(limit=6){if(!Number.isInteger(limit)||limit<1||limit>16)throw new RangeError("Invalid asset concurrency");this.limit=limit;}
   run(load,priority=0){
     if(typeof load!=="function"||!Number.isFinite(priority))return Promise.reject(new TypeError("Invalid asset request"));
-    return new Promise((resolve,reject)=>{
-      this.#pending.push({load,priority,order:this.#sequence++,resolve,reject});
-      this.#pending.sort((a,b)=>b.priority-a.priority||a.order-b.order);
-      this.#drain();
-    });
+    let job;
+    const request=new Promise((resolve,reject)=>{job={load,priority,order:this.#sequence++,resolve,reject};});
+    job.request=request;
+    this.#queued.set(request,job);
+    this.#pending.push(job);
+    this.#sort();
+    this.#drain();
+    return request;
   }
+  // A real match can adopt a queued desk request without downloading it twice.
+  promote(request,priority){
+    const job=this.#queued.get(request);
+    if(!job||!Number.isFinite(priority)||priority<=job.priority)return false;
+    job.priority=priority;
+    this.#sort();
+    return true;
+  }
+  #sort(){this.#pending.sort((a,b)=>b.priority-a.priority||a.order-b.order);}
   #drain(){
     while(this.#active<this.limit&&this.#pending.length){
       const job=this.#pending.shift();this.#active++;this.#peak=Math.max(this.#peak,this.#active);
+      this.#queued.delete(job.request);
       Promise.resolve().then(job.load).then(value=>{this.#completed++;job.resolve(value)},error=>{this.#failed++;job.reject(error)})
         .finally(()=>{this.#active--;this.#drain()});
     }

@@ -12,7 +12,7 @@ import {routes as flightRoutes} from './flight-sequence.js';
 import {airRow,buildAir} from './aerial-report.mjs';
 import assert from 'node:assert/strict';
 import {moves} from '../src/league.js';
-import {actions} from '../src/mat-exchange.js';
+import {assertQualityInventory} from './quality-inventory.mjs';
 import {standingAuditBatches} from './standing-strike-batch-index.mjs';
 import {rushBook} from '../src/breakneck.js';
 import {runningLine,risingKnee,flyingPunch} from '../src/drive-pose.js';
@@ -22,11 +22,12 @@ import {comboVariants} from '../src/modern-combo-catalog.js';
 import {catalog} from './render-grips.js';
 import {routes} from './ground-sequence.js';
 import {groundMoves} from '../src/ground-move-catalog.js';
+import {reconcileMoveRoutes,routeEvidencePaths} from './move-route-reconciliation.mjs';
 
 const root='docs/evidence/',dir=root+'rendered/',g=dir+'ground/';
 const read=p=>fs.readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
 const atlas=JSON.parse(read(root+'FRWF2-Roster-Atlas.html').split('const rows=')[1].split(',runs=')[0]);
-assert.deepEqual(atlas.map(r=>r.id).sort(),[...Object.keys(moves),...Object.keys(actions)].sort());
+assertQualityInventory(atlas.map(r=>r.id));
 const matrix=json(g+'matrix.json'),rigs=json(g+'rigs.json'),index=json(g+'index.json');
 const views=index.map(({name,id,scenario,frames,quality})=>{
  const raw=read(g+name);
@@ -171,7 +172,7 @@ function describe(r){
  if(Object.hasOwn(rushBook,id))row.Next+=' · compare run and rebound';
  return row;
 }
-const rows=atlas.map(describe);
+let rows=atlas.map(describe);
 buildAir(rows);
 buildFlight(rows);
 const exchangeLinks=buildExchange(rows);
@@ -180,6 +181,8 @@ buildClinch(rows);
 buildRear(rows);
 buildRopes(rows);
 buildImpactReviews(rows);
+// Route records do not upgrade the independent quality or user signoff columns.
+rows=reconcileMoveRoutes(rows,read(routeEvidencePaths.ground),read(routeEvidencePaths.ringside));
 const events={
  mat_left:'Mounted left',mat_right:'Mounted right',mat_body_hook:'Body hook',
  mat_smack:'Smack',mat_elbow:'Elbow',mat_headbutt:'Headbutt',bridge_escape:'Bridge escape'

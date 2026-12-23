@@ -1,5 +1,22 @@
 # Testing, Playwright and release evidence
 
+## Engineering acceptance before user testing
+
+The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U17. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.
+
+Run the finite evidence-accounting check with the exact candidate and a detached receipt:
+
+```sh
+# tools/check-stabilization-batches.mjs
+npm run check:stabilization -- --revision <full-candidate-SHA> --receipt /absolute/path/candidate-receipt.json --json
+```
+
+The [machine-readable contract](evidence/stabilization-batch-contract.json) enumerates eleven batches, all 539 existing move IDs, five move criteria and sixteen mandatory stages. Each evidence record identifies its exact revision, observation time, scope, case IDs, evidence layer, artifact digest, source references and result. Conditional events and aliases must identify their initiating action; they are not omitted or counted as extra independently selectable moves. An unrelated passing record cannot mask a failed or skipped requirement.
+
+Exit 0 means the submitted engineering receipt is consistent and complete; exit 1 means acceptance is held; exit 2 means invalid input, source identity or evidence. Omitting `--receipt` reports HOLD without inventing a receipt. The CLI requires a clean checkout of the exact revision for real receipt accounting and checks local artifact digests and committed source references. HTTPS references are syntax-checked, not fetched. Reviewers still verify their contents and the truth of every attestation. A synthetic fixture passing the checker is a tooling test, not game acceptance.
+
+Do not invite user testing from aggregate counters, old screenshots, different graphics presets, a staged pose atlas or unavailable runs. For performance comparisons preserve graphics, render dimensions, animations and effects. Capture measurements without competing geometry/native suites or another renderer workload, and record the browser backend. Software Chromium does not certify native-GPU, physical-touch, controller, thermal or WAN behavior.
+
 [Mesh traversal, fitted bodies and garment intersection checks](evidence/mesh-physics.md#reproduce) cover the current rules 39 traversal policy.
 
 [Extreme kicks and compressed grapples](evidence/extreme-contact.md) covers the 36 remaining garment flags and consecutive contact ticks.
@@ -43,13 +60,15 @@ npm run test:contact
 npm run test:rooms
 npm run test:gameplay-evidence
 npm run test:browser
-npm run test:fight-lab
+npm run test:fight-lab -- --policy variety --gate
 npm run test:fight-lab:reciprocal -- --gate
 npm run test:show
 npm run audit:unleashed
 ```
 
 Record SHA, clean/dirty tree, Node/browser, lockfile, asset digests, command, exit code, duration, counts/skips, seeds, settings, raw artifact and reviewer. Failed/missing evidence blocks applicable acceptance. Collect unrelated safe evidence after failure without marking unrun stages pass. Full suite includes card. Run existing roster/ground/standing/grip tools per [tool catalog](../tools/README.md). No deployment implied.
+
+The two Fight Lab gate commands above exercise the existing offline `variety` comparison. They do not activate that policy in production or certify the default live `brain-v1` behavior; that still requires its own integration journeys. Keep `--gate` so a failed comparison produces a failing process result.
 
 ## Local combat review
 

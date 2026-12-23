@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createMatch,step} from "../src/simulation.js";
 import {createMatDefense,matDefenseCue,matDefensePartner,observeMatDefense,matDefenseLesson} from "../src/mat-defense-clinic.js";
+import {actions} from "../src/mat-exchange.js";
 
 function practice(){
  const m=createMatch({rules:39,mode:"training",drill:matDefenseLesson.drill,ids:["chad","dale"],venue:"dome",seed:17,closeStart:true});
@@ -58,4 +59,53 @@ test("blocking the elbow drop is not counted as a roll",()=>{
  assert.equal(g.stage,0);
  tick();
  assert.equal(g.stage,0);
+});
+
+test("the live coach retires Roll away before contact and does not promise defense during impact",()=>{
+ const {m,g,defender,tick,wait}=practice(),contact=actions.elbow_drop.contact;
+ wait(()=>defender.mode==="grounded"&&defender.age===8);
+ assert.match(matDefenseCue(g,m).label,/Tap Roll away now/);
+ assert.equal(matDefenseCue(g,m).goal,"Goal 1/3 · Evade a drop.");
+ wait(()=>defender.age===contact-6);
+ assert.match(matDefenseCue(g,m).label,/Hold Block · Too late to roll clear/);
+ assert.match(matDefenseCue(g,m,true).label,/Keep holding Block/);
+ wait(()=>defender.age===contact);
+ const before=JSON.stringify(m);
+ assert.equal(matDefenseCue(g,m).label,"1/3 · Impact committed · Wait for recovery.");
+ assert.equal(matDefenseCue(g,m).goal,"Goal 1/3 · Evade a drop.","the persistent banner states the goal, not a stale input instruction");
+ assert.equal(JSON.stringify(m),before,"cue is presentation only");
+ tick();
+ assert.equal(g.stage,0,"an undefended impact does not complete the lesson");
+ assert.doesNotMatch(matDefenseCue(g,m).label,/Tap Roll away/);
+});
+
+test("an already accepted roll waits for its outcome without inviting a second press",()=>{
+ const {m,g,defender,tick,wait}=practice();
+ wait(()=>defender.mode==="grounded"&&defender.age===8);
+ tick("dodge");
+ assert.equal(matDefenseCue(g,m).label,"1/3 · Rolling clear · Wait for recovery.");
+ assert.equal(g.stage,0,"credit waits for the actual evade event");
+ wait(()=>g.stage===1);
+ assert.equal(defender.mode,"grounded","the outcome arrives before the visible floor recovery ends");
+ assert.ok(defender.matPlay.evade);
+ wait(()=>{
+  if(defender.mode!=="grounded")return true;
+  const before=JSON.stringify(m);
+  assert.equal(matDefenseCue(g,m).label,"2/3 · Rolling clear · Wait for recovery.");
+  assert.equal(JSON.stringify(m),before,"post-outcome recovery wording is presentation only");
+  return false;
+ });
+ assert.match(matDefenseCue(g,m).label,/2\/3 · Hold Block/);
+});
+
+test("the coach describes exhausted defense and preserves the block goal until its actual window closes",()=>{
+ const {m,g,defender,wait,roll}=practice();
+ roll();
+ wait(()=>defender.mode==="grounded"&&defender.matPlay?.id==="mount"&&defender.age===8);
+ assert.match(matDefenseCue(g,m).label,/Hold Block/);
+ const spent={...m,players:m.players.map(p=>p.slot===defender.slot?{...p,stamina:3}:p)};
+ assert.match(matDefenseCue(g,spent).label,/Too tired/);
+ wait(()=>defender.age===actions.mount.contact);
+ assert.equal(g.stage,1);
+ assert.equal(matDefenseCue(g,m).label,"2/3 · Impact committed · Wait for recovery.");
 });

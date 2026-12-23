@@ -1,5 +1,5 @@
 // tools/combat-motion-review.mjs
-// Offline join of current definitions, the evidence register and an immutable older pose sample.
+// Join current definitions to the pinned historical register and older pose sample.
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -145,7 +145,7 @@ export function motionCSV(rows) {
 export async function buildMotionReview(check) {
   const json = async path => JSON.parse(await read(path));
   const html = await read('../../evidence/FRWF2-Roster-Atlas.html');
-  const csv = await read('../../evidence/move-quality.csv');
+  const csv = await read('quality-baseline.csv');
   const review = await json('semantic-review.json');
   const blob = createHash('sha1').update('blob ' + Buffer.byteLength(csv) + '\0').update(csv).digest('hex');
   const spec = await json('spec.json');

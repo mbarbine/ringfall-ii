@@ -30,6 +30,8 @@ Goal: a genuinely responsive backyard wrestling game with original FRWF performa
 
 F00/F01 critical path. Work independently on reproducible existing defects; no speculative runtime or status-only PRs. Intentional authority changes need outgoing epoch archive and approval.
 
+**Owner-directed handoff order, December 22:** complete all eleven engineering batches before the full user test. Use **accepted, pending user testing** only after the implementation and required engineering evidence are complete on the candidate. F10's engineering handoff package is distinct from its later physical-device, human and production approval. The [specific expectations](USER-TESTING-EXPECTATIONS.md) and [finite accounting check](TESTING.md#engineering-acceptance-before-user-testing) enforce that distinction; no older release gate is removed.
+
 ```mermaid
 gantt
   title Conditional milestone dates

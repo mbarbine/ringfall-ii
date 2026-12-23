@@ -1,0 +1,1154 @@
+{
+  "schema": 1,
+  "scope": "stabilization-pre-user-testing",
+  "acceptedStatus": "accepted, pending user testing",
+  "boundary": "Engineering evidence accounting for the existing 0.5.1 freeze only. This does not replace charter/program gates, certify physical hardware or human quality, authorize production, or create evidence.",
+  "inventory": {
+    "source": "docs/evidence/move-quality.csv",
+    "baselineRevision": "692afc48988cbd96139c389920be06b891aec1f9",
+    "baselineBlob": "d8af8f236b52f554f93f41c7e527a39d751f98fb",
+    "expectedCount": 539,
+    "note": "Pinned identities, not accepted moves. A conditional event or alias must identify and verify its initiating action; it cannot be silently omitted.",
+    "ids": [
+      "aerial",
+      "aerial_elbow",
+      "aerial_kick",
+      "alley_low_kick",
+      "anchor_knee",
+      "anchor_low_kick",
+      "anchor_suplex",
+      "ankle_calf_kick",
+      "ankle_reap_kick",
+      "arc_kick",
+      "arm_drag",
+      "armada_roundhouse",
+      "axe_heel_kick",
+      "axe_kick",
+      "backspin_sweep",
+      "balanco_palm",
+      "bamboo_high_slap",
+      "bamboo_uppercut",
+      "bandeira_side_kick",
+      "bell_cutter",
+      "bell_front_kick",
+      "bencao_front_kick",
+      "bicycle_kick",
+      "bind_high_cross",
+      "block_powerslam",
+      "blockade_punch",
+      "blue_ridge_kick",
+      "body_lock_punch",
+      "boiler_uppercut",
+      "brainbuster",
+      "breaker_uppercut",
+      "breakline_low_kick",
+      "breakout_high_palm",
+      "brick_punch",
+      "bridge_palm",
+      "brisa_high_cross",
+      "burning_hammer",
+      "butterfly_side_kick",
+      "butterfly_suplex",
+      "calf_kick",
+      "canadian_destroyer",
+      "canto_punch",
+      "canyon_hook",
+      "canyon_press",
+      "capoeira_kick",
+      "carnival_high_hook",
+      "carousel_hook",
+      "cascade_kick",
+      "cascade_whirl",
+      "catch_high_palm",
+      "cell_hook",
+      "check_hook",
+      "checking_front_kick",
+      "choke_powerbomb",
+      "chokeslam",
+      "chop",
+      "circuit_destroyer",
+      "clasp_punch",
+      "clinching_knee",
+      "cloud_palm",
+      "clutch",
+      "collar_ddt",
+      "collar_high_cross",
+      "collar_high_palm",
+      "collar_high_slap",
+      "collar_hook",
+      "collar_side_toss",
+      "collar_slap",
+      "combo",
+      "comet_crescent",
+      "comet_high_elbow",
+      "comet_hook",
+      "concrete_roundhouse",
+      "corkscrew_uppercut",
+      "corner_smash",
+      "counter",
+      "crane_calf_kick",
+      "crane_front_kick",
+      "crane_high_kick",
+      "crane_high_palm",
+      "crane_kick",
+      "crane_side_toss",
+      "crane_spinebuster",
+      "crater_spinebuster",
+      "crescent_axe_kick",
+      "crescent_kick",
+      "curb_low_kick",
+      "cutter",
+      "dart_high_cross",
+      "death_sentence_driver",
+      "death_valley_driver",
+      "diving_forearm",
+      "dockyard_hook",
+      "dockyard_powerslam",
+      "door_thrust_kick",
+      "doorframe_punch",
+      "dragon_cutter",
+      "dragon_kick",
+      "dragon_uppercut",
+      "drift_low_kick",
+      "dropkick",
+      "eagle_suplex",
+      "eclipse_high_punch",
+      "eclipse_hook",
+      "elbow_drop",
+      "emerald_flowsion",
+      "env_bin_crash",
+      "env_bin_drop",
+      "env_bin_hurl",
+      "env_bin_leap",
+      "env_bin_overhead",
+      "env_bin_slam",
+      "env_bin_sweep",
+      "env_bin_thrust",
+      "env_case_crash",
+      "env_case_drop",
+      "env_case_hurl",
+      "env_case_leap",
+      "env_case_overhead",
+      "env_case_slam",
+      "env_case_sweep",
+      "env_case_thrust",
+      "env_chair_crash",
+      "env_chair_drop",
+      "env_chair_hurl",
+      "env_chair_leap",
+      "env_chair_overhead",
+      "env_chair_slam",
+      "env_chair_sweep",
+      "env_chair_thrust",
+      "env_door_crash",
+      "env_door_drop",
+      "env_door_hurl",
+      "env_door_leap",
+      "env_door_overhead",
+      "env_door_slam",
+      "env_door_sweep",
+      "env_door_thrust",
+      "env_ladder_crash",
+      "env_ladder_drop",
+      "env_ladder_hurl",
+      "env_ladder_leap",
+      "env_ladder_overhead",
+      "env_ladder_slam",
+      "env_ladder_sweep",
+      "env_ladder_thrust",
+      "env_pallet_crash",
+      "env_pallet_drop",
+      "env_pallet_hurl",
+      "env_pallet_leap",
+      "env_pallet_overhead",
+      "env_pallet_slam",
+      "env_pallet_sweep",
+      "env_pallet_thrust",
+      "env_rail_crash",
+      "env_rail_drop",
+      "env_rail_hurl",
+      "env_rail_leap",
+      "env_rail_overhead",
+      "env_rail_slam",
+      "env_rail_sweep",
+      "env_rail_thrust",
+      "env_speaker_crash",
+      "env_speaker_drop",
+      "env_speaker_hurl",
+      "env_speaker_leap",
+      "env_speaker_overhead",
+      "env_speaker_slam",
+      "env_speaker_sweep",
+      "env_speaker_thrust",
+      "env_steps_crash",
+      "env_steps_drop",
+      "env_steps_hurl",
+      "env_steps_leap",
+      "env_steps_overhead",
+      "env_steps_slam",
+      "env_steps_sweep",
+      "env_steps_thrust",
+      "env_table_crash",
+      "env_table_drop",
+      "env_table_leap",
+      "env_table_slam",
+      "enzuigiri",
+      "esquiva_hook",
+      "estrela_roundhouse",
+      "estrela_whirl",
+      "exploder_suplex",
+      "f5_whirlwind",
+      "falcon_arrow",
+      "falcon_suplex_bomb",
+      "falling_cross",
+      "falls_cutter",
+      "fan_crescent_kick",
+      "faultline_kick",
+      "finisher",
+      "flash_high_palm",
+      "flicker_high_palm",
+      "flying_clinch",
+      "flying_knee_strike",
+      "foguete_front_kick",
+      "foundry_front_kick",
+      "foundry_powerbomb",
+      "foundry_spinebuster",
+      "foundry_uppercut",
+      "frame_cross",
+      "frame_palm",
+      "frame_side_kick",
+      "frame_side_toss",
+      "freight_front_kick",
+      "freight_high_cross",
+      "freight_powerslam",
+      "freight_press",
+      "freight_side_kick",
+      "frog_splash",
+      "front_kick",
+      "front_snap_kick",
+      "full_nelson_slam",
+      "furnace_uppercut",
+      "gale_suplex",
+      "gate_axe_kick",
+      "gate_high_palm",
+      "gate_palm",
+      "german_suplex",
+      "ginga_hook",
+      "ginga_punch",
+      "ginga_side_toss",
+      "giro_roundhouse",
+      "giro_side_toss",
+      "gorilla_press_slam",
+      "grapple_miss",
+      "ground",
+      "ground_head_bop",
+      "ground_punch",
+      "gut_punch",
+      "gutwrench",
+      "hair_drag",
+      "halo_crescent_kick",
+      "hammerlock_ddt",
+      "hawk_hook",
+      "head_bop",
+      "head_plunge",
+      "headbutt",
+      "heavy",
+      "heel_calf_kick",
+      "heel_drop_kick",
+      "heel_hook_kick",
+      "heron_hook",
+      "high_kick",
+      "high_punch",
+      "hip_reap_kick",
+      "hip_side_toss",
+      "hip_uppercut",
+      "hook_kick",
+      "hook_pass_high",
+      "inside_calf_kick",
+      "inside_reap_kick",
+      "inside_shin_kick",
+      "jab",
+      "jackhammer",
+      "jade_bridge_uppercut",
+      "jade_gutwrench",
+      "jade_side_kick",
+      "jetstream_kick",
+      "jumping_front_kick",
+      "jumping_knee",
+      "jumping_roundhouse",
+      "jumping_side_kick",
+      "kick_up",
+      "kite_front_kick",
+      "kite_high_cross",
+      "knee_drop",
+      "lantern_axe_kick",
+      "lantern_high_kick",
+      "lariat_driver",
+      "last_ride_powerbomb",
+      "left_hook",
+      "leg_drag",
+      "leg_drop",
+      "leg_pick_side_kick",
+      "level_uppercut",
+      "lockbox_hook",
+      "lockbox_powerbomb",
+      "lockdown_axe_kick",
+      "lockup_lariat",
+      "lockup_low_kick",
+      "lotus_crescent_kick",
+      "lotus_knee",
+      "lotus_side_toss",
+      "lotus_suplex",
+      "low_kick",
+      "low_punch",
+      "low_shin_kick",
+      "lua_destroyer",
+      "lua_high_kick",
+      "lua_high_palm",
+      "mantis_high_kick",
+      "mare_hook",
+      "mare_sweep_kick",
+      "marimba_uppercut",
+      "marola_sweep_kick",
+      "meia_hook",
+      "meia_knee",
+      "meteor_high_punch",
+      "michi_driver",
+      "mill_whirl",
+      "mirror_side_kick",
+      "mount",
+      "mountain_drop",
+      "mule_kick",
+      "muscle_buster",
+      "needle_calf_kick",
+      "needle_front_kick",
+      "northern_lights_suplex",
+      "offset_reap_kick",
+      "olympic_slam",
+      "onda_crescent_kick",
+      "orbit_high_kick",
+      "orbit_palm",
+      "orbit_sweep",
+      "orchid_hook",
+      "outside_calf_kick",
+      "overhead_kick",
+      "overpass_gutwrench",
+      "overpass_high_kick",
+      "package_piledriver",
+      "pearl_side_kick",
+      "pendulum_calf_kick",
+      "pendulum_high_kick",
+      "pendulum_sweep",
+      "phoenix_crescent_kick",
+      "phoenix_cutter",
+      "phoenix_high_palm",
+      "piledriver",
+      "piston_knee",
+      "piston_side_kick",
+      "pivot_gutwrench",
+      "pivot_punch",
+      "pivot_side_kick",
+      "ponte_front_kick",
+      "post_front_kick",
+      "post_hook",
+      "post_palm",
+      "post_side_kick",
+      "posting_front_kick",
+      "posting_high_cross",
+      "powerbomb",
+      "prop",
+      "prop_drop",
+      "prop_pickup",
+      "prop_throw",
+      "pull_out",
+      "pulse_punch",
+      "quarry_axe_kick",
+      "quarry_press",
+      "quarry_spinebuster",
+      "queda_low_kick",
+      "queixada_crescent_kick",
+      "question_mark_kick",
+      "rail_cross",
+      "rail_crossbody",
+      "rail_high_cross",
+      "rail_hook",
+      "railhead_high_cross",
+      "rasteira_sweep_kick",
+      "rattle_calf_kick",
+      "rebound",
+      "redline_high_slap",
+      "reed_palm",
+      "reed_punch",
+      "return_high_cross",
+      "return_high_palm",
+      "return_sweep_kick",
+      "ridge_high_punch",
+      "right_hook",
+      "rio_roundhouse",
+      "riot_powerbomb",
+      "riot_uppercut",
+      "river_reap_kick",
+      "river_sweep_kick",
+      "rockslide_cross",
+      "roda_high_cross",
+      "roda_palm",
+      "roda_side_toss",
+      "roda_whirl",
+      "roll_high_kick",
+      "rolling_elbow",
+      "rolling_gutwrench",
+      "rolling_thunder_kick",
+      "roundhouse",
+      "roundhouse_high",
+      "running_powerslam",
+      "running_uppercut",
+      "runway_kick",
+      "rush_punch",
+      "samba_cutter",
+      "scissor_kick",
+      "scissor_sweep_kick",
+      "scoop_palm",
+      "scorpion_kick",
+      "scrap_punch",
+      "scythe_sweep",
+      "seam_punch",
+      "seated_kick",
+      "senton",
+      "serra_roundhouse",
+      "shining_wizard_kick",
+      "short_hook",
+      "shove_front_kick",
+      "shovel_hook",
+      "shuffle_punch",
+      "shutout_axe_kick",
+      "side_kick",
+      "side_toss",
+      "sidetrack_lariat",
+      "sidewalk_slam",
+      "sidewall_punch",
+      "signature_atlas",
+      "signature_beer_bandit_bill",
+      "signature_beer_bandit_ted",
+      "signature_brick",
+      "signature_britt",
+      "signature_chad",
+      "signature_chad_young",
+      "signature_chelsea",
+      "signature_dale",
+      "signature_dale_young",
+      "signature_gil",
+      "signature_holly_claw",
+      "signature_john",
+      "signature_josh",
+      "signature_justin",
+      "signature_mondo",
+      "signature_nova",
+      "signature_sonny",
+      "signature_sonny_young",
+      "signature_steve",
+      "signature_thomas",
+      "signature_vex",
+      "signature_wrecking_ball",
+      "silk_calf_kick",
+      "silk_low_kick",
+      "skip_punch",
+      "skyhook",
+      "skyline_high_kick",
+      "skywheel_high_kick",
+      "slam",
+      "slap",
+      "slide_calf_kick",
+      "sol_destroyer",
+      "sol_side_kick",
+      "sol_spinebuster",
+      "sombra_palm",
+      "sparrow_low_kick",
+      "spear",
+      "spin_side_kick",
+      "spinebuster",
+      "spinning_back_kick",
+      "spinning_heel_kick",
+      "spinning_hook_kick",
+      "spinning_roundhouse",
+      "spire_uppercut",
+      "split_boot_kick",
+      "spring_uppercut",
+      "stairwell_calf_kick",
+      "stairwell_low_kick",
+      "stampede_kick",
+      "standing_stomp",
+      "steenalizer",
+      "step_kick",
+      "stiff_arm",
+      "stko_slam",
+      "stomp_kick",
+      "storm_breaker_driver",
+      "summit_high_kick",
+      "sunrise_press",
+      "sunset_high_punch",
+      "superkick",
+      "suplex",
+      "swallow_high_cross",
+      "sweep_kick",
+      "switch_air_kick",
+      "switch_ddt",
+      "switch_high_kick",
+      "switch_kick",
+      "switch_low_kick",
+      "switch_reap_kick",
+      "switch_side_toss",
+      "switch_uppercut",
+      "switchback_front_kick",
+      "switchback_kick",
+      "switchyard_hook",
+      "takedown",
+      "taunt",
+      "thread_gutwrench",
+      "thrust_kick",
+      "thunder_high_punch",
+      "thunder_powerbomb",
+      "tide_destroyer",
+      "tide_hook",
+      "tide_side_toss",
+      "tie_headbutt",
+      "tie_knee",
+      "tiger_driver",
+      "tiger_hook",
+      "tiger_side_kick",
+      "tiger_spinebuster",
+      "tombstone",
+      "tornado_heel_kick",
+      "tornado_kick",
+      "turbine_crescent_kick",
+      "turntable_whirl",
+      "twisting_fly_kick",
+      "underhook_ddt",
+      "underhook_suplex",
+      "underhook_uppercut",
+      "underpass_uppercut",
+      "uppercut",
+      "v_trigger_knee",
+      "vault_high_cross",
+      "vento_high_cross",
+      "vento_sweep_kick",
+      "vine_hook",
+      "vine_sweep_kick",
+      "volta_high_cross",
+      "volta_hook",
+      "volta_whirl",
+      "wedge_punch",
+      "wheel_kick",
+      "whip",
+      "willow_cutter",
+      "willow_low_kick",
+      "willow_side_toss",
+      "windmill_high_slap",
+      "wrist_frame_palm",
+      "yard_gutwrench",
+      "yard_high_cross",
+      "yard_press",
+      "yard_thrust_kick",
+      "yard_upper"
+    ]
+  },
+  "moveCriteria": [
+    {
+      "id": "route",
+      "layers": [
+        "authority"
+      ],
+      "criterion": "Resolve the exact ID through an existing legal command or identified initiating action, including refusal conditions."
+    },
+    {
+      "id": "start",
+      "layers": [
+        "authority",
+        "browser"
+      ],
+      "criterion": "Join a real input-adapter edge, native action identity and start; an event/alias names its actual originating action."
+    },
+    {
+      "id": "defense",
+      "layers": [
+        "authority",
+        "rendered"
+      ],
+      "criterion": "Verify the applicable guarded, missed, evaded, interrupted or denied branch with honest outcome, damage and visible response."
+    },
+    {
+      "id": "reaction",
+      "layers": [
+        "authority",
+        "rendered"
+      ],
+      "criterion": "Verify both actors and the actual outcome/contact; no phantom reaction, duplicate damage or stationary proxy."
+    },
+    {
+      "id": "recovery",
+      "layers": [
+        "authority",
+        "browser",
+        "rendered"
+      ],
+      "criterion": "Verify continuous recovery and the next legal input, cancellation or separation; ready-mode text alone is insufficient."
+    }
+  ],
+  "stages": [
+    {
+      "id": "unit",
+      "command": "npm test",
+      "layer": "component"
+    },
+    {
+      "id": "controls",
+      "command": "npm run test:controls",
+      "layer": "component"
+    },
+    {
+      "id": "modern",
+      "command": "npm run check:modern",
+      "layer": "source"
+    },
+    {
+      "id": "art",
+      "command": "npm run verify:art",
+      "layer": "source"
+    },
+    {
+      "id": "archive",
+      "command": "npm run verify:archive",
+      "layer": "source"
+    },
+    {
+      "id": "legacy",
+      "command": "npm run test:legacy",
+      "layer": "replay"
+    },
+    {
+      "id": "build",
+      "command": "npm run build",
+      "layer": "source"
+    },
+    {
+      "id": "browser",
+      "command": "npm run test:browser",
+      "layer": "browser"
+    },
+    {
+      "id": "contact",
+      "command": "npm run test:contact",
+      "layer": "rig"
+    },
+    {
+      "id": "fight-lab",
+      "command": "npm run test:fight-lab -- --policy variety --gate",
+      "layer": "authority",
+      "note": "Existing offline variety-versus-classic comparison guardrails only. No production policy activation or proof of default brain-v1 live behavior; F09 requires separate integrated live evidence."
+    },
+    {
+      "id": "fight-lab-reciprocal",
+      "command": "npm run test:fight-lab:reciprocal -- --gate",
+      "layer": "authority",
+      "note": "Existing offline variety comparison in development, reversed-seat and fresh-seed cohorts, using the runner's current variety default. No production policy activation or proof of default brain-v1 live behavior; F09 requires separate integrated live evidence."
+    },
+    {
+      "id": "rooms",
+      "command": "npm run test:rooms",
+      "layer": "integration"
+    },
+    {
+      "id": "combat-review",
+      "command": "npm run test:combat-review",
+      "layer": "rendered"
+    },
+    {
+      "id": "replay",
+      "command": "Recorded commands: current-source and preserved-epoch replay qualification",
+      "layer": "replay"
+    },
+    {
+      "id": "combat-soak",
+      "command": "Ten-minute active combat with independent liveness and actual rendering",
+      "layer": "performance"
+    },
+    {
+      "id": "rematch-soak",
+      "command": "Thirty-minute repeated rematches with independent liveness and actual rendering",
+      "layer": "performance"
+    }
+  ],
+  "batches": [
+    {
+      "id": "F00",
+      "title": "Runner and source",
+      "checks": [
+        {
+          "id": "checkout",
+          "layers": [
+            "source"
+          ],
+          "criterion": "Full exact candidate, original assets, clean tree and supported Node runtime."
+        },
+        {
+          "id": "source-inventory",
+          "layers": [
+            "source"
+          ],
+          "criterion": "Record source, asset and complete executable stage inventory at the candidate."
+        }
+      ]
+    },
+    {
+      "id": "F01",
+      "title": "Freeze and responsiveness",
+      "checks": [
+        {
+          "id": "freeze-root-cause",
+          "layers": [
+            "browser",
+            "review"
+          ],
+          "criterion": "Reproduce and resolve the reported early-combat freeze; separate authority, rendering, input, UI and audio. Containment alone does not pass."
+        },
+        {
+          "id": "combat-soak",
+          "layers": [
+            "browser",
+            "performance"
+          ],
+          "criterion": "Ten minutes of active rendered combat with continuing input and independent clocks.",
+          "metrics": [
+            {
+              "name": "activeSeconds",
+              "operator": "gte",
+              "value": 600
+            },
+            {
+              "name": "wallSeconds",
+              "operator": "gte",
+              "value": 600
+            },
+            {
+              "name": "unexplainedStalls",
+              "operator": "eq",
+              "value": 0
+            },
+            {
+              "name": "runtimeErrors",
+              "operator": "eq",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "rematch-soak",
+          "layers": [
+            "browser",
+            "performance"
+          ],
+          "criterion": "Thirty minutes of repeated real rematches without unexplained stalls or errors.",
+          "metrics": [
+            {
+              "name": "activeSeconds",
+              "operator": "gte",
+              "value": 1800
+            },
+            {
+              "name": "wallSeconds",
+              "operator": "gte",
+              "value": 1800
+            },
+            {
+              "name": "completedRematches",
+              "operator": "gte",
+              "value": 2
+            },
+            {
+              "name": "unexplainedStalls",
+              "operator": "eq",
+              "value": 0
+            },
+            {
+              "name": "runtimeErrors",
+              "operator": "eq",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "input-latency",
+          "layers": [
+            "performance"
+          ],
+          "criterion": "Measure eligible ordinary capture-to-start separately from display/device latency at fixed 60 Hz authority.",
+          "metrics": [
+            {
+              "name": "fixedStepHz",
+              "operator": "eq",
+              "value": 60
+            },
+            {
+              "name": "eligiblePressToStartP95Ms",
+              "operator": "lte",
+              "value": 100
+            },
+            {
+              "name": "eligiblePressSamples",
+              "operator": "gte",
+              "value": 100
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "title": "Contextual inputs and accessibility",
+      "checks": [
+        {
+          "id": "context-matrix",
+          "layers": [
+            "component",
+            "authority"
+          ],
+          "criterion": "All 29,952 base selector cases, separate guard variants and real authority context journeys.",
+          "metrics": [
+            {
+              "name": "baseSelectorCases",
+              "operator": "gte",
+              "value": 29952
+            },
+            {
+              "name": "guardVariantCases",
+              "operator": "gte",
+              "value": 29952
+            }
+          ]
+        },
+        {
+          "id": "visible-attempts",
+          "layers": [
+            "browser",
+            "rendered"
+          ],
+          "criterion": "Ten eligible deliberate press edges produce ten distinct intended rendered attempts, including legitimate misses.",
+          "metrics": [
+            {
+              "name": "eligiblePresses",
+              "operator": "eq",
+              "value": 10
+            },
+            {
+              "name": "distinctRenderedAttempts",
+              "operator": "eq",
+              "value": 10
+            },
+            {
+              "name": "unaccountedPresses",
+              "operator": "eq",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "context-controls",
+          "layers": [
+            "browser"
+          ],
+          "criterion": "Both seats show reachable legal ground, clutch, carry, rope, object and air controls; no standing-only tray on the floor."
+        },
+        {
+          "id": "input-paths",
+          "layers": [
+            "browser"
+          ],
+          "criterion": "Keyboard, touch and simulated gamepad adapter paths, remapping, focus, held ownership and orientation; disclose physical-device work as pending."
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "title": "Mixed strike chains",
+      "checks": [
+        {
+          "id": "named-chains",
+          "layers": [
+            "authority",
+            "browser",
+            "rendered"
+          ],
+          "criterion": "Execute Run–Kick–Run, P–K–P–K, P–K–H–K and P–P–P–K–P–K with exact ordered input and visible motion."
+        },
+        {
+          "id": "chain-boundaries",
+          "layers": [
+            "authority",
+            "rendered"
+          ],
+          "criterion": "Guard, miss, interruption, target invalidation and next action do not discard a valid earlier press or award a false combo."
+        },
+        {
+          "id": "chain-replay",
+          "layers": [
+            "replay"
+          ],
+          "criterion": "Current-source replay and preserved recording policies retain their promised behavior; expose any cross-runtime mismatch."
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "title": "Locks, grips and paired actions",
+      "checks": [
+        {
+          "id": "lock-lifecycle",
+          "layers": [
+            "authority",
+            "browser"
+          ],
+          "criterion": "Acquire, retain, release and reacquire; invalidate lost targets, avoid circular orbit and honor defender priority."
+        },
+        {
+          "id": "paired-outcomes",
+          "layers": [
+            "authority",
+            "rig",
+            "rendered"
+          ],
+          "criterion": "Front/rear lifts, carries, slams, directional throws and escapes in both seats with size extremes and exactly one legitimate impact."
+        },
+        {
+          "id": "paid-grip",
+          "layers": [
+            "authority",
+            "browser"
+          ],
+          "criterion": "Paid engagement at zero remaining reserve permits legal follow-through; no second fatigue charge or stale attack after escape."
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "title": "Impact and ground",
+      "checks": [
+        {
+          "id": "impact-accounting",
+          "layers": [
+            "authority"
+          ],
+          "criterion": "Reconcile HP, stamina and contact ordinal for hit, legal block chip, miss, evade and interruption; zero unexplained duplicate charges."
+        },
+        {
+          "id": "falls-and-recovery",
+          "layers": [
+            "authority",
+            "rig",
+            "rendered"
+          ],
+          "criterion": "Fall direction and severity match body region, orientation, state and impact; low kicks do not automatically knock down."
+        },
+        {
+          "id": "ground-lifecycle",
+          "layers": [
+            "browser",
+            "rendered"
+          ],
+          "criterion": "Prone/supine controls, articulated roll/bridge, mount/pin roles, get-up choices and next input remain coherent; no gliding substitute."
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "title": "Ropes, climbing and aerial",
+      "checks": [
+        {
+          "id": "rope-routes",
+          "layers": [
+            "authority",
+            "browser",
+            "rendered"
+          ],
+          "criterion": "Entry, exit, rebound, climb, sustained perch and voluntary descent on every side/corner in both ring venues."
+        },
+        {
+          "id": "aerial-outcomes",
+          "layers": [
+            "authority",
+            "rig",
+            "rendered"
+          ],
+          "criterion": "Clean, guarded, missed, evaded and interrupted aerial routes retain support, clearance, landing and recovery in both seats."
+        },
+        {
+          "id": "contested-controls",
+          "layers": [
+            "browser"
+          ],
+          "criterion": "Both climber and challenger get the correct reachable controls and actual action ownership."
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "title": "Motion and contact",
+      "checks": [
+        {
+          "id": "rig-contact",
+          "layers": [
+            "rig",
+            "rendered",
+            "review"
+          ],
+          "criterion": "Normal-speed, multi-angle actual rig review covers grip, support, contact, weight transfer and size extremes; no severe snap, glide or penetration."
+        },
+        {
+          "id": "flagged-moves",
+          "layers": [
+            "rig",
+            "rendered"
+          ],
+          "criterion": "Reconcile the 128 original garment flags and 36 dense-contact cases with current-source evidence; scoped clear triangles do not certify whole motion."
+        },
+        {
+          "id": "quality-preservation",
+          "layers": [
+            "rendered",
+            "performance"
+          ],
+          "criterion": "Matched scenes preserve graphics, visual quality, gameplay, resolution and animation expression while measuring performance.",
+          "metrics": [
+            {
+              "name": "graphicsPreserved",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "name": "resolutionPreserved",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "name": "gameplayPreserved",
+              "operator": "eq",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "title": "Audio, visuals and cinematics",
+      "checks": [
+        {
+          "id": "cinematic-situations",
+          "layers": [
+            "browser",
+            "rendered"
+          ],
+          "criterion": "All nine existing cinematic situations follow actual events without camera obstruction or control interference.",
+          "metrics": [
+            {
+              "name": "situationsChecked",
+              "operator": "eq",
+              "value": 9
+            }
+          ]
+        },
+        {
+          "id": "audio-feedback",
+          "layers": [
+            "browser"
+          ],
+          "criterion": "Impact/landing/movement audio and scheduled mute obey actual outcomes; simulated haptic calls are not physical controller approval."
+        },
+        {
+          "id": "accessibility-settings",
+          "layers": [
+            "browser",
+            "rendered"
+          ],
+          "criterion": "Blood, reduced motion, mute and camera choices work across transitions without unintended gameplay changes."
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "title": "Integrated existing scope",
+      "checks": [
+        {
+          "id": "mode-venue-inventory",
+          "layers": [
+            "integration",
+            "browser"
+          ],
+          "criterion": "Every existing launcher, mode, gear route, setting and five venues is accounted for at the candidate.",
+          "metrics": [
+            {
+              "name": "venuesChecked",
+              "operator": "eq",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "save-world-routes",
+          "layers": [
+            "integration",
+            "browser"
+          ],
+          "criterion": "Current Showground gates, progression, custom roster, save/migration, film and return/rematch journeys retain state."
+        },
+        {
+          "id": "rooms-and-reconnect",
+          "layers": [
+            "integration",
+            "replay"
+          ],
+          "criterion": "Existing room ownership, reconnect, ordering, rematch and recorded playback remain consistent; do not claim WAN or physical-device acceptance from local emulation."
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "Engineering handoff",
+      "checks": [
+        {
+          "id": "candidate-evidence",
+          "layers": [
+            "source",
+            "review"
+          ],
+          "criterion": "Every required stage, all 539 IDs and F00–F09 have candidate-specific evidence; no unresolved blocker."
+        },
+        {
+          "id": "user-test-guide",
+          "layers": [
+            "review"
+          ],
+          "criterion": "Supply exact setups, inputs, visible results, timing, failure signs, evidence capture and follow-up questions in the candidate test guide."
+        },
+        {
+          "id": "release-readiness",
+          "layers": [
+            "source",
+            "review"
+          ],
+          "criterion": "Record candidate/build identity, rollback plan and remaining physical/human/production gates. This milestone does not approve or perform deployment."
+        }
+      ]
+    }
+  ],
+  "evidenceLayers": {
+    "source": "Exact checkout, original assets and source/build inventory.",
+    "component": "Executed isolated or selector assertions; not real gameplay.",
+    "authority": "Actual native simulation commands, identities and outcomes.",
+    "rig": "Native fitted body/garment/contact measurements; not rendered pixels.",
+    "browser": "Actual application input-adapter journeys and outcome linkage.",
+    "rendered": "Actual renderer output and observed motion; not diagrams, proxy poses or a rig-only test.",
+    "performance": "Measured clocks, latency, frame pacing and endurance with environment and settings.",
+    "replay": "Executed recorded-command and preserved-policy agreement checks.",
+    "integration": "Executed application/Worker/mode/transport behavior.",
+    "review": "Engineering artifact and visible-quality review; not Michael's user acceptance or physical-device approval."
+  }
+}

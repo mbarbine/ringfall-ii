@@ -1,5 +1,5 @@
 // tools/combat-research-reconcile.mjs
-// Offline name/related-family triage against the current evidence CSV; not runtime qualification.
+// Offline name/family triage against the pinned historical quality CSV; not runtime qualification.
 import {readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
@@ -63,7 +63,7 @@ export function reconciliationCSV(report){const q=x=>'"'+String(x).replace(/"/g,
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),dir=resolve(root,'docs/research/combat-atlas');
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2);if(args.length!==2||!['--check','--write'].includes(args[0])||!/^([0-9a-f]{40})$/.test(args[1]))throw Error('Usage: node tools/combat-research-reconcile.mjs --check|--write <quality-register-commit-sha>');
- const spec=JSON.parse(await readFile(resolve(dir,'spec.json'),'utf8')),config=JSON.parse(await readFile(resolve(dir,'semantic-review-rules.json'),'utf8')),csv=await readFile(resolve(root,'docs/evidence/move-quality.csv'),'utf8');
+ const spec=JSON.parse(await readFile(resolve(dir,'spec.json'),'utf8')),config=JSON.parse(await readFile(resolve(dir,'semantic-review-rules.json'),'utf8')),csv=await readFile(resolve(dir,'quality-baseline.csv'),'utf8');
  const bytes=Buffer.from(csv),blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
  await verifyReviewSources(config.reviewGroups??[]);
  const report=reconcile(spec,csv,config,{revision:args[1],qualityRegisterBlob:blob});

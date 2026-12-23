@@ -93,7 +93,8 @@ import {
   gauntletLength,
 } from "./gauntlet.js";
 import { Highlight, readFrame, sampleFrame } from "./broadcast.js";
-import { ArenaRuntime } from "./arena-runtime.js";
+import { ArenaRuntime, loadArena } from "./arena-runtime.js";
+import {createDeskPrefetch} from "./desk-prefetch.js";
 import {archivedTraining} from "./archive/training.js";
 import { setVenuePlate } from "./venue-images.js";
 import { lessons, review } from "./corner.js";
@@ -168,6 +169,7 @@ let mode = "singles",
   screen = "desk",
   arena,
   arenaRuntime,
+  deskPrefetch=null,
   match,
   ground,
   paused = false,
@@ -600,7 +602,7 @@ function playDaily() {
 }
 $("daily-play").onclick=playDaily;
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden && screen==="desk")showDaily();
+  if(!document.hidden && screen==="desk"){showDaily();prefetchDesk();}
 });
 function updateCard() {
   showDaily();
@@ -652,6 +654,7 @@ function updateCard() {
   }
   $("last-replay").hidden = !lastReplay;
   $("record").textContent = record.wins + " WINS / " + record.bouts + " BOUTS";
+  prefetchDesk();
 }
 function setMode(value) {
   mode = value;
@@ -1047,7 +1050,7 @@ function leave() {
   switchPage("desk");
   updateCard();
 }
-function card(value = mode) {
+function cardCast(value = mode) {
   const ids = [selectedBase("player"), selectedBase("opponent")];
   if (value === "tag")
     ids.push(selectedBase("partner"), selectedBase("rival-partner"));
@@ -1067,6 +1070,14 @@ function card(value = mode) {
         ? [selectedDesign("partner"), selectedDesign("rival-partner")]
         : []),
     ],
+  };
+}
+function prefetchDesk() {
+  if(deskPrefetch&&screen==="desk")deskPrefetch.request(cardCast(mode==="online-tag"?"tag":mode));
+}
+function card(value = mode) {
+  return {
+    ...cardCast(value),
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
     mode: value === "brawl" ? "singles" : value,
@@ -2932,6 +2943,7 @@ $("player").onchange = $("opponent").onchange = () => {
   updateCard();
   updatePlate();
 };
+$("partner").onchange = $("rival-partner").onchange = prefetchDesk;
 $("format").onchange = updateCard;
 $("venue").onchange = () => {
   updatePlate();
@@ -3104,7 +3116,7 @@ const guideByLesson=new Map([
   [matDefenseLesson,{create:createMatDefense,cue:matDefenseCue,partner:matDefensePartner,observe:observeMatDefense}],
 ]);
 const makeGymGuide=(lesson,m)=>guideByLesson.get(lesson)?.create(m)??null;
-const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide);
+const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide,match,input.aim.guard);
 const gymGuidePartner=(g,m)=>guideByLesson.get(g.lesson).partner(g.guide,m);
 const observeGymGuide=(g,m,cmd)=>guideByLesson.get(g.lesson).observe(g.guide,m,cmd);
 const gymOptions=(lesson,localMat={})=>{
@@ -3144,7 +3156,7 @@ function showGym() {
   const cue=gym.guide&&gymGuideCue(gym);
   $("gym-watch").hidden=!!cue||gym.lesson===freeMountLesson||gym.lesson===openRulesLesson;
   $("gym-quick").hidden=!cue?.complete;
-  label($("gym-line"),cue?gym.lesson.title+"   /   "+cue.label:
+  label($("gym-line"),cue?gym.lesson.title+"   /   "+(cue.goal??cue.label):
     (gym.practice?"Your turn   /   ":"Watch   /   ")+
     (gym.lesson===freeMountLesson&&seat===1?"Hold Guard · Grab or Dodge when you see an opening":gym.lesson.line));
 }
@@ -3249,5 +3261,13 @@ else if(request.get("wild")==="levels")
     format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});
 else if(request.get("wild")==="1")wildCard();
 else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
+deskPrefetch=createDeskPrefetch({
+  active:()=>screen==="desk"&&!document.hidden,
+  loadRuntime:async()=>{
+    await loadArena(currentRules);
+    return (await import("./actor-sources.js")).prefetchActorSources;
+  },
+});
+prefetchDesk();
 setInterval(serviceInput, 8);
 requestAnimationFrame(frame);
