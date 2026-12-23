@@ -13,7 +13,7 @@ import {dressCorners,apronLights,cameras,ropeWrap} from "./arena-dress.js";
 import {riseAt} from "./climb.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
-import { adapt, frameBudget } from "./frame-budget.js";
+import { observeFrameBudget, frameBudget } from "./frame-budget.js";
 import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
 import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
@@ -156,8 +156,8 @@ export class Arena {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
     if (!w || !h) return;
-    // A stopped replay can spend one frame on detail even after automatic
-    // scaling kicked in. Keep the saved budget for the next live frame.
+    // A stopped replay retains its existing detail floor. Frame timing does
+    // not change the selected live quality or the stored pixel cap.
     const still=this.reviewStill && this.quality!=="performance";
     const floor=still?Math.min(1.5,Math.sqrt(2360000/(w*h))):this.reviewStill?1:0;
     const cap=Math.max(floor,this.pixelCap);
@@ -567,17 +567,7 @@ export class Arena {
         (this.quality==="cinema" || this.budget.shadows || (still && !this.touchDisplay.matches));
       this.resize();
     }
-    const livePerformance=this.quality==="performance" && m.version===39 && m.phase==="live" &&
-      !m.showground && m.showcase==null && !this.spectator && !replayEvent;
-    if (!still && (!this.quality || this.quality === "auto" || livePerformance) && !tabletop &&
-        adapt(this.budget, dt, this.touchDisplay.matches)) {
-      const before = this.renderer.getPixelRatio();
-      this.pixelCap = this.budget.cap;
-      this.renderer.shadowMap.enabled = this.budget.shadows;
-      const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
-      const next=this.immersiveLook?immersivePixelRatio(w,h,devicePixelRatio,this.pixelCap,this.quality,this.touchDisplay.matches):Math.min(devicePixelRatio,this.pixelCap);
-      if (Math.abs(next-before)>.0001) this.resize();
-    }
+    if (!still && !tabletop) observeFrameBudget(this.budget,dt);
     if (this.decoration?.table){
       const board=this.decoration.table;
       board.visible=!m.table?.broken;

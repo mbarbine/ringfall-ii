@@ -72,6 +72,9 @@ export function arenaEvidence(arena,m) {
     })),
     gallery:copy(set.gallery?.review?.()),
     render:{frame:arena.renderer.info.render.frame??null,calls:arena.renderer.info.render.calls,triangles:arena.renderer.info.render.triangles,
+      pixelRatio:arena.renderer.getPixelRatio?.()??null,shadows:arena.renderer.shadowMap?.enabled??null,
+      qualityCap:arena.pixelCap??null,
+      pressure:arena.budget?{samples:arena.budget.samples,slow:arena.budget.slow,average:arena.budget.average}:null,
       textures:arena.renderer.info.memory.textures,geometries:arena.renderer.info.memory.geometries}
   };
 }
