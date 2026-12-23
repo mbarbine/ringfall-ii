@@ -251,6 +251,26 @@ await page.keyboard.press('k');
 
 CI shards three ways; verify current workflow rather than assume job success. Text/JSON artifacts retained 7 days (acceptance) and 14 days (live); raw screenshots/traces remain local. Curated review library is separate from raw test artifacts. Check complete workflow output, not only a green-looking status.
 
+## December 23 input ownership and camera evidence
+
+Run the two [focus/queue ownership cases](../tests/browser/focus-queue-ownership.spec.js) against a clean, pinned candidate and its original built assets:
+
+```bash
+# tests/browser/focus-queue-ownership.spec.js
+FRWF_STATIC_PREVIEW=1 npm run test:browser -- tests/browser/focus-queue-ownership.spec.js
+```
+
+The public **Training camp → Ten kicks** and **Open Gym → Ten kicks → Your turn** routes use five separate native Punch edges, then the visible Pause and Resume controls. The fixture must observe at least two queued authority commands at the actual trusted Pause click, hold the paused tick, and retain one `canceled / ownership` terminal receipt per withdrawn press on the first resumed tick. It then verifies recovery, a fresh moving Punch with a new action instance, one guarded contact with reconciled chip loss, and no old command restarting through final capture. Keyboard and pointer delivery use Playwright and native CDP; there is no DOM-dispatched combat input or match-state assignment.
+
+Keep the existing **15-second recovery horizon**, High detail (`cinema`), **1×**, normal motion, shadows, **1280×800 CSS viewport** and **1600×1000 drawing buffer**. Record the actual renderer, source identity, native receipts, JSON attachment, screenshot frame interval and failures. The read-only observer performs work and the fixture makes no performance or physical-focus claim. These two controlled first-seat paths do not close physical-device, second-seat, real focus-return or broader endurance coverage. [Current scoped results](evidence/evidence-enhancements-2026-12-23.md) distinguish execution from remaining qualification.
+
+### Joining presented camera evidence
+
+The detached `window.frwfArenaEvidence().cinema` record describes the cue staged by the actual draw and published only after its final presentation delegate returned and advanced the renderer frame. Consumers must require `current === true`, then join **tick, poseTick, seed, venue and rules** to the arena presentation stamp and **renderFrame** to the actual renderer frame. Require `renderFrame > renderBefore`. Authority can already be ahead of the presented pose; do not equate the live authority tick with an interpolated presentation tick.
+
+Use `owner === 'arena'` before attributing an exchange cue to the Arena camera. `called` distinguishes a selector call from a gated layer; `applied` distinguishes an actual contribution from a null cue. An authored shot has its own name/slot. Portrait and tabletop delegates own other cameras and cannot claim the discarded Arena adjustment. A failed redraw leaves prior evidence explicitly historical even at the same tick. A screenshot spanning different renderer-frame stamps is an interval, not an exact-frame proof. The [component tests](../tests/cinema-evidence.test.js) verify these boundaries; all nine cinematic situations still require their actual original-quality browser observations.
+
+
 ## Evidence layers
 
 | Layer | Requirements |

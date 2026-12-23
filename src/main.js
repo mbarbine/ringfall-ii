@@ -2461,7 +2461,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           }
           const openMat=gym.practice&&gym.lesson===freeMountLesson;
           const activeSeat=openMat?openMatSeat(gym.matMode):gym.lesson.seat??0;
-          const cmd=gym.practice?runtimeBoundary.stage("input",()=>input.sample(match.players[activeSeat],match.version)):gym.lesson.script[match.tick]??{};
+          const cmd=gym.practice?runtimeBoundary.stage("input",()=>takePendingNeutral(match.version)??input.sample(match.players[activeSeat],match.version)):gym.lesson.script[match.tick]??{};
           if(gym.practice && activeSeat===0 && !gym.lesson.rival && !match.tick && !cmd.act && !cmd.guard && !cmd.run && !cmd.x && !cmd.z) {
             credit=0;
             break;
@@ -2590,12 +2590,13 @@ function advancePlay(now, singleStep = false, painting = false) {
 
 // A held movement/guard is a short lease. Losing focus must release it even
 // when the browser stops scheduling frames and the room clock keeps running.
+function takePendingNeutral(version) {
+  if(!pendingNeutral)return null;
+  pendingNeutral=false;
+  return cleanInput({x:0,z:0,guard:false,run:false,act:null,...(version>=39?{neutral:true}:{})},version);
+}
 function sampleControls(player,version) {
-  if(pendingNeutral) {
-    pendingNeutral=false;
-    return cleanInput({x:0,z:0,guard:false,run:false,act:null,...(version>=39?{neutral:true}:{})},version);
-  }
-  return runtimeBoundary.stage("input",()=>cleanInput({...input.sample(player,version),paced:settings.paced},version));
+  return takePendingNeutral(version)??runtimeBoundary.stage("input",()=>cleanInput({...input.sample(player,version),paced:settings.paced},version));
 }
 
 function releaseRoomInput() {
