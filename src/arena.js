@@ -22,7 +22,7 @@ import { contactShadows } from "./contact-shadows.js";
 import {sampleRebounds} from "./rope-samples.js";
 import {bowRope,createRopeSamples} from "./rope-contact.js";
 import { followOfficial } from "./official.js";
-import { clearance, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame, clearApronView } from "./framing.js";
+import { clearance, controlFrameState, frameFaces, hudLimit, replayFrame, liftFrame, pinFrame, countView, groundFrame, clearApronView } from "./framing.js";
 import { liveVenue } from "./venue-live.js";
 import { drawEquipment } from "./environment-render.js";
 import { deckGeometry, deckHeight, deckResponse } from "./deck.js";
@@ -104,6 +104,7 @@ export class Arena {
     this.rim = rim;
     this.camera.position.set(1, 4.3, 9.4);
     this.cameraBase = this.camera.position.clone();
+    this.controlFrame={lower:null,pan:0,enabled:false};
     this.minimizeMotion = matchMedia("(prefers-reduced-motion: reduce)");
     this.budget = frameBudget(this.touchDisplay.matches);
     this.pixelCap = this.budget.cap;
@@ -996,6 +997,8 @@ export class Arena {
     if(!fixed && !tabletop && !m.result && !m.showground && !shot && !replayEvent &&
        !this.minimizeMotion.matches)clearTowerView(this.camPos,this.toward,live);
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
+    const controlFrame=controlFrameState(this.controlFrame,{spectator:this.spectator,replay:!!replayEvent,
+      tabletop:!!tabletop,result:!!m.result,snap:this.snap});
     if (this.snap) this.retreat = 0;
     this.snap = false;
     this.target.lerp(this.toward, smooth);
@@ -1098,7 +1101,7 @@ export class Arena {
     }
     if(faces)frameFaces(this.camera,faces);
     if (!m.showground && m.showcase == null && pair !== null)
-      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands);
+      this.retreat = clearance(this.camera, pair ?? this.actors, dt, this.retreat ?? 0, !!replayEvent, upper,closeHands,controlFrame);
     // A portrait view may back up several metres to fit a prone wrestler.
     // Start the haze beyond the ring action from the final eye position.
     if(this.scene.fog?.isFog) {
