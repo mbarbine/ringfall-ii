@@ -31,6 +31,23 @@ In Controls, enable **Show frame time, input queue and press to pose**. In a loc
 
 **Press to pose** measures from capture to submission of the first moving strike pose. A buffered follow-up includes the time spent waiting for the prior move. After five samples, p95 summarizes the most recent 60 samples at most. Display latency is outside this measurement. The readout refreshes on a measured strike, after 30 frames or on the first frame to bring the interval to at least half a second. It uses up to 180 frame times for the frame statistics.
 
+## Five finishing combinations in Open Rules Exhibition
+
+From the match desk, choose **Open Rules Exhibition**. These routes finish with existing authored moves. They are available in that local rules-39 mode; ordinary Quick Match, training drills, rooms and archived recordings keep their existing recipe books.
+
+| Finisher | Punch/Kick recipe | Default keyboard sequence |
+|---|---|---|
+| Lightning Hook Kick | P–K–P–K–K | J, K, J, K, K |
+| Skyline Leaping Roundhouse | P–P–P–K–K | J, J, J, K, K |
+| Rolling Thunder Boot | P–P–K–K–K | J, J, K, K, K |
+| High Arc Roundhouse | P–P–P–P–K–K | J, J, J, J, K, K |
+| Railway Clothesline | P–K–P–P–P | J, K, J, J, J |
+
+Use separate presses, with Guard and Run released and the stick neutral at each finishing choice. Earlier strikes must actually connect against the same eligible opponent, and the confirmed prefix must remain inside its continuation window. Rolling Thunder first earns **Double Piston** at P–P–K–K; an unconfirmed button string cannot skip that step. Custom key bindings take precedence.
+
+Every component strike spends its own stamina. The final choice still checks reach, reserve and target state. A block, miss or incoming interruption can break the sequence; the table does not guarantee a hit or an automatic follow-up. After recovery, use a fresh press. [Native route checks and remaining visual qualification](evidence/evidence-enhancements-2026-12-23.md).
+
+
 ## Catching your breath
 
 In a new local singles, gauntlet, tag or battle royal match, release Guard and Run to recover stamina. The thin meter under health shows your reserve as a percentage of your wrestler’s own maximum. Each meter exposes the wrestler’s name and percentage to screen readers.

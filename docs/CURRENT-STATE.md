@@ -1,5 +1,9 @@
 # FRWF2 current-state and gap ledger
 
+## December 23 evidence enhancement candidate
+
+[Draft PR #122](https://github.com/mbarbine/plathorm-FRWF-2/pull/122) integrates the retained guard-clearance, Open Gym ownership, five Open Rules combination routes and final-render camera evidence corrections. [The exact validation record](evidence/evidence-enhancements-2026-12-23.md) identifies runtime `0a215aa8`, passing native/contact/controls checks and the failed original-quality browser/capture attempts. The latest saved [user test specification](USER-TESTING-EXPECTATIONS.md) is synchronized here. This candidate remains held for qualification; no F00–F10 batch, user result or release approval is closed by this entry. The historical ledger below retains its original date and evidence scope.
+
 **December 22, 2026** · Both strike geometry sweeps passed across 506 ordered pairings. Fresh rules 39 cards use [paired falls and new climbable scenery](evidence/paired-physics.md) and [continuous garment contact between wrestlers](evidence/garment-pairs.md). [Earlier transfers](evidence/free-climb.md) and [environmental chains](evidence/environmental-chains.md) remain available on their own cards. Physical devices, live room timing and full visual sign-off remain open.
 
 Documentation review: December 21, 2026. Detailed evidence baseline [1c5d328](https://github.com/mbarbine/plathorm-FRWF-2/commit/1c5d328a089a5ed3f636345bbf2fd68b3caa0c41). This docs commit integrates on 9599da681aef12dd69517adc2661341170e263d8; concurrent later runtime changes are not newly qualified by this review. Package 0.5.1, rules 39. Feature freeze: complete existing scope before adding features. No fresh full-suite, physical hardware, live production or owner playtest receipt established here.
