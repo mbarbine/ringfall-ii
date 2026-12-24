@@ -30,7 +30,7 @@ export function runQualificationStages(plan,{run,verify,now=Date.now}){
   const started=now();
   try{
    verify();
-   const result=run(row.command);
+   const result=run(row.command,row.id);
    row.exitCode=Number.isInteger(result.status)?result.status:1;
    if(result.error)row.error=String(result.error.message??result.error);
    if(result.signal)row.signal=result.signal;

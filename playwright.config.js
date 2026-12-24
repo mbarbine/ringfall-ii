@@ -1,5 +1,8 @@
 // playwright.config.js
 import { defineConfig } from "@playwright/test";
+import {fileURLToPath} from "node:url";
+import {browserArtifactPaths} from "./tools/qualification-browser-artifacts.mjs";
+const browserArtifacts=browserArtifactPaths(fileURLToPath(new URL(".",import.meta.url)),process.env.FRWF_QUALIFICATION_BROWSER_DIR);
 // Render-only checks can use the exact build without a second Worker runtime
 // competing with SwiftShader. Room/API checks keep the default Worker server.
 const staticPreview=process.env.FRWF_STATIC_PREVIEW==="1";
@@ -9,7 +12,8 @@ const metal=process.platform==="darwin" && process.arch==="arm64" &&
 export default defineConfig({
   testDir: "./tests/browser",
   workers: 1,
-  reporter: [["list"],["json",{outputFile:"test-results/browser-report.json"}]],
+  outputDir: browserArtifacts.outputDir,
+  reporter: [["list"],["json",{outputFile:browserArtifacts.reportFile}]],
   timeout: 180_000,
   use: {
     baseURL: "http://127.0.0.1:4187",

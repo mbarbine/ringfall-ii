@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readReleaseAssets} from './release-evidence.mjs';
+import {browserArtifactPaths,browserReportIdentity} from './qualification-browser-artifacts.mjs';
 import {parseQualificationArgs,assertCandidate,qualificationPlan,runQualificationStages} from './qualification-plan.mjs';
 export {qualificationPlan,runQualificationStages} from './qualification-plan.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -33,21 +34,39 @@ async function main(){
   const pinnedReceipt=receiptBytes?resolve(dir,'input-receipt.json'):null;
   if(pinnedReceipt)await writeFile(pinnedReceipt,receiptBytes,{flag:'wx'});
   const record={schema:2,kind:'local-release-qualification',scope:(options.scope==='program'?'proposed phases 0-20 program':'original phases 0-10 charter')+' accounting plus local checks; not release authorization',gateScope:options.scope??'charter',revision,node:process.version,receiptSha256:receiptDigest,startedAt:new Date().toISOString(),outcome:'incomplete',releaseAuthorized:false,evidence:null};
+  const browser=browserArtifactPaths(root,dir);
+  record.browserArtifacts={...browser,status:'not-run',report:null};
   const plan=qualificationPlan(revision,pinnedReceipt,options.scope);
-  Object.assign(record,runQualificationStages(plan,{verify,run(command){
+  Object.assign(record,runQualificationStages(plan,{verify,run(command,stageId){
    const [bin,...args]=command;
    if(bin==='node'&&pinnedReceipt&&digest(readFileSync(pinnedReceipt))!==receiptDigest)throw Error('Detached receipt changed before gate accounting');
    const env={...process.env,FRWF_DEPLOY_LOCK:'held'};
+   delete env.FRWF_QUALIFICATION_BROWSER_DIR;
+   if(stageId==='browser'){
+    env.FRWF_QUALIFICATION_BROWSER_DIR=dir;
+    for(const key of ['PLAYWRIGHT_JSON_OUTPUT_FILE','PLAYWRIGHT_JSON_OUTPUT_DIR','PLAYWRIGHT_JSON_OUTPUT_NAME','PLAYWRIGHT_JSON_ONLY_FAILURES'])delete env[key];
+   }
    // Do not use shell interpolation for receipt paths or other arguments.
    const actual=bin==='node'?process.execPath:bin==='npm'&&process.env.npm_execpath?process.execPath:bin;
    const actualArgs=bin==='npm'&&process.env.npm_execpath?[process.env.npm_execpath,...args]:args;
    console.log('\n== qualify '+command.join(' '));
-   return spawnSync(actual,actualArgs,{cwd:root,env,stdio:'inherit',shell:false});
+   const result=spawnSync(actual,actualArgs,{cwd:root,env,stdio:'inherit',shell:false});
+   if(stageId==='browser'){
+    record.browserArtifacts.status='executed';
+    try{record.browserArtifacts.report=browserReportIdentity(browser.reportFile);}
+    catch(error){
+     record.browserArtifacts.reportError=String(error.message??error);
+     if(result.status===0&&!result.error&&!result.signal)return {...result,error:Error('Browser stage returned success without a retained report: '+record.browserArtifacts.reportError)};
+    }
+   }
+   return result;
   }}));
   if(!record.failedStage){
    try{
     verify();
     if(!receiptBytes||digest(await readFile(pinnedReceipt))!==receiptDigest)throw Error('Detached receipt absent or changed');
+    const observed=browserReportIdentity(browser.reportFile);
+    if(observed.sha256!==record.browserArtifacts.report?.sha256||observed.bytes!==record.browserArtifacts.report?.bytes)throw Error('Browser report changed after execution');
     const {pages,assets}=await readReleaseAssets(resolve(root,'dist'));
     verify();
     record.evidence={pages,assets:[...assets].map(([path,v])=>({path,...v}))};
