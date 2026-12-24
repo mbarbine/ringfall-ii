@@ -150,20 +150,47 @@ test("GPU arena can end an existing bout after an unexpected update lock",async(
     "End bout must remain outside the settings container made inert by an update lock");
 });
 
-test("exhibition immediately denies every update/download idle query without trusting unrelated workers",async()=>{
+test("exhibition waits for admission once, then retains busy ownership including paused show work",async()=>{
   const source=await readFile(new URL("../src/exhibition.js",import.meta.url),"utf8");
-  const prefix=source.slice(0,source.indexOf("const $ =")).replace(/^import .*;\n/gm,"");
-  const worker=new Node(),origin="https://game.test",votes=[];
-  vm.runInNewContext(prefix,{navigator:{serviceWorker:worker},URL,location:{origin}},{filename:"exhibition-pwa-participation.js"});
-  for(const purpose of ["activate","download","install","clear"]) {
-    await worker.emit("message",{source:{scriptURL:origin+"/sw.js"},data:{type:"FRWF_PWA_IDLE_QUERY",purpose,token:purpose},
-      ports:[{postMessage:value=>votes.push({...value}),close(){}}]});
-  }
-  assert.deepEqual(votes,["activate","download","install","clear"].map(token=>({safe:false,token})));
-  for(const scriptURL of ["https://other.test/sw.js",origin+"/unrelated.js",undefined])
-    await worker.emit("message",{source:{scriptURL},data:{type:"FRWF_PWA_IDLE_QUERY",token:"untrusted"},ports:[{postMessage:()=>votes.push("invalid")} ]});
-  assert.equal(votes.length,4);
+  const prefix=source.slice(0,source.indexOf("const $ =")).replace(/^import .*;\n/gm,"").replaceAll("import.meta.env.PROD","true");
+  const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
+  let options,admitted,starts=0,refreshes=0,recoveries=0,reloads=0;
+  const pwa={whenReady:action=>{admitted=action;},refresh:()=>refreshes++,recoverPending:()=>recoveries++,reload:()=>reloads++};
+  const context=vm.createContext({document:{querySelector:node,getElementById:node},
+    createPwaController:value=>{options=value;return pwa;},start:()=>starts++});
+  vm.runInContext(prefix,context,{filename:"exhibition-pwa-participation.js"});
+  vm.runInContext(source.slice(source.lastIndexOf("pwa.whenReady(")),context);
+  assert.equal(starts,0);assert(options.isIdle());
+  options.onUpdateLock(true);assert(node("main").inert);assert(node("footer").inert);
+  options.onState({admission:"checking"});assert.equal(node("pwa-show-status").textContent,"Checking offline work…");
+  await node("pwa-show-recover").emit("click");await node("pwa-show-reload").emit("click");
+  assert.equal(recoveries,1);assert.equal(reloads,1);
+  options.onUpdateLock(false);admitted();assert.equal(starts,1);assert.equal(refreshes,1);assert.equal(options.isIdle(),false);
+  assert.equal(node("main").inert,false);assert.equal(node("footer").inert,false);
   const html=await readFile(new URL("../exhibition.html",import.meta.url),"utf8");
   assert.match(html,/aria-labelledby="pwa-session-heading"/);
   assert.match(html,/<a href="\/">Return to the Match desk<\/a>/);
+});
+
+test("the real main entry retains every cold URL route until admission without changing route precedence",async()=>{
+  const source=await readFile(new URL("../src/main.js",import.meta.url),"utf8");
+  const at=source.indexOf("pwa.whenReady(()=>{",source.indexOf("pwa=attachPwa("));
+  const dispatch=source.slice(at,source.indexOf("deskPrefetch=createDeskPrefetch",at));
+  const room="12345678-1234-1234-1234-123456789abc";
+  for(const [search,expected] of [["?quick=1","quick"],["?quick=tag","quick"],["?gym=lesson","play"],
+    ["?room="+room+"&quick=1","online"],["?film=scene","reel"],["?quick=royal","play"],
+    ["?quick=rush","play"],["?wild=levels","play"],["?wild=1","wild"],["",null]]) {
+    const calls=[];let ready;
+    vm.runInNewContext(dispatch,{pwa:{whenReady:action=>{ready=action;}},location:{search},URLSearchParams,
+      gymLessons:[{id:"lesson"}],scenes:["scene"],layouts:["tag"],
+      online:value=>calls.push(["online",value]),play:value=>calls.push(["play",value]),
+      gymOptions:lesson=>({lesson:lesson.id}),openReel:value=>calls.push(["reel",value]),
+      card:()=>({format:"singles"}),blockParty:card=>({...card,royal:true}),wildCard:()=>calls.push(["wild"]),
+      quickMatch:value=>calls.push(["quick",value])},{filename:"main-cold-route.js"});
+    assert.equal(calls.length,0,search);assert(ready);ready();
+    assert.equal(calls.length,expected?1:0,search);if(expected)assert.equal(calls[0][0],expected,search);
+    if(search==="?gym=lesson")assert.equal(calls[0][1].lesson,"lesson");
+    if(search==="?quick=rush")assert.equal(calls[0][1].opening,"rush");
+    if(search==="?wild=levels")assert.equal(calls[0][1].contract,"levels");
+  }
 });

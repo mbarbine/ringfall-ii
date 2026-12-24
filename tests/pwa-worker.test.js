@@ -25,15 +25,18 @@ const manifest={schema:1,build,assets,shell,documents:{"/":"/index.html","/index
   shellBytes:assets.filter(item=>shell.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)};
 
 function harness(options={}) {
-  const handlers=new Map(),cacheMaps=new Map(),network=[],messages=[],clients=[];
+  const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
   let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null;
-  const state={skipError:false,active:options.active??false,matchAllHook:null,now:null};
+  const state={skipError:false,skipWaitHook:null,active:options.active??false,matchAllHook:null,now:null};
   function client(id="first",safe=true,url=origin+"/") {
-    const result={id,url,type:"window",safe,reply:true,
+    const result={id,url,type:"window",safe,reply:true,completion:true,barrier:null,replyBarrier:true,
       postMessage(message,ports=[]) {
         messages.push({client:id,...structuredClone(message)});
         if(message.type==="FRWF_PWA_IDLE_QUERY"&&result.reply)
-          ports[0].postMessage({safe:typeof result.safe==="function"?result.safe(message):result.safe,token:message.token});
+          ports[0].postMessage({safe:typeof result.safe==="function"?result.safe(message):result.safe,token:message.token,
+            ...(message.completionRequired&&result.completion?{completion:true}:{})});
+        if(message.type==="FRWF_PWA_BARRIER_QUERY"&&result.replyBarrier)
+          ports[0].postMessage({token:message.token,blocked:!!result.barrier,operation:result.barrier===true?null:result.barrier});
       }};
     clients.push(result);return result;
   }
@@ -47,6 +50,7 @@ function harness(options={}) {
         async match(key){return values.get(typeof key==="string"?key:key.url)?.clone();},
         async put(key,value){if(cachePutError)throw new DOMException("full","QuotaExceededError");values.set(typeof key==="string"?key:key.url,value.clone());},
         async delete(key){return values.delete(typeof key==="string"?key:key.url);},
+        async keys(){return [...values.keys()].map(key=>new Request(key));},
       };
     },
     async keys(){return [...cacheMaps.keys()];},
@@ -55,7 +59,7 @@ function harness(options={}) {
   const self={__FRWF_PWA_MANIFEST__:structuredClone(manifest),location:new URL(origin+"/sw.js"),
     registration:{scope:origin+"/",get active(){return state.active?{}:null;}},
     clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async claim(){claimCount++;}},
-    async skipWaiting(){skipCount++;if(state.skipError)throw Error("activation failed");},
+    async skipWaiting(){skipCount++;if(state.skipWaitHook)await state.skipWaitHook();if(state.skipError)throw Error("activation failed");},
     addEventListener(name,handler){handlers.set(name,handler)},
   };
   const fetch=async input=>{
@@ -105,6 +109,95 @@ test("installation caches exact core only and never auto-activates or claims act
   assert(result.ok);assert(result.status.shellReady);assert(!result.status.ready);
   assert.equal(result.status.completed,shell.length);
   assert.equal(result.status.bytes,manifest.shellBytes);
+});
+
+test("late admission acquires its barrier before exact clear or activation completion, including completion before acknowledgement",async()=>{
+  for(const purpose of ["clear","activate"])for(const timing of ["before-ack","after-ack"]) {
+    const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
+    let entered,finish;const started=new Promise(resolve=>{entered=resolve});
+    const hold=()=>new Promise(resolve=>{finish=resolve;entered();});
+    if(purpose==="clear")h.cacheDeleteHook=hold;else h.state.skipWaitHook=hold;
+    const task=h.beginMessage(purpose==="clear"?"FRWF_PWA_CLEAR":"FRWF_PWA_ACTIVATE");await started;
+    const original=h.messages.find(message=>message.purpose===purpose);
+    h.first.barrier={purpose,token:original.token,execution:original.execution};
+    const late=h.client("late");late.reply=false;let acknowledge;
+    const post=late.postMessage;
+    late.postMessage=(message,ports)=>{post(message,ports);if(message.type==="FRWF_PWA_IDLE_QUERY")
+      acknowledge=()=>ports[0].postMessage({safe:true,token:message.token,completion:true});};
+    const joining=h.beginMessage("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}});
+    assert(acknowledge);assert.equal(joining.replies.length,0);
+    if(timing==="before-ack"){finish();await new Promise(resolve=>setImmediate(resolve));}
+    acknowledge();const admitted=await joining.promise;assert(admitted.admission.ready);assert(admitted.admission.compatible);
+    if(timing==="after-ack")finish();await task.promise;
+    const terminal=purpose==="clear"?"FRWF_PWA_UPDATE_RELEASE":"FRWF_PWA_UPDATE_COMMIT";
+    assert(h.messages.some(message=>message.client==="late"&&message.type===terminal&&message.token===original.token&&message.execution===original.execution),purpose+" "+timing);
+  }
+});
+
+test("a late participant is released when joining changes the original idle vote",async()=>{
+  const h=harness();await h.install();let deny,entered;
+  const began=new Promise(resolve=>{entered=resolve});const post=h.first.postMessage;h.first.reply=false;
+  h.first.postMessage=(message,ports)=>{post(message,ports);if(message.type==="FRWF_PWA_IDLE_QUERY"){
+    deny=()=>ports[0].postMessage({safe:false,token:message.token,completion:true});entered();
+  }};
+  const clearing=h.beginMessage("FRWF_PWA_CLEAR");await began;
+  const late=h.client("late");
+  const admitted=await h.send("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}});
+  assert(admitted.admission.ready);deny();assert.equal((await clearing.promise).ok,false);
+  assert(h.messages.some(message=>message.client==="late"&&message.type==="FRWF_PWA_UPDATE_RELEASE"));
+});
+
+test("restarted-worker admission waits for surviving maintenance barriers while ordinary busy peers remain admissible",async()=>{
+  for(const purpose of ["clear","activate"]) {
+    const h=harness();await h.install();const late=h.client("late");
+    h.first.safe=false;h.first.barrier={purpose,token:"retired-operation",execution:"retired-execution"};
+    let result=await h.send("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}});
+    assert.equal(result.admission.ready,false,purpose);
+    assert.equal(h.skipCount,0,"checking must not retry activation");
+    h.first.barrier=null;
+    result=await h.send("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}});
+    assert(result.admission.ready,"a busy match without maintenance does not block a separate window");
+    h.first.replyBarrier=false;
+    assert.equal((await h.send("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}})).admission.ready,false);
+  }
+});
+
+test("admitted participants retain failed recovery barriers across retries and receive eventual verified completion",async()=>{
+  for(const purpose of ["clear","activate"]) {
+    const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");let entered,finish;
+    const started=new Promise(resolve=>{entered=resolve});
+    const hold=()=>new Promise((resolve,reject)=>{finish=purpose==="clear"?()=>reject(Error("Delayed removal failed")):resolve;entered();});
+    if(purpose==="clear")h.cacheDeleteHook=hold;else {h.state.skipWaitHook=hold;h.state.skipError=true;}
+    const identity={purpose,token:"retired-token",execution:"retired-execution"};
+    const retry=h.send("FRWF_PWA_RECOVER",{data:identity});await started;
+    const late=h.client("late");
+    const joined=await h.send("FRWF_PWA_STATUS",{from:late,data:{admission:true,modules:[origin+"/assets/main.js"]}});
+    assert(joined.admission.ready);finish();assert.equal((await retry).ok,false);
+    h.first.safe=false;
+    assert.equal((await h.send("FRWF_PWA_RECOVER",{data:{...identity,execution:joined.execution}})).ok,false);
+    assert(!h.messages.some(message=>message.client==="late"&&message.type==="FRWF_PWA_UPDATE_RELEASE"),purpose);
+    assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).ok,false);
+    h.first.safe=true;h.cacheDeleteHook=null;h.state.skipWaitHook=null;h.state.skipError=false;
+    const success=await h.send("FRWF_PWA_RECOVER",{data:{...identity,execution:joined.execution}});
+    assert(success.ok,purpose);assert.equal(success.operation.state,purpose==="clear"?"interrupted":"committed");
+    assert(h.messages.some(message=>message.client==="late"&&message.type===(purpose==="clear"?"FRWF_PWA_UPDATE_RELEASE":"FRWF_PWA_UPDATE_COMMIT")),purpose);
+  }
+});
+
+test("optional removal inventory includes nonempty previous builds without inflating current readiness",async()=>{
+  const h=harness();await h.install();
+  const oldName="frwf2-assets-aaaaaaaaaaaaaaaaaaaaaaaa";
+  await h.caches.open(oldName);
+  await (await h.caches.open("unrelated-cache")).put(origin+"/other",new Response("unrelated"));
+  let result=await h.send("FRWF_PWA_STATUS");
+  assert.equal(result.status.removable,false,"empty optional caches and unrelated caches do not offer removal");
+  await (await h.caches.open(oldName)).put(origin+"/old-model.glb",new Response("old pack"));
+  result=await h.send("FRWF_PWA_STATUS");
+  assert.equal(result.status.removable,true);
+  assert.equal(result.status.completed,shell.length);assert.equal(result.status.bytes,manifest.shellBytes);
+  assert.equal(result.status.ready,false);
+  result=await h.send("FRWF_PWA_CLEAR");assert.equal(result.status.removable,false);
+  assert(h.cacheMaps.has("unrelated-cache"));
 });
 
 test("known app navigations stay on the installed build even when the network deploy changes",async()=>{
@@ -194,6 +287,37 @@ test("explicit cancellation aborts the in-flight download and leaves readiness f
   assert(result.ok);assert.equal(result.reason,"canceled");assert(!result.status.ready);assert(!result.status.downloading);
 });
 
+test("identified cancellation waits for the owning transfer and cannot cancel a later or another client's job",async()=>{
+  const h=harness();await h.install();const other=h.client("other");
+  const execution=(await h.send("FRWF_PWA_STATUS")).execution;
+  async function begin(requestId) {
+    let entered,finish;const started=new Promise(resolve=>{entered=resolve});let aborted=false;
+    h.networkHook=request=>new Promise((_resolve,reject)=>{
+      request.signal.addEventListener("abort",()=>{aborted=true;finish=()=>reject(new DOMException("canceled","AbortError"));},{once:true});
+      entered();
+    });
+    const task=h.beginMessage("FRWF_PWA_DOWNLOAD",{data:{requestId}});await started;
+    return {task,get aborted(){return aborted;},finish:()=>finish()};
+  }
+  const first=await begin("first-download");
+  for(const options of [{from:other,data:{requestId:"first-download",execution}},
+    {data:{requestId:"unknown",execution}},{data:{requestId:null}},{data:{requestId:"first-download",execution:"retired-execution"}}]) {
+    await h.send("FRWF_PWA_CANCEL",options);assert.equal(first.aborted,false);
+  }
+  let settled=false;
+  const cancellation=h.send("FRWF_PWA_CANCEL",{data:{requestId:"first-download",execution}}).then(value=>{settled=true;return value;});
+  assert(first.aborted);await new Promise(resolve=>setImmediate(resolve));assert.equal(settled,false);
+  assert(!h.messages.some(message=>message.type==="FRWF_PWA_DOWNLOAD_FINISHED"));
+  first.finish();const canceled=await cancellation;await first.task.promise;
+  assert.equal(canceled.operation.state,"finished");assert.equal(canceled.operation.requestId,"first-download");
+  assert.equal(canceled.status.downloading,false);
+  const next=await begin("next-download");
+  const stale=await h.send("FRWF_PWA_CANCEL",{data:{requestId:"first-download",execution}});
+  assert.equal(stale.operation.state,"finished");assert.equal(next.aborted,false);assert(stale.status.downloading);
+  const stop=h.send("FRWF_PWA_CANCEL",{data:{requestId:"next-download",execution}});
+  assert(next.aborted);next.finish();await stop;await next.task.promise;
+});
+
 test("quota failure retains the complete shell and produces an honest resumable failure",async()=>{
   const h=harness();await h.install();h.cachePutError=true;
   const result=await h.send("FRWF_PWA_DOWNLOAD");
@@ -262,6 +386,44 @@ test("failed skipWaiting releases client leases without committing a stranded re
   assert(!h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_COMMIT"));
 });
 
+test("a delayed skipWaiting remains pending until its exact activation finishes",async()=>{
+  const h=harness();await h.install();let entered,release;
+  const started=new Promise(resolve=>{entered=resolve});
+  h.state.skipWaitHook=()=>new Promise(resolve=>{release=resolve;entered();});
+  const task=h.beginMessage("FRWF_PWA_ACTIVATE");await started;
+  const query=h.messages.find(message=>message.purpose==="activate");
+  assert(query.completionRequired);assert.equal(h.skipCount,1);
+  const identity={purpose:"activate",token:query.token,execution:query.execution};
+  assert.equal((await h.send("FRWF_PWA_RECOVER",{data:identity})).operation.state,"pending");
+  assert.equal((await h.send("FRWF_PWA_RECOVER",{data:{...identity,token:"unrelated"}})).operation.state,"unknown");
+  assert(!h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"||message.type==="FRWF_PWA_UPDATE_COMMIT"));
+  release();assert((await task.promise).ok);
+  const finished=await h.send("FRWF_PWA_RECOVER",{data:identity});
+  assert.equal(finished.operation.state,"committed");assert.equal(h.skipCount,1);
+  assert(h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_COMMIT"&&message.token===query.token&&message.execution===query.execution));
+});
+
+test("activation requires completion-capable clients, and restart recovery must finish a new activation boundary",async()=>{
+  const previous=harness();await previous.install();
+  const previousExecution=(await previous.send("FRWF_PWA_STATUS")).execution;
+  const h=harness({cacheMaps:previous.cacheMaps});h.first.completion=false;
+  const legacy=await h.send("FRWF_PWA_ACTIVATE");
+  assert(!legacy.ok);assert.match(legacy.error,/close every FRWF2 window, then reopen/);assert.equal(h.skipCount,0);
+  const identity={purpose:"activate",token:"retired-activation",execution:previousExecution};
+  for(let attempt=0;attempt<2;attempt++) {
+    assert.equal((await h.send("FRWF_PWA_RECOVER",{data:identity})).ok,false);
+    assert.equal(h.skipCount,0,"an unsuccessful retry cannot certify the retired activation");
+  }
+  h.first.completion=true;
+  let entered,release,settled=false;const started=new Promise(resolve=>{entered=resolve});
+  h.state.skipWaitHook=()=>new Promise(resolve=>{release=resolve;entered();});
+  const recovery=h.send("FRWF_PWA_RECOVER",{data:identity}).then(value=>{settled=true;return value;});
+  await started;assert.equal(settled,false);assert.equal(h.skipCount,1);
+  assert.equal(h.messages.filter(message=>message.purpose==="activate").at(-1).token,identity.token);
+  release();const result=await recovery;
+  assert(result.ok);assert.equal(result.operation.state,"committed");assert.notEqual(result.execution,previousExecution);
+});
+
 test("an active old-worker download is represented by a busy client and blocks waiting activation",async()=>{
   const waiting=harness();await waiting.install();
   waiting.first.safe=message=>message.purpose!=="activate";
@@ -284,8 +446,9 @@ test("removal snapshots existing optional generations before asking for client l
   const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
   const previous="frwf2-assets-aaaaaaaaaaaaaaaaaaaaaaaa",later="frwf2-assets-bbbbbbbbbbbbbbbbbbbbbbbb";
   await h.caches.open(previous);
+  let enumerations=0;
   h.caches.keys=async()=>{
-    assert(!h.messages.some(message=>message.purpose==="clear"),"enumeration must not spend the client lease");
+    if(enumerations++===0)assert(!h.messages.some(message=>message.purpose==="clear"),"enumeration must not spend the client lease");
     return [...h.cacheMaps.keys()];
   };
   h.first.safe=message=>{
@@ -325,7 +488,7 @@ test("a delayed deletion settles before completion and stops further scheduling 
   const query=h.messages.find(message=>message.purpose==="clear");
   assert(h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"&&message.token===query.token));
   assert.deepEqual(h.messages.filter(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"),
-    [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId:"bounded-clear"}]);
+    [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId:"bounded-clear",execution:result.execution,clientId:"first"}]);
 });
 
 test("identified removal results complete before status reads, including failures before a lease",async()=>{
@@ -346,7 +509,7 @@ test("identified removal results complete before status reads, including failure
     assert.equal(result.ok,stage==="success",stage);assert(scans.length>0,stage);
     assert(scans.every(Boolean),"completion must precede status enumeration after "+stage);
     assert.deepEqual(h.messages.filter(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"),
-      [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId}],stage);
+      [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId,execution:result.execution,clientId:"first"}],stage);
     const query=h.messages.find(message=>message.purpose==="clear");
     if(query)assert(h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"&&message.token===query.token),stage);
   }
@@ -360,9 +523,9 @@ test("removal identifiers are optional and bounded before any cache mutation",as
   }
   assert(!h.messages.some(message=>message.purpose==="clear"||message.type==="FRWF_PWA_CLEAR_FINISHED"));
   const requestId="x".repeat(160);
-  assert((await h.send("FRWF_PWA_CLEAR",{data:{requestId}})).ok);
+  const result=await h.send("FRWF_PWA_CLEAR",{data:{requestId}});assert(result.ok);
   assert.deepEqual(h.messages.filter(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"),
-    [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId}]);
+    [{client:"first",type:"FRWF_PWA_CLEAR_FINISHED",requestId,execution:result.execution,clientId:"first"}]);
   h.messages.length=0;
   assert((await h.send("FRWF_PWA_CLEAR")).ok);
   assert(!h.messages.some(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"));
@@ -378,6 +541,71 @@ test("a closed completion recipient does not turn successful removal into a fail
   };
   const result=await h.send("FRWF_PWA_CLEAR",{data:{requestId:"closed-window"}});
   assert(result.ok);assert.equal(attempted,1);assert(result.status.shellReady);assert(!result.status.ready);
+});
+
+test("clear recovery identifies a pending or completed transaction without allowing conflicting work",async()=>{
+  const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");const other=h.client("other");
+  let entered,release;const started=new Promise(resolve=>{entered=resolve});
+  h.cacheDeleteHook=()=>new Promise(resolve=>{release=resolve;entered();});
+  const clear=h.beginMessage("FRWF_PWA_CLEAR",{data:{requestId:"owned-clear"}});await started;
+  const query=h.messages.find(message=>message.purpose==="clear");
+  const identity={purpose:"clear",requestId:"owned-clear",token:query.token,execution:query.execution};
+  const pending=await h.send("FRWF_PWA_RECOVER",{data:identity});assert.equal(pending.operation.state,"pending");
+  for(const data of [{...identity,token:"different"},{...identity,requestId:"different"}])
+    assert.equal((await h.send("FRWF_PWA_RECOVER",{data})).operation.state,"unknown");
+  assert.equal((await h.send("FRWF_PWA_RECOVER",{from:other,data:identity})).operation.state,"unknown");
+  for(const type of ["FRWF_PWA_DOWNLOAD","FRWF_PWA_CLEAR","FRWF_PWA_ACTIVATE"])
+    assert.equal((await h.send(type)).ok,false,type);
+  assert(!h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"));
+  release();assert((await clear.promise).ok);
+  assert.equal((await h.send("FRWF_PWA_RECOVER",{data:identity})).operation.state,"finished");
+  assert.equal((await h.send("FRWF_PWA_RECOVER",{data:{...identity,token:"different"}})).operation.state,"unknown");
+  const peer=await h.send("FRWF_PWA_RECOVER",{from:other,data:{purpose:"clear",token:query.token,execution:query.execution}});
+  assert.equal(peer.operation.state,"finished");assert.equal(peer.status.removable,false);
+});
+
+test("restart recovery reconsents, awaits removal and verifies the surviving shell before reporting interruption",async()=>{
+  const previous=harness();await previous.install();await previous.send("FRWF_PWA_DOWNLOAD");
+  const previousExecution=(await previous.send("FRWF_PWA_STATUS")).execution;
+  const h=harness({cacheMaps:previous.cacheMaps});
+  let entered,release;const started=new Promise(resolve=>{entered=resolve});
+  h.cacheDeleteHook=()=>new Promise(resolve=>{release=resolve;entered();});
+  let settled=false;
+  const task=h.send("FRWF_PWA_RECOVER",{data:{purpose:"clear",requestId:"lost-clear",token:"held-clear-token",execution:previousExecution}})
+    .then(value=>{settled=true;return value;});
+  await started;
+  assert.equal(settled,false,"a different execution identity alone cannot complete recovery");
+  const query=h.messages.find(message=>message.purpose==="clear");
+  assert.equal(query.token,"held-clear-token");assert.equal(query.completionRequired,true);
+  assert.notEqual(query.execution,previousExecution);
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).ok,false);
+  release();const result=await task;
+  assert(result.ok);assert.equal(result.operation.state,"interrupted");assert.equal(result.operation.token,"held-clear-token");
+  assert.equal(result.status.removable,false);assert.equal(result.status.completed,shell.length);
+  assert(result.status.shellReady);assert(!result.status.ready);
+});
+
+test("clear refuses older clients that cannot retain a completion barrier",async()=>{
+  const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
+  h.first.completion=false;let deletes=0;h.cacheDeleteHook=async()=>{deletes++;};
+  const result=await h.send("FRWF_PWA_CLEAR");
+  assert(!result.ok);assert.match(result.error,/close every FRWF2 window, then reopen/);
+  assert.equal(deletes,0);assert(result.status.ready);
+  assert(h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"));
+});
+
+test("failed restart removal retries never count as the retired operation's completion",async()=>{
+  const previous=harness();await previous.install();await previous.send("FRWF_PWA_DOWNLOAD");
+  const previousExecution=(await previous.send("FRWF_PWA_STATUS")).execution;
+  const h=harness({cacheMaps:previous.cacheMaps});h.first.safe=false;
+  const identity={purpose:"clear",token:"retired-removal",execution:previousExecution};
+  for(let attempt=0;attempt<2;attempt++) {
+    const result=await h.send("FRWF_PWA_RECOVER",{data:identity});
+    assert(!result.ok);assert(result.status.ready);
+  }
+  h.first.safe=true;
+  const recovered=await h.send("FRWF_PWA_RECOVER",{data:identity});
+  assert(recovered.ok);assert.equal(recovered.operation.state,"interrupted");assert(!recovered.status.removable);
 });
 
 test("new downloads cannot race the deletion transaction",async()=>{

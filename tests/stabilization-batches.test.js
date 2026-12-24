@@ -84,6 +84,39 @@ test('F08 AV cannot disappear, be duplicated, or be replaced by a different batc
   rejects(receipt => { receipt.batches[8].status = 'accepted, pending user testing'; receipt.batches[8].checks = {}; }, 'references-missing');
 });
 
+test('U18 engineering evidence is explicit in F09 and missing PWA accounting holds F10', () => {
+  const required = ['pwa-automated-contracts', 'pwa-browser-lifecycle'];
+  const integration = contract.batches.find(batch => batch.id === 'F09');
+  assert.deepEqual(integration.checks.filter(check => check.id.startsWith('pwa-')).map(check => check.id), required);
+  for (const id of required) {
+    const result = rejects(receipt => { delete receipt.batches.find(batch => batch.id === 'F09').checks[id]; }, 'references-missing');
+    assert.equal(result.batches.find(batch => batch.id === 'F09').status, 'not accepted');
+    assert.equal(result.batches.find(batch => batch.id === 'F10').status, 'not accepted');
+    assert.ok(result.issues.some(issue => issue.code === 'handoff-dependencies'));
+    assert.equal(result.userTesting, 'pending');
+    assert.equal(result.physicalDeviceTesting, 'pending');
+    assert.equal(result.releaseApproval, 'pending');
+  }
+});
+
+test('PWA build/component and browser evidence retain their distinct required layers and scope', () => {
+  for (const refs of [['fixture-source'], ['fixture-component']]) {
+    rejects(receipt => { receipt.batches.find(batch => batch.id === 'F09').checks['pwa-automated-contracts'] = refs; }, 'layer-missing');
+  }
+  rejects(receipt => { receipt.batches.find(batch => batch.id === 'F09').checks['pwa-browser-lifecycle'] = ['fixture-component']; }, 'layer-missing');
+  rejects(receipt => {
+    const browser = receipt.evidence.find(item => item.layer === 'browser');
+    browser.scope.checks = browser.scope.checks.filter(id => id !== 'pwa-browser-lifecycle');
+  }, 'reference-scope', true);
+});
+
+test('PWA failures, skips and missing measurements cannot be hidden by aggregate stage passes', () => {
+  for (const metric of ['pwaContractFailures', 'pwaContractSkipped', 'pwaBrowserFailures', 'pwaBrowserSkipped']) {
+    rejects(receipt => { for (const item of receipt.evidence) item.metrics[metric] = 1; }, 'metric');
+    rejects(receipt => { for (const item of receipt.evidence) delete item.metrics[metric]; }, 'metric');
+  }
+});
+
 test('receipt, individual evidence, stages and verified source must pin the candidate', () => {
   rejects(receipt => { receipt.revision = 'd'.repeat(40); }, 'receipt-revision', true);
   rejects(receipt => { receipt.evidence[0].revision = 'd'.repeat(40); }, 'evidence-revision', true);

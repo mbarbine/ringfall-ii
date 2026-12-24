@@ -3299,29 +3299,31 @@ pwa=attachPwa({
   onLaunch:url=>location.assign(url),
 });
 if(gameplayEvidence)Object.defineProperty(window,"frwfPwaEvidence",{value:()=>pwa.snapshot()});
-const request=new URLSearchParams(location.search);
-const requestedQuick=request.get("quick");
-const requestedGym=gymLessons.find(l=>l.id===request.get("gym"));
-const invite = request.get("room");
-if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
-else if(requestedGym)play(gymOptions(requestedGym));
-else if(scenes.includes(request.get("film")))openReel(request.get("film"),request);
-else if(requestedQuick==="royal")play(blockParty(card("singles")));
-else if(requestedQuick==="rush")
-  play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
-    format:"brawl",closeStart:true,opening:"rush"});
-else if(request.get("wild")==="levels")
-  play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"backstage",
-    format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});
-else if(request.get("wild")==="1")wildCard();
-else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
+pwa.whenReady(()=>{
+  const request=new URLSearchParams(location.search);
+  const requestedQuick=request.get("quick");
+  const requestedGym=gymLessons.find(l=>l.id===request.get("gym"));
+  const invite = request.get("room");
+  if (invite && /^[0-9a-f-]{36}$/.test(invite)) online(invite);
+  else if(requestedGym)play(gymOptions(requestedGym));
+  else if(scenes.includes(request.get("film")))openReel(request.get("film"),request);
+  else if(requestedQuick==="royal")play(blockParty(card("singles")));
+  else if(requestedQuick==="rush")
+    play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"dome",
+      format:"brawl",closeStart:true,opening:"rush"});
+  else if(request.get("wild")==="levels")
+    play({...card("singles"),ids:["chad","mondo"],designs:[null,null],venue:"backstage",
+      format:"brawl",contract:"levels",closeStart:true,opening:"pocket"});
+  else if(request.get("wild")==="1")wildCard();
+  else if(requestedQuick==="1" || layouts.includes(requestedQuick))quickMatch(requestedQuick);
+});
 deskPrefetch=createDeskPrefetch({
-  active:()=>screen==="desk"&&!document.hidden,
+  active:()=>screen==="desk"&&!document.hidden&&pwa.canNavigate(),
   loadRuntime:async()=>{
     await loadArena(currentRules);
     return (await import("./actor-sources.js")).prefetchActorSources;
   },
 });
-prefetchDesk();
+pwa.whenReady(prefetchDesk);
 setInterval(serviceInput, 8);
 requestAnimationFrame(frame);

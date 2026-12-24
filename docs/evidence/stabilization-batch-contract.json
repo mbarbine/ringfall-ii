@@ -1106,6 +1106,45 @@
             "replay"
           ],
           "criterion": "Existing room ownership, reconnect, ordering, rematch and recorded playback remain consistent; do not claim WAN or physical-device acceptance from local emulation."
+        },
+        {
+          "id": "pwa-automated-contracts",
+          "layers": [
+            "source",
+            "component"
+          ],
+          "criterion": "U18 engineering: pin the delivered build identity, complete original-byte inventory and required shell. Identify executed case IDs and source references for tests/pwa.test.js, tests/pwa-worker.test.js, tests/pwa-secondary.test.js and tools/tests/pwa-build.test.mjs; zero failure/skip counters alone are not execution evidence.",
+          "metrics": [
+            {
+              "name": "pwaContractFailures",
+              "operator": "eq",
+              "value": 0
+            },
+            {
+              "name": "pwaContractSkipped",
+              "operator": "eq",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "pwa-browser-lifecycle",
+          "layers": [
+            "browser"
+          ],
+          "criterion": "U18 engineering: identify actual case IDs and attached reports for desktop metadata/layout, narrow install fallback, complete original-quality offline reload with Kick start and frame progress, eviction/removal, multiwindow update and idle Render Lab/GPU Arena maintenance. Record each observation's scope; physical installation, device behavior, user testing and release approval remain pending.",
+          "metrics": [
+            {
+              "name": "pwaBrowserFailures",
+              "operator": "eq",
+              "value": 0
+            },
+            {
+              "name": "pwaBrowserSkipped",
+              "operator": "eq",
+              "value": 0
+            }
+          ]
         }
       ]
     },
@@ -1126,7 +1165,7 @@
           "layers": [
             "review"
           ],
-          "criterion": "Supply exact setups, inputs, visible results, timing, failure signs, evidence capture and follow-up questions in the candidate test guide."
+          "criterion": "Supply exact setups, inputs, visible results, timing, failure signs, evidence capture and follow-up questions in the candidate test guide. Include U18 engineering scope and the remaining named browser/OS installation and device checks without converting them into user or release approval."
         },
         {
           "id": "release-readiness",

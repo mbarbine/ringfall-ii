@@ -17,20 +17,24 @@ import {filmEditList} from "./film-edit-list.js";
 import {recordCanvas,videoFilename,chooseVideoType} from "./clip-video.js";
 import { sampleFrame } from "./broadcast.js";
 import { readReplayFX, writeReplayFX, replayPresentation, replayFXLabel, replayChapters, replayChapterAt } from "./replay-controls.js";
+import {createPwaController} from "./pwa.js";
 
-// A paused show still owns rendering, scouting, replay/export and possible XR work.
-// Participate promptly without granting an update a false idle state.
-function exhibitionPwaBusy(event) {
-  const data=event.data??{};
-  if(data.type!=="FRWF_PWA_IDLE_QUERY"||typeof data.token!=="string"||!data.token||data.token.length>=160)return;
-  try {
-    const worker=new URL(event.source?.scriptURL);
-    if(worker.origin!==location.origin||worker.pathname!=="/sw.js")return;
-    event.ports?.[0]?.postMessage({safe:false,token:data.token});
-    event.ports?.[0]?.close?.();
-  }catch{/* Unrecognized senders cannot control this active show. */}
-}
-navigator.serviceWorker?.addEventListener("message",exhibitionPwaBusy);
+// Once admitted, even a paused show owns rendering, replay/export and possible XR work.
+let showStarted=false;
+const pwa=createPwaController({production:import.meta.env.PROD,isIdle:()=>!showStarted,
+  onUpdateLock:locked=>{
+    document.querySelector("main").inert=locked;document.querySelector("footer").inert=locked;
+  },
+  onState:state=>{
+    document.getElementById("pwa-show-status").textContent=state.admission==="checking"?"Checking offline work…":state.error||state.message;
+    document.getElementById("pwa-show-recover").hidden=!state.recoveryAvailable;
+    document.getElementById("pwa-show-recover").disabled=state.recovering;
+    document.getElementById("pwa-show-reload").hidden=state.update!=="reload";
+    document.getElementById("pwa-show-reload").disabled=!state.reloadReady;
+  },
+});
+document.getElementById("pwa-show-recover").addEventListener("click",()=>{void pwa.recoverPending();});
+document.getElementById("pwa-show-reload").addEventListener("click",()=>pwa.reload());
 
 const $ = id => document.getElementById(id);
 const chapterBar = $("replay-chapters");
@@ -735,4 +739,4 @@ window.addEventListener("pagehide",()=>{videoRequest++;videoCapture?.handle.canc
 window.addEventListener("pageshow",event=>{
   if(event.persisted && continuous){if(!shared)scout();queueChange();}
 });
-start();
+pwa.whenReady(()=>{showStarted=true;pwa.refresh();void start();});
