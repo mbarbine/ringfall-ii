@@ -1,0 +1,188 @@
+{
+  "schema": "frwf2-cloth-sweep-program-reference-v1",
+  "baselineRevision": "327f84cda9ba915b60ba54eb21bdee5303df5395",
+  "baselineSweepSha256": "fedc6d970901b004bcdd38af4e04793eeaff3db183ae3b4d7949de0a154db3d8",
+  "scope": "Fixed synthetic baseline receipts: ordered feature/root/contact/pass values and complete final numeric buffers. Numbers are encoded as Float64 bytes, including signed zero.",
+  "references": {
+    "sewn-1": {
+      "semanticSha256": "1a00ffe2a97e6f4d5fba1f707ec89e1a3122e975de90b8da0894a97f4adaa778",
+      "outputSha256": "f7835e6677037bea2bc08f6174d9d8fd3e81c32588deac41fdf2e3898b5b827d",
+      "counts": {
+        "visit": 3,
+        "programVisit": 0,
+        "leaf": 0
+      }
+    },
+    "sewn-2": {
+      "semanticSha256": "ab83f0bff2d515fc4836ad274206a55e488c3ecd7e5861e88c2f349f87c2b326",
+      "outputSha256": "06c89d5357d5bb3c0c34d26d0c94a661084aeead03fc2b9ddeca73ddc22e0ac7",
+      "counts": {
+        "visit": 12,
+        "programVisit": 0,
+        "leaf": 3
+      }
+    },
+    "sewn-7": {
+      "semanticSha256": "a28d4c4424311e16c06bcab89a7ad059a948d9f73f5091e5aa44430c66c7da86",
+      "outputSha256": "f9c8e66ad6686b5d1fed4aa40308daae9d172e184175e39fa64485cc46d555da",
+      "counts": {
+        "visit": 147,
+        "programVisit": 0,
+        "leaf": 63
+      }
+    },
+    "sewn-16": {
+      "semanticSha256": "0f59b6d94a08760cf37e62bf49b54bd335d86c1b2f217b30b1008ab24ba6b33d",
+      "outputSha256": "edfcd69eb8a0fda9ce7da1ff5fcf5500a1e51bce5871ef32b95a65ed2d2fbfee",
+      "counts": {
+        "visit": 768,
+        "programVisit": 0,
+        "leaf": 360
+      }
+    },
+    "sewn-17": {
+      "semanticSha256": "df3bf361f3f2c89260ed2f96d5c7be2e8df68ea8ea3e87efc28920f82cdcfd0e",
+      "outputSha256": "60acf3bf186547f633e9e7e244e88f9b9845af8f251198b12ca81a1cff3dec56",
+      "counts": {
+        "visit": 867,
+        "programVisit": 0,
+        "leaf": 408
+      }
+    },
+    "sewn-33": {
+      "semanticSha256": "1d0360a75c46c62738691372c3d025cfc3f884548a0b68dd46821d06355a205e",
+      "outputSha256": "30aed8cce3bf5a21a14d66321d83a12a97197c725e0a9775982e4337c934b74a",
+      "counts": {
+        "visit": 3267,
+        "programVisit": 0,
+        "leaf": 1584
+      }
+    },
+    "mixed-4": {
+      "semanticSha256": "c13556d308d6857dca095d285b9c7f7a5b4a6a4062e4190f08c202468f70c1ea",
+      "outputSha256": "fbcbb263e912e1067cbe4897c4e9d6a5002d7b770f873557ea0ffe7e0425ad1b",
+      "counts": {
+        "visit": 324,
+        "programVisit": 0,
+        "leaf": 135
+      }
+    },
+    "mixed-9": {
+      "semanticSha256": "282ed66c7d46914b3873c6ba1952403e9cd7382abb0a44f6c8b54a4e3e40a2b7",
+      "outputSha256": "a6faf794d9279547860df4b97aa9ac9d9aad2e255dbdb99a68d6bb6306450863",
+      "counts": {
+        "visit": 1089,
+        "programVisit": 0,
+        "leaf": 495
+      }
+    },
+    "mixed-17": {
+      "semanticSha256": "f4315697932487ab27102b23423465728f21ac330c6f3f366816a240430a2dc8",
+      "outputSha256": "ce85d30f0cf71f5ea0eae38f70176e8d4e7bd4c23d2a9696c2cc12a6c5661250",
+      "counts": {
+        "visit": 3249,
+        "programVisit": 0,
+        "leaf": 1539
+      }
+    },
+    "disconnected-3": {
+      "semanticSha256": "a70a089fb0928b0aaaa2074c1fd7fe1f617c01ec4530e5c859feb424f60d21d1",
+      "outputSha256": "78bc296b4d98eeab0b7e994479d7e1a10dd5a668f4ec1d1a642f06131aa7533a",
+      "counts": {
+        "visit": 45,
+        "programVisit": 0,
+        "leaf": 15
+      }
+    },
+    "disconnected-7": {
+      "semanticSha256": "80553a5c935153467172994d4a49dc03a5f154e4f911dde8ff0f32b51a6e55da",
+      "outputSha256": "1ab28a78c0dada8001bec38dda0487f7666050abab657c7f3dadf3f8e297ecb2",
+      "counts": {
+        "visit": 245,
+        "programVisit": 0,
+        "leaf": 105
+      }
+    },
+    "disconnected-16": {
+      "semanticSha256": "20c3c370d993aad01c40ce2fe87e7ded60013d517e2a0880a2547a9901ab8a74",
+      "outputSha256": "6d8a0214506bbde1181585bd8bf67eddccbcc3564397241b713ad55056a99566",
+      "counts": {
+        "visit": 1280,
+        "programVisit": 0,
+        "leaf": 600
+      }
+    },
+    "disconnected-17": {
+      "semanticSha256": "2be7e3f0261ff90fdd89e067ce3911c31305c5bd2d5ab7a5198d8b65bd4004af",
+      "outputSha256": "e6e018108d6b1631f3c666374d15a0228c281a6348f0b69ae0810d03a9609fc6",
+      "counts": {
+        "visit": 1445,
+        "programVisit": 0,
+        "leaf": 680
+      }
+    },
+    "edge": {
+      "semanticSha256": "1384e845148387202583cd797c4d1ed6ce0676da7bcbd6b0d29df69cf0de1db6",
+      "outputSha256": "39a18cbaae28dffcc5fa72f82c2d6d5fbc9eb62acf9d56ad646970b1a725a1a1",
+      "counts": {
+        "visit": 48,
+        "programVisit": 0,
+        "leaf": 18
+      }
+    },
+    "coplanar": {
+      "semanticSha256": "418e01bd5e2b84e9570981694122982d2d3095f597561d2112c7fefd02505149",
+      "outputSha256": "662d91c078ec04af15ee01f333360dd3a8759ebfa7b6028504c05da3678e1a7d",
+      "counts": {
+        "visit": 48,
+        "programVisit": 0,
+        "leaf": 18
+      }
+    },
+    "pair-1-1": {
+      "semanticSha256": "3eac989239ad26657eb3ab8f3f60d341819db528c7b804b8cde2e9987719a059",
+      "outputSha256": "ad9e61e6f645b544b78ab4d13bd38f674ca973655ccab9e683c1e8c331fb783c",
+      "counts": {
+        "visit": 14,
+        "programVisit": 0,
+        "leaf": 8
+      }
+    },
+    "pair-3-5": {
+      "semanticSha256": "90f6eeb630a599368144a88fc32d8b74af18952c313c05c0c470505e010d6692",
+      "outputSha256": "b8e5fcef43b91d7172cc469c9acec21f859b7955354a0fe22ccdb40cc14dfdf4",
+      "counts": {
+        "visit": 334,
+        "programVisit": 0,
+        "leaf": 159
+      }
+    },
+    "pair-9-17": {
+      "semanticSha256": "9ecabf034820fe6839e2dd05bbab369e6f61508ddddd455a30c7e65f5b2b6ee3",
+      "outputSha256": "9bed7b4bd1f4580d9f82172f6ddd64fdebf9b0b84f0140cc1c994ad24b57946e",
+      "counts": {
+        "visit": 4160,
+        "programVisit": 0,
+        "leaf": 2046
+      }
+    },
+    "history": {
+      "semanticSha256": "9329c08f773629a3ca1ffecc6c02e24a4aac1669937a40161a407a3d1abf21ec",
+      "outputSha256": "b778243f8d3dabed69e9b60bb0c68ad3106f8b10e8225adc90e324c4fee5bd89",
+      "counts": {
+        "visit": 28,
+        "programVisit": 0,
+        "leaf": 7
+      }
+    },
+    "invalid-rep-fallback": {
+      "semanticSha256": "b8947e4d26c575e01132534fba185c32c9907d46be64994ce6ef1ab9ef57e83b",
+      "outputSha256": "a892d3597f87b4ddddf946610670f837438f8a9cf8c2f67a1b1c89f1b1e1c833",
+      "counts": {
+        "visit": 12,
+        "programVisit": 0,
+        "leaf": 3
+      }
+    }
+  }
+}

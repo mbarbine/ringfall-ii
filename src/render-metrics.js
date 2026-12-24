@@ -1,0 +1,103 @@
+// src/render-metrics.js
+// Optional, bounded observation of the complete presentation, never a quality controller.
+const fields=['calls','triangles','points','lines'];
+const SAMPLE_EVERY=6,MAX_PENDING=2,MAX_AGE=120,WINDOW=60;
+
+export function createRenderMetrics(renderer){
+  const info=renderer.info;
+  let gl,extension=null,status='unavailable',closed=false,sequence=0,active=null;
+  let before=null,autoReset=null,latest=null,rendererLabel=null;
+  const pending=[],samples=[];
+  try{
+    gl=renderer.getContext?.();
+    extension=gl?.getExtension('EXT_disjoint_timer_query_webgl2')??null;
+    if(extension)status='pending';
+  }catch{status='unavailable';}
+  try{
+    // Read the opt-in context label once; blocked identity must not disable timing.
+    const debug=gl?.getExtension('WEBGL_debug_renderer_info');
+    const value=debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+    if(typeof value==='string')rendererLabel=value.replace(/[^\x20-\x7e]/g,'').trim().slice(0,128)||null;
+  }catch{}
+
+  function remove(query){try{gl.deleteQuery(query);}catch{}}
+  function clearPending(){for(const row of pending)remove(row.query);pending.length=0;}
+  function fail(reason){
+    if(active){try{gl.endQuery(extension.TIME_ELAPSED_EXT);}catch{}remove(active);active=null;}
+    clearPending();samples.length=0;extension=null;status=reason;
+  }
+  function poll(){
+    if(!extension)return false;
+    if(gl.isContextLost()){fail('context lost');return false;}
+    while(pending.length&&sequence-pending[0].at>MAX_AGE){
+      remove(pending.shift().query);samples.length=0;status='timed out';
+    }
+    // Read availability first. A result is never requested while the GPU is busy.
+    const ready=pending[0]&&gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE);
+    if(gl.getParameter(extension.GPU_DISJOINT_EXT)){
+      clearPending();samples.length=0;status='disjoint';return false;
+    }
+    if(ready){
+      const row=pending.shift(),ns=gl.getQueryParameter(row.query,gl.QUERY_RESULT);
+      remove(row.query);
+      if(Number.isFinite(ns)&&ns>=0){
+        samples.push(ns/1e6);if(samples.length>WINDOW)samples.shift();status='measured';
+      }
+    }
+    return true;
+  }
+
+  return {
+    begin(){
+      if(closed||before)return;
+      sequence++;
+      // Retain the renderer's monotonic pass counter and caller-owned accumulation mode.
+      autoReset=info.autoReset;
+      if(autoReset)info.reset();
+      before={frame:info.render.frame,...Object.fromEntries(fields.map(key=>[key,info.render[key]??0]))};
+      info.autoReset=false;
+      try{
+        const valid=poll();
+        if(valid&&extension&&sequence%SAMPLE_EVERY===1&&pending.length<MAX_PENDING&&
+            !gl.getQuery(extension.TIME_ELAPSED_EXT,gl.CURRENT_QUERY)){
+          active=gl.createQuery();
+          if(active)gl.beginQuery(extension.TIME_ELAPSED_EXT,active);
+        }
+      }catch{fail('unavailable');}
+    },
+    end(succeeded=true){
+      if(!before)return;
+      try{
+        if(active){
+          gl.endQuery(extension.TIME_ELAPSED_EXT);
+          if(succeeded)pending.push({query:active,at:sequence});else remove(active);
+          active=null;
+        }
+      }catch{fail('unavailable');}
+      latest=succeeded?{renders:info.render.frame-before.frame,
+        ...Object.fromEntries(fields.map(key=>[key,info.render[key]-before[key]]))}:null;
+      info.autoReset=autoReset;before=null;
+    },
+    snapshot(){
+      const sorted=samples.slice().sort((a,b)=>a-b),count=sorted.length;
+      return {presentation:latest&&{...latest},adapter:{status:rendererLabel?'reported':'unavailable',renderer:rendererLabel},
+        gpu:{status,count,pending:pending.length,
+        meanMs:count?samples.reduce((a,b)=>a+b,0)/count:null,
+        p95Ms:count?sorted[Math.ceil(count*.95)-1]:null,
+        samplingEvery:SAMPLE_EVERY,scope:'presentation commands; excludes compositor and display'}};
+    },
+    dispose(){
+      if(closed)return;
+      if(before)this.end(false);
+      clearPending();samples.length=0;latest=null;extension=null;status='disabled';closed=true;
+    }
+  };
+}
+
+export function renderMetricsText(metrics){
+  if(!metrics)return '';
+  const {presentation,gpu,adapter}=metrics.snapshot();
+  const work=presentation?` · Draws ${presentation.calls} · ${Math.round(presentation.triangles/1000)}k triangles (${presentation.renders} renders)`:'';
+  const time=gpu.count?`${gpu.meanMs.toFixed(1)} ms / p95 ${gpu.p95Ms.toFixed(1)} ms (${gpu.count} samples)`:`${gpu.status}`;
+  return work+` · GPU commands ${time} · GPU renderer ${adapter.renderer??'unavailable'}`;
+}

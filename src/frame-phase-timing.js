@@ -1,0 +1,65 @@
+// src/frame-phase-timing.js
+// Attribute bounded CPU/submission wall time without driving any game clock.
+const phases=['simulation','arena','hud'];
+const empty=()=>Object.fromEntries(phases.map(name=>[name,{ms:0,calls:0}]));
+
+export class FramePhaseSamples {
+  #limit;
+  #frames=[];
+  #pending=empty();
+  constructor(limit=180){
+    if(!Number.isSafeInteger(limit)||limit<1||limit>180)throw new RangeError('invalid frame phase limit');
+    this.#limit=limit;
+  }
+  reset(){this.#frames=[];this.#pending=empty();}
+  record(phase,ms){
+    if(!phases.includes(phase)||!Number.isFinite(ms)||ms<0)return false;
+    const total=this.#pending[phase].ms+ms;
+    if(!Number.isFinite(total))return false;
+    this.#pending[phase].ms=total;
+    this.#pending[phase].calls++;
+    return true;
+  }
+  frame(){
+    // Timer work belongs to the next sampled frame; never clear it at rAF entry.
+    this.#frames.push(this.#pending);
+    if(this.#frames.length>this.#limit)this.#frames.shift();
+    this.#pending=empty();
+  }
+  summary(){
+    const frames=this.#frames.length;
+    if(!frames)return null;
+    return {frames,phases:Object.fromEntries(phases.map(name=>{
+      const values=this.#frames.map(frame=>frame[name].ms).sort((a,b)=>a-b);
+      return [name,{calls:this.#frames.reduce((sum,frame)=>sum+frame[name].calls,0),
+        meanMs:values.reduce((sum,ms)=>sum+ms,0)/frames,p95Ms:values[Math.ceil(frames*.95)-1]}];
+    }))};
+  }
+}
+
+export function createFrameCaptureLifecycle(reset){
+  // CPU buckets and pending GPU replies must share the same active interval.
+  let active=false;
+  return enabled=>{
+    const next=!!enabled;
+    if(next!==active){active=next;reset();}
+    return active;
+  };
+}
+
+export function measureFramePhase(enabled,samples,phase,operation,clock){
+  if(!enabled)return operation();
+  const start=clock();
+  try{return operation();}
+  finally{samples.record(phase,clock()-start);}
+}
+
+export function framePhaseCaption(summary){
+  if(!summary)return '';
+  const value=name=>{
+    const phase=summary.phases[name];
+    return phase.calls?phase.meanMs.toFixed(1)+'/'+phase.p95Ms.toFixed(1):'none';
+  };
+  return 'CPU/submission wall ms/frame (mean/p95) · local sim '+value('simulation')+
+    ' · arena '+value('arena')+' · HUD '+value('hud');
+}

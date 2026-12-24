@@ -834,7 +834,7 @@ dialog p {
 .on-beat #meter-name{color:#82efd9}
 #needle{position:absolute;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);box-shadow:0 0 0 1px #000;background:white}
 #broadcast-call{bottom:88px;left:3vw;max-width:66vw;padding:6px 12px;border-left:3px solid var(--gold);font-size:15px}
-#frame-readout{bottom:3px;right:2vw;padding:3px;color:#a2d9bd;font:11px monospace}
+#frame-readout{z-index:1;bottom:3px;right:2vw;max-width:96vw;box-sizing:border-box;white-space:pre-line;padding:3px;color:#a2d9bd;font:11px monospace}
 #intro{z-index:4;left:6vw;bottom:12vh;right:6vw;border-left:6px solid var(--red);padding:18px;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
 #intro strong{font-size:clamp(20px,3vw,42px);text-transform:uppercase;font-style:italic;letter-spacing:-.03em}
 #intro small{color:var(--gold);width:100%;text-transform:uppercase;letter-spacing:.18em}
@@ -938,11 +938,13 @@ dialog p {
   .touch {background:linear-gradient(to top,#0c0e12d9,transparent 210px)}
   #coach {left:calc(var(--edge) + 2 * var(--unit) + 18px);right:calc(var(--edge) + 3 * var(--pad-width) + 26px);bottom:var(--bottom);max-width:none;text-align:center;font-size:12px;z-index:1;pointer-events:none}
   #director {right:calc(var(--edge) + 54px);bottom:calc(var(--deck) + 8px)}
+  #frame-readout {bottom:calc(var(--deck) + 64px)}
   #game .pause {right:var(--edge);bottom:calc(var(--deck) + 8px);width:44px;height:44px;padding:0}
   #game #more-moves {position:absolute;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 10px);width:64px;height:44px;border-radius:9px;font:700 12px Arial,sans-serif}
   #moves-tray {display:flex;position:absolute;gap:5px;left:var(--edge);bottom:calc(var(--bottom) + 2 * var(--unit) + 62px)}
   #game #moves-tray button {width:64px;height:44px;border-radius:9px;font-size:12px}
   #game.expanded #director {bottom:calc(var(--bottom) + 2 * var(--unit) + 112px)}
+  #game.expanded #frame-readout {bottom:calc(var(--bottom) + 2 * var(--unit) + 168px)}
   #match-meter.pin-meter {left:calc(var(--edge) + 2 * var(--unit) + 18px)}
 }
 /* The fight surface is played, not read: sustained presses and drags

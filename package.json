@@ -27,7 +27,7 @@
     "check:edge": "npm run build && wrangler deploy --dry-run",
     "deploy:cloudflare": "bash cloudflare-deploy.sh --fast",
     "test:deploy": "node --test tests/cloudflare-deploy.test.js tests/release-evidence.test.js tools/tests/pwa-build.test.mjs",
-    "test:rooms": "npm run build && node tests/rooms.integration.mjs",
+    "test:rooms": "npm run build && node tests/rooms.integration.mjs && node tests/rooms-input.integration.mjs",
     "test:show": "node tools/show-lab.mjs",
     "test:fight-lab": "node tools/fight-lab-quality.mjs",
     "test:contact": "node tools/guard-fit.mjs && node tools/cover-fit.mjs",

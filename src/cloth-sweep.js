@@ -115,6 +115,64 @@ function movingFeatures(previous,current,accept){
   };
 }
 
+// Small diagonal subtrees have immutable welded neighbours. Compile their
+// original oriented traversal once, removing only branches whose every leaf
+// pair already returns at check()'s weld guard. Dynamic interval predicates
+// remain in the same ancestor order; nonlocal traversal stays unchanged.
+function selfPrograms(tree,index,rep){
+  const nodes=tree.length/2,limit=16,maxBytes=1048576;
+  if(!rep||rep.length>65536||nodes>32767)return null;
+  for(let i=0;i<rep.length;i++)if(!Number.isInteger(rep[i])||rep[i]<0||rep[i]>=rep.length)return null;
+  for(let i=0;i<nodes;i++)if(tree[2*i]<0){
+    const k=~tree[2*i];
+    if(index[k]>=rep.length||index[k+1]>=rep.length||index[k+2]>=rep.length)return null;
+  }
+  const start=new Int32Array(nodes),end=new Int32Array(nodes),size=new Uint8Array(nodes);
+  start.fill(-1);
+  for(let i=nodes-1;i>=0;i--){
+    const child=tree[2*i];
+    size[i]=child<0?1:Math.min(limit+1,size[child]+size[tree[2*i+1]]);
+  }
+  const maxEntries=Math.min(65536,Math.floor((maxBytes-start.byteLength-end.byteLength)/12));
+  if(maxEntries<=0)return null;
+  const raw=[];let clusters=0,removedLeaves=0;
+  const overflow={};
+  function emit(i,j){
+    const a=tree[2*i],b=tree[2*j];
+    if(i===j){
+      if(a<0)return;
+      const c=tree[2*i+1];
+      emit(a,a);emit(c,c);emit(a,c);return;
+    }
+    if(a<0&&b<0){
+      const k=~a,l=~b,A=rep[index[k]],B=rep[index[k+1]],C=rep[index[k+2]];
+      const D=rep[index[l]],E=rep[index[l+1]],F=rep[index[l+2]];
+      if(A===D||A===E||A===F||B===D||B===E||B===F||C===D||C===E||C===F){removedLeaves++;return;}
+    }
+    const offset=raw.length,entry=offset/3;
+    if(entry>=maxEntries)throw overflow;
+    raw.push(i,j,0);
+    if(a>=0||b>=0){
+      if(b<0||a>=0&&tree[2*i+1]-i>=tree[2*j+1]-j){
+        emit(a,j);emit(tree[2*i+1],j);
+      }else{
+        emit(i,b);emit(i,tree[2*j+1]);
+      }
+      if(raw.length===offset+3){raw.length=offset;return;}
+    }
+    raw[offset+2]=raw.length/3;
+  }
+  function select(i){
+    if(size[i]<=limit){
+      clusters++;start[i]=raw.length/3;emit(i,i);end[i]=raw.length/3;
+    }else{select(tree[2*i]);select(tree[2*i+1]);}
+  }
+  try{select(0);}catch(error){if(error===overflow)return null;throw error;}
+  const code=Int32Array.from(raw);
+  return {start,end,code,stats:{limit,clusters,entries:code.length/3,removedLeaves,
+    bytes:start.byteLength+end.byteLength+code.byteLength}};
+}
+
 // Refit one persistent hierarchy in reverse order. Each node stores a
 // box at each endpoint. Interpolating those bounds encloses linear motion.
 function hierarchy(mesh,geometry){
@@ -166,7 +224,7 @@ function hierarchy(mesh,geometry){
       }
     }
   }
-  return {tree,boxes,index,refit};
+  return {tree,boxes,index,refit,selfPrograms:selfPrograms(tree,index,mesh.graph.rep)};
 }
 
 // The two trees can share scratch boxes because all solvers run serially.
@@ -212,9 +270,36 @@ function constraints(left,right,previous,world,rep,inside){
       for(let l=0;l<3;l++)feature(x,y,3*indices[j+l],3*indices[j+(l+1)%3],true);
     }
   }
+  function visitProgram(begin,end){
+    const code=left.selfPrograms.code;
+    nextPair:for(let pc=begin;pc<end;){
+      const offset=3*pc,i=code[offset],j=code[offset+1],after=code[offset+2];
+      const x=12*i,y=12*j;
+      let lo=0,hi=1;
+      for(let k=0;k<3;k++){
+        const r=x+k,s=y+k;
+        const a0=boxes[r+3]-second[s],a1=boxes[r+9]-second[s+6];
+        if(a0<0){
+          if(a1<0){pc=after;continue nextPair;}
+          lo=Math.max(lo,a0/(a0-a1));
+        }else if(a1<0)hi=Math.min(hi,a0/(a0-a1));
+        const b0=second[s+3]-boxes[r],b1=second[s+9]-boxes[r+6];
+        if(b0<0){
+          if(b1<0){pc=after;continue nextPair;}
+          lo=Math.max(lo,b0/(b0-b1));
+        }else if(b1<0)hi=Math.min(hi,b0/(b0-b1));
+        if(lo>hi+eps){pc=after;continue nextPair;}
+      }
+      const a=tree[2*i],b=other[2*j];
+      if(a<0&&b<0)check(~a,~b);
+      pc++;
+    }
+  }
   function visit(i,j){
     const a=tree[2*i],b=other[2*j];
     if(!paired&&i===j){
+      const plan=left.selfPrograms;
+      if(plan&&plan.start[i]>=0){visitProgram(plan.start[i],plan.end[i]);return;}
       if(a<0)return;
       const c=tree[2*i+1];
       visit(a,a);visit(c,c);visit(a,c);

@@ -2,6 +2,7 @@ import {kinetic} from "./kinetic-recovery.js";
 import {exchangeCinema} from "./exchange-cinema.js";
 import {createCinemaEvidence,clearCinemaEvidence,invalidateCinemaEvidence,beginCinemaEvidence,stageCinemaCue,stageAuthoredShot,commitCinemaEvidence} from "./cinema-evidence.js";
 import {cinemaLens} from "./cinema.js";
+import {createRenderMetrics} from "./render-metrics.js";
 import {venueProbe} from "./venue-probe.js";
 import {immersivePixelRatio} from "./venue-radiance.js";
 import {clearSightlines,clearTowerView} from "./sightlines.js";
@@ -124,6 +125,7 @@ export class Arena {
     return this.quality==="performance"?1:Math.max(1,Math.min(8,this.renderer.capabilities.getMaxAnisotropy()));
   }
   configure(quality,reduced){
+    this.resetFrameMetrics();
     if(this.quality!==quality){
       this.quality=quality;
       // Only the venue owns these maps. Leave shared gear and hair alone.
@@ -146,6 +148,7 @@ export class Arena {
     this.resize();
   }
   restoreGraphics(){
+    this.resetFrameMetrics();
     // Render targets have no CPU copy. Regenerate the room reflections and
     // the cinema buffers instead of sampling a stale pre-loss texture.
     this.expose?.releaseTarget();
@@ -158,6 +161,7 @@ export class Arena {
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
     if (!w || !h) return;
+    const oldWidth=this.canvas.width,oldHeight=this.canvas.height;
     // A stopped replay retains its existing detail floor. Frame timing does
     // not change the selected live quality or the stored pixel cap.
     const still=this.reviewStill && this.quality!=="performance";
@@ -167,6 +171,7 @@ export class Arena {
       ? immersivePixelRatio(w,h,devicePixelRatio,cap,this.quality,this.touchDisplay.matches)
       : Math.min(devicePixelRatio,cap));
     this.renderer.setSize(w, h, false);
+    if(oldWidth!==this.canvas.width||oldHeight!==this.canvas.height)this.resetFrameMetrics();
     if(this.reviewStill)this.poseTick=null;
     this.viewHeight=h;
     this.camera.aspect = w / h;
@@ -494,6 +499,7 @@ export class Arena {
   }
   retireCard() {
     ++this.tokens;
+    this.resetFrameMetrics();
     clearCinemaEvidence(this.cinemaEvidence);
     for(const actor of this.actors) {
       this.scene.remove(actor.root);
@@ -1127,14 +1133,26 @@ export class Arena {
   }
   renderPresentation(replayEvent,tabletop) {
     const before=this.renderer.info.render.frame;
+    if(this.frameMetricsEnabled)this.frameMetrics??=createRenderMetrics(this.renderer);
+    else this.resetFrameMetrics();
+    const metrics=this.frameMetrics;
+    metrics?.begin();
     let owner='arena';
-    if (tabletop) {owner='tabletop';tabletop.present(this);}
-    else if (this.spectator && this.actors[this.inspect]) {
-      owner='portrait';
-      this.portrait ??= new Portrait();
-      this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
-    } else if(this.expose)this.expose(this,!!replayEvent);
-    else this.renderer.render(this.scene, this.camera);
+    let completed=false;
+    try{
+      if (tabletop) {owner='tabletop';tabletop.present(this);}
+      else if (this.spectator && this.actors[this.inspect]) {
+        owner='portrait';
+        this.portrait ??= new Portrait();
+        this.portrait.render(this, this.actors[this.inspect], this.inspect ? -1 : 1);
+      } else if(this.expose)this.expose(this,!!replayEvent);
+      else this.renderer.render(this.scene, this.camera);
+      completed=true;
+    }finally{metrics?.end(completed);}
     commitCinemaEvidence(this.cinemaEvidence,before,this.renderer.info.render.frame,owner);
+  }
+  resetFrameMetrics(){
+    this.frameMetrics?.dispose();
+    this.frameMetrics=null;
   }
 }
