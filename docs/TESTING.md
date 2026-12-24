@@ -29,6 +29,16 @@ Do not invite user testing from aggregate counters, old screenshots, different g
 
 [Extreme kicks and compressed grapples](evidence/extreme-contact.md) covers the 36 remaining garment flags and consecutive contact ticks.
 
+## Full-quality frame and room-input diagnostics
+
+The [December 24 performance/multiplayer receipt](evidence/performance-multiplayer-2026-12-24.md) separates exact-output CPU optimization, real browser presentation, actual loopback transport and native/physical-device evidence. The [profiling guide](PERFORMANCE-PROFILING.md) defines the optional phase, draw, elapsed-query and renderer-label fields and their limits. Metrics do not control quality or authority time.
+
+`npm run test:rooms` builds once and runs both the established HTTP/WebSocket scenarios and `tests/rooms-input.integration.mjs`. The latter uses independent v4 sockets to check the host's first post-join Punch, both seats' independent press IDs, guest resume with preserved host ownership and private receipt views. It verifies a newly spawned local Worker, keeps persistence isolated and writes a bounded receipt without room tickets or raw invite URLs. This extends the existing room stage; it does not add another acceptance denominator or claim keyboard/touch rendering coverage.
+
+For a focused transport run against an already built candidate, set `FRWF_ROOM_INPUT_OUTPUT` to a new absolute receipt path and run `node tests/rooms-input.integration.mjs`. `FRWF_ROOM_INPUT_WORKER_ROOT` can select a separately verified immutable baseline; the receipt records client and Worker source identities independently.
+
+The actual browser cases are `tests/browser/frame-timing.spec.js` and `tests/browser/multiplayer-input.spec.js`. The former keeps High detail, normal motion and the full 1600 × 1000 buffer, checks optional stats and pause/resume, and retains its mandatory 10-second screenshot deadline. The latter uses independent desktop/emulated-touch contexts and the real local Worker, pressing the host's first attack before waiting for the guest's renderer to finish loading. Continuous trace screencasts/snapshots are disabled for these focused cases; actual screenshot, input and startup deadlines remain explicit. A static preview skips the multiplayer case and cannot qualify room behavior. Physical Mac/phone, WAN, sustained-play and native-GPU gates remain distinct.
+
 ## Progressive web app qualification
 
 The December 24 [fast-entry and adrenaline contract](FAST-PLAY-AND-ADRENALINE.md) adds U19/U20. Its component tests cover authority thresholds, ordinary-input activation, exact expiry, costs, saved reserve, historical cards, normalized booking and private network state. Actual-browser tests must use native disclosure controls for the reorganized desk. The replay case uses the retained ordinary-input fixture at High detail and unchanged resolution, including the visible countdown, mandatory capture, expiry and continued progress; an unavailable or failed capture remains a failure. Host/join UI routing and local Worker HTTP/WebSocket integration are distinct from actual two-device WAN acceptance.
