@@ -217,3 +217,52 @@ test("the deploy inventory checks copied art, lazy code, and the served HTML bod
     await assert.rejects(verifyDeployment(options,"fast"),reason);
   }
 });
+
+test("the deploy inventory accepts the PWA manifest and pins all generated PWA bytes",async t=>{
+  const {options,dist,paths}=await fixture(t);
+  const source=await mkdtemp(join(tmpdir(),"frwf-pwa-source-"));
+  t.after(()=>rm(source,{recursive:true,force:true}));
+  const appManifest=JSON.stringify({id:"/",name:"FRWF2",start_url:"/",display:"standalone"});
+  const pwa={
+    "/manifest.webmanifest":[appManifest,"application/manifest+json; charset=utf-8"],
+    "/sw.js":["self.__FRWF_PWA_MANIFEST__={build:'fixture'};","application/javascript; charset=utf-8"],
+    "/pwa-assets.json":[JSON.stringify({schema:1,build:"fixture",assets:[]}),"application/json; charset=utf-8"]
+  };
+  await writeFile(join(source,"manifest.webmanifest"),appManifest);
+  for(const [path,[data]] of Object.entries(pwa))await writeFile(join(dist,path),data);
+  options.manifest=await readDeploymentAssets(dist,source);
+  const serve=options.fetchImpl;
+  let replacePath="",replacement;
+  options.fetchImpl=(url,opt)=>{
+    const path=url.pathname;
+    if(pwa[path]){
+      paths.push(path);
+      const [data,type]=path===replacePath?replacement:pwa[path];
+      return new Response(data,{headers:{"content-type":type}});
+    }
+    if(["/","/exhibition.html"].includes(path))
+      return new Response(path==="/"?mainHtml:showHtml,{headers:{"content-type":"text/html"}});
+    return serve(url,opt);
+  };
+  const receipt=await verifyDeployment(options,"fast");
+  assert.equal(receipt.staticFiles,9);
+  for(const path of Object.keys(pwa))assert.equal(paths.filter(p=>p===path).length,1);
+  assert.match(receipt.staticDigest,/^[0-9a-f]{64}$/);
+
+  // A correct path cannot conceal an HTML fallback or same-size stale content.
+  replacePath="/manifest.webmanifest";
+  replacement=["<html>fallback</html>","text/html"];
+  await assert.rejects(verifyDeployment(options,"fast"),/Unexpected content type.*manifest\.webmanifest/);
+  for(const [path,[data,type]] of Object.entries(pwa)){
+    replacePath=path;
+    replacement=[data.replace(/FRWF2|fixture/,match=>match==="FRWF2"?"FRWF3":"changed"),type];
+    assert.equal(replacement[0].length,data.length);
+    await assert.rejects(verifyDeployment(options,"fast"),/Asset digest mismatch/);
+  }
+
+  await writeFile(join(dist,"manifest.webmanifest"),appManifest.replace("FRWF2","FRWF3"));
+  await assert.rejects(readDeploymentAssets(dist,source),/Missing or altered public file.*manifest\.webmanifest/);
+  await writeFile(join(dist,"manifest.webmanifest"),appManifest);
+  await writeFile(join(dist,"unexpected.extension"),"unsupported");
+  await assert.rejects(readDeploymentAssets(dist,source),/Unsupported deployment file/);
+});

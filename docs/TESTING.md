@@ -61,7 +61,7 @@ Keep a first-install interruption, offline-pack cancellation/resume, failed down
 
 [Future tooling and performance recommendations](FUTURE-STATE-RECOMMENDATIONS.md) · [Architecture atlas](architecture/README.md). Current gate limitations remain open; this diagram is a proposal.
 
-Qualify the actual game, not just selector arithmetic. Use a full authorized checkout, original GLBs, npm lockfile and installed dependencies; source retrieval alone cannot test the complete application. CI uses Node 26.15.1 with npm 12.2.3 and also runs `npm test` on Node 24; package minimum ≥22.19. No fake pass, missing asset replacement, blind baseline regeneration or skipped mandatory stage presented as green.
+Qualify the actual game, not just selector arithmetic. Use a full authorized checkout, original GLBs, npm lockfile and installed dependencies; source retrieval alone cannot test the complete application. The owner-directed December 24 policy runs acceptance locally and uses the deployment wrapper's `--fast` mode in Cloudflare. The retained Actions definitions specify Node 26.15.1 with npm 12.2.3 and `npm test` parity on Node 24; both workflows were observed manually disabled on December 24. Package minimum is ≥22.19. Record the actual local runtime. No fake pass, missing asset replacement, blind baseline regeneration or skipped mandatory stage presented as green.
 
 ## Reproducible runbook
 
@@ -366,6 +366,21 @@ No fabricated records or automatic approval. [Coverage](GAMEPLAY-COVERAGE.md), [
 
 ### Fast deployment and Cloudflare challenges
 
+`--fast` is an option of `cloudflare-deploy.sh`, not Wrangler. As directed on
+December 24, it runs no unit, gameplay, browser, art/archive or room acceptance
+suites. Those run locally with exact-revision evidence. Installation, the
+production build, mandatory PWA outputs, copied-public-file integrity, upload
+and served-version/asset confirmation still run. The default wrapper keeps
+its full checks; `--skip-tests` remains compatible. None of these modes records
+unrun acceptance as passed.
+
+Run the deployment contracts locally with `npm run test:deploy`. These tests
+execute the real shell wrapper against isolated npm/Node/Wrangler stubs and
+exercise the real PWA builder and release verifier with local fixtures. They
+do not publish or qualify the complete game. A real wrapper preflight is
+`./cloudflare-deploy.sh --fast --dry-run` from a complete checkout; it installs,
+builds and bundles without publishing.
+
 `./cloudflare-deploy.sh --fast` checks frwf2.ja1.io first. Only an HTTP 403 with
 `cf-mitigated: challenge` permits a fresh check on plathorm-frwf-2.phear.workers.dev.
 That receipt verifies the production Worker ID, package, rules and the full static build on that origin. It reports `customDomainStatus: "unverified"`.
@@ -374,8 +389,11 @@ Ordinary 403s still fail. Full and skip-tests deployments require the custom dom
 
 Every deploy mode compares the public files with their copies in `dist` before
 upload. After publication the verifier checks the type and SHA-256 of every
-served file, including the HTML, lazy modules, character models, portraits and
-audio. It checks the Worker version again after the last file. The `assets` list
+served file, including the HTML, lazy modules, character models, portraits,
+audio, `sw.js`, `pwa-assets.json` and `manifest.webmanifest`. The manifest must
+be served as `application/manifest+json`, matching `public/_headers`; an HTML
+fallback or altered bytes fails confirmation. It checks the Worker version
+again after the last file. The `assets` list
 and `entryAssetDigest` cover entry dependencies as before. Use `staticFiles`,
 `staticBytes` and `staticDigest` for the complete inventory. Workers consumes
 `_headers` as configuration. The verifier ignores macOS `.DS_Store` files.

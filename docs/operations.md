@@ -38,6 +38,29 @@ The [Aftershock comparison](evidence/0.28.0-validation.md) remains pinned to rul
 
 Run the integrated check after the work is assembled. Save the exact revision, Node version, command results and any omissions. Use one isolated checkout so stale files or shared dependencies cannot mask a missing asset.
 
+### Current testing and deployment policy — December 24, 2026
+
+Michael directed that testing run locally and Cloudflare use the deployment
+script's `--fast` parameter. Local acceptance and the F00–F10 evidence gates
+remain separate from publication. Both Game acceptance and Live federation
+were observed as `disabled_manually`; this change does not re-enable either
+workflow. The older Actions observations below are historical.
+
+Cloudflare's `Workers Builds: plathorm-frwf-2` Check Run
+[`159022648349`](https://github.com/mbarbine/plathorm-FRWF-2/runs/159022648349)
+completed successfully for merged PR #124, commit
+[`bee48373`](https://github.com/mbarbine/plathorm-FRWF-2/commit/bee4837318d307fee64e54aadac2beb8864c545c),
+on December 23 at 18:07:49 America/New_York (23:07:49 UTC). It reported Worker
+version `101d0dcc-bcd3-46f6-85cf-a7f398d52181` in
+[build 9865643b](https://dash.cloudflare.com/f1ac50e4b31352abecc790ae1cde443a/workers/services/view/plathorm-frwf-2/production/builds/9865643b-6008-4386-a183-22161eeab86d).
+The legacy combined-status endpoint had no statuses; use Check Runs for this
+integration. Direct reads of the custom domain were blocked by the review
+environment (`x-openai-site-blocked`), so live serving identity remains
+unverified here. This is not an observed origin failure.
+
+That successful build does not identify the external deploy command. Verify
+the production command in Cloudflare before claiming the fast path is active.
+
 ### Observed GitHub Actions availability — December 21, 2026
 
 After cleanup commit [`f8787c7`](https://github.com/mbarbine/plathorm-FRWF-2/commit/f8787c7d697d82963fb308678cdab609b823bfd4), the live [repository Actions settings](https://github.com/mbarbine/plathorm-FRWF-2/settings/actions) showed **Disable actions** selected. GitHub states that this hides the Actions tab and prevents workflows from running. The acceptance workflow page was unavailable, and no Actions run existed for that commit. An individual workflow's API metadata can still say `active`; that alone does not establish repository-level availability.
@@ -121,6 +144,18 @@ Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce
 
 **Connected path.** A merge into `main` triggers Cloudflare Workers Builds. Capture its commit, deployment outcome and Worker ID. This path is independent of GitHub Actions. Verify the build in Cloudflare or its commit status, then compare the public manifest and bundles. A successful upload alone does not establish acceptance.
 
+The intended **production deploy command** is `./cloudflare-deploy.sh --fast`
+(equivalently `npm run deploy:cloudflare`). `--fast` belongs to this repository
+script, not `wrangler deploy` or `wrangler preview`. Configure it in Workers &
+Pages → this Worker → Settings → Build. [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+are stored in Cloudflare, separately from `wrangler.jsonc` and npm scripts.
+Read back the saved production command after changing it. The wrapper owns
+installation and the Vite build, so the separate production build command can
+be empty; do not duplicate the build or add acceptance tests there. Preserve
+the existing branch-preview command/build settings, bindings, token and
+production branch. Record the actual saved values and the next build's commit
+and command before marking this configuration complete.
+
 **Direct path.** Use this for an intentional release of the current checkout. It can publish files outside main. Check the revision and working tree. Authenticate with Wrangler’s stored login or supply a scoped `CLOUDFLARE_API_TOKEN` for the existing Worker and domain through a secret store. The script pins the existing Cloudflare account and rejects a conflicting `CLOUDFLARE_ACCOUNT_ID`; supplying that account variable is optional. Avoid running this path during an active connected deployment.
 
 ```sh
@@ -128,14 +163,14 @@ Use `node tools/season-report.mjs season.jsonl` to verify the counts and produce
 ./cloudflare-deploy.sh
 ```
 
-The [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art and archive, runs the engine and seeded card, builds once, runs room checks against that build, checks expected output and deploys the production configuration with the local Wrangler binary. Credentials are removed from the install and build subshell. The script leaves browser and show qualification to separate commands.
+The default [script](../cloudflare-deploy.sh) installs locked dependencies, verifies art and archive, runs the engine and seeded card, builds once, runs room checks against that build, checks expected output and deploys the production configuration with the local Wrangler binary. Credentials are removed from the install and build subshell. The script leaves browser and show qualification to separate local commands. In the hosted `--fast` path all acceptance suites are omitted; the install, production build, mandatory PWA outputs, complete asset validation, deployment and live confirmation remain required.
 
 | Option | Effect |
 | --- | --- |
-| `--fast` | Runs focused edge limits, first bell, pointer, replay timing and frame budget tests. Skips art, archive, full engine, card and room suites. Mutually exclusive with `--skip-tests`. |
+| `--fast` | Runs no acceptance suites; use exact-revision local results. Keeps locked install, production build, mandatory PWA files, complete static inventory, upload and live confirmation. Mutually exclusive with `--skip-tests`. |
 | `--skip-tests` | Skips art, archive, engine, card and rooms. Keeps install, both HTML entry files, required asset checks, upload and live confirmation |
 | `--dry-run` | Removes deployment credentials and bundles locally. Skips upload and live confirmation |
-| `--dry-run --skip-tests` | Shortest wrapper check. Still installs dependencies, rebuilds, checks required output and bundles |
+| `--fast --dry-run` | Local preflight of the hosted path. Installs dependencies, rebuilds, checks required output and bundles without publishing |
 | `--help` | Prints usage |
 
 The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It checks the Worker ID, package and rules before and after downloading the [complete static build](TESTING.md#fast-deployment-and-cloudflare-challenges). Check the origin and any custom domain warning alongside the file count, byte count and digest. If it exits after upload, inspect production before repeating the command.

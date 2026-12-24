@@ -44,7 +44,8 @@ export async function readReleaseAssets(dist) {
 
 const types = {
   ".html":["text/html"], ".js":["text/javascript","application/javascript","text/ecmascript","application/ecmascript"],
-  ".css":["text/css"], ".json":["application/json"], ".glb":["model/gltf-binary","application/octet-stream"],
+  ".css":["text/css"], ".json":["application/json"], ".webmanifest":["application/manifest+json"],
+  ".glb":["model/gltf-binary","application/octet-stream"],
   ".png":["image/png"], ".jpg":["image/jpeg"], ".webp":["image/webp"], ".avif":["image/avif"],
   ".mp3":["audio/mpeg"], ".mp4":["video/mp4"]
 };
