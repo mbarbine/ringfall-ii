@@ -1,7 +1,7 @@
 // Tickets remain scoped to the tab that joined the match.
 import {currentRules} from "./league.js";
 export function joinRoom({code,host,onMessage,onLost}){
-  let current,ticket,closed=false,deadline=0,timer,active=false;
+  let current,ticket,closed=false,deadline=0,timer,active=false,sequence=0;
   function retry(){
     if(closed)return;
     if(!deadline)deadline=Date.now()+11000;
@@ -15,6 +15,8 @@ export function joinRoom({code,host,onMessage,onLost}){
     url.searchParams.set("rules",String(currentRules));
     if(resume)url.searchParams.set("resume",ticket);
     else if(host)url.searchParams.set("host",host);
+    // A match-start callback must never rewind packets already on this socket.
+    sequence=0;
     const socket=new WebSocket(url);
     current=socket;
     socket.onmessage=e=>{
@@ -35,6 +37,11 @@ export function joinRoom({code,host,onMessage,onLost}){
   return {
     get readyState(){return current?.readyState;},
     send(data){if(current?.readyState===1)current.send(data);},
+    sendInput(command){
+      if(closed||current?.readyState!==1)return false;
+      current.send(JSON.stringify({...command,seq:++sequence}));
+      return true;
+    },
     close(pageExit=false){
       if(closed)return;
       if(ticket&&(pageExit||current?.readyState!==1)){

@@ -298,3 +298,61 @@ test("guest admission and guest resume preserve the host's independent v4 attack
     Date.now=native.now;
   }
 });
+
+test("a lobby neutral delivered after start requires a monotonic first attack without consuming a stale press ID",async()=>{
+  const native={Response:globalThis.Response,WebSocketPair:globalThis.WebSocketPair,
+    setInterval:globalThis.setInterval,now:Date.now};
+  let now=1700000000000,timer;
+  class Socket {
+    listeners={};sent=[];
+    accept(){} send(value){this.sent.push(JSON.parse(value));}
+    addEventListener(type,fn){this.listeners[type]=fn;}
+    receive(value){this.listeners.message({data:JSON.stringify(value)});}
+  }
+  globalThis.WebSocketPair=class {constructor(){this[0]=new Socket();this[1]=new Socket();}};
+  globalThis.Response=class {
+    constructor(body,options){Object.assign(this,options);}
+    static json(...args){return native.Response.json(...args);}
+  };
+  globalThis.setInterval=fn=>{timer=fn;return null;};
+  Date.now=()=>now;
+  try {
+    const card={ids:["chad","dale"],venue:"dome",host:"fixture",rules:39,expires:now+60000};
+    const data=new Map([["card",card]]);
+    const room=new RingRoom({storage:{get:async k=>data.get(k),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{}}},{});
+    room.clock=()=>now;
+    await room.fetch(new Request("https://room/?host=fixture&v=4&rules=39"));
+    const host=room.clients.get(0),inFlightNeutral={seq:400,neutral:true};
+    assert.equal(room.match,undefined);
+    // Independent guest admission can finish before this earlier host packet is processed.
+    await room.fetch(new Request("https://room/?v=4&rules=39"));
+    const guest=room.clients.get(1),fighter=room.match.players[0];
+    assert.equal(host.sent.filter(packet=>packet.type==="start").length,1);
+    host.receive(inFlightNeutral);
+    now+=1;
+    host.receive({seq:1,pressId:1,act:"punch"});
+    guest.receive({seq:1,pressId:1,act:"kick"});
+    now+=17;timer();
+    assert.equal(room.presses[0].length,0,"A reset transport sequence remains stale");
+    assert.equal(fighter.inputReceipts?.length??0,0,"Stale transport cannot become an accepted physical edge");
+    assert.equal(fighter.lastInputPressId,undefined,"A rejected transport packet cannot consume its press identity");
+    assert.equal(fighter.mode,"ready");
+    assert.equal(room.match.players[1].inputReceipts.find(row=>row.pressId===1)?.status,"started");
+
+    host.receive({seq:401,pressId:1,act:"punch"});
+    now+=17;timer();
+    const started=fighter.inputReceipts.filter(row=>row.pressId===1&&row.status==="started");
+    assert.equal(started.length,1,"The monotonic client starts its first physical press once");
+    assert.equal(started[0].act,"punch");
+    const receivedAt=room.receivedAt[0],receiptSeq=fighter.inputReceiptSeq;
+    now+=1;host.receive({seq:400,pressId:2,act:"kick"});
+    assert.equal(room.receivedAt[0],receivedAt,"The fix must not relax stale-packet rejection or renew its lease");
+    now+=17;timer();
+    assert.equal(fighter.inputReceiptSeq,receiptSeq);
+    assert.equal(host.sent.filter(packet=>packet.type==="start").length,1);
+  } finally {
+    Object.assign(globalThis,{Response:native.Response,setInterval:native.setInterval});
+    if(native.WebSocketPair)globalThis.WebSocketPair=native.WebSocketPair;else delete globalThis.WebSocketPair;
+    Date.now=native.now;
+  }
+});

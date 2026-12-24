@@ -226,7 +226,6 @@ let campaign = null,
   gauntlets = storage.get("gauntlets", {}),
   blood = storage.get("blood", true);
 let ws,
-  netSeq = 0,
   seat = 0,
   lastNet = 0,
   credit = 0,
@@ -2550,7 +2549,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             const c = sampleControls(match.players[seat],match.version),
               packed = JSON.stringify(c);
             if (c.act || packed !== lastInput || now - lastNet > 250) {
-              ws.send(JSON.stringify({ ...c, seq: ++netSeq }));
+              ws.sendInput(c);
               lastNet = now;
               lastInput = packed;
             }
@@ -2673,7 +2672,7 @@ function releaseRoomInput() {
   pendingNeutral=true;
   if (ws?.readyState !== 1) return;
   const neutral = {x:0,z:0,guard:false,run:false,act:null,neutral:true};
-  ws.send(JSON.stringify({...neutral,seq:++netSeq}));
+  ws.sendInput(neutral);
   lastInput=JSON.stringify(neutral);
   lastNet=performance.now();
   pendingNeutral=false;
@@ -2972,7 +2971,7 @@ async function online(existing,pass){
       }
       if(msg.type==="start"){
         const generation=++loading;
-        latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;lastInput="";eventsSeen=latest.serial;
         syncFrameCapture();
         pwa?.refresh();
         optionalFeedback.reset();

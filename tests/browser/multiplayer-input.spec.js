@@ -8,7 +8,7 @@ test.use({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'no
   trace:{mode:'retain-on-failure',screenshots:false,snapshots:false,sources:true,attachments:true}});
 
 function observeRoom(page) {
-  const observation={seat:null,connections:0,sent:[],decisions:[],errors:[],transport:[],samples:0,latest:null,lastFrames:[]};
+  const observation={seat:null,connections:0,sent:[],inputOrder:[],decisions:[],errors:[],transport:[],samples:0,latest:null,lastFrames:[]};
   page.on('pageerror',error=>observation.errors.push(String(error)));
   page.on('crash',()=>observation.errors.push('Browser page crashed'));
   page.on('websocket',socket=>{
@@ -21,6 +21,9 @@ function observeRoom(page) {
     socket.on('close',()=>observation.transport.push({event:'closed',at:Date.now()}));
     socket.on('framesent',({payload})=>{
       const value=JSON.parse(String(payload));
+      if(Number.isSafeInteger(value.seq))observation.inputOrder.push({at:Date.now(),seq:value.seq,
+        neutral:value.neutral===true,act:value.act??null});
+      if(observation.inputOrder.length>256)observation.inputOrder.shift();
       if(value.act)observation.sent.push({sentAt:Date.now(),act:value.act,pressId:value.pressId,seq:value.seq,
         guard:value.guard,x:value.x,z:value.z});
     });
@@ -88,6 +91,10 @@ test('desktop host and mobile guest can both attack through independent v4 conne
     await host.locator('#start').click();
     await expect(host.locator('#overlay-title')).toHaveText('Waiting for opponent',{timeout:30000});
     const invite=await host.locator('#overlay-text').innerText();
+    // Opening help releases held controls through the real lobby connection.
+    await host.locator('#controls').click();
+    await host.getByRole('button',{name:'Back',exact:true}).click();
+    await expect.poll(()=>hostRoom.inputOrder.some(row=>row.neutral),{timeout:10000}).toBe(true);
     await guest.goto('/');
     await quality(guest);
     await guest.goto(invite);
@@ -97,6 +104,7 @@ test('desktop host and mobile guest can both attack through independent v4 conne
     const firstHost=await attack(host,hostRoom);
     results.push({cycle:0,seat:0,input:'keyboard',decision:firstHost});
     expect(firstHost.status,JSON.stringify(firstHost)).toBe('started');
+    expect(hostRoom.inputOrder.every((row,index,rows)=>!index||row.seq>rows[index-1].seq)).toBe(true);
     await guest.bringToFront();
     await expect(guest.locator('#overlay')).toBeHidden({timeout:60000});
     expect(guestRoom.seat).toBe(1);expect(guestRoom.protocol).toBe('4');
@@ -120,8 +128,8 @@ test('desktop host and mobile guest can both attack through independent v4 conne
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
       scope:'Real local Worker, independent browser contexts, native keyboard and emulated mobile touch. No native GPU or physical phone claim.',
-      results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
-      guest:{seat:guestRoom.seat,protocol:guestRoom.protocol,sent:guestRoom.sent,decisions:guestRoom.decisions,errors:guestRoom.errors,transport:guestRoom.transport,samples:guestRoom.samples,lastFrames:guestRoom.lastFrames}},null,2),contentType:'application/json'});
+      results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
+      guest:{seat:guestRoom.seat,protocol:guestRoom.protocol,sent:guestRoom.sent,inputOrder:guestRoom.inputOrder,decisions:guestRoom.decisions,errors:guestRoom.errors,transport:guestRoom.transport,samples:guestRoom.samples,lastFrames:guestRoom.lastFrames}},null,2),contentType:'application/json'});
     await guestContext.close();
   }
 });
