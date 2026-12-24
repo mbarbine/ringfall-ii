@@ -118,10 +118,13 @@ test('a stalled browser registration lookup exposes recovery and retains the ini
   expect(blocked).toMatchObject({updateLocked:true,recoveryAvailable:true,recovering:false});
   expect(blocked.error).toMatch(/registration.*not respond/i);
   expect((await readGame(page))?.totalFrames??0).toBe(0);
-  await expect(page.locator('#overlay')).toBeVisible();
+  await expect(page.locator('#desk')).toBeVisible();
+  await expect(page.locator('#game')).toBeHidden();
+  await expect(page.locator('#overlay')).toBeHidden();
   await button(page,'recover').scrollIntoViewIfNeeded();
   await page.locator('#pwa-panel').screenshot({path:info.outputPath('registration-recovery.png'),timeout:10000});
   await button(page,'recover').click();
+  await expect(page.locator('#game')).toBeVisible();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   await expect.poll(async()=>(await readGame(page))?.totalFrames??0,{timeout:20000}).toBeGreaterThan(1);
   const recovered=await readPwa(page),game=await readGame(page);

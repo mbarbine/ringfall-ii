@@ -77,13 +77,14 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
     }});
   });
   const route='/?quick=1&source=pwa-shortcut';
-  let waiting;
+  const steps=[];let waiting,captureError,captureAttempted=false;
   try {
     await page.goto('/exhibition.html?live=0&seed=17&a=chad&b=dale&venue=dome');
     await expect(page.locator('#pause')).toBeEnabled({timeout:60000});
     await page.locator('#pause').click();
     await page.evaluate(()=>window.__receivePwaLaunch('https://outside.example/?quick=1'));
     await expect(page.locator('#pwa-show-launch')).toBeHidden();
+    steps.push('foreign launch rejected');
     await page.evaluate(route=>window.__receivePwaLaunch(location.origin+route),route);
     const received=page.locator('#pwa-show-open');
     await expect(received).toBeVisible();
@@ -92,23 +93,31 @@ test('a received Exhibition shortcut stays pending until explicit keyboard navig
     expect(new URL(page.url()).pathname).toBe('/exhibition.html');
     await expect(page.locator('header a')).toHaveAttribute('href','/');
     waiting={url:page.url(),target:await received.getAttribute('href'),status:await page.locator('#pwa-show-status').textContent()};
-    await page.locator('.pwa-panel').screenshot({path:info.outputPath('exhibition-received-link.png'),timeout:10000});
+    steps.push('received route retained with a 44px explicit link while show remains active');
+    // Preserve the capture gate while still observing the later user actions if it fails.
+    captureAttempted=true;
+    try {await page.locator('.pwa-panel').screenshot({path:info.outputPath('exhibition-received-link.png'),timeout:10000});}
+    catch(error){captureError=error;}
     await page.locator('#pwa-show-dismiss').click();
     await expect(page.locator('#pwa-show-launch')).toBeHidden();
     await expect(received).not.toHaveAttribute('href',/.+/);
     await expect(page.locator('#pwa-show-status')).not.toContainText('link is waiting');
     expect(new URL(page.url()).pathname).toBe('/exhibition.html');
+    steps.push('dismissal removes the link and stale message without leaving the show');
     await page.evaluate(route=>window.__receivePwaLaunch(location.origin+route),route);
     await expect(received).toBeVisible();await received.focus();
     await Promise.all([page.waitForURL(url=>url.pathname==='/'&&url.search==='?quick=1&source=pwa-shortcut'),page.keyboard.press('Enter')]);
+    await expect(page.locator('#game')).toBeVisible();
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+    steps.push('repeated delivery followed by native Enter opens the exact Quick route and starts its game');
     expect(errors).toEqual([]);
+    if(captureError)throw captureError;
   } finally {
     await info.attach('exhibition-received-shortcut',{body:JSON.stringify({
       revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
       dirty:!!execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),
       scope:'Actual built Exhibition and explicit keyboard link navigation; injected LaunchQueue consumer delivery, not OS installation or native shortcut qualification.',
-      waiting,finalURL:page.url(),errors,
+      waiting,steps,capture:{result:!captureAttempted?'not-run':captureError?'fail':'pass',error:captureError?.message},finalURL:page.url(),errors,
     },null,2),contentType:'application/json'});
   }
 });

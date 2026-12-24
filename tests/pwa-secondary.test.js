@@ -346,6 +346,88 @@ test("exhibition video capture and cleanup cannot overwrite app-owned control st
   }
 });
 
+async function mainNavigationFixture() {
+  const source=await readFile(new URL("../src/main.js",import.meta.url),"utf8");
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const nodes=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Node()]));
+  const navigation=[...html.matchAll(/<button\b[^>]*\bdata-page="([^"]+)"[^>]*>/g)].map(([,page])=>{
+    const node=new Node();node.dataset={page};return node;
+  });
+  const document=new Node(),mast=new Node();document.hidden=false;
+  for(const node of [...nodes.values(),...navigation])node.classList={remove(){},toggle(){}};
+  nodes.get("archive").hidden=true;nodes.get("game").hidden=true;
+  document.getElementById=id=>nodes.get(id);
+  document.querySelector=selector=>selector===".mast"?mast:null;
+  document.querySelectorAll=selector=>selector==="[data-page]"?navigation:
+    selector==='[data-page="archive"]'?navigation.filter(node=>node.dataset.page==="archive"):[];
+  const window=new Node(),worker=new Node(),serviceWorker=new Node(),registration=new Node();
+  window.isSecureContext=true;window.location={origin:"https://frwf2.ja1.io",href:"https://frwf2.ja1.io/"};
+  window.matchMedia=()=>Object.assign(new Node(),{matches:false});
+  let controller,finishAdmission,finishDownload,archiveLoads=0,nextTimer=0;
+  const timers=new Map(),status={ready:false,completed:1,total:3,bytes:10,totalBytes:30,downloading:false};
+  const reply=port=>{port.postMessage({ok:true,build:"fixture-build",admission:{ready:true,compatible:true},status});port.close();};
+  worker.state="activated";
+  worker.postMessage=(message,[port])=>{
+    if(message.admission)finishAdmission=()=>reply(port);
+    else if(message.type==="FRWF_PWA_DOWNLOAD")finishDownload=()=>reply(port);
+    else reply(port);
+  };
+  serviceWorker.controller=worker;serviceWorker.getRegistration=async()=>registration;
+  registration.active=worker;registration.waiting=null;registration.installing=null;
+  const env={window,document,navigator:{serviceWorker,onLine:true},MessageChannel,
+    setTimeout:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
+  const context=vm.createContext({document,$:id=>nodes.get(id),location:window.location,pwa:null,
+    screen:"desk",paused:false,showing:null,updateGraphicsNotice(){},
+    attachPwa:options=>{assert(options.mount);return controller=createPwaController({...options,env});},
+    leave:()=>context.switchPage("desk"),fetch:async()=>{archiveLoads++;return {json:async()=>[]};}});
+  const switchPage=source.slice(source.indexOf("function switchPage("),source.indexOf("\nfunction leave("));
+  const openArchive=source.slice(source.indexOf("async function openArchive("),source.indexOf("\nObject.entries(venues)"));
+  const handlers=source.slice(source.indexOf('for (const b of document.querySelectorAll("[data-page]"))'),source.indexOf('\n$("player").onchange'));
+  const startup=source.slice(source.indexOf('$("desk").removeAttribute("inert");'),source.indexOf("if(gameplayEvidence)Object.defineProperty(window,\"frwfPwaEvidence\""))
+    .replaceAll("import.meta.env.PROD","true");
+  vm.runInContext([switchPage,openArchive,handlers,startup].join("\n"),context,{filename:"main-navigation-entry.js"});
+  await tick();await tick();await tick();
+  return {nodes,controller,archive:navigation.find(node=>node.dataset.page==="archive"),desk:navigation.find(node=>node.dataset.page==="desk"),
+    get screen(){return context.screen},get archiveLoads(){return archiveLoads},
+    async admit(){assert(finishAdmission);finishAdmission();await tick();await tick();},
+    finishDownload:()=>finishDownload(),
+    async lock(purpose){const replies=[];await serviceWorker.emit("message",{source:worker,
+      data:{type:"FRWF_PWA_IDLE_QUERY",token:purpose,purpose,lock:true},ports:[{postMessage:value=>replies.push(value),close(){}}]});
+      assert.equal(replies[0]?.safe,true);},
+    release:token=>serviceWorker.emit("message",{source:worker,data:{type:"FRWF_PWA_UPDATE_RELEASE",token}}),
+    commit:()=>serviceWorker.emit("message",{source:worker,data:{type:"FRWF_PWA_UPDATE_COMMIT",token:"activate"}}),
+  };
+}
+
+test("main Archive stays disabled while admission is checking even after the worker build is known",async t=>{
+  const f=await mainNavigationFixture();t.after(()=>f.controller.dispose());
+  assert.equal(f.controller.snapshot().build,"fixture-build");assert.equal(f.controller.snapshot().admission,"checking");
+  assert.equal(f.archive.disabled,true,"an Archive click must not look available while its route is blocked");
+  assert.equal(f.desk.disabled,false);assert.equal(f.nodes.get("controls").disabled,false);
+  await f.archive.onclick();assert.equal(f.screen,"desk");assert.equal(f.archiveLoads,0,"programmatic clicks still obey admission");
+  await f.admit();assert.equal(f.controller.snapshot().admission,"ready");assert.equal(f.archive.disabled,false);
+  assert.equal(f.screen,"desk","admission does not queue a previously rejected navigation");
+  await f.archive.onclick();assert.equal(f.screen,"archive");assert.equal(f.nodes.get("archive").hidden,false);assert.equal(f.archiveLoads,1);
+});
+
+test("main Archive follows maintenance and committed update locks while retaining desk return and download navigation",async t=>{
+  const f=await mainNavigationFixture();t.after(()=>f.controller.dispose());await f.admit();
+  for(const purpose of ["clear","activate"]) {
+    await f.archive.onclick();assert.equal(f.screen,"archive");
+    await f.lock(purpose);assert.equal(f.archive.disabled,true,purpose);assert.equal(f.desk.disabled,false);
+    assert.equal(f.screen,"archive","locking does not replace the current page");
+    await f.desk.onclick();assert.equal(f.screen,"desk","Match desk remains reachable during maintenance");
+    await f.archive.onclick();assert.equal(f.screen,"desk");
+    await f.release(purpose);assert.equal(f.archive.disabled,false);assert.equal(f.screen,"desk");
+  }
+  const download=f.controller.download();assert.equal(f.controller.snapshot().busy,true);assert.equal(f.archive.disabled,false);
+  await f.archive.onclick();assert.equal(f.screen,"archive","ordinary offline download permits page navigation");
+  f.finishDownload();await download;
+  await f.lock("activate");await f.commit();assert.equal(f.controller.snapshot().update,"reload");
+  assert.equal(f.archive.disabled,true);await f.desk.onclick();assert.equal(f.screen,"desk");
+  await f.archive.onclick();assert.equal(f.screen,"desk","committed updates retain the programmatic navigation guard");
+});
+
 test("the real main entry retains every cold URL route until admission without changing route precedence",async()=>{
   const source=await readFile(new URL("../src/main.js",import.meta.url),"utf8");
   const at=source.indexOf("pwa.whenReady(()=>{",source.indexOf("pwa=attachPwa("));
