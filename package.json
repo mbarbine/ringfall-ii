@@ -25,6 +25,8 @@
     "test:gameplay-evidence": "playwright test tests/browser/gameplay-evidence.spec.js",
     "dev:edge": "npm run build && wrangler dev --env local --local",
     "check:edge": "npm run build && wrangler deploy --dry-run",
+    "deploy:cloudflare": "bash cloudflare-deploy.sh --fast",
+    "test:deploy": "node --test tests/cloudflare-deploy.test.js tests/release-evidence.test.js tools/tests/pwa-build.test.mjs",
     "test:rooms": "npm run build && node tests/rooms.integration.mjs",
     "test:show": "node tools/show-lab.mjs",
     "test:fight-lab": "node tools/fight-lab-quality.mjs",

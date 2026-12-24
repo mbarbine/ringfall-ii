@@ -60,7 +60,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  Git["Exact clean revision"] --> QA["Full tests / hardware / owner approval"]
+  Git["Exact clean revision"] --> QA["Local acceptance / hardware / owner approval"]
   QA -->|pass| Build["Vite dist + manifest"]
   QA -->|fail or missing| Hold["HOLD"]
   Build --> Deploy["One approved publication route"]
@@ -69,9 +69,9 @@ flowchart LR
   Live -->|regression| Rollback["Known-good compatible version"]
 ```
 
-[Game acceptance](../.github/workflows/verify.yml) Node 26, tests and three browser shards; [live workflow](../.github/workflows/production.yml) observes rollout, not deployment. Workers Builds can independently trigger from main; verify actual account settings, even docs-only commits may cause builds. Do not initiate duplicate publication or infer live from Git.
+[Game acceptance](../.github/workflows/verify.yml) retains Node 26, tests and three browser shards; [live workflow](../.github/workflows/production.yml) observes rollout, not deployment. Both were observed manually disabled on December 24. Michael's current policy runs acceptance locally and uses `./cloudflare-deploy.sh --fast` in Cloudflare Workers Builds. Verify that external production deploy command in Settings → Build; neither an npm alias nor `wrangler.jsonc` stores the hosted command. Workers Builds can independently trigger from main, including docs-only commits. Do not initiate duplicate publication or infer live from Git.
 
-Local: npm ci; npm run dev:edge; npm run check:edge. Authorized preflight ./cloudflare-deploy.sh --dry-run. Deploy only after all binding gates and owner approval via stored Wrangler auth or approved build route. Never bypass using --fast or --skip-tests. Default wrapper is also narrower than full program gate. [Operations](operations.md), [asset verifier](../tools/release-evidence.mjs), [confirmation](../tools/confirm-cloudflare.mjs). Record source SHA, build and Worker IDs, served asset hashes and /api/release; smoke, rollback compatibility including rules/assets/DO storage migrations. No credentials, billing or provision changes without explicit authorization.
+Local: `npm ci`, the required acceptance commands, `npm run dev:edge`, `npm run check:edge` and `npm run test:deploy`. Preflight the hosted path with `./cloudflare-deploy.sh --fast --dry-run`. The December 24 instruction explicitly authorizes `--fast` with acceptance performed locally: it omits acceptance suites while retaining the locked install, production/PWA build, complete asset checks, publication and release confirmation. The default wrapper retains its full checks and is still narrower than the full program gate. Deployment success does not supply missing local, physical-device or owner results. [Operations](operations.md), [asset verifier](../tools/release-evidence.mjs), [confirmation](../tools/confirm-cloudflare.mjs). Record source SHA, build and Worker IDs, served asset hashes and `/api/release`; retain rollback compatibility including rules/assets/DO storage migrations. No credentials, billing or provision changes without explicit authorization.
 
 ## Future media and async evaluation (proposed, not provisioned)
 

@@ -8,9 +8,10 @@ usage() {
   cat <<'HELP'
 Usage: ./cloudflare-deploy.sh [--fast | --skip-tests] [--dry-run]
 Build Ringfall II and publish the Worker with all static assets to frwf2.ja1.io.
-Authentication uses Wrangler's stored login (run `wrangler login` once); this
-script carries no API token and requires none in the environment.
-  --fast         Run focused gameplay, replay and edge checks only.
+Authentication uses Wrangler's stored login (run `wrangler login` once) or a
+scoped CLOUDFLARE_API_TOKEN supplied by the hosted build environment. This
+script embeds no credentials.
+  --fast         Build and deploy only; run acceptance checks locally first.
   --skip-tests   Skip acceptance checks. Installation and build still run.
   --dry-run      Bundle the production Worker and assets without publishing.
 HELP
@@ -31,8 +32,8 @@ for arg in "$@"; do
   esac
 done
 
-# Authenticate the way the sibling projects do: no token is embedded here and
-# none is required from the environment — Wrangler uses its own stored login.
+# Wrangler supports stored login for local use or a scoped API token supplied
+# by hosted builds. Keep deploy credentials away from install and build hooks.
 # Only the account is pinned, so a stray CLOUDFLARE_ACCOUNT_ID cannot redirect
 # the deploy; a conflicting preset value is refused rather than overridden.
 PH3AR_ACCOUNT_ID="f1ac50e4b31352abecc790ae1cde443a"
@@ -56,21 +57,21 @@ trap 'rmdir .frwf-checkout.lock' EXIT
 (
   unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
   npm ci --include=dev --no-audit --no-fund
-  echo "Acceptance checks: $checks"
   if [[ "$checks" == full ]]; then
+    echo "Acceptance checks: full"
     npm run verify:art
     npm run verify:archive
     FRWF_DEPLOY_LOCK=held npm test
-  elif [[ "$checks" == fast ]]; then
-    node --test tests/edge-limits.test.js tests/first-bell-receipts.test.js \
-      tests/pointer-input.test.js tests/film-timing.test.js tests/frame-budget.test.js tests/release-evidence.test.js
+  else
+    echo "Acceptance checks: skipped ($checks; run locally before deployment)."
   fi
   npm run build
   if [[ "$checks" == full ]]; then
     # test:rooms includes its own build when run standalone.
     node tests/rooms.integration.mjs
   fi
-  for asset in dist/index.html dist/exhibition.html dist/assets dist/characters dist/portraits dist/kit dist/audio; do
+  for asset in dist/index.html dist/exhibition.html dist/sw.js dist/pwa-assets.json \
+    dist/manifest.webmanifest dist/offline.html dist/assets dist/characters dist/portraits dist/kit dist/audio; do
     [[ -s "$asset" ]] || { echo "Missing build output $asset" >&2; exit 1; }
   done
   node --input-type=module -e '
