@@ -6,6 +6,20 @@ const scale=28,margin=.00016;
 const refits=[0,5,8,14,18,26,48,5,9];
 const hash=(i,j,k)=>(i+41*j+1681*k)&65535;
 
+// Raw shared vertices always make the original pair test a no-op. Keep a
+// sparse incidence table, omitting dense fans so stamping work stays bounded.
+function faceIncidence(tri,vertices){
+  const row=new Uint32Array(vertices+1);
+  for(let k=0;k<tri.length;k++)row[tri[k]/3+1]++;
+  for(let i=1;i<row.length;i++)row[i]=row[i-1]+(row[i]<=64?row[i]:0);
+  const faces=new Uint32Array(row[vertices]),next=row.slice(0,-1);
+  for(let k=0;k<tri.length;k+=3)for(let j=0;j<3;j++){
+    const v=tri[k+j]/3;
+    if(row[v]<row[v+1])faces[next[v]++]=k/3;
+  }
+  return {row,faces};
+}
+
 export function shellContacts(mesh,geometry){
   const {world:p,inside,graph:{rep},rest}=mesh;
   const ix=geometry.index.array,faces=[];
@@ -15,6 +29,7 @@ export function shellContacts(mesh,geometry){
     faces.push(a*3,b*3,c*3);
   }
   const tri=Uint32Array.from(faces),count=tri.length/3;
+  const {row:vertexRow,faces:vertexFaces}=faceIncidence(tri,p.length/3);
   const bounds=new Float32Array(count*6),stamp=new Uint32Array(count);
   const head=new Int32Array(65536);
   let next=new Int32Array(count*8),id=next.slice(),generation=0;
@@ -120,6 +135,10 @@ export function shellContacts(mesh,geometry){
       generation=(generation+1)>>>0;
       if(!generation){stamp.fill(0);generation=1;}
       stamp[i]=generation;
+      for(let v=k;v<k+3;v++){
+        const vertex=tri[v]/3;
+        for(let n=vertexRow[vertex];n<vertexRow[vertex+1];n++)stamp[vertexFaces[n]]=generation;
+      }
       for(let r=Math.floor(z*scale);r<=bz;r++)for(let s=Math.floor(y*scale);s<=by;s++)
         for(let u=Math.floor(x*scale);u<=bx;u++){
           const bin=hash(u,s,r);

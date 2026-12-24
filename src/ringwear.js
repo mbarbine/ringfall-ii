@@ -51,6 +51,9 @@ function prepare(pattern){
   const {geometry:g,h,inside,shoulder,axis,waist}=pattern;
   const {clothPattern:p,limbWeight:limb}=g.attributes;
   const fields=new Float32Array(p.count*13);
+  // Keep the fitted cut's constants at JavaScript precision. Rounding these
+  // coordinates to Float32 before draping would change the final surface.
+  const fixed=new Float64Array(p.count*6),upperPanel=new Uint8Array(p.count);
   const pos=g.attributes.position;
   const relaxed=pos.array.slice(),next=relaxed.slice(),count=new Uint16Array(p.count);
   const indices=g.index.array;
@@ -99,8 +102,13 @@ function prepare(pattern){
     fields[j+9]=inside[i]?0:1;
     fields[j+11]=y+.26*Math.hypot(x,.023)+.074*x+.012*Math.sin(x*32+z*19);
     fields[j+12]=1-smooth(.0001,.005,Math.abs(p.getW(i)));
+    const k=i*6;
+    fixed[k]=x;fixed[k+1]=y;fixed[k+2]=z;upperPanel[i]=upper;
+    fixed[k+3]=.38+.88*fields[j+6]+.19*fields[j+4];
+    fixed[k+4]=fields[j+7]+.37*fields[j+4];
+    fixed[k+5]=upper&&y<.62?(1-smooth(.575,.62,y))*.012:0;
   }
-  return fields;
+  return {fields,fixed,upperPanel};
 }
 
 export function fitRingwear(surface,bones,id,design){
@@ -109,7 +117,7 @@ export function fitRingwear(surface,bones,id,design){
   const pattern=cutPattern(body,bones,cut);
   if(!pattern)return null;
   const {geometry:g,h,shoulder}=pattern;
-  const fields=prepare(pattern);
+  const {fields,fixed,upperPanel}=prepare(pattern);
   const load=new Float32BufferAttribute(new Float32Array(fields.length/13*3),3);
   g.setAttribute('clothLoad',load.setUsage(DynamicDrawUsage));
   g.setAttribute('normal',new Float32BufferAttribute(new Float32Array(load.array.length),3).setUsage(DynamicDrawUsage));
@@ -169,10 +177,9 @@ export function fitRingwear(surface,bones,id,design){
     // Solve from this pose alone. No persistent velocity, frame count or
     // previous camera sample participates in a replay seek.
     for(let i=0;i<p.count;i++){
-      const k=i*13,nx=fields[k],nz=fields[k+1],side=fields[k+2],front=fields[k+3];
-      const sleeve=fields[k+4],free=fields[k+6],belt=fields[k+7];
-      const x=p.getX(i)/h,y=p.getY(i)/h,z=p.getZ(i)/h;
-      const upper=p.getW(i)>0;
+      const k=i*13,j=i*6,nx=fields[k],nz=fields[k+1],side=fields[k+2],front=fields[k+3];
+      const free=fields[k+6],belt=fields[k+7];
+      const x=fixed[j],y=fixed[j+1],z=fixed[j+2],upper=upperPanel[i];
       const lift=left+(right-left)*side,hip=hipL+(hipR-hipL)*side;
       const back=bl+(br-bl)*side,extension=back+(fl+(fr-fl)*side-back)*front;
       const stretch=upper?clamp(extension+.74*lift-.36*hip*belt*front,-1,1):hip*(1-2*front);
@@ -188,22 +195,22 @@ export function fitRingwear(surface,bones,id,design){
       const edge=fields[k+12];
       // A suspended panel drifts toward gravity, except where the mat or
       // an opponent supports it. Ease is taken up before the fabric stretches.
-      const slack=upper?ease*(.38+.88*free+.19*sleeve)*(1-.44*stretch):.0016+.0011*cut.leg;
+      const slack=upper?ease*fixed[j+3]*(1-.44*stretch):.0016+.0011*cut.leg;
       const warp=fields[k+11]
         +lift*x*.14+extension*.014+hip*.021*front;
       const fold=Math.sin(warp*84+z*9)+.4*Math.sin(warp*131+x*19);
-      const ridge=upper?(.002+.0048*pressure)*(belt+.37*sleeve)*fields[k+5]:(.001+.001*cut.leg)*(.26+pressure)*belt;
+      const ridge=upper?(.002+.0048*pressure)*fixed[j+4]*fields[k+5]:(.001+.001*cut.leg)*(.26+pressure)*belt;
       const clearance=slack+fields[k+8]+ridge*fold+edge*(upper?.0018:.0007)
         +free*(gravity*.007+swing);
       let out=clamp(clearance,upper?.0024:.0014,upper?.029:.0055)*(1-.60*clasp);
       if(upper&&y<.62){
         // Stand the bottom binding clear of the waistband.
-        out=Math.max(out,(1-smooth(.575,.62,y))*.012);
+        out=Math.max(out,fixed[j+5]);
       }
       let rise=upper?free*(lift*.018+down.y*.006+hip*front*.007+swing):0;
       if(!fields[k+9]){out=-.0006;rise*=.86;}
       position.setXYZ(i,h*(x+nx*out),h*(y+rise+fields[k+10]*out),h*(z+nz*out));
-      load.setXYZ(i,stretch,pressure,fields[k+9]?fold*(upper?belt+.37*sleeve:belt*.3):-4);
+      load.setXYZ(i,stretch,pressure,fields[k+9]?fold*(upper?fixed[j+4]:belt*.3):-4);
     }
     if(!defer)finish();
   }

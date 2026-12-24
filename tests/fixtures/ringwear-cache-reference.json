@@ -1,0 +1,2233 @@
+{
+  "revision": "103e6f01bd475c9401825e9509c742c6585db7ce",
+  "node": "v24.24.0",
+  "scope": "Unchanged baseline fitted-rig buffer fingerprints. Staged geometry fixtures; not gameplay or GPU acceptance.",
+  "sourceSha256": {
+    "src/ringwear.js": "153edc6cd018bfc1d30393b9d44661312f29f871c4dd48e3f96885c5c9a0059d",
+    "src/cloth-contact.js": "c6f6e40e38527f1666b04745a7814d61dcfe7b76bd360e4ef25549020d3ad2bc",
+    "src/actors.js": "892a2c1d3d55b3a11f580681f63e80d2757354e227014b7880b9caf17ae5c2f9"
+  },
+  "rigs": [
+    "chad",
+    "dale",
+    "chelsea",
+    "thomas",
+    "beer_bandit_bill",
+    "mondo",
+    "vex",
+    "wrecking_ball"
+  ],
+  "inputs": [
+    {
+      "name": "standing",
+      "tick": 0,
+      "mode": "ready",
+      "arm": 0,
+      "hip": 0,
+      "tilt": 0,
+      "wet": 0
+    },
+    {
+      "name": "moving",
+      "tick": 15,
+      "mode": "ready",
+      "arm": 0.26,
+      "hip": 0.31,
+      "tilt": 0.06,
+      "wet": 0,
+      "speed": 3,
+      "distance": 0.27
+    },
+    {
+      "name": "guard",
+      "tick": 15,
+      "mode": "ready",
+      "arm": -0.65,
+      "hip": 0.16,
+      "tilt": -0.12,
+      "wet": 0.4,
+      "guard": true
+    },
+    {
+      "name": "partner-pressure",
+      "tick": 15,
+      "mode": "held",
+      "arm": 0.82,
+      "hip": 0.48,
+      "tilt": 0.31,
+      "wet": 0.4,
+      "partner": true
+    },
+    {
+      "name": "ground",
+      "tick": 16,
+      "mode": "down",
+      "arm": -0.47,
+      "hip": 0.73,
+      "tilt": 1.48,
+      "wet": 1,
+      "partner": true
+    },
+    {
+      "name": "same-tick-new-pose",
+      "tick": 16,
+      "mode": "down",
+      "arm": 0.61,
+      "hip": -0.21,
+      "tilt": -1.27,
+      "wet": 0.2,
+      "partner": true
+    },
+    {
+      "name": "reduced",
+      "tick": 16,
+      "mode": "ready",
+      "arm": 0.26,
+      "hip": 0.31,
+      "tilt": 0.06,
+      "wet": 0,
+      "speed": 3,
+      "distance": 0.27,
+      "reduced": true
+    },
+    {
+      "name": "rewind",
+      "tick": 0,
+      "mode": "ready",
+      "arm": 0,
+      "hip": 0,
+      "tilt": 0,
+      "wet": 0
+    }
+  ],
+  "observations": {
+    "chad": [
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "8fa8ca8bd5d176100802dae65bbc38546420c975d796a0a64eb99b0a8db5b6e8",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "ec6e0b7ab8dd18d28c4f9eaed0eeffe661eb9e2e8602035e7d05c4d87632b950",
+          "position": "5963a0b00f39bc2d02b1be5dd17e7cc6f0daf117f6b2e40f50bcb3652f8a6397",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "d522b59fe0db5d609bf3f09e9657dbb647246b8a4b7e36d4febeb4391a651cd3",
+        "start": "d522b59fe0db5d609bf3f09e9657dbb647246b8a4b7e36d4febeb4391a651cd3",
+        "bounds": "d0c37f934a485579fad44e835f6a362fa86e8e57e64009222111932b29d2cca4",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "e5ada6bf39abb9e618f7dc480ed98c55595bb7c1c7ce6caafb1f81f868062aeb"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "a051c483f519b607db3e38a3406d384aceae064dcec66ebf96fce65c40256bc6",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "37817e8b1cd7f38bf4e6b9a034627501d894d54a45d1dbf391bb2d94891b29e6",
+          "position": "d402264e914463abace5ad70ead5f3a508faeb87f544b422b019dd698b4abf17",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "1d87675e6103811f3adac291239dbcb42b3288aef995ad866c9f2580a10033dd",
+        "start": "1d87675e6103811f3adac291239dbcb42b3288aef995ad866c9f2580a10033dd",
+        "bounds": "7bb50e619143810f5b8790ce5aea7800f31320c32f6c8ea5d33d5736881cda01",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6a2234cf73b5d85f189ad7cf04876e0f5c65ecbc93e0f5f2593acc663198b3cb"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "5e6de635295cfd0ceb3846cd2e01113044707bcf75fbf15cc712620b32b79aa3",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "bbae9573f14d710bae9d99847eb6a5b2723bf457227de3160adea8967d7f36fd",
+          "position": "9fc02e9907939f0ae23c24378a0da4f1b789c8eb8ff87aecdaaa353f6788f2c8",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "8e45ba77fdd98d87c4bb2e7b17989e007b741062225c0fa0c49c0331b8f7845b",
+        "start": "8e45ba77fdd98d87c4bb2e7b17989e007b741062225c0fa0c49c0331b8f7845b",
+        "bounds": "98931e72c85d66c88864a925d56a22511bc71af6c98f9c49514d0a63e8353078",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "2a222454c4d3a46c6659fa651c6939f044b493b148d0d69577f0e7b126c032eb"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "d1dbfb8fa06aba9e480a45393292177814a342511f12fd4cb3e3c369810b2f52",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "302f39c3f682d814eb7dbbab9822b06f81d453bf4f1590cbe5bf7920b94f7a3b",
+          "position": "ed23b534e06ed0c069ff26d04f63e254c5b3fdd6923bebec80b422d3d030bec1",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "65535bfcd7928c9195d30ea8bb6419fac5d17cc8053b9ff680eccf8c00358f17",
+        "start": "65535bfcd7928c9195d30ea8bb6419fac5d17cc8053b9ff680eccf8c00358f17",
+        "bounds": "e08c24ac4403ca61c9e7703edccbbccb17279e8488abfc5929f7633b74a0c65f",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "776ae2eca2a4aa6497bc3e60700272fb58a72e3bd738e667267d93ecf53cc227"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "b33c1a8ee493ec6388bf31d63684c6c49bb3bcf92ac9ebf5bde995d21706c65e",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "73df5cd2296a368172ba35fc22c6c9f8d4737ad6b354cace9464965bfe87f27f",
+          "position": "88c8ce3152381ef3b3cc64627c5bb362282e1c8eb160a0ded66b923c0a254398",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "77fcde498d22e0c7083187d697ada6d04ed35958e292f4da2be61a5df17425b0",
+        "start": "77fcde498d22e0c7083187d697ada6d04ed35958e292f4da2be61a5df17425b0",
+        "bounds": "f760dbd800cd01b2b581c6e01c94da5116b2f9cd1d608caa78e08d4766381618",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "a78ab7b287e4d2a7bab65067698a80d905e06540447adf895371d8e2ff2d8967"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "4246b678254273025f8c3d0dfc84f3b3a46b5965125dfa9000e71ed6b7aa07dc",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "4785ef06c8d3631eb9f6b5e7efda46bb5e725fc9c25f643608318d9f33a02552",
+          "position": "f90289550c79ba56ccd988623be4b42786bfdce4f55510012ffd3865bde99e14",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3f8c061d47525dc9e0721fe215c7a516870d144eddf2ac7fb1f2d6556050cbbf",
+        "start": "3f8c061d47525dc9e0721fe215c7a516870d144eddf2ac7fb1f2d6556050cbbf",
+        "bounds": "7567bef94c12e18eaf1181898c20e520a980a05c469c6a1367d497703f926a65",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "2dba895650b538515f51d0a645a4758c7600e06ced585901ef68fa2c9989150f"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "a051c483f519b607db3e38a3406d384aceae064dcec66ebf96fce65c40256bc6",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "add7e7d9f8d57b7e40ed904ad79a49884423bf2642641f8d2ac0525e2492991a",
+          "position": "533f58699bdbb03ce681a5dad4bd723ad35eb40336c1be2514652ebbcec8727e",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "6c428ca84c4df37e464c87fcb35fc348edf9d70bbfc5cda700e62ae92d8fd8f5",
+        "start": "6c428ca84c4df37e464c87fcb35fc348edf9d70bbfc5cda700e62ae92d8fd8f5",
+        "bounds": "4318cc8ff859345075fe40d5fff37c15e65361ca32e4e7c370863648e1326083",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6a2234cf73b5d85f189ad7cf04876e0f5c65ecbc93e0f5f2593acc663198b3cb"
+      },
+      {
+        "vertices": 3185,
+        "triangles": 5643,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "feb6cebabd82e1e126c7b7819c7771258b13b0956792390b9d5981b75ed8789a",
+          "clothLoad": "8fa8ca8bd5d176100802dae65bbc38546420c975d796a0a64eb99b0a8db5b6e8",
+          "clothPattern": "cd1ed632177889e1d25062d9fab43f82ac5b76948bb3d87584a06fb404d3ceb5",
+          "color": "3ba08749012b0fb07d80b71734221ec82636e454968f093200182254c8734a88",
+          "frLastCloth": "201dac308c9c6a428806879e6bb70a5744e5c4894ea38c85cab2a41b860fbdaf",
+          "kitWeight": "cf69707449cadbf58e9b505bc96f31d41f26f75c7fa576858979d8c2e1355561",
+          "limbWeight": "4d6f92f2c945f08d91afc254a11d8f64f313837c0ca433374360ff9a137966c0",
+          "normal": "ec6e0b7ab8dd18d28c4f9eaed0eeffe661eb9e2e8602035e7d05c4d87632b950",
+          "position": "5963a0b00f39bc2d02b1be5dd17e7cc6f0daf117f6b2e40f50bcb3652f8a6397",
+          "skinIndex": "ac79b381073c8114f3e20df1d74392835bbfd52ec1d1807a9699ed44e767114c",
+          "skinWeight": "3040a03fd135abcd4a015ee1cea58024fda32486f14b761aa6735d3e1b213305",
+          "uv": "014c99cb9140be18eb7bbf06cf59110d5e5cefbdf3678b06a63f66dcf854194b"
+        },
+        "index": "7e7c9ca7636a382aaf8d15ba07f66201d375d425ae1a787e3003b5aaacc2d380",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "d522b59fe0db5d609bf3f09e9657dbb647246b8a4b7e36d4febeb4391a651cd3",
+        "start": "d522b59fe0db5d609bf3f09e9657dbb647246b8a4b7e36d4febeb4391a651cd3",
+        "bounds": "d0c37f934a485579fad44e835f6a362fa86e8e57e64009222111932b29d2cca4",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "e5ada6bf39abb9e618f7dc480ed98c55595bb7c1c7ce6caafb1f81f868062aeb"
+      }
+    ],
+    "dale": [
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "824907d70f952dd1868da552f7b72d99d30474db4c0d15dc166c62253db18df7",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "91a7a746825d8baad9c195bbc089e21bf01271dabc9ffcb9dec599b1c7fa3120",
+          "position": "aa0cffcdadb9136e6b1247bcc3a65a6afb30451f3105cef09f9ea3041878cad6",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "03e579dd867e61405eae4ba72494013565f46a78e13e265599b5b264c442c19c",
+        "start": "03e579dd867e61405eae4ba72494013565f46a78e13e265599b5b264c442c19c",
+        "bounds": "28c54a4a9d5f7a0ec325d75b9679d949d01780783b486928910ed32efd022cb3",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "21db9c9c15dc800069a180a79fc28dbc73547cb7d8b55c2c6943c0bf33d379f0"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "dd87fc8558504bd50bc37423135be7b2ea805000a7e9bdb5f4af736bb57d1c15",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "2b67bf3b1dcebdb34bb82f5ae3d0380a6f08fc325048607eb7ef28605c20e6b8",
+          "position": "9f4dfd133c8d1d4af866172b1e8af88d8a8256f74d239ee9b3bff5f474df3330",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "9ef15824561802c382c11bcb2bca1909b6de9fd95e707bf8c2f8cd45611a90dd",
+        "start": "9ef15824561802c382c11bcb2bca1909b6de9fd95e707bf8c2f8cd45611a90dd",
+        "bounds": "c0a5acc4ed521bb454bf8d3ab246141f0ce1ca9940f2e71fadb26125cd4a0e47",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "eb408a3b283dc388af07147b812917f8aabbec84e8a00d404352e6d0ee7892be"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "a5bbbb3c7b9deddbecb98d6e6897f89cfdeaf5da20650f6d8fcffbea83b5cec2",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "3e5bb1c65af8c443ac4409f97e966000b8d76ceb39fd8c746f07af94270312cf",
+          "position": "345def7dcc1e7532c654bcb85c0bd643dd7da6b45fe9b9351b3391917c38ebe9",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "23f301ee12a0ac9f72725d52b3edf727bd50cef0b5efc41f8efe893da9fcfa28",
+        "start": "23f301ee12a0ac9f72725d52b3edf727bd50cef0b5efc41f8efe893da9fcfa28",
+        "bounds": "01ad1130c533b1aaf49ad8845226b972b3f49967151a51a05d26d9e650a99c9a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "87fb6d5d02258581899bae1ec82d81d207c2e489427c56bc34afaa4665850c33"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "da31e61463cf8d356993cc0bd1744f067f062f28ba3428da13fa08c83ea0203f",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "b248afa3fe0be3151a033ff721cb04dea69c7bc4247671fe4372f41b75684fb9",
+          "position": "491daeddb0e68cd41341bdad921ce818c3f8ccd446a12635fb4a70661febaa42",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "66b54b7163eb7ad893deed97874c20c1181b346c62345e19f09e12fc27f28033",
+        "start": "66b54b7163eb7ad893deed97874c20c1181b346c62345e19f09e12fc27f28033",
+        "bounds": "8433059b6ea5f3709b085836008cdd235295261321d813d73d57a43c0391324f",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "9afb2f49b6122fea30d51b0e2624c4d07637a15873f366d3612cb9d694e72339"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "53c16f888846bb2597e8d1c8c1095f3e8574bcc7816aa631515547d2d282b276",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "0f59cbae8895ffed66c4d4f70647ae3825e217868b13d50d100d591240210a45",
+          "position": "170a0b15cf789514f95cb94b41eb66517371d7b7f51596cead16c70c3ee3390e",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "cd352962ef829171d83713e8eb171ae7a1a3e0e01fa0136ecf12334e340da5e4",
+        "start": "cd352962ef829171d83713e8eb171ae7a1a3e0e01fa0136ecf12334e340da5e4",
+        "bounds": "626a2bf7dd359a7aef30fbb68c189ddfe6030c36397a76f5ff45bfcc15add165",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "e4c0b5aae5c39a861be1390ce7c2de54c15c610e3ce41b40091d111344b88315"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "034f051b04d219a5e0924a191709ee0a50decbe81e75573fdee69bb464c6f9f1",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "472d87611987beed961616aac34d68dc141892b6c95284e049879636271feb1d",
+          "position": "7adb35c18c590e6cf1e5aa3ed0180e1399fbcbeb5c01dc771371aa129b749431",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "503d2f15f3121b1f3caef592031c7b61ee8cef423f56395e2ef005252518d709",
+        "start": "503d2f15f3121b1f3caef592031c7b61ee8cef423f56395e2ef005252518d709",
+        "bounds": "68edb9b3e2b8ee79b5edd8df5b861b8044ea67c51ec08640a703ddbac1c42c41",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "3c1ee476f94a2f417b1b3c995b6f9a7cbe3a2e1a8c94da2a33789fea4e82551f"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "dd87fc8558504bd50bc37423135be7b2ea805000a7e9bdb5f4af736bb57d1c15",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "4f0aab457e26c328e46974c7de18f80bc3fd35f74de881ffae67a068568f1fa4",
+          "position": "49f3d5ccffe3f3c33385b2bba801449361d6a0784bd5a08bae5f250501582b4a",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "80760c244f9a1fae88b437d9764119f9c2f91ba936a02a8914229f8b605c043f",
+        "start": "80760c244f9a1fae88b437d9764119f9c2f91ba936a02a8914229f8b605c043f",
+        "bounds": "cc9adca3b3083168aac6da5df950d33fef701f62f54d2b53eee5ac1c96c1dba8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "eb408a3b283dc388af07147b812917f8aabbec84e8a00d404352e6d0ee7892be"
+      },
+      {
+        "vertices": 3409,
+        "triangles": 6167,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8830cc5a7a1cef2d957ba0091fcc3b160a310bb3cd6ee5071474ccc2b829a6f0",
+          "clothLoad": "824907d70f952dd1868da552f7b72d99d30474db4c0d15dc166c62253db18df7",
+          "clothPattern": "afc8f5731331273ec13dc7c6973779435ec64029147308f5a3dc6c51653a349b",
+          "color": "5517686ba92ffde39b53f2d1c9c3ed72fc31886cad2416610fe83cc48e9667f3",
+          "frLastCloth": "6746f0b95aef06efb8e13dd5ebb03f680bbeeeeea8a5cc6b68c1d97850978f37",
+          "kitWeight": "d4855983b76113cedb54e493d892d03a8116077bc9a0ef84818f9af9c2facb55",
+          "limbWeight": "f294e647bcbdd7dcabb582a1f6664fa0c912894cdf9c311c1e5c863f37a6b7ab",
+          "normal": "91a7a746825d8baad9c195bbc089e21bf01271dabc9ffcb9dec599b1c7fa3120",
+          "position": "aa0cffcdadb9136e6b1247bcc3a65a6afb30451f3105cef09f9ea3041878cad6",
+          "skinIndex": "abd833394df18f67106b2119e782da78e4e6cfee245c317890f6347514f76758",
+          "skinWeight": "dd99f491e0061ee89834da119a1d70ad2b1abce21fb2c158b84cb3f8b03d1c2a",
+          "uv": "c1021d9ab313eaf638819af0c27480e953b0645f085dd5771597c1d2a3af6b98"
+        },
+        "index": "a4b29510c2182ff9f4c1a2061a256a80097da56759de09416994810abe0957ae",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "03e579dd867e61405eae4ba72494013565f46a78e13e265599b5b264c442c19c",
+        "start": "03e579dd867e61405eae4ba72494013565f46a78e13e265599b5b264c442c19c",
+        "bounds": "28c54a4a9d5f7a0ec325d75b9679d949d01780783b486928910ed32efd022cb3",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "21db9c9c15dc800069a180a79fc28dbc73547cb7d8b55c2c6943c0bf33d379f0"
+      }
+    ],
+    "chelsea": [
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "87eb0f4c3f3dbd04b241267588a032a3e42d4092e0c2737a6c76d89f5ce25d47",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "8663116c106bab1351f08ad4eea933ff5ee9ea12e8a4fdcfc173eaf1e00c6c87",
+          "position": "21c6b686d6ef7a3eebb1d6c57185ace40957620b05d7ae704fbfac34ada139df",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "8c2ca4d2ffaf8b82d6ea85655ff029eb7201d253696e1709f7e2ea75d4707ffa",
+        "start": "8c2ca4d2ffaf8b82d6ea85655ff029eb7201d253696e1709f7e2ea75d4707ffa",
+        "bounds": "1f4e87487e4a66a2f1475b4cb184346344e01a8ddb6588d2c5c46e27c0e0034a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "1aa1dcd21611615e0a8bf1229819a23d0282e4c8b266d6f9d5026cab8c5575c0"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "d79dc3f4f91572129530255579343708c53dee52c736e94cc0cbfd0160c57b7c",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "caf7343c4265028a724c66ae5bee1c8628c71f327f06fa0834702c26fbac2fe2",
+          "position": "040b4505027acc6109ac84802e6e3611687c6cf461b3867595a4d53f07941ff5",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "44ea438b8ad5a2c3d5b229d6afd21046419ee15d83676e09bd56d269b9c6647b",
+        "start": "44ea438b8ad5a2c3d5b229d6afd21046419ee15d83676e09bd56d269b9c6647b",
+        "bounds": "24cdc85deacabca6c405f21c22923966f5039811734d556faca02bfa645da0bc",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "2df638eacdfd7086c623219768ba0c50ce73d5979e111ab6e7da0b7d73cbec18"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "bf4face3070cc300351c54b595a02f72af28b840f6b4f44e0e2f3c04f421448b",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "7ef5504d33497c64c3a73599b125293bb5b33b66c7e1e693ac7b4252193b1f68",
+          "position": "7b35dea252ff01f29ec318cc672cb1d2a6f07ebe58caf38e4a9b63ac41d6239a",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "fecf20641f0c178b1aa6e5e562f432cfd9ee08d955dfc4393b80d86ad6ba3af1",
+        "start": "fecf20641f0c178b1aa6e5e562f432cfd9ee08d955dfc4393b80d86ad6ba3af1",
+        "bounds": "26a7df5b307d7816b11a769758057c1ba3cebc9c54d81ed0da0e5fc2c28cab39",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "bce507e004d3e29bddddc2545492f89c94e8cf7f13c236e89dac8f88fd991dbc"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "603bfda2139d9b1baac56523f8e0e8ad6946ae5300e05793f47385a94fda5c5b",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "0c4e536ad8c5a896d6125f9252bc9a46728f1ae30893f56f043a2f9e2d61962e",
+          "position": "716090eaf85a22f7b26fdcbc05e26ee1f4d259337556f678ba4826d47763fa02",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "c3cd35ac3d2854271d5fbc7782245f9cafe716691eb10b458a51504cd163f6c2",
+        "start": "c3cd35ac3d2854271d5fbc7782245f9cafe716691eb10b458a51504cd163f6c2",
+        "bounds": "b971ea8916a2b9b8b0336f1b485754539dfe5cc0af0a672a2fec858b653bf30e",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "5cf3392203a78d9d5759d8be5931b9196553e57d051c91794f72f3f59a371ddd"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "18653e25e7ff4bdfec0ed0a125a6633d2822db4d0805d2efa97ca3f13b08ee38",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "7267a91fd6b65fe7f54b739a6c4ec5a5a1aedb8a33112ebc162a39a7a394ddc6",
+          "position": "b77771a2b749efeaf4faf919b2db2921e5008ed071ecbdc5cdfa33583e246b27",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "4fe2e954b744f25bfb21a81ce553011408383faa082a15b0c7d9585ca75ff545",
+        "start": "4fe2e954b744f25bfb21a81ce553011408383faa082a15b0c7d9585ca75ff545",
+        "bounds": "011fdc15327c9d7e73368ddd546ecd59ecf0a90df4f26cac8b968482c84494f2",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "45bea5a7bc94aa6f72ca6fe9ef9c46c2628cc0b1d1beb9bef2ba75a091faa5d4"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "d4ac13f44e0989f96ee20d09d5d55c6b96149bb8a96f43a3d2124bf3a59b07a9",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "a32716667917ab6e10b0542b966ac5465e3b0480fc27f48cf66873a341f35743",
+          "position": "078ebcc2f9b5bb5ebc7c4da68be7b2b002829386dd0030a5287c31db788b41b7",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "6bfbef573a2bb37bc1eaff32bfcdf42ba5ca0ec454a29a9f6eb462b887de226e",
+        "start": "6bfbef573a2bb37bc1eaff32bfcdf42ba5ca0ec454a29a9f6eb462b887de226e",
+        "bounds": "473a037e07efba4e4395b6d109041ae5dea82b5e7adef4652dab645cc33e851b",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "e70d8fce823bade29047da4ee76142d6e90418e6a721ab1cd8d674e970a9e01d"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "d79dc3f4f91572129530255579343708c53dee52c736e94cc0cbfd0160c57b7c",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "1e6c443edd4f6bbd390a95d1ca67c00b73f04d55766d1d31abbbf7fca23fba43",
+          "position": "61cf848d397e4690271a658a72415280d310254bad06af55835860c55e5eb4ba",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "ea0e014944d481d9abdc3dd0fac871c4089324e26586c8b2995ba145b1bcf51e",
+        "start": "ea0e014944d481d9abdc3dd0fac871c4089324e26586c8b2995ba145b1bcf51e",
+        "bounds": "19954998996b0a885e14fe1e329bb52dc9e747cc939f985970a88cc563f54fa8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "2df638eacdfd7086c623219768ba0c50ce73d5979e111ab6e7da0b7d73cbec18"
+      },
+      {
+        "vertices": 3380,
+        "triangles": 6095,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "1d1172fb6f9a0e38c91ea20ad6282de98407405fbc7cd442ceba8153155bbe1e",
+          "clothLoad": "87eb0f4c3f3dbd04b241267588a032a3e42d4092e0c2737a6c76d89f5ce25d47",
+          "clothPattern": "c58ca418ffb9c4b82923a352ee5c3deb5ce2c14ad2ea28dbda500bd8208652bf",
+          "color": "c4f6470a04a4556a8b7f3abef74af011f35bc9a0a22009ac7bc554236e559e5d",
+          "frLastCloth": "adcae170bd8a962fbe39d75081035c50f44f24e7c6de03b4eb4299031b6ab5b5",
+          "kitWeight": "e56bb587fafdfc82ad2611816b79e919f6aae3eda40e46aa064f947da488bdaf",
+          "limbWeight": "dd0bb8d40fd78d6235a6ef4b63ca89c34fb932ef220bbbfa0b97ae65105713bc",
+          "normal": "8663116c106bab1351f08ad4eea933ff5ee9ea12e8a4fdcfc173eaf1e00c6c87",
+          "position": "21c6b686d6ef7a3eebb1d6c57185ace40957620b05d7ae704fbfac34ada139df",
+          "skinIndex": "df60e3927527ec29e4c0d99062c5bf1055a757cd4f8b7dd50bf80e8b042912bb",
+          "skinWeight": "8214e5e9f5ceb9d5dab7965a7e5efc13c0ad25a438ca90448b7b77d942722d62",
+          "uv": "622cdaa1f31fbd3f1449f688e5387d5f904d69586d87bfd2d9a24f0d2713f13d"
+        },
+        "index": "a0c7aea63eb7af9a255b21a9b78637f905f72669daed6f8bac0b41edd8986963",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "8c2ca4d2ffaf8b82d6ea85655ff029eb7201d253696e1709f7e2ea75d4707ffa",
+        "start": "8c2ca4d2ffaf8b82d6ea85655ff029eb7201d253696e1709f7e2ea75d4707ffa",
+        "bounds": "1f4e87487e4a66a2f1475b4cb184346344e01a8ddb6588d2c5c46e27c0e0034a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "1aa1dcd21611615e0a8bf1229819a23d0282e4c8b266d6f9d5026cab8c5575c0"
+      }
+    ],
+    "thomas": [
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "a35019d59375afc6f2cbd0a32e3f19aa7c1accc7186707f8fb058aafdfd33c8b",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "a63ba3dbe6580b61e902027e2079fc3b20cf294c8d603aa6406381eb8c4779d8",
+          "position": "d809a4572557691287837155948495c02aa240acf6d2d422895e549c2e945149",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "07f4f59ddc07398dc4d3b13523d7fdbe0730a82faa2483cc88b98db2c209dc35",
+        "start": "07f4f59ddc07398dc4d3b13523d7fdbe0730a82faa2483cc88b98db2c209dc35",
+        "bounds": "ff7ef042bd20f343e84ec5e79c16e6dea2907c6dfac3d6c3e398cac89833aa00",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6ce4a2233a7a6d3743a39898e41dba5932760486cf2fbec1bea50793a00f51ba"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "1b2c1ef6f200dbac7fb2ecca9ee8c71168d31c2944c3e51cf6f4d04a5beacb59",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "2f318cb3ee59873f639ff1a4ea8838af7f35ba23e2d2dae9dc6ad52e3953b5a1",
+          "position": "6663599c1b8f48f9bdb646dc950d48ddbf6153ce069716fca18efef1d66561a8",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "d6295f864147e06506af5fca32ee7b92f29e0e1cc9b5031b5d76340e9c700261",
+        "start": "d6295f864147e06506af5fca32ee7b92f29e0e1cc9b5031b5d76340e9c700261",
+        "bounds": "2761f501e998e08d17d6a14818568d0da0a8c37df3463e069b5ea8a1f0a8aba0",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "c0ca51b98b57c967263450a0235c93f7cd1dde91e6d13e11910549f55d407496"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "672ab59644e4a5184b777701580e165d3518ca4b507beb48790da20ca732d415",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "10d7b1699f04a84e780234d1ec72e2146136d703e911bd3485e75633ee8d7105",
+          "position": "0454bc9d3c8945481bbc700a7e6e3f4f315a5bb5553a5fe8b40a354d65185aea",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "80ced14274d23fe25a9025f95e763b81ed32d3e2fab3cbda01f64daafae3137a",
+        "start": "80ced14274d23fe25a9025f95e763b81ed32d3e2fab3cbda01f64daafae3137a",
+        "bounds": "ded06d1fc7a3efbb34e0a06c59d955487e8cea91c9151e2e4380ef3fa2a40e06",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "01359972da24fc2ab52ead1ac6680de7cc3039604318f8a6c75a5b5d51456538"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "61bab16234445ce7299682c79f852300f8e7149812354b17bd072179f6c14d42",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "00fb06533862bf4b59fa3f7e84a3ea3d35361f1584c73519d9cb4cb4b210aaa2",
+          "position": "a5ca5eae8ce97f9d1f55c765f6696583858b49f6d48b6f57c60a981f23e6a921",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "db0ba4a2dd5ec24f82369a774fbc21ffd22d5ac458b450309754a60b9dbee481",
+        "start": "db0ba4a2dd5ec24f82369a774fbc21ffd22d5ac458b450309754a60b9dbee481",
+        "bounds": "b01f8bad91d1b8c44b55d753642b5ba425da38351b1561651410ad5aaf225ea8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6880f34ba291cf5498ca8f7752cdf0b78cac1c5b77efafeb4c5e2280895075fe"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "3d84b3b3a898eb5113f70dd40776722feec5ef09772e0984a57fbc031278a391",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "0a1aed372cfdb525673e9cab67d19f025358cf84e2b84f4a92eeb3345e0bc3c5",
+          "position": "efbaf2c6145a16e844617a55bbbb212cc5c87dc17dba9e01b95dc24ae7721aac",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "ee4cc488f6c6412224b07a3e334450cec28423524e436325ee521adbd0617e80",
+        "start": "ee4cc488f6c6412224b07a3e334450cec28423524e436325ee521adbd0617e80",
+        "bounds": "c5c7ed4be914f5e30c39e93fa7fee91b3efb19a252659b4a2da8a87456ed76a0",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "b98d0abcb6d7663e5c69f240c32f99604a3b9a5ea7b8f2410a98901212156d2e"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "203e6a3a090f74e72ec091037a6ccbec19111220b467794ea5dbe3d58d4c3d0a",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "3d169e7c004509ad8a744b9dc0b224f543dcf01dcc62cb0ea1e30b644ce7bc70",
+          "position": "4f3425c230d6fa302be202b7df1fdf0c7eb49ff4810bbfcd556e3394e15f334c",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "17e1876b4b6475f8c25cefb624c428f09751986c0582e2eb21fa5620caa5df54",
+        "start": "17e1876b4b6475f8c25cefb624c428f09751986c0582e2eb21fa5620caa5df54",
+        "bounds": "58a95eaa00b4029bb842121c64df6ea61a4a8d03e49daebbaf74c64c03fa87d4",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "e996985f7a67bd71598f8dcab2a0f88933c6a39d3ec72ee361e4c0a3a73d7f58"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "1b2c1ef6f200dbac7fb2ecca9ee8c71168d31c2944c3e51cf6f4d04a5beacb59",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "2ee131bca85c85e8188efd78f3ebd956171f79907ff3d148b5fe07d8f4405b15",
+          "position": "e6aa1a905bfad1371ea22c06473914a20b3fc96a44002db479a9f20becb7c9c3",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "0bba5e0a05360d50b1a02a712947ec92bc79cfda64df0e85631c43e46231b143",
+        "start": "0bba5e0a05360d50b1a02a712947ec92bc79cfda64df0e85631c43e46231b143",
+        "bounds": "9f6f316033774da2c11cf9d037de71afb3bc609c3856442334a8813484e49648",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "c0ca51b98b57c967263450a0235c93f7cd1dde91e6d13e11910549f55d407496"
+      },
+      {
+        "vertices": 3336,
+        "triangles": 6026,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "a9c5409d10d85b519c46e45dbcdf7d6f57e51b8bdbd30bf804c0ea208c9eacd8",
+          "clothLoad": "a35019d59375afc6f2cbd0a32e3f19aa7c1accc7186707f8fb058aafdfd33c8b",
+          "clothPattern": "a11a4092c6d9e8cacdbf4560f1ec7d93173e91cd89e71e1b71d81a32d1c3a979",
+          "color": "53f60a9696440357731e151b12ac5620b7585584c263ceb5548156fe57691008",
+          "frLastCloth": "2126820a35b05def86b194fa4806868d06f93f9e723b44e70722bca0ad144516",
+          "kitWeight": "c6ca27e2b13b333a94729ce9fdcedbbf843aa8c1d83f38f6591a2776517a29f6",
+          "limbWeight": "1c18c52faf6e814be7fbbb9d5b0e0c241b2cbe871d56ee6996303622a99079c0",
+          "normal": "a63ba3dbe6580b61e902027e2079fc3b20cf294c8d603aa6406381eb8c4779d8",
+          "position": "d809a4572557691287837155948495c02aa240acf6d2d422895e549c2e945149",
+          "skinIndex": "0a7087c3592d120fc9f2ba9b93e95a0cddfd094af097977e0338cfcfdecb9cf0",
+          "skinWeight": "ec18b64acf1879429df90b97359b316972fa3e9ae838665e41f7f1037a8ea065",
+          "uv": "5d5dd898fcb5ea15391076bf00f8b48825b39c05ef448dbd63c95fce1d93c8bf"
+        },
+        "index": "57c5ecd10468c29f4a4ab90602a4547f02e4cddc679fc23beee76a0c8b1f8b75",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "07f4f59ddc07398dc4d3b13523d7fdbe0730a82faa2483cc88b98db2c209dc35",
+        "start": "07f4f59ddc07398dc4d3b13523d7fdbe0730a82faa2483cc88b98db2c209dc35",
+        "bounds": "ff7ef042bd20f343e84ec5e79c16e6dea2907c6dfac3d6c3e398cac89833aa00",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6ce4a2233a7a6d3743a39898e41dba5932760486cf2fbec1bea50793a00f51ba"
+      }
+    ],
+    "beer_bandit_bill": [
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "21e63747d08b6b412da77480288eb21d91cc2685e1b65fafa365cd5d84103706",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "dc3e94483e5ae81a287771ae69fdbdaebb7c2f4872a2d45eafa8206ed76e896e",
+          "position": "0fe4e0af56f823984adcb292d9525d50a0194294fbf8c9ab9bccf933b1efa115",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "73aad6b99c7f23f43db53ef6981c1fff94106a690814d00beb801419109f9482",
+        "start": "73aad6b99c7f23f43db53ef6981c1fff94106a690814d00beb801419109f9482",
+        "bounds": "f806177a0ec9d1519062666cfc7ec3c99c487b98b0203577921e701d4ce891ce",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "74f659871d0e95c26e385f8d14463178c4e0119dbd262dbb24f1790d0e66c3c6"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "e8a2b750c4ad080fda50aea46d95124abd914484d224f9eb888ff9c76695137b",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "386164abe12fab51cc8df4e8b158e3f00d16dbd73d7a92c98357db0f4f490afa",
+          "position": "e37972263e3342a6a0265ea3919be567de9d6bd0dd5c5b287ae279c9cd4a188c",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "89fd9ec946a4c5997ddd6dd1cb11ee2566ec41569cf7a6dd8c1af9b02b9ed2ef",
+        "start": "89fd9ec946a4c5997ddd6dd1cb11ee2566ec41569cf7a6dd8c1af9b02b9ed2ef",
+        "bounds": "0c41ed34affaef6347b5d3a3a161b313d41be555bcb8370a2591b6baa8b84b17",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "f2bc07dd30a96f3a577a247af812790efe50dcb60218fd5c1e3e3921cb02cacc"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "58be974698b9592250d8616ae148f3e07365ce80bed6238d7f32dbf5e5efbd84",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "26e2bb8a215b64ca1982792afe0933e1feab8f9fbfc4228495a70fb546272ea9",
+          "position": "8a3dd1a0d9dd1cabad9f80fca223330202da0b1324a83ad34e50f853aca06208",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "497e2a862b0cad7331a85198b07f4db69f7ba08c0def3ef95508c26d96ed59d6",
+        "start": "497e2a862b0cad7331a85198b07f4db69f7ba08c0def3ef95508c26d96ed59d6",
+        "bounds": "6569bc498affebd6cc588669ff5095f71860af72be7fda2d0f270bec8e1d19f8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "02ab0843d67da72828ac3ec92605244b1f9ae4f6b1ceb7f4a7cff3711fa54c71"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "c7bf68f1d7e4e4a9f4fbb1de41e300d9d46cd0ee29f9136dab57852efbfded1c",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "f91e9adec40b76ab78c9d21e71073262212e1ce91cb329fa2e4a309f1040c6dc",
+          "position": "784252d319f793b5f811ec37aa8c1692dff63bf23f5333fd67ae7c0273f1c4b6",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "1b1f69ba478932fed9d0bfdc86b16695327d262dc885e83a80d1ad23621ed45e",
+        "start": "1b1f69ba478932fed9d0bfdc86b16695327d262dc885e83a80d1ad23621ed45e",
+        "bounds": "ab9dbeb0c6888e207f5d672a17f5dc67fa242381369b0de4c8ff9f59af565536",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "02447424024a8da92d2069a98a9eab285092b08e332b1f0514ec23265e082a10"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "05069ffe674d64edf9f2b47f90b99e8d64f7d4f413f468de61ebc50110b12a5e",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "c01a849f5c952967dcf3db72e5ae7b87feac8fcd7cf8c572d432ca066d2c9164",
+          "position": "0583525270fd51cd86695db117d79d587c5c1988fd9b3603698c1634b7c41197",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "d10993f23e87814e310847dd8d3a93692db0f8d08cf667292c54a1961a9c4966",
+        "start": "d10993f23e87814e310847dd8d3a93692db0f8d08cf667292c54a1961a9c4966",
+        "bounds": "cbd6d64fba40d21fa76843f8f94591e4e1a9711f169d715cfc60c06378cc5ada",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "6c06be2b358c7882a5c4894cecfbb3eeaf8027b7af55d1768aa230ca9cec1913"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "8e1ec11092d8608e9e309fdf46c5d41a032635e2eae127fe3030f3c81e5e8bea",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "ad76e955a7a89b3387152fec0ecbf1309588bcdc74fd1e1fd60fc0878416996a",
+          "position": "be02b5d7ba9b92587ee5c7edf09b00d693031c387cd71d439ce8a67dae555235",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "4661049c11a8c560d272dfb00a74a61cb632d3ec7fc0a9a4e7df6c6c55dac845",
+        "start": "4661049c11a8c560d272dfb00a74a61cb632d3ec7fc0a9a4e7df6c6c55dac845",
+        "bounds": "db07205ee9c640caeb271c07d59f136956fa8fb69e2d760e394a9fdb8daa9e27",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "1fa1edd507b0131f628263dfce4360d70bb4017d5b7f885e0bc10a393fc6cb21"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "e8a2b750c4ad080fda50aea46d95124abd914484d224f9eb888ff9c76695137b",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "875dd168781fb054059fa3ab532aa19b54e751f91833109fecc86f2fe6ca6345",
+          "position": "9c74b3768ccf9b6f1efaa6db1d4ac9d1890d09c05d7bf91da7dd8a40c86a7485",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "5786634af2b59f8a695b6ff386f7e659850c369f1283ed77129d0180cb968207",
+        "start": "5786634af2b59f8a695b6ff386f7e659850c369f1283ed77129d0180cb968207",
+        "bounds": "ea9c277067dc41738b1eeb418f726f7d81610cf2bac838301f816ae4ef68e9b8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "f2bc07dd30a96f3a577a247af812790efe50dcb60218fd5c1e3e3921cb02cacc"
+      },
+      {
+        "vertices": 3351,
+        "triangles": 6043,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "4eaa0e510f9b0fdacbe3df01d7af3841254f428d3871e5ad96de8f7f94d56142",
+          "clothLoad": "21e63747d08b6b412da77480288eb21d91cc2685e1b65fafa365cd5d84103706",
+          "clothPattern": "a26ae56f11e13a781cb6bb28674022e7d03e996d6fa1d211481faf4cf34ac2d6",
+          "color": "cf6edcc3da09de303c6f16c345559274560cc45297f4f47fb8cbe16f4b05e31b",
+          "frLastCloth": "91b368360f783bb99b171ac5d9313806b3656f5bf2d558a6744972d9517346fd",
+          "kitWeight": "3a8f301881be1585ff46569ed9cf964c40d34bdcb67312e963db7d9f4b8e6f73",
+          "limbWeight": "06c33dd342328616dcb262c3fe883be86743f072ceb7776e01fe5273cb217229",
+          "normal": "dc3e94483e5ae81a287771ae69fdbdaebb7c2f4872a2d45eafa8206ed76e896e",
+          "position": "0fe4e0af56f823984adcb292d9525d50a0194294fbf8c9ab9bccf933b1efa115",
+          "skinIndex": "8b906e037be93078e22c631c19e491fad6517e0342ee603ec14194b568d2aaa7",
+          "skinWeight": "7faf22e34216f7d91ac5baf63de1cfef996c3a3821e854674c1a0a4c9ea3ea20",
+          "uv": "3885da09479ec6a7c34d868980df9613067b9e9189a5b360168e844a63170f08"
+        },
+        "index": "6a8e7acc14faa0e2464f5b79ac87dfb568bb4bfd7537609e15c185467ddd3b5e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "73aad6b99c7f23f43db53ef6981c1fff94106a690814d00beb801419109f9482",
+        "start": "73aad6b99c7f23f43db53ef6981c1fff94106a690814d00beb801419109f9482",
+        "bounds": "f806177a0ec9d1519062666cfc7ec3c99c487b98b0203577921e701d4ce891ce",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "74f659871d0e95c26e385f8d14463178c4e0119dbd262dbb24f1790d0e66c3c6"
+      }
+    ],
+    "mondo": [
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "45e45ca692cd6ea4732200f1d6b48bc6e100a384234f605b94924c9715737ca4",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "cffda5a68f004d3482aa3f1cf6e7ae9a0b123b35fc7ce11cdbbfc9b30d1ec9d6",
+          "position": "91c50687073fc06b0054ad6c939082cbc8eda1d5f6acdf5aca6f9c114b63acb3",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3189c07289417eb9a335bbf96e5995f37f4d78c965078537087c0b226aecd8b5",
+        "start": "3189c07289417eb9a335bbf96e5995f37f4d78c965078537087c0b226aecd8b5",
+        "bounds": "673b9b5830cf1ab64689a2bd30034bc8ff1c71768585ed305b49697662dc5a28",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "adb06bac62e6b27e75cc98073df31ac4dddf09832dcf25e43efd434c684cfeb3"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "922c526f74f02f37769353b9fa1a2f2d0435aeefd5985b416b4bc53d658ad107",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "aa421167ff4bac71416a4dc514813b983ea8de79d199f5218fc1d5e08486efac",
+          "position": "d4f945e1e04d9c641b3f0e498085f5c6c869414984ec65fa79a864694d3325bd",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "729025e2ac93e18e264c499f1fa8a58667d6c41e1cc00a0ca66743774128a357",
+        "start": "729025e2ac93e18e264c499f1fa8a58667d6c41e1cc00a0ca66743774128a357",
+        "bounds": "f31bbaf2e24cc4adb47c850462e594dec694855f965410cb0e847c3d4d19698e",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "52d1052755c7c4bdf5c73abfbc50af2653efdf8e7a6d9538fcf919c95bbeee6b"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "d0fb07762358f95d14f5afb70857b241326185be1861d5588b661c7118f32dd8",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "50470157d9d2e6546fe1861f1b75ca5c1de6f1477d0a8527c228da26f5114470",
+          "position": "13c5d36af73e14d6a27aea8072bd247b83099faa76f3ca2169c7e82292d848b0",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "7cf3d9bc150551b074ad027ba8a82fce9932816d5afe76b11c1acbcd8859bc52",
+        "start": "7cf3d9bc150551b074ad027ba8a82fce9932816d5afe76b11c1acbcd8859bc52",
+        "bounds": "f3c372da2d86bbc34097e3b00e51e4bf4eb24f420a958d40c6a7a1bb58f96500",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "61f8389341cb0d54c63fb257ffa57456dedad1cf012da5b05f42c67361cd75c0"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "9b4ace1ee7b8ada8beafdf452c189d3b03c06aab487bfebc062792164ee4e98f",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "ddac3bc54884466b30602937259a6c45ba2b22dbae21f7ddcae0179736a7fef4",
+          "position": "e108709aa996c123434831f3b55f40b0ebbaa2f7b01b670920e9dd2768a794f2",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "d22c6420278f1c008ffe57761638ebfcf6bedac47d1788daf4a54125ea7b38b3",
+        "start": "d22c6420278f1c008ffe57761638ebfcf6bedac47d1788daf4a54125ea7b38b3",
+        "bounds": "6c8b7b4e5cdfa6a3e68f7f1fd5243e8930e50fe4a0c7edd457539467fcf0948f",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "4338640f49a76d5772a172cf72ea9e50d2dc17c947dcbf046c7321c0f5a4094a"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "a502f8bb9930ee2fd2b27caca32a2fecd6ae3828d412bf3a1b2068792a2b151c",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "2b5fd172ebda0d69b338c2ea38aa465a42b926a21f1ba9c3eaa1e7c2f75f6081",
+          "position": "d41b7b0d46504affe887490613ce6db672ee0eedb1936e2044926665de59be06",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "b4ca29c821107ee5f274eb0b53cac20a3ca6e6e8391f25b85d870c5edbe4b2b6",
+        "start": "b4ca29c821107ee5f274eb0b53cac20a3ca6e6e8391f25b85d870c5edbe4b2b6",
+        "bounds": "8f26e20beca298862a71ce78d63f4dcce47481e14616089ad32691888bc4df70",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "63a9b705937120d6afee54c7c4ddaa340b1b9f8f1854781730a40d6b353ee9f8"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "59f10cbe12df13ecd7076d4f92b6ed6bba983222215c820bcedb99912c28aa0b",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "5336abf5fcea63d5c4fa404ae5417770ac5f4b6387826dce9b4f99765bb3b02e",
+          "position": "ee26290b4b0e1770187f931cab42623ff3745b693f028fefa8b34fb3ed1e424f",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "36b5c8b4fabc69b0b0de36357f736b68c2af93fcdd600205a2c3ded9257f7b9d",
+        "start": "36b5c8b4fabc69b0b0de36357f736b68c2af93fcdd600205a2c3ded9257f7b9d",
+        "bounds": "b80af7141264fc839a95080d1246feaf766c3e2fe2aeb9c2a08cb356963fbe2c",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "45763ed419bbfbf1381232d4d377d873a51648afaf72f8869b3b45f4136f348a"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "922c526f74f02f37769353b9fa1a2f2d0435aeefd5985b416b4bc53d658ad107",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "760c027ff0bd935ac0a1a25ac2763cdf92f5ea6f9c2c545f7724c4592027263f",
+          "position": "22942a43d5b9601c45288c9deaff1ca44ffdaa0fd11ffc48a5dca8ec036ed07f",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "8e0ea16ae2e3807b132f5906e3463a7f73e250c3bf29198265e2739baac9c4c0",
+        "start": "8e0ea16ae2e3807b132f5906e3463a7f73e250c3bf29198265e2739baac9c4c0",
+        "bounds": "cf4c7954bd0b39a37f8dae29457ff39a53fdf675c71402189170ab1227c2dbf8",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "52d1052755c7c4bdf5c73abfbc50af2653efdf8e7a6d9538fcf919c95bbeee6b"
+      },
+      {
+        "vertices": 3370,
+        "triangles": 6088,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "8eb5d2a343c9256874de0bd6a869e0e0eca50abeda68d01d2cae2b170bba308b",
+          "clothLoad": "45e45ca692cd6ea4732200f1d6b48bc6e100a384234f605b94924c9715737ca4",
+          "clothPattern": "faf3a85efd0cac0928c2bdeecf48d622f389bdaa34660986a26790e5d054cea6",
+          "color": "832762cedbc34380621450d30be64fcdf368756902d71f42d5d69524a033d06f",
+          "frLastCloth": "647b6fd4a4159fff8393b362809b07494fd05376f4cc0ea63f2d7e64ae7ca7cc",
+          "kitWeight": "33d958034694544bee9b4ba95c6e54dea4cd9d75a8fc455a5f6033c801282b3a",
+          "limbWeight": "3fe6f56a12ffb74217a9d863f2f7067aee84b0182395d9e25a7aa0c7989a348d",
+          "normal": "cffda5a68f004d3482aa3f1cf6e7ae9a0b123b35fc7ce11cdbbfc9b30d1ec9d6",
+          "position": "91c50687073fc06b0054ad6c939082cbc8eda1d5f6acdf5aca6f9c114b63acb3",
+          "skinIndex": "17b97865a92b737503ea40f2d99e17de76c08d11fb29a73568d3fdb6ceadb73e",
+          "skinWeight": "1ee190496646f865770b0de12aca282b2afb786292393ca1466041cae2df40c9",
+          "uv": "5d66aff11ce794d76c6d26c99fe7f39dc41b25cbc8a7081e1c2ae8ee1c98a736"
+        },
+        "index": "428a1c281fc578cedc2be63cc534cc580bf8319b7e35ec8848d42ad1ed77e3db",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3189c07289417eb9a335bbf96e5995f37f4d78c965078537087c0b226aecd8b5",
+        "start": "3189c07289417eb9a335bbf96e5995f37f4d78c965078537087c0b226aecd8b5",
+        "bounds": "673b9b5830cf1ab64689a2bd30034bc8ff1c71768585ed305b49697662dc5a28",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "adb06bac62e6b27e75cc98073df31ac4dddf09832dcf25e43efd434c684cfeb3"
+      }
+    ],
+    "vex": [
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "f3f7ec539540642ef29887d4ee8235dc4c9a2bfd5d41df01ac9252fb6184cb16",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "bc6f76299930f6618077c26e6521e8a33b3d61bde5ecf148f18c02218db5a704",
+          "position": "d8be9f4bfd3956f179af41de0bbe7b2e345a933e5be50ba8cc50a830482d6c99",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3aac4acd25600f2e658125124d7106a396dcc7bfd9431f916eb05cf614a6e68e",
+        "start": "3aac4acd25600f2e658125124d7106a396dcc7bfd9431f916eb05cf614a6e68e",
+        "bounds": "f190bcad888741c9fef01a7238b01f07f20801c4987dff1d212ecb05833efe6a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "fa76fb109bbf81f0f0a55a205c280ad04943b02a2b66e06ac169001212a3d41c"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "0b9c5d8107ec9ceb900d60b686068dc03d4ebea15488f9ce503dbf9ddc57ffb3",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "794538d8f906d756f04256fe3f563b9ffa84de1a25960ddb0df64853560d764f",
+          "position": "0fa41fd85f3db7091735d438c5fc79955fe5d3e27a258700cc61c183331d4df7",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "7e3afe26390b7334848421c1c54f039094bc55679c9feaee75850ce61c3df967",
+        "start": "7e3afe26390b7334848421c1c54f039094bc55679c9feaee75850ce61c3df967",
+        "bounds": "215141cabc356dbee06a56e62b17a5f944df8e16436ad9ca6f5b136b0cf96cda",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "f2714e28b993af07041466e945c51fd9395d732557eef9510854f7fce455a968"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "b93ee8377b6e79248fcbeadc806652ccdfe2e1ccebd20ee216293d49d5518c3d",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "21006a105057b00439d131f20742f89b08b084d2ec3e3835730d398a1a081d34",
+          "position": "7c7af781e731271265d3e3b993dc735994931b86820c436dbd0bb1388ceb4ff1",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "6bd81f7fcae2aab1c4ca46a49d9ce5dd6f20d7748578a63521239821f155e429",
+        "start": "6bd81f7fcae2aab1c4ca46a49d9ce5dd6f20d7748578a63521239821f155e429",
+        "bounds": "65f0201a94bcdb7b707b768ce24f1b8e4352a7b62ef250052a96b2391bb956b7",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "b44f76709632831cccd15f67412ff8e955a9f71863ef4be5a5929a22dfa3294a"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "6db62feaf1c6b6656a696a1b02b1fb5ef5add67e613500ad8f8e2de5c1e2721f",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "fe3aced35b2198af73879cacafdf8ded2719da9af246a3b0322a19945b8035ef",
+          "position": "e83d43a1878036de426949e211a0e29d0acd20cbf96c4f0c139e419b4d8e6a14",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "32c91a604f01f5c2a884122f9b5024348e4c3967dcff77cca79c3d19a7068537",
+        "start": "32c91a604f01f5c2a884122f9b5024348e4c3967dcff77cca79c3d19a7068537",
+        "bounds": "de7bae3c31856720c7ad0489c523882c2f32a3463d6b94821b3e793425e58ca3",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "c342fd11f8775aaf90f39cb8cc4591bc516f3f1c5ca5182dbb48547124dec2e7"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "090b9da6aac01f728727349bf914605afe6a473a7df6f506c0b3d9f678cd02e8",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "6157159e683f6373b481b3c58631cf8e4a02a4d4e85f68ac36877799761b314d",
+          "position": "250d69397754a5feb47efab9c0c42cf5778107613dc0c11a6aaab325a44887c9",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "2ce6b9bfe80f6e2aa2258caf1f54db076d345d760210b1f26258111fd0e4acd7",
+        "start": "2ce6b9bfe80f6e2aa2258caf1f54db076d345d760210b1f26258111fd0e4acd7",
+        "bounds": "7e0cc20ca150fdf25943f73de8336d92407d03e3cc686d937153c06e15463fed",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "aa1188fcb1c6a20a4b758b90376a079be49d77d69c804930dd9e3acdd3222138"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "ed2dd2cd6f284b4627d2b5e5f7488f54bf205186591edb23827f61d700be6070",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "72e1303ece002c6797f527c4a55afae4243738bc220bce4efc49dc31dd4f8fe5",
+          "position": "6b58d25d528e867e8dc9cf9ba3266ad6f2db179c51bd7d66f37dc063196b6bba",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "af40b83def19af69f783d84585ee2f96ea86dea624b217e1bbd242980857a98c",
+        "start": "af40b83def19af69f783d84585ee2f96ea86dea624b217e1bbd242980857a98c",
+        "bounds": "b4e185fe0061af9192a9ced1cda2843a34753407a80fba9588e24d7a5d8e1662",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "d780e2f943df3285bf44dca2845c7bea675de98d5a7cac4d194375c35ca8abf7"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "0b9c5d8107ec9ceb900d60b686068dc03d4ebea15488f9ce503dbf9ddc57ffb3",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "2c4ddad8dab1da31944917dbe2d2d6a5382b52a00d11260626decd54d8cf16ba",
+          "position": "b202447cda08bf434056c3c3877267b36cc2cfcecec18af179c738158aaeb669",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "6a8506a3faeca155ba36eda24db7d9b10fff05fd4481e7785b17926bf79b7598",
+        "start": "6a8506a3faeca155ba36eda24db7d9b10fff05fd4481e7785b17926bf79b7598",
+        "bounds": "1acf369e336883ff674133a772992bb31e64d21d34a8eb9f4e050471441fd1cd",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "f2714e28b993af07041466e945c51fd9395d732557eef9510854f7fce455a968"
+      },
+      {
+        "vertices": 3313,
+        "triangles": 5973,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "e4b0c14748225b48bca99a2399259137f1235ed10098176b59c43fef0cd84d90",
+          "clothLoad": "f3f7ec539540642ef29887d4ee8235dc4c9a2bfd5d41df01ac9252fb6184cb16",
+          "clothPattern": "f9a8bf532195b4674fa5a87c6074f1f1e797379f7497ea8fa57c82f66042e8cc",
+          "color": "bed95c2f01196487c7972d3130ffee0d24ee34f7c8351ea9355a655ecfa964ab",
+          "frLastCloth": "a94d1736749f10cc9f89c64bd2271fc2a9851b3738cd7d022cd180b495548365",
+          "kitWeight": "eac3ce80a15571568ba3e000efab3f117ec12d72137e54fab372443f9139a886",
+          "limbWeight": "c8c2bc598e4c381fb93580c1e92f3da6588f55a8d86b18cb41b13002e309ea7e",
+          "normal": "bc6f76299930f6618077c26e6521e8a33b3d61bde5ecf148f18c02218db5a704",
+          "position": "d8be9f4bfd3956f179af41de0bbe7b2e345a933e5be50ba8cc50a830482d6c99",
+          "skinIndex": "aad690d66d5444eecac159875f50e3dbe5a76a07dd15529fd5b00f1d3c16c243",
+          "skinWeight": "d798129985e28438fb228ac70af0f38f06eb852eb7b147bda9ede08bbf6a5720",
+          "uv": "26ec62ab617a2e8d8572a3c8d8a2de4b6590510ed77d14a3d5ca141c244cb7d4"
+        },
+        "index": "4b746a3c6eda6f4bee71421036bb34fa54b629c977edc528277b015390e3d804",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3aac4acd25600f2e658125124d7106a396dcc7bfd9431f916eb05cf614a6e68e",
+        "start": "3aac4acd25600f2e658125124d7106a396dcc7bfd9431f916eb05cf614a6e68e",
+        "bounds": "f190bcad888741c9fef01a7238b01f07f20801c4987dff1d212ecb05833efe6a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "fa76fb109bbf81f0f0a55a205c280ad04943b02a2b66e06ac169001212a3d41c"
+      }
+    ],
+    "wrecking_ball": [
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "749bb92914d74d1cd83400e2e0d2038555983615f4c66b386ca15213e7f895c0",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "538377c6227912edca76791332f1f683ab1f9cb774da541c5eb4bc122d3dd60e",
+          "position": "f2ad2fa91ab2183f6978d9b4f7c80b6bd97f02ce6a90c949a721ce4875d8ce73",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "9b8cfa6c72204356292b4c9ff4b3c2bccf2d5a6b7e2aead05639718fa0e6ed66",
+        "start": "9b8cfa6c72204356292b4c9ff4b3c2bccf2d5a6b7e2aead05639718fa0e6ed66",
+        "bounds": "bc144c761a40e23fb5668b426d89e662a793d824094475be650daccac00beaa6",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "1dbb82c8ebcfdded138fcc86c42682a38f28f6bf0f89d2a3d0d14d3c8bd83439"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "acc10f0a38f0797bc8c396120d16aac7cf8e4490fc1587bb521882d19ccd7f80",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "bffb5e974f95f994bfb9bf12aa28fec337a670b4e22e0dcb82f1b41f6946d710",
+          "position": "0f654d4daebf5396bfa17f07da225d6a8bfd66ea76c47be50f11c666193f7bd1",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "1d8f006a40d975d083236a91c3ed5708f5d317faabb1fd825fc7d90e3a089ba1",
+        "start": "1d8f006a40d975d083236a91c3ed5708f5d317faabb1fd825fc7d90e3a089ba1",
+        "bounds": "032afa26d3cbac6fb4c845c2b2e7e257c296bab9594d94bd591d25f510887799",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "7a89595dc9fe4c543110d4c26cf85400d17728ee7189d29145ccdea0d77f3e10"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "bff9aed0a83ec9229ee61e0559b12a6f709df912fc5d78d109a7387baa09b1d5",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "91f1d2aaef07681954d99619249a280390e0b5c24e9bda995950e22e418e5a58",
+          "position": "ef05889933c49d86106b7920e7472a3e68b35acf56bd667e52a01cc03b8f464f",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "8fadbf87a4c5d7d59a25464584f5bd9e4148e057acf9dec0a54c1f234858b77d",
+        "start": "8fadbf87a4c5d7d59a25464584f5bd9e4148e057acf9dec0a54c1f234858b77d",
+        "bounds": "d0240984f7db2f23e4d6ad323f6e685b6bc928211d38f88d6536450284c08f74",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "14c73762ddb3e3d3cca01576167854036088b713299fdaeb4c46e1675fd2469e"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "05b4654bf1871da6ff3e805806ad41146437af4181d7493d3cfbb59011d0ac85",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "9af10cdc61285a6988e545a7beb88d5fc2238a5d3bca994480a8899bc71551cf",
+          "position": "0f1bb66f47f7febca4e26716059be4a76b5871b832b28619a615ad4c03b41d9f",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "b5e82fcf1dcde70f4de75823376007d2f02ef57fd18847f49391a2e3cb4a097b",
+        "start": "b5e82fcf1dcde70f4de75823376007d2f02ef57fd18847f49391a2e3cb4a097b",
+        "bounds": "6fea668c766b35f07f71f9de4d5896cbf2541d85a9cd24a5ac9acae743e3aca0",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "5fb6b2d36df5fa352b257005b2d2e999f39254b4b84f18640408ca77a560babc"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "d41564650b01c327be0135f1c80fa414268b636bb9e28b0f4f36bcd6119d8b48",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "f12d0f55ce27796356e519ee2a290bfdcd7a00337d1122165745ae1a059d568e",
+          "position": "e13b2dcedf23623259e9d75c12d4a89846c4743cff9ed861d8c3c097a8f31486",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "3a77a1e5c4b8dd20365f1e934b3e86e3aca649742f34c7342c16d3476699580c",
+        "start": "3a77a1e5c4b8dd20365f1e934b3e86e3aca649742f34c7342c16d3476699580c",
+        "bounds": "e5d544c126587ca7b20dd27d5edd9245f6a9b56806c182f297f2210eacfa7cca",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "ef64c4c9997619de697df6349b19a0d4c1f8cd5bd240b453deaff06041cbb0f9"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "709472b19e890ff76805c61c6b66e11947e67fc0ee2c3d8c682f43af7bddcc31",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "c4cdfb4b6738a8993d17fb0f4819c0b4eea42a612a751a53e83177f32c77ab45",
+          "position": "aa68d7ab8e911ff64192763e91a58b789a21041cbfcfc1fb55a0834f0dec07cd",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "e514567f76b70e1ae3366151857de74442ca0f59af1607f5a30e67af19e5ff2d",
+        "start": "e514567f76b70e1ae3366151857de74442ca0f59af1607f5a30e67af19e5ff2d",
+        "bounds": "d5eb7271bc831cf36014df0a49a4d8ef823022fc86e684df4e06ea2545d61c47",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "2d1fe38ca7ba6999722e466beead0196f3e51e09ace0de734a88ec591f7e0e77"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "acc10f0a38f0797bc8c396120d16aac7cf8e4490fc1587bb521882d19ccd7f80",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "623f192d2cc5935498e63d3032c796c709b09904b1c989af0d8c64c85b9c7d28",
+          "position": "0b36045ba11f18479b9390e5c47eade9901b921ad87f55eccbc0237b91f4910f",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "9bce12a7efc01b07630b7de123d6bddc214534e6a1325a789431c81e6353ca9e",
+        "start": "9bce12a7efc01b07630b7de123d6bddc214534e6a1325a789431c81e6353ca9e",
+        "bounds": "2747c8d16569f60d586456e15376958c911ca92c48621481ba0daec6eaa2df8a",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "7a89595dc9fe4c543110d4c26cf85400d17728ee7189d29145ccdea0d77f3e10"
+      },
+      {
+        "vertices": 3421,
+        "triangles": 6180,
+        "visible": true,
+        "attributes": {
+          "athleteSurface": "5e3205a1b1befb2f76f01ae3c6c0ce6ccb79b8c62c3b84de82544934b2baa452",
+          "clothLoad": "749bb92914d74d1cd83400e2e0d2038555983615f4c66b386ca15213e7f895c0",
+          "clothPattern": "e35e5d9d48b53468ae7be751af845193b5efa0e9795d2f7aeec8fae36eef3795",
+          "color": "e3b474025d9aa575bab1c7d54c433de662fda4337acdbc1fe14e84cdfbbb8033",
+          "frLastCloth": "ddc382acef19c6b522d0fdbef97cfbff4212a08fea80a1cd2545a305fec78fef",
+          "kitWeight": "8906f348b91cafa8861fb84d98e7a0812924da9ea046f0fce531caf80fdec302",
+          "limbWeight": "f0370647658deeab0029512f96e5cf093188f27fd8c8c4183e9b52f167f0c645",
+          "normal": "538377c6227912edca76791332f1f683ab1f9cb774da541c5eb4bc122d3dd60e",
+          "position": "f2ad2fa91ab2183f6978d9b4f7c80b6bd97f02ce6a90c949a721ce4875d8ce73",
+          "skinIndex": "df3f215df5b3218c912f2f3e4b967803f60a6c7e8990dc334adc0e0c0a347fac",
+          "skinWeight": "b849b6e30c4a98467686f4cfa28304d6de04e2ee13544688dc6d31dfcbcee1dc",
+          "uv": "31c5b669b54a34ee6f7b17d585ac2e7827b9020032fd697d457c3f23befd7363"
+        },
+        "index": "10a6e2567d6d00d0a5078e1a987ce2212e19c3055b1c4220d17a5c4ec6f86d0e",
+        "morph": [
+          0
+        ],
+        "compression": "c1c8ef8bebbc8639af1e3a8406514f040f62bb112d8db34678dfeb9a7e1bbabe",
+        "world": "9b8cfa6c72204356292b4c9ff4b3c2bccf2d5a6b7e2aead05639718fa0e6ed66",
+        "start": "9b8cfa6c72204356292b4c9ff4b3c2bccf2d5a6b7e2aead05639718fa0e6ed66",
+        "bounds": "bc144c761a40e23fb5668b426d89e662a793d824094475be650daccac00beaa6",
+        "contacts": {
+          "self": 0,
+          "sweeps": 0,
+          "pair": 0
+        },
+        "bones": "1dbb82c8ebcfdded138fcc86c42682a38f28f6bf0f89d2a3d0d14d3c8bd83439"
+      }
+    ]
+  }
+}

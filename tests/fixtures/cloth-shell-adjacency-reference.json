@@ -1,0 +1,143 @@
+{
+  "revision": "103e6f01bd475c9401825e9509c742c6585db7ce",
+  "sourceSha256": "3ae71c55cfa6da9b10f077717da4aae49fd6b5f272bbac7081f41abc74247799",
+  "workloadSha256": "614765c5f54572b1cd4ee08f05c8fd0d83e3fd2f438d76adc01d24a706e9b5e5",
+  "scope": "Exact original synthetic contact counts, Float32 position bytes, and retry/rollback sequence. No copy of the reference implementation is embedded in the repository.",
+  "observations": {
+    "shared-fan-rewind": [
+      {
+        "contacts": 3,
+        "retries": [],
+        "worldSha256": "4b419646eb8b9179733ebcbb49627bc45870664d1527a076b1535f36a559ff09"
+      },
+      {
+        "contacts": 0,
+        "retries": [],
+        "worldSha256": "4b419646eb8b9179733ebcbb49627bc45870664d1527a076b1535f36a559ff09"
+      },
+      {
+        "contacts": 3,
+        "retries": [],
+        "worldSha256": "4b419646eb8b9179733ebcbb49627bc45870664d1527a076b1535f36a559ff09"
+      }
+    ],
+    "raw-distinct-sewn-representative": [
+      {
+        "contacts": 3,
+        "retries": [],
+        "worldSha256": "6c85235bffff8f14fcea63e2d34a80dd44004ba59e5f77daeb79bba23aa9c7a0"
+      },
+      {
+        "contacts": 0,
+        "retries": [],
+        "worldSha256": "6c85235bffff8f14fcea63e2d34a80dd44004ba59e5f77daeb79bba23aa9c7a0"
+      }
+    ],
+    "lining-repeated-indices-empty-exterior": [
+      {
+        "lining": [],
+        "records": [
+          {
+            "contacts": 2,
+            "retries": [],
+            "worldSha256": "2f44305d7fb3c444bc28ed6689709991ef1a630a29a274f80b1facac52a2388e"
+          },
+          {
+            "contacts": 0,
+            "retries": [],
+            "worldSha256": "2f44305d7fb3c444bc28ed6689709991ef1a630a29a274f80b1facac52a2388e"
+          }
+        ]
+      },
+      {
+        "lining": [
+          6
+        ],
+        "records": [
+          {
+            "contacts": 2,
+            "retries": [],
+            "worldSha256": "2f44305d7fb3c444bc28ed6689709991ef1a630a29a274f80b1facac52a2388e"
+          },
+          {
+            "contacts": 0,
+            "retries": [],
+            "worldSha256": "2f44305d7fb3c444bc28ed6689709991ef1a630a29a274f80b1facac52a2388e"
+          }
+        ]
+      },
+      {
+        "lining": [
+          0,
+          3
+        ],
+        "records": [
+          {
+            "contacts": 0,
+            "retries": [],
+            "worldSha256": "f250cda766ab69bd6d74cd5d1786d84b8f05919c340bb90242b1dd79b2eceebb"
+          },
+          {
+            "contacts": 0,
+            "retries": [],
+            "worldSha256": "f250cda766ab69bd6d74cd5d1786d84b8f05919c340bb90242b1dd79b2eceebb"
+          }
+        ]
+      }
+    ],
+    "64-and-65-incidence-fallback": [
+      {
+        "incidences": 64,
+        "records": [
+          {
+            "contacts": 19,
+            "retries": [],
+            "worldSha256": "396dc24cf670fbc4c4fa24b0324bd98f78a970c70c73bfc0924786eb4ea48430"
+          },
+          {
+            "contacts": 8,
+            "retries": [],
+            "worldSha256": "d398a4bd46e87fcf55e7fb97d9a797ce9c791e6b67a071516bbffe691c65ee3a"
+          }
+        ]
+      },
+      {
+        "incidences": 65,
+        "records": [
+          {
+            "contacts": 17,
+            "retries": [],
+            "worldSha256": "11bd6acbcf30f245b688b483cf69501b45a5097051ad0b3a54e76a3b5d8544dd"
+          },
+          {
+            "contacts": 9,
+            "retries": [],
+            "worldSha256": "bf41dbca01b38c394907b5c7561f8a837b147bb7797d77e0c974f2113648ebcf"
+          }
+        ]
+      }
+    ],
+    "retry-and-rollback": [
+      {
+        "contacts": 1,
+        "retries": [
+          {
+            "args": [
+              5,
+              false,
+              false,
+              false
+            ],
+            "worldSha256": "3d0b8ef7191ae3f4835cbcd2d3d4399ccd2ad3169550c21bf8fb9d315abed973"
+          }
+        ],
+        "worldSha256": "8227e9d38298b9178fac5f90a79863788c236a74fffafb2791fe0bec342ccd5d"
+      },
+      {
+        "contacts": 0,
+        "retries": [],
+        "worldSha256": "8227e9d38298b9178fac5f90a79863788c236a74fffafb2791fe0bec342ccd5d"
+      }
+    ]
+  }
+}
