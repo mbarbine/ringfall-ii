@@ -22,11 +22,18 @@ import {createPwaController} from "./pwa.js";
 // Once admitted, even a paused show owns rendering, replay/export and possible XR work.
 let showStarted=false;
 const pwa=createPwaController({production:import.meta.env.PROD,isIdle:()=>!showStarted,
+  onLaunch:url=>location.assign(url),
   onUpdateLock:locked=>{
     document.querySelector("main").inert=locked;document.querySelector("footer").inert=locked;
   },
   onState:state=>{
-    document.getElementById("pwa-show-status").textContent=state.admission==="checking"?"Checking offline work…":state.error||state.message;
+    const pending=state.pendingLaunch,blocked=!pending||state.updateLocked||state.busy;
+    const open=document.getElementById("pwa-show-open");
+    document.getElementById("pwa-show-launch").hidden=!pending;
+    if(blocked)open.removeAttribute("href");else open.href=pending;
+    open.setAttribute("aria-disabled",String(blocked));open.tabIndex=blocked?-1:0;
+    document.getElementById("pwa-show-status").textContent=state.admission==="checking"?"Checking offline work…":state.error||
+      (pending&&!blocked?"A new FRWF2 link is waiting. End this show to open it, or dismiss it.":state.message);
     document.getElementById("pwa-show-recover").hidden=!state.recoveryAvailable;
     document.getElementById("pwa-show-recover").disabled=state.recovering;
     document.getElementById("pwa-show-reload").hidden=state.update!=="reload";
@@ -35,8 +42,20 @@ const pwa=createPwaController({production:import.meta.env.PROD,isIdle:()=>!showS
 });
 document.getElementById("pwa-show-recover").addEventListener("click",()=>{void pwa.recoverPending();});
 document.getElementById("pwa-show-reload").addEventListener("click",()=>pwa.reload());
+const openReceivedShowLink=event=>{
+  // Consent to leave the show is explicit; a cached link cannot bypass fresh ownership.
+  pwa.refresh();
+  const state=pwa.snapshot();
+  if(!pwa.canNavigate()||state.updateLocked||state.busy||!state.pendingLaunch){event.preventDefault();return;}
+  document.getElementById("pwa-show-open").href=state.pendingLaunch;
+};
+document.getElementById("pwa-show-open").addEventListener("click",openReceivedShowLink);
+document.getElementById("pwa-show-open").addEventListener("auxclick",openReceivedShowLink);
+document.getElementById("pwa-show-dismiss").addEventListener("click",()=>pwa.dismissPendingLaunch());
 
 const $ = id => document.getElementById(id);
+// Loading and capture own show transport; the app controller owns its separate aside.
+const showControls=()=>document.querySelectorAll("main button, main input, main select, footer button, footer input, footer select");
 const chapterBar = $("replay-chapters");
 const chapterButtons = [...chapterBar.querySelectorAll("[data-replay-chapter]")];
 const lines=[0,1].map(i=>attachScore($("hp"+i).parentElement));
@@ -296,7 +315,7 @@ async function book(openTick = 0, cue = null) {
   clearChange();
   loading = true;failedAt=0;
   scout();
-  for (const button of document.querySelectorAll("button, input, select")) button.disabled = true;
+  for (const button of showControls()) button.disabled = true;
   cheers.pause();
   $("call").textContent = "Loading the ring…";
   try {
@@ -336,7 +355,7 @@ async function book(openTick = 0, cue = null) {
     if(openTick>0 && !cue) url.searchParams.set("tick",openTick);
     else url.searchParams.delete("tick");
     history.replaceState(null, "", url);
-    for (const button of document.querySelectorAll("button, input, select")) button.disabled = false;
+    for (const button of showControls()) button.disabled = false;
     loading = false;
     if(shared && broadcast)openTick=Math.max(0,Math.floor((serverNow()-broadcast.start)*HZ/1000));
     if(openTick>0) {
@@ -657,7 +676,7 @@ $("export-video").onclick=async()=>{
   const clip=highlightClip,seed=m.options.seed;
   // A video export explicitly switches to local replay and restarts this clip.
   localView();pause(true);warmPose(clip.start);
-  const controls=new Map([...document.querySelectorAll("button,input,select")].filter(n=>n!==$("export-video")).map(n=>[n,n.disabled]));
+  const controls=new Map([...showControls()].filter(n=>n!==$("export-video")).map(n=>[n,n.disabled]));
   const state={clip,controls,handle:null,timer:null,finished:false,audio:null,destination:null};
   const cleanup=()=>{
     if(state.audio){muteEffects(state.audio);state.audio.close().catch(()=>{});}

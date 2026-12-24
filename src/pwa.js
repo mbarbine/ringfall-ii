@@ -2,6 +2,7 @@
 // Keep installation, offline storage and app lifecycle outside the combat loop.
 const idleTimeout=10_000;
 const downloadTimeout=45_000;
+const pendingLaunchMessage="A new FRWF2 link is waiting. Return to the match desk to open it.";
 const safeRootPaths=new Set(["/","/index.html"]);
 const launchKeys=new Set(["quick","gym","room","film","wild","mode","drill","format","tick","angle","t","view","rate","source","seed"]);
 
@@ -73,6 +74,7 @@ export function createPwaController({
   let disposed=false,registration=null,registrationTask=null,registering=null,updateCheck=null,installedHere=false;
   let deferredInstall=null,nativeInstallFailed=false,downloadTask=null,maintenance=null,canceledInstaller=null;
   let pendingClear=null,pendingDownload=null,operationSequence=0,recoveryTask=null,firstLaunch=true;
+  let statusRevision=0,mutationRevision=0;
   let lease=null,leaseTimer=null,committed=false,committedWorker=null,wakeSentinel=null,wakePending=null,wakeGeneration=0;
   const initialLaunch=win.location?.origin&&safeLaunchURL(win.location.href,win.location.origin);
   const visible=()=>!doc?.hidden;
@@ -96,7 +98,9 @@ export function createPwaController({
     cleanups.push(()=>target?.removeEventListener?.(type,listener));
   };
   const setError=message=>{state.error=message;notify();};
+  const invalidateStatus=()=>{statusRevision++;};
   function commitUpdate(worker) {
+    invalidateStatus();mutationRevision++;
     committed=true;state.update="reload";
     if(committedWorker!==worker) {
       committedWorker=worker;
@@ -114,6 +118,10 @@ export function createPwaController({
 
   function releaseLease(token,worker) {
     if(!lease||token!==lease.token||worker&&worker!==lease.worker)return;
+    invalidateStatus();
+    const preserveOwner=lease.revision===mutationRevision;
+    mutationRevision++;
+    if(preserveOwner){lease.revision=mutationRevision;if(lease.owner)lease.owner.revision=mutationRevision;}
     const cleared=lease.purpose==="clear";
     timers.clear(leaseTimer);leaseTimer=null;lease=null;
     if(cleared){
@@ -126,7 +134,9 @@ export function createPwaController({
   function acquireLease(token,purpose,worker,execution,identity) {
     if(lease&&(lease.token!==token||lease.worker!==worker||lease.purpose!==purpose))return false;
     if(!lease) {
-      lease={token,purpose,worker,execution,timedOut:false,clearRequestId:identity?.requestId,clearInitiator:identity?.initiator};
+      invalidateStatus();
+      lease={token,purpose,worker,execution,revision:++mutationRevision,owner:null,
+        timedOut:false,clearRequestId:identity?.requestId,clearInitiator:identity?.initiator};
       if(!admitted)state.message=purpose==="clear"?"Offline removal is running in another window. This page will wait until it finishes."
         :"An update is running in another window. This page will wait until activation finishes.";
       syncLock();
@@ -145,9 +155,15 @@ export function createPwaController({
   const sameExecution=(operation,data)=>!operation.execution||operation.execution===data.execution;
   function identifyClear(operation,data) {
     if(typeof data.clientId==="string"&&data.clientId)operation.clientId??=data.clientId;
-    if(lease?.purpose==="clear"&&lease.worker===operation.worker&&lease.clearRequestId===operation.requestId&&
-      operation.clientId&&lease.clearInitiator===operation.clientId) {
-      operation.token=lease.token;operation.execution??=lease.execution;
+    const candidate=lease?.purpose==="clear"&&lease.worker===operation.worker&&lease.clearRequestId===operation.requestId?lease:operation.clearLease;
+    if(candidate) {
+      // Client identity and lease completion use separate browser channels; retain
+      // the candidate without claiming it until its initiating client is confirmed.
+      operation.clearLease=candidate;
+      if(operation.clientId&&candidate.clearInitiator===operation.clientId) {
+        operation.token=candidate.token;operation.execution??=candidate.execution;
+        if(pendingClear===operation&&!operation.finished){operation.revision=candidate.revision;candidate.owner=operation;}
+      }
     }
   }
   function finishClear(operation) {
@@ -160,6 +176,7 @@ export function createPwaController({
     operation.finished=true;
     if(pendingDownload!==operation)return;
     pendingDownload=null;if(maintenance==="download")maintenance=null;
+    if(downloadTask===operation.task)downloadTask=null;
     if(state.offline){state.offline.downloading=false;if(state.offline.state==="downloading")state.offline.state=state.offline.ready?"ready":"paused";}
   }
 
@@ -230,6 +247,7 @@ export function createPwaController({
   }
   function receive(value) {
     if(disposed)return;
+    invalidateStatus();
     const status=workerStatus(value?.status);
     if(status){state.offline=status;if(pendingDownload&&!pendingDownload.finished)state.offline.downloading=true;}
     if(typeof value?.build==="string")state.build=value.build;
@@ -237,6 +255,7 @@ export function createPwaController({
     notify();
   }
   const activeWorker=()=>nav.serviceWorker?.controller??registration?.active;
+  const currentMutation=operation=>!disposed&&operation.revision===mutationRevision&&operation.worker===activeWorker();
 
   function cancelInstalling() {
     const worker=registration?.installing;
@@ -247,9 +266,13 @@ export function createPwaController({
   }
 
   async function status() {
-    if(!safeIdle()||!activeWorker())return snapshot();
-    try { receive(await request(activeWorker(),"FRWF_PWA_STATUS")); }
-    catch(error){if(!disposed)setError(error.message);}
+    const worker=activeWorker();
+    if(!safeIdle()||!worker)return snapshot();
+    const revision=++statusRevision;
+    // A read cannot undo newer storage work, a later read or a changed controller.
+    const current=()=>!disposed&&revision===statusRevision&&worker===activeWorker();
+    try {const value=await request(worker,"FRWF_PWA_STATUS");if(current())receive(value);}
+    catch(error){if(current())setError(error.message);}
     return snapshot();
   }
 
@@ -257,13 +280,28 @@ export function createPwaController({
     if(disposed||typeof action!=="function")return;
     readyCallbacks.add(action);runReady();
   }
+  function lookupRegistration() {
+    // A stalled browser lookup must remain unsafe, but must not own every future retry.
+    return new Promise((resolve,reject)=>{
+      let done=false,timer;
+      const settle=(error,value)=>{
+        if(done)return;done=true;timers.clear(timer);pendingRequests.delete(cancel);
+        error?reject(error):resolve(value);
+      };
+      const cancel=()=>settle(Error("The page closed before offline registration could be checked."));
+      pendingRequests.add(cancel);
+      timer=timers.set(()=>settle(Error("Offline registration did not respond. Check the pending operation again before starting a session.")),idleTimeout);
+      Promise.resolve().then(()=>nav.serviceWorker.getRegistration("/"))
+        .then(value=>settle(null,value),error=>settle(error));
+    });
+  }
   async function checkAdmission() {
     if(disposed||!state.supported)return;
     if(admissionTask)return admissionTask;
     admitted=false;state.admission="checking";state.error="";state.message="Checking offline work…";syncLock();
     admissionTask=(async()=>{
       if(!registration&&typeof nav.serviceWorker.getRegistration==="function") {
-        const existing=await nav.serviceWorker.getRegistration("/");
+        const existing=await lookupRegistration();
         if(existing&&!disposed&&!registration)watchRegistration(existing);
       }
       const roles=()=>[nav.serviceWorker.controller,registration?.active,registration?.waiting];
@@ -284,12 +322,14 @@ export function createPwaController({
         }
       }
       throw Error("The offline worker changed while checking this page. Check the pending operation again before starting.");
-    })().catch(error=>{if(!disposed){state.admission="error";state.error=error.message;}})
+    })().catch(error=>{if(!disposed){state.admission="error";state.error=error.message;
+      if(state.message==="Checking offline work…")state.message="";}})
       .finally(()=>{admissionTask=null;notify();if(admitted)scheduleRegistration();});
     notify();return admissionTask;
   }
 
   function watchRegistration(value) {
+    if(registration!==value)invalidateStatus();
     registration=value;state.registered=true;state.registration="ready";
     if(value.waiting)state.update="available";
     const watchInstalling=()=>{
@@ -333,15 +373,18 @@ export function createPwaController({
     const operation=pendingDownload,worker=operation?.worker??activeWorker();
     if(!worker)return;
     if(operation?.cancelTask)return operation.cancelTask;
+    invalidateStatus();
+    const presentation=operation??{worker,revision:++mutationRevision};
+    const owned=()=>!disposed&&(operation?pendingDownload===operation&&!operation.finished:currentMutation(presentation));
     const task=(async()=>{
       try {
         const value=await request(worker,"FRWF_PWA_CANCEL",{requestId:operation?.requestId,data:{execution:operation?.execution}});
-        if(operation?.finished)return;
+        if(!owned())return;
         const completion=value.operation;
         if(operation&&(completion?.purpose==="download"&&completion.requestId===operation.requestId&&["finished","interrupted"].includes(completion.state)||
           !completion&&value.ok!==false&&value.status?.downloading===false))finishDownload(operation);
-        receive(value);
-      }catch(error){if(!disposed&&!operation?.finished){if(operation)operation.timedOut=true;setError(error.message);}}
+        if(currentMutation(presentation))receive(value);
+      }catch(error){if(owned()){if(operation)operation.timedOut=true;if(currentMutation(presentation))setError(error.message);}}
       finally{if(operation)operation.cancelTask=null;notify();}
     })();
     if(operation)operation.cancelTask=task;
@@ -352,43 +395,58 @@ export function createPwaController({
     if(!safeIdle()||lease||maintenance){setError("Return to the match desk before downloading the offline game.");return;}
     if(!activeWorker()){setError("Offline setup is still preparing. Try again when it is ready.");scheduleRegistration();return;}
     if(nav.onLine===false){setError("Reconnect to download the remaining game files.");return;}
-    const operation={worker:activeWorker(),requestId:`download-${Date.now()}-${++operationSequence}`,finished:false,timedOut:false,execution:null,cancelTask:null};
+    invalidateStatus();
+    const operation={worker:activeWorker(),requestId:`download-${Date.now()}-${++operationSequence}`,revision:++mutationRevision,
+      finished:false,timedOut:false,execution:null,cancelTask:null,task:null};
     pendingDownload=operation;
     maintenance="download";state.error="";state.message="Downloading original game files. Keep this page open; starting a session pauses the download.";notify();
-    downloadTask=request(operation.worker,"FRWF_PWA_DOWNLOAD",{requestId:operation.requestId,progress:value=>{
-      if(pendingDownload!==operation)return;operation.execution??=value.execution;receive(value);
+    const owned=()=>!disposed&&pendingDownload===operation&&!operation.finished;
+    operation.task=downloadTask=request(operation.worker,"FRWF_PWA_DOWNLOAD",{requestId:operation.requestId,progress:value=>{
+      if(!owned())return;operation.execution??=value.execution;if(currentMutation(operation))receive(value);
     },timeout:downloadTimeout})
       .then(value=>{
+        if(!owned())return;
         finishDownload(operation);
+        if(!currentMutation(operation))return;
         receive(value);
         if(!disposed)state.message=value.ok===false?"":state.offline?.ready
           ?"Offline game ready. Online rooms, rankings and shared services still need a connection."
           :"Download paused. Return here to download the remaining files.";
       })
       .catch(error=>{
+        if(!owned())return;
         if(error.code==="worker-send")finishDownload(operation);
-        if(!disposed){state.error=error.message;
-          if(!operation.finished){operation.timedOut=true;void cancelDownload();}}
+        if(currentMutation(operation))state.error=error.message;
+        if(!operation.finished){operation.timedOut=true;void cancelDownload();}
       })
-      .finally(()=>{downloadTask=null;notify();});
-    return downloadTask;
+      .finally(()=>{if(downloadTask===operation.task)downloadTask=null;notify();});
+    return operation.task;
   }
   async function clearOffline() {
     if(!safeIdle()||lease||maintenance){setError("Return to the match desk before removing the offline download.");return;}
     if(!activeWorker())return;
-    const operation={worker:activeWorker(),requestId:`clear-${Date.now()}-${++operationSequence}`,finished:false,timedOut:false,execution:null};
+    invalidateStatus();
+    const operation={worker:activeWorker(),requestId:`clear-${Date.now()}-${++operationSequence}`,revision:++mutationRevision,
+      finished:false,timedOut:false,execution:null};
     pendingClear=operation;
     maintenance="clear";state.error="";notify();
     try {
       const value=await request(operation.worker,"FRWF_PWA_CLEAR",{requestId:operation.requestId,progress:value=>{
+        if(disposed||pendingClear!==operation||operation.finished)return;
         operation.execution??=value.execution;identifyClear(operation,value);
       }});
-      identifyClear(operation,value);finishClear(operation);receive(value);
+      if(disposed)return;
+      // FINISHED releases ownership before the final inventory reply. Keep that reply
+      // only while no newer storage action or controller has superseded its presentation.
+      identifyClear(operation,value);finishClear(operation);
+      if(!currentMutation(operation))return;
+      receive(value);
       if(value.ok!==false)state.message="The optional offline download was removed. Saved progress and settings remain on this device.";
     } catch(error){
+      if(disposed||operation.finished||pendingClear!==operation)return;
       if(error.code==="worker-send")operation.finished=true;
       if(!operation.finished)operation.timedOut=true;
-      if(!disposed)state.error=operation.finished?error.message:"Offline storage has not confirmed completion. Keep this window open; new sessions and updates will remain paused until it responds.";
+      if(currentMutation(operation))state.error=operation.finished?error.message:"Offline storage has not confirmed completion. Keep this window open; new sessions and updates will remain paused until it responds.";
     } finally{
       if(operation.finished)finishClear(operation);
       notify();
@@ -399,6 +457,7 @@ export function createPwaController({
     if(!admitted)return checkAdmission();
     const operation=pendingClear??lease??pendingDownload;
     if(!operation)return;
+    invalidateStatus();
     const purpose=operation===pendingDownload?"download":operation===lease?lease.purpose:"clear";
     const identity={purpose,requestId:operation.requestId,token:operation.token,execution:operation.execution};
     state.error="";
@@ -443,6 +502,7 @@ export function createPwaController({
   async function activateUpdate() {
     if(!safeIdle()||lease||maintenance){setError("Finish the current session before updating FRWF2.");return;}
     if(!registration?.waiting){state.message="No waiting update is available.";notify();return;}
+    invalidateStatus();mutationRevision++;
     const worker=registration.waiting;
     maintenance="activate";state.error="";notify();
     try {
@@ -556,14 +616,18 @@ export function createPwaController({
     // main handles the initial document URL; LaunchQueue delivers that cold launch once too.
     if(firstLaunch){firstLaunch=false;if(url===initialLaunch)return;}
     // A focus-existing launch must never replace an ongoing match or its saved state.
-    if(!admitted||!safeIdle()||lease||maintenance){state.pendingLaunch=url;state.message="A new FRWF2 link is waiting. Return to the match desk to open it.";notify();return;}
+    if(!admitted||!safeIdle()||lease||maintenance){state.pendingLaunch=url;state.message=pendingLaunchMessage;notify();return;}
     onLaunch(url);
   }
   function openPendingLaunch() {
     if(!admitted||!safeIdle()||lease||maintenance||!state.pendingLaunch)return;
-    const url=state.pendingLaunch;state.pendingLaunch=null;notify();onLaunch(url);
+    const url=state.pendingLaunch;clearPendingLaunch();notify();onLaunch(url);
   }
-  function dismissPendingLaunch(){state.pendingLaunch=null;notify();}
+  function clearPendingLaunch(){
+    state.pendingLaunch=null;
+    if(state.message===pendingLaunchMessage)state.message="";
+  }
+  function dismissPendingLaunch(){clearPendingLaunch();notify();}
 
   function refresh() {
     if(disposed)return;
@@ -591,6 +655,7 @@ export function createPwaController({
   listen(nav.serviceWorker,"message",workerMessage);
   listen(nav.serviceWorker,"controllerchange",()=>{
     // Controller changes are observations, never implicit permission to reload a match.
+    invalidateStatus();mutationRevision++;
     if(registration&&state.registered&&state.build)commitUpdate(nav.serviceWorker?.controller);
     notify();
   });

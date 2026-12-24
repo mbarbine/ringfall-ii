@@ -3296,6 +3296,9 @@ pwa=attachPwa({
   production:import.meta.env.PROD,
   isIdle:()=>screen!=="game",
   isPlaying:()=>screen==="game"&&!paused,
+  onUpdateLock:locked=>{
+    document.querySelectorAll('[data-page="archive"]').forEach(button=>{button.disabled=locked;});
+  },
   onLaunch:url=>location.assign(url),
 });
 if(gameplayEvidence)Object.defineProperty(window,"frwfPwaEvidence",{value:()=>pwa.snapshot()});

@@ -13,6 +13,7 @@
   const clearScheduleBudget=7500;
   const execution=crypto.randomUUID(),finishedOperations=new Map();
   const optionalCache=name=>/^frwf2-assets-[a-f0-9]{24}$/.test(name);
+  let removalRevision=0;
   let job=null,lastReason=null,activation=null,maintenance=null,installController=null,clearOperation=null,activationOperation=null,interruptedOperation=null;
 
   function failure(message,code="unavailable") {
@@ -56,6 +57,15 @@
   }
 
   async function status() {
+    // Cache matches can outlive a deletion. Never let that earlier scan restore readiness.
+    for(let attempt=0;attempt<3;attempt++) {
+      const revision=removalRevision,snapshot=await readStatus();
+      if(revision===removalRevision)return snapshot;
+    }
+    throw failure("Offline storage changed while checking. Check the download status again.","busy");
+  }
+
+  async function readStatus() {
     let completed=0,bytes=0,shellCompleted=0,next=0;
     // Check real entries after eviction/restart; a remembered completion flag is insufficient.
     await Promise.all(Array.from({length:Math.min(8,manifest.assets.length)},async()=>{
@@ -71,7 +81,7 @@
     for(const name of (await caches.keys()).filter(optionalCache)) {
       if((await (await caches.open(name)).keys()).length){removable=true;break;}
     }
-    const ready=completed===manifest.assets.length;
+    const ready=!clearOperation&&completed===manifest.assets.length;
     return {ready,completed,total:manifest.assets.length,bytes,totalBytes:manifest.totalBytes,
       shellReady:shellCompleted===shell.size,shellBytes:manifest.shellBytes,
       downloading:!!job,state:job?"downloading":ready?"ready":lastReason?"paused":"partial",
@@ -356,7 +366,8 @@
         // Bound new work; every consenting page holds its barrier until pending deletion settles.
         if(performance.now()>=deadline)
           throw failure("Offline removal paused before its safe time limit. Return to the Match desk and try again.","busy");
-        await caches.delete(name);
+        try {await caches.delete(name);}
+        finally {removalRevision++;}
       }
       if(recovery)await status();
       lastReason=null;completed=true;
