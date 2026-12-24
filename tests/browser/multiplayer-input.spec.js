@@ -76,13 +76,14 @@ async function attack(page,observation,{touch=false,act='punch'}={}) {
     ['started','rejected','canceled','expired'].includes(row.status));
 }
 
-test('desktop host and mobile guest can both attack through independent v4 connections',async({page:host,browser,baseURL},info)=>{
+async function exerciseRoomInputs({page:host,browser,baseURL},info,{requireLobbyBlur}) {
   test.skip(process.env.FRWF_STATIC_PREVIEW==='1','Requires the real local Worker and two WebSockets.');
   const guestContext=await browser.newContext({baseURL,viewport:{width:390,height:844},deviceScaleFactor:1,
     isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
   const guest=await guestContext.newPage(),hostRoom=observeRoom(host),guestRoom=observeRoom(guest);
   const results=[],focusSessions=[];
-  const focusBackend={browser:browser.browserType().name(),forcedFocusDisabledFor:[]};
+  const focusBackend={browser:browser.browserType().name(),requireLobbyBlur,forcedFocusDisabledFor:[],
+    before:null,after:null};
   try {
     await host.goto('/?mode=online#custom-match');
     await quality(host);
@@ -94,18 +95,24 @@ test('desktop host and mobile guest can both attack through independent v4 conne
     const invite=await host.locator('#overlay-text').innerText();
     // The waiting overlay appears before the socket is admitted.
     await expect.poll(()=>hostRoom.seat,{timeout:10000}).toBe(0);
-    // Remove Playwright's forced-focus override before exercising real tab focus.
-    for(const [name,page] of [['host',host],['guest',guest]]) {
-      const session=await page.context().newCDPSession(page);
-      focusSessions.push(session);
-      await session.send('Emulation.setFocusEmulationEnabled',{enabled:false});
-      focusBackend.forcedFocusDisabledFor.push(name);
+    if(requireLobbyBlur) {
+      // The focus case requires genuine browser state and a new wire-level release.
+      for(const [name,page] of [['host',host],['guest',guest]]) {
+        const session=await page.context().newCDPSession(page);
+        focusSessions.push(session);
+        await session.send('Emulation.setFocusEmulationEnabled',{enabled:false});
+        focusBackend.forcedFocusDisabledFor.push(name);
+      }
+      await host.bringToFront();
+      focusBackend.before=await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState}));
+      expect(focusBackend.before.focused).toBe(true);
+      const beforeBlur=hostRoom.inputOrder.length;
+      await guest.bringToFront();
+      await expect.poll(async()=>{
+        focusBackend.after=await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState}));
+        return {focused:focusBackend.after.focused,neutral:hostRoom.inputOrder.slice(beforeBlur).some(row=>row.neutral)};
+      },{timeout:10000}).toEqual({focused:false,neutral:true});
     }
-    // A real focus change must release controls before the guest joins.
-    await host.bringToFront();
-    const beforeBlur=hostRoom.inputOrder.length;
-    await guest.bringToFront();
-    await expect.poll(()=>hostRoom.inputOrder.slice(beforeBlur).some(row=>row.neutral),{timeout:10000}).toBe(true);
     await guest.goto('/');
     await quality(guest);
     await guest.goto(invite);
@@ -139,10 +146,21 @@ test('desktop host and mobile guest can both attack through independent v4 conne
     await expect(guest.locator('#graphics')).toHaveValue('cinema');
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
-      scope:'Real local Worker, independent browser contexts, native keyboard and emulated mobile touch. No native GPU or physical phone claim.',
+      scenario:requireLobbyBlur?'lobby-focus-loss':'immediate-join',
+      scope:requireLobbyBlur
+        ?'Real local Worker with genuine lobby focus loss and a new neutral release, independent keyboard/touch browser contexts. No native GPU or physical phone claim.'
+        :'Real local Worker immediate join with independent keyboard/touch browser contexts. No prior-blur, neutral-release recovery, native GPU or physical phone acceptance claim.',
       focusBackend,results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
       guest:{seat:guestRoom.seat,protocol:guestRoom.protocol,sent:guestRoom.sent,inputOrder:guestRoom.inputOrder,decisions:guestRoom.decisions,errors:guestRoom.errors,transport:guestRoom.transport,samples:guestRoom.samples,lastFrames:guestRoom.lastFrames}},null,2),contentType:'application/json'});
     await Promise.allSettled(focusSessions.map(session=>session.detach()));
     await guestContext.close();
   }
+}
+
+test('desktop host and mobile guest can both attack through independent v4 connections',async({page,browser,baseURL},info)=>{
+  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:true});
+});
+
+test('desktop host and mobile guest can both attack immediately after joining',async({page,browser,baseURL},info)=>{
+  await exerciseRoomInputs({page,browser,baseURL},info,{requireLobbyBlur:false});
 });
