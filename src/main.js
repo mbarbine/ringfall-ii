@@ -64,6 +64,9 @@ import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
+import {FramePhaseSamples,createFrameCaptureLifecycle,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
+import {renderMetricsText} from "./render-metrics.js";
+import {roomReceiptView} from "./room-input-readout.js";
 import { fighterCondition } from "./condition-presentation.js";
 import { angles, rates, cycle } from "./director.js";
 import { toneAt, soundEvents, muteEffects, setImpactVolume } from "./sound.js";
@@ -420,6 +423,21 @@ $("view-angle").onclick = () => {
 };
 let captionEvent=0;
 const frameTimes=new FrameTimeSamples();
+const framePhases=new FramePhaseSamples();
+const captureFrameStats=createFrameCaptureLifecycle(()=>{
+  frameTimes.reset();framePhases.reset();arena?.resetFrameMetrics?.();
+  $("frame-readout").hidden=true;
+});
+function syncFrameCapture(){
+  const active=captureFrameStats(settings.stats && screen==="game" && !paused &&
+    !graphicsBlocked && !intro && !showing && !celebration);
+  if(arena)arena.frameMetricsEnabled=active;
+  return active;
+}
+function frameStage(stage,operation){
+  if(!syncFrameCapture())return runtimeBoundary.stage(stage,operation);
+  return measureFramePhase(true,framePhases,stage,()=>runtimeBoundary.stage(stage,operation),()=>performance.now());
+}
 let timing = null;
 for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",reduced:"motion-reduced",captions:"captions",entrances:"entrances",stats:"frame-stats"})){
   const el=$(id),prop=key==="graphics"?"value":"checked";
@@ -427,17 +445,22 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
   el.onchange=()=>{
     settings[key]=el[prop];storage.set("settings",settings);
     arena?.configure(settings.graphics,settings.reduced);
-    if(!settings.stats){frameTimes.reset();$("frame-readout").hidden=true;}
+    syncFrameCapture();
+    if(["stats","graphics","reduced"].includes(key)){frameTimes.reset();framePhases.reset();}
+    if(!settings.stats){arena?.resetFrameMetrics?.();$("frame-readout").hidden=true;}
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
 function stopPresentation(){
-  intro=celebration=openingPress=null;frameTimes.reset();captionEvent=0;
+  captureFrameStats(false);
+  if(arena)arena.frameMetricsEnabled=false;
+  intro=celebration=openingPress=null;frameTimes.reset();framePhases.reset();captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
 function showEntrance(royal=false){
   paused=true;intro={time:0,royal};input.clear();
+  syncFrameCapture();
   pwa?.refresh();
   $("intro").classList.toggle("arrival",royal);
   $("billing").textContent=venues[match.options.venue].name+" · "+(campaign?.season?"Rivalry season":"Tonight’s card");
@@ -451,6 +474,7 @@ function skipEntrance(first){
   // first simulation tick, retaining held modifiers and any later taps.
   openingPress=first?{command:first,at:input.lastEdgeAt}:null;
   intro=null;paused=false;credit=0;frameAt=updateAt=performance.now();
+  syncFrameCapture();
   pwa?.refresh();
   $("intro").hidden=true;tone(780,.4);
 }
@@ -484,21 +508,23 @@ function measureStrike(visual) {
   return true;
 }
 function measureFrame(dt,newPose){
+  if(!syncFrameCapture()||!Number.isFinite(dt)||dt<=0)return;
+  framePhases.frame();
   const frame=frameTimes.observe(dt*1000,newPose);
   if(!frame)return;
   const {mean,p95}=frame;
   $("frame-readout").hidden=false;
   const queue = input.queueMs == null || replay ? "" : " · Input queue " + input.queueMs + " ms";
   const time=performance.now();
-  const seat=controlledSeat();
-  const receipts=replay?[]:input.recentCaptures(ws ? undefined : match?.players[seat]);
+  const receipts=replay?[]:input.recentCaptures(ws ? roomReceiptView(match,seat) : match?.players[controlledSeat()]);
   const inputSummary=recentInputSummary(receipts,time)+recentInputSequence(receipts,time);
   const pose=replay?null:poseLatencies.summary();
   const poseNote=pose?" · Press to pose "+pose.last+" ms"+
     (pose.p95==null?"":" / p95 "+pose.p95+" ms ("+pose.count+" local strikes)"):"";
   $("frame-readout").textContent = Math.round(1000 / mean) + " fps · " +
     mean.toFixed(1) + " ms · p95 " + Math.ceil(p95) +
-    " ms" + queue + poseNote + inputSummary + (Object.keys(optionalFeedback.summary()).length?" · Feedback disabled: "+Object.keys(optionalFeedback.summary()).join(", "):"");
+    " ms" + queue + poseNote + inputSummary + (Object.keys(optionalFeedback.summary()).length?" · Feedback disabled: "+Object.keys(optionalFeedback.summary()).join(", "):"")+
+    "\n"+framePhaseCaption(framePhases.summary())+renderMetricsText(arena?.frameMetrics);
 }
 function updatePresentation(m,p,heat,clutch){
   const meter=$("match-meter"),lock=m.lock,pin=m.pin;
@@ -918,6 +944,7 @@ function openImpact(scene,shot) {
   input.clear();
   $("game").classList.remove("clean-feed");
   showing = filmTools.start(clip,scene,shot);
+  syncFrameCapture();
   music.pause();
   crowd.pause();
   startAudio();
@@ -936,6 +963,7 @@ function closeImpact() {
   if(showing.scene){leave();return;}
   showing = null;
   $("replay-strip").hidden = true;
+  syncFrameCapture();
   arena.snap = true;
   arena.poseTick = null;
   drawArena(match, 1 / 60);
@@ -1882,7 +1910,8 @@ function drawArena(...args){
   // Ordinary tape playback is separate from Arena's highlight argument.
   // Read presentation state here; control rectangles are cached by observers.
   if(arena.controlFrame)arena.controlFrame.enabled=liveControlFraming({screen,paused,replay,showing,intro,celebration,ground});
-  arena.draw(...args);
+  if(!syncFrameCapture())return arena.draw(...args);
+  return measureFramePhase(true,framePhases,"arena",()=>arena.draw(...args),()=>performance.now());
 }
 function beginView() {
   // A menu window must not start a match after consenting to an app update.
@@ -2311,6 +2340,7 @@ function pause() {
   }
   if (paused) {
     paused = false;
+    syncFrameCapture();
     pwa?.refresh();
     startAudio();
     input.clear();
@@ -2320,6 +2350,7 @@ function pause() {
   }
   paused = true;
   music.pause();
+  syncFrameCapture();
   pwa?.refresh();
   crowd.pause();
   input.clear();
@@ -2469,7 +2500,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             const physical=sampleControls(player,match.version);
             const cmd=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
             input.noteTranslation(physical,cmd);
-            runtimeBoundary.stage("simulation",()=>stepOpenRulesExhibition(match,{0:cmd}));
+            frameStage("simulation",()=>stepOpenRulesExhibition(match,{0:cmd}));
             observeLocalInput(match.players[0]);
             preserveMovingStrike(now,painting,0);
             if(match.result){
@@ -2505,7 +2536,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           const partner=openMat?openMatPartner(match,gym.matMode):gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
           const gymStep=openMat?stepMountPractice:step;
-          runtimeBoundary.stage("simulation",()=>gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner}));
+          frameStage("simulation",()=>gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner}));
           if(gym.practice && match.version>=39)observeLocalInput(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
           if(match.phase!=="live" || ((!gym.practice || gym.lesson.rival) && match.tick>=gym.lesson.end)) {
@@ -2573,7 +2604,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             events: [...match.events],
             table: { ...match.table },
           };
-        runtimeBoundary.stage("simulation",()=>step(match, { 0: cmd }));
+        frameStage("simulation",()=>step(match, { 0: cmd }));
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
@@ -2667,6 +2698,7 @@ function loseGraphics(){
   restorePending=false;
   if(graphicsBlocked)return;
   graphicsBlocked=true;
+  syncFrameCapture();
   graphicsLosses++;
   suspendCombatLiveness();
   updateGraphicsNotice();
@@ -2709,11 +2741,13 @@ function restoreGraphics(){
   input.clear();
   frameAt=updateAt=performance.now();
   graphicsBlocked=false;
+  syncFrameCapture();
   graphicsRestores++;
   updateGraphicsNotice();
   if(screen==="game" && !paused && !runtimeBoundary.failure)startAudio();
 }
 function serviceInput(){
+  syncFrameCapture();
   if(graphicsBlocked)return;
   syncCombatLiveness();
   if(runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork))
@@ -2733,7 +2767,7 @@ function serviceInputWork() {
   const stalled = !ws && now - frameAt > 140;
   if (stalled && (replay || ground || !pending)) return;
   advancePlay(now, stalled);
-  if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) runtimeBoundary.stage("hud",()=>paintHud());
+  if (!ws && !pendingImpact && match && (match.phase === "result" || match.events.at(-1)?.n > eventsSeen)) frameStage("hud",()=>paintHud());
 }
 
 function drawFrame() {
@@ -2814,7 +2848,7 @@ function drawFrame() {
       const hudState = ws ? visual : match;
       if (hudState.events.at(-1)?.n > eventsSeen || now-lastHudAt >= 1000/30) {
         lastHudAt=now;
-        runtimeBoundary.stage("hud",()=>paintHud(hudState));
+        frameStage("hud",()=>paintHud(hudState));
       }
     }
   }
@@ -2840,6 +2874,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
+  syncFrameCapture();
   if(graphicsBlocked){restoreGraphics();return;}
   if(screen==="game" && graphicsLost())return;
   syncCombatLiveness();
@@ -2895,6 +2930,7 @@ async function online(existing,pass){
     lobby(1,2);
     function reconnect(){
       paused=true;input.clear();
+      syncFrameCapture();
       pwa?.refresh();
       overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
     }
@@ -2903,6 +2939,7 @@ async function online(existing,pass){
       if(latest?.phase==="result"){$("rematch-vote")?.remove();return;}
       if(retrying){reconnect();return;}
       paused=true;
+      syncFrameCapture();
       pwa?.refresh();
       overlay("Room closed","Connection ended","The booking expired or a player left.",[["Match desk",leave]]);
     }
@@ -2916,7 +2953,7 @@ async function online(existing,pass){
       if(msg.type==="connection"){
         disconnected=msg.waiting>0;
         if(disconnected)reconnect();
-        else if(active){$("overlay").hidden=true;paused=false;pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";}
+        else if(active){$("overlay").hidden=true;paused=false;syncFrameCapture();pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";}
         return;
       }
       if(msg.type==="votes"&&latest?.result){
@@ -2936,16 +2973,21 @@ async function online(existing,pass){
       if(msg.type==="start"){
         const generation=++loading;
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;netSeq=0;lastInput="";eventsSeen=latest.serial;
+        syncFrameCapture();
         pwa?.refresh();
         optionalFeedback.reset();
         highlights=new Highlight();input.clear();showing=null;$("replay-strip").hidden=true;
-        $("overlay-actions").replaceChildren();
+        overlay(ranked?"Ranked singles":capacity===4?"Online Tag":"Private room",
+          "Preparing the match","Players connected. Loading the arena and wrestlers. Controls activate when the arena is ready.",
+          [["Leave match",leave]]);
         const a=await getArena(msg.match.version);
         if(token!==epoch || generation!==loading)return;
         await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
         if(token!==epoch||generation!==loading)return;
-        match=latest;active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
+        match=latest;input.observeAuthority(roomReceiptView(match,seat));
+        active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
         $("overlay").hidden=true;paused=false;
+        syncFrameCapture();
         pwa?.refresh();
         startAudio();tone(780,.3);
         if(match.result)finish();
@@ -2954,6 +2996,8 @@ async function online(existing,pass){
       if(msg.type==="frame"||msg.type==="sample"){
         netPrevious=latest;netArrival=performance.now();
         latest=msg.type==="frame"?msg.match:readFrame(latest,msg.frame);
+        // Keep admitted-seat decisions even when a slow paint misses a receipt page.
+        input.observeAuthority(roomReceiptView(latest,seat));
         highlights.record(latest);
         if(active){match=latest;if(match.result)finish();}
       }
@@ -3266,7 +3310,7 @@ function resetGym(practice,keepPress=false) {
   localPrevious=pendingImpact=null;
   arena.snap=true;
   arena.poseTick=null;
-  frameTimes.reset();
+  frameTimes.reset();framePhases.reset();
   $("frame-readout").hidden=true;
   $("feed").textContent="";
   $("broadcast-call").hidden=true;

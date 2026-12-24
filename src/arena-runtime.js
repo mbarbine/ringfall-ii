@@ -29,6 +29,7 @@ export function disposeArena(arena) {
   arena.tokens++;
   arena.observer.disconnect();
   arena.renderer.setAnimationLoop(null);
+  arena.resetFrameMetrics?.();
   for (const actor of arena.actors) {
     actor.root.removeFromParent();
     actor.release();

@@ -834,7 +834,7 @@ dialog p {
 .on-beat #meter-name{color:#82efd9}
 #needle{position:absolute;top:-3px;bottom:-3px;width:4px;transform:translateX(-50%);box-shadow:0 0 0 1px #000;background:white}
 #broadcast-call{bottom:88px;left:3vw;max-width:66vw;padding:6px 12px;border-left:3px solid var(--gold);font-size:15px}
-#frame-readout{bottom:3px;right:2vw;padding:3px;color:#a2d9bd;font:11px monospace}
+#frame-readout{bottom:3px;right:2vw;max-width:96vw;box-sizing:border-box;white-space:pre-line;padding:3px;color:#a2d9bd;font:11px monospace}
 #intro{z-index:4;left:6vw;bottom:12vh;right:6vw;border-left:6px solid var(--red);padding:18px;display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
 #intro strong{font-size:clamp(20px,3vw,42px);text-transform:uppercase;font-style:italic;letter-spacing:-.03em}
 #intro small{color:var(--gold);width:100%;text-transform:uppercase;letter-spacing:.18em}
