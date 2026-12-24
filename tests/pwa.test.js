@@ -112,6 +112,62 @@ test("a delayed registration lookup cannot be bypassed by the initial registrati
   assert.equal(f.controller.canNavigate(),true);assert.equal(starts,1);assert.equal(registerCalls,0);
 });
 
+test("a stalled registration lookup keeps startup locked and exposes an explicit fresh admission retry",async t=>{
+  const lookup=deferred();let confirmOwner,lookups=0,starts=0;
+  const f=fixture({onAdmission(_message,[port],reply){confirmOwner=()=>reply(port,{ok:true,admission:{ready:true,compatible:true}});}});
+  t.after(()=>f.controller.dispose());
+  f.serviceWorker.getRegistration=()=>{lookups++;return lookups===1?lookup.promise:Promise.resolve(f.registration);};
+  f.controller.whenReady(()=>starts++);
+  await turn();f.clock.fire(10_000);await turn();await turn();
+  assert.equal(f.controller.snapshot().admission,"error");
+  assert.equal(f.controller.snapshot().recoveryAvailable,true);
+  assert.equal(f.controller.snapshot().recovering,false);
+  assert.match(f.controller.snapshot().error,/registration.*not respond/i);
+  assert.equal(f.controller.canNavigate(),false);assert.equal(starts,0);
+  assert.equal(f.calls.length,0,"a lookup timeout cannot start new registration or inspect an unconfirmed owner");
+  const retry=f.controller.recoverPending();await turn();await turn();
+  assert.equal(lookups,2);assert.equal(f.controller.snapshot().admission,"checking");
+  assert.equal(starts,0);assert.equal(f.controller.canNavigate(),false);
+  confirmOwner();await retry;
+  assert.equal(f.controller.snapshot().admission,"ready");assert.equal(starts,1);
+  assert.equal(f.controller.canNavigate(),true);assert.equal(f.controller.snapshot().error,"");
+  f.controller.refresh();assert.equal(starts,1,"recovery consumes the retained initial route once");
+});
+
+test("expired registration lookups cannot adopt stale owners or overwrite a newer admission attempt",async t=>{
+  for(const outcome of ["resolve","reject"]) {
+    const oldLookup=deferred(),nextLookup=deferred();let lookups=0,starts=0;
+    const f=fixture();t.after(()=>f.controller.dispose());f.serviceWorker.controller=null;
+    f.serviceWorker.getRegistration=()=>++lookups===1?oldLookup.promise:nextLookup.promise;
+    f.controller.whenReady(()=>starts++);
+    await turn();f.clock.fire(10_000);await turn();await turn();
+    assert.equal(f.controller.snapshot().admission,"error");
+    const retry=f.controller.recoverPending();await turn();
+    if(outcome==="resolve")oldLookup.resolve(f.registration);
+    else oldLookup.reject(Error("Expired lookup failure"));
+    await turn();await turn();
+    assert.equal(f.controller.snapshot().admission,"checking",outcome);
+    assert.equal(f.controller.snapshot().registered,false,"an expired lookup cannot install a stale registration observer");
+    assert.equal(f.controller.snapshot().error,"");assert.equal(starts,0);assert.equal(f.admissions.length,0);
+    nextLookup.resolve(undefined);await retry;
+    assert.equal(f.controller.snapshot().admission,"ready");assert.equal(f.controller.snapshot().registered,false);
+    assert.equal(starts,1);assert.equal(f.controller.canNavigate(),true);
+    f.controller.dispose();
+  }
+});
+
+test("disposing a pending registration lookup clears its deadline and ignores a late result",async t=>{
+  const lookup=deferred();let starts=0;
+  const f=fixture();t.after(()=>f.controller.dispose());f.serviceWorker.controller=null;
+  f.serviceWorker.getRegistration=()=>lookup.promise;f.controller.whenReady(()=>starts++);
+  await turn();assert.equal([...f.clock.tasks.values()].filter(task=>task.ms===10_000).length,1);
+  f.controller.dispose();await turn();
+  assert.equal(f.clock.tasks.size,0);const observations=f.states.length;
+  lookup.resolve(f.registration);await turn();await turn();
+  assert.equal(f.states.length,observations);assert.equal(starts,0);
+  assert.equal(f.controller.snapshot().registered,false);assert.equal(f.admissions.length,0);
+});
+
 test("startup checks the waiting owner and retains its barrier when completion precedes the admission response",async t=>{
   const f=fixture({adopt:true});t.after(()=>f.controller.dispose());let replyWaiting;
   const waiting=new Events();waiting.state="installed";
@@ -230,6 +286,117 @@ test("natural first activation clears the temporary waiting update action",async
   assert.equal(f.controller.snapshot().update,"none");
 });
 
+test("stale status snapshots cannot restore removed files during or after local and peer cleanup",async t=>{
+  for(const phase of ["local-start","local-finished","peer-start","peer-finished"]) {
+    const pending=[];let hold=false,finishClear,finishPeer;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_STATUS"&&hold)pending.push(value=>reply(port,value));
+      else if(message.type==="FRWF_PWA_CLEAR")finishClear=()=>reply(port,{ok:true,build:"build-a",status:partial});
+      else reply(port,{ok:true,build:"build-a",status:partial});
+    }});t.after(()=>f.controller.dispose());await f.ready();hold=true;
+    const earlier=f.controller.status();assert.equal(pending.length,1);
+    let clearing;
+    if(phase.startsWith("peer-")) {
+      const otherWorker=new Events();f.registration.waiting=otherWorker;
+      assert(f.query({source:otherWorker,purpose:"clear",execution:"peer-worker"})[0].safe);
+      finishPeer=async()=>{
+        f.serviceWorker.emit("message",{source:otherWorker,data:{type:"FRWF_PWA_UPDATE_RELEASE",token:"token-a",execution:"peer-worker"}});
+        assert.equal(pending.length,2);
+        pending[1]({ok:true,build:"build-a",status:partial});await turn();await turn();
+      };
+      if(phase==="peer-finished")await finishPeer();
+    } else {
+      clearing=f.controller.clearOffline();assert(finishClear);
+      if(phase==="local-finished"){finishClear();await clearing;}
+    }
+    pending[0]({ok:true,build:"stale-build",status:{...partial,ready:true,completed:5,bytes:50}});
+    await earlier;
+    assert.equal(f.controller.snapshot().offline.ready,false,phase);
+    assert.equal(f.controller.snapshot().offline.completed,1,phase);
+    assert.equal(f.controller.snapshot().build,"build-a",phase);
+    if(phase==="local-start"){assert(f.controller.snapshot().busy);finishClear();await clearing;}
+    if(phase==="peer-start"){assert.equal(f.controller.canNavigate(),false);await finishPeer();}
+    assert.equal(f.controller.snapshot().busy,false,phase);
+    assert.equal(f.controller.canNavigate(),true,phase);
+  }
+});
+
+test("only the newest status request may change inventory or report a status failure",async t=>{
+  for(const [outcome,timing] of [["ready","after"],["error","after"],["timeout","after"],["ready","before"],["error","before"]]) {
+    const pending=[];let hold=false;
+    const partial={ready:false,completed:2,total:5,bytes:20,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_STATUS"&&hold)pending.push(value=>reply(port,value));
+      else reply(port,{ok:true,build:"build-a",status:{...partial,completed:1,bytes:10}});
+    }});t.after(()=>f.controller.dispose());await f.ready();hold=true;
+    const first=f.controller.status(),latest=f.controller.status();assert.equal(pending.length,2);
+    if(timing==="after"){pending[1]({ok:true,build:"current-build",status:partial});await latest;}
+    if(outcome==="timeout")f.clock.fire(10_000);
+    else pending[0](outcome==="error"?{ok:false,error:"Retired status failure"}
+      :{ok:true,build:"stale-build",status:{...partial,ready:true,completed:5,bytes:50}});
+    await first;
+    if(timing==="before") {
+      assert.equal(f.controller.snapshot().offline.completed,1,"an older answer cannot populate a newer pending read");
+      assert.equal(f.controller.snapshot().error,"");
+      pending[1]({ok:true,build:"current-build",status:partial});await latest;
+    }
+    assert.equal(f.controller.snapshot().offline.ready,false,outcome);
+    assert.equal(f.controller.snapshot().offline.completed,2,outcome);
+    assert.equal(f.controller.snapshot().build,"current-build",outcome);
+    assert.equal(f.controller.snapshot().error,"",outcome);
+    // A later valid scan still advances inventory after older work was discarded.
+    const next=f.controller.status();pending[2]({ok:true,build:"current-build",status:{...partial,completed:3,bytes:30}});await next;
+    assert.equal(f.controller.snapshot().offline.completed,3,outcome);
+  }
+});
+
+test("controller changes and disposal silence retired status replies without changing update ownership",async t=>{
+  for(const transition of ["controller","dispose"])for(const outcome of ["ready","error"]) {
+    let hold=false,replyStatus;
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_STATUS"&&hold)replyStatus=value=>reply(port,value);
+      else reply(port,{ok:true,build:"build-a",status:{ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false}});
+    }});t.after(()=>f.controller.dispose());await f.ready();hold=true;
+    const earlier=f.controller.status();assert(replyStatus);
+    if(transition==="controller") {
+      const next=new Events();next.state="activated";f.serviceWorker.controller=next;f.registration.active=next;
+      f.serviceWorker.emit("controllerchange");
+      assert.equal(f.controller.snapshot().update,"reload");assert.equal(f.controller.canNavigate(),false);
+    }else f.controller.dispose();
+    const observations=f.states.length;
+    replyStatus(outcome==="error"?{ok:false,error:"Retired worker failure"}
+      :{ok:true,build:"retired-build",status:{ready:true,completed:5,total:5,bytes:50,totalBytes:50,downloading:false}});
+    await earlier;await turn();
+    assert.equal(f.controller.snapshot().build,"build-a",transition+outcome);
+    assert.equal(f.controller.snapshot().offline.ready,false,transition+outcome);
+    assert.equal(f.controller.snapshot().error,"",transition+outcome);
+    assert.equal(f.states.length,observations,transition+outcome);
+    if(transition==="controller")assert.equal(f.controller.snapshot().update,"reload");
+  }
+});
+
+test("current download progress and completion supersede an earlier inventory read",async t=>{
+  let hold=false,replyStatus,downloadPort;
+  const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+  const f=fixture({onWorkerMessage(message,[port],reply){
+    if(message.type==="FRWF_PWA_STATUS"&&hold)replyStatus=value=>reply(port,value);
+    else if(message.type==="FRWF_PWA_DOWNLOAD")downloadPort=port;
+    else reply(port,{ok:true,build:"build-a",status:partial});
+  }});t.after(()=>f.controller.dispose());await f.ready();hold=true;
+  const earlier=f.controller.status(),downloading=f.controller.download();assert(downloadPort);
+  downloadPort.postMessage({type:"FRWF_PWA_PROGRESS",execution:"download-worker",build:"build-a",status:{...partial,completed:3,bytes:30,downloading:true}});
+  await turn();await turn();
+  replyStatus({ok:true,build:"stale-build",status:{...partial,ready:true,completed:5,bytes:50}});await earlier;
+  assert.equal(f.controller.snapshot().offline.ready,false);
+  assert.equal(f.controller.snapshot().offline.completed,3);
+  assert.equal(f.controller.snapshot().offline.downloading,true);assert(f.controller.snapshot().busy);
+  downloadPort.postMessage({done:true,ok:true,build:"build-a",status:{...partial,ready:true,completed:5,bytes:50}});downloadPort.close();
+  await downloading;
+  assert.equal(f.controller.snapshot().offline.ready,true);assert.equal(f.controller.snapshot().offline.downloading,false);
+  assert.equal(f.controller.snapshot().build,"build-a");assert.equal(f.controller.snapshot().busy,false);
+});
+
 test("modern install is a direct request and empty success does not invent installed state",async t=>{
   let requests=0;
   const f=fixture({navigator:{install:()=>{requests++;return Promise.resolve({});}}});t.after(()=>f.controller.dispose());
@@ -293,6 +460,39 @@ test("same-URL shortcut consumes cold navigation once, then routes each later la
   assert.equal(f.controller.snapshot().pendingLaunch,url,"a later same-URL launch still waits for play to finish");
   assert.equal(f.launches.length,1);
   f.idle(true);f.controller.openPendingLaunch();assert.deepEqual(f.launches,[url,url]);
+});
+
+test("opening or dismissing a received link clears its own waiting message only",async t=>{
+  for(const method of ["openPendingLaunch","dismissPendingLaunch"])for(const newerMessage of [false,true]) {
+    let consumer;
+    const f=fixture({window:{launchQueue:{setConsumer:fn=>{consumer=fn;}}}});
+    t.after(()=>f.controller.dispose());await f.ready();f.idle(false);
+    consumer({targetURL:"https://frwf2.ja1.io/?quick=1"});
+    assert.match(f.controller.snapshot().message,/new FRWF2 link is waiting/);
+    await f.controller.clearOffline();
+    const error=f.controller.snapshot().error;assert(error);
+    f.idle(true);
+    if(newerMessage)await f.controller.checkUpdate();
+    const message=f.controller.snapshot().message,latestError=f.controller.snapshot().error;
+    f.controller[method]();
+    assert.equal(f.controller.snapshot().pendingLaunch,null);
+    assert.equal(f.controller.snapshot().message,newerMessage?message:"");
+    assert.equal(f.controller.snapshot().error,latestError);
+    assert.equal(f.launches.length,method==="openPendingLaunch"?1:0);
+  }
+  let consumer;
+  const f=fixture({window:{launchQueue:{setConsumer:fn=>{consumer=fn;}}}});
+  t.after(()=>f.controller.dispose());await f.ready();f.idle(false);
+  consumer({targetURL:"https://frwf2.ja1.io/?quick=1"});f.idle(true);
+  assert(f.query({purpose:"clear",execution:"maintenance-worker"})[0].safe);
+  f.clock.fire(10_000);await f.controller.clearOffline();
+  const before=f.controller.snapshot();
+  assert.match(before.message,/removal is still pending/);assert(before.error);
+  f.controller.dismissPendingLaunch();
+  assert.equal(f.controller.snapshot().pendingLaunch,null);
+  assert.equal(f.controller.snapshot().message,before.message);
+  assert.equal(f.controller.snapshot().error,before.error);
+  assert.equal(f.controller.canNavigate(),false,"dismissing a link cannot release maintenance ownership");
 });
 
 test("untrusted messages cannot lock the page or attest an idle client",async t=>{
@@ -504,6 +704,166 @@ test("a stalled download is canceled through its captured worker before ownershi
   }
   f.serviceWorker.emit("message",{source:f.worker,data:{type:"FRWF_PWA_DOWNLOAD_FINISHED",requestId:downloadId,execution:"download-worker"}});
   assert.equal(f.controller.snapshot().busy,false);assert.equal(f.controller.snapshot().offline.downloading,false);
+});
+
+test("retired download replies cannot restore readiness or errors after confirmed cancellation and removal",async t=>{
+  for(const outcome of ["ready","error","timeout"]) {
+    let downloadPort,downloadId;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const complete={...partial,ready:true,completed:5,bytes:50};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_DOWNLOAD"){downloadPort=port;downloadId=message.requestId;return;}
+      if(message.type==="FRWF_PWA_CANCEL")return reply(port,{ok:true,operation:{purpose:"download",requestId:downloadId,state:"finished"},status:complete});
+      reply(port,{ok:true,build:"build-a",status:partial});
+    }});t.after(()=>{downloadPort?.close();f.controller.dispose();});await f.ready();
+    const downloading=f.controller.download();await f.controller.cancelDownload();await f.controller.clearOffline();
+    const cleared=f.controller.snapshot();assert.equal(cleared.offline.ready,false);assert.equal(cleared.busy,false);
+    downloadPort.postMessage({type:"FRWF_PWA_PROGRESS",status:complete});await turn();await turn();
+    assert.equal(f.controller.snapshot().offline.ready,false,"retired progress must be ignored");
+    if(outcome==="timeout")f.clock.fire(45_000);
+    else {downloadPort.postMessage(outcome==="error"?{done:true,ok:false,error:"Retired download error",status:complete}
+      :{done:true,ok:true,build:"retired-build",status:complete});downloadPort.close();}
+    await downloading;
+    const after=f.controller.snapshot();
+    assert.equal(after.offline.ready,false,outcome);assert.equal(after.busy,false,outcome);
+    assert.equal(after.message,cleared.message,outcome);assert.equal(after.error,cleared.error,outcome);
+    assert.equal(after.build,cleared.build,outcome);
+  }
+});
+
+test("confirmed cancellation frees the download slot and retired finalizers cannot erase a newer task",async t=>{
+  const downloads=[];
+  const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+  const f=fixture({onWorkerMessage(message,[port],reply){
+    if(message.type==="FRWF_PWA_DOWNLOAD"){downloads.push({message,port});return;}
+    if(message.type==="FRWF_PWA_CANCEL")return reply(port,{ok:true,operation:{purpose:"download",requestId:message.requestId,state:"finished"},status:partial});
+    reply(port,{ok:true,build:"build-a",status:partial});
+  }});t.after(()=>{downloads.forEach(({port})=>port.close());f.controller.dispose();});await f.ready();
+  const first=f.controller.download();await f.controller.cancelDownload();
+  const second=f.controller.download();assert.equal(downloads.length,2,"a retired request cannot monopolize the next download");
+  downloads[1].port.postMessage({type:"FRWF_PWA_PROGRESS",execution:"current-worker",status:{...partial,completed:3,bytes:30,downloading:true}});
+  await turn();await turn();
+  downloads[0].port.postMessage({done:true,ok:false,error:"Retired download failure",status:partial});downloads[0].port.close();await first;
+  assert(f.controller.snapshot().busy);assert.equal(f.controller.snapshot().offline.completed,3);assert.equal(f.controller.snapshot().error,"");
+  const same=f.controller.download();assert.equal(downloads.length,2,"the current download stays coalesced after the old finalizer");
+  downloads[1].port.postMessage({done:true,ok:true,build:"build-a",status:{...partial,ready:true,completed:5,bytes:50}});downloads[1].port.close();
+  await Promise.all([second,same]);assert.equal(f.controller.snapshot().offline.ready,true);assert.equal(f.controller.snapshot().busy,false);
+});
+
+test("late clear results cannot overwrite a newer download after exact clear completion",async t=>{
+  for(const outcome of ["partial","error","timeout"]) {
+    let clearPort,clearId;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_CLEAR"){clearPort=port;clearId=message.requestId;return;}
+      reply(port,{ok:true,build:"build-a",status:message.type==="FRWF_PWA_DOWNLOAD"?{...partial,ready:true,completed:5,bytes:50}:partial});
+    }});t.after(()=>{clearPort?.close();f.controller.dispose();});await f.ready();
+    const clearing=f.controller.clearOffline();
+    f.serviceWorker.emit("message",{source:f.worker,data:{type:"FRWF_PWA_CLEAR_FINISHED",requestId:clearId,execution:"worker-a"}});
+    assert.equal(f.controller.snapshot().busy,false);await f.controller.download();
+    const latest=f.controller.snapshot();assert.equal(latest.offline.ready,true);
+    if(outcome==="timeout")f.clock.fire(10_000);
+    else {clearPort.postMessage(outcome==="error"?{done:true,ok:false,error:"Retired clear error",status:partial}
+      :{done:true,ok:true,build:"retired-build",status:partial});clearPort.close();}
+    await clearing;
+    const after=f.controller.snapshot();
+    assert.equal(after.offline.ready,true,outcome);assert.equal(after.message,latest.message,outcome);
+    assert.equal(after.error,latest.error,outcome);assert.equal(after.build,latest.build,outcome);assert.equal(after.busy,false,outcome);
+  }
+});
+
+test("same-generation clear replies remain authoritative after the completion notification",async t=>{
+  for(const success of [true,false]) {
+    let clearPort,clearId;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_CLEAR"){clearPort=port;clearId=message.requestId;return;}
+      reply(port,{ok:true,build:"build-a",status:{...partial,ready:true,completed:5,bytes:50}});
+    }});t.after(()=>{clearPort?.close();f.controller.dispose();});await f.ready();
+    const clearing=f.controller.clearOffline();
+    f.serviceWorker.emit("message",{source:f.worker,data:{type:"FRWF_PWA_CLEAR_FINISHED",requestId:clearId,execution:"worker-a"}});
+    assert.equal(f.controller.snapshot().busy,false);
+    clearPort.postMessage({done:true,ok:success,build:"build-a",status:partial,...(!success?{error:"Storage deletion failed"}:{})});clearPort.close();
+    await clearing;assert.equal(f.controller.snapshot().offline.ready,false);
+    if(success)assert.match(f.controller.snapshot().message,/optional offline download was removed/);
+    else assert.match(f.controller.snapshot().error,/Storage deletion failed/);
+  }
+});
+
+test("unowned cancellation replies and errors cannot overwrite a subsequently started download",async t=>{
+  for(const outcome of ["partial","error","timeout"]) {
+    let cancelPort;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_CANCEL"){cancelPort=port;return;}
+      reply(port,{ok:true,build:"build-a",status:message.type==="FRWF_PWA_DOWNLOAD"?{...partial,ready:true,completed:5,bytes:50}:partial});
+    }});t.after(()=>{cancelPort?.close();f.controller.dispose();});await f.ready();
+    const canceling=f.controller.cancelDownload();assert(cancelPort);await f.controller.download();
+    const latest=f.controller.snapshot();assert.equal(latest.offline.ready,true);
+    if(outcome==="timeout")f.clock.fire(10_000);
+    else {cancelPort.postMessage(outcome==="error"?{ok:false,error:"Retired cancellation error",status:partial}
+      :{ok:true,build:"retired-build",status:partial});cancelPort.close();}
+    await canceling;
+    const after=f.controller.snapshot();
+    assert.equal(after.offline.ready,true,outcome);assert.equal(after.message,latest.message,outcome);
+    assert.equal(after.error,latest.error,outcome);assert.equal(after.build,latest.build,outcome);
+  }
+});
+
+test("peer clear boundaries retire cancellation replies that predate completed removal",async t=>{
+  for(const start of ["before-lease","during-lease"])for(const outcome of ["ready","error","timeout"]) {
+    let cancelPort;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_CANCEL"){cancelPort=port;return;}
+      reply(port,{ok:true,build:"build-a",status:partial});
+    }});t.after(()=>{cancelPort?.close();f.controller.dispose();});await f.ready();
+    let canceling;
+    if(start==="before-lease")canceling=f.controller.cancelDownload();
+    const peer=new Events();f.registration.waiting=peer;
+    assert(f.query({source:peer,purpose:"clear",execution:"peer-worker",requestId:"peer-clear",initiator:"other-client"})[0].safe);
+    if(start==="during-lease")canceling=f.controller.cancelDownload();
+    f.serviceWorker.emit("message",{source:peer,data:{type:"FRWF_PWA_UPDATE_RELEASE",token:"token-a",execution:"peer-worker"}});
+    await turn();await turn();
+    const cleared=f.controller.snapshot();assert.equal(cleared.offline.ready,false);assert.equal(cleared.updateLocked,false);
+    if(outcome==="timeout")f.clock.fire(10_000);
+    else {cancelPort.postMessage(outcome==="error"?{ok:false,error:"Retired peer cancellation error"}
+      :{ok:true,build:"retired-build",status:{...partial,ready:true,completed:5,bytes:50}});cancelPort.close();}
+    await canceling;
+    const after=f.controller.snapshot();
+    assert.equal(after.offline.ready,false,start+outcome);assert.equal(after.build,cleared.build,start+outcome);
+    assert.equal(after.message,cleared.message,start+outcome);assert.equal(after.error,cleared.error,start+outcome);
+  }
+});
+
+test("own clear replies keep their presentation through exact lease ownership in either identity order",async t=>{
+  for(const identityOrder of ["before-lease","after-lease","after-release","completion-only"])for(const success of [true,false]) {
+    let clearPort,clearId;
+    const partial={ready:false,completed:1,total:5,bytes:10,totalBytes:50,downloading:false};
+    const f=fixture({onWorkerMessage(message,[port],reply){
+      if(message.type==="FRWF_PWA_CLEAR"){clearPort=port;clearId=message.requestId;return;}
+      reply(port,{ok:true,build:"build-a",status:partial});
+    }});t.after(()=>{clearPort?.close();f.controller.dispose();});await f.ready();
+    const clearing=f.controller.clearOffline();
+    const identify=async()=>{
+      clearPort.postMessage({type:"FRWF_PWA_PROGRESS",requestId:clearId,clientId:"this-client",execution:"own-worker"});
+      await turn();await turn();
+    };
+    if(identityOrder==="before-lease")await identify();
+    assert(f.query({purpose:"clear",execution:"own-worker",requestId:clearId,initiator:"this-client"})[0].safe);
+    if(identityOrder==="after-lease")await identify();
+    if(identityOrder==="after-release"||identityOrder==="completion-only") {
+      f.serviceWorker.emit("message",{source:f.worker,data:{type:"FRWF_PWA_UPDATE_RELEASE",token:"token-a",execution:"own-worker"}});
+      if(identityOrder==="after-release")await identify();
+    }
+    f.serviceWorker.emit("message",{source:f.worker,data:{type:"FRWF_PWA_CLEAR_FINISHED",requestId:clearId,clientId:"this-client",execution:"own-worker"}});
+    assert.equal(f.controller.snapshot().busy,false);assert.equal(f.controller.snapshot().updateLocked,false);
+    clearPort.postMessage({done:true,ok:success,build:"build-a",status:partial,...(!success?{error:"Own storage result"}:{})});clearPort.close();
+    await clearing;
+    if(success)assert.match(f.controller.snapshot().message,/optional offline download was removed/);
+    else assert.equal(f.controller.snapshot().error,"Own storage result");
+    assert.equal(f.controller.snapshot().offline.ready,false);
+  }
 });
 
 test("Remove offline download remains available for an earlier build's optional pack",async t=>{

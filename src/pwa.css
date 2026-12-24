@@ -17,8 +17,9 @@
 .pwa-heading > span { color: #b9e69d; border: 1px solid currentColor; border-radius: 2rem; padding: .35rem .75rem; }
 .pwa-actions, .pwa-options { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-block: .8rem; }
 .pwa-panel button { min-height: 44px; padding: .65rem .9rem; line-height: 1.3; white-space: normal; border: 1px solid var(--line, #57574e); border-radius: .35rem; }
-.pwa-panel button:disabled { opacity: .6; cursor: default; }
-.pwa-panel button:focus-visible, .pwa-panel input:focus-visible { outline: 3px solid var(--accent, #ff633e); outline-offset: 3px; }
+.pwa-actions a { display: inline-flex; box-sizing: border-box; align-items: center; justify-content: center; min-height: 44px; padding: .65rem .9rem; line-height: 1.3; text-align: center; border: 1px solid var(--line, #57574e); border-radius: .35rem; }
+.pwa-panel button:disabled, .pwa-actions a[aria-disabled="true"] { opacity: .6; cursor: default; }
+.pwa-panel button:focus-visible, .pwa-panel input:focus-visible, .pwa-panel a:focus-visible { outline: 3px solid var(--accent, #ff633e); outline-offset: 3px; }
 .pwa-offline { padding-block: 1rem; border-block: 1px solid var(--line, #57574e); margin-block: 1.2rem; }
 .pwa-note { font-size: .9rem; color: inherit; opacity: .84; margin-block: .4rem; }
 .pwa-options label { display: flex; align-items: center; gap: .6rem; min-height: 44px; cursor: pointer; }
@@ -59,7 +60,7 @@
 }
 @media (max-width: 40rem) {
   .pwa-panel { margin: 1rem max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); }
-  .pwa-actions button { flex: 1 1 12rem; }
+  .pwa-actions button, .pwa-actions a { flex: 1 1 12rem; }
   .pwa-heading { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {

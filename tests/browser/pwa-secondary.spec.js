@@ -1,5 +1,5 @@
 // tests/browser/pwa-secondary.spec.js
-// Verify real idle entrypoints participate without starting renderer or benchmark workloads.
+// Verify idle lab maintenance and explicit received-link navigation in a real Exhibition.
 import {test,expect} from "@playwright/test";
 import {execFileSync} from "node:child_process";
 
@@ -66,5 +66,49 @@ for(const entry of [
       before,cleared,errors,
     },null,2),contentType:"application/json"});
     await secondary.close();
+  }
+});
+
+test('a received Exhibition shortcut stays pending until explicit keyboard navigation and can be dismissed',async({page},info)=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'launchQueue',{configurable:true,value:{
+      setConsumer(consumer){window.__receivePwaLaunch=targetURL=>consumer({targetURL});},
+    }});
+  });
+  const route='/?quick=1&source=pwa-shortcut';
+  let waiting;
+  try {
+    await page.goto('/exhibition.html?live=0&seed=17&a=chad&b=dale&venue=dome');
+    await expect(page.locator('#pause')).toBeEnabled({timeout:60000});
+    await page.locator('#pause').click();
+    await page.evaluate(()=>window.__receivePwaLaunch('https://outside.example/?quick=1'));
+    await expect(page.locator('#pwa-show-launch')).toBeHidden();
+    await page.evaluate(route=>window.__receivePwaLaunch(location.origin+route),route);
+    const received=page.locator('#pwa-show-open');
+    await expect(received).toBeVisible();
+    await expect(received).toHaveAttribute('href',new URL(route,page.url()).href);
+    expect((await received.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(new URL(page.url()).pathname).toBe('/exhibition.html');
+    await expect(page.locator('header a')).toHaveAttribute('href','/');
+    waiting={url:page.url(),target:await received.getAttribute('href'),status:await page.locator('#pwa-show-status').textContent()};
+    await page.locator('.pwa-panel').screenshot({path:info.outputPath('exhibition-received-link.png'),timeout:10000});
+    await page.locator('#pwa-show-dismiss').click();
+    await expect(page.locator('#pwa-show-launch')).toBeHidden();
+    await expect(received).not.toHaveAttribute('href',/.+/);
+    await expect(page.locator('#pwa-show-status')).not.toContainText('link is waiting');
+    expect(new URL(page.url()).pathname).toBe('/exhibition.html');
+    await page.evaluate(route=>window.__receivePwaLaunch(location.origin+route),route);
+    await expect(received).toBeVisible();await received.focus();
+    await Promise.all([page.waitForURL(url=>url.pathname==='/'&&url.search==='?quick=1&source=pwa-shortcut'),page.keyboard.press('Enter')]);
+    await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+    expect(errors).toEqual([]);
+  } finally {
+    await info.attach('exhibition-received-shortcut',{body:JSON.stringify({
+      revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+      dirty:!!execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),
+      scope:'Actual built Exhibition and explicit keyboard link navigation; injected LaunchQueue consumer delivery, not OS installation or native shortcut qualification.',
+      waiting,finalURL:page.url(),errors,
+    },null,2),contentType:'application/json'});
   }
 });

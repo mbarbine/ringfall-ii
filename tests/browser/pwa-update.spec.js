@@ -170,6 +170,58 @@ test('existing and newly opened windows wait for actual offline removal completi
   }
 });
 
+test('a delayed real cache read cannot restore full readiness after completed removal',async({browser},info)=>{
+  const server=await releases(),observations=[];
+  const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});
+  const page=await context.newPage();let worker,pending;
+  try {
+    await load(page,server.origin);
+    await page.locator('[data-pwa-download]').click();
+    await expect.poll(async()=>(await pwa(page))?.offline?.ready,{timeout:90000}).toBe(true);
+    await page.waitForLoadState('networkidle');
+    const before=await requestWorker(page,'FRWF_PWA_STATUS');
+    expect(before.status.ready).toBe(true);
+    worker=context.serviceWorkers().find(item=>item.url()===server.origin+'/sw.js');
+    expect(worker).toBeTruthy();
+    const heldPath=server.inventory.assets.find(item=>item.url.endsWith('.glb')&&!server.inventory.shell.includes(item.url)).url;
+    // Hold a response actually read from CacheStorage before the normal removal deletes it.
+    await worker.evaluate(path=>{
+      const match=Cache.prototype.match;
+      self.__pwaInventoryRead={started:false,release:null};
+      Cache.prototype.match=async function(request,...args){
+        const response=await match.call(this,request,...args);
+        const url=new URL(typeof request==='string'?request:request.url,self.location.origin);
+        if(!self.__pwaInventoryRead.started&&response&&url.pathname===path){
+          self.__pwaInventoryRead.started=true;
+          await new Promise(resolve=>{self.__pwaInventoryRead.release=resolve;});
+        }
+        return response;
+      };
+    },heldPath);
+    pending=requestWorker(page,'FRWF_PWA_STATUS');
+    await expect.poll(()=>worker.evaluate(()=>self.__pwaInventoryRead.started)).toBe(true);
+    await page.locator('[data-pwa-clear]').click();
+    await expect.poll(async()=>(await pwa(page))?.busy).toBe(false);
+    await expect.poll(async()=>(await pwa(page))?.offline?.ready).toBe(false);
+    const cleared=await requestWorker(page,'FRWF_PWA_STATUS');
+    expect(cleared.status.ready).toBe(false);
+    expect(cleared.status.completed).toBeLessThan(cleared.status.total);
+    await worker.evaluate(()=>self.__pwaInventoryRead.release());
+    const late=await pending;pending=null;
+    expect(late.ok).toBe(true);expect(late.status.ready).toBe(false);
+    expect(late.status.completed).toBeLessThan(late.status.total);
+    expect(late.status.shellReady).toBe(true);
+    observations.push({before,heldPath,cleared,late,client:await pwa(page)});
+  } finally {
+    if(worker)await worker.evaluate(()=>self.__pwaInventoryRead?.release?.()).catch(()=>{});
+    if(pending)await pending.catch(()=>{});
+    try {
+      await lifecycleReceipt(info,'delayed-inventory-after-clear',server,observations,
+        'Real complete original pack and actual CacheStorage removal, with one earlier original-GLB read held past deletion; no cache payload or production asset substituted.');
+    } finally {await context.close();await server.close();}
+  }
+});
+
 test('a shell-only updated build can remove prior optional packs through its public button',async({browser},info)=>{
   const server=await releases(),observations=[];
   const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});

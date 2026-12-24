@@ -260,6 +260,91 @@ test("cache entry identity metadata prevents unverified entries from earning off
   assert(!result.status.ready);assert.equal(result.status.completed,assets.length-1);
 });
 
+test("an inventory read begun before removal cannot restore stale offline readiness",async()=>{
+  for(const failAfterDeletion of [false,true]) {
+    const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
+    let entered,release,held=false;
+    const started=new Promise(resolve=>{entered=resolve;});
+    const pending=new Promise(resolve=>{release=resolve;});
+    const open=h.caches.open;
+    h.caches.open=async name=>{
+      const cache=await open(name),match=cache.match;
+      cache.match=async key=>{
+        const response=await match(key);
+        if(!held&&key===origin+"/characters/chad.glb") {
+          held=true;entered();await pending;
+        }
+        return response;
+      };
+      return cache;
+    };
+    if(failAfterDeletion) {
+      const remove=h.caches.delete;
+      h.caches.delete=async name=>{await remove(name);throw Error("Storage failed after deleting the cache");};
+    }
+    const earlier=h.send("FRWF_PWA_STATUS");await started;
+    await new Promise(resolve=>setImmediate(resolve));
+    const cleared=await h.send("FRWF_PWA_CLEAR",{data:{requestId:"clear-during-status"}});
+    assert.equal(cleared.ok,!failAfterDeletion);
+    assert.equal(cleared.status.ready,false);
+    release();
+    const late=await earlier;
+    assert(late.ok);assert.equal(late.status.ready,false);
+    assert.equal(late.status.completed,shell.length);
+    assert.equal(late.status.bytes,manifest.shellBytes);
+    assert(late.status.shellReady);assert.equal(late.status.removable,false);
+  }
+});
+
+test("inventory checks remain responsive and incomplete while a cache deletion is pending",async()=>{
+  const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
+  let entered,release;
+  const started=new Promise(resolve=>{entered=resolve;});
+  h.cacheDeleteHook=()=>new Promise(resolve=>{release=resolve;entered();});
+  const clearing=h.beginMessage("FRWF_PWA_CLEAR");await started;
+  const during=await h.send("FRWF_PWA_STATUS");
+  assert(during.ok);assert.equal(during.status.ready,false);
+  assert.equal(during.status.completed,assets.length,"existing bytes are still present until deletion settles");
+  assert(!h.messages.some(message=>message.type==="FRWF_PWA_UPDATE_RELEASE"));
+  release();assert((await clearing.promise).ok);
+});
+
+test("continually changing removal inventory has bounded retries and never reports ready",async()=>{
+  const h=harness();await h.install();await h.send("FRWF_PWA_DOWNLOAD");
+  let blocking=true,notifyRead;
+  const heldReads=[];
+  const nextRead=()=>new Promise(resolve=>{
+    if(heldReads.length)resolve(heldReads.shift());else notifyRead=resolve;
+  });
+  const open=h.caches.open;
+  h.caches.open=async name=>{
+    const cache=await open(name),match=cache.match;
+    cache.match=async key=>{
+      const response=await match(key);
+      if(blocking&&key===origin+"/characters/chad.glb") {
+        let release;const pending=new Promise(resolve=>{release=resolve;});
+        const read={release};
+        if(notifyRead){const notify=notifyRead;notifyRead=null;notify(read);}else heldReads.push(read);
+        await pending;
+      }
+      return response;
+    };
+    return cache;
+  };
+  const checking=h.send("FRWF_PWA_STATUS");let result,removals=0;
+  for(;removals<12;removals++) {
+    const next=await Promise.race([nextRead(),checking.then(value=>({result:value}))]);
+    if(next.result){result=next.result;break;}
+    blocking=false;
+    assert((await h.send("FRWF_PWA_CLEAR")).ok);
+    blocking=true;next.release();
+  }
+  assert(result,"status must settle under continued removal rather than retry indefinitely");
+  assert(removals>1,"the first stale inventory must be rescanned");
+  assert.equal(result.ok,false);assert.equal(result.status.ready,false);
+  assert.match(result.error,/storage changed.*check.*status again/i);
+});
+
 test("a busy second window pauses offline download without changing cache or game resources",async()=>{
   const h=harness();await h.install();h.client("active-match",false);const before=h.network.length;
   const result=await h.send("FRWF_PWA_DOWNLOAD");

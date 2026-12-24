@@ -96,6 +96,51 @@ test('phone install fallback is usable when programmatic APIs are absent',async(
   await evidence(page,info,'phone-fallback',{scope:'Chromium narrow layout and simulated absent API/iPhone guidance; not an iOS installation.'});
 });
 
+test('a stalled browser registration lookup exposes recovery and retains the initial Quick match once',async({page},info)=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await ready(page);await originalQuality(page);
+  await page.addInitScript(()=>{
+    const lookup=navigator.serviceWorker.getRegistration.bind(navigator.serviceWorker);
+    let first=true;window.__pwaLookupCount=0;
+    navigator.serviceWorker.getRegistration=(...args)=>{
+      window.__pwaLookupCount++;
+      if(!first)return lookup(...args);
+      first=false;
+      return new Promise((resolve,reject)=>{
+        window.__releasePwaLookup=()=>lookup(...args).then(resolve,reject);
+      });
+    };
+  });
+  await page.goto('/?quick=1&gameplayEvidence=1&visualAudit=1');
+  await expect(page.locator('#desk-startup')).toBeHidden();
+  await expect.poll(async()=>(await readPwa(page))?.admission,{timeout:15000}).toBe('error');
+  const blocked=await readPwa(page);
+  expect(blocked).toMatchObject({updateLocked:true,recoveryAvailable:true,recovering:false});
+  expect(blocked.error).toMatch(/registration.*not respond/i);
+  expect((await readGame(page))?.totalFrames??0).toBe(0);
+  await expect(page.locator('#overlay')).toBeVisible();
+  await button(page,'recover').scrollIntoViewIfNeeded();
+  await page.locator('#pwa-panel').screenshot({path:info.outputPath('registration-recovery.png'),timeout:10000});
+  await button(page,'recover').click();
+  await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
+  await expect.poll(async()=>(await readGame(page))?.totalFrames??0,{timeout:20000}).toBeGreaterThan(1);
+  const recovered=await readPwa(page),game=await readGame(page);
+  expect(recovered).toMatchObject({admission:'ready',updateLocked:false,error:''});
+  expect(await page.evaluate(()=>window.__pwaLookupCount)).toBe(2);
+  const arena=await page.evaluate(()=>window.frwfArenaEvidence());
+  expect(arena).toMatchObject({quality:'cinema',effectiveQuality:'cinema',reduced:false});
+  expect(arena.camera.drawingBuffer).toEqual({width:1600,height:1000});
+  expect(arena.render.shadows).toBe(true);
+  await page.evaluate(()=>window.__releasePwaLookup());
+  expect(await readPwa(page)).toMatchObject({admission:'ready',updateLocked:false,error:''});
+  expect(Number.isInteger(game.metadata.seed)).toBe(true);
+  expect((await readGame(page)).metadata).toEqual(game.metadata);
+  expect((await readGame(page)).latest.tick).toBeGreaterThanOrEqual(game.latest.tick);
+  expect((await readGame(page)).totalFrames).toBeGreaterThanOrEqual(game.totalFrames);
+  expect(errors).toEqual([]);
+  await evidence(page,info,'registration-recovery',{scope:'Real production page with one deliberately stalled getRegistration response; normal visible recovery and retained Quick route, not an OS storage-failure claim.',blocked,recovered,arena,gameplay:await readGame(page),errors});
+});
+
 test('downloaded original game reloads offline, serves media ranges and starts a full-quality local match',async({page,context},info)=>{
   const errors=[],failedAssets=[];
   page.on('pageerror',error=>errors.push(error.message));

@@ -4,20 +4,94 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFile} from "node:fs/promises";
+import {MessageChannel} from "node:worker_threads";
+import {createPwaController} from "../src/pwa.js";
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 class Node {
-  constructor(){this.listeners=new Map();this.children=[];this.disabled=false;this.inert=false;this.value="";this.checked=false;this.clientWidth=960;this.textContent="";}
+  constructor(){this.listeners=new Map();this.attributes=new Map();this.children=[];this.disabled=false;this.inert=false;this.value="";this.checked=false;this.clientWidth=960;this.textContent="";}
   addEventListener(type,callback){if(!this.listeners.has(type))this.listeners.set(type,new Set());this.listeners.get(type).add(callback);}
   removeEventListener(type,callback){this.listeners.get(type)?.delete(callback);}
   async emit(type,event={}){const handlers=[...(this.listeners.get(type)??[])];if(this["on"+type])handlers.push(this["on"+type]);return Promise.all(handlers.map(callback=>callback({type,target:this,...event})));}
   append(child){this.children.push(child)}
   replaceChildren(...children){this.children=children}
   remove(){this.removed=true}
+  setAttribute(name,value){this.attributes.set(name,String(value));if(name==="href")this.href=String(value)}
+  getAttribute(name){return name==="href"?this.href??null:this.attributes.get(name)??null}
+  removeAttribute(name){this.attributes.delete(name);if(name==="href")delete this.href}
   focus(){}
   click(){this.clicked=true}
   get selectedOptions(){return this.children.filter(child=>child.value===this.value)}
+}
+
+async function exhibitionLaunchFixture({holdAdmission=false}={}) {
+  const html=await readFile(new URL("../exhibition.html",import.meta.url),"utf8");
+  const nodes=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Node()]));
+  const main=new Node(),footer=new Node(),document=new Node();document.hidden=false;
+  document.getElementById=id=>nodes.get(id)??null;
+  document.querySelector=selector=>selector==="main"?main:selector==="footer"?footer:null;
+  document.querySelectorAll=()=>[];
+  const window=new Node(),worker=new Node(),serviceWorker=new Node(),registration=new Node();
+  let consumer,admit,controller,options,starts=0,forcedBusy=false,onRefresh;
+  const navigations=[],timers=new Map();let timerId=0;
+  window.isSecureContext=true;
+  window.location={origin:"https://frwf2.ja1.io",href:"https://frwf2.ja1.io/exhibition.html",assign:url=>navigations.push(url),reload(){}};
+  window.matchMedia=()=>Object.assign(new Node(),{matches:false});
+  window.launchQueue={setConsumer:fn=>{consumer=fn;}};
+  worker.state="activated";
+  worker.postMessage=(message,[port])=>{
+    const reply=()=>{port.postMessage({ok:true,build:"fixture-build",admission:{ready:true,compatible:true},
+      status:{ready:false,completed:1,total:3,bytes:10,totalBytes:30,downloading:false}});port.close();};
+    if(message.admission&&holdAdmission)admit=reply;else reply();
+  };
+  serviceWorker.controller=worker;
+  registration.active=worker;registration.waiting=null;registration.installing=null;
+  serviceWorker.getRegistration=async()=>registration;
+  const env={window,document,navigator:{serviceWorker,onLine:true},MessageChannel,
+    setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
+  const source=await readFile(new URL("../src/exhibition.js",import.meta.url),"utf8");
+  const prefix=source.slice(0,source.indexOf("const $ =")).replace(/^import .*;\n/gm,"").replaceAll("import.meta.env.PROD","true");
+  const context=vm.createContext({document,location:window.location,start:()=>starts++,createPwaController:value=>{
+    options=value;controller=createPwaController({...value,env,onState:state=>value.onState({...state,busy:forcedBusy||state.busy})});
+    return {...controller,snapshot:()=>({...controller.snapshot(),busy:forcedBusy||controller.snapshot().busy}),
+      refresh:()=>{onRefresh?.();controller.refresh();}};
+  }});
+  vm.runInContext(prefix,context,{filename:"exhibition-launch-entry.js"});
+  vm.runInContext(source.slice(source.lastIndexOf("pwa.whenReady(")),context);
+  await tick();await tick();await tick();
+  return {nodes,html,main,footer,navigations,get starts(){return starts},get options(){return options},controller,
+    receive:targetURL=>consumer({targetURL}),
+    async admit(){holdAdmission=false;admit();await tick();await tick();},
+    async changeController(){serviceWorker.controller=Object.assign(new Node(),{state:"activated"});await serviceWorker.emit("controllerchange");},
+    blockDuringRefresh(){onRefresh=()=>{forcedBusy=true;};},
+    async click(id,type="click",event={}){let prevented=false;const node=nodes.get(id);assert(node,`${id} must exist in the real HTML`);
+      await node.emit(type,{...event,preventDefault:()=>{prevented=true}});
+      if(!prevented&&node.href)navigations.push(node.href);return prevented;},
+  };
+}
+
+async function exhibitionControlFixture() {
+  const source=await readFile(new URL("../src/exhibition.js",import.meta.url),"utf8");
+  const html=await readFile(new URL("../exhibition.html",import.meta.url),"utf8");
+  const nodes=new Map(),controls=[];
+  const regions=["main","footer","aside"].map(name=>({name,start:html.indexOf("<"+name),end:html.indexOf("</"+name+">")}));
+  for(const match of html.matchAll(/<([a-z]+)\b([^>]*)>/g)) {
+    const id=match[2].match(/\bid="([^"]+)"/)?.[1];if(!id)continue;
+    const node=new Node();node.tagName=match[1];node.disabled=/\bdisabled(?:\s|$)/.test(match[2]);
+    node.owner=regions.find(region=>match.index>region.start&&match.index<region.end)?.name;
+    nodes.set(id,node);if(["button","input","select"].includes(node.tagName))controls.push(node);
+  }
+  // Resolve tag and ancestor selectors against the regions in the actual entry HTML.
+  const document={hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:selector=>controls.filter(node=>
+    selector.split(",").some(part=>{const words=part.trim().split(/\s+/);
+      return words.at(-1)===node.tagName&&(words.length===1||words.length===2&&words[0]===node.owner);}))};
+  const context=vm.createContext({document,$:id=>nodes.get(id)});
+  const helper=source.match(/^const showControls=.*;$/m)?.[0];if(helper)vm.runInContext(helper,context);
+  const book=source.slice(source.indexOf("async function book("),source.indexOf("\nfunction time("));
+  const capture=source.slice(source.indexOf('$("export-video").onclick=async()=>'),source.indexOf("\nsupportsAR("));
+  const ownership=source.slice(source.indexOf("  if(videoCapture){",source.indexOf("function update()")),source.indexOf("\n}\nfunction clearHighlight("));
+  return {nodes,controls,context,book,capture,ownership};
 }
 
 async function fixture(file) {
@@ -170,6 +244,106 @@ test("exhibition waits for admission once, then retains busy ownership including
   const html=await readFile(new URL("../exhibition.html",import.meta.url),"utf8");
   assert.match(html,/aria-labelledby="pwa-session-heading"/);
   assert.match(html,/<a href="\/">Return to the Match desk<\/a>/);
+});
+
+test("exhibition retains a received shortcut until an explicit exit and preserves its complete route",async t=>{
+  const f=await exhibitionLaunchFixture();t.after(()=>f.controller.dispose());
+  assert.equal(f.starts,1);assert.equal(f.options.isIdle(),false);
+  const url="https://frwf2.ja1.io/?gym=ten-kicks&source=pwa-shortcut";
+  f.receive(url);
+  const open=f.nodes.get("pwa-show-open");assert(open,"received-link action must exist in the real HTML");
+  assert.equal(f.nodes.get("pwa-show-launch").hidden,false);assert.equal(open.href,url);
+  assert.equal(open.getAttribute("aria-disabled"),"false");assert.equal(open.tabIndex,0);
+  assert.equal(f.navigations.length,0);assert.equal(f.starts,1);assert.equal(f.options.isIdle(),false);
+  assert.match(f.html,/<a href="\/">Return to the Match desk<\/a>/,"ordinary desk exit remains unchanged");
+  const aside=f.html.slice(f.html.indexOf("<aside"));
+  assert.match(aside,/id="pwa-show-open"/);assert.doesNotMatch(f.html.slice(0,f.html.indexOf("<aside")),/id="pwa-show-open"/);
+  assert.equal(await f.click("pwa-show-open","click",{detail:0}),false,"a keyboard-activated link retains native navigation");
+  assert.deepEqual(f.navigations,[url]);
+});
+
+test("exhibition dismisses stale links, retains later repeated launches and rejects foreign routes",async t=>{
+  const f=await exhibitionLaunchFixture();t.after(()=>f.controller.dispose());
+  const first="https://frwf2.ja1.io/?quick=1",second="https://frwf2.ja1.io/?quick=tag&seed=25";
+  f.receive(first);f.receive("https://elsewhere.example/?quick=1");
+  const open=f.nodes.get("pwa-show-open");assert(open);
+  assert.equal(open.href,first);assert.equal(f.controller.snapshot().pendingLaunch,first);
+  await f.click("pwa-show-dismiss");
+  assert.equal(f.controller.snapshot().pendingLaunch,null);assert.equal(f.nodes.get("pwa-show-launch").hidden,true);
+  assert.equal(open.getAttribute("href"),null);assert.equal(await f.click("pwa-show-open"),true);
+  f.receive(first);assert.equal(open.href,first);f.receive(second);assert.equal(open.href,second);
+  assert.equal(f.navigations.length,0);assert.equal(f.starts,1);assert.equal(f.options.isIdle(),false);
+  assert.equal(await f.click("pwa-show-open","auxclick",{button:1}),false,"an admitted middle-click retains the current validated target");
+  assert.deepEqual(f.navigations,[second]);
+});
+
+test("exhibition cannot follow received links before admission or after an unexpected update lock",async t=>{
+  const f=await exhibitionLaunchFixture({holdAdmission:true});t.after(()=>f.controller.dispose());
+  const url="https://frwf2.ja1.io/?quick=1";f.receive(url);
+  const open=f.nodes.get("pwa-show-open");assert(open);
+  assert.equal(f.starts,0);assert.equal(open.getAttribute("href"),null);
+  assert.equal(open.getAttribute("aria-disabled"),"true");assert.equal(open.tabIndex,-1);
+  open.href=url;assert.equal(await f.click("pwa-show-open"),true,"the handler must block a stale or programmatically restored href");
+  await f.admit();assert.equal(f.starts,1);assert.equal(open.href,url);
+  await f.changeController();assert.equal(f.controller.canNavigate(),false);
+  assert.equal(open.getAttribute("href"),null);assert.equal(open.getAttribute("aria-disabled"),"true");
+  open.href=url;assert.equal(await f.click("pwa-show-open"),true);assert.equal(f.navigations.length,0);
+  open.href=url;assert.equal(await f.click("pwa-show-open","auxclick",{button:1}),true,"middle-click cannot bypass a new update lock");
+  assert.equal(f.controller.snapshot().pendingLaunch,url);assert.equal(f.starts,1);
+});
+
+test("exhibition refreshes pending maintenance ownership before allowing a received-link exit",async t=>{
+  const f=await exhibitionLaunchFixture();t.after(()=>f.controller.dispose());
+  f.receive("https://frwf2.ja1.io/?quick=1");
+  const open=f.nodes.get("pwa-show-open");assert(open);assert(open.href);
+  f.blockDuringRefresh();assert.equal(await f.click("pwa-show-open"),true);
+  assert.equal(open.getAttribute("href"),null);assert.equal(open.getAttribute("aria-disabled"),"true");
+  assert.equal(f.navigations.length,0);assert.equal(f.options.isIdle(),false);
+});
+
+test("exhibition booking disables only show controls and preserves app controls through success and load failure",async()=>{
+  for(const outcome of ["success","failure"]) {
+    const f=await exhibitionControlFixture(),load=deferred(),arena={async setCard(){}};
+    Object.assign(f.context,{videoRequest:0,videoCapture:null,bookId:0,loading:false,failedAt:0,clearChange(){},scout(){},cheers:{pause(){}},
+      arenaRuntime:{get:()=>load.promise},options:{rules:39,ids:["chad","dale"],venue:"dome",seed:1,format:"standard"},currentRules:39,
+      arena,restart(){},fighters:{chad:{name:"Chad"},dale:{name:"Dale"}},url:new URL("https://frwf2.ja1.io/exhibition.html"),
+      continuous:false,shared:false,history:{replaceState(){}},m:{version:39},queueChange(){},nextSync:0,performance:{now:()=>1},
+      placement(){},sourceLabel(){},localView(){},changeTimer:null,setTimeout:()=>1});
+    const dismiss=f.nodes.get("pwa-show-dismiss"),recover=f.nodes.get("pwa-show-recover"),reload=f.nodes.get("pwa-show-reload");
+    dismiss.disabled=false;recover.disabled=false;reload.disabled=true;
+    vm.runInContext(f.book,f.context);const booking=f.context.book();
+    const during={dismiss:dismiss.disabled,recover:recover.disabled,reload:reload.disabled};
+    assert(f.controls.filter(node=>node.owner==="main"||node.owner==="footer").every(node=>node.disabled));
+    recover.disabled=true;
+    if(outcome==="success")load.resolve(arena);else load.reject(Error("Original model unavailable"));
+    await booking;
+    assert.deepEqual(during,{dismiss:false,recover:false,reload:true},outcome+": loading must not disable the app's dismiss/recovery controls");
+    assert.equal(dismiss.disabled,false,outcome);assert.equal(recover.disabled,true,outcome);assert.equal(reload.disabled,true,outcome);
+    if(outcome==="failure")assert.match(f.nodes.get("call").textContent,/Couldn’t load/);
+    else assert.equal(f.nodes.get("pause").disabled,false);
+  }
+});
+
+test("exhibition video capture and cleanup cannot overwrite app-owned control states",async()=>{
+  for(const outcome of ["success","failure"]) {
+    const f=await exhibitionControlFixture();let finish;
+    Object.assign(f.context,{videoCapture:null,videoPreparing:false,highlightClip:{start:5,tick:10},loading:false,table:{session:null},
+      requesting:false,advancing:false,videoSupported:()=>true,videoRequest:0,m:{options:{seed:1}},localView(){},pause(){},warmPose(){},
+      recordCanvas(_canvas,options){finish=options.onDone;return {cancel(){}};},setTimeout:()=>1,clearTimeout(){}});
+    f.context.update=()=>vm.runInContext(f.ownership,f.context);
+    f.nodes.get("video-audio").checked=false;
+    const dismiss=f.nodes.get("pwa-show-dismiss"),recover=f.nodes.get("pwa-show-recover"),reload=f.nodes.get("pwa-show-reload");
+    dismiss.disabled=false;recover.disabled=false;reload.disabled=true;
+    vm.runInContext(f.capture,f.context);await f.nodes.get("export-video").onclick();assert(finish);
+    const during={dismiss:dismiss.disabled,recover:recover.disabled,reload:reload.disabled};
+    assert.equal(f.nodes.get("seek").disabled,true,"recording still owns show transport");
+    assert.equal(f.nodes.get("export-video").disabled,false,"recording cancellation stays available");
+    recover.disabled=true;reload.disabled=false;
+    finish(outcome==="failure"?Error("Encoder stopped"):null,null);
+    assert.deepEqual(during,{dismiss:false,recover:false,reload:true},outcome+": capture must leave the PWA aside interactive");
+    assert.equal(dismiss.disabled,false,outcome);assert.equal(recover.disabled,true,outcome);assert.equal(reload.disabled,false,outcome);
+    assert.equal(f.context.videoCapture,null);
+  }
 });
 
 test("the real main entry retains every cold URL route until admission without changing route precedence",async()=>{
