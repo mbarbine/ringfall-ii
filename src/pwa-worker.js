@@ -11,7 +11,9 @@
   const integrityHeader="X-FRWF-PWA-Integrity",sizeHeader="X-FRWF-PWA-Size";
   const idleTimeout=1500;
   const clearScheduleBudget=7500;
-  let job=null,lastReason=null,activation=null,maintenance=null,installController=null;
+  const execution=crypto.randomUUID(),finishedOperations=new Map();
+  const optionalCache=name=>/^frwf2-assets-[a-f0-9]{24}$/.test(name);
+  let job=null,lastReason=null,activation=null,maintenance=null,installController=null,clearOperation=null,activationOperation=null,interruptedOperation=null;
 
   function failure(message,code="unavailable") {
     const error=new Error(message);error.code=code;return error;
@@ -65,11 +67,15 @@
         }
       }
     }));
+    let removable=false;
+    for(const name of (await caches.keys()).filter(optionalCache)) {
+      if((await (await caches.open(name)).keys()).length){removable=true;break;}
+    }
     const ready=completed===manifest.assets.length;
     return {ready,completed,total:manifest.assets.length,bytes,totalBytes:manifest.totalBytes,
       shellReady:shellCompleted===shell.size,shellBytes:manifest.shellBytes,
       downloading:!!job,state:job?"downloading":ready?"ready":lastReason?"paused":"partial",
-      reason:lastReason};
+      reason:lastReason,removable};
   }
 
   async function windows() {
@@ -84,7 +90,7 @@
   const broadcast=(clients,message)=>clients.forEach(client=>post(client,message));
   const token=()=>crypto.randomUUID();
 
-  function askIdle(client,value,purpose,lock) {
+  function askIdle(client,value,purpose,lock,operation) {
     return new Promise(resolve=>{
       const channel=new MessageChannel();let settled=false;
       const finish=safe=>{
@@ -92,23 +98,74 @@
         channel.port1.close();channel.port2.close();resolve(safe);
       };
       const timer=setTimeout(()=>finish(false),idleTimeout);
-      channel.port1.onmessage=event=>finish(event.data?.safe===true&&event.data?.token===value);
+      channel.port1.onmessage=event=>finish(event.data?.safe===true&&event.data?.token===value&&
+        (!lock||event.data?.completion===true));
       channel.port1.onmessageerror=()=>finish(false);
-      try {client.postMessage({type:"FRWF_PWA_IDLE_QUERY",token:value,purpose,lock},[channel.port2]);}
+      try {client.postMessage({type:"FRWF_PWA_IDLE_QUERY",token:value,purpose,lock,
+        ...(lock?{completionRequired:true,execution}:{}),
+        ...(purpose==="clear"?{requestId:operation?.requestId??clearOperation?.requestId,initiator:operation?.source.id??clearOperation?.source.id}:{})},[channel.port2]);}
       catch {finish(false);}
     });
   }
 
-  async function idleClients(purpose,lock=false) {
-    const clients=await windows(),value=token(),began=Date.now();
+  async function idleClients(purpose,lock=false,value=token()) {
+    const clients=await windows(),began=Date.now();
+    const operation=purpose==="clear"?clearOperation:purpose==="activate"?activationOperation:null;
+    if(lock&&operation)for(const client of clients)operation.clients.set(client.id,client);
     const votes=await Promise.all(clients.map(client=>askIdle(client,value,purpose,lock)));
     // A newly opened or navigating window did not consent to this update transaction.
     const current=await windows();
     const ids=clients.map(client=>client.id).sort().join("\n");
     const same=ids===current.map(client=>client.id).sort().join("\n");
     const safe=votes.every(Boolean)&&same&&Date.now()-began<idleTimeout+1000;
-    if(!safe&&lock)broadcast(clients,{type:"FRWF_PWA_UPDATE_RELEASE",token:value});
+    if(!safe&&lock&&!operation)broadcast(clients,{type:"FRWF_PWA_UPDATE_RELEASE",token:value,execution});
     return {safe,clients,token:value};
+  }
+
+  const terminalMessage=operation=>({type:operation.state==="committed"?"FRWF_PWA_UPDATE_COMMIT":operation.state==="interrupted"?"FRWF_PWA_OPERATION_PENDING":"FRWF_PWA_UPDATE_RELEASE",
+    token:operation.token,execution,build:manifest.build});
+  function finishOperation(operation,state) {
+    operation.state=state;
+    if(state==="interrupted")interruptedOperation=operation;
+    else if(interruptedOperation?.token===operation.token)interruptedOperation=null;
+    broadcast([...operation.clients.values()],terminalMessage(operation));
+  }
+  function peerBarrier(client,known) {
+    return new Promise(resolve=>{
+      const channel=new MessageChannel(),value=token();let settled=false;
+      const finish=allowed=>{if(settled)return;settled=true;clearTimeout(timer);channel.port1.close();channel.port2.close();resolve(allowed);};
+      const timer=setTimeout(()=>finish(false),idleTimeout);
+      channel.port1.onmessage=event=>{
+        const data=event.data,held=data?.operation;
+        const same=known&&held?.token===known.token&&held?.purpose===known.purpose&&held?.execution===execution;
+        finish(data?.token===value&&typeof data.blocked==="boolean"&&(!data.blocked||!!same));
+      };
+      channel.port1.onmessageerror=()=>finish(false);
+      try{client.postMessage({type:"FRWF_PWA_BARRIER_QUERY",token:value},[channel.port2]);}catch{finish(false);}
+    });
+  }
+  async function admit(source,data) {
+    const operation=clearOperation??activationOperation??interruptedOperation;
+    if(operation) {
+      // The joining page acquires its barrier before enrollment. A captured operation
+      // retains its outcome so completion during this acknowledgement is replayed exactly.
+      const safe=await askIdle(source,operation.token,operation.purpose,true,operation);
+      operation.clients.set(source.id,source);
+      if(operation.state!=="pending")post(source,terminalMessage(operation));
+      if(!safe)return {ready:false};
+    }
+    // A worker restart can lose its memory while another page still owns the old
+    // transaction. Ask about that ownership, never about ordinary gameplay activity.
+    const before=await windows(),peers=before.filter(client=>client.id!==source.id);
+    const votes=await Promise.all(peers.map(client=>peerBarrier(client,operation)));
+    const after=await windows();
+    if(!votes.every(Boolean)||before.map(client=>client.id).sort().join("\n")!==after.map(client=>client.id).sort().join("\n"))return {ready:false};
+    const modules=Array.isArray(data.modules)?data.modules:[];
+    const compatible=modules.length>0&&modules.length<=8&&modules.every(value=>{
+      try{const url=new URL(value,self.location.origin);return url.origin===self.location.origin&&entries.has(url.pathname);}
+      catch{return false;}
+    });
+    return {ready:true,compatible};
   }
 
   async function install() {
@@ -195,9 +252,16 @@
     // Unknown scripts/styles/media remain normal network requests; never substitute app HTML.
   });
 
-  function reply(port,payload) {try{port?.postMessage({build:manifest.build,...payload});}catch{}}
-  const replyProgress=(download,snapshot)=>download.ports.forEach(port=>reply(port,
-    {type:"FRWF_PWA_PROGRESS",ok:true,status:snapshot}));
+  function reply(port,payload) {try{port?.postMessage({build:manifest.build,execution,...payload});}catch{}}
+  const replyProgress=(download,snapshot)=>download.subscribers.forEach((subscriber,port)=>reply(port,
+    {type:"FRWF_PWA_PROGRESS",ok:true,requestId:subscriber.requestId,status:snapshot}));
+  const operationKey=(purpose,source,requestId)=>`${purpose}/${source.id}/${requestId}`;
+  function remember(key,value={}) {
+    finishedOperations.set(key,value);
+    if(finishedOperations.size>128)finishedOperations.delete(finishedOperations.keys().next().value);
+  }
+  const subscribed=(download,source,requestId)=>download&&[...download.subscribers.values()].some(
+    subscriber=>subscriber.source.id===source.id&&subscriber.requestId===requestId);
 
   function cancel(reason="canceled") {
     installController?.abort();
@@ -209,10 +273,11 @@
       error?.message||"The offline download could not finish. Reconnect and resume.";
   }
 
-  function download(port) {
-    if(maintenance)throw failure("Wait for the current update or storage operation to finish.","busy");
-    if(job){job.ports.add(port);return job.promise;}
-    const current={controller:new AbortController(),ports:new Set([port]),reason:null,promise:null};
+  function download(port,source,requestId) {
+    if(maintenance||interruptedOperation)throw failure("Wait for the current update or storage operation to finish.","busy");
+    const subscriber={source,requestId};
+    if(job){job.subscribers.set(port,subscriber);return job.promise;}
+    const current={controller:new AbortController(),subscribers:new Map([[port,subscriber]]),reason:null,promise:null};
     job=current;lastReason=null;
     current.promise=(async()=>{
       let problem=null;
@@ -233,55 +298,109 @@
         lastReason=current.reason;job=null;
         let snapshot;
         try {snapshot=await status();}catch {snapshot={ready:false,downloading:false,state:"error"};}
-        for(const target of current.ports)reply(target,{done:true,ok:!problem,status:snapshot,
-          ...(problem?{error:problem}:{}),...(current.reason?{reason:current.reason}:{})});
+        for(const [target,subscriber] of current.subscribers) {
+          if(subscriber.requestId) {
+            remember(operationKey("download",subscriber.source,subscriber.requestId));
+            post(subscriber.source,{type:"FRWF_PWA_DOWNLOAD_FINISHED",requestId:subscriber.requestId,execution});
+          }
+          reply(target,{done:true,ok:!problem,requestId:subscriber.requestId,status:snapshot,
+            ...(problem?{error:problem}:{}),...(current.reason?{reason:current.reason}:{})});
+        }
       }
     })();
     return current.promise;
   }
 
-  async function activate() {
+  async function activate({value=token(),recovery=false}={}) {
     if(activation)return activation;
-    if(maintenance)throw failure("Wait for the current storage operation to finish.","busy");
+    if(maintenance||interruptedOperation&&(!recovery||interruptedOperation.token!==value||interruptedOperation.purpose!=="activate"))
+      throw failure("Wait for the current storage operation to finish.","busy");
     maintenance="activate";
+    const operation=activationOperation=interruptedOperation??{purpose:"activate",token:value,clients:new Map()};
+    operation.state="pending";
     activation=(async()=>{
-      if(job)throw failure("Pause the offline download before applying the update.","busy");
-      const vote=await idleClients("activate",true);
-      if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before applying the update.","busy");
+      let vote;
       try {
+        if(job)throw failure("Pause the offline download before applying the update.","busy");
+        vote=await idleClients("activate",true,value);
+        if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before applying the update. If an older window cannot confirm, close every FRWF2 window, then reopen the app to finish the prepared update.","busy");
         await self.skipWaiting();
+        remember("activate-token/"+value,{state:"committed"});
         // Participating pages stay locked until reloaded, so old code cannot request new assets.
-        broadcast(vote.clients,{type:"FRWF_PWA_UPDATE_COMMIT",token:vote.token,build:manifest.build});
+        finishOperation(operation,"committed");
       }catch(error) {
-        broadcast(vote.clients,{type:"FRWF_PWA_UPDATE_RELEASE",token:vote.token});throw error;
+        // An unsuccessful retry cannot certify a retired execution's unfinished activation.
+        const state=recovery?"interrupted":"finished";
+        remember("activate-token/"+value,{state});
+        finishOperation(operation,state);throw error;
       }
-    })().finally(()=>{activation=null;maintenance=null;});
+    })().finally(()=>{activation=null;activationOperation=null;maintenance=null;});
     return activation;
   }
 
-  async function clearOptional() {
-    if(maintenance)throw failure("Wait for the current update or storage operation to finish.","busy");
+  async function clearOptional(source,{requestId=null,value=token(),recovery=false}={}) {
+    if(maintenance||interruptedOperation&&(!recovery||interruptedOperation.token!==value||interruptedOperation.purpose!=="clear"))
+      throw failure("Wait for the current update or storage operation to finish.","busy");
     maintenance="clear";
-    let vote;
+    const operation=clearOperation=interruptedOperation??{purpose:"clear",token:value,clients:new Map()};
+    Object.assign(operation,{source,requestId,state:"pending"});
+    let vote,completed=false;
     try {
       cancel("cleared");if(job)await job.promise;
-      const names=(await caches.keys()).filter(name=>/^frwf2-assets-[a-f0-9]{24}$/.test(name));
+      const names=(await caches.keys()).filter(optionalCache);
       const deadline=performance.now()+clearScheduleBudget;
-      vote=await idleClients("clear",true);
-      if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before removing downloaded files.","busy");
+      vote=await idleClients("clear",true,value);
+      if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before removing downloaded files. If an older window cannot confirm, close every FRWF2 window, then reopen the app to finish the prepared update before retrying removal.","busy");
       // Explicit removal frees prior offline packs too, only after every live page is safely idle.
       for(const name of names) {
-        // Stop scheduling work within the page lease; an already pending deletion cannot be canceled.
+        // Bound new work; every consenting page holds its barrier until pending deletion settles.
         if(performance.now()>=deadline)
           throw failure("Offline removal paused before its safe time limit. Return to the Match desk and try again.","busy");
         await caches.delete(name);
       }
-      lastReason=null;
+      if(recovery)await status();
+      lastReason=null;completed=true;
     }finally {
-      if(vote)broadcast(vote.clients,{type:"FRWF_PWA_UPDATE_RELEASE",token:vote.token});
-      maintenance=null;
+      const state=recovery&&!completed?"interrupted":"finished";
+      remember("clear-token/"+value,{requestId,sourceId:source.id,token:value,state});
+      finishOperation(operation,state);
+      clearOperation=null;maintenance=null;
     }
   }
+
+  async function reconcile(data,source) {
+    const {purpose,requestId,token:value}=data;
+    const identity={purpose,requestId,token:value};
+    if(purpose==="activate") {
+      if(!validIdentifier(value))throw failure("The pending activation identifier is invalid.","request");
+      if(activationOperation?.token===value)return {...identity,state:"pending"};
+      if(activationOperation)return {...identity,state:"unknown"};
+      const finished=finishedOperations.get("activate-token/"+value);
+      if(finished&&finished.state!=="interrupted")return {...identity,state:finished.state};
+      if(finished?.state==="interrupted"||validIdentifier(data.execution)&&data.execution!==execution) {
+        await activate({value,recovery:true});return {...identity,state:"committed"};
+      }
+      return {...identity,state:"unknown"};
+    }
+    const identified=validIdentifier(requestId)||purpose==="clear"&&validIdentifier(value);
+    if(!["clear","download"].includes(purpose)||!identified)
+      throw failure("The pending operation identifier is invalid.","request");
+    const pending=purpose==="clear"?clearOperation&&(!value||value===clearOperation.token)&&(!requestId||
+      requestId===clearOperation.requestId&&source.id===clearOperation.source.id):subscribed(job,source,requestId);
+    if(pending)return {...identity,state:"pending"};
+    const finished=purpose==="clear"&&value?finishedOperations.get("clear-token/"+value):
+      finishedOperations.get(operationKey(purpose,source,requestId));
+    const matching=finished&&(!requestId||!value||finished.requestId===requestId&&finished.sourceId===source.id);
+    if(matching&&finished.state!=="interrupted")return {...identity,state:"finished"};
+    if(matching&&finished.state==="interrupted"||validIdentifier(data.execution)&&data.execution!==execution) {
+      // A restarted worker cannot attest the old invocation. Repeat the requested removal
+      // under a fresh unanimous vote and await its storage boundary before releasing a page.
+      if(purpose==="clear")await clearOptional(source,{requestId,value:value||token(),recovery:true});
+      return {...identity,state:"interrupted"};
+    }
+    return {...identity,state:"unknown"};
+  }
+  const validIdentifier=value=>typeof value==="string"&&value.length>0&&value.length<=160;
 
   function trustedSource(source) {
     if(!source?.id||!source.url)return false;
@@ -292,28 +411,46 @@
   self.addEventListener("message",event=>{
     const type=event.data?.type,port=event.ports?.[0];
     if(!trustedSource(event.source)||typeof type!=="string"||!type.startsWith("FRWF_PWA_"))return;
-    if(type==="FRWF_PWA_CANCEL")cancel("canceled");
+    const requestId=validIdentifier(event.data.requestId)?event.data.requestId:null;
+    // Legacy play-entry cancellation remains supported; identified cancellation cannot stop a newer job.
+    let canceledJob=null;
+    if(type==="FRWF_PWA_CANCEL"&&(event.data.requestId===undefined||requestId!==null&&
+      (!event.data.execution||event.data.execution===execution)&&subscribed(job,event.source,requestId))) {
+      canceledJob=job;cancel("canceled");
+    }
     if(!port)return;
     event.waitUntil((async()=>{
-      const requestId=type==="FRWF_PWA_CLEAR"&&typeof event.data.requestId==="string"&&
-        event.data.requestId.length>0&&event.data.requestId.length<=160?event.data.requestId:null;
       try {
-        if(type==="FRWF_PWA_CLEAR"&&event.data.requestId!==undefined&&requestId===null)
-          throw failure("The offline removal request identifier is invalid.","request");
+        if(type==="FRWF_PWA_STATUS"&&event.data.admission===true) {
+          reply(port,{ok:true,admission:await admit(event.source,event.data)});return;
+        }
+        if(["FRWF_PWA_CLEAR","FRWF_PWA_DOWNLOAD","FRWF_PWA_CANCEL"].includes(type)&&event.data.requestId!==undefined&&requestId===null)
+          throw failure("The offline operation request identifier is invalid.","request");
+        let operation;
         try {
           if(event.data.build&&event.data.build!==manifest.build)throw failure("The requested game version is no longer current.","version");
-          if(type==="FRWF_PWA_DOWNLOAD"){await download(port);return;}
+          if(type==="FRWF_PWA_DOWNLOAD"){await download(port,event.source,requestId);return;}
           if(type==="FRWF_PWA_ACTIVATE")await activate();
-          else if(type==="FRWF_PWA_CLEAR")await clearOptional();
+          else if(type==="FRWF_PWA_CLEAR"){
+            reply(port,{type:"FRWF_PWA_PROGRESS",requestId,clientId:event.source.id});
+            await clearOptional(event.source,{requestId});
+          }else if(type==="FRWF_PWA_RECOVER")operation=await reconcile(event.data,event.source);
+          else if(type==="FRWF_PWA_CANCEL"){
+            if(canceledJob)await canceledJob.promise;
+            if(requestId)operation=await reconcile({...event.data,purpose:"download"},event.source);
+          }
           else if(type!=="FRWF_PWA_STATUS"&&type!=="FRWF_PWA_CANCEL")throw failure("Unknown PWA request.");
         }finally {
           // This reaches a timed-out caller before any potentially slow cache-status scan.
-          if(requestId!==null)post(event.source,{type:"FRWF_PWA_CLEAR_FINISHED",requestId});
+          if(type==="FRWF_PWA_CLEAR"&&requestId!==null){
+            remember(operationKey("clear",event.source,requestId));
+            post(event.source,{type:"FRWF_PWA_CLEAR_FINISHED",requestId,execution,clientId:event.source.id});
+          }
         }
-        reply(port,{done:true,ok:true,status:await status()});
+        reply(port,{done:true,ok:true,clientId:event.source.id,...(operation?{operation}:{}),status:await status()});
       }catch(error) {
         let snapshot;try{snapshot=await status();}catch{snapshot={ready:false,downloading:false,state:"error"};}
-        reply(port,{done:true,ok:false,error:errorText(error),status:snapshot});
+        reply(port,{done:true,ok:false,clientId:event.source.id,error:errorText(error),status:snapshot});
       }
     })());
   });

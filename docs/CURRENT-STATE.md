@@ -1,5 +1,15 @@
 # FRWF2 current-state and gap ledger
 
+## December 24 PWA lifecycle stabilization
+
+Runtime [`bdd2f9ec`](https://github.com/mbarbine/plathorm-FRWF-2/commit/bdd2f9ecb3db84a47ed05cc44f4ec2a82311ec49), based on merged main `fa027745`, stabilizes repeated same-URL shortcuts, removal of older optional packs, timeout/recovery ownership, update readiness, late-window admission, worker restarts and delayed registration lookup. Main and Exhibition keep their initial launch intent behind admission. [The scoped receipt](evidence/pwa-lifecycle-2026-12-24.md) records reproduced defects, exact source identity, results and remaining gates. The accompanying documentation-only commit leaves runtime and test bytes unchanged.
+
+The clean pinned normal local run completed **6,383 passing Node tests**, with **0 failures, 0 cancellations and 0 skips**, followed by **252 completed CPU bookings across seven formats**. The 96 focused PWA regressions passed before pinning on identical final bytes and overlap the full run. Production build/Worker dry run, original-art, archive, modern and legacy checks passed. Local inventory build `1f7c1e4db6f2ea49a698c792` contains **242 offline files / 129,625,415 bytes**, including **20 shell files / 5,459,853 bytes**. Original public copies, all PWA digests and embedded inventory match; these are local build results, not deployed serving evidence.
+
+**Browser execution is blocked and this candidate remains a draft.** Nine browser tests across three files were discovered, including two new actual-cache maintenance journeys, but no current browser/visual acceptance was executed: the browser executable is absent and its official download returned HTTP 403. F09 now explicitly requires both PWA source/component evidence and actual browser lifecycle evidence; missing layers hold F09/F10. The normal locked local test command requires the PWA builder contract and rejects its absence.
+
+The simulation, renderer quality, original assets and fixed 60 Hz authority are unchanged. Retained G01 recovery, native GPU, physical input/installation, live rooms, sustained play and the complete F00–F10 handoff remain open. No full user-testing pass or release is invited. Cloudflare's existing `./cloudflare-deploy.sh --fast` policy remains unchanged; this batch does not modify production resources or deployment settings.
+
 ## December 23 PWA and native rendering pass
 
 [PR #123](https://github.com/mbarbine/plathorm-FRWF-2/pull/123) merged as [`e25e8366`](https://github.com/mbarbine/plathorm-FRWF-2/commit/e25e8366b48fe5c63b68a70d9bfbb6ffe2700ee5). This pass continues native rendering attribution and implements Michael's explicitly requested progressive web app capability. [The PWA guide](PROGRESSIVE-WEB-APP.md) describes installation, complete original-asset offline downloads, version-coherent caches, safe updates across windows, launch handling, storage, sharing, optional wake lock and feature-detected emerging APIs. [The pass receipt](evidence/pwa-2026-12-23.md) distinguishes exact candidate checks from earlier development attempts and physical-device work.

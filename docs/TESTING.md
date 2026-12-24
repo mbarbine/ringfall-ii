@@ -25,6 +25,8 @@ Do not invite user testing from aggregate counters, old screenshots, different g
 
 The [PWA guide](PROGRESSIVE-WEB-APP.md) defines current/emerging support, local versus connected features and update/storage ownership. [U18](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10) is an additional F09/F10 acceptance family. It does not replace the existing finite receipt, 539-move accounting or full-program gates.
 
+The mandatory local `npm test` includes the existing PWA client, worker and secondary-entrypoint tests through `tests/*.test.js`, and explicitly includes `tools/tests/pwa-build.test.mjs` once in the same locked run. The mandatory unfiltered `npm run test:browser` already includes all three PWA browser spec files. The focused commands below are available for scoped reruns; they are not additional duplicate stages in the sixteen-stage qualification inventory. A runner that stops at an earlier failure has not executed its later stages.
+
 ```sh
 # package.json — PWA component, worker and build contracts
 npm run test:pwa
@@ -42,6 +44,10 @@ Use the actual production build because development serving intentionally does n
 | Secondary entrypoints | Render Lab loading/cancel/disposal and GPU bout/end/export ownership; safe exit controls remain reachable under an unexpected lock; Exhibition promptly reports its active work; actual idle lab pages consent through the delivered worker |
 | Real browser | Visible/keyboard-usable desktop and narrow layouts, original-quality full download and offline reload, actual local input/render progress, API failure remaining an API failure, cache eviction/removal, and a two-release/multiwindow update journey |
 | Physical browser/OS | Actual Home Screen/Dock/Windows installation, native UI/share/launch behavior, WCO system controls, Safari/Firefox fallbacks, touch, power/visibility lifecycle and storage pressure |
+
+The detached stabilization receipt must explicitly map F09's `pwa-automated-contracts` check to candidate-specific **source and component** evidence, and `pwa-browser-lifecycle` to actual **browser** evidence. The first check requires `pwaContractFailures = 0` and `pwaContractSkipped = 0`; the second requires `pwaBrowserFailures = 0` and `pwaBrowserSkipped = 0`. Missing checks, required layers or measurements hold F09 and therefore F10. These counters supplement positive execution evidence: identify the actual case IDs, source files, build/inventory identity, reports and artifact digests. An unrelated aggregate pass or zero counters alone cannot establish the required observations; reviewers still match the declared cases to the attached reports.
+
+Account separately for desktop metadata/layout, narrow install fallback, complete original-quality offline reload and Kick start/frame progress, eviction/removal, multiwindow update, and idle Render Lab/GPU Arena maintenance. Preserve each case's limits: a storage sentinel is not a complete progression migration, an idle lab is not an active renderer qualification, and simulated install guidance is not OS installation. F10's guide must identify the remaining named browser/OS/device cases. User testing, physical-device acceptance and release approval remain explicitly pending; the engineering checks do not declare all U18 cases passed.
 
 For every browser case retain the source SHA, inventory build ID, URL, browser version/backend, CSS viewport, drawing-buffer dimensions, graphics/effective-quality setting, normal/reduced motion, shadows, network state, worker controller/active/waiting state, cache inventory and exact pass/fail/not-run result. Keep page errors, failed critical assets, screenshots, trace or joined action receipts as applicable. The readonly loopback `frwfPwaEvidence()` snapshot supplements the ordinary gameplay/arena observers; it is not itself a passing result.
 
