@@ -1,6 +1,8 @@
 # Unleashed phases 0–10: acceptance and unfinished work
 
-**Current runbook:** [Testing / Playwright](TESTING.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [release gaps](CURRENT-STATE.md). The existing automated checker supports the original 38 groups for phases 0–10 only. Extending it for phases 11–20 and forwarding detached receipts through the release wrapper are open tooling work; original gates are not relaxed. Exact candidate, physical hardware, human/creative review and authenticated production receipts are mandatory.
+**Current runbook:** [Testing / Playwright](TESTING.md) · [gameplay coverage](GAMEPLAY-COVERAGE.md) · [release gaps](CURRENT-STATE.md). At the December 24 audit baseline `b1f125d7`, the automated checker preserves the original 38 groups for phases 0–10 and supports the opt-in [62-group program](UNLEASHED-PROGRAM-GATES.md) through `--scope program`. The local qualification wrapper forwards a pinned detached receipt. The separate [stabilization checker](TESTING.md#engineering-acceptance-before-user-testing) accounts for F00–F10, all 539 existing IDs and sixteen stages before the full user pass. These implemented tools do not supply the missing exact-candidate acceptance evidence. Physical hardware, human/creative review and authenticated production receipts remain mandatory at their respective gates.
+
+## Historical phase audit
 
 This audit uses the [adopted charter](ringfall-unleashed-plan.md), not the number of PRs merged. The baseline is `a128f868b8dc56726550822f6845de2b971804cc` (#29 merged). It includes [Impact](UNLEASHED-IMPLEMENTATION.md) and the [6–10 increment](UNLEASHED-PHASES-6-10.md). Existing evidence is useful but does not automatically pass a broader requirement or certify a newer candidate.
 
@@ -28,7 +30,9 @@ node tools/check-unleashed-gates.mjs --revision "$CANDIDATE_SHA" --receipt "$REC
 
 A receipt is a detached JSON file, not embedded in the commit it certifies. Set `schema` to 1, `revision` to the full SHA and `evidence` to an array. Each record names `gate`, required `kind`, `outcome` (pass/fail), `observedAt` (UTC ISO timestamp), `reference` (HTTPS link or repository-relative report), and a nonempty `summary`. Do not submit synthetic test fixtures as receipts. No receipt produces an honest inventory of missing evidence. Exit 1 means hold, exit 2 means invalid invocation/receipt, and exit 0 means all required kinds are *recorded* as passing. The runner does not verify the truth of every attestation, replace reviewer signoff, or deploy the Worker.
 
-## This candidate
+## Historical scoped candidate notes
+
+The following observations retain their original scope. They do not qualify the current main revision; use the current-state ledger and each named receipt for source identity and later results.
 
 - **Counter clinic:** Practice two real guard-to-counter exchanges. The first confirmed reply must be Punch and the second Kick; blocks, misses and expired openings do not advance it. It is local training, not a new combat mechanic or ranked reward.
 - **Input trace:** Frame Stats names the last five taps and retains the authoritative start or stop decision after the fighter's bounded receipt buffer rolls over. A move starting is not counted as a hit.
