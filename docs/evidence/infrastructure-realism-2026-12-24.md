@@ -8,9 +8,17 @@ The audit covers the declared Cloudflare topology, deployment and cache configur
 
 The current source, tests, tools and original runtime assets were recovered into an isolated checkout from verified Git objects and the authorized GitHub connection. Another active workspace was left untouched. The checkout omits 779 historical documentation artifacts and the heritage submodule; source and original runtime assets are present. The archive command validates its 6,936-entry manifest, not the absent heritage file bytes. These limits prevent a claim of a complete historical-byte checkout.
 
-GitHub reports a successful **Workers Builds: plathorm-frwf-2** check for the baseline, starting at 17:09:19 UTC and completing at 17:10:55 UTC on December 24. This is a build result for that commit, not an authenticated observation of current serving bytes. The **Game acceptance** and **Live federation** workflows were independently read and both are `disabled_manually`. Their older failed runs do not describe current main. Local acceptance therefore remains essential under the existing deployment policy.
+GitHub reports a successful **Workers Builds: plathorm-frwf-2** check for baseline `b1f125d7`, starting at 17:09:19 UTC and completing at 17:10:55 UTC on December 24. An authenticated Cloudflare dashboard audit, recorded at 17:56:03 UTC, shows that baseline deployed at **100% traffic**, with Worker version `6ae13b5f-f64e-4acd-922b-8544545ee574`. The expected eight bindings and hosted build settings were observed. The integrated application candidate `1dcca453f5510a846054baf3de41d4542b459de2` is separate from that production deployment.
 
-There is no Cloudflare API credential in this execution environment, and the connected local browser is unavailable from this originating chat context. A public-site request returned an execution-environment response with `x-openai-site-blocked: true`. It is **not** a Cloudflare application outage observation. Live bindings, account usage, billing, hosted build settings, DNS/zone policy and current production identity remain unverified.
+The downloaded baseline build log records deployment-time verification of **244 static files / 129,718,234 bytes** through `plathorm-frwf-2.phear.workers.dev` at 17:10:51 UTC. The same receipt leaves `frwf2.ja1.io` unverified after an HTTP 403 Cloudflare challenge. This is a retained deployment-time receipt for the baseline and workers.dev origin; this audit did not independently fetch and hash current serving bytes. A later cloud-browser request to the custom-domain release endpoint also returned HTTP 403 with a generic Site Unavailable page. Neither that request nor the execution environment's earlier `x-openai-site-blocked` response establishes a production outage.
+
+The local Cloudflare API command still has no credential. Its clean-candidate receipt is **not-run**, with zero API requests; the separate authenticated dashboard observation does not replace or relabel that result. Scoped zone security inspection followed the Worker audit. Exact DNS records, certificate bytes, full invoice attribution, current custom-domain byte verification and candidate rollout verification remain open. A later Security Events review corroborates the release-probe challenge and identifies its bot-management rule, as recorded below. Both the **Game acceptance** and **Live federation** GitHub workflows are `disabled_manually`; older failed runs do not describe current main. The committed acceptance workflow currently budgets 90 minutes for each verification/Node-24 job and 15 minutes per browser shard; historical operations entries describing a 45-minute budget are scoped to their earlier date.
+
+The repository's `.nvmrc` and hosted build both use Node **26.15.1**. This local qualification uses Node **24.24.0**, within the declared engine floor. It supplies no new pinned-Node-26 or physical-device result. The production pin was preserved.
+
+The user selected their Mac with the Browser plugin for the next native-device pass. The connection retry still reported that this conversation lacks the originating browser context, so no Mac gameplay or GPU identity was observed. The requested next step is to open this same conversation in the Mac browser with the extension and send a message there. This is an access-context limitation, not a failed game test.
+
+The existing public UI can show frame intervals, input queue delay, last-tap status and press-to-pose submission latency. It does not expose GPU adapter identity, exact command/action IDs or four independently measured liveness channels. The detailed engineering observers are loopback-only. A visible Mac review can add useful device evidence; the formal receipt still requires the appropriate existing harness or approved diagnostics for the missing measurements. The retained `visual-review/native-browser-verification.md` gives the actual routes, controls and limits, without substituting the simplified GPU Arena or Render Lab for full production rendering.
 
 ## Findings and implemented corrections
 
@@ -24,9 +32,9 @@ Scheduled evaluations and client observations now have separate storage and API 
 
 ### 2. Optional AI could hold work behind a slow response
 
-Persona and recap generation previously waited inside Fight Lab's exclusive mutation queue. Those read-only note requests now use their own coalesced cache path. Optional inference waits at most 2.5 seconds before returning the existing authored fallback; Corner Coach uses the same helper. A still-running provider request prevents another call on the same binding, and a late result cannot overwrite the fallback already saved.
+Persona and recap generation previously waited inside Fight Lab's exclusive mutation queue. These note GET requests now use their own coalesced cache path outside that queue; they can still invoke inference and persist cache entries. The optional-AI helper races the provider response against a 2.5-second timeout and uses authored fallback on timeout or failure; Corner Coach uses the same helper. This is not an end-to-end response-time guarantee: storage work and event-loop/platform delays can extend total latency.
 
-The deadline limits caller waiting. It does not assert provider cancellation or a billing limit. Combat authority, fixed-step timing, outcomes and input processing have no dependency on these note responses.
+While a provider request remains unresolved, the helper suppresses another call using the same in-memory AI binding instance in that isolate. A late result cannot overwrite the fallback already saved. The helper does not cancel provider computation or impose an account-wide concurrency or spending limit. Combat authority, fixed-step timing, outcomes and input processing have no dependency on these note responses.
 
 ### 3. A failed report write could leave a falsely complete evaluation
 
@@ -52,29 +60,66 @@ The documentation still described expanded-program accounting, detached receipt 
 
 The distinction now made explicit is between **implemented accounting** and **accepted evidence**. The local qualification wrapper runs 13 stages. It is not the separate stabilization handoff, which requires 11 batches, 36 batch checks, 16 stages, and all 539 existing move IDs against five criteria. Historical passing runs remain dated and scoped to their original commits. No missing evidence has been converted to a pass.
 
-## Declared Cloudflare infrastructure
+## Cloudflare configuration and observed production state
 
-| Component | Repository configuration | Audit conclusion |
+Dashboard observations refer to production baseline `b1f125d7`. Corrections in this report belong to the candidate; no production resource, policy, binding or deployment was changed during this audit.
+
+| Component | Configuration and observation | Remaining boundary |
 |---|---|---|
-| Worker | `plathorm-frwf-2`, custom domain `frwf2.ja1.io` | One current application Worker; live settings still need observation |
-| Static assets | `dist` through `ASSETS`; Worker-first `/api/*` | Existing fingerprinted delivery is appropriate; measure cold/warm serving before changing storage |
-| Version metadata | `CF_VERSION_METADATA`, `/api/release` | Existing exact-byte rollout verifier is useful; build success alone is insufficient |
-| Match authority | `RING` / `RingRoom` | Fixed 60 Hz simulation; resident active-match state and timers are intentional |
-| Federation/admission | `LADDER` / `FederationLadder` | Existing shared limits now also bound telemetry |
-| Custom designs | `WRESTLERS` / `WrestlerRegistry` | Existing validated-design boundary; no new storage service introduced |
-| Coaching | `CORNER` / `CornerCoach` | Optional, cached and now bounded waiting |
-| Evaluations/show | `LAB` / `FightLab` | Existing scheduled processing; checkpoints and evidence provenance corrected |
-| Workers AI | `AI` binding | Noncritical notes; no model in the combat loop |
-| Schedule | `0 */6 * * *` | Four cron slots per day, plus existing Durable Object alarm behavior |
-| Other services | No declared R2, D1, Queues or Workflows | No migration or new resource is justified by the defects fixed here |
+| Worker | `plathorm-frwf-2`; baseline `b1f125d7` at 100% traffic on version `6ae13b5f-f64e-4acd-922b-8544545ee574` | Candidate rollout and current independent byte verification |
+| Static assets | `ASSETS` observed; `dist`, Worker-first `/api/*`; baseline deployment log verifies 244 files / 129,718,234 bytes through workers.dev | Current custom-domain verification and cold/warm delivery measurements |
+| Version metadata | `CF_VERSION_METADATA` observed; `/api/release` exists | Current direct verification remains blocked |
+| Match authority | `RING` / `RingRoom` observed; fixed 60 Hz authority in source | Active-match WAN, reconnect and sustained-play qualification |
+| Federation/admission | `LADDER` / `FederationLadder` observed | The telemetry allowance is a candidate correction |
+| Custom designs | `WRESTLERS` / `WrestlerRegistry` observed | Whole-mode and persistence acceptance remains separate |
+| Coaching | `CORNER` / `CornerCoach` observed | The optional-AI deadline is a candidate correction |
+| Evaluations/show | `LAB` / `FightLab` observed | Atomic checkpoints and provenance separation are candidate corrections |
+| Workers AI | `AI` observed; optional notes, no model in combat authority | Inference usage and cost attribution |
+| Schedule | Repository and deployment log agree on `0 */6 * * *` | Four cron slots per day, separately from Durable Object alarms |
+| Observability | Production Logs, Traces and Issues were OFF | Candidate logging policy is separate from observed live state |
+| Worker URLs | Production workers.dev and preview URLs enabled; `frwf2.ja1.io` attached as Production custom domain | Routing configuration alone does not establish current serving availability |
+| Hosted builds | `main`; builds enabled; no separate build command; `./cloudflare-deploy.sh --fast`; root `/`; include `*`; build cache enabled | Build/deploy policy does not supply engineering acceptance |
+| Other services | No declared R2, D1, Queues or Workflows; no queue consumers in the observed settings | No new resource or media migration introduced |
 
-### Operational improvements still requiring real account evidence
+### Operational measurements and their limits
 
-1. **Observe configuration drift.** Read deployed bindings, active versions/traffic percentages, cron schedules, the exact custom domain and workers.dev state; compare them with the checked-in configuration. Preserve incomplete/denied reads as unknown. The new read-only observation command makes this inventory repeatable without changing resources or exposing binding values.
-2. **Make logging intent explicit after measuring usage.** Wrangler currently has no explicit observability/sampling/query-redaction policy. This does not prove that live logging is off. Inspect live settings, request volume, retained errors and cost first; then choose event fields, sampling and retention. Avoid putting input tapes, tokens or private custom data into logs. See [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
-3. **Verify hosted build policy and production identity.** Confirm the hosted `./cloudflare-deploy.sh --fast` command and current branch-trigger behavior, then verify `/api/release`, entry assets, original static bytes and rollback compatibility. These settings are outside the npm alias and Wrangler file. Neither a successful build nor the observation CLI approves deployment.
-4. **Measure active and idle Durable Object cost separately.** Active matches need their fixed-step timer. Blanket WebSocket hibernation would not preserve that design. An idle-lobby optimization would first need persisted seat/resume attachments and eviction/reconnect tests. See [Durable Object WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
-5. **Measure delivery before migrating media.** Preserve the original quality and assets. Inspect cache-hit ratios, cold/warm loads, transfer and decode time, bundle evaluation and memory. R2 is a later storage/operations decision, not an automatic performance fix.
+The last-24-hour **Worker** dashboard showed **35 invocations: 32 HTTP and 3 cron**, with **0.0% exception and 5xx rates**. Its HTTP response counts were **20 status 200 and 12 status 404**. The 404 paths were not available in the aggregate panel; their count does not establish broken game routes. CPU p99 was **2.8 ms**, request-duration p99 **332 ms**, wall-time p99 **425 ms**, and startup p99 **394 ms**. The baseline deployment log separately measured Worker startup at **320 ms** with a **5,692.99 KiB upload / 1,284.28 KiB gzip**. These are small-sample platform observations across deployed versions, not gameplay frame-time measurements. Static-asset requests can be handled without invoking the Worker, so the invocation count is not a player or total-page-view count.
+
+**FightLab** recorded **816 successful invocations and one client disconnect**, including **792 alarms and 25 HTTP requests**. No CPU-limit, memory-limit, internal or thrown-exception outcome was shown. The rounded CPU/wall-time panels showed approximately **4 seconds p50 and 6 seconds p99**. This is substantial scheduled background computation even with little HTTP traffic; it is not evidence that the browser's original rendering freeze was caused by FightLab. **RingRoom showed zero requests in the selected window**, which supplies no hosted multiplayer exercise or reliability result.
+
+The account usage panel displayed **8.86M requests / 10M**, **143.96M CPU milliseconds / 30M milliseconds**, **4.92M observability events / 20M**, and **38 build minutes / 6k**, for **December 23–January 23**. These are displayed account-wide usage figures across projects, not FRWF2 attribution, an invoice, a spending ceiling or proof of throttling. The FRWF-filtered Worker/Pages inventory returned one application, `plathorm-frwf-2`; this does not prove that every historical FRWF DNS record, deployment version or storage object has been removed.
+
+### Zone policy and the custom-domain verification gap
+
+The `ja1.io` dashboard showed **Under Attack Mode off**, **Browser Integrity Check on**, and Super Bot Fight Mode configured to **Managed Challenge** definitely automated traffic, **Allow** likely automated traffic and allow verified bots. Static-resource protection and JavaScript detections were off. The security-rules view showed one unrelated Gerry-host custom block, **zero rate-limit rules**, and **no user-deployed managed WAF ruleset** in that view; the managed Cloudflare and OWASP settings were off. This does not exclude the separate platform bot-management rules described below. HTTP DDoS protection remained always active. The Worker-specific Access page showed Access disabled.
+
+A follow-up Security Events review at **18:21:11 UTC** filtered to `frwf2.ja1.io` showed **four Managed Challenge events**, all for `/api/release`. The expanded event at **12:10:47 EST / 17:10:47 UTC** identifies **Bot Fight Mode for Definite Bots**, rule **manage definite bots**, for `GET /api/release`, user agent `node`, source ASN Cloudflare, and Ray ID `a6f138b42b0a1489`. Host, path, Node user agent and time align with the baseline deployment confirmation. The retained build log does not include that Ray ID, so this is strong cross-record corroboration rather than a common-request-ID join. It confirms which rule challenged that recorded release request; it does not attribute the later cloud-browser denial to the same event.
+
+Retain this event when designing an authenticated, host/path-scoped verification policy. Preserve the shared zone's protection and test legitimate HTTP, WebSocket and asset traffic before applying any policy change. Neither a broad bypass nor a zone-wide protection change was made here. The event JSON export did not return a download within the 30-second tool window; the actual visible DOM snapshot and a clearly labeled observation record are retained instead, without claiming a raw JSON export.
+
+### Ordered operational follow-up
+
+1. **Make configuration observation repeatable.** The dashboard evidence establishes the scoped state above. Use the new read-only CLI when scoped API credentials are available; its before/after deployment observations preserve version changes and incomplete reads.
+2. **Apply an intentional diagnostics policy through the qualified release.** The separately reviewed configuration uses 10% production invocation-log sampling, removes complete query strings, explicitly disables automatic source-map upload, and leaves traces/issues and local/preview logging off. Platform request metadata can retain ordinary headers, including client IP addresses; the application admission ledger continues to store rotating source digests. Bodies are excluded by the platform. Sampled records persist in Workers Logs, with a documented maximum retention of seven days; the patch does not set an application retention period. Sampling may omit failures and does not cap spending. See [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). The final verification record identifies whether this configuration was committed and tested; the observed production settings remain OFF until an actual deployment changes them.
+3. **Close custom-domain verification and promotion policy.** Use the now-identified bot-management event to reconcile custom-domain release/assets verification and rollback behavior. Preserve the existing local-acceptance policy and require its complete candidate evidence before a runtime merge: main is unprotected, and Workers Builds can deploy it independently of the disabled Actions workflows. This audit did not change branch protection, the fast deployment policy or workflow availability.
+4. **Attribute background compute before scaling arena intelligence.** Separate FightLab alarms, evaluations, show preparation, optional inference and active/idle rooms. Preserve advertised show behavior and fixed-step authority while measuring redundant work, checkpoint cadence and backlog. Active matches need their timers; an idle-lobby hibernation change first needs persisted seat/resume ownership and eviction tests. See [Durable Object WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
+5. **Measure delivery before changing media storage.** Preserve original quality and assets. Profile cache effectiveness, cold/warm loading, transfer/decode, bundle evaluation and memory. R2 remains a later storage decision rather than an inferred cure for frame stalls.
+
+Raw observations are retained in the evidence bundle under `cloudflare/`, including the complete downloaded build log and separate Worker, FightLab, RingRoom, configuration and zone snapshots. Account observation is read-only and time-bounded.
+
+### Specific compute and availability opportunities
+
+The source review identifies the following follow-ups. These are measured-risk hypotheses and qualification plans, not implemented savings or proven causes of the observed disconnect. They use the existing services.
+
+| Priority | Source-supported opportunity | Required proof before adopting it |
+|---|---|---|
+| 1 | `FightLab.alarm()` serves both six-hour evaluations and continuous broadcast scouting. Class-level percentiles do not distinguish them. Add a bounded completed-batch record for task kind, candidate count, simulated ticks, duration, retries and bootstrap, without player data or future outcomes. | Representative per-workload distributions; separate optional inference and scheduled simulation from account-wide usage |
+| 2 | `measureBout()` calls the telemetry observer on every simulation step before checking whether event serial changed. Broadcast scouting also computes telemetry and turning-point outputs that `bookShow()` does not consume. | Benchmark an unchanged-serial observer guard first. Preserve identical evaluation records, selection inputs, results, ticks and replay. State-based turning-point observation must still run between events. A separate reduced bookkeeping mode requires its own proof |
+| 3 | Public `/air` reads share the broadcast object's queue with synchronous scouting, while the exhibition client aborts after 3,500 ms. The observed 4–6-second class percentiles make boundary-time contention worth measuring. | Meet the existing client deadline. If a public schedule snapshot is justified, regenerate `now` and re-evaluate current/next validity on every response; preserve alarm repair, health freshness, transitions and the public-field projection. Bypassing the queue alone cannot remove synchronous CPU blocking |
+| 4 | Each broadcast booking measures up to six complete candidate bouts; bootstrap may book two. Eligible unselected measurements are discarded. | After the freeze gate, evaluate a bounded private candidate pool with rules/policy invalidation and current eligibility/novelty checks. Preserve quality candidates, deterministic replay and future-result confidentiality; measure fewer fresh simulations per aired bout |
+| 5 | Every admission operation cleans expired windows, but only room leases have an expiry index. The window table is bounded at 4,096 entries. Private room creation also uses separate consume and reserve calls. | Benchmark a populated ledger before adding an index or atomic combined operation. Preserve failed-attempt accounting, quotas, expiry, capacity and `Retry-After` behavior |
+
+Source anchors at the audited candidate: `edge/fight-lab.js`, `edge/channel.js`, `src/card-lab.js`, `src/match-telemetry.js`, `src/exhibition.js`, `edge/admission.js`, and `edge/worker.js`. No candidate-count reduction, show-quality reduction, timer change, new worker, runtime model dependency or measured CPU-saving claim is introduced by this report.
 
 ## Repository organization opportunities
 
@@ -109,6 +154,8 @@ If profiling later justifies a browser worker, transfer compact event/state data
 
 Within visible polish, prioritize contact and weight before extra effects: planted feet and meaningful balance loss; hand/prop grip; momentum through throws and landings; skin/cloth/hair response tied to actual events; readable opponent reactions; and camera composition that never hides the contact or takes control away. Improve p95/p99 frame time through redundant-work removal, bounded allocation, asset preparation, instancing and event reuse while preserving the chosen detail and resolution.
 
+A narrow read-only pose audit also found three candidates for measurement: prepare immutable garment-pattern coordinates and panel coefficients once (`ringwear.js`); reuse dedicated temporary vectors/quaternions in specific paired-boot, rising-transition and ground-strike branches (`contact.js`, `actors.js`); and reuse read-only held-object/nearest queries only within one `poseCard` invocation (`ensemble.js`). These have no measured production saving yet. Preserve precision, operand independence, final poses and replay snapshots; a cache must invalidate on every invocation, not merely when the tick changes. Do not remove matrix updates across intervening pose mutations. The retained `visual-review/performance-opportunities.md` records each source anchor and its proof requirements.
+
 The current art is visibly stylized. Repeated spectator forms and coarse close-up hand/garment detail remain visible in the actual captures. Photorealism is a separate production target requiring authorized performer and venue reference, calibrated likeness/anatomy, materials, hair/eyes/cloth, lighting and normal-speed performance review. More polygons, stronger blood effects or an AI worker cannot certify that result.
 
 ## Stability percentage and release disposition
@@ -121,4 +168,44 @@ The release remains **HOLD** until the existing evidence obligations are satisfi
 
 ## Verification record
 
-Integrated candidate identity and final command results are recorded in the follow-up receipt for this same batch. Initial focused evidence includes 45 infrastructure tests and 58 crowd/render-component tests passing without skips. Those suites overlap later integrated checks and must not be added to them as unique coverage. Controlled renderer capture retains six successful screenshots and two initial before-state capture timeouts at the unchanged 10-second deadline; it is a staged native-event/actual-renderer review, not a physical-input gameplay acceptance run.
+### Exact source identities
+
+| Evidence | Revision | Tree |
+|---|---|---|
+| Integrated application, tests and preservation checks | `1dcca453f5510a846054baf3de41d4542b459de2` | `7f2a02f1612a0fd27c097131f83ef350c3553939` |
+| Observability configuration, production build/dry run, local rooms and deployment contracts | `82f6bee9b12dc8f1d3e95de6ebbbd4ec226e487b` | `e3c2582b40535f597d875ecc5f70d6d612e10904` |
+
+The configuration commit changes only `wrangler.jsonc` and `docs/operations.md` from the application candidate. The final reconciliation changes documentation only. The evidence bundle's publication and source-continuity records identify that final head and verify the governing file differences. These are separate exact-source observations; the stabilization checker does not implement cross-revision evidence inheritance, so no earlier command is relabeled as a full acceptance run on the final documentation commit.
+
+### Executed checks
+
+All successful command receipts below record a clean, unchanged revision before and after execution. Local Node is **24.24.0**; Wrangler is **4.176.2**. Production's Node **26.15.1** pin is unchanged.
+
+| Command or validation | Exact source | Actual result |
+|---|---|---|
+| `npm test` | `1dcca453` | **6,448 Node tests passed**, zero failures/cancellations/skips; all **252 CPU bookings**, seven formats × 36, completed. Entire command: 4,038,785 ms, approximately 67 minutes 19 seconds |
+| `npm run verify:art` | `1dcca453` | 136 original runtime files, 24 selected venue assets and 15 responsive venue images verified |
+| `npm run verify:archive` | `1dcca453` | 6,936 manifest entries verified against archived tree `7ea89ff24b109c988fe3afce9edde899d7d955c2`; absent heritage bytes were not checked |
+| `npm run check:modern` | `1dcca453` | Nine entrypoints, current-only constructor and input-scheduler boundary passed |
+| `npm run test:legacy` | `1dcca453` | Both sample paths under rules 1–37 match the public rules 38 archive; ten historical snapshot scenarios agree |
+| Effective Wrangler configuration validator | `82f6bee9` | Production logging/redaction/source-map settings and disabled local/preview observability match the reviewed configuration; validation made no network calls |
+| `npm run check:edge` | `82f6bee9` | Vite production build and Wrangler upload dry run passed; no deployment performed |
+| `npm run test:rooms` | `82f6bee9` | Fresh local Worker HTTP/WebSocket integration passed in 90,358 ms: Fight Lab, continuous show, sprint, unanimous rematch, sequence restart, four seats, resume, team forfeit, server ratings, mixed protocols, movement, corner escape, table carry, shared damage and origin checks |
+| `npm run test:deploy` | `82f6bee9` | **47 tests passed**, zero failures/cancellations/skips, covering deployment/release contracts and PWA build behavior |
+| Local release and offline inventory verifier | `82f6bee9` | **244 static files / 129,718,632 bytes** validated; all original public copies and offline digests checked. The embedded inventory and service-worker source match their source inputs |
+
+The final local offline inventory contains **242 files / 129,628,540 bytes**, including a **20-file mandatory shell / 5,461,587 bytes**, with build ID `10d0bc806995bb3585413cc8`. This proves local build bytes, not current deployed bytes. Build warnings about large chunks remain visible in the retained logs; no quality, asset or resolution reduction was used to remove them. The remote baseline's deployment receipt and this local candidate inventory are distinct builds and environments.
+
+Initial focused evidence includes 45 infrastructure tests, 58 crowd/render-component tests and 17 Cloudflare-audit tests passing without skips. These counts overlap the integrated suite and are not added as unique coverage. The full suite does not run every separate stage command in the stabilization contract.
+
+### Visual, account and acceptance limits
+
+Controlled renderer capture retained **six successful screenshots and two before-state timeouts** at the unchanged 10-second deadline. All eight observations retained 175 active gallery instances and unchanged authority, with High detail, shadows and a 1600×1000 drawing buffer. The browser was Chromium 158 using SwiftShader, rather than the project's pinned Chromium 161 or a native GPU. This is a staged native-event/actual-renderer review, not normal-input, physical-device or complete F08 acceptance.
+
+Post-capture comparison verifies the retained baseline modules against `b1f125d7` and the patched crowd/front-row modules against `1dcca453`. The capture itself did not record source hashes; the later comparison does not invent capture-time attestation. The offline visual viewer preserves that distinction and the failed captures.
+
+The pinned local Cloudflare API observation remains **not-run for missing credentials**, with zero API requests. Authenticated dashboard records and the recovered deployment log concern production baseline `b1f125d7`; they do not relabel the local API result or verify candidate rollout.
+
+Five prescribed stage commands—unit, art, archive, modern and legacy—have successful receipts on `1dcca453`. The formal checker still reports **0/11 accepted batches, 0/539 fully evidenced IDs and 0/16 receipt-accounted stages**, because no complete detached candidate acceptance receipt was submitted. This is evidence accounting, not zero implementation. The partial local checkout cannot truthfully satisfy that receipt's global `completeCheckout: true` requirement; setting it false would create an invalid receipt rather than useful partial acceptance. The configuration-stage room result and shared tests do not supply the missing exact-candidate receipt or distinct stage invocations.
+
+Original freeze/recovery, full-quality native-GPU endurance, physical input/device/PWA, complete move evidence, WAN/soak, current custom-domain identity, rollout/rollback and owner acceptance remain open. The user selected the Mac Browser connection, but its required originating context was unavailable; no Mac gameplay or GPU result is claimed. In accordance with `AGENTS.md`, this batch remains a reviewable candidate with **release and full user-testing handoff on HOLD**.

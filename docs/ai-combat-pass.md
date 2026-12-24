@@ -259,16 +259,18 @@ record (prompt + template fallback that reads the actual finish,
 turning points and spot counts). `edge/persona-forge.js` serves them
 in the Corner Coach pattern — Workers AI (`@cf/meta/llama-3.1-8b-
 instruct-fast`), strict output validation, DO-storage caching with
-TTL, authored fallback when inference is unavailable. Optional inference now
-has a 2.5-second response-wait deadline. Concurrent requests for the same note
-coalesce; if a provider call remains pending after its deadline, the same AI
-binding cannot start another call until it settles. The caller returns and
-caches the authored fallback, and a late result cannot overwrite that fallback.
-The deadline does not cancel provider computation or establish a billing cap.
-Persona and recap requests no longer occupy the Fight Lab queue used by
-bookings, scheduled work and telemetry. Corner coaching uses the same bounded
-wait. Generated text is presentation only; it is never parsed back into any
-decision.
+TTL, authored fallback when inference is unavailable. The optional-AI helper
+races the provider response against a 2.5-second timeout and uses authored
+fallback on timeout or failure. Storage work and event-loop/platform delays
+can extend total request latency; this is not an end-to-end response guarantee.
+Concurrent requests for the same note coalesce. While a provider call remains
+unresolved, the same in-memory AI binding instance in that isolate cannot
+start another call. A late result cannot overwrite the cached fallback. The
+helper does not cancel provider computation or establish an account-wide
+concurrency or spending cap. Persona and recap GET requests can write caches
+but no longer occupy the Fight Lab queue used by bookings, scheduled work and
+telemetry. Corner coaching uses the same helper. Generated text is presentation
+only; it is never parsed back into a combat decision.
 
 The targeted regressions are `tests/edge-telemetry.test.js`,
 `tests/edge-optional-ai.test.js` and the existing Fight Lab, admission and Corner

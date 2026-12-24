@@ -1,5 +1,17 @@
 # FRWF2 current-state and gap ledger
 
+## December 24 infrastructure and crowd candidate
+
+The [consolidated audit](evidence/infrastructure-realism-2026-12-24.md) records the authenticated Cloudflare observation, bounded telemetry, scheduled/client provenance separation, atomic Fight Lab checkpoints, optional-AI queue isolation and event-correct crowd/replay reactions. It separates deployed baseline `b1f125d7`, application candidate `1dcca453` and configuration candidate `82f6bee9`.
+
+The clean application candidate passed **6,448 Node tests and all 252 CPU bookings**, plus original art, archive manifest, modern boundary and historical replay checks. The configuration candidate passed effective Wrangler settings, production build/dry run, fresh local HTTP/WebSocket rooms, **47 deployment/PWA contract tests**, and a **244-file local static inventory**. Later documentation changes do not retest or relabel those exact-source receipts. Logs and source-continuity records are retained in the audit bundle.
+
+Production baseline `b1f125d7` was observed at **100% traffic**, Worker version `6ae13b5f-f64e-4acd-922b-8544545ee574`, using the hosted `--fast` command and Node 26.15.1. Production observability was OFF. Candidate settings add 10% invocation logging with complete query removal; they are not live until a qualified deployment. The retained baseline build log verified workers.dev static bytes, while its custom-domain confirmation encountered a bot-management challenge. Current candidate delivery and rollback remain unverified.
+
+**No F00–F10 batch closes from these results.** The formal receipt still requires a complete checkout and exact-candidate stages/move evidence. This isolated checkout omits historical documentation and heritage bytes. Original freeze recovery, native-GPU/full-quality endurance, physical devices, WAN/soak, full visual acceptance and owner approval remain open. The user chose their Mac; the Browser tool still lacked the originating context, so no native-device result was obtained. These limits prevent a defensible overall stability percentage or full user-testing handoff.
+
+The sections below retain their own historical revisions and evidence scopes.
+
 ## December 24 audit baseline and qualification tooling
 
 This reconciliation starts from merged main [`b1f125d7`](https://github.com/mbarbine/plathorm-FRWF-2/commit/b1f125d7a36c9ed2082195bf81d57494839ec39e), tree `d3f2f0a9ea5742da0b8e9f7edc16a52342379c73`. [PR #128](https://github.com/mbarbine/plathorm-FRWF-2/pull/128) added isolated browser artifact directories and retained raw-report identity to the local qualification wrapper. Its five changed files are the Playwright configuration, qualification helpers and their tests. It does not provide a new gameplay, native-GPU, physical-device or production acceptance receipt.

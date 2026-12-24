@@ -4,7 +4,7 @@
 
 [The consolidated audit](evidence/infrastructure-realism-2026-12-24.md) records the baseline at `b1f125d7`, actual repository/build observations, implemented telemetry and persistence corrections, optional-AI waiting limits, and the ordered continuation work. The read-only `npm run audit:cloudflare` command observes only this application's metadata with scoped token credentials, redacts values, and records missing access as not run. See the [tool catalog](../tools/README.md) for scope and limitations. It does not inspect usage/billing or Worker Builds settings, change configuration, verify served assets or replace release approval.
 
-The runtime batch uses the existing five Durable Object classes and existing AI binding. It introduces no worker, database, migration, bucket, queue or cron change. Current account settings must be observed before choosing an explicit logging/sampling policy or claiming unused resources were removed.
+The runtime batch uses the existing five Durable Object classes and AI binding. The authenticated December 24 audit observed baseline `b1f125d7` at 100% traffic, all eight expected bindings, the hosted `--fast` command, Node 26.15.1 and production observability OFF. Configuration candidate `82f6bee9` adds sampled invocation logs with complete query removal, with local/preview logging and automatic source-map uploads disabled; these settings are not yet live. No worker, database, migration, bucket, queue or cron change was introduced. The FRWF-filtered inventory showed one application, which does not establish removal of every historical DNS record, version or storage object. See the audit for the challenged custom-domain verification and exact remaining boundaries.
 
 ## Proposed multiplayer and edge design
 
