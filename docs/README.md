@@ -10,6 +10,8 @@ Every F00–F10 batch must be **accepted, pending user testing** before inviting
 
 [Progressive web app capability guide](PROGRESSIVE-WEB-APP.md) · [PWA engineering checks](TESTING.md#progressive-web-app-qualification) · [U18 device and update expectations](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10).
 
+[Latest recovery and inventory stabilization receipt](evidence/pwa-recovery-2026-12-24.md) · [Current engineering disposition](CURRENT-STATE.md).
+
 The owner-authorized December 23 platform pass adds installation, full original-asset offline download, safe multiwindow updates and detected browser integrations. Complete offline readiness, physical installation and whole-program qualification are separate results; the existing freeze and acceptance gates remain open.
 
 ## Worldwide combat research and extensibility
