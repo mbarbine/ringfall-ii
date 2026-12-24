@@ -101,6 +101,38 @@ test("cold seeks and warm seeks rebuild the same bounded personal responses",()=
   assert.deepEqual(m,before);
 });
 
+test("rewinding a complete event history preserves the observed comeback and personal reaction",()=>{
+  const observed=Array.from({length:5},(_,i)=>event("signature",{
+    t:20+i*40,n:i,move:"signature_chad",outcome:"hit"}));
+  observed.push(event("reversal",{t:215,n:5,slot:1,target:0}));
+  const future=Array.from({length:300},(_,i)=>event("punch",{
+    t:300+i,n:6+i,slot:i%2,target:1-i%2,outcome:"hit"}));
+  const m=scene([...observed,...future],245),before=structuredClone(m);
+  const expected=crowdAttention(scene(observed,245)),scratch={},read={};
+  assert.ok(expected.cues[0].comeback>.5);
+  assert.deepEqual(crowdAttention(frozen(m),scratch),expected,
+    "future stored events must not consume the observed reaction window");
+  const personal=fanResponse(expected,seat(1),1.3);
+  fanResponse(crowdAttention({...m,tick:580},scratch),seat(1),1.3,read);
+  assert.deepEqual(fanResponse(crowdAttention(m,scratch),seat(1),1.3,read),personal);
+  assert.deepEqual(m,before,"presentation must not trim or amend the event recording");
+});
+
+test("an early full-history seek remains bounded and includes every same-tick receipt",()=>{
+  const events=Array.from({length:40000},(_,i)=>event("punch",{
+    t:Math.floor(i/2),n:i,slot:i%2,target:1-i%2,outcome:"hit"}));
+  let reads=0;
+  const history=new Proxy(events,{get(target,key,receiver){
+    if(typeof key==="string" && /^\d+$/.test(key))reads++;
+    return Reflect.get(target,key,receiver);
+  }});
+  const m=scene(history,200),frame=crowdAttention(m);
+  assert.deepEqual(frame,crowdAttention(scene(events.slice(0,402),200)));
+  assert.deepEqual(frame.cues.slice(0,2).map(c=>c.n),[401,400]);
+  assert.ok(reads<512,"seeking must not walk thousands of future receipts per spectator frame");
+  assert.equal(crowdAttention({...m,tick:-1}).cues.length,0);
+});
+
 test("combined personal reactions stay within joint limits and reduced motion holds its pose",()=>{
   for(const type of ["near-fall","count","throw","reversal","block","dive-miss","gear-hit"])
     for(const favorite of [0,1])for(const t of [112,125,160]) {

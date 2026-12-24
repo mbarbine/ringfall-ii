@@ -1,5 +1,9 @@
 # FRWF2 documentation hub
 
+## Current infrastructure and realism audit
+
+[December 24 consolidated audit and ordered batches](evidence/infrastructure-realism-2026-12-24.md) covers the current Cloudflare declaration, bounded telemetry and optional AI, atomic evaluation checkpoints, corrected crowd impact/replay behavior, documentation reconciliation and the remaining stability evidence. It distinguishes successful builds from live serving observations and component tests from full engineering acceptance. [Read-only Cloudflare observation](../tools/README.md) does not change resources or certify a release.
+
 ## Required handoff before the full user test
 
 [Specific user testing expectations](USER-TESTING-EXPECTATIONS.md) · [Engineering acceptance contract](evidence/stabilization-batch-contract.json) · [Acceptance command and limits](TESTING.md#engineering-acceptance-before-user-testing).

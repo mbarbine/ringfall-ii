@@ -46,6 +46,25 @@ remain separate from publication. Both Game acceptance and Live federation
 were observed as `disabled_manually`; this change does not re-enable either
 workflow. The older Actions observations below are historical.
 
+The authenticated December 24 dashboard audit at **12:56:03 EST / 17:56:03 UTC**
+confirmed production `b1f125d7a36c9ed2082195bf81d57494839ec39e` at **100% traffic**,
+Worker version `6ae13b5f-f64e-4acd-922b-8544545ee574`. The hosted production
+command is `./cloudflare-deploy.sh --fast`, with an empty separate build
+command, root `/`, production branch `main`, build cache enabled and Node
+**26.15.1**, matching `.nvmrc`. The current committed verification and Node-24
+job budgets are **90 minutes**; browser shards retain 15 minutes. These budgets
+do not enable the disabled workflows or substitute for acceptance evidence.
+
+The retained build log verifies **244 static files / 129,718,234 bytes** through
+the workers.dev origin at deployment time. Its custom-domain confirmation
+remains unverified after a Cloudflare challenge. A later Security Events
+review identifies the corresponding definite-bot rule; current independent
+served-byte verification and candidate rollout remain separate checks. See
+the [consolidated audit](evidence/infrastructure-realism-2026-12-24.md) for the
+time-bounded dashboard evidence, event correlation and full limitations.
+
+### Earlier Workers Builds observation — December 23, 2026
+
 Cloudflare's `Workers Builds: plathorm-frwf-2` Check Run
 [`159022648349`](https://github.com/mbarbine/plathorm-FRWF-2/runs/159022648349)
 completed successfully for merged PR #124, commit
@@ -58,8 +77,8 @@ integration. Direct reads of the custom domain were blocked by the review
 environment (`x-openai-site-blocked`), so live serving identity remains
 unverified here. This is not an observed origin failure.
 
-That successful build does not identify the external deploy command. Verify
-the production command in Cloudflare before claiming the fast path is active.
+That earlier successful build alone did not identify the external deploy
+command. The December 24 dashboard audit above subsequently confirmed it.
 
 ### Observed GitHub Actions availability — December 21, 2026
 
@@ -79,7 +98,7 @@ The manual acceptance dispatch did not start Live federation; the observed run l
 
 On December 22, [Game acceptance](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/50991098692) and [Live federation](https://github.com/mbarbine/plathorm-FRWF-2/actions/runs/50991098749) both triggered on `31db4312`. All six jobs reported the payment or spending-limit block before checkout. Resolve the account condition in [Billing & plans](https://github.com/settings/billing), then rerun both workflows for the intended SHA. Confirm that steps actually execute before interpreting results. The [local combat checks](TESTING.md#local-combat-review) can run independently while hosted execution is blocked.
 
-The `verify` and `node24-parity` job budgets are now **45 minutes**, retaining every existing command. The successful local Node 24 run recorded in [responsive-controls evidence](evidence/responsive-controls.md#december-21-2026-linux-x64-snapshot-follow-up) took **1,276.243 seconds (21 minutes 16 seconds)** for its 5,307 unit tests, before the 252-booking card and other job steps. That already exceeds the former 18-minute budget. Hosted-runner timings remain unmeasured because no runner started; the higher limit addresses the measured duration risk and does not resolve billing. Browser shards retain their 15-minute budgets.
+At that historical revision, the `verify` and `node24-parity` job budgets were raised to **45 minutes**, retaining every existing command. The successful local Node 24 run recorded in [responsive-controls evidence](evidence/responsive-controls.md#december-21-2026-linux-x64-snapshot-follow-up) took **1,276.243 seconds (21 minutes 16 seconds)** for its 5,307 unit tests, before the 252-booking card and other job steps. That exceeded the former 18-minute budget. Hosted-runner timings were unmeasured because no runner started; the higher limit addressed the measured duration risk and did not resolve billing. The current 90-minute limits and local-testing policy are recorded above.
 
 ### Original assets recovered — December 21, 2026
 
@@ -197,10 +216,14 @@ One build settles before anything is verified against it. After a deploy:
 
 - The browser sends held-control heartbeats every 250 ms. The room leases movement, Run and Guard for at most 1,000 ms from a fresh server receipt, using a monotonic clock. Historical rules 30–38 retain their published 600 ms lease. Replayed sequence numbers and client timestamps cannot refresh that lease. Explicit neutral input also cancels queued offense; an ordinary zero-axis heartbeat does not.
 - A successful human seat admission cancels old pending commands and starts that seat’s physical-press namespace again. Neutral input, heartbeat, lease expiry and a refused or duplicate admission do not reset it. The other player’s namespace is unchanged.
-- Room setup, creator and ladder JSON are byte-limited while streaming, before parsing or forwarding. The application admission ledger reuses the LADDER binding under a separate named object. It bounds active rooms and per-source creation, queue, connect and design traffic. Source digests rotate daily; raw IP addresses are not stored. This is an application budget, not a claim of infrastructure-level DDoS protection.
+- Room setup, creator, ladder and telemetry JSON are byte-limited while streaming, before parsing or forwarding. The application admission ledger reuses the LADDER binding under a separate named object. It bounds active rooms and per-source creation, queue, connect, design and telemetry traffic. Telemetry permits 30 accepted submissions per source digest per hour; a shared public IP shares that reporting allowance, without limiting local gameplay. Source digests rotate daily; raw IP addresses are not stored in the application admission ledger. This is an application budget, not a claim of infrastructure-level DDoS protection.
 - A room writes its started marker before the bell. If an in-progress authority restarts without its transient simulation, reconnect reports an interruption and closes ranked participation without inventing a winner. A previously persisted completed result is preserved. Seamless match checkpoint recovery remains open.
 - Old LAB/show epochs retire their own alarms based on immutable object identity. A rules-field rewrite cannot make an old object canonical. Missing alarms are repaired without defeating a stored retry backoff. Health distinguishes stale scheduling and degraded operation; the live checker validates freshness against time as well as rotation structure.
 - After the initial full snapshot, compact rules 39 packets send only new action transitions and input receipts. Clients retain bounded histories and reconstruct action boundaries before interpolation. Rules 30/31 retain their 67-field packets, rules 32 its 70-field packet, rules 33–37 their 72-field packets and canonical public 38 its 78-field packet. New rules 39 packets have 86 fields, including action instances, receipts, dated haul/velocity, crawl and regional damage; none are reinterpreted through historical indices. Private release choices remain private until their dated public cue. Legacy authority and presentation dispatch remain separate compatibility gates.
+
+Anonymous client telemetry remains explicitly unverified and separate from scheduled-evaluation aggregates and CPU proposals. Historical mixed keys remain intact; the new scheduled report can remain empty until its next evaluation. Each completed evaluation saves its card, aggregate, report and proposal in one atomic checkpoint. Optional coaching/persona/recap inference races a 2.5-second timeout and uses authored fallback on timeout or failure; this is not an end-to-end response-time guarantee. Unresolved inference suppresses another call on the same in-memory binding instance in that isolate, without canceling provider computation or imposing an account-wide concurrency or spending ceiling. Persona and recap GET requests can write their caches but do not own the evaluation mutation queue.
+
+The candidate production configuration enables invocation logs at 10% sampling and removes complete query strings, including room `host` and `resume` parameters. Cloudflare's sampled request metadata can retain ordinary headers, including client IP addresses. Request and response bodies are excluded. Sampled records persist in Workers Logs, whose documented maximum retention is seven days; this patch does not configure an application retention period. Traces, Issues, automatic source-map upload, and local/preview observability remain disabled. Sampling can omit failures and is not a billing limit. Application log messages must not include request URLs, room credentials, headers, bodies or player data. These settings become live only when the qualified configuration is deployed; the December 24 audit observed production logging OFF. See [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) and the [audit record](evidence/infrastructure-realism-2026-12-24.md).
 
 Runtime deployment does not itself change account-wide settings, WAF policy, billing controls, GitHub Actions policy or Durable Object class migrations. The separately authorized repository Actions change is recorded in the availability section above. State added to the existing classes must remain compatible with rollback; a Worker code rollback does not erase newer stored data. Review the exact recovery tests in the release evidence.
 

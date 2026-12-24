@@ -1,5 +1,21 @@
 # Tool catalog
 
+## Read-only Cloudflare metadata audit
+
+Run `npm run audit:cloudflare` with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` supplied by the authorized shell. The tool uses only those two credential variables and does not load dotenv files, global API keys, browser sessions or Wrangler credentials. The target is fixed to `plathorm-frwf-2` and `frwf2.ja1.io`; an optional `--worker` argument must name that exact Worker. `--output <path>` chooses the receipt destination. The default is a new timestamped JSON file under `test-results/`; existing output files are refused before network work starts.
+
+```bash
+# tools/cloudflare-audit.mjs
+npm run audit:cloudflare
+node --test tests/cloudflare-audit.test.js
+```
+
+The observer makes six GET requests to the fixed `api.cloudflare.com` origin: active deployment before and after the four independent settings, schedules, workers.dev and filtered custom-domain reads. Each request has a ten-second deadline and a one-MiB response ceiling. Redirects are refused. Receipts include source revision and dirty status; binding names/types/class and script names; compatibility flags/date; CPU/subrequest limits; returned observability booleans/sampling, including query-string redaction; deployment/version IDs and traffic percentages; cron expressions; and target-domain/workers.dev state. Active deployment entries require unique version IDs and finite percentages from zero to 100 totaling 100, allowing zero-traffic entries and fractional canaries. Binding values, author emails, deployment messages, destination identifiers, account IDs, tokens and raw error bodies are excluded.
+
+`observed` with exit 0 means the selected metadata was read with an unchanged active deployment across the window. Independent reads are not an atomic account snapshot. This result does not certify the served assets, healthy gameplay, a rollback or release acceptance. A disabled endpoint or absent domain/deployment is an observed inventory value, not an outage diagnosis. Missing credentials produce a `not-run` receipt with no network calls. Failed, malformed, omitted or paginated metadata and deployment drift produce explicit unknown/partial observations and exit 1. Argument/output errors exit 2. Unreturned settings remain null/unknown, including limits and sampling; provider defaults are not inferred. The tool inventories actual responses and does not duplicate or enforce Wrangler configuration. Billing, usage/quotas, Worker Builds configuration, DNS/certificate health and production acceptance need separate evidence.
+
+API references: [script settings](https://developers.cloudflare.com/api/workers/legacy/scripts/script-and-version-settings/methods/get/), [deployments](https://developers.cloudflare.com/api/workers/deployments/methods/list/), [schedules](https://developers.cloudflare.com/api/workers/scripts/schedules/methods/get/), [custom domains](https://developers.cloudflare.com/api/workers/domains/methods/list/) and [workers.dev state](https://developers.cloudflare.com/api/workers/legacy/scripts/subdomain/methods/get/). The settings and subdomain endpoints are documented legacy/deprecated APIs; an unavailable endpoint stays unobserved. The tests use local response fixtures and do not establish live account state.
+
 ## Global combat research tools
 
 [Offline research viewer](../docs/research/combat-atlas/index.html) · [Research specification](../docs/research/combat-atlas/spec.json) · [SVG integrity manifest](../docs/research/combat-atlas/manifest.json) · [Semantic review CSV](../docs/research/combat-atlas/semantic-review.csv).

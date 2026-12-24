@@ -190,17 +190,44 @@ landed-hit timeline in 10-second buckets, match length, result
 longest same-family run — the adaptation-tuning signal), and spot
 counts. Aggregate counters by default; **no free-text player data, no
 inputs, no identifiers** — the record is built from the event log the
-match already keeps. The balance harness's event schema *is* this
-schema: harness runs and production records are interchangeable.
+match already keeps. The balance harness uses this same schema. Matching a
+schema does not establish the provenance or truth of a client submission.
 
-**Storage (Cloudflare, lean):** no new bindings and no new recurring
-cost. The Fight Lab DO — which already runs autonomous matches on the
-existing 6-hour cron — absorbs each card's records into a bounded
-aggregate in its own storage (`telemetry` key) on the existing
-rotation, and refreshes a stored **proposal** (`telemetry-proposal`
-key) via `src/telemetry-analysis.js`. Live local matches can be
-recorded by the same builder wherever a host steps matches to
-completion; the Fight Lab is the always-on source.
+**Storage and provenance:** the existing Fight Lab DO runs scheduled matches
+on its six-hour rotation. Its server-evaluated records now use
+`evaluated-telemetry-v1`, `evaluated-telemetry-report-v1` and
+`evaluated-telemetry-proposal-v1`. The completed card, aggregate, report and
+proposal are saved together in one atomic multi-key storage write. A failed
+write cannot leave a completed-card marker that causes a retry to skip its
+missing evidence. An empty proposal replaces an earlier proposal when the
+current aggregate no longer justifies it. The namespace begins with fresh
+scheduled evidence; historical `telemetry`, `telemetry-report` and
+`telemetry-proposal` values remain retained for review, but may contain mixed
+client and server data and are not silently relabeled as verified.
+
+Public submissions use `submitted-telemetry-v1` and
+`submitted-telemetry-report-v1`, atomically written together. They do not enter
+the scheduled aggregate or generate CPU proposals. The telemetry API preserves
+its `report` and `proposal` fields for scheduled evidence, adds
+`source: "scheduled-evaluations"`, and returns client summaries separately under
+`submitted` with `source: "unverified-client"`. The normal Fight Lab response
+also labels its telemetry source. Reports may be empty until a fresh scheduled
+evaluation completes after this change. An already-completed card is retained
+without re-counting it: on rollout within a completed cycle, the new aggregate
+normally starts at the next six-hour evaluation. That expected reporting gap
+does not delete the historical card or mixed aggregate.
+
+The public POST endpoint requires its own origin and JSON, counts actual body
+bytes up to 64 KiB, and uses the existing admission ledger for 30 accepted
+submissions per rotating source digest per hour. Devices sharing a public IP
+share this best-effort submission allowance; it does not affect play. Current rules, difficulty,
+roster IDs, archetypes, controls, distinct seat slots, bounded move-key maps and
+finite nonnegative integer counters are checked before forwarding. The Durable
+Object repeats the byte and schema checks. Only fields used by aggregation are
+copied; surplus fields and free text are discarded. Origin and rate checks do
+not authenticate a match, which is why client observations remain unverified.
+This reuses existing bindings and does not provision a service. Actual storage,
+request and inference charges still depend on account usage.
 
 ## The refinement loop (offline, gated, reversible)
 
@@ -232,14 +259,30 @@ record (prompt + template fallback that reads the actual finish,
 turning points and spot counts). `edge/persona-forge.js` serves them
 in the Corner Coach pattern — Workers AI (`@cf/meta/llama-3.1-8b-
 instruct-fast`), strict output validation, DO-storage caching with
-TTL, authored fallback when inference is unavailable. Generated text
-is presentation only; it is never parsed back into any decision.
+TTL, authored fallback when inference is unavailable. The optional-AI helper
+races the provider response against a 2.5-second timeout and uses authored
+fallback on timeout or failure. Storage work and event-loop/platform delays
+can extend total request latency; this is not an end-to-end response guarantee.
+Concurrent requests for the same note coalesce. While a provider call remains
+unresolved, the same in-memory AI binding instance in that isolate cannot
+start another call. A late result cannot overwrite the cached fallback. The
+helper does not cancel provider computation or establish an account-wide
+concurrency or spending cap. Persona and recap GET requests can write caches
+but no longer occupy the Fight Lab queue used by bookings, scheduled work and
+telemetry. Corner coaching uses the same helper. Generated text is presentation
+only; it is never parsed back into a combat decision.
+
+The targeted regressions are `tests/edge-telemetry.test.js`,
+`tests/edge-optional-ai.test.js` and the existing Fight Lab, admission and Corner
+Coach tests. Component tests establish these application boundaries; deployed
+permissions, actual AI service latency, Durable Object metrics and production
+acceptance require separate account and live evidence.
 
 ## What this pass deliberately does not do
 
 - No rules-40 epoch bump; no stagger work (held).
 - No change to `bot()`/`decide()`, damage, pin, or resolution code.
-- No new Cloudflare bindings, D1, KV or R2; no new recurring cost.
+- No new Cloudflare bindings, D1, KV or R2.
   (If telemetry volume ever outgrows DO storage, Analytics Engine is
   the named next step — a Michael decision, not taken here.)
 - No auto-promotion of tuned tables, ever.

@@ -1,5 +1,25 @@
 # FRWF2 current-state and gap ledger
 
+## December 24 infrastructure and crowd candidate
+
+The [consolidated audit](evidence/infrastructure-realism-2026-12-24.md) records the authenticated Cloudflare observation, bounded telemetry, scheduled/client provenance separation, atomic Fight Lab checkpoints, optional-AI queue isolation and event-correct crowd/replay reactions. It separates deployed baseline `b1f125d7`, application candidate `1dcca453` and configuration candidate `82f6bee9`.
+
+The clean application candidate passed **6,448 Node tests and all 252 CPU bookings**, plus original art, archive manifest, modern boundary and historical replay checks. The configuration candidate passed effective Wrangler settings, production build/dry run, fresh local HTTP/WebSocket rooms, **47 deployment/PWA contract tests**, and a **244-file local static inventory**. Later documentation changes do not retest or relabel those exact-source receipts. Logs and source-continuity records are retained in the audit bundle.
+
+Production baseline `b1f125d7` was observed at **100% traffic**, Worker version `6ae13b5f-f64e-4acd-922b-8544545ee574`, using the hosted `--fast` command and Node 26.15.1. Production observability was OFF. Candidate settings add 10% invocation logging with complete query removal; they are not live until a qualified deployment. The retained baseline build log verified workers.dev static bytes, while its custom-domain confirmation encountered a bot-management challenge. Current candidate delivery and rollback remain unverified.
+
+**No F00–F10 batch closes from these results.** The formal receipt still requires a complete checkout and exact-candidate stages/move evidence. This isolated checkout omits historical documentation and heritage bytes. Original freeze recovery, native-GPU/full-quality endurance, physical devices, WAN/soak, full visual acceptance and owner approval remain open. The user chose their Mac; the Browser tool still lacked the originating context, so no native-device result was obtained. These limits prevent a defensible overall stability percentage or full user-testing handoff.
+
+The sections below retain their own historical revisions and evidence scopes.
+
+## December 24 audit baseline and qualification tooling
+
+This reconciliation starts from merged main [`b1f125d7`](https://github.com/mbarbine/plathorm-FRWF-2/commit/b1f125d7a36c9ed2082195bf81d57494839ec39e), tree `d3f2f0a9ea5742da0b8e9f7edc16a52342379c73`. [PR #128](https://github.com/mbarbine/plathorm-FRWF-2/pull/128) added isolated browser artifact directories and retained raw-report identity to the local qualification wrapper. Its five changed files are the Playwright configuration, qualification helpers and their tests. It does not provide a new gameplay, native-GPU, physical-device or production acceptance receipt.
+
+Three implemented accounting paths have separate scopes: the original **38-group charter**, the opt-in **62-group program**, and the **11-batch stabilization handoff**. The stabilization contract enumerates **36 batch checks, 16 stages and 539 existing IDs with five criteria each**. The local qualification wrapper forwards a pinned detached charter/program receipt and retains its browser report; it does not execute every stabilization stage or replace the separate stabilization checker. [Testing](TESTING.md#engineering-acceptance-before-user-testing) documents the commands and evidence boundaries.
+
+No complete engineering handoff on this main revision is established by the historical records below. The 6,383-test/252-booking result belongs to `bdd2f9ec`; the final PWA recovery browser run belongs to `45692798` and records **10 passes, two failures and zero skips**. Neither count measures overall stability, move quality or photorealism. Report accepted batches, complete move criteria and executed stages from an actual exact-candidate receipt; without one, an overall stability percentage is not established. Preserve G01 recovery, original-quality endurance, device, live/soak, production and user-acceptance holds until their own evidence closes them.
+
 ## December 24 PWA recovery and inventory follow-up
 
 Final runtime [`45692798`](https://github.com/mbarbine/plathorm-FRWF-2/commit/45692798f3b200f9d7dd35a89dcb40321ebf6713), tree `f61f6611cbded88392495976eeb9692424ae9232`, follows first candidate `49364e1fd9880618070854d85c426a926ecaebc0` on merged main `5d1116e8529ce48f1a4da54c7db1e109e988f874`. The cumulative change touches 12 files. It bounds stalled registration lookup, prevents retired inventory and mutation replies from restoring removed-pack state, preserves exact cross-window completion ownership, and gives Exhibition an explicit route-preserving received-link exit with independent app-control ownership. The first browser run also exposed an existing Archive button that looked enabled while admission blocked its route; the final follow-up reflects that lock in the button and adds two actual-controller regressions. The scoped [engineering receipt](evidence/pwa-recovery-2026-12-24.md) records reproductions, source identity and remaining gates.
@@ -63,7 +83,7 @@ Documentation review: December 21, 2026. Detailed evidence baseline [1c5d328](ht
 | Ground | 2,552 controlled attempts, 484 full-rig probes and reported HP/event checks | Stationary setup; approach, physical input, live pacing and complete visual acceptance |
 | Aerial | Four documented keyboard browser passes with Chad/Dale in Dome | Full roster, guard/evade, contested climbs, devices |
 | Animation/physics | Procedural pose/IK, linked limbs and body, motion handoff and floor/support audits | Snapping, grip contact, full weight transfer, garment/hair, authored capture |
-| Graphics | Three.js 0.187.0 production WebGL, isolated GPU lab | Real photo-derived rigs, native GPU parity, LOD and shader qualification |
+| Graphics | Three.js 0.188.0 package pin at audit baseline `b1f125d7`, existing WebGL renderer and isolated GPU lab | Real photo-derived rigs, native GPU parity, LOD and shader qualification |
 | Cinema/audio | Event-linked cameras, film, replay/export, synthesized audio | Normal-speed obstruction, cue sync, physical listening and original recordings |
 | AI | Bounded observed-state local assistance, CPU and offline policy candidates | Reciprocal failures; no experimental promotion |
 | Modes/world | Existing Showground, bookings, customization, modes/progression and exhibition | End-to-end route, persistence, room/device and sustained show evidence |
@@ -112,7 +132,7 @@ A = substantial implementation/scoped evidence; P = partial; E = experimental; G
 | G07 Motion | P0 | Actual normal-speed/multi-angle rig contact, no severe snap, slide, clipping |
 | G08 Existing scope | P0 | All registry IDs, launchers, modes, props, settings and venues accounted |
 | G09 Devices | P0 | Physical keyboard/pad/touch, Safari/native GPU, WAN, thermal, human review |
-| G10 Gate tooling | P0 | Extend checker beyond original 38 groups/0–10; pass detached receipt through wrapper; clean SHA, full stage inventory |
+| G10 Gate tooling | P0 | Charter/program and stabilization accounting, pinned receipt forwarding and browser artifact retention are implemented; execute and reconcile the exact candidate, complete required stages and receipts, and review their actual artifacts |
 | G11 Rollout | P0 | Authenticated build/Worker/served asset hashes and compatible rollback |
 | G12 Capture | P1 gated | Original rights, take/rig/clip manifest, interactive vertical slice |
 | G13 Experiments | P1 gated | Native WebGPU, R2 and experimental AI require approval and qualification |

@@ -5,8 +5,8 @@
 // card-lab pattern) and finishMatchRecord at the result. The record
 // holds aggregate counters and histograms only — no inputs, no
 // free-text player data, no identifiers. The balance harness emits
-// this exact schema, so offline self-play and production records are
-// interchangeable.
+// this exact schema. Schema compatibility does not establish provenance:
+// public client records remain separate from scheduled evaluation evidence.
 import { archetypeOf } from "./cpu-personalities.js";
 
 export const TELEMETRY_SCHEMA = "frwf2.match-telemetry";

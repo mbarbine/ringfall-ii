@@ -1,4 +1,5 @@
 import { lessons } from "../src/corner.js";
+import { optionalAiRun } from "./optional-ai.js";
 const cues = {
   switch:["Watch for rear control.","Wait for the pivot.","A reversal spends stamina."],
   pressure:["Press once per beat.","Watch the pressure build.","Let go between beats."],
@@ -78,7 +79,7 @@ export class CornerCoach {
     let note = { lesson: key, source: "Playbook", text: lesson.tip };
     try {
       if (this.ai) {
-        const result = await this.ai.run(
+        const result = await optionalAiRun(this.ai,
           "@cf/meta/llama-3.1-8b-instruct-fast",
           {
             messages: [

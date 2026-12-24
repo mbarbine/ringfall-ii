@@ -88,17 +88,31 @@ const defensiveEvent=event=>event.type==="block" || event.type==="parry";
 const actingSlot=event=>event.attacker??(defensiveEvent(event)?event.target:event.slot);
 const receivingSlot=event=>event.defender??(defensiveEvent(event)?event.slot:event.target);
 
+// Native receipts are tick ordered. Locate the displayed prefix before
+// applying the fixed history budget, so a rewind keeps its own recent cues.
+// Live frames take the constant-time path; cold seeks use logarithmic reads.
+function observedEventEnd(events,tick) {
+  let low=0,high=events.length;
+  if(!high || events[high-1].t<=tick)return high;
+  while(low<high) {
+    const mid=low+Math.floor((high-low)/2);
+    if(events[mid].t<=tick)low=mid+1;
+    else high=mid;
+  }
+  return low;
+}
+
 // Short, observed history gives an exchange its meaning. Repeating a move
 // loses novelty; a wrestler answering sustained pressure earns a comeback
 // response. Neither rule predicts contact or alters a match statistic.
-function exchangeStory(m,out) {
+function exchangeStory(m,out,end) {
   let scratch=storyCache.get(out);
   if(!scratch){scratch={entries:[],counts:new Map(),balance:[]};storyCache.set(out,scratch);}
   const {entries,counts,balance}=scratch,events=m.events??[];
   counts.clear();balance.length=m.players.length;balance.fill(0);
-  const first=Math.max(0,events.length-crowdHistoryLimit);
+  const first=Math.max(0,end-crowdHistoryLimit);
   let previous=m.tick-600;
-  for(let i=first;i<events.length;i++) {
+  for(let i=first;i<end;i++) {
     const event=events[i],age=m.tick-event.t,entry=entries[i-first]??(entries[i-first]={});
     entry.novelty=1;entry.comeback=0;
     if(age<0 || age>600)continue;
@@ -129,7 +143,8 @@ function exchangeStory(m,out) {
 // random draw enters presentation; replay seeks rebuild the same response.
 export function crowdAttention(m,out={}) {
   const players=m.players,events=m.events??[],cues=out.cues??(out.cues=[]);
-  const modern=m.version>=39,story=modern?exchangeStory(m,out):null;
+  const modern=m.version>=39,end=modern?observedEventEnd(events,m.tick):events.length;
+  const story=modern?exchangeStory(m,out,end):null;
   const winner=m.result?.winner!=null && m.result.tick<=m.tick?m.result.winner:null;
   out.tick=m.tick;out.rules=m.version;out.anticipation=0;out.winner=winner;
   out.tag=m.options?.mode==="tag";
@@ -146,7 +161,7 @@ export function crowdAttention(m,out={}) {
     if(setup>score){focus=f;score=setup;}
   }
   if(m.pin)out.anticipation=Math.max(out.anticipation,.45+.4*clamp(m.pin.age/180));
-  for(let i=events.length-1;i>=Math.max(0,events.length-(modern?crowdHistoryLimit:64)) && count<crowdCueLimit;i--) {
+  for(let i=end-1;i>=Math.max(0,end-(modern?crowdHistoryLimit:64)) && count<crowdCueLimit;i--) {
     const event=events[i],age=m.tick-event.t,weight=weights[event.type]??extraCues[event.type]??0;
     const accent=m.version>=39?flightHeat(event):0;
     if(age<0 || age>240 || !weight)continue;
