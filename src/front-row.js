@@ -42,19 +42,25 @@ export function recoilFromSeat(seat,impact,tick){
   if(!impact)return 0;
   const distance=Math.hypot(seat.x-impact.x,seat.z-impact.z);
   const age=tick-impact.t-1.4*distance;
-  if(distance>=8||age<0||age>102)return 0;
+  if(!Number.isFinite(distance)||!Number.isFinite(age)||distance>=8||age<0||age>102)return 0;
   const approach=clamp(age/13),returning=clamp((age-32)/70);
   return clamp((8-distance)/5)*(1-(1-approach)**2)*(1-returning*returning*(3-2*returning));
 }
 
 export function ringsideImpact(m){
   if(m.version<39)return;
-  const e=m.events.findLast(e=>e.t<=m.tick && m.tick-e.t<116 &&
-    (e.type==="dive-miss" && e.contact?.surface==="floor" ||
-      e.type==="gear-break" && e.prop==="chair" && Number.isFinite(e.x) ||
-      e.type==="break" && m.table?.broken));
+  const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z);
+  const oldTable=e=>m.table?.broken && point(m.table) &&
+    (e.prop==="table" || e.prop==null &&
+      (/^through the table$/i.test(e.label??"") || m.table.brokeAt===e.t));
+  const e=m.events.findLast(e=>Number.isFinite(e.t) && e.t<=m.tick && m.tick-e.t<116 &&
+    (e.type==="dive-miss" && e.contact?.surface==="floor" && point(e.contact) ||
+      e.type==="gear-break" && e.prop==="chair" && point(e.contact??e) ||
+      e.type==="break" && (point(e.contact??e) || oldTable(e))));
   if(!e)return;
-  return e.type==="break"?{x:m.table.x,z:m.table.z,t:e.t}:e.contact??e;
+  // Every fixture records its own landing. A previously broken table must
+  // not relocate a later chair, bin or scenery reaction to the old table.
+  return point(e.contact??e)?e.contact??e:{x:m.table.x,z:m.table.z,t:e.t};
 }
 
 export function drawFrontRow(set,m,heat,reduced) {

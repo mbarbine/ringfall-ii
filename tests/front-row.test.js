@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {AnimationClip,AnimationMixer,Bone,Group,Quaternion,QuaternionKeyframeTrack,Vector3} from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
-import {drawFrontRow,frontRowPose} from "../src/front-row.js";
+import {drawFrontRow,frontRowPose,recoilFromSeat,ringsideImpact} from "../src/front-row.js";
 import {arenaEvidence} from "../src/arena-evidence.js";
 import {createMatch} from "../src/simulation.js";
+import {recordLanding} from "../src/environment.js";
 import {studio} from "../src/ultra.js";
 
 const names=["leftShoulder","leftElbow","rightShoulder","rightElbow"];
@@ -126,6 +127,62 @@ test("crowd energy zero settles front-row clip playback and body attention like 
     drawFrontRow(set,m,1,false);assert.deepEqual(sample(fan),first);
     for(const value of Object.values(fan.frontPose))assert.equal(value,0);
   } finally {studio.crowd=saved;dispose(fan);}
+});
+
+test("native chair and bin breaks retreat from their own impact after the table has already broken",()=>{
+  for(const prop of ["chair","bin"]) {
+    const fan=simpleFan(),set={fans:[fan]},m=match(40);
+    const [attacker,receiver]=m.players;
+    m.table={...m.table,x:-20,z:20,broken:true,brokeAt:5};
+    m.objects=[{kind:prop,x:.4,z:-3.2,outside:true,owner:null,uses:1,brokenAt:null}];
+    Object.assign(receiver,{x:.4,z:-3.2,outside:true});
+    const emit=(game,type,a,b,label)=>{
+      const e={n:++game.serial,t:game.tick,type,slot:a.slot,target:b.slot,label};
+      game.events.push(e);return e;
+    };
+    assert.equal(recordLanding(m,attacker,receiver,1,emit),prop);
+    const impact=m.events.at(-1);
+    assert.equal(impact.prop,prop);assert.equal(impact.target,receiver.slot);
+    assert.equal(impact.x,receiver.x);assert.equal(impact.z,receiver.z);
+    m.tick=74;
+    const before=structuredClone(m);
+    try {
+      assert.equal(ringsideImpact(m),impact);
+      assert.ok(recoilFromSeat({x:.4,z:-4.2},impact,m.tick)>.5);
+      assert.equal(recoilFromSeat({x:-20,z:20},impact,m.tick),0,
+        "the old table location must not draw a new retreat");
+      drawFrontRow(set,m,.4,false);
+      const reacted=sample(fan);
+      assert.ok(fan.retreat>.5);assert.ok(fan.group.position.z<fan.seat.z);
+      drawFrontRow(set,{...m,tick:200},0,false);
+      assert.equal(fan.retreat,0);
+      assert.equal(fan.group.position.x,fan.seat.x);assert.equal(fan.group.position.z,fan.seat.z);
+      drawFrontRow(set,m,.4,false);assert.deepEqual(sample(fan),reacted);
+      drawFrontRow(set,m,.4,true);assert.equal(fan.retreat,0);
+      assert.equal(fan.group.position.x,fan.seat.x);assert.equal(fan.group.position.z,fan.seat.z);
+      assert.deepEqual(m,before);
+    } finally {dispose(fan);}
+  }
+});
+
+test("ringside impact positions honor recorded contacts and only use a genuine legacy table fallback",()=>{
+  const m=match(80);
+  m.table={...m.table,x:-9,z:4,broken:true,brokeAt:40};
+  const table={t:40,n:1,type:"break",prop:"table",x:-8.5,z:3.8};
+  m.events=[table];
+  assert.equal(ringsideImpact(m),table,"recorded contact takes precedence over the fixture center");
+  m.events=[{t:40,n:1,type:"break",label:"Through the table"}];
+  assert.deepEqual(ringsideImpact(m),{t:40,x:-9,z:4});
+  m.events=[{t:50,n:2,type:"break",prop:"lampLeft"}];
+  assert.equal(ringsideImpact(m),undefined,"unlocated scenery is not another table break");
+  const chair={t:60,n:3,type:"gear-break",prop:"chair",x:4,z:-3};
+  m.events=[chair,{t:70,n:4,type:"gear-break",prop:"chair",x:5},
+    {t:75,n:5,type:"dive-miss",contact:{surface:"floor",x:NaN,z:2}},
+    {t:81,n:6,type:"break",prop:"bin",x:1,z:2}];
+  assert.equal(ringsideImpact(m),chair,"invalid or future positions cannot replace the last valid impact");
+  assert.equal(ringsideImpact({...m,version:38}),undefined);
+  assert.equal(recoilFromSeat({x:0,z:0},{x:NaN,z:0,t:60},80),0);
+  assert.equal(recoilFromSeat({x:0,z:0},{x:0,z:0},80),0);
 });
 
 test("arena evidence is detached from renderer cues and spectator state",()=>{
