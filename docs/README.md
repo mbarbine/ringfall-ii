@@ -12,7 +12,7 @@
 
 [December 24 consolidated audit and ordered batches](evidence/infrastructure-realism-2026-12-24.md) covers the current Cloudflare declaration, bounded telemetry and optional AI, atomic evaluation checkpoints, corrected crowd impact/replay behavior, documentation reconciliation and the remaining stability evidence. It distinguishes successful builds from live serving observations and component tests from full engineering acceptance. [Read-only Cloudflare observation](../tools/README.md) does not change resources or certify a release.
 
-[Preview inventory and retention review](preview-retention.md) adds a bounded GET-only inventory and an offline planner, with **39 passing offline tests**. No authenticated live inventory has been run with these tools, no namespaces have been freed by this work, and the three historical Previews remain pending explicit deletion review. This operational batch supplies no Mac FPS improvement or rendering-acceptance evidence.
+[Preview inventory and retention review](preview-retention.md) adds a bounded GET-only inventory and an offline planner, with **40 passing offline tests**. No authenticated live inventory has been run with these tools, no namespaces have been freed by this work, and the three historical Previews remain pending explicit deletion review. This operational batch supplies no Mac FPS improvement or rendering-acceptance evidence.
 
 ## Required handoff before the full user test
 

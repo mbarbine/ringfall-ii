@@ -30,6 +30,8 @@ const receipt={schema:1,status:'running',startedAt:new Date().toISOString(),
   checks:[],clients:[],errors:[]};
 let child,persistence,cleaning=false;
 const clients=[],heartbeats=[];
+const privateChoiceReasons=new Set(['release-choice','breakfall-choice','choice-locked',
+  'no-release-choice','not-open','guarded']);
 
 async function sourceIdentity(root) {
   const entries=[];
@@ -105,8 +107,17 @@ async function connect(path,name,onStart) {
         assert.equal(frame.version,currentRules,'Authority rules must match the decoder');
         assert.equal(frame.viewer,client.seat,'Receipts must use the assigned viewer');
         assert.equal(own.slot,client.seat,'Own fighter slot must match the viewer');
-        for(const fighter of frame.players)if(fighter.slot!==client.seat)
-          assert.ok(!fighter.inputReceipts?.length,'Opponent receipt history must remain private');
+        for(const fighter of frame.players) {
+          assert.ok(!('pendingPresses' in fighter)&&!('buffer' in fighter),'Authority queues must stay off the wire');
+          if(fighter.slot===client.seat)continue;
+          // Public acknowledgments remain visible; pending commands and hidden choices do not.
+          for(const row of [...(fighter.inputReceipts??[]),fighter.inputFeedback].filter(Boolean)) {
+            assert.ok(!row.beats,'Opponent timing choices must remain redacted');
+            assert.ok(row.move!=='sling'&&row.move!=='drive','Opponent release guesses must remain redacted');
+            if(row.status==='queued'||privateChoiceReasons.has(row.reason))
+              assert.ok(row.act===undefined&&row.move===undefined,'Opponent pending commands must remain redacted');
+          }
+        }
         client.frames++;
         client.lastFrames.push({type:packet.type,at:Date.now(),tick:frame.tick,viewer:frame.viewer,
           phase:frame.phase,ownMode:own.mode,ownReceiptCount:own.inputReceipts?.length??0});
