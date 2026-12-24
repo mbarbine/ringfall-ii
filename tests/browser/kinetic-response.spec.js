@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/kinetic-response.spec.js
 import {test,expect} from '@playwright/test';
 import {readSourceIdentity} from './source-identity.mjs';
@@ -139,6 +140,7 @@ async function startLocal(page){
   await page.locator('#graphics').selectOption('performance');
   await page.locator('#entrances').uncheck();
   await page.locator('#close-help').click();
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode="singles"]').click();
   await page.locator('#venue').selectOption('dome');
   await page.locator('#player').selectOption('chad');

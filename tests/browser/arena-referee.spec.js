@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/arena-referee.spec.js
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
@@ -56,6 +57,7 @@ test('ordinary Quick Match keeps the visible official and arena presentation liv
     await page.locator('#graphics').selectOption('performance');
     await page.locator('#entrances').uncheck();
     await page.locator('#close-help').click();
+    await openDeskSection(page,"custom-match");
     await page.locator('#player').selectOption('chad');
     await page.locator('#opponent').selectOption('dale');
     await page.locator('#quick').click();

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/first-bell.spec.js
 import {test, expect} from "@playwright/test";
 
@@ -39,6 +40,7 @@ for(const [device,seed] of [["keyboard",1],["touch",1],["touch",133]]) {
         await page.locator("#entrances").check();
         await page.locator("#frame-stats").check();
         await page.locator("#close-help").click();
+        await openDeskSection(page,"custom-match");
         await page.locator("#player").selectOption("chad");
         await page.locator("#opponent").selectOption("dale");
         await setBookingSeed(page,seed);
@@ -80,6 +82,7 @@ test("Quick match starts the clock and accepts real first inputs",async({page})=
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#frame-stats").check();
   await page.locator("#close-help").click();
+  await openDeskSection(page,"custom-match");
   await page.locator("#player").selectOption("chad");
   await page.locator("#opponent").selectOption("dale");
   await setBookingSeed(page,1);
@@ -104,6 +107,7 @@ for(const [id,keys] of [["skycatch",["Space","KeyL"]],["thunder",["KeyJ","KeyJ",
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#close-help").click();
     await expect(page.locator("#drill")).toHaveValue(id);
+    await openDeskSection(page,"custom-match");
     await page.locator("#start").click();
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
     // Exercise several independent button edges arriving in a single paint.
@@ -128,6 +132,7 @@ for(const device of ["keyboard","button"]) {
     await page.locator("#controls").click();
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#close-help").click();
+    await openDeskSection(page,"custom-match");
     await page.locator("#start").click();
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
     const kick=page.locator('[data-control="kick"]');
@@ -144,6 +149,7 @@ test("the dedicated Headbutt button lands from the Hardline opening",async({page
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#close-help").click();
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await page.locator("#hardline").click();

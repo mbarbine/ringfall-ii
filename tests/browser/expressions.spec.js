@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/expressions.spec.js
 import {test,expect} from '@playwright/test';
 
@@ -10,6 +11,7 @@ test('the entrance smiles give way to the first keyboard Kick',async({page})=>{
   await page.locator('#graphics').selectOption('performance');
   await page.locator('#entrances').check();
   await page.locator('#close-help').click();
+  await openDeskSection(page,"custom-match");
   await page.locator('#player').selectOption('beer_bandit_bill');
   await page.locator('#opponent').selectOption('thomas');
   const faces=()=>page.evaluate(()=>window.frwfArenaEvidence()?.faces??[]);

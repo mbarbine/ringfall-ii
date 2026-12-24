@@ -2,6 +2,8 @@
 import {currentRules,fighters,venues,unlocked} from "./league.js";
 import {design} from "./creations.js";
 import {targets} from "./wild-card.js";
+import {normalizeAdrenalineTuning} from "./adrenaline.js";
+import {revealDeskSection} from "./desk-navigation.js";
 
 const key="seed-book-v1",recentLimit=8,pinLimit=6;
 const formats=["standard","sprint","brawl","best-of-three","ironman","ironman-5"];
@@ -26,6 +28,11 @@ export function booking(input,flags={}){
     designs.push(d);
   }
   const result={mode:"singles",rules:currentRules,seed,venue,format,difficulty,ids,designs};
+  if(input.adrenaline!==undefined){
+    const tuning=normalizeAdrenalineTuning(input.adrenaline);
+    if(!tuning)return null;
+    result.adrenaline=tuning;
+  }
   if(input.closeStart===true)result.closeStart=true;
   if(input.intent==="classic")result.intent="classic";
   if(input.opening!==undefined){
@@ -131,9 +138,8 @@ export function installSeedBook(storage,play){
     shared=readBooking(location.hash,flags());
     refresh(shared);
     if(location.hash.startsWith("#booking=")){
-      panel.open=true;
       if(!shared)status.textContent="This link is invalid, uses a locked wrestler or needs a different rules version.";
-      panel.scrollIntoView({block:"center"});
+      revealDeskSection(document,"seed-book",{scroll:true});
     }
   }
   select.onchange=update;

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import {expect,test} from "@playwright/test";
 
 test("Open mat practice accepts repeated deliberate contacts, hold and dismount from the actual browser entry",async({page})=>{
@@ -90,6 +91,7 @@ test("Open mat practice exposes all partner choices and lets the defender block 
 test("a pending roster pairing loads together, survives Reset and leaves ordinary Gym cards unchanged",async({page})=>{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/");
+  await openDeskSection(page,"practice");
   await page.getByRole("button",{name:"Open Mat Practice",exact:true}).click();
   const gym=page.locator("#gym-choice"), top=page.getByRole("combobox",{name:"Wrestler on top"});
   const bottom=page.getByRole("combobox",{name:"Wrestler underneath"});

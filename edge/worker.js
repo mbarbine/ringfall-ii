@@ -1,5 +1,6 @@
 import {meshPolicy} from "../src/climb.js";
 import {equipmentPolicy} from "../src/held-combat.js";
+import {normalizeAdrenalineTuning} from "../src/adrenaline.js";
 // One fixed-step authority per match, including all four tag seats.
 export { FederationLadder } from "./ladder.js";
 import pkg from "../package.json" with { type: "json" };
@@ -132,6 +133,7 @@ export default {
       )
         return reply({ error: "Unknown wrestler or venue" }, 400);
       if(!currentClient(request))return upgradeRequired();
+      const adrenaline=normalizeAdrenalineTuning(card.adrenaline);
       const source=await requestSource(request);
       const allowed=await admission(env,{action:"consume",kind:"room",source});
       if(!allowed.ok)return allowed;
@@ -146,6 +148,7 @@ export default {
           venue: card.venue,
           ids: card.ids,
           format: card.format,
+          ...(adrenaline?{adrenaline}:{}),
           designs: card.ids.map((id, i) => {
             const d = design(card.designs?.[i]);
             return d?.base === id ? d : null;
@@ -201,6 +204,9 @@ export class RingRoom {
     if (url.pathname === "/setup" && request.method === "POST") {
       if(await this.ctx.storage.get("card"))return reply({error:"Room already booked"},409);
       const card = await request.json();
+      const adrenaline=normalizeAdrenalineTuning(card.adrenaline);
+      delete card.adrenaline;
+      if(adrenaline)card.adrenaline=adrenaline;
       const now=Date.now();
       card.rules=currentRules;card.createdAt=now;
       card.absoluteExpires=now+admissionLimits.leaseMs;
@@ -361,6 +367,7 @@ export class RingRoom {
       this.receivedAt=card.ids.map(()=>rules>=30 && rules<=32?null:this.clock());
       this.sentEvent=0;this.sentTick=0;this.sentObjects=this.sentMarks=null;
       this.sentHistory.clear();
+      const adrenaline=rules===currentRules?normalizeAdrenalineTuning(card.adrenaline):null;
       this.match=createMatch({
         equipmentPolicy,traversal:meshPolicy,
         mode:card.mode==="tag"?"tag":"online",
@@ -369,6 +376,7 @@ export class RingRoom {
         designs: card.designs,
         venue: card.venue,
         rules,
+        ...(adrenaline?{adrenaline}:{}),
         seed: crypto.getRandomValues(new Uint32Array(1))[0],
       });
       this.broadcast({ type: "start", match: this.match });

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/quick-match-opening.spec.js
 import {test,expect} from "@playwright/test";
 import {appendFile,writeFile} from 'node:fs/promises';
@@ -70,13 +71,14 @@ for(const device of ["keyboard","touch"]){
       if(touch)await page.addInitScript(observeNativeTouch);
       page.on("pageerror",e=>errors.push(e.message));
       await page.goto("/");
-      await expect(page.locator(".hero-actions").getByRole("button")).toHaveCount(1);
-      await expect(page.locator(".hero-actions").getByRole("link")).toHaveCount(2);
+      await expect(page.locator(".hero-actions").getByRole("button")).toHaveCount(2);
+      await expect(page.locator(".hero-links").getByRole("link")).toHaveCount(2);
       await page.locator("#controls").click();
       await page.locator("#graphics").selectOption("performance");
       await page.locator("#entrances").uncheck();
       await page.locator("#close-help").click();
       // Quick Match intentionally ignores advanced desk format, venue and difficulty.
+      await openDeskSection(page,"custom-match");
       await page.locator("#player").selectOption(openingCard.ids[0]);
       await page.locator("#opponent").selectOption(openingCard.ids[1]);
       await page.evaluate(pinQuickOpeningSeed,openingCard.seed);

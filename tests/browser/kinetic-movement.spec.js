@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/kinetic-movement.spec.js
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
@@ -6,6 +7,7 @@ test('opt-in movement settings reach the live jump and skid solvers',async({page
  const read=(compact=true)=>page.evaluate(c=>window.frwfGameplayEvidence?.(c),compact);
  try{
   await page.goto('/?gameplayEvidence=1');
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode=training]').click();
   await page.locator('#drill').selectOption('timing');
   await page.locator('#controls').click();

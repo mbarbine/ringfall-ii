@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/desk-prefetch.spec.js
 // Observe real desk requests and original asset reuse before any WebGL context is created.
 import {test,expect} from "@playwright/test";
@@ -57,6 +58,7 @@ test("changed selections warm the original assets and Start reuses them at High 
   const log=observe(page);await prepare(page);
   await page.goto("/");
   await expect(page.locator("#desk-startup")).toBeHidden();
+  await openDeskSection(page,"custom-match");
   await page.locator("#player").selectOption("chad");
   await page.locator("#opponent").selectOption("dale");
   await warmed(log,["chad","dale"]);
@@ -80,6 +82,7 @@ test("Online Tag warms both actual partner selections without creating a room or
   const log=observe(page);await prepare(page);
   await page.goto("/");
   await expect(page.locator("#desk-startup")).toBeHidden();
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode="online-tag"]').click();
   await expect(page.locator("#partner")).toHaveValue("sonny");
   await expect(page.locator("#rival-partner")).toHaveValue("mondo");
@@ -105,6 +108,7 @@ test("one failed background model leaves the desk usable and the ordinary Start 
   await page.route(url=>url.pathname===model,route=>++requests===1?route.abort():route.continue());
   await page.goto("/");
   await expect(page.locator("#desk-startup")).toBeHidden();
+  await openDeskSection(page,"custom-match");
   await page.locator("#opponent").selectOption("dale");
   await page.locator("#player").selectOption("chad");
   await expect.poll(()=>failed,{timeout:45000}).toBe(1);
@@ -133,6 +137,7 @@ test("a failed optional native Arena import does not poison the following Start"
   await expect.poll(()=>failures,{timeout:45000}).toBe(1);
   await expect(page.locator("#start")).toBeEnabled();
   expect(await page.evaluate(()=>window.deskWebGLRequests)).toBe(0);
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await page.waitForFunction(()=>document.getElementById("overlay").hidden||
     document.getElementById("overlay-title").textContent==="Unable to start",{},{timeout:60000});

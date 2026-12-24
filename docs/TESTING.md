@@ -2,7 +2,7 @@
 
 ## Engineering acceptance before user testing
 
-The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U18. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.
+The [user testing guide](USER-TESTING-EXPECTATIONS.md) specifies setup, input, repetition, visible result and failure conditions for U01–U20. Before inviting the full pass, all F00–F10 engineering batches must reach **accepted, pending user testing**. Physical-device results, the user's judgment and final release authorization remain distinct pending gates; this does not close or replace the original charter/program qualification.
 
 Run the finite evidence-accounting check with the exact candidate and a detached receipt:
 
@@ -30,6 +30,8 @@ Do not invite user testing from aggregate counters, old screenshots, different g
 [Extreme kicks and compressed grapples](evidence/extreme-contact.md) covers the 36 remaining garment flags and consecutive contact ticks.
 
 ## Progressive web app qualification
+
+The December 24 [fast-entry and adrenaline contract](FAST-PLAY-AND-ADRENALINE.md) adds U19/U20. Its component tests cover authority thresholds, ordinary-input activation, exact expiry, costs, saved reserve, historical cards, normalized booking and private network state. Actual-browser tests must use native disclosure controls for the reorganized desk. The replay case uses the retained ordinary-input fixture at High detail and unchanged resolution, including the visible countdown, mandatory capture, expiry and continued progress; an unavailable or failed capture remains a failure. Host/join UI routing and local Worker HTTP/WebSocket integration are distinct from actual two-device WAN acceptance.
 
 The [PWA guide](PROGRESSIVE-WEB-APP.md) defines current/emerging support, local versus connected features and update/storage ownership. [U18](USER-TESTING-EXPECTATIONS.md#u18--installation-offline-play-and-updates-f09-f10) is an additional F09/F10 acceptance family. It does not replace the existing finite receipt, 539-move accounting or full-program gates.
 

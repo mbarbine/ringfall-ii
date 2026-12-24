@@ -1,5 +1,11 @@
 # Front Royal Wrestling Federation · Ringfall II
 
+## Fast match entry and adrenaline
+
+The current source puts **Play now** and **Play with friends** first, with the full roster, modes and setup available under **Customize match**. The King and Queen selection cards use the owner's supplied photographs. [Fast play and adrenaline](docs/FAST-PLAY-AND-ADRENALINE.md) describes the routes, compatibility and tuning.
+
+New matches can award one wrestler a seeded adrenaline boost when their health is at most 25%, fatigue is at least 75%, and an opponent has at least 50% health. The default is 10 seconds of fatigue immunity, once across the match. Tune or disable it under **Controls → Adrenaline boost · match rules**. [The batch receipt](docs/evidence/fast-play-adrenaline-2026-12-24.md) distinguishes source verification from deployment and the remaining stabilization gates.
+
 ## Worldwide combat research and future customization
 
 [Global combat research atlas](docs/research/combat-atlas/README.md) · [Searchable offline viewer](docs/research/combat-atlas/index.html) · [668-candidate move index](docs/research/combat-atlas/index.csv) · [Semantic gap ledger](docs/research/combat-atlas/semantic-review.csv) · [53 style research packs and 12 fictional fighter archetypes](docs/research/combat-atlas/style-packs.json) · [Extensible moves, characters and arenas](docs/COMBAT-EXTENSIBILITY.md).

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/rules-migration.spec.js
 // A genuine saved tape and ordinary desk controls switch rendering graphs
 // without reloading the document or replacing the user's canvas.
@@ -140,6 +141,7 @@ for(const rules of [30,31,32,37,38])test(`saved rules${rules}, current rules39 a
   try {
     await page.goto("/");
     const canvas=await page.locator("#arena").elementHandle();
+    await openDeskSection(page,"custom-match");
     await page.getByRole("button",{name:"Last replay",exact:true}).click();
     await expect(page.locator("#overlay-kicker")).toHaveText("REPLAY · FINAL",{timeout:60000});
     await expect(page.locator("#overlay-title")).toHaveText("Drill complete");

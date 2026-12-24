@@ -1,5 +1,11 @@
 # Contact Repair 0.5.1 · controls
 
+## Fast entry and adrenaline
+
+Choose **Play now** for a normal local singles match with the displayed pair, or **Play with friends** to create a two/four-player private room or paste a room invitation. **Customize match**, **Practice**, **More ways to play**, and **Install & play offline** expand the complete existing options. Shared matchup and direct setup links open the relevant section automatically.
+
+**Controls → Adrenaline boost · match rules** tunes the new-match policy. Defaults: health at or below 25%, fatigue at or above 75%, opposing health at or above 50%, a seeded 0–2-second eligible wait and 10 seconds of fatigue immunity. Opponent fatigue does not matter. Only one wrestler receives the boost across the match; the visible badge counts it down. Original fatigue returns afterward, and damage/knockdowns still apply. [Full rules, scope and recording behavior](FAST-PLAY-AND-ADRENALINE.md).
+
 **Current feature-freeze control contract:** [Gameplay coverage](GAMEPLAY-COVERAGE.md), [actual browser/device acceptance](TESTING.md). Existing mappings retained. Local assisted Grab-to-Throw and native Grab-to-release must be labeled according to actual context. The current guide is not a new device qualification.
 
 **Rules 39. Physical device testing remains open.** This guide follows the current input map and authority contract. The [validation record](evidence/0.5.1-validation.md) separates tested scenarios from remaining work. Published replays and old invitations retain their own rules; the [Ultra](ultra.md), [Breakneck](breakneck.md) and older release guides describe their original releases.

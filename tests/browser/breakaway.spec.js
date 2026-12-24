@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/breakaway.spec.js
 import {test,expect} from "@playwright/test";
 
@@ -6,6 +7,7 @@ test("Air time accepts keyboard Jump then Punch and Jump then Kick on the fitted
   page.on("pageerror",e=>errors.push(e.message));
   page.on("console",msg=>{if(/shader error|validate_status|error compiling/i.test(msg.text()))errors.push(msg.text());});
   await page.goto("/?mode=training&drill=airborne");
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#coach")).toContainText("Jump then Punch");
@@ -22,6 +24,7 @@ test("Beat the count accepts repeated taps on the primary touch controls",async(
   const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:820,height:410}});
   const page=await context.newPage();
   await page.goto("/?mode=training&drill=breakout");
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").tap();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#match-meter.struggle")).toBeVisible({timeout:60000});
@@ -49,6 +52,7 @@ test("paced escape survives a reload and lets a defender break the clutch",async
   await page.locator("#close-help").click();
   await page.reload();
   await expect(page.locator("#paced-escape")).toBeChecked();
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#match-meter.struggle")).toBeVisible({timeout:60000});
   await expect(page.locator("#meter-name")).toContainText("Break hold");

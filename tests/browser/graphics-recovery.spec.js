@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/graphics-recovery.spec.js
 import {test,expect} from '@playwright/test';
 import {openingCard,pinQuickOpeningSeed} from './quick-opening-booking.mjs';
@@ -11,6 +12,7 @@ test('losing WebGL suspends a local exchange until its pose is restored and pres
   await page.locator('#graphics').selectOption('performance');
   await page.locator('#entrances').uncheck();
   await page.locator('#close-help').click();
+  await openDeskSection(page,"custom-match");
   await page.locator('#player').selectOption(openingCard.ids[0]);
   await page.locator('#opponent').selectOption(openingCard.ids[1]);
   await page.evaluate(pinQuickOpeningSeed,openingCard.seed);

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/clutch-controls.spec.js
 import {test,expect} from '@playwright/test';
 
@@ -10,6 +11,7 @@ for(const [drill,phone] of [['iron',false],['clutch',true]]){
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('/?gameplayEvidence=1');
+   await openDeskSection(page,"custom-match");
    await page.locator('[data-mode=training]').click();
    await page.locator('#drill').selectOption(drill);
    await page.locator('#controls').click();

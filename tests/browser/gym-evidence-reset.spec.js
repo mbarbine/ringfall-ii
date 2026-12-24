@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/gym-evidence-reset.spec.js
 import {test,expect} from '@playwright/test';
 
@@ -20,6 +21,7 @@ test('Gym Reset starts fresh evidence without inherited receipts or reversed clo
     await page.locator('#graphics').selectOption('performance');
     await page.locator('#entrances').uncheck();
     await page.locator('#close-help').click();
+    await openDeskSection(page,"practice");
     await page.getByRole('button',{name:'Learn your first exchange'}).click();
     await expect(page.locator('#gym-choice')).toHaveValue('first-exchange',{timeout:60000});
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
@@ -87,6 +89,7 @@ test('a physical Punch switches Gym Watch to practice with fresh evidence owners
     await page.locator('#graphics').selectOption('performance');
     await page.locator('#entrances').uncheck();
     await page.locator('#close-help').click();
+    await openDeskSection(page,"practice");
     await page.locator('#gym').click();
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
     await page.locator('#gym-choice').selectOption('hardline');

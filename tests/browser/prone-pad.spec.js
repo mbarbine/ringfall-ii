@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/prone-pad.spec.js
 import {test,expect} from '@playwright/test';
 
@@ -28,6 +29,7 @@ test('a fallen player gets recovery then a single timed roll and block on the ph
    }).observe(game,{subtree:true,childList:true,attributes:true,
      attributeFilter:['data-floor','data-resting','hidden','data-floor-alias']});
  });
+ await openDeskSection(page,"practice");
  await page.locator('#mat-defense-clinic').click();
  await page.waitForFunction(()=>window.floorHistory.some(r=>r.names.includes('Roll away')),null,{timeout:85000});
  await page.screenshot({path:info.outputPath('defend.png')});

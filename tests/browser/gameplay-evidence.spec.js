@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/gameplay-evidence.spec.js
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
@@ -45,6 +46,7 @@ async function checkpoint(page,info,monitor,name,strike=null){
 }
 async function start(page,drill,cast=null){
  await page.goto('/?gameplayEvidence=1&visualAudit=1');
+ await openDeskSection(page,"custom-match");
  await page.locator('[data-mode=training]').click();
  await page.locator('#venue').selectOption('dome');
  await page.locator('#drill').selectOption(drill);

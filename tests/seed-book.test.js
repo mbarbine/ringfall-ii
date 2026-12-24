@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {booking,bookingHash,readBooking,remember} from "../src/seed-book.js";
 import {createMatch,step} from "../src/simulation.js";
 import {blockParty} from "../src/royal-card.js";
+import {adrenalineDefaults} from "../src/adrenaline.js";
 
 test("royal, custom and challenge openings round trip into identical playable starts",()=>{
   for(const options of [blockParty({seed:0}),{
@@ -39,4 +40,18 @@ test("new starts are bounded and identical bookings move to the front",()=>{
   assert.deepEqual(cards.map(c=>c.seed),[9,8,7,6,5,4,3,2]);
   assert.deepEqual(remember(cards,cards[3]).map(c=>c.seed),[6,9,8,7,5,4,3,2]);
   assert.equal(remember(cards,{...cards[1],difficulty:"hard"},6).length,6);
+});
+
+test("saved matchup links retain exact adrenaline rules without upgrading old openings",()=>{
+  const old=createMatch(blockParty({seed:70})).options;
+  assert.equal(Object.hasOwn(readBooking(bookingHash(old)),"adrenaline"),false);
+  for(const enabled of [true,false]){
+    const game=createMatch({...old,adrenaline:{...adrenalineDefaults,enabled,durationSeconds:7.5,triggerWindowSeconds:.4}});
+    const restored=readBooking(bookingHash(booking(game.options)));
+    assert.deepEqual(restored.adrenaline,game.options.adrenaline);
+    const copy=createMatch(restored);
+    for(let tick=0;tick<90;tick++)for(const match of [game,copy])step(match,[tick===9?{act:"kick"}:{},{}]);
+    assert.deepEqual(copy,game);
+  }
+  assert.equal(readBooking(bookingHash({...old,adrenaline:{version:99}})),null);
 });

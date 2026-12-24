@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/pwa-update.spec.js
 // Serve two coherent releases of the real built app without modifying production files.
 import {test,expect} from '@playwright/test';
@@ -128,6 +129,7 @@ test('existing and newly opened windows wait for actual offline removal completi
         const removed=await remove(name);gate.finished=true;return removed;
       };
     });
+    await openDeskSection(first,"offline-play");
     await first.locator('[data-pwa-clear]').click();
     await expect.poll(()=>worker.evaluate(()=>self.__pwaClearDelay.started)).toBe(true);
     await expect.poll(async()=>(await pwa(second)).updateLocked).toBe(true);
@@ -144,11 +146,13 @@ test('existing and newly opened windows wait for actual offline removal completi
     await expect(late.locator('#game')).toBeHidden();
     await second.locator('#quick').click();
     await expect(second.locator('#game')).toBeHidden();
+    await openDeskSection(second,"offline-play");
     await second.locator('[data-pwa-recover]').click();
     await expect.poll(async()=>(await pwa(second)).recovering).toBe(false);
     expect((await pwa(second)).updateLocked).toBe(true);
     await second.locator('#quick').click();
     await expect(second.locator('#game')).toBeHidden();
+    await openDeskSection(second,"offline-play");
     await second.locator('#pwa-panel').screenshot({path:info.outputPath('pending-clear-peer.png')});
     await worker.evaluate(()=>self.__pwaClearDelay.release());
     await expect.poll(async()=>(await pwa(first)).updateLocked).toBe(false);
@@ -176,6 +180,7 @@ test('a delayed real cache read cannot restore full readiness after completed re
   const page=await context.newPage();let worker,pending;
   try {
     await load(page,server.origin);
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-download]').click();
     await expect.poll(async()=>(await pwa(page))?.offline?.ready,{timeout:90000}).toBe(true);
     await page.waitForLoadState('networkidle');
@@ -200,6 +205,7 @@ test('a delayed real cache read cannot restore full readiness after completed re
     },heldPath);
     pending=requestWorker(page,'FRWF_PWA_STATUS');
     await expect.poll(()=>worker.evaluate(()=>self.__pwaInventoryRead.started)).toBe(true);
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-clear]').click();
     await expect.poll(async()=>(await pwa(page))?.busy).toBe(false);
     await expect.poll(async()=>(await pwa(page))?.offline?.ready).toBe(false);
@@ -237,6 +243,7 @@ test('a shell-only updated build can remove prior optional packs through its pub
       await (await caches.open('unrelated-application')).put('/unrelated-sentinel',new Response('preserved'));
     });
     server.publish();
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-check]').click();
     await expect(page.locator('[data-pwa-update]')).toBeVisible({timeout:30000});
     const nextWorker=context.serviceWorkers().find(item=>!originalWorkers.has(item));
@@ -250,8 +257,10 @@ test('a shell-only updated build can remove prior optional packs through its pub
         return put.call(this,request,response);
       };
     },server.second.assets.filter(item=>!server.second.shell.includes(item.url)).map(item=>item.url));
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-update]').click();
     await expect(page.locator('[data-pwa-reload]')).toBeVisible({timeout:15000});
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-reload]').click();
     await expect(page.locator('#desk-startup')).toBeHidden();
     await expect.poll(async()=>(await pwa(page))?.build).toBe(server.second.build);
@@ -261,7 +270,9 @@ test('a shell-only updated build can remove prior optional packs through its pub
     expect(before.status.ready).toBe(false);
     await expect(page.locator('[data-pwa-clear]')).toBeEnabled();
     observations.push({phase:'new-shell-old-pack',state:await pwa(page),worker:before});
+    await openDeskSection(page,"offline-play");
     await page.locator('#pwa-panel').screenshot({path:info.outputPath('prior-pack-removal.png')});
+    await openDeskSection(page,"offline-play");
     await page.locator('[data-pwa-clear]').click();
     await expect.poll(async()=>(await pwa(page))?.offline?.removable).toBe(false);
     const after=await requestWorker(page,'FRWF_PWA_STATUS');
@@ -303,6 +314,7 @@ test('a waiting release cannot replace a second window in a game, and idle updat
     await second.locator('#motion-reduced').uncheck();
     await second.locator('#close-help').click();
     server.publish();
+    await openDeskSection(first,"offline-play");
     await first.locator('[data-pwa-check]').click();
     await expect(first.locator('[data-pwa-update]')).toBeVisible({timeout:30000});
     observations.push({phase:'waiting',first:await pwa(first),second:await pwa(second)});
@@ -311,6 +323,7 @@ test('a waiting release cannot replace a second window in a game, and idle updat
     await expect(second.locator('#game')).toBeVisible();
     // Wait for the real entrance to finish before using the pause menu; entrance completion replaces it.
     await expect(second.locator('#overlay')).toBeHidden({timeout:60000});
+    await openDeskSection(first,"offline-play");
     await first.locator('[data-pwa-update]').click();
     await expect(first.locator('[data-pwa-error]')).toContainText('every FRWF2 window',{timeout:10000});
     expect((await pwa(first)).update).toBe('available');
@@ -320,6 +333,7 @@ test('a waiting release cannot replace a second window in a game, and idle updat
     if(!await exit.isVisible())await second.locator('#pause').click();
     await exit.click({timeout:10000});
     await expect(second.locator('#desk')).toBeVisible();
+    await openDeskSection(first,"offline-play");
     await first.locator('[data-pwa-update]').click();
     await expect(first.locator('[data-pwa-reload]')).toBeVisible({timeout:15000});
     await expect(second.locator('[data-pwa-reload]')).toBeVisible({timeout:15000});
@@ -332,6 +346,7 @@ test('a waiting release cannot replace a second window in a game, and idle updat
     await second.locator('#quick').click();
     await expect(second.locator('#game')).toBeHidden();
     observations.push({phase:'activated-no-auto-reload',first:await pwa(first),second:await pwa(second),archive:await pwa(archive)});
+    await openDeskSection(first,"offline-play");
     await first.locator('[data-pwa-reload]').click();
     await expect(first.locator('#desk-startup')).toBeHidden();
     await expect.poll(()=>first.content()).toContain('PWA browser rollout fixture B');

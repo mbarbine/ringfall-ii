@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/ultra.spec.js
 import {test,expect} from "@playwright/test";
 test("the desk defaults to the touring pair and settings survive reload",async({page})=>{
@@ -136,6 +137,7 @@ test("a royal quick card reaches the opening bell with both wrestlers",async({pa
   await page.keyboard.up("Shift");
   await expect(page.locator("#clock")).not.toHaveText("0:00",{timeout:30000});
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("#seed-book summary").click();
   await page.locator('[data-book="pin"]').click();
   await expect(page.locator("#seed-book summary span")).toContainText("1 pinned");

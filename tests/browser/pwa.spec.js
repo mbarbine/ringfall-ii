@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/pwa.spec.js
 // Exercise the delivered worker and public game UI; do not rewrite match state.
 import {test,expect} from '@playwright/test';
@@ -35,6 +36,7 @@ async function ready(page) {
     return registration?.active?.state;
   }),{timeout:30000}).toBe('activated');
   await expect.poll(async()=>(await readPwa(page))?.offline?.total??0,{timeout:10000}).toBeGreaterThan(0);
+  await openDeskSection(page,"offline-play");
 }
 
 async function originalQuality(page) {
@@ -165,6 +167,7 @@ test('downloaded original game reloads offline, serves media ranges and starts a
     expect(media.status).toBe(206);expect(media.bytes).toBe(16);expect(media.range).toMatch(/^bytes 0-15\//);
     const api=await page.evaluate(()=>fetch('/api/ladder').then(async response=>({type:response.headers.get('Content-Type'),body:await response.text()})).catch(()=>null));
     expect(api?.type??'').not.toContain('text/html');
+    await openDeskSection(page,"custom-match");
     await page.locator('[data-mode=training]').click();
     await page.locator('#venue').selectOption('dome');
     await page.locator('#drill').selectOption('ten');

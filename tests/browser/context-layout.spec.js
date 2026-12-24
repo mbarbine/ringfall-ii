@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/context-layout.spec.js
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
@@ -37,6 +38,7 @@ test('Open Mat setup and live contextual moves remain reachable on narrow phones
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await settings(page);
+    await openDeskSection(page,"practice");
     await page.getByRole('button',{name:'Open Mat Practice',exact:true}).click();
     await expect(page.locator('#gym-choice')).toHaveValue('free-mount',{timeout:60000});
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
@@ -60,6 +62,7 @@ test('four-fighter HUD leaves the contextual row and expanded controls clear',as
   try{
     const page=await context.newPage();
     await settings(page);
+    await openDeskSection(page,"custom-match");
     await page.locator('[data-mode=tag]').click();
     await page.locator('#start').click();
     await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
@@ -76,6 +79,7 @@ test('four-fighter HUD leaves the contextual row and expanded controls clear',as
 
 test('short desktop shows contextual moves with More closed and separates the expanded tray',async({page},info)=>{
   await settings(page);
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode=training]').click();
   await page.locator('#drill').selectOption('mat');
   await page.locator('#start').click();

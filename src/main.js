@@ -11,6 +11,8 @@ import {gripPolicy} from "./grip-policy.js";
 import {gripSlamOption} from "./grip-movement-polish.js";
 import {movementV2Defaults as movementDefaults,movementV2Bounds as movementBounds,normalizeMovementTuning} from "./kinetic-movement.js";
 import {payableSlam} from "./simulation.js";
+import {installAdrenalineSettings,attachAdrenalineBadge} from "./adrenaline-ui.js";
+import "./adrenaline.css";
 import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
@@ -36,6 +38,7 @@ function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now(
 import {createOptionalFeedback} from "./optional-feedback.js";
 const optionalFeedback=createOptionalFeedback((channel,error)=>console.warn("FRWF optional feedback disabled for this card",channel,error));
 import {quickMatchOptions,waitForOpeningInput} from "./quick-match.js";
+import {installDeskNavigation,revealDeskSection,syncDeskPwa} from "./desk-navigation.js";
 import {surfaceImpactPolicy} from "./surface-impact.js";
 import {floorStrikePolicy} from "./strike-context.js";
 import {responsiveCombat,impactPaintGate,combatCredit,impactCredit,movingStrikePaint,exchangePaint} from "./combat-clock.js";
@@ -134,7 +137,7 @@ import {bindFloorPad,floorLayout} from "./prone-controls.js";
 import {groundRow} from "./ground-control-preview.js";
 import {rushRoute as earlyRunRoute} from "./breakneck.js";
 import {installSeedBook} from "./seed-book.js";
-import {royals,blockParty,royalRole} from "./royal-card.js";
+import {royals,blockParty,royalRole,royalPortraits} from "./royal-card.js";
 import {studio,installStudio,localRate} from "./ultra.js";
 import {makeReel,scenes,transport} from "./film-room.js";
 import {slamRate} from "./wear.js";
@@ -310,6 +313,8 @@ const settings={
   graphics:"auto",reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
   captions:true,entrances:false,stats:false,...storage.get("settings",{})
 };
+installAdrenalineSettings({document,anchor:$("kinetic-enabled").closest("details"),settings,
+  persist:()=>storage.set("settings",settings)});
 delete settings.commentary;
 settings.movementTuning=normalizeMovementTuning(settings.movementTuning);
 $("kinetic-enabled").checked=!!settings.movementTuning;
@@ -554,7 +559,7 @@ function updatePresentation(m,p,heat,clutch){
   padLabels.grapple.classList.toggle("on-target",!meter.hidden && (counter || !!lock && lock.owner!==seat));
   for(const key of ["punch","kick"])padLabels[key].classList.toggle("on-target",!!battle && !battle.out);
   const call=$("broadcast-call");
-  const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw"].includes(e.type));
+  const pick=m.events.findLast(e=>m.tick-e.t<115&&["signature","break","reversal","submission","escape","pressure","dive-hit","elimination","switch","throw","adrenaline"].includes(e.type));
   call.hidden=!settings.captions||!pick||!meter.hidden||m.options.mode==="training";
   if(!pick||pick.n===captionEvent)return;
   captionEvent=pick.n;
@@ -587,7 +592,7 @@ function fillRoster() {
   }
   updateCard();
 }
-const lines=[];
+const lines=[],adrenalineBadges=[];
 let dailyLog=storage.get("daily",null);
 function showDaily() {
   const card=dailyCard(selectedBase("player"));
@@ -620,12 +625,17 @@ function updateCard() {
   ]) {
     const f = fighters[selectedBase(field)];
     if (!f) continue;
-    const el = $("portrait-" + s);
     const role=royalRole(selectedDesign(field));
-    el.dataset.royal=role??"";
-    const url=role?"/portraits/royal-"+role+".webp":f.portrait?.url??"/archive/tournament-opening.png";
-    el.style.backgroundImage='url("'+url+'")';
-    el.style.backgroundPosition=role?"center 53%":f.portrait?.position??"center";
+    const portrait=role?royalPortraits[role]:f.portrait;
+    const name=selectedDesign(field)?.name??f.name;
+    for(const prefix of ["portrait-","quick-portrait-"]) {
+      const el=$(prefix+s);
+      el.dataset.royal=role??"";
+      el.style.backgroundImage='url("'+(portrait?.url??"/archive/tournament-opening.png")+'")';
+      el.style.backgroundPosition=portrait?.position??"center";
+      el.setAttribute("role","img");el.setAttribute("aria-label",name);
+    }
+    $("quick-name-"+s).textContent=name;
     $("bio-" + s).textContent =
       (role==="king"?"Royal powerhouse":role==="queen"?"Royal high flyer":motion[selectedDesign(field)?.motion ?? f.id].name) + " · " + f.signature;
   }
@@ -882,7 +892,7 @@ installStudio(storage,()=>{
   setImpactVolume(audioCtx,studio.hitMix);
   resetShot();
 });
-const rememberBooking=installSeedBook(storage,play);
+const rememberBooking=installSeedBook(storage,options=>play(options,null,null,null,null,{recordedBooking:true}));
 async function openReel(scene,shot){
   if(!scenes.includes(scene))return;
   const token=beginView();
@@ -1095,6 +1105,7 @@ function card(value = mode) {
     format: value === "brawl" ? "brawl" : $("format").value,
     venue: $("venue").value,
     mode: value === "brawl" ? "singles" : value,
+    ...(!["training","ground"].includes(value)?{adrenaline:{...settings.adrenaline}}:{}),
     ...(["singles","training","brawl"].includes(value)&&settings.movementTuning?{movementTuning:{...settings.movementTuning}}:{}),
     ...($("discipline").value!==""?{discipline:Number($("discipline").value)}:{}),
     difficulty: $("difficulty").value,
@@ -1104,6 +1115,7 @@ function card(value = mode) {
 }
 function hud(m) {
   lines.length=0;
+  adrenalineBadges.length=0;
   $("game").toggleAttribute("data-reduced",!!settings.reduced);
   $("daily-live").hidden=!campaign?.daily || !!ws || !!replay;
   $("race").hidden=!m.race;
@@ -1141,6 +1153,7 @@ function hud(m) {
       box.querySelector(".hud-tag").textContent+=" · ★ SECOND WIND";
     }
     lines.push(attachScore(box));
+    adrenalineBadges.push(attachAdrenalineBadge(box));
     $("fighters-hud").append(box);
   }
   $("venue-name").textContent =
@@ -1222,6 +1235,7 @@ function paintHud(m = match) {
     const el = $("fighters-hud").children[i];
     if (!el) return;
     lines[i]?.(p);
+    const boosted=adrenalineBadges[i]?.(m,p)??false;
     const defense=defenseBadge(m,p);
     const badge=el.querySelector(".defense-badge");
     if(badge.textContent!==defense){
@@ -1249,8 +1263,9 @@ function paintHud(m = match) {
     const meter=meters[1].parentElement,percent=String(Math.round(reserve*100));
     if(meter.getAttribute("aria-valuenow")!==percent){
       meter.setAttribute("aria-valuenow",percent);
-      meter.title="Stamina "+percent+"%";
     }
+    const staminaText=boosted?"Fatigue immunity active":"Stamina "+percent+"%";
+    if(meter.title!==staminaText){meter.title=staminaText;meter.setAttribute("aria-valuetext",staminaText);}
     // An opening hit often spends less than one point of health.
     const hp=m.version>=31 && p.hp>99 && p.hp<100?p.hp.toFixed(1):Math.ceil(p.hp);
     const condition=m.version>=39&&!p.eliminated?fighterCondition(p).caption:"";
@@ -1990,6 +2005,9 @@ async function play(
       focusUntil = 0;
       const {localMat,...gameOptions}=selected;
       const openRules=options.gymId===openRulesLesson.id&&!saved&&!titleRun&&!outing&&!branch;
+      if(!saved && !branch && !options.gymId && !presentation.recordedBooking &&
+          gameOptions.mode!=="training" && !Object.hasOwn(gameOptions,"adrenaline"))
+        gameOptions.adrenaline={...settings.adrenaline};
       // Fresh local cards opt in. Replays and branches use the setting
       // saved on their own match card, not the current game's default.
       if(!saved && !branch)Object.assign(gameOptions,{equipmentPolicy,traversal:meshPolicy,holdCorner:true});
@@ -2213,12 +2231,12 @@ function finish() {
     if (!campaign)
       actions.push([replay?.demo?"Try the switch":"Rematch", () => play(m.options.mode === "training" ? m.options :
         { ...m.options, seed: crypto.getRandomValues(new Uint32Array(1))[0],
-          reply:m.result.winner===0?story?.adjustment():undefined }, null, null, excursion)]);
+          reply:m.result.winner===0?story?.adjustment():undefined }, null, null, excursion,null,{recordedBooking:true})]);
     if(story && !campaign && !excursion && m.options.mode==="singles") {
       const rows=story.rows(m,m.players.map(displayName));
       actions.push(["Timeline",()=>{
         overlay("Match review","Turning points","",
-          [["Same seed",()=>play(m.options)],["Back to result",()=>restoreOverlay()]]);
+          [["Same seed",()=>play(m.options,null,null,null,null,{recordedBooking:true})],["Back to result",()=>restoreOverlay()]]);
         for(const row of rows){
           const line=document.createElement("span");
           line.style.display="block";
@@ -3024,8 +3042,27 @@ function quickMatch(force) {
   storage.set("lastOpening",opening);
   play({...options,opening,closeStart:true});
 }
-$("quick").onclick=()=>quickMatch();
+$("quick").onclick=()=>{
+  if(pwa&&!pwa.canNavigate()){revealDeskSection(document,"offline-play",{focus:true,scroll:true});return;}
+  quickMatch();
+};
 $("block-party").onclick=()=>play(blockParty(card("singles")));
+const deskNavigation=installDeskNavigation({
+  document,window,navigator,
+  canNavigate:()=>!pwa||pwa.canNavigate(),
+  roomKind:()=>mode,
+  describeSelection:kind=>{
+    const name=id=>$(id).selectedOptions[0]?.textContent??"";
+    return (kind==="online-tag"?name("player")+" + "+name("partner")+" vs "+name("opponent")+" + "+name("rival-partner"):
+      name("player")+" vs "+name("opponent"))+" · "+(venues[$("venue").value]?.name??"");
+  },
+  onRoomKind:kind=>deskPrefetch?.request(cardCast(kind==="online-tag"?"tag":"online")),
+  onCustomize:kind=>setMode(kind),
+  onHost:kind=>{setMode(kind);void online();},
+  onJoin:code=>{void online(code);},
+});
+if(modeButtons.some(button=>button.dataset.mode===requestedMode)||Object.hasOwn(drills,requestedDrill)||
+  [...$("format").options].some(option=>option.value===requestedFormat))deskNavigation.reveal("custom-match");
 
 // A featured booking supplies only normal singles options. Player one
 // takes the left corner and every input from the bell is theirs.
@@ -3165,7 +3202,10 @@ const gymGuideCue=g=>guideByLesson.get(g.lesson).cue(g.guide,match,input.aim.gua
 const gymGuidePartner=(g,m)=>guideByLesson.get(g.lesson).partner(g.guide,m);
 const observeGymGuide=(g,m,cmd)=>guideByLesson.get(g.lesson).observe(g.guide,m,cmd);
 const gymOptions=(lesson,localMat={})=>{
-  if(lesson===openRulesLesson)return {...card("singles"),mode:"singles",format:"standard",gymId:lesson.id};
+  if(lesson===openRulesLesson){
+    const {adrenaline:_,...practiceCard}=card("singles");
+    return {...practiceCard,mode:"singles",format:"standard",gymId:lesson.id};
+  }
   const options={ids:["chad","dale"],venue:"dome",seed:17,closeStart:true,opening:lesson.opening,
     mode:lesson.drill?"training":"singles",drill:lesson.drill,discipline:lesson.discipline,gymId:lesson.id};
   if(lesson===freeMountLesson){
@@ -3296,6 +3336,7 @@ pwa=attachPwa({
   production:import.meta.env.PROD,
   isIdle:()=>screen!=="game",
   isPlaying:()=>screen==="game"&&!paused,
+  onState:state=>syncDeskPwa(document,state),
   onUpdateLock:locked=>{
     document.querySelectorAll('[data-page="archive"]').forEach(button=>{button.disabled=locked;});
   },

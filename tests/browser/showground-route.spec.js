@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import {test,expect} from "@playwright/test";
 
 test("the showground tracks real walking distance, then the gate opens the real bout",async({page})=>{
@@ -7,6 +8,7 @@ test("the showground tracks real walking distance, then the gate opens the real 
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#close-help").click();
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   const coach=page.locator("#coach"),map=page.locator("#ground-map");
   await expect(coach).toContainText(/FRWF Arena · 9 m on foot/,{timeout:60000});

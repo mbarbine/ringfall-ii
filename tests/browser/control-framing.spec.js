@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/control-framing.spec.js
 import {test,expect} from '@playwright/test';
 import {readSourceIdentity} from './source-identity.mjs';
@@ -49,6 +50,7 @@ test('High detail Auto framing clears the actual ground controls and still lands
   await page.locator('#close-help').click();
   await expect(page.locator('#player')).toHaveValue('king');
   await expect(page.locator('#opponent')).toHaveValue('queen');
+  await openDeskSection(page,"custom-match");
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   await expect(page.locator('#range')).toContainText('m');

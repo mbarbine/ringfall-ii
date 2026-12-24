@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "received": "2026-12-24",
+  "provenance": "Photos supplied by the owner for the existing FRWF2 King and Queen selection portraits. Original upload bytes are retained; no external source or generated likeness is used.",
+  "assets": {
+    "king": {
+      "url": "/portraits/royal-king-photo.ccdb9cee49c3.avif",
+      "sha256": "ccdb9cee49c3bdd10097b7fbe5ac1ee3840c599a36f4016932ad1a29726f2b26",
+      "sourceFilename": "IMG_3879.avif",
+      "width": 980,
+      "height": 1226,
+      "position": "center 24%",
+      "fallback": "/portraits/royal-king.webp"
+    },
+    "queen": {
+      "url": "/portraits/royal-queen-photo.940de3193fbe.png",
+      "sha256": "940de3193fbe6c60db95afe24eef760ec268bbdb06d6f68754866507d73c498f",
+      "sourceFilename": "67A0BC84-B1B1-4C18-995E-654916A3B447.png",
+      "width": 214,
+      "height": 300,
+      "position": "center 35%",
+      "fallback": "/portraits/royal-queen.webp"
+    }
+  }
+}

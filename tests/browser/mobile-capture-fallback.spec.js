@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import {test,expect} from "@playwright/test";
 
 test.use({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
@@ -9,6 +10,7 @@ test("interrupted mobile modifier releases clear the controls without swallowing
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#close-help").click();
+  await openDeskSection(page,"practice");
   await page.getByRole("button",{name:"Learn your first exchange"}).click();
   await expect(page.locator("#gym-line")).toContainText("Move with the stick",{timeout:60000});
   const result=await page.evaluate(()=>{

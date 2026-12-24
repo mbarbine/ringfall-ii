@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/visual-action-qualification.spec.js
 import {test,expect} from "@playwright/test";
 import {moveAt,currentRules} from "../../src/league.js";
@@ -6,6 +7,7 @@ for(const [key,act,kind] of [["j","punch","P"],["k","kick","K"]]){
   test("ten deliberate "+act+" edges produce ten distinct presented attempts",async({page},info)=>{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto("/?visualAudit=1&gameplayEvidence=1");
+    await openDeskSection(page,"custom-match");
     await page.locator("[data-mode=training]").click();
     await page.locator("#drill").selectOption("timing");
     await page.locator("#controls").click();

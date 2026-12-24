@@ -1,4 +1,5 @@
 import {jumpFrom} from "./free-climb.js";
+import {initializeAdrenaline,advanceAdrenaline,settleAdrenaline,resetAdrenalineReserve} from "./adrenaline.js";
 import {aiming} from "./support-map.js";
 import {freeClimb,freePolicy,meshPolicy,originalMesh,startPull,pullStep,loadSupport,recoilStep,clearSupports,traversalPolicy,traversal,climbOffer,mount,climbInput,scaleStep,launchClear,canPull,dropFromSupport,chooseClimb,chainOptions,riseAt} from "./climb.js";
 import {ringside,ringsidePolicy,sections,stageSections} from "./ringside-kit.js";
@@ -282,6 +283,7 @@ export function createMatch(options = {}) {
     limit: HZ * timeLimit(format, mode, rules),
   };
   const movementTuning=["singles","training"].includes(mode)?normalizeMovementTuning(options.movementTuning):null;
+  initializeAdrenaline(match,options.adrenaline);
   if(movementTuning)match.options.movementTuning=movementTuning;
   if(["singles","training"].includes(mode) && options.portableStrikes===portableStrikePolicy)
     match.options.portableStrikes=portableStrikePolicy;
@@ -620,6 +622,7 @@ function awardFall(m, winner, method) {
       falls: p.falls,
     });
   }
+  resetAdrenalineReserve(m);
   m.pin = null;
 }
 function qualify(m, f, type) {
@@ -4450,6 +4453,7 @@ function betweenFalls(m) {
       if(m.version>=31)cancelPresses(p,m.tick,"round");
       return resetActionHistory(m,p,{...makeFighter(p.id, p.slot, 2, p.design), scout, wear, fabric, hits, blocks, falls});
     });
+    resetAdrenalineReserve(m);
     m.objects = m.objects.map(o => o.flight ? {...o, flight:null} : o);
   }
   if (age >= fallBreak) m.intermission = null;
@@ -4529,11 +4533,12 @@ function tickMatch(m,commands,freeMount,openRules=false) {
     const result=advanceMatch(m,commands,freeMount,openRules);
     recordDamage(m,serial);
     return result;
-  } finally {clearExchange(m);finishActions(m);}
+  } finally {settleAdrenaline(m);clearExchange(m);finishActions(m);}
 }
 function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
   if (m.phase !== "live") return;
   m.tick++;
+  advanceAdrenaline(m,emit);
   beginActions(m);
   if (m.intermission) {
     objectTick(m,objectAPI,{damage:false});

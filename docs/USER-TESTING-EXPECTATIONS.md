@@ -4,6 +4,8 @@ Prepared for Michael Barbine, December 22, 2026; revised December 24, 2026. Refe
 
 The December 23 PWA addendum is U18. Its final candidate SHA and offline build identity must be supplied with the engineering handoff; the earlier reference above does not claim to contain or qualify that addition.
 
+The December 24 fast-entry and adrenaline additions are U19 and U20. Their implementation and exact-source evidence are described in [the scoped guide](FAST-PLAY-AND-ADRENALINE.md) and [batch receipt](evidence/fast-play-adrenaline-2026-12-24.md). They do not qualify the earlier reference or invite a full user pass.
+
 ## What I must finish before asking you to test
 
 I expect the game to perform the action you deliberately requested, show the whole movement, make contact where the result says it made contact, give the other wrestler the appropriate response, and return control cleanly. A successful event counter with a frozen, sliding or disconnected body fails that expectation.
@@ -18,7 +20,7 @@ Before each session record candidate SHA/build, URL, rules, device, OS, browser,
 
 Use **Controls → Graphics → High detail** for the visual baseline, at **1×**. Record your actual normal configuration as a second baseline if it differs. Keep resolution, animation diversity, effects, crowd and geometry unchanged between performance comparisons. Existing software-browser tests often select Performance; those results do not establish this quality-preserving baseline. Measure with capture off, then repeat separately with video for visual evidence. Slow playback is for inspecting a failure after the normal-speed run.
 
-Unless a case says otherwise: choose **Your wrestler: Chad**, **Opponent: Dale**, **Venue: FRWF Arena**, neutral stick, fresh stamina, and keep **More closed**. In Training camp, choose the named drill and press **Start drill**. For customized ordinary play, choose **One on one** and press **Enter the ring**. **Quick match** uses its own normal singles setup in FRWF Arena; it does not test an advanced venue selection. These paths and drills come from the [live menu](https://github.com/mbarbine/plathorm-FRWF-2/blob/8db1a4735285e61f1b13c84ad4c411278d6f1882/index.html) and [venue/drill registry](https://github.com/mbarbine/plathorm-FRWF-2/blob/8db1a4735285e61f1b13c84ad4c411278d6f1882/src/league.js).
+Unless a case says otherwise: expand **Customize match**, choose **Your wrestler: Chad**, **Opponent: Dale**, **Venue: FRWF Arena**, neutral stick, fresh stamina, and keep **More closed**. In Training camp, choose the named drill and press **Start drill**. For customized ordinary play, choose **One on one** and press **Enter the ring**. **Play now** (the existing Quick match route) uses normal singles in FRWF Arena; it does not test an advanced venue selection. Expand **Practice** for its named clinic/Gym buttons and **More ways to play** for Wild Card, Open Rules Exhibition, Royal block party and Film room. The [current entry guide](FAST-PLAY-AND-ADRENALINE.md) and [venue/drill registry](../src/league.js) identify these routes.
 
 For each repetition record **pass**, **fail**, or **not run**. Count visible attempts separately from hits, blocks, misses and interruptions. A legal miss is not a lost input. A rejected supposedly eligible press requires investigation. Do not repeatedly press until a result appears and then count the case as passed.
 
@@ -40,7 +42,7 @@ Custom bindings take precedence. Controller labels above use the standard gamepa
 
 ### U01 — Loading, first input and sustained play (F00, F01, F09)
 
-Open the homepage in a fresh tab, wait five seconds, choose Chad/Dale, then **Quick match**. Repeat once immediately after landing and once from a warm homepage. Record landing-to-ready and click-to-first-controllable-frame times. The homepage must remain usable while preparation runs; loading must not spill into a frozen first exchange or missing character/arena assets.
+Open the homepage in a fresh tab, wait five seconds, choose Chad/Dale under **Customize match**, then **Play now**. Repeat once immediately after landing and once from a warm homepage. Record landing-to-ready and click-to-first-controllable-frame times. The homepage must remain usable while preparation runs; loading must not spill into a frozen first exchange or missing character/arena assets.
 
 After entering, perform four blocks of eight single presses: **K, J, K, J, K, J, K, J** in each block. That is **4 × 8 = 32 presses**, initially about 250 ms apart. If knocked down, use the displayed recovery actions and resume the standing sequence after recovery. Every block must leave the clock and both wrestlers advancing. Record the exact last input if movement stops while audio continues. This delivery stress case does not require every rapid press to land.
 
@@ -251,6 +253,24 @@ These expectations retain the global engineering handoff and separate physical-d
 
 For each failure retain the U18 letter, exact visible label, source/target build when relevant, installed versus tab mode, network state, download counts, number/state of other FRWF2 windows, and the last deliberate action. Capture before/after screenshots for installation/layout/storage; retain a short clip for input, focus or unexpected navigation. Do not clear all site data to conceal a migration failure. A lost save, interrupted live match, mixed-version asset, false offline-ready claim or automatic reload reopens F09/F10 and stops the affected case.
 
+### U19 — Immediate play, invitations and retained options (F09)
+
+Open a fresh homepage at desktop width and at 390 CSS pixels. Both **Play now** and **Play with friends**, the current pairing, and the supplied King/Queen portraits must be visible without expanding setup. Activate Play now once: one normal local singles match with the displayed pair, normal difficulty and FRWF Arena. Preserve the existing first-play/freeze evidence from U01; a readable landing page does not qualify sustained combat.
+
+Return to the desk. Expand Customize match and confirm every mode, venue, rule and wrestler choice remains. Change the pair, close the section and check the compact pairing. Expand Practice and More ways to play, and activate the same existing routes named by the earlier cases. Open a saved matchup link in a fresh tab, then change to another shared matchup hash in the same tab: its actual saved card must be exposed and retain its rules.
+
+Open Play with friends. Create a two-player room, then separately a four-player Tornado Tag room with deliberate cast/venue selections. One deliberate submit must create one booking. On a second named client, paste the invite and press Enter: join the existing room once, with the expected seat and booked rules. An invalid or foreign-site link shows a readable error. Offline or pending-update admission cannot create a room or silently discard the route. Native Escape closes the menu and returns focus; the phone menu stays inside the viewport and touch targets remain reachable.
+
+### U20 — Once-per-match adrenaline and tuning (F04, F05, F08, F09)
+
+Before the invited pass, engineering supplies the ordinary-input recording and the exact candidate. The default recording begins Chad/Dale at normal health/reserve, uses seed 1 and brawl rules, earns activation at tick 2270 and expires at tick 2870. Watch it at 1× and the normal full-quality settings. The named wrestler's **Adrenaline** badge must count down, full effective reserve must stay available, and the opponent's health, actual hits, knockdowns and injuries must continue reflecting combat. At expiry the badge disappears and preserved fatigue returns; there must be no permanent stamina refill or second activation.
+
+Engineering boundary checks must independently cover both seats: exactly 25 health qualifies while 25.001 does not; exactly 75% fatigue qualifies while less does not; opposing health of exactly 50 qualifies while 49.999 does not. Repeat with the opposing wrestler exhausted and fresh. Both must behave identically for eligibility. In tag, a healthy teammate cannot qualify the trailing wrestler. The random wait advances only during eligible match time, all criteria are checked again at activation, and one allowance spans all wrestlers and scored falls. Rematch resets the allowance.
+
+Open **Controls → Adrenaline boost · match rules**. Change duration to 12.5 seconds, health to 20%, fatigue to 80%, opposing health to 65% and maximum wait to 1.5 seconds. Disable the feature, reload, and confirm all values and the disabled state persist. Restore defaults and reload again. New local bookings and private host bookings must retain the selected policy; a guest cannot replace it. Ranked bookings use the server defaults. Existing replays, saved matchup links and scripted practice remain on their own recorded policy. Pause during a local boost: the countdown and match must stop together and resume together. Physical device and WAN observation remain separate engineering evidence.
+
+Record the recipient, preactivation health and fatigue, opposing health, activation/expiry ticks, visible countdown, source card, settings, seat, device, result and any disagreement. Do not edit live state to make a user result appear, and do not treat a naturally ineligible match as a missed trigger.
+
 ## Case checklist
 
 Use this checklist only after every engineering batch has reached the global handoff gate. Leave the user-result column blank until the invited pass; a blank cell is not approval.
@@ -275,6 +295,8 @@ Use this checklist only after every engineering batch has reached the global han
 | U16 | Motion, cinema, blood, sound and haptics | |
 | U17 | Devices, layouts, modes, saves and online | |
 | U18 | Installation, complete offline play, storage and safe updates | |
+| U19 | Fast entry, supplied portraits, invitations and retained options | |
+| U20 | Adrenaline eligibility, duration, fatigue restoration, tuning and room/replay parity | |
 
 ## Complete move accounting
 

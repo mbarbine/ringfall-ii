@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/game-focus.spec.js
 import {test,expect} from '@playwright/test';
 import {readSourceIdentity} from './source-identity.mjs';
@@ -83,6 +84,7 @@ async function startQuick(page,trace){
   await page.locator('#graphics').selectOption('performance');
   await page.locator('#entrances').uncheck();
   await page.locator('#close-help').click();
+  await openDeskSection(page,"custom-match");
   await page.locator('#player').selectOption('chad');
   await page.locator('#opponent').selectOption('dale');
   await page.locator('#quick').click();
