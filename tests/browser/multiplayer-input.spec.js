@@ -81,7 +81,8 @@ test('desktop host and mobile guest can both attack through independent v4 conne
   const guestContext=await browser.newContext({baseURL,viewport:{width:390,height:844},deviceScaleFactor:1,
     isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
   const guest=await guestContext.newPage(),hostRoom=observeRoom(host),guestRoom=observeRoom(guest);
-  const results=[];
+  const results=[],focusSessions=[];
+  const focusBackend={browser:browser.browserType().name(),forcedFocusDisabledFor:[]};
   try {
     await host.goto('/?mode=online#custom-match');
     await quality(host);
@@ -91,13 +92,24 @@ test('desktop host and mobile guest can both attack through independent v4 conne
     await host.locator('#start').click();
     await expect(host.locator('#overlay-title')).toHaveText('Waiting for opponent',{timeout:30000});
     const invite=await host.locator('#overlay-text').innerText();
-    // Opening help releases held controls through the real lobby connection.
-    await host.locator('#controls').click();
-    await host.getByRole('button',{name:'Back',exact:true}).click();
-    await expect.poll(()=>hostRoom.inputOrder.some(row=>row.neutral),{timeout:10000}).toBe(true);
+    // The waiting overlay appears before the socket is admitted.
+    await expect.poll(()=>hostRoom.seat,{timeout:10000}).toBe(0);
+    // Remove Playwright's forced-focus override before exercising real tab focus.
+    for(const [name,page] of [['host',host],['guest',guest]]) {
+      const session=await page.context().newCDPSession(page);
+      focusSessions.push(session);
+      await session.send('Emulation.setFocusEmulationEnabled',{enabled:false});
+      focusBackend.forcedFocusDisabledFor.push(name);
+    }
+    // A real focus change must release controls before the guest joins.
+    await host.bringToFront();
+    const beforeBlur=hostRoom.inputOrder.length;
+    await guest.bringToFront();
+    await expect.poll(()=>hostRoom.inputOrder.slice(beforeBlur).some(row=>row.neutral),{timeout:10000}).toBe(true);
     await guest.goto('/');
     await quality(guest);
     await guest.goto(invite);
+    await host.bringToFront();
     await expect(host.locator('#overlay')).toBeHidden({timeout:60000});
     expect(hostRoom.seat).toBe(0);expect(hostRoom.protocol).toBe('4');
     // A ready host must retain the first edge while the phone is still loading.
@@ -128,8 +140,9 @@ test('desktop host and mobile guest can both attack through independent v4 conne
   }finally{
     await info.attach('two-seat-input-decisions',{body:JSON.stringify({source:readSourceIdentity(),
       scope:'Real local Worker, independent browser contexts, native keyboard and emulated mobile touch. No native GPU or physical phone claim.',
-      results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
+      focusBackend,results,host:{seat:hostRoom.seat,protocol:hostRoom.protocol,sent:hostRoom.sent,inputOrder:hostRoom.inputOrder,decisions:hostRoom.decisions,errors:hostRoom.errors,transport:hostRoom.transport,samples:hostRoom.samples,lastFrames:hostRoom.lastFrames},
       guest:{seat:guestRoom.seat,protocol:guestRoom.protocol,sent:guestRoom.sent,inputOrder:guestRoom.inputOrder,decisions:guestRoom.decisions,errors:guestRoom.errors,transport:guestRoom.transport,samples:guestRoom.samples,lastFrames:guestRoom.lastFrames}},null,2),contentType:'application/json'});
+    await Promise.allSettled(focusSessions.map(session=>session.detach()));
     await guestContext.close();
   }
 });
