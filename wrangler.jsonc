@@ -7,6 +7,19 @@
   "routes": [{ "pattern": "frwf2.ja1.io", "custom_domain": true }],
   "ai": { "binding": "AI" },
   "compatibility_date": "2026-12-01",
+  // Keep source-map uploads opt-in while enabling invocation diagnostics.
+  "upload_source_maps": false,
+  "observability": {
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "invocation_logs": true,
+      "persist": true,
+    },
+    "traces": { "enabled": false },
+    "issues": { "enabled": false },
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -22,6 +35,7 @@
     ],
   },
   "previews": {
+    "observability": { "logs": { "enabled": false }, "traces": { "enabled": false }, "issues": { "enabled": false } },
     "version_metadata": { "binding": "CF_VERSION_METADATA" },
     "durable_objects": {
       "bindings": [
@@ -35,6 +49,7 @@
   },
   "env": {
     "local": {
+      "observability": { "logs": { "enabled": false }, "traces": { "enabled": false }, "issues": { "enabled": false } },
       "name": "plathorm-frwf-2-local",
       "routes": [],
       "triggers": { "crons": [] },
