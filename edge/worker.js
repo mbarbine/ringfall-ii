@@ -18,6 +18,7 @@ import { packFrame, publicFrame } from "../src/broadcast.js";
 import { fighters, venues } from "../src/league.js";
 import { captureLimit, intentCaptureLimit, enqueuePress, inputReceipt, cancelPresses } from "../src/command-queue.js";
 import {smallJSON,smallText} from "./request.js";
+import {normalizeTelemetryRecord,telemetryMaxBytes} from "./telemetry-policy.js";
 import {admission,requestSource,admissionLimits} from "./admission.js";
 import {roomRules} from "./room.js";
 import {historicalDirectActions} from "../src/archive/room-input.js";
@@ -57,8 +58,17 @@ export default {
     }
     if(url.pathname==="/api/fight-lab/telemetry") {
       if(request.method==="GET")return lab(env).fetch("https://lab/telemetry");
-      if(request.method==="POST")return lab(env).fetch("https://lab/telemetry",{
-        method:"POST",body:await request.text()});
+      if(request.method==="POST") {
+        if(request.headers.get("origin")!==url.origin)return reply({error:"Use the game origin"},403);
+        const body=await smallJSON(request,telemetryMaxBytes);
+        if(body.error)return body.error;
+        const record=normalizeTelemetryRecord(body.value);
+        if(!record)return reply({error:"Invalid telemetry record"},400);
+        const allowed=await admission(env,{action:"consume",kind:"telemetry",source:await requestSource(request)});
+        if(!allowed.ok)return allowed;
+        return lab(env).fetch("https://lab/telemetry",{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(record)});
+      }
       return reply({error:"GET or POST required"},405);
     }
     if (url.pathname === "/api/release") {

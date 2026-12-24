@@ -51,7 +51,9 @@ test("the worker measures full matches and can replay the selected exchange from
 test("cold start schedules one alarm, duplicate and stale scheduled deliveries cannot replace a card",async()=>{
   const data=new Map();let alarm,calls=0;
   const worker=new FightLab({storage:{
-    get:async k=>data.get(k),put:async(k,v)=>{data.set(k,v);},
+    get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{
+      for(const [key,value] of typeof k==="string"?[[k,v]]:Object.entries(k))data.set(key,structuredClone(value));
+    },
     getAlarm:async()=>alarm??null,setAlarm:async n=>{alarm=n;calls++}
   }});
   const read=async()=> (await worker.fetch(new Request("https://lab/current"))).json();

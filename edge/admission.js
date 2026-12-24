@@ -4,7 +4,8 @@
 export const admissionName="admission-v1";
 export const admissionLimits=Object.freeze({rooms:128,sourceRooms:16,windows:4096,
   leaseMs:45*60*1000,room:{count:24,ms:10*60*1000},queue:{count:180,ms:60000},
-  connect:{count:180,ms:60000},design:{count:24,ms:60*60*1000}});
+  connect:{count:180,ms:60000},design:{count:24,ms:60*60*1000},
+  telemetry:{count:30,ms:60*60*1000}});
 const reply=(data,status=200,retry=0)=>Response.json(data,{status,
   headers:{"Cache-Control":"no-store",...(retry?{"Retry-After":String(retry)}:{})}});
 const uuid=value=>typeof value==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);

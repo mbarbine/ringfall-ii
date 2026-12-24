@@ -6,6 +6,8 @@
 // is unavailable or off-shape. Generated text is presentation only.
 import { personaCard, buildPersonaPrompt, templatePersona,
   buildRecapPrompt, templateRecap } from "../src/persona-forge.js";
+import { optionalAiRun } from "./optional-ai.js";
+import { fighters } from "../src/league.js";
 
 const DAY = 86400000;
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
@@ -16,7 +18,7 @@ const validText = (text) =>
 async function generate(env, prompt, fallback) {
   try {
     if (env?.AI) {
-      const result = await env.AI.run(MODEL, {
+      const result = await optionalAiRun(env.AI, MODEL, {
         messages: [
           { role: "system", content: prompt.system },
           { role: "user", content: prompt.user },
@@ -31,28 +33,38 @@ async function generate(env, prompt, fallback) {
   return { text: fallback, source: "Playbook" };
 }
 
-async function cached(env, storage, key, make) {
+const pendingNotes = new WeakMap();
+async function cached(storage, key, make) {
   const prior = await storage.get(key);
   if (prior?.until > Date.now()) return prior.note;
-  const note = await make();
-  await storage.put(key, {
-    until: Date.now() + (note.source === "Workers AI" ? 7 * DAY : 60000),
-    note,
-  });
-  return note;
+  let pending = pendingNotes.get(storage);
+  if (!pending) pendingNotes.set(storage, pending = new Map());
+  if (!pending.has(key)) {
+    const job = (async () => {
+      const note = await make();
+      await storage.put(key, {
+        until: Date.now() + (note.source === "Workers AI" ? 7 * DAY : 60000),
+        note,
+      });
+      return note;
+    })().finally(() => pending.delete(key));
+    pending.set(key, job);
+  }
+  return pending.get(key);
 }
 
 export async function forgePersona(env, storage, id) {
+  if(typeof id!=="string" || !Object.hasOwn(fighters,id))return null;
   const card = personaCard(id);
   if (!card) return null;
-  const note = await cached(env, storage, "persona/" + id, () =>
+  const note = await cached(storage, "persona/" + id, () =>
     generate(env, buildPersonaPrompt(card), templatePersona(card)));
   return { ...note, card };
 }
 
 export async function forgeRecap(env, storage, record, stamp) {
   if (!record) return null;
-  const note = await cached(env, storage, "recap/" + stamp, () =>
+  const note = await cached(storage, "recap/" + stamp, () =>
     generate(env, buildRecapPrompt(record), templateRecap(record)));
   return { ...note, stamp };
 }
