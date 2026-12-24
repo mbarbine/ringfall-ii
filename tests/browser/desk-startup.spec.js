@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import { test, expect } from "@playwright/test";
 
 const entry = /\/(?:assets\/index-[\w-]+|src\/main)\.js(?:\?.*)?$/;
@@ -16,6 +17,7 @@ async function verifyDesk(page) {
       await image.decode();
     });
   }
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode="tag"]').click();
   await expect(page.locator("#partner")).toBeVisible();
   await page.locator("#player").selectOption("chad");
@@ -65,6 +67,7 @@ test("restricted browser features still allow wrestler selection and a playable 
   });
   await page.goto("/");
   await verifyDesk(page);
+  await openDeskSection(page,"custom-match");
   await page.locator('[data-mode="singles"]').click();
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");

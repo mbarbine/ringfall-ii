@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import {expect,test} from "@playwright/test";
 
 test("the Counter clinic teaches actual defensive openings and two different replies",async({page})=>{
@@ -7,6 +8,7 @@ test("the Counter clinic teaches actual defensive openings and two different rep
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#close-help").click();
+  await openDeskSection(page,"practice");
   await page.getByRole("button",{name:"Practice counters"}).click();
   const cue=page.locator("#gym-line"),quick=page.locator("#gym-quick");
   await expect(cue).toContainText("Round 1/2",{timeout:60000});

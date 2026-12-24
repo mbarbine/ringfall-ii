@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/arena-context-actions.spec.js
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
@@ -62,6 +63,7 @@ async function healthy(page,log){
 }
 async function start(page,drill='timing'){
  await page.goto('/?mode=training&drill='+drill+'&gameplayEvidence=1&visualAudit=1');
+ await openDeskSection(page,"custom-match");
  await page.locator('#venue').selectOption('dome');
  await page.locator('#player').selectOption('chad');
  await page.locator('#opponent').selectOption('dale');

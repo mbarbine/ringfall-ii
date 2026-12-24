@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/gamepad-stall.spec.js
 import {test,expect} from "@playwright/test";
 
@@ -16,6 +17,7 @@ test("a 60 ms controller pulse starts once during a paint stall and finishes aft
   });
   try {
     await page.goto("/");
+    await openDeskSection(page,"custom-match");
     await page.locator("[data-mode=training]").click();
     if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
       await page.locator("#controls").click();

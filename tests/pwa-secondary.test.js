@@ -6,6 +6,7 @@ import vm from "node:vm";
 import {readFile} from "node:fs/promises";
 import {MessageChannel} from "node:worker_threads";
 import {createPwaController} from "../src/pwa.js";
+import {syncDeskPwa} from "../src/desk-navigation.js";
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -376,7 +377,7 @@ async function mainNavigationFixture() {
   registration.active=worker;registration.waiting=null;registration.installing=null;
   const env={window,document,navigator:{serviceWorker,onLine:true},MessageChannel,
     setTimeout:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
-  const context=vm.createContext({document,$:id=>nodes.get(id),location:window.location,pwa:null,
+  const context=vm.createContext({document,$:id=>nodes.get(id),location:window.location,pwa:null,syncDeskPwa,
     screen:"desk",paused:false,showing:null,updateGraphicsNotice(){},
     attachPwa:options=>{assert(options.mount);return controller=createPwaController({...options,env});},
     leave:()=>context.switchPage("desk"),fetch:async()=>{archiveLoads++;return {json:async()=>[]};}});

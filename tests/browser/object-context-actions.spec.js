@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/object-context-actions.spec.js
 import {test,expect} from '@playwright/test';
 import {readSourceIdentity} from './source-identity.mjs';
@@ -75,6 +76,7 @@ async function capture(page,info,name,log,detail){
 async function start(page){
   // This drill ends on a cover, not on either of the object contacts below.
   await page.goto('/?mode=training&drill=throw&gameplayEvidence=1&visualAudit=1');
+  await openDeskSection(page,"custom-match");
   await page.locator('#venue').selectOption('yard');
   await page.locator('#player').selectOption('chad');
   await page.locator('#opponent').selectOption('dale');

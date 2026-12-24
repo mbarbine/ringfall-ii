@@ -1499,47 +1499,77 @@ dialog p {
   }
 }
 
-/* Release 0.5.1: keep the first decision simple; advanced choices follow. */
-#desk .hero {min-height:clamp(300px,36vw,440px);}
-#desk .hero-copy {max-width:100%;}
-.hero-actions {display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
-.hero-actions a {display:inline-flex; align-items:center; min-height:44px; padding:10px 16px; border:1px solid #a09b8e; color:#f5f0e5; text-decoration:none; font-weight:750; background:#191917b8;}
-.hero-actions a:hover {background:#39342d;}
-.hero-actions :is(a,button):focus-visible {outline:3px solid var(--gold); outline-offset:3px;}
-.quick-description {color:#e3dfd5; font-size:13px; margin:14px 0 0;}
-#custom-match,#practice {scroll-margin-top:16px;}
-.desk-secondary {padding-top:18px; padding-bottom:28px; border-top:1px solid var(--line);}
-.desk-secondary h2 {font-size:clamp(23px,2.4vw,34px); margin:0 0 12px;}
-.desk-secondary p {color:var(--mute); margin:0 0 14px;}
-.desk-actions {display:flex; flex-wrap:wrap; gap:10px;}
-.desk-actions button {min-height:44px; padding:10px 14px;}
-@media (max-width:550px) {
-  #desk .hero h1 {font-size:clamp(44px,12vw,70px);}
-  #desk .hero-copy {padding:28px 5vw 38px;}
-  .hero-actions .primary {flex-basis:100%; min-height:48px;}
-  .hero-actions a {flex:1; justify-content:center; padding-inline:8px;}
-}
-
-/* First screen: one obvious play action, with the full desk below it. */
-#desk .hero {min-height:max(340px,calc(100svh - 70px));}
+/* Keep immediate play and an invite in the first screen; the complete desk is one disclosure away. */
+#desk .hero {min-height:clamp(390px,62svh,620px);}
 #desk .hero:after {background:linear-gradient(90deg,#101113f5 0%,#101113eb 26%,#101113a8 58%,#10111326 100%),linear-gradient(0deg,#101113c9,transparent 25%);}
-#desk .hero-copy {box-sizing:border-box;width:min(100%,740px);padding:clamp(24px,5vw,72px);}
-#desk .hero h1 {font-size:clamp(48px,8vw,120px);letter-spacing:-.075em;line-height:1;}
-#desk .hero .subhead {font-size:clamp(20px,2.4vw,32px);font-weight:650;margin:16px 0 32px;}
-#desk .hero-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,440px);gap:10px;}
-#desk .hero-actions #quick {grid-column:1/-1;justify-content:space-between;min-height:60px;font-size:19px;border-radius:8px;padding:16px 22px;}
-#desk .hero-actions a {justify-content:center;text-align:center;border-color:#ffffff32;background:#141516a8;border-radius:8px;font-size:14px;}
-#desk .hero-actions a:hover {background:#ffffff1d;}
-#desk .quick-description {margin-top:16px;color:#b9b7b1;}
+#desk .hero-copy {box-sizing:border-box;width:min(100%,800px);padding:clamp(24px,4vw,60px);}
+#desk .hero h1 {font-size:clamp(48px,7.5vw,110px);letter-spacing:-.075em;line-height:1;}
+#desk .hero .subhead {font-size:clamp(20px,2.4vw,30px);font-weight:650;margin:14px 0 22px;}
+#desk .hero-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,560px);gap:10px;}
+#desk .hero-actions button {display:flex;align-items:center;justify-content:center;min-height:58px;padding:14px 18px;border:1px solid #ffffff45;border-radius:8px;font-size:17px;font-weight:800;}
+#desk .hero-actions #quick {justify-content:space-between;border-color:#ff8767;}
+#desk .hero-actions #play-friends {color:var(--paper);background:#1b2023d9;}
+#desk .hero-actions #play-friends:hover {background:#353b3d;}
+#desk .hero-actions button:focus-visible,.hero-links a:focus-visible {outline:3px solid var(--gold);outline-offset:3px;}
+#desk .quick-description {margin:14px 0 0;color:#c6c3bb;font-size:13px;}
+.hero-links {display:flex;flex-wrap:wrap;gap:22px;margin-top:16px;}
+.hero-links a {display:inline-flex;align-items:center;min-height:44px;color:#e9e3d7;font-size:14px;text-underline-offset:4px;}
+.quick-pair {display:flex;align-items:center;gap:16px;margin:0 0 22px;width:min(100%,560px);}
+.quick-fighter {display:flex;align-items:center;gap:10px;min-width:0;flex:1;}
+.quick-portrait {display:block;flex:none;width:48px;height:58px;background:#393832 center/cover;border:1px solid #a79a7e70;border-radius:6px;}
+.quick-fighter strong {font-size:14px;line-height:1.25;color:#f2ecdd;}
+.quick-pair > span {color:#bcb4a5;font-size:11px;font-weight:800;}
 #desk .photo-credit {opacity:.55;}
+.desk-disclosure {padding:0 5vw;border-top:1px solid var(--line);scroll-margin-top:12px;}
+.desk-disclosure > summary {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px;row-gap:5px;list-style:none;min-height:82px;padding:18px 0;cursor:pointer;box-sizing:border-box;}
+.desk-disclosure > summary::-webkit-details-marker {display:none;}
+.desk-disclosure > summary > span {font-size:clamp(20px,2.3vw,29px);font-weight:800;letter-spacing:-.035em;}
+.desk-disclosure > summary > small {grid-column:1;color:var(--mute);font-size:13px;line-height:1.4;}
+.desk-disclosure > summary:after {content:"+";grid-column:2;grid-row:1/3;font-size:28px;font-weight:400;color:var(--gold);}
+.desk-disclosure[open] > summary:after {content:"−";}
+.desk-disclosure > summary:focus-visible {outline:3px solid var(--gold);outline-offset:3px;}
+.desk-disclosure[data-notice] > summary > small {color:var(--gold);}
+.desk-disclosure-body {padding:4px 0 28px;}
+#custom-match .section-head > div {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;}
+.desk-actions {display:flex;flex-wrap:wrap;gap:10px;}
+.desk-actions button {min-height:44px;padding:10px 14px;}
+#offline-play #pwa-panel {margin:0 0 28px;}
+#friends-panel {box-sizing:border-box;width:min(92vw,540px);max-height:90svh;overflow:auto;border-radius:12px;}
+.friends-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;}
+.friends-heading h2 {font-size:30px;letter-spacing:-.04em;margin:0;}
+#friends-close {width:44px;min-height:44px;flex:none;font-size:25px;}
+#friends-panel p {line-height:1.45;color:#c9c5ba;font-size:14px;}
+#friends-panel label {font-size:14px;font-weight:750;margin-bottom:8px;}
+#friends-panel select,#friend-code {min-height:44px;font-size:15px;}
+#friend-host-form {display:grid;gap:8px;}
+#friends-selection {margin:2px 0 4px;}
+#friend-host {width:100%;min-height:48px;}
+#friend-customize {min-height:44px;text-decoration:underline;text-underline-offset:3px;}
+#friend-join-form {margin-top:22px;padding-top:22px;border-top:1px solid var(--line);}
+.friends-join {display:flex;gap:8px;}
+#friend-code {box-sizing:border-box;min-width:0;flex:1;padding:10px;border:1px solid #797264;border-radius:4px;background:#141614;color:var(--paper);}
+#friend-join {min-height:44px;white-space:nowrap;padding:10px 14px;}
+#friends-status {margin:14px 0 0;color:var(--gold)!important;}
+#friends-status:empty {display:none;}
+#friends-panel :is(button,input,select):focus-visible {outline:3px solid var(--gold);outline-offset:2px;}
 @media(max-width:550px){
-  #desk .hero {min-height:max(340px,calc(100svh - 94px));}
+  #desk .hero {min-height:490px;}
   #desk .hero:after {background:linear-gradient(90deg,#101113f5,#101113a0),linear-gradient(0deg,#101113,transparent 45%);}
-  #desk .hero-copy {padding:24px 5vw 48px;}
+  #desk .hero-copy {padding:26px 5vw 30px;}
   #desk .hero .eyebrow {font-size:10px;letter-spacing:.07em;}
   #desk .hero h1 {font-size:clamp(44px,12vw,68px);}
-  #desk .hero-actions {width:100%;}
+  #desk .hero-actions {width:100%;grid-template-columns:1fr;}
+  #desk .hero-actions button {min-height:52px;}
   #desk .photo-credit {display:none;}
+  .quick-pair {gap:10px;}
+  .quick-fighter {gap:8px;}
+  .quick-fighter strong {font-size:13px;}
+  .quick-portrait {width:40px;height:50px;}
+  #friends-panel {padding:22px 18px;}
+  .friends-heading h2 {font-size:26px;}
+  .friends-join {flex-wrap:wrap;}
+  #friend-code {flex-basis:100%;}
+  #friend-join {width:100%;}
 }
 
 #coach.grip-action-guide {

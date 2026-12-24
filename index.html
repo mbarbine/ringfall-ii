@@ -53,20 +53,26 @@
           <p class="eyebrow"><span></span> FRONT ROYAL WRESTLING FEDERATION</p>
           <h1>RINGFALL <i>II</i></h1>
           <p class="subhead">Get in the ring.</p>
+          <div class="quick-pair" aria-label="Selected wrestlers">
+            <div class="quick-fighter"><span class="quick-portrait" id="quick-portrait-a" role="img"></span><strong id="quick-name-a"></strong></div>
+            <span aria-hidden="true">VS</span>
+            <div class="quick-fighter"><span class="quick-portrait" id="quick-portrait-b" role="img"></span><strong id="quick-name-b"></strong></div>
+          </div>
           <div class="hero-actions">
-            <button class="primary" id="quick">Quick match <b aria-hidden="true">→</b></button>
-            <a href="#custom-match">Customize match</a>
-            <a href="#practice">Practice</a>
+            <button class="primary" id="quick">Play now <b aria-hidden="true">→</b></button>
+            <button id="play-friends" aria-haspopup="dialog" aria-controls="friends-panel">Play with friends</button>
           </div>
           <p class="quick-description">One-on-one · Normal · No setup required</p>
+          <div class="hero-links"><a href="#custom-match">Customize match</a><a href="#practice">Practice</a></div>
         </div>
         <div class="photo-credit">
           FRWF ARCHIVE <em>/</em> BACKYARD AT NIGHT
         </div>
       </section>
-      <section class="desk-body" id="custom-match" aria-labelledby="custom-title">
+      <details class="desk-body desk-disclosure" id="custom-match">
+        <summary><span id="custom-title">Customize match</span><small>Wrestlers, venues, rules and every game mode</small></summary>
+        <div class="desk-disclosure-body">
         <div class="section-head">
-          <h2 id="custom-title">Customize match</h2>
           <div>
             <a id="watch-card" href="/exhibition.html">Watch the continuous show ↗</a>
             <button id="open-creator">Create &amp; share a wrestler</button
@@ -175,9 +181,11 @@
           </div>
         </div>
         <p id="setup-message" role="status"></p>
-      </section>
-      <section class="desk-body desk-secondary" id="practice" aria-labelledby="practice-title">
-        <h2 id="practice-title">Practice</h2>
+        </div>
+      </details>
+      <details class="desk-body desk-disclosure" id="practice">
+        <summary><span id="practice-title">Practice</span><small>Learn the controls or work on a technique</small></summary>
+        <div class="desk-disclosure-body">
         <p>Learn the controls or work on a specific technique.</p>
         <div class="desk-actions">
           <button id="first-exchange">Learn your first exchange</button>
@@ -187,18 +195,40 @@
           <button id="gym">Open Gym</button>
           <button id="open-mat-practice">Open Mat Practice</button>
         </div>
-      </section>
-      <section class="desk-body desk-secondary" aria-labelledby="more-title">
-        <h2 id="more-title">More ways to play</h2>
+        </div>
+      </details>
+      <details class="desk-body desk-disclosure" id="more-play">
+        <summary><span id="more-title">More ways to play</span><small>Wild Card, Royal block party and the Film room</small></summary>
+        <div class="desk-disclosure-body">
         <div class="desk-actions">
           <button id="wild" title="Shuffle the opponent, venue and win condition">Wild Card <b aria-hidden="true">✦</b></button>
           <button id="open-rules-exhibition" title="Play an offline match with open mount controls. No wins or replay are saved.">Open Rules Exhibition</button>
           <button id="block-party">Royal block party</button>
           <button id="review-desk">Film room</button>
         </div>
-      </section>
-      <section id="pwa-panel" class="desk-body" aria-label="Install and offline play"></section>
+        </div>
+      </details>
+      <details class="desk-body desk-disclosure" id="offline-play">
+        <summary><span>Install &amp; play offline</span><small id="offline-summary">Keep the game on this device</small></summary>
+        <section id="pwa-panel" aria-label="Install and offline play"></section>
+      </details>
     </main>
+    <dialog id="friends-panel" aria-labelledby="friends-title" aria-describedby="friends-description">
+      <div class="friends-heading"><h2 id="friends-title">Play with friends</h2><button type="button" id="friends-close" aria-label="Close friends menu">×</button></div>
+      <p id="friends-description">Create a private room and send the invite, or join a friend’s room.</p>
+      <form id="friend-host-form">
+        <label for="friend-kind">Room size</label>
+        <select id="friend-kind"><option value="online">One on one · 2 players</option><option value="online-tag">Tornado Tag · 4 players</option></select>
+        <p id="friends-selection"></p>
+        <button type="submit" class="primary" id="friend-host">Create room <b aria-hidden="true">→</b></button>
+        <button type="button" id="friend-customize">Choose wrestlers &amp; match options</button>
+      </form>
+      <form id="friend-join-form">
+        <label for="friend-code">Have an invite?</label>
+        <div class="friends-join"><input id="friend-code" type="text" maxlength="512" placeholder="Paste room code or invite link" autocomplete="off" autocapitalize="none" spellcheck="false" required /><button type="submit" id="friend-join">Join room</button></div>
+      </form>
+      <p id="friends-status" role="status" aria-live="polite"></p>
+    </dialog>
     <section id="archive" class="desk-body" hidden>
       <div class="section-head">
         <h1>FRWF archive</h1>

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/quality-preservation.spec.js
 // Deliberate browser stalls verify quality ownership, not frame-rate qualification.
 import {test,expect} from '@playwright/test';
@@ -17,6 +18,7 @@ test('Auto preserves selected pixels and shadows through deliberate slow frames'
   await page.locator('#controls').click();
   await page.locator('#graphics').selectOption('auto');
   await page.locator('#close-help').click();
+  await openDeskSection(page,"custom-match");
   await page.locator('#start').click();
   await expect(page.locator('#overlay')).toBeHidden({timeout:60000});
   await expect(page.locator('#range')).toContainText('m');

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/context-follow-through.spec.js
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
@@ -78,6 +79,7 @@ async function capture(page,info,name,log,detail){
 
 async function start(page,venue,drill){
   await page.goto('/?mode=training&drill='+drill+'&gameplayEvidence=1&visualAudit=1');
+  await openDeskSection(page,"custom-match");
   await page.locator('#venue').selectOption(venue);
   await page.locator('#player').selectOption('chad');
   await page.locator('#opponent').selectOption('dale');

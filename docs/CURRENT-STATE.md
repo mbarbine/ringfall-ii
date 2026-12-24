@@ -1,5 +1,9 @@
 # FRWF2 current-state and gap ledger
 
+## December 24 fast-entry and adrenaline candidate
+
+The next owner-authorized pass on merged `7ffd66a5`, reconciled with documentation-only main `4df79442`, simplifies the desk around Play now/Play with friends, retains the complete setup, uses supplied King/Queen selection photos, and adds a tunable recorded adrenaline policy. The [implementation guide](FAST-PLAY-AND-ADRENALINE.md) defines the default 25% health / 75% fatigue / 50% opposing-health conditions, seeded timing and one 10-second activation across a match. [The scoped receipt](evidence/fast-play-adrenaline-2026-12-24.md) distinguishes development browser/component results, pinned qualification and delivery. U19/U20 extend the handoff specification. Existing freeze, native-GPU, physical-device, WAN/endurance, production and full engineering acceptance gates remain open.
+
 ## December 24 infrastructure and crowd deployment
 
 The [consolidated audit](evidence/infrastructure-realism-2026-12-24.md) records the authenticated Cloudflare observation, bounded telemetry, scheduled/client provenance separation, atomic Fight Lab checkpoints, optional-AI queue isolation and event-correct crowd/replay reactions. It separates historical baseline `b1f125d7`, exact application test revision `1dcca453`, configuration test revision `82f6bee9` and the later owner-merged production revision `7ffd66a5`.

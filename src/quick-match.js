@@ -3,7 +3,8 @@
 export function quickMatchOptions(card) {
   return {ids:card.ids.slice(0,2),designs:card.designs.slice(0,2),seed:card.seed,
     mode:"singles",venue:"dome",format:"standard",difficulty:"normal",opening:"space",closeStart:true,
-    ...(card.movementTuning?{movementTuning:{...card.movementTuning}}:{})};
+    ...(card.movementTuning?{movementTuning:{...card.movementTuning}}:{}),
+    ...(card.adrenaline?{adrenaline:{...card.adrenaline}}:{})};
 }
 
 // Quick Match starts from its first visible frame without a hidden input gate.

@@ -1,5 +1,6 @@
 // Exercise the public HTTP and WebSocket entry points of an isolated local Worker.
 import { currentRules } from "../src/simulation.js";
+import {adrenalineDefaults} from "../src/adrenaline.js";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -171,6 +172,7 @@ try {
     venue: "dome",
     format: "best-of-three",
     designs: [shared, null],
+    adrenaline:{...adrenalineDefaults,durationSeconds:12,fatigueThreshold:80},
   };
   assert.equal((await post(card, "https://other.invalid")).status, 403);
   assert.equal((await post({ ...card, ids: ["unknown", "dale"] })).status, 400);
@@ -183,10 +185,13 @@ try {
   const start = await a.read((e) => e.type === "start");
   assert.deepEqual(start.match.options.ids, card.ids);
   assert.equal(start.match.options.format, card.format);
+  assert.deepEqual(start.match.options.adrenaline,card.adrenaline);
+  assert.deepEqual(start.match.adrenaline,{used:false});
   assert.equal(start.match.players[0].design.name, data.name);
   assert.equal(start.match.players[0].stats.speed, 75);
   const compact = await a.read((m) => m.type === "sample");
   assert.ok(compact.frame.t > 0 && compact.frame.p.length === 2);
+  assert.deepEqual(compact.frame.adrenaline,{used:false});
   assert.equal((await a.read((e) => e.type === "seat")).slot, 0);
   assert.equal((await b.read((e) => e.type === "seat")).slot, 1);
   const startX = start.match.players[0].x;
@@ -301,7 +306,9 @@ try {
   for(let i=0;i<4;i++)team.push(await connect(endpoint+tag.code+"?v=3"+(i?"":"&host="+tag.host)));
   for(const [i,player] of team.entries()){
     assert.equal((await player.read(e=>e.type==="seat")).slot,i);
-    assert.equal((await player.read(e=>e.type==="start")).match.options.mode,"tag");
+    const {match}=await player.read(e=>e.type==="start");
+    assert.equal(match.options.mode,"tag");
+    assert.deepEqual(match.options.adrenaline,card.adrenaline);
   }
   const guestSeat=await team[2].read(e=>e.type==="seat");
   assert.equal((await team[1].read(e=>e.type==="sample")).frame.p.length,4);
@@ -312,7 +319,9 @@ try {
   assert.equal(team[0].messages.filter(m=>m.type==="sample").at(-1).frame.t,heldTick);
   const back=await connect(endpoint+tag.code+"?v=3&resume="+guestSeat.ticket);
   assert.equal((await back.read(e=>e.type==="seat")).slot,2);
-  assert.ok((await back.read(e=>e.type==="start")).resumed);
+  const resumed=await back.read(e=>e.type==="start");
+  assert.ok(resumed.resumed);
+  assert.deepEqual(resumed.match.options.adrenaline,card.adrenaline);
   await back.read(e=>e.type==="sample"&&e.frame.t>heldTick);
   back.s.send(JSON.stringify({type:"leave"}));
   for(const client of [team[0],team[1],team[3]]){
@@ -332,7 +341,9 @@ try {
   assert.equal(redSlot.code,blueSlot.code);assert.notEqual(redSlot.host,blueSlot.host);
   const one=await connect(endpoint+redSlot.code+"?v=3&host="+redSlot.host);
   const two=await connect(endpoint+blueSlot.code+"?v=3&host="+blueSlot.host);
-  assert.equal((await one.read(e=>e.type==="start")).match.options.format,"standard");
+  const rankedStart=await one.read(e=>e.type==="start");
+  assert.equal(rankedStart.match.options.format,"standard");
+  assert.deepEqual(rankedStart.match.options.adrenaline,adrenalineDefaults);
   assert.equal((await two.read(e=>e.type==="seat")).slot,1);
   one.s.send(JSON.stringify({type:"result",winner:1}));
   two.s.send(JSON.stringify({type:"leave"}));
@@ -358,6 +369,8 @@ try {
   second.s.send(JSON.stringify({type:"rematch"}));
   const reopened=await first.read(e=>e.type==="start");
   assert.equal(reopened.match.tick,0);
+  assert.deepEqual(reopened.match.options.adrenaline,card.adrenaline);
+  assert.deepEqual(reopened.match.adrenaline,{used:false});
   first.s.send(JSON.stringify({seq:1,x:1,run:true}));
   await first.read(e=>e.type==="sample"&&e.frame.p[0][0]>reopened.match.players[0].x+.25);
   console.log("Sprint, unanimous rematch and low sequence restart passed.");

@@ -1,6 +1,8 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import { test, expect } from "@playwright/test";
 async function training(page, drill) {
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("[data-mode=training]").click();
   if(process.env.FRWF_SOFTWARE_COMPOSITOR==="1") {
     await page.locator("#controls").click();
@@ -147,6 +149,7 @@ test("showground entrance starts a real bout and battle royale loads four wrestl
     if (r.status() >= 400) errors.push(r.status() + " " + r.url());
   });
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("[data-mode=ground]").click();
   await page.locator("#start").click();
   await expect(page.locator("#ground-map")).toBeVisible({ timeout: 60000 });
@@ -187,6 +190,7 @@ test("the move list, title circuit and alternate match rules are reachable from 
   page,
 }) => {
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("#player").selectOption("sonny");
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await expect(page.locator("#move-list")).toBeVisible();
@@ -245,6 +249,7 @@ test("a published wrestler loads from a share link and fights a backstage Brawl"
   browser,
 }) => {
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("#open-creator").click();
   await page.locator("#ring-name").fill("Road Test Ace");
   await page.locator("#base-rig").selectOption("chad");
@@ -261,6 +266,7 @@ test("a published wrestler loads from a share link and fights a backstage Brawl"
     await expect(guest.locator("#player option:checked")).toContainText(
       "Road Test Ace",
     );
+    await openDeskSection(guest,"custom-match");
     await guest.locator("[data-mode=brawl]").click();
     await guest.locator("#start").click();
     await expect(guest.locator("#venue-name")).toHaveText(
@@ -295,6 +301,7 @@ test("corner advice opens its real practice drill and the desk selects a respons
       ),
     )
     .toBe(true);
+  await openDeskSection(page,"custom-match");
   await page.getByRole("button", { name: "Move list", exact: true }).click();
   await page.getByRole("button", { name: "Corner coach", exact: true }).click();
   await page.locator("#corner-lesson").selectOption("brawl");
@@ -357,6 +364,7 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
       errors.push(msg.text());
   });
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.getByRole("button", { name: /Tornado Tag/ }).click();
   await page.locator("#partner").selectOption("thomas");
   const partner = await page.locator("#partner option:checked").innerText();
@@ -389,6 +397,7 @@ test("Tornado Tag fields the chosen partners and a saved Gauntlet corner books i
     ),
   );
   await page.reload();
+  await openDeskSection(page,"custom-match");
   await page.getByRole("button", { name: /Midnight Gauntlet/ }).click();
   await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
@@ -456,6 +465,7 @@ test("a qualified showground wrestler can select a map route and enter the Feder
     ),
   );
   await page.reload();
+  await openDeskSection(page,"custom-match");
   await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#coach")).toContainText("Action to challenge", {
@@ -489,6 +499,7 @@ test("leaving the guest page awards the remaining online wrestler a forfeit", as
   try {
     const guest = await context.newPage();
     await host.goto("/?mode=online");
+    await openDeskSection(host,"custom-match");
     await host.locator("#player").selectOption("chad");
   await host.locator("#start").click();
     await expect(host.locator("#overlay-title")).toHaveText(
@@ -529,6 +540,7 @@ test("a remapped Action closes the switch drill", async ({page})=>{
 
 test("the season booking plays a skippable entrance before round one",async ({page})=>{
   await page.goto("/?mode=season");
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay-title")).toHaveText("Choose your opponent");
   await page.locator("#overlay-actions button").first().click();
@@ -542,6 +554,7 @@ test("the gym's third mat starts a defensive hold and retains a path home",async
   await page.goto("/?mode=ground");
   await page.evaluate(()=>localStorage.setItem("ringfall2.showground",JSON.stringify({chad:{track:"gym",last:"gym/iron"}})));
   await page.reload();
+  await openDeskSection(page,"custom-match");
   await page.locator("#player").selectOption("chad");
   await page.locator("#start").click();
   await expect(page.locator("#coach")).toContainText("Beat the hold",{timeout:60000});
@@ -553,6 +566,7 @@ test("the gym's third mat starts a defensive hold and retains a path home",async
 
 test("tag lobby and ranked search can be canceled from the desk",async ({page})=>{
   await page.goto("/?mode=online-tag");
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay-kicker")).toContainText("1/4 joined",{timeout:30000});
   await page.locator("#overlay-actions button").last().click();
@@ -595,6 +609,7 @@ test("touch and gamepad can each complete the switch drill",async ({browser,base
 
 test("watch the selected duo's demonstration then take control",async ({page})=>{
   await page.goto("/?mode=training&drill=switch");
+  await openDeskSection(page,"custom-match");
   await page.locator("#watch-switch").click();
   await expect(page.locator("#replay-strip")).toBeVisible({timeout:70000});
   await page.locator("#exit-highlight").click();
@@ -766,6 +781,7 @@ test("a phone waits for input, fits the HUD on rotation and accepts two independ
     const page=await context.newPage(),errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto("/");
+    await openDeskSection(page,"custom-match");
     await page.locator("#player").selectOption("chad");
     await page.locator("#opponent").selectOption("dale");
     await page.locator("#venue").selectOption("backstage");
@@ -828,6 +844,7 @@ test("a five-minute Iron Man link books the full clock and a readable score on a
     const page = await context.newPage();
     await page.goto("/?format=ironman-5");
     await expect(page.locator("#format")).toHaveValue("ironman-5");
+    await openDeskSection(page,"custom-match");
     await page.locator("#start").tap();
     await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
     await expect(page.locator("#clock")).toHaveText("5:00");
@@ -894,6 +911,7 @@ test("a shared moment reconstructs a live fan entrance and resets on replay", as
 test("the Fight Lab pairs a playable hard match with its exact CPU film",async({page})=>{
   await page.setViewportSize({width:390,height:768});
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await expect(page.locator("#bill-play")).toBeVisible({timeout:30000});
   const b=(await (await page.request.get("/api/fight-lab")).json()).match;
   const href=new URL(await page.locator("#bill-film").getAttribute("href"),page.url());
@@ -912,6 +930,7 @@ test("the Fight Lab pairs a playable hard match with its exact CPU film",async({
 test("take over the featured finish on a phone with the original damage and clock",async({page})=>{
   await page.setViewportSize({width:375,height:730});
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await expect(page.locator("#bill-turn")).toBeVisible({timeout:30000});
   const {match}=await (await page.request.get("/api/fight-lab")).json();
   const box=await page.locator("#bill-turn").boundingBox();

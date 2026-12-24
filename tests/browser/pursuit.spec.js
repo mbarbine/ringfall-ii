@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/pursuit.spec.js
 import {test,expect} from "@playwright/test";
 
@@ -11,6 +12,7 @@ for(const mobile of [false,true]) {
       page.on("console",m=>{if(m.type()==="error" && /WebGL|shader|THREE\./i.test(m.text()))errors.push(m.text());});
       await page.goto("/?mode=training&drill=pursuit");
       await expect(page.locator("#drill")).toHaveValue("pursuit");
+      await openDeskSection(page,"custom-match");
       await page.locator("#start").click();
       await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
       const pad=page.locator('.buttons [data-control="action"]');

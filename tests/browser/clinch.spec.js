@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/clinch.spec.js
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
@@ -7,6 +8,7 @@ test('Inside three accepts separate keyboard hits and a chain finish',async({pag
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
+ await openDeskSection(page,"custom-match");
  await page.locator('[data-mode=training]').click();
  await page.locator('#controls').click();
  await page.locator('#graphics').selectOption('performance');

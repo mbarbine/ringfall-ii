@@ -1,5 +1,6 @@
 // Only a room binding can address /result. Public requests use /api/ladder.
 import {fighters,currentRules} from "../src/league.js";
+import {adrenalineDefaults} from "../src/adrenaline.js";
 import {AdmissionLedger,admission,admissionName} from "./admission.js";
 const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const keyFor=async token=>{
@@ -67,7 +68,8 @@ export class FederationLadder{
       if(!admitted.ok)return admitted;
       const room=this.env.RING.get(this.env.RING.idFromName(code));
       const setup=await room.fetch("https://room/setup",{method:"POST",body:JSON.stringify({
-        ids:entries.map(e=>e.wrestler),venue:"dome",format:"standard",ranked:code,passes,designs:[null,null],admission:code
+        ids:entries.map(e=>e.wrestler),venue:"dome",format:"standard",ranked:code,passes,designs:[null,null],admission:code,
+        adrenaline:adrenalineDefaults,
       })});
       if(!setup.ok){
         await admission(this.env,{action:"release",room:code});

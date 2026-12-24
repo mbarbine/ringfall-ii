@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/pad.spec.js
 import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -12,6 +13,7 @@ async function training(page,drill) {
     await page.locator("#graphics").selectOption("performance");
     await page.locator("#close-help").click();
   }
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   await expect(page.locator("#range")).toContainText("m");

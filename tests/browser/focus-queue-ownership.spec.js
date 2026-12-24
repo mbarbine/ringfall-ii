@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/focus-queue-ownership.spec.js
 // Compare the same native queued-input ownership boundary through two public launchers.
 import {test,expect} from '@playwright/test';
@@ -195,6 +196,7 @@ async function start(page,route,report){
   await page.locator('#frame-stats').check();
   await page.locator('#close-help').click();
   if(route==='ordinary-training'){
+    await openDeskSection(page,"custom-match");
     await page.locator('[data-mode=training]').click();
     await page.locator('#player').selectOption('chad');
     await page.locator('#opponent').selectOption('dale');
@@ -202,6 +204,7 @@ async function start(page,route,report){
     await page.locator('#drill').selectOption('ten');
     await page.locator('#start').click();
   }else{
+    await openDeskSection(page,"practice");
     await page.locator('#gym').click();
     await expect(page.locator('#gym-bar')).toBeVisible({timeout:60000});
     await page.locator('#gym-choice').selectOption('ten');

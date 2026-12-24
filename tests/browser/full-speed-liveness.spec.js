@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/full-speed-liveness.spec.js
 import {test,expect} from '@playwright/test';
 import {performance} from 'node:perf_hooks';
@@ -48,6 +49,7 @@ test('Quick match stays responsive beyond five seconds at normal pace',async({pa
     await page.locator('#graphics').selectOption('performance');
     await page.locator('#entrances').uncheck();
     await page.locator('#close-help').click();
+    await openDeskSection(page,"custom-match");
     await page.locator('#player').selectOption('chad');
     await page.locator('#opponent').selectOption('dale');
     await page.locator('#quick').click();

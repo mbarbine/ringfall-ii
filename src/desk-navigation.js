@@ -1,0 +1,105 @@
+// src/desk-navigation.js
+// Keep the first decision short while retaining every booking and recovery route.
+const roomCode=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseRoomInvite(value,origin) {
+  if(typeof value!=="string"||value.length>512)return null;
+  const text=value.trim();
+  if(roomCode.test(text))return text.toLowerCase();
+  try {
+    const url=new URL(text);
+    if(!["http:","https:"].includes(url.protocol)||url.origin!==origin||url.username||url.password)return null;
+    if(!["/","/index.html"].includes(url.pathname)||url.searchParams.getAll("room").length!==1)return null;
+    const code=url.searchParams.get("room");
+    return roomCode.test(code??"")?code.toLowerCase():null;
+  } catch {return null;}
+}
+
+export function revealDeskSection(document,id,{focus=false,scroll=false}={}) {
+  const target=document.getElementById(id);
+  if(!target)return false;
+  for(let node=target;node;node=node.parentElement)
+    if(node.tagName==="DETAILS")node.open=true;
+  if(scroll)target.scrollIntoView({block:"start"});
+  if(focus)(target.tagName==="DETAILS"?target.querySelector("summary"):target)?.focus();
+  return true;
+}
+
+export function deskPwaNotice(state) {
+  const urgent=!!(state.error||state.admission==="error"||state.recoveryAvailable||state.pendingLaunch||
+    ["available","reload","activating"].includes(state.update)||state.updateLocked&&state.admission!=="checking");
+  const text=state.error?"Offline support needs attention":state.recoveryAvailable?"Check a pending operation":
+    state.pendingLaunch?"A game invite is waiting":state.update==="reload"?"Reload to finish the update":
+    state.update==="available"?"Game update available":state.updateLocked&&state.admission!=="checking"?"An update or download operation is finishing":
+    state.offline?.downloading?"Downloading the game…":state.offline?.ready?"Ready for offline local play":
+    state.online===false?"Offline · downloaded local matches remain available":state.installed?"Installed on this device":"Keep the game on this device";
+  return {urgent,text};
+}
+
+export function syncDeskPwa(document,state) {
+  const section=document.getElementById("offline-play"),summary=document.getElementById("offline-summary");
+  if(!section||!summary)return;
+  const notice=deskPwaNotice(state);
+  summary.textContent=notice.text;
+  if(notice.urgent)section.setAttribute("data-notice","");else section.removeAttribute("data-notice");
+  if(notice.urgent)section.open=true;
+}
+
+export function installDeskNavigation({document,window,navigator,onHost,onJoin,onCustomize,
+  describeSelection=()=>"",roomKind=()=>"online",canNavigate=()=>true,onRoomKind=()=>{}}) {
+  const get=id=>document.getElementById(id),panel=get("friends-panel");
+  const reveal=(id,options)=>revealDeskSection(document,id,options);
+  const listeners=[];
+  const listen=(target,type,handler)=>{target.addEventListener(type,handler);listeners.push(()=>target.removeEventListener(type,handler));};
+  const targetHash=hash=>{try{return decodeURIComponent(hash.slice(1));}catch{return "";}};
+  const followHash=()=>{const id=targetHash(window.location.hash);if(id)reveal(id,{scroll:true});};
+  listen(window,"hashchange",followHash);
+  listen(document,"click",event=>{
+    const link=event.target.closest?.('a[href^="#"]');
+    if(link){const id=targetHash(link.getAttribute("href"));if(id)reveal(id);}
+  });
+  followHash();
+
+  const refreshSelection=()=>{get("friends-selection").textContent=describeSelection(get("friend-kind").value);};
+  const open=()=>{
+    get("friends-status").textContent="";
+    get("friend-kind").value=roomKind()==="online-tag"?"online-tag":"online";
+    refreshSelection();
+    panel.showModal();
+  };
+  const ready=()=>{
+    if(navigator.onLine===false){get("friends-status").textContent="Connect to the internet to create or join a room.";return false;}
+    if(!canNavigate()){
+      panel.close();
+      reveal("offline-play",{focus:true,scroll:true});
+      return false;
+    }
+    return true;
+  };
+  listen(get("play-friends"),"click",open);
+  listen(get("friends-close"),"click",()=>panel.close());
+  listen(get("friend-kind"),"change",()=>{refreshSelection();onRoomKind(get("friend-kind").value);});
+  listen(get("friend-customize"),"click",()=>{
+    const kind=get("friend-kind").value;
+    panel.close();onCustomize(kind);reveal("custom-match",{focus:true,scroll:true});
+  });
+  listen(get("friend-code"),"input",()=>{get("friends-status").textContent="";});
+  listen(get("friend-host-form"),"submit",event=>{
+    event.preventDefault();
+    if(!panel.open||!ready())return;
+    const kind=get("friend-kind").value;
+    panel.close();onHost(kind);
+  });
+  listen(get("friend-join-form"),"submit",event=>{
+    event.preventDefault();
+    if(!panel.open)return;
+    const code=parseRoomInvite(get("friend-code").value,window.location.origin);
+    if(!code){
+      get("friends-status").textContent="Paste the full room code or an invite link from this game site.";
+      get("friend-code").focus();return;
+    }
+    if(!ready())return;
+    panel.close();onJoin(code);
+  });
+  return {reveal,open,dispose:()=>listeners.splice(0).forEach(cleanup=>cleanup())};
+}

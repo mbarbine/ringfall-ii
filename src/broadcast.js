@@ -14,6 +14,7 @@ import { easeInOut } from "./rhythm.js";
 import { sampleLooseProps } from "./prop-clearance.js";
 import { sampleGait } from "./locomotion.js";
 import { sampleObjectFrames } from "./object-combat.js";
+import { staminaCap } from "./kinetic-recovery.js";
 
 // A room packet may contain an impact that has not happened at the displayed
 // tick. Reveal decisions and damage together, then sample the committed path.
@@ -228,6 +229,23 @@ function publicWire(wire) {
   return {...visible,...(wire.reply?{reply:true}:{})};
 }
 
+// A room reveals an earned boost, never its pending draw or frozen reserve.
+function publicAdrenaline(value) {
+  if(!value)return undefined;
+  if(!value.used)return {used:false};
+  const {slot,startTick,endTick}=value;
+  return {used:true,slot,startTick,endTick};
+}
+function sampledAdrenaline(previous,next,tick) {
+  const record=next?.used && next.startTick<=tick?next:previous;
+  return publicAdrenaline(record);
+}
+function sampleAdrenalineReserve(player,next,record,fromTick,tick) {
+  if(!record?.used || record.slot!==player.slot || tick<record.startTick)return;
+  if(tick<record.endTick)player.stamina=staminaCap(player);
+  else if(fromTick<record.endTick)player.stamina=next.stamina;
+}
+
 const matchFields=["version","options","tick","phase","score","events","serial","pin",
   "standCount","progress","result","table","limit","lock","objects","marks","spots",
   "houseSpots","race","intermission","visitor"];
@@ -240,6 +258,7 @@ export function publicFrame(m,viewer) {
   if(!m || m.version<39)return m;
   const seat=frameViewer(m,viewer),visible={};
   for(const key of matchFields)if(Object.hasOwn(m,key))visible[key]=m[key];
+  if(Object.hasOwn(m,"adrenaline"))visible.adrenaline=publicAdrenaline(m.adrenaline);
   visible.viewer=seat;
   visible.players=m.players.map(f=>{
     const player={};
@@ -263,6 +282,7 @@ export function packFrame(m, since = 0, previousObjects, previousMarks, sinceTic
   return {
     t:m.tick,lock:m.lock,
     ...(m.version>=39?{viewer:frameViewer(m,viewer)}:{}),
+    ...(m.version>=39 && Object.hasOwn(m,"adrenaline")?{adrenaline:publicAdrenaline(m.adrenaline)}:{}),
     race:m.race,
     spots: previousMarks===m.marks && since && !m.events.some(e=>e.n>since && e.mark) ? undefined : m.spots,
     objects: previousObjects === m.objects ? undefined : m.objects,
@@ -297,6 +317,8 @@ export function readFrame(prior, packet) {
   return {
     ...prior,
     ...(prior.version>=39?{viewer:packet.viewer??null,serial:packet.e.at(-1)?.n??prior.serial}:{}),
+    ...(prior.version>=39 && (Object.hasOwn(prior,"adrenaline") || Object.hasOwn(packet,"adrenaline"))?
+      {adrenaline:publicAdrenaline(packet.adrenaline)}:{}),
     tick:packet.t,lock:packet.lock,
     race:packet.race??prior.race,
     houseSpots: packet.houseSpots,
@@ -366,6 +388,7 @@ export function sampleFrame(a, b, t) {
   if (t <= a.tick) return a;
   const k = (t - a.tick) / (b.tick - a.tick);
   const events = b.events.filter(e => e.t <= t);
+  const adrenaline=b.version>=39?sampledAdrenaline(a.adrenaline,b.adrenaline,t):undefined;
   const players = a.players.map((f, i) => {
     const next = b.players[i],
       p = { ...f };
@@ -381,7 +404,10 @@ export function sampleFrame(a, b, t) {
         latest?.seq>f.inputReceiptSeq?latest:f.inputFeedback;
       p.inputFeedback=publicInput(feedback,own);
     }
-    if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in" && f.action!=="pull_out") return p;
+    if (f.outside !== next.outside && f.mode !== "ring-out" && f.mode !== "ring-in" && f.action!=="pull_out") {
+      sampleAdrenalineReserve(p,next,adrenaline,a.tick,t);
+      return p;
+    }
     const sameInstance=b.version<39 || f.actionInstance===next.actionInstance;
     if (sameInstance && f.mode==="attack" && next.action===f.action && !f.stepIn && next.stepIn)
       p.stepIn = next.stepIn;
@@ -538,6 +564,7 @@ export function sampleFrame(a, b, t) {
         }
         if(p.mode!=="down")delete p.downStrikeFall;
       }
+      sampleAdrenalineReserve(p,next,adrenaline,a.tick,t);
     }
     return p;
   });
@@ -552,6 +579,7 @@ export function sampleFrame(a, b, t) {
     b.version>=22?sampleLooseProps(a.objects,b.objects,k):a.objects;
   const lock=b.version>=39?samplePair(a,b,players,t,"lock"):a.lock;
   return { ...a, ...(b.version>=39?{viewer:b.viewer??null}:{}),
+    ...(b.version>=39 && (Object.hasOwn(a,"adrenaline") || Object.hasOwn(b,"adrenaline"))?{adrenaline}:{}),
     pin, lock, visitor, table, objects, tick: t, players, events };
 }
 const ranks = {parry:2,"ankle-fall":4,submission:7,pressure:3,switch:2,
@@ -602,6 +630,8 @@ export class Highlight {
     const snap = {
       tick:m.tick,version:m.version,visitor:m.visitor,lock:m.lock?{...m.lock}:null,pin:m.pin?{...m.pin}:null,
       ...(m.version>=39 && Object.hasOwn(m,"viewer")?{viewer:m.viewer}:{}),
+      ...(m.version>=39 && Object.hasOwn(m,"adrenaline")?
+        {adrenaline:publicAdrenaline(m.adrenaline),phase:m.phase}:{}),
       options: m.options,
       houseSpots: m.houseSpots,
       objects: m.objects,

@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 import {test,expect} from "@playwright/test";
 
 test("the match desk teaches one playable exchange and offers a real match on completion",async({page})=>{
@@ -8,6 +9,7 @@ test("the match desk teaches one playable exchange and offers a real match on co
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#frame-stats").check();
   await page.locator("#close-help").click();
+  await openDeskSection(page,"practice");
   await page.getByRole("button",{name:"Learn your first exchange"}).click();
   const cue=page.locator("#gym-line");
   const quick=page.locator("#gym-quick");

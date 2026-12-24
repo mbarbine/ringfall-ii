@@ -1,3 +1,4 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/arena-life.spec.js
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
@@ -21,6 +22,7 @@ for(const mobile of [false,true])test.describe(mobile?'phone training arena life
     }
     try {
       await page.goto('/?mode=training&drill=throw&gameplayEvidence=1&visualAudit=1');
+      await openDeskSection(page,"custom-match");
       await page.locator('#venue').selectOption('dome');
       await page.locator('#player').selectOption('chad');
       await page.locator('#opponent').selectOption('dale');

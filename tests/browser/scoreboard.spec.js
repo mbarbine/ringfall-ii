@@ -1,9 +1,11 @@
+import {openDeskSection} from "./desk-navigation.mjs";
 // tests/browser/scoreboard.spec.js
 import {test,expect} from "@playwright/test";
 test("Inside three plays from keyboard through the final scoreboard and the replay",async({page})=>{
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/?mode=training&drill=inside");
+  await openDeskSection(page,"custom-match");
   await page.locator("#start").click();
   await expect(page.locator("#overlay")).toBeHidden({timeout:60000});
   const board=page.locator("#fighters-hud .live-score");
@@ -29,6 +31,7 @@ test("daily card opens on touch with visible live goals and both score lines cle
   const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:375,height:740}});
   const page=await context.newPage();
   await page.goto("/");
+  await openDeskSection(page,"custom-match");
   await page.locator("#daily-play").tap();
   await expect(page.locator("#daily-live")).toBeVisible({timeout:60000});
   await expect(page.locator("#daily-live")).toContainText("blocks");

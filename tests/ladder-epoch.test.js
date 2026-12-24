@@ -6,6 +6,7 @@ import {createHash} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {FederationLadder} from "../edge/ladder.js";
 import {currentRules} from "../src/league.js";
+import {adrenalineDefaults} from "../src/adrenaline.js";
 
 const token=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const player=n=>createHash("sha256").update(token(n)).digest("hex");
@@ -83,6 +84,8 @@ test("rules39 matchmaking excludes all published epochs and books only current c
     const booking=await second.json();
     assert.equal(store.setups.length,1);
     assert.deepEqual(store.setups[0].card.ids,["dale","chad"]);
+    assert.deepEqual(store.setups[0].card.adrenaline,adrenalineDefaults,
+      "only a newly issued ranked booking receives the server-owned boost defaults");
     assert.equal(store.setups[0].code,booking.code);
     const issued=store.rows().filter(row=>row.room===booking.code).sort((a,b)=>a.seat-b.seat);
     assert.deepEqual(issued.map(row=>[row.player,row.rules,row.seat]),[[player(3),39,0],[player(4),39,1]]);

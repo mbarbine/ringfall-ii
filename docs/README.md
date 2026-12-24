@@ -1,5 +1,9 @@
 # FRWF2 documentation hub
 
+## Fast play, supplied portraits and adrenaline
+
+[Player and engineering guide](FAST-PLAY-AND-ADRENALINE.md) · [December 24 scoped receipt](evidence/fast-play-adrenaline-2026-12-24.md). The owner-authorized pass simplifies match entry, retains every setup and practice route, applies the supplied King/Queen portraits and adds a recorded, tunable once-per-match fatigue-immunity policy. It preserves historical recordings and the broader stabilization gates.
+
 ## Current infrastructure and realism audit
 
 [December 24 consolidated audit and ordered batches](evidence/infrastructure-realism-2026-12-24.md) covers the current Cloudflare declaration, bounded telemetry and optional AI, atomic evaluation checkpoints, corrected crowd impact/replay behavior, documentation reconciliation and the remaining stability evidence. It distinguishes successful builds from live serving observations and component tests from full engineering acceptance. [Read-only Cloudflare observation](../tools/README.md) does not change resources or certify a release.
