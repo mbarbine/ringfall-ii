@@ -96,3 +96,63 @@ test('independent room connections cannot reset or consume each other command nu
   assert.deepEqual(sockets[1].sent.map(packet=>packet.seq),[1]);
   host.close();guest.close();
 });
+
+// A suspended browser can deliver a scheduled retry long after its nominal delay.
+for (const [role,slot,host] of [['host',0,'fixture-host'],['guest',1,undefined]]) {
+  for (const elapsed of [11000,12500]) {
+    test(`${role}: a retry delivered ${elapsed} ms after loss cannot open a new socket after the client deadline`,t=>{
+      const {sockets,timers}=transportFixture(t),lost=[];
+      let now=1000;t.mock.method(Date,'now',()=>now);
+      const room=joinRoom({code:'fixture',host,onMessage:()=>{},onLost:retrying=>lost.push(retrying)});
+      const old=sockets[0];old.open();old.receive({type:'seat',slot,ticket:'fixture-ticket'});
+      old.receive({type:'start',match:{phase:'live'}});room.sendInput({act:'punch',pressId:1});
+      old.close(4001);
+      const [id,retry]=timers.entries().next().value;
+      assert.equal(retry.delay,750);timers.delete(id);
+      now+=elapsed;retry.callback();
+      const observed={sockets:sockets.length,lost:[...lost],timers:timers.size,acceptsInput:room.sendInput({act:'kick',pressId:2})};
+      room.close();
+      assert.deepEqual(observed,{sockets:1,lost:[true,false],timers:0,acceptsInput:false});
+    });
+  }
+
+  test(`${role}: canceling from the loss notification cannot schedule a replacement socket`,t=>{
+    const {sockets,timers}=transportFixture(t),lost=[];
+    const room=joinRoom({code:'fixture',host,onMessage:()=>{},onLost:retrying=>{
+      lost.push(retrying);if(retrying)room.close();
+    }});
+    const old=sockets[0];old.open();old.receive({type:'seat',slot,ticket:'fixture-ticket'});
+    old.receive({type:'start',match:{phase:'live'}});old.close(4001);
+    const scheduled=timers.size;
+    for(const [id,retry] of [...timers]){timers.delete(id);retry.callback();}
+    assert.deepEqual({scheduled,sockets:sockets.length,lost,acceptsInput:room.sendInput({act:'kick',pressId:2})},
+      {scheduled:0,sockets:1,lost:[true],acceptsInput:false});
+  });
+
+  test(`${role}: an allowed retry just before the deadline still starts a replacement physical sequence`,t=>{
+    const {sockets,timers}=transportFixture(t),lost=[];
+    let now=1000;t.mock.method(Date,'now',()=>now);
+    const room=joinRoom({code:'fixture',host,onMessage:()=>{},onLost:retrying=>lost.push(retrying)});
+    const old=sockets[0];old.open();old.receive({type:'seat',slot,ticket:'fixture-ticket'});
+    old.receive({type:'start',match:{phase:'live'}});room.sendInput({neutral:true});old.close(4001);
+    const [id,retry]=timers.entries().next().value;timers.delete(id);now+=10999;retry.callback();
+    assert.equal(sockets.length,2);assert.deepEqual(lost,[true]);
+    const fresh=sockets[1];assert.equal(fresh.url.searchParams.get('resume'),'fixture-ticket');
+    assert.equal(fresh.url.searchParams.has('host'),false);
+    fresh.open();fresh.receive({type:'seat',slot,ticket:'fixture-rotated'});
+    fresh.receive({type:'start',resumed:true,match:{phase:'live'}});
+    assert.equal(room.sendInput({act:'kick',pressId:1}),true);
+    assert.deepEqual(fresh.sent,[{act:'kick',pressId:1,seq:1}]);room.close();
+    assert.equal(timers.size,0);
+  });
+
+  test(`${role}: leaving while a reconnect is scheduled cancels the timer and does not restart`,t=>{
+    const {sockets,timers}=transportFixture(t),lost=[];
+    const room=joinRoom({code:'fixture',host,onMessage:()=>{},onLost:retrying=>lost.push(retrying)});
+    const old=sockets[0];old.open();old.receive({type:'seat',slot,ticket:'fixture-ticket'});
+    old.receive({type:'start',match:{phase:'live'}});old.close(4001);
+    assert.equal(timers.size,1);room.close();assert.equal(timers.size,0);
+    assert.equal(sockets.length,1);assert.deepEqual(lost,[true]);
+    assert.equal(room.sendInput({act:'punch',pressId:1}),false);
+  });
+}
