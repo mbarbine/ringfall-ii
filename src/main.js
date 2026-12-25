@@ -64,7 +64,7 @@ import { contextualChoice } from "./context-command.js";
 import { groundedDefenseCue } from "./grounded-defense-cue.js";
 import { inputCaption, interruptedStrike } from "./input-feedback.js";
 import { inputOverflowCaption, recentInputSummary, recentInputSequence, FrameTimeSamples, PoseLatencySamples } from "./input-readout.js";
-import {FramePhaseSamples,createFrameCaptureLifecycle,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
+import {FramePhaseSamples,createFrameCaptureLifecycle,createFrameStatsOptIn,measureFramePhase,framePhaseCaption} from "./frame-phase-timing.js";
 import {renderMetricsText} from "./render-metrics.js";
 import {roomReceiptView} from "./room-input-readout.js";
 import { fighterCondition } from "./condition-presentation.js";
@@ -427,12 +427,14 @@ const captureFrameStats=createFrameCaptureLifecycle(()=>{
   frameTimes.reset();framePhases.reset();arena?.resetFrameMetrics?.();
   $("frame-readout").hidden=true;
 });
+const requestedFrameStats=createFrameStatsOptIn();
+function frameStatsRequested(){
+  return requestedFrameStats(settings.stats,settings.stats?location.search:"");
+}
 function syncFrameCapture(){
-  // The frame readout is a troubleshooting instrument, not part of the game:
-  // it activates only with the settings toggle AND ?stats=1 in the address,
-  // the same opt-in pattern as visualAudit and gameplayEvidence above.
-  const active=captureFrameStats(settings.stats &&
-    new URLSearchParams(location.search).get("stats")==="1" &&
+  // The frame readout and all its measurement work are troubleshooting only.
+  // Both the persisted preference and the live URL must opt in.
+  const active=captureFrameStats(frameStatsRequested() &&
     screen==="game" && !paused && !graphicsBlocked && !intro && !showing && !celebration);
   if(arena)arena.frameMetricsEnabled=active;
   return active;
@@ -450,7 +452,7 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
     arena?.configure(settings.graphics,settings.reduced);
     syncFrameCapture();
     if(["stats","graphics","reduced"].includes(key)){frameTimes.reset();framePhases.reset();}
-    if(!settings.stats){arena?.resetFrameMetrics?.();$("frame-readout").hidden=true;}
+    if(!frameStatsRequested()){arena?.resetFrameMetrics?.();$("frame-readout").hidden=true;}
     if(!settings.captions)$("broadcast-call").hidden=true;
   };
 }
@@ -494,7 +496,7 @@ function observeLocalInput(fighter){
   input.observeAuthority(fighter);
   visualAudit?.receipts(fighter);
   if(gameplayEvidence&&!ws&&!replay)gameplayEvidence.authority(match);
-  if(settings.stats)rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
+  if(frameStatsRequested())rememberStroke(match.tick,input.strikeCaptureTime(fighter,match.tick));
 }
 function rememberStroke(tick,at){
   if(at==null)return;
@@ -2636,7 +2638,7 @@ function advancePlay(now, singleStep = false, painting = false) {
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
           localPrevious=null;
-          if(match.version<39 && settings.stats && cmd.act && capturedAt!=null &&
+          if(match.version<39 && frameStatsRequested() && cmd.act && capturedAt!=null &&
              match.players[0].inputFeedback?.pressedAt===match.tick) {
             rememberStroke(match.tick,capturedAt);
           }
@@ -2895,7 +2897,7 @@ function drawFrame() {
         const seat=controlledSeat();
         runtimeBoundary.stage("diagnostics",()=>visualAudit.frame(visual.players[seat],arena.actors[seat],performance.now()));
       }
-      if(!ws && !replay && settings.stats)newPose=measureStrike(visual);
+      if(!ws && !replay && frameStatsRequested())newPose=measureStrike(visual);
       pendingImpact = null;
       // Match network sound and damage feedback to the displayed packet time.
       const hudState = ws ? visual : match;
@@ -2905,7 +2907,7 @@ function drawFrame() {
       }
     }
   }
-  if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed,newPose);
+  if(screen==="game"&&!paused&&frameStatsRequested())measureFrame(elapsed,newPose);
 }
 const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
   // Freeze the damaged match before optional diagnostics or browser lifecycle work.

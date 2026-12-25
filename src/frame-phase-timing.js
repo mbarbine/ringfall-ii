@@ -63,3 +63,14 @@ export function framePhaseCaption(summary){
   return 'CPU/submission wall ms/frame (mean/p95) · local sim '+value('simulation')+
     ' · arena '+value('arena')+' · HUD '+value('hud');
 }
+
+// Keep diagnostics opt-in across input, simulation and rendering. The page
+// can change its query without a reload; only parse when that query changes.
+export function createFrameStatsOptIn(parse=search=>new URLSearchParams(search).get("stats")==="1"){
+  let previous,requested=false;
+  return (enabled,search)=>{
+    if(!enabled)return false;
+    if(search!==previous){requested=parse(search);previous=search;}
+    return requested;
+  };
+}
