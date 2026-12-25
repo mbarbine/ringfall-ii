@@ -114,3 +114,41 @@ test("Vite write hook emits a self-contained worker and matching sidecar without
 test("an unsupported deployment base cannot silently widen PWA scope",()=>{
   assert.throws(()=>pwaBuild().configResolved({base:"/nested/"}),/root deployment scope/);
 });
+
+// Emitted optional chunks must be complete without widening the mandatory shell.
+async function emittedFixture(t){
+ const directory=await mkdtemp(path.join(os.tmpdir(),'frwf-emitted-chunk-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const files={
+  'index.html':'<script type="module" src="/assets/main.js"></script>',
+  'offline.html':'Offline', 'manifest.webmanifest':'{"id":"/"}',
+  'assets/main.js':'import("./lazy.js")',
+  'assets/lazy.js':'import "./nested.js";',
+  'assets/nested.js':'export const original=1;',
+  'assets/optional.css':'body{}', 'assets/optional.png':'original fixture image bytes',
+  'assets/orphan.js':'export const other=1;', 'characters/example.glb':'original fixture bytes',
+ };
+ for(const [name,body] of Object.entries(files)){
+  const file=path.join(directory,name);await mkdir(path.dirname(file),{recursive:true});await writeFile(file,body);
+ }
+ const bundle={
+  'assets/main.js':{type:'chunk',imports:[],dynamicImports:['assets/lazy.js']},
+  'assets/lazy.js':{type:'chunk',imports:['assets/nested.js'],dynamicImports:['external-package'],viteMetadata:{importedCss:new Set(['assets/optional.css']),importedAssets:new Set(['assets/optional.png'])}},
+  'assets/nested.js':{type:'chunk',imports:[],dynamicImports:[]},
+  'assets/optional.css':{type:'asset'},'assets/optional.png':{type:'asset'},
+  'assets/orphan.js':{type:'chunk',imports:[],dynamicImports:[]},
+ };
+ return {directory,bundle,workerSource:'// fixture only'};
+}
+for(const missing of ['assets/lazy.js','assets/nested.js','assets/optional.css','assets/optional.png','assets/orphan.js']){
+ test('reject missing emitted optional dependency '+missing,async t=>{
+  const setup=await emittedFixture(t);await rm(path.join(setup.directory,missing));
+  await assert.rejects(createPwaInventory(setup),new RegExp('Missing emitted PWA (?:chunk|dependency): /'+missing.replaceAll('.','\\.')));
+ });
+}
+test('complete lazy graph is inventoried but remains outside mandatory shell',async t=>{
+ const setup=await emittedFixture(t),manifest=await createPwaInventory(setup);
+ for(const file of ['assets/lazy.js','assets/nested.js','assets/optional.css','assets/optional.png','assets/orphan.js','characters/example.glb']){
+  assert(manifest.assets.some(a=>a.url==='/'+file));assert(!manifest.shell.includes('/'+file));
+ }
+});
