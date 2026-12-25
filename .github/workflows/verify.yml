@@ -52,15 +52,14 @@ jobs:
         if: matrix.shard == 1
         run: npm run test:combat-review
       - run: npm run test:browser -- --fully-parallel --workers=1 --shard=${{ matrix.shard }}/3
+      - name: Derive allowlisted browser CI summary
+        if: always()
+        run: node tools/browser-ci-summary.mjs
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: playwright-evidence-${{ matrix.shard }}
-          # Keep gameplay captures local; publish text diagnostics only.
-          path: |
-            test-results/**/*.txt
-            test-results/**/*.log
-            test-results/**/*.json
-            test-results/**/*.md
-          if-no-files-found: ignore
+          # Raw reports can embed screenshots, buffers and absolute paths.
+          path: test-results/browser-ci-summary.json
+          if-no-files-found: error
           retention-days: 7

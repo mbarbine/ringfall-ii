@@ -78,7 +78,7 @@ test("grapple training, cover, recorded replay and rematch through the match des
 });
 test("ordinary singles reaches a result and accepts a rematch", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(350000);
   await page.goto("/");
   await page.locator("#quick").click();
@@ -105,7 +105,7 @@ test("ordinary singles reaches a result and accepts a rematch", async ({
   await expect(page.locator("#overlay-title")).toHaveText("Turning points");
   await expect(page.locator("#overlay-text")).toContainText(/\d+:\d{2}/);
   await expect(page.getByRole("button",{name:"Same seed",exact:true})).toBeVisible();
-  await page.screenshot({path:"test-results/timeline.jpg"});
+  await page.screenshot({path:info.outputPath("timeline.jpg")});
   await page.getByRole("button",{name:"Back to result",exact:true}).click();
   await page.getByRole("button", { name: "Rematch" }).click();
   await expect(page.locator("#overlay")).toBeHidden({ timeout: 30000 });
