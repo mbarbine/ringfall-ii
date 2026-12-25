@@ -6,7 +6,15 @@ export function joinRoom({code,host,onMessage,onLost}){
     if(closed)return;
     if(!deadline)deadline=Date.now()+11000;
     if(!active||!ticket||Date.now()>=deadline){closed=true;onLost(false);return;}
-    onLost(true);timer=setTimeout(()=>connect(true),750);
+    onLost(true);
+    if(closed)return;
+    timer=setTimeout(()=>{
+      timer=undefined;
+      // Browser suspension may delay a retry beyond the existing resume budget.
+      if(closed)return;
+      if(Date.now()>=deadline){closed=true;onLost(false);return;}
+      connect(true);
+    },750);
   }
   function connect(resume){
     const url=new URL("/api/rooms/"+code,location.href);
