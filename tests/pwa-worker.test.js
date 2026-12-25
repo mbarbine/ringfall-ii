@@ -25,6 +25,7 @@ const manifest={schema:1,build,assets,shell,documents:{"/":"/index.html","/index
   shellBytes:assets.filter(item=>shell.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)};
 
 function harness(options={}) {
+  const buildManifest=options.manifest??manifest,buildBodies=options.bodies??bodies;
   const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
   let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null;
   const state={skipError:false,skipWaitHook:null,active:options.active??false,matchAllHook:null,now:null};
@@ -56,7 +57,7 @@ function harness(options={}) {
     async keys(){return [...cacheMaps.keys()];},
     async delete(name){if(cacheDeleteHook)await cacheDeleteHook(name);return cacheMaps.delete(name);},
   };
-  const self={__FRWF_PWA_MANIFEST__:structuredClone(manifest),location:new URL(origin+"/sw.js"),
+  const self={__FRWF_PWA_MANIFEST__:structuredClone(buildManifest),location:new URL(origin+"/sw.js"),
     registration:{scope:origin+"/",get active(){return state.active?{}:null;}},
     clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async claim(){claimCount++;}},
     async skipWaiting(){skipCount++;if(state.skipWaitHook)await state.skipWaitHook();if(state.skipError)throw Error("activation failed");},
@@ -66,7 +67,7 @@ function harness(options={}) {
     const request=input instanceof Request?input:new Request(input);
     network.push({url:request.url,method:request.method,range:request.headers.get("Range")});
     if(networkHook)return networkHook(request);
-    const body=bodies[new URL(request.url).pathname];
+    const body=buildBodies[new URL(request.url).pathname];
     if(body===undefined)throw TypeError("offline");
     const pathname=new URL(request.url).pathname;
     const type=pathname.endsWith(".html")?"text/html":pathname.endsWith(".js")?"text/javascript":
@@ -84,7 +85,7 @@ function harness(options={}) {
     handlers.get("message")({data:{type,...data},source:from,ports:port?[responsePort]:[],waitUntil:promise=>waits.push(promise)});
     return {replies,promise:Promise.all(waits).then(()=>replies.at(-1))};
   }
-  return {first,clients,client,cacheMaps,network,messages,state,caches,manifest,
+  return {first,clients,client,cacheMaps,network,messages,state,caches,manifest:buildManifest,
     get skipCount(){return skipCount},get claimCount(){return claimCount},
     set networkHook(value){networkHook=value},set cacheReadError(value){cacheReadError=value},
     set cachePutError(value){cachePutError=value},set cacheDeleteHook(value){cacheDeleteHook=value},
@@ -853,3 +854,53 @@ test("invalid optional module MIME cannot complete offline download",async()=>{
   const resumed=await h.send("FRWF_PWA_DOWNLOAD");
   assert(resumed.ok);assert(resumed.status.ready);assert.equal(resumed.status.completed,assets.length);
 });
+
+/* The old pack must remain playable until the successor can replace it offline. */
+function generationFixture(label) {
+  const id=label.repeat(24),main="/assets/main-"+id+".js",lazy="/assets/lazy-"+id+".js";
+  const files={...bodies,"/index.html":'<script type="module" src="'+main+'"></script>',
+    [main]:'export const generation="'+label+'";',[lazy]:'export const arena="'+label+'";'};
+  delete files["/assets/main.js"];delete files["/assets/lazy.js"];
+  const required=shell.map(url=>url==="/assets/main.js"?main:url);
+  const inventory=Object.entries(files).map(([url,body])=>({url,bytes:Buffer.byteLength(body),
+    integrity:"sha256-"+createHash("sha256").update(body).digest("base64")}));
+  return {main,lazy,bodies:files,manifest:{...manifest,build:id,assets:inventory,shell:required,
+    totalBytes:inventory.reduce((sum,item)=>sum+item.bytes,0),
+    shellBytes:inventory.filter(item=>required.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)}};
+}
+
+for(const preparation of ["deferred","shell-only"])for(const activation of ["natural","explicit"]) {
+  test("a previously downloaded game survives "+preparation+" successor and "+activation+" offline activation",async()=>{
+    const old=generationFixture("a"),next=generationFixture("b");
+    const previous=harness({manifest:old.manifest,bodies:old.bodies});
+    await previous.install();
+    assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+    assert.equal((await previous.route(old.lazy)).response.status,200);
+    const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+    current.first.safe=preparation!=="deferred";
+    await current.install();
+    const prepared=(await current.send("FRWF_PWA_STATUS")).status;
+    assert.equal(prepared.shellReady,preparation==="shell-only");
+    assert.equal(prepared.ready,false);
+    if(activation==="explicit") {
+      current.first.safe=true;
+      assert.equal((await current.send("FRWF_PWA_ACTIVATE")).ok,true);
+      assert.equal(current.skipCount,1);
+    } else current.clients.splice(0);
+    current.networkHook=()=>{throw TypeError("offline");};
+    await current.activateEvent();
+    const page=await current.route("/",{navigation:true});
+    const html=await page.response.text();
+    const selected=html.includes(old.main)?old:html.includes(next.main)?next:null;
+    const entry=selected?await current.route(selected.main):null;
+    const chunk=selected?await current.route(selected.lazy):null;
+    const newcomer=activation==="natural"?current.client("reopened"):current.first;
+    const admission=selected?await current.send("FRWF_PWA_STATUS",{
+      from:newcomer,data:{admission:true,modules:[origin+selected.main]}}):null;
+    assert.deepEqual({document:page.response.status,entry:entry?.response?.status??null,
+      lazy:chunk?.response?.status??null,compatible:admission?.admission?.compatible??false},
+    {document:200,entry:200,lazy:200,compatible:true});
+    assert.equal(await entry.response.text(),selected.bodies[selected.main]);
+    assert.equal(await chunk.response.text(),selected.bodies[selected.lazy]);
+  });
+}
