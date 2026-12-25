@@ -153,6 +153,7 @@ import {joinRoom,ladder} from "./rooms.js";
 import {directRoute} from "./direct-routes.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
 import {stageMoment} from "./performance.js";
+import {createMatchCinema} from "./match-cinema.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 import {checkpointChanged} from "./world-checkpoint.js";
 const $ = (id) => document.getElementById(id);
@@ -209,6 +210,21 @@ let autoReplay = storage.get(
 );
 const seasons=storage.get("seasons",{});
 let intro=null,celebration=null,openingPress=null;
+// Match-cinema director: letterbox + shot timing for entrances and the
+// finish. Presentation only; rebuilt per sequence from live settings so a
+// reduced-motion or entrances-off player never sees a bar or a dip.
+let matchCinema=null;
+function setLetterbox(amount){
+  const el=$("letterbox");
+  if(el)el.style.setProperty("--lb",String(Math.max(0,Math.min(1,amount||0))));
+}
+function beginMatchCinema(kind){
+  matchCinema=createMatchCinema({reduced:settings.reduced,entrances:settings.entrances});
+  const started=kind==="intro"?matchCinema.startIntro():matchCinema.startFinish();
+  if(!started)matchCinema=null;
+  setLetterbox(0);
+  return matchCinema;
+}
 let quickOpening=false;
 const visits = readVisits(storage.get("showground", {}));
 let groundOwner=null;
@@ -459,12 +475,13 @@ for(const [key,id] of Object.entries({paced:"paced-escape",graphics:"graphics",r
 function stopPresentation(){
   captureFrameStats(false);
   if(arena)arena.frameMetricsEnabled=false;
-  intro=celebration=openingPress=null;frameTimes.reset();framePhases.reset();captionEvent=0;
+  intro=celebration=openingPress=null;matchCinema=null;setLetterbox(0);frameTimes.reset();framePhases.reset();captionEvent=0;
   timing = null;
   for(const id of ["intro","broadcast-call","match-meter","frame-readout"])$(id).hidden=true;
 }
 function showEntrance(royal=false){
   paused=true;intro={time:0,royal};input.clear();
+  beginMatchCinema("intro");
   syncFrameCapture();
   pwa?.refresh();
   $("intro").classList.toggle("arrival",royal);
@@ -475,6 +492,8 @@ function showEntrance(royal=false){
 }
 function skipEntrance(first){
   if(!intro)return;
+  matchCinema?.skip();matchCinema=null;setLetterbox(0);
+  if(arena)arena.cinemaShot=null;
   // The first sample has already left the queue. Hand it to the exact
   // first simulation tick, retaining held modifiers and any later taps.
   openingPress=first?{command:first,at:input.lastEdgeAt}:null;
@@ -2328,7 +2347,7 @@ function finish() {
   restoreOverlay();
   paintHud();
   if(replay?.demo && highlights.best && !settings.reduced){openImpact();return;}
-  if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w)celebration={time:0};
+  if(!replayed&&!online&&!settings.reduced&&m.options.mode!=="training"&&w){celebration={time:0};beginMatchCinema("finish");}
   if (
     autoReplay &&
     !settings.reduced &&
@@ -2344,6 +2363,7 @@ function pause() {
   if(graphicsBlocked || runtimeBoundary.failure)return;
   suspendCombatLiveness();
   releaseRoomInput();
+  if(celebration){celebration=null;matchCinema?.skip();matchCinema=null;setLetterbox(0);if(arena)arena.cinemaShot=null;return;}
   if(intro){skipEntrance();return;}
   if (showing) {
     closeImpact();
@@ -2846,12 +2866,26 @@ function drawFrame() {
     else {
       const stage=stageMoment(match,intro.time*2.25/length,false);
       if(intro.royal)stage.royalArrival=Math.min(1,intro.time/length);
+      if(matchCinema){
+        const state=matchCinema.update(dt);
+        setLetterbox(state?.letterbox??0);
+        if(arena)arena.cinemaShot=state?{shot:state.shot,local:state.local}:null;
+      }
       runtimeBoundary.stage("render",()=>drawArena(stage,dt));
     }
   }
   if(screen==="game"&&celebration&&!showing){
     celebration.time+=dt;runtimeBoundary.stage("render",()=>drawArena(stageMoment(match,celebration.time,true),dt));
-    if(celebration.time>=2.35)celebration=null;
+    // The finish cinema shares the celebration clock: bars hold through
+    // the push-in and lift as the results panel takes over. Without a
+    // director (reduced motion, online, replay) the original timing and
+    // bare frame are untouched.
+    if(matchCinema){
+      const state=matchCinema.update(dt);
+      setLetterbox(state?.letterbox??0);
+      if(arena)arena.cinemaShot=state?{shot:state.shot,local:state.local}:null;
+      if(!state){celebration=null;matchCinema=null;setLetterbox(0);if(arena)arena.cinemaShot=null;}
+    }else if(celebration.time>=2.35)celebration=null;
   }
   let newPose=false;
   if (screen === "game" && showing) {

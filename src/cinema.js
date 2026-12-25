@@ -1,6 +1,7 @@
 // src/cinema.js
 import * as T from "three";
 import {studio} from "./ultra.js";
+import {filmicGrade} from "./cinematic-quality.js";
 
 const focusBones=["head","pelvis","rightFoot","leftFoot","rightHand","leftHand"];
 
@@ -17,11 +18,12 @@ export function cinemaLens(renderer){
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const nearFar={value:new T.Vector2()},zone={value:new T.Vector2()};
   const grade={value:1},blur={value:1},glare={value:0},px={value:new T.Vector2()};
+  const sun={value:0},grain={value:0},vig={value:.23},clock={value:0};
   const pool={value:new T.Vector4()},worldFromClip={value:new T.Matrix4()};
   const bounds=new T.Box3(),center=new T.Vector3();
   const colour={value:null},depth={value:null};
   const material=new T.ShaderMaterial({
-    uniforms:{pool,worldFromClip,nearFar,zone,grade,blur,glare,px,colour,depth},
+    uniforms:{pool,worldFromClip,nearFar,zone,grade,blur,glare,px,colour,depth,sun,grain,vig,clock},
     depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -31,7 +33,7 @@ export function cinemaLens(renderer){
       uniform vec2 nearFar,zone,px;
       uniform vec4 pool;
       uniform mat4 worldFromClip;
-      uniform float grade,blur,glare;
+      uniform float grade,blur,glare,sun,grain,vig,clock;
       float rangeAt(vec2 uv){
         float f=nearFar.y,n=nearFar.x;
         return n*f/(f-texture2D(depth,uv).x*(f-n));
@@ -81,8 +83,21 @@ export function cinemaLens(renderer){
         vec3 shoulder=mix(vec3(.91,.977,1.075),vec3(1.074,1.006,.944),smoothstep(.045,.72,luma));
         vec2 uv=v-.5;
         float edge=smoothstep(.066,.49,dot(uv,uv));
-        vec3 mapped=max(vec3(0.),c*shoulder*(1.-.23*edge));
+        vec3 mapped=max(vec3(0.),c*shoulder*(1.-vig*edge));
         mapped*=mix(.91,1.035,smoothstep(.035,.35,luma));
+        // Sun-bleached warmth: highlights lean amber and lift slightly,
+        // shadows keep a whisper of the same heat. Off unless a filmic
+        // tier supplies it, so existing tiers keep their exact grade.
+        if(sun>0.){
+          vec3 bleached=mapped*vec3(1.07,1.0,.88)+vec3(.028,.016,.004)*smoothstep(.05,.8,luma);
+          mapped=mix(mapped,bleached,sun);
+        }
+        // Fine animated grain, scaled down in the highlights where the
+        // eye reads it as dirt instead of film.
+        if(grain>0.){
+          float seed=fract(sin(dot(gl_FragCoord.xy+vec2(clock*61.7,clock*37.3),vec2(12.9898,78.233)))*43758.5453);
+          mapped+=(seed-.5)*grain*(.35+.65*(1.-smoothstep(0.,.9,luma)));
+        }
         // Anchor the overhead wash in ring space, even on reverse shots.
         if(pool.w>0.){
           vec4 world=worldFromClip*vec4(v*2.-1.,texture2D(depth,v).r*2.-1.,1.);
@@ -106,14 +121,15 @@ export function cinemaLens(renderer){
     if(disposed)return;
     const {camera,actors}=arena;
     const enabled=arena.quality!=="performance" && !arena.spectator &&
-      (arena.quality==="cinema" || review || renderer.shadowMap.enabled && !arena.touchDisplay.matches);
+      (arena.quality==="cinema" || arena.quality==="cinematic" || review || renderer.shadowMap.enabled && !arena.touchDisplay.matches);
     if(!enabled || (!studio.focus && !studio.grade)){
       releaseFilm();
       renderer.render(arena.scene,camera);
       return;
     }
     renderer.getDrawingBufferSize(resolution);
-    const cap=arena.quality==="cinema"?4150000:2360000;
+    const filmic=filmicGrade(arena.quality,studio.grade);
+    const cap=filmic.targetCap;
     const k=Math.min(1,Math.sqrt(cap/(resolution.x*resolution.y)));
     const w=Math.max(1,Math.round(resolution.x*k)),h=Math.max(1,Math.round(resolution.y*k));
     // Colour grading still needs z-testing in the scene, not sampled depth.
@@ -159,7 +175,12 @@ export function cinemaLens(renderer){
       }
     }
     grade.value=studio.grade;
-    glare.value=arena.immersiveLook && arena.quality==="cinema" ? .12*Math.min(1,studio.grade) : 0;
+    sun.value=filmic.sun;
+    grain.value=filmic.grain;
+    vig.value=filmic.vignette;
+    clock.value=(performance.now()/1000)%97;
+    glare.value=arena.immersiveLook && (arena.quality==="cinema" || arena.quality==="cinematic")
+      ? .12*filmic.glare : 0;
     px.value.set(1/w,1/h);
     const old=renderer.getRenderTarget();
     const face=renderer.getActiveCubeFace?.(),level=renderer.getActiveMipmapLevel?.();

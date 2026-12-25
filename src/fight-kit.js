@@ -3,11 +3,19 @@ import {CanvasTexture,SRGBColorSpace} from "three";
 
 // Rear nameplates and a different embroidered chest badge for each kit.
 // The two squares share a sampler. No decals float above the skinned mesh.
+// Torso graphics are the game's graphic-tee moment: on the Cinematic tier
+// the kit cloth is painted at double resolution so nameplates and badges
+// stay legible at intro distance. Every other tier keeps the exact
+// long-standing 1024x512 cloth and sampler.
+let kitClothScale=1;
+export function setKitClothScale(scale){kitClothScale=scale===2?2:1;}
+export function kitClothSize(){return {width:1024*kitClothScale,height:512*kitClothScale,scale:kitClothScale};}
 export function printKit(id,design,athlete,number) {
   if(typeof document==="undefined")return null;
   const cloth=document.createElement("canvas");
-  cloth.width=1024;cloth.height=512;
+  cloth.width=1024*kitClothScale;cloth.height=512*kitClothScale;
   const g=cloth.getContext("2d");
+  if(kitClothScale!==1)g.scale(kitClothScale,kitClothScale);
   const gold=design?.trim??athlete.palette.emissive;
   const name=(design?.name??athlete.name).replace(/“[^”]*”/g,"").trim().split(/\s+/).at(-1).toUpperCase();
   g.textAlign="center";
@@ -36,7 +44,7 @@ export function printKit(id,design,athlete,number) {
   g.globalCompositeOperation="destination-out";g.fillStyle="#0004";
   for(let i=0;i<512;i+=5)g.fillRect(0,i,1024,1);
   const map=new CanvasTexture(cloth);
-  map.colorSpace=SRGBColorSpace;map.anisotropy=4;
+  map.colorSpace=SRGBColorSpace;map.anisotropy=kitClothScale===2?8:4;
   map.name="FRWF "+id+" kit";
   return map;
 }

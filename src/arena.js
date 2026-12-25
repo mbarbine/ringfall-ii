@@ -16,6 +16,9 @@ import {riseAt} from "./climb.js";
 import {stageMoment} from "./performance.js";
 import { houseLight } from "./house-light.js";
 import { observeFrameBudget, frameBudget } from "./frame-budget.js";
+import { CinematicGovernor, resolveSelectedTier, tierPixelCap } from "./cinematic-quality.js";
+import { otsFrame } from "./match-cinema.js";
+import { setKitClothScale } from "./fight-kit.js";
 import { frameAngle, impactAngle, exchangeYaw, shoulderYaw, clearLiftYaw } from "./director.js";
 import { landingWeight } from "./impact-presentation.js";
 // Venue construction and broadcast camera never feed state back into the match.
@@ -122,10 +125,27 @@ export class Arena {
     this.resize();
   }
   venueAnisotropy(){
-    return this.quality==="performance"?1:Math.max(1,Math.min(8,this.renderer.capabilities.getMaxAnisotropy()));
+    if(this.quality==="performance")return 1;
+    const ceiling=this.quality==="cinematic"?16:8;
+    return Math.max(1,Math.min(ceiling,this.renderer.capabilities.getMaxAnisotropy()));
+  }
+  // Apply an effective tier beneath the player's selection. Used only by
+  // the Cinematic governor: pixels, shadows and caps follow the tier, but
+  // frame metrics and stored preferences are left exactly as they were.
+  applyEffectiveTier(tier){
+    if(this.quality===tier)return;
+    this.quality=tier;
+    this.budget=frameBudget(this.touchDisplay.matches,tier==="performance");
+    this.pixelCap=tierPixelCap(tier,this.budget.cap);
+    this.renderer.shadowMap.enabled=tier!=="performance";
+    setKitClothScale(tier==="cinematic"?2:1);
+    this.resize();
   }
   configure(quality,reduced){
     this.resetFrameMetrics();
+    // Cinematic is a desktop, full-motion tier: phones and reduced-motion
+    // players resolve the selection down before any budget is spent.
+    quality=resolveSelectedTier(quality,{phone:this.touchDisplay.matches,reducedMotion:!!reduced});
     if(this.quality!==quality){
       this.quality=quality;
       // Only the venue owns these maps. Leave shared gear and hair alone.
@@ -136,8 +156,11 @@ export class Arena {
         texture.needsUpdate=true;
       }
     }
+    this.governor??=new CinematicGovernor(quality);
+    this.governor.reset(quality);
+    setKitClothScale(quality==="cinematic"?2:1);
     this.budget = frameBudget(this.touchDisplay.matches,quality==="performance");
-    this.pixelCap = quality === "cinema" ? 2 : this.budget.cap;
+    this.pixelCap = tierPixelCap(quality,this.budget.cap);
     this.renderer.shadowMap.enabled = quality !== "performance";
     const shadowSize=quality!=="performance"&&!this.touchDisplay.matches?2048:1024;
     if(this.key.shadow.mapSize.x!==shadowSize){
@@ -578,7 +601,15 @@ export class Arena {
         (this.quality==="cinema" || this.budget.shadows || (still && !this.touchDisplay.matches));
       this.resize();
     }
-    if (!still && !tabletop) observeFrameBudget(this.budget,dt);
+    if (!still && !tabletop) {
+      observeFrameBudget(this.budget,dt);
+      // The Cinematic governor spends the same presentation dt: sustained
+      // pressure steps the effective tier down before it can feel choppy.
+      if(this.governor?.enabled){
+        const effective=this.governor.observe(dt);
+        if(effective!==this.quality)this.applyEffectiveTier(effective);
+      }
+    }
     if (this.decoration?.table){
       const board=this.decoration.table;
       board.visible=!m.table?.broken;
@@ -1002,6 +1033,30 @@ export class Arena {
     }
     if(!fixed && !tabletop && !m.result && !m.showground && !shot && !replayEvent &&
        !this.minimizeMotion.matches)clearTowerView(this.camPos,this.toward,live);
+    // Match-cinema override: while the host's presentation director is
+    // running an intro or finish shot, blend the authored framing toward
+    // the shot's camera language — a slow venue sweep, an over-the-shoulder
+    // close framing, or the finish push-in. Presentation only: it reads
+    // simulated positions, never writes them, and reduced motion opts out.
+    if(this.cinemaShot && !this.minimizeMotion.matches && live.length>=2 &&
+       (!m.result || this.cinemaShot.shot==="push")){
+      const {shot:shotId,local=0}=this.cinemaShot;
+      const v=this.cinemaVec??=new T.Vector3();
+      if(shotId==="sweep"){
+        const ang=Math.atan2(this.camPos.x-cx,this.camPos.z-cz)+.1*local;
+        const r=this.camPos.distanceTo(this.toward)*1.12;
+        v.set(cx+Math.sin(ang)*r,Math.max(this.camPos.y,2.6),cz+Math.cos(ang)*r);
+        this.camPos.lerp(v,.5);
+      }else if(shotId==="ots-a"||shotId==="ots-b"){
+        const a=live[shotId==="ots-a"?0:1],b=live[shotId==="ots-a"?1:0];
+        const f=otsFrame(a,b);
+        v.set(f.position.x,f.position.y,f.position.z);
+        this.camPos.lerp(v,.45+.4*local);
+        this.toward.lerp(v.set(f.target.x,f.target.y,f.target.z),.45+.4*local);
+      }else if(shotId==="push"){
+        this.camPos.lerp(this.toward,.16*local);
+      }
+    }
     const smooth = this.snap || replayEvent?.freeze ? 1 : 1 - Math.exp(-dt * (m.version>=35 && !fixed && !shot?8.8:5.8));
     const controlFrame=controlFrameState(this.controlFrame,{spectator:this.spectator,replay:!!replayEvent,
       tabletop:!!tabletop,result:!!m.result,snap:this.snap});
