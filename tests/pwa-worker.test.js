@@ -859,7 +859,8 @@ test("invalid optional module MIME cannot complete offline download",async()=>{
 function generationFixture(label) {
   const id=label.repeat(24),main="/assets/main-"+id+".js",lazy="/assets/lazy-"+id+".js";
   const files={...bodies,"/index.html":'<script type="module" src="'+main+'"></script>',
-    [main]:'export const generation="'+label+'";',[lazy]:'export const arena="'+label+'";'};
+    [main]:'export const generation="'+label+'";',[lazy]:'export const arena="'+label+'";',
+    "/characters/chad.glb":"original high detail model for generation "+label};
   delete files["/assets/main.js"];delete files["/assets/lazy.js"];
   const required=shell.map(url=>url==="/assets/main.js"?main:url);
   const inventory=Object.entries(files).map(([url,body])=>({url,bytes:Buffer.byteLength(body),
@@ -902,5 +903,36 @@ for(const preparation of ["deferred","shell-only"])for(const activation of ["nat
     {document:200,entry:200,lazy:200,compatible:true});
     assert.equal(await entry.response.text(),selected.bodies[selected.main]);
     assert.equal(await chunk.response.text(),selected.bodies[selected.lazy]);
+    // A stable public path is not a content-addressed module. Its bytes must
+    // come from the selected document's generation, not the active worker's.
+    const model=await current.route("/characters/chad.glb");
+    assert.equal(model.response.status,200);
+    assert.equal(await model.response.text(),selected.bodies["/characters/chad.glb"]);
   });
 }
+
+test("a complete successor serves its own modules and changed stable-path assets offline",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();
+  assert.equal((await current.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  current.clients.splice(0);
+  current.networkHook=()=>{throw TypeError("offline");};
+  await current.activateEvent();
+  const page=await current.route("/",{navigation:true});
+  assert.equal(page.response.status,200);
+  assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  for(const url of [next.main,next.lazy,"/characters/chad.glb"]) {
+    const {response}=await current.route(url);
+    assert.equal(response.status,200,url);
+    assert.equal(await response.text(),next.bodies[url],url);
+  }
+  const newcomer=current.client("reopened");
+  const admission=await current.send("FRWF_PWA_STATUS",{
+    from:newcomer,data:{admission:true,modules:[origin+next.main]}});
+  assert.equal(admission.admission.compatible,true);
+  assert.equal((await current.send("FRWF_PWA_STATUS",{from:newcomer})).status.ready,true);
+});
