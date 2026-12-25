@@ -1411,3 +1411,40 @@ for(const defect of ["read","write"]) {
     assert.equal(current.skipCount,0);assert.equal(current.claimCount,0);
   });
 }
+
+// Preserve both the removal snapshot and completion contracts when an
+// opportunistic write was already issued before the removal request.
+test("optional writes drain before the removal snapshot and client lease",async()=>{
+  const h=harness();await h.install();await h.caches.open("unrelated-cache");
+  const gate=clearRaceGate(),started=clearRaceGate();let opens=0;
+  h.cacheOpenHook=async name=>{
+    if(name===dataName&&++opens===2){started.release();await gate.promise;}
+  };
+  const pending=h.route("/assets/lazy.js");await started.promise;
+  const later="frwf2-assets-bbbbbbbbbbbbbbbbbbbbbbbb";
+  let enumerations=0;
+  const keys=h.caches.keys;
+  h.caches.keys=async()=>{
+    if(enumerations++===0){
+      assert(h.cacheMaps.get(dataName)?.has(origin+"/assets/lazy.js"),"issued write must settle before the snapshot");
+      assert(!h.messages.some(message=>message.purpose==="clear"),"preparation must not spend the client lease");
+    }
+    return keys();
+  };
+  h.first.safe=message=>{
+    if(message.purpose==="clear")h.cacheMaps.set(later,new Map());
+    return true;
+  };
+  const clear=h.beginMessage("FRWF_PWA_CLEAR",{data:{requestId:"drain-before-vote"}});
+  try{
+    assert(!h.messages.some(message=>message.purpose==="clear"));
+    assert.equal(enumerations,0);
+  }finally{gate.release();}
+  const [result,{response}]=await Promise.all([clear.promise,pending]);
+  assert(result.ok);assert.equal(response.status,200);
+  assert.equal(await response.text(),bodies["/assets/lazy.js"]);
+  assert.equal(h.cacheMaps.get(dataName)?.size??0,0);
+  assert(h.cacheMaps.has(later));assert(h.cacheMaps.has("unrelated-cache"));
+  assert.equal(h.cacheMaps.get(shellName).size,shell.length);
+  assert.equal(h.messages.filter(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"&&message.requestId==="drain-before-vote").length,1);
+});

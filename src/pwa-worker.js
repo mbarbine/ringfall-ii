@@ -663,13 +663,14 @@
     let vote,completed=false;
     try {
       cancel("cleared");if(job)await job.promise;
+      // Freeze opportunistic writes and drain issued puts before taking the
+      // deletion snapshot. Do not spend consenting clients' lease on storage
+      // preparation or let new generations join the snapshot after the vote.
+      await settleOptionalWrites(performance.now()+clearScheduleBudget);
+      const names=(await caches.keys()).filter(optionalCache);
       const deadline=performance.now()+clearScheduleBudget;
       vote=await idleClients("clear",true,value);
       if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before removing downloaded files. If an older window cannot confirm, close every FRWF2 window, then reopen the app to finish the prepared update before retrying removal.","busy");
-      // Already-issued cache puts must settle before enumerating and deleting.
-      // Slow network verification is deliberately not part of this wait.
-      await settleOptionalWrites(deadline);
-      const names=(await caches.keys()).filter(optionalCache);
       // Explicit removal frees prior offline packs too, only after every live page is safely idle.
       for(const name of names) {
         // Bound new work; every consenting page holds its barrier until pending deletion settles.
@@ -678,7 +679,9 @@
         try {await caches.delete(name);}
         finally {removalRevision++;}
       }
-      await pruneGenerations();
+      // Optional bytes are now gone. A stale registry record cannot authorize
+      // a complete retained pack; activation owns registry garbage collection.
+      // Do not delay the clear completion with extra storage enumeration.
       if(recovery)await status();
       lastReason=null;completed=true;
     }finally {
