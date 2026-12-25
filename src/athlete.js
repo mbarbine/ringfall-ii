@@ -380,6 +380,16 @@ export function updateAthlete(surface, f, tension, blood, tick=0) {
 // Keep one set of joint uniforms per material. With four fighters, prefer
 // the committed partner, then the nearest active body on the same floor.
 export function shadeContact(actors,m) {
+  // All poses and deck offsets have been finalized before shadeContact.
+  // Hair and separate material uniforms read the same bone world positions.
+  // Sample once within this draw; never reuse across frames or a rewind.
+  const sampled=actors.length>2 || actors.some(actor=>actor.surfaces.length>1 || actor.hairMotion?.long)
+    ?new Map():null;
+  const readWorld=sampled?(bone,target)=>{
+    const previous=sampled.get(bone);
+    if(previous)target.copy(previous);
+    else{bone.getWorldPosition(target);sampled.set(bone,target);}
+  }:(bone,target)=>bone.getWorldPosition(target);
   for(const [i,actor] of actors.entries()) {
     const f=m.players[i];
     let best=2.95,partner;
@@ -391,18 +401,18 @@ export function shadeContact(actors,m) {
       partner=actors[p.slot];
       if(p.slot===f.target)break;
     }
-    fitHairContacts(actor,partner);
+    fitHairContacts(actor,partner,readWorld);
     for(const surface of actor.surfaces) {
       surface.overlap.value=m.version>=31 && !!partner;
       if(!surface.overlap.value)continue;
       const points=surface.contact.value;
       for(const [index,c] of partner.contacts.entries()) {
-        c.arm.tip.getWorldPosition(points[index]);
-        c.leg.tip.getWorldPosition(points[index+2]);
+        readWorld(c.arm.tip,points[index]);
+        readWorld(c.leg.tip,points[index+2]);
       }
-      partner.bones.head.getWorldPosition(points[4]);
-      partner.bones.chest.getWorldPosition(points[5]);
-      partner.bones.pelvis.getWorldPosition(points[6]);
+      readWorld(partner.bones.head,points[4]);
+      readWorld(partner.bones.chest,points[5]);
+      readWorld(partner.bones.pelvis,points[6]);
     }
   }
 }

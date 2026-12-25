@@ -43,7 +43,7 @@ export function movingStrikePaint(match,replay,network,now,painting,credit,dt,se
  return localMovingStrike(match,replay,network,seat)?paintOnce(match,now,painting,credit,dt):null;
 }
 
-// A slow local paint can skip the entire straight-arm pose between the
+// A slow local paint can skip the entire strike-extension pose between the
 // wind-up and recovery. Submit contact on its actual tick, or the authored
 // apex on a miss. Never wait for the browser on behalf of a room or replay.
 export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,seat=0){
@@ -51,7 +51,7 @@ export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,
  const tick=match.tick;
  const due=match.players.some(f=>{
    if(f.mode==="ready" && f.slot===seat && f.guard && f.guardStart===tick-3)return true;
-   if(f.mode!=="attack" || f.strikeKey!=="P")return false;
+   if(f.mode!=="attack" || (f.strikeKey!=="P" && f.strikeKey!=="K"))return false;
    if(f.hit)return match.events.some(e=>e.t===tick && (e.attacker??e.slot)===f.slot &&
      (e.outcome==="hit" || e.outcome==="block"));
    return f.age===Math.ceil(moves[f.action]?.anticipationDuration*60);

@@ -13,14 +13,15 @@ export function hairContacts(){
     frRadii:{value:new Vector3()}
   };
 }
-export function fitHairContacts(actor,partner){
+const worldPosition=(bone,target)=>bone.getWorldPosition(target);
+export function fitHairContacts(actor,partner,readWorld=worldPosition){
   if(!actor.hairMotion?.long)return;
   const c=actor.hairMotion.contacts;
-  actor.bones.pelvis.getWorldPosition(c.frOwnHip.value);
-  actor.bones.chest.getWorldPosition(c.frOwnChest.value);
+  readWorld(actor.bones.pelvis,c.frOwnHip.value);
+  readWorld(actor.bones.chest,c.frOwnChest.value);
   if(partner){
-    partner.bones.pelvis.getWorldPosition(c.frOtherHip.value);
-    partner.bones.head.getWorldPosition(c.frOtherHead.value);
+    readWorld(partner.bones.pelvis,c.frOtherHip.value);
+    readWorld(partner.bones.head,c.frOtherHead.value);
   }
   c.frRadii.value.set(actor.creation?.build==="powerhouse" ? .223 : .194, partner ? .185 : 0, actor.root.position.y);
 }
