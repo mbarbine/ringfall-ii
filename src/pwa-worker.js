@@ -101,6 +101,174 @@
       reason:lastReason,removable};
   }
 
+  // A completed pack carries its own verified inventory. Do not infer a
+  // prior generation from individual cache headers or current path names.
+  const generationCache="frwf2-generation-registry-v1";
+  const generationParam="__frwf_offline_build";
+  const buildId=value=>typeof value==="string"&&/^[a-f0-9]{24}$/.test(value);
+  const generationKey=build=>self.location.origin+"/.frwf2-internal/generation/"+build;
+  const generationPins=new Map(),retainedRecords=new Map();
+  const currentGeneration={build:manifest.build,assets:manifest.assets,entries,shell,documents:manifest.documents};
+  const digestBytes=async bytes=>"sha256-"+btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))));
+  function inventoryPath(value) {
+    if(typeof value!=="string"||!value.startsWith("/")||value.startsWith("//"))return false;
+    try {const url=new URL(value,self.location.origin);return url.origin===self.location.origin&&url.pathname===value&&!url.search&&!url.hash;}
+    catch{return false;}
+  }
+  function decodeGeneration(value,build) {
+    if(value?.schema!==1||value.build!==build||!buildId(build)||!Array.isArray(value.assets)||!Array.isArray(value.shell)||
+       !value.documents||typeof value.documents!=="object"||!Number.isFinite(value.completedAt))return null;
+    const index=new Map();
+    for(const entry of value.assets) {
+      if(!inventoryPath(entry?.url)||!Number.isSafeInteger(entry.bytes)||entry.bytes<0||
+         typeof entry.integrity!=="string"||!/^sha256-[A-Za-z0-9+/]{43}=$/.test(entry.integrity)||index.has(entry.url))return null;
+      index.set(entry.url,entry);
+    }
+    const core=new Set(value.shell);
+    if(!core.size||core.size!==value.shell.length||![...core].every(url=>index.has(url)))return null;
+    const documents=Object.create(null);
+    for(const [route,url] of Object.entries(value.documents)) {
+      if(!inventoryPath(route)||!index.has(url)||!url.endsWith(".html"))return null;
+      documents[route]=url;
+    }
+    if(!documents["/"])return null;
+    return {build,assets:value.assets,entries:index,shell:core,documents,completedAt:value.completedAt};
+  }
+  async function registerCompletedGeneration() {
+    const record={...manifest,completedAt:Date.now()};
+    if(!decodeGeneration(record,manifest.build))throw failure("Invalid offline inventory.","version");
+    const body=new Response(JSON.stringify(record),{headers:{"Content-Type":"application/json"}});
+    const bytes=await body.arrayBuffer(),integrity=await digestBytes(bytes);
+    await (await caches.open(generationCache)).put(generationKey(manifest.build),new Response(bytes,{headers:{
+      "Content-Type":"application/json",[integrityHeader]:integrity,[sizeHeader]:String(bytes.byteLength)}}));
+  }
+  async function readGeneration(build) {
+    if(build===manifest.build)return currentGeneration;
+    if(!buildId(build))return null;
+    if(retainedRecords.has(build))return retainedRecords.get(build);
+    try {
+      const response=await (await caches.open(generationCache)).match(generationKey(build));
+      if(!response||response.status!==200)return null;
+      const bytes=await response.arrayBuffer();
+      if(bytes.byteLength!==Number(response.headers.get(sizeHeader))||await digestBytes(bytes)!==response.headers.get(integrityHeader))return null;
+      const record=decodeGeneration(await new Response(bytes).json(),build);
+      if(record){
+        retainedRecords.set(build,record);
+        if(retainedRecords.size>8)retainedRecords.delete(retainedRecords.keys().next().value);
+      }
+      return record;
+    }catch{return null;}
+  }
+  const generationAssetCache=(generation,entry)=>(generation.shell.has(entry.url)?"frwf2-shell-":"frwf2-assets-")+generation.build;
+  async function generationCached(generation,entry) {
+    const response=await (await caches.open(generationAssetCache(generation,entry))).match(assetUrl(entry));
+    return validCached(response,entry)?response:null;
+  }
+  async function completeGeneration(generation) {
+    if(clearOperation)return false;
+    const revision=removalRevision;let next=0,complete=true;
+    try {
+      // An obviously incomplete pack needs no per-asset header scan.
+      const core=await caches.open("frwf2-shell-"+generation.build),pack=await caches.open("frwf2-assets-"+generation.build);
+      if((await core.keys()).length<generation.shell.size||(await pack.keys()).length<generation.assets.length-generation.shell.size)return false;
+      await Promise.all(Array.from({length:Math.min(8,generation.assets.length)},async()=>{
+        while(complete&&next<generation.assets.length) {
+          if(!(await generationCached(generation,generation.assets[next++])))complete=false;
+        }
+      }));
+      return complete&&!clearOperation&&revision===removalRevision;
+    }catch{return false;}
+  }
+  async function retainedCandidates(route) {
+    if(clearOperation)return [];
+    try {
+      const names=(await caches.keys()).filter(name=>optionalCache(name)&&name!==dataName);
+      return (await Promise.all(names.map(name=>readGeneration(name.slice("frwf2-assets-".length)))))
+        .filter(value=>value?.documents[route]).sort((a,b)=>b.completedAt-a.completedAt||a.build.localeCompare(b.build));
+    }catch{return [];}
+  }
+  async function pruneGenerations() {
+    try {
+      const names=new Set(await caches.keys());
+      if(!names.has(generationCache))return;
+      const registry=await caches.open(generationCache);
+      for(const request of await registry.keys()) {
+        const build=new URL(request.url).pathname.split("/").at(-1);
+        if(buildId(build)&&build!==manifest.build&&!names.has("frwf2-assets-"+build)){
+          retainedRecords.delete(build);await registry.delete(request);
+        }
+      }
+    }catch{}
+  }
+  function pinGeneration(clientId,build) {
+    if(!clientId)return;
+    generationPins.delete(clientId);generationPins.set(clientId,build);
+    if(generationPins.size>128)generationPins.delete(generationPins.keys().next().value);
+  }
+  function urlGeneration(url) {
+    try {return new URL(url).searchParams.get(generationParam);}
+    catch{return null;}
+  }
+  async function clientGeneration(clientId) {
+    if(!clientId)return null;
+    if(generationPins.has(clientId))return generationPins.get(clientId);
+    try {return urlGeneration((await self.clients.get(clientId))?.url);}
+    catch{return null;}
+  }
+  async function retainedResponse(generation,entry,request) {
+    if(!entry)throw failure("The retained release does not contain this asset.","version");
+    const response=await generationCached(generation,entry);
+    if(!response)throw failure("The retained release is incomplete.","version");
+    const bytes=await response.arrayBuffer();
+    if(bytes.byteLength!==entry.bytes||await digestBytes(bytes)!==entry.integrity)
+      throw failure("The retained release contains an invalid asset.","version");
+    const headers=new Headers(response.headers);
+    headers.delete("Content-Encoding");headers.delete("Content-Range");headers.set("Content-Length",String(bytes.byteLength));
+    const result=new Response(bytes,{status:200,statusText:"OK",headers});
+    return request.headers.has("Range")?rangeResponse(result,request.headers.get("Range")):result;
+  }
+  function unavailableAsset() {
+    return new Response("This game asset is unavailable. Reconnect and check for a game update.",
+      {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+  }
+  async function navigationResponse(event,url,entry) {
+    const requested=url.searchParams.get(generationParam),clientId=event.resultingClientId;
+    // A retained document must have a recoverable client identity before
+    // any of its subresources can be selected. The URL pin survives a worker restart.
+    const canPin=!!clientId&&typeof self.clients.get==="function";
+    if(requested!==null) {
+      const generation=canPin&&requested!==manifest.build?await readGeneration(requested):null;
+      if(generation?.documents[url.pathname]&&await completeGeneration(generation)) {
+        const response=await retainedResponse(generation,generation.entries.get(generation.documents[url.pathname]),event.request);
+        pinGeneration(clientId,generation.build);return response;
+      }
+      url.searchParams.delete(generationParam);
+      return Response.redirect(url.href,302);
+    }
+    if(!entry)return fetch(event.request);
+    const candidates=canPin&&url.pathname!=="/offline.html"?await retainedCandidates(url.pathname):[];
+    if(candidates.length&&!(await completeGeneration(currentGeneration))) {
+      // Only probe when a usable older pack could otherwise be stranded.
+      // A healthy current deployment remains preferred; do not download a
+      // whole optional inventory as part of ordinary page navigation.
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),idleTimeout);
+      try {
+        const response=await verifiedFetch(entry,controller.signal);
+        pinGeneration(clientId,manifest.build);
+        rememberFetched(entry,response,event,clearOperation?null:optionalWriteEpoch);
+        return response;
+      }catch {
+        // Scan retained asset headers only after the verified online probe fails.
+        for(const older of candidates)if(await completeGeneration(older)) {
+          url.searchParams.set(generationParam,older.build);
+          return Response.redirect(url.href,302);
+        }
+      }finally{clearTimeout(timer);}
+    }
+    pinGeneration(clientId,manifest.build);
+    return assetResponse(entry,event.request,event);
+  }
+
   async function windows() {
     const scope=new URL(self.registration.scope);
     return (await self.clients.matchAll({type:"window",includeUncontrolled:true})).filter(client=>{
@@ -184,8 +352,11 @@
     const after=await windows();
     if(!votes.every(Boolean)||before.map(client=>client.id).sort().join("\n")!==after.map(client=>client.id).sort().join("\n"))return {ready:false};
     const modules=Array.isArray(data.modules)?data.modules:[];
-    const compatible=modules.length>0&&modules.length<=8&&modules.every(value=>{
-      try{const url=new URL(value,self.location.origin);return url.origin===self.location.origin&&entries.has(url.pathname);}
+    const requested=urlGeneration(source.url)??generationPins.get(source.id)??manifest.build;
+    const generation=await readGeneration(requested);
+    const usable=!!generation&&(requested===manifest.build||await completeGeneration(generation));
+    const compatible=usable&&modules.length>0&&modules.length<=8&&modules.every(value=>{
+      try{const url=new URL(value,self.location.origin);return url.origin===self.location.origin&&generation.entries.has(url.pathname);}
       catch{return false;}
     });
     return {ready:true,compatible};
@@ -265,6 +436,7 @@
         }
         if(protectedNames.size&&(await status()).ready)protectedNames.clear();
         for(const name of names)if(!protectedNames.has(name))await caches.delete(name);
+        await pruneGenerations();
       }catch {
         // Unavailable or ambiguous storage must not discard a download or
         // prevent an otherwise valid update from activating online.
@@ -372,11 +544,20 @@
     const navigation=request.mode==="navigate";
     const documentUrl=manifest.documents[url.pathname];
     const entry=entries.get(navigation?documentUrl:url.pathname);
-    if(entry) {
-      event.respondWith(assetResponse(entry,request,event).catch(error=>navigation?offlinePage(error):
-        new Response("This game asset is unavailable. Reconnect and check for a game update.",
-          {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}})));
-    }else if(navigation)event.respondWith(fetch(request).catch(offlinePage));
+    if(navigation) {
+      if(entry||url.searchParams.has(generationParam))event.respondWith(navigationResponse(event,url,entry).catch(offlinePage));
+      else event.respondWith(fetch(request).catch(offlinePage));
+    }else if(event.clientId) {
+      event.respondWith((async()=>{
+        const build=await clientGeneration(event.clientId);
+        if(build!==null&&build!==manifest.build) {
+          const generation=await readGeneration(build);
+          if(!generation)return unavailableAsset();
+          return retainedResponse(generation,generation.entries.get(url.pathname),request).catch(unavailableAsset);
+        }
+        return entry?assetResponse(entry,request,event).catch(unavailableAsset):fetch(request);
+      })());
+    }else if(entry)event.respondWith(assetResponse(entry,request,event).catch(unavailableAsset));
     // Unknown scripts/styles/media remain normal network requests; never substitute app HTML.
   });
 
@@ -425,7 +606,14 @@
       }finally {
         lastReason=current.reason;job=null;
         let snapshot;
-        try {snapshot=await status();}catch {snapshot={ready:false,downloading:false,state:"error"};}
+        try {
+          snapshot=await status();
+          if(snapshot.ready)try{await registerCompletedGeneration();}catch(error){
+            // The bytes remain playable now, but a failed inventory write cannot
+            // authorize fallback after the next update. Surface the failed preparation.
+            problem=errorText(error);current.reason="storage";lastReason=current.reason;
+          }
+        }catch {snapshot={ready:false,downloading:false,state:"error"};}
         for(const [target,subscriber] of current.subscribers) {
           if(subscriber.requestId) {
             remember(operationKey("download",subscriber.source,subscriber.requestId));
@@ -490,6 +678,7 @@
         try {await caches.delete(name);}
         finally {removalRevision++;}
       }
+      await pruneGenerations();
       if(recovery)await status();
       lastReason=null;completed=true;
     }finally {
