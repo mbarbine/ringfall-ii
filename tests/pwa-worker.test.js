@@ -745,3 +745,16 @@ test("foreign or missing window identity cannot trigger downloads, clearing or a
       assert.equal(await h.send(type,{from}),undefined);
   assert.equal(h.skipCount,0);assert.equal(h.network.length,before);
 });
+
+test("a previous cached desk cannot fetch an uncached old lazy module after deployment replacement",async()=>{
+  const h=harness();await h.install();await h.activateEvent();
+  h.networkHook=async request=>new Response("New deployment has removed the old chunk",{status:404});
+  const desk=await h.route("/",{navigation:true});
+  assert.equal(desk.response.status,200);
+  assert.equal(await desk.response.text(),bodies["/index.html"]);
+  const oldChunk=await h.route("/assets/lazy.js");
+  assert.equal(oldChunk.response.status,503);
+  assert.match(await oldChunk.response.text(),/check for a game update/i);
+  assert.equal(h.skipCount,0);
+  assert.equal(h.claimCount,0);
+});
