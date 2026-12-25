@@ -154,6 +154,7 @@ import {directRoute} from "./direct-routes.js";
 import {holdAdvice,beatOpen,gripTicks} from "./chain.js";
 import {stageMoment} from "./performance.js";
 import {createMatchCinema} from "./match-cinema.js";
+import {createArenaFieldSession,settleArenaFieldResult} from "./arena-field.js";
 import {readSeason,finishSeason,bookings,seasonLine,bookingLabel} from "./season.js";
 import {checkpointChanged} from "./world-checkpoint.js";
 const $ = (id) => document.getElementById(id);
@@ -2085,7 +2086,8 @@ async function play(
         label(padLabels[k],v);
       $("hud").hidden = true;
     } else if (options.mode === "walk") {
-      const { openArenaWalk } = await import("./arena-walk.js");
+      const { openArenaWalk, arenaWalkBounds, arenaWalkRingDistance, obstructsArenaWalk } =
+        await import("./arena-walk.js");
       if (token !== epoch) return;
       const visit = await openArenaWalk(
         a,
@@ -2100,7 +2102,20 @@ async function play(
       if (!visit) return;
       // The walk visit rides the showground's slot in the frame loop; the
       // arenaWalk marker reroutes its Action intent to the desk's own card.
-      ground = visit;arenaWalk = visit;arenaWalkCard = options;
+      // The field session wraps the visit: the floor it walks is hidden
+      // ground, read a probe at a time, and an ambush on it comes back as
+      // an intent the frame loop books through the desk's own machinery.
+      const fieldVisit = createArenaFieldSession(visit, {
+        wrestler: options.ids[0],
+        space: {
+          bounds: arenaWalkBounds,
+          ringDistance: arenaWalkRingDistance,
+          obstructs: obstructsArenaWalk,
+        },
+        store: storage.get("arena-knowledge", {}),
+        save: (store) => storage.set("arena-knowledge", store),
+      });
+      ground = fieldVisit;arenaWalk = fieldVisit;arenaWalkCard = options;
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
       $("rough").hidden=true;
@@ -2233,6 +2248,9 @@ function finish() {
       storage.set("record", record);
     }
   }
+  // A finished local match may be the confrontation a walk produced; its
+  // result becomes street knowledge, and no other match touches the record.
+  if (!replayed && !online && !takeover) settleArenaFieldResult(storage, m);
   const w = m.players[m.result.winner],
     title =
       m.result.method === "Drill complete"
@@ -2547,6 +2565,18 @@ function advancePlay(now, singleStep = false, painting = false) {
         $("coach").textContent = ground.direction;
         if (intent === "arena:enter") {
           play({ ...arenaWalkCard, mode: "singles", venue: "dome" });
+          break;
+        } else if (intent === "arena:ambush" && arenaWalk.ambush) {
+          // The confrontation is an ordinary desk booking against the
+          // rival the ground produced, with a fresh seed of its own.
+          play({
+            ...arenaWalkCard,
+            mode: "singles",
+            venue: "dome",
+            ids: [arenaWalkCard.ids[0], arenaWalk.ambush.rival],
+            designs: [arenaWalkCard.designs?.[0] ?? null, null],
+            seed: crypto.getRandomValues(new Uint32Array(1))[0],
+          });
           break;
         }
       } else if (ground) {
