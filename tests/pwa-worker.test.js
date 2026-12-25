@@ -1634,3 +1634,75 @@ test("healthy current offline document and cold chunk remain usable with no netw
   }
   assert.equal(h.network.length,n);
 });
+
+// HTML is a document, not a downloadable attachment: exact bytes alone cannot
+// make an invalid navigation Content-Type or Content-Disposition playable.
+function changeDocumentHeaders(h,g,path,headers){
+  const cache=h.cacheMaps.get((g.manifest.shell.includes(path)?"frwf2-shell-":"frwf2-assets-")+g.manifest.build);
+  const original=cache.get(origin+path),updated=new Headers(original.headers);
+  for(const [key,value] of Object.entries(headers))updated.set(key,value);
+  cache.set(origin+path,new StoredResponse(original.storedBytes,{status:200,headers:updated}));
+}
+for(const [label,headers] of [
+  ["plain text",{"Content-Type":"text/plain; charset=utf-8"}],
+  ["binary",{"Content-Type":"application/octet-stream"}],
+  ["attachment",{"Content-Type":"text/html; charset=utf-8","Content-Disposition":"attachment; filename=game.html"}],
+  ["unknown disposition",{"Content-Type":"text/html","Content-Disposition":"download; filename=game.html"}],
+])test(`exact online HTML bytes with ${label} cannot be returned or cached as a match desk`,async()=>{
+  const {g,h}=await currentDocumentFixture();
+  const cache=h.cacheMaps.get("frwf2-shell-"+g.manifest.build);
+  cache.delete(origin+"/index.html");
+  h.networkHook=()=>new Response(g.bodies["/index.html"],{headers});
+  const bad=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(bad.response.status,503);assert.match(bad.response.headers.get("Content-Type"),/^text\/html/);
+  assert.equal(bad.response.headers.has("Content-Disposition"),false);
+  assert.equal(cache.has(origin+"/index.html"),false);
+  h.networkHook=null;
+  const good=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(good.response.status,200);assert.match(good.response.headers.get("Content-Type"),/^text\/html/);
+  assert.equal(await good.response.text(),g.bodies["/index.html"]);
+});
+test("digest-marked cached HTML attachment does not earn readiness and is repaired by download",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  changeDocumentHeaders(h,g,"/index.html",{"Content-Disposition":"Attachment; filename=game.html"});
+  const status=await h.send("FRWF_PWA_STATUS");
+  assert.equal(status.status.ready,false);
+  assert.equal(status.status.completed,g.manifest.assets.length-1);
+  const result=await h.send("FRWF_PWA_DOWNLOAD");assert.equal(result.status.ready,true);
+  h.networkHook=()=>{throw TypeError("offline");};
+  const page=await h.route("/",{navigation:true,from:h.first});
+  assert.equal(page.response.status,200);assert.equal(page.response.headers.has("Content-Disposition"),false);
+  assert.equal(await page.response.text(),g.bodies["/index.html"]);
+});
+test("retained document with exact bytes but download MIME is not selected ahead of verified current shell",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  changeDocumentHeaders(current,old,"/index.html",{"Content-Type":"text/plain"});
+  const client=current.client("bad-retained-mime");
+  const page=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  assert.match(page.response.headers.get("Content-Type"),/^text\/html/);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(page.redirects,0);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("cached recovery attachment is replaced by a usable self-contained recovery page",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  h.cacheMaps.get("frwf2-shell-"+g.manifest.build).delete(origin+"/index.html");
+  changeDocumentHeaders(h,g,"/offline.html",{"Content-Disposition":"attachment; filename=offline.html"});
+  h.networkHook=()=>{throw TypeError("offline");};
+  const page=await h.route("/",{navigation:true,from:h.first});
+  assert.equal(page.response.status,503);assert.match(page.response.headers.get("Content-Type"),/^text\/html/);
+  assert.equal(page.response.headers.has("Content-Disposition"),false);
+  assert.match(await page.response.text(),/Match desk/);
+});
+test("valid mixed-case HTML MIME and explicit inline disposition retain the exact document",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  h.cacheMaps.get("frwf2-shell-"+g.manifest.build).delete(origin+"/index.html");
+  h.networkHook=()=>new Response(g.bodies["/index.html"],{headers:{"Content-Type":"Text/HTML; Charset=UTF-8","Content-Disposition":"INLINE; filename=game.html"}});
+  const good=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(good.response.status,200);assert.equal(await good.response.text(),g.bodies["/index.html"]);
+  h.networkHook=()=>{throw TypeError("offline");};
+  const cachedPage=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(cachedPage.response.status,200);assert.equal(await cachedPage.response.text(),g.bodies["/index.html"]);
+});

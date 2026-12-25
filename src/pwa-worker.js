@@ -23,10 +23,17 @@
   const cacheName=entry=>shell.has(entry.url)?shellName:dataName;
   const assetUrl=entry=>new URL(entry.url,self.location.origin).href;
   // Match the deployment verifier's executable resource MIME contract.
+  // A verified HTML document must also be navigable, not a file download.
   function validAssetType(response,entry) {
+    const html=entry.url.endsWith(".html");
     const types=entry.url.endsWith(".js")?["text/javascript","application/javascript","text/ecmascript","application/ecmascript"]:
-      entry.url.endsWith(".css")?["text/css"]:null;
-    return !types||types.includes((response.headers.get("Content-Type")??"").split(";")[0].trim().toLowerCase());
+      entry.url.endsWith(".css")?["text/css"]:html?["text/html"]:null;
+    if(types&&!types.includes((response.headers.get("Content-Type")??"").split(";")[0].trim().toLowerCase()))return false;
+    if(html) {
+      const disposition=response.headers.get("Content-Disposition");
+      if(disposition!==null&&disposition.split(";")[0].trim().toLowerCase()!=="inline")return false;
+    }
+    return true;
   }
   const validCached=(response,entry)=>response?.status===200&&validAssetType(response,entry)&&
     response.headers.get(integrityHeader)===entry.integrity&&
