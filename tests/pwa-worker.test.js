@@ -14,7 +14,7 @@ const bodies={
   "/manifest.webmanifest":'{"id":"/"}',"/assets/main.js":"export const game=1;",
   "/icons/game.png":"icon bytes","/assets/lazy.js":"export const arena=1;",
   "/characters/chad.glb":"original high detail model","/audio/theme.mp3":"0123456789",
-  "/exhibition.html":"<h1>Exhibition</h1>",
+  "/exhibition.html":"<h1>Exhibition</h1>","/assets/optional.css":"body{color:red}",
 };
 const shell=["/index.html","/offline.html","/manifest.webmanifest","/assets/main.js","/icons/game.png"];
 const assets=Object.entries(bodies).map(([url,body])=>({url,bytes:Buffer.byteLength(body),
@@ -68,7 +68,10 @@ function harness(options={}) {
     if(networkHook)return networkHook(request);
     const body=bodies[new URL(request.url).pathname];
     if(body===undefined)throw TypeError("offline");
-    return new Response(body,{status:200,headers:{"Content-Type":request.url.endsWith(".html")?"text/html":"application/octet-stream"}});
+    const pathname=new URL(request.url).pathname;
+    const type=pathname.endsWith(".html")?"text/html":pathname.endsWith(".js")?"text/javascript":
+      pathname.endsWith(".css")?"text/css":"application/octet-stream";
+    return new Response(body,{status:200,headers:{"Content-Type":type}});
   };
   vm.runInNewContext(source,{self,caches,fetch,crypto:webcrypto,URL,URLPattern:options.URLPattern,
     Request,Response,Headers,AbortController,DOMException,Uint8Array,MessageChannel,btoa,
@@ -757,4 +760,60 @@ test("a previous cached desk cannot fetch an uncached old lazy module after depl
   assert.match(await oldChunk.response.text(),/check for a game update/i);
   assert.equal(h.skipCount,0);
   assert.equal(h.claimCount,0);
+});
+
+test("verified bytes with an incorrect executable MIME cannot persist across a network correction",async()=>{
+  for(const [url,wrong,correct] of [
+    ["/assets/lazy.js","text/html","text/javascript"],
+    ["/assets/lazy.js","application/octet-stream","application/javascript; charset=utf-8"],
+    ["/assets/optional.css","text/plain","text/css; charset=utf-8"],
+  ]) {
+    const h=harness();await h.install();
+    h.networkHook=()=>new Response(bodies[url],{headers:{"Content-Type":wrong}});
+    const bad=(await h.route(url)).response;
+    assert.equal(bad.status,503);assert.equal(bad.headers.get("Content-Type"),"text/plain; charset=utf-8");
+    assert(!h.cacheMaps.get(dataName)?.has(origin+url));
+    assert.equal((await h.send("FRWF_PWA_STATUS")).status.completed,shell.length);
+    const before=h.network.length;
+    h.networkHook=()=>new Response(bodies[url],{headers:{"Content-Type":correct}});
+    const good=(await h.route(url)).response;
+    assert.equal(good.status,200);assert.equal(good.headers.get("Content-Type"),correct);
+    assert.equal(await good.text(),bodies[url]);assert.equal(h.network.length,before+1);
+    assert.equal((await h.send("FRWF_PWA_STATUS")).status.completed,shell.length+1);
+    assert.equal(await (await h.route(url)).response.text(),bodies[url]);
+    assert.equal(h.network.length,before+1);
+  }
+});
+
+test("previous digest-marked executable response with wrong MIME does not earn readiness",async()=>{
+  const h=harness();await h.install();
+  const url="/assets/lazy.js",entry=assets.find(a=>a.url===url);
+  await (await h.caches.open(dataName)).put(origin+url,new Response(bodies[url],{
+    headers:{"Content-Type":"text/html","X-FRWF-PWA-Integrity":entry.integrity,"X-FRWF-PWA-Size":String(entry.bytes)}
+  }));
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.completed,shell.length);
+  const before=h.network.length,corrected=(await h.route(url)).response;
+  assert.equal(corrected.status,200);assert.equal(corrected.headers.get("Content-Type"),"text/javascript");
+  assert.equal(await corrected.text(),bodies[url]);assert.equal(h.network.length,before+1);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.completed,shell.length+1);
+});
+
+test("invalid mandatory module MIME rejects installation",async()=>{
+  const h=harness();
+  h.networkHook=request=>new Response(bodies[new URL(request.url).pathname],{headers:{"Content-Type":"text/plain"}});
+  await assert.rejects(h.install(),/incompatible content type/);
+  const snapshot=await h.send("FRWF_PWA_STATUS");
+  assert(!snapshot.status.shellReady);assert(!snapshot.status.ready);
+  assert(!h.cacheMaps.get(shellName)?.has(origin+"/assets/main.js"));
+});
+
+test("invalid optional module MIME cannot complete offline download",async()=>{
+  const h=harness();await h.install();
+  h.networkHook=request=>new Response(bodies[new URL(request.url).pathname],{headers:{"Content-Type":"text/html"}});
+  const failed=await h.send("FRWF_PWA_DOWNLOAD");
+  assert(!failed.ok);assert(!failed.status.ready);
+  assert(!h.cacheMaps.get(dataName)?.has(origin+"/assets/lazy.js"));
+  h.networkHook=null;
+  const resumed=await h.send("FRWF_PWA_DOWNLOAD");
+  assert(resumed.ok);assert(resumed.status.ready);assert.equal(resumed.status.completed,assets.length);
 });
