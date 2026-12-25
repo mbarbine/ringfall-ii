@@ -21,7 +21,13 @@
   }
   const cacheName=entry=>shell.has(entry.url)?shellName:dataName;
   const assetUrl=entry=>new URL(entry.url,self.location.origin).href;
-  const validCached=(response,entry)=>response?.status===200&&
+  // Match the deployment verifier's executable resource MIME contract.
+  function validAssetType(response,entry) {
+    const types=entry.url.endsWith(".js")?["text/javascript","application/javascript","text/ecmascript","application/ecmascript"]:
+      entry.url.endsWith(".css")?["text/css"]:null;
+    return !types||types.includes((response.headers.get("Content-Type")??"").split(";")[0].trim().toLowerCase());
+  }
+  const validCached=(response,entry)=>response?.status===200&&validAssetType(response,entry)&&
     response.headers.get(integrityHeader)===entry.integrity&&
     response.headers.get(sizeHeader)===String(entry.bytes);
 
@@ -38,6 +44,10 @@
     if(response.status!==200||response.type==="opaque"||
       (response.url&&new URL(response.url).origin!==self.location.origin))
       throw failure("Could not download "+entry.url+" (HTTP "+response.status+").");
+    if(!validAssetType(response,entry)) {
+      await response.body?.cancel();
+      throw failure("The deployed game returned an incompatible content type for "+entry.url+". Check for an update.","version");
+    }
     const bytes=await response.arrayBuffer();
     if(bytes.byteLength!==entry.bytes)throw failure("The deployed game changed while downloading. Check for an update.","version");
     const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
