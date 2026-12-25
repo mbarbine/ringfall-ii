@@ -706,20 +706,56 @@ test("new downloads cannot race the deletion transaction",async()=>{
   release();assert((await clear.promise).ok);
 });
 
-test("unsafe update preparation does not fetch a new shell during active gameplay",async()=>{
+test("unsafe update preparation installs without fetching a new shell during active gameplay",async()=>{
   const h=harness({active:true});h.first.safe=false;
-  await assert.rejects(h.install(),/Finish play/);assert.equal(h.network.length,0);
+  // The update must still install: rejecting it here stranded devices whose
+  // windows could not consent on hashed module files the deployment had
+  // already replaced. Preparation is skipped, nothing is fetched, and the
+  // shell is honestly not ready until first use under the new worker.
+  await h.install();assert.equal(h.network.length,0);
+  assert(!(await h.send("FRWF_PWA_STATUS")).status.shellReady);
 });
 
-test("starting play during first installation aborts remaining shell transfer",async()=>{
+test("an update installs even when a window never answers the idle query",async()=>{
+  const h=harness({active:true});h.first.reply=false;
+  // A document running a build that predates the idle protocol can never
+  // vote. Timing out must skip preparation, not discard the worker.
+  await h.install();assert.equal(h.network.length,0);assert.equal(h.skipCount,0);
+  assert(!(await h.send("FRWF_PWA_STATUS")).status.shellReady);
+});
+
+test("starting play during first installation stops remaining shell transfer without discarding the update",async()=>{
   const h=harness();let began;
   const started=new Promise(resolve=>{began=resolve});
   h.networkHook=request=>new Promise((_resolve,reject)=>{
     began();request.signal.addEventListener("abort",()=>reject(new DOMException("canceled","AbortError")),{once:true});
   });
-  const installing=h.install();const rejection=assert.rejects(installing,{name:"AbortError"});
-  await started;await h.send("FRWF_PWA_CANCEL");await rejection;
+  const installing=h.install();
+  await started;await h.send("FRWF_PWA_CANCEL");await installing;
   assert.equal(h.network.length,1);assert(!(await h.send("FRWF_PWA_STATUS")).status.shellReady);
+});
+
+test("a worker installed without preparation serves the desk and lazy modules from verified network bytes",async()=>{
+  const h=harness({active:true});h.first.safe=false;
+  await h.install();await h.activateEvent();
+  const desk=await h.route("/",{navigation:true});
+  assert.equal(desk.response.status,200);
+  assert.equal(await desk.response.text(),bodies["/index.html"]);
+  const lazy=await h.route("/assets/lazy.js");
+  assert.equal(lazy.response.status,200);
+  assert.equal(await lazy.response.text(),bodies["/assets/lazy.js"]);
+});
+
+test("activation retires previous build caches and keeps this build's and foreign caches",async()=>{
+  const h=harness();await h.install();
+  await h.caches.open("frwf2-shell-aaaaaaaaaaaaaaaaaaaaaaaa");
+  await h.caches.open("frwf2-assets-aaaaaaaaaaaaaaaaaaaaaaaa");
+  await h.caches.open("other-app-cache");
+  await h.activateEvent();
+  assert(!h.cacheMaps.has("frwf2-shell-aaaaaaaaaaaaaaaaaaaaaaaa"));
+  assert(!h.cacheMaps.has("frwf2-assets-aaaaaaaaaaaaaaaaaaaaaaaa"));
+  assert(h.cacheMaps.has(shellName));assert(h.cacheMaps.has("other-app-cache"));
+  assert.equal(h.skipCount,0);assert.equal(h.claimCount,0);
 });
 
 test("an active match blocks explicit removal of every offline generation",async()=>{

@@ -192,12 +192,22 @@
     installController=new AbortController();
     try {
       for(const url of manifest.shell) {
-        // Existing active games keep their bandwidth if play starts during update preparation.
-        if(self.registration.active&&!(await idleClients("install")).safe)
-          throw failure("Finish play before preparing this update.","busy");
-        if(installController.signal.aborted)throw new DOMException("Offline setup paused for play.","AbortError");
+        // Existing active games keep their bandwidth if play starts during update
+        // preparation, so preparation stops instead of competing with play. It
+        // must never discard the update itself: a busy window, or one running a
+        // build too old to answer the idle query, would otherwise reject this
+        // and every future update, stranding its documents on hashed module
+        // files the current deployment no longer serves. Whatever was not
+        // precached is verified and stored on first use after activation.
+        if(self.registration.active&&!(await idleClients("install")).safe)return;
+        if(installController.signal.aborted)return;
         const entry=entries.get(url);
-        if(!(await cached(entry)))await store(entry,await verifiedFetch(entry,installController.signal));
+        try {
+          if(!(await cached(entry)))await store(entry,await verifiedFetch(entry,installController.signal));
+        }catch(error) {
+          if(error?.name==="AbortError")return;
+          throw error;
+        }
       }
     }finally {
       installController=null;
@@ -221,8 +231,18 @@
     addNetworkRoutes(event);event.waitUntil(install());
   });
   self.addEventListener("activate",event=>{
-    // Previous build caches may still belong to a window. Clear only via an explicit user action.
-    event.waitUntil(Promise.resolve());
+    // Retire earlier builds' caches. Reaching activation means no window is
+    // still served by a previous build: either its last window closed, or
+    // every window consented through the idle transaction. A retired shell
+    // left behind can strand a later document on hashed module files the
+    // current deployment no longer serves, and generations accumulate
+    // without bound. Only this build's caches survive; caches that are not
+    // FRWF2 build generations are untouched.
+    event.waitUntil((async()=>{
+      const stale=name=>(/^frwf2-shell-[a-f0-9]{24}$/.test(name)||optionalCache(name))&&
+        name!==shellName&&name!==dataName;
+      for(const name of (await caches.keys()).filter(stale))await caches.delete(name);
+    })());
   });
 
   async function rangeResponse(response,value) {
