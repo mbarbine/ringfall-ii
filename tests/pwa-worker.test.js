@@ -24,6 +24,13 @@ const manifest={schema:1,build,assets,shell,documents:{"/":"/index.html","/index
   totalBytes:assets.reduce((sum,item)=>sum+item.bytes,0),
   shellBytes:assets.filter(item=>shell.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)};
 
+// CacheStorage persists bytes and returns independent response bodies. Keeping
+// live nested Response.clone streams in a Map is not equivalent to browser
+// cache storage and can produce disturbed-body failures in Node's Fetch.
+class StoredResponse extends Response {
+  constructor(bytes,init){super(bytes.slice(0),init);this.storedBytes=bytes.slice(0);this.storedInit={status:this.status,statusText:this.statusText,headers:new Headers(this.headers)};}
+  clone(){return new Response(this.storedBytes.slice(0),this.storedInit);}
+}
 function harness(options={}) {
   const buildManifest=options.manifest??manifest,buildBodies=options.bodies??bodies;
   const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
@@ -54,7 +61,10 @@ function harness(options={}) {
           if(cacheMatchHook)await cacheMatchHook(name,url,response);
           return response;
         },
-        async put(key,value){if(cachePutError)throw new DOMException("full","QuotaExceededError");values.set(typeof key==="string"?key:key.url,value.clone());},
+        async put(key,value){if(cachePutError)throw new DOMException("full","QuotaExceededError");
+          const bytes=await value.arrayBuffer();
+          values.set(typeof key==="string"?key:key.url,new StoredResponse(bytes,{status:value.status,statusText:value.statusText,headers:value.headers}));
+        },
         async delete(key){return values.delete(typeof key==="string"?key:key.url);},
         async keys(){return [...values.keys()].map(key=>new Request(key));},
       };
@@ -64,7 +74,7 @@ function harness(options={}) {
   };
   const self={__FRWF_PWA_MANIFEST__:structuredClone(buildManifest),location:new URL(origin+"/sw.js"),
     registration:{scope:origin+"/",get active(){return state.active?{}:null;}},
-    clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async claim(){claimCount++;}},
+    clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async get(id){return clients.find(c=>c.id===id);},async claim(){claimCount++;}},
     async skipWaiting(){skipCount++;if(state.skipWaitHook)await state.skipWaitHook();if(state.skipError)throw Error("activation failed");},
     addEventListener(name,handler){handlers.set(name,handler)},
   };
@@ -101,12 +111,15 @@ function harness(options={}) {
     },
     async activateEvent(){const waits=[];handlers.get("activate")({waitUntil:promise=>waits.push(promise)});await Promise.all(waits);},
     beginMessage,async send(type,args){return beginMessage(type,args).promise;},
-    async route(url,{navigation=false,method="GET",headers={}}={}) {
+    async route(url,{navigation=false,method="GET",headers={},from,resultingClientId=from?.id,redirects=0}={}) {
       const request=new Request(new URL(url,origin),{method,headers}),waits=[];let answer;
       if(navigation)Object.defineProperty(request,"mode",{value:"navigate"});
-      handlers.get("fetch")({request,respondWith:promise=>{answer=Promise.resolve(promise)},waitUntil:promise=>waits.push(promise)});
+      handlers.get("fetch")({request,clientId:navigation?"":from?.id??"",resultingClientId:navigation?resultingClientId??"":"",respondWith:promise=>{answer=Promise.resolve(promise)},waitUntil:promise=>waits.push(promise)});
       if(!answer)return {handled:false};
-      const response=await answer;await Promise.all(waits);return {handled:true,response};
+      const response=await answer;await Promise.all(waits);
+      if(navigation&&response.status===302){assert(redirects<3,"navigation redirected too often");return this.route(response.headers.get("Location"),{navigation,method,headers,from,resultingClientId,redirects:redirects+1});}
+      if(navigation&&from)from.url=request.url;
+      return {handled:true,response,url:request.url,redirects};
     },
   };
 }
@@ -896,12 +909,12 @@ for(const preparation of ["deferred","shell-only"])for(const activation of ["nat
     } else current.clients.splice(0);
     current.networkHook=()=>{throw TypeError("offline");};
     await current.activateEvent();
-    const page=await current.route("/",{navigation:true});
+    const newcomer=activation==="natural"?current.client("reopened"):current.first;
+    const page=await current.route("/",{navigation:true,from:newcomer});
     const html=await page.response.text();
     const selected=html.includes(old.main)?old:html.includes(next.main)?next:null;
-    const entry=selected?await current.route(selected.main):null;
-    const chunk=selected?await current.route(selected.lazy):null;
-    const newcomer=activation==="natural"?current.client("reopened"):current.first;
+    const entry=selected?await current.route(selected.main,{from:newcomer}):null;
+    const chunk=selected?await current.route(selected.lazy,{from:newcomer}):null;
     const admission=selected?await current.send("FRWF_PWA_STATUS",{
       from:newcomer,data:{admission:true,modules:[origin+selected.main]}}):null;
     assert.deepEqual({document:page.response.status,entry:entry?.response?.status??null,
@@ -911,7 +924,7 @@ for(const preparation of ["deferred","shell-only"])for(const activation of ["nat
     assert.equal(await chunk.response.text(),selected.bodies[selected.lazy]);
     // A stable public path is not a content-addressed module. Its bytes must
     // come from the selected document's generation, not the active worker's.
-    const model=await current.route("/characters/chad.glb");
+    const model=await current.route("/characters/chad.glb",{from:newcomer});
     assert.equal(model.response.status,200);
     assert.equal(await model.response.text(),selected.bodies["/characters/chad.glb"]);
   });
@@ -1262,6 +1275,97 @@ test("reachable incompatible document reports version mismatch without serving m
     assert(!h.cacheMaps.get(shellName)?.has(origin+"/index.html"));
     assert.equal(h.skipCount,0);assert.equal(h.claimCount,0);
   }
+});
+
+// Distinct documents must retain their own asset identity, including after a
+// worker restart. These fixtures exercise service-worker client identity and
+// redirect following, not a claim of physical browser compatibility.
+const retainedParam="__frwf_offline_build",registryName="frwf2-generation-registry-v1";
+async function pinnedGenerationFixture() {
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  current.first.safe=true;
+  const offline=current.client("offline-window");
+  const page=await current.route("/?room=preserved",{navigation:true,from:offline});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),old.bodies["/index.html"]);
+  assert.equal(new URL(offline.url).searchParams.get(retainedParam),old.manifest.build);
+  assert.equal(new URL(offline.url).searchParams.get("room"),"preserved");
+  return {old,next,current,offline};
+}
+test("retained and current windows never share changed stable-path assets",async()=>{
+  const {old,next,current,offline}=await pinnedGenerationFixture();
+  current.networkHook=null;
+  const online=current.client("online-window");
+  const desk=await current.route("/",{navigation:true,from:online});
+  assert.equal(desk.response.status,200);assert.equal(await desk.response.text(),next.bodies["/index.html"]);
+  assert.equal(new URL(online.url).searchParams.has(retainedParam),false);
+  for(const [client,generation] of [[offline,old],[online,next]])for(const path of [generation.main,generation.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});
+    assert.equal(response.status,200,path);assert.equal(await response.text(),generation.bodies[path]);
+  }
+  assert.equal((await current.route(next.lazy,{from:offline})).response.status,503);
+  for(const [client,generation] of [[offline,old],[online,next]]){
+    const reply=await current.send("FRWF_PWA_STATUS",{from:client,data:{admission:true,modules:[origin+generation.main]}});
+    assert.equal(reply.admission.compatible,true);
+  }
+});
+test("a restarted worker recovers retained ownership from the document URL",async()=>{
+  const {old,next,current,offline}=await pinnedGenerationFixture();
+  const restarted=harness({active:true,cacheMaps:current.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  const restored=restarted.client(offline.id,true,offline.url);
+  restarted.networkHook=null;
+  for(const path of [old.main,old.lazy,"/characters/chad.glb"]){
+    const {response}=await restarted.route(path,{from:restored});
+    assert.equal(response.status,200,path);assert.equal(await response.text(),old.bodies[path]);
+  }
+  assert.equal(restarted.network.length,0);
+  assert.equal((await restarted.send("FRWF_PWA_STATUS",{from:restored,data:{admission:true,modules:[origin+old.main]}})).admission.compatible,true);
+});
+test("a corrupt retained asset cannot be substituted with the current generation",async()=>{
+  const {old,next,current,offline}=await pinnedGenerationFixture();
+  current.networkHook=null;
+  const pack=current.cacheMaps.get("frwf2-assets-"+old.manifest.build),path="/characters/chad.glb";
+  const headers=new Headers(pack.get(origin+path).headers),body=old.bodies[path];
+  pack.set(origin+path,new Response("x"+body.slice(1),{headers}));
+  const before=current.network.length;
+  const {response}=await current.route(path,{from:offline});
+  assert.equal(response.status,503);assert.equal(current.network.length,before);
+  assert(!current.cacheMaps.get("frwf2-assets-"+next.manifest.build)?.has(origin+path));
+});
+test("explicit removal makes a retained page incompatible without mixing old and new bytes",async()=>{
+  const {old,next,current,offline}=await pinnedGenerationFixture();
+  const cleared=await current.send("FRWF_PWA_CLEAR");assert.equal(cleared.ok,true);
+  current.networkHook=null;
+  assert.equal((await current.route("/characters/chad.glb",{from:offline})).response.status,503);
+  assert.equal((await current.send("FRWF_PWA_STATUS",{from:offline,data:{admission:true,modules:[origin+old.main]}})).admission.compatible,false);
+  const page=await current.route(offline.url,{navigation:true,from:offline});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  assert.equal(new URL(offline.url).searchParams.has(retainedParam),false);
+});
+test("a pre-registry retained cache is never guessed into a distinct build",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture();
+  current.cacheMaps.delete(registryName);
+  const client=current.client("legacy-cache");
+  const {response}=await current.route("/",{navigation:true,from:client});
+  assert.equal(response.status,503);assert.equal(new URL(client.url).searchParams.has(retainedParam),false);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+  assert.equal((await current.send("FRWF_PWA_STATUS",{from:client})).status.ready,false);
+});
+test("missing resulting client identity cannot select an older document",async()=>{
+  const {current}=await retainedRecoveryFixture();
+  const client=current.client("no-result-id");
+  const page=await current.route("/",{navigation:true,from:client,resultingClientId:""});
+  assert.equal(page.response.status,503);assert.equal(new URL(client.url).searchParams.has(retainedParam),false);
+});
+test("registry storage failure retains verified files but does not report preparation success",async()=>{
+  const h=harness();await h.install();
+  h.cacheOpenHook=async name=>{if(name===registryName)throw Error("registry unavailable");};
+  const failed=await h.send("FRWF_PWA_DOWNLOAD");
+  assert.equal(failed.ok,false);assert.match(failed.error,/registry unavailable/);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.ready,true);
+  h.cacheOpenHook=null;
+  const resumed=await h.send("FRWF_PWA_DOWNLOAD");
+  assert.equal(resumed.ok,true);assert.equal(resumed.status.ready,true);
+  assert.equal(h.cacheMaps.get(registryName).size,1);
 });
 
 // A successor must not be permanently stranded behind its old active worker
