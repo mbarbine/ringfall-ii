@@ -239,8 +239,13 @@
     if(requested!==null) {
       const generation=canPin&&requested!==manifest.build?await readGeneration(requested):null;
       if(generation?.documents[url.pathname]&&await completeGeneration(generation)) {
-        const response=await retainedResponse(generation,generation.entries.get(generation.documents[url.pathname]),event.request);
-        pinGeneration(clientId,generation.build);return response;
+        try {
+          const response=await retainedResponse(generation,generation.entries.get(generation.documents[url.pathname]),event.request);
+          pinGeneration(clientId,generation.build);return response;
+        }catch {
+          // A header-complete pack may have a damaged document. Retire only
+          // the navigation marker so a verified current release can recover.
+        }
       }
       url.searchParams.delete(generationParam);
       return Response.redirect(url.href,302);
@@ -260,6 +265,10 @@
       }catch {
         // Scan retained asset headers only after the verified online probe fails.
         for(const older of candidates)if(await completeGeneration(older)) {
+          // Verify the actual document before redirecting. Otherwise a corrupt
+          // retained document could keep redirecting back to its invalid marker.
+          try {await retainedResponse(older,older.entries.get(older.documents[url.pathname]),event.request);}
+          catch {continue;}
           url.searchParams.set(generationParam,older.build);
           return Response.redirect(url.href,302);
         }

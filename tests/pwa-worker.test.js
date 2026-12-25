@@ -1448,3 +1448,86 @@ test("optional writes drain before the removal snapshot and client lease",async(
   assert.equal(h.cacheMaps.get(shellName).size,shell.length);
   assert.equal(h.messages.filter(message=>message.type==="FRWF_PWA_CLEAR_FINISHED"&&message.requestId==="drain-before-vote").length,1);
 });
+
+const damagedDocumentMarker="__frwf_offline_build";
+async function damagedDocumentFixture({prepare=true}={}){
+  const {old,next,current}=await retainedRecoveryFixture({prepare});
+  current.first.safe=true;
+  const client=current.client("retained-window");
+  const initial=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(initial.response.status,200);
+  assert.equal(await initial.response.text(),old.bodies["/index.html"]);
+  assert.equal(new URL(client.url).searchParams.get(damagedDocumentMarker),old.manifest.build);
+  const oldUrl=client.url;
+  const cache=current.cacheMaps.get("frwf2-shell-"+old.manifest.build);
+  const original=cache.get(origin+"/index.html");
+  const corrupt="x"+old.bodies["/index.html"].slice(1);
+  const bytes=new TextEncoder().encode(corrupt);
+  cache.set(origin+"/index.html",new StoredResponse(bytes.buffer,{status:200,headers:original.headers}));
+  return {old,next,current,client,oldUrl,corrupt};
+}
+test("corrupt retained document reload recovers online without deleting pack or mixing modules",async()=>{
+  const {old,next,current,client,oldUrl}=await damagedDocumentFixture();
+  current.networkHook=null;
+  const page=await current.route(oldUrl,{navigation:true,from:client});
+  assert.equal(page.response.status,200);
+  assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(new URL(page.url).searchParams.get("quick"),"1");
+  assert.equal(page.redirects,1);
+  for(const path of [next.main,next.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});
+    assert.equal(response.status,200);assert.equal(await response.text(),next.bodies[path]);
+  }
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("an offline corrupt retained document does not redirect a fresh visitor into a broken build",async()=>{
+  const {old,current}=await damagedDocumentFixture();
+  const fresh=current.client("fresh-window");
+  const page=await current.route("/?quick=1",{navigation:true,from:fresh});
+  assert.equal(page.response.status,200); // current verified shell was prepared; it remains the safe document
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(page.redirects,0);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("offline reload of corrupt retained document strips marker without a redirect loop",async()=>{
+  const {old,next,current,client,oldUrl}=await damagedDocumentFixture();
+  const page=await current.route(oldUrl,{navigation:true,from:client});
+  assert.equal(page.response.status,200);
+  assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(page.redirects,1);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("a damaged retained document with no verified replacement fails closed without a marker loop",async()=>{
+  const {old,current,client,oldUrl,corrupt}=await damagedDocumentFixture({prepare:false});
+  const page=await current.route(oldUrl,{navigation:true,from:client});
+  assert.equal(page.response.status,503);
+  assert.notEqual(await page.response.text(),corrupt);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(page.redirects,1);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("an unverified replacement response cannot recover a damaged retained document",async()=>{
+  const {current,client,oldUrl,corrupt}=await damagedDocumentFixture({prepare:false});
+  current.networkHook=()=>new Response("wrong release",{headers:{"Content-Type":"text/html"}});
+  const page=await current.route(oldUrl,{navigation:true,from:client});
+  assert.equal(page.response.status,503);
+  assert.notEqual(await page.response.text(),corrupt);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  assert.equal(page.redirects,1);
+});
+test("healthy retained document continues to serve its own verified module and model",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:false});
+  const client=current.client("healthy-window");current.first.safe=true;
+  const page=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(page.response.status,200);
+  assert.equal(await page.response.text(),old.bodies["/index.html"]);
+  assert.equal(new URL(page.url).searchParams.get(damagedDocumentMarker),old.manifest.build);
+  assert.equal(page.redirects,1);
+  for(const path of [old.main,old.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});
+    assert.equal(response.status,200);assert.equal(await response.text(),old.bodies[path]);
+  }
+  assert.equal((await current.route(next.lazy,{from:client})).response.status,503);
+});
