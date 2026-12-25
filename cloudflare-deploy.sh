@@ -11,7 +11,11 @@ Build Ringfall II and publish the Worker with all static assets to frwf2.ja1.io.
 Authentication uses Wrangler's stored login (run `wrangler login` once) or a
 scoped CLOUDFLARE_API_TOKEN supplied by the hosted build environment. This
 script embeds no credentials.
-  --fast         Build and deploy only; run acceptance checks locally first.
+  --fast         Build and deploy only: full build and full deploy of the
+                 entire game; acceptance checks are skipped, and post-deploy
+                 confirmation verifies the live release metadata and every
+                 entry module via workers.dev. Run acceptance checks locally
+                 first.
   --skip-tests   Skip acceptance checks. Installation and build still run.
   --dry-run      Bundle the production Worker and assets without publishing.
 HELP
