@@ -1355,18 +1355,18 @@ function paintHud(m = match) {
     const fresh = m.events.filter((e) => e.n > eventsSeen && m.tick - e.t < 24);
     eventsSeen = event.n;
     if((!gym || gym.practice) && !replay && !settings.reduced && !document.hidden) {
-      optionalFeedback.run("haptics",()=>{
+      optionalFeedback.run("haptics",()=>runtimeBoundary.stage("haptics",()=>{
         const contact=chooseImpactHaptic(fresh,seat,m.tick);
         if(contact)input.rumble(contact);
-      });
+      }));
     }
-    if(sound && audioCtx)optionalFeedback.run("audio",()=>{
+    if(sound && audioCtx)optionalFeedback.run("audio",()=>runtimeBoundary.stage("audio",()=>{
       if(soundEvents(audioCtx,fresh,audioCtx.currentTime,m.options.venue)) {
         crowd.volume = Math.min(0.9, 0.3 + heat * 0.006);
         crowd.currentTime = 0;
         crowd.play().catch(() => {});
       }
-    });
+    }));
   }
   const splashRecovery = event?.type === "splash" && m.players[event.slot]?.mode === "stun";
   const feed = $("feed");
@@ -3042,7 +3042,7 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
     }).catch(()=>{$("overlay-text").textContent=details;});if(!navigator.clipboard)$("overlay-text").textContent=details;}],
     ["Match desk",leave]
   ]);
-});
+},combatLiveness?.measureStage);
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
