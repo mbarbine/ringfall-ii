@@ -1009,8 +1009,15 @@ export class Arena {
       }
       this.toward.y+=rise;
     }
-    if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result)
-      clearLens(m,this.camPos,this.toward);
+    if(m.version>=26 && !fixed && !m.showground && !this.minimizeMotion.matches && !m.result) {
+      // Exterior floor exchanges can leave the receiver's head well away
+      // from their boot origin. Keep the existing camera side and limits.
+      const exterior=m.version>=39 && m.phase==="live" && !replayEvent && !tabletop &&
+        !this.spectator && m.showcase==null && !m.pin && !m.lock && live.length===2 &&
+        live[0].outside===live[1].outside &&
+        (venues[this.venueId].ring===false || live[0].outside && live[1].outside);
+      clearLens(m,this.camPos,this.toward,exterior?this.actors:null);
+    }
     // Reserve the actual score and call band. Split the lost space above
     // and below the lens before dollying out so faces stay large at 540p.
     const hud=m.version>=28 && this.viewHeight && !this.spectator && !replayEvent &&
