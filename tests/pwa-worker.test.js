@@ -1193,6 +1193,8 @@ test("a pre-clear network fetch can serve its response without restoring removed
 
 test("captured identical retained bytes cannot recreate a pack after explicit removal",async()=>{
   const {old,next,current}=await retainedRecoveryFixture({identical:true});
+  // The window becomes idle after activation; removal still requires its vote.
+  current.first.safe=true;
   const prior="frwf2-assets-"+old.manifest.build,now="frwf2-assets-"+next.manifest.build;
   const gate=clearRaceGate(),started=clearRaceGate();
   current.cacheMatchHook=async(name,url,response)=>{
