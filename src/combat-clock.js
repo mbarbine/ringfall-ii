@@ -51,6 +51,13 @@ export function exchangePaint(match,replay,network,moves,now,painting,credit,dt,
  const tick=match.tick;
  const due=match.players.some(f=>{
    if(f.mode==="ready" && f.slot===seat && f.guard && f.guardStart===tick-3)return true;
+   // Mat actions use a paired clock rather than a standing strikeKey. Keep
+   // the actual resolved contact/evade visible without inventing an impact.
+   if(f.mode==="mat" && f.matPlay?.id===f.action && Number.isInteger(f.target))
+     return match.events.some(e=>e.t===tick && e.mat===true &&
+       e.attacker===f.slot && e.defender===f.target &&
+       (f.action==="mount" || e.move===f.action) &&
+       (e.outcome==="hit" || e.outcome==="block" || e.outcome==="evade" || e.outcome==="miss"));
    if(f.mode!=="attack" || (f.strikeKey!=="P" && f.strikeKey!=="K"))return false;
    if(f.hit)return match.events.some(e=>e.t===tick && (e.attacker??e.slot)===f.slot &&
      (e.outcome==="hit" || e.outcome==="block"));

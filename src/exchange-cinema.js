@@ -2,7 +2,7 @@
 // Continuous framing from recorded action state; no input or time ownership.
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const smooth=n=>{const t=clamp(n);return t*t*(3-2*t);};
-export function exchangeCinema(m,live,phone=false){
+export function exchangeCinema(m,live,phone=false,venue=null){
   if(m.version<39||live.length!==2||m.pin||m.lock||m.result||live[0].outside!==live[1].outside)return null;
   const [a,b]=live,scale=phone?.55:1;
   const range=Math.hypot(a.x-b.x,a.z-b.z);
@@ -54,6 +54,18 @@ export function exchangeCinema(m,live,phone=false){
     }
   }
   if(rapid)cue.dolly=Math.min(0,cue.dolly);
+  // A location shot keeps the approach, planted limbs and ground contact in
+  // one view. Only the current live automatic camera calls this branch;
+  // preserve the existing azimuth, authored cue identity and input axis.
+  const exterior=venue?.ring===false || venue?.ring===true&&a.outside&&b.outside;
+  if(exterior){
+    // Keep the base composition wide instead of punching in on each hit.
+    // Existing sightline and full-rig clearance still own final framing.
+    cue.eyeY+=.62;
+    cue.focusY-=.08;
+    cue.dolly=Math.min(cue.dolly,-.10);
+    cue.stable=true;
+  }
   for(const k of ['focusY','eyeY','dolly','trackX','trackZ'])cue[k]*=scale;
   return cue;
 }

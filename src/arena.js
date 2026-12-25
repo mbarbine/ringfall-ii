@@ -942,7 +942,7 @@ export class Arena {
     // Authored hoist, flight and pin cameras retain ownership of their shots.
     if(!fixed && !shot && !closePin && !replayEvent && !tabletop && !m.showground &&
        m.showcase==null && !this.minimizeMotion.matches){
-      const cue=exchangeCinema(m,live,phone);
+      const cue=exchangeCinema(m,live,phone,venues[this.venueId]);
       if(cue){
         this.toward.x+=cue.trackX;this.toward.z+=cue.trackZ;
         this.camPos.x+=cue.trackX;this.camPos.z+=cue.trackZ;
