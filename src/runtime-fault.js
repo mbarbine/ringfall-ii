@@ -1,6 +1,6 @@
 // src/runtime-fault.js
 // Contain a failing frame/tick without retrying a partially mutated match.
-export function createRuntimeBoundary(report){
+export function createRuntimeBoundary(report,measureStage=null){
  let failure=null,owner=null,stageFailure=null;
  const message=error=>{
   try{return String(error?.message??error);}
@@ -19,7 +19,7 @@ export function createRuntimeBoundary(report){
    // Restore prior attribution on success for cleanup during propagation.
    const previous=stageFailure;
    stageFailure=null;
-   try{const value=operation();stageFailure=previous;return value;}
+   try{const value=measureStage?measureStage(stage,operation):operation();stageFailure=previous;return value;}
    catch(error){
     // Keep the innermost stage for this exception, including primitive throws.
     if(!stageFailure||!Object.is(stageFailure.error,error))stageFailure={stage,error};
@@ -30,7 +30,7 @@ export function createRuntimeBoundary(report){
    if(failure)return false;
    if(owner)return false;
    owner=stage;stageFailure=null;
-   try{operation();return true;}
+   try{if(measureStage)measureStage(stage,operation);else operation();return true;}
    catch(error){
     let tick=null,rules=null,fighters=[],contextError;
     try{
