@@ -1263,3 +1263,47 @@ test("reachable incompatible document reports version mismatch without serving m
     assert.equal(h.skipCount,0);assert.equal(h.claimCount,0);
   }
 });
+
+// A successor must not be permanently stranded behind its old active worker
+// when CacheStorage alone prevents preparation. Network integrity stays strict.
+for(const defect of ["read","write"]) {
+  test("storage-denied successor installs and serves verified current modules ("+defect+")",async()=>{
+    const old=generationFixture("a"),next=generationFixture("b");
+    const previous=harness({manifest:old.manifest,bodies:old.bodies});
+    await previous.install();assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+    const oldShell="frwf2-shell-"+old.manifest.build,oldPack="frwf2-assets-"+old.manifest.build;
+    const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+    if(defect==="read")current.cacheReadError=true;else current.cachePutError=true;
+    await current.install();
+    // Preparation still verifies the requested current network document.
+    assert(current.network.some(r=>r.url===origin+next.manifest.shell[0]));
+    assert.equal(current.skipCount,0);assert.equal(current.claimCount,0);
+    await current.activateEvent();
+    const page=await current.route("/",{navigation:true});
+    assert.equal(page.response.status,200);assert.equal(await page.response.text(),next.bodies["/index.html"]);
+    for(const url of [next.main,next.lazy,"/characters/chad.glb"]) {
+      const {response}=await current.route(url);
+      assert.equal(response.status,200,url);assert.equal(await response.text(),next.bodies[url],url);
+    }
+    assert.equal((await current.send("FRWF_PWA_STATUS",{data:{admission:true,modules:[origin+next.main]}})).admission.compatible,true);
+    assert.equal(await current.cacheMaps.get(oldShell)?.get(origin+"/index.html")?.clone().text(),old.bodies["/index.html"]);
+    assert.equal(await current.cacheMaps.get(oldPack)?.get(origin+old.lazy)?.clone().text(),old.bodies[old.lazy]);
+    current.cacheReadError=false;current.cachePutError=false;
+    const incomplete=(await current.send("FRWF_PWA_STATUS")).status;
+    assert.equal(incomplete.ready,false);assert.equal(incomplete.completed,0);
+    const resumed=await current.send("FRWF_PWA_DOWNLOAD");assert.equal(resumed.ok,true);assert.equal(resumed.status.ready,true);
+  });
+  test("storage-denied successor still rejects incompatible network bytes ("+defect+")",async()=>{
+    const next=generationFixture("b"),current=harness({active:true,manifest:next.manifest,bodies:next.bodies});
+    if(defect==="read")current.cacheReadError=true;else current.cachePutError=true;
+    current.networkHook=()=>new Response("wrong generation",{headers:{"Content-Type":"text/html"}});
+    await assert.rejects(current.install(),/deployed game changed while downloading/i);
+    assert.equal(current.skipCount,0);assert.equal(current.claimCount,0);
+  });
+  test("first installation still rejects unavailable preparation storage ("+defect+")",async()=>{
+    const current=harness();
+    if(defect==="read")current.cacheReadError=true;else current.cachePutError=true;
+    await assert.rejects(current.install(),defect==="read"?/CacheStorage is unavailable/:/full/);
+    assert.equal(current.skipCount,0);assert.equal(current.claimCount,0);
+  });
+}
