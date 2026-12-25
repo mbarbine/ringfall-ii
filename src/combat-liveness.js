@@ -6,10 +6,10 @@ const stageNames=['simulation','render','hud','input','audio','haptics','diagnos
 const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,maxSelfStage:null});
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
- let active=false,since=null,lastAt=null,channels,stages,span=null,epoch=0;
+ let active=false,since=null,lastAt=null,channels,stages,span=null,epoch=0,admittedMatch=null;
  const readClock=()=>{try{return now();}catch{return NaN;}};
  function reset(){
-  active=false;since=lastAt=null;span=null;epoch++;
+  active=false;since=lastAt=null;span=null;admittedMatch=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
   stages=Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
  }
@@ -26,6 +26,14 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   }
   active=!!on;since=active?at:null;epoch++;
   for(const c of Object.values(channels))c.lastAt=c.lastTick=c.progressAt=null;
+ }
+ // A deliberately idle tick-zero opening is not a stalled authority clock.
+ // Only an admitted simulation step opens observation before tick one.
+ function matchActivity(match,eligible,at,admitFirstStep=false){
+  if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
+  if(admittedMatch!==match)admittedMatch=null;
+  if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
+  activity(!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match)),at);
  }
  function sample(name,at,tick){
   if(!active||!Object.hasOwn(channels,name)||!Number.isFinite(at)||at<lastAt||
@@ -75,5 +83,5 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
     maxProgressGapMs:Math.max(c.maxProgressGapMs,noProgress??0)}];
   }))};
  }
- return {reset,activity,sample,measureStage,report};
+ return {reset,activity,matchActivity,sample,measureStage,report};
 }

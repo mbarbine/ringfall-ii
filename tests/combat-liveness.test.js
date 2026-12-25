@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCombatLiveness} from '../src/combat-liveness.js';
 import {createRuntimeBoundary} from '../src/runtime-fault.js';
+import {waitForOpeningInput} from '../src/quick-match.js';
 const start=()=>{const p=createCombatLiveness();p.activity(true,0);for(const n of ['frame','input','authority','render'])p.sample(n,0,1);return p;};
 test('healthy separate heartbeats and advancing pose ticks',()=>{
  const p=start();for(let i=1;i<=10;i++)for(const n of ['frame','input','authority','render'])p.sample(n,i*16,i+1);
@@ -156,4 +157,68 @@ test('a failing clock at stage exit cannot replace the original operation error'
  assert.equal(b.run('animation-frame',()=>({}),()=>b.stage('audio',()=>{throw Error('original');})),false);
  assert.equal(reports[0].stage,'audio');assert.equal(reports[0].message,'original');
  assert.equal(p.report(10).stages.audio.samples,0);assert.equal(p.report(10).stages.other.samples,0);
+});
+
+// Exercise the actual opening policy with the diagnostic admission boundary.
+for(const [label,mobile,closeStart] of [['mobile custom',true,false],['desktop close start',false,true]]){
+ test(`${label}: deliberate idle time is excluded, first admitted authority step is measured`,()=>{
+  let clock=100;const p=createCombatLiveness({now:()=>clock});
+  const m={tick:0,options:{mode:'singles',closeStart,opening:'space'}};
+  const flags={mobile,quick:false};
+  p.matchActivity(m,true,clock);
+  assert.equal(waitForOpeningInput(m,{},flags),true);
+  clock+=9000;p.matchActivity(m,true,clock);
+  assert.equal(p.report(clock).active,false);
+  assert.equal(p.report(clock).channels.authority.maxProgressGapMs,0);
+  assert.equal(waitForOpeningInput(m,{act:'kick'},flags),false);
+  p.matchActivity(m,true,clock,true);
+  const boundary=createRuntimeBoundary(()=>assert.fail('unexpected runtime fault'),p.measureStage);
+  assert.equal(boundary.run('animation-frame',()=>m,()=>boundary.stage('simulation',()=>{clock+=5000;m.tick++;})),true);
+  p.sample('authority',clock,m.tick);
+  const r=p.report(clock);
+  assert.equal(r.active,true);assert.equal(r.stages.simulation.maxSelfMs,5000);
+  assert.equal(r.channels.authority.maxProgressGapMs,5000);assert.equal(r.channels.authority.advances,1);
+ });
+}
+test('Quick match does not wait for a physical press before its first admitted simulation tick',()=>{
+ let clock=0;const p=createCombatLiveness({now:()=>clock});
+ const m={tick:0,options:{mode:'singles',closeStart:true,opening:'space'}};
+ assert.equal(waitForOpeningInput(m,{},{mobile:true,quick:true}),false);
+ p.matchActivity(m,true,clock,true);clock=5000;
+ assert.equal(p.report(clock).channels.authority.progressAgeMs,5000);
+ p.matchActivity(m,true,clock);assert.equal(p.report(clock).active,true);
+ m.tick=1;p.sample('authority',clock,1);assert.equal(p.report(clock).channels.authority.maxProgressGapMs,5000);
+});
+test('ineligible admission does not arm tick zero, while admitted pause/resume excludes paused duration',()=>{
+ const p=createCombatLiveness(),m={tick:0};
+ p.matchActivity(m,false,0,true);p.matchActivity(m,true,100);
+ assert.equal(p.report(100).active,false);
+ p.matchActivity(m,true,200,true);p.matchActivity(m,false,250);
+ p.matchActivity(m,true,10250);
+ assert.equal(p.report(10250).active,true);
+ assert.equal(p.report(10250).channels.authority.maxProgressGapMs,50);
+ assert.equal(p.report(10250).channels.authority.progressAgeMs,0);
+});
+test('a new match identity and diagnostic reset cannot inherit a first-step admission',()=>{
+ const p=createCombatLiveness(),a={tick:0},b={tick:0};
+ p.matchActivity(a,true,0,true);p.matchActivity(b,true,20);
+ assert.equal(p.report(20).active,false);
+ p.matchActivity(a,true,30);assert.equal(p.report(30).active,false);
+ p.matchActivity(a,true,40,true);p.reset();p.matchActivity(a,true,50);
+ assert.equal(p.report(50).active,false);
+ assert.equal(p.report(50).channels.authority.maxProgressGapMs,0);
+});
+test('invalid or regressing diagnostic time does not admit an opening',()=>{
+ const p=createCombatLiveness(),m={tick:0};
+ p.matchActivity(m,true,100);p.matchActivity(m,true,NaN,true);p.matchActivity(m,true,99,true);
+ p.matchActivity(m,true,101);assert.equal(p.report(101).active,false);
+});
+test('a first-step failure keeps original exception attribution and elapsed evidence',()=>{
+ let clock=0;const p=createCombatLiveness({now:()=>clock}),m={tick:0,version:39};
+ const reports=[];const boundary=createRuntimeBoundary(f=>reports.push(f),p.measureStage);
+ p.matchActivity(m,true,clock,true);
+ assert.equal(boundary.run('animation-frame',()=>m,()=>boundary.stage('simulation',()=>{clock+=5000;throw Error('first step');})),false);
+ assert.equal(reports.length,1);assert.equal(reports[0].stage,'simulation');assert.equal(reports[0].message,'first step');
+ assert.equal(p.report(clock).stages.simulation.maxSelfMs,5000);
+ p.matchActivity(m,false,clock);assert.equal(p.report(clock).channels.authority.maxProgressGapMs,5000);
 });

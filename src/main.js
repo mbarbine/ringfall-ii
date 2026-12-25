@@ -29,10 +29,10 @@ if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(
  graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null},
  liveness:combatLiveness.report(performance.now())
 })});
-function syncCombatLiveness(){
+function syncCombatLiveness(admitFirstStep=false){
  if(!combatLiveness)return;
- combatLiveness.activity(!graphicsBlocked && screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
-  match.tick>0 && !paused && !intro && !showing && !document.hidden && !ws && !replay && !ground,performance.now());
+ combatLiveness.matchActivity(match,!graphicsBlocked && screen==="game" && !!match && match.version>=39 && match.phase==="live" &&
+  !paused && !intro && !showing && !document.hidden && !ws && !replay && !ground,performance.now(),admitFirstStep);
 }
 function suspendCombatLiveness(){combatLiveness?.activity(false,performance.now());}
 import {createOptionalFeedback} from "./optional-feedback.js";
@@ -2621,6 +2621,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             const physical=sampleControls(player,match.version);
             const cmd=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
             input.noteTranslation(physical,cmd);
+            if(match.tick===0)syncCombatLiveness(true);
             frameStage("simulation",()=>stepOpenRulesExhibition(match,{0:cmd}));
             observeLocalInput(match.players[0]);
             preserveMovingStrike(now,painting,0);
@@ -2657,6 +2658,7 @@ function advancePlay(now, singleStep = false, painting = false) {
           const partner=openMat?openMatPartner(match,gym.matMode):gym.guide?gymGuidePartner(gym,match):
             gym.lesson.rival?.[match.tick]??{guard:!!gym.lesson.guard};
           const gymStep=openMat?stepMountPractice:step;
+          if(gym.practice && match.tick===0)syncCombatLiveness(true);
           frameStage("simulation",()=>gymStep(match,{[activeSeat]:cmd,[1-activeSeat]:partner}));
           if(gym.practice && match.version>=39)observeLocalInput(match.players[activeSeat]);
           if(gym.guide&&observeGymGuide(gym,match,cmd))showGym();
@@ -2725,6 +2727,7 @@ function advancePlay(now, singleStep = false, painting = false) {
             events: [...match.events],
             table: { ...match.table },
           };
+        if(!replay && match.tick===0)syncCombatLiveness(true);
         frameStage("simulation",()=>step(match, { 0: cmd }));
         if(!replay && match.version>=39)observeLocalInput(match.players[0]);
         if(!replay && match.players[0].actionStart===match.tick) {
