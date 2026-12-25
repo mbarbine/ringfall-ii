@@ -2,10 +2,17 @@
 // Read-only, constant-space timing evidence. Never drive the match clock.
 const names=['frame','input','authority','render'];
 const progressNames=new Set(['authority','render']);
+const stageNames=['simulation','render','hud','input','audio','haptics','diagnostics','other'];
+const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,maxSelfStage:null});
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
-export function createCombatLiveness(){
- let active=false,since=null,lastAt=null,channels;
- function reset(){active=false;since=lastAt=null;channels=Object.fromEntries(names.map(name=>[name,fresh()]));}
+export function createCombatLiveness({now=()=>performance.now()}={}){
+ let active=false,since=null,lastAt=null,channels,stages,span=null,epoch=0,admittedMatch=null;
+ const readClock=()=>{try{return now();}catch{return NaN;}};
+ function reset(){
+  active=false;since=lastAt=null;span=null;admittedMatch=null;epoch++;
+  channels=Object.fromEntries(names.map(name=>[name,fresh()]));
+  stages=Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
+ }
  reset();
  function activity(on,at){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
@@ -17,8 +24,16 @@ export function createCombatLiveness(){
     if(progressNames.has(name))c.maxProgressGapMs=Math.max(c.maxProgressGapMs,at-(c.progressAt??since));
    }
   }
-  active=!!on;since=active?at:null;
+  active=!!on;since=active?at:null;epoch++;
   for(const c of Object.values(channels))c.lastAt=c.lastTick=c.progressAt=null;
+ }
+ // A deliberately idle tick-zero opening is not a stalled authority clock.
+ // Only an admitted simulation step opens observation before tick one.
+ function matchActivity(match,eligible,at,admitFirstStep=false){
+  if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
+  if(admittedMatch!==match)admittedMatch=null;
+  if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
+  activity(!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match)),at);
  }
  function sample(name,at,tick){
   if(!active||!Object.hasOwn(channels,name)||!Number.isFinite(at)||at<lastAt||
@@ -33,14 +48,40 @@ export function createCombatLiveness(){
   }
   return true;
  }
+ // Completed synchronous work only; external heartbeat gaps remain separate.
+ // Nested stages subtract their inclusive duration from their parent so audio
+ // running inside the HUD cannot be misreported as HUD-exclusive work.
+ function measureStage(name,operation){
+  if(!active)return operation();
+  const parent=span;
+  const started=readClock(),current={epoch,childMs:0,valid:true};
+  span=current;
+  try{return operation();}
+  finally{
+   const ended=readClock(),elapsed=ended-started;
+   if(span===current)span=parent;
+   if(current.epoch===epoch){
+    const valid=Number.isFinite(started)&&Number.isFinite(ended)&&elapsed>=0&&current.valid;
+    if(parent?.epoch===epoch){if(valid)parent.childMs+=elapsed;else parent.valid=false;}
+    if(valid){
+     const bucket=stages[stageNames.includes(name)?name:'other'];
+     const self=Math.max(0,elapsed-current.childMs);
+     bucket.samples++;bucket.maxElapsedMs=Math.max(bucket.maxElapsedMs,elapsed);
+     if(bucket.maxSelfAtMs===null||self>bucket.maxSelfMs){
+      bucket.maxSelfMs=self;bucket.maxSelfAtMs=started;bucket.maxSelfStage=typeof name==='string'?name.slice(0,80):'unknown';
+     }
+    }
+   }
+  }
+ }
  function report(at){
   const now=Number.isFinite(at)&&lastAt!==null?Math.max(at,lastAt):lastAt;
-  return {active,channels:Object.fromEntries(names.map(name=>{
+  return {active,stages:Object.fromEntries(stageNames.map(name=>[name,{...stages[name]}])),channels:Object.fromEntries(names.map(name=>{
    const c=channels[name],gap=active?now-(c.lastAt??since):null;
    const noProgress=active&&progressNames.has(name)?now-(c.progressAt??since):null;
    return [name,{...c,ageMs:gap,progressAgeMs:noProgress,maxGapMs:Math.max(c.maxGapMs,gap??0),
     maxProgressGapMs:Math.max(c.maxProgressGapMs,noProgress??0)}];
   }))};
  }
- return {reset,activity,sample,report};
+ return {reset,activity,matchActivity,sample,measureStage,report};
 }
