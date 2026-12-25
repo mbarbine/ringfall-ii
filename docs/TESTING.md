@@ -440,14 +440,22 @@ do not publish or qualify the complete game. A real wrapper preflight is
 `./cloudflare-deploy.sh --fast --dry-run` from a complete checkout; it installs,
 builds and bundles without publishing.
 
-`./cloudflare-deploy.sh --fast` checks frwf2.ja1.io first. Only an HTTP 403 with
-`cf-mitigated: challenge` permits a fresh check on plathorm-frwf-2.phear.workers.dev.
-That receipt verifies the production Worker ID, package, rules and the full static build on that origin. It reports `customDomainStatus: "unverified"`.
-Check the custom domain separately before claiming public availability.
-Ordinary 403s still fail. Full and skip-tests deployments require the custom domain.
+`./cloudflare-deploy.sh --fast` never touches the custom domain. Bot
+management can challenge a scripted verifier on frwf2.ja1.io, so fast
+confirmation runs only against https://plathorm-frwf-2.phear.workers.dev,
+which serves the same production Worker. It fetches `/api/release` there
+and requires the metadata to name the Worker version ID from the Wrangler
+log, the package version and the current rules; then it fetches the entry
+pages (`/` and `/exhibition.html`) and requires every JavaScript module
+they name to answer with a JavaScript content type. The fast receipt lists
+the Worker, version, rules, origin, build time, entry pages and module
+list; it carries no byte hashes. Byte-exact verification of the full
+static build remains the full receipt's job, below. Check the custom
+domain separately before claiming public availability.
 
 Every deploy mode compares the public files with their copies in `dist` before
-upload. After publication the verifier checks the type and SHA-256 of every
+upload. After publication, full and skip-tests deployments verify against
+frwf2.ja1.io: the verifier checks the type and SHA-256 of every
 served file, including the HTML, lazy modules, character models, portraits,
 audio, `sw.js`, `pwa-assets.json` and `manifest.webmanifest`. The manifest must
 be served as `application/manifest+json`, matching `public/_headers`; an HTML

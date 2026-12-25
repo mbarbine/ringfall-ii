@@ -763,7 +763,15 @@ export class Arena {
       this.camPos.set(cx+Math.sin((u-.5)*1.5)*1.3,1.12+.79*(1-u),cz+stand);
     }
     if (m.showground) {
-      const d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
+      let d = 9.3 * Math.max(1, 0.95 / this.camera.aspect);
+      if (m.arenaWalk) {
+        // The walk's room is bounded: the gallery's home-end seats front
+        // at v.z + 5.1, so the full standoff parks the lens over the
+        // south crowd when the walker stands at the floor's south edge.
+        // Keep the lens in front of the seats; nowhere else changes.
+        const v = venues[this.venueId];
+        if (v?.ring) d = Math.min(d, Math.max(2.5, v.z + 5.1 - cz));
+      }
       this.toward.set(cx, 1.75, cz - 1.6);
       this.camPos.set(cx + 1.45, 3.85, cz + d);
     }

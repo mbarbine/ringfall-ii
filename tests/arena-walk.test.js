@@ -47,10 +47,21 @@ test("Arena walk bounds are the simulation's own ringside clamp", () => {
   assert.equal(arenaWalkRegion(0, -6.9), null);
 });
 
+test("Arena walk camera bound leaves a working standoff at the south edge", () => {
+  // The renderer's walk clamp keeps the lens at z <= v.z + 5.1 (the
+  // gallery home-end seats' front face). At the walker's own south
+  // bound that still leaves the 2.5 m floor the clamp guarantees.
+  const b = arenaWalkBounds();
+  assert.ok(Math.abs(4.25 + 5.1 - b.maxZ - 2.5) < 1e-9);
+});
+
 test("Arena walk spawns an exploring fighter at the entrance aisle", async () => {
   const { walk, f, calls } = await walkableArena();
   assert.deepEqual(calls, [{ ids: ["dale"], venue: "dome", designs: [null] }]);
   assert.equal(walk.m.showground, true);
+  // The bounded-room mark is what lets the follow camera keep its lens
+  // in front of the home-end seats instead of over the south crowd.
+  assert.equal(walk.m.arenaWalk, true);
   assert.equal(walk.m.players.length, 1);
   assert.equal(f.x, -7.6);
   assert.equal(f.z, 0);

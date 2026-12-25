@@ -198,7 +198,7 @@ The default [script](../cloudflare-deploy.sh) installs locked dependencies, veri
 | `--fast --dry-run` | Local preflight of the hosted path. Installs dependencies, rebuilds, checks required output and bundles without publishing |
 | `--help` | Prints usage |
 
-The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. It checks the Worker ID, package and rules before and after downloading the [complete static build](TESTING.md#fast-deployment-and-cloudflare-challenges). Check the origin and any custom domain warning alongside the file count, byte count and digest. If it exits after upload, inspect production before repeating the command.
+The [confirmation step](../tools/confirm-cloudflare.mjs) reads the version ID from Wrangler, then checks up to 24 times at five-second intervals. In `--fast` mode it never touches the custom domain: against the workers.dev origin it requires `/api/release` to name that Worker ID, the package version and the current rules, and every JavaScript module the entry pages name to answer with a JavaScript content type. The other modes verify against the custom domain and check the Worker ID, package and rules before and after downloading the [complete static build](TESTING.md#fast-deployment-and-cloudflare-challenges); for those, check the origin and any custom domain warning alongside the file count, byte count and digest. If it exits after upload, inspect production before repeating the command.
 
 ### Settle and pin
 

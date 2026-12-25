@@ -388,7 +388,7 @@ export function createArenaFieldSession(visit, options = {}) {
   const say = (text) => {
     beat = { text, until: tick + BEAT_TICKS };
   };
-  if (knowledge.visits <= 1) say("New ground. Out here your read starts as a guess.");
+  if (knowledge.visits <= 1) say("New ground. Out here your read starts as a guess. Guard marks the ground you do not trust.");
   else if (knowledge.visits >= 3)
     say("You know this floor — but floors change. Check what you think you know.");
   const cellNear = (x, z, radius, pred) => {

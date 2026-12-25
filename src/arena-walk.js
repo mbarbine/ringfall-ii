@@ -69,6 +69,10 @@ export async function openArenaWalk(arena, id, design = null, isCurrent = () => 
   const venue = venues[ARENA_WALK_VENUE];
   const m = createMatch({ ids: [id, "dale"], venue: ARENA_WALK_VENUE });
   m.showground = true;
+  // Marks the bounded-room walk for the renderer's follow camera, which
+  // keeps its lens in front of the home-end seats; the open concourse
+  // (showground without this mark) keeps the full standoff.
+  m.arenaWalk = true;
   m.players.length = 1;
   const f = m.players[0];
   // The simulation's apron entrance spot is on the floor west of the ring at
