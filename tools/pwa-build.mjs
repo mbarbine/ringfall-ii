@@ -59,6 +59,19 @@ export async function createPwaInventory({directory,bundle={},workerSource}) {
     const item={url,bytes:bytes.byteLength,integrity:integrity(bytes)};
     assets.push(item);buffers.set(url,bytes);byUrl.set(url,item);
   }
+  // Validate emitted lazy code and its local dependencies without adding them
+  // to the mandatory shell. External imports are not deployment files.
+  for(const [file,chunk] of Object.entries(bundle)) {
+    if(chunk?.type!=="chunk")continue;
+    if(!byUrl.has(urlFor(file)))throw Error("Missing emitted PWA chunk: "+urlFor(file));
+    for(const dependency of [...(chunk.imports??[]),...(chunk.dynamicImports??[])]) {
+      if(Object.hasOwn(bundle,dependency)&&!byUrl.has(urlFor(dependency)))
+        throw Error("Missing emitted PWA dependency: "+urlFor(dependency));
+    }
+    for(const dependency of [...(chunk.viteMetadata?.importedCss??[]),...(chunk.viteMetadata?.importedAssets??[])]) {
+      if(!byUrl.has(urlFor(dependency)))throw Error("Missing emitted PWA dependency: "+urlFor(dependency));
+    }
+  }
   const required=["/index.html","/offline.html","/manifest.webmanifest"];
   for(const url of required)if(!byUrl.has(url))throw Error("Missing mandatory PWA asset: "+url);
   const shell=new Set(),pending=[...required];
