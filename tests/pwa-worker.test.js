@@ -25,6 +25,7 @@ const manifest={schema:1,build,assets,shell,documents:{"/":"/index.html","/index
   shellBytes:assets.filter(item=>shell.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)};
 
 function harness(options={}) {
+  const buildManifest=options.manifest??manifest,buildBodies=options.bodies??bodies;
   const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
   let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null;
   const state={skipError:false,skipWaitHook:null,active:options.active??false,matchAllHook:null,now:null};
@@ -56,7 +57,7 @@ function harness(options={}) {
     async keys(){return [...cacheMaps.keys()];},
     async delete(name){if(cacheDeleteHook)await cacheDeleteHook(name);return cacheMaps.delete(name);},
   };
-  const self={__FRWF_PWA_MANIFEST__:structuredClone(manifest),location:new URL(origin+"/sw.js"),
+  const self={__FRWF_PWA_MANIFEST__:structuredClone(buildManifest),location:new URL(origin+"/sw.js"),
     registration:{scope:origin+"/",get active(){return state.active?{}:null;}},
     clients:{async matchAll(){return state.matchAllHook?state.matchAllHook():clients;},async claim(){claimCount++;}},
     async skipWaiting(){skipCount++;if(state.skipWaitHook)await state.skipWaitHook();if(state.skipError)throw Error("activation failed");},
@@ -66,7 +67,7 @@ function harness(options={}) {
     const request=input instanceof Request?input:new Request(input);
     network.push({url:request.url,method:request.method,range:request.headers.get("Range")});
     if(networkHook)return networkHook(request);
-    const body=bodies[new URL(request.url).pathname];
+    const body=buildBodies[new URL(request.url).pathname];
     if(body===undefined)throw TypeError("offline");
     const pathname=new URL(request.url).pathname;
     const type=pathname.endsWith(".html")?"text/html":pathname.endsWith(".js")?"text/javascript":
@@ -84,7 +85,7 @@ function harness(options={}) {
     handlers.get("message")({data:{type,...data},source:from,ports:port?[responsePort]:[],waitUntil:promise=>waits.push(promise)});
     return {replies,promise:Promise.all(waits).then(()=>replies.at(-1))};
   }
-  return {first,clients,client,cacheMaps,network,messages,state,caches,manifest,
+  return {first,clients,client,cacheMaps,network,messages,state,caches,manifest:buildManifest,
     get skipCount(){return skipCount},get claimCount(){return claimCount},
     set networkHook(value){networkHook=value},set cacheReadError(value){cacheReadError=value},
     set cachePutError(value){cachePutError=value},set cacheDeleteHook(value){cacheDeleteHook=value},
@@ -852,4 +853,205 @@ test("invalid optional module MIME cannot complete offline download",async()=>{
   h.networkHook=null;
   const resumed=await h.send("FRWF_PWA_DOWNLOAD");
   assert(resumed.ok);assert(resumed.status.ready);assert.equal(resumed.status.completed,assets.length);
+});
+
+/* The old pack must remain playable until the successor can replace it offline. */
+function generationFixture(label) {
+  const id=label.repeat(24),main="/assets/main-"+id+".js",lazy="/assets/lazy-"+id+".js";
+  const files={...bodies,"/index.html":'<script type="module" src="'+main+'"></script>',
+    [main]:'export const generation="'+label+'";',[lazy]:'export const arena="'+label+'";',
+    "/characters/chad.glb":"original high detail model for generation "+label};
+  delete files["/assets/main.js"];delete files["/assets/lazy.js"];
+  const required=shell.map(url=>url==="/assets/main.js"?main:url);
+  const inventory=Object.entries(files).map(([url,body])=>({url,bytes:Buffer.byteLength(body),
+    integrity:"sha256-"+createHash("sha256").update(body).digest("base64")}));
+  return {main,lazy,bodies:files,manifest:{...manifest,build:id,assets:inventory,shell:required,
+    totalBytes:inventory.reduce((sum,item)=>sum+item.bytes,0),
+    shellBytes:inventory.filter(item=>required.includes(item.url)).reduce((sum,item)=>sum+item.bytes,0)}};
+}
+
+for(const preparation of ["deferred","shell-only"])for(const activation of ["natural","explicit"]) {
+  test("a previously downloaded game survives "+preparation+" successor and "+activation+" offline activation",async()=>{
+    const old=generationFixture("a"),next=generationFixture("b");
+    const previous=harness({manifest:old.manifest,bodies:old.bodies});
+    await previous.install();
+    assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+    assert.equal((await previous.route(old.lazy)).response.status,200);
+    const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+    current.first.safe=preparation!=="deferred";
+    await current.install();
+    const prepared=(await current.send("FRWF_PWA_STATUS")).status;
+    assert.equal(prepared.shellReady,preparation==="shell-only");
+    assert.equal(prepared.ready,false);
+    if(activation==="explicit") {
+      current.first.safe=true;
+      assert.equal((await current.send("FRWF_PWA_ACTIVATE")).ok,true);
+      assert.equal(current.skipCount,1);
+    } else current.clients.splice(0);
+    current.networkHook=()=>{throw TypeError("offline");};
+    await current.activateEvent();
+    const page=await current.route("/",{navigation:true});
+    const html=await page.response.text();
+    const selected=html.includes(old.main)?old:html.includes(next.main)?next:null;
+    const entry=selected?await current.route(selected.main):null;
+    const chunk=selected?await current.route(selected.lazy):null;
+    const newcomer=activation==="natural"?current.client("reopened"):current.first;
+    const admission=selected?await current.send("FRWF_PWA_STATUS",{
+      from:newcomer,data:{admission:true,modules:[origin+selected.main]}}):null;
+    assert.deepEqual({document:page.response.status,entry:entry?.response?.status??null,
+      lazy:chunk?.response?.status??null,compatible:admission?.admission?.compatible??false},
+    {document:200,entry:200,lazy:200,compatible:true});
+    assert.equal(await entry.response.text(),selected.bodies[selected.main]);
+    assert.equal(await chunk.response.text(),selected.bodies[selected.lazy]);
+    // A stable public path is not a content-addressed module. Its bytes must
+    // come from the selected document's generation, not the active worker's.
+    const model=await current.route("/characters/chad.glb");
+    assert.equal(model.response.status,200);
+    assert.equal(await model.response.text(),selected.bodies["/characters/chad.glb"]);
+  });
+}
+
+test("a complete successor serves its own modules and changed stable-path assets offline",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();
+  assert.equal((await current.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  current.clients.splice(0);
+  current.networkHook=()=>{throw TypeError("offline");};
+  await current.activateEvent();
+  const page=await current.route("/",{navigation:true});
+  assert.equal(page.response.status,200);
+  assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  for(const url of [next.main,next.lazy,"/characters/chad.glb"]) {
+    const {response}=await current.route(url);
+    assert.equal(response.status,200,url);
+    assert.equal(await response.text(),next.bodies[url],url);
+  }
+  const newcomer=current.client("reopened");
+  const admission=await current.send("FRWF_PWA_STATUS",{
+    from:newcomer,data:{admission:true,modules:[origin+next.main]}});
+  assert.equal(admission.admission.compatible,true);
+  assert.equal((await current.send("FRWF_PWA_STATUS",{from:newcomer})).status.ready,true);
+});
+
+test("shell-only activation preserves the previous partial pack for explicit removal",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  // Reproduce the existing browser removal fixture with verified optional
+  // bytes, not a complete offline download or a manually fabricated cache.
+  const optional=old.manifest.assets.find(entry=>!old.manifest.shell.includes(entry.url));
+  assert(optional);
+  assert.equal((await previous.route(optional.url)).response.status,200);
+  const before=(await previous.send("FRWF_PWA_STATUS")).status;
+  assert.equal(before.removable,true);
+  assert.equal(before.ready,false);
+  await (await previous.caches.open("unrelated-cache")).put(origin+"/sentinel",new Response("preserved"));
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();
+  const prepared=(await current.send("FRWF_PWA_STATUS")).status;
+  assert.equal(prepared.shellReady,true);
+  assert.equal(prepared.ready,false);
+  assert.equal(prepared.removable,true);
+  assert.equal((await current.send("FRWF_PWA_ACTIVATE")).ok,true);
+  await current.activateEvent();
+  const activated=(await current.send("FRWF_PWA_STATUS")).status;
+  assert.equal(activated.shellReady,true);
+  assert.equal(activated.ready,false);
+  assert.equal(activated.bytes,next.manifest.shellBytes);
+  assert.equal(activated.removable,true,"the previous optional pack remains removable until explicitly cleared");
+  const cleared=await current.send("FRWF_PWA_CLEAR");
+  assert.equal(cleared.ok,true);
+  assert.equal(cleared.status.removable,false);
+  assert.equal(cleared.status.shellReady,true);
+  assert.equal(await (await (await current.caches.open("unrelated-cache")).match(origin+"/sentinel")).text(),"preserved");
+  const desk=await current.route("/",{navigation:true});
+  assert.equal(desk.response.status,200);
+  assert.equal(await desk.response.text(),next.bodies["/index.html"]);
+});
+
+// Activation cannot interpret a stored older pack as current-build readiness.
+// Preserve the original bytes and keep explicit removal available.
+for(const preparation of ["deferred","shell-only"]) {
+  test("incomplete successor preserves older pack bytes and shell during "+preparation+" activation",async()=>{
+    const old=generationFixture("a"),next=generationFixture("b");
+    const previous=harness({manifest:old.manifest,bodies:old.bodies});
+    await previous.install();
+    assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+    const oldShell="frwf2-shell-"+old.manifest.build,oldPack="frwf2-assets-"+old.manifest.build;
+    const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+    current.first.safe=preparation!=="deferred";
+    await current.install();
+    const before=current.network.length;
+    await current.activateEvent();
+    assert.equal(current.network.length,before,"retention does not fetch extra bytes");
+    assert.equal(await current.cacheMaps.get(oldShell)?.get(origin+"/index.html")?.clone().text(),old.bodies["/index.html"]);
+    assert.equal(await current.cacheMaps.get(oldPack)?.get(origin+old.lazy)?.clone().text(),old.bodies[old.lazy]);
+    assert.equal(await current.cacheMaps.get(oldPack)?.get(origin+"/characters/chad.glb")?.clone().text(),old.bodies["/characters/chad.glb"]);
+    const status=(await current.send("FRWF_PWA_STATUS")).status;
+    assert.equal(status.ready,false);assert.equal(status.removable,true);
+    assert.equal(status.completed,preparation==="deferred"?0:next.manifest.shell.length);
+  });
+}
+
+test("complete successor retires nonempty older packs and matching shells without touching foreign caches",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();assert.equal((await current.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  await (await current.caches.open("unrelated-cache")).put(origin+"/sentinel",new Response("keep"));
+  await current.activateEvent();
+  assert(!current.cacheMaps.has("frwf2-shell-"+old.manifest.build));
+  assert(!current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+  assert.equal(await (await (await current.caches.open("unrelated-cache")).match(origin+"/sentinel")).text(),"keep");
+  assert.equal((await current.send("FRWF_PWA_STATUS")).status.ready,true);
+});
+
+test("evicted or wrong-MIME successor entries do not authorize old-pack retirement",async()=>{
+  for(const defect of ["eviction","mime"]) {
+    const old=generationFixture("a"),next=generationFixture("b");
+    const previous=harness({manifest:old.manifest,bodies:old.bodies});
+    await previous.install();await previous.send("FRWF_PWA_DOWNLOAD");
+    const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+    await current.install();assert.equal((await current.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+    const name="frwf2-assets-"+next.manifest.build;
+    if(defect==="eviction")current.cacheMaps.get(name).delete(origin+next.lazy);
+    else {
+      const response=current.cacheMaps.get(name).get(origin+next.lazy).clone(),headers=new Headers(response.headers);
+      headers.set("Content-Type","text/html");
+      current.cacheMaps.get(name).set(origin+next.lazy,new Response(await response.arrayBuffer(),{headers}));
+    }
+    await current.activateEvent();
+    assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build),defect);
+    assert(current.cacheMaps.has("frwf2-shell-"+old.manifest.build),defect);
+    assert.equal((await current.send("FRWF_PWA_STATUS")).status.ready,false,defect);
+  }
+});
+
+test("activation still reclaims empty obsolete caches and leaves unrelated storage",async()=>{
+  const h=harness();await h.install();
+  const oldShell="frwf2-shell-aaaaaaaaaaaaaaaaaaaaaaaa",oldPack="frwf2-assets-aaaaaaaaaaaaaaaaaaaaaaaa";
+  await h.caches.open(oldShell);await h.caches.open(oldPack);await h.caches.open("other-app-cache");
+  await h.activateEvent();
+  assert(!h.cacheMaps.has(oldShell));assert(!h.cacheMaps.has(oldPack));
+  assert(h.cacheMaps.has(shellName));assert(h.cacheMaps.has("other-app-cache"));
+  assert.equal(h.skipCount,0);assert.equal(h.claimCount,0);
+});
+
+test("unavailable storage during activation cannot authorize cleanup or strand online activation",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();await previous.send("FRWF_PWA_DOWNLOAD");
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();current.cacheReadError=true;
+  await current.activateEvent();
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+  assert(current.cacheMaps.has("frwf2-shell-"+old.manifest.build));
+  current.cacheReadError=false;
+  const {response}=await current.route("/",{navigation:true});
+  assert.equal(response.status,200);assert.equal(await response.text(),next.bodies["/index.html"]);
 });

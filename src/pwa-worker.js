@@ -231,17 +231,26 @@
     addNetworkRoutes(event);event.waitUntil(install());
   });
   self.addEventListener("activate",event=>{
-    // Retire earlier builds' caches. Reaching activation means no window is
-    // still served by a previous build: either its last window closed, or
-    // every window consented through the idle transaction. A retired shell
-    // left behind can strand a later document on hashed module files the
-    // current deployment no longer serves, and generations accumulate
-    // without bound. Only this build's caches survive; caches that are not
-    // FRWF2 build generations are untouched.
+    // Activation proves client consent, not that the successor is available
+    // offline. Keep nonempty older packs and their matching shells until a
+    // complete replacement is verified or the user removes optional data.
+    // Never serve their bytes through this worker's current-build inventory.
     event.waitUntil((async()=>{
-      const stale=name=>(/^frwf2-shell-[a-f0-9]{24}$/.test(name)||optionalCache(name))&&
-        name!==shellName&&name!==dataName;
-      for(const name of (await caches.keys()).filter(stale))await caches.delete(name);
+      try {
+        const stale=name=>(/^frwf2-shell-[a-f0-9]{24}$/.test(name)||optionalCache(name))&&
+          name!==shellName&&name!==dataName;
+        const names=(await caches.keys()).filter(stale),protectedNames=new Set();
+        for(const name of names.filter(optionalCache)) {
+          if(!(await (await caches.open(name)).keys()).length)continue;
+          protectedNames.add(name);
+          protectedNames.add(name.replace("frwf2-assets-","frwf2-shell-"));
+        }
+        if(protectedNames.size&&(await status()).ready)protectedNames.clear();
+        for(const name of names)if(!protectedNames.has(name))await caches.delete(name);
+      }catch {
+        // Unavailable or ambiguous storage must not discard a download or
+        // prevent an otherwise valid update from activating online.
+      }
     })());
   });
 
