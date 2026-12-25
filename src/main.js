@@ -2701,20 +2701,30 @@ function loseGraphics(){
   restorePending=false;
   if(graphicsBlocked)return;
   graphicsBlocked=true;
-  syncFrameCapture();
   graphicsLosses++;
-  suspendCombatLiveness();
-  updateGraphicsNotice();
   credit=0;
   localPrevious=null;
-  music.pause();
-  crowd.pause();
-  if(sound)muteEffects(audioCtx);
-  releaseRoomInput();
+  // Do not allow one failing subsystem to suppress the remaining cleanup.
+  let first;
+  const attempt=(stage,operation)=>{
+    try{operation();}catch(error){
+      if(!first)first={stage,error};
+      else try{console.warn("Secondary graphics-loss cleanup failure",stage,error);}catch{}
+    }
+  };
+  attempt("input",releaseRoomInput);
+  attempt("audio",()=>music.pause());
+  attempt("audio",()=>crowd.pause());
+  if(sound)attempt("audio",()=>muteEffects(audioCtx));
+  attempt("liveness",suspendCombatLiveness);
+  attempt("frame-metrics",syncFrameCapture);
+  // A runtime fault owns the recovery UI instead of a graphics modal.
+  if(first)runtimeBoundary.stage(first.stage,()=>{throw first.error;});
+  runtimeBoundary.stage("graphics-notice",updateGraphicsNotice);
 }
 $("arena").addEventListener("webglcontextlost",event=>{
   event.preventDefault();
-  loseGraphics();
+  runtimeBoundary.run("graphics-loss",()=>match??ground?.m,loseGraphics);
 });
 $("arena").addEventListener("webglcontextrestored",()=>{
   // Three rebuilds its state in the same event. Wait for the next frame.
@@ -2724,11 +2734,23 @@ function graphicsLost(){
   if(arena?.renderer.getContext().isContextLost())loseGraphics();
   return graphicsBlocked;
 }
-function restoreGraphics(){
-  if(!restorePending || document.hidden || arena?.renderer.getContext().isContextLost())return;
+function abandonGraphicsRecovery(){
+  // A faulted match cannot resume. Release the graphics modal so that the
+  // runtime recovery UI, rather than a stale recovery promise, owns the exit.
   restorePending=false;
-  if(!runtimeBoundary.failure && arena && !arena.disposed){
-    runtimeBoundary.run("graphics-restore",()=>match??ground?.m,()=>{
+  graphicsBlocked=false;
+  try{updateGraphicsNotice();}
+  catch(error){
+    try{console.warn("Graphics recovery notice failed",error);}catch{}
+  }
+}
+function restoreGraphics(){
+  if(runtimeBoundary.failure){abandonGraphicsRecovery();return;}
+  const completed=runtimeBoundary.run("graphics-restore",()=>match??ground?.m,()=>{
+    runtimeBoundary.stage("frame-metrics",syncFrameCapture);
+    if(!restorePending || document.hidden || arena?.renderer.getContext().isContextLost())return;
+    restorePending=false;
+    if(arena && !arena.disposed){
       arena.restoreGraphics?.();
       resetShot();
       arena.resize();
@@ -2738,23 +2760,26 @@ function restoreGraphics(){
         drawArena(held,0);
         pendingImpact=null;
       }
-    });
-    if(arena.renderer.getContext().isContextLost())return;
-  }
-  input.clear();
-  frameAt=updateAt=performance.now();
-  graphicsBlocked=false;
-  syncFrameCapture();
-  graphicsRestores++;
-  updateGraphicsNotice();
-  if(screen==="game" && !paused && !runtimeBoundary.failure)startAudio();
+      if(arena.renderer.getContext().isContextLost())return;
+    }
+    runtimeBoundary.stage("input",()=>input.clear());
+    frameAt=updateAt=performance.now();
+    graphicsBlocked=false;
+    runtimeBoundary.stage("frame-metrics",syncFrameCapture);
+    runtimeBoundary.stage("graphics-notice",updateGraphicsNotice);
+    if(screen==="game" && !paused)runtimeBoundary.stage("audio",startAudio);
+    graphicsRestores++;
+  });
+  if(!completed && runtimeBoundary.failure)abandonGraphicsRecovery();
 }
 function serviceInput(){
-  syncFrameCapture();
-  if(graphicsBlocked)return;
-  syncCombatLiveness();
-  if(runtimeBoundary.run("input-timer",()=>match??ground?.m,serviceInputWork))
-    combatLiveness?.sample("input",performance.now());
+  runtimeBoundary.run("input-timer",()=>match??ground?.m,()=>{
+    runtimeBoundary.stage("frame-metrics",syncFrameCapture);
+    if(graphicsBlocked)return;
+    runtimeBoundary.stage("liveness",syncCombatLiveness);
+    serviceInputWork();
+    runtimeBoundary.stage("liveness",()=>combatLiveness?.sample("input",performance.now()));
+  });
 }
 function serviceInputWork() {
   // Capture short pad presses between frames, including the entrance.
@@ -2858,13 +2883,25 @@ function drawFrame() {
   if(screen==="game"&&!paused&&settings.stats)measureFrame(elapsed,newPose);
 }
 const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
-  suspendCombatLiveness();
-  gameplayEvidence?.fault(failure);
-  console.error("FRWF runtime fault",failure,error);
+  // Freeze the damaged match before optional diagnostics or browser lifecycle work.
   paused=true;credit=0;pendingImpact=null;localPrevious=null;
-  pwa?.refresh();
-  try{releaseRoomInput();}catch(e){console.warn("Release input failed",e);}
-  try{music.pause();crowd.pause();if(sound)muteEffects(audioCtx);}catch(e){console.warn("Mute failed",e);}
+  const cleanup=(stage,operation)=>{
+    try{operation();}
+    catch(cause){
+      let message="Unprintable cleanup error";
+      try{message=String(cause?.message??cause);}catch{}
+      (failure.cleanupErrors??=[]).push({stage,message});
+    }
+  };
+  // One failing subsystem must not prevent input release or the other audio cleanup.
+  cleanup("liveness",suspendCombatLiveness);
+  cleanup("input",releaseRoomInput);
+  cleanup("music",()=>music.pause());
+  cleanup("crowd",()=>crowd.pause());
+  if(sound)cleanup("effects",()=>muteEffects(audioCtx));
+  cleanup("pwa",()=>pwa?.refresh());
+  cleanup("evidence",()=>gameplayEvidence?.fault(failure));
+  cleanup("console",()=>console.error("FRWF runtime fault",failure,error));
   const details=JSON.stringify(failure,null,2);
   const message="Tick "+(failure.tick??"unknown")+" · "+failure.stage+" · "+failure.message;
   overlay("FRWF · Runtime recovery","Combat interrupted",message,[
@@ -2877,12 +2914,17 @@ const runtimeBoundary=createRuntimeBoundary((failure,error)=>{
 function frame(){
   // Keep a live frame pump even after a fault; never step the damaged match.
   requestAnimationFrame(frame);
-  syncFrameCapture();
+  // Graphics restoration owns its existing independent recovery boundary.
   if(graphicsBlocked){restoreGraphics();return;}
-  if(screen==="game" && graphicsLost())return;
-  syncCombatLiveness();
-  combatLiveness?.sample("frame",performance.now());
-  runtimeBoundary.run("animation-frame",()=>match??ground?.m,drawFrame);
+  runtimeBoundary.run("animation-frame",()=>match??ground?.m,()=>{
+    runtimeBoundary.stage("frame-metrics",syncFrameCapture);
+    if(screen==="game" && runtimeBoundary.stage("graphics-check",graphicsLost))return;
+    runtimeBoundary.stage("liveness",()=>{
+      syncCombatLiveness();
+      combatLiveness?.sample("frame",performance.now());
+    });
+    drawFrame();
+  });
 }
 function networkAvailable(activity){
   if(navigator.onLine!==false)return true;
@@ -2913,7 +2955,7 @@ async function online(existing,pass){
   if(!networkAvailable("Online rooms"))return;
   const token=beginView();
   if(token===null)return;
-  let active=false,latest=null,loading=0,capacity=2,ranked=!!pass,disconnected=false;
+  let active=false,latest=null,loading=0,capacity=2,ranked=!!pass,disconnected=false,openingPending=false;
   try{
     let code=existing,host=pass;
     if(!code){
@@ -2937,10 +2979,16 @@ async function online(existing,pass){
       pwa?.refresh();
       overlay("Match paused","Reconnecting","The room holds each disconnected seat for 12 seconds.",[["Leave match",leave]]);
     }
+    function resumeReady(){
+      $("overlay").hidden=true;paused=false;
+      syncFrameCapture();pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";
+      if(openingPending){openingPending=false;startAudio();tone(780,.3);}
+    }
     function onLost(retrying){
       if(token!==epoch)return;
       if(latest?.phase==="result"){$("rematch-vote")?.remove();return;}
-      if(retrying){reconnect();return;}
+      if(retrying){if(!active)++loading;reconnect();return;}
+      ++loading;active=false;
       paused=true;
       syncFrameCapture();
       pwa?.refresh();
@@ -2956,7 +3004,7 @@ async function online(existing,pass){
       if(msg.type==="connection"){
         disconnected=msg.waiting>0;
         if(disconnected)reconnect();
-        else if(active){$("overlay").hidden=true;paused=false;syncFrameCapture();pwa?.refresh();frameAt=updateAt=performance.now();lastInput="";}
+        else if(active&&!latest?.result)resumeReady();
         return;
       }
       if(msg.type==="votes"&&latest?.result){
@@ -2974,7 +3022,7 @@ async function online(existing,pass){
         $("overlay-kicker").textContent=latest.result.method+" · Rating "+msg.ratings[seat];return;
       }
       if(msg.type==="start"){
-        const generation=++loading;
+        const generation=++loading;openingPending=true;
         latest=msg.match;captionEvent=0;active=false;paused=true;netPrevious=null;lastInput="";eventsSeen=latest.serial;
         syncFrameCapture();
         pwa?.refresh();
@@ -2983,18 +3031,21 @@ async function online(existing,pass){
         overlay(ranked?"Ranked singles":capacity===4?"Online Tag":"Private room",
           "Preparing the match","Players connected. Loading the arena and wrestlers. Controls activate when the arena is ready.",
           [["Leave match",leave]]);
-        const a=await getArena(msg.match.version);
-        if(token!==epoch || generation!==loading)return;
-        await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
+        try{
+          const a=await getArena(msg.match.version);
+          if(token!==epoch || generation!==loading)return;
+          await a.setCard(msg.match.options.ids,msg.match.options.venue,msg.match.options.designs);
+        }catch(error){
+          if(token!==epoch||generation!==loading)return;
+          throw error;
+        }
         if(token!==epoch||generation!==loading)return;
         match=latest;input.observeAuthority(roomReceiptView(match,seat));
         active=true;hud(match);paintHud();frameAt=updateAt=performance.now();
-        $("overlay").hidden=true;paused=false;
-        syncFrameCapture();
-        pwa?.refresh();
-        startAudio();tone(780,.3);
-        if(match.result)finish();
-        else if(disconnected)reconnect();
+        // Other seats receive a frame and connection vote, not a fresh start.
+        if(match.result){openingPending=false;finish();return;}
+        if(disconnected){reconnect();return;}
+        resumeReady();
       }
       if(msg.type==="frame"||msg.type==="sample"){
         netPrevious=latest;netArrival=performance.now();
