@@ -206,7 +206,22 @@
         if(installController.signal.aborted)return;
         const entry=entries.get(url);
         try {
-          if(!(await cached(entry)))await store(entry,await verifiedFetch(entry,installController.signal));
+          let hit,storageUnavailable=false;
+          try {hit=await cached(entry);}
+          catch(storageError) {
+            if(!self.registration.active)throw storageError;
+            storageUnavailable=true;
+          }
+          if(hit)continue;
+          const response=await verifiedFetch(entry,installController.signal);
+          // A successor can activate online when storage access alone prevents
+          // preparation. Never turn an invalid network response into success.
+          if(storageUnavailable)return;
+          try {await store(entry,response);}
+          catch(storageError) {
+            if(!self.registration.active)throw storageError;
+            return;
+          }
         }catch(error) {
           if(error?.name==="AbortError")return;
           throw error;
