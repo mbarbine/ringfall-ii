@@ -1981,13 +1981,38 @@ function beginView() {
   return ++epoch;
 }
 function problem(e, token) {
-  if (token === epoch)
-    overlay(
-      "Match desk",
-      "Unable to start",
-      e?.message || "Match resources are unavailable.",
-      [["Return to desk", leave]],
-    );
+  if(token!==epoch)return;
+  const message=e?.message || "Match resources are unavailable.";
+  // Browsers can remember a failed lazy import for the life of this document.
+  // Never loop a match startup, delete storage, or force an update over another session.
+  const moduleFailure=/importing a module script failed|failed to fetch dynamically imported module|error loading dynamically imported module|failed to load module script|unable to preload css/i.test(String(message));
+  if(moduleFailure){
+    const update=pwa?.snapshot();
+    const online=navigator.onLine!==false;
+    const actions=[];
+    if(online && update?.supported){
+      actions.push(["Check for game update",()=>{
+        if(token!==epoch)return;
+        leave();
+        revealDeskSection(document,"offline-play",{focus:true,scroll:true});
+        void pwa.checkUpdate();
+      }]);
+    }else if(online){
+      actions.push(["Reload match desk",()=>{
+        if(token!==epoch)return;
+        leave();
+        // Do not preserve a deep-link launch that could reopen the failed match.
+        location.assign("/");
+      }]);
+    }
+    actions.push(["Return to desk",leave]);
+    overlay("Match desk","Game files could not load",online
+      ?"A game file failed to load. Check for an update, or reopen the match desk in a fresh tab after closing other FRWF2 windows. Your saved progress is kept."
+      :"Reconnect to load the missing game files, then return to the desk. Your saved progress is kept.",
+      actions);
+    return;
+  }
+  overlay("Match desk","Unable to start",message,[["Return to desk",leave]]);
 }
 async function play(
   options = card(),
