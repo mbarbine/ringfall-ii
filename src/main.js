@@ -228,6 +228,7 @@ function beginMatchCinema(kind){
 let quickOpening=false;
 const visits = readVisits(storage.get("showground", {}));
 let groundOwner=null;
+let arenaWalk=null,arenaWalkCard=null;
 function saveGroundPosition(){
   if(!ground||groundOwner==null)return;
   const snapshot=ground.checkpoint();
@@ -730,6 +731,7 @@ function setMode(value) {
     $("venue").value = "dome";
   if (value === "brawl" && venues[$("venue").value]?.ring)
     $("venue").value = "backstage";
+  if (value === "walk") $("venue").value = "dome";
   document.querySelectorAll("[data-mode]").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
@@ -745,7 +747,7 @@ function setMode(value) {
     "tag",
   ].includes(mode);
   $("opponent-card").hidden = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
-  $("venue").disabled = ["ground","circuit","gauntlet","season","ranked"].includes(mode);
+  $("venue").disabled = ["ground","walk","circuit","gauntlet","season","ranked"].includes(mode);
   $("setup-message").textContent = "";
   updateCard();
   updatePlate();
@@ -757,6 +759,7 @@ function setMode(value) {
       circuit: "Fight for the title →",
       training: "Start drill →",
       ground: "Enter showground →",
+      walk: "Walk the arena →",
       online:"Create private room →","online-tag":"Open four-player room →",ranked:"Find ranked match →",season:"Choose booking →",
     }[mode] ?? "Enter the ring →";
 }
@@ -1115,6 +1118,7 @@ function leave() {
   }
   saveGroundPosition();ground?.close();
   ground = null;groundOwner=null;
+  arenaWalk=null;arenaWalkCard=null;
   match = null;
   replay = null;
   input.clear();
@@ -1155,7 +1159,7 @@ function card(value = mode) {
   return {
     ...cardCast(value),
     format: value === "brawl" ? "brawl" : $("format").value,
-    venue: $("venue").value,
+    venue: value === "walk" ? "dome" : $("venue").value,
     mode: value === "brawl" ? "singles" : value,
     ...(!["training","ground"].includes(value)?{adrenaline:{...settings.adrenaline}}:{}),
     ...(["singles","training","brawl"].includes(value)&&settings.movementTuning?{movementTuning:{...settings.movementTuning}}:{}),
@@ -1964,6 +1968,7 @@ function beginView() {
   }
   saveGroundPosition();ground?.close();
   ground = null;groundOwner=null;
+  arenaWalk=null;arenaWalkCard=null;
   match = null;
   showing = null;
   highlights = new Highlight();
@@ -2052,7 +2057,7 @@ async function play(
     setVenuePlate(options.venue);
     const selected = saved && Number.isInteger(saved.v) && saved.v >= 1 && saved.v <= currentRules
       ? { ...options, rules: saved.v } : options;
-    const a = await getArena(options.mode === "ground" ? currentRules : selected.rules);
+    const a = await getArena(["ground", "walk"].includes(options.mode) ? currentRules : selected.rules);
     if (token !== epoch) return;
     if (options.mode === "ground") {
       const { openGround } = await import("./showground.js");
@@ -2070,6 +2075,32 @@ async function play(
         return;
       }
       ground = visit;groundOwner=owner;
+      $("director").hidden = true;
+      padLabels.headbutt.hidden=true;
+      $("rough").hidden=true;
+      $("tray-slam").hidden=true;
+      $("calls").hidden=true;
+      padLabels.action.dataset.command="action";
+      for(const [k,v] of Object.entries({action:"Action",grapple:"Grab",punch:"Punch",guard:"Guard",kick:"Kick",jump:"Jump"}))
+        label(padLabels[k],v);
+      $("hud").hidden = true;
+    } else if (options.mode === "walk") {
+      const { openArenaWalk } = await import("./arena-walk.js");
+      if (token !== epoch) return;
+      const visit = await openArenaWalk(
+        a,
+        options.ids[0],
+        options.designs?.[0],
+        () => token === epoch,
+      );
+      if (token !== epoch) {
+        visit?.close();
+        return;
+      }
+      if (!visit) return;
+      // The walk visit rides the showground's slot in the frame loop; the
+      // arenaWalk marker reroutes its Action intent to the desk's own card.
+      ground = visit;arenaWalk = visit;arenaWalkCard = options;
       $("director").hidden = true;
       padLabels.headbutt.hidden=true;
       $("rough").hidden=true;
@@ -2412,6 +2443,9 @@ function pause() {
       ...(excursion
         ? [["Return to showground", () => play(card("ground"))]]
         : []),
+      ...(arenaWalk
+        ? [["Start match", () => play({ ...arenaWalkCard, mode: "singles", venue: "dome" })]]
+        : []),
       ["Controls", () => $("help").showModal()],
       ["Match desk", leave],
     ]);
@@ -2508,7 +2542,14 @@ function advancePlay(now, singleStep = false, painting = false) {
     credit = combatCredit(credit,dt*1000,rate,singleStep);
     while (credit >= DT && !paused) {
       credit -= DT;
-      if (ground) {
+      if (ground && arenaWalk) {
+        const intent = ground.move(input.sample());
+        $("coach").textContent = ground.direction;
+        if (intent === "arena:enter") {
+          play({ ...arenaWalkCard, mode: "singles", venue: "dome" });
+          break;
+        }
+      } else if (ground) {
         const venue = ground.move(input.sample());
         if(ground.m.tick%180===0)saveGroundPosition();
         $("coach").textContent = ground.near
