@@ -936,3 +936,39 @@ test("a complete successor serves its own modules and changed stable-path assets
   assert.equal(admission.admission.compatible,true);
   assert.equal((await current.send("FRWF_PWA_STATUS",{from:newcomer})).status.ready,true);
 });
+
+test("shell-only activation preserves the previous partial pack for explicit removal",async()=>{
+  const old=generationFixture("a"),next=generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  // Reproduce the existing browser removal fixture with verified optional
+  // bytes, not a complete offline download or a manually fabricated cache.
+  const optional=old.manifest.assets.find(entry=>!old.manifest.shell.includes(entry.url));
+  assert(optional);
+  assert.equal((await previous.route(optional.url)).response.status,200);
+  const before=(await previous.send("FRWF_PWA_STATUS")).status;
+  assert.equal(before.removable,true);
+  assert.equal(before.ready,false);
+  await (await previous.caches.open("unrelated-cache")).put(origin+"/sentinel",new Response("preserved"));
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  await current.install();
+  const prepared=(await current.send("FRWF_PWA_STATUS")).status;
+  assert.equal(prepared.shellReady,true);
+  assert.equal(prepared.ready,false);
+  assert.equal(prepared.removable,true);
+  assert.equal((await current.send("FRWF_PWA_ACTIVATE")).ok,true);
+  await current.activateEvent();
+  const activated=(await current.send("FRWF_PWA_STATUS")).status;
+  assert.equal(activated.shellReady,true);
+  assert.equal(activated.ready,false);
+  assert.equal(activated.bytes,next.manifest.shellBytes);
+  assert.equal(activated.removable,true,"the previous optional pack remains removable until explicitly cleared");
+  const cleared=await current.send("FRWF_PWA_CLEAR");
+  assert.equal(cleared.ok,true);
+  assert.equal(cleared.status.removable,false);
+  assert.equal(cleared.status.shellReady,true);
+  assert.equal(await (await (await current.caches.open("unrelated-cache")).match(origin+"/sentinel")).text(),"preserved");
+  const desk=await current.route("/",{navigation:true});
+  assert.equal(desk.response.status,200);
+  assert.equal(await desk.response.text(),next.bodies["/index.html"]);
+});
