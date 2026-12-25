@@ -32,10 +32,22 @@
     response.headers.get(integrityHeader)===entry.integrity&&
     response.headers.get(sizeHeader)===String(entry.bytes);
 
+  async function checkedCached(response,entry) {
+    if(!validCached(response,entry))return null;
+    // Documents select the executable generation. Do not trust their stored
+    // integrity metadata alone; keep large models/media off this digest path.
+    if(entry.url.endsWith(".html")) {
+      try {
+        const bytes=await response.clone().arrayBuffer();
+        if(bytes.byteLength!==entry.bytes||await digestBytes(bytes)!==entry.integrity)return null;
+      }catch{return null;}
+    }
+    return response;
+  }
   async function cached(entry) {
     const cache=await caches.open(cacheName(entry));
     const response=await cache.match(assetUrl(entry));
-    return validCached(response,entry)?response:null;
+    return checkedCached(response,entry);
   }
 
   async function verifiedFetch(entry,signal) {
@@ -162,7 +174,7 @@
   const generationAssetCache=(generation,entry)=>(generation.shell.has(entry.url)?"frwf2-shell-":"frwf2-assets-")+generation.build;
   async function generationCached(generation,entry) {
     const response=await (await caches.open(generationAssetCache(generation,entry))).match(assetUrl(entry));
-    return validCached(response,entry)?response:null;
+    return checkedCached(response,entry);
   }
   async function completeGeneration(generation) {
     if(clearOperation)return false;

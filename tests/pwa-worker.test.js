@@ -1531,3 +1531,106 @@ test("healthy retained document continues to serve its own verified module and m
   }
   assert.equal((await current.route(next.lazy,{from:client})).response.status,503);
 });
+
+// Cache metadata can survive corrupted document bytes. Validate the actual
+// document before declaring a current generation usable, including offline help.
+function damageCachedDocument(h,g,path){
+  const cache=h.cacheMaps.get((g.manifest.shell.includes(path)?"frwf2-shell-":"frwf2-assets-")+g.manifest.build);
+  const original=cache.get(origin+path),body=g.bodies[path];
+  const corrupt=(body[0]==="x"?"y":"x")+body.slice(1);
+  cache.set(origin+path,new StoredResponse(new TextEncoder().encode(corrupt).buffer,{status:200,headers:original.headers}));
+  return corrupt;
+}
+async function currentDocumentFixture(){
+  const g=generationFixture("b"),h=harness({manifest:g.manifest,bodies:g.bodies});
+  await h.install();return {g,h};
+}
+test("current corrupt cached document is replaced by its verified online bytes",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  const corrupt=damageCachedDocument(h,g,"/index.html");
+  const page=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(page.response.status,200);
+  assert.notEqual(await page.response.clone().text(),corrupt);
+  assert.equal(await page.response.text(),g.bodies["/index.html"]);
+  assert.equal(await h.cacheMaps.get("frwf2-shell-"+g.manifest.build).get(origin+"/index.html").text(),g.bodies["/index.html"]);
+  for(const path of [g.main,g.lazy,"/characters/chad.glb"]){
+    const {response}=await h.route(path,{from:h.first});
+    assert.equal(response.status,200);assert.equal(await response.text(),g.bodies[path]);
+  }
+});
+test("current corrupt document never serves its damaged bytes when offline",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  const corrupt=damageCachedDocument(h,g,"/index.html");
+  h.networkHook=()=>{throw TypeError("offline");};
+  const page=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.notEqual(await page.response.clone().text(),corrupt);
+  assert.equal(await page.response.text(),g.bodies["/offline.html"]);
+});
+test("corrupt offline help cannot replace the self-contained recovery document",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  damageCachedDocument(h,g,"/index.html");
+  const corrupt=damageCachedDocument(h,g,"/offline.html");
+  h.networkHook=()=>{throw TypeError("offline");};
+  const page=await h.route("/",{navigation:true,from:h.first});
+  assert.equal(page.response.status,503);
+  assert.match(page.response.headers.get("Content-Type"),/^text\/html/);
+  const body=await page.response.text();assert.notEqual(body,corrupt);assert.match(body,/Match desk/);
+});
+test("header-complete current pack with damaged document does not strand a healthy retained pack",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  current.networkHook=null;current.first.safe=true;
+  assert.equal((await current.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  damageCachedDocument(current,next,"/index.html");
+  current.networkHook=()=>{throw TypeError("offline");};
+  const client=current.client("current-damaged");
+  const page=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),old.bodies["/index.html"]);
+  assert.equal(new URL(page.url).searchParams.get(damagedDocumentMarker),old.manifest.build);
+  for(const path of [old.main,old.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});
+    assert.equal(response.status,200);assert.equal(await response.text(),old.bodies[path]);
+  }
+});
+test("partially online successor serves verified desk but fails closed on absent distinct lazy chunk",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  assert.notEqual(old.main,next.main);assert.notEqual(old.lazy,next.lazy);
+  assert.notEqual(old.bodies["/characters/chad.glb"],next.bodies["/characters/chad.glb"]);
+  current.networkHook=null;
+  const client=current.client("partial-online");
+  const page=await current.route("/?quick=1",{navigation:true,from:client});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  assert.equal(new URL(page.url).searchParams.has(damagedDocumentMarker),false);
+  current.networkHook=()=>new Response("not available",{status:503});
+  const failure=await current.route(next.lazy,{from:client});
+  assert.equal(failure.response.status,503);
+  assert.notEqual(await failure.response.text(),old.bodies[old.lazy]);
+  const model=await current.route("/characters/chad.glb",{from:client});assert.equal(model.response.status,503);
+  current.networkHook=null;
+  for(const path of [next.lazy,"/characters/chad.glb"]){
+    const {response}=await current.route(path,{from:client});assert.equal(response.status,200);assert.equal(await response.text(),next.bodies[path]);
+  }
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+test("current pack readiness excludes corrupted HTML and explicit download repairs it",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  damageCachedDocument(h,g,"/exhibition.html");
+  const status=await h.send("FRWF_PWA_STATUS");
+  assert.equal(status.status.ready,false);
+  assert.equal(status.status.completed,g.manifest.assets.length-1);
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  const page=await h.route("/exhibition",{navigation:true,from:h.first});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),g.bodies["/exhibition.html"]);
+});
+test("healthy current offline document and cold chunk remain usable with no network",async()=>{
+  const {g,h}=await currentDocumentFixture();
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  h.networkHook=()=>{throw TypeError("offline");};
+  const n=h.network.length;
+  const page=await h.route("/?quick=1",{navigation:true,from:h.first});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),g.bodies["/index.html"]);
+  for(const path of [g.main,g.lazy,"/characters/chad.glb"]){
+    const {response}=await h.route(path,{from:h.first});assert.equal(response.status,200);assert.equal(await response.text(),g.bodies[path]);
+  }
+  assert.equal(h.network.length,n);
+});
