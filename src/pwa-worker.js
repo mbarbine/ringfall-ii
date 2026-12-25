@@ -62,8 +62,10 @@
   }
 
   async function store(entry,response) {
+    // Clone before yielding: a range response may consume the original body.
+    const copy=response.clone();
     const cache=await caches.open(cacheName(entry));
-    await cache.put(assetUrl(entry),response.clone());
+    await cache.put(assetUrl(entry),copy);
   }
 
   async function status() {
@@ -268,11 +270,39 @@
     return new Response(blob.slice(start,end+1),{status:206,statusText:"Partial Content",headers});
   }
 
+  // A retained cache can satisfy the current inventory, never replace it.
+  // Only try this after a failed network request, and re-hash the actual bytes:
+  // a stale integrity header alone is not permission to adopt a resource.
+  async function recoverIdenticalAsset(entry) {
+    const names=await caches.keys();
+    for(const name of names) {
+      if(name===shellName||name===dataName||
+        !/^frwf2-(?:shell|assets)-[a-f0-9]{24}$/.test(name))continue;
+      try {
+        const response=await (await caches.open(name)).match(assetUrl(entry));
+        if(!validCached(response,entry))continue;
+        const bytes=await response.arrayBuffer();
+        if(bytes.byteLength!==entry.bytes)continue;
+        const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+        if("sha256-"+btoa(String.fromCharCode(...digest))!==entry.integrity)continue;
+        const headers=new Headers(response.headers);
+        headers.delete("Content-Encoding");headers.delete("Content-Range");
+        headers.set("Content-Length",String(bytes.byteLength));
+        return new Response(bytes,{status:200,statusText:"OK",headers});
+      }catch{/* An unavailable or corrupt retained cache cannot authorize reuse. */}
+    }
+    return null;
+  }
+
   async function assetResponse(entry,request,event) {
     // Private/restricted storage can fail independently of an otherwise healthy network.
     let response=await cached(entry).catch(()=>null);
     if(!response) {
-      response=await verifiedFetch(entry);
+      try {response=await verifiedFetch(entry);}
+      catch(error) {
+        response=await recoverIdenticalAsset(entry).catch(()=>null);
+        if(!response)throw error;
+      }
       // Cache pressure must not prevent an otherwise valid online game resource from loading.
       event.waitUntil(store(entry,response).catch(()=>{}));
     }
