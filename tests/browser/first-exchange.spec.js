@@ -4,7 +4,7 @@ import {test,expect} from "@playwright/test";
 test("the match desk teaches one playable exchange and offers a real match on completion",async({page})=>{
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/?stats=1");
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#frame-stats").check();

@@ -428,8 +428,12 @@ const captureFrameStats=createFrameCaptureLifecycle(()=>{
   $("frame-readout").hidden=true;
 });
 function syncFrameCapture(){
-  const active=captureFrameStats(settings.stats && screen==="game" && !paused &&
-    !graphicsBlocked && !intro && !showing && !celebration);
+  // The frame readout is a troubleshooting instrument, not part of the game:
+  // it activates only with the settings toggle AND ?stats=1 in the address,
+  // the same opt-in pattern as visualAudit and gameplayEvidence above.
+  const active=captureFrameStats(settings.stats &&
+    new URLSearchParams(location.search).get("stats")==="1" &&
+    screen==="game" && !paused && !graphicsBlocked && !intro && !showing && !celebration);
   if(arena)arena.frameMetricsEnabled=active;
   return active;
 }

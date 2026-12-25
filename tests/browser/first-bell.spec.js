@@ -33,7 +33,7 @@ for(const [device,seed] of [["keyboard",1],["touch",1],["touch",133]]) {
         })));
         await page.goto("/?quick=pocket");
       }else{
-        await page.goto("/");
+        await page.goto("/?stats=1");
         // Opening Controls releases the previous lease even from the desk.
         await page.locator("#controls").click();
         await page.locator("#graphics").selectOption("performance");
@@ -77,7 +77,7 @@ test("Quick match starts the clock and accepts real first inputs",async({page})=
   page.on("console",e=>{
     if(e.type()==="error" && /shader|WebGLProgram/.test(e.text()))errors.push(e.text());
   });
-  await page.goto("/");
+  await page.goto("/?stats=1");
   await page.locator("#controls").click();
   await page.locator("#graphics").selectOption("performance");
   await page.locator("#frame-stats").check();

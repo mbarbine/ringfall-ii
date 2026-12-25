@@ -620,7 +620,7 @@ test("watch the selected duo's demonstration then take control",async ({page})=>
 });
 
 test("a fast hook keeps its direction through keyup and the timing drill reports contact", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?stats=1");
   await page.locator("#controls").click();
   await page.locator("#frame-stats").check();
   await page.locator("#close-help").click();

@@ -187,7 +187,7 @@ async function preparePausePointer(page,report){
 }
 
 async function start(page,route,report){
-  await page.goto('/?gameplayEvidence=1&visualAudit=1');
+  await page.goto('/?gameplayEvidence=1&visualAudit=1&stats=1');
   await page.locator('#controls').click();
   await expect(page.locator('#bindings')).toContainText('Punch · J');
   await page.locator('#graphics').selectOption('cinema');

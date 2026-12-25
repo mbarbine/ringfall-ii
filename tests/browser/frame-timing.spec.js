@@ -9,7 +9,7 @@ test.use({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'no
 test('full-quality Training reports bounded frame phases and complete draw workload',async({page},testInfo)=>{
   const errors=[];
   page.on('pageerror',error=>errors.push(String(error)));
-  await page.goto('/?mode=training&drill=ten&cam=live');
+  await page.goto('/?mode=training&drill=ten&cam=live&stats=1');
   await page.locator('#controls').click();
   await page.getByRole('combobox',{name:'Graphics',exact:true}).selectOption('cinema');
   await page.getByRole('checkbox',{name:'Reduce motion and disable flashes',exact:true}).uncheck();
