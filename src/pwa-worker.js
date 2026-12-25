@@ -13,7 +13,8 @@
   const clearScheduleBudget=7500;
   const execution=crypto.randomUUID(),finishedOperations=new Map();
   const optionalCache=name=>/^frwf2-assets-[a-f0-9]{24}$/.test(name);
-  let removalRevision=0;
+  let removalRevision=0,optionalWriteEpoch=0;
+  const optionalWrites=new Set();
   let job=null,lastReason=null,activation=null,maintenance=null,installController=null,clearOperation=null,activationOperation=null,interruptedOperation=null;
 
   function failure(message,code="unavailable") {
@@ -294,7 +295,33 @@
     return null;
   }
 
+  // Ordinary requests may finish after the user has explicitly removed
+  // downloads. Serve their verified response, but never resurrect that pack.
+  function rememberFetched(entry,response,event,epoch) {
+    if(shell.has(entry.url)) {
+      event.waitUntil(store(entry,response).catch(()=>{}));return;
+    }
+    if(epoch!==optionalWriteEpoch||clearOperation)return;
+    const write=store(entry,response).catch(()=>{});
+    optionalWrites.add(write);
+    const settled=write.finally(()=>optionalWrites.delete(write));
+    event.waitUntil(settled);
+  }
+
+  async function settleOptionalWrites(deadline) {
+    if(!optionalWrites.size)return;
+    const remaining=deadline-performance.now();
+    if(remaining<=0)throw failure("Offline removal paused while storage was busy. Try again.","busy");
+    let timer;
+    try {
+      await Promise.race([Promise.all([...optionalWrites]),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(failure("Offline removal paused while storage was busy. Try again.","busy")),remaining);
+      })]);
+    }finally{clearTimeout(timer);}
+  }
+
   async function assetResponse(entry,request,event) {
+    const epoch=clearOperation?null:optionalWriteEpoch;
     // Private/restricted storage can fail independently of an otherwise healthy network.
     let response=await cached(entry).catch(()=>null);
     if(!response) {
@@ -304,15 +331,22 @@
         if(!response)throw error;
       }
       // Cache pressure must not prevent an otherwise valid online game resource from loading.
-      event.waitUntil(store(entry,response).catch(()=>{}));
+      rememberFetched(entry,response,event,epoch);
     }
     return request.headers.has("Range")?rangeResponse(response,request.headers.get("Range")):response;
   }
 
-  async function offlinePage() {
-    const entry=entries.get("/offline.html"),response=entry&&await cached(entry).catch(()=>null);
-    return response??new Response("FRWF2 is offline. Reconnect to prepare this game.",
-      {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+  async function offlinePage(error) {
+    const version=error?.code==="version";
+    const entry=entries.get("/offline.html");
+    const response=!version&&entry&&await cached(entry).catch(()=>null);
+    if(response)return response;
+    // This document must work even when neither game code nor cached help
+    // is available. Do not infer connectivity from a failed verified fetch.
+    const heading=version?"Game update required":"Game could not load";
+    const detail=version?"The game files no longer match this installed version.":"The required game files are not available right now.";
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} · FRWF2</title></head><body><main><h1>${heading}</h1><p>${detail}</p><p>Check your connection and try again. If an update is pending, finish play in all FRWF2 windows, close them, then reopen the game. Your saved progress and settings do not need to be deleted.</p><p><a href="/">Return to Match desk</a> <button type="button" onclick="location.reload()">Try again</button></p></main></body></html>`,
+      {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
   }
 
   self.addEventListener("fetch",event=>{
@@ -324,7 +358,7 @@
     const documentUrl=manifest.documents[url.pathname];
     const entry=entries.get(navigation?documentUrl:url.pathname);
     if(entry) {
-      event.respondWith(assetResponse(entry,request,event).catch(()=>navigation?offlinePage():
+      event.respondWith(assetResponse(entry,request,event).catch(error=>navigation?offlinePage(error):
         new Response("This game asset is unavailable. Reconnect and check for a game update.",
           {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}})));
     }else if(navigation)event.respondWith(fetch(request).catch(offlinePage));
@@ -420,16 +454,19 @@
   async function clearOptional(source,{requestId=null,value=token(),recovery=false}={}) {
     if(maintenance||interruptedOperation&&(!recovery||interruptedOperation.token!==value||interruptedOperation.purpose!=="clear"))
       throw failure("Wait for the current update or storage operation to finish.","busy");
-    maintenance="clear";
+    maintenance="clear";optionalWriteEpoch++;
     const operation=clearOperation=interruptedOperation??{purpose:"clear",token:value,clients:new Map()};
     Object.assign(operation,{source,requestId,state:"pending"});
     let vote,completed=false;
     try {
       cancel("cleared");if(job)await job.promise;
-      const names=(await caches.keys()).filter(optionalCache);
       const deadline=performance.now()+clearScheduleBudget;
       vote=await idleClients("clear",true,value);
       if(!vote.safe)throw failure("Return every FRWF2 window to the Match desk before removing downloaded files. If an older window cannot confirm, close every FRWF2 window, then reopen the app to finish the prepared update before retrying removal.","busy");
+      // Already-issued cache puts must settle before enumerating and deleting.
+      // Slow network verification is deliberately not part of this wait.
+      await settleOptionalWrites(deadline);
+      const names=(await caches.keys()).filter(optionalCache);
       // Explicit removal frees prior offline packs too, only after every live page is safely idle.
       for(const name of names) {
         // Bound new work; every consenting page holds its barrier until pending deletion settles.

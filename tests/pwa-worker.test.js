@@ -27,7 +27,7 @@ const manifest={schema:1,build,assets,shell,documents:{"/":"/index.html","/index
 function harness(options={}) {
   const buildManifest=options.manifest??manifest,buildBodies=options.bodies??bodies;
   const handlers=new Map(),cacheMaps=options.cacheMaps??new Map(),network=[],messages=[],clients=[];
-  let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null;
+  let skipCount=0,claimCount=0,networkHook=null,cacheReadError=false,cachePutError=false,cacheDeleteHook=null,cacheOpenHook=null,cacheMatchHook=null;
   const state={skipError:false,skipWaitHook:null,active:options.active??false,matchAllHook:null,now:null};
   function client(id="first",safe=true,url=origin+"/") {
     const result={id,url,type:"window",safe,reply:true,completion:true,barrier:null,replyBarrier:true,
@@ -45,10 +45,15 @@ function harness(options={}) {
   const caches={
     async open(name) {
       if(cacheReadError)throw Error("CacheStorage is unavailable");
+      if(cacheOpenHook)await cacheOpenHook(name);
       if(!cacheMaps.has(name))cacheMaps.set(name,new Map());
       const values=cacheMaps.get(name);
       return {
-        async match(key){return values.get(typeof key==="string"?key:key.url)?.clone();},
+        async match(key){
+          const url=typeof key==="string"?key:key.url,response=values.get(url)?.clone();
+          if(cacheMatchHook)await cacheMatchHook(name,url,response);
+          return response;
+        },
         async put(key,value){if(cachePutError)throw new DOMException("full","QuotaExceededError");values.set(typeof key==="string"?key:key.url,value.clone());},
         async delete(key){return values.delete(typeof key==="string"?key:key.url);},
         async keys(){return [...values.keys()].map(key=>new Request(key));},
@@ -89,6 +94,7 @@ function harness(options={}) {
     get skipCount(){return skipCount},get claimCount(){return claimCount},
     set networkHook(value){networkHook=value},set cacheReadError(value){cacheReadError=value},
     set cachePutError(value){cachePutError=value},set cacheDeleteHook(value){cacheDeleteHook=value},
+    set cacheOpenHook(value){cacheOpenHook=value},set cacheMatchHook(value){cacheMatchHook=value},
     async install(addRoutes) {
       const waits=[];handlers.get("install")({addRoutes,waitUntil:promise=>waits.push(promise)});
       await Promise.all(waits);
@@ -1155,4 +1161,103 @@ test("cold network audio ranges retain the verified complete asset before consum
   const stored=h.cacheMaps.get(dataName).get(origin+"/audio/theme.mp3");
   assert(stored,"the full verified response must survive range consumption");
   assert.equal(stored.status,200);assert.equal(await stored.clone().text(),bodies["/audio/theme.mp3"]);
+});
+
+
+// Existing test harness, exact worker source and real Node WebCrypto. These
+// controlled interleavings are separate from physical browser qualification.
+function clearRaceGate() {
+  let release;const promise=new Promise(resolve=>{release=resolve;});
+  return {promise,release};
+}
+const lazyResponse=()=>new Response(bodies["/assets/lazy.js"],{headers:{"Content-Type":"text/javascript"}});
+test("a pre-clear network fetch can serve its response without restoring removed optional bytes",async()=>{
+  const h=harness();await h.install();await h.caches.open("unrelated-cache");
+  const gate=clearRaceGate(),started=clearRaceGate();
+  h.networkHook=async request=>{
+    assert.equal(new URL(request.url).pathname,"/assets/lazy.js");
+    started.release();await gate.promise;return lazyResponse();
+  };
+  const pending=h.route("/assets/lazy.js");await started.promise;
+  let cleared;
+  try{cleared=await h.send("FRWF_PWA_CLEAR");}finally{gate.release();}
+  const {response}=await pending;
+  assert.equal(cleared.ok,true);
+  assert.equal(response.status,200);assert.equal(await response.text(),bodies["/assets/lazy.js"]);
+  assert.equal(h.cacheMaps.get(dataName)?.size??0,0);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.removable,false);
+  assert(h.cacheMaps.has("unrelated-cache"));assert.equal(h.cacheMaps.get(shellName).size,shell.length);
+  h.networkHook=null;
+  assert.equal((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+});
+
+test("captured identical retained bytes cannot recreate a pack after explicit removal",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({identical:true});
+  const prior="frwf2-assets-"+old.manifest.build,now="frwf2-assets-"+next.manifest.build;
+  const gate=clearRaceGate(),started=clearRaceGate();
+  current.cacheMatchHook=async(name,url,response)=>{
+    if(name===prior&&url===origin+next.lazy&&response){started.release();await gate.promise;}
+  };
+  const pending=current.route(next.lazy);await started.promise;
+  let cleared;
+  try{cleared=await current.send("FRWF_PWA_CLEAR");}finally{gate.release();}
+  const {response}=await pending;
+  assert.equal(cleared.ok,true);assert.equal(response.status,200);
+  assert.equal(await response.text(),next.bodies[next.lazy]);
+  assert(!current.cacheMaps.has(prior));assert.equal(current.cacheMaps.get(now)?.size??0,0);
+  assert.equal((await current.send("FRWF_PWA_STATUS")).status.removable,false);
+});
+
+test("an issued slow optional cache write cannot be acknowledged as successfully cleared",async()=>{
+  const h=harness();await h.install();await h.caches.open("unrelated-cache");
+  const gate=clearRaceGate(),started=clearRaceGate();let opens=0;
+  h.cacheOpenHook=async name=>{
+    if(name===dataName&&++opens===2){started.release();await gate.promise;}
+  };
+  const pending=h.route("/assets/lazy.js");await started.promise;
+  let cleared;
+  try{cleared=await h.send("FRWF_PWA_CLEAR");}finally{gate.release();}
+  assert.equal((await pending).response.status,200);
+  assert.equal(cleared.ok,false);assert.match(cleared.error,/storage was busy/i);
+  h.cacheOpenHook=null;
+  assert.equal((await h.send("FRWF_PWA_CLEAR")).ok,true);
+  assert.equal(h.cacheMaps.get(dataName)?.size??0,0);
+  assert(h.cacheMaps.has("unrelated-cache"));assert.equal(h.cacheMaps.get(shellName).size,shell.length);
+});
+
+test("an asset request started during removal cannot write after that transaction completes",async()=>{
+  const h=harness();await h.install();await h.route("/assets/optional.css");
+  const deletion=clearRaceGate(),deleting=clearRaceGate(),network=clearRaceGate(),fetching=clearRaceGate();
+  h.cacheDeleteHook=async name=>{if(name===dataName){deleting.release();await deletion.promise;}};
+  const clear=h.send("FRWF_PWA_CLEAR");await deleting.promise;
+  h.networkHook=async()=>{fetching.release();await network.promise;return lazyResponse();};
+  const pending=h.route("/assets/lazy.js");await fetching.promise;
+  deletion.release();let cleared;
+  try{cleared=await clear;}finally{network.release();}
+  assert.equal(cleared.ok,true);assert.equal((await pending).response.status,200);
+  assert.equal(h.cacheMaps.get(dataName)?.size??0,0);
+  assert.equal((await h.send("FRWF_PWA_STATUS")).status.removable,false);
+});
+
+test("missing cached navigation help stays usable without storage or network",async()=>{
+  for(const denied of [false,true]){
+    const h=harness();h.cacheReadError=denied;h.networkHook=()=>{throw TypeError("offline");};
+    const {response}=await h.route("/",{navigation:true}),html=await response.text();
+    assert.equal(response.status,503);assert.match(response.headers.get("Content-Type"),/^text\/html/);
+    assert.equal(response.headers.get("Cache-Control"),"no-store");
+    assert.match(html,/Game could not load/);assert.match(html,/Try again/);assert.match(html,/saved progress/);
+    assert(!html.includes("FRWF2 is offline."));
+  }
+});
+
+test("reachable incompatible document reports version mismatch without serving mixed HTML",async()=>{
+  for(const prepared of [false,true]){
+    const h=harness();if(prepared){await h.install();h.cacheMaps.get(shellName).delete(origin+"/index.html");}
+    h.networkHook=()=>new Response("<h1>Changed build</h1>",{headers:{"Content-Type":"text/html"}});
+    const {response}=await h.route("/",{navigation:true}),html=await response.text();
+    assert.equal(response.status,503);assert.match(response.headers.get("Content-Type"),/^text\/html/);
+    assert.match(html,/Game update required/);assert(!html.includes("Changed build"));
+    assert(!h.cacheMaps.get(shellName)?.has(origin+"/index.html"));
+    assert.equal(h.skipCount,0);assert.equal(h.claimCount,0);
+  }
 });
