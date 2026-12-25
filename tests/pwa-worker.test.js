@@ -1055,3 +1055,104 @@ test("unavailable storage during activation cannot authorize cleanup or strand o
   const {response}=await current.route("/",{navigation:true});
   assert.equal(response.status,200);assert.equal(await response.text(),next.bodies["/index.html"]);
 });
+
+// Recovery uses the current generation's inventory, not the older document's
+// identity. A worker-only update can legitimately have identical game assets.
+function identicalSuccessor(previous) {
+  return {...previous,manifest:{...previous.manifest,build:"b".repeat(24)}};
+}
+async function retainedRecoveryFixture({identical=false,prepare=false}={}) {
+  const old=generationFixture("a"),next=identical?identicalSuccessor(old):generationFixture("b");
+  const previous=harness({manifest:old.manifest,bodies:old.bodies});
+  await previous.install();
+  assert.equal((await previous.send("FRWF_PWA_DOWNLOAD")).status.ready,true);
+  const current=harness({active:true,cacheMaps:previous.cacheMaps,manifest:next.manifest,bodies:next.bodies});
+  current.first.safe=prepare;
+  await current.install();await current.activateEvent();
+  current.networkHook=()=>{throw TypeError("offline");};
+  return {old,next,previous,current};
+}
+
+test("a deferred worker-only update can reconstruct its identical current inventory from retained bytes offline",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({identical:true});
+  assert.equal((await current.send("FRWF_PWA_STATUS")).status.ready,false);
+  const page=await current.route("/",{navigation:true});
+  assert.equal(page.response.status,200);assert.equal(await page.response.text(),next.bodies["/index.html"]);
+  for(const entry of next.manifest.assets) {
+    const {response}=await current.route(entry.url);
+    assert.equal(response.status,200,entry.url);assert.equal(await response.text(),next.bodies[entry.url]);
+  }
+  const admission=await current.send("FRWF_PWA_STATUS",{data:{admission:true,modules:[origin+next.main]}});
+  assert.equal(admission.admission.compatible,true);
+  assert.equal((await current.send("FRWF_PWA_STATUS")).status.ready,true);
+  assert(current.cacheMaps.has("frwf2-assets-"+old.manifest.build));
+});
+
+test("retained identical CSS is reusable but changed model and missing successor module never mix generations",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({prepare:true});
+  const css=await current.route("/assets/optional.css");
+  assert.equal(css.response.status,200);assert.equal(await css.response.text(),next.bodies["/assets/optional.css"]);
+  assert.notEqual(old.bodies["/characters/chad.glb"],next.bodies["/characters/chad.glb"]);
+  for(const url of ["/characters/chad.glb",next.lazy]) {
+    assert.equal((await current.route(url)).response.status,503,url);
+    assert(!current.cacheMaps.get("frwf2-assets-"+next.manifest.build)?.has(origin+url));
+  }
+  assert.equal((await current.send("FRWF_PWA_STATUS")).status.ready,false);
+});
+
+test("retained assets with wrong MIME, forged digest metadata or partial bytes cannot enter the current cache",async()=>{
+  for(const defect of ["mime","body","size"]) {
+    const {old,next,current}=await retainedRecoveryFixture({identical:true});
+    const url=next.lazy,pack=current.cacheMaps.get("frwf2-assets-"+old.manifest.build),response=pack.get(origin+url);
+    const headers=new Headers(response.headers),body=old.bodies[url];
+    if(defect==="mime")headers.set("Content-Type","text/html");
+    pack.set(origin+url,new Response(defect==="body"?"x"+body.slice(1):defect==="size"?body.slice(1):body,{headers}));
+    assert.equal((await current.route(url)).response.status,503,defect);
+    assert(!current.cacheMaps.get("frwf2-assets-"+next.manifest.build)?.has(origin+url),defect);
+  }
+});
+
+test("foreign caches are not recovery sources even when their bytes and metadata match",async()=>{
+  const {old,next,current}=await retainedRecoveryFixture({identical:true});
+  const url=next.lazy,pack=current.cacheMaps.get("frwf2-assets-"+old.manifest.build);
+  await (await current.caches.open("unrelated-cache")).put(origin+url,pack.get(origin+url));
+  pack.delete(origin+url);
+  assert.equal((await current.route(url)).response.status,503);
+  assert(!current.cacheMaps.get("frwf2-assets-"+next.manifest.build)?.has(origin+url));
+  assert.equal(await (await (await current.caches.open("unrelated-cache")).match(origin+url)).text(),next.bodies[url]);
+});
+
+test("healthy network is preferred without enumerating older caches",async()=>{
+  const {next,current}=await retainedRecoveryFixture({identical:true});
+  current.networkHook=null;
+  const keys=current.caches.keys;let enumerations=0;
+  current.caches.keys=async()=>{enumerations++;return keys();};
+  const {response}=await current.route(next.lazy);
+  assert.equal(response.status,200);assert.equal(await response.text(),next.bodies[next.lazy]);
+  assert.equal(enumerations,0);
+});
+
+test("retained exact audio supports ranges while the current cache stores the complete body",async()=>{
+  const {next,current}=await retainedRecoveryFixture({identical:true});
+  const {response}=await current.route("/audio/theme.mp3",{headers:{Range:"bytes=2-5"}});
+  assert.equal(response.status,206);assert.equal(response.headers.get("Content-Range"),"bytes 2-5/10");
+  assert.equal(await response.text(),"2345");
+  const stored=current.cacheMaps.get("frwf2-assets-"+next.manifest.build).get(origin+"/audio/theme.mp3");
+  assert.equal(stored.status,200);assert.equal(await stored.clone().text(),next.bodies["/audio/theme.mp3"]);
+});
+
+test("failed retention storage inspection preserves the original asset-unavailable response",async()=>{
+  const {next,current}=await retainedRecoveryFixture({identical:true});
+  current.caches.keys=async()=>{throw Error("storage unavailable");};
+  const {response}=await current.route(next.lazy);
+  assert.equal(response.status,503);assert.match(await response.text(),/check for a game update/i);
+});
+
+test("cold network audio ranges retain the verified complete asset before consuming the response body",async()=>{
+  const h=harness();await h.install();
+  const {response}=await h.route("/audio/theme.mp3",{headers:{Range:"bytes=2-5"}});
+  assert.equal(response.status,206);assert.equal(await response.text(),"2345");
+  const stored=h.cacheMaps.get(dataName).get(origin+"/audio/theme.mp3");
+  assert(stored,"the full verified response must survive range consumption");
+  assert.equal(stored.status,200);assert.equal(await stored.clone().text(),bodies["/audio/theme.mp3"]);
+});
