@@ -994,3 +994,43 @@ test("dispose releases outstanding ownership and prevents a scheduled registrati
   const f=fixture();f.controller.dispose();f.clock.fire(1000);await turn();
   assert.equal(f.calls.length,0);assert.equal(f.clock.tasks.size,0);
 });
+
+
+// A retained-generation redirect changes only the document URL. The original
+// cold LaunchQueue target has already been consumed by main's whenReady route.
+for(const [label,path] of [
+  ["Quick","/?quick=1&source=pwa-shortcut"],
+  ["Gym","/?gym=kick&source=pwa-shortcut"],
+  ["Invite","/?room=00000000-0000-0000-0000-000000000000"],
+  ["Encoded","/?quick=1&source=pwa%20shortcut"],
+]) {
+  test(label+" retained cold launch is consumed once and later deliveries keep normal ownership",async t=>{
+    const origin="https://frwf2.ja1.io",target=origin+path,redirected=new URL(target);
+    redirected.searchParams.set("__frwf_offline_build","a".repeat(24));
+    let consumer;
+    const f=fixture({window:{launchQueue:{setConsumer:fn=>{consumer=fn;}},location:{origin,href:redirected.href}}});
+    t.after(()=>f.controller.dispose());
+    f.idle(false);consumer({targetURL:target});
+    assert.equal(f.controller.snapshot().pendingLaunch,null,"main already handled this cold launch");
+    assert.deepEqual(f.launches,[]);
+    await f.ready();f.idle(true);consumer({targetURL:target});
+    assert.deepEqual(f.launches,[target]);
+    f.idle(false);consumer({targetURL:target});
+    assert.equal(f.controller.snapshot().pendingLaunch,target);
+    assert.deepEqual(f.launches,[target]);
+    f.idle(true);f.controller.openPendingLaunch();
+    assert.deepEqual(f.launches,[target,target]);
+  });
+}
+test("retained build markers are not public launch arguments or a way to swallow a different route",async t=>{
+  const origin="https://frwf2.ja1.io",key="__frwf_offline_build",pin="a".repeat(24);
+  for(const value of [pin,"bad"])assert.equal(safeLaunchURL("/?quick=1&"+key+"="+value,origin),null);
+  for(const [suffix,target] of [[key+"=bad","1"],[key+"="+pin+"&"+key+"="+pin,"1"],[key+"="+pin,"royal"]]){
+    let consumer;
+    const f=fixture({window:{launchQueue:{setConsumer:fn=>{consumer=fn;}},location:{origin,href:origin+"/?quick=1&"+suffix}}});
+    t.after(()=>f.controller.dispose());f.idle(false);
+    consumer({targetURL:origin+"/?quick="+target});
+    assert.equal(f.controller.snapshot().pendingLaunch,origin+"/?quick="+target);
+    assert.deepEqual(f.launches,[]);
+  }
+});

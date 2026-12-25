@@ -19,6 +19,23 @@ export function safeLaunchURL(value,origin) {
   } catch { return null; }
 }
 
+// The worker's retained-generation redirect is document identity, not a public launch argument.
+function launchIdentity(value,origin,initialDocument=false) {
+  try {
+    if(typeof value!=="string")return null;
+    const url=new URL(value,origin);
+    if(initialDocument) {
+      const key="__frwf_offline_build",builds=url.searchParams.getAll(key);
+      if(builds.length===1&&/^[a-f0-9]{24}$/.test(builds[0]))url.searchParams.delete(key);
+    }
+    const allowed=safeLaunchURL(url.href,origin);
+    if(!allowed)return null;
+    const identity=new URL(allowed);
+    identity.search=identity.searchParams.toString();
+    return identity.href;
+  }catch{return null;}
+}
+
 export function installGuidance(navigator={}) {
   const agent=String(navigator.userAgent??"");
   const platform=String(navigator.platform??"");
@@ -76,7 +93,7 @@ export function createPwaController({
   let pendingClear=null,pendingDownload=null,operationSequence=0,recoveryTask=null,firstLaunch=true;
   let statusRevision=0,mutationRevision=0;
   let lease=null,leaseTimer=null,committed=false,committedWorker=null,wakeSentinel=null,wakePending=null,wakeGeneration=0;
-  const initialLaunch=win.location?.origin&&safeLaunchURL(win.location.href,win.location.origin);
+  const initialLaunch=win.location?.origin&&launchIdentity(win.location.href,win.location.origin,true);
   const visible=()=>!doc?.hidden;
   const safeIdle=()=>!disposed&&isIdle()&&visible()&&!committed;
   const activationReady=()=>!committedWorker||committedWorker.state==="activated"||
@@ -614,7 +631,7 @@ export function createPwaController({
     const url=origin&&safeLaunchURL(params?.targetURL,origin);
     if(!url)return;
     // main handles the initial document URL; LaunchQueue delivers that cold launch once too.
-    if(firstLaunch){firstLaunch=false;if(url===initialLaunch)return;}
+    if(firstLaunch){firstLaunch=false;if(launchIdentity(url,origin)===initialLaunch)return;}
     // A focus-existing launch must never replace an ongoing match or its saved state.
     if(!admitted||!safeIdle()||lease||maintenance){state.pendingLaunch=url;state.message=pendingLaunchMessage;notify();return;}
     onLaunch(url);
