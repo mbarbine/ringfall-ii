@@ -22,7 +22,7 @@ import {smallJSON,smallText} from "./request.js";
 import {normalizeTelemetryRecord,telemetryMaxBytes} from "./telemetry-policy.js";
 import {admission,requestSource,admissionLimits} from "./admission.js";
 import {roomRules} from "./room.js";
-import {createRoomPressIngress} from "./room-press-ingress.js";
+import {createRoomPressIngress,createRoomPacketOrder} from "./room-press-ingress.js";
 import {historicalDirectActions} from "../src/archive/room-input.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -269,10 +269,9 @@ export class RingRoom {
     const ticket=crypto.randomUUID();
     this.seats.set(slot,ticket);this.missing.delete(slot);
     peer.send(JSON.stringify({type:"seat",slot,ticket,capacity:card.ids.length,ranked:!!card.ranked}));
-    let previous=this.match;
+    const admitPacket=createRoomPacketOrder(this.match);
     const receiveLivePress=createRoomPressIngress();
-    let last = -1,
-      windowAt = Date.now(),
+    let windowAt = Date.now(),
       messages = 0;
     peer.addEventListener("message", (e) => {
       if (this.clients.get(slot)!==peer||typeof e.data !== "string" || e.data.length > 300) return;
@@ -295,9 +294,7 @@ export class RingRoom {
         if(this.votes.size===this.card.ids.length)void this.start();
         return;
       }
-      if(previous!==this.match){previous=this.match;last=-1;}
-      if(!this.match||this.missing.size||!Number.isSafeInteger(value?.seq)||value.seq<=last)return;
-      last = value.seq;
+      if(!admitPacket(this.match,this.missing.size,value?.seq))return;
       const clean = cleanInput(value,this.match.version);
       // Packet seq orders the transport; pressId identifies one physical edge.
       if(this.match.version>=39 && Number.isSafeInteger(value.pressId) && value.pressId>=0)

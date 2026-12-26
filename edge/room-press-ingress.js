@@ -28,3 +28,19 @@ export function createRoomPressIngress(){
   room.inputs[slot]={...clean,act:null};
  };
 }
+
+// A v4 socket owns its packet sequence across matches. Only the physical
+// press namespace is match-local; a rematch is not a replacement socket.
+// Preserve the historical match-local sequence reset for archived rules.
+export function createRoomPacketOrder(initialMatch){
+ let previous=initialMatch,last=-1;
+ return function accepts(match,waiting,seq){
+  if(previous!==match){
+   previous=match;
+   if(match && match.version<39)last=-1;
+  }
+  if(!match||waiting||!Number.isSafeInteger(seq)||seq<=last)return false;
+  last=seq;
+  return true;
+ };
+}

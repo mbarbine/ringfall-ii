@@ -407,10 +407,19 @@ test("room ingress preserves fresh physical edges when retransmissions carry new
       send(slot,{act:"punch",pressId:3});
       assert.deepEqual(room.presses[slot].map(row=>row.command.pressId),[3]);
     }
-    // Start a new match as in the existing transport regression. Its ID
-    // namespace is independent even though the peer objects are unchanged.
+    // Start a new match as in the existing transport regression. Its physical
+    // ID namespace is independent; the socket sequence must remain monotonic.
     await room.start();
     for(const slot of [0,1]){
+      const f=room.match.players[slot],received=room.receivedAt[slot];
+      const prior=structuredClone(room.inputs[slot]),receipts=structuredClone(f.inputReceipts);
+      now+=1;
+      peers[slot].receive({seq:seq[slot],act:"kick",pressId:900,x:-1,guard:true});
+      peers[slot].receive({seq:seq[slot]-1,neutral:true,act:"punch",pressId:901});
+      assert.equal(room.receivedAt[slot],received,"A stale pre-rematch sequence must not renew or clear the new lease");
+      assert.deepEqual(room.inputs[slot],prior);
+      assert.deepEqual(f.inputReceipts,receipts);
+      assert.equal(room.presses[slot].length,0);
       send(slot,{act:"punch",pressId:1});
       assert.deepEqual(room.presses[slot].map(row=>row.command.pressId),[1]);
     }
