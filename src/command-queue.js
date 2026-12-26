@@ -151,7 +151,7 @@ function claimPress(f,input,tick) {
 // Immediate authority paths must share the scheduler's physical-edge ownership.
 // An unsuccessful attempt leaves the edge available to the ordinary scheduler.
 export function consumeImmediatePress(f,input,tick,attempt,status,reason,details={}) {
-  if(repeatedPress(f,input) || !attempt())return false;
+  if(input.neutral || repeatedPress(f,input) || !attempt())return false;
   inputReceipt(f,tick,claimPress(f,input,tick),status,reason,details);
   return true;
 }
