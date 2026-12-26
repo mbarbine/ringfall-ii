@@ -87,10 +87,29 @@ export function matTargets(p) {
   const height=fighters[p.id]?.physics.standingHeightM??1.93;
   return {head:along(p,-.824*height),body:along(p,-.59*height)};
 }
+// The exterior support floor is a rectangular annulus, not a convex area.
+// Legal endpoints alone cannot certify a straight sweep around a corner.
+function crossesApron(v,from,to) {
+  let enter=0,leave=1;
+  for(const axis of ["x","z"]){
+    const start=from[axis],delta=to[axis]-start,half=v[axis]+.26;
+    if(delta===0){if(Math.abs(start)>half)return false;continue;}
+    const a=(-half-start)/delta,b=(half-start)/delta;
+    enter=Math.max(enter,Math.min(a,b));leave=Math.min(leave,Math.max(a,b));
+    if(leave<enter)return false;
+  }
+  return true;
+}
 export function sweptMat(m,p,from,to,bounds=true) {
   const head=matTargets({...p,...from}).head;
   const endHead=matTargets({...p,...to}).head;
   if(bounds && (!inside(m,p,to)||!inside(m,p,endHead)))return false;
+  // Preserve corrective egress from a pre-existing invalid support point.
+  // Reject only new crossings between legal exterior points, including the
+  // projected head path. Existing explicit bounds=false callers stay intact.
+  const v=venues[m.options.venue];
+  if(bounds && m.version>=39 && p.outside && v.ring &&
+     (inside(m,p,from)&&crossesApron(v,from,to) || inside(m,p,head)&&crossesApron(v,head,endHead)))return false;
   if(!m.table?.broken && tableOnFloor(m,p) &&
       (cutsTable(m.table,from,to,.31)||cutsTable(m.table,head,endHead,.31)||
        cutsTable(m.table,to,endHead,.31)))return false;
