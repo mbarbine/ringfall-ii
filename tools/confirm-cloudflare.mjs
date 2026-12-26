@@ -7,7 +7,7 @@ import {currentRules} from "../src/league.js";
 import pkg from "../package.json" with {type:"json"};
 import {verifyDeployment,readDeploymentAssets} from "./release-evidence.mjs";
 
-import {verifyFastRollout} from "./fast-rollout.mjs";
+import {verifyFastRollout,readFastEntryAssets} from "./fast-rollout.mjs";
 export {fastOrigin,verifyFastRollout} from "./fast-rollout.mjs";
 
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
@@ -17,12 +17,13 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   const mode = process.argv[3];
   let reason;
   if (mode==="fast") {
-    // One origin only, so a rollout can never be qualified from mixed sources.
+    // One origin only, and the locked local build pins entry documents and JS.
+    const manifest = await readFastEntryAssets("dist");
     for (let i=0;i<24;i++) {
       try {
-        const receipt = await verifyFastRollout({workerVersion:id,version:pkg.version,rules:currentRules});
+        const receipt = await verifyFastRollout({workerVersion:id,version:pkg.version,rules:currentRules,manifest});
         console.log("Verified "+receipt.origin+" · "+pkg.version+" · rules "+currentRules+" · Worker "+id);
-        console.log("Verified "+receipt.modules.length+" entry modules served with JavaScript content types.");
+        console.log("Verified "+receipt.modules.length+" entry modules and both entry documents against the built SHA256 digests.");
         console.log(JSON.stringify(receipt));
         process.exit(0);
       } catch (error) {

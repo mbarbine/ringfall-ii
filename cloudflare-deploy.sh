@@ -14,8 +14,8 @@ script embeds no credentials.
   --fast         Build and deploy only: full build and full deploy of the
                  entire game; acceptance checks are skipped, and post-deploy
                  confirmation verifies the live release metadata and every
-                 entry module via workers.dev. Run acceptance checks locally
-                 first.
+                 entry module and both entry documents against local SHA256
+                 digests via workers.dev. Run acceptance checks locally first.
   --skip-tests   Skip acceptance checks. Installation and build still run.
   --dry-run      Bundle the production Worker and assets without publishing.
 HELP
