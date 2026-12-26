@@ -131,11 +131,6 @@ export function takeBeat(m,f,p,move,link) {
 
 const offensiveActions=new Set(["punch","kick","grapple","headbutt","throw",...directActions]);
 const offense=act=>offensiveActions.has(act);
-const ownsPress=(f,id)=>(f.pendingPresses??[]).some(e=>e.command.pressId===id) ||
-  [f.buffer,f.commit,f.inside?.next,f.turnStart?.release,f.rack?.press,
-    f.mode==="mat"?f.matPlay?.press:null,f.mode==="mat"?f.matPlay?.freeStrike?.press:null,f.groundPress,...(f.groundPress?.ride??[]),
-    ...(f.rideInputs??[]),f.afterThrow?.cmd,f.tieFinish,f.wirePress,f.returnPress,f.weaveReply,f.surge?.origin,f.surge?.leap].some(p=>p?.pressId===id);
-
 const suppliedPress=input=>!!input.act && Number.isSafeInteger(input.pressId) && input.pressId>=0;
 const repeatedPress=(f,input)=>suppliedPress(input) &&
   (input.pressId<=(f.lastInputPressId??-1) || f.inputReceipts?.some(r=>r.pressId===input.pressId &&
@@ -260,7 +255,8 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
   let direct=input;
   if(input.act) {
     if(duplicate) {
-      if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
+      // The monotonic press watermark outlives the bounded receipt page.
+      // A retry is not a new disposition, even after its receipt is evicted.
       direct={...input,act:null};
       if(!standingReply && !queue.length && !f.surge)return direct;
     }else direct=claimPress(f,input,tick);
