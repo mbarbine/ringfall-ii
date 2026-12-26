@@ -632,16 +632,27 @@
       }catch(error) {
         if(!current.controller.signal.aborted){problem=errorText(error);current.reason=error?.code??"download";}
       }finally {
-        lastReason=current.reason;job=null;
+        // Keep the transaction owned through its final inventory read and
+        // registry write. Removal drains it before voting; a second download
+        // joins it, and activation cannot overtake an unfinished generation.
         let snapshot;
         try {
           snapshot=await status();
           if(snapshot.ready)try{await registerCompletedGeneration();}catch(error){
             // The bytes remain playable now, but a failed inventory write cannot
             // authorize fallback after the next update. Surface the failed preparation.
-            problem=errorText(error);current.reason="storage";lastReason=current.reason;
+            problem=errorText(error);current.reason??="storage";
           }
-        }catch {snapshot={ready:false,downloading:false,state:"error"};}
+        }catch(error) {
+          problem??=errorText(error);current.reason??="storage";
+          snapshot={ready:false,state:"error"};
+        }
+        // Clear may have arrived during registration. It cannot yet have
+        // deleted the pack, but this completion must not promise readiness.
+        if(clearOperation)snapshot.ready=false;
+        lastReason=current.reason;job=null;
+        snapshot={...snapshot,downloading:false,reason:lastReason,
+          state:snapshot.state==="error"?"error":snapshot.ready?"ready":lastReason?"paused":"partial"};
         for(const [target,subscriber] of current.subscribers) {
           if(subscriber.requestId) {
             remember(operationKey("download",subscriber.source,subscriber.requestId));

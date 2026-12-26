@@ -1706,3 +1706,100 @@ test("valid mixed-case HTML MIME and explicit inline disposition retain the exac
   const cachedPage=await h.route("/?quick=1",{navigation:true,from:h.first});
   assert.equal(cachedPage.response.status,200);assert.equal(await cachedPage.response.text(),g.bodies["/index.html"]);
 });
+
+// Final inventory registration belongs to the same download transaction as
+// its verified asset writes. A later operation must not overtake completion.
+function holdGenerationRegistration(h) {
+  let enter,release,opens=0;
+  const entered=new Promise(resolve=>{enter=resolve;});
+  const gate=new Promise(resolve=>{release=resolve;});
+  h.cacheOpenHook=async name=>{
+    if(name==="frwf2-generation-registry-v1" && ++opens===1){enter();await gate;}
+  };
+  return {entered,release,get opens(){return opens;}};
+}
+
+// No timer establishes the transaction order: the held registry write and
+// observed message/vote order are the evidence. A short event-loop yield only
+// gives a competing request a chance to proceed before the write is released.
+test("download finalization cannot be overtaken by optional removal",async()=>{
+  const h=harness();await h.install();
+  await (await h.caches.open("unrelated-cache")).put(origin+"/sentinel",new Response("preserved"));
+  const hold=holdGenerationRegistration(h);
+  const download=h.beginMessage("FRWF_PWA_DOWNLOAD",{data:{requestId:"register-before-clear"}});
+  await hold.entered;
+  const during=await h.send("FRWF_PWA_STATUS");
+  const clear=h.beginMessage("FRWF_PWA_CLEAR",{data:{requestId:"clear-after-registration"}});
+  let voteBeforeRelease;
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    voteBeforeRelease=h.messages.some(message=>message.purpose==="clear");
+  }finally{hold.release();}
+  const [finished,cleared]=await Promise.all([download.promise,clear.promise]);
+  const messages=h.messages;
+  const downloadFinished=messages.findIndex(message=>message.type==="FRWF_PWA_DOWNLOAD_FINISHED"&&message.requestId==="register-before-clear");
+  const clearVote=messages.findIndex(message=>message.type==="FRWF_PWA_IDLE_QUERY"&&message.purpose==="clear");
+  assert(during.status.downloading,"final registration remains part of the active download");
+  assert.equal(voteBeforeRelease,false,"clear cannot acquire a client lease during unfinished registration");
+  assert(downloadFinished>=0 && clearVote>downloadFinished,"download must finish before the removal vote");
+  assert.equal(finished.reason,"cleared");
+  assert.equal(finished.status.downloading,false);
+  assert.equal(finished.status.ready,false,"download must not promise readiness during pending removal");
+  assert(cleared.ok);assert(!cleared.status.ready);assert(!cleared.status.removable);
+  assert.equal(h.cacheMaps.get(dataName)?.size??0,0);
+  assert.equal(h.cacheMaps.get(shellName).size,shell.length);
+  assert.equal(await (await (await h.caches.open("unrelated-cache")).match(origin+"/sentinel")).text(),"preserved");
+  h.cacheOpenHook=null;
+  assert((await h.send("FRWF_PWA_DOWNLOAD")).status.ready,"a subsequent deliberate preparation can restore the pack");
+});
+
+test("concurrent download joins the existing finalization and activation cannot overtake it",async()=>{
+  const h=harness();await h.install();const other=h.client("other-finalization");
+  const hold=holdGenerationRegistration(h);
+  const first=h.beginMessage("FRWF_PWA_DOWNLOAD",{data:{requestId:"first-finalization"}});
+  await hold.entered;
+  const second=h.beginMessage("FRWF_PWA_DOWNLOAD",{from:other,data:{requestId:"second-finalization"}});
+  let activation;
+  try{activation=await h.send("FRWF_PWA_ACTIVATE");}
+  finally{hold.release();}
+  const [one,two]=await Promise.all([first.promise,second.promise]);
+  assert.equal(activation.ok,false);assert.equal(h.skipCount,0);
+  assert.equal(hold.opens,1,"both subscribers share one inventory registration");
+  for(const [result,id] of [[one,"first-finalization"],[two,"second-finalization"]]){
+    assert(result.ok);assert.equal(result.requestId,id);assert(result.status.ready);assert(!result.status.downloading);
+  }
+  const completions=h.messages.filter(message=>message.type==="FRWF_PWA_DOWNLOAD_FINISHED");
+  assert.deepEqual(completions.map(message=>message.requestId).sort(),["first-finalization","second-finalization"]);
+  assert((await h.send("FRWF_PWA_ACTIVATE")).ok);
+  assert.equal(h.skipCount,1);
+});
+
+test("a failed final inventory read cannot report successful download completion",async()=>{
+  const h=harness();await h.install();let reads=0;
+  h.cacheMatchHook=async (_name,url)=>{
+    if(url===origin+"/index.html"&&++reads===3)throw Error("final inventory unavailable");
+  };
+  const result=await h.send("FRWF_PWA_DOWNLOAD",{data:{requestId:"final-inventory-unavailable"}});
+  assert.equal(result.ok,false);assert.match(result.error,/final inventory unavailable/);
+  assert.equal(result.status.ready,false);assert.equal(result.status.downloading,false);
+  assert.equal(result.status.state,"error");
+  assert.equal(h.cacheMaps.get(dataName).size,assets.length-shell.length,"verified files are preserved");
+  assert.equal(h.messages.filter(message=>message.type==="FRWF_PWA_DOWNLOAD_FINISHED"&&message.requestId==="final-inventory-unavailable").length,1);
+  h.cacheMatchHook=null;
+  const recovered=await h.send("FRWF_PWA_DOWNLOAD");
+  assert(recovered.ok);assert(recovered.status.ready);assert(!recovered.status.downloading);
+});
+
+test("activation refuses a download whose only outstanding work is registry finalization",async()=>{
+  const h=harness();await h.install();const hold=holdGenerationRegistration(h);
+  const download=h.beginMessage("FRWF_PWA_DOWNLOAD",{data:{requestId:"activate-during-registration"}});
+  await hold.entered;
+  let activation;
+  try{activation=await h.send("FRWF_PWA_ACTIVATE");}
+  finally{hold.release();}
+  const finished=await download.promise;
+  assert.equal(activation.ok,false);assert.equal(h.skipCount,0);
+  assert(finished.ok);assert(finished.status.ready);assert(!finished.status.downloading);
+  assert((await h.send("FRWF_PWA_ACTIVATE")).ok);
+  assert.equal(h.skipCount,1);
+});
