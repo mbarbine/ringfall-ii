@@ -1,7 +1,7 @@
 // tests/local-rope-receipts.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {releaseRopeFollowup,clearRopeFollowup} from '../src/local-rope-followup.js';
+import {releaseRopeFollowup,clearRopeFollowup,ropeFollowupCoach as coach} from '../src/local-rope-followup.js';
 import {noteLocalReservation} from '../src/local-reservation-receipt.js';
 function fixture(){
  const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
@@ -221,3 +221,43 @@ for(const entering of [true,false])
   assert.equal(x.send(a).act,null);x.ready();assert.deepEqual(x.send(),a);
   assert.equal(x.send().act,undefined);assert.equal(x.history[0].status,'dispatched');
  });
+
+for(const seat of [0,1])for(const entering of [true,false])for(const [act,label] of [['punch','Punch'],['kick','Kick'],['headbutt','Headbutt'],['grapple','Grab']]){
+ test(`coach names the reserved ${act} (${seat}/${entering})`,()=>{
+  const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
+  const f={slot:seat,mode:entering?'ring-in':'ring-out',age:20,duration:28,actionInstance:4,outside:entering};
+  const p={slot:1-seat,mode:'ready',outside:!entering};
+  assert.equal(coach(m,f),null);
+  assert.equal(releaseRopeFollowup(m,f,p,{act,pressId:1}).act,null);
+  const message=label+' queued after the ropes · Guard cancels';
+  assert.equal(coach(m,f),message);
+  assert.equal(coach(m,p),null);
+  Object.assign(f,{mode:'ready',age:0,actionInstance:5,outside:!entering});
+  assert.deepEqual(releaseRopeFollowup(m,f,p,{}),{act,pressId:1});
+  assert.equal(coach(m,f),null);
+ });
+}
+for(const stop of ['guard','neutral','reset'])test(`coach clears on ${stop}`,()=>{
+ const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
+ const f={slot:0,mode:'ring-in',age:20,duration:28,actionInstance:4,outside:true};
+ const p={slot:1,mode:'ready',outside:false};
+ releaseRopeFollowup(m,f,p,{act:'punch',pressId:1});
+ assert.equal(coach(m,f),'Punch queued after the ropes · Guard cancels');
+ if(stop==='reset')clearRopeFollowup(m);else releaseRopeFollowup(m,f,p,{[stop]:true});
+ assert.equal(coach(m,f),null);
+});
+test('coach advances to the next reserved edge without claiming the dispatched strike',()=>{
+ const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
+ const f={slot:0,mode:'ring-in',age:20,duration:28,actionInstance:4,outside:true};
+ const p={slot:1,mode:'ready',outside:false};
+ const punch={act:'punch',pressId:1},headbutt={act:'headbutt',pressId:2};
+ releaseRopeFollowup(m,f,p,punch);m.tick++;f.age++;
+ releaseRopeFollowup(m,f,p,headbutt);
+ assert.equal(coach(m,f),'Punch queued after the ropes · Guard cancels');
+ Object.assign(f,{mode:'ready',age:0,actionInstance:5,outside:false});m.tick=108;
+ assert.deepEqual(releaseRopeFollowup(m,f,p,{}),punch);
+ f.mode='attack';m.tick++;
+ assert.equal(coach(m,f),'Headbutt queued after the ropes · Guard cancels');
+ assert.deepEqual(releaseRopeFollowup(m,f,p,{}),headbutt);
+ assert.equal(coach(m,f),null);
+});

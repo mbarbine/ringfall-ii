@@ -3,7 +3,8 @@
 // go into the normal match and recording pipelines.
 const lateTicks=10;
 const taps=new Set(["punch","kick","headbutt"]);
-const moves=new Set([...taps,"grapple"]);
+const labels=Object.freeze({punch:"Punch",kick:"Kick",headbutt:"Headbutt",grapple:"Grab"});
+const moves=new Set(Object.keys(labels));
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
 const drainModes=new Set(["ready","attack","rush"]);
 const held=new WeakMap();
@@ -27,6 +28,10 @@ export function pendingRopeFollowup(m,f){
    !entry.open&&entry.instance===f.actionInstance&&cross(f)||
    entry.open&&f.outside===entry.onFloor&&drainModes.has(f.mode)
  )?entry.queue[0]?.command.act??null:null;
+}
+export function ropeFollowupCoach(m,f){
+ const action=pendingRopeFollowup(m,f);
+ return action?`${labels[action]} queued after the ropes · Guard cancels`:null;
 }
 function idle(command){
  const {act,pressId,pressedAt,requestedAct,...aim}=command;

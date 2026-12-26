@@ -132,7 +132,7 @@ import { hasReserve, reserveTicks, countsFalls, fallBreak, resetAt } from "./end
 import {surgeInput,surgeHint} from "./surge.js";
 import {localCombatCommand,localCombatAdvice} from "./local-combat-context.js";
 import {clearLocalLandingCall,pendingLandingCall,releaseLocalLandingCall} from "./local-landing-reservation.js";
-import {clearRopeFollowup,pendingRopeFollowup,releaseRopeFollowup} from "./local-rope-followup.js";
+import {clearRopeFollowup,ropeFollowupCoach,releaseRopeFollowup} from "./local-rope-followup.js";
 import {legalLocalSenton,actions as matActions} from "./mat-exchange.js";
 import {groundStrikePolicy,groundStrikes} from "./ground-strikes.js";
 import {previewMatEntry} from "./mat-exchange.js";
@@ -1824,8 +1824,8 @@ function paintHud(m = match) {
   const floor=!replay&&floorLayout(m,p,contextualTarget,input.aim,fightOut);
   updatePresentation(m,p,heat,floor?.clutch);
   if (m.intermission) label($("coach"), "Next fall · Get ready");
-  const ropeFollow=!ws&&!gym&&!replay&&!m.result&&pendingRopeFollowup(m,p);
-  if(ropeFollow)label(coach,({punch:"Punch",kick:"Kick",grapple:"Grab"})[ropeFollow]+" queued after the ropes · Guard cancels");
+  const ropeFollow=!ws&&!gym&&!replay&&!m.result&&ropeFollowupCoach(m,p);
+  if(ropeFollow)label(coach,ropeFollow);
   const gripGuide=(!gym||gym.openRulesCard)&&!replay&&!lift&&!response
     ? gripActionGuide(m,p,venues[m.options.venue],input.keys,mobile.matches,localControls?.grab==="Throw"):"";
   if(gripGuide&&p.mode==="grip"&&!p.rear&&!guardedSlam){
