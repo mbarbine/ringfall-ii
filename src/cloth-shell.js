@@ -38,7 +38,7 @@ export function shellContacts(mesh,geometry){
   // submicron tolerance for that round trip between distinct nearby faces.
   // A UV split on the same sewn edge must still be allowed to touch.
   const rounding=5e-7;
-  let a,b,c,d,e,f,nx,ny,nz,depth,local,stitched;
+  let a,b,c,d,e,f,nx,ny,nz,depth,local,stitched,classified;
   const dot=(i,x,y,z)=>p[i]*x+p[i+1]*y+p[i+2]*z;
   function axis(i,j){
     const x=edges[i+1]*edges[j+2]-edges[i+2]*edges[j+1];
@@ -50,7 +50,14 @@ export function shellContacts(mesh,geometry){
     const D=dot(d,x,y,z),E=dot(e,x,y,z),F=dot(f,x,y,z);
     const minus=Math.max(A,B,C)-Math.min(D,E,F),plus=Math.max(D,E,F)-Math.min(A,B,C);
     const gap=Math.min(minus,plus);
-    if(gap<0&&(stitched||gap*gap>=(local?rounding*rounding:margin*margin)*sq))return false;
+    if(gap<0){
+      const gapSquared=gap*gap;
+      // The largest legal clearance is margin. A larger separation cannot
+      // depend on rest-space proximity or a sewn-edge identity.
+      if(gapSquared>=margin*margin*sq)return false;
+      classify();
+      if(stitched||gapSquared>=(local?rounding*rounding:margin*margin)*sq)return false;
+    }
     if(gap<=0||gap*gap<depth*depth*sq){
       const inv=1/Math.sqrt(sq);
       if(gap*inv<depth){
@@ -86,19 +93,26 @@ export function shellContacts(mesh,geometry){
     const j=rep[i/3];
     return j===rep[d/3]||j===rep[e/3]||j===rep[f/3];
   }
-  function test(k,l,iteration){
-    a=tri[k];b=tri[k+1];c=tri[k+2];d=tri[l];e=tri[l+1];f=tri[l+2];
-    if(a===d||a===e||a===f||b===d||b===e||b===f||c===d||c===e||c===f)return false;
+  function classify(){
+    if(classified)return;
     // Thin adjacent details have no spare shell thickness. Only untangle
     // them after penetration, otherwise a stitched hem would inflate.
     local=near(a,d)||near(a,e)||near(a,f)||near(b,d)||near(b,e)||near(b,f)||near(c,d)||near(c,e)||near(c,f);
     stitched=local&&(shares(a)||shares(b)||shares(c));
+    classified=true;
+  }
+  function test(k,l,iteration){
+    a=tri[k];b=tri[k+1];c=tri[k+2];d=tri[l];e=tri[l+1];f=tri[l+2];
+    if(a===d||a===e||a===f||b===d||b===e||b===f||c===d||c===e||c===f)return false;
+    classified=false;
     vector(a,b,0);vector(b,c,3);vector(c,a,6);
     vector(d,e,9);vector(e,f,12);vector(f,d,15);
     depth=Infinity;
     if(!axis(0,3)||!axis(9,12))return false;
     for(let i=0;i<9;i+=3)for(let j=9;j<18;j+=3)if(!axis(i,j))return false;
-    if(!Number.isFinite(depth)||stitched&&depth<1e-10)return false;
+    if(!Number.isFinite(depth))return false;
+    classify();
+    if(stitched&&depth<1e-10)return false;
     // Parallel coplanar panels need the in-plane edge normals as well.
     if(depth<1e-8){
       const x=nx,y=ny,z=nz;

@@ -42,6 +42,16 @@ The standalone probe tests simulate the four clock paths; they do not reproduce 
 
 The loopback report's `openingPreparation` separates the synchronous first arena draw's `drawMs` from `fence.elapsedMs` and `fence.polls`, prior to assigning the new match. Fence results distinguish signaled, signaled-late, deadline, unsupported, fence-unavailable, context-lost, canceled, wait-failed and unknown-result. The wait still uses zero-timeout polling with asynchronous yields and the existing deadline/fallback. No GPU readback, additional draw or change to graphics quality is introduced. The elapsed time includes scheduler delay; a signal is not proof of presentation, GPU-only time, a playable first frame or physical input responsiveness. Replaced cards cannot publish stale completions; new views and gym resets clear the record. Null means no completed observation, not a pass.
 
+### December 26 stabilization integration
+
+The existing input timing boundary includes ordinary local target selection, rope and landing reservations, contextual translation, receipt recording and surge handling, plus Open Rules Exhibition translation. It preserves the original command ordering and distinguishes opening and active synchronous input work. The source-fragment regression runs with controlled dependencies, not a browser or simulation.
+
+Immediate Open Rules combo coach suggestions use the existing authority selector for the last button of local extension recipes. Ordinary recipes, archived guidance and longer prospective suggestions retain their original behavior. The coach is not a guarantee of contact or a command admission. Component tests cover all five retained finishers, both seats, range and reserve boundaries.
+
+The cloth shell solver defers immutable rest-space classification for separating axes that already reject beyond the maximum shell margin. All collision axes, tolerances, refits and pass counts remain unchanged. Standalone parity comparisons and the original adjacency reference checks passed; actual rig, contact, visual and GPU qualification remain open.
+
+These component results were obtained on Node 22.16.0, below the repository minimum. New regression files are registered in the controls suite. Full browser, native rig, replay, device and production qualification are not established by this integration; the 0.5.1 release hold and all acceptance requirements remain.
+
 ### Impact integrity evidence
 
 Chain-finish announcements describe lift entry, not a landed throw. The current impact wash ignores them and retains the original wash for the subsequent resolved throw or other eligible contact. This is a presentation correction; authority HP and animation timings are untouched.

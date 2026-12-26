@@ -2625,8 +2625,11 @@ function advancePlay(now, singleStep = false, painting = false) {
           if(gym.openRulesCard) {
             const player=match.players[0];
             const physical=sampleControls(player,match.version);
-            const cmd=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
-            input.noteTranslation(physical,cmd);
+            const cmd=runtimeBoundary.stage("input",()=>{
+              const translated=localCombatCommand(match,player,nearest(match,player),physical,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
+              input.noteTranslation(physical,translated);
+              return translated;
+            });
             if(match.tick===0)syncCombatLiveness(true);
             frameStage("simulation",()=>stepOpenRulesExhibition(match,{0:cmd}));
             observeLocalInput(match.players[0]);
@@ -2704,14 +2707,16 @@ function advancePlay(now, singleStep = false, painting = false) {
             openingPress=null;
           }
           if(!gym){
-            const player=match.players[0];
-            const target=nearest(match,player);
-            cmd=releaseRopeFollowup(match,player,target,cmd,noteReservation);
-            const admitted=cmd;
-            cmd=localCombatCommand(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
-            input.noteTranslation(admitted,cmd);
-            cmd=releaseLocalLandingCall(match,player,target,cmd,noteReservation);
-            cmd=surgeInput(match,cmd,studio.surge);
+            runtimeBoundary.stage("input",()=>{
+              const player=match.players[0];
+              const target=nearest(match,player);
+              cmd=releaseRopeFollowup(match,player,target,cmd,noteReservation);
+              const admitted=cmd;
+              cmd=localCombatCommand(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
+              input.noteTranslation(admitted,cmd);
+              cmd=releaseLocalLandingCall(match,player,target,cmd,noteReservation);
+              cmd=surgeInput(match,cmd,studio.surge);
+            });
           }
           // Keep the opponent at the bell until both the renderer and player
           // are ready. This never stops a room clock or a recorded bout.

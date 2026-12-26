@@ -16,8 +16,12 @@ import { bodyOnTable, cutsTable, tableOnFloor } from "./table.js";
 import { returnPreview,returnOptions } from "./parry.js";
 import { canFlyGrab,sprintKick } from "./breakaway.js";
 import { bridgeOpen,actions as matActions } from "./mat-exchange.js";
-import { venues,moves } from "./league.js";
+import { venues,moves,moveAt } from "./league.js";
 import { playableComboRoutes } from "./combo-routes.js";
+import { chooseComboFinish } from "./modern-combo-catalog.js";
+import { matchesButton } from "./combat-intent.js";
+import { reachLimit } from "./exchange.js";
+import { contactZone } from "./impact.js";
 import { canOfferLandingCall } from "./landing-call-preview.js";
 import { pendingLandingCall } from "./local-landing-reservation.js";
 import { gripThrow } from "./grip-intent.js";
@@ -353,5 +357,8 @@ function attachCurrentCalls(root,input) {
 export function nextCombo(m,f,p,recipes) {
   const archived=archivedCalls(m.version);
   if(archived)return archived.nextCombo(m,f,p,recipes);
-  return playableComboRoutes(m,f,p,recipes,moves,inStride);
+  return playableComboRoutes(m,f,p,recipes,moves,inStride,(code,base)=>chooseComboFinish({
+    code,base,f,p,input:{act:code.endsWith("K")?"kick":"punch"},
+    moveFor:id=>moveAt(id,m.version),matchesButton,reachLimit,zoneFor:contactZone
+  }));
 }
