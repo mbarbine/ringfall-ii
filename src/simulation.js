@@ -93,7 +93,7 @@ import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLand
 export { canWriggle };
 import {advanceMat,matBot,matOption} from "./mat-exchange.js";
 import {groundCPU} from "./ground-move-catalog.js";
-import {sequence,takeBeat,commandFor,beatLabels,inputReceipt,cancelPresses,gripActionAt,consumeImmediatePress} from "./command-queue.js";
+import {sequence,takeBeat,commandFor,beatLabels,inputReceipt,cancelPresses,gripActionAt,consumeImmediatePress,normalizeAuthorityInput} from "./command-queue.js";
 import {initializeActions,beginActions,finishActions,completeTransition,startActionInstance,amendActionInstance,resetActionHistory} from "./action-state.js";
 import {surgeCommand} from "./surge.js";
 import {objectAction,objectTick} from "./object-combat.js";
@@ -4553,7 +4553,7 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     const rival=!human&&openRules?nearest(m,f):null;
     const ground=rival?.mode==="down"&&f.mode==="ready"?groundCPU(m,f,rival,matOption(m,f,rival),
       sample(m,f,m.tick-rival.age,48031),sample(m,f,m.tick-rival.age,48032)):undefined;
-    const raw=cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??cpuCommand(m,f,bot(m,f)));
+    const raw=normalizeAuthorityInput(cleanInput(human?commands[f.slot]:(openRules?openRulesMountCPU(f,m)??ground:undefined)??cpuCommand(m,f,bot(m,f))),m.version);
     const p=m.options.intentPolicy!=="classic"?selectTarget(m,f,raw):nearest(m,f);
     if(!human) {
       raw.cpu=true;

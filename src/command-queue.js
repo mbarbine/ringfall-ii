@@ -148,6 +148,13 @@ function claimPress(f,input,tick) {
   return {...input,pressId:id,pressedAt:tick};
 }
 
+// A neutral ownership release is not a new aiming or attack intent. Apply
+// this after transport cleaning and before the authority's target/read paths.
+const neutralControls=()=>({x:0,z:0,guard:false,run:false,act:null,neutral:true});
+export function normalizeAuthorityInput(input,rules) {
+  return rules>=39 && input.neutral===true?neutralControls():input;
+}
+
 // Immediate authority paths must share the scheduler's physical-edge ownership.
 // An unsuccessful attempt leaves the edge available to the ordinary scheduler.
 export function consumeImmediatePress(f,input,tick,attempt,status,reason,details={}) {
@@ -238,7 +245,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     (gripEdges && (act==="action" || act==="corner" || act==="prop" && f.rear && f.inside));
   if(input.neutral) {
     cancelPresses(f,tick,"ownership");f.inputGuard=false;
-    return {x:0,z:0,guard:false,run:false,act:null,neutral:true};
+    return neutralControls();
   }
   // A retransmission may update continuous controls, but cannot issue a new
   // defensive edge or prevent an already booked ordinary strike from releasing.
