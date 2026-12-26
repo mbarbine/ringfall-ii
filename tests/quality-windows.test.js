@@ -39,7 +39,7 @@ function crosser(left, extra = {}) {
   };
 }
 // For ring-in the target must be on the inside (the floor side).
-const insideTarget = (extra = {}) => ({ slot: 1, outside: false, eliminated: false, ...extra });
+const insideTarget = (extra = {}) => ({ slot: 1, mode: "ready", outside: false, eliminated: false, ...extra });
 const press = (act = "punch", pressId = 1) => ({ act, pressId, x: 0, z: 0 });
 
 test("crossing window baseline: a press is held at left=10 and left=1, never at left=11", () => {
@@ -81,16 +81,39 @@ test("guard and a neutral stick each cancel the held press", () => {
   }
 });
 
-test("a replacement press wins: the held punch is replaced, never doubled", () => {
+test("ordinary replacement candidates preserve both deliberate strike edges in order", () => {
   const m = fakeMatch(), f = crosser(8), p = insideTarget();
-  releaseRopeFollowup(m, f, p, press("punch", 1));
-  const out = releaseRopeFollowup(m, f, p, press("kick", 2));
-  assert.equal(out.act, null, "the replacement is itself inside the window, so it is held");
-  assert.equal(pendingRopeFollowup(m, f), "kick", "the newer press owns the follow-up");
+  const a = press("punch", 1), b = press("kick", 2);
+  assert.equal(releaseRopeFollowup(m, f, p, a).act, null);
+  m.tick++; f.age++;
+  assert.equal(releaseRopeFollowup(m, f, p, b).act, null);
+  assert.equal(pendingRopeFollowup(m, f), "punch");
   const landed = { ...f, mode: "ready", age: 0, duration: 0, actionInstance: 8, outside: false };
+  m.tick = 108;
+  assert.deepEqual(releaseRopeFollowup(m, landed, p, {}), a);
+  assert.equal(pendingRopeFollowup(m, landed), "kick");
+  m.tick++;
+  Object.assign(landed, { mode: "attack", age: 1, actionInstance: 9 });
+  assert.deepEqual(releaseRopeFollowup(m, landed, p, {}), b);
+  assert.equal(releaseRopeFollowup(m, landed, p, {}).act ?? null, null);
+});
+
+test("a contextual grapple replaces the held punch, never doubles it", () => {
+  const m = fakeMatch(), f = crosser(8), p = insideTarget();
+  const events = [];
+  const note = (cmd, status, reason) => events.push([cmd.pressId, status, reason]);
+  releaseRopeFollowup(m, f, p, press("punch", 1), note);
+  m.tick++; f.age++;
+  const out = releaseRopeFollowup(m, f, p, press("grapple", 2), note);
+  assert.equal(out.act, null, "the replacement is itself inside the window, so it is held");
+  assert.equal(pendingRopeFollowup(m, f), "grapple");
+  const landed = { ...f, mode: "ready", age: 0, duration: 0, actionInstance: 8, outside: false };
+  m.tick = 108;
   const fired = releaseRopeFollowup(m, landed, p, {});
-  assert.equal(fired.act, "kick");
+  assert.equal(fired.act, "grapple");
   assert.equal(fired.pressId, 2);
+  assert.equal(releaseRopeFollowup(m, landed, p, {}).act ?? null, null);
+  assert.deepEqual(events, [[1,"queued","rope-crossing"],[1,"canceled","replaced"],[2,"queued","rope-crossing"],[2,"dispatched",undefined]]);
 });
 
 test("target loss and a side change cancel without firing", () => {
