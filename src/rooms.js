@@ -2,19 +2,39 @@
 import {currentRules} from "./league.js";
 export function joinRoom({code,host,onMessage,onLost}){
   let current,ticket,closed=false,deadline=0,timer,active=false,sequence=0;
+  function cancelTimer(){
+    clearTimeout(timer);timer=undefined;
+  }
+  // Invalidate canceled callbacks even if one is already queued by the browser.
+  function schedule(callback,delay){
+    cancelTimer();
+    const task=setTimeout(()=>{
+      if(timer!==task)return;
+      timer=undefined;callback();
+    },delay);
+    timer=task;
+  }
+  function finishLoss(closeSocket=false){
+    if(closed)return;
+    closed=true;cancelTimer();
+    if(closeSocket){try{current?.close(1000,"Resume expired");}catch{}}
+    onLost(false);
+  }
+  function resumeExpired(){
+    if(!deadline||Date.now()<deadline)return false;
+    finishLoss(true);return true;
+  }
   function retry(){
     if(closed)return;
     if(!deadline)deadline=Date.now()+11000;
-    if(!active||!ticket||Date.now()>=deadline){closed=true;onLost(false);return;}
+    if(!active||!ticket||Date.now()>=deadline){finishLoss();return;}
     onLost(true);
     if(closed)return;
-    timer=setTimeout(()=>{
-      timer=undefined;
+    schedule(()=>{
       // Browser suspension may delay a retry beyond the existing resume budget.
-      if(closed)return;
-      if(Date.now()>=deadline){closed=true;onLost(false);return;}
+      if(closed||resumeExpired())return;
       connect(true);
-    },750);
+    },Math.min(750,Math.max(0,deadline-Date.now())));
   }
   function connect(resume){
     const url=new URL("/api/rooms/"+code,location.href);
@@ -28,25 +48,31 @@ export function joinRoom({code,host,onMessage,onLost}){
     const socket=new WebSocket(url);
     current=socket;
     socket.onmessage=e=>{
-      if(closed||current!==socket)return;
+      if(closed||current!==socket||resumeExpired())return;
       const message=JSON.parse(e.data);
       if(message.type==="seat")ticket=message.ticket;
-      if(message.type==="start"){deadline=0;active=true;}
+      if(message.type==="start"){deadline=0;cancelTimer();active=true;}
       if(message.frame?.result||message.match?.result)active=false;
       onMessage(message);
     };
     socket.onclose=e=>{
       if(closed||current!==socket)return;
-      if(e.code===1000){closed=true;onLost(false);}
+      cancelTimer();
+      if(e.code===1000)finishLoss();
       else retry();
     };
+    // A socket may connect without ever receiving its authoritative start.
+    // Opening it or rotating its ticket does not extend the recovery budget.
+    if(resume)schedule(()=>{
+      if(!closed&&current===socket&&deadline)finishLoss(true);
+    },Math.max(0,deadline-Date.now()));
   }
   connect(false);
   return {
     get readyState(){return current?.readyState;},
-    send(data){if(current?.readyState===1)current.send(data);},
+    send(data){if(!closed&&!resumeExpired()&&current?.readyState===1)current.send(data);},
     sendInput(command){
-      if(closed||current?.readyState!==1)return false;
+      if(closed||resumeExpired()||current?.readyState!==1)return false;
       current.send(JSON.stringify({...command,seq:++sequence}));
       return true;
     },
@@ -55,7 +81,7 @@ export function joinRoom({code,host,onMessage,onLost}){
       if(ticket&&(pageExit||current?.readyState!==1)){
         try{navigator.sendBeacon("/api/rooms/"+code+"/leave",ticket);}catch{}
       }
-      closed=true;clearTimeout(timer);
+      closed=true;cancelTimer();
       if(current?.readyState===1)current.send(JSON.stringify({type:"leave"}));
       current?.close(1000,"Leaving");
     }
