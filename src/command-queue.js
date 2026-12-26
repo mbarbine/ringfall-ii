@@ -220,23 +220,25 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     cancelPresses(f,tick,"ownership");f.inputGuard=false;
     return {x:0,z:0,guard:false,run:false,act:null,neutral:true};
   }
+  // A retransmission may update continuous controls, but cannot issue a new
+  // defensive edge or prevent an already booked ordinary strike from releasing.
+  const supplied=!!input.act && Number.isSafeInteger(input.pressId) && input.pressId>=0;
+  const duplicate=supplied && (input.pressId<=(f.lastInputPressId??-1) ||
+    f.inputReceipts?.some(r=>r.pressId===input.pressId &&
+      ["started","rejected","canceled","expired"].includes(r.status)));
   const risingGuard=input.guard && !f.inputGuard;
   f.inputGuard=!!input.guard;
   // Guard on its own cancels offense. With a simultaneous attack it is a
   // move modifier, so repeated Guard+Punch taps retain their booked beats.
   const assistJump=f.surge && input.act==="jump" && !input.guard;
-  if((risingGuard && !input.act) || (input.act && !attack(input.act) && !assistJump))cancelPresses(f,tick,"defense");
+  if(!duplicate && ((risingGuard && !input.act) || (input.act && !attack(input.act) && !assistJump)))cancelPresses(f,tick,"defense");
   const queue=f.pendingPresses??(f.pendingPresses=[]);
   let direct=input;
   if(input.act) {
-    const supplied=Number.isSafeInteger(input.pressId) && input.pressId>=0;
-    if(supplied && (input.pressId<=(f.lastInputPressId??-1) ||
-      f.inputReceipts?.some(r=>r.pressId===input.pressId &&
-        ["started","rejected","canceled","expired"].includes(r.status)))) {
+    if(duplicate) {
       if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
-      if(!standingReply)return {...input,act:null};
-      // A retransmitted edge cannot delay the original on the exit tick.
       direct={...input,act:null};
+      if(!standingReply && !queue.length)return direct;
     }else if(input.cpu)direct={...input,pressedAt:tick};
     else {
       const id=supplied?input.pressId:(f.pressSerial??0)+1;
@@ -245,7 +247,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
       direct={...input,pressId:id,pressedAt:tick};
     }
   }
-  if(prepare)direct=prepare(direct);
+  if(prepare && (!duplicate || standingReply))direct=prepare(direct);
   if(direct.surgeRelease) {
     const {surgeRelease,...command}=direct;
     return command;
@@ -271,12 +273,17 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     return direct;
   }
   const controls={...direct,act:null};
-  if(queue.length && target && (queue[0].target!==target.slot || target.eliminated ||
-      target.outside!==f.outside || !upright.has(target.mode) && !tying))
-    cancelPresses(f,tick,target.mode==="down"?"knockdown":"target-changed");
+  if(queue.length && (!target && queue[0].target!=null || target &&
+      (queue[0].target!==target.slot || target.eliminated ||
+       target.outside!==f.outside || !upright.has(target.mode) && !tying)))
+    cancelPresses(f,tick,target?.mode==="down"?"knockdown":"target-changed");
   // A new edge may reserve the falling opponent's landing. An older strike
   // tail was cancelled above and can never become an automatic ground move.
   if(target?.mode==="down" && ["punch","kick","grapple","fly"].includes(direct.act))return direct;
+  // Expired reservations cannot block a new press or set its grip gate/deadline.
+  while(queue.length && tick>queue[0].deadline) {
+    inputReceipt(f,tick,queue.shift().command,"expired","interrupted");
+  }
   const releaseAge=striking?continuationAt(f):f.duration;
   const gripAt=gripActionAt(f,queue[0]?.command.act??direct.act);
   // advance increments age before releasing stun; dispatch on that same
@@ -313,9 +320,6 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     }
     direct=controls;
   }else if(direct.act)return direct;
-  while(queue.length && tick>queue[0].deadline) {
-    inputReceipt(f,tick,queue.shift().command,"expired","interrupted");
-  }
   if(!released || !queue.length)return controls;
   const next=queue.shift();
   return {...next.command,continuation:striking};
