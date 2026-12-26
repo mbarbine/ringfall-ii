@@ -28,6 +28,7 @@ export const extraKeys={KeyV:"kung",KeyB:"smack",KeyN:"slam",KeyM:"drag",KeyU:"f
 const padChord={12:"kung",14:"smack",13:"slam",15:"drag"};
 // View/Share with RB calls an ordinary throw rather than signature Action.
 const padThrow={button:8,since:39};
+const controlAvailable=el=>!!el && !el.disabled && el.dataset.resting===undefined;
 const stickAxis=value=>Math.abs(value??0)>.18 ? Math.max(-1,Math.min(1,value)) : 0;
 function currentPad() {
   let pads;
@@ -35,9 +36,10 @@ function currentPad() {
   catch { return; } // A permissions policy can deny gamepads while keyboard and touch still work.
   if (!pads) return;
   for (let i = 0; i < pads.length; i++) {
-    if (pads[i]) return pads[i];
+    if (pads[i] && pads[i].connected!==false) return pads[i];
   }
 }
+const samePad=(owner,pad)=>!!owner && !!pad && owner.index===pad.index && owner.id===pad.id;
 const padActions = {
   0: "punch", 1: "kick", 2: "grapple", 3: "action", 4: "dodge",
   6: "corner", 7: "jump", 8: "taunt", 9: "fly", 11: "prop", 12: "headbutt",
@@ -154,7 +156,7 @@ export class Input {
         // A deliberate Guard release can slide to a move. Cancellation cannot.
         const target=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-control]");
         const act=target?.dataset.command || target?.dataset.control;
-        if (target && !target.disabled && !target.classList.contains("held") &&
+        if (controlAvailable(target) && !target.classList.contains("held") &&
             (Object.values(keys).includes(act) || Object.values(extraKeys).includes(act) || /^call[1-4]$/.test(act))) {
           // Match a second-finger attack while Guard is still physically held.
           this.guardTap=0;
@@ -170,7 +172,7 @@ export class Input {
     for (const type of ["pointerup","pointercancel"]) window.addEventListener(type,release,true);
     for (const el of document.querySelectorAll("[data-control]")) {
       el.addEventListener("pointerdown", (e) => {
-        if (!active() || el.disabled || el.dataset.resting!==undefined ||
+        if (!active() || !controlAvailable(el) ||
             this.touches.has(e.pointerId) || (e.button ?? 0)!==0) return;
         e.preventDefault();
         // Capture can fail if the pointer ended while WebGL was drawing.
@@ -190,7 +192,7 @@ export class Input {
       // Assistive technology and keyboard activation can send a click
       // with no preceding pointerdown. A mouse click has already fired.
       el.addEventListener("click",e=>{
-        if(!active() || el.disabled || el.dataset.resting!==undefined || e.detail!==0 || e.pointerType)return;
+        if(!active() || !controlAvailable(el) || e.detail!==0 || e.pointerType)return;
         const k=el.dataset.command || el.dataset.control;
         // Click-only Guard has its own hold; keyboard and touch remain independent.
         if(k==="guard"){
@@ -273,10 +275,11 @@ export class Input {
        edge || controls.guard || controls.x || controls.z)return;
     Object.assign(controls,{x:capture.x,z:capture.z,run:controls.run||capture.run});
   }
-  captureGuard(ticks=1) {
+  captureGuard(ticks=1,source=null) {
     // Keyboard and pointer taps can span a short recovery. The pad keeps
     // its single edge because RB also arms dedicated button chords.
     this.guardTap = ticks;
+    this.guardSource=source;
     this.guardSampled=false;
     this.guardAfter = this.pressSerial ?? 0;
   }
@@ -359,8 +362,10 @@ export class Input {
     discardCaptures(this,"input-reset");
     // Keep physical button history across pauses, focus changes and entrances.
     // A held attack needs a release and a new press.
-    const buttons = currentPad()?.buttons ?? [];
+    const pad=currentPad(),buttons=pad?.buttons??[];
+    this.syncPadOwnership(pad);
     this.padButtons = Array.from(buttons, button => button.pressed);
+    this.padDeflected=!!(stickAxis(pad?.axes?.[0])||stickAxis(pad?.axes?.[1]));
     if (!buttons[5]?.pressed) this.chordHeld = false;
     this.queueMs = null;
     this.lastEdgeAt = null;
@@ -389,15 +394,31 @@ export class Input {
         +has("KeyS", "ArrowDown", "down") - +has("KeyW", "ArrowUp", "up") + (this.stick?.z ?? 0),
         p?.axes?.[1],
       ),
-      guard: !!this.clickGuard || has("KeyI", "guard") || (!!buttons[5]?.pressed && !this.chordHeld),
+      guard: !!this.clickGuard || has("KeyI", "guard") || (!!buttons[5]?.pressed && !(this.chordHeld && samePad(this.padOwner,p))),
       run: !!this.stick?.run || has("ShiftLeft", "ShiftRight", "run") || !!buttons[10]?.pressed,
       act: null,
     };
+  }
+  // Gamepad objects may be replaced on every browser poll. The selected
+  // index and ID, not object identity or another pad's held bits, own edges.
+  syncPadOwnership(pad) {
+    if(samePad(this.padOwner,pad) || (!this.padOwner && !pad))return;
+    const previous=this.padSeen;
+    this.padOwner=pad?{index:pad.index,id:pad.id}:null;
+    if(pad)this.padSeen=true;
+    if(!previous)return; // Preserve the interaction that exposes the first controller.
+    this.padButtons=Array.from(pad?.buttons??[],button=>button.pressed);
+    this.padFlick=null;
+    this.padDeflected=!!(stickAxis(pad?.axes?.[0])||stickAxis(pad?.axes?.[1]));
+    this.chordHeld=false;
+    this.padUsed=null;
+    if(this.guardSource==="pad")this.guardTap=0;
   }
   // Timers can capture a controller edge while the renderer is stalled,
   // without spending a gameplay tick or consuming a queued command.
   pollGamepad(timerOnly=false) {
     const pad = currentPad();
+    this.syncPadOwnership(pad);
     const buttons = pad?.buttons ?? [];
     const enabled = !this.active || this.active();
     // A chord can end while the pause menu or a different tab has focus.
@@ -426,7 +447,7 @@ export class Input {
         ? {x,z,run:controls.run,at:performance.now()} : null;
     }
     this.padDeflected=deflected;
-    if (enabled && buttons[5]?.pressed && !this.padButtons[5]) this.captureGuard();
+    if (enabled && buttons[5]?.pressed && !this.padButtons[5]) this.captureGuard(1,"pad");
     // Observe releases over menus without dispatching or assigning press IDs.
     this.padButtons.length = buttons.length;
     for (let i = 0; i < buttons.length; i++) {
