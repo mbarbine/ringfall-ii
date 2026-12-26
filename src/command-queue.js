@@ -238,7 +238,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
     if(duplicate) {
       if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
       direct={...input,act:null};
-      if(!standingReply && !queue.length)return direct;
+      if(!standingReply && !queue.length && !f.surge)return direct;
     }else if(input.cpu)direct={...input,pressedAt:tick};
     else {
       const id=supplied?input.pressId:(f.pressSerial??0)+1;
@@ -247,7 +247,9 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
       direct={...input,pressId:id,pressedAt:tick};
     }
   }
-  if(prepare && (!duplicate || standingReply))direct=prepare(direct);
+  // An existing Surge must advance even when the new physical edge is a retry.
+  // Its input is already quiet, so the original reservation is not booked again.
+  if(prepare && (!duplicate || standingReply || f.surge))direct=prepare(direct);
   if(direct.surgeRelease) {
     const {surgeRelease,...command}=direct;
     return command;
