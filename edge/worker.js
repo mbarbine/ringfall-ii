@@ -22,6 +22,7 @@ import {smallJSON,smallText} from "./request.js";
 import {normalizeTelemetryRecord,telemetryMaxBytes} from "./telemetry-policy.js";
 import {admission,requestSource,admissionLimits} from "./admission.js";
 import {roomRules} from "./room.js";
+import {createRoomPressIngress} from "./room-press-ingress.js";
 import {historicalDirectActions} from "../src/archive/room-input.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -269,6 +270,7 @@ export class RingRoom {
     this.seats.set(slot,ticket);this.missing.delete(slot);
     peer.send(JSON.stringify({type:"seat",slot,ticket,capacity:card.ids.length,ranked:!!card.ranked}));
     let previous=this.match;
+    const receiveLivePress=createRoomPressIngress();
     let last = -1,
       windowAt = Date.now(),
       messages = 0;
@@ -300,6 +302,10 @@ export class RingRoom {
       // Packet seq orders the transport; pressId identifies one physical edge.
       if(this.match.version>=39 && Number.isSafeInteger(value.pressId) && value.pressId>=0)
         clean.pressId=value.pressId;
+      if(this.match.version>=39){
+        receiveLivePress(this,slot,peer,value.seq,clean);
+        return;
+      }
       this.receivedAt[slot]=this.clock();
       if(value.neutral===true) {
         if(clean.act && this.match.version>=39)

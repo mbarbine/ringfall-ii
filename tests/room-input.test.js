@@ -356,3 +356,69 @@ test("a lobby neutral delivered after start requires a monotonic first attack wi
     Date.now=native.now;
   }
 });
+
+test("room ingress preserves fresh physical edges when retransmissions carry newer packet sequences",async()=>{
+  const native={Response:globalThis.Response,WebSocketPair:globalThis.WebSocketPair,
+    setInterval:globalThis.setInterval,now:Date.now};
+  let now=1700000000000,timer;
+  class Socket {
+    listeners={};sent=[];
+    accept(){} send(value){this.sent.push(JSON.parse(value));}
+    addEventListener(type,fn){this.listeners[type]=fn;}
+    receive(value){this.listeners.message({data:JSON.stringify(value)});}
+  }
+  globalThis.WebSocketPair=class {constructor(){this[0]=new Socket();this[1]=new Socket();}};
+  globalThis.Response=class {
+    constructor(body,options){Object.assign(this,options);}
+    static json(...args){return native.Response.json(...args);}
+  };
+  globalThis.setInterval=fn=>{timer=fn;return null;};
+  Date.now=()=>now;
+  try {
+    const card={ids:["chad","dale"],venue:"dome",host:"fixture",rules:39,expires:now+60000};
+    const data=new Map([["card",card]]);
+    const room=new RingRoom({storage:{get:async k=>data.get(k),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{}}},{});
+    room.clock=()=>now;
+    await room.fetch(new Request("https://room/?host=fixture&v=4&rules=39"));
+    await room.fetch(new Request("https://room/?v=4&rules=39"));
+    const peers=[room.clients.get(0),room.clients.get(1)],seq=[0,0];
+    const send=(slot,cmd)=>peers[slot].receive({seq:++seq[slot],...cmd});
+    const terminal=(f,id)=>(f.inputReceipts??[]).filter(row=>row.pressId===id&&
+      ["started","rejected","canceled","expired"].includes(row.status));
+    for(const slot of [0,1]){
+      const act=slot?"kick":"punch";
+      send(slot,{act,pressId:1,x:-1,guard:true});
+      for(let i=0;i<15;i++)send(slot,{act,pressId:1,x:1,guard:false});
+      send(slot,{act:slot?"punch":"kick",pressId:2});
+      assert.deepEqual(room.presses[slot].map(row=>row.command.pressId),[1,2]);
+      assert.equal(room.presses[slot][0].command.x,-1);
+      assert.equal(room.presses[slot][0].command.guard,true);
+      assert.deepEqual(terminal(room.match.players[slot],1),[]);
+      assert.equal(peers[slot].sent.filter(p=>p.type==="input"&&p.reason==="capture-full").length,0);
+    }
+    // The room's actual focus-loss path closes the queued edges exactly once.
+    for(const slot of [0,1]){
+      const f=room.match.players[slot];
+      send(slot,{act:"kick",pressId:2,neutral:true});
+      for(const id of [1,2])assert.deepEqual(terminal(f,id).map(row=>[row.status,row.reason]),[["canceled","focus-lost"]]);
+      send(slot,{act:"punch",pressId:1});
+      send(slot,{act:"kick",pressId:2});
+      assert.equal(room.presses[slot].length,0);
+      send(slot,{act:"punch",pressId:3});
+      assert.deepEqual(room.presses[slot].map(row=>row.command.pressId),[3]);
+    }
+    // Start a new match as in the existing transport regression. Its ID
+    // namespace is independent even though the peer objects are unchanged.
+    await room.start();
+    for(const slot of [0,1]){
+      send(slot,{act:"punch",pressId:1});
+      assert.deepEqual(room.presses[slot].map(row=>row.command.pressId),[1]);
+    }
+    now+=17;timer();
+    for(const slot of [0,1])assert.equal(room.match.players[slot].lastInputPressId,1);
+  } finally {
+    Object.assign(globalThis,{Response:native.Response,setInterval:native.setInterval});
+    if(native.WebSocketPair)globalThis.WebSocketPair=native.WebSocketPair;else delete globalThis.WebSocketPair;
+    Date.now=native.now;
+  }
+});
