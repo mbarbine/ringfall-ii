@@ -1,8 +1,8 @@
 # Unleashed: ring transitions back into combat
 
-In current-rule local singles, tap Punch, Kick or Grab in the final ten
+In current-rule local singles, tap Punch, Kick, Headbutt or Grab in the final ten
 ticks of ring entry or exit to act on the first ready tick. The opponent
-must still be on the destination floor. Deliberate Punch/Kick edges retain
+must still be on the destination floor. Deliberate Punch/Kick/Headbutt edges retain
 FIFO order through the crossing and hand off one per normal authority tick,
 including a fresh ordinary strike on the first ready tick. The local tail is
 bounded to ten; overflow receives an explicit local refusal. Guard, pause,

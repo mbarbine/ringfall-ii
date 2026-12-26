@@ -101,3 +101,33 @@ for(const seat of [0,1])for(const axis of ["x","z"])for(const side of [-1,1])for
   }
   assert.ok(a.f.inputReceipts.some(r=>r.pressId===2&&r.status==="started"));
  });
+
+
+// P-K-H-K has the same authority and replay semantics as ordinary direct
+// inputs. The rope wrapper must not silently replace earlier strikes.
+for(const seat of [0,1])for(const entering of [true,false])
+ test("headbutt crossing chain matches direct authority "+[seat,entering].join("/"),()=>{
+  const a=fixture(seat,"x",1,entering),b=fixture(seat,"x",1,entering);
+  a.wait(9);b.wait(9);
+  const commands=["punch","kick","headbutt","kick"].map((act,i)=>({act,pressId:i+2}));
+  let i=0;
+  while(a.f.mode.startsWith("ring-")){
+   const out=a.send(i<3?commands[i]:{});b.run({});i++;
+   assert.ok(!out.act);assert.deepEqual(a.m,b.m);
+  }
+  assert.equal(a.f.mode,"ready");assert.equal(a.f.age,0);
+  for(let n=0;n<commands.length;n++){
+   const out=a.send(n===0?commands[3]:{});
+   assert.deepEqual(out,commands[n]);b.run(commands[n]);assert.deepEqual(a.m,b.m);
+  }
+  for(let n=0;n<180&&a.m.phase==="live";n++){
+   a.send();b.run({});assert.deepEqual(a.m,b.m);
+  }
+  const terminal=new Set(["started","rejected","canceled","expired"]);
+  for(const {pressId,act} of commands){
+   const receipts=a.f.inputReceipts.filter(r=>r.pressId===pressId&&terminal.has(r.status));
+   assert.equal(receipts.length,1,"physical press "+pressId);
+   assert.equal(receipts[0].act,act);
+  }
+  assert.ok(a.f.inputReceipts.some(r=>r.pressId===2&&r.status==="started"));
+ });

@@ -151,3 +151,37 @@ test('a local rejection cannot override terminal authority or revive a closed pr
  noteLocalReservation(log,{pressId:3},'queued','rope-crossing');
  assert.equal(log[2].status,'rejected');
 });
+
+// Headbutt is an existing explicit ordinary authority strike, not a contextual override.
+for(const seat of [0,1])for(const entering of [true,false])for(const boundary of ['crossing','first-ready','draining']){
+ test(`P-K-H-K preserves original strike order across ${boundary} (${seat}/${entering})`,()=>{
+  const x=chainFixture(seat,entering);
+  const commands=['punch','kick','headbutt','kick'].map((act,i)=>x.press(i+1,act,{x:i%2?1:-1,z:0,run:i===1}));
+  assert.equal(x.send(commands[0]).act,null);x.advance();
+  assert.equal(x.send(commands[1]).act,null);x.advance();
+  if(boundary==='crossing'){assert.equal(x.send(commands[2]).act,null);x.advance();}
+  x.ready();
+  assert.deepEqual(x.send(boundary==='first-ready'?commands[2]:boundary==='crossing'?commands[3]:{}),commands[0]);
+  x.advance();x.f.mode='attack';
+  assert.deepEqual(x.send(boundary==='draining'?commands[2]:boundary==='first-ready'?commands[3]:{}),commands[1]);
+  x.advance();
+  assert.deepEqual(x.send(boundary==='draining'?commands[3]:{}),commands[2]);
+  x.advance();assert.deepEqual(x.send(),commands[3]);
+  x.advance();assert.equal(x.send().act,undefined);
+  assert.deepEqual(x.events.filter(e=>e[1]==='queued').map(e=>e[0]),[1,2,3,4]);
+  assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),[1,2,3,4]);
+  assert.ok(x.history.every(e=>e.status==='dispatched'&&!e.reason&&!e.authority));
+ });
+}
+for(const entering of [true,false])test(`a late headbutt may lead an ordinary rope chain (${entering})`,()=>{
+ const x=chainFixture(0,entering),a=x.press(1,'headbutt'),b=x.press(2,'kick');
+ assert.equal(x.send(a).act,null);x.advance();assert.equal(x.send(b).act,null);x.ready();
+ assert.deepEqual(x.send(),a);x.advance();x.f.mode='attack';assert.deepEqual(x.send(),b);
+ assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),[1,2]);
+});
+test('a new contextual grapple still cancels a reserved headbutt tail',()=>{
+ const x=chainFixture(1,true),a=x.press(1,'punch'),b=x.press(2,'headbutt'),c=x.press(3,'grapple');
+ x.send(a);x.advance();x.send(b);x.advance();assert.equal(x.send(c).act,null);
+ assert.deepEqual(x.history.map(e=>[e.status,e.reason]),[['canceled','replaced'],['canceled','replaced'],['queued','rope-crossing']]);
+ x.ready();assert.deepEqual(x.send(),c);assert.equal(x.send().act,undefined);
+});

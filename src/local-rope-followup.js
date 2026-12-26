@@ -2,8 +2,8 @@
 // until the wrestler has cleared the ropes. Only dispatched actions
 // go into the normal match and recording pipelines.
 const lateTicks=10;
-const moves=new Set(["punch","kick","grapple"]);
-const taps=new Set(["punch","kick"]);
+const taps=new Set(["punch","kick","headbutt"]);
+const moves=new Set([...taps,"grapple"]);
 const upright=new Set(["ready","attack","stun","taunt","dodge","jump"]);
 const drainModes=new Set(["ready","attack","rush"]);
 const held=new WeakMap();
