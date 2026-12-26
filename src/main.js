@@ -2174,7 +2174,7 @@ async function play(
         const drawAt=openingPreparation?performance.now():0;
         a.draw(game,1/60);
         const drawMs=openingPreparation?performance.now()-drawAt:0;
-        const fence=await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch);
+        const fence=await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch,{diagnostics:!!openingPreparation});
         if(token!==epoch)return;
         openingPreparation?.record(token,drawMs,fence);
       }
