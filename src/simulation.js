@@ -93,7 +93,7 @@ import { canWriggle, carryPlan, fightCarry, landingPath, releaseTick, selectLand
 export { canWriggle };
 import {advanceMat,matBot,matOption} from "./mat-exchange.js";
 import {groundCPU} from "./ground-move-catalog.js";
-import {sequence,takeBeat,commandFor,beatLabels,inputReceipt,cancelPresses,gripActionAt} from "./command-queue.js";
+import {sequence,takeBeat,commandFor,beatLabels,inputReceipt,cancelPresses,gripActionAt,consumeImmediatePress} from "./command-queue.js";
 import {initializeActions,beginActions,finishActions,completeTransition,startActionInstance,amendActionInstance,resetActionHistory} from "./action-state.js";
 import {surgeCommand} from "./surge.js";
 import {objectAction,objectTick} from "./object-combat.js";
@@ -4570,15 +4570,14 @@ function advanceMatch(m, commands = {}, freeMount = false, openRules = false) {
     if(!human && traversal(m))chooseClimb(m,f,p,sample(m,f,m.tick,1031),raw);
     if(equipped(m) && f.mode==="down" && p?.airFrom && !f.crawl?.roll &&
        (raw.act==="dodge" || !human && p.age===6 && sample(m,f,m.tick,817)<.34) &&
-       bookDiveRoll(m,f,p,raw)){
-      inputReceipt(f,m.tick,raw,"started","dive-roll",{move:"roll"});
+       consumeImmediatePress(f,raw,m.tick,()=>bookDiveRoll(m,f,p,raw),"started","dive-roll",{move:"roll"})){
       emit(m,"dive-roll",f,p,"Rolled clear");
       raw.act=null;
     }
     if(equipped(m) && heldPiece(m,f.slot)){
       if(!human && f.mode==="ready" && p && seatAvailable(m,f,p,heldPiece(m,f.slot)))raw.act="headbutt";
-      if(lockedOut(m,f,raw.act)){
-        inputReceipt(f,m.tick,raw,"rejected","hands-full");
+      if(lockedOut(m,f,raw.act) &&
+         consumeImmediatePress(f,raw,m.tick,()=>true,"rejected","hands-full")){
         raw.act=null;
       }
     }

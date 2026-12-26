@@ -136,6 +136,26 @@ const ownsPress=(f,id)=>(f.pendingPresses??[]).some(e=>e.command.pressId===id) |
     f.mode==="mat"?f.matPlay?.press:null,f.mode==="mat"?f.matPlay?.freeStrike?.press:null,f.groundPress,...(f.groundPress?.ride??[]),
     ...(f.rideInputs??[]),f.afterThrow?.cmd,f.tieFinish,f.wirePress,f.returnPress,f.weaveReply,f.surge?.origin,f.surge?.leap].some(p=>p?.pressId===id);
 
+const suppliedPress=input=>!!input.act && Number.isSafeInteger(input.pressId) && input.pressId>=0;
+const repeatedPress=(f,input)=>suppliedPress(input) &&
+  (input.pressId<=(f.lastInputPressId??-1) || f.inputReceipts?.some(r=>r.pressId===input.pressId &&
+    ["started","rejected","canceled","expired"].includes(r.status)));
+function claimPress(f,input,tick) {
+  if(input.cpu)return {...input,pressedAt:tick};
+  const supplied=suppliedPress(input),id=supplied?input.pressId:(f.pressSerial??0)+1;
+  f.pressSerial=Math.max(f.pressSerial??0,id);
+  if(supplied)f.lastInputPressId=id;
+  return {...input,pressId:id,pressedAt:tick};
+}
+
+// Immediate authority paths must share the scheduler's physical-edge ownership.
+// An unsuccessful attempt leaves the edge available to the ordinary scheduler.
+export function consumeImmediatePress(f,input,tick,attempt,status,reason,details={}) {
+  if(repeatedPress(f,input) || !attempt())return false;
+  inputReceipt(f,tick,claimPress(f,input,tick),status,reason,details);
+  return true;
+}
+
 // Inside strikes need settled hands; a release retains the full grip contest.
 export const gripActionAt=(f,act)=>act==="drag"?f.claspAt??0:["punch","kick"].includes(act)?
   f.claspAt==null?0:f.claspAt+10:f.gripReadyAt??0;
@@ -222,10 +242,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
   }
   // A retransmission may update continuous controls, but cannot issue a new
   // defensive edge or prevent an already booked ordinary strike from releasing.
-  const supplied=!!input.act && Number.isSafeInteger(input.pressId) && input.pressId>=0;
-  const duplicate=supplied && (input.pressId<=(f.lastInputPressId??-1) ||
-    f.inputReceipts?.some(r=>r.pressId===input.pressId &&
-      ["started","rejected","canceled","expired"].includes(r.status)));
+  const duplicate=repeatedPress(f,input);
   const risingGuard=input.guard && !f.inputGuard;
   f.inputGuard=!!input.guard;
   // Guard on its own cancels offense. With a simultaneous attack it is a
@@ -239,13 +256,7 @@ function continuationCommand(f,input,tick,target,releaseChoice,prepare,lifting,g
       if(!ownsPress(f,input.pressId))inputReceipt(f,tick,input,"rejected","duplicate");
       direct={...input,act:null};
       if(!standingReply && !queue.length && !f.surge)return direct;
-    }else if(input.cpu)direct={...input,pressedAt:tick};
-    else {
-      const id=supplied?input.pressId:(f.pressSerial??0)+1;
-      f.pressSerial=Math.max(f.pressSerial??0,id);
-      if(supplied)f.lastInputPressId=id;
-      direct={...input,pressId:id,pressedAt:tick};
-    }
+    }else direct=claimPress(f,input,tick);
   }
   // An existing Surge must advance even when the new physical edge is a retry.
   // Its input is already quiet, so the original reservation is not booked again.
