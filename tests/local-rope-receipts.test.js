@@ -27,7 +27,7 @@ for(const [name,mutate,status,reason] of [
  ['guard',x=>x.send({guard:true}),'canceled','defense'],
  ['neutral',x=>x.send({neutral:true}),'canceled','ownership'],
  ['pause',x=>clearRopeFollowup(x.m,x.note),'canceled','input-reset'],
- ['new input',x=>x.send({act:'punch',pressId:2}),'canceled','replaced'],
+ ['contextual grapple',x=>x.send({act:'grapple',pressId:2}),'canceled','replaced'],
  ['target moves',x=>{x.p.outside=true;x.send();},'canceled','target-changed'],
  ['timeout',x=>{x.m.tick=110;x.send();},'expired','crossing-expired'],
  ['interrupted crossing',x=>{x.f.mode='stun';x.send();},'canceled','interrupted'],
@@ -44,4 +44,110 @@ test('local callbacks cannot overwrite terminal authority or revive canceled inp
  noteLocalReservation(history,{pressId:1},'queued','rope');
  noteLocalReservation(history,{pressId:2},'dispatched');
  assert.equal(history[0].status,'dispatched');assert.equal(history[1].status,'canceled');
+});
+
+// Ordinary physical strike edges are ordered, even across the rope boundary.
+// Contextual overrides continue to use the existing single-choice policy.
+function chainFixture(seat,entering){
+ const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
+ const f={slot:seat,mode:entering?'ring-in':'ring-out',age:20,duration:28,actionInstance:4,outside:entering};
+ const p={slot:1-seat,mode:'ready',outside:!entering};
+ const history=[],events=[];
+ const note=(cmd,status,reason)=>{events.push([cmd.pressId,status,reason]);noteLocalReservation(history,cmd,status,reason);};
+ const send=(cmd={})=>releaseRopeFollowup(m,f,p,cmd,note);
+ const press=(id,act,modifiers={})=>{
+  const cmd={act,pressId:id,...modifiers};
+  history.push({pressId:id,act,at:100+id,status:'dispatched'});
+  return cmd;
+ };
+ const advance=()=>{m.tick++;f.age++;};
+ const ready=()=>{m.tick=108;Object.assign(f,{mode:'ready',age:0,actionInstance:5,outside:!entering});};
+ return {m,f,p,history,events,send,press,advance,ready};
+}
+for(const seat of [0,1])for(const entering of [true,false]){
+ test(`mixed rope strikes retain their original press and modifiers (${seat}/${entering})`,()=>{
+  const x=chainFixture(seat,entering);
+  const a=x.press(1,'kick',{x:1,z:0,run:true});
+  const b=x.press(2,'punch',{x:-1,z:0,run:false});
+  assert.equal(x.send(a).act,null);x.advance();
+  assert.equal(x.send(b).act,null);
+  assert.deepEqual(x.history.map(e=>e.status),['queued','queued']);
+  x.ready();
+  const c=x.press(3,'kick',{x:0,z:1,run:true});
+  assert.deepEqual(x.send(c),a);
+  x.advance();x.f.mode='attack';x.f.strikeKey='K';
+  assert.deepEqual(x.send(),b);x.advance();
+  assert.deepEqual(x.send(),c);x.advance();
+  assert.equal(x.send().act,undefined);
+  assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),[1,2,3]);
+  assert.deepEqual(x.history.map(e=>[e.pressId,e.status,e.at]),[[1,'dispatched',101],[2,'dispatched',102],[3,'dispatched',103]]);
+ });
+}
+for(const stop of ['guard','neutral','pause','floor','posture','grapple'])test('rope strike tail cancels on '+stop,()=>{
+ const x=chainFixture(0,true),a=x.press(1,'punch'),b=x.press(2,'kick');
+ x.send(a);x.advance();x.send(b);x.ready();
+ assert.deepEqual(x.send(),a);x.advance();x.f.mode='attack';
+ let expected;
+ switch(stop){
+  case 'guard': expected='defense';x.send({guard:true});break;
+  case 'neutral': expected='ownership';x.send({neutral:true});break;
+  case 'pause': expected='input-reset';clearRopeFollowup(x.m);break;
+  case 'floor': expected='target-changed';x.p.outside=true;x.send();break;
+  case 'posture': expected='target-changed';x.p.mode='down';x.send();break;
+  case 'grapple': expected='replaced';{const c=x.press(3,'grapple');assert.deepEqual(x.send(c),c);}break;
+ }
+ assert.equal(x.history[1].status,'canceled');assert.equal(x.history[1].reason,expected);
+ assert.equal(x.send().act,undefined);
+ assert.equal(x.events.filter(e=>e[0]===2&&e[1]==='canceled').length,1);
+});
+test('ten deliberate rope strikes dispatch once and in order',()=>{
+ const x=chainFixture(1,true);x.f.age=18;
+ const sent=[];
+ for(let i=1;i<=10;i++){
+  const cmd=x.press(i,i%2?'punch':'kick',{x:i%2?1:-1,run:!!(i%2)});sent.push(cmd);
+  assert.equal(x.send(cmd).act,null);x.advance();
+ }
+ x.f.mode='ready';x.f.age=0;x.f.actionInstance=5;x.f.outside=false;
+ const received=[];
+ for(let i=0;i<10;i++){
+  received.push(x.send());x.advance();x.f.mode='attack';
+ }
+ assert.deepEqual(received,sent);
+ assert.equal(x.send().act,undefined);
+ assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),sent.map(e=>e.pressId));
+});
+test('a retransmitted reserved press cannot replace itself or duplicate a queued strike',()=>{
+ const x=chainFixture(1,false),a=x.press(1,'punch'),b=x.press(2,'kick');
+ x.send(a);x.advance();x.send(a);x.advance();x.send(b);x.advance();x.send(b);x.ready();
+ assert.deepEqual(x.send(),a);x.advance();x.f.mode='attack';assert.deepEqual(x.send(),b);
+ x.advance();assert.equal(x.send().act,undefined);
+ assert.deepEqual(x.events.filter(e=>e[1]==='queued').map(e=>e[0]),[1,2]);
+ assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),[1,2]);
+});
+test('rope queue overflow rejects locally without delivering a newer ID before its predecessors',()=>{
+ const x=chainFixture(0,true),commands=[];
+ // Stress the wrapper beyond its normal one-physical-edge-per-tick caller.
+ for(let id=1;id<=11;id++){
+  const cmd=x.press(id,id%2?'punch':'kick');commands.push(cmd);
+  assert.equal(x.send(cmd).act,null);
+ }
+ assert.deepEqual(x.history.map(e=>e.status),[...Array(10).fill('queued'),'rejected']);
+ assert.equal(x.history[10].reason,'queue-full');
+ assert.equal(x.history[10].authority,undefined);
+ assert.equal(x.send(commands[10]).act,null);
+ assert.equal(x.events.filter(e=>e[0]===11&&e[1]==='rejected').length,1);
+ x.ready();
+ for(const cmd of commands.slice(0,10)){
+  assert.deepEqual(x.send(),cmd);x.advance();x.f.mode='attack';
+ }
+ assert.equal(x.send().act,undefined);
+ const fresh=x.press(12,'kick');assert.deepEqual(x.send(fresh),fresh);
+ assert.deepEqual(x.events.filter(e=>e[1]==='dispatched').map(e=>e[0]),commands.slice(0,10).map(e=>e.pressId));
+});
+test('a local rejection cannot override terminal authority or revive a closed press',()=>{
+ const log=[{pressId:1,status:'dispatched',authority:{status:'started'}},{pressId:2,status:'canceled'},{pressId:3,status:'dispatched'}];
+ for(const pressId of [1,2,3])noteLocalReservation(log,{pressId},'rejected','queue-full');
+ assert.deepEqual(log.map(e=>[e.status,e.reason]),[['dispatched',undefined],['canceled',undefined],['rejected','queue-full']]);
+ noteLocalReservation(log,{pressId:3},'queued','rope-crossing');
+ assert.equal(log[2].status,'rejected');
 });

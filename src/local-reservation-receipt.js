@@ -7,6 +7,7 @@ export function noteLocalReservation(history,command,status,reason){
  if(status==='queued'&&entry.status==='dispatched')entry.status='queued';
  else if(status==='dispatched'&&entry.status==='queued')entry.status='dispatched';
  else if((status==='canceled'||status==='expired')&&entry.status==='queued')entry.status=status;
+ else if(status==='rejected'&&entry.status==='dispatched')entry.status=status;
  else return;
  if(reason)entry.reason=reason;else delete entry.reason;
 }

@@ -2,10 +2,14 @@
 
 In current-rule local singles, tap Punch, Kick or Grab in the final ten
 ticks of ring entry or exit to act on the first ready tick. The opponent
-must still be on the destination floor. Guard, pause, focus loss, a
-changed target or a newer action cancels the reservation. The HUD shows
-the queued action. Only the ordinary dispatched command gets recorded;
-combat authority and older tapes do not use the local reservation.
+must still be on the destination floor. Deliberate Punch/Kick edges retain
+FIFO order through the crossing and hand off one per normal authority tick,
+including a fresh ordinary strike on the first ready tick. The local tail is
+bounded to ten; overflow receives an explicit local refusal. Guard, pause,
+focus loss, changed target, invalid posture/motion or a contextual override
+closes the affected reservation. The HUD shows the next queued action. Only
+dispatched commands get recorded; combat authority and older tapes do not
+use the local reservation.
 
 The rear German suplex also keeps both hands at the waist as the
 throw begins, then releases the lead and trailing hand separately.
