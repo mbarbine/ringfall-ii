@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {releaseRopeFollowup,clearRopeFollowup,ropeFollowupCoach as coach} from '../src/local-rope-followup.js';
-import {noteLocalReservation} from '../src/local-reservation-receipt.js';
+import {noteLocalReservation,noteLocalTranslation} from '../src/local-reservation-receipt.js';
 function fixture(){
  const m={version:39,phase:'live',tick:100,options:{mode:'singles'}};
  const f={slot:0,mode:'ring-in',age:20,duration:28,actionInstance:4,outside:true};
@@ -260,4 +260,43 @@ test('coach advances to the next reserved edge without claiming the dispatched s
  assert.equal(coach(m,f),'Headbutt queued after the ropes · Guard cancels');
  assert.deepEqual(releaseRopeFollowup(m,f,p,{}),headbutt);
  assert.equal(coach(m,f),null);
+});
+
+// Translation attribution follows the admitted rope command, not the next
+// physical edge sampled while that command was held. The translator here is
+// a controlled boundary double: the actual assisted-motion route is not run.
+for(const seat of [0,1])for(const entering of [true,false])for(const fresh of [false,true]){
+ test(`translation attribution follows the released edge (${seat}/${entering}/${fresh})`,()=>{
+  const x=chainFixture(seat,entering);
+  const old=x.press(1,'kick',{x:1,z:0,run:true});
+  assert.equal(x.send(old).act,null);x.ready();
+  const physical=fresh?x.press(2,'punch'):{};
+  const admitted=x.send(physical);
+  assert.deepEqual(admitted,old);
+  const translated={...admitted,act:'kung'};
+  noteLocalTranslation(x.history,admitted,translated);
+  assert.equal(x.history[0].sentAct,'kung');
+  assert.equal(x.history[0].act,'kick');
+  if(fresh){
+   assert.equal(x.history[1].status,'queued');
+   assert.equal(x.history[1].sentAct,undefined);
+   x.advance();x.f.mode='attack';
+   const next=x.send();assert.deepEqual(next,physical);
+   noteLocalTranslation(x.history,next,next);
+   assert.equal(x.history[1].sentAct,undefined);
+  }
+ });
+}
+test('translation cannot mark a different physical edge or a terminal receipt',()=>{
+ const history=[{pressId:1,act:'kick',status:'dispatched'},{pressId:2,act:'punch',status:'dispatched'},
+  {pressId:3,act:'punch',status:'dispatched',authority:{status:'started'}},{pressId:4,act:'kick',status:'canceled'}];
+ noteLocalTranslation(history,{pressId:1,act:'kick'},{pressId:2,act:'smack'});
+ noteLocalTranslation(history,{pressId:3,act:'punch'},{pressId:3,act:'smack'});
+ noteLocalTranslation(history,{pressId:4,act:'kick'},{pressId:4,act:'kung'});
+ assert.ok(history.every(row=>row.sentAct===undefined));
+});
+test('ordinary direct translation retains the original edge identity',()=>{
+ const history=[{pressId:1,act:'punch',status:'dispatched'}];
+ noteLocalTranslation(history,{pressId:1,act:'punch'},{pressId:1,act:'smack'});
+ assert.deepEqual(history,[{pressId:1,act:'punch',status:'dispatched',sentAct:'smack'}]);
 });

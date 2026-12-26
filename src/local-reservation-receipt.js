@@ -11,3 +11,11 @@ export function noteLocalReservation(history,command,status,reason){
  else return;
  if(reason)entry.reason=reason;else delete entry.reason;
 }
+
+// The action selected after local reservation release still belongs to the
+// same physical press. Never attribute a translated command to a newer edge.
+export function noteLocalTranslation(history,raw,command){
+ if(!Number.isSafeInteger(raw?.pressId)||raw.pressId!==command?.pressId||!raw.act||raw.act===command.act)return;
+ const entry=history?.find(row=>row.pressId===raw.pressId&&row.status==='dispatched');
+ if(entry&&!entry.authority)entry.sentAct=command.act;
+}

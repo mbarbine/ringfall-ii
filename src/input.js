@@ -1,5 +1,5 @@
 import {impactPulse} from "./impact-haptics.js";
-import {noteLocalReservation} from "./local-reservation-receipt.js";
+import {noteLocalReservation,noteLocalTranslation} from "./local-reservation-receipt.js";
 import { bindStick, movementTapWindowMs } from "./thumbstick.js";
 import { enqueuePress, captureLimit, intentCaptureLimit } from "./command-queue.js";
 import { currentRules } from "./simulation.js";
@@ -312,9 +312,7 @@ export class Input {
     noteLocalReservation(this.captureHistory,command,status,reason);
   }
   noteTranslation(raw,command) {
-    if(raw?.pressId==null||!raw.act||raw.act===command.act)return;
-    const entry=this.captureHistory?.find(row=>row.pressId===raw.pressId&&row.status==="dispatched");
-    if(entry)entry.sentAct=command.act;
+    noteLocalTranslation(this.captureHistory,raw,command);
   }
   observeAuthority(fighter) {
     const rows=fighter?.inputReceipts,log=this.captureHistory;

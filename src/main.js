@@ -2699,10 +2699,11 @@ function advancePlay(now, singleStep = false, painting = false) {
           }
           if(!gym){
             const player=match.players[0];
-            const physical=cmd,target=nearest(match,player);
+            const target=nearest(match,player);
             cmd=releaseRopeFollowup(match,player,target,cmd,noteReservation);
+            const admitted=cmd;
             cmd=localCombatCommand(match,player,target,cmd,venues[match.options.venue],earlyRunRoute,canCover,legalLocalSenton,{network:ws,replay,gym});
-            input.noteTranslation(physical,cmd);
+            input.noteTranslation(admitted,cmd);
             cmd=releaseLocalLandingCall(match,player,target,cmd,noteReservation);
             cmd=surgeInput(match,cmd,studio.surge);
           }
