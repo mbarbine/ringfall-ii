@@ -38,6 +38,10 @@ The standalone probe tests simulate the four clock paths; they do not reproduce 
 
 `liveness.openingChannels` separately reports frame, input and render samples, gaps and ages while the eligible local match intentionally waits at tick zero. It does not require authority or pose advancement. Opening maxima survive admission and pause; inactive time is excluded. `openingStages` retains completed synchronous stage timing. Missing samples are not healthy measurements. Neither diagnostic establishes the live freeze's cause, GPU completion, physical input latency or release acceptance. The ordinary active-combat channels and existing smoke gates remain unchanged.
 
+### Pre-admission GPU preparation (diagnostic only)
+
+The loopback report's `openingPreparation` separates the synchronous first arena draw's `drawMs` from `fence.elapsedMs` and `fence.polls`, prior to assigning the new match. Fence results distinguish signaled, signaled-late, deadline, unsupported, fence-unavailable, context-lost, canceled, wait-failed and unknown-result. The wait still uses zero-timeout polling with asynchronous yields and the existing deadline/fallback. No GPU readback, additional draw or change to graphics quality is introduced. The elapsed time includes scheduler delay; a signal is not proof of presentation, GPU-only time, a playable first frame or physical input responsiveness. Replaced cards cannot publish stale completions; new views and gym resets clear the record. Null means no completed observation, not a pass.
+
 ### Impact integrity evidence
 
 Chain-finish announcements describe lift entry, not a landed throw. The current impact wash ignores them and retains the original wash for the subsequent resolved throw or other eligible contact. This is a presentation correction; authority HP and animation timings are untouched.

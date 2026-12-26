@@ -3,21 +3,48 @@
 // Poll a single GPU fence while the loading card is cancellable. Never use
 // finish(), readPixels() or a blocking wait on the input thread.
 export async function waitForOpeningFrame(gl,current){
-  if(!gl.fenceSync || gl.isContextLost())return;
+  const started=performance.now();
+  let polls=0;
+  const result=status=>({status,elapsedMs:performance.now()-started,polls});
+  if(!gl.fenceSync)return result('unsupported');
+  if(gl.isContextLost())return result('context-lost');
   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-  if(!fence)return;
+  if(!fence)return result('fence-unavailable');
   try{
     gl.flush();
     const deadline=performance.now()+12000;
+    // Preserve the original bounded non-blocking wait and its fallback behavior.
     while(current() && !gl.isContextLost() && performance.now()<deadline){
-      // Yield to the browser before polling, including on the first attempt.
       await new Promise(resolve=>setTimeout(resolve,16));
-      if(!current() || gl.isContextLost())return;
-      if(gl.clientWaitSync(fence,0,0)!==gl.TIMEOUT_EXPIRED)return;
+      if(!current())return result('canceled');
+      if(gl.isContextLost())return result('context-lost');
+      const code=gl.clientWaitSync(fence,0,0);polls++;
+      if(code===gl.TIMEOUT_EXPIRED)continue;
+      if(code===gl.ALREADY_SIGNALED||code===gl.CONDITION_SATISFIED)
+        return result(performance.now()>=deadline?'signaled-late':'signaled');
+      if(code===gl.WAIT_FAILED)return result('wait-failed');
+      return result('unknown-result');
     }
+    return result(!current()?'canceled':gl.isContextLost()?'context-lost':'deadline');
   }finally{
     gl.deleteSync(fence);
   }
+}
+
+// Retain only the current local qualification card's pre-admission evidence.
+// The caller rejects obsolete loading tokens before publishing a completion.
+export function createOpeningPreparationEvidence(){
+  let observation=null;
+  return {
+    reset(){observation=null;},
+    record(token,drawMs,fence){
+      observation={token,drawMs,fence:{...fence}};
+    },
+    report(token){
+      if(!observation || observation.token!==token)return null;
+      return {drawMs:observation.drawMs,fence:{...observation.fence}};
+    }
+  };
 }
 
 // On a severely overloaded display, input timers and taps can wait behind

@@ -17,16 +17,18 @@ import {createRuntimeBoundary} from "./runtime-fault.js";
 import {createVisualActionAudit} from "./visual-action-audit.js";
 import {createGameplayEvidence} from "./gameplay-evidence.js";
 import {arenaEvidence} from "./arena-evidence.js";
-import {waitForOpeningFrame,createSlowFrameYield} from "./opening-frame.js";
+import {waitForOpeningFrame,createSlowFrameYield,createOpeningPreparationEvidence} from "./opening-frame.js";
 import {createCombatLiveness} from "./combat-liveness.js";
 // Opt-in local browser qualification only; expose no mutable match or rig.
 const visualAudit=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("visualAudit")==="1" ? createVisualActionAudit() : null;
 if(visualAudit)Object.defineProperty(window,"frwfVisualAudit",{value:()=>visualAudit.report()});
 const gameplayEvidence=["localhost","127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("gameplayEvidence")==="1" ? createGameplayEvidence() : null;
 const combatLiveness=gameplayEvidence?createCombatLiveness():null;
+const openingPreparation=gameplayEvidence?createOpeningPreparationEvidence():null;
 if(gameplayEvidence)Object.defineProperty(window,"frwfGameplayEvidence",{value:(compact=false)=>({
  ...gameplayEvidence.report(compact==='poll'?'poll':compact===true),
  graphics:{blocked:graphicsBlocked,losses:graphicsLosses,restores:graphicsRestores,tick:match?.tick??null},
+ openingPreparation:openingPreparation.report(epoch),
  liveness:combatLiveness.report(performance.now())
 })});
 function syncCombatLiveness(admitFirstStep=false){
@@ -1952,6 +1954,7 @@ function beginView() {
   visualAudit?.reset();
   gameplayEvidence?.reset();
   combatLiveness?.reset();
+  openingPreparation?.reset();
   quickOpening=false;
   $("game").classList.remove("clean-feed");
   $("coach").classList.remove("grip-action-guide");
@@ -2168,9 +2171,12 @@ async function play(
       // equipped fighters have made their first trip through the GPU.
       if(!branch && !saved && game.version===currentRules){
         if(a.controlFrame)a.controlFrame.enabled=false;
+        const drawAt=openingPreparation?performance.now():0;
         a.draw(game,1/60);
-        await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch);
+        const drawMs=openingPreparation?performance.now()-drawAt:0;
+        const fence=await waitForOpeningFrame(a.renderer.getContext(),()=>token===epoch);
         if(token!==epoch)return;
+        openingPreparation?.record(token,drawMs,fence);
       }
       if(branch) {
         resumeAt(game,branch.point,branch.changes);
@@ -3493,6 +3499,7 @@ function resetGym(practice,keepPress=false) {
   visualAudit?.reset();
   gameplayEvidence?.reset();
   combatLiveness?.reset();
+  openingPreparation?.reset();
   seat=gym.lesson===freeMountLesson?openMatSeat(gym.matMode):gym.lesson.seat??0;
   gym.guide=makeGymGuide(gym.lesson,match);
   eventsSeen=captionEvent=credit=focusUntil=0;
