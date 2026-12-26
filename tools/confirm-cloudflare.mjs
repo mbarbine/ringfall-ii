@@ -5,64 +5,10 @@ import {pathToFileURL} from "node:url";
 import {setTimeout as delay} from "node:timers/promises";
 import {currentRules} from "../src/league.js";
 import pkg from "../package.json" with {type:"json"};
-import {verifyDeployment,readDeploymentAssets,entryAssets,entryPages} from "./release-evidence.mjs";
+import {verifyDeployment,readDeploymentAssets} from "./release-evidence.mjs";
 
-// Fast confirmation never touches the custom domain: bot management can
-// challenge the verifier there, while the workers.dev origin serves the same
-// production Worker without the challenge in the way.
-export const fastOrigin = "https://plathorm-frwf-2.phear.workers.dev";
-const jsTypes = ["text/javascript","application/javascript","text/ecmascript","application/ecmascript"];
-
-// Minimal fast receipt: the live release metadata must name the requested
-// Worker, package and rules, and every module the entry pages name must be
-// reachable with a JavaScript content type. Byte-exact verification of the
-// full static build remains the full receipt's job (verifyDeployment).
-export async function verifyFastRollout({origin=fastOrigin,workerVersion,version,rules,fetchImpl=fetch}={}) {
-  const base = new URL(origin).origin;
-  async function get(path) {
-    let url = new URL(path,base);
-    if (url.origin!==base) throw Error("Unexpected release origin");
-    const options = {cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(8000)};
-    let response = await fetchImpl(url,options);
-    // Workers Static Assets can canonicalize exhibition.html to /exhibition.
-    if (path==="/exhibition.html" && [301,302,307,308].includes(response.status)) {
-      const location = response.headers.get("location");
-      const canonical = new URL("/exhibition",base);
-      await response.body?.cancel();
-      if (!location || new URL(location,url).href!==canonical.href)
-        throw Error("Unexpected exhibition redirect");
-      url = canonical;
-      response = await fetchImpl(url,options);
-    }
-    if (response.status!==200) {
-      await response.body?.cancel();
-      throw Error(path+" HTTP "+response.status);
-    }
-    if (response.url && response.url!==url.href) throw Error("Unexpected release URL for "+path);
-    return response;
-  }
-  const metadata = await get("/api/release");
-  if (!/(?:^|,)\s*no-store\b/i.test(metadata.headers.get("cache-control")??""))
-    throw Error("Release metadata is not marked no-store");
-  const release = await metadata.json();
-  if (release?.workerVersion!==workerVersion || release.version!==version || release.rules!==rules)
-    throw Error("Worker, package or rules version is not the requested release");
-  const modules = new Set();
-  for (const page of Object.keys(entryPages)) {
-    const html = await (await get(page)).text();
-    for (const path of entryAssets(html,page))
-      if (path.endsWith(".js")) modules.add(path);
-  }
-  for (const path of [...modules].sort()) {
-    const response = await get(path);
-    const mime = (response.headers.get("content-type")??"").split(";")[0].trim().toLowerCase();
-    await response.body?.cancel();
-    if (!jsTypes.includes(mime))
-      throw Error("Unexpected content type for "+path+" ("+mime+")");
-  }
-  return {workerVersion,version,rules,origin:base,builtAt:release.builtAt??null,
-    entries:Object.keys(entryPages),modules:[...modules].sort()};
-}
+import {verifyFastRollout} from "./fast-rollout.mjs";
+export {fastOrigin,verifyFastRollout} from "./fast-rollout.mjs";
 
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const log = await readFile(process.argv[2],"utf8");
