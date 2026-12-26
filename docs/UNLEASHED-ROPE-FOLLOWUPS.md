@@ -7,7 +7,10 @@ FIFO order through the crossing and hand off one per normal authority tick,
 including a fresh ordinary strike on the first ready tick. The local tail is
 bounded to ten; overflow receives an explicit local refusal. Guard, pause,
 focus loss, changed target, invalid posture/motion or a contextual override
-closes the affected reservation. The HUD shows the next queued action. Only
+closes the affected reservation. Ordinary strikes also retain the original
+target posture classification before the first ready tick; a standing target
+fall or a grounded target rising cancels the old edge without blocking a fresh
+legal input. The HUD shows the next queued action. Only
 dispatched commands get recorded; combat authority and older tapes do not
 use the local reservation.
 

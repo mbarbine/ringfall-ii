@@ -185,3 +185,39 @@ test('a new contextual grapple still cancels a reserved headbutt tail',()=>{
  assert.deepEqual(x.history.map(e=>[e.status,e.reason]),[['canceled','replaced'],['canceled','replaced'],['queued','rope-crossing']]);
  x.ready();assert.deepEqual(x.send(),c);assert.equal(x.send().act,undefined);
 });
+
+// Reserve an attack for its original target posture, not for the posture
+// that happens to be present at the first legal dispatch tick.
+for(const seat of [0,1])for(const entering of [true,false])for(const boundary of ['crossing','first-ready'])
+ test(`standing rope tail cancels on target fall (${seat}/${entering}/${boundary})`,()=>{
+  const x=chainFixture(seat,entering),a=x.press(1,'punch'),b=x.press(2,'kick');
+  assert.equal(x.send(a).act,null);x.advance();assert.equal(x.send(b).act,null);x.advance();
+  if(boundary==='first-ready')x.ready();
+  x.p.mode='down';
+  assert.equal(x.send().act,undefined);
+  assert.deepEqual(x.history.map(e=>[e.status,e.reason]),[['canceled','target-changed'],['canceled','target-changed']]);
+  x.p.mode='ready';x.ready();assert.equal(x.send().act,undefined);
+  const fresh=x.press(3,'kick');assert.deepEqual(x.send(fresh),fresh);
+  assert.deepEqual(x.events.filter(e=>e[1]==='dispatched'),[]);
+ });
+for(const seat of [0,1])for(const entering of [true,false])
+ test(`fresh first-ready ground input is not blocked by old standing reservation (${seat}/${entering})`,()=>{
+  const x=chainFixture(seat,entering),old=x.press(1,'kick');
+  x.send(old);x.ready();x.p.mode='down';
+  const fresh=x.press(2,'punch');assert.deepEqual(x.send(fresh),fresh);
+  assert.deepEqual(x.history.map(e=>[e.status,e.reason]),[['canceled','target-changed'],['dispatched',undefined]]);
+  assert.equal(x.send().act,undefined);
+ });
+for(const entering of [true,false])
+ test(`a deliberately grounded target reservation cannot become a standing strike (${entering})`,()=>{
+  const x=chainFixture(0,entering),a=x.press(1,'kick');x.p.mode='down';
+  assert.equal(x.send(a).act,null);x.ready();x.p.mode='ready';
+  assert.equal(x.send().act,undefined);
+  assert.deepEqual(x.history.map(e=>[e.status,e.reason]),[['canceled','target-changed']]);
+ });
+for(const entering of [true,false])
+ test(`unchanged grounded target retains original deliberate edge (${entering})`,()=>{
+  const x=chainFixture(0,entering),a=x.press(1,'kick');x.p.mode='down';
+  assert.equal(x.send(a).act,null);x.ready();assert.deepEqual(x.send(),a);
+  assert.equal(x.send().act,undefined);assert.equal(x.history[0].status,'dispatched');
+ });

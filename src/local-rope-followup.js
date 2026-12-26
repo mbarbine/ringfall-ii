@@ -11,6 +11,7 @@ const cross=f=>f.mode==="ring-in"||f.mode==="ring-out";
 const floor=f=>f.mode==="ring-out";
 const identified=command=>Number.isSafeInteger(command.pressId);
 const ordinary=command=>taps.has(command.act)&&identified(command);
+const targetPosture=p=>upright.has(p.mode)?"standing":p.mode;
 
 function close(m,status,reason){
  const entry=held.get(m);
@@ -56,7 +57,8 @@ export function releaseRopeFollowup(m,f,p,command,note){
    const invalidTarget=entry.owner!==f.slot||entry.target!==p.slot||p.outside!==entry.onFloor;
    const expired=!entry.open&&m.tick>entry.until;
    const invalidMotion=entry.open?f.outside!==entry.onFloor||!drainModes.has(f.mode):!crossing&&!opening;
-   const invalidTail=entry.open&&!upright.has(p.mode);
+   const invalidTail=(entry.open&&!upright.has(p.mode))||
+     (entry.posture!=null&&entry.posture!==targetPosture(p));
    if(invalidTarget||expired||invalidMotion||invalidTail){
      close(m,expired?'expired':'canceled',expired?'crossing-expired':invalidTarget||invalidTail?'target-changed':'interrupted');
      entry=null;
@@ -94,7 +96,8 @@ export function releaseRopeFollowup(m,f,p,command,note){
    if(cross(f)&&left>0&&left<=lateTicks&&p.outside===floor(f)&&
       moves.has(command.act)&&identified(command)){
      const until=m.tick+left+1;
-     entry={owner:f.slot,target:p.slot,instance:f.actionInstance,onFloor:floor(f),until,open:false,queue:[],lastPressId:null};
+     entry={owner:f.slot,target:p.slot,instance:f.actionInstance,onFloor:floor(f),until,open:false,queue:[],lastPressId:null,
+       posture:ordinary(command)?targetPosture(p):null};
      held.set(m,entry);
      reserve(entry,command,note,until+lateTicks);
      return idle(command);
