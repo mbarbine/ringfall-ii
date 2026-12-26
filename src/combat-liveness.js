@@ -4,27 +4,30 @@ const names=['frame','input','authority','render'];
 const progressNames=new Set(['authority','render']);
 const stageNames=['simulation','render','hud','input','audio','haptics','diagnostics','other'];
 const freshStage=()=>({samples:0,maxElapsedMs:0,maxSelfMs:0,maxSelfAtMs:null,maxSelfStage:null});
+const freshStages=()=>Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
 const fresh=()=>({samples:0,advances:0,maxGapMs:0,maxProgressGapMs:0,lastAt:null,lastTick:null,progressAt:null});
 export function createCombatLiveness({now=()=>performance.now()}={}){
- let active=false,since=null,lastAt=null,channels,stages,span=null,epoch=0,admittedMatch=null;
+ let active=false,opening=false,since=null,lastAt=null,channels,stages,openingStages,span=null,epoch=0,admittedMatch=null;
  const readClock=()=>{try{return now();}catch{return NaN;}};
  function reset(){
-  active=false;since=lastAt=null;span=null;admittedMatch=null;epoch++;
+  active=opening=false;since=lastAt=null;span=null;admittedMatch=null;epoch++;
   channels=Object.fromEntries(names.map(name=>[name,fresh()]));
-  stages=Object.fromEntries(stageNames.map(name=>[name,freshStage()]));
+  stages=freshStages();openingStages=freshStages();
  }
  reset();
- function activity(on,at){
+ function activity(on,at){setActivity(on,at,false);}
+ function setActivity(on,at,observeOpening){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
   lastAt=at;
-  if(!!on===active)return;
+  const nextActive=!!on,nextOpening=!nextActive&&!!observeOpening;
+  if(nextActive===active&&nextOpening===opening)return;
   if(active){
    for(const [name,c] of Object.entries(channels)){
     c.maxGapMs=Math.max(c.maxGapMs,at-(c.lastAt??since));
     if(progressNames.has(name))c.maxProgressGapMs=Math.max(c.maxProgressGapMs,at-(c.progressAt??since));
    }
   }
-  active=!!on;since=active?at:null;epoch++;
+  active=nextActive;opening=nextOpening;since=active?at:null;epoch++;
   for(const c of Object.values(channels))c.lastAt=c.lastTick=c.progressAt=null;
  }
  // A deliberately idle tick-zero opening is not a stalled authority clock.
@@ -33,7 +36,10 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
   if(!Number.isFinite(at)||(lastAt!==null&&at<lastAt))return;
   if(admittedMatch!==match)admittedMatch=null;
   if(eligible&&match?.tick===0&&admitFirstStep)admittedMatch=match;
-  activity(!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match)),at);
+  const running=!!eligible&&!!match&&(match.tick>0||(match.tick===0&&admittedMatch===match));
+  // Observe completed synchronous desk-to-bell work without counting idle
+  // opening time as a gap in the admitted combat authority.
+  setActivity(running,at,!!eligible&&match?.tick===0&&!running);
  }
  function sample(name,at,tick){
   if(!active||!Object.hasOwn(channels,name)||!Number.isFinite(at)||at<lastAt||
@@ -52,7 +58,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  // Nested stages subtract their inclusive duration from their parent so audio
  // running inside the HUD cannot be misreported as HUD-exclusive work.
  function measureStage(name,operation){
-  if(!active)return operation();
+  if(!active&&!opening)return operation();
   const parent=span;
   const started=readClock(),current={epoch,childMs:0,valid:true};
   span=current;
@@ -64,7 +70,7 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
     const valid=Number.isFinite(started)&&Number.isFinite(ended)&&elapsed>=0&&current.valid;
     if(parent?.epoch===epoch){if(valid)parent.childMs+=elapsed;else parent.valid=false;}
     if(valid){
-     const bucket=stages[stageNames.includes(name)?name:'other'];
+     const bucket=(opening?openingStages:stages)[stageNames.includes(name)?name:'other'];
      const self=Math.max(0,elapsed-current.childMs);
      bucket.samples++;bucket.maxElapsedMs=Math.max(bucket.maxElapsedMs,elapsed);
      if(bucket.maxSelfAtMs===null||self>bucket.maxSelfMs){
@@ -76,7 +82,8 @@ export function createCombatLiveness({now=()=>performance.now()}={}){
  }
  function report(at){
   const now=Number.isFinite(at)&&lastAt!==null?Math.max(at,lastAt):lastAt;
-  return {active,stages:Object.fromEntries(stageNames.map(name=>[name,{...stages[name]}])),channels:Object.fromEntries(names.map(name=>{
+  return {active,stages:Object.fromEntries(stageNames.map(name=>[name,{...stages[name]}])),
+   openingStages:Object.fromEntries(stageNames.map(name=>[name,{...openingStages[name]}])),channels:Object.fromEntries(names.map(name=>{
    const c=channels[name],gap=active?now-(c.lastAt??since):null;
    const noProgress=active&&progressNames.has(name)?now-(c.progressAt??since):null;
    return [name,{...c,ageMs:gap,progressAgeMs:noProgress,maxGapMs:Math.max(c.maxGapMs,gap??0),

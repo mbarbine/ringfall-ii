@@ -222,3 +222,65 @@ test('a first-step failure keeps original exception attribution and elapsed evid
  assert.equal(p.report(clock).stages.simulation.maxSelfMs,5000);
  p.matchActivity(m,false,clock);assert.equal(p.report(clock).channels.authority.maxProgressGapMs,5000);
 });
+
+// Keep opening-stage diagnostics distinct from admitted combat progress.
+test('opening input stall is retained separately from admitted authority',()=>{
+ let now=100;
+ const p=createCombatLiveness({now:()=>now}),m={tick:0,version:39};
+ const b=createRuntimeBoundary(()=>assert.fail('unexpected fault'),p.measureStage);
+ p.matchActivity(m,true,now);
+ now+=9000; // Deliberate player wait is not an authority stall or stage duration.
+ p.matchActivity(m,true,now);
+ assert.equal(b.run('input-timer',()=>m,()=>{
+  b.stage('input',()=>{now+=5000;});
+  p.matchActivity(m,true,now,true);
+  b.stage('simulation',()=>{now+=16;m.tick++;});
+  p.sample('authority',now,m.tick);
+ }),true);
+ const r=p.report(now);
+ assert.equal(r.openingStages?.input.maxSelfMs,5000);
+ assert.equal(r.openingStages?.input.samples,1);
+ assert.equal(r.channels.authority.maxProgressGapMs,16);
+ assert.equal(r.stages.input.samples,0);
+ assert.equal(r.stages.simulation.maxSelfMs,16);
+});
+
+test('intentional idle, pause and invalid eligibility do not charge opening stage work',()=>{
+ let now=0;
+ const p=createCombatLiveness({now:()=>now}),m={tick:0};
+ p.matchActivity(m,true,now);
+ now+=9000;
+ assert.equal(p.report(now).active,false);
+ assert.equal(p.report(now).openingStages?.input.samples,0);
+ p.activity(false,now);
+ p.measureStage('input',()=>{now+=6000;});
+ p.matchActivity(m,false,now,true);
+ p.measureStage('input',()=>{now+=6000;});
+ assert.equal(p.report(now).openingStages?.input.samples,0);
+ assert.equal(p.report(now).channels.authority.maxProgressGapMs,0);
+});
+
+test('nested opening audio remains exclusive and a reset discards stale opening samples',()=>{
+ let now=0;const p=createCombatLiveness({now:()=>now}),m={tick:0};
+ p.matchActivity(m,true,now);
+ p.measureStage('hud',()=>{now+=2;p.measureStage('audio',()=>{now+=5000;});now+=3;});
+ let r=p.report(now);
+ assert.equal(r.openingStages?.hud.maxSelfMs,5);
+ assert.equal(r.openingStages?.audio.maxSelfMs,5000);
+ assert.equal(r.stages.audio.samples,0);
+ r.openingStages.audio.samples=999;
+ assert.equal(p.report(now).openingStages.audio.samples,1);
+ p.measureStage('input',()=>{now+=5000;p.reset();p.matchActivity(m,true,now);});
+ assert.ok(Object.values(p.report(now).openingStages).every(s=>s.samples===0));
+});
+
+test('opening diagnostic timestamps preserve original error and exclude invalid clocks',()=>{
+ let now=0,failClock=false;const reports=[];
+ const p=createCombatLiveness({now:()=>{if(failClock)throw Error('clock');return now;}}),m={tick:0};
+ const b=createRuntimeBoundary(f=>reports.push(f),p.measureStage);
+ p.matchActivity(m,true,now);
+ assert.equal(b.run('input-timer',()=>m,()=>b.stage('input',()=>{now+=10;failClock=true;throw Error('original');})),false);
+ assert.equal(reports[0].stage,'input');
+ assert.equal(reports[0].message,'original');
+ assert.equal(p.report(now).openingStages?.input.samples,0);
+});
